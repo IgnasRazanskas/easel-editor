@@ -1,0 +1,135 @@
+import type { Component } from './component';
+import { TransformComponent } from './components/transform';
+import { getComponentDefinition } from './components/registry';
+import type { Scene } from './scene';
+
+let fallbackCounter = 0;
+export function createId(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+  fallbackCounter += 1;
+  return `go-${Date.now().toString(36)}-${fallbackCounter.toString(36)}`;
+}
+
+export interface GameObjectOptions {
+  id?: string;
+  transform?: TransformComponent;
+}
+
+/**
+ * A node in the scene hierarchy. Holds a list of components; the first is always its Transform,
+ * which cannot be removed.
+ *
+ * Hierarchy changes (parenting, adding to and removing from a scene) go through {@link Scene}.
+ */
+export class GameObject {
+  readonly id: string;
+  readonly transform: TransformComponent;
+
+  private _name: string;
+  private _parent: GameObject | null = null;
+  private readonly _children: GameObject[] = [];
+  private readonly _components: Component[] = [];
+  private _scene: Scene | null = null;
+
+  constructor(name = 'GameObject', options: GameObjectOptions = {}) {
+    this.id = options.id ?? createId();
+    this._name = name;
+    this.transform = options.transform ?? new TransformComponent();
+    this.transform.setOwner(this);
+    this._components.push(this.transform);
+  }
+
+  get name(): string {
+    return this._name;
+  }
+
+  setName(name: string): void {
+    if (name === this._name) return;
+    this._name = name;
+    this._scene?.notify({ kind: 'object-renamed', object: this });
+  }
+
+  get parent(): GameObject | null {
+    return this._parent;
+  }
+
+  get children(): readonly GameObject[] {
+    return this._children;
+  }
+
+  get components(): readonly Component[] {
+    return this._components;
+  }
+
+  get scene(): Scene | null {
+    return this._scene;
+  }
+
+  addComponent<T extends Component>(component: T): T {
+    if (component.gameObject) throw new Error('Component is already attached to a GameObject');
+    if (this.hasComponent(component.type)) {
+      throw new Error(`GameObject "${this._name}" already has a ${component.type} component`);
+    }
+    component.setOwner(this);
+    this._components.push(component);
+    this._scene?.notify({ kind: 'component-added', object: this, component });
+    return component;
+  }
+
+  removeComponent(component: Component): void {
+    const index = this._components.indexOf(component);
+    if (index < 0) return;
+    const removable = getComponentDefinition(component.type)?.removable ?? true;
+    if (!removable || component === this.transform) {
+      throw new Error(`The ${component.type} component cannot be removed`);
+    }
+    this._components.splice(index, 1);
+    component.setOwner(null);
+    this._scene?.notify({ kind: 'component-removed', object: this, component });
+  }
+
+  getComponent<T extends Component>(ctor: abstract new (...args: never[]) => T): T | undefined {
+    return this._components.find((c): c is T => c instanceof ctor);
+  }
+
+  hasComponent(type: string): boolean {
+    return this._components.some((c) => c.type === type);
+  }
+
+  /** True when `other` is this object or somewhere below it. */
+  contains(other: GameObject): boolean {
+    for (let node: GameObject | null = other; node; node = node._parent) {
+      if (node === this) return true;
+    }
+    return false;
+  }
+
+  /** This object followed by all its descendants, depth first. */
+  *walk(): Generator<GameObject> {
+    yield this;
+    for (const child of this._children) yield* child.walk();
+  }
+
+  /** @internal */
+  notifyComponentChanged(component: Component, source: unknown): void {
+    this._scene?.notify({ kind: 'component-changed', object: this, component, source });
+  }
+
+  /** @internal Used by Scene to maintain the hierarchy. */
+  attachChild(child: GameObject, index: number): void {
+    child._parent = this;
+    this._children.splice(index, 0, child);
+  }
+
+  /** @internal Used by Scene to maintain the hierarchy. */
+  detachChild(child: GameObject): void {
+    const index = this._children.indexOf(child);
+    if (index >= 0) this._children.splice(index, 1);
+    child._parent = null;
+  }
+
+  /** @internal Used by Scene when the subtree enters or leaves it. */
+  setScene(scene: Scene | null): void {
+    for (const node of this.walk()) node._scene = scene;
+  }
+}

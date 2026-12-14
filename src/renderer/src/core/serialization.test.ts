@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { MeshRendererComponent } from './components/mesh-renderer';
+import { GameObject } from './game-object';
+import { Scene } from './scene';
+import {
+  deserializeScene,
+  instantiate,
+  SceneFormatError,
+  sceneToJSON,
+  serializeScene,
+  serializeSubtree,
+} from './serialization';
+
+function sampleScene(): Scene {
+  const scene = new Scene('Sample');
+  const root = scene.add(new GameObject('Root', { id: 'root' }));
+  root.transform.set({ position: [1, 2, 3], rotation: [0, 45, 0], scale: [2, 2, 2] });
+  const cube = new GameObject('Cube', { id: 'cube' });
+  cube.addComponent(new MeshRendererComponent('builtin:cube'));
+  scene.add(cube, root);
+  scene.add(new GameObject('Empty', { id: 'empty' }));
+  return scene;
+}
+
+describe('scene serialization', () => {
+  it('writes objects parents-first with their components', () => {
+    const data = serializeScene(sampleScene());
+    expect(data.format).toBe('easel-scene');
+    expect(data.version).toBe(1);
+    expect(data.objects.map((o) => [o.id, o.parent])).toEqual([
+      ['root', null],
+      ['cube', 'root'],
+      ['empty', null],
+    ]);
+    expect(data.objects[1]?.components).toEqual([
+      { type: 'transform', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      { type: 'mesh-renderer', mesh: 'builtin:cube' },
+    ]);
+  });
+
+  it('round-trips through JSON', () => {
+    const original = sampleScene();
+    const loaded = deserializeScene(sceneToJSON(original));
+    expect(serializeScene(loaded)).toEqual(serializeScene(original));
+    const cube = loaded.findById('cube');
+    expect(cube?.parent?.id).toBe('root');
+    expect(cube?.getComponent(MeshRendererComponent)?.mesh).toBe('builtin:cube');
+  });
+
+  it('gives a Transform to objects saved without one', () => {
+    const scene = deserializeScene({
+      format: 'easel-scene',
+      version: 1,
+      name: 'S',
+      objects: [{ id: 'a', name: 'A', parent: null, components: [] }],
+    });
+    expect(scene.findById('a')?.transform.scale).toEqual([1, 1, 1]);
+  });
+
+  it.each([
+    ['not JSON', '{', /Not valid JSON/],
+    ['wrong format', { format: 'other', version: 1, objects: [] }, /Not an Easel scene/],
+    ['future version', { format: 'easel-scene', version: 99, objects: [] }, /Unsupported/],
+    [
+      'unknown component',
+      {
+        format: 'easel-scene',
+        version: 1,
+        objects: [{ id: 'a', name: 'A', parent: null, components: [{ type: 'laser' }] }],
+      },
+      /unknown component type "laser"/,
+    ],
+    [
+      'child before parent',
+      {
+        format: 'easel-scene',
+        version: 1,
+        objects: [
+          { id: 'b', name: 'B', parent: 'a', components: [] },
+          { id: 'a', name: 'A', parent: null, components: [] },
+        ],
+      },
+      /parent "a" was not found/,
+    ],
+    [
+      'duplicate id',
+      {
+        format: 'easel-scene',
+        version: 1,
+        objects: [
+          { id: 'a', name: 'A', parent: null, components: [] },
+          { id: 'a', name: 'B', parent: null, components: [] },
+        ],
+      },
+      /used twice/,
+    ],
+    [
+      'bad vector',
+      {
+        format: 'easel-scene',
+        version: 1,
+        objects: [
+          {
+            id: 'a',
+            name: 'A',
+            parent: null,
+            components: [{ type: 'transform', position: [0, 'x', 0] }],
+          },
+        ],
+      },
+      /position must be an array of 3 numbers/,
+    ],
+  ])('rejects %s', (_label, input, message) => {
+    expect(() => deserializeScene(input)).toThrow(SceneFormatError);
+    expect(() => deserializeScene(input)).toThrow(message);
+  });
+
+  it('instantiates a copy of a subtree with fresh ids', () => {
+    const scene = sampleScene();
+    const root = scene.findById('root')!;
+    const [copy] = instantiate(serializeSubtree(root), { newIds: true });
+    expect(copy).toBeDefined();
+    expect(copy!.id).not.toBe('root');
+    expect(copy!.parent).toBeNull();
+    expect(copy!.children[0]?.name).toBe('Cube');
+    expect(copy!.children[0]?.id).not.toBe('cube');
+    expect(copy!.transform.position).toEqual([1, 2, 3]);
+  });
+});
