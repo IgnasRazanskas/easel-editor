@@ -1,21 +1,33 @@
-import type { Component } from './component';
+import type { Component, PropertyChange } from './component';
 import { Emitter } from './events';
 import type { GameObject } from './game-object';
 import { worldMatrix, worldToLocal } from './world-transform';
 
+/**
+ * Everything that can happen to a scene. Each change carries what is needed to reverse it
+ * exactly (old values and positions), which is how undo works.
+ */
 export type SceneChange =
-  | { kind: 'object-added'; object: GameObject }
-  | { kind: 'object-removed'; object: GameObject; parent: GameObject | null }
+  | { kind: 'object-added'; object: GameObject; parent: GameObject | null; index: number }
+  | { kind: 'object-removed'; object: GameObject; parent: GameObject | null; index: number }
   | {
       kind: 'object-moved';
       object: GameObject;
       oldParent: GameObject | null;
+      oldIndex: number;
       newParent: GameObject | null;
+      newIndex: number;
     }
-  | { kind: 'object-renamed'; object: GameObject }
-  | { kind: 'component-added'; object: GameObject; component: Component }
-  | { kind: 'component-removed'; object: GameObject; component: Component }
-  | { kind: 'component-changed'; object: GameObject; component: Component; source?: unknown };
+  | { kind: 'object-renamed'; object: GameObject; oldName: string; newName: string }
+  | { kind: 'component-added'; object: GameObject; component: Component; index: number }
+  | { kind: 'component-removed'; object: GameObject; component: Component; index: number }
+  | {
+      kind: 'component-changed';
+      object: GameObject;
+      component: Component;
+      changes: PropertyChange[];
+      source?: unknown;
+    };
 
 export interface SceneEvents {
   /**
@@ -63,10 +75,10 @@ export class Scene {
       if (this.byId.has(node.id)) throw new Error(`Duplicate GameObject id ${node.id}`);
     }
 
-    this.insert(object, parent, index);
+    const at = this.insert(object, parent, index);
     for (const node of object.walk()) this.byId.set(node.id, node);
     object.setScene(this);
-    this.notify({ kind: 'object-added', object });
+    this.notify({ kind: 'object-added', object, parent, index: at });
     return object;
   }
 
@@ -74,15 +86,16 @@ export class Scene {
   remove(object: GameObject): void {
     if (object.scene !== this) return;
     const parent = object.parent;
-    this.extract(object);
+    const index = this.extract(object);
     for (const node of object.walk()) this.byId.delete(node.id);
     object.setScene(null);
-    this.notify({ kind: 'object-removed', object, parent });
+    this.notify({ kind: 'object-removed', object, parent, index });
   }
 
   /**
    * Moves a GameObject under a new parent (null for the root) or to a new sibling position.
    * By default it keeps its place in the world, like dragging in Unity's hierarchy.
+   * @param options.index Where to insert among the new siblings, counted before the move.
    */
   setParent(
     object: GameObject,
@@ -95,20 +108,27 @@ export class Scene {
       throw new Error(`Cannot parent "${object.name}" to itself or one of its children`);
     }
 
-    const keepWorld = options.keepWorldTransform ?? true;
-    const world = keepWorld ? worldMatrix(object) : null;
-    const oldParent = object.parent;
-    const oldSiblings = oldParent ? oldParent.children : this._roots;
     let index = options.index;
     // Removing the object first shifts later siblings left by one.
-    if (index !== undefined && oldParent === newParent && oldSiblings.indexOf(object) < index) {
+    if (index !== undefined && object.parent === newParent && this.siblingIndex(object) < index) {
       index -= 1;
     }
-
-    this.extract(object);
-    this.insert(object, newParent, index);
+    const keepWorld = options.keepWorldTransform ?? true;
+    const world = keepWorld && object.parent !== newParent ? worldMatrix(object) : null;
+    this.move(object, newParent, index);
     if (world) object.transform.set(worldToLocal(world, newParent));
-    this.notify({ kind: 'object-moved', object, oldParent, newParent });
+  }
+
+  /**
+   * @internal Moves an object so it ends up at `index` among its new siblings, keeping its local
+   * transform. Used by undo/redo, which records final positions.
+   */
+  move(object: GameObject, newParent: GameObject | null, index?: number): void {
+    const oldParent = object.parent;
+    const oldIndex = this.extract(object);
+    const newIndex = this.insert(object, newParent, index);
+    if (oldParent === newParent && oldIndex === newIndex) return;
+    this.notify({ kind: 'object-moved', object, oldParent, oldIndex, newParent, newIndex });
   }
 
   /** Position of the object among its siblings. */
@@ -121,20 +141,19 @@ export class Scene {
     this.events.emit('change', change);
   }
 
-  private insert(object: GameObject, parent: GameObject | null, index?: number): void {
+  private insert(object: GameObject, parent: GameObject | null, index?: number): number {
     const siblings = parent ? parent.children : this._roots;
     const at =
       index === undefined ? siblings.length : Math.max(0, Math.min(index, siblings.length));
     if (parent) parent.attachChild(object, at);
     else this._roots.splice(at, 0, object);
+    return at;
   }
 
-  private extract(object: GameObject): void {
-    if (object.parent) {
-      object.parent.detachChild(object);
-    } else {
-      const i = this._roots.indexOf(object);
-      if (i >= 0) this._roots.splice(i, 1);
-    }
+  private extract(object: GameObject): number {
+    const index = this.siblingIndex(object);
+    if (object.parent) object.parent.detachChild(object);
+    else if (index >= 0) this._roots.splice(index, 1);
+    return index;
   }
 }

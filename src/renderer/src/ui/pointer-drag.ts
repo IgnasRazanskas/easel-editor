@@ -1,0 +1,99 @@
+export interface PointerDragOptions {
+  /**
+   * Hide the cursor and keep it where the drag started, reporting raw movement instead
+   * (pointer lock). Used for scrubbing values and for looking around in the scene view.
+   */
+  lockPointer?: boolean;
+  /** Called with the movement since the last call, in CSS pixels. */
+  move(dx: number, dy: number, event: PointerEvent): void;
+  end?(): void;
+}
+
+/**
+ * Tracks a drag that started with `event` on `element` until the button is released.
+ * With `lockPointer`, the cursor is hidden and stays put; it reappears where it was.
+ */
+export function startPointerDrag(
+  element: HTMLElement,
+  event: PointerEvent,
+  options: PointerDragOptions,
+): void {
+  const button = event.button;
+  let lastX = event.clientX;
+  let lastY = event.clientY;
+  const abort = new AbortController();
+  const signal = abort.signal;
+
+  let locked = false;
+  if (options.lockPointer) {
+    requestLock(element).then(
+      () => {
+        // The button may already be up if the lock took a moment.
+        if (signal.aborted) {
+          if (document.pointerLockElement === element) document.exitPointerLock();
+        } else {
+          locked = document.pointerLockElement === element;
+        }
+      },
+      () => undefined, // Lock refused: fall back to normal dragging.
+    );
+  }
+  try {
+    element.setPointerCapture(event.pointerId);
+  } catch {
+    // Pointer capture is a convenience; dragging still works without it.
+  }
+
+  const finish = (): void => {
+    if (signal.aborted) return;
+    abort.abort();
+    if (document.pointerLockElement === element) document.exitPointerLock();
+    options.end?.();
+  };
+
+  const onMove = (e: PointerEvent): void => {
+    let dx: number;
+    let dy: number;
+    if (locked || document.pointerLockElement === element) {
+      dx = e.movementX;
+      dy = e.movementY;
+    } else {
+      dx = e.clientX - lastX;
+      dy = e.clientY - lastY;
+    }
+    lastX = e.clientX;
+    lastY = e.clientY;
+    options.move(dx, dy, e);
+  };
+
+  // While locked, events go to the locked element rather than the captured one, so listen on
+  // the document to catch both.
+  document.addEventListener('pointermove', onMove, { signal });
+  document.addEventListener(
+    'pointerup',
+    (e) => {
+      if (e.button === button) finish();
+    },
+    { signal },
+  );
+  document.addEventListener('pointercancel', finish, { signal });
+  window.addEventListener('blur', finish, { signal });
+  document.addEventListener(
+    'pointerlockchange',
+    () => {
+      // Esc or the OS released the lock: end the drag rather than leave it stuck.
+      if (locked && document.pointerLockElement !== element) finish();
+    },
+    { signal },
+  );
+}
+
+function requestLock(element: HTMLElement): Promise<void> {
+  try {
+    // Older typings declare a void return; newer browsers return a promise.
+    const result = element.requestPointerLock() as unknown;
+    return result instanceof Promise ? (result as Promise<void>) : Promise.resolve();
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+  }
+}

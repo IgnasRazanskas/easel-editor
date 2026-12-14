@@ -11,9 +11,12 @@ export type MenuCommand =
   | { kind: 'save-scene-as' }
   | { kind: 'create-empty' }
   | { kind: 'create-primitive'; mesh: string }
+  | { kind: 'undo' }
+  | { kind: 'redo' }
   | { kind: 'duplicate' }
   | { kind: 'delete' }
-  | { kind: 'frame-selected' };
+  | { kind: 'frame-selected' }
+  | { kind: 'toggle-space' };
 
 export interface OpenedFile {
   path: string;

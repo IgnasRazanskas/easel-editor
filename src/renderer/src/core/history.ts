@@ -1,0 +1,294 @@
+import { Emitter } from './events';
+import type { GameObject } from './game-object';
+import type { Scene, SceneChange } from './scene';
+
+/** One undo step: every scene change made by one user action, plus the selection around it. */
+export interface Transaction {
+  readonly id: number;
+  readonly label: string;
+  readonly changes: readonly SceneChange[];
+  readonly selectionBefore: readonly GameObject[];
+  readonly selectionAfter: readonly GameObject[];
+}
+
+export interface HistoryEvents {
+  /** The undo or redo stack changed. */
+  changed: void;
+}
+
+export interface SelectionAccess {
+  get(): readonly GameObject[];
+  set(objects: readonly GameObject[]): void;
+}
+
+const DEFAULT_LIMIT = 500;
+
+/**
+ * Undo/redo for a scene.
+ *
+ * It does not need to know about individual features: it records the {@link SceneChange}s the
+ * scene emits, and every change carries its old and new state. Any component property set
+ * through `Component.setProperties` is therefore undoable automatically.
+ *
+ * Changes are grouped into transactions. Wrap a user action in {@link transact}, or call
+ * {@link begin}/{@link end} around a continuous edit such as a gizmo drag. Changes made
+ * outside any transaction are grouped until the current task finishes, so nothing is lost.
+ */
+export class History {
+  readonly events = new Emitter<HistoryEvents>();
+
+  private readonly undoStack: Transaction[] = [];
+  private readonly redoStack: Transaction[] = [];
+  private open: {
+    label: string;
+    changes: SceneChange[];
+    selectionBefore: GameObject[];
+    depth: number;
+    implicit: boolean;
+  } | null = null;
+  private applying = false;
+  private nextId = 1;
+  private scene: Scene | null = null;
+  private unsubscribe: (() => void) | null = null;
+
+  constructor(
+    private readonly selection: SelectionAccess,
+    private readonly limit = DEFAULT_LIMIT,
+  ) {}
+
+  /** Starts recording a scene. Clears all history. */
+  attach(scene: Scene): void {
+    this.unsubscribe?.();
+    this.scene = scene;
+    this.open = null;
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+    this.unsubscribe = scene.events.on('change', (change) => this.record(change));
+    this.events.emit('changed', undefined);
+  }
+
+  get canUndo(): boolean {
+    return this.undoStack.length > 0 || this.hasPendingChanges;
+  }
+
+  get canRedo(): boolean {
+    return this.redoStack.length > 0 && !this.hasPendingChanges;
+  }
+
+  get undoLabel(): string | null {
+    if (this.hasPendingChanges) return this.open?.label ?? null;
+    return this.undoStack.at(-1)?.label ?? null;
+  }
+
+  get redoLabel(): string | null {
+    return this.redoStack.at(-1)?.label ?? null;
+  }
+
+  /** True while a transaction is open and has recorded something. */
+  get hasPendingChanges(): boolean {
+    return (this.open?.changes.length ?? 0) > 0;
+  }
+
+  /**
+   * Identifies the current state of the scene: equal markers mean equal content. Used to tell
+   * whether the scene still matches what was saved, even after undoing and redoing.
+   */
+  get marker(): number {
+    return this.undoStack.at(-1)?.id ?? 0;
+  }
+
+  /** Opens a transaction. Calls nest; changes are committed when the outermost one ends. */
+  begin(label: string): void {
+    if (this.open && !this.open.implicit) {
+      this.open.depth += 1;
+      return;
+    }
+    if (this.open?.implicit) this.commit();
+    this.open = {
+      label,
+      changes: [],
+      selectionBefore: [...this.selection.get()],
+      depth: 1,
+      implicit: false,
+    };
+  }
+
+  end(): void {
+    if (!this.open || this.open.implicit) return;
+    this.open.depth -= 1;
+    if (this.open.depth === 0) this.commit();
+  }
+
+  /** Runs `fn` as one undo step. */
+  transact<T>(label: string, fn: () => T): T {
+    this.begin(label);
+    try {
+      return fn();
+    } finally {
+      this.end();
+    }
+  }
+
+  /** Commits an open implicit transaction (changes made outside any `transact`). */
+  flush(): void {
+    if (this.open?.implicit) this.commit();
+  }
+
+  undo(): boolean {
+    this.closeAll();
+    const transaction = this.undoStack.pop();
+    if (!transaction || !this.scene) return false;
+    this.replay(() => {
+      for (let i = transaction.changes.length - 1; i >= 0; i--) {
+        revert(transaction.changes[i]!, this.scene!);
+      }
+    });
+    this.redoStack.push(transaction);
+    this.restoreSelection(transaction.selectionBefore);
+    this.events.emit('changed', undefined);
+    return true;
+  }
+
+  redo(): boolean {
+    this.closeAll();
+    const transaction = this.redoStack.pop();
+    if (!transaction || !this.scene) return false;
+    this.replay(() => {
+      for (const change of transaction.changes) reapply(change, this.scene!);
+    });
+    this.undoStack.push(transaction);
+    this.restoreSelection(transaction.selectionAfter);
+    this.events.emit('changed', undefined);
+    return true;
+  }
+
+  dispose(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+  }
+
+  private record(change: SceneChange): void {
+    if (this.applying) return;
+    if (!this.open) {
+      this.open = {
+        label: describe(change),
+        changes: [],
+        selectionBefore: [...this.selection.get()],
+        depth: 1,
+        implicit: true,
+      };
+      queueMicrotask(() => this.flush());
+    }
+    this.open.changes.push(change);
+    if (this.open.changes.length === 1) this.events.emit('changed', undefined);
+  }
+
+  /** Ends any open transaction, however deeply nested, so undo acts on a complete step. */
+  private closeAll(): void {
+    if (this.open) this.commit();
+  }
+
+  private commit(): void {
+    const open = this.open;
+    this.open = null;
+    if (!open || open.changes.length === 0) return;
+    this.undoStack.push({
+      id: this.nextId++,
+      label: open.label,
+      changes: open.changes,
+      selectionBefore: open.selectionBefore,
+      selectionAfter: [...this.selection.get()],
+    });
+    if (this.undoStack.length > this.limit) this.undoStack.shift();
+    this.redoStack.length = 0;
+    this.events.emit('changed', undefined);
+  }
+
+  private replay(fn: () => void): void {
+    this.applying = true;
+    try {
+      fn();
+    } finally {
+      this.applying = false;
+    }
+  }
+
+  private restoreSelection(objects: readonly GameObject[]): void {
+    this.selection.set(objects.filter((o) => o.scene === this.scene));
+  }
+}
+
+function revert(change: SceneChange, scene: Scene): void {
+  switch (change.kind) {
+    case 'object-added':
+      scene.remove(change.object);
+      break;
+    case 'object-removed':
+      scene.add(change.object, change.parent, change.index);
+      break;
+    case 'object-moved':
+      scene.move(change.object, change.oldParent, change.oldIndex);
+      break;
+    case 'object-renamed':
+      change.object.setName(change.oldName);
+      break;
+    case 'component-added':
+      change.object.removeComponent(change.component);
+      break;
+    case 'component-removed':
+      change.object.addComponent(change.component, change.index);
+      break;
+    case 'component-changed':
+      change.component.applyValues(
+        Object.fromEntries(change.changes.map((c) => [c.property, c.oldValue])),
+      );
+      break;
+  }
+}
+
+function reapply(change: SceneChange, scene: Scene): void {
+  switch (change.kind) {
+    case 'object-added':
+      scene.add(change.object, change.parent, change.index);
+      break;
+    case 'object-removed':
+      scene.remove(change.object);
+      break;
+    case 'object-moved':
+      scene.move(change.object, change.newParent, change.newIndex);
+      break;
+    case 'object-renamed':
+      change.object.setName(change.newName);
+      break;
+    case 'component-added':
+      change.object.addComponent(change.component, change.index);
+      break;
+    case 'component-removed':
+      change.object.removeComponent(change.component);
+      break;
+    case 'component-changed':
+      change.component.applyValues(
+        Object.fromEntries(change.changes.map((c) => [c.property, c.newValue])),
+      );
+      break;
+  }
+}
+
+function describe(change: SceneChange): string {
+  switch (change.kind) {
+    case 'object-added':
+      return `Create ${change.object.name}`;
+    case 'object-removed':
+      return `Delete ${change.object.name}`;
+    case 'object-moved':
+      return 'Reparent';
+    case 'object-renamed':
+      return 'Rename';
+    case 'component-added':
+      return 'Add Component';
+    case 'component-removed':
+      return 'Remove Component';
+    case 'component-changed':
+      return `Modify ${change.changes.map((c) => c.property).join(', ')}`;
+  }
+}

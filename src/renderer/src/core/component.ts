@@ -1,4 +1,5 @@
 import type { GameObject } from './game-object';
+import { cloneValue, valuesEqual } from './values';
 
 /** Plain JSON a component serializes to. `type` selects the component definition. */
 export interface ComponentData {
@@ -6,13 +7,31 @@ export interface ComponentData {
   [key: string]: unknown;
 }
 
+/** One property's value before and after a change. Undo and redo replay these. */
+export interface PropertyChange {
+  property: string;
+  oldValue: unknown;
+  newValue: unknown;
+}
+
+export type ComponentProps = Record<string, unknown>;
+
 /**
  * Base class for everything attached to a GameObject.
- * Subclasses call `changed()` after mutating state so the scene can notify listeners.
+ *
+ * A component's state is a set of named properties holding plain data (numbers, strings,
+ * arrays, plain objects). All changes go through {@link setProperties}, which records the old
+ * and new values. That is what makes every component undoable, saveable and observable without
+ * extra code: a new component only declares its properties.
  */
-export abstract class Component {
+export abstract class Component<P extends ComponentProps = ComponentProps> {
   abstract readonly type: string;
   private owner: GameObject | null = null;
+  private readonly props: P;
+
+  constructor(initial: P) {
+    this.props = cloneValue(initial);
+  }
 
   get gameObject(): GameObject | null {
     return this.owner;
@@ -23,13 +42,45 @@ export abstract class Component {
     this.owner = owner;
   }
 
-  /**
-   * Reports a change to the scene.
-   * @param source Who made the change, so that the originator can ignore its own echo.
-   */
-  protected changed(source?: unknown): void {
-    this.owner?.notifyComponentChanged(this, source);
+  getProperty<K extends keyof P & string>(key: K): Readonly<P[K]> {
+    return this.props[key];
   }
 
-  abstract toJSON(): ComponentData;
+  /** Names of the properties this component stores. */
+  get propertyNames(): string[] {
+    return Object.keys(this.props);
+  }
+
+  /**
+   * Changes one or more properties and reports them as a single change.
+   * @param source Who made the change, so that the originator can ignore its own echo.
+   */
+  setProperties(values: Partial<P>, source?: unknown): void {
+    this.applyValues(values, source);
+  }
+
+  setProperty<K extends keyof P & string>(key: K, value: P[K], source?: unknown): void {
+    this.applyValues({ [key]: value }, source);
+  }
+
+  /**
+   * @internal Sets properties by name without type checks. Used by undo/redo, which only knows
+   * property names and values recorded earlier.
+   */
+  applyValues(values: Record<string, unknown>, source?: unknown): void {
+    const changes: PropertyChange[] = [];
+    for (const [property, value] of Object.entries(values)) {
+      if (!Object.hasOwn(this.props, property) || value === undefined) continue;
+      const oldValue = this.props[property];
+      if (valuesEqual(oldValue, value)) continue;
+      const newValue = cloneValue(value);
+      (this.props as ComponentProps)[property] = newValue;
+      changes.push({ property, oldValue, newValue });
+    }
+    if (changes.length > 0) this.owner?.notifyComponentChanged(this, changes, source);
+  }
+
+  toJSON(): ComponentData {
+    return { type: this.type, ...cloneValue(this.props) };
+  }
 }

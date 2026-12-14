@@ -17,6 +17,7 @@ import {
 } from 'playcanvas';
 import type { Editor, ToolMode } from '../core/editor';
 import type { GameObject } from '../core/game-object';
+import type { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
 import { ASSET_DRAG_TYPE } from '../ui/drag-types';
 import { intersectGround } from './camera-math';
@@ -42,6 +43,7 @@ export class Viewport {
   private readonly disposers: (() => void)[] = [];
   private pressed: { pointerId: number; x: number; y: number } | null = null;
   private pickToken = 0;
+  private unwatchScene: () => void = () => undefined;
 
   constructor(
     private readonly container: HTMLElement,
@@ -97,9 +99,19 @@ export class Viewport {
       rotate: new RotateGizmo(cameraComponent, gizmoLayer),
       scale: new ScaleGizmo(cameraComponent, gizmoLayer),
     };
-    for (const gizmo of Object.values(this.gizmos)) {
+    const labels: Record<ToolMode, string> = {
+      translate: 'Move',
+      rotate: 'Rotate',
+      scale: 'Scale',
+    };
+    for (const [mode, gizmo] of Object.entries(this.gizmos) as [ToolMode, TransformGizmo][]) {
+      // A whole drag is one undo step.
+      gizmo.on(TransformGizmo.EVENT_TRANSFORMSTART, () => editor.history.begin(labels[mode]));
       gizmo.on(TransformGizmo.EVENT_TRANSFORMMOVE, () => this.writeBackFromGizmo());
-      gizmo.on(TransformGizmo.EVENT_TRANSFORMEND, () => this.writeBackFromGizmo());
+      gizmo.on(TransformGizmo.EVENT_TRANSFORMEND, () => {
+        this.writeBackFromGizmo();
+        editor.history.end();
+      });
     }
 
     app.on('update', (dt: number) => {
@@ -113,6 +125,7 @@ export class Viewport {
 
     this.listen();
     this.sync.setScene(editor.scene);
+    this.watchScene(editor.scene);
     app.start();
   }
 
@@ -124,6 +137,7 @@ export class Viewport {
   dispose(): void {
     this.abort.abort();
     for (const dispose of this.disposers) dispose();
+    this.unwatchScene();
     this.resizeObserver.disconnect();
     this.editorCamera.dispose();
     this.sync.dispose();
@@ -138,11 +152,12 @@ export class Viewport {
       editor.events.on('scene-replaced', (scene) => {
         this.detachGizmos();
         this.sync.setScene(scene);
+        this.watchScene(scene);
         this.editorCamera.reset();
       }),
       editor.events.on('selection-changed', () => this.updateGizmo()),
       editor.events.on('tool-changed', () => this.updateGizmo()),
-      editor.events.on('frame-requested', (object) => this.frame(object)),
+      editor.events.on('frame-requested', (objects) => this.frame(objects)),
     );
 
     const options = { signal: this.abort.signal };
@@ -151,6 +166,15 @@ export class Viewport {
     this.container.addEventListener('pointerup', (e) => this.onPointerUp(e), options);
     this.container.addEventListener('dragover', (e) => this.onDragOver(e), options);
     this.container.addEventListener('drop', (e) => this.onDrop(e), options);
+  }
+
+  /** Undo can remove and re-add selected objects, which rebuilds their entities. */
+  private watchScene(scene: Scene): void {
+    this.unwatchScene();
+    this.unwatchScene = scene.events.on('change', (change) => {
+      if (change.kind !== 'object-added') return;
+      if (this.editor.selection.some((o) => change.object.contains(o))) this.updateGizmo();
+    });
   }
 
   private resize(): void {
@@ -172,11 +196,14 @@ export class Viewport {
     this.pressed = null;
     if (!pressed || e.button !== 0 || e.pointerId !== pressed.pointerId) return;
     if (Math.hypot(e.offsetX - pressed.x, e.offsetY - pressed.y) > CLICK_TOLERANCE_PX) return;
-    void this.pickAt(e.offsetX, e.offsetY);
+    void this.pickAt(e.offsetX, e.offsetY, e.ctrlKey || e.metaKey);
   }
 
-  /** Selects the GameObject whose mesh is under the point, or clears the selection. */
-  private async pickAt(x: number, y: number): Promise<void> {
+  /**
+   * Selects the GameObject whose mesh is under the point, or clears the selection.
+   * @param toggle Ctrl+click: add or remove the object instead, keeping the rest selected.
+   */
+  private async pickAt(x: number, y: number, toggle: boolean): Promise<void> {
     const token = ++this.pickToken;
     const ratio = this.app.graphicsDevice.maxPixelRatio;
     const width = Math.max(1, Math.floor(this.canvas.clientWidth * ratio));
@@ -186,43 +213,52 @@ export class Viewport {
     const hits = await this.picker.getSelectionAsync(Math.floor(x * ratio), Math.floor(y * ratio));
     if (token !== this.pickToken) return; // a newer click won
     const mesh = hits.find((hit): hit is MeshInstance => hit instanceof MeshInstance);
-    this.editor.select(this.sync.objectFor(mesh?.node ?? null) ?? null);
+    const object = this.sync.objectFor(mesh?.node ?? null) ?? null;
+    if (!toggle) this.editor.select(object);
+    else if (object) this.editor.toggleSelected(object);
   }
 
   // --- Gizmos ----------------------------------------------------------------------------
 
+  /** Objects the gizmo moves: the selection minus children of selected objects, active last. */
+  private gizmoTargets(): GameObject[] {
+    const active = this.editor.activeObject;
+    const top = this.editor.topLevelSelection();
+    // The gizmo takes its local orientation from the last node, which should be the active one.
+    return active && top.includes(active) ? [...top.filter((o) => o !== active), active] : top;
+  }
+
   private updateGizmo(): void {
     this.detachGizmos();
-    const selected = this.editor.selection;
-    const entity = selected ? this.sync.entityFor(selected) : undefined;
-    if (entity) this.gizmos[this.editor.tool].attach([entity]);
+    const entities = this.gizmoTargets().flatMap((o) => this.sync.entityFor(o) ?? []);
+    if (entities.length > 0) this.gizmos[this.editor.tool].attach(entities);
   }
 
   private detachGizmos(): void {
     for (const gizmo of Object.values(this.gizmos)) gizmo.detach();
   }
 
-  /** Copies the gizmo-moved entity's local transform back into the scene model. */
+  /** Copies the gizmo-moved entities' local transforms back into the scene model. */
   private writeBackFromGizmo(): void {
-    const object = this.editor.selection;
-    const entity = object ? this.sync.entityFor(object) : undefined;
-    if (!object || !entity) return;
-    const p = entity.getLocalPosition();
-    const r = entity.getLocalEulerAngles();
-    const s = entity.getLocalScale();
-    object.transform.set(
-      { position: [p.x, p.y, p.z], rotation: [r.x, r.y, r.z], scale: [s.x, s.y, s.z] },
-      this, // SceneSync ignores changes from this source: the entity already has them.
-    );
+    for (const object of this.gizmoTargets()) {
+      const entity = this.sync.entityFor(object);
+      if (!entity) continue;
+      const p = entity.getLocalPosition();
+      const r = entity.getLocalEulerAngles();
+      const s = entity.getLocalScale();
+      object.transform.set(
+        { position: [p.x, p.y, p.z], rotation: [r.x, r.y, r.z], scale: [s.x, s.y, s.z] },
+        this, // SceneSync ignores changes from this source: the entity already has them.
+      );
+    }
   }
 
   // --- Framing ---------------------------------------------------------------------------
 
-  private frame(object: GameObject): void {
-    const entity = this.sync.entityFor(object);
-    if (!entity) return;
+  private frame(objects: readonly GameObject[]): void {
     let bounds: BoundingBox | null = null;
-    for (const node of object.walk()) {
+    const nodes = objects.flatMap((o) => [...o.walk()]);
+    for (const node of nodes) {
       for (const mesh of this.sync.entityFor(node)?.render?.meshInstances ?? []) {
         if (!bounds) {
           bounds = new BoundingBox();
@@ -234,8 +270,17 @@ export class Viewport {
       const c = bounds.center;
       this.editorCamera.frame([c.x, c.y, c.z], bounds.halfExtents.length());
     } else {
-      const p = entity.getPosition();
-      this.editorCamera.frame([p.x, p.y, p.z], 1);
+      // No meshes: frame the objects' positions.
+      const points = objects.flatMap((o) => {
+        const p = this.sync.entityFor(o)?.getPosition();
+        return p ? [p] : [];
+      });
+      if (points.length === 0) return;
+      const center = points
+        .reduce((sum, p) => sum.add(p), new PcVec3())
+        .mulScalar(1 / points.length);
+      const radius = Math.max(1, ...points.map((p) => p.distance(center)));
+      this.editorCamera.frame([center.x, center.y, center.z], radius);
     }
   }
 
