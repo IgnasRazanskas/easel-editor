@@ -148,3 +148,76 @@ test('reparents by dragging in the Hierarchy', async () => {
   await expect(sphere).toHaveAttribute('aria-level', '2');
   await expect(cube).toHaveAttribute('aria-expanded', 'true');
 });
+
+/** Adds two cubes: "Cube" at the origin and "Cube (1)" at x = 3. */
+async function addTwoCubes(): Promise<void> {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await positionX().fill('3');
+  await positionX().press('Enter');
+}
+
+const selectedNames = () => page.locator('.hierarchy .tree [role="treeitem"].selected');
+
+test('drag-selects several objects in the scene view and Ctrl+clicks to deselect one', async () => {
+  await addTwoCubes();
+  const box = (await page.locator('.viewport-canvas').boundingBox())!;
+  const center = await canvasCenter();
+
+  await page.mouse.click(box.x + 10, box.y + 10);
+  await expect(selectedNames()).toHaveCount(0);
+
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.move(box.x + box.width - 5, box.y + box.height - 5, { steps: 5 });
+  await expect(page.locator('.marquee.active')).toBeVisible();
+  await page.mouse.up();
+  await expect(selectedNames()).toHaveText(['Cube', 'Cube (1)']);
+  await expect(page.locator('.selection-count')).toHaveText('2 objects');
+  // The two cubes differ in X, so the Inspector shows a dash for it.
+  await expect(positionX()).toHaveAttribute('placeholder', '—');
+
+  // Ctrl+click the cube at the origin to take it out of the selection. The gizmo sits between
+  // the two cubes, so click the cube's left edge.
+  await page.keyboard.down('Control');
+  await page.mouse.click(center.x - 15, center.y + 5);
+  await page.keyboard.up('Control');
+  await expect(selectedNames()).toHaveText(['Cube (1)']);
+});
+
+test('Ctrl+click and Shift+click select several rows in the Hierarchy', async () => {
+  for (const name of ['Cube', 'Sphere', 'Capsule']) {
+    await page.locator('.asset-tile', { hasText: name }).dblclick();
+  }
+  await hierarchyRows().filter({ hasText: 'Cube' }).click();
+  await hierarchyRows()
+    .filter({ hasText: 'Capsule' })
+    .click({ modifiers: ['Shift'] });
+  await expect(selectedNames()).toHaveText(['Cube', 'Sphere', 'Capsule']);
+  await hierarchyRows()
+    .filter({ hasText: 'Sphere' })
+    .click({ modifiers: ['Control'] });
+  await expect(selectedNames()).toHaveText(['Cube', 'Capsule']);
+
+  await page.keyboard.press('Delete');
+  await expect(hierarchyRows()).toHaveText(['Sphere']);
+});
+
+test('undoes and redoes edits, including inspector values', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await positionX().fill('4');
+  await positionX().press('Enter');
+  await page.locator('.viewport-canvas').focus();
+
+  await page.keyboard.press('Control+Z');
+  await expect(positionX()).toHaveValue('0');
+  await page.keyboard.press('Control+Z');
+  await expect(hierarchyRows()).toHaveCount(0);
+  await expect(page.locator('.scene-row')).toHaveText('Untitled');
+
+  await page.keyboard.press('Control+Y');
+  await expect(hierarchyRows()).toHaveText(['Cube']);
+  await page.keyboard.press('Control+Shift+Z');
+  await expect(positionX()).toHaveValue('4');
+});
