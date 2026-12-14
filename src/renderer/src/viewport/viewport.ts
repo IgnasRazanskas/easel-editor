@@ -27,6 +27,14 @@ import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneSync } from './scene-sync';
 
+export interface ViewportOptions {
+  /**
+   * Called when the scene view starts or stops needing the Alt key for navigation, so the host
+   * can stop Alt from activating the window menu bar meanwhile.
+   */
+  onAltSuppressionChange?(suppressed: boolean): void;
+}
+
 const CLICK_TOLERANCE_PX = 4;
 const MAX_DROP_DISTANCE = 500;
 
@@ -46,6 +54,8 @@ export class Viewport {
   private readonly disposers: (() => void)[] = [];
   private pressed: { pointerId: number; x: number; y: number } | null = null;
   private pickToken = 0;
+  private hovering = false;
+  private altSuppressed = false;
   private readonly gridFade = new Vec2();
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
@@ -54,6 +64,7 @@ export class Viewport {
   constructor(
     private readonly container: HTMLElement,
     private readonly editor: Editor,
+    private readonly options: ViewportOptions = {},
   ) {
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'viewport-canvas';
@@ -96,7 +107,7 @@ export class Viewport {
     this.sceneRoot = new Entity('Scene');
     app.root.addChild(this.sceneRoot);
 
-    this.editorCamera = new EditorCamera(camera, container);
+    this.editorCamera = new EditorCamera(camera, container, () => this.updateAltSuppression());
     this.sync = new SceneSync(this.sceneRoot, this);
     this.picker = new Picker(app, 1, 1);
     this.grid = createGrid(app, camera);
@@ -189,6 +200,22 @@ export class Viewport {
       },
       options,
     );
+    this.container.addEventListener(
+      'pointerenter',
+      () => {
+        this.hovering = true;
+        this.updateAltSuppression();
+      },
+      options,
+    );
+    this.container.addEventListener(
+      'pointerleave',
+      () => {
+        this.hovering = false;
+        this.updateAltSuppression();
+      },
+      options,
+    );
     this.container.addEventListener('dragover', (e) => this.onDragOver(e), options);
     this.container.addEventListener('drop', (e) => this.onDrop(e), options);
   }
@@ -211,6 +238,14 @@ export class Viewport {
     const reach = Math.max(this.editorCamera.distance, height);
     this.gridFade.set(reach * 3 + 15, reach * 9 + 40);
     this.grid.fadeRange = this.gridFade;
+  }
+
+  /** Alt belongs to the scene view while the pointer is over it or the camera is being moved. */
+  private updateAltSuppression(): void {
+    const suppressed = this.hovering || this.editorCamera.isDragging;
+    if (suppressed === this.altSuppressed) return;
+    this.altSuppressed = suppressed;
+    this.options.onAltSuppressionChange?.(suppressed);
   }
 
   private resize(): void {

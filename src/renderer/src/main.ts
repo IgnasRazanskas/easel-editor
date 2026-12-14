@@ -24,16 +24,18 @@ function start(): void {
     project: new ProjectPanel(editor).element,
   });
 
+  const bridge = window.easel;
   let viewport: Viewport | null = null;
   try {
-    viewport = new Viewport(layout.sceneView, editor);
+    viewport = new Viewport(layout.sceneView, editor, {
+      onAltSuppressionChange: (suppressed) => bridge?.setAltMenuSuppressed(suppressed),
+    });
   } catch (error) {
     console.error(error);
     layout.sceneView.append(`The scene view could not start: ${String(error)}`);
     layout.sceneView.classList.add('scene-view-error');
   }
 
-  const bridge = window.easel;
   const ctx: CommandContext = {
     editor,
     documents: new DocumentController(editor, bridge, (message) => showNotification(message)),

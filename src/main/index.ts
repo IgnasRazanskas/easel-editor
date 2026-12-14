@@ -2,10 +2,12 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { IpcChannel, SCENE_FILE_EXTENSION, type OpenedFile } from '../shared/ipc';
+import { isBareAltKey } from './alt-key';
 import { buildMenu } from './menu';
 
 let mainWindow: BrowserWindow | null = null;
 let documentDirty = false;
+let altMenuSuppressed = false;
 
 const sceneFilters = [
   { name: 'Easel Scene', extensions: [SCENE_FILE_EXTENSION, 'json'] },
@@ -31,6 +33,12 @@ function createWindow(): void {
   mainWindow = win;
 
   win.once('ready-to-show', () => win.show());
+
+  // Pressing Alt on its own focuses the menu bar on Windows and Linux, after which letters
+  // pick menu items. The scene view uses Alt for navigation, so swallow it there.
+  win.webContents.on('before-input-event', (event, input) => {
+    if (isBareAltKey(input, altMenuSuppressed)) event.preventDefault();
+  });
 
   // Open external links in the user's browser instead of inside the editor.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -105,6 +113,10 @@ function registerIpc(): void {
     const { title, dirty } = state as { title?: unknown; dirty?: unknown };
     documentDirty = dirty === true;
     if (typeof title === 'string') mainWindow?.setTitle(title);
+  });
+
+  ipcMain.on(IpcChannel.SetAltMenuSuppressed, (_event, suppressed: unknown) => {
+    altMenuSuppressed = suppressed === true;
   });
 
   ipcMain.handle(IpcChannel.ConfirmDiscard, async (): Promise<boolean> => {
