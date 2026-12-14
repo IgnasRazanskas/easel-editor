@@ -1,0 +1,117 @@
+import type { Vec3 } from '../core/math';
+
+/**
+ * Scene-view camera described as a point it orbits around (the pivot), a direction and a distance.
+ * Angles are in degrees, matching PlayCanvas `setEulerAngles(pitch, yaw, 0)`:
+ * yaw 0 looks down -Z, positive yaw turns left, positive pitch looks up.
+ */
+export interface OrbitState {
+  pivot: Vec3;
+  yaw: number;
+  pitch: number;
+  distance: number;
+}
+
+export const MIN_DISTANCE = 0.05;
+export const MAX_DISTANCE = 5000;
+const MAX_PITCH = 89.9;
+const DEG = Math.PI / 180;
+
+export const defaultOrbit = (): OrbitState => ({
+  pivot: [0, 0, 0],
+  yaw: 35,
+  pitch: -25,
+  distance: 12,
+});
+
+export function forward(yaw: number, pitch: number): Vec3 {
+  const y = yaw * DEG;
+  const p = pitch * DEG;
+  return [-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)];
+}
+
+export function right(yaw: number): Vec3 {
+  const y = yaw * DEG;
+  return [Math.cos(y), 0, -Math.sin(y)];
+}
+
+export function up(yaw: number, pitch: number): Vec3 {
+  const y = yaw * DEG;
+  const p = pitch * DEG;
+  return [Math.sin(p) * Math.sin(y), Math.cos(p), Math.sin(p) * Math.cos(y)];
+}
+
+export function cameraPosition(s: OrbitState): Vec3 {
+  return add(s.pivot, scale(forward(s.yaw, s.pitch), -s.distance));
+}
+
+const clampPitch = (pitch: number): number => Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
+
+/** Rotates around the pivot (Alt + left drag). */
+export function orbit(s: OrbitState, dYaw: number, dPitch: number): OrbitState {
+  return { ...s, yaw: s.yaw + dYaw, pitch: clampPitch(s.pitch + dPitch) };
+}
+
+/** Turns the camera in place, moving the pivot instead (right drag). */
+export function look(s: OrbitState, dYaw: number, dPitch: number): OrbitState {
+  const position = cameraPosition(s);
+  const yaw = s.yaw + dYaw;
+  const pitch = clampPitch(s.pitch + dPitch);
+  return { ...s, yaw, pitch, pivot: add(position, scale(forward(yaw, pitch), s.distance)) };
+}
+
+/**
+ * Slides the camera so the point under the cursor follows it (middle drag).
+ * @param dx Pointer movement in CSS pixels.
+ * @param viewportHeight Viewport height in CSS pixels.
+ * @param fov Vertical field of view in degrees.
+ */
+export function pan(
+  s: OrbitState,
+  dx: number,
+  dy: number,
+  viewportHeight: number,
+  fov: number,
+): OrbitState {
+  const unitsPerPixel = (2 * s.distance * Math.tan((fov * DEG) / 2)) / Math.max(1, viewportHeight);
+  const offset = add(
+    scale(right(s.yaw), -dx * unitsPerPixel),
+    scale(up(s.yaw, s.pitch), dy * unitsPerPixel),
+  );
+  return { ...s, pivot: add(s.pivot, offset) };
+}
+
+/** Moves towards (factor < 1) or away from (factor > 1) the pivot. */
+export function zoom(s: OrbitState, factor: number): OrbitState {
+  return { ...s, distance: Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, s.distance * factor)) };
+}
+
+/** Moves camera and pivot together, in camera-relative directions (right drag + WASDQE). */
+export function fly(
+  s: OrbitState,
+  move: { forward: number; right: number; up: number },
+): OrbitState {
+  const offset = add(
+    add(scale(forward(s.yaw, s.pitch), move.forward), scale(right(s.yaw), move.right)),
+    [0, move.up, 0],
+  );
+  return { ...s, pivot: add(s.pivot, offset) };
+}
+
+/** Points the camera at a sphere so it fills the view, keeping the viewing direction. */
+export function frame(s: OrbitState, center: Vec3, radius: number, fov: number): OrbitState {
+  const r = Math.max(radius, 0.1);
+  const distance = (r / Math.sin((fov * DEG) / 2)) * 1.1;
+  return { ...s, pivot: [...center], distance: Math.max(MIN_DISTANCE, distance) };
+}
+
+/** Where a ray hits the horizontal plane at height `planeY`, or null if it never does. */
+export function intersectGround(origin: Vec3, direction: Vec3, planeY = 0): Vec3 | null {
+  if (Math.abs(direction[1]) < 1e-6) return null;
+  const t = (planeY - origin[1]) / direction[1];
+  if (t < 0) return null;
+  return add(origin, scale(direction, t));
+}
+
+const add = (a: Readonly<Vec3>, b: Readonly<Vec3>): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const scale = (a: Readonly<Vec3>, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
