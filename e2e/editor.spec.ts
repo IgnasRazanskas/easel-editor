@@ -3,6 +3,7 @@ import {
   expect,
   test,
   type ElectronApplication,
+  type Locator,
   type Page,
 } from '@playwright/test';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -49,6 +50,21 @@ async function clickMenu(id: string): Promise<void> {
     if (!item) throw new Error(`No menu item ${itemId}`);
     (item.click as () => void)();
   }, id);
+}
+
+/**
+ * HTML drag and drop with real mouse steps. A single jump (like locator.dragTo) is sometimes
+ * missed by Chromium's drag detection.
+ */
+async function dragAndDrop(source: Locator, target: Locator): Promise<void> {
+  const from = (await source.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 + 8, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.move(to.x + to.width / 2 + 1, to.y + to.height / 2, { steps: 2 });
+  await page.mouse.up();
 }
 
 async function canvasCenter(): Promise<{ x: number; y: number }> {
@@ -134,7 +150,7 @@ test('saves a scene and opens it again', async () => {
 
 test('drops a built-in mesh from the Project panel into the scene view', async () => {
   const canvas = page.locator('.viewport-canvas');
-  await page.locator('.asset-tile', { hasText: 'Cylinder' }).dragTo(canvas);
+  await dragAndDrop(page.locator('.asset-tile', { hasText: 'Cylinder' }), canvas);
   await expect(hierarchyRows()).toHaveText(['Cylinder']);
   await expect(page.getByRole('textbox', { name: 'Position Y' })).toHaveValue('0');
 });
@@ -144,7 +160,7 @@ test('reparents by dragging in the Hierarchy', async () => {
   await page.locator('.asset-tile', { hasText: 'Sphere' }).dblclick();
   const sphere = hierarchyRows().filter({ hasText: 'Sphere' });
   const cube = hierarchyRows().filter({ hasText: 'Cube' });
-  await sphere.dragTo(cube);
+  await dragAndDrop(sphere, cube);
   await expect(sphere).toHaveAttribute('aria-level', '2');
   await expect(cube).toHaveAttribute('aria-expanded', 'true');
 });
@@ -230,4 +246,15 @@ test('switches gizmos between Global and Local space', async () => {
   await page.locator('.viewport-canvas').focus();
   await page.keyboard.press('x');
   await expect(toggle).toHaveText('Global');
+});
+
+test('locks and hides the pointer while looking around with the right mouse button', async () => {
+  const center = await canvasCenter();
+  const isLocked = () => page.evaluate(() => document.pointerLockElement !== null);
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(center.x + 40, center.y + 10, { steps: 4 });
+  await expect.poll(isLocked).toBe(true);
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(isLocked).toBe(false);
 });
