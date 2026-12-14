@@ -13,11 +13,27 @@ export function buildMenu(getWindow: () => BrowserWindow | null): Menu {
     {
       label: 'File',
       submenu: [
-        { label: 'New Scene', accelerator: 'CmdOrCtrl+N', click: send({ kind: 'new-scene' }) },
-        { label: 'Open Scene…', accelerator: 'CmdOrCtrl+O', click: send({ kind: 'open-scene' }) },
-        { type: 'separator' },
-        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: send({ kind: 'save-scene' }) },
         {
+          id: 'file.new',
+          label: 'New Scene',
+          accelerator: 'CmdOrCtrl+N',
+          click: send({ kind: 'new-scene' }),
+        },
+        {
+          id: 'file.open',
+          label: 'Open Scene…',
+          accelerator: 'CmdOrCtrl+O',
+          click: send({ kind: 'open-scene' }),
+        },
+        { type: 'separator' },
+        {
+          id: 'file.save',
+          label: 'Save',
+          accelerator: 'CmdOrCtrl+S',
+          click: send({ kind: 'save-scene' }),
+        },
+        {
+          id: 'file.save-as',
           label: 'Save As…',
           accelerator: 'CmdOrCtrl+Shift+S',
           click: send({ kind: 'save-scene-as' }),

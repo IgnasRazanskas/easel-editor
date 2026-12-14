@@ -1,0 +1,88 @@
+import { h } from './dom';
+
+export type MenuEntry =
+  | { label: string; action: () => void; disabled?: boolean; shortcut?: string }
+  | { label: string; submenu: MenuEntry[] }
+  | { separator: true };
+
+let open: { root: HTMLElement; abort: AbortController } | null = null;
+
+export function closeContextMenu(): void {
+  open?.abort.abort();
+  open?.root.remove();
+  open = null;
+}
+
+/** Shows a menu at a screen position. Clicking an item or anywhere else closes it. */
+export function showContextMenu(x: number, y: number, entries: MenuEntry[]): void {
+  closeContextMenu();
+  const root = h('div', { class: 'menu-layer' });
+  const abort = new AbortController();
+  document.body.appendChild(root);
+  open = { root, abort };
+
+  root.appendChild(buildMenu(entries, x, y, root));
+  root.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.target === root) closeContextMenu();
+    },
+    { signal: abort.signal },
+  );
+  root.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (e.target === root) closeContextMenu();
+  });
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Escape') closeContextMenu();
+    },
+    { signal: abort.signal },
+  );
+  window.addEventListener('blur', closeContextMenu, { signal: abort.signal });
+}
+
+function buildMenu(entries: MenuEntry[], x: number, y: number, layer: HTMLElement): HTMLElement {
+  const menu = h('div', { class: 'menu', attrs: { role: 'menu' } });
+  let childMenu: HTMLElement | null = null;
+
+  for (const entry of entries) {
+    if ('separator' in entry) {
+      menu.appendChild(h('div', { class: 'menu-separator', attrs: { role: 'separator' } }));
+      continue;
+    }
+    const item = h(
+      'div',
+      { class: 'menu-item', attrs: { role: 'menuitem' } },
+      h('span', { class: 'menu-label', text: entry.label }),
+      'shortcut' in entry && entry.shortcut
+        ? h('span', { class: 'menu-shortcut', text: entry.shortcut })
+        : null,
+      'submenu' in entry ? h('span', { class: 'menu-arrow', text: '▸' }) : null,
+    );
+    if ('action' in entry && entry.disabled) item.classList.add('disabled');
+
+    item.addEventListener('pointerenter', () => {
+      childMenu?.remove();
+      childMenu = null;
+      if (!('submenu' in entry)) return;
+      const rect = item.getBoundingClientRect();
+      childMenu = buildMenu(entry.submenu, rect.right - 2, rect.top - 4, layer);
+    });
+    item.addEventListener('click', () => {
+      if ('action' in entry && !entry.disabled) {
+        closeContextMenu();
+        entry.action();
+      }
+    });
+    menu.appendChild(item);
+  }
+
+  layer.appendChild(menu);
+  // Keep the menu on screen.
+  const { width, height } = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(0, Math.min(x, window.innerWidth - width - 4))}px`;
+  menu.style.top = `${Math.max(0, Math.min(y, window.innerHeight - height - 4))}px`;
+  return menu;
+}

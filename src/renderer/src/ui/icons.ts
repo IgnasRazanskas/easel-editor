@@ -1,0 +1,36 @@
+import { svg } from './dom';
+
+const attrs =
+  'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"';
+
+const markup = {
+  gameObject: `<svg ${attrs}><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M2.5 5 8 8.2 13.5 5M8 8.2v6"/></svg>`,
+  scene: `<svg ${attrs}><path d="M2 12.5 6 5l3 4.5 2-3 3 6z"/></svg>`,
+  move: `<svg ${attrs}><path d="M8 1.5v13M1.5 8h13M8 1.5 6.2 3.3M8 1.5l1.8 1.8M8 14.5l-1.8-1.8M8 14.5l1.8-1.8M1.5 8l1.8-1.8M1.5 8l1.8 1.8M14.5 8l-1.8-1.8M14.5 8l-1.8 1.8"/></svg>`,
+  rotate: `<svg ${attrs}><path d="M13.2 8A5.2 5.2 0 1 1 11.6 4.2"/><path d="M11.8 1.6v2.8H9"/></svg>`,
+  scale: `<svg ${attrs}><rect x="2" y="7" width="7" height="7"/><path d="M9 7l5-5M10.5 2H14v3.5"/></svg>`,
+  folder: `<svg ${attrs}><path d="M1.8 4.2h4.5l1.4 1.5h6.5v7.5H1.8z"/></svg>`,
+  caret: `<svg ${attrs}><path d="M6 4l4 4-4 4" /></svg>`,
+  more: `<svg ${attrs}><circle cx="8" cy="3.5" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="8" cy="12.5" r=".6"/></svg>`,
+  plus: `<svg ${attrs}><path d="M8 3v10M3 8h10"/></svg>`,
+} as const;
+
+const meshMarkup: Record<string, string> = {
+  box: `<svg ${attrs}><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M2.5 5 8 8.2 13.5 5M8 8.2v6"/></svg>`,
+  sphere: `<svg ${attrs}><circle cx="8" cy="8" r="6"/><ellipse cx="8" cy="8" rx="6" ry="2.2"/></svg>`,
+  capsule: `<svg ${attrs}><rect x="4.5" y="1.5" width="7" height="13" rx="3.5"/></svg>`,
+  cylinder: `<svg ${attrs}><ellipse cx="8" cy="3.5" rx="5" ry="1.8"/><path d="M3 3.5v9c0 1 2.2 1.8 5 1.8s5-.8 5-1.8v-9"/></svg>`,
+  cone: `<svg ${attrs}><path d="M8 1.5 3 12.5M8 1.5l5 11"/><ellipse cx="8" cy="12.5" rx="5" ry="1.8"/></svg>`,
+  plane: `<svg ${attrs}><path d="M1.5 10 6 5.5h8.5L10 10z"/></svg>`,
+  torus: `<svg ${attrs}><ellipse cx="8" cy="8" rx="6.5" ry="4"/><ellipse cx="8" cy="7.6" rx="2.6" ry="1.3"/></svg>`,
+};
+
+export type IconName = keyof typeof markup;
+
+export function icon(name: IconName): SVGSVGElement {
+  return svg(markup[name]);
+}
+
+export function meshIcon(primitive: string): SVGSVGElement {
+  return svg(meshMarkup[primitive] ?? markup.gameObject);
+}

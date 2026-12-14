@@ -1,0 +1,84 @@
+import type { EaselBridge } from '../../../shared/ipc';
+import type { Editor } from '../core/editor';
+import { SceneFormatError } from '../core/serialization';
+
+/**
+ * New / Open / Save for scenes, using the Electron bridge for file dialogs. Keeps the window
+ * title and the "unsaved changes" flag in the main process up to date.
+ */
+export class DocumentController {
+  constructor(
+    private readonly editor: Editor,
+    private readonly bridge: EaselBridge | undefined,
+    private readonly notify: (message: string) => void,
+  ) {
+    editor.events.on('document-changed', () => this.syncDocumentState());
+    this.syncDocumentState();
+  }
+
+  async newScene(): Promise<void> {
+    if (!(await this.confirmDiscard())) return;
+    this.editor.newScene();
+  }
+
+  async openScene(): Promise<void> {
+    const bridge = this.requireBridge();
+    if (!bridge || !(await this.confirmDiscard())) return;
+    const file = await bridge.openScene();
+    if (!file) return;
+    try {
+      this.editor.openScene(file.contents, file.path);
+    } catch (error) {
+      const reason = error instanceof SceneFormatError ? error.message : String(error);
+      this.notify(`Could not open ${file.path}: ${reason}`);
+    }
+  }
+
+  /** Saves to the current file, or asks where to save if the scene is new. */
+  async save(): Promise<boolean> {
+    const path = this.editor.document.path;
+    if (!path) return this.saveAs();
+    const bridge = this.requireBridge();
+    if (!bridge) return false;
+    try {
+      await bridge.saveScene(path, this.editor.serialize());
+      this.editor.markSaved(path);
+      return true;
+    } catch (error) {
+      this.notify(`Could not save: ${String(error)}`);
+      return false;
+    }
+  }
+
+  async saveAs(): Promise<boolean> {
+    const bridge = this.requireBridge();
+    if (!bridge) return false;
+    try {
+      const path = await bridge.saveSceneAs(this.editor.document.name, this.editor.serialize());
+      if (!path) return false;
+      this.editor.markSaved(path);
+      return true;
+    } catch (error) {
+      this.notify(`Could not save: ${String(error)}`);
+      return false;
+    }
+  }
+
+  private async confirmDiscard(): Promise<boolean> {
+    if (!this.editor.document.dirty) return true;
+    if (this.bridge) return this.bridge.confirmDiscard();
+    return window.confirm('Discard unsaved changes?');
+  }
+
+  private requireBridge(): EaselBridge | undefined {
+    if (!this.bridge) this.notify('Opening and saving files needs the desktop app.');
+    return this.bridge;
+  }
+
+  private syncDocumentState(): void {
+    const doc = this.editor.document;
+    const title = `${doc.name}${doc.dirty ? '*' : ''} - Easel`;
+    document.title = title;
+    this.bridge?.setDocumentState({ title, dirty: doc.dirty });
+  }
+}
