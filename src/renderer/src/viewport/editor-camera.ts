@@ -1,5 +1,6 @@
 import type { CameraComponent, Entity } from 'playcanvas';
 import type { Vec3 } from '../core/math';
+import { startPointerDrag } from '../ui/pointer-drag';
 import {
   cameraPosition,
   defaultOrbit,
@@ -25,7 +26,7 @@ const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
  */
 export class EditorCamera {
   private state: OrbitState = defaultOrbit();
-  private drag: { mode: DragMode; pointerId: number; x: number; y: number } | null = null;
+  private drag: DragMode | null = null;
   private readonly keys = new Set<string>();
   private shift = false;
   private readonly abort = new AbortController();
@@ -36,9 +37,6 @@ export class EditorCamera {
   ) {
     const options = { signal: this.abort.signal };
     element.addEventListener('pointerdown', (e) => this.onPointerDown(e), options);
-    element.addEventListener('pointermove', (e) => this.onPointerMove(e), options);
-    element.addEventListener('pointerup', (e) => this.onPointerUp(e), options);
-    element.addEventListener('pointercancel', (e) => this.onPointerUp(e), options);
     element.addEventListener('wheel', (e) => this.onWheel(e), { ...options, passive: false });
     element.addEventListener('contextmenu', (e) => e.preventDefault(), options);
     window.addEventListener('keydown', (e) => this.onKey(e, true), options);
@@ -55,7 +53,7 @@ export class EditorCamera {
 
   /** True while the right mouse button is held, so other shortcuts (W/E/R) stand aside. */
   get isFlying(): boolean {
-    return this.drag?.mode === 'look';
+    return this.drag === 'look';
   }
 
   /** Distance from the camera to the point it orbits. */
@@ -103,17 +101,20 @@ export class EditorCamera {
     else if (e.button === 0 && e.altKey) mode = 'orbit';
     if (!mode) return;
     e.preventDefault();
-    (e.target as Element).setPointerCapture?.(e.pointerId);
-    this.drag = { mode, pointerId: e.pointerId, x: e.clientX, y: e.clientY };
+    this.drag = mode;
+    startPointerDrag(this.element, e, {
+      // Looking around hides the cursor and keeps it in place, like Unity.
+      lockPointer: mode === 'look',
+      move: (dx, dy) => this.onDrag(mode, dx, dy),
+      end: () => {
+        this.drag = null;
+        this.keys.clear();
+      },
+    });
   }
 
-  private onPointerMove(e: PointerEvent): void {
-    if (!this.drag || e.pointerId !== this.drag.pointerId) return;
-    const dx = e.clientX - this.drag.x;
-    const dy = e.clientY - this.drag.y;
-    this.drag.x = e.clientX;
-    this.drag.y = e.clientY;
-    switch (this.drag.mode) {
+  private onDrag(mode: DragMode, dx: number, dy: number): void {
+    switch (mode) {
       case 'orbit':
         this.state = orbit(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED);
         break;
@@ -125,12 +126,6 @@ export class EditorCamera {
         break;
     }
     this.apply();
-  }
-
-  private onPointerUp(e: PointerEvent): void {
-    if (!this.drag || e.pointerId !== this.drag.pointerId) return;
-    this.drag = null;
-    this.keys.clear();
   }
 
   private onWheel(e: WheelEvent): void {
