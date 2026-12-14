@@ -630,3 +630,19 @@ svg {
 .marquee.active {
   display: block;
 }
+
+.space-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #2f2f2f;
+  cursor: pointer;
+}
+.space-button:hover {
+  background: var(--bg-hover);
+}

@@ -221,3 +221,13 @@ test('undoes and redoes edits, including inspector values', async () => {
   await page.keyboard.press('Control+Shift+Z');
   await expect(positionX()).toHaveValue('4');
 });
+
+test('switches gizmos between Global and Local space', async () => {
+  const toggle = page.getByRole('button', { name: 'Gizmo space' });
+  await expect(toggle).toHaveText('Global');
+  await toggle.click();
+  await expect(toggle).toHaveText('Local');
+  await page.locator('.viewport-canvas').focus();
+  await page.keyboard.press('x');
+  await expect(toggle).toHaveText('Global');
+});
