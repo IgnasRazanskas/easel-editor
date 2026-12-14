@@ -1,91 +1,80 @@
 import { Component, type ComponentData } from '../component';
-import { isVec3, vec3, vec3Equals, type Vec3 } from '../math';
+import { isVec3, vec3, type Vec3 } from '../math';
 
-export interface TransformData extends ComponentData {
-  type: 'transform';
+export interface TransformProps {
+  [key: string]: unknown;
   position: Vec3;
   /** Euler angles in degrees. */
   rotation: Vec3;
   scale: Vec3;
 }
 
+export interface TransformData extends ComponentData, TransformProps {
+  type: 'transform';
+}
+
 /** Local position, rotation and scale relative to the parent. Every GameObject has exactly one. */
-export class TransformComponent extends Component {
+export class TransformComponent extends Component<TransformProps> {
   static readonly type = 'transform';
   readonly type = TransformComponent.type;
 
-  private _position: Vec3 = vec3();
-  private _rotation: Vec3 = vec3();
-  private _scale: Vec3 = vec3(1, 1, 1);
+  constructor(values: Partial<TransformProps> = {}) {
+    super({
+      position: values.position ?? vec3(),
+      rotation: values.rotation ?? vec3(),
+      scale: values.scale ?? vec3(1, 1, 1),
+    });
+  }
 
   get position(): Readonly<Vec3> {
-    return this._position;
+    return this.getProperty('position');
   }
   get rotation(): Readonly<Vec3> {
-    return this._rotation;
+    return this.getProperty('rotation');
   }
   get scale(): Readonly<Vec3> {
-    return this._scale;
+    return this.getProperty('scale');
   }
 
   setPosition(value: Readonly<Vec3>, source?: unknown): void {
-    if (vec3Equals(this._position, value)) return;
-    this._position = [...value];
-    this.changed(source);
+    this.setProperties({ position: [...value] }, source);
   }
 
   setRotation(value: Readonly<Vec3>, source?: unknown): void {
-    if (vec3Equals(this._rotation, value)) return;
-    this._rotation = [...value];
-    this.changed(source);
+    this.setProperties({ rotation: [...value] }, source);
   }
 
   setScale(value: Readonly<Vec3>, source?: unknown): void {
-    if (vec3Equals(this._scale, value)) return;
-    this._scale = [...value];
-    this.changed(source);
+    this.setProperties({ scale: [...value] }, source);
   }
 
-  /** Sets all three at once with a single change notification. */
+  /** Sets any of the three at once with a single change notification. */
   set(
     values: { position?: Readonly<Vec3>; rotation?: Readonly<Vec3>; scale?: Readonly<Vec3> },
     source?: unknown,
   ): void {
-    let dirty = false;
-    if (values.position && !vec3Equals(this._position, values.position)) {
-      this._position = [...values.position];
-      dirty = true;
-    }
-    if (values.rotation && !vec3Equals(this._rotation, values.rotation)) {
-      this._rotation = [...values.rotation];
-      dirty = true;
-    }
-    if (values.scale && !vec3Equals(this._scale, values.scale)) {
-      this._scale = [...values.scale];
-      dirty = true;
-    }
-    if (dirty) this.changed(source);
+    this.setProperties(
+      {
+        ...(values.position ? { position: [...values.position] as Vec3 } : {}),
+        ...(values.rotation ? { rotation: [...values.rotation] as Vec3 } : {}),
+        ...(values.scale ? { scale: [...values.scale] as Vec3 } : {}),
+      },
+      source,
+    );
   }
 
-  toJSON(): TransformData {
-    return {
-      type: 'transform',
-      position: [...this._position],
-      rotation: [...this._rotation],
-      scale: [...this._scale],
-    };
+  override toJSON(): TransformData {
+    return super.toJSON() as TransformData;
   }
 
   static fromJSON(data: ComponentData): TransformComponent {
-    const t = new TransformComponent();
+    const values: Partial<TransformProps> = {};
     for (const key of ['position', 'rotation', 'scale'] as const) {
       const value = data[key];
       if (value === undefined) continue;
       if (!isVec3(value)) throw new TypeError(`transform.${key} must be an array of 3 numbers`);
+      values[key] = value;
     }
-    if (isVec3(data['position'])) t._position = [...data['position']];
-    if (isVec3(data['rotation'])) t._rotation = [...data['rotation']];
-    if (isVec3(data['scale'])) t._scale = [...data['scale']];
-    return t;
+    return new TransformComponent(values);
   }
 }

@@ -15,7 +15,6 @@ export interface CommandContext {
 /** Runs a command from the native menu. */
 export function runCommand(ctx: CommandContext, command: MenuCommand): void {
   const { editor, documents } = ctx;
-  const selected = editor.selection;
   switch (command.kind) {
     case 'new-scene':
       void documents.newScene();
@@ -35,11 +34,20 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
     case 'create-primitive':
       editor.createMesh(command.mesh);
       break;
+    case 'undo':
+      editor.undo();
+      break;
+    case 'redo':
+      editor.redo();
+      break;
     case 'duplicate':
-      if (selected) editor.duplicate(selected);
+      editor.duplicateSelection();
       break;
     case 'delete':
-      if (selected) editor.delete(selected);
+      editor.deleteSelection();
+      break;
+    case 'toggle-space':
+      editor.toggleSpace();
       break;
     case 'frame-selected':
       editor.frameSelected();
@@ -56,9 +64,19 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
   const mod = e.ctrlKey || e.metaKey;
   const { editor } = ctx;
 
-  if (mod && !e.shiftKey && !e.altKey && e.code === 'KeyD') {
-    runCommand(ctx, { kind: 'duplicate' });
-    return true;
+  if (mod && !e.altKey) {
+    if (e.code === 'KeyZ') {
+      runCommand(ctx, { kind: e.shiftKey ? 'redo' : 'undo' });
+      return true;
+    }
+    if (e.code === 'KeyY' && !e.shiftKey) {
+      runCommand(ctx, { kind: 'redo' });
+      return true;
+    }
+    if (e.code === 'KeyD' && !e.shiftKey) {
+      runCommand(ctx, { kind: 'duplicate' });
+      return true;
+    }
   }
   if (mod || e.altKey) return false;
 
@@ -87,6 +105,9 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
       return true;
     case 'KeyF':
       runCommand(ctx, { kind: 'frame-selected' });
+      return true;
+    case 'KeyX':
+      runCommand(ctx, { kind: 'toggle-space' });
       return true;
   }
   return false;

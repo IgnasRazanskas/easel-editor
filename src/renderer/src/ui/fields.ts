@@ -1,22 +1,33 @@
+import type { History } from '../core/history';
 import type { Vec3 } from '../core/math';
 import { formatNumber, h } from './dom';
+import { startPointerDrag } from './pointer-drag';
 
 export interface Field {
   readonly element: HTMLElement;
-  /** Re-reads the value from the model. Fields being edited keep what the user typed. */
+  /** Re-reads the values from the model. Fields being edited keep what the user typed. */
   refresh(): void;
 }
+
+/** Placeholder for a value that differs between the selected objects. */
+export const MIXED = '—';
 
 const SCRUB_SPEED = 0.05; // units per pixel; Shift for 10x slower
 
 /**
- * A row of three number inputs (X, Y, Z). Values apply as you type, and dragging an axis
- * letter left or right scrubs the value, like Unity.
+ * A row of three number inputs (X, Y, Z) editing the same property on every target.
+ *
+ * Values apply as you type, and dragging an axis letter scrubs the value (the cursor is hidden
+ * and held in place while dragging). Each edit, however many steps it takes, is one undo step.
+ * Axes that differ between targets show "—"; typing a value sets it on all of them, scrubbing
+ * moves each by the same amount.
  */
-export function vec3Field(
+export function vec3Field<T>(
   label: string,
-  get: () => Readonly<Vec3>,
-  set: (value: Vec3) => void,
+  targets: readonly T[],
+  get: (target: T) => Readonly<Vec3>,
+  set: (target: T, value: Vec3) => void,
+  history: History,
 ): Field {
   const inputs = ['X', 'Y', 'Z'].map((axis, i) => {
     const input = h('input', {
@@ -30,45 +41,50 @@ export function vec3Field(
     });
     const axisLabel = h('span', { class: `axis-label axis-${axis.toLowerCase()}`, text: axis });
 
-    const commit = (n: number): void => {
-      const value: Vec3 = [...get()];
-      value[i] = n;
-      set(value);
+    const setAxis = (compute: (current: number) => number): void => {
+      for (const target of targets) {
+        const value: Vec3 = [...get(target)];
+        value[i] = compute(value[i] ?? 0);
+        set(target, value);
+      }
     };
 
+    // Typing: one undo step from the first keystroke until the field loses focus.
+    let editing = false;
     input.addEventListener('input', () => {
       const n = parseNumber(input.value);
-      if (n !== null) commit(n);
+      if (n === null) return;
+      if (!editing) {
+        editing = true;
+        history.begin(`Edit ${label}`);
+      }
+      setAxis(() => n);
     });
     input.addEventListener('blur', () => {
-      input.value = formatNumber(get()[i] ?? 0);
+      if (editing) {
+        editing = false;
+        history.end();
+      }
+      refresh();
     });
+    input.addEventListener('focus', () => input.select());
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') input.blur();
-      if (e.key === 'Escape') {
-        input.value = formatNumber(get()[i] ?? 0);
-        input.blur();
-      }
+      if (e.key === 'Escape') input.blur();
     });
 
     axisLabel.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
-      axisLabel.setPointerCapture(e.pointerId);
-      let last = e.clientX;
-      const move = (ev: PointerEvent): void => {
-        const delta = (ev.clientX - last) * SCRUB_SPEED * (ev.shiftKey ? 0.1 : 1);
-        last = ev.clientX;
-        commit((get()[i] ?? 0) + delta);
-      };
-      const up = (): void => {
-        axisLabel.removeEventListener('pointermove', move);
-        axisLabel.removeEventListener('pointerup', up);
-        axisLabel.removeEventListener('pointercancel', up);
-      };
-      axisLabel.addEventListener('pointermove', move);
-      axisLabel.addEventListener('pointerup', up);
-      axisLabel.addEventListener('pointercancel', up);
+      history.begin(`Edit ${label}`);
+      startPointerDrag(axisLabel, e, {
+        lockPointer: true,
+        move: (dx, _dy, ev) => {
+          const delta = dx * SCRUB_SPEED * (ev.shiftKey ? 0.1 : 1);
+          if (delta !== 0) setAxis((current) => current + delta);
+        },
+        end: () => history.end(),
+      });
     });
 
     return { input, axisLabel };
@@ -86,28 +102,39 @@ export function vec3Field(
   );
 
   const refresh = (): void => {
-    const value = get();
     inputs.forEach(({ input }, i) => {
       if (document.activeElement === input) return;
-      input.value = formatNumber(value[i] ?? 0);
+      const values = targets.map((t) => get(t)[i] ?? 0);
+      const first = values[0] ?? 0;
+      const same = values.every((v) => v === first);
+      input.value = same ? formatNumber(first) : '';
+      input.placeholder = same ? '' : MIXED;
     });
   };
   refresh();
   return { element, refresh };
 }
 
-/** A dropdown of fixed options. */
-export function selectField(
+/** A dropdown of fixed options editing the same property on every target. */
+export function selectField<T>(
   label: string,
   options: readonly { value: string; label: string }[],
-  get: () => string,
-  set: (value: string) => void,
+  targets: readonly T[],
+  get: (target: T) => string,
+  set: (target: T, value: string) => void,
+  history: History,
 ): Field {
   const select = h('select', { class: 'select-input', attrs: { 'aria-label': label } });
+  const mixedOption = h('option', { text: MIXED, attrs: { value: '', disabled: '' } });
+  select.appendChild(mixedOption);
   for (const option of options) {
     select.appendChild(h('option', { text: option.label, attrs: { value: option.value } }));
   }
-  select.addEventListener('change', () => set(select.value));
+  select.addEventListener('change', () => {
+    history.transact(`Edit ${label}`, () => {
+      for (const target of targets) set(target, select.value);
+    });
+  });
   const element = h(
     'div',
     { class: 'field-row' },
@@ -115,7 +142,13 @@ export function selectField(
     select,
   );
   const refresh = (): void => {
-    const value = get();
+    const values = new Set(targets.map(get));
+    if (values.size !== 1) {
+      select.value = '';
+      return;
+    }
+    const [value] = values;
+    if (value === undefined) return;
     // Keep unknown references visible instead of silently showing the first option.
     if (![...select.options].some((o) => o.value === value)) {
       select.appendChild(h('option', { text: `Missing (${value})`, attrs: { value } }));

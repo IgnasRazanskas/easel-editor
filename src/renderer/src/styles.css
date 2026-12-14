@@ -609,3 +609,13 @@ svg {
   box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
   user-select: text;
 }
+
+.selection-count {
+  flex: none;
+  color: var(--text-dim);
+}
+
+.number-input::placeholder,
+.name-input::placeholder {
+  color: var(--text);
+}

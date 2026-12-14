@@ -20,7 +20,8 @@ export class HierarchyPanel {
   private readonly collapsed = new Set<string>();
   private readonly rows = new Map<GameObject, HTMLElement>();
   private unsubscribeScene: () => void = () => undefined;
-  private dragged: GameObject | null = null;
+  /** Objects being dragged within the tree: the selection if the row was selected. */
+  private dragged: GameObject[] = [];
   private renaming: GameObject | null = null;
 
   constructor(private readonly editor: Editor) {
@@ -58,8 +59,8 @@ export class HierarchyPanel {
 
   /** Starts inline renaming of the selected object (F2). */
   renameSelected(): void {
-    const selected = this.editor.selection;
-    if (selected) this.startRename(selected);
+    const active = this.editor.activeObject;
+    if (active) this.startRename(active);
   }
 
   private watch(scene: Scene): void {
@@ -124,11 +125,12 @@ export class HierarchyPanel {
   }
 
   private updateSelection(): void {
+    const active = this.editor.activeObject;
     for (const [object, row] of this.rows) {
-      const selected = object === this.editor.selection;
+      const selected = this.editor.isSelected(object);
       row.classList.toggle('selected', selected);
       row.setAttribute('aria-selected', String(selected));
-      if (selected) row.scrollIntoView({ block: 'nearest' });
+      if (object === active) row.scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -150,26 +152,33 @@ export class HierarchyPanel {
         this.render();
         return;
       }
-      this.editor.select(this.objectAt(e.target));
+      this.clickRow(this.objectAt(e.target), e);
     });
 
     scroll.addEventListener('dblclick', (e) => {
       const object = this.objectAt(e.target);
-      if (object && (e.target as Element).closest('.tree-label')) this.startRename(object);
-      else if (object) this.editor.frameSelected();
+      if (!object || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if ((e.target as Element).closest('.tree-label')) this.startRename(object);
+      else this.editor.frameSelected();
     });
 
     scroll.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       const object = this.objectAt(e.target);
-      this.editor.select(object);
+      // Right-clicking outside the selection selects just that row, like Unity.
+      if (!object) this.editor.select(null);
+      else if (!this.editor.isSelected(object)) this.editor.select(object);
       const entries: MenuEntry[] = [...createMenuEntries(this.editor, object)];
       if (object) {
         entries.push(
           { separator: true },
           { label: 'Rename', shortcut: 'F2', action: () => this.startRename(object) },
-          { label: 'Duplicate', shortcut: 'Ctrl+D', action: () => this.editor.duplicate(object) },
-          { label: 'Delete', shortcut: 'Del', action: () => this.editor.delete(object) },
+          {
+            label: 'Duplicate',
+            shortcut: 'Ctrl+D',
+            action: () => this.editor.duplicateSelection(),
+          },
+          { label: 'Delete', shortcut: 'Del', action: () => this.editor.deleteSelection() },
         );
       }
       showContextMenu(e.clientX, e.clientY, entries);
@@ -179,22 +188,22 @@ export class HierarchyPanel {
     scroll.addEventListener('dragstart', (e) => {
       const object = this.objectAt(e.target);
       if (!object || !e.dataTransfer) return;
-      this.dragged = object;
+      this.dragged = this.editor.isSelected(object) ? this.editor.topLevelSelection() : [object];
       e.dataTransfer.setData(OBJECT_DRAG_TYPE, object.id);
       e.dataTransfer.effectAllowed = 'move';
     });
     scroll.addEventListener('dragend', () => {
-      this.dragged = null;
+      this.dragged = [];
       this.clearDropMarkers();
     });
     scroll.addEventListener('dragover', (e) => {
       const types = e.dataTransfer?.types ?? [];
-      const isObject = types.includes(OBJECT_DRAG_TYPE) && this.dragged;
+      const isObject = types.includes(OBJECT_DRAG_TYPE) && this.dragged.length > 0;
       const isAsset = types.includes(ASSET_DRAG_TYPE);
       if (!isObject && !isAsset) return;
       const target = this.objectAt(e.target);
       const position = isAsset ? 'inside' : this.dropPosition(e);
-      if (isObject && target && this.dragged?.contains(target)) return; // cannot drop into itself
+      if (isObject && target && this.dragged.some((d) => d.contains(target))) return; // into itself
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = isAsset ? 'copy' : 'move';
       this.showDropMarker(target, position);
@@ -212,22 +221,49 @@ export class HierarchyPanel {
         return;
       }
       const dragged = this.dragged;
-      this.dragged = null;
-      if (!dragged || (target && dragged.contains(target))) return;
-      this.moveObject(dragged, target, this.dropPosition(e));
+      this.dragged = [];
+      if (dragged.length === 0 || (target && dragged.some((d) => d.contains(target)))) return;
+      this.moveObjects(dragged, target, this.dropPosition(e));
     });
   }
 
-  private moveObject(object: GameObject, target: GameObject | null, position: DropPosition): void {
-    const scene = this.editor.scene;
+  private moveObjects(
+    objects: GameObject[],
+    target: GameObject | null,
+    position: DropPosition,
+  ): void {
     if (!target) {
-      scene.setParent(object, null);
+      this.editor.reparent(objects, null);
     } else if (position === 'inside') {
-      scene.setParent(object, target);
       this.collapsed.delete(target.id);
+      this.editor.reparent(objects, target);
     } else {
-      const index = scene.siblingIndex(target) + (position === 'after' ? 1 : 0);
-      scene.setParent(object, target.parent, { index });
+      this.editor.reparent(objects, target.parent, { object: target, place: position });
+    }
+    this.editor.setSelection(objects);
+  }
+
+  /** Click: select. Ctrl/Cmd+click: toggle. Shift+click: select the range from the active row. */
+  private clickRow(object: GameObject | null, e: MouseEvent): void {
+    if (!object) {
+      if (!e.ctrlKey && !e.metaKey && !e.shiftKey) this.editor.select(null);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) {
+      this.editor.toggleSelected(object);
+      return;
+    }
+    const anchor = this.editor.activeObject;
+    if (e.shiftKey && anchor) {
+      const visible = [...this.rows.keys()];
+      const from = visible.indexOf(anchor);
+      const to = visible.indexOf(object);
+      if (from >= 0 && to >= 0) {
+        const range = visible.slice(Math.min(from, to), Math.max(from, to) + 1);
+        // Keep the anchor active (last) so further Shift+clicks extend from it.
+        this.editor.setSelection([...range.filter((o) => o !== anchor), anchor]);
+        return;
+      }
     }
     this.editor.select(object);
   }

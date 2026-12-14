@@ -1,38 +1,37 @@
 import { Component, type ComponentData } from '../component';
 
-export interface MeshRendererData extends ComponentData {
-  type: 'mesh-renderer';
+export interface MeshRendererProps {
+  [key: string]: unknown;
   /** Asset reference, e.g. `builtin:cube`. */
   mesh: string;
+}
+
+export interface MeshRendererData extends ComponentData, MeshRendererProps {
+  type: 'mesh-renderer';
 }
 
 /**
  * Draws a mesh at the GameObject's transform. Its shape is also what you click to select
  * the GameObject in the scene view.
  */
-export class MeshRendererComponent extends Component {
+export class MeshRendererComponent extends Component<MeshRendererProps> {
   static readonly type = 'mesh-renderer';
   readonly type = MeshRendererComponent.type;
 
-  private _mesh: string;
-
   constructor(mesh = 'builtin:cube') {
-    super();
-    this._mesh = mesh;
+    super({ mesh });
   }
 
   get mesh(): string {
-    return this._mesh;
+    return this.getProperty('mesh');
   }
 
   setMesh(mesh: string, source?: unknown): void {
-    if (mesh === this._mesh) return;
-    this._mesh = mesh;
-    this.changed(source);
+    this.setProperties({ mesh }, source);
   }
 
-  toJSON(): MeshRendererData {
-    return { type: 'mesh-renderer', mesh: this._mesh };
+  override toJSON(): MeshRendererData {
+    return super.toJSON() as MeshRendererData;
   }
 
   static fromJSON(data: ComponentData): MeshRendererComponent {

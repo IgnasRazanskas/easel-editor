@@ -1,7 +1,9 @@
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
+import type { Component } from './component';
 import { MeshRendererComponent } from './components/mesh-renderer';
 import { Emitter } from './events';
 import { GameObject } from './game-object';
+import { History } from './history';
 import type { Vec3 } from './math';
 import { uniqueName } from './naming';
 import { Scene } from './scene';
@@ -9,6 +11,9 @@ import { deserializeScene, instantiate, sceneToJSON, serializeSubtree } from './
 import { worldPointToLocal } from './world-transform';
 
 export type ToolMode = 'translate' | 'rotate' | 'scale';
+
+/** Whether gizmos align with the world axes or with the active object's rotation. */
+export type TransformSpace = 'world' | 'local';
 
 export interface DocumentState {
   name: string;
@@ -18,43 +23,55 @@ export interface DocumentState {
 
 export interface EditorEvents {
   'scene-replaced': Scene;
-  'selection-changed': GameObject | null;
+  /** The selected objects, in the order they were selected; the last one is active. */
+  'selection-changed': readonly GameObject[];
   'tool-changed': ToolMode;
+  'space-changed': TransformSpace;
   'document-changed': DocumentState;
-  /** The scene view should move its camera to look at this object. */
-  'frame-requested': GameObject;
+  /** The scene view should move its camera to look at these objects. */
+  'frame-requested': readonly GameObject[];
 }
 
 /**
- * Editor state that does not depend on rendering: the open scene, the selection, the active
- * tool and whether there are unsaved changes. UI panels and the viewport observe it.
+ * Editor state that does not depend on rendering: the open scene, its undo history, the
+ * selection, the active tool and whether there are unsaved changes. UI panels and the viewport
+ * observe it. Every edit made through it is one undo step.
  */
 export class Editor {
   readonly events = new Emitter<EditorEvents>();
+  readonly history: History;
 
   private _scene: Scene;
-  private _selection: GameObject | null = null;
+  private _selection: GameObject[] = [];
   private _tool: ToolMode = 'translate';
+  private _space: TransformSpace = 'world';
   private _path: string | null = null;
-  private _dirty = false;
+  private savedMarker = 0;
+  private lastDirty = false;
   private unsubscribeScene: () => void;
 
   constructor(scene = new Scene()) {
     this._scene = scene;
+    this.history = new History({
+      get: () => this._selection,
+      set: (objects) => this.setSelection(objects),
+    });
+    this.history.attach(scene);
+    this.history.events.on('changed', () => this.updateDirty());
     this.unsubscribeScene = this.watchScene(scene);
   }
 
   get scene(): Scene {
     return this._scene;
   }
-  get selection(): GameObject | null {
-    return this._selection;
-  }
   get tool(): ToolMode {
     return this._tool;
   }
+  get space(): TransformSpace {
+    return this._space;
+  }
   get document(): DocumentState {
-    return { name: this._scene.name, path: this._path, dirty: this._dirty };
+    return { name: this._scene.name, path: this._path, dirty: this.isDirty() };
   }
 
   // --- Documents -------------------------------------------------------------------------
@@ -77,19 +94,75 @@ export class Editor {
 
   /** Call after the scene was written to `path`. */
   markSaved(path: string): void {
+    this.history.flush();
     this._path = path;
     this._scene.name = sceneNameFromPath(path);
-    this._dirty = false;
+    this.savedMarker = this.history.marker;
+    this.lastDirty = false;
     this.emitDocument();
   }
 
-  // --- Selection and tools ---------------------------------------------------------------
+  // --- Undo ------------------------------------------------------------------------------
 
+  undo(): void {
+    this.history.undo();
+  }
+
+  redo(): void {
+    this.history.redo();
+  }
+
+  // --- Selection -------------------------------------------------------------------------
+
+  /** Selected objects in selection order. */
+  get selection(): readonly GameObject[] {
+    return this._selection;
+  }
+
+  /** The most recently selected object: shown in the Inspector, used for local gizmo space. */
+  get activeObject(): GameObject | null {
+    return this._selection.at(-1) ?? null;
+  }
+
+  isSelected(object: GameObject): boolean {
+    return this._selection.includes(object);
+  }
+
+  /** Selects only `object`, or nothing. */
   select(object: GameObject | null): void {
-    if (object && object.scene !== this._scene) object = null;
-    if (object === this._selection) return;
-    this._selection = object;
-    this.events.emit('selection-changed', object);
+    this.setSelection(object ? [object] : []);
+  }
+
+  setSelection(objects: readonly GameObject[]): void {
+    const next = [...new Set(objects)].filter((o) => o.scene === this._scene);
+    if (next.length === this._selection.length && next.every((o, i) => o === this._selection[i])) {
+      return;
+    }
+    this._selection = next;
+    this.events.emit('selection-changed', this._selection);
+  }
+
+  /** Adds an object to the selection, or removes it if already selected (Ctrl+click). */
+  toggleSelected(object: GameObject): void {
+    this.setSelection(
+      this.isSelected(object)
+        ? this._selection.filter((o) => o !== object)
+        : [...this._selection, object],
+    );
+  }
+
+  addToSelection(objects: readonly GameObject[]): void {
+    this.setSelection([...this._selection.filter((o) => !objects.includes(o)), ...objects]);
+  }
+
+  /** Selected objects that do not have a selected ancestor, in hierarchy order. */
+  topLevelSelection(): GameObject[] {
+    const selected = new Set(this._selection);
+    return [...this._scene.objects()].filter((o) => {
+      if (!selected.has(o)) return false;
+      for (let p = o.parent; p; p = p.parent) if (selected.has(p)) return false;
+      return true;
+    });
   }
 
   setTool(tool: ToolMode): void {
@@ -98,14 +171,26 @@ export class Editor {
     this.events.emit('tool-changed', tool);
   }
 
-  frameSelected(): void {
-    if (this._selection) this.events.emit('frame-requested', this._selection);
+  setSpace(space: TransformSpace): void {
+    if (space === this._space) return;
+    this._space = space;
+    this.events.emit('space-changed', space);
   }
 
-  // --- Creating and editing objects ------------------------------------------------------
+  toggleSpace(): void {
+    this.setSpace(this._space === 'world' ? 'local' : 'world');
+  }
+
+  frameSelected(): void {
+    if (this._selection.length > 0) this.events.emit('frame-requested', this._selection);
+  }
+
+  // --- Creating and editing objects (each call is one undo step) -------------------------
 
   createEmpty(options: { parent?: GameObject | null; select?: boolean } = {}): GameObject {
-    return this.addNew(new GameObject(), options.parent ?? null, undefined, options.select);
+    return this.history.transact('Create Empty', () =>
+      this.addNew(new GameObject(), options.parent ?? null, undefined, options.select),
+    );
   }
 
   /**
@@ -117,34 +202,97 @@ export class Editor {
     options: { parent?: GameObject | null; worldPosition?: Vec3; select?: boolean } = {},
   ): GameObject {
     const name = findBuiltinMesh(meshRef)?.name ?? 'Mesh';
-    const object = new GameObject(name);
-    object.addComponent(new MeshRendererComponent(meshRef));
-    const parent = options.parent ?? null;
-    if (options.worldPosition) {
-      object.transform.setPosition(worldPointToLocal(options.worldPosition, parent));
-    }
-    return this.addNew(object, parent, undefined, options.select);
+    return this.history.transact(`Create ${name}`, () => {
+      const object = new GameObject(name);
+      object.addComponent(new MeshRendererComponent(meshRef));
+      const parent = options.parent ?? null;
+      if (options.worldPosition) {
+        object.transform.setPosition(worldPointToLocal(options.worldPosition, parent));
+      }
+      return this.addNew(object, parent, undefined, options.select);
+    });
   }
 
-  /** Deletes an object and its children, clearing the selection if it was inside. */
-  delete(object: GameObject): void {
-    if (object.scene !== this._scene) return;
-    if (this._selection && object.contains(this._selection)) this.select(null);
-    this._scene.remove(object);
+  /** Deletes objects and their children. */
+  delete(objects: readonly GameObject[]): void {
+    const targets = objects.filter((o) => o.scene === this._scene);
+    if (targets.length === 0) return;
+    this.history.transact('Delete', () => {
+      this.setSelection(this._selection.filter((s) => !targets.some((t) => t.contains(s))));
+      for (const object of targets) if (object.scene) this._scene.remove(object);
+    });
   }
 
-  /** Copies an object and its children next to the original and selects the copy. */
-  duplicate(object: GameObject): GameObject | null {
-    if (object.scene !== this._scene) return null;
-    const [copy] = instantiate(serializeSubtree(object), { newIds: true });
-    if (!copy) return null;
-    const index = this._scene.siblingIndex(object) + 1;
-    return this.addNew(copy, object.parent, index, true);
+  deleteSelection(): void {
+    this.delete(this.topLevelSelection());
+  }
+
+  /** Copies objects (with children) next to the originals and selects the copies. */
+  duplicate(objects: readonly GameObject[]): GameObject[] {
+    const targets = objects.filter((o) => o.scene === this._scene);
+    if (targets.length === 0) return [];
+    return this.history.transact('Duplicate', () => {
+      const copies = targets.flatMap((object) => {
+        const [copy] = instantiate(serializeSubtree(object), { newIds: true });
+        if (!copy) return [];
+        const index = this._scene.siblingIndex(object) + 1;
+        return [this.addNew(copy, object.parent, index, false)];
+      });
+      this.setSelection(copies);
+      return copies;
+    });
+  }
+
+  duplicateSelection(): GameObject[] {
+    return this.duplicate(this.topLevelSelection());
   }
 
   rename(object: GameObject, name: string): void {
     const trimmed = name.trim();
-    if (trimmed) object.setName(trimmed);
+    if (trimmed && trimmed !== object.name) {
+      this.history.transact('Rename', () => object.setName(trimmed));
+    }
+  }
+
+  /**
+   * Moves objects under `parent` (null for the root), keeping their world transforms.
+   * @param anchor Place them just before or after this sibling instead of at the end.
+   */
+  reparent(
+    objects: readonly GameObject[],
+    parent: GameObject | null,
+    anchor?: { object: GameObject; place: 'before' | 'after' },
+  ): void {
+    const movable = objects.filter(
+      (o) =>
+        o.scene === this._scene &&
+        o !== anchor?.object &&
+        !(parent && o.contains(parent)) &&
+        !(anchor && o.contains(anchor.object)),
+    );
+    if (movable.length === 0) return;
+    this.history.transact('Reparent', () => {
+      let current = anchor;
+      for (const object of movable) {
+        if (!current) {
+          this._scene.setParent(object, parent);
+          continue;
+        }
+        const index =
+          this._scene.siblingIndex(current.object) + (current.place === 'after' ? 1 : 0);
+        this._scene.setParent(object, parent, { index });
+        // Keep the moved objects in order: each following one goes after the previous.
+        if (current.place === 'after') current = { object, place: 'after' };
+      }
+    });
+  }
+
+  addComponent(object: GameObject, component: Component): void {
+    this.history.transact('Add Component', () => object.addComponent(component));
+  }
+
+  removeComponent(object: GameObject, component: Component): void {
+    this.history.transact('Remove Component', () => object.removeComponent(component));
   }
 
   // --- Internals -------------------------------------------------------------------------
@@ -169,10 +317,12 @@ export class Editor {
 
   private replaceScene(scene: Scene, path: string | null): void {
     this.unsubscribeScene();
-    this.select(null);
+    this.setSelection([]);
     this._scene = scene;
     this._path = path;
-    this._dirty = false;
+    this.history.attach(scene);
+    this.savedMarker = this.history.marker;
+    this.lastDirty = false;
     this.unsubscribeScene = this.watchScene(scene);
     this.events.emit('scene-replaced', scene);
     this.emitDocument();
@@ -180,14 +330,23 @@ export class Editor {
 
   private watchScene(scene: Scene): () => void {
     return scene.events.on('change', (change) => {
-      if (change.kind === 'object-removed' && this._selection && !this._selection.scene) {
-        this.select(null);
+      if (change.kind === 'object-removed') {
+        const remaining = this._selection.filter((o) => o.scene === scene);
+        if (remaining.length !== this._selection.length) this.setSelection(remaining);
       }
-      if (!this._dirty) {
-        this._dirty = true;
-        this.emitDocument();
-      }
+      this.updateDirty();
     });
+  }
+
+  private isDirty(): boolean {
+    return this.history.hasPendingChanges || this.history.marker !== this.savedMarker;
+  }
+
+  private updateDirty(): void {
+    const dirty = this.isDirty();
+    if (dirty === this.lastDirty) return;
+    this.lastDirty = dirty;
+    this.emitDocument();
   }
 
   private emitDocument(): void {

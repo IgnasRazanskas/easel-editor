@@ -30,7 +30,7 @@ describe('Scene', () => {
     expect(scene.roots).toEqual([]);
     expect(scene.size).toBe(0);
     expect(child.scene).toBeNull();
-    expect(changes).toEqual([{ kind: 'object-removed', object: parent, parent: null }]);
+    expect(changes).toEqual([{ kind: 'object-removed', object: parent, parent: null, index: 0 }]);
   });
 
   it('rejects adding an object twice and parents from another scene', () => {
@@ -100,7 +100,9 @@ describe('Scene', () => {
       kind: 'object-moved',
       object: b,
       oldParent: null,
+      oldIndex: 1,
       newParent: a,
+      newIndex: 0,
     });
   });
 });

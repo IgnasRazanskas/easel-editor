@@ -45,6 +45,20 @@ export function buildMenu(getWindow: () => BrowserWindow | null): Menu {
     {
       label: 'Edit',
       submenu: [
+        // Undo and redo are handled in the editor so text fields keep their own undo.
+        {
+          label: 'Undo',
+          accelerator: 'CmdOrCtrl+Z',
+          registerAccelerator: false,
+          click: send({ kind: 'undo' }),
+        },
+        {
+          label: 'Redo',
+          accelerator: process.platform === 'darwin' ? 'Cmd+Shift+Z' : 'Ctrl+Y',
+          registerAccelerator: false,
+          click: send({ kind: 'redo' }),
+        },
+        { type: 'separator' },
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
@@ -63,6 +77,12 @@ export function buildMenu(getWindow: () => BrowserWindow | null): Menu {
           click: send({ kind: 'delete' }),
         },
         { type: 'separator' },
+        {
+          label: 'Toggle Global/Local',
+          accelerator: 'X',
+          registerAccelerator: false,
+          click: send({ kind: 'toggle-space' }),
+        },
         {
           label: 'Frame Selected',
           accelerator: 'F',

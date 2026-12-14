@@ -10,7 +10,7 @@ describe('Editor', () => {
     const cube = editor.createMesh('builtin:cube');
     expect(cube.name).toBe('Cube');
     expect(cube.getComponent(MeshRendererComponent)?.mesh).toBe('builtin:cube');
-    expect(editor.selection).toBe(cube);
+    expect(editor.selection).toEqual([cube]);
     expect(editor.createMesh('builtin:cube').name).toBe('Cube (1)');
   });
 
@@ -31,32 +31,111 @@ describe('Editor', () => {
     expect(empty.components).toEqual([empty.transform]);
   });
 
-  it('clears the selection when the selected object or its parent is deleted', () => {
+  it('drops deleted objects and their children from the selection', () => {
     const editor = new Editor();
     const parent = editor.createEmpty();
     const child = editor.createMesh('builtin:cube', { parent });
-    expect(editor.selection).toBe(child);
-    editor.delete(parent);
-    expect(editor.selection).toBeNull();
-    expect(editor.scene.size).toBe(0);
+    const other = editor.createEmpty();
+    editor.setSelection([child, other]);
+    editor.delete([parent]);
+    expect(editor.selection).toEqual([other]);
+    expect(editor.scene.size).toBe(1);
   });
 
-  it('duplicates next to the original and selects the copy', () => {
+  it('duplicates the selection next to the originals and selects the copies', () => {
     const editor = new Editor();
     const a = editor.createMesh('builtin:cube');
-    editor.createEmpty();
+    const b = editor.createEmpty();
     a.transform.setPosition([1, 2, 3]);
-    const copy = editor.duplicate(a)!;
-    expect(editor.scene.roots.map((o) => o.name)).toEqual(['Cube', 'Cube (1)', 'GameObject']);
-    expect(copy.transform.position).toEqual([1, 2, 3]);
-    expect(copy.id).not.toBe(a.id);
-    expect(editor.selection).toBe(copy);
+    editor.setSelection([a, b]);
+    const copies = editor.duplicateSelection();
+    expect(editor.scene.roots.map((o) => o.name)).toEqual([
+      'Cube',
+      'Cube (1)',
+      'GameObject',
+      'GameObject (1)',
+    ]);
+    expect(copies[0]?.transform.position).toEqual([1, 2, 3]);
+    expect(copies[0]?.id).not.toBe(a.id);
+    expect(editor.selection).toEqual(copies);
   });
 
-  it('tracks unsaved changes', () => {
+  it('only acts on the top of a selected hierarchy', () => {
+    const editor = new Editor();
+    const parent = editor.createEmpty();
+    const child = editor.createEmpty({ parent });
+    editor.setSelection([child, parent]);
+    expect(editor.topLevelSelection()).toEqual([parent]);
+    editor.duplicateSelection();
+    expect(editor.scene.roots).toHaveLength(2);
+    expect(editor.scene.roots[1]?.children).toHaveLength(1);
+  });
+
+  describe('multi-selection', () => {
+    it('toggles objects in and out, keeping the last as active', () => {
+      const editor = new Editor();
+      const a = editor.createEmpty();
+      const b = editor.createEmpty();
+      editor.select(a);
+      editor.toggleSelected(b);
+      expect(editor.selection).toEqual([a, b]);
+      expect(editor.activeObject).toBe(b);
+      editor.toggleSelected(a);
+      expect(editor.selection).toEqual([b]);
+      editor.toggleSelected(b);
+      expect(editor.selection).toEqual([]);
+      expect(editor.activeObject).toBeNull();
+    });
+
+    it('adds to the selection without duplicates', () => {
+      const editor = new Editor();
+      const a = editor.createEmpty();
+      const b = editor.createEmpty();
+      editor.select(a);
+      editor.addToSelection([a, b]);
+      expect(editor.selection).toEqual([a, b]);
+    });
+
+    it('only reports real selection changes', () => {
+      const editor = new Editor();
+      const a = editor.createEmpty();
+      const listener = vi.fn();
+      editor.events.on('selection-changed', listener);
+      editor.setSelection([a]);
+      expect(listener).not.toHaveBeenCalled();
+    });
+  });
+
+  it('reparents and reorders several objects, keeping their order', () => {
+    const editor = new Editor();
+    const [a, b, c, target] = ['A', 'B', 'C', 'T'].map((n) => {
+      const o = editor.createEmpty();
+      o.setName(n);
+      return o;
+    });
+    editor.reparent([a!, b!], target!);
+    expect(target!.children).toEqual([a, b]);
+    editor.reparent([a!, b!], null, { object: c!, place: 'after' });
+    expect(editor.scene.roots.map((o) => o.name)).toEqual(['C', 'A', 'B', 'T']);
+    editor.reparent([a!, b!], null, { object: c!, place: 'before' });
+    expect(editor.scene.roots.map((o) => o.name)).toEqual(['A', 'B', 'C', 'T']);
+    // An object cannot go inside itself.
+    editor.reparent([target!], target!);
+    expect(target!.parent).toBeNull();
+  });
+
+  it('toggles the gizmo space', () => {
     const editor = new Editor();
     const listener = vi.fn();
-    editor.events.on('document-changed', listener);
+    editor.events.on('space-changed', listener);
+    expect(editor.space).toBe('world');
+    editor.toggleSpace();
+    expect(editor.space).toBe('local');
+    expect(listener).toHaveBeenCalledWith('local');
+  });
+
+  it('tracks unsaved changes, including undoing back to the saved state', () => {
+    const editor = new Editor();
     expect(editor.document.dirty).toBe(false);
     editor.createEmpty();
     expect(editor.document.dirty).toBe(true);
@@ -66,7 +145,14 @@ describe('Editor', () => {
       path: 'C:\\scenes\\Level 1.scene.json',
       dirty: false,
     });
-    expect(listener).toHaveBeenCalledTimes(2);
+    editor.createEmpty();
+    expect(editor.document.dirty).toBe(true);
+    editor.undo();
+    expect(editor.document.dirty).toBe(false);
+    editor.undo();
+    expect(editor.document.dirty).toBe(true);
+    editor.redo();
+    expect(editor.document.dirty).toBe(false);
   });
 
   it('opens a saved scene and replaces the current one', () => {
@@ -75,7 +161,8 @@ describe('Editor', () => {
     const saved = editor.serialize();
     editor.newScene();
     expect(editor.scene.size).toBe(0);
-    expect(editor.selection).toBeNull();
+    expect(editor.selection).toEqual([]);
+    expect(editor.history.canUndo).toBe(false);
 
     const replaced = vi.fn();
     editor.events.on('scene-replaced', replaced);
@@ -93,7 +180,6 @@ describe('Editor', () => {
     const listener = vi.fn();
     editor.events.on('document-changed', listener);
     old.add(new GameObject());
-    // The old scene is detached, so nothing is reported.
     expect(listener).not.toHaveBeenCalled();
     expect(editor.document.dirty).toBe(false);
   });

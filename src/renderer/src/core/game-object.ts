@@ -1,4 +1,4 @@
-import type { Component } from './component';
+import type { Component, PropertyChange } from './component';
 import { TransformComponent } from './components/transform';
 import { getComponentDefinition } from './components/registry';
 import type { Scene } from './scene';
@@ -45,8 +45,9 @@ export class GameObject {
 
   setName(name: string): void {
     if (name === this._name) return;
+    const oldName = this._name;
     this._name = name;
-    this._scene?.notify({ kind: 'object-renamed', object: this });
+    this._scene?.notify({ kind: 'object-renamed', object: this, oldName, newName: name });
   }
 
   get parent(): GameObject | null {
@@ -65,31 +66,47 @@ export class GameObject {
     return this._scene;
   }
 
-  addComponent<T extends Component>(component: T): T {
+  /**
+   * Attaches a component.
+   * @param index Position in the component list; defaults to the end. The Transform stays first.
+   */
+  addComponent<T extends Component>(component: T, index?: number): T {
     if (component.gameObject) throw new Error('Component is already attached to a GameObject');
     if (this.hasComponent(component.type)) {
       throw new Error(`GameObject "${this._name}" already has a ${component.type} component`);
     }
+    const at =
+      index === undefined
+        ? this._components.length
+        : Math.max(1, Math.min(index, this._components.length));
     component.setOwner(this);
-    this._components.push(component);
-    this._scene?.notify({ kind: 'component-added', object: this, component });
+    this._components.splice(at, 0, component);
+    this._scene?.notify({ kind: 'component-added', object: this, component, index: at });
     return component;
   }
 
   removeComponent(component: Component): void {
     const index = this._components.indexOf(component);
     if (index < 0) return;
-    const removable = getComponentDefinition(component.type)?.removable ?? true;
-    if (!removable || component === this.transform) {
+    if (!this.canRemove(component)) {
       throw new Error(`The ${component.type} component cannot be removed`);
     }
     this._components.splice(index, 1);
     component.setOwner(null);
-    this._scene?.notify({ kind: 'component-removed', object: this, component });
+    this._scene?.notify({ kind: 'component-removed', object: this, component, index });
+  }
+
+  canRemove(component: Component): boolean {
+    if (component === this.transform) return false;
+    return getComponentDefinition(component.type)?.removable ?? true;
   }
 
   getComponent<T extends Component>(ctor: abstract new (...args: never[]) => T): T | undefined {
     return this._components.find((c): c is T => c instanceof ctor);
+  }
+
+  getComponentByType(type: string): Component | undefined {
+    return this._components.find((c) => c.type === type);
   }
 
   hasComponent(type: string): boolean {
@@ -111,8 +128,8 @@ export class GameObject {
   }
 
   /** @internal */
-  notifyComponentChanged(component: Component, source: unknown): void {
-    this._scene?.notify({ kind: 'component-changed', object: this, component, source });
+  notifyComponentChanged(component: Component, changes: PropertyChange[], source: unknown): void {
+    this._scene?.notify({ kind: 'component-changed', object: this, component, changes, source });
   }
 
   /** @internal Used by Scene to maintain the hierarchy. */
