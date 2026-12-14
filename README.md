@@ -14,7 +14,11 @@ It runs locally as an Electron app and is written in TypeScript.
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
-- **Gizmos** to move, rotate and scale the selection.
+- **Gizmos** to move, rotate and scale the selection, in Global or Local space.
+- **Multi-selection**: Ctrl+click, Shift+click in the Hierarchy, or drag a box in the Scene view.
+  The Inspector edits all selected objects at once.
+- **Undo/redo** for every edit, including component values.
+- **Endless grid** that fades out with distance.
 - **Scenes** save to readable, versioned JSON (`*.scene.json`).
 
 ## Controls
@@ -22,15 +26,21 @@ It runs locally as an Electron app and is written in TypeScript.
 | Action                      | Input                                                         |
 | --------------------------- | ------------------------------------------------------------- |
 | Select                      | Left-click a mesh, or click in Hierarchy                      |
+| Add / remove from selection | `Ctrl` + click (Scene view or Hierarchy)                      |
+| Select a range              | `Shift` + click in Hierarchy                                  |
+| Box select                  | Left-drag on empty space (`Ctrl`/`Shift` to add)              |
 | Move / Rotate / Scale       | `W` / `E` / `R`                                               |
-| Look around                 | Hold right mouse and drag                                     |
+| Global / Local gizmos       | `X`, or the toolbar button                                    |
+| Look around                 | Hold right mouse and drag (the cursor hides and stays put)    |
 | Fly                         | Hold right mouse + `W` `A` `S` `D` `Q` `E` (`Shift` = faster) |
 | Orbit                       | `Alt` + left drag                                             |
 | Pan                         | Middle drag                                                   |
 | Zoom                        | Mouse wheel                                                   |
 | Frame selection             | `F`, or double-click in Hierarchy                             |
+| Scrub a value               | Drag the X / Y / Z label in the Inspector (`Shift` = finer)   |
 | Rename                      | `F2`, or double-click the name                                |
 | Duplicate / Delete          | `Ctrl+D` / `Delete`                                           |
+| Undo / Redo                 | `Ctrl+Z` / `Ctrl+Y` or `Ctrl+Shift+Z`                         |
 | Deselect                    | `Esc`                                                         |
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`               |
 
@@ -72,7 +82,14 @@ e2e/           End-to-end tests against the real Electron app
 The core scene is the source of truth. The viewport and panels listen to its change events and
 update themselves; edits from the gizmo or inspector go back through the core model.
 
-To add a component: create a class extending `Component` in `core/components/`, register it in
+Undo works by recording those change events: each one carries its old and new state, so
+`core/history.ts` can reverse any of them without knowing what feature made it. Group a user
+action into one undo step with `editor.history.transact(label, fn)`, or `begin`/`end` for
+continuous edits like drags.
+
+To add a component: create a class extending `Component` in `core/components/` that declares its
+properties (plain data) in the constructor and changes them only through `setProperties`; that
+is all it takes for saving, the Inspector refresh and undo to work. Register it in
 `core/components/registry.ts`, mirror it in `viewport/scene-sync.ts`, and add its fields in
 `ui/inspector-panel.ts`.
 
