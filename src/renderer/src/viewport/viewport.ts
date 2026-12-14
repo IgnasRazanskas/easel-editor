@@ -18,12 +18,10 @@ import {
 import type { Editor, ToolMode } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import type { Vec3 } from '../core/math';
+import { ASSET_DRAG_TYPE } from '../ui/drag-types';
 import { intersectGround } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { SceneSync } from './scene-sync';
-
-/** Drag-and-drop data type for assets dragged from the Project panel. */
-export const ASSET_DRAG_TYPE = 'application/x-easel-asset';
 
 const CLICK_TOLERANCE_PX = 4;
 const MAX_DROP_DISTANCE = 500;

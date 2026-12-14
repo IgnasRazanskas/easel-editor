@@ -1,0 +1,611 @@
+/* Dark theme modelled on Unity's editor. */
+:root {
+  --bg-app: #191919;
+  --bg-panel: #383838;
+  --bg-tabs: #282828;
+  --bg-tab-active: #3c3c3c;
+  --bg-input: #2a2a2a;
+  --bg-hover: #454545;
+  --bg-selected: #2c5d87;
+  --bg-selected-inactive: #4d4d4d;
+  --bg-header: #3e3e3e;
+  --border: #1f1f1f;
+  --border-input: #212121;
+  --text: #d2d2d2;
+  --text-dim: #999;
+  --accent: #3a79bb;
+  --axis-x: #c0544f;
+  --axis-y: #6aa84f;
+  --axis-z: #4a78c2;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 12px;
+  color: var(--text);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-app);
+  user-select: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* ---------- Layout ---------- */
+
+.editor-layout {
+  --left-width: 260px;
+  --right-width: 320px;
+  --bottom-height: 220px;
+  display: grid;
+  grid-template-columns: var(--left-width) 3px minmax(200px, 1fr) 3px var(--right-width);
+  grid-template-rows: auto minmax(150px, 1fr) 3px var(--bottom-height);
+  grid-template-areas:
+    'toolbar toolbar toolbar toolbar toolbar'
+    'hierarchy split-left scene split-right inspector'
+    'split-bottom split-bottom split-bottom split-right inspector'
+    'project project project split-right inspector';
+  height: 100%;
+}
+
+.area-toolbar {
+  grid-area: toolbar;
+}
+.area-hierarchy {
+  grid-area: hierarchy;
+}
+.area-scene {
+  grid-area: scene;
+}
+.area-inspector {
+  grid-area: inspector;
+}
+.area-project {
+  grid-area: project;
+}
+.area-split-left {
+  grid-area: split-left;
+}
+.area-split-right {
+  grid-area: split-right;
+}
+.area-split-bottom {
+  grid-area: split-bottom;
+}
+
+.splitter {
+  background: var(--bg-app);
+}
+.splitter-x {
+  cursor: col-resize;
+}
+.splitter-y {
+  cursor: row-resize;
+}
+.splitter:hover,
+.splitter.dragging {
+  background: var(--accent);
+}
+
+/* ---------- Panels ---------- */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-panel);
+}
+
+.panel-tabs {
+  display: flex;
+  flex: none;
+  height: 22px;
+  background: var(--bg-tabs);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-tab {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: var(--bg-tab-active);
+  border-top: 2px solid var(--accent);
+  font-weight: 600;
+}
+
+.panel-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+.icon-button:hover {
+  background: var(--bg-hover);
+}
+.caret-down {
+  font-size: 9px;
+}
+
+.empty-state {
+  padding: 12px;
+  color: var(--text-dim);
+}
+
+/* ---------- Toolbar ---------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--bg-app);
+}
+
+.tool-group {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.tool-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 22px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: #2f2f2f;
+  cursor: pointer;
+}
+.tool-button:last-child {
+  border-right: 0;
+}
+.tool-button:hover {
+  background: var(--bg-hover);
+}
+.tool-button.active {
+  background: #46607c;
+}
+.tool-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Scene view ---------- */
+
+.scene-view {
+  position: absolute;
+  inset: 0;
+  background: #303032;
+}
+
+.scene-view-error {
+  padding: 16px;
+  color: #e88;
+}
+
+.viewport-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+}
+
+/* ---------- Trees (Hierarchy, Project folders) ---------- */
+
+.hierarchy {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.tree-scroll {
+  flex: 1;
+  overflow: auto;
+  padding-bottom: 24px;
+}
+
+.tree-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding-right: 8px;
+  white-space: nowrap;
+  cursor: default;
+}
+.tree-row:hover {
+  background: var(--bg-hover);
+}
+.tree-row.selected {
+  background: var(--bg-selected);
+}
+
+.scene-row {
+  padding-left: 6px;
+  background: var(--bg-header);
+  font-weight: 600;
+}
+
+.tree-caret {
+  display: inline-flex;
+  width: 12px;
+  margin-left: -14px;
+  color: var(--text-dim);
+}
+.tree-caret svg {
+  width: 10px;
+  height: 10px;
+  transition: transform 0.1s;
+}
+.tree-caret.expanded svg {
+  transform: rotate(90deg);
+}
+
+.tree-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-rename {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  padding: 0 3px;
+  border: 1px solid var(--accent);
+  background: var(--bg-input);
+}
+
+.tree-row.drop-inside {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.tree-row.drop-before::before,
+.tree-row.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.tree-row.drop-before::before {
+  top: 0;
+}
+.tree-row.drop-after::after {
+  bottom: 0;
+}
+.tree.drop-root {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* ---------- Inspector ---------- */
+
+.inspector {
+  height: 100%;
+  overflow: auto;
+  user-select: text;
+}
+
+.inspector-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.inspector-header svg {
+  width: 20px;
+  height: 20px;
+}
+
+.name-input,
+.number-input,
+.select-input {
+  height: 20px;
+  min-width: 0;
+  padding: 0 4px;
+  border: 1px solid var(--border-input);
+  border-radius: 3px;
+  background: var(--bg-input);
+  outline: none;
+}
+.name-input:focus,
+.number-input:focus,
+.select-input:focus {
+  border-color: var(--accent);
+}
+.name-input {
+  flex: 1;
+}
+
+.component {
+  border-bottom: 1px solid var(--border);
+}
+
+.component-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px;
+  background: var(--bg-header);
+  font-weight: 600;
+  cursor: default;
+}
+.component-title {
+  flex: 1;
+}
+.foldout {
+  width: 10px;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.component.collapsed .foldout {
+  transform: rotate(-90deg);
+}
+.component.collapsed .component-body {
+  display: none;
+}
+
+.component-body {
+  padding: 4px 8px 8px 22px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  align-items: center;
+  min-height: 22px;
+}
+
+.field-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vec3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.vec3-axis {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.vec3-axis .number-input {
+  flex: 1;
+  width: 100%;
+}
+
+.axis-label {
+  width: 12px;
+  text-align: center;
+  cursor: ew-resize;
+}
+.axis-x {
+  color: var(--axis-x);
+}
+.axis-y {
+  color: var(--axis-y);
+}
+.axis-z {
+  color: var(--axis-z);
+}
+
+.add-component-row {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+}
+.add-component {
+  width: 70%;
+  max-width: 240px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #585858;
+  cursor: pointer;
+}
+.add-component:hover:not(:disabled) {
+  background: #676767;
+}
+.add-component:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- Project ---------- */
+
+.project {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  height: 100%;
+}
+
+.project-folders {
+  padding: 4px 0;
+  border-right: 1px solid var(--border);
+  overflow: auto;
+}
+.project-folders .tree-row {
+  padding-left: 10px;
+}
+
+.project-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.breadcrumb {
+  height: 22px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-dim);
+}
+
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 76px);
+  gap: 8px;
+  padding: 10px;
+  overflow: auto;
+}
+
+.asset-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 3px;
+  cursor: grab;
+  outline: none;
+}
+.asset-tile:hover {
+  background: var(--bg-hover);
+}
+.asset-tile:focus-visible {
+  background: var(--bg-selected);
+}
+
+.asset-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 3px;
+  background: #2b2b2b;
+  color: #bbb;
+}
+.asset-thumb svg {
+  width: 36px;
+  height: 36px;
+}
+
+.asset-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Menus ---------- */
+
+.menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.menu {
+  position: fixed;
+  min-width: 180px;
+  padding: 4px 0;
+  border: 1px solid #111;
+  border-radius: 4px;
+  background: #2d2d2d;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 50%);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 22px;
+  padding: 0 12px;
+}
+.menu-item:hover:not(.disabled) {
+  background: var(--bg-selected);
+}
+.menu-item.disabled {
+  color: var(--text-dim);
+}
+.menu-label {
+  flex: 1;
+}
+.menu-shortcut,
+.menu-arrow {
+  color: var(--text-dim);
+}
+.menu-separator {
+  height: 1px;
+  margin: 4px 0;
+  background: #444;
+}
+
+/* ---------- Notifications ---------- */
+
+.notifications {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+}
+.notification {
+  padding: 8px 12px;
+  border-left: 3px solid #d9822b;
+  border-radius: 3px;
+  background: #2d2d2d;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  user-select: text;
+}
