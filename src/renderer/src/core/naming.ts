@@ -1,0 +1,15 @@
+const SUFFIX = /^(.*?)(?: \((\d+)\))?$/;
+
+/**
+ * Returns `base` if no sibling uses it, otherwise `base (1)`, `base (2)`, … like Unity.
+ * A base that already ends in ` (n)` is treated as its stem.
+ */
+export function uniqueName(base: string, taken: Iterable<string>): string {
+  const names = new Set(taken);
+  if (!names.has(base)) return base;
+  const stem = SUFFIX.exec(base)?.[1] ?? base;
+  for (let n = 1; ; n += 1) {
+    const candidate = `${stem} (${n})`;
+    if (!names.has(candidate)) return candidate;
+  }
+}
