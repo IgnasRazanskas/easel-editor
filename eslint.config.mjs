@@ -23,8 +23,12 @@ export default tseslint.config(
     },
   },
   {
+    // Plain JS config files are not part of a tsconfig, so lint them without type information.
     files: ['**/*.mjs', '**/*.js'],
-    ...tseslint.configs.disableTypeChecked,
-    languageOptions: { globals: globals.node },
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: {
+      globals: globals.node,
+      parserOptions: { projectService: false },
+    },
   },
 );
