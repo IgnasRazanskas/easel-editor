@@ -131,3 +131,20 @@ test('saves a scene and opens it again', async () => {
   await expect(hierarchyRows()).toHaveText(['Cube']);
   await expect(page.locator('.scene-row')).toHaveText('Arena');
 });
+
+test('drops a built-in mesh from the Project panel into the scene view', async () => {
+  const canvas = page.locator('.viewport-canvas');
+  await page.locator('.asset-tile', { hasText: 'Cylinder' }).dragTo(canvas);
+  await expect(hierarchyRows()).toHaveText(['Cylinder']);
+  await expect(page.getByRole('textbox', { name: 'Position Y' })).toHaveValue('0');
+});
+
+test('reparents by dragging in the Hierarchy', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await page.locator('.asset-tile', { hasText: 'Sphere' }).dblclick();
+  const sphere = hierarchyRows().filter({ hasText: 'Sphere' });
+  const cube = hierarchyRows().filter({ hasText: 'Cube' });
+  await sphere.dragTo(cube);
+  await expect(sphere).toHaveAttribute('aria-level', '2');
+  await expect(cube).toHaveAttribute('aria-expanded', 'true');
+});
