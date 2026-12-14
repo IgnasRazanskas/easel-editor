@@ -619,3 +619,14 @@ svg {
 .name-input::placeholder {
   color: var(--text);
 }
+
+.marquee {
+  position: absolute;
+  display: none;
+  border: 1px solid rgb(120 170 230 / 90%);
+  background: rgb(80 140 220 / 18%);
+  pointer-events: none;
+}
+.marquee.active {
+  display: block;
+}
