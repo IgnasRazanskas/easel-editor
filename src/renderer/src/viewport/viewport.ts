@@ -22,6 +22,7 @@ import type { Vec3 } from '../core/math';
 import { ASSET_DRAG_TYPE } from '../ui/drag-types';
 import { intersectGround } from './camera-math';
 import { EditorCamera } from './editor-camera';
+import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneSync } from './scene-sync';
 
 const CLICK_TOLERANCE_PX = 4;
@@ -43,6 +44,8 @@ export class Viewport {
   private readonly disposers: (() => void)[] = [];
   private pressed: { pointerId: number; x: number; y: number } | null = null;
   private pickToken = 0;
+  /** Rectangle shown while drag-selecting. */
+  private readonly marquee: HTMLElement;
   private unwatchScene: () => void = () => undefined;
 
   constructor(
@@ -53,6 +56,9 @@ export class Viewport {
     this.canvas.className = 'viewport-canvas';
     this.canvas.tabIndex = 0;
     container.appendChild(this.canvas);
+    this.marquee = document.createElement('div');
+    this.marquee.className = 'marquee';
+    container.appendChild(this.marquee);
 
     const app = new Application(this.canvas, {
       graphicsDeviceOptions: { antialias: true, alpha: false },
@@ -144,6 +150,7 @@ export class Viewport {
     for (const gizmo of Object.values(this.gizmos)) gizmo.destroy();
     this.app.destroy();
     this.canvas.remove();
+    this.marquee.remove();
   }
 
   private listen(): void {
@@ -163,7 +170,19 @@ export class Viewport {
     const options = { signal: this.abort.signal };
     // Gizmos stop propagation of events that hit a handle, so these only see clicks elsewhere.
     this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e), options);
-    this.container.addEventListener('pointerup', (e) => this.onPointerUp(e), options);
+    // Gizmos stop events over their handles; listen on the window, before they do, so a
+    // drag-select that ends over a handle still finishes.
+    const capture = { ...options, capture: true };
+    window.addEventListener('pointermove', (e) => this.onPointerMove(e), capture);
+    window.addEventListener('pointerup', (e) => this.onPointerUp(e), capture);
+    this.container.addEventListener(
+      'pointercancel',
+      () => {
+        this.pressed = null;
+        this.marquee.classList.remove('active');
+      },
+      options,
+    );
     this.container.addEventListener('dragover', (e) => this.onDragOver(e), options);
     this.container.addEventListener('drop', (e) => this.onDrop(e), options);
   }
@@ -183,39 +202,91 @@ export class Viewport {
     this.app.resizeCanvas(width, height);
   }
 
-  // --- Selection by clicking meshes ------------------------------------------------------
+  // --- Selection: click a mesh, or drag a rectangle --------------------------------------
+
+  private localPoint(e: PointerEvent): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
 
   private onPointerDown(e: PointerEvent): void {
     this.canvas.focus();
     if (e.button !== 0 || e.altKey) return;
-    this.pressed = { pointerId: e.pointerId, x: e.offsetX, y: e.offsetY };
+    this.pressed = { pointerId: e.pointerId, ...this.localPoint(e) };
+  }
+
+  private onPointerMove(e: PointerEvent): void {
+    const pressed = this.pressed;
+    if (!pressed || e.pointerId !== pressed.pointerId) return;
+    const point = this.localPoint(e);
+    if (!this.marquee.classList.contains('active')) {
+      if (Math.hypot(point.x - pressed.x, point.y - pressed.y) <= CLICK_TOLERANCE_PX) return;
+      this.marquee.classList.add('active');
+    }
+    const rect = this.marqueeRect(pressed, point);
+    Object.assign(this.marquee.style, {
+      left: `${rect.x}px`,
+      top: `${rect.y}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+    });
   }
 
   private onPointerUp(e: PointerEvent): void {
     const pressed = this.pressed;
+    const dragging = this.marquee.classList.contains('active');
     this.pressed = null;
+    this.marquee.classList.remove('active');
     if (!pressed || e.button !== 0 || e.pointerId !== pressed.pointerId) return;
-    if (Math.hypot(e.offsetX - pressed.x, e.offsetY - pressed.y) > CLICK_TOLERANCE_PX) return;
-    void this.pickAt(e.offsetX, e.offsetY, e.ctrlKey || e.metaKey);
+    const point = this.localPoint(e);
+    const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+    if (dragging) {
+      void this.pickRect(this.marqueeRect(pressed, point), additive);
+    } else {
+      void this.pickRect(
+        { x: point.x, y: point.y, width: 0, height: 0 },
+        false,
+        e.ctrlKey || e.metaKey,
+      );
+    }
+  }
+
+  private marqueeRect(a: { x: number; y: number }, b: { x: number; y: number }): Rect {
+    return rectFromCorners(a, b, this.canvas.clientWidth, this.canvas.clientHeight);
   }
 
   /**
-   * Selects the GameObject whose mesh is under the point, or clears the selection.
-   * @param toggle Ctrl+click: add or remove the object instead, keeping the rest selected.
+   * Selects the GameObjects whose meshes are visible in a rectangle (a click is a 0×0 one).
+   * @param additive Add them to the selection (Ctrl/Shift + drag).
+   * @param toggle Ctrl+click: add or remove the clicked object, keeping the rest selected.
    */
-  private async pickAt(x: number, y: number, toggle: boolean): Promise<void> {
+  private async pickRect(rect: Rect, additive: boolean, toggle = false): Promise<void> {
     const token = ++this.pickToken;
     const ratio = this.app.graphicsDevice.maxPixelRatio;
     const width = Math.max(1, Math.floor(this.canvas.clientWidth * ratio));
     const height = Math.max(1, Math.floor(this.canvas.clientHeight * ratio));
     this.picker.resize(width, height);
     this.picker.prepare(this.editorCamera.camera, this.app.scene, [this.worldLayer]);
-    const hits = await this.picker.getSelectionAsync(Math.floor(x * ratio), Math.floor(y * ratio));
-    if (token !== this.pickToken) return; // a newer click won
-    const mesh = hits.find((hit): hit is MeshInstance => hit instanceof MeshInstance);
-    const object = this.sync.objectFor(mesh?.node ?? null) ?? null;
-    if (!toggle) this.editor.select(object);
-    else if (object) this.editor.toggleSelected(object);
+    const area = toDevicePixels(rect, ratio);
+    const hits = await this.picker.getSelectionAsync(area.x, area.y, area.width, area.height);
+    if (token !== this.pickToken) return; // a newer pick won
+
+    const found = new Set<GameObject>();
+    for (const hit of hits) {
+      if (!(hit instanceof MeshInstance)) continue;
+      const object = this.sync.objectFor(hit.node);
+      if (object) found.add(object);
+    }
+    // Keep hierarchy order so the result does not depend on draw order.
+    const objects = [...this.editor.scene.objects()].filter((o) => found.has(o));
+
+    if (toggle) {
+      if (objects[0]) this.editor.toggleSelected(objects[0]);
+    } else if (additive) {
+      this.editor.addToSelection(objects);
+    } else {
+      this.editor.setSelection(objects);
+    }
   }
 
   // --- Gizmos ----------------------------------------------------------------------------
