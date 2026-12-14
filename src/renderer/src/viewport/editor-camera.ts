@@ -58,6 +58,11 @@ export class EditorCamera {
     return this.drag?.mode === 'look';
   }
 
+  /** Distance from the camera to the point it orbits. */
+  get distance(): number {
+    return this.state.distance;
+  }
+
   get pivot(): Vec3 {
     return [...this.state.pivot];
   }

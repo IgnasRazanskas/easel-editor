@@ -5,6 +5,8 @@ import {
   Entity,
   FILLMODE_NONE,
   Gizmo,
+  Grid,
+  Layer,
   MeshInstance,
   Picker,
   RESOLUTION_AUTO,
@@ -12,8 +14,8 @@ import {
   ScaleGizmo,
   TransformGizmo,
   TranslateGizmo,
+  Vec2,
   Vec3 as PcVec3,
-  type Layer,
 } from 'playcanvas';
 import type { Editor, ToolMode } from '../core/editor';
 import type { GameObject } from '../core/game-object';
@@ -38,12 +40,13 @@ export class Viewport {
   private readonly worldLayer: Layer;
   private readonly picker: Picker;
   private readonly gizmos: Record<ToolMode, TransformGizmo>;
-  private readonly gridLines: { positions: PcVec3[]; colors: Color[] };
+  private readonly grid: Grid;
   private readonly resizeObserver: ResizeObserver;
   private readonly abort = new AbortController();
   private readonly disposers: (() => void)[] = [];
   private pressed: { pointerId: number; x: number; y: number } | null = null;
   private pickToken = 0;
+  private readonly gridFade = new Vec2();
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
   private unwatchScene: () => void = () => undefined;
@@ -96,7 +99,7 @@ export class Viewport {
     this.editorCamera = new EditorCamera(camera, container);
     this.sync = new SceneSync(this.sceneRoot, this);
     this.picker = new Picker(app, 1, 1);
-    this.gridLines = buildGrid(50);
+    this.grid = createGrid(app, camera);
 
     const gizmoLayer = Gizmo.createLayer(app);
     const cameraComponent = this.editorCamera.camera;
@@ -123,7 +126,7 @@ export class Viewport {
 
     app.on('update', (dt: number) => {
       this.editorCamera.update(dt);
-      app.drawLines(this.gridLines.positions, this.gridLines.colors, true, this.worldLayer);
+      this.updateGridFade();
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -149,6 +152,7 @@ export class Viewport {
     this.editorCamera.dispose();
     this.sync.dispose();
     for (const gizmo of Object.values(this.gizmos)) gizmo.destroy();
+    this.grid.destroy();
     this.app.destroy();
     this.canvas.remove();
     this.marquee.remove();
@@ -196,6 +200,17 @@ export class Viewport {
       if (change.kind !== 'object-added') return;
       if (this.editor.selection.some((o) => change.object.contains(o))) this.updateGizmo();
     });
+  }
+
+  /**
+   * Fades the endless grid out with distance, like fog, so only the area around the camera is
+   * drawn. The range grows as you zoom out, so the grid always reaches the horizon smoothly.
+   */
+  private updateGridFade(): void {
+    const height = Math.abs(this.editorCamera.camera.entity.getPosition().y);
+    const reach = Math.max(this.editorCamera.distance, height);
+    this.gridFade.set(reach * 3 + 15, reach * 9 + 40);
+    this.grid.fadeRange = this.gridFade;
   }
 
   private resize(): void {
@@ -395,20 +410,33 @@ export class Viewport {
   }
 }
 
-/** Lines for a ground grid of 1-unit cells, with the X (red) and Z (blue) axes highlighted. */
-function buildGrid(halfSize: number): { positions: PcVec3[]; colors: Color[] } {
-  const positions: PcVec3[] = [];
-  const colors: Color[] = [];
-  const minor = new Color(0.32, 0.32, 0.34);
-  const major = new Color(0.42, 0.42, 0.45);
-  const xAxis = new Color(0.75, 0.3, 0.3);
-  const zAxis = new Color(0.3, 0.45, 0.8);
-  for (let i = -halfSize; i <= halfSize; i++) {
-    const tint = i % 10 === 0 ? major : minor;
-    positions.push(new PcVec3(i, 0, -halfSize), new PcVec3(i, 0, halfSize));
-    colors.push(i === 0 ? zAxis : tint, i === 0 ? zAxis : tint);
-    positions.push(new PcVec3(-halfSize, 0, i), new PcVec3(halfSize, 0, i));
-    colors.push(i === 0 ? xAxis : tint, i === 0 ? xAxis : tint);
-  }
-  return { positions, colors };
+/**
+ * An endless ground grid whose line spacing follows the zoom. It gets its own layer, after the
+ * scene and before the gizmos, so it is never picked when clicking objects.
+ */
+function createGrid(app: Application, camera: Entity): Grid {
+  const layer = new Layer({ name: 'Editor Grid' });
+  app.scene.layers.push(layer);
+  if (camera.camera) camera.camera.layers = [...camera.camera.layers, layer.id];
+
+  const grid = new Grid(app.graphicsDevice);
+  grid.spacing = 1;
+  grid.subdivisions = 10;
+  grid.setTheme({
+    major: new Color(0.55, 0.55, 0.58, 0.55),
+    minor: new Color(0.45, 0.45, 0.48, 0.35),
+    axis: {
+      x: new Color(0.85, 0.32, 0.32),
+      y: new Color(0.4, 0.75, 0.35),
+      z: new Color(0.3, 0.5, 0.9),
+    },
+  });
+  const entity = new Entity('Editor Grid');
+  entity.addComponent('render', {
+    meshInstances: grid.meshInstances,
+    castShadows: false,
+    layers: [layer.id],
+  });
+  app.root.addChild(entity);
+  return grid;
 }
