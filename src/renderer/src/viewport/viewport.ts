@@ -110,6 +110,7 @@ export class Viewport {
       rotate: 'Rotate',
       scale: 'Scale',
     };
+    this.applySpace();
     for (const [mode, gizmo] of Object.entries(this.gizmos) as [ToolMode, TransformGizmo][]) {
       // A whole drag is one undo step.
       gizmo.on(TransformGizmo.EVENT_TRANSFORMSTART, () => editor.history.begin(labels[mode]));
@@ -164,6 +165,7 @@ export class Viewport {
       }),
       editor.events.on('selection-changed', () => this.updateGizmo()),
       editor.events.on('tool-changed', () => this.updateGizmo()),
+      editor.events.on('space-changed', () => this.applySpace()),
       editor.events.on('frame-requested', (objects) => this.frame(objects)),
     );
 
@@ -303,6 +305,12 @@ export class Viewport {
     this.detachGizmos();
     const entities = this.gizmoTargets().flatMap((o) => this.sync.entityFor(o) ?? []);
     if (entities.length > 0) this.gizmos[this.editor.tool].attach(entities);
+  }
+
+  /** Global aligns move/rotate gizmos with the world; Local with the active object. Scale is always local. */
+  private applySpace(): void {
+    this.gizmos.translate.coordSpace = this.editor.space;
+    this.gizmos.rotate.coordSpace = this.editor.space;
   }
 
   private detachGizmos(): void {
