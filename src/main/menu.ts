@@ -1,0 +1,91 @@
+import { Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron';
+import { BUILTIN_MESHES } from '../shared/builtin-assets';
+import { IpcChannel, type MenuCommand } from '../shared/ipc';
+
+export function buildMenu(getWindow: () => BrowserWindow | null): Menu {
+  const send = (command: MenuCommand) => () => {
+    getWindow()?.webContents.send(IpcChannel.MenuCommand, command);
+  };
+  const isMac = process.platform === 'darwin';
+
+  const template: MenuItemConstructorOptions[] = [
+    ...(isMac ? [{ role: 'appMenu' as const }] : []),
+    {
+      label: 'File',
+      submenu: [
+        { label: 'New Scene', accelerator: 'CmdOrCtrl+N', click: send({ kind: 'new-scene' }) },
+        { label: 'Open Scene…', accelerator: 'CmdOrCtrl+O', click: send({ kind: 'open-scene' }) },
+        { type: 'separator' },
+        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: send({ kind: 'save-scene' }) },
+        {
+          label: 'Save As…',
+          accelerator: 'CmdOrCtrl+Shift+S',
+          click: send({ kind: 'save-scene-as' }),
+        },
+        { type: 'separator' },
+        isMac ? { role: 'close' } : { role: 'quit' },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { type: 'separator' },
+        // These keys are handled in the editor so they do not fire while typing in a field.
+        {
+          label: 'Duplicate',
+          accelerator: 'CmdOrCtrl+D',
+          registerAccelerator: false,
+          click: send({ kind: 'duplicate' }),
+        },
+        {
+          label: 'Delete',
+          accelerator: 'Delete',
+          registerAccelerator: false,
+          click: send({ kind: 'delete' }),
+        },
+        { type: 'separator' },
+        {
+          label: 'Frame Selected',
+          accelerator: 'F',
+          registerAccelerator: false,
+          click: send({ kind: 'frame-selected' }),
+        },
+      ],
+    },
+    {
+      label: 'GameObject',
+      submenu: [
+        {
+          label: 'Create Empty',
+          accelerator: 'CmdOrCtrl+Shift+N',
+          click: send({ kind: 'create-empty' }),
+        },
+        {
+          label: '3D Object',
+          submenu: BUILTIN_MESHES.map((mesh) => ({
+            label: mesh.name,
+            click: send({ kind: 'create-primitive', mesh: mesh.ref }),
+          })),
+        },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+  ];
+
+  return Menu.buildFromTemplate(template);
+}
