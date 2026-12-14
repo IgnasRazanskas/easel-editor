@@ -258,3 +258,34 @@ test('locks and hides the pointer while looking around with the right mouse butt
   await page.mouse.up({ button: 'right' });
   await expect.poll(isLocked).toBe(false);
 });
+
+test('keeps Alt from reaching the menu bar while the pointer is over the scene view', async () => {
+  // A key swallowed before the menu bar sees it never reaches the page either, so count what
+  // the page receives. Playwright's keyboard skips Electron's input hooks, so send native input.
+  await page.evaluate(() => {
+    const w = window as unknown as { keys: string[] };
+    w.keys = [];
+    window.addEventListener('keydown', (e) => w.keys.push(e.key));
+  });
+  const keysSeen = () => page.evaluate(() => (window as unknown as { keys: string[] }).keys);
+
+  /** Presses Alt, then Shift as a marker; input arrives in order, so once Shift is seen, so is Alt. */
+  const altReachesPage = async (): Promise<boolean> => {
+    const before = (await keysSeen()).length;
+    await app.evaluate(({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0]!.webContents;
+      for (const keyCode of ['Alt', 'Shift']) {
+        contents.sendInputEvent({ type: 'keyDown', keyCode });
+        contents.sendInputEvent({ type: 'keyUp', keyCode });
+      }
+    });
+    await expect.poll(async () => (await keysSeen()).slice(before)).toContain('Shift');
+    return (await keysSeen()).slice(before).includes('Alt');
+  };
+
+  // The scene view tells the main process asynchronously, so allow a moment after hovering.
+  await page.locator('.viewport-canvas').hover();
+  await expect.poll(altReachesPage).toBe(false);
+  await page.locator('.hierarchy').hover();
+  await expect.poll(altReachesPage).toBe(true);
+});
