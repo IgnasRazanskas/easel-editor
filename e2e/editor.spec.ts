@@ -12,10 +12,19 @@ import { join } from 'node:path';
 let app: ElectronApplication;
 let page: Page;
 
+function launchArgs(): string[] {
+  const args: string[] = [];
+  if (process.env['CI']) {
+    // CI machines have no GPU, so render WebGL in software.
+    args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader');
+    // Linux CI runners cannot use Chromium's sandbox.
+    if (process.platform === 'linux') args.push('--no-sandbox');
+  }
+  return [...args, '.'];
+}
+
 test.beforeEach(async () => {
-  // Linux CI runners cannot use Chromium's sandbox.
-  const args = process.platform === 'linux' && process.env['CI'] ? ['--no-sandbox', '.'] : ['.'];
-  app = await electron.launch({ args });
+  app = await electron.launch({ args: launchArgs() });
   // Answer "Discard Changes" to the unsaved-changes prompt so closing never blocks.
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBoxSync = () => 0;
