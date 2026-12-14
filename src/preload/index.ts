@@ -8,6 +8,8 @@ const bridge: EaselBridge = {
   saveSceneAs: (suggestedName, contents) =>
     ipcRenderer.invoke(IpcChannel.SaveSceneAs, suggestedName, contents) as Promise<string | null>,
   setDocumentState: (state) => ipcRenderer.send(IpcChannel.SetDocumentState, state),
+  setAltMenuSuppressed: (suppressed) =>
+    ipcRenderer.send(IpcChannel.SetAltMenuSuppressed, suppressed === true),
   confirmDiscard: () => ipcRenderer.invoke(IpcChannel.ConfirmDiscard) as Promise<boolean>,
   onMenuCommand: (listener) => {
     const handler = (_event: IpcRendererEvent, command: MenuCommand): void => listener(command);

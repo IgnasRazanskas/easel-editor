@@ -33,6 +33,12 @@ export interface EaselBridge {
   saveSceneAs(suggestedName: string, contents: string): Promise<string | null>;
   /** Tells the main process the window title and whether there are unsaved changes. */
   setDocumentState(state: { title: string; dirty: boolean }): void;
+  /**
+   * While true, a bare Alt press does not activate the window menu bar. Set while the pointer
+   * is over the scene view, where Alt is a navigation modifier (Alt+drag orbits), so pressing
+   * it mid-navigation does not turn W/A/S/D into menu shortcuts.
+   */
+  setAltMenuSuppressed(suppressed: boolean): void;
   /** Asks the user whether to discard unsaved changes. */
   confirmDiscard(): Promise<boolean>;
   /** Subscribes to native menu commands. Returns an unsubscribe function. */
@@ -45,6 +51,7 @@ export const IpcChannel = {
   SaveSceneAs: 'easel:save-scene-as',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',
+  SetAltMenuSuppressed: 'easel:set-alt-menu-suppressed',
   MenuCommand: 'easel:menu-command',
 } as const;
 

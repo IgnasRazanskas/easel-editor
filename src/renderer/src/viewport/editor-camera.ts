@@ -31,9 +31,13 @@ export class EditorCamera {
   private shift = false;
   private readonly abort = new AbortController();
 
+  /**
+   * @param onDragChange Called when a camera drag (look, pan or orbit) starts or ends.
+   */
   constructor(
     private readonly entity: Entity,
     private readonly element: HTMLElement,
+    private readonly onDragChange: () => void = () => undefined,
   ) {
     const options = { signal: this.abort.signal };
     element.addEventListener('pointerdown', (e) => this.onPointerDown(e), options);
@@ -54,6 +58,11 @@ export class EditorCamera {
   /** True while the right mouse button is held, so other shortcuts (W/E/R) stand aside. */
   get isFlying(): boolean {
     return this.drag === 'look';
+  }
+
+  /** True during any camera drag: look, pan or orbit. */
+  get isDragging(): boolean {
+    return this.drag !== null;
   }
 
   /** Distance from the camera to the point it orbits. */
@@ -102,6 +111,7 @@ export class EditorCamera {
     if (!mode) return;
     e.preventDefault();
     this.drag = mode;
+    this.onDragChange();
     startPointerDrag(this.element, e, {
       // Looking around hides the cursor and keeps it in place, like Unity.
       lockPointer: mode === 'look',
@@ -109,6 +119,7 @@ export class EditorCamera {
       end: () => {
         this.drag = null;
         this.keys.clear();
+        this.onDragChange();
       },
     });
   }
