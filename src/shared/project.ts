@@ -22,10 +22,23 @@ export interface ProjectAsset {
   type: string;
 }
 
+/** A text file of a project. */
+export interface ProjectFile {
+  path: string;
+  contents: string;
+}
+
+/** Prefabs are saved as `Name.prefab.json`. */
+export const PREFAB_FILE_EXTENSION = 'prefab.json';
+
 /** What the editor found in a project's folder. */
 export interface ProjectContents {
   scripts: ScriptInfo[];
   assets: ProjectAsset[];
+  /** Folders below `public`, as paths like those of assets. */
+  folders: string[];
+  /** Prefab files, with paths like those of assets. */
+  prefabs: ProjectFile[];
   /** Messages for the user, such as syntax errors in scripts. */
   problems: string[];
 }

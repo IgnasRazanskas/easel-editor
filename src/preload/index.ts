@@ -6,7 +6,7 @@ import {
   type OpenProject,
   type ProjectsBridge,
 } from '../shared/ipc';
-import type { RecentProject } from '../shared/project';
+import type { ProjectFile, RecentProject } from '../shared/project';
 
 /** Listens to a channel. Returns a function that stops listening. */
 function subscribe<T>(channel: string, listener: (message: T) => void): () => void {
@@ -33,6 +33,10 @@ const bridge: EaselBridge = {
     ipcRenderer.invoke(IpcChannel.SaveScene, path, contents) as Promise<void>,
   saveSceneAs: (suggestedName, contents) =>
     ipcRenderer.invoke(IpcChannel.SaveSceneAs, suggestedName, contents) as Promise<string | null>,
+  readScenesWithPrefabs: () =>
+    ipcRenderer.invoke(IpcChannel.ReadScenesWithPrefabs) as Promise<ProjectFile[]>,
+  writeProjectFile: (file) =>
+    ipcRenderer.invoke(IpcChannel.WriteProjectFile, file) as Promise<void>,
   setDocumentState: (state) => ipcRenderer.send(IpcChannel.SetDocumentState, state),
   setAltMenuSuppressed: (suppressed) =>
     ipcRenderer.send(IpcChannel.SetAltMenuSuppressed, suppressed === true),

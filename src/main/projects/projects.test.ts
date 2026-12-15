@@ -76,9 +76,46 @@ describe('ProjectScanner', () => {
     ]);
     expect(problems).toEqual([]);
   });
+
+  it('finds the folders and prefabs below public', async () => {
+    mkdirSync(join(root, 'public', 'empty'), { recursive: true });
+    write('public/prefabs/enemies/Orc.prefab.json', '{ "orc": true }');
+    write('src/Ignored.prefab.json', '{}');
+    const { assets, folders, prefabs } = await new ProjectScanner(root).scan();
+    expect(folders).toEqual(['empty', 'prefabs', 'prefabs/enemies']);
+    expect(prefabs).toEqual([
+      { path: 'prefabs/enemies/Orc.prefab.json', contents: '{ "orc": true }' },
+    ]);
+    // Scripts can load a prefab like any other file.
+    expect(assets).toEqual([{ path: 'prefabs/enemies/Orc.prefab.json', type: 'json' }]);
+  });
+
+  it('reads the scenes that have prefabs in them', async () => {
+    write('public/scenes/Plain.scene.json', '{ "objects": [] }');
+    write('public/scenes/Camp.scene.json', '{ "objects": [{ "prefab": {} }] }');
+    expect(await new ProjectScanner(root).readScenesWithPrefabs()).toEqual([
+      { path: 'public/scenes/Camp.scene.json', contents: '{ "objects": [{ "prefab": {} }] }' },
+    ]);
+  });
 });
 
 describe('ProjectSession', () => {
+  it('writes prefabs and scenes, in folders that may not exist yet', async () => {
+    const session = new ProjectSession({ path: root, name: 'Game' });
+    await session.write({ path: 'public/prefabs/Orc.prefab.json', contents: '{}' });
+    expect((await session.refresh())?.prefabs).toEqual([
+      { path: 'prefabs/Orc.prefab.json', contents: '{}' },
+    ]);
+  });
+
+  it.each(['package.json', '../Other.prefab.json', 'src/main.js', join(tmpdir(), 'A.scene.json')])(
+    'refuses to write %s',
+    async (path) => {
+      const session = new ProjectSession({ path: root, name: 'Game' });
+      await expect(session.write({ path, contents: '' })).rejects.toThrow(/not a prefab or scene/);
+    },
+  );
+
   it('notices added, changed and deleted scripts when refreshed', async () => {
     const file = write('src/move.js', script('move'));
     const session = new ProjectSession({ path: root, name: 'Game' });

@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { IpcChannel, SCENE_FILE_EXTENSION, type OpenedFile, type OpenProject } from '../shared/ipc';
-import type { ProjectInfo } from '../shared/project';
+import type { ProjectFile, ProjectInfo } from '../shared/project';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
 import { buildMenu } from './menu';
@@ -224,6 +224,20 @@ function registerEditorIpc(): void {
       return path;
     },
   );
+
+  ipcMain.handle(IpcChannel.ReadScenesWithPrefabs, async (event): Promise<ProjectFile[]> => {
+    return (await senderOf(event)?.session.readScenesWithPrefabs()) ?? [];
+  });
+
+  ipcMain.handle(IpcChannel.WriteProjectFile, async (event, file: unknown) => {
+    const { path, contents } = (file ?? {}) as Partial<ProjectFile>;
+    if (typeof path !== 'string' || typeof contents !== 'string') {
+      throw new TypeError('writeProjectFile expects a path and contents');
+    }
+    const session = senderOf(event)?.session;
+    if (!session) throw new Error('The project is no longer open');
+    await session.write({ path, contents });
+  });
 
   ipcMain.on(IpcChannel.SetDocumentState, (event, state: unknown) => {
     if (typeof state !== 'object' || state === null) return;
