@@ -3,14 +3,16 @@
 A desktop scene editor for the [PlayCanvas](https://playcanvas.com) engine, laid out like Unity.
 It runs locally as an Electron app and is written in TypeScript.
 
-> Early days: you can build scenes from built-in meshes, arrange them, and save them. More
-> components, project assets and play mode come later.
+> Early days: you can build scenes from built-in meshes, add the scripts of your project to them
+> and save them. More components, importing models and play mode come later.
 
 ## Features
 
 - **Unity-style layout**: Hierarchy, Scene, Inspector and Project panels, resizable.
+- **Projects** are ordinary Vite + PlayCanvas apps: create one, or open one you already have.
 - **GameObjects and components**: every GameObject has a Transform, which cannot be removed.
-  For now the only other component is **Mesh Renderer**.
+  The other components are **Mesh Renderer**, **Camera** and the scripts of your project.
+- **Script attributes** work like in the PlayCanvas editor, from the same JSDoc tags.
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
@@ -46,6 +48,66 @@ It runs locally as an Electron app and is written in TypeScript.
 
 Drag a row in the Hierarchy onto another to parent it, or above/below it to reorder.
 
+## Projects
+
+A project is the folder of a Vite app that uses PlayCanvas: the one with `package.json` in it.
+
+- **File → New Project…** creates one with a starter scene and a sample script. Run `npm install`
+  and `npm run dev` in its folder to play it.
+- **File → Open Project…** opens a project you already have. Easel only reads its files; the only
+  files it writes are the scenes you save.
+
+Easel looks through the folder again each time you come back to its window, so a script you just
+edited is up to date. It skips `node_modules`, folders starting with a dot, and build output.
+
+### Scripts as components
+
+Every script in the project is listed under **Add Component** and in the Project panel's
+**Scripts** folder. Both kinds of PlayCanvas script work: classes that extend `Script`, and
+`pc.createScript('name')` with `attributes.add`. Easel reads the source without running it.
+
+```js
+import { Entity, Script } from 'playcanvas';
+
+export class Turret extends Script {
+  static scriptName = 'turret';
+
+  /**
+   * Shots per second.
+   * @attribute
+   * @range [0, 20]
+   */
+  fireRate = 2;
+
+  /**
+   * @attribute
+   * @type {Entity}
+   */
+  target;
+}
+```
+
+- The Inspector has fields for numbers, text, checkboxes, vectors, colors, enums, assets,
+  entities, lists and JSON groups. The tags `@title`, `@range`, `@step`, `@precision`,
+  `@placeholder`, `@resource`, `@visibleif` and `@enabledif` work as well.
+- Asset attributes offer the files in the project's `public/` folder.
+- Drag an object from the Hierarchy onto an entity attribute, or click the field to pick one.
+- Curves cannot be edited yet; the game uses the ones written in the script.
+
+### Loading scenes in your game
+
+New projects come with `src/easel/load-scene.js`, which turns a scene file into entities. To use
+scenes in a project you already have, copy that file from
+[the template](src/main/projects/template/src/easel/load-scene.js), save your scenes below
+`public/`, and register your scripts before loading one:
+
+```js
+import { loadScene } from './easel/load-scene.js';
+
+app.scripts.add(Turret);
+await loadScene(app, 'scenes/Main.scene.json');
+```
+
 ## Getting started
 
 Requires Node.js 22.13 or newer (see `.nvmrc`).
@@ -68,7 +130,8 @@ npm run dev
 
 ```
 src/
-  main/        Electron main process: window, native menus, file dialogs
+  main/        Electron main process: windows, native menus, file dialogs
+    projects/  Creating, opening and scanning projects, and reading their scripts
   preload/     Exposes a small typed API (window.easel) to the editor
   shared/      Types and data used by both sides (IPC contract, built-in assets)
   renderer/src/
@@ -107,14 +170,19 @@ is all it takes for saving, the Inspector refresh and undo to work. Register it 
       "parent": null,
       "components": [
         { "type": "transform", "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
-        { "type": "mesh-renderer", "mesh": "builtin:cube" }
+        { "type": "mesh-renderer", "mesh": "builtin:cube" },
+        { "type": "script:turret", "enabled": true, "attributes": { "fireRate": 2 } }
       ]
     }
-  ]
+  ],
+  "scripts": { "turret": { "attributes": { "fireRate": { "type": "number" } } } }
 }
 ```
 
-Parents come before their children. Rotation is Euler angles in degrees.
+Parents come before their children. Rotation is Euler angles in degrees. Attribute values are
+stored the way PlayCanvas stores them: vectors and colors as lists, entities as the object's
+`id`, assets as a path below `public/`. `scripts` holds the types of the attributes, which the
+engine needs to turn those values back into vectors, entities and assets.
 
 ## Contributing
 
