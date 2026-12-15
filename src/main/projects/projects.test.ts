@@ -1,0 +1,160 @@
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readProjectInfo } from './project-info';
+import { ProjectRegistry } from './registry';
+import { ProjectScanner } from './scanner';
+import { ProjectSession } from './session';
+
+let root: string;
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'easel-projects-'));
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+function write(path: string, contents = ''): string {
+  const file = join(root, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, contents);
+  return file;
+}
+
+const script = (name: string, body = ''): string =>
+  `import { Script } from 'playcanvas';
+export class Example extends Script {
+  static scriptName = '${name}';
+  ${body}
+}`;
+
+describe('readProjectInfo', () => {
+  it('uses the package name, or the folder name if they are the same thing', async () => {
+    write('client/package.json', '{ "name": "zombie-farm" }');
+    write('My Game/package.json', '{ "name": "my-game" }');
+    write('unnamed/package.json', '{}');
+    expect((await readProjectInfo(join(root, 'client'))).name).toBe('zombie-farm');
+    expect((await readProjectInfo(join(root, 'My Game'))).name).toBe('My Game');
+    expect((await readProjectInfo(join(root, 'unnamed'))).name).toBe('unnamed');
+  });
+
+  it('explains why a folder is not a project', async () => {
+    write('broken/package.json', '{');
+    await expect(readProjectInfo(root)).rejects.toThrow(/no package\.json/);
+    await expect(readProjectInfo(join(root, 'broken'))).rejects.toThrow(/not valid JSON/);
+  });
+});
+
+describe('ProjectScanner', () => {
+  it('finds scripts and public assets, but not dependencies or build output', async () => {
+    write('src/scripts/move.mjs', script('move'));
+    write('src/build/wall.ts', script('wall'));
+    write('public/scripts/classic.js', `pc.createScript('classic');`);
+    write('public/models/zombie.glb');
+    write('public/textures/Grass.PNG');
+    write('public/scenes/Main.scene.json', '{}');
+    write('public/notes.xyz');
+    write('src/logo.png');
+    write('src/types.d.ts', script('types'));
+    write('public/vendor.min.js', script('vendor'));
+    write('node_modules/lib/index.js', script('dependency'));
+    write('dist/bundle.js', script('bundled'));
+    write('.cache/temp.js', script('cached'));
+
+    const { scripts, assets, problems } = await new ProjectScanner(root).scan();
+    expect(scripts.map((s) => [s.name, s.path])).toEqual([
+      ['classic', 'public/scripts/classic.js'],
+      ['move', 'src/scripts/move.mjs'],
+      ['wall', 'src/build/wall.ts'],
+    ]);
+    expect(assets).toEqual([
+      { path: 'models/zombie.glb', type: 'container' },
+      { path: 'textures/Grass.PNG', type: 'texture' },
+    ]);
+    expect(problems).toEqual([]);
+  });
+});
+
+describe('ProjectSession', () => {
+  it('notices added, changed and deleted scripts when refreshed', async () => {
+    const file = write('src/move.js', script('move'));
+    const session = new ProjectSession({ path: root, name: 'Game' });
+    const names = async (): Promise<string[]> =>
+      (await session.contents()).scripts.map((s) => s.name);
+    expect(await names()).toEqual(['move']);
+    expect(await session.refresh()).toBeNull();
+
+    writeFileSync(file, script('move', '/** @attribute */\n  speed = 5;'));
+    utimesSync(file, new Date(), new Date(Date.now() + 5000));
+    const changed = await session.refresh();
+    expect(changed?.scripts[0]?.attributes.map((a) => a.name)).toEqual(['speed']);
+
+    write('src/jump.js', script('jump'));
+    expect(await session.refresh()).not.toBeNull();
+    expect(await names()).toEqual(['jump', 'move']);
+
+    rmSync(file);
+    await session.refresh();
+    expect(await names()).toEqual(['jump']);
+  });
+
+  it('reports a folder that disappeared instead of failing', async () => {
+    const session = new ProjectSession({ path: join(root, 'gone'), name: 'Gone' });
+    const { scripts, problems } = await session.contents();
+    expect(scripts).toEqual([]);
+    expect(problems).toEqual([expect.stringContaining('Could not read the project')]);
+  });
+
+  it('starts scene dialogs in the folder the game can load from', () => {
+    const session = new ProjectSession({ path: root, name: 'Game' });
+    expect(session.sceneFolder).toBe(root);
+    write('public/scenes/Main.scene.json');
+    expect(session.sceneFolder).toBe(join(root, 'public', 'scenes'));
+  });
+});
+
+describe('ProjectRegistry', () => {
+  it('lists projects by when they were last opened', () => {
+    const registry = new ProjectRegistry(join(root, 'data', 'projects.json'));
+    expect(registry.list()).toEqual([]);
+    registry.add({ path: join(root, 'a'), name: 'A' }, 100);
+    registry.add({ path: join(root, 'b'), name: 'B' }, 200);
+    expect(registry.list().map((p) => p.name)).toEqual(['B', 'A']);
+
+    // Opening a project again moves it up instead of listing it twice.
+    registry.add({ path: join(root, 'a'), name: 'A2' }, 300);
+    expect(registry.list().map((p) => [p.name, p.lastOpened])).toEqual([
+      ['A2', 300],
+      ['B', 200],
+    ]);
+  });
+
+  it('remembers the last scene until the project is removed', () => {
+    const registry = new ProjectRegistry(join(root, 'projects.json'));
+    const path = join(root, 'a');
+    registry.setLastScene(path, 'ignored.scene.json');
+    registry.add({ path, name: 'A' }, 100);
+    registry.setLastScene(path, 'main.scene.json');
+    registry.add({ path, name: 'A' }, 200);
+    expect(registry.find(path)).toMatchObject({ lastOpened: 200, lastScene: 'main.scene.json' });
+    registry.remove(path);
+    expect(registry.list()).toEqual([]);
+  });
+
+  it('starts over when the file is damaged', () => {
+    const registry = new ProjectRegistry(write('projects.json', '{ "projects": [1, { "path"'));
+    expect(registry.list()).toEqual([]);
+    registry.add({ path: root, name: 'A' });
+    expect(registry.list()).toHaveLength(1);
+  });
+
+  it.runIf(process.platform === 'win32')('ignores case in Windows paths', () => {
+    const registry = new ProjectRegistry(join(root, 'projects.json'));
+    registry.add({ path: 'C:\\Games\\Farm', name: 'Farm' }, 1);
+    registry.add({ path: 'c:\\games\\farm', name: 'Farm' }, 2);
+    expect(registry.list()).toHaveLength(1);
+  });
+});
