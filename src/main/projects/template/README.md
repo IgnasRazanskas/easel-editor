@@ -1,7 +1,7 @@
 # {{name}}
 
 A [PlayCanvas](https://playcanvas.com) game built with [Vite](https://vite.dev). Edit its scenes
-with Easel.
+with Easel, and press Play there to try them. To play the game in a browser:
 
 ```sh
 npm install
