@@ -1,4 +1,5 @@
 import type { Component, ComponentData } from '../component';
+import { labelFromName } from '../naming';
 import { CameraComponent } from './camera';
 import { MeshRendererComponent } from './mesh-renderer';
 import { ScriptComponent, scriptNameFromType } from './script';
@@ -54,7 +55,7 @@ function scriptDefinition(type: string): ComponentDefinition | undefined {
   if (!name) return undefined;
   return {
     type,
-    displayName: name,
+    displayName: labelFromName(name),
     removable: true,
     addable: false,
     create: () => new ScriptComponent(name),

@@ -1,13 +1,12 @@
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import type { Scene } from '../core/scene';
-import { ASSET_DRAG_TYPE } from './drag-types';
+import { ASSET_DRAG_TYPE, OBJECT_DRAG_TYPE } from './drag-types';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { createMenuEntries } from './create-menu';
 import { h } from './dom';
 import { icon } from './icons';
 
-const OBJECT_DRAG_TYPE = 'application/x-easel-gameobject';
 const INDENT_PX = 14;
 
 type DropPosition = 'before' | 'inside' | 'after';

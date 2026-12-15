@@ -1,0 +1,198 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { JsonValue, ScriptAttribute, ScriptAttributeType } from '../../../shared/scripts';
+import { ScriptComponent } from '../core/components/script';
+import { Editor } from '../core/editor';
+import { InspectorPanel } from './inspector-panel';
+
+function attribute(
+  name: string,
+  type: ScriptAttributeType,
+  value: JsonValue,
+  extra: Partial<ScriptAttribute> = {},
+): ScriptAttribute {
+  return { name, type, array: false, default: value, ...extra };
+}
+
+let editor: Editor;
+let inspector: HTMLElement;
+
+beforeEach(() => {
+  document.body.replaceChildren();
+  editor = new Editor();
+  inspector = new InspectorPanel(editor).element;
+  document.body.append(inspector);
+});
+
+/** Gives the project a `mover` script with these attributes and adds it to a new object. */
+function addMover(...attributes: ScriptAttribute[]): ScriptComponent {
+  editor.library.setContents({
+    scripts: [{ name: 'mover', path: 'src/scripts/mover.mjs', attributes }],
+    assets: [
+      { path: 'textures/wood.png', type: 'texture' },
+      { path: 'sounds/hit.mp3', type: 'audio' },
+    ],
+  });
+  const object = editor.createEmpty();
+  editor.addScript([object], 'mover');
+  const script = object.components.find((c) => c instanceof ScriptComponent);
+  if (!script) throw new Error('The script was not added');
+  return script;
+}
+
+function find(label: string): HTMLElement {
+  const element = inspector.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+  if (!element) throw new Error(`No "${label}" in the Inspector`);
+  return element;
+}
+
+function type(label: string, text: string): void {
+  const input = find(label) as HTMLInputElement;
+  input.focus();
+  input.value = text;
+  input.dispatchEvent(new Event('input'));
+  input.blur();
+}
+
+function choose(label: string, value: string): void {
+  const select = find(label) as HTMLSelectElement;
+  select.value = value;
+  select.dispatchEvent(new Event('change'));
+}
+
+describe('script attributes in the Inspector', () => {
+  it('shows the values the script declares and saves edits as undo steps', () => {
+    const script = addMover(
+      attribute('moveSpeed', 'number', 5, { min: 0, max: 10 }),
+      attribute('title', 'string', 'Hi', { title: 'Greeting', description: 'Shown on start' }),
+      attribute('offset', 'vec3', [0, 1, 0]),
+      attribute('tint', 'rgba', [1, 0, 0, 0.5]),
+    );
+    expect((find('Move Speed') as HTMLInputElement).value).toBe('5');
+    expect(find('Greeting').closest<HTMLElement>('.field-row')?.title).toBe('Shown on start');
+
+    type('Move Speed', '25');
+    type('Greeting', 'Hello');
+    type('Offset Z', '-2');
+    type('Tint', '#00ff00');
+    expect(script.attributes).toEqual({
+      moveSpeed: 10, // the script's maximum
+      title: 'Hello',
+      offset: [0, 1, -2],
+      tint: [0, 1, 0, 0.5],
+    });
+
+    editor.undo();
+    editor.undo();
+    expect(script.attributes['offset']).toEqual([0, 1, 0]);
+    expect((find('Offset Z') as HTMLInputElement).value).toBe('0');
+  });
+
+  it('offers the options of an enum and the matching assets of the project', () => {
+    const options = [
+      { label: 'Walk', value: 1 },
+      { label: 'Run', value: 2 },
+    ];
+    const script = addMover(
+      attribute('mode', 'number', 1, { options }),
+      attribute('texture', 'asset', null, { assetType: 'texture' }),
+    );
+    choose('Mode', '2');
+    expect(script.attributes['mode']).toBe(2);
+
+    const assets = [...find('Texture').querySelectorAll('option')].map((o) => o.textContent);
+    expect(assets).toEqual(['—', 'None', 'textures/wood.png']);
+    choose('Texture', 'textures/wood.png');
+    expect(script.attributes['texture']).toBe('textures/wood.png');
+    choose('Texture', '');
+    expect(script.attributes['texture']).toBeNull();
+  });
+
+  it('picks objects of the scene for entity attributes', () => {
+    const script = addMover(attribute('target', 'entity', null));
+    const goal = editor.createEmpty({ select: false });
+    editor.rename(goal, 'Goal');
+
+    find('Target: None').click();
+    const items = [...document.querySelectorAll<HTMLElement>('.menu-item')];
+    items.find((i) => i.textContent === 'Goal')?.click();
+    expect(script.attributes['target']).toBe(goal.id);
+
+    editor.rename(goal, 'Finish');
+    expect(find('Target: Finish')).toBeTruthy();
+    editor.delete([goal]);
+    expect(find('Target: Missing')).toBeTruthy();
+  });
+
+  it('edits lists of JSON attributes', () => {
+    const schema = [attribute('delay', 'number', 1), attribute('at', 'vec2', [0, 0])];
+    const script = addMover(attribute('stops', 'json', [], { array: true, schema }));
+    find('Add to Stops').click();
+    type('Delay', '3');
+    find('Add to Stops').click();
+    expect(script.attributes['stops']).toEqual([
+      { delay: 3, at: [0, 0] },
+      { delay: 3, at: [0, 0] },
+    ]);
+    type('At Y', '7');
+    find('Remove Stops Element 1').click();
+    expect(script.attributes['stops']).toEqual([{ delay: 3, at: [0, 7] }]);
+  });
+
+  it('hides and disables attributes by their conditions', () => {
+    addMover(
+      attribute('jump', 'boolean', false),
+      attribute('height', 'number', 2, { visibleIf: { op: 'attribute', name: 'jump' } }),
+      attribute('sound', 'string', '', { enabledIf: { op: 'attribute', name: 'jump' } }),
+    );
+    const row = (label: string) => find(label).closest<HTMLElement>('.field-row');
+    expect(row('Height')?.hidden).toBe(true);
+    expect(row('Sound')?.hasAttribute('inert')).toBe(true);
+    find('Jump').click();
+    expect(row('Height')?.hidden).toBe(false);
+    expect(row('Sound')?.hasAttribute('inert')).toBe(false);
+  });
+
+  it('edits the same script on several objects', () => {
+    const first = addMover(attribute('speed', 'number', 1));
+    const object = editor.createEmpty();
+    editor.addScript([object], 'mover');
+    type('Speed', '4');
+    editor.setSelection([first.gameObject!, object]);
+    expect((find('Speed') as HTMLInputElement).placeholder).toBe('—');
+    type('Speed', '8');
+    const speeds = editor.selection.map(
+      (o) => o.components.find((c) => c instanceof ScriptComponent)?.attributes['speed'],
+    );
+    expect(speeds).toEqual([8, 8]);
+  });
+
+  it('follows changes of the script and keeps values while it is missing', () => {
+    const script = addMover(attribute('speed', 'number', 1));
+    type('Speed', '4');
+
+    editor.library.setContents({ scripts: [], assets: [] });
+    expect(inspector.textContent).toContain('no script named "mover"');
+    expect(script.attributes).toEqual({ speed: 4 });
+
+    const attributes = [attribute('speed', 'number', 1), attribute('lives', 'number', 3)];
+    const scripts = [{ name: 'mover', path: 'src/scripts/mover.mjs', attributes }];
+    editor.library.setContents({ scripts, assets: [] });
+    expect((find('Speed') as HTMLInputElement).value).toBe('4');
+    expect((find('Lives') as HTMLInputElement).value).toBe('3');
+  });
+
+  it('can be disabled and is listed under Add Component', () => {
+    const script = addMover();
+    find('Mover enabled').click();
+    expect(script.enabled).toBe(false);
+
+    const menuLabels = (): (string | null)[] => {
+      inspector.querySelector<HTMLElement>('.add-component')?.click();
+      return [...document.querySelectorAll('.menu-item')].map((i) => i.textContent);
+    };
+    expect(menuLabels()).not.toContain('Mover');
+    editor.createEmpty();
+    expect(menuLabels()).toContain('Mover');
+  });
+});
