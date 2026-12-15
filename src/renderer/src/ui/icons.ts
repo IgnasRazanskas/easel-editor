@@ -5,6 +5,9 @@ const attrs =
 
 const markup = {
   gameObject: `<svg ${attrs}><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M2.5 5 8 8.2 13.5 5M8 8.2v6"/></svg>`,
+  prefab: `<svg ${attrs}><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z" fill="currentColor" fill-opacity=".35"/><path d="M2.5 5 8 8.2 13.5 5M8 8.2v6"/></svg>`,
+  prefabVariant: `<svg ${attrs}><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M2.5 5 8 8.2 13.5 5M8 8.2v6"/><path d="M2.5 7.5 8 10.7M2.5 9.5 8 12.7" stroke-width="1"/></svg>`,
+  file: `<svg ${attrs}><path d="M3.5 1.8h6L13 5.3v8.9H3.5z"/><path d="M9.5 1.8v3.5H13"/></svg>`,
   scene: `<svg ${attrs}><path d="M2 12.5 6 5l3 4.5 2-3 3 6z"/></svg>`,
   move: `<svg ${attrs}><path d="M8 1.5v13M1.5 8h13M8 1.5 6.2 3.3M8 1.5l1.8 1.8M8 14.5l-1.8-1.8M8 14.5l1.8-1.8M1.5 8l1.8-1.8M1.5 8l1.8 1.8M14.5 8l-1.8-1.8M14.5 8l-1.8 1.8"/></svg>`,
   rotate: `<svg ${attrs}><path d="M13.2 8A5.2 5.2 0 1 1 11.6 4.2"/><path d="M11.8 1.6v2.8H9"/></svg>`,

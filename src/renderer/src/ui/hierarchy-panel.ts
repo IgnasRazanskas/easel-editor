@@ -1,11 +1,19 @@
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
+import { instanceRoot, isInstanceRoot } from '../core/prefabs/overrides';
 import type { Scene } from '../core/scene';
-import { ASSET_DRAG_TYPE, OBJECT_DRAG_TYPE } from './drag-types';
+import {
+  ASSET_DRAG_TYPE,
+  draggedObjects,
+  droppedPrefab,
+  OBJECT_DRAG_TYPE,
+  PREFAB_DRAG_TYPE,
+} from './drag-types';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { createMenuEntries } from './create-menu';
 import { h } from './dom';
 import { icon } from './icons';
+import { prefabEntries } from './prefab-menus';
 
 const INDENT_PX = 14;
 
@@ -22,6 +30,7 @@ export class HierarchyPanel {
   /** Objects being dragged within the tree: the selection if the row was selected. */
   private dragged: GameObject[] = [];
   private renaming: GameObject | null = null;
+  private renderQueued = false;
 
   constructor(private readonly editor: Editor) {
     const addButton = h('button', {
@@ -53,6 +62,7 @@ export class HierarchyPanel {
     editor.events.on('scene-replaced', (scene) => this.watch(scene));
     editor.events.on('selection-changed', () => this.updateSelection());
     editor.events.on('document-changed', () => this.updateSceneLabel());
+    editor.library.prefabs.events.on('changed', () => this.renderSoon());
     this.watch(editor.scene);
   }
 
@@ -67,7 +77,8 @@ export class HierarchyPanel {
     this.collapsed.clear();
     this.unsubscribeScene = scene.events.on('change', (change) => {
       if (change.kind === 'component-changed') return;
-      this.render();
+      if (change.kind === 'prefab-link-changed') this.renderSoon();
+      else this.render();
     });
     this.render();
   }
@@ -75,6 +86,16 @@ export class HierarchyPanel {
   private updateSceneLabel(): void {
     const doc = this.editor.document;
     this.sceneLabel.textContent = `${doc.name}${doc.dirty ? '*' : ''}`;
+  }
+
+  /** Renders once for changes that come in large numbers, such as objects becoming a prefab. */
+  private renderSoon(): void {
+    if (this.renderQueued) return;
+    this.renderQueued = true;
+    queueMicrotask(() => {
+      this.renderQueued = false;
+      this.render();
+    });
   }
 
   private render(): void {
@@ -115,12 +136,23 @@ export class HierarchyPanel {
         },
       },
       caret,
-      icon('gameObject'),
+      this.objectIcon(object),
       h('span', { class: 'tree-label', text: object.name }),
     );
     row.style.paddingLeft = `${depth * INDENT_PX}px`;
+    if (instanceRoot(object)) {
+      const isMissing = !this.editor.prefabs.prefabOf(object);
+      row.classList.add(isMissing ? 'prefab-missing' : 'prefab');
+      if (isMissing) row.title = 'The prefab of this object is missing';
+    }
     this.rows.set(object, row);
     return row;
+  }
+
+  private objectIcon(object: GameObject): SVGSVGElement {
+    if (!isInstanceRoot(object)) return icon('gameObject');
+    const isVariant = (this.editor.prefabs.prefabOf(object)?.base ?? null) !== null;
+    return icon(isVariant ? 'prefabVariant' : 'prefab');
   }
 
   private updateSelection(): void {
@@ -206,18 +238,20 @@ export class HierarchyPanel {
             action: () => this.editor.duplicateSelection(),
           },
           { label: 'Delete', shortcut: 'Del', action: () => this.editor.deleteSelection() },
+          ...prefabEntries(this.editor, object),
         );
       }
       showContextMenu(e.clientX, e.clientY, entries);
     });
 
-    // Drag rows to reorder or reparent; drag assets in from the Project panel.
+    // Drag rows to reorder or reparent, or to the Project panel to make a prefab. Meshes and
+    // prefabs can be dragged in from there.
     scroll.addEventListener('dragstart', (e) => {
       const object = this.objectAt(e.target);
       if (!object || !e.dataTransfer) return;
-      this.dragged = this.editor.isSelected(object) ? this.editor.topLevelSelection() : [object];
+      this.dragged = draggedObjects(this.editor, object);
       e.dataTransfer.setData(OBJECT_DRAG_TYPE, object.id);
-      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.effectAllowed = 'copyMove';
     });
     scroll.addEventListener('dragend', () => {
       this.dragged = [];
@@ -226,7 +260,7 @@ export class HierarchyPanel {
     scroll.addEventListener('dragover', (e) => {
       const types = e.dataTransfer?.types ?? [];
       const isObject = types.includes(OBJECT_DRAG_TYPE) && this.dragged.length > 0;
-      const isAsset = types.includes(ASSET_DRAG_TYPE);
+      const isAsset = types.includes(ASSET_DRAG_TYPE) || types.includes(PREFAB_DRAG_TYPE);
       if (!isObject && !isAsset) return;
       const target = this.objectAt(e.target);
       const position = isAsset ? 'inside' : this.dropPosition(e);
@@ -245,6 +279,11 @@ export class HierarchyPanel {
       const asset = e.dataTransfer?.getData(ASSET_DRAG_TYPE);
       if (asset) {
         this.editor.createMesh(asset, { parent: target });
+        return;
+      }
+      const prefab = droppedPrefab(this.editor, e.dataTransfer);
+      if (prefab) {
+        this.editor.prefabs.instantiate(prefab, { parent: target });
         return;
       }
       const dragged = this.dragged;
