@@ -1,7 +1,8 @@
-import { Asset, Entity } from 'playcanvas';
+import { Asset, Entity, guid, Vec3 } from 'playcanvas';
 
 /**
- * Loads scenes made in the Easel editor. To use Easel scenes in another project, copy this file.
+ * Loads scenes and prefabs made in the Easel editor. To use them in another project, copy this
+ * file.
  */
 
 const SCRIPT_PREFIX = 'script:';
@@ -35,37 +36,80 @@ const ASSET_TYPES = {
  * @returns {Promise<Entity>} The scene's root. Destroy it to unload the scene.
  */
 export async function loadScene(app, path) {
-  const response = await fetch(import.meta.env.BASE_URL + path);
-  if (!response.ok) throw new Error(`Could not load ${path}: ${response.status}`);
-  return addScene(app, await response.json());
+  return addScene(app, await loadJson(path));
 }
 
 /** Builds the entities of a parsed scene file. */
 export async function addScene(app, scene) {
-  // The schemas tell the engine how to convert attribute values, e.g. [0, 1, 0] to a Vec3.
-  const schemas = scene.scripts ?? {};
-  for (const [name, schema] of Object.entries(schemas)) app.scripts.addSchema(name, schema);
+  const root = await createEntities(app, scene, scene.name);
+  root.enabled = true;
+  return root;
+}
 
-  const root = new Entity(scene.name, app);
+/**
+ * Loads a prefab file. Use {@link addPrefab} to create entities from it, as often as you like.
+ * @param {string} path - Path below the `public` folder, e.g. `prefabs/Enemy.prefab.json`.
+ */
+export function loadPrefab(path) {
+  return loadJson(path);
+}
+
+/**
+ * Creates an entity, with its children, from a prefab.
+ * @param {import('playcanvas').AppBase} app
+ * @param {object} prefab - What {@link loadPrefab} returned.
+ * @param {object} [options]
+ * @param {Entity} [options.parent] - Defaults to the root of the app.
+ * @param {Vec3} [options.position] - Position relative to the parent.
+ * @returns {Promise<Entity>} Destroy it to remove it.
+ */
+export async function addPrefab(app, prefab, { parent = app.root, position = Vec3.ZERO } = {}) {
+  const holder = await createEntities(app, { ...prefab, objects: withNewIds(prefab.objects) });
+  const [entity] = holder.children;
+  entity.setLocalPosition(position);
+  entity.reparent(parent); // this starts its scripts
+  holder.destroy();
+  return entity;
+}
+
+async function loadJson(path) {
+  const response = await fetch(import.meta.env.BASE_URL + path);
+  if (!response.ok) throw new Error(`Could not load ${path}: ${response.status}`);
+  return response.json();
+}
+
+/** Every entity needs an id of its own, also when the same prefab is added many times. */
+function withNewIds(objects) {
+  const ids = new Map(objects.map((object) => [object.id, guid.create()]));
+  return JSON.parse(JSON.stringify(objects), (_key, value) => ids.get(value) ?? value);
+}
+
+/**
+ * Creates the entities of a scene or prefab below a new entity. That one is disabled, so scripts
+ * only start when everything is complete and they can use each other's entities.
+ */
+async function createEntities(app, { objects, scripts: schemas = {} }, name) {
+  // The schemas tell the engine how to convert attribute values, e.g. [0, 1, 0] to a Vec3.
+  for (const [script, schema] of Object.entries(schemas)) app.scripts.addSchema(script, schema);
+
+  const root = new Entity(name, app);
   const entities = new Map();
-  for (const object of scene.objects) {
+  for (const object of objects) {
     const entity = createEntity(app, object);
     entities.set(object.id, entity);
     (entities.get(object.parent) ?? root).addChild(entity);
   }
 
-  // Scripts start once the scene is complete, so they can use each other's entities.
   root.enabled = false;
   app.root.addChild(root);
-  for (const object of scene.objects) {
+  for (const object of objects) {
     for (const component of object.components) {
       if (!component.type.startsWith(SCRIPT_PREFIX)) continue;
-      const name = component.type.slice(SCRIPT_PREFIX.length);
-      const fields = Object.entries(schemas[name]?.attributes ?? {});
-      await addScript(app, entities.get(object.id), name, component, fields);
+      const script = component.type.slice(SCRIPT_PREFIX.length);
+      const fields = Object.entries(schemas[script]?.attributes ?? {});
+      await addScript(app, entities.get(object.id), script, component, fields);
     }
   }
-  root.enabled = true;
   return root;
 }
 
@@ -96,7 +140,7 @@ function createEntity(app, object) {
 
 async function addScript(app, entity, name, { enabled, attributes }, fields) {
   if (!app.scripts.has(name)) {
-    console.warn(`The scene uses the script "${name}", which is not registered`);
+    console.warn(`"${entity.name}" uses the script "${name}", which is not registered`);
     return;
   }
   const values = await loadAssets(app, fields, attributes);
