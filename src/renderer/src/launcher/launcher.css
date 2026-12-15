@@ -1,0 +1,130 @@
+.launcher {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg-panel);
+  font-size: 13px;
+}
+
+.launcher-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 16px 20px;
+  background: var(--bg-tabs);
+  border-bottom: 1px solid var(--border);
+}
+.launcher-header h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.launcher-button {
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #585858;
+  cursor: pointer;
+}
+.launcher-button:hover {
+  background: #676767;
+}
+.launcher-button.primary {
+  background: var(--accent);
+}
+.launcher-button.primary:hover {
+  background: #4a8bd0;
+}
+
+.launcher-empty {
+  margin: auto;
+  padding: 20px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.project-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+  border-radius: 4px;
+}
+.project-row:hover {
+  background: var(--bg-hover);
+}
+.project-row .icon-button {
+  width: 26px;
+  height: 26px;
+  justify-content: center;
+}
+.project-row .icon-button:hover:not(:disabled) {
+  background: #5a5a5a;
+}
+.project-row .icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.project-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.project-open:disabled {
+  cursor: default;
+}
+
+.launcher-button:focus-visible,
+.project-row .icon-button:focus-visible,
+.project-open:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+.project-name {
+  font-weight: 600;
+}
+.project-name,
+.project-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-path {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.project-missing {
+  color: #e88;
+  font-size: 12px;
+}
+.project-row.missing .project-name {
+  color: var(--text-dim);
+}
+
+.project-time {
+  flex: none;
+  margin-right: 8px;
+  color: var(--text-dim);
+}

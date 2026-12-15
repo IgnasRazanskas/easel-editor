@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, type IpcMainEvent } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, shell, type IpcMainEvent } from 'electron';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -10,6 +10,7 @@ import { buildMenu } from './menu';
 import { createProject, STARTER_SCENE } from './projects/create-project';
 import { readProjectInfo } from './projects/project-info';
 import { ProjectRegistry } from './projects/registry';
+import { createLauncherWindow } from './window';
 
 // Lets tests run without touching the user's own project list.
 const userData = process.env['EASEL_USER_DATA_DIR'];
@@ -17,6 +18,8 @@ if (userData) app.setPath('userData', userData);
 
 const registry = new ProjectRegistry(join(app.getPath('userData'), 'projects.json'));
 
+// The app shows one of these at a time.
+let launcher: BrowserWindow | null = null;
 let editor: EditorWindow | null = null;
 let isSwitchingProject = false;
 
@@ -27,31 +30,61 @@ const sceneFilters = [
 
 // --- Projects --------------------------------------------------------------------------------
 
-/** Opens the editor for a project, instead of the one that is open now. */
-async function showEditor(project: ProjectInfo | null): Promise<void> {
+/** Shows the list of projects, instead of the editor. */
+function showLauncher(): void {
+  const next = createLauncherWindow();
+  const previous = [launcher, editor?.window];
+  launcher = next;
+  editor = null;
+  next.on('closed', () => {
+    if (launcher === next) launcher = null;
+  });
+  // Only now, because the app quits when its last window closes.
+  for (const win of previous) win?.destroy();
+}
+
+/** Opens a project in the editor, instead of the launcher or the project that is open now. */
+async function openProject(project: ProjectInfo): Promise<void> {
   // Loaded when needed: reading scripts takes the TypeScript compiler, which is slow to start.
   const { ProjectSession } = await import('./projects/session');
-  const previous = editor;
-  const next = new EditorWindow(project && new ProjectSession(project));
+  registry.add(project);
+  const next = new EditorWindow(new ProjectSession(project));
+  const previous = [launcher, editor?.window];
   editor = next;
+  launcher = null;
   next.window.on('closed', () => {
     if (editor === next) editor = null;
   });
-  // Only now, because the app quits when its last window closes.
-  previous?.window.destroy();
+  for (const win of previous) win?.destroy();
 }
 
-async function openProject(project: ProjectInfo): Promise<void> {
-  registry.add(project);
-  await showEditor(project);
+async function openRegisteredProject(path: string): Promise<void> {
+  await openProject(await readProjectInfo(findRegistered(path).path));
+}
+
+/** Opens the folder of a project in the system's file manager. */
+async function showProjectFolder(path: string): Promise<void> {
+  const problem = await shell.openPath(findRegistered(path).path);
+  if (problem) throw new Error(problem);
+}
+
+/** The launcher can only name projects on the list, so it cannot open just any path. */
+function findRegistered(path: string): ProjectInfo {
+  const project = registry.find(path);
+  if (!project) throw new Error(`${path} is not in the list of projects.`);
+  return project;
 }
 
 async function canLeaveScene(): Promise<boolean> {
   return !editor || editor.canDiscard();
 }
 
+async function leaveProject(): Promise<void> {
+  if (await canLeaveScene()) showLauncher();
+}
+
 async function chooseProject(): Promise<void> {
-  const folder = await askToOpen(editor?.window ?? null, {
+  const folder = await askToOpen(currentWindow(), {
     title: 'Open Project',
     buttonLabel: 'Open Project',
     defaultPath: projectsFolder(),
@@ -63,7 +96,7 @@ async function chooseProject(): Promise<void> {
 }
 
 async function chooseNewProject(): Promise<void> {
-  const folder = await askToSave(editor?.window ?? null, {
+  const folder = await askToSave(currentWindow(), {
     title: 'New Project',
     buttonLabel: 'Create Project',
     nameFieldLabel: 'Project name:',
@@ -80,6 +113,10 @@ function projectsFolder(): string {
   return folder && existsSync(folder) ? folder : app.getPath('documents');
 }
 
+function currentWindow(): BrowserWindow | null {
+  return editor?.window ?? launcher;
+}
+
 /** Runs something that may switch projects, one at a time, and shows what went wrong. */
 async function switchProject(command: () => Promise<void>): Promise<void> {
   if (isSwitchingProject) return;
@@ -87,7 +124,7 @@ async function switchProject(command: () => Promise<void>): Promise<void> {
   try {
     await command();
   } catch (error) {
-    await showError(editor?.window ?? null, 'Could not open the project.', error);
+    await showError(currentWindow(), 'Could not open the project.', error);
   } finally {
     isSwitchingProject = false;
   }
@@ -107,6 +144,27 @@ async function readStartScene(project: ProjectInfo): Promise<OpenedFile | null> 
   return null;
 }
 
+// --- Messages from the launcher --------------------------------------------------------------
+
+function registerLauncherIpc(): void {
+  const withPath = (path: unknown, command: (path: string) => Promise<void>): Promise<void> => {
+    if (typeof path !== 'string') throw new TypeError('Expected the path of a project');
+    return switchProject(() => command(path));
+  };
+  ipcMain.handle(IpcChannel.ListProjects, () => registry.recent());
+  ipcMain.handle(IpcChannel.NewProject, () => switchProject(chooseNewProject));
+  ipcMain.handle(IpcChannel.ChooseProject, () => switchProject(chooseProject));
+  ipcMain.handle(IpcChannel.OpenProject, (_event, path: unknown) =>
+    withPath(path, openRegisteredProject),
+  );
+  ipcMain.handle(IpcChannel.ShowProjectFolder, (_event, path: unknown) =>
+    withPath(path, showProjectFolder),
+  );
+  ipcMain.handle(IpcChannel.RemoveProject, (_event, path: unknown) => {
+    if (typeof path === 'string') registry.remove(path);
+  });
+}
+
 // --- Messages from the editor ----------------------------------------------------------------
 
 /** The editor a message came from. Null if it was closed or replaced in the meantime. */
@@ -115,10 +173,10 @@ function senderOf(event: Pick<IpcMainEvent, 'sender'>): EditorWindow | null {
 }
 
 function rememberScene(sender: EditorWindow | null, path: string): void {
-  if (sender?.session) registry.setLastScene(sender.session.project.path, path);
+  if (sender) registry.setLastScene(sender.session.project.path, path);
 }
 
-function registerIpc(): void {
+function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.GetProject, async (event): Promise<OpenProject | null> => {
     const session = senderOf(event)?.session;
     if (!session) return null;
@@ -130,7 +188,7 @@ function registerIpc(): void {
   ipcMain.handle(IpcChannel.OpenScene, async (event): Promise<OpenedFile | null> => {
     const sender = senderOf(event);
     const path = await askToOpen(sender?.window ?? null, {
-      defaultPath: sender?.session?.sceneFolder,
+      defaultPath: sender?.session.sceneFolder,
       properties: ['openFile'],
       filters: sceneFilters,
     });
@@ -157,7 +215,7 @@ function registerIpc(): void {
       const sender = senderOf(event);
       const name = `${basename(suggestedName)}.${SCENE_FILE_EXTENSION}`;
       const path = await askToSave(sender?.window ?? null, {
-        defaultPath: join(sender?.session?.sceneFolder ?? '', name),
+        defaultPath: join(sender?.session.sceneFolder ?? '', name),
         filters: sceneFilters,
       });
       if (!path) return null;
@@ -185,19 +243,21 @@ function registerIpc(): void {
 
 // --- Application -----------------------------------------------------------------------------
 
-void app.whenReady().then(async () => {
-  registerIpc();
+void app.whenReady().then(() => {
+  registerLauncherIpc();
+  registerEditorIpc();
   Menu.setApplicationMenu(
     buildMenu({
       getWindow: () => editor?.window ?? null,
       newProject: () => void switchProject(chooseNewProject),
       openProject: () => void switchProject(chooseProject),
+      showProjects: () => void switchProject(leaveProject),
     }),
   );
-  await showEditor(null);
+  showLauncher();
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) void showEditor(null);
+    if (BrowserWindow.getAllWindows().length === 0) showLauncher();
   });
 });
 

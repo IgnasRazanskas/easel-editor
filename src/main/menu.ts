@@ -7,11 +7,13 @@ export interface MenuActions {
   getWindow: () => BrowserWindow | null;
   newProject: () => void;
   openProject: () => void;
+  /** Goes back to the launcher. */
+  showProjects: () => void;
 }
 
-export function buildMenu({ getWindow, newProject, openProject }: MenuActions): Menu {
+export function buildMenu(actions: MenuActions): Menu {
   const send = (command: MenuCommand) => () => {
-    getWindow()?.webContents.send(IpcChannel.MenuCommand, command);
+    actions.getWindow()?.webContents.send(IpcChannel.MenuCommand, command);
   };
   const isMac = process.platform === 'darwin';
 
@@ -46,8 +48,9 @@ export function buildMenu({ getWindow, newProject, openProject }: MenuActions): 
           click: send({ kind: 'save-scene-as' }),
         },
         { type: 'separator' },
-        { id: 'file.new-project', label: 'New Project…', click: newProject },
-        { id: 'file.open-project', label: 'Open Project…', click: openProject },
+        { id: 'file.new-project', label: 'New Project…', click: actions.newProject },
+        { id: 'file.open-project', label: 'Open Project…', click: actions.openProject },
+        { id: 'file.projects', label: 'All Projects…', click: actions.showProjects },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
       ],

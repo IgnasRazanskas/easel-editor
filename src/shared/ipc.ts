@@ -3,7 +3,7 @@
  * Both sides import these types, so a change here is type-checked end to end.
  */
 
-import type { ProjectContents, ProjectInfo } from './project';
+import type { ProjectContents, ProjectInfo, RecentProject } from './project';
 
 /** Commands the native application menu sends to the editor. */
 export type MenuCommand =
@@ -33,9 +33,26 @@ export interface OpenProject {
   scene: OpenedFile | null;
 }
 
+/** What the launcher does with projects. The main process shows dialogs, also when it fails. */
+export interface ProjectsBridge {
+  /** Projects that were opened or created before, most recently opened first. */
+  list: () => Promise<RecentProject[]>;
+  /** Asks for a name and folder, then creates a project and opens it. */
+  create: () => Promise<void>;
+  /** Asks for the folder of a project and opens it. */
+  choose: () => Promise<void>;
+  /** Opens a project from the list. */
+  open: (path: string) => Promise<void>;
+  /** Takes a project off the list. Its files are not touched. */
+  remove: (path: string) => Promise<void>;
+  /** Opens the project's folder in the system's file manager. */
+  showFolder: (path: string) => Promise<void>;
+}
+
 /** API the preload script exposes on `window.easel`. */
 export interface EaselBridge {
-  /** The project this editor was opened for. Null without a project. */
+  readonly projects: ProjectsBridge;
+  /** The project this editor was opened for. Null if the window is no longer the open editor. */
   getProject(): Promise<OpenProject | null>;
   /** Subscribes to changes found in the project's folder. Returns an unsubscribe function. */
   onProjectChanged(listener: (contents: ProjectContents) => void): () => void;
@@ -60,6 +77,12 @@ export interface EaselBridge {
 }
 
 export const IpcChannel = {
+  ListProjects: 'easel:list-projects',
+  NewProject: 'easel:new-project',
+  ChooseProject: 'easel:choose-project',
+  OpenProject: 'easel:open-project',
+  RemoveProject: 'easel:remove-project',
+  ShowProjectFolder: 'easel:show-project-folder',
   GetProject: 'easel:get-project',
   ProjectChanged: 'easel:project-changed',
   OpenScene: 'easel:open-scene',

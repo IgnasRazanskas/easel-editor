@@ -19,6 +19,7 @@ function openProject(open: Partial<OpenProject>) {
   const project = { path: '/games/rocket', name: 'Rocket' };
   const unused = () => Promise.reject(new Error('not used'));
   const bridge: EaselBridge = {
+    projects: {} as EaselBridge['projects'],
     getProject: () => Promise.resolve({ project, contents: contents([]), scene: null, ...open }),
     onProjectChanged: (listener) => {
       sendChange = listener;

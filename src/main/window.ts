@@ -1,0 +1,43 @@
+import { app, BrowserWindow, shell, type BrowserWindowConstructorOptions } from 'electron';
+import { join } from 'node:path';
+
+/** What a window shows. The page reads this from the address, see `renderer/src/main.ts`. */
+export type Page = 'editor' | 'launcher';
+
+/** Creates a window that appears once its page is ready to be shown. */
+export function createWindow(page: Page, options: BrowserWindowConstructorOptions): BrowserWindow {
+  const win = new BrowserWindow({
+    show: false,
+    backgroundColor: '#1e1e1e',
+    title: 'Easel',
+    ...options,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  win.once('ready-to-show', () => win.show());
+
+  // Open external links in the user's browser instead of inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  const devServerUrl = process.env['ELECTRON_RENDERER_URL'];
+  if (!app.isPackaged && devServerUrl) {
+    void win.loadURL(`${devServerUrl}#${page}`);
+  } else {
+    void win.loadFile(join(__dirname, '../renderer/index.html'), { hash: page });
+  }
+  return win;
+}
+
+/** The window the app starts with: the list of projects. */
+export function createLauncherWindow(): BrowserWindow {
+  const win = createWindow('launcher', { width: 760, height: 520, minWidth: 560, minHeight: 360 });
+  win.removeMenu(); // its commands are for scenes
+  return win;
+}
