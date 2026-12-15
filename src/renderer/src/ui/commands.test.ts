@@ -1,0 +1,145 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Editor } from '../core/editor';
+import { handleShortcut, type CommandContext } from './commands';
+import type { DocumentController } from './document-controller';
+import { FocusTracker, type FocusArea } from './focus-area';
+
+let editor: Editor;
+let area: FocusArea | null;
+let selectAllAssets: ReturnType<typeof vi.fn<() => void>>;
+let ctx: CommandContext;
+
+beforeEach(() => {
+  document.body.replaceChildren();
+  editor = new Editor();
+  area = null;
+  selectAllAssets = vi.fn<() => void>();
+  ctx = {
+    editor,
+    documents: {} as DocumentController,
+    renameSelected: () => undefined,
+    isNavigating: () => false,
+    focusArea: () => area,
+    selectAllAssets,
+  };
+});
+
+function press(code: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) {
+  const event = new KeyboardEvent('keydown', {
+    code,
+    key: code.replace('Key', '').toLowerCase(),
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  Object.defineProperty(event, 'target', { value: target });
+  return handleShortcut(ctx, event);
+}
+
+describe('Ctrl+A', () => {
+  beforeEach(() => {
+    editor.createEmpty();
+    editor.createEmpty();
+    editor.select(null);
+  });
+
+  it.each<FocusArea>(['hierarchy', 'scene'])('selects all objects when %s has the focus', (a) => {
+    area = a;
+    expect(press('KeyA')).toBe(true);
+    expect(editor.selection).toHaveLength(2);
+    expect(selectAllAssets).not.toHaveBeenCalled();
+  });
+
+  it('selects all entries when the project panel has the focus', () => {
+    area = 'project';
+    expect(press('KeyA')).toBe(true);
+    expect(selectAllAssets).toHaveBeenCalledOnce();
+    expect(editor.selection).toHaveLength(0);
+  });
+
+  it.each<FocusArea | null>(['inspector', null])(
+    'is taken but selects nothing for %s, so the page is not selected',
+    (a) => {
+      area = a;
+      expect(press('KeyA')).toBe(true);
+      expect(editor.selection).toHaveLength(0);
+      expect(selectAllAssets).not.toHaveBeenCalled();
+    },
+  );
+
+  it('leaves the key to a text field', () => {
+    area = 'hierarchy';
+    const input = document.createElement('input');
+    document.body.append(input);
+    expect(press('KeyA', {}, input)).toBe(false);
+    expect(editor.selection).toHaveLength(0);
+  });
+});
+
+describe('Ctrl+C, Ctrl+X and Ctrl+V', () => {
+  it('copy and paste objects next to the original', () => {
+    area = 'hierarchy';
+    const a = editor.createEmpty();
+    expect(press('KeyC')).toBe(true);
+    expect(press('KeyV')).toBe(true);
+    expect(editor.scene.roots).toHaveLength(2);
+    expect(editor.scene.roots[0]).toBe(a);
+    expect(editor.selection[0]).toBe(editor.scene.roots[1]);
+  });
+
+  it('cut removes the objects until they are pasted', () => {
+    area = 'scene';
+    editor.createEmpty();
+    expect(press('KeyX')).toBe(true);
+    expect(editor.scene.size).toBe(0);
+    expect(press('KeyV')).toBe(true);
+    expect(editor.scene.size).toBe(1);
+  });
+
+  it('leave the keys alone in the project panel', () => {
+    area = 'project';
+    editor.createEmpty();
+    expect(press('KeyC')).toBe(false);
+    expect(press('KeyV')).toBe(false);
+    expect(editor.scene.size).toBe(1);
+  });
+
+  it('leave the keys to a text field', () => {
+    area = 'hierarchy';
+    editor.createEmpty();
+    const input = document.createElement('input');
+    document.body.append(input);
+    expect(press('KeyC', {}, input)).toBe(false);
+    expect(press('KeyV', {}, input)).toBe(false);
+    expect(editor.scene.size).toBe(1);
+  });
+});
+
+describe('FocusTracker', () => {
+  function panel(name: string): HTMLElement {
+    const element = document.createElement('section');
+    element.className = `panel area-${name}`;
+    const inner = document.createElement('button');
+    element.append(inner);
+    document.body.append(element);
+    return inner;
+  }
+
+  it('follows the panel that was clicked and keeps it when clicking outside', () => {
+    const hierarchy = panel('hierarchy');
+    const project = panel('project');
+    const toolbar = document.createElement('div');
+    document.body.append(toolbar);
+    const tracker = new FocusTracker(document);
+    expect(tracker.area).toBeNull();
+
+    hierarchy.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(tracker.area).toBe('hierarchy');
+    toolbar.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(tracker.area).toBe('hierarchy');
+    project.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(tracker.area).toBe('project');
+  });
+});

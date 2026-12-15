@@ -1,6 +1,7 @@
 import { Editor } from './core/editor';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
 import { DocumentController } from './ui/document-controller';
+import { FocusTracker } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
@@ -15,12 +16,14 @@ export function startEditor(root: HTMLElement): void {
   const editor = new Editor();
   const layout = createLayout(root);
   const hierarchy = new HierarchyPanel(editor);
+  const project = new ProjectPanel(editor);
   layout.mount({
     toolbar: new Toolbar(editor).element,
     hierarchy: hierarchy.element,
     inspector: new InspectorPanel(editor).element,
-    project: new ProjectPanel(editor).element,
+    project: project.element,
   });
+  const focus = new FocusTracker();
 
   const bridge = window.easel;
   let viewport: Viewport | null = null;
@@ -41,6 +44,8 @@ export function startEditor(root: HTMLElement): void {
     documents,
     renameSelected: () => hierarchy.renameSelected(),
     isNavigating: () => viewport?.isNavigating ?? false,
+    focusArea: () => focus.area,
+    selectAllAssets: () => project.selectAll(),
   };
 
   bridge?.onMenuCommand((command) => runCommand(ctx, command));

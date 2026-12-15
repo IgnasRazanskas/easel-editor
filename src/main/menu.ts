@@ -72,9 +72,35 @@ export function buildMenu(actions: MenuActions): Menu {
           click: send({ kind: 'redo' }),
         },
         { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
+        // These act on objects, or on text while a field has the focus. On Windows and Linux the
+        // editor handles the keys itself, so text fields keep their native editing. On macOS the
+        // menu takes the keys and the editor edits the field's text.
+        {
+          label: 'Cut',
+          accelerator: 'CmdOrCtrl+X',
+          registerAccelerator: isMac,
+          click: send({ kind: 'cut' }),
+        },
+        {
+          label: 'Copy',
+          accelerator: 'CmdOrCtrl+C',
+          registerAccelerator: isMac,
+          click: send({ kind: 'copy' }),
+        },
+        {
+          label: 'Paste',
+          accelerator: 'CmdOrCtrl+V',
+          registerAccelerator: isMac,
+          click: send({ kind: 'paste' }),
+        },
+        { type: 'separator' },
+        // Selects the objects or entries of the panel that has the focus, not the interface.
+        {
+          label: 'Select All',
+          accelerator: 'CmdOrCtrl+A',
+          registerAccelerator: isMac,
+          click: send({ kind: 'select-all' }),
+        },
         { type: 'separator' },
         // These keys are handled in the editor so they do not fire while typing in a field.
         {

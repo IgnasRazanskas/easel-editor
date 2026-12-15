@@ -168,8 +168,36 @@ export class HierarchyPanel {
       if (!object) this.editor.select(null);
       else if (!this.editor.isSelected(object)) this.editor.select(object);
       const entries: MenuEntry[] = [...createMenuEntries(this.editor, object)];
-      if (object) {
+      const canPaste = this.editor.hasCopiedObjects;
+      if (!object) {
         entries.push(
+          { separator: true },
+          {
+            label: 'Paste',
+            shortcut: 'Ctrl+V',
+            disabled: !canPaste,
+            action: () => this.editor.pasteObjects(null),
+          },
+        );
+      } else {
+        entries.push(
+          { separator: true },
+          { label: 'Cut', shortcut: 'Ctrl+X', action: () => this.editor.cutSelection() },
+          { label: 'Copy', shortcut: 'Ctrl+C', action: () => this.editor.copySelection() },
+          {
+            label: 'Paste',
+            shortcut: 'Ctrl+V',
+            disabled: !canPaste,
+            action: () => this.editor.pasteObjects(object.parent, object),
+          },
+          {
+            label: 'Paste As Child',
+            disabled: !canPaste,
+            action: () => {
+              this.collapsed.delete(object.id);
+              this.editor.pasteObjects(object);
+            },
+          },
           { separator: true },
           { label: 'Rename', shortcut: 'F2', action: () => this.startRename(object) },
           {

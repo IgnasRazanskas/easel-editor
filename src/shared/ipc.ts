@@ -15,6 +15,10 @@ export type MenuCommand =
   | { kind: 'create-primitive'; mesh: string }
   | { kind: 'undo' }
   | { kind: 'redo' }
+  | { kind: 'cut' }
+  | { kind: 'copy' }
+  | { kind: 'paste' }
+  | { kind: 'select-all' }
   | { kind: 'duplicate' }
   | { kind: 'delete' }
   | { kind: 'frame-selected' }
