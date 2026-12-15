@@ -1,7 +1,9 @@
-import type { ProjectAsset, ProjectContents } from '../../../shared/project';
+import type { ProjectAsset, ProjectContents, ProjectFile } from '../../../shared/project';
 import type { JsonValue, ScriptAttribute, ScriptInfo } from '../../../shared/scripts';
-import { ScriptComponent } from './components/script';
+import { ScriptComponent, scriptNameFromType } from './components/script';
 import { Emitter } from './events';
+import { prefabToJSON, type Prefab } from './prefabs/prefab';
+import { PrefabLibrary } from './prefabs/prefab-library';
 import type { Scene } from './scene';
 
 /** How PlayCanvas describes an attribute, so it can convert the stored value. */
@@ -22,8 +24,10 @@ export interface ProjectLibraryEvents {
 /** The scripts and assets of the open project. Empty until its folder has been scanned. */
 export class ProjectLibrary {
   readonly events = new Emitter<ProjectLibraryEvents>();
+  readonly prefabs = new PrefabLibrary();
   private _scripts: readonly ScriptInfo[] = [];
   private _assets: readonly ProjectAsset[] = [];
+  private _folders: readonly string[] = [];
 
   get scripts(): readonly ScriptInfo[] {
     return this._scripts;
@@ -32,9 +36,20 @@ export class ProjectLibrary {
     return this._assets;
   }
 
-  setContents(contents: Pick<ProjectContents, 'scripts' | 'assets'>): void {
-    this._scripts = contents.scripts;
-    this._assets = contents.assets;
+  /** Folders that assets can be in, as paths below `public`. */
+  get folders(): readonly string[] {
+    return this._folders;
+  }
+
+  /** Prefabs are loaded separately, because the open scene has to follow changes to them. */
+  setContents({
+    scripts,
+    assets,
+    folders = [],
+  }: Pick<ProjectContents, 'scripts' | 'assets'> & { folders?: string[] }): void {
+    this._scripts = scripts;
+    this._assets = assets;
+    this._folders = folders;
     this.events.emit('changed', undefined);
   }
 
@@ -57,15 +72,23 @@ export class ProjectLibrary {
    * read the JSDoc the types come from, so it could not tell a color from a list of numbers.
    */
   schemasFor(scene: Scene): Record<string, ScriptSchema> {
+    return this.schemasOf([...scene.objects()].flatMap((o) => o.components));
+  }
+
+  /** The contents of a prefab's file. Like a scene, it has everything the game needs. */
+  prefabFile(prefab: Prefab): ProjectFile {
+    const scripts = this.schemasOf(prefab.objects.flatMap((o) => o.components));
+    return { path: prefab.path, contents: prefabToJSON(prefab, scripts) };
+  }
+
+  private schemasOf(components: readonly { type: string }[]): Record<string, ScriptSchema> {
     const schemas: Record<string, ScriptSchema> = {};
-    for (const object of scene.objects()) {
-      for (const component of object.components) {
-        if (!(component instanceof ScriptComponent)) continue;
-        const script = this.findScript(component.scriptName);
-        if (!script || schemas[script.name]) continue;
-        const attributes = script.attributes.map((a) => [a.name, toSchema(a)] as const);
-        schemas[script.name] = { attributes: Object.fromEntries(attributes) };
-      }
+    for (const { type } of components) {
+      const name = scriptNameFromType(type);
+      const script = name === null ? undefined : this.findScript(name);
+      if (!script || schemas[script.name]) continue;
+      const attributes = script.attributes.map((a) => [a.name, toSchema(a)] as const);
+      schemas[script.name] = { attributes: Object.fromEntries(attributes) };
     }
     return schemas;
   }
