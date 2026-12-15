@@ -130,8 +130,14 @@ test('adds a built-in cube with a Transform and a Mesh Renderer', async () => {
   await expect(hierarchyRows()).toHaveText(['Cube']);
   await expect(hierarchyRows().first()).toHaveClass(/selected/);
   await expect(page.locator('.component-title')).toHaveText(['Transform', 'Mesh Renderer']);
-  // The Transform cannot be removed, so it has no options button.
-  await expect(page.locator('[data-type="transform"] .icon-button')).toHaveCount(0);
+  // The Transform can be copied but not removed.
+  await page.locator('[data-type="transform"] .icon-button').click();
+  await expect(page.locator('.menu-item')).toHaveText([
+    'Copy Component',
+    'Paste Component Values',
+    'Paste Component As New',
+  ]);
+  await page.keyboard.press('Escape');
   // Only what the cube does not have yet.
   await page.getByRole('button', { name: 'Add Component' }).click();
   await expect(page.locator('.menu-item')).toHaveText(['Camera', 'Spin']);
@@ -377,4 +383,62 @@ test('keeps Alt from reaching the menu bar while the pointer is over the scene v
   await expect.poll(altReachesPage).toBe(false);
   await page.locator('.hierarchy').hover();
   await expect.poll(altReachesPage).toBe(true);
+});
+
+test('copies a parent with its children and pastes it', async () => {
+  for (const name of ['Cube', 'Sphere']) {
+    await page.locator('.asset-tile', { hasText: name }).dblclick();
+  }
+  await dragAndDrop(hierarchyRows().filter({ hasText: 'Sphere' }), hierarchyRows().first());
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Sphere']);
+
+  await hierarchyRows().first().click();
+  await page.keyboard.press('Control+C');
+  await page.keyboard.press('Control+V');
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Sphere', 'Cube (1)', 'Sphere']);
+  await expect(selectedNames()).toHaveText(['Cube (1)']);
+
+  await page.keyboard.press('Control+Z');
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Sphere']);
+});
+
+test('copies component values from the component menu', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await page.locator('.asset-tile', { hasText: 'Sphere' }).dblclick();
+  await hierarchyRows().filter({ hasText: 'Cube' }).click();
+  await positionX().fill('4');
+  await positionX().press('Enter');
+
+  await page.locator('[data-type="transform"] .component-header').click({ button: 'right' });
+  await page.locator('.menu-item', { hasText: 'Copy Component' }).click();
+  await hierarchyRows().filter({ hasText: 'Sphere' }).click();
+  await expect(positionX()).toHaveValue('0');
+  await page.locator('[data-type="transform"] .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Paste Component Values' }).click();
+  await expect(positionX()).toHaveValue('4');
+});
+
+test('Ctrl+A selects what the focused panel holds and never the interface', async () => {
+  for (const name of ['Cube', 'Sphere']) {
+    await page.locator('.asset-tile', { hasText: name }).dblclick();
+  }
+  const selectedText = () => page.evaluate(() => window.getSelection()?.toString() ?? '');
+
+  await hierarchyRows().first().click();
+  await page.keyboard.press('Control+A');
+  await expect(selectedNames()).toHaveText(['Cube', 'Sphere']);
+  expect(await selectedText()).toBe('');
+
+  // In the Project panel it selects the entries and leaves the objects alone.
+  await page.locator('.project .breadcrumb').click();
+  await page.keyboard.press('Control+A');
+  await expect(page.locator('.asset-tile.selected')).toHaveCount(7);
+  await expect(selectedNames()).toHaveText(['Cube', 'Sphere']);
+  expect(await selectedText()).toBe('');
+
+  // In the Scene view it selects every object, after they were deselected by a click.
+  await page.locator('.viewport-canvas').click({ position: { x: 5, y: 5 } });
+  await expect(selectedNames()).toHaveCount(0);
+  await page.keyboard.press('Control+A');
+  await expect(selectedNames()).toHaveText(['Cube', 'Sphere']);
 });
