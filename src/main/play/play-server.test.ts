@@ -1,0 +1,111 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { PlayServer, type ServedGame } from './play-server';
+
+let root: string;
+let server: PlayServer;
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'easel-play-'));
+  server = new PlayServer(join(root, 'game'), join(root, 'cache'));
+  write('package.json', '{ "name": "game" }');
+});
+
+afterEach(async () => {
+  await server.close();
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+});
+
+function write(path: string, contents: string): void {
+  const file = join(root, 'game', path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, contents);
+}
+
+const script = `import { Script } from 'playcanvas';
+export class Spin extends Script {
+  speed: number = 3;
+}`;
+
+const scene = JSON.stringify({ name: `"Quotes" and 'more'`, objects: [] });
+
+function add(scripts: string[] = []): Promise<ServedGame> {
+  return server.add({ project: 'Game', scene, scripts });
+}
+
+async function read(url: string, base?: string): Promise<string> {
+  const response = await fetch(new URL(url, base));
+  expect(response.status, url).toBe(200);
+  return response.text();
+}
+
+/** The address of the module that starts the game. */
+async function entryOf(game: ServedGame): Promise<string> {
+  const [, entry] = /src="([^"]*\/game\/[^"]*)"/.exec(await read(game.url)) ?? [];
+  return new URL(entry!, game.url).href;
+}
+
+/** The address a served module imports the engine from. */
+function engineIn(code: string): string {
+  const [, url] = /from\s*"([^"]*playcanvas[^"]*)"/.exec(code) ?? [];
+  expect(url, code.slice(0, 500)).toBeDefined();
+  return url!;
+}
+
+it('serves scripts that use the same engine as the game, without installed packages', async () => {
+  write('src/spin.ts', script);
+  const game = await add(['src/spin.ts']);
+  const entry = await read(await entryOf(game));
+  expect(entry).toContain('import("/src/spin.ts")');
+
+  const spin = await read('/src/spin.ts', game.url);
+  expect(spin).not.toContain(': number');
+  const engine = engineIn(spin);
+  expect(engine).toContain('playcanvas.dbg.mjs');
+  expect(engineIn(await read('/@id/virtual:easel/play', game.url))).toBe(engine);
+  expect(engineIn(await read('/@id/virtual:easel/load-scene', game.url))).toBe(engine);
+  expect(engineIn(await read('/@id/virtual:easel/playcanvas', game.url))).toBe(engine);
+  expect((await read(engine, game.url)).includes('PlayCanvas Engine')).toBe(true);
+});
+
+it('uses the engine and the Vite config of the project if there are any', async () => {
+  write('src/spin.ts', `${script}\nimport 'greeting';`);
+  write('src/hello.ts', `console.log('hello');`);
+  const config = { base: '/sub/', resolve: { alias: { greeting: '/src/hello.ts' } } };
+  write('vite.config.mjs', `export default ${JSON.stringify(config)};`);
+  write('node_modules/playcanvas/package.json', '{ "name": "playcanvas", "main": "index.js" }');
+  write('node_modules/playcanvas/index.js', 'export class Script {}');
+
+  const game = await add(['src/spin.ts']);
+  const spin = await read('/src/spin.ts', game.url);
+  expect(spin).toContain('import "/src/hello.ts"');
+  expect(await read(engineIn(spin), game.url)).toContain('/game/node_modules/playcanvas/index.js');
+  expect(engineIn(await read('/@id/virtual:easel/playcanvas', game.url))).toBe(engineIn(spin));
+});
+
+it('serves scripts in the public folder as they are', async () => {
+  write('public/scripts/old one.js', `pc.createScript('old');`);
+  const game = await add(['public/scripts/old one.js']);
+  expect(await read(await entryOf(game))).toContain('loadPublicScript("/scripts/old%20one.js")');
+  expect(await read('/scripts/old%20one.js', game.url)).toBe(`pc.createScript('old');`);
+});
+
+it('serves several games at once, until they are removed', async () => {
+  const [first, second] = [await add(), await add()];
+  expect(first.url).not.toBe(second.url);
+  expect(new URL(first.url).host).toBe(new URL(second.url).host);
+  expect(await read(await entryOf(first))).toContain(JSON.stringify(scene));
+
+  first.remove();
+  expect((await fetch(first.url)).status).toBe(404);
+  await read(second.url);
+});
+
+it('reports a broken Vite config, and works once that is fixed', async () => {
+  write('vite.config.mjs', `throw new Error('broken config');`);
+  await expect(add()).rejects.toThrow('broken config');
+  rmSync(join(root, 'game', 'vite.config.mjs'));
+  await read((await add()).url);
+});

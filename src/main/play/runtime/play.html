@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Easel</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+      }
+      #game {
+        display: block;
+        outline: none;
+      }
+      #message {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #ccc;
+        font: 14px/1.6 system-ui;
+        text-align: center;
+        white-space: pre-wrap;
+        pointer-events: none;
+      }
+    </style>
+    <!-- Vite does not process scripts in public folders, so tell the browser where the engine is. -->
+    <script type="importmap">
+      {
+        "imports": {
+          "playcanvas": "/@id/virtual:easel/playcanvas"
+        }
+      }
+    </script>
+    <script type="module" src="/@vite/client"></script>
+    <script type="module" src="/@id/virtual:easel/game/{{id}}"></script>
+  </head>
+  <body>
+    <canvas id="game" tabindex="0"></canvas>
+    <div id="message">Loading…</div>
+  </body>
+</html>

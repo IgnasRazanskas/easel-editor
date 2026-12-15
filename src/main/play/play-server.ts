@@ -1,0 +1,205 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdir, realpath } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type * as Vite from 'vite';
+import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
+import pageSource from './runtime/play.html?raw';
+import playSource from './runtime/play.js?raw';
+
+const PAGE_PATH = '/__easel/play/';
+const MODULE_PREFIX = 'virtual:easel/';
+const GAME_PREFIX = 'game/';
+const PUBLIC_FOLDER = 'public/';
+
+/** Not Vite's usual port, so the project's own `npm run dev` can have that one. */
+const FIRST_PORT = 5280;
+
+const { resolve: resolvePackage } = createRequire(__filename);
+
+export interface Game {
+  /** Name of the project. */
+  project: string;
+  /** Contents of the scene to play, which may not be saved yet. */
+  scene: string;
+  /** Files with scripts in them, relative to the project. */
+  scripts: readonly string[];
+}
+
+export interface ServedGame {
+  url: string;
+  /** Call this when nobody plays the game anymore. */
+  remove: () => void;
+}
+
+/**
+ * Serves a project to play windows, with a Vite development server like the one of `npm run dev`:
+ * scripts can be TypeScript, import packages, and use what the project's Vite config sets up.
+ * Instead of the project's own page, it serves one that plays a scene from the editor.
+ *
+ * The server starts with the first game.
+ */
+export class PlayServer {
+  private readonly games = new Map<string, Game>();
+  private server: Promise<Vite.ViteDevServer> | null = null;
+
+  /**
+   * @param project Folder of the project.
+   * @param cacheFolder Where Vite keeps the packages it prepared. Not in the project, where it
+   *   would get in the way of the project's own server.
+   */
+  constructor(
+    private readonly project: string,
+    private readonly cacheFolder: string,
+  ) {}
+
+  async add(game: Game): Promise<ServedGame> {
+    this.server ??= this.start(game.scripts);
+    let server: Vite.ViteDevServer;
+    try {
+      server = await this.server;
+    } catch (error) {
+      this.server = null; // so the next game tries again
+      throw error;
+    }
+    const origin = server.resolvedUrls?.local[0];
+    if (!origin) throw new Error('The server of the game has no address');
+    const id = randomUUID();
+    this.games.set(id, game);
+    return { url: new URL(PAGE_PATH + id, origin).href, remove: () => this.games.delete(id) };
+  }
+
+  async close(): Promise<void> {
+    const server = await this.server?.catch(() => null);
+    this.server = null;
+    this.games.clear();
+    await server?.close();
+  }
+
+  private async start(scripts: readonly string[]): Promise<Vite.ViteDevServer> {
+    // Vite does not serve files from paths with links or short Windows names (`RUNNER~1`) in them.
+    const root = await realpath(this.project);
+    await mkdir(this.cacheFolder, { recursive: true });
+    const cacheDir = await realpath(this.cacheFolder);
+
+    const vite = await loadVite(root);
+    const engine = findUp(root, 'node_modules/playcanvas/package.json') ? null : bundledEngine();
+    const sources = scripts.filter((path) => !path.startsWith(PUBLIC_FOLDER));
+    const server = await vite.createServer({
+      root,
+      base: '/',
+      publicDir: 'public',
+      cacheDir,
+      clearScreen: false,
+      logLevel: 'warn',
+      plugins: [this.createPlugin()],
+      resolve: { alias: engine?.alias ?? [] },
+      optimizeDeps: {
+        // Prepare the packages that scripts use before the first game asks for them.
+        ...(sources.length > 0 ? { entries: sources } : {}),
+        ...(engine ? { exclude: ['playcanvas'] } : { include: ['playcanvas'] }),
+      },
+      server: {
+        host: '127.0.0.1',
+        port: FIRST_PORT,
+        strictPort: false,
+        open: false,
+        fs: {
+          allow: [vite.searchForWorkspaceRoot(root), cacheDir, ...(engine ? [engine.folder] : [])],
+        },
+      },
+    });
+    try {
+      return await server.listen();
+    } catch (error) {
+      await server.close();
+      throw error;
+    }
+  }
+
+  private createPlugin(): Vite.Plugin {
+    return {
+      name: 'easel-play',
+      enforce: 'pre',
+      resolveId: (id) => (id.startsWith(MODULE_PREFIX) ? id : null),
+      load: (id) => this.load(id),
+      configureServer: (server) => {
+        server.middlewares.use((req, res, next) => {
+          const path = req.url?.split('?')[0] ?? '';
+          if (!path.startsWith(PAGE_PATH)) return next();
+          const id = path.slice(PAGE_PATH.length);
+          const isKnown = this.games.has(id);
+          res.statusCode = isKnown ? 200 : 404;
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(isKnown ? pageSource.replace('{{id}}', id) : 'This game was closed.');
+        });
+      },
+    };
+  }
+
+  /** Source of the modules that are not files of the project. */
+  private load(id: string): string | null {
+    if (!id.startsWith(MODULE_PREFIX)) return null;
+    const name = id.slice(MODULE_PREFIX.length);
+    if (name === 'play') return playSource;
+    if (name === 'load-scene') return loadSceneSource;
+    if (name === 'playcanvas') return `export * from 'playcanvas';`;
+    const game = name.startsWith(GAME_PREFIX) && this.games.get(name.slice(GAME_PREFIX.length));
+    return game ? gameModule(game) : null;
+  }
+}
+
+/** The module that starts a game. */
+function gameModule({ project, scene, scripts }: Game): string {
+  const entries = scripts.map((path) => {
+    const load = path.startsWith(PUBLIC_FOLDER)
+      ? `loadPublicScript(${JSON.stringify(publicUrl(path))})`
+      : `import(${JSON.stringify(`/${path}`)})`;
+    return `{ path: ${JSON.stringify(path)}, load: () => ${load} }`;
+  });
+  return `import { addScene } from '${MODULE_PREFIX}load-scene';
+import { loadPublicScript, play } from '${MODULE_PREFIX}play';
+play({
+  addScene,
+  project: ${JSON.stringify(project)},
+  scene: JSON.parse(${JSON.stringify(scene)}),
+  scripts: [${entries.join(', ')}],
+});
+`;
+}
+
+function publicUrl(path: string): string {
+  const parts = path.slice(PUBLIC_FOLDER.length).split('/');
+  return `/${parts.map(encodeURIComponent).join('/')}`;
+}
+
+/** The project's own Vite, which its config was written for, or else the one Easel comes with. */
+async function loadVite(root: string): Promise<typeof Vite> {
+  const installed = findUp(root, 'node_modules/vite/dist/node/index.js');
+  if (!installed) return import('vite');
+  return (await import(/* @vite-ignore */ pathToFileURL(installed).href)) as typeof Vite;
+}
+
+/** Easel's own engine, for projects whose packages are not installed yet. */
+function bundledEngine(): { folder: string; alias: Vite.Alias[] } {
+  const folder = dirname(dirname(resolvePackage('playcanvas')));
+  return {
+    folder,
+    alias: [
+      // One file instead of the hundreds of modules the package normally resolves to.
+      { find: /^playcanvas$/, replacement: join(folder, 'build', 'playcanvas.dbg.mjs') },
+      { find: /^playcanvas\/(?=scripts\/|build\/)/, replacement: `${folder}/` },
+    ],
+  };
+}
+
+/** Finds a path in a folder or the ones it is in, like Node looks for packages. */
+function findUp(folder: string, path: string): string | null {
+  const candidate = join(folder, path);
+  if (existsSync(candidate)) return candidate;
+  const parent = dirname(folder);
+  return parent === folder ? null : findUp(parent, path);
+}
