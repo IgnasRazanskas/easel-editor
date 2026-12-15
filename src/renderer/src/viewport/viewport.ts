@@ -21,7 +21,7 @@ import type { Editor, ToolMode } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import type { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
-import { ASSET_DRAG_TYPE } from '../ui/drag-types';
+import { ASSET_DRAG_TYPE, droppedPrefab, PREFAB_DRAG_TYPE } from '../ui/drag-types';
 import { intersectGround } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
@@ -416,18 +416,21 @@ export class Viewport {
   // --- Dropping assets from the Project panel --------------------------------------------
 
   private onDragOver(e: DragEvent): void {
-    if (!e.dataTransfer?.types.includes(ASSET_DRAG_TYPE)) return;
+    const types = e.dataTransfer?.types ?? [];
+    if (!types.includes(ASSET_DRAG_TYPE) && !types.includes(PREFAB_DRAG_TYPE)) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
   }
 
   private onDrop(e: DragEvent): void {
     const ref = e.dataTransfer?.getData(ASSET_DRAG_TYPE);
-    if (!ref) return;
+    const prefab = droppedPrefab(this.editor, e.dataTransfer);
+    if (!ref && !prefab) return;
     e.preventDefault();
     const rect = this.canvas.getBoundingClientRect();
     const worldPosition = this.groundPointAt(e.clientX - rect.left, e.clientY - rect.top);
-    this.editor.createMesh(ref, { worldPosition });
+    if (prefab) this.editor.prefabs.instantiate(prefab, { worldPosition });
+    else if (ref) this.editor.createMesh(ref, { worldPosition });
     this.canvas.focus();
   }
 
