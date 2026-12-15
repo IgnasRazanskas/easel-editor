@@ -13,6 +13,8 @@ It runs locally as an Electron app and is written in TypeScript.
 - **GameObjects and components**: every GameObject has a Transform, which cannot be removed.
   The other components are **Mesh Renderer**, **Camera** and the scripts of your project.
 - **Script attributes** work like in the PlayCanvas editor, from the same JSDoc tags.
+- **Prefabs and prefab variants** with overrides: drag an object from the Hierarchy to a folder in
+  the Project panel to make one.
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
@@ -64,7 +66,7 @@ Easel starts with a list of your projects, the one you opened last at the top.
 - **New Project** creates one with a starter scene and a sample script. Run `npm install` and
   `npm run dev` in its folder to play it.
 - **Open Project…** opens a project you already have. Easel only reads its files; the only files
-  it writes are the scenes you save.
+  it writes are the scenes you save, your prefabs, and scenes that contain a prefab you changed.
 - Click a project in the list to open it with the scene you left it with. The buttons next to it
   show its folder in Explorer, or take it off the list without touching its files.
 
@@ -107,6 +109,33 @@ export class Turret extends Script {
 - Drag an object from the Hierarchy onto an entity attribute, or click the field to pick one.
 - Curves cannot be edited yet; the game uses the ones written in the script.
 
+### Prefabs
+
+The Project panel shows the folders in the project's `public/` folder under **Assets**. Drag an
+object from the Hierarchy into one to save it, with its children, as a prefab
+(`Enemy.prefab.json`). The object becomes an instance of the prefab: it turns blue, and follows
+changes to the prefab. Drag a prefab into the Scene view or the Hierarchy, or double-click it, to
+add another instance.
+
+Dragging an instance into a folder again asks what you want:
+
+- **Replace** writes the changes you made to the instance into its prefab.
+- **Create Variant** saves them as a new prefab that still follows the first one in everything
+  else. Variants can have variants of their own.
+- **Create New Prefab** makes one that has nothing to do with the old one.
+
+Drop an object on a prefab instead of next to it to replace that prefab with the object.
+
+Whatever you change on an instance is an override: it stays when the prefab changes. The Inspector
+shows overrides in bold with a blue bar. Right-click one to **Apply** it to the prefab or **Revert**
+it, or use the **Overrides** button for the whole instance. The name, position and rotation of the
+instance itself are never overrides. **Prefab ▸ Unpack** in the Hierarchy's right-click menu
+disconnects an instance.
+
+Prefabs are saved right away, without `Ctrl+S`. `Ctrl+Z` undoes a change to a prefab in its file
+too; undoing the creation of a prefab disconnects the object but leaves the file. Scenes contain a
+copy of the prefabs in them, so Easel also updates your other scenes when a prefab changes.
+
 ### Loading scenes in your game
 
 New projects come with `src/easel/load-scene.js`, which turns a scene file into entities. To use
@@ -119,6 +148,15 @@ import { loadScene } from './easel/load-scene.js';
 
 app.scripts.add(Turret);
 await loadScene(app, 'scenes/Main.scene.json');
+```
+
+Prefabs in a scene are loaded with it. To add more of them while the game runs:
+
+```js
+import { addPrefab, loadPrefab } from './easel/load-scene.js';
+
+const enemy = await loadPrefab('prefabs/Enemy.prefab.json');
+const entity = await addPrefab(app, enemy, { position: new Vec3(0, 0, 5) });
 ```
 
 ## Getting started
@@ -150,6 +188,7 @@ src/
   renderer/src/
     core/      Scene model: GameObject, components, Scene, serialization, editor state.
                No rendering, so it is unit-tested in Node.
+      prefabs/ Prefabs, their instances and overrides
     viewport/  PlayCanvas scene view: mirrors the core scene, camera, picking, gizmos
     ui/        Panels and widgets, plain DOM + TypeScript
     launcher/  The list of projects the app starts with
@@ -197,6 +236,19 @@ Parents come before their children. Rotation is Euler angles in degrees. Attribu
 stored the way PlayCanvas stores them: vectors and colors as lists, entities as the object's
 `id`, assets as a path below `public/`. `scripts` holds the types of the attributes, which the
 engine needs to turn those values back into vectors, entities and assets.
+
+Prefab files look the same, with the format `easel-prefab`, no `name` (that is the file's name) and
+one root object. The id of that root is the id of the prefab, so prefabs can be renamed and moved.
+Objects of an instance are saved in full and say where they come from:
+
+```json
+"prefab": { "id": "…", "object": "…", "overrides": ["camera.fov", "script:turret.enabled"] }
+```
+
+`id` is the prefab, `object` the object in it, and `overrides` what differs from it. The root of an
+instance can also have `removed`, the objects of the prefab that were deleted from the instance. A
+variant is a prefab whose root has `prefab`. Overrides are found by comparing an instance with its
+prefab (`core/prefabs/overrides.ts`), so editing code does not need to know about prefabs.
 
 ## Contributing
 
