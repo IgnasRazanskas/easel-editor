@@ -21,7 +21,7 @@ export function showContextMenu(x: number, y: number, entries: MenuEntry[]): voi
   document.body.appendChild(root);
   open = { root, abort };
 
-  root.appendChild(buildMenu(entries, x, y, root));
+  openMenu(entries, x, y, root);
   root.addEventListener(
     'pointerdown',
     (e) => {
@@ -43,9 +43,10 @@ export function showContextMenu(x: number, y: number, entries: MenuEntry[]): voi
   window.addEventListener('blur', closeContextMenu, { signal: abort.signal });
 }
 
-function buildMenu(entries: MenuEntry[], x: number, y: number, layer: HTMLElement): HTMLElement {
+/** Adds a menu to `layer`. Returns a function that removes it, together with its open submenus. */
+function openMenu(entries: MenuEntry[], x: number, y: number, layer: HTMLElement): () => void {
   const menu = h('div', { class: 'menu', attrs: { role: 'menu' } });
-  let childMenu: HTMLElement | null = null;
+  let closeSubmenu: (() => void) | null = null;
 
   for (const entry of entries) {
     if ('separator' in entry) {
@@ -64,11 +65,11 @@ function buildMenu(entries: MenuEntry[], x: number, y: number, layer: HTMLElemen
     if ('action' in entry && entry.disabled) item.classList.add('disabled');
 
     item.addEventListener('pointerenter', () => {
-      childMenu?.remove();
-      childMenu = null;
+      closeSubmenu?.();
+      closeSubmenu = null;
       if (!('submenu' in entry)) return;
       const rect = item.getBoundingClientRect();
-      childMenu = buildMenu(entry.submenu, rect.right - 2, rect.top - 4, layer);
+      closeSubmenu = openMenu(entry.submenu, rect.right - 2, rect.top - 4, layer);
     });
     item.addEventListener('click', () => {
       if ('action' in entry && !entry.disabled) {
@@ -84,5 +85,8 @@ function buildMenu(entries: MenuEntry[], x: number, y: number, layer: HTMLElemen
   const { width, height } = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(0, Math.min(x, window.innerWidth - width - 4))}px`;
   menu.style.top = `${Math.max(0, Math.min(y, window.innerHeight - height - 4))}px`;
-  return menu;
+  return () => {
+    closeSubmenu?.();
+    menu.remove();
+  };
 }
