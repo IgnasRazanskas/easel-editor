@@ -7,6 +7,7 @@ import { GameObject } from './game-object';
 import { History } from './history';
 import type { Vec3 } from './math';
 import { uniqueName } from './naming';
+import { ProjectLibrary } from './project-library';
 import { Scene } from './scene';
 import { deserializeScene, instantiate, sceneToJSON, serializeSubtree } from './serialization';
 import { worldPointToLocal } from './world-transform';
@@ -41,6 +42,8 @@ export interface EditorEvents {
 export class Editor {
   readonly events = new Emitter<EditorEvents>();
   readonly history: History;
+  /** Scripts and assets of the open project. */
+  readonly library = new ProjectLibrary();
 
   private _scene: Scene;
   private _selection: GameObject[] = [];
@@ -90,7 +93,7 @@ export class Editor {
 
   /** Scene file contents for the current scene. */
   serialize(): string {
-    return sceneToJSON(this._scene);
+    return sceneToJSON(this._scene, this.library.schemasFor(this._scene));
   }
 
   /** Call after the scene was written to `path`. */
@@ -305,6 +308,16 @@ export class Editor {
 
   addComponent(object: GameObject, component: Component): void {
     this.history.transact('Add Component', () => object.addComponent(component));
+  }
+
+  /** Adds a script of the project to every object that does not have it yet. */
+  addScript(objects: readonly GameObject[], name: string): void {
+    this.history.transact('Add Component', () => {
+      for (const object of objects) {
+        const script = this.library.createScript(name);
+        if (!object.hasComponent(script.type)) object.addComponent(script);
+      }
+    });
   }
 
   removeComponent(object: GameObject, component: Component): void {

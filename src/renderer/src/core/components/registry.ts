@@ -1,6 +1,7 @@
 import type { Component, ComponentData } from '../component';
 import { CameraComponent } from './camera';
 import { MeshRendererComponent } from './mesh-renderer';
+import { ScriptComponent, scriptNameFromType } from './script';
 import { TransformComponent } from './transform';
 
 export interface ComponentDefinition {
@@ -44,9 +45,24 @@ const definitions: ComponentDefinition[] = [
 const byType = new Map(definitions.map((d) => [d.type, d]));
 
 export function getComponentDefinition(type: string): ComponentDefinition | undefined {
-  return byType.get(type);
+  return byType.get(type) ?? scriptDefinition(type);
 }
 
+/** Any `script:…` type is valid, whether or not the project has that script right now. */
+function scriptDefinition(type: string): ComponentDefinition | undefined {
+  const name = scriptNameFromType(type);
+  if (!name) return undefined;
+  return {
+    type,
+    displayName: name,
+    removable: true,
+    addable: false,
+    create: () => new ScriptComponent(name),
+    fromJSON: (data) => ScriptComponent.fromJSON(data),
+  };
+}
+
+/** The built-in components. Scripts of the project are listed by the project library. */
 export function listComponentDefinitions(): readonly ComponentDefinition[] {
   return definitions;
 }
