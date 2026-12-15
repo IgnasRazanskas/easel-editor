@@ -33,12 +33,15 @@ export function showContextMenu(x: number, y: number, entries: MenuEntry[]): voi
     e.preventDefault();
     if (e.target === root) closeContextMenu();
   });
+  // Capture, to run before the editor's shortcuts: there Escape would also clear the selection.
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.key === 'Escape') closeContextMenu();
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      closeContextMenu();
     },
-    { signal: abort.signal },
+    { capture: true, signal: abort.signal },
   );
   window.addEventListener('blur', closeContextMenu, { signal: abort.signal });
 }
