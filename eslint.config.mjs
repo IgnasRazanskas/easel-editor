@@ -31,4 +31,9 @@ export default tseslint.config(
       parserOptions: { projectService: false },
     },
   },
+  {
+    // The starting point of new projects runs in the browser.
+    files: ['src/main/projects/template/**/*.{js,mjs}'],
+    languageOptions: { globals: globals.browser },
+  },
 );
