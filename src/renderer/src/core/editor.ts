@@ -1,7 +1,9 @@
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
-import type { Component } from './component';
+import type { Component, ComponentData } from './component';
 import { CameraComponent } from './components/camera';
 import { MeshRendererComponent } from './components/mesh-renderer';
+import { getComponentDefinition } from './components/registry';
+import { TransformComponent } from './components/transform';
 import { Emitter } from './events';
 import { GameObject } from './game-object';
 import { History } from './history';
@@ -9,7 +11,13 @@ import type { Vec3 } from './math';
 import { uniqueName } from './naming';
 import { ProjectLibrary } from './project-library';
 import { Scene } from './scene';
-import { deserializeScene, instantiate, sceneToJSON, serializeSubtree } from './serialization';
+import {
+  deserializeScene,
+  instantiate,
+  sceneToJSON,
+  serializeSubtree,
+  type GameObjectData,
+} from './serialization';
 import { worldPointToLocal } from './world-transform';
 
 export type ToolMode = 'translate' | 'rotate' | 'scale';
@@ -50,6 +58,9 @@ export class Editor {
   private _tool: ToolMode = 'translate';
   private _space: TransformSpace = 'world';
   private _path: string | null = null;
+  /** Copied objects (each with its children) and the one copied component. Kept in memory only. */
+  private copiedObjects: GameObjectData[] = [];
+  private copiedComponent: ComponentData | null = null;
   private savedMarker = 0;
   private lastDirty = false;
   private unsubscribeScene: () => void;
@@ -159,6 +170,11 @@ export class Editor {
     this.setSelection([...this._selection.filter((o) => !objects.includes(o)), ...objects]);
   }
 
+  /** Selects every object in the scene. */
+  selectAll(): void {
+    this.setSelection([...this._scene.objects()]);
+  }
+
   /** Selected objects that do not have a selected ancestor, in hierarchy order. */
   topLevelSelection(): GameObject[] {
     const selected = new Set(this._selection);
@@ -264,6 +280,104 @@ export class Editor {
 
   duplicateSelection(): GameObject[] {
     return this.duplicate(this.topLevelSelection());
+  }
+
+  // --- Copy and paste --------------------------------------------------------------------
+
+  /** True when {@link pasteObjects} has something to paste. */
+  get hasCopiedObjects(): boolean {
+    return this.copiedObjects.length > 0;
+  }
+
+  /** The type of the copied component, or null if none was copied. */
+  get copiedComponentType(): string | null {
+    return this.copiedComponent?.type ?? null;
+  }
+
+  /**
+   * Remembers objects with all their children and components. An object whose ancestor is also
+   * in the list is left out, since it comes along with the ancestor.
+   */
+  copyObjects(objects: readonly GameObject[]): void {
+    const targets = new Set(objects.filter((o) => o.scene === this._scene));
+    const roots = [...this._scene.objects()].filter((o) => {
+      if (!targets.has(o)) return false;
+      for (let p = o.parent; p; p = p.parent) if (targets.has(p)) return false;
+      return true;
+    });
+    if (roots.length === 0) return;
+    this.copiedObjects = roots.flatMap((root) => serializeSubtree(root));
+  }
+
+  copySelection(): void {
+    this.copyObjects(this._selection);
+  }
+
+  /**
+   * Adds copies of the copied objects with fresh ids and selects them. Attributes that refer to
+   * another copied object point to its copy; the others keep pointing to the original.
+   * @param parent Where to put them; null for the scene root.
+   * @param after Place them right after this sibling instead of at the end.
+   */
+  pasteObjects(parent: GameObject | null, after?: GameObject): GameObject[] {
+    if (this.copiedObjects.length === 0) return [];
+    const target = parent?.scene === this._scene ? parent : null;
+    return this.history.transact('Paste', () => {
+      const copies = instantiate(this.copiedObjects, { newIds: true });
+      let index =
+        after && after.scene === this._scene && after.parent === target
+          ? this._scene.siblingIndex(after) + 1
+          : undefined;
+      const added = copies.map((copy) => {
+        const placed = this.addNew(copy, target, index, false);
+        if (index !== undefined) index += 1;
+        return placed;
+      });
+      this.setSelection(added);
+      return added;
+    });
+  }
+
+  /** Pastes next to the active object, so a copy ends up beside the original. */
+  pasteSelection(): GameObject[] {
+    const active = this.activeObject;
+    return active ? this.pasteObjects(active.parent, active) : this.pasteObjects(null);
+  }
+
+  /** Remembers a component's values, to paste onto other objects. */
+  copyComponent(component: Component): void {
+    this.copiedComponent = component.toJSON();
+  }
+
+  /** True if the copied component can be added to this object as a new component. */
+  canPasteComponentAsNew(object: GameObject): boolean {
+    const type = this.copiedComponentType;
+    return type !== null && type !== TransformComponent.type && !object.hasComponent(type);
+  }
+
+  /** Sets `components` to the copied values, where they are of the copied component's type. */
+  pasteComponentValues(components: readonly Component[]): void {
+    const data = this.copiedComponent;
+    if (!data) return;
+    const targets = components.filter((c) => c.type === data.type);
+    if (targets.length === 0) return;
+    const values: Record<string, unknown> = { ...data };
+    delete values['type'];
+    this.history.transact('Paste Component Values', () => {
+      for (const component of targets) component.applyValues(values);
+    });
+  }
+
+  /** Adds a copy of the copied component to the objects that do not have its type yet. */
+  pasteComponentAsNew(objects: readonly GameObject[]): void {
+    const data = this.copiedComponent;
+    const definition = data ? getComponentDefinition(data.type) : undefined;
+    if (!data || !definition || data.type === TransformComponent.type) return;
+    const targets = objects.filter((o) => o.scene === this._scene && !o.hasComponent(data.type));
+    if (targets.length === 0) return;
+    this.history.transact('Paste Component As New', () => {
+      for (const object of targets) object.addComponent(definition.fromJSON(data));
+    });
   }
 
   rename(object: GameObject, name: string): void {
