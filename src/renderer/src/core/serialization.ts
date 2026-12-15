@@ -1,7 +1,9 @@
 import type { ComponentData } from './component';
 import { getComponentDefinition } from './components/registry';
+import { ScriptComponent } from './components/script';
 import { TransformComponent } from './components/transform';
 import { createId, GameObject } from './game-object';
+import type { ScriptSchema } from './project-library';
 import { Scene } from './scene';
 
 export const SCENE_FORMAT = 'easel-scene';
@@ -19,6 +21,8 @@ export interface SceneData {
   format: typeof SCENE_FORMAT;
   version: number;
   name: string;
+  /** Attribute types of the scripts in the scene, for the game. The editor does not need them. */
+  scripts?: Record<string, ScriptSchema>;
   objects: GameObjectData[];
 }
 
@@ -42,17 +46,21 @@ export function serializeSubtree(root: GameObject): GameObjectData[] {
   return out;
 }
 
-export function serializeScene(scene: Scene): SceneData {
+export function serializeScene(
+  scene: Scene,
+  scripts: Record<string, ScriptSchema> = {},
+): SceneData {
   return {
     format: SCENE_FORMAT,
     version: SCENE_FORMAT_VERSION,
     name: scene.name,
+    ...(Object.keys(scripts).length > 0 ? { scripts } : {}),
     objects: [...scene.objects()].map(serializeGameObject),
   };
 }
 
-export function sceneToJSON(scene: Scene): string {
-  return `${JSON.stringify(serializeScene(scene), null, 2)}\n`;
+export function sceneToJSON(scene: Scene, scripts?: Record<string, ScriptSchema>): string {
+  return `${JSON.stringify(serializeScene(scene, scripts), null, 2)}\n`;
 }
 
 /**
@@ -126,6 +134,14 @@ export function instantiate(data: unknown, options: { newIds?: boolean } = {}): 
     built.set(id, object);
   });
 
+  if (options.newIds) {
+    const newIds = new Map([...built].map(([id, object]) => [id, object.id]));
+    for (const object of built.values()) {
+      for (const component of object.components) {
+        if (component instanceof ScriptComponent) component.remapObjects(newIds);
+      }
+    }
+  }
   return roots;
 }
 
