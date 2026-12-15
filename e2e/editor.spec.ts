@@ -260,6 +260,39 @@ test('reparents by dragging in the Hierarchy', async () => {
   await expect(cube).toHaveAttribute('aria-expanded', 'true');
 });
 
+test('makes a prefab by dragging an object to a folder, and a variant of it', async () => {
+  const folders = page.locator('.project-folders .tree-row');
+  const prefabFile = (name: string) =>
+    join(temp, 'Test Game', 'public', 'enemies', `${name}.prefab.json`);
+  writeProjectFile('public/enemies/notes.txt', 'Enemies');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await folders.filter({ hasText: 'enemies' }).click();
+
+  await dragAndDrop(hierarchyRows().first(), page.locator('.asset-grid'));
+  await expect(page.locator('.asset-tile.prefab')).toHaveText(['Cube']);
+  await expect(hierarchyRows().first()).toHaveClass(/prefab/);
+  await expect.poll(() => existsSync(prefabFile('Cube'))).toBe(true);
+
+  // Dragging it there again asks what to do.
+  await dragAndDrop(hierarchyRows().first(), folders.filter({ hasText: 'enemies' }));
+  await expect(page.locator('.menu-label')).toHaveText([
+    'Replace Cube',
+    'Create Variant of Cube',
+    'Create New Prefab',
+    'Cancel',
+  ]);
+  await page.locator('.menu-item', { hasText: 'Create Variant of Cube' }).click();
+  await expect(page.locator('.asset-tile.prefab')).toHaveText(['Cube', 'Cube Variant']);
+  await expect.poll(() => existsSync(prefabFile('Cube Variant'))).toBe(true);
+
+  // A prefab can be dragged back into the scene.
+  const prefab = page.locator('.asset-tile.prefab').first();
+  await dragAndDrop(prefab, page.locator('.viewport-canvas'));
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Cube (1)']);
+  await expect(page.locator('.prefab-overrides')).toHaveText('No Overrides');
+});
+
 /** Adds two cubes: "Cube" at the origin and "Cube (1)" at x = 3. */
 async function addTwoCubes(): Promise<void> {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
