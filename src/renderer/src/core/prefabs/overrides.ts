@@ -1,0 +1,265 @@
+import type { Component, ComponentData } from '../component';
+import { remapComponentIds, ScriptComponent } from '../components/script';
+import { TransformComponent } from '../components/transform';
+import type { GameObject } from '../game-object';
+import type { GameObjectData } from '../serialization';
+import { valuesEqual } from '../values';
+import type { Prefab, PrefabLinkData, PrefabLookup } from './prefab';
+
+/** A difference between an object of a prefab instance and that object in the prefab. */
+export type ObjectOverride =
+  | { kind: 'name'; object: GameObject }
+  | { kind: 'property'; object: GameObject; component: string; property: string }
+  | { kind: 'component-added' | 'component-removed'; object: GameObject; component: string };
+
+/**
+ * One difference between a prefab instance and its prefab.
+ *
+ * Overrides are not stored while editing. They are found by comparing the two, so every way to
+ * edit an object, undo included, gets them right without knowing about prefabs.
+ */
+export type Override =
+  | ObjectOverride
+  | { kind: 'object-added'; object: GameObject }
+  /** `object` is the id of the missing object in the prefab. */
+  | { kind: 'object-removed'; object: string; name: string };
+
+// --- Instances ---------------------------------------------------------------------------------
+
+/** True for the topmost object of a prefab instance. */
+export function isInstanceRoot(object: GameObject): boolean {
+  const link = object.prefabLink;
+  return link !== null && link.object === link.prefab;
+}
+
+/** The topmost object of the prefab instance that `object` is part of, or null if it is not. */
+export function instanceRoot(object: GameObject): GameObject | null {
+  const prefab = object.prefabLink?.prefab;
+  if (prefab === undefined) return null;
+  for (let o: GameObject | null = object; o?.prefabLink?.prefab === prefab; o = o.parent) {
+    if (isInstanceRoot(o)) return o;
+  }
+  return null;
+}
+
+/**
+ * The objects of a prefab instance by their id in the prefab, parents first. Objects that were
+ * added to the instance are not part of it.
+ * @param top The instance's root, or another object of it to get only that one and those below.
+ */
+export function instanceObjects(top: GameObject): Map<string, GameObject> {
+  const objects = new Map<string, GameObject>();
+  const prefab = top.prefabLink?.prefab;
+  const visit = (object: GameObject): void => {
+    const link = object.prefabLink;
+    if (!link || link.prefab !== prefab || objects.has(link.object)) return;
+    objects.set(link.object, object);
+    // An instance of the same prefab further down is an addition, not a part of this one.
+    for (const child of object.children) if (!isInstanceRoot(child)) visit(child);
+  };
+  visit(top);
+  return objects;
+}
+
+// --- Component values --------------------------------------------------------------------------
+
+const ATTRIBUTE_PREFIX = 'attributes.';
+
+/** The name a script attribute has as a property, in overrides. */
+export function attributeProperty(name: string): string {
+  return ATTRIBUTE_PREFIX + name;
+}
+
+/** The values of a component, with script attributes one by one so each can be overridden. */
+export function readProperties(data: ComponentData): Map<string, unknown> {
+  const properties = new Map<string, unknown>();
+  for (const [name, value] of Object.entries(data)) {
+    if (name === 'type') continue;
+    if (name === 'attributes' && typeof value === 'object' && value !== null) {
+      for (const [k, v] of Object.entries(value)) properties.set(attributeProperty(k), v);
+    } else {
+      properties.set(name, value);
+    }
+  }
+  return properties;
+}
+
+/** The opposite of {@link readProperties}. Script attributes that are left out are removed. */
+export function writeProperties(
+  component: Component,
+  properties: ReadonlyMap<string, unknown>,
+): void {
+  const values: Record<string, unknown> = {};
+  const attributes: Record<string, unknown> = {};
+  for (const [name, value] of properties) {
+    if (name.startsWith(ATTRIBUTE_PREFIX)) attributes[name.slice(ATTRIBUTE_PREFIX.length)] = value;
+    else values[name] = value;
+  }
+  if (component instanceof ScriptComponent) values['attributes'] = attributes;
+  component.applyValues(values);
+}
+
+/**
+ * Where an instance is and which way it faces is its own business, like its name: it neither
+ * follows the prefab nor counts as an override.
+ */
+export function isPlacement(component: string, property: string): boolean {
+  return component === TransformComponent.type && ['position', 'rotation'].includes(property);
+}
+
+// --- Comparing ---------------------------------------------------------------------------------
+
+/** Turns ids of the prefab's objects into ids of the instance's objects. */
+export function toInstanceIds(objects: ReadonlyMap<string, GameObject>): (text: string) => string {
+  return (text) => objects.get(text)?.id ?? text;
+}
+
+/** Everything an instance changed about its prefab. */
+export function findOverrides(root: GameObject, prefab: Prefab): Override[] {
+  const objects = instanceObjects(root);
+  const toInstance = toInstanceIds(objects);
+  const members = new Set(objects.values());
+  const overrides: Override[] = [];
+  for (const [id, object] of objects) {
+    const data = prefab.find(id);
+    if (!data) continue;
+    overrides.push(...compareObject(object, data, toInstance));
+    for (const child of object.children) {
+      if (!members.has(child)) overrides.push({ kind: 'object-added', object: child });
+    }
+  }
+  for (const { id, parent, name } of prefab.objects) {
+    // Only the top of what was removed; the rest goes along with it.
+    if (objects.has(id) || parent === null || !objects.has(parent)) continue;
+    overrides.push({ kind: 'object-removed', object: id, name });
+  }
+  return overrides;
+}
+
+/** The overrides of a single object, without its children. */
+export function compareObject(
+  object: GameObject,
+  data: GameObjectData,
+  toInstance: (text: string) => string,
+): ObjectOverride[] {
+  const overrides: ObjectOverride[] = [];
+  const isRoot = isInstanceRoot(object);
+  if (!isRoot && object.name !== data.name) overrides.push({ kind: 'name', object });
+
+  const inPrefab = new Map(data.components.map((c) => [c.type, c]));
+  for (const component of object.components) {
+    const { type } = component;
+    const theirs = inPrefab.get(type);
+    inPrefab.delete(type);
+    if (!theirs) {
+      overrides.push({ kind: 'component-added', object, component: type });
+      continue;
+    }
+    const own = readProperties(component.toJSON());
+    const expected = readProperties(remapComponentIds(theirs, toInstance));
+    for (const property of new Set([...own.keys(), ...expected.keys()])) {
+      if (isRoot && isPlacement(type, property)) continue;
+      if (valuesEqual(own.get(property), expected.get(property))) continue;
+      overrides.push({ kind: 'property', object, component: type, property });
+    }
+  }
+  for (const type of inPrefab.keys()) {
+    overrides.push({ kind: 'component-removed', object, component: type });
+  }
+  return overrides;
+}
+
+/** How an override of an object is written in files, see {@link PrefabLinkData.overrides}. */
+export function overrideKey(override: ObjectOverride): string {
+  switch (override.kind) {
+    case 'name':
+      return 'name';
+    case 'property':
+      return propertyKey(override.component, override.property);
+    default:
+      return override.component;
+  }
+}
+
+export function propertyKey(component: string, property: string): string {
+  return `${component}.${property}`;
+}
+
+// --- Overrides in files ------------------------------------------------------------------------
+
+/** Links of objects as they were saved, with the overrides known at that time. */
+export type SavedLinks = ReadonlyMap<GameObject, PrefabLinkData>;
+
+/** The links to save for `objects`. Overrides are only known for instances that are complete. */
+export function describeLinks(
+  objects: Iterable<GameObject>,
+  prefabs: PrefabLookup,
+): Map<GameObject, PrefabLinkData> {
+  const links = new Map<GameObject, PrefabLinkData>();
+  for (const object of objects) {
+    const link = object.prefabLink;
+    if (link) links.set(object, { id: link.prefab, object: link.object });
+  }
+  for (const [root, rootLink] of links) {
+    const prefab = isInstanceRoot(root) ? prefabs(rootLink.id) : undefined;
+    if (!prefab) continue;
+    for (const object of instanceObjects(root).values()) {
+      const link = links.get(object);
+      if (link) link.overrides = [];
+    }
+    for (const override of findOverrides(root, prefab)) {
+      if (override.kind === 'object-added') continue; // it is there and has no link to the prefab
+      if (override.kind === 'object-removed') (rootLink.removed ??= []).push(override.object);
+      else links.get(override.object)?.overrides?.push(overrideKey(override));
+    }
+  }
+  return links;
+}
+
+/** What to leave alone when an instance is brought up to date with its prefab. */
+export class KeptOverrides {
+  /** Overrides by the id of the object in the prefab. */
+  private readonly keys = new Map<string, Set<string>>();
+  private readonly removed = new Set<string>();
+  /** Objects that were saved without knowing what they override, so all of it is kept. */
+  private readonly unknown = new Set<string>();
+
+  static from(overrides: readonly Override[]): KeptOverrides {
+    const kept = new KeptOverrides();
+    for (const override of overrides) {
+      if (override.kind === 'object-removed') kept.removed.add(override.object);
+      else if (override.kind !== 'object-added') {
+        const id = override.object.prefabLink?.object;
+        if (id !== undefined) kept.add(id, overrideKey(override));
+      }
+    }
+    return kept;
+  }
+
+  static fromSaved(root: GameObject, links: SavedLinks): KeptOverrides {
+    const kept = new KeptOverrides();
+    for (const [id, object] of instanceObjects(root)) {
+      const { overrides, removed } = links.get(object) ?? {};
+      if (overrides) for (const key of overrides) kept.add(id, key);
+      else kept.unknown.add(id);
+      for (const removedId of removed ?? []) kept.removed.add(removedId);
+    }
+    return kept;
+  }
+
+  /** @param key See {@link overrideKey}. */
+  has(object: string, key: string): boolean {
+    return this.unknown.has(object) || (this.keys.get(object)?.has(key) ?? false);
+  }
+
+  /** True if an object of the prefab is missing on purpose, rather than new in the prefab. */
+  isRemoved(prefab: Prefab, object: string): boolean {
+    return this.removed.has(object) || this.unknown.has(prefab.id);
+  }
+
+  private add(object: string, key: string): void {
+    const keys = this.keys.get(object);
+    if (keys) keys.add(key);
+    else this.keys.set(object, new Set([key]));
+  }
+}

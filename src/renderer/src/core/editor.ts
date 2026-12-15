@@ -9,15 +9,12 @@ import { GameObject } from './game-object';
 import { History } from './history';
 import type { Vec3 } from './math';
 import { uniqueName } from './naming';
+import { copyObjects, detach, readScene, writeScene } from './prefabs/instances';
+import { describeLinks } from './prefabs/overrides';
+import { PrefabActions } from './prefabs/prefab-actions';
 import { ProjectLibrary } from './project-library';
 import { Scene } from './scene';
-import {
-  deserializeScene,
-  instantiate,
-  sceneToJSON,
-  serializeSubtree,
-  type GameObjectData,
-} from './serialization';
+import { serializeSubtree, type GameObjectData } from './serialization';
 import { worldPointToLocal } from './world-transform';
 
 export type ToolMode = 'translate' | 'rotate' | 'scale';
@@ -52,6 +49,8 @@ export class Editor {
   readonly history: History;
   /** Scripts and assets of the open project. */
   readonly library = new ProjectLibrary();
+  /** Creating prefabs and editing their instances. */
+  readonly prefabs = new PrefabActions(this);
 
   private _scene: Scene;
   private _selection: GameObject[] = [];
@@ -97,14 +96,15 @@ export class Editor {
 
   /** Loads a scene from file contents. Throws SceneFormatError if the file is not valid. */
   openScene(contents: string, path: string | null): void {
-    const scene = deserializeScene(contents);
+    const scene = readScene(contents, this.library.prefabs.find);
     if (path) scene.name = sceneNameFromPath(path);
     this.replaceScene(scene, path);
   }
 
   /** Scene file contents for the current scene. */
   serialize(): string {
-    return sceneToJSON(this._scene, this.library.schemasFor(this._scene));
+    const scripts = this.library.schemasFor(this._scene);
+    return writeScene(this._scene, scripts, this.library.prefabs.find);
   }
 
   /** Call after the scene was written to `path`. */
@@ -268,7 +268,7 @@ export class Editor {
     if (targets.length === 0) return [];
     return this.history.transact('Duplicate', () => {
       const copies = targets.flatMap((object) => {
-        const [copy] = instantiate(serializeSubtree(object), { newIds: true });
+        const [copy] = copyObjects(this.saveCopy(object), this.library.prefabs.find);
         if (!copy) return [];
         const index = this._scene.siblingIndex(object) + 1;
         return [this.addNew(copy, object.parent, index, false)];
@@ -306,7 +306,7 @@ export class Editor {
       return true;
     });
     if (roots.length === 0) return;
-    this.copiedObjects = roots.flatMap((root) => serializeSubtree(root));
+    this.copiedObjects = roots.flatMap((root) => this.saveCopy(root));
   }
 
   copySelection(): void {
@@ -331,7 +331,7 @@ export class Editor {
     if (this.copiedObjects.length === 0) return [];
     const target = parent?.scene === this._scene ? parent : null;
     return this.history.transact('Paste', () => {
-      const copies = instantiate(this.copiedObjects, { newIds: true });
+      const copies = copyObjects(this.copiedObjects, this.library.prefabs.find);
       let index =
         after && after.scene === this._scene && after.parent === target
           ? this._scene.siblingIndex(after) + 1
@@ -415,6 +415,8 @@ export class Editor {
     this.history.transact('Reparent', () => {
       let current = anchor;
       for (const object of movable) {
+        // Moved elsewhere, it cannot stay part of its prefab instance, which then lacks it.
+        if (object.parent !== parent) detach(object, this.library.prefabs.find);
         if (!current) {
           this._scene.setParent(object, parent);
           continue;
@@ -448,7 +450,13 @@ export class Editor {
 
   // --- Internals -------------------------------------------------------------------------
 
-  private addNew(
+  /** An object with its children, to make copies of. */
+  private saveCopy(object: GameObject): GameObjectData[] {
+    return serializeSubtree(object, describeLinks(object.walk(), this.library.prefabs.find));
+  }
+
+  /** @internal Puts a new object into the scene, with a name its siblings do not have. */
+  addNew(
     object: GameObject,
     parent: GameObject | null,
     index: number | undefined,
