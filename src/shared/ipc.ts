@@ -3,7 +3,7 @@
  * Both sides import these types, so a change here is type-checked end to end.
  */
 
-import type { ProjectContents, ProjectInfo, RecentProject } from './project';
+import type { ProjectContents, ProjectFile, ProjectInfo, RecentProject } from './project';
 
 /** Commands the native application menu sends to the editor. */
 export type MenuCommand =
@@ -66,6 +66,10 @@ export interface EaselBridge {
   saveScene(path: string, contents: string): Promise<void>;
   /** Shows a save dialog, then writes the scene. Resolves to the chosen path, or null. */
   saveSceneAs(suggestedName: string, contents: string): Promise<string | null>;
+  /** Reads the project's scenes that have prefabs in them. Paths are relative to the project. */
+  readScenesWithPrefabs(): Promise<ProjectFile[]>;
+  /** Writes a prefab or scene of the project. Its path is relative to the project. */
+  writeProjectFile(file: ProjectFile): Promise<void>;
   /** Tells the main process the window title and whether there are unsaved changes. */
   setDocumentState(state: { title: string; dirty: boolean }): void;
   /**
@@ -92,6 +96,8 @@ export const IpcChannel = {
   OpenScene: 'easel:open-scene',
   SaveScene: 'easel:save-scene',
   SaveSceneAs: 'easel:save-scene-as',
+  ReadScenesWithPrefabs: 'easel:read-scenes-with-prefabs',
+  WriteProjectFile: 'easel:write-project-file',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',
   SetAltMenuSuppressed: 'easel:set-alt-menu-suppressed',

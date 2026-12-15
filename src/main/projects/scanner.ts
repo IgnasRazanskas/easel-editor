@@ -1,7 +1,15 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ProjectAsset, ProjectContents } from '../../shared/project';
+import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
+import {
+  PREFAB_FILE_EXTENSION,
+  type ProjectAsset,
+  type ProjectContents,
+  type ProjectFile,
+} from '../../shared/project';
 import { collectScripts, indexScriptFile, type ScriptFile } from './script-parser';
+
+const SCENE_SUFFIX = `.${SCENE_FILE_EXTENSION}`;
 
 /** Build output, only skipped at the top level: `src/build` may well hold scripts. */
 const OUTPUT_FOLDERS = new Set(['dist', 'build', 'out', 'coverage']);
@@ -52,15 +60,41 @@ export class ProjectScanner {
   constructor(private readonly root: string) {}
 
   async scan(): Promise<ProjectContents> {
-    const paths = await listFiles(this.root);
+    const { files, folders } = await listFiles(this.root);
     const cache: typeof this.cache = new Map();
-    for (const path of paths.filter(isScriptPath)) {
+    for (const path of files.filter(isScriptPath)) {
       const entry = await this.readScript(path);
       if (entry) cache.set(path, entry);
     }
     this.cache = cache;
     const { scripts, problems } = collectScripts([...cache.values()].map((entry) => entry.file));
-    return { scripts, assets: paths.flatMap(toAsset), problems };
+    const prefabs = await this.readFiles(files.filter(isPrefabPath));
+    return {
+      scripts,
+      assets: files.flatMap(toAsset),
+      folders: folders.filter(isPublic).map(belowPublic),
+      prefabs: prefabs.map(({ path, contents }) => ({ path: belowPublic(path), contents })),
+      problems,
+    };
+  }
+
+  /** Scene files of the project that have prefabs in them, with paths relative to the project. */
+  async readScenesWithPrefabs(): Promise<ProjectFile[]> {
+    const { files } = await listFiles(this.root);
+    const scenes = await this.readFiles(files.filter((path) => path.endsWith(SCENE_SUFFIX)));
+    return scenes.filter(({ contents }) => contents.includes('"prefab"'));
+  }
+
+  private async readFiles(paths: readonly string[]): Promise<ProjectFile[]> {
+    const files: ProjectFile[] = [];
+    for (const path of paths) {
+      try {
+        files.push({ path, contents: await readFile(join(this.root, path), 'utf8') });
+      } catch {
+        // Deleted or locked since it was listed.
+      }
+    }
+    return files;
   }
 
   private async readScript(path: string): Promise<{ stamp: string; file: ScriptFile } | null> {
@@ -78,22 +112,24 @@ export class ProjectScanner {
   }
 }
 
-/** Files below `root`, as sorted relative paths with forward slashes. */
-async function listFiles(root: string): Promise<string[]> {
+/** Files and folders below `root`, as sorted relative paths with forward slashes. */
+async function listFiles(root: string): Promise<{ files: string[]; folders: string[] }> {
   const files: string[] = [];
+  const folders: string[] = [];
   const visit = async (folder: string): Promise<void> => {
     const entries = await readdir(join(root, folder), { withFileTypes: true });
     for (const entry of entries) {
       const path = folder + entry.name;
       if (entry.isFile()) files.push(path);
       else if (entry.isDirectory() && !isSkipped(path, entry.name)) {
+        folders.push(path);
         // A folder we may not read should not hide the rest of the project.
         await visit(`${path}/`).catch(() => undefined);
       }
     }
   };
   await visit('');
-  return files.sort();
+  return { files: files.sort(), folders: folders.sort() };
 }
 
 function isSkipped(path: string, name: string): boolean {
@@ -104,9 +140,21 @@ function isScriptPath(path: string): boolean {
   return /\.(?:[cm]?[jt]s|[jt]sx)$/.test(path) && !/\.(?:d\.[cm]?ts|min\.[cm]?js)$/.test(path);
 }
 
+function isPublic(path: string): boolean {
+  return path.startsWith(PUBLIC_FOLDER);
+}
+
+function belowPublic(path: string): string {
+  return path.slice(PUBLIC_FOLDER.length);
+}
+
+function isPrefabPath(path: string): boolean {
+  return isPublic(path) && path.endsWith(`.${PREFAB_FILE_EXTENSION}`);
+}
+
 function toAsset(path: string): ProjectAsset[] {
-  if (!path.startsWith(PUBLIC_FOLDER) || path.endsWith('.scene.json')) return [];
+  if (!isPublic(path) || path.endsWith(SCENE_SUFFIX)) return [];
   const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
   const type = ASSET_TYPES.get(extension);
-  return type ? [{ path: path.slice(PUBLIC_FOLDER.length), type }] : [];
+  return type ? [{ path: belowPublic(path), type }] : [];
 }
