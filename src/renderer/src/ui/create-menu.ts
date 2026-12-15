@@ -7,6 +7,7 @@ import type { MenuEntry } from './context-menu';
 export function createMenuEntries(editor: Editor, parent: GameObject | null): MenuEntry[] {
   return [
     { label: 'Create Empty', action: () => editor.createEmpty({ parent }) },
+    { label: 'Camera', action: () => editor.createCamera({ parent }) },
     {
       label: '3D Object',
       submenu: BUILTIN_MESHES.map((mesh) => ({

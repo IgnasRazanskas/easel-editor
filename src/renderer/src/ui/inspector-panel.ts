@@ -1,5 +1,6 @@
 import { BUILTIN_MESHES } from '../../../shared/builtin-assets';
 import type { Component } from '../core/component';
+import { CameraComponent } from '../core/components/camera';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
 import { TransformComponent } from '../core/components/transform';
@@ -8,7 +9,7 @@ import type { GameObject } from '../core/game-object';
 import type { Scene } from '../core/scene';
 import { showContextMenu } from './context-menu';
 import { h } from './dom';
-import { MIXED, selectField, vec3Field, type Field } from './fields';
+import { MIXED, numberField, selectField, vec3Field, type Field } from './fields';
 import { icon, meshIcon } from './icons';
 
 /**
@@ -196,6 +197,35 @@ export class InspectorPanel {
           (m) => m.mesh,
           (m, ref) => m.setMesh(ref),
           history,
+        ),
+      ];
+    }
+    const cameras = components.filter((c) => c instanceof CameraComponent);
+    if (cameras.length === components.length && cameras.length > 0) {
+      return [
+        numberField(
+          'Field of View',
+          cameras,
+          (c) => c.fov,
+          (c, v) => c.setProperties({ fov: v }),
+          history,
+          { min: 1, max: 179 },
+        ),
+        numberField(
+          'Near',
+          cameras,
+          (c) => c.near,
+          (c, v) => c.setProperties({ near: v }),
+          history,
+          { min: 0.001, max: 1e6 },
+        ),
+        numberField(
+          'Far',
+          cameras,
+          (c) => c.far,
+          (c, v) => c.setProperties({ far: v }),
+          history,
+          { min: 0.01, max: 1e7 },
         ),
       ];
     }

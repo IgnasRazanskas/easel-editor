@@ -115,6 +115,59 @@ export function vec3Field<T>(
   return { element, refresh };
 }
 
+/** A single number input editing the same property on every target. Values are clamped. */
+export function numberField<T>(
+  label: string,
+  targets: readonly T[],
+  get: (target: T) => number,
+  set: (target: T, value: number) => void,
+  history: History,
+  range: { min: number; max: number } = { min: -Infinity, max: Infinity },
+): Field {
+  const input = h('input', {
+    class: 'number-input',
+    attrs: { type: 'text', inputmode: 'decimal', spellcheck: 'false', 'aria-label': label },
+  });
+  let editing = false;
+  input.addEventListener('input', () => {
+    const n = parseNumber(input.value);
+    if (n === null) return;
+    if (!editing) {
+      editing = true;
+      history.begin(`Edit ${label}`);
+    }
+    const value = Math.min(range.max, Math.max(range.min, n));
+    for (const target of targets) set(target, value);
+  });
+  input.addEventListener('blur', () => {
+    if (editing) {
+      editing = false;
+      history.end();
+    }
+    refresh();
+  });
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === 'Escape') input.blur();
+  });
+  const element = h(
+    'div',
+    { class: 'field-row' },
+    h('label', { class: 'field-label', text: label }),
+    input,
+  );
+  const refresh = (): void => {
+    if (document.activeElement === input) return;
+    const values = targets.map(get);
+    const first = values[0] ?? 0;
+    const same = values.every((v) => v === first);
+    input.value = same ? formatNumber(first) : '';
+    input.placeholder = same ? '' : MIXED;
+  };
+  refresh();
+  return { element, refresh };
+}
+
 /** A dropdown of fixed options editing the same property on every target. */
 export function selectField<T>(
   label: string,
