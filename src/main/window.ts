@@ -20,11 +20,7 @@ export function createWindow(page: Page, options: BrowserWindowConstructorOption
   });
   win.once('ready-to-show', () => win.show());
 
-  // Open external links in the user's browser instead of inside the app.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
-    return { action: 'deny' };
-  });
+  openLinksInBrowser(win);
 
   const devServerUrl = process.env['ELECTRON_RENDERER_URL'];
   if (!app.isPackaged && devServerUrl) {
@@ -33,6 +29,15 @@ export function createWindow(page: Page, options: BrowserWindowConstructorOption
     void win.loadFile(join(__dirname, '../renderer/index.html'), { hash: page });
   }
   return win;
+}
+
+/** Opens external links in the user's browser instead of inside the app. */
+export function openLinksInBrowser(win: BrowserWindow): void {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    // Other kinds of address could start programs, and games run code the editor did not write.
+    if (/^https?:/i.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
 }
 
 /** The window the app starts with: the list of projects. */

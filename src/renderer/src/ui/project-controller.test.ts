@@ -30,6 +30,7 @@ function openProject(open: Partial<OpenProject>) {
     saveSceneAs: unused,
     readScenesWithPrefabs: () => Promise.resolve([]),
     writeProjectFile: unused,
+    play: unused,
     setDocumentState: () => undefined,
     setAltMenuSuppressed: () => undefined,
     confirmDiscard: unused,

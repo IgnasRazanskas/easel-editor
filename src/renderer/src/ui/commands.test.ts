@@ -22,6 +22,7 @@ beforeEach(() => {
     isNavigating: () => false,
     focusArea: () => area,
     selectAllAssets,
+    play: () => undefined,
   };
 });
 

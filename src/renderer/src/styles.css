@@ -187,6 +187,7 @@ svg {
 /* ---------- Toolbar ---------- */
 
 .toolbar {
+  position: relative;
   display: flex;
   align-items: center;
   height: 32px;
@@ -869,4 +870,30 @@ svg {
 }
 .space-button:hover {
   background: var(--bg-hover);
+}
+
+/* In the middle of the window, like in Unity. */
+.play-button {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #2f2f2f;
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+.play-button:hover {
+  background: var(--bg-hover);
+}
+.play-button[aria-busy='true'] {
+  background: #46607c;
+}
+.play-button svg {
+  width: 14px;
+  height: 14px;
 }

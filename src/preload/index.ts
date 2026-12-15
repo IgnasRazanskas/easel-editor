@@ -37,6 +37,7 @@ const bridge: EaselBridge = {
     ipcRenderer.invoke(IpcChannel.ReadScenesWithPrefabs) as Promise<ProjectFile[]>,
   writeProjectFile: (file) =>
     ipcRenderer.invoke(IpcChannel.WriteProjectFile, file) as Promise<void>,
+  play: (scene) => ipcRenderer.invoke(IpcChannel.Play, scene) as Promise<void>,
   setDocumentState: (state) => ipcRenderer.send(IpcChannel.SetDocumentState, state),
   setAltMenuSuppressed: (suppressed) =>
     ipcRenderer.send(IpcChannel.SetAltMenuSuppressed, suppressed === true),
