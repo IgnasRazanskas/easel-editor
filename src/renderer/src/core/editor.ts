@@ -1,5 +1,6 @@
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
 import type { Component } from './component';
+import { CameraComponent } from './components/camera';
 import { MeshRendererComponent } from './components/mesh-renderer';
 import { Emitter } from './events';
 import { GameObject } from './game-object';
@@ -205,6 +206,21 @@ export class Editor {
     return this.history.transact(`Create ${name}`, () => {
       const object = new GameObject(name);
       object.addComponent(new MeshRendererComponent(meshRef));
+      const parent = options.parent ?? null;
+      if (options.worldPosition) {
+        object.transform.setPosition(worldPointToLocal(options.worldPosition, parent));
+      }
+      return this.addNew(object, parent, undefined, options.select);
+    });
+  }
+
+  /** Creates a GameObject with a Camera component. */
+  createCamera(
+    options: { parent?: GameObject | null; worldPosition?: Vec3; select?: boolean } = {},
+  ): GameObject {
+    return this.history.transact('Create Camera', () => {
+      const object = new GameObject('Camera');
+      object.addComponent(new CameraComponent());
       const parent = options.parent ?? null;
       if (options.worldPosition) {
         object.transform.setPosition(worldPointToLocal(options.worldPosition, parent));

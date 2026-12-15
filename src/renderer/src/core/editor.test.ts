@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CameraComponent } from './components/camera';
 import { MeshRendererComponent } from './components/mesh-renderer';
 import { Editor, sceneNameFromPath } from './editor';
 import { GameObject } from './game-object';
@@ -22,6 +23,22 @@ describe('Editor', () => {
     expect(sphere.parent).toBe(parent);
     expect(sphere.transform.position).toEqual([-7, 1, 0]);
     expect(worldPosition(sphere)).toEqual([3, 1, 0]);
+  });
+
+  it('creates a Camera object with default settings and selects it', () => {
+    const editor = new Editor();
+    const camera = editor.createCamera();
+    expect(camera.name).toBe('Camera');
+    expect(camera.getComponent(CameraComponent)?.fov).toBe(60);
+    expect(editor.selection).toEqual([camera]);
+  });
+
+  it('round-trips a camera through the scene file', () => {
+    const editor = new Editor();
+    editor.createCamera().getComponent(CameraComponent)?.setProperties({ fov: 45 });
+    const other = new Editor();
+    other.openScene(editor.serialize(), null);
+    expect(other.scene.roots[0]?.getComponent(CameraComponent)?.fov).toBe(45);
   });
 
   it('creates an empty object with only a Transform', () => {

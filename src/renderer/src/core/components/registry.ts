@@ -1,4 +1,5 @@
 import type { Component, ComponentData } from '../component';
+import { CameraComponent } from './camera';
 import { MeshRendererComponent } from './mesh-renderer';
 import { TransformComponent } from './transform';
 
@@ -29,6 +30,14 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new MeshRendererComponent(),
     fromJSON: (data) => MeshRendererComponent.fromJSON(data),
+  },
+  {
+    type: CameraComponent.type,
+    displayName: 'Camera',
+    removable: true,
+    addable: true,
+    create: () => new CameraComponent(),
+    fromJSON: (data) => CameraComponent.fromJSON(data),
   },
 ];
 
