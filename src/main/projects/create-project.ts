@@ -52,7 +52,7 @@ function packageJson(name: string): object {
     scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' },
     // The versions the editor itself is built with and tested against.
     dependencies: { playcanvas: manifest.dependencies.playcanvas },
-    devDependencies: { vite: manifest.devDependencies.vite },
+    devDependencies: { vite: manifest.dependencies.vite },
   };
 }
 
