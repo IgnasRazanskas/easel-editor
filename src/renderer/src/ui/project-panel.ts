@@ -28,6 +28,8 @@ export class ProjectPanel {
     attrs: { role: 'list', 'aria-label': 'Assets' },
   });
   private open: Folder;
+  /** Names of the selected tiles of the open folder. */
+  private selected = new Set<string>();
 
   constructor(private readonly editor: Editor) {
     const builtIn: Folder = {
@@ -54,6 +56,7 @@ export class ProjectPanel {
         h('span', { class: 'tree-label', text: folder.name }),
       );
       row.addEventListener('click', () => {
+        if (this.open !== folder) this.selected.clear();
         this.open = folder;
         this.render();
       });
@@ -61,6 +64,7 @@ export class ProjectPanel {
       folders.appendChild(row);
     }
 
+    this.grid.addEventListener('click', (e) => this.clickGrid(e));
     const content = h('div', { class: 'project-content' }, this.breadcrumb, this.grid);
     this.element = h('div', { class: 'project' }, folders, content);
     editor.library.events.on('changed', () => this.render());
@@ -77,6 +81,47 @@ export class ProjectPanel {
     const { emptyText } = this.open;
     const empty = h('div', { class: 'asset-grid-empty', text: emptyText });
     this.grid.replaceChildren(...(tiles.length > 0 ? tiles : [empty]));
+    // Keep what was selected when the folder is read again.
+    const names = new Set(tiles.map((tile) => tile.dataset['name'] ?? ''));
+    this.selected = new Set([...this.selected].filter((name) => names.has(name)));
+    this.updateSelection();
+  }
+
+  /** Selects every entry of the open folder (Ctrl+A in this panel). */
+  selectAll(): void {
+    this.selected = new Set(this.tiles().map((tile) => tile.dataset['name'] ?? ''));
+    this.updateSelection();
+  }
+
+  /** Names of the selected entries of the open folder. */
+  get selection(): readonly string[] {
+    return [...this.selected];
+  }
+
+  private tiles(): HTMLElement[] {
+    return [...this.grid.querySelectorAll<HTMLElement>('.asset-tile')];
+  }
+
+  private updateSelection(): void {
+    for (const tile of this.tiles()) {
+      const selected = this.selected.has(tile.dataset['name'] ?? '');
+      tile.classList.toggle('selected', selected);
+      tile.setAttribute('aria-selected', String(selected));
+    }
+  }
+
+  /** Click: select the entry. Ctrl/Cmd+click: toggle it. Click on empty space: select nothing. */
+  private clickGrid(e: MouseEvent): void {
+    const tile = (e.target as Element).closest<HTMLElement>('.asset-tile');
+    const name = tile?.dataset['name'];
+    if (!name) {
+      if (!e.ctrlKey && !e.metaKey) this.selected.clear();
+    } else if (e.ctrlKey || e.metaKey) {
+      if (!this.selected.delete(name)) this.selected.add(name);
+    } else {
+      this.selected = new Set([name]);
+    }
+    this.updateSelection();
   }
 
   private meshTile(mesh: (typeof BUILTIN_MESHES)[number]): HTMLElement {
@@ -118,6 +163,7 @@ function assetTile(
     h('div', { class: 'asset-thumb' }, thumbnail),
     h('div', { class: 'asset-name', text: name }),
   );
+  tile.dataset['name'] = name;
   tile.addEventListener('dblclick', activate);
   tile.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') activate();
