@@ -9,7 +9,7 @@ import { ProjectController } from './project-controller';
 const script = (name: string) => ({ name, path: `src/${name}.mjs`, attributes: [] });
 
 function contents(scripts: string[], problems: string[] = []): ProjectContents {
-  return { scripts: scripts.map(script), assets: [], problems };
+  return { scripts: scripts.map(script), assets: [], folders: [], prefabs: [], problems };
 }
 
 function openProject(open: Partial<OpenProject>) {
@@ -28,13 +28,15 @@ function openProject(open: Partial<OpenProject>) {
     openScene: unused,
     saveScene: unused,
     saveSceneAs: unused,
+    readScenesWithPrefabs: () => Promise.resolve([]),
+    writeProjectFile: unused,
     setDocumentState: () => undefined,
     setAltMenuSuppressed: () => undefined,
     confirmDiscard: unused,
     onMenuCommand: () => () => undefined,
   };
   const documents = new DocumentController(editor, bridge, notify);
-  const loaded = new ProjectController(editor, documents, notify).load(bridge);
+  const loaded = new ProjectController(editor, documents, bridge, notify).load();
   return { editor, notify, loaded, change: (next: ProjectContents) => sendChange(next) };
 }
 

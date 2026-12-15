@@ -49,7 +49,7 @@ export function startEditor(root: HTMLElement): void {
   };
 
   bridge?.onMenuCommand((command) => runCommand(ctx, command));
-  if (bridge) void new ProjectController(editor, documents, notify).load(bridge);
+  if (bridge) void new ProjectController(editor, documents, bridge, notify).load();
   window.addEventListener('keydown', (e) => {
     if (handleShortcut(ctx, e)) e.preventDefault();
   });
