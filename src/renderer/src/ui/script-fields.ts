@@ -11,6 +11,7 @@ import {
 import type { ScriptComponent } from '../core/components/script';
 import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
+import { attributeProperty } from '../core/prefabs/overrides';
 import { h } from './dom';
 import {
   checkboxField,
@@ -20,6 +21,7 @@ import {
   selectField,
   textField,
   vectorField,
+  withProperties,
   type Field,
 } from './fields';
 import { icon } from './icons';
@@ -49,10 +51,12 @@ export function scriptFields(
   attributes: readonly ScriptAttribute[],
   targets: readonly ScriptComponent[],
 ): Field[] {
-  return attributeFields({ editor, targets }, attributes, {
+  const fields = attributeFields({ editor, targets }, attributes, {
     get: (script) => script.attributes,
     set: (script, name, value) => script.setAttribute(name, value),
   });
+  const properties = attributes.map((a) => attributeProperty(a.name));
+  return withProperties(fields, properties);
 }
 
 function attributeFields(

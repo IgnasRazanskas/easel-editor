@@ -7,6 +7,13 @@ export interface Field {
   readonly element: HTMLElement;
   /** Re-reads the values from the model. Fields being edited keep what the user typed. */
   readonly refresh: () => void;
+  /** The property of the component it edits, such as `fov`. Used to show prefab overrides. */
+  readonly property?: string;
+}
+
+/** Tells fields which property of their component they edit. */
+export function withProperties(fields: readonly Field[], properties: readonly string[]): Field[] {
+  return fields.map((field, i) => ({ ...field, property: properties[i] }));
 }
 
 /** An input without a label. */

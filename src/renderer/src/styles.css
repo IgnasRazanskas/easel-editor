@@ -392,6 +392,79 @@ svg {
   flex: 1;
 }
 
+.prefab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.prefab-bar.missing {
+  color: var(--missing);
+}
+.prefab-name,
+.prefab-overrides {
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
+.prefab-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px;
+  color: var(--prefab);
+}
+.prefab-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prefab-overrides {
+  flex: none;
+  padding: 0 8px;
+  border-color: var(--border);
+  background: #4c4c4c;
+}
+.prefab-name:hover,
+.prefab-overrides:hover:not(:disabled) {
+  background: #5a5a5a;
+}
+.prefab-overrides:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Values that a prefab instance has changed: bold, with a bar at the edge of the panel. */
+.name-input.overridden,
+.overridden > .field-label,
+.overridden > summary {
+  font-weight: 700;
+}
+.field-row.overridden,
+.field-group.overridden,
+.component-header.overridden {
+  position: relative;
+}
+.field-row.overridden::before,
+.field-group.overridden::before,
+.component-header.overridden::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -22px;
+  width: 3px;
+  background: var(--prefab);
+}
+.component-header.overridden::before {
+  left: 0;
+}
+
 .component {
   border-bottom: 1px solid var(--border);
 }
