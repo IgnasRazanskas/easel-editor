@@ -42,11 +42,19 @@ It runs locally as an Electron app and is written in TypeScript.
 | Scrub a value               | Drag the X / Y / Z label in the Inspector (`Shift` = finer)   |
 | Rename                      | `F2`, or double-click the name                                |
 | Duplicate / Delete          | `Ctrl+D` / `Delete`                                           |
+| Copy / Cut / Paste objects  | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` (children come along)          |
+| Select all                  | `Ctrl+A` in the Hierarchy, Scene view or Project panel        |
 | Undo / Redo                 | `Ctrl+Z` / `Ctrl+Y` or `Ctrl+Shift+Z`                         |
 | Deselect                    | `Esc`                                                         |
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`               |
 
 Drag a row in the Hierarchy onto another to parent it, or above/below it to reorder.
+
+Copying an object copies its children and every component value too. Paste puts the copy next to
+the selected object; **Paste As Child** in the Hierarchy's right-click menu puts it inside. To copy
+one component, right-click its header or use the three dots: **Copy Component**, then **Paste
+Component Values** on another object's component of the same kind, or **Paste Component As New**
+to add it. Select All acts on the panel you clicked last, so it never selects the editor itself.
 
 ## Projects
 
