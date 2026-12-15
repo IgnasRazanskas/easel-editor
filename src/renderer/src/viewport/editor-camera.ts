@@ -113,8 +113,8 @@ export class EditorCamera {
     this.drag = mode;
     this.onDragChange();
     startPointerDrag(this.element, e, {
-      // Looking around hides the cursor and keeps it in place, like Unity.
-      lockPointer: mode === 'look',
+      // Looking around and panning hide the cursor and keep it in place, like Unity.
+      lockPointer: mode === 'look' || mode === 'pan',
       move: (dx, dy) => this.onDrag(mode, dx, dy),
       end: () => {
         this.drag = null;
