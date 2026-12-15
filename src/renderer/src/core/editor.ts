@@ -313,6 +313,14 @@ export class Editor {
     this.copyObjects(this._selection);
   }
 
+  /** Copies the selected objects, then deletes them. */
+  cutSelection(): void {
+    this.history.transact('Cut', () => {
+      this.copySelection();
+      this.deleteSelection();
+    });
+  }
+
   /**
    * Adds copies of the copied objects with fresh ids and selects them. Attributes that refer to
    * another copied object point to its copy; the others keep pointing to the original.
