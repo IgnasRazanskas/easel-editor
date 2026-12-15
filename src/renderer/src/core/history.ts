@@ -2,11 +2,18 @@ import { Emitter } from './events';
 import type { GameObject } from './game-object';
 import type { Scene, SceneChange } from './scene';
 
-/** One undo step: every scene change made by one user action, plus the selection around it. */
+/** A change to something outside the scene, such as a prefab, that belongs to an undo step. */
+export interface ExternalChange {
+  kind: 'external';
+  undo: () => void;
+  redo: () => void;
+}
+
+/** One undo step: every change made by one user action, plus the selection around it. */
 export interface Transaction {
   readonly id: number;
   readonly label: string;
-  readonly changes: readonly SceneChange[];
+  readonly changes: readonly (SceneChange | ExternalChange)[];
   readonly selectionBefore: readonly GameObject[];
   readonly selectionAfter: readonly GameObject[];
 }
@@ -41,7 +48,7 @@ export class History {
   private readonly redoStack: Transaction[] = [];
   private open: {
     label: string;
-    changes: SceneChange[];
+    changes: (SceneChange | ExternalChange)[];
     selectionBefore: GameObject[];
     depth: number;
     implicit: boolean;
@@ -129,6 +136,14 @@ export class History {
     }
   }
 
+  /**
+   * Adds a change that was just made outside the scene to the current undo step. Changes the
+   * scene goes through as a result are recorded as usual, so do not repeat them here.
+   */
+  recordExternal(undo: () => void, redo: () => void): void {
+    this.record({ kind: 'external', undo, redo });
+  }
+
   /** Commits an open implicit transaction (changes made outside any `transact`). */
   flush(): void {
     if (this.open?.implicit) this.commit();
@@ -167,7 +182,7 @@ export class History {
     this.unsubscribe = null;
   }
 
-  private record(change: SceneChange): void {
+  private record(change: SceneChange | ExternalChange): void {
     if (this.applying) return;
     if (!this.open) {
       this.open = {
@@ -218,8 +233,14 @@ export class History {
   }
 }
 
-function revert(change: SceneChange, scene: Scene): void {
+function revert(change: SceneChange | ExternalChange, scene: Scene): void {
   switch (change.kind) {
+    case 'external':
+      change.undo();
+      break;
+    case 'prefab-link-changed':
+      change.object.setPrefabLink(change.oldLink);
+      break;
     case 'object-added':
       scene.remove(change.object);
       break;
@@ -246,8 +267,14 @@ function revert(change: SceneChange, scene: Scene): void {
   }
 }
 
-function reapply(change: SceneChange, scene: Scene): void {
+function reapply(change: SceneChange | ExternalChange, scene: Scene): void {
   switch (change.kind) {
+    case 'external':
+      change.redo();
+      break;
+    case 'prefab-link-changed':
+      change.object.setPrefabLink(change.newLink);
+      break;
     case 'object-added':
       scene.add(change.object, change.parent, change.index);
       break;
@@ -274,8 +301,11 @@ function reapply(change: SceneChange, scene: Scene): void {
   }
 }
 
-function describe(change: SceneChange): string {
+function describe(change: SceneChange | ExternalChange): string {
   switch (change.kind) {
+    case 'external':
+    case 'prefab-link-changed':
+      return 'Edit Prefab';
     case 'object-added':
       return `Create ${change.object.name}`;
     case 'object-removed':

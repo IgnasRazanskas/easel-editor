@@ -10,9 +10,18 @@ export function createId(): string {
   return `go-${Date.now().toString(36)}-${fallbackCounter.toString(36)}`;
 }
 
+/** Connects a GameObject to the object of a prefab it was made from. */
+export interface PrefabLink {
+  /** Id of the prefab, which is the id of its root object. */
+  readonly prefab: string;
+  /** Id of the object in the prefab. */
+  readonly object: string;
+}
+
 export interface GameObjectOptions {
   id?: string;
   transform?: TransformComponent;
+  prefabLink?: PrefabLink | null;
 }
 
 /**
@@ -30,10 +39,12 @@ export class GameObject {
   private readonly _children: GameObject[] = [];
   private readonly _components: Component[] = [];
   private _scene: Scene | null = null;
+  private _prefabLink: PrefabLink | null;
 
   constructor(name = 'GameObject', options: GameObjectOptions = {}) {
     this.id = options.id ?? createId();
     this._name = name;
+    this._prefabLink = options.prefabLink ?? null;
     this.transform = options.transform ?? new TransformComponent();
     this.transform.setOwner(this);
     this._components.push(this.transform);
@@ -48,6 +59,18 @@ export class GameObject {
     const oldName = this._name;
     this._name = name;
     this._scene?.notify({ kind: 'object-renamed', object: this, oldName, newName: name });
+  }
+
+  /** Set if this object is part of a prefab instance. */
+  get prefabLink(): PrefabLink | null {
+    return this._prefabLink;
+  }
+
+  setPrefabLink(link: PrefabLink | null): void {
+    const oldLink = this._prefabLink;
+    if (oldLink?.prefab === link?.prefab && oldLink?.object === link?.object) return;
+    this._prefabLink = link;
+    this._scene?.notify({ kind: 'prefab-link-changed', object: this, oldLink, newLink: link });
   }
 
   get parent(): GameObject | null {

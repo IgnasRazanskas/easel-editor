@@ -3,6 +3,7 @@ import { getComponentDefinition } from './components/registry';
 import { ScriptComponent } from './components/script';
 import { TransformComponent } from './components/transform';
 import { createId, GameObject } from './game-object';
+import type { PrefabLinkData } from './prefabs/prefab';
 import type { ScriptSchema } from './project-library';
 import { Scene } from './scene';
 
@@ -14,6 +15,11 @@ export interface GameObjectData {
   name: string;
   /** Id of the parent, or null for root objects. Parents always come before their children. */
   parent: string | null;
+  /**
+   * Set on objects of a prefab instance. The object is saved completely all the same, so the game
+   * can load it without the prefab.
+   */
+  prefab?: PrefabLinkData;
   components: ComponentData[];
 }
 
@@ -26,22 +32,31 @@ export interface SceneData {
   objects: GameObjectData[];
 }
 
+/** Prefab links in their saved form, which lists overrides. See `describeLinks`. */
+type Links = ReadonlyMap<GameObject, PrefabLinkData>;
+
 export class SceneFormatError extends Error {
   override name = 'SceneFormatError';
 }
 
-export function serializeGameObject(object: GameObject): GameObjectData {
+export function serializeGameObject(object: GameObject, links?: Links): GameObjectData {
+  const prefab = links?.get(object) ?? plainLink(object);
   return {
     id: object.id,
     name: object.name,
     parent: object.parent?.id ?? null,
+    ...(prefab ? { prefab } : {}),
     components: object.components.map((c) => c.toJSON()),
   };
 }
 
+function plainLink({ prefabLink }: GameObject): PrefabLinkData | null {
+  return prefabLink && { id: prefabLink.prefab, object: prefabLink.object };
+}
+
 /** A GameObject and its descendants, parents first. The root's parent is set to null. */
-export function serializeSubtree(root: GameObject): GameObjectData[] {
-  const out = [...root.walk()].map(serializeGameObject);
+export function serializeSubtree(root: GameObject, links?: Links): GameObjectData[] {
+  const out = [...root.walk()].map((object) => serializeGameObject(object, links));
   if (out[0]) out[0].parent = null;
   return out;
 }
@@ -49,26 +64,35 @@ export function serializeSubtree(root: GameObject): GameObjectData[] {
 export function serializeScene(
   scene: Scene,
   scripts: Record<string, ScriptSchema> = {},
+  links?: Links,
 ): SceneData {
   return {
     format: SCENE_FORMAT,
     version: SCENE_FORMAT_VERSION,
     name: scene.name,
     ...(Object.keys(scripts).length > 0 ? { scripts } : {}),
-    objects: [...scene.objects()].map(serializeGameObject),
+    objects: [...scene.objects()].map((object) => serializeGameObject(object, links)),
   };
 }
 
-export function sceneToJSON(scene: Scene, scripts?: Record<string, ScriptSchema>): string {
-  return `${JSON.stringify(serializeScene(scene, scripts), null, 2)}\n`;
+export function sceneToJSON(
+  scene: Scene,
+  scripts?: Record<string, ScriptSchema>,
+  links?: Links,
+): string {
+  return `${JSON.stringify(serializeScene(scene, scripts, links), null, 2)}\n`;
 }
 
 /**
  * Builds GameObjects from serialized data, wiring up parents.
  * Returns the objects whose parent is null, in order.
  * @param options.newIds Give every object a fresh id (for duplicating).
+ * @param options.links Receives the prefab links of the objects as they were saved.
  */
-export function instantiate(data: unknown, options: { newIds?: boolean } = {}): GameObject[] {
+export function instantiate(
+  data: unknown,
+  options: { newIds?: boolean; links?: Map<GameObject, PrefabLinkData> } = {},
+): GameObject[] {
   if (!Array.isArray(data)) throw new SceneFormatError('objects must be an array');
   const built = new Map<string, GameObject>();
   const roots: GameObject[] = [];
@@ -76,7 +100,7 @@ export function instantiate(data: unknown, options: { newIds?: boolean } = {}): 
   data.forEach((raw: unknown, i) => {
     const where = `objects[${i}]`;
     if (!isRecord(raw)) throw new SceneFormatError(`${where} must be an object`);
-    const { id, name, parent, components } = raw;
+    const { id, name, parent, prefab, components } = raw;
     if (typeof id !== 'string' || id === '') {
       throw new SceneFormatError(`${where}.id must be a string`);
     }
@@ -84,6 +108,9 @@ export function instantiate(data: unknown, options: { newIds?: boolean } = {}): 
     if (typeof name !== 'string') throw new SceneFormatError(`${where}.name must be a string`);
     if (parent !== null && typeof parent !== 'string') {
       throw new SceneFormatError(`${where}.parent must be a string or null`);
+    }
+    if (prefab !== undefined && !isPrefabLink(prefab)) {
+      throw new SceneFormatError(`${where}.prefab must have an id and an object`);
     }
     if (!Array.isArray(components)) {
       throw new SceneFormatError(`${where}.components must be an array`);
@@ -110,7 +137,9 @@ export function instantiate(data: unknown, options: { newIds?: boolean } = {}): 
     const object = new GameObject(name, {
       id: options.newIds ? createId() : id,
       ...(transform ? { transform } : {}),
+      ...(prefab ? { prefabLink: { prefab: prefab.id, object: prefab.object } } : {}),
     });
+    if (prefab) options.links?.set(object, prefab);
 
     for (const c of componentData) {
       if (c.type === TransformComponent.type) continue;
@@ -145,8 +174,11 @@ export function instantiate(data: unknown, options: { newIds?: boolean } = {}): 
   return roots;
 }
 
-/** Parses and validates a scene file. Throws {@link SceneFormatError} on bad input. */
-export function deserializeScene(input: unknown): Scene {
+/**
+ * Parses and validates a scene file. Throws {@link SceneFormatError} on bad input.
+ * @param links Receives the prefab links of the objects as they were saved.
+ */
+export function deserializeScene(input: unknown, links?: Map<GameObject, PrefabLinkData>): Scene {
   let data = input;
   if (typeof data === 'string') {
     try {
@@ -166,8 +198,17 @@ export function deserializeScene(input: unknown): Scene {
   const name = typeof data['name'] === 'string' ? data['name'] : 'Untitled';
 
   const scene = new Scene(name);
-  for (const root of instantiate(data['objects'])) scene.add(root);
+  for (const root of instantiate(data['objects'], { links })) scene.add(root);
   return scene;
+}
+
+function isPrefabLink(value: unknown): value is PrefabLinkData {
+  if (!isRecord(value)) return false;
+  const { id, object, overrides = [], removed = [] } = value;
+  const isList = (v: unknown): boolean =>
+    Array.isArray(v) && v.every((item) => typeof item === 'string');
+  const hasIds = typeof id === 'string' && typeof object === 'string';
+  return hasIds && isList(overrides) && isList(removed);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

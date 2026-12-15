@@ -1,6 +1,6 @@
 import type { Component, PropertyChange } from './component';
 import { Emitter } from './events';
-import type { GameObject } from './game-object';
+import type { GameObject, PrefabLink } from './game-object';
 import { worldMatrix, worldToLocal } from './world-transform';
 
 /**
@@ -19,6 +19,12 @@ export type SceneChange =
       newIndex: number;
     }
   | { kind: 'object-renamed'; object: GameObject; oldName: string; newName: string }
+  | {
+      kind: 'prefab-link-changed';
+      object: GameObject;
+      oldLink: PrefabLink | null;
+      newLink: PrefabLink | null;
+    }
   | { kind: 'component-added'; object: GameObject; component: Component; index: number }
   | { kind: 'component-removed'; object: GameObject; component: Component; index: number }
   | {
