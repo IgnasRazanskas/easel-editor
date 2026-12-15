@@ -243,6 +243,45 @@ test('creates a project with a starter scene', async () => {
   expect(manifest).toMatchObject({ name: 'new-game', scripts: { dev: 'vite' } });
 });
 
+test('plays the unsaved scene in windows of their own, as often as you like', async () => {
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.menu-item', { hasText: 'Spin' }).click();
+  await expect(page.getByRole('textbox', { name: 'Speed' })).toHaveValue('3');
+
+  /** Clicks Play and waits until the script runs in the new window. */
+  const play = async (): Promise<Page> => {
+    const opened = app.waitForEvent('window');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    const game = await opened;
+    await expect(game.locator('#message')).toHaveText('', { timeout: 30_000 });
+    const speed = await game.evaluate(() => {
+      interface GameEntity {
+        script?: { get: (name: string) => { speed: number } | null };
+      }
+      const { pc } = window as unknown as {
+        pc: { app: { root: { findByName: (name: string) => GameEntity | null } } };
+      };
+      return pc.app.root.findByName('Camera')?.script?.get('spin')?.speed;
+    });
+    expect(speed).toBe(3);
+    // Game code must not reach the editor's files.
+    expect(await game.evaluate(() => 'easel' in window)).toBe(false);
+    return game;
+  };
+
+  const first = await play();
+  const second = await play();
+  expect(app.windows()).toHaveLength(3);
+  await first.close();
+  await expect(second.locator('#game')).toBeVisible();
+
+  // The games close with the project.
+  await switchWindow(() => clickMenu('file.projects'));
+  await expect.poll(() => app.windows().length).toBe(1);
+});
+
 test('drops a built-in mesh from the Project panel into the scene view', async () => {
   const canvas = page.locator('.viewport-canvas');
   await dragAndDrop(page.locator('.asset-tile', { hasText: 'Cylinder' }), canvas);
