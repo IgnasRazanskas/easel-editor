@@ -13,5 +13,6 @@
     "electron.vite.config.ts",
     "vitest.config.ts",
     "package.json"
-  ]
+  ],
+  "exclude": ["src/main/play/runtime"]
 }

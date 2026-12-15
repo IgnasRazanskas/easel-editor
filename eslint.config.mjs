@@ -32,8 +32,8 @@ export default tseslint.config(
     },
   },
   {
-    // The starting point of new projects runs in the browser.
-    files: ['src/main/projects/template/**/*.{js,mjs}'],
+    // The starting point of new projects and play windows run in the browser.
+    files: ['src/main/projects/template/**/*.{js,mjs}', 'src/main/play/runtime/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
 );

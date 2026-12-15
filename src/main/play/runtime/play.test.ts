@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import { Application, NullGraphicsDevice, Script, type AppBase, type Entity } from 'playcanvas';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+interface ScriptFile {
+  path: string;
+  load: () => Promise<object>;
+}
+
+type AddScene = (app: AppBase, scene: object) => Promise<Entity>;
+
+interface Runtime {
+  startGame: (
+    app: AppBase,
+    game: { addScene: AddScene; scene: object; scripts: ScriptFile[] },
+    message: HTMLElement,
+  ) => Promise<void>;
+}
+
+// Plain JavaScript without types, as Vite serves it to play windows.
+const [runtime] = Object.values(import.meta.glob<Runtime>('./play.js', { eager: true }));
+const [loader] = Object.values(
+  import.meta.glob<{ addScene: AddScene }>('../../projects/template/src/easel/load-scene.js', {
+    eager: true,
+  }),
+);
+
+class Spin extends Script {
+  static override scriptName = 'spin';
+  speed = 1;
+  started = false;
+  initialize(): void {
+    this.started = true;
+  }
+}
+
+const transform = { type: 'transform', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] };
+const camera = { type: 'camera', fov: 60, near: 0.1, far: 1000 };
+const spin = { type: 'script:spin', enabled: true, attributes: { speed: 4 } };
+
+function sceneWith(...components: object[]): object {
+  return {
+    name: 'Main',
+    objects: [{ id: 'a', name: 'Thing', parent: null, components: [transform, ...components] }],
+    scripts: { spin: { attributes: { speed: { type: 'number' } } } },
+  };
+}
+
+let app: AppBase;
+let message: HTMLElement;
+
+beforeEach(() => {
+  vi.spyOn(console, 'log').mockImplementation(() => undefined); // the engine's version
+  const canvas = document.createElement('canvas');
+  app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
+  message = document.createElement('div');
+  message.textContent = 'Loading…';
+});
+
+afterEach(() => {
+  app.destroy();
+  vi.restoreAllMocks();
+});
+
+async function start(scene: object, scripts: ScriptFile[] = []): Promise<Entity> {
+  await runtime!.startGame(app, { addScene: loader!.addScene, scene, scripts }, message);
+  return app.root.findByName('Thing') as Entity;
+}
+
+it('registers the scripts and starts the scene', async () => {
+  // The same class exported twice should not be registered twice.
+  const load = () => Promise.resolve({ Spin, default: Spin });
+  const thing = await start(sceneWith(camera, spin), [{ path: 'src/spin.ts', load }]);
+  expect(thing.script?.get('spin')).toMatchObject({ speed: 4, started: true });
+  expect(app.scripts.list()).toEqual([Spin]);
+  expect(message.textContent).toBe('');
+  expect((window as unknown as { pc: { app: AppBase } }).pc.app).toBe(app);
+});
+
+it('says so while no camera is rendering', async () => {
+  const thing = await start(sceneWith());
+  expect(message.textContent).toContain('No camera');
+  thing.addComponent('camera');
+  app.fire('update', 0);
+  expect(message.textContent).toBe('');
+});
+
+it('keeps going when a script cannot be loaded', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const thing = await start(sceneWith(spin), [
+    { path: 'src/broken.ts', load: () => Promise.reject(new Error('syntax')) },
+    { path: 'src/spin.ts', load: () => Promise.resolve({ Spin }) },
+  ]);
+  expect(thing.script?.has('spin')).toBe(true);
+  expect(error).toHaveBeenCalledWith('Could not load src/broken.ts:', expect.any(Error));
+});
