@@ -22,7 +22,8 @@ export type MenuCommand =
   | { kind: 'duplicate' }
   | { kind: 'delete' }
   | { kind: 'frame-selected' }
-  | { kind: 'toggle-space' };
+  | { kind: 'toggle-space' }
+  | { kind: 'play' };
 
 export interface OpenedFile {
   path: string;
@@ -70,6 +71,8 @@ export interface EaselBridge {
   readScenesWithPrefabs(): Promise<ProjectFile[]>;
   /** Writes a prefab or scene of the project. Its path is relative to the project. */
   writeProjectFile(file: ProjectFile): Promise<void>;
+  /** Plays a scene in a new window, with the scripts of the project. */
+  play(scene: string): Promise<void>;
   /** Tells the main process the window title and whether there are unsaved changes. */
   setDocumentState(state: { title: string; dirty: boolean }): void;
   /**
@@ -98,6 +101,7 @@ export const IpcChannel = {
   SaveSceneAs: 'easel:save-scene-as',
   ReadScenesWithPrefabs: 'easel:read-scenes-with-prefabs',
   WriteProjectFile: 'easel:write-project-file',
+  Play: 'easel:play',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',
   SetAltMenuSuppressed: 'easel:set-alt-menu-suppressed',

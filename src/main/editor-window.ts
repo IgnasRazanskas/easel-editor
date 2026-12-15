@@ -1,6 +1,10 @@
-import { dialog, type BrowserWindow } from 'electron';
+import { app, dialog, type BrowserWindow } from 'electron';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { IpcChannel } from '../shared/ipc';
 import { isBareAltKey } from './alt-key';
+import { createGameWindow } from './play/game-window';
+import { PlayServer } from './play/play-server';
 import type { ProjectSession } from './projects/session';
 import { createWindow } from './window';
 
@@ -10,8 +14,14 @@ export class EditorWindow {
   /** While true, a bare Alt press does not reach the menu bar. */
   altMenuSuppressed = false;
   private documentDirty = false;
+  private readonly playServer: PlayServer;
+  /** Windows that play the game, in the order they were opened. */
+  private readonly games = new Set<BrowserWindow>();
 
   constructor(readonly session: ProjectSession) {
+    const { path } = session.project;
+    this.playServer = new PlayServer(path, join(app.getPath('userData'), 'play-cache', hash(path)));
+
     const size = { width: 1440, height: 900, minWidth: 900, minHeight: 600 };
     const win = createWindow('editor', size);
     this.window = win;
@@ -36,6 +46,32 @@ export class EditorWindow {
         detail: 'Close the editor and discard them?',
       });
       if (choice !== 0) event.preventDefault();
+    });
+
+    win.on('closed', () => {
+      for (const game of [...this.games]) game.destroy();
+      this.playServer.close().catch(console.error);
+    });
+  }
+
+  /**
+   * Plays a scene in a window of its own, next to the ones that are open already.
+   * @param scene Contents of the scene file, which may not be saved yet.
+   */
+  async play(scene: string): Promise<void> {
+    const { scripts } = await this.session.contents();
+    if (this.window.isDestroyed()) return;
+    const game = await this.playServer.add({
+      project: this.session.project.name,
+      scene,
+      scripts: [...new Set(scripts.map((script) => script.path))],
+    });
+    if (this.window.isDestroyed()) return;
+    const win = createGameWindow(game.url, [...this.games].at(-1));
+    this.games.add(win);
+    win.on('closed', () => {
+      this.games.delete(win);
+      game.remove();
     });
   }
 
@@ -63,4 +99,9 @@ export class EditorWindow {
     if (!contents || this.window.isDestroyed()) return;
     this.window.webContents.send(IpcChannel.ProjectChanged, contents);
   }
+}
+
+/** A folder name for something that belongs to a path. */
+function hash(path: string): string {
+  return createHash('sha256').update(path).digest('hex').slice(0, 16);
 }

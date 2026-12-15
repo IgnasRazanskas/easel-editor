@@ -15,6 +15,8 @@ export interface CommandContext {
   focusArea(): FocusArea | null;
   /** Selects every entry of the folder open in the Project panel. */
   selectAllAssets(): void;
+  /** Plays the scene in a new window. */
+  play(): void;
 }
 
 /** Panels whose selection is made of scene objects, so copy and paste apply to them. */
@@ -96,6 +98,9 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
       break;
     case 'frame-selected':
       editor.frameSelected();
+      break;
+    case 'play':
+      ctx.play();
       break;
   }
 }

@@ -6,6 +6,7 @@ import { HierarchyPanel } from './ui/hierarchy-panel';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
 import { showNotification } from './ui/notifications';
+import { PlayController } from './ui/play-controller';
 import { ProjectController } from './ui/project-controller';
 import { ProjectPanel } from './ui/project-panel';
 import { Toolbar } from './ui/toolbar';
@@ -17,15 +18,18 @@ export function startEditor(root: HTMLElement): void {
   const layout = createLayout(root);
   const hierarchy = new HierarchyPanel(editor);
   const project = new ProjectPanel(editor);
+  const bridge = window.easel;
+  const notify = (message: string): void => showNotification(message);
+  const toolbar = new Toolbar(editor, () => void game.play());
+  const game = new PlayController(editor, bridge, notify, (is) => toolbar.setStarting(is));
   layout.mount({
-    toolbar: new Toolbar(editor).element,
+    toolbar: toolbar.element,
     hierarchy: hierarchy.element,
     inspector: new InspectorPanel(editor).element,
     project: project.element,
   });
   const focus = new FocusTracker();
 
-  const bridge = window.easel;
   let viewport: Viewport | null = null;
   try {
     viewport = new Viewport(layout.sceneView, editor, {
@@ -37,7 +41,6 @@ export function startEditor(root: HTMLElement): void {
     layout.sceneView.classList.add('scene-view-error');
   }
 
-  const notify = (message: string): void => showNotification(message);
   const documents = new DocumentController(editor, bridge, notify);
   const ctx: CommandContext = {
     editor,
@@ -46,6 +49,7 @@ export function startEditor(root: HTMLElement): void {
     isNavigating: () => viewport?.isNavigating ?? false,
     focusArea: () => focus.area,
     selectAllAssets: () => project.selectAll(),
+    play: () => void game.play(),
   };
 
   bridge?.onMenuCommand((command) => runCommand(ctx, command));

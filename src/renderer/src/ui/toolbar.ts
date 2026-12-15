@@ -8,11 +8,12 @@ const TOOLS: { mode: ToolMode; label: string; key: string; icon: IconName }[] = 
   { mode: 'scale', label: 'Scale', key: 'R', icon: 'scale' },
 ];
 
-/** The strip above the panels: transform tools and the Global/Local gizmo space. */
+/** The strip above the panels: transform tools, the Global/Local gizmo space and Play. */
 export class Toolbar {
   readonly element: HTMLElement;
+  private readonly playButton: HTMLButtonElement;
 
-  constructor(editor: Editor) {
+  constructor(editor: Editor, onPlay: () => void) {
     const group = h('div', {
       class: 'tool-group',
       attrs: { role: 'radiogroup', 'aria-label': 'Tools' },
@@ -55,6 +56,19 @@ export class Toolbar {
     editor.events.on('space-changed', updateSpace);
     updateSpace();
 
-    this.element = h('div', { class: 'toolbar' }, group, space);
+    this.playButton = h('button', {
+      class: 'play-button',
+      title: 'Play in a new window (Ctrl+P). Click again for more players.',
+      attrs: { type: 'button', 'aria-label': 'Play' },
+    });
+    this.playButton.appendChild(icon('play'));
+    this.playButton.addEventListener('click', onPlay);
+
+    this.element = h('div', { class: 'toolbar' }, group, space, this.playButton);
+  }
+
+  /** Shows that a game is starting. The button still works, to start another one. */
+  setStarting(isStarting: boolean): void {
+    this.playButton.setAttribute('aria-busy', String(isStarting));
   }
 }

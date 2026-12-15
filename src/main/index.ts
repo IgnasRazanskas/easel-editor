@@ -239,6 +239,11 @@ function registerEditorIpc(): void {
     await session.write({ path, contents });
   });
 
+  ipcMain.handle(IpcChannel.Play, async (event, scene: unknown) => {
+    if (typeof scene !== 'string') throw new TypeError('play expects the contents of a scene');
+    await senderOf(event)?.play(scene);
+  });
+
   ipcMain.on(IpcChannel.SetDocumentState, (event, state: unknown) => {
     if (typeof state !== 'object' || state === null) return;
     const { title, dirty } = state as { title?: unknown; dirty?: unknown };

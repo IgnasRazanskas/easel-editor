@@ -128,6 +128,13 @@ export function buildMenu(actions: MenuActions): Menu {
           registerAccelerator: false,
           click: send({ kind: 'frame-selected' }),
         },
+        { type: 'separator' },
+        {
+          id: 'edit.play',
+          label: 'Play in New Window',
+          accelerator: 'CmdOrCtrl+P',
+          click: send({ kind: 'play' }),
+        },
       ],
     },
     {
