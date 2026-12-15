@@ -14,6 +14,8 @@
   --text: #d2d2d2;
   --text-dim: #999;
   --accent: #3a79bb;
+  --prefab: #7fb6f2;
+  --missing: #e07a72;
   --axis-x: #c0544f;
   --axis-y: #6aa84f;
   --axis-z: #4a78c2;
@@ -276,6 +278,17 @@ svg {
   background: var(--bg-selected);
 }
 
+/* Objects that come from a prefab. */
+.tree-row.prefab {
+  color: var(--prefab);
+}
+.tree-row.prefab.selected {
+  color: #c3ddfb;
+}
+.tree-row.prefab-missing {
+  color: var(--missing);
+}
+
 .scene-row {
   padding-left: 6px;
   background: var(--bg-header);
@@ -311,7 +324,10 @@ svg {
   background: var(--bg-input);
 }
 
-.tree-row.drop-inside {
+.tree-row.drop-inside,
+.tree-row.drop-target,
+.asset-tile.drop-target,
+.project-content.drop-target {
   outline: 1px solid var(--accent);
   outline-offset: -1px;
 }
@@ -604,9 +620,6 @@ svg {
   border-right: 1px solid var(--border);
   overflow: auto;
 }
-.project-folders .tree-row {
-  padding-left: 10px;
-}
 
 .project-content {
   display: flex;
@@ -668,6 +681,9 @@ svg {
 .asset-thumb svg {
   width: 36px;
   height: 36px;
+}
+.asset-tile.prefab .asset-thumb {
+  color: var(--prefab);
 }
 
 .asset-name {

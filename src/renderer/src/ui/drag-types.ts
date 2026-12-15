@@ -1,5 +1,23 @@
-/** Drag-and-drop data type for assets dragged from the Project panel. Value: asset ref. */
+import type { Editor } from '../core/editor';
+import type { GameObject } from '../core/game-object';
+import type { Prefab } from '../core/prefabs/prefab';
+
+/** Drag-and-drop data type for meshes dragged from the Project panel. Value: asset ref. */
 export const ASSET_DRAG_TYPE = 'application/x-easel-asset';
+
+/** Data type for prefabs dragged from the Project panel. Value: the prefab's id. */
+export const PREFAB_DRAG_TYPE = 'application/x-easel-prefab';
 
 /** Data type for GameObjects dragged from the Hierarchy. Value: the object's id. */
 export const OBJECT_DRAG_TYPE = 'application/x-easel-gameobject';
+
+/** The prefab in a drop, or undefined if something else was dropped. */
+export function droppedPrefab(editor: Editor, data: DataTransfer | null): Prefab | undefined {
+  const id = data?.getData(PREFAB_DRAG_TYPE);
+  return id ? editor.library.prefabs.find(id) : undefined;
+}
+
+/** What dragging an object takes along: the whole selection, if the object is part of that. */
+export function draggedObjects(editor: Editor, object: GameObject): GameObject[] {
+  return editor.isSelected(object) ? editor.topLevelSelection() : [object];
+}
