@@ -31,7 +31,7 @@ type(scope): short summary in the imperative
 ```
 
 Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `style`, `build`, `ci`, `chore`.
-Scopes used so far: `core`, `viewport`, `ui`, `shell`, `e2e`, `tooling`, `deps`.
+Scopes used so far: `core`, `viewport`, `ui`, `project`, `shell`, `e2e`, `tooling`, `deps`.
 
 Examples: `feat(viewport): add snapping to the move gizmo`,
 `fix(core): keep world scale when reparenting`.
