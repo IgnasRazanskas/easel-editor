@@ -4,7 +4,7 @@ A desktop scene editor for the [PlayCanvas](https://playcanvas.com) engine, laid
 It runs locally as an Electron app and is written in TypeScript.
 
 > Early days: you can build scenes from built-in meshes, add the scripts of your project to them
-> and save them. More components, importing models and play mode come later.
+> save them and play them. More components and importing models come later.
 
 ## Features
 
@@ -15,6 +15,7 @@ It runs locally as an Electron app and is written in TypeScript.
 - **Script attributes** work like in the PlayCanvas editor, from the same JSDoc tags.
 - **Prefabs and prefab variants** with overrides: drag an object from the Hierarchy to a folder in
   the Project panel to make one.
+- **Play** the open scene in its own window, as many at once as you like.
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
@@ -49,6 +50,7 @@ It runs locally as an Electron app and is written in TypeScript.
 | Undo / Redo                 | `Ctrl+Z` / `Ctrl+Y` or `Ctrl+Shift+Z`                         |
 | Deselect                    | `Esc`                                                         |
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`               |
+| Play in a new window        | `Ctrl+P`, or the toolbar button                               |
 
 Drag a row in the Hierarchy onto another to parent it, or above/below it to reorder.
 
@@ -63,10 +65,11 @@ to add it. Select All acts on the panel you clicked last, so it never selects th
 A project is the folder of a Vite app that uses PlayCanvas: the one with `package.json` in it.
 Easel starts with a list of your projects, the one you opened last at the top.
 
-- **New Project** creates one with a starter scene and a sample script. Run `npm install` and
-  `npm run dev` in its folder to play it.
-- **Open Project…** opens a project you already have. Easel only reads its files; the only files
-  it writes are the scenes you save, your prefabs, and scenes that contain a prefab you changed.
+- **New Project** creates one with a starter scene and a sample script. Press Play to try it. Run
+  `npm install` and `npm run dev` in its folder to play it in a browser.
+- **Open Project…** opens a project you already have. The only files Easel writes are the scenes
+  you save, your prefabs, and scenes that contain a prefab you changed. It runs code of the
+  project (its scripts and Vite config) only when you press Play.
 - Click a project in the list to open it with the scene you left it with. The buttons next to it
   show its folder in Explorer, or take it off the list without touching its files.
 
@@ -74,6 +77,22 @@ All of this is in the editor's **File** menu too; **All Projects…** goes back 
 
 Easel looks through the folder again each time you come back to its window, so a script you just
 edited is up to date. It skips `node_modules`, folders starting with a dot, and build output.
+
+### Playing the game
+
+**Play** in the middle of the toolbar starts the open scene in a window of its own, with the
+changes you have not saved yet. Click it again for another instance, for example to test a
+multiplayer game with several players. They keep running while you edit, and close when you close
+the project. In a game window, `F5` starts over, `F11` is full screen and `F12` opens the
+developer tools.
+
+- The game is shown by the cameras in the scene, so add a **Camera** first.
+- All scripts of the project are loaded, through a Vite server like the one of `npm run dev`:
+  TypeScript, packages and your Vite config work, and running games reload when you edit a script.
+  Before `npm install`, Easel uses its own Vite and PlayCanvas; scripts that import other packages
+  need them installed.
+- Your own page and `src/main.js` do not run. What they set up, such as lights, physics or HTML
+  for menus, is missing here; Easel adds the lights new projects have.
 
 ### Scripts as components
 
@@ -183,6 +202,8 @@ npm run dev
 src/
   main/        Electron main process: windows, native menus, file dialogs
     projects/  Creating, opening and scanning projects, and reading their scripts
+    play/      Game windows, and the Vite server they load the project's scripts from
+      runtime/ The page in those windows. It runs in the browser, next to the project's code
   preload/     Exposes a small typed API (window.easel) to the editor
   shared/      Types and data used by both sides (IPC contract, built-in assets)
   renderer/src/
