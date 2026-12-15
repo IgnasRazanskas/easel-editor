@@ -1,5 +1,6 @@
 import { Entity, type GraphNode } from 'playcanvas';
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
+import { CameraComponent } from '../core/components/camera';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { TransformComponent } from '../core/components/transform';
 import type { GameObject } from '../core/game-object';
@@ -94,6 +95,8 @@ export class SceneSync {
           applyTransform(entity, change.component);
         } else if (change.component instanceof MeshRendererComponent) {
           applyMesh(entity, change.kind === 'component-removed' ? null : change.component);
+        } else if (change.component instanceof CameraComponent) {
+          applyCamera(entity, change.kind === 'component-removed' ? null : change.component);
         }
         break;
       }
@@ -106,6 +109,7 @@ export class SceneSync {
     this.objects.set(entity, object);
     applyTransform(entity, object.transform);
     applyMesh(entity, object.getComponent(MeshRendererComponent) ?? null);
+    applyCamera(entity, object.getComponent(CameraComponent) ?? null);
     if (index !== undefined && index >= 0) parent.insertChild(entity, index);
     else parent.addChild(entity);
     for (const child of object.children) this.build(child, entity);
@@ -116,6 +120,20 @@ function applyTransform(entity: Entity, t: TransformComponent): void {
   entity.setLocalPosition(t.position[0], t.position[1], t.position[2]);
   entity.setLocalEulerAngles(t.rotation[0], t.rotation[1], t.rotation[2]);
   entity.setLocalScale(t.scale[0], t.scale[1], t.scale[2]);
+}
+
+/**
+ * Mirrors the camera settings on a PlayCanvas camera component. It stays disabled: the scene
+ * view renders through the editor camera, and a scene camera must not draw over it.
+ */
+function applyCamera(entity: Entity, camera: CameraComponent | null): void {
+  if (!camera) {
+    if (entity.camera) entity.removeComponent('camera');
+    return;
+  }
+  const settings = { fov: camera.fov, nearClip: camera.near, farClip: camera.far };
+  if (entity.camera) Object.assign(entity.camera, settings);
+  else entity.addComponent('camera', { ...settings, enabled: false });
 }
 
 function applyMesh(entity: Entity, mesh: MeshRendererComponent | null): void {
