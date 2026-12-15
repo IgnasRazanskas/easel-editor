@@ -51,11 +51,16 @@ Drag a row in the Hierarchy onto another to parent it, or above/below it to reor
 ## Projects
 
 A project is the folder of a Vite app that uses PlayCanvas: the one with `package.json` in it.
+Easel starts with a list of your projects, the one you opened last at the top.
 
-- **File → New Project…** creates one with a starter scene and a sample script. Run `npm install`
-  and `npm run dev` in its folder to play it.
-- **File → Open Project…** opens a project you already have. Easel only reads its files; the only
-  files it writes are the scenes you save.
+- **New Project** creates one with a starter scene and a sample script. Run `npm install` and
+  `npm run dev` in its folder to play it.
+- **Open Project…** opens a project you already have. Easel only reads its files; the only files
+  it writes are the scenes you save.
+- Click a project in the list to open it with the scene you left it with. The buttons next to it
+  show its folder in Explorer, or take it off the list without touching its files.
+
+All of this is in the editor's **File** menu too; **All Projects…** goes back to the list.
 
 Easel looks through the folder again each time you come back to its window, so a script you just
 edited is up to date. It skips `node_modules`, folders starting with a dot, and build output.
@@ -139,6 +144,7 @@ src/
                No rendering, so it is unit-tested in Node.
     viewport/  PlayCanvas scene view: mirrors the core scene, camera, picking, gizmos
     ui/        Panels and widgets, plain DOM + TypeScript
+    launcher/  The list of projects the app starts with
 e2e/           End-to-end tests against the real Electron app
 ```
 
