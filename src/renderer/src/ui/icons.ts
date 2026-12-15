@@ -16,6 +16,7 @@ const markup = {
   localSpace: `<svg ${attrs}><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M8 8.2 13.5 5M8 8.2v6M8 8.2 2.5 5" stroke-dasharray="1.5 1.5"/></svg>`,
   plus: `<svg ${attrs}><path d="M8 3v10M3 8h10"/></svg>`,
   minus: `<svg ${attrs}><path d="M3 8h10"/></svg>`,
+  close: `<svg ${attrs}><path d="M4 4l8 8M12 4l-8 8"/></svg>`,
   script: `<svg ${attrs}><path d="M3 1.8h6.5L13 5.3v8.9H3z"/><path d="M9.5 1.8v3.5H13M6.6 8 5 9.6l1.6 1.6M9.4 8 11 9.6l-1.6 1.6"/></svg>`,
 } as const;
 

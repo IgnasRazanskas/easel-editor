@@ -132,6 +132,17 @@ describe('ProjectRegistry', () => {
     ]);
   });
 
+  it('marks projects whose folder is gone', async () => {
+    const registry = new ProjectRegistry(join(root, 'projects.json'));
+    registry.add({ path: root, name: 'Here' }, 200);
+    registry.add({ path: join(root, 'gone'), name: 'Gone' }, 100);
+    registry.setLastScene(root, 'main.scene.json');
+    expect(await registry.recent()).toEqual([
+      { path: root, name: 'Here', lastOpened: 200, missing: false },
+      { path: join(root, 'gone'), name: 'Gone', lastOpened: 100, missing: true },
+    ]);
+  });
+
   it('remembers the last scene until the project is removed', () => {
     const registry = new ProjectRegistry(join(root, 'projects.json'));
     const path = join(root, 'a');

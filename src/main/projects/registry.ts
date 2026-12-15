@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { access } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import type { ProjectInfo } from '../../shared/project';
+import type { ProjectInfo, RecentProject } from '../../shared/project';
 
 export interface RegisteredProject extends ProjectInfo {
   lastOpened: number;
@@ -26,6 +27,18 @@ export class ProjectRegistry {
     const { projects } = (data ?? {}) as { projects?: unknown };
     const valid = Array.isArray(projects) ? projects.filter(isRegisteredProject) : [];
     return valid.sort((a, b) => b.lastOpened - a.lastOpened);
+  }
+
+  /** The list as the launcher shows it, with folders marked that are gone. */
+  recent(): Promise<RecentProject[]> {
+    const check = async ({ path, name, lastOpened }: RegisteredProject): Promise<RecentProject> => {
+      const missing = await access(path).then(
+        () => false,
+        () => true,
+      );
+      return { path, name, lastOpened, missing };
+    };
+    return Promise.all(this.list().map(check));
   }
 
   find(path: string): RegisteredProject | undefined {

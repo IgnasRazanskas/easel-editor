@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { IpcChannel, type EaselBridge, type OpenedFile, type OpenProject } from '../shared/ipc';
+import {
+  IpcChannel,
+  type EaselBridge,
+  type OpenedFile,
+  type OpenProject,
+  type ProjectsBridge,
+} from '../shared/ipc';
+import type { RecentProject } from '../shared/project';
 
 /** Listens to a channel. Returns a function that stops listening. */
 function subscribe<T>(channel: string, listener: (message: T) => void): () => void {
@@ -8,7 +15,17 @@ function subscribe<T>(channel: string, listener: (message: T) => void): () => vo
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
+const projects: ProjectsBridge = {
+  list: () => ipcRenderer.invoke(IpcChannel.ListProjects) as Promise<RecentProject[]>,
+  create: () => ipcRenderer.invoke(IpcChannel.NewProject) as Promise<void>,
+  choose: () => ipcRenderer.invoke(IpcChannel.ChooseProject) as Promise<void>,
+  open: (path) => ipcRenderer.invoke(IpcChannel.OpenProject, path) as Promise<void>,
+  remove: (path) => ipcRenderer.invoke(IpcChannel.RemoveProject, path) as Promise<void>,
+  showFolder: (path) => ipcRenderer.invoke(IpcChannel.ShowProjectFolder, path) as Promise<void>,
+};
+
 const bridge: EaselBridge = {
+  projects,
   getProject: () => ipcRenderer.invoke(IpcChannel.GetProject) as Promise<OpenProject | null>,
   onProjectChanged: (listener) => subscribe(IpcChannel.ProjectChanged, listener),
   openScene: () => ipcRenderer.invoke(IpcChannel.OpenScene) as Promise<OpenedFile | null>,
