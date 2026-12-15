@@ -20,6 +20,30 @@ export function scriptNameFromType(type: string): string | null {
 }
 
 /**
+ * Replaces the ids of objects in attribute values. Ids are unique, so any text that is one refers
+ * to that object, and the types of the attributes do not have to be known.
+ * @param remap Gets every text in the values; returns what it does not know as it is.
+ */
+function remapIds<T>(value: T, remap: (text: string) => string | null): T {
+  const visit = (v: unknown): unknown => {
+    if (typeof v === 'string') return remap(v);
+    if (Array.isArray(v)) return v.map(visit);
+    if (typeof v !== 'object' || v === null) return v;
+    return Object.fromEntries(Object.entries(v).map(([k, item]) => [k, visit(item)]));
+  };
+  return visit(value) as T;
+}
+
+/** {@link remapIds} for a saved component. Only scripts can refer to objects. */
+export function remapComponentIds(
+  data: ComponentData,
+  remap: (text: string) => string | null,
+): ComponentData {
+  if (scriptNameFromType(data.type) === null) return data;
+  return { ...data, attributes: remapIds(data['attributes'], remap) };
+}
+
+/**
  * A PlayCanvas script from the project. Every script is its own component type, so an object
  * can have several scripts but, like in PlayCanvas, each of them only once.
  *
@@ -50,13 +74,7 @@ export class ScriptComponent extends Component<ScriptProps> {
 
   /** Points attributes that refer to a copied object to the copy instead. */
   remapObjects(newIds: ReadonlyMap<string, string>): void {
-    const remap = (value: unknown): unknown => {
-      if (typeof value === 'string') return newIds.get(value) ?? value;
-      if (Array.isArray(value)) return value.map(remap);
-      if (typeof value !== 'object' || value === null) return value;
-      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, remap(v)]));
-    };
-    this.setProperties({ attributes: remap(this.attributes) as Record<string, unknown> });
+    this.setProperties({ attributes: remapIds(this.attributes, (id) => newIds.get(id) ?? id) });
   }
 
   static fromJSON(data: ComponentData): ScriptComponent {
