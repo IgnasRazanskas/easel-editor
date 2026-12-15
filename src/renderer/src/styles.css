@@ -650,7 +650,8 @@ svg {
 .asset-tile:hover {
   background: var(--bg-hover);
 }
-.asset-tile:focus-visible {
+.asset-tile:focus-visible,
+.asset-tile.selected {
   background: var(--bg-selected);
 }
 
