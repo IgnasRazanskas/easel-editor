@@ -180,6 +180,7 @@ describe('prefabs in the Project panel', () => {
     tile('Enemy').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
     choose('Create Variant');
     expect(prefabPaths()).toContain('enemies/Enemy Variant.prefab.json');
+    expect(tiles()).toEqual(['bosses', 'Enemy', 'Enemy Variant', 'skin.png']);
     expect(panel.selection).toEqual(['Enemy Variant']);
   });
 });

@@ -159,7 +159,8 @@ export class ProjectPanel {
   private folderTiles(folder: string, folders: readonly string[]): HTMLElement[] {
     const { library } = this.editor;
     const isHere = ({ path }: { path: string }): boolean => parentOf(path) === folder;
-    const prefabs = library.prefabs.all.filter(isHere);
+    // By name, so that "Enemy" comes before "Enemy Variant".
+    const prefabs = library.prefabs.all.filter(isHere).sort((a, b) => a.name.localeCompare(b.name));
     const prefabPaths = new Set(prefabs.map((p) => p.path));
     return [
       ...folders.filter((path) => isHere({ path })).map((path) => this.folderTile(path)),
