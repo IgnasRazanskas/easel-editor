@@ -1,7 +1,16 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { IpcChannel, type EaselBridge, type MenuCommand, type OpenedFile } from '../shared/ipc';
+import { IpcChannel, type EaselBridge, type OpenedFile, type OpenProject } from '../shared/ipc';
+
+/** Listens to a channel. Returns a function that stops listening. */
+function subscribe<T>(channel: string, listener: (message: T) => void): () => void {
+  const handler = (_event: IpcRendererEvent, message: T): void => listener(message);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+}
 
 const bridge: EaselBridge = {
+  getProject: () => ipcRenderer.invoke(IpcChannel.GetProject) as Promise<OpenProject | null>,
+  onProjectChanged: (listener) => subscribe(IpcChannel.ProjectChanged, listener),
   openScene: () => ipcRenderer.invoke(IpcChannel.OpenScene) as Promise<OpenedFile | null>,
   saveScene: (path, contents) =>
     ipcRenderer.invoke(IpcChannel.SaveScene, path, contents) as Promise<void>,
@@ -11,11 +20,7 @@ const bridge: EaselBridge = {
   setAltMenuSuppressed: (suppressed) =>
     ipcRenderer.send(IpcChannel.SetAltMenuSuppressed, suppressed === true),
   confirmDiscard: () => ipcRenderer.invoke(IpcChannel.ConfirmDiscard) as Promise<boolean>,
-  onMenuCommand: (listener) => {
-    const handler = (_event: IpcRendererEvent, command: MenuCommand): void => listener(command);
-    ipcRenderer.on(IpcChannel.MenuCommand, handler);
-    return () => ipcRenderer.removeListener(IpcChannel.MenuCommand, handler);
-  },
+  onMenuCommand: (listener) => subscribe(IpcChannel.MenuCommand, listener),
 };
 
 contextBridge.exposeInMainWorld('easel', bridge);

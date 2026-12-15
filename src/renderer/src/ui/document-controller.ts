@@ -1,4 +1,4 @@
-import type { EaselBridge } from '../../../shared/ipc';
+import type { EaselBridge, OpenedFile } from '../../../shared/ipc';
 import type { Editor } from '../core/editor';
 import { SceneFormatError } from '../core/serialization';
 
@@ -7,6 +7,8 @@ import { SceneFormatError } from '../core/serialization';
  * title and the "unsaved changes" flag in the main process up to date.
  */
 export class DocumentController {
+  private projectName: string | null = null;
+
   constructor(
     private readonly editor: Editor,
     private readonly bridge: EaselBridge | undefined,
@@ -25,7 +27,18 @@ export class DocumentController {
     const bridge = this.requireBridge();
     if (!bridge || !(await this.confirmDiscard())) return;
     const file = await bridge.openScene();
-    if (!file) return;
+    if (file) this.openFile(file);
+  }
+
+  /** Opens the project's scene, unless the user already started on a new one. */
+  openProject(name: string, scene: OpenedFile | null): void {
+    this.projectName = name;
+    const { path, dirty } = this.editor.document;
+    if (scene && path === null && !dirty) this.openFile(scene);
+    else this.syncDocumentState();
+  }
+
+  private openFile(file: OpenedFile): void {
     try {
       this.editor.openScene(file.contents, file.path);
     } catch (error) {
@@ -77,7 +90,8 @@ export class DocumentController {
 
   private syncDocumentState(): void {
     const doc = this.editor.document;
-    const title = `${doc.name}${doc.dirty ? '*' : ''} - Easel`;
+    const scene = `${doc.name}${doc.dirty ? '*' : ''}`;
+    const title = [scene, this.projectName, 'Easel'].filter(Boolean).join(' - ');
     document.title = title;
     this.bridge?.setDocumentState({ title, dirty: doc.dirty });
   }

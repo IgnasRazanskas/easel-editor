@@ -740,6 +740,7 @@ svg {
   border-radius: 3px;
   background: #2d2d2d;
   box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  white-space: pre-line;
   user-select: text;
 }
 
