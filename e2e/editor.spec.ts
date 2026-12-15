@@ -6,12 +6,15 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 let app: ElectronApplication;
+/** The launcher at first, then the editor. */
 let page: Page;
+/** Holds the app's data and the projects of one test. */
+let temp: string;
 
 function launchArgs(): string[] {
   const args: string[] = [];
@@ -24,19 +27,60 @@ function launchArgs(): string[] {
   return [...args, '.'];
 }
 
+const spinScript = (attribute: string): string => `
+import { Script } from 'playcanvas';
+export class Spin extends Script {
+  static scriptName = 'spin';
+  /** @attribute */
+  ${attribute} = 3;
+}
+`;
+
+function writeProjectFile(path: string, contents: string): void {
+  const file = join(temp, 'Test Game', path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, contents);
+}
+
+/** Makes the next file dialogs return this path. */
+async function answerDialogs(path: string): Promise<void> {
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: chosen });
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [chosen] });
+  }, path);
+}
+
+/** Does something that replaces the window, and continues with the new one. */
+async function switchWindow(action: () => Promise<void>): Promise<void> {
+  const opened = app.waitForEvent('window');
+  await action().catch((error: unknown) => {
+    // The old window can be gone before Playwright has seen the click finish.
+    if (!page.isClosed()) throw error;
+  });
+  page = await opened;
+}
+
 test.beforeEach(async () => {
-  app = await electron.launch({ args: launchArgs() });
+  temp = mkdtempSync(join(tmpdir(), 'easel-e2e-'));
+  writeProjectFile('package.json', '{ "name": "test-game" }');
+  writeProjectFile('src/scripts/spin.mjs', spinScript('speed'));
+
+  const env = { ...process.env, EASEL_USER_DATA_DIR: join(temp, 'user-data') };
+  app = await electron.launch({ args: launchArgs(), env });
   // Answer "Discard Changes" to the unsaved-changes prompt so closing never blocks.
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBoxSync = () => 0;
     dialog.showMessageBox = () => Promise.resolve({ response: 0, checkboxChecked: false });
   });
   page = await app.firstWindow();
+  await answerDialogs(join(temp, 'Test Game'));
+  await switchWindow(() => page.getByRole('button', { name: 'Open Project' }).click());
   await page.locator('.viewport-canvas').waitFor();
 });
 
 test.afterEach(async () => {
   await app.close();
+  rmSync(temp, { recursive: true, force: true, maxRetries: 5 });
 });
 
 const hierarchyRows = () => page.locator('.hierarchy .tree [role="treeitem"]');
@@ -88,7 +132,9 @@ test('adds a built-in cube with a Transform and a Mesh Renderer', async () => {
   await expect(page.locator('.component-title')).toHaveText(['Transform', 'Mesh Renderer']);
   // The Transform cannot be removed, so it has no options button.
   await expect(page.locator('[data-type="transform"] .icon-button')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Add Component' })).toBeDisabled();
+  // Only what the cube does not have yet.
+  await page.getByRole('button', { name: 'Add Component' }).click();
+  await expect(page.locator('.menu-item')).toHaveText(['Camera', 'Spin']);
 });
 
 test('an empty GameObject has only a Transform', async () => {
@@ -129,11 +175,8 @@ test('edits the transform from the inspector', async () => {
 });
 
 test('saves a scene and opens it again', async () => {
-  const file = join(mkdtempSync(join(tmpdir(), 'easel-e2e-')), 'Arena.scene.json');
-  await app.evaluate(({ dialog }, path) => {
-    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: path });
-    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
-  }, file);
+  const file = join(temp, 'Arena.scene.json');
+  await answerDialogs(file);
 
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await clickMenu('file.save-as');
@@ -146,6 +189,52 @@ test('saves a scene and opens it again', async () => {
   await clickMenu('file.open');
   await expect(hierarchyRows()).toHaveText(['Cube']);
   await expect(page.locator('.scene-row')).toHaveText('Arena');
+});
+
+test('adds a script of the project and follows changes to it', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await page.locator('.project-folders .tree-row', { hasText: 'Scripts' }).click();
+  await page.locator('.asset-tile', { hasText: 'Spin' }).dblclick();
+  await expect(page.getByRole('textbox', { name: 'Speed' })).toHaveValue('3');
+
+  // The folder is read again when the window gets focus.
+  writeProjectFile('src/scripts/spin.mjs', spinScript('turnsPerMinute'));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await expect(page.getByRole('textbox', { name: 'Turns Per Minute' })).toHaveValue('3');
+  await expect(page.locator('.notification')).toHaveText('Scripts reloaded');
+});
+
+test('lists opened projects in the launcher and reopens their last scene', async () => {
+  await answerDialogs(join(temp, 'Test Game', 'public', 'Arena.scene.json'));
+  mkdirSync(join(temp, 'Test Game', 'public'));
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await clickMenu('file.save-as');
+  await expect(page.locator('.scene-row')).toHaveText('Arena');
+
+  await switchWindow(() => clickMenu('file.projects'));
+  const row = page.locator('.project-row');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Test Game');
+  await expect(row).toContainText('just now');
+
+  await switchWindow(() => row.locator('.project-open').click());
+  await expect(page.locator('.scene-row')).toHaveText('Arena');
+  await expect(hierarchyRows()).toHaveText(['Cube']);
+
+  await switchWindow(() => clickMenu('file.projects'));
+  await page.getByRole('button', { name: 'Remove from list' }).click();
+  await expect(page.locator('.project-row')).toHaveCount(0);
+  expect(existsSync(join(temp, 'Test Game', 'package.json'))).toBe(true);
+});
+
+test('creates a project with a starter scene', async () => {
+  const folder = join(temp, 'New Game');
+  await answerDialogs(folder);
+  await switchWindow(() => clickMenu('file.new-project'));
+  await expect(page.locator('.scene-row')).toHaveText('Main');
+  await expect(hierarchyRows()).toHaveText(['Camera', 'Ground', 'Cube']);
+  const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as object;
+  expect(manifest).toMatchObject({ name: 'new-game', scripts: { dev: 'vite' } });
 });
 
 test('drops a built-in mesh from the Project panel into the scene view', async () => {
