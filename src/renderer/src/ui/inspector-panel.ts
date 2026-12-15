@@ -8,22 +8,46 @@ import { TransformComponent } from '../core/components/transform';
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { labelFromName } from '../core/naming';
+import { instanceRoot, overrideKey, propertyKey } from '../core/prefabs/overrides';
 import type { Scene } from '../core/scene';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
-import { checkbox, MIXED, numberField, selectField, vec3Field, type Field } from './fields';
+import {
+  checkbox,
+  MIXED,
+  numberField,
+  selectField,
+  vec3Field,
+  withProperties,
+  type Field,
+} from './fields';
 import { icon, meshIcon } from './icons';
+import { overrideEntries, overridesMenu } from './prefab-menus';
 import { finishEditing, scriptFields } from './script-fields';
+
+/** An element that shows if the selected objects override something of their prefab. */
+interface OverrideMark {
+  element: HTMLElement;
+  /** See {@link overrideKey}. */
+  keys: readonly string[];
+}
 
 /**
  * Shows and edits the selected GameObjects. With several selected, it shows the components they
  * all have; values that differ show "—", and edits apply to every selected object.
+ *
+ * Values that a prefab instance overrides are bold, and right-clicking them can apply them to the
+ * prefab or revert them.
  */
 export class InspectorPanel {
   readonly element: HTMLElement;
   private fields: Pick<Field, 'refresh'>[] = [];
+  private marks: OverrideMark[] = [];
   private nameInput: HTMLInputElement | null = null;
+  private prefabOverrides: { button: HTMLButtonElement; root: GameObject } | null = null;
   private unsubscribeScene: () => void = () => undefined;
+  /** What to do once the current changes are complete. */
+  private queued: 'render' | 'refresh-prefab' | null = null;
 
   constructor(private readonly editor: Editor) {
     this.element = h('div', { class: 'inspector' });
@@ -34,6 +58,7 @@ export class InspectorPanel {
       finishEditing(this.element);
       this.render();
     });
+    editor.library.prefabs.events.on('changed', () => this.queue('render'));
     this.watch(editor.scene);
   }
 
@@ -45,6 +70,7 @@ export class InspectorPanel {
     this.unsubscribeScene();
     this.unsubscribeScene = scene.events.on('change', (change) => {
       const selected = this.editor.isSelected(change.object);
+      this.queue('refresh-prefab'); // the change can be anywhere in the instance
       switch (change.kind) {
         case 'component-changed':
           if (selected) this.refreshFields();
@@ -61,9 +87,32 @@ export class InspectorPanel {
         case 'component-removed':
           if (selected) this.render();
           return;
+        case 'prefab-link-changed':
+          if (selected) this.queue('render');
+          return;
       }
     });
     this.render();
+  }
+
+  /**
+   * Updates what is shown about prefabs after all changes of the current edit. Comparing an
+   * instance with its prefab for each of them would be slow when many objects change at once.
+   */
+  private queue(update: 'render' | 'refresh-prefab'): void {
+    const isFirst = this.queued === null;
+    if (isFirst || update === 'render') this.queued = update;
+    if (!isFirst) return;
+    queueMicrotask(() => {
+      const queued = this.queued;
+      this.queued = null;
+      if (queued === 'render') {
+        finishEditing(this.element);
+        this.render();
+      } else {
+        this.refreshPrefab();
+      }
+    });
   }
 
   private refreshFields(): void {
@@ -72,7 +121,9 @@ export class InspectorPanel {
 
   private render(): void {
     this.fields = [];
+    this.marks = [];
     this.nameInput = null;
+    this.prefabOverrides = null;
     const targets = this.targets;
     const active = this.editor.activeObject;
     if (!active) {
@@ -89,8 +140,86 @@ export class InspectorPanel {
           targets.map((t) => t.getComponentByType(c.type)!),
         ),
       );
-    this.element.replaceChildren(this.header(targets), ...sections, this.addComponentButton());
+    this.element.replaceChildren(
+      this.header(targets),
+      ...(targets.length === 1 ? this.prefabBar(active) : []),
+      ...sections,
+      this.addComponentButton(),
+    );
+    this.refreshPrefab();
   }
+
+  // --- Prefabs ---------------------------------------------------------------------------
+
+  /** Which prefab an object comes from, with a menu of everything its instance overrides. */
+  private prefabBar(object: GameObject): HTMLElement[] {
+    const root = instanceRoot(object);
+    if (!root) return [];
+    const { prefabs, library } = this.editor;
+    const prefab = prefabs.prefabOf(root);
+    if (!prefab) {
+      const text = 'The prefab of this object is missing. Its values are kept.';
+      return [h('div', { class: 'prefab-bar missing', text })];
+    }
+
+    const name = h(
+      'button',
+      {
+        class: 'prefab-name',
+        title: `Show ${prefab.path} in the Project panel`,
+        attrs: { type: 'button' },
+      },
+      icon(prefab.base === null ? 'prefab' : 'prefabVariant'),
+      h('span', { text: prefab.name }),
+    );
+    name.addEventListener('click', () => library.prefabs.events.emit('reveal-requested', prefab));
+
+    const overrides = h('button', { class: 'prefab-overrides', attrs: { type: 'button' } });
+    overrides.addEventListener('click', () => {
+      const rect = overrides.getBoundingClientRect();
+      showContextMenu(rect.left, rect.bottom + 2, overridesMenu(this.editor, root));
+    });
+    this.prefabOverrides = { button: overrides, root };
+    return [h('div', { class: 'prefab-bar' }, name, overrides)];
+  }
+
+  /** Updates which values are marked as overridden, and how many the instance has. */
+  private refreshPrefab(): void {
+    const { prefabs } = this.editor;
+    const overridden = new Set(this.targets.flatMap((t) => [...prefabs.overriddenKeys(t)]));
+    for (const { element, keys } of this.marks) {
+      element.classList.toggle(
+        'overridden',
+        keys.some((key) => overridden.has(key)),
+      );
+    }
+    if (this.prefabOverrides) {
+      const { button, root } = this.prefabOverrides;
+      const count = prefabs.overridesOf(root).length;
+      button.textContent = count === 0 ? 'No Overrides' : `Overrides (${count})`;
+      button.disabled = count === 0;
+    }
+  }
+
+  /** Marks an element if one of these is overridden; right-clicking it can apply or revert that. */
+  private markOverrides(element: HTMLElement, ...keys: string[]): void {
+    this.marks.push({ element, keys });
+    element.addEventListener('contextmenu', (e) => {
+      const entries = this.overrideEntries((key) => keys.includes(key));
+      if (entries.length === 0) return;
+      e.preventDefault();
+      showContextMenu(e.clientX, e.clientY, entries);
+    });
+  }
+
+  /** @param matches Gets the key of an override, see {@link overrideKey}. */
+  private overrideEntries(matches: (key: string) => boolean): MenuEntry[] {
+    const all = this.targets.flatMap((t) => this.editor.prefabs.ownOverrides(t));
+    const overrides = all.filter((o) => matches(overrideKey(o)));
+    return overrideEntries(this.editor, overrides);
+  }
+
+  // --- Name and components ---------------------------------------------------------------
 
   private header(targets: readonly GameObject[]): HTMLElement {
     const input = h('input', {
@@ -108,6 +237,7 @@ export class InspectorPanel {
     });
     this.nameInput = input;
     this.refreshName();
+    this.markOverrides(input, 'name');
 
     const count =
       targets.length > 1
@@ -132,6 +262,7 @@ export class InspectorPanel {
     for (const field of this.fieldsFor(components)) {
       this.fields.push(field);
       body.appendChild(field.element);
+      if (field.property) this.markOverrides(field.element, propertyKey(type, field.property));
     }
 
     const scripts = components.filter((c) => c instanceof ScriptComponent);
@@ -167,6 +298,9 @@ export class InspectorPanel {
       showContextMenu(rect.left, rect.bottom + 2, this.componentMenu(type, components));
     });
     header.appendChild(more);
+    // The component was added to the instance, or a script was turned on or off. The menu of the
+    // component can apply and revert this.
+    this.marks.push({ element: header, keys: [type, propertyKey(type, 'enabled')] });
     header.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       showContextMenu(e.clientX, e.clientY, this.componentMenu(type, components));
@@ -174,7 +308,7 @@ export class InspectorPanel {
     return section;
   }
 
-  /** Copy and paste values, and remove, for one component of the selected objects. */
+  /** Copy and paste values, remove, and prefab overrides of a component of the selected objects. */
   private componentMenu(type: string, components: Component[]): MenuEntry[] {
     const { editor, targets } = this;
     const copied = editor.copiedComponentType;
@@ -211,6 +345,10 @@ export class InspectorPanel {
         },
       );
     }
+    const overrides = this.overrideEntries(
+      (key) => key === type || key.startsWith(propertyKey(type, '')),
+    );
+    if (overrides.length > 0) entries.push({ separator: true }, ...overrides);
     return entries;
   }
 
@@ -230,7 +368,7 @@ export class InspectorPanel {
     const history = this.editor.history;
     const transforms = components.filter((c) => c instanceof TransformComponent);
     if (transforms.length === components.length && transforms.length > 0) {
-      return [
+      const fields = [
         vec3Field(
           'Position',
           transforms,
@@ -253,10 +391,11 @@ export class InspectorPanel {
           history,
         ),
       ];
+      return withProperties(fields, ['position', 'rotation', 'scale']);
     }
     const meshes = components.filter((c) => c instanceof MeshRendererComponent);
     if (meshes.length === components.length && meshes.length > 0) {
-      return [
+      const fields = [
         selectField(
           'Mesh',
           BUILTIN_MESHES.map((m) => ({ value: m.ref, label: m.name })),
@@ -266,10 +405,11 @@ export class InspectorPanel {
           history,
         ),
       ];
+      return withProperties(fields, ['mesh']);
     }
     const cameras = components.filter((c) => c instanceof CameraComponent);
     if (cameras.length === components.length && cameras.length > 0) {
-      return [
+      const fields = [
         numberField(
           'Field of View',
           cameras,
@@ -295,6 +435,7 @@ export class InspectorPanel {
           { min: 0.01, max: 1e7 },
         ),
       ];
+      return withProperties(fields, ['fov', 'near', 'far']);
     }
     const scripts = components.filter((c) => c instanceof ScriptComponent);
     const [script] = scripts;
