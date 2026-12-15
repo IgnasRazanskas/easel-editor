@@ -103,6 +103,11 @@ describe('script components', () => {
 
 interface Loader {
   addScene: (app: AppBase, scene: SceneData) => Promise<Entity>;
+  addPrefab: (
+    app: AppBase,
+    prefab: unknown,
+    options?: { parent?: Entity; position?: Vec3 },
+  ) => Promise<Entity>;
 }
 
 describe('the scene loader of new projects', () => {
@@ -111,7 +116,14 @@ describe('the scene loader of new projects', () => {
     '../../../main/projects/template/src/easel/load-scene.js',
     { eager: true },
   );
-  const { addScene } = loaders[`${template}/src/easel/load-scene.js`]!;
+  const { addScene, addPrefab } = loaders[`${template}/src/easel/load-scene.js`]!;
+
+  function createApp(): AppBase {
+    const canvas = document.createElement('canvas');
+    const app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
+    app.scripts.add(Follow);
+    return app;
+  }
 
   class Follow extends Script {
     static override scriptName = 'follow';
@@ -137,9 +149,7 @@ describe('the scene loader of new projects', () => {
     scriptOf(camera).setAttribute('tint', [1, 0, 0, 0.5]);
     scriptOf(camera).setAttribute('stops', [{ at: [4, 5, 6], object: player.id }]);
 
-    const canvas = document.createElement('canvas');
-    const app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
-    app.scripts.add(Follow);
+    const app = createApp();
     const root = await addScene(app, JSON.parse(editor.serialize()) as SceneData);
 
     const cameraEntity = root.findByName('Camera') as Entity;
@@ -158,6 +168,32 @@ describe('the scene loader of new projects', () => {
     expect(script.distance).toBe(5);
     expect(script.stops[0]?.at.z).toBe(6);
     expect(script.stops[0]?.object).toBe(playerEntity);
+    app.destroy();
+  });
+
+  it('adds a prefab several times, each with its own entities', async () => {
+    const editor = createEditor();
+    const enemy = editor.createEmpty();
+    const eye = editor.createMesh('builtin:sphere', { parent: enemy });
+    editor.addScript([enemy], 'follow');
+    scriptOf(enemy).setAttribute('target', eye.id);
+    const prefab = editor.prefabs.create(enemy, 'prefabs');
+    const file = JSON.parse(editor.library.prefabFile(prefab).contents) as unknown;
+
+    const app = createApp();
+    const first = await addPrefab(app, file);
+    const position = new Vec3(1, 2, 3);
+    const second = await addPrefab(app, file, { parent: first, position });
+    expect(app.root.children.length).toBe(1); // nothing is left of loading them
+    expect(first.parent).toBe(app.root);
+    expect(second.parent).toBe(first);
+    expect(second.getPosition().equals(position)).toBe(true);
+    for (const entity of [first, second]) {
+      const script = entity.script?.get('follow') as unknown as Follow;
+      expect(script.offset.y).toBe(2);
+      expect(script.targetAtStart?.name).toBe('Sphere');
+      expect(script.targetAtStart?.parent).toBe(entity);
+    }
     app.destroy();
   });
 
