@@ -2,7 +2,14 @@ import { Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'elect
 import { BUILTIN_MESHES } from '../shared/builtin-assets';
 import { IpcChannel, type MenuCommand } from '../shared/ipc';
 
-export function buildMenu(getWindow: () => BrowserWindow | null): Menu {
+export interface MenuActions {
+  /** The editor window, which handles the commands for scenes. */
+  getWindow: () => BrowserWindow | null;
+  newProject: () => void;
+  openProject: () => void;
+}
+
+export function buildMenu({ getWindow, newProject, openProject }: MenuActions): Menu {
   const send = (command: MenuCommand) => () => {
     getWindow()?.webContents.send(IpcChannel.MenuCommand, command);
   };
@@ -38,6 +45,9 @@ export function buildMenu(getWindow: () => BrowserWindow | null): Menu {
           accelerator: 'CmdOrCtrl+Shift+S',
           click: send({ kind: 'save-scene-as' }),
         },
+        { type: 'separator' },
+        { id: 'file.new-project', label: 'New Project…', click: newProject },
+        { id: 'file.open-project', label: 'Open Project…', click: openProject },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
       ],

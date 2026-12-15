@@ -6,6 +6,7 @@ import { HierarchyPanel } from './ui/hierarchy-panel';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
 import { showNotification } from './ui/notifications';
+import { ProjectController } from './ui/project-controller';
 import { ProjectPanel } from './ui/project-panel';
 import { Toolbar } from './ui/toolbar';
 import { Viewport } from './viewport/viewport';
@@ -36,14 +37,17 @@ function start(): void {
     layout.sceneView.classList.add('scene-view-error');
   }
 
+  const notify = (message: string): void => showNotification(message);
+  const documents = new DocumentController(editor, bridge, notify);
   const ctx: CommandContext = {
     editor,
-    documents: new DocumentController(editor, bridge, (message) => showNotification(message)),
+    documents,
     renameSelected: () => hierarchy.renameSelected(),
     isNavigating: () => viewport?.isNavigating ?? false,
   };
 
   bridge?.onMenuCommand((command) => runCommand(ctx, command));
+  if (bridge) void new ProjectController(editor, documents, notify).load(bridge);
   window.addEventListener('keydown', (e) => {
     if (handleShortcut(ctx, e)) e.preventDefault();
   });

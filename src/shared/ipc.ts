@@ -3,6 +3,8 @@
  * Both sides import these types, so a change here is type-checked end to end.
  */
 
+import type { ProjectContents, ProjectInfo } from './project';
+
 /** Commands the native application menu sends to the editor. */
 export type MenuCommand =
   | { kind: 'new-scene' }
@@ -23,8 +25,20 @@ export interface OpenedFile {
   contents: string;
 }
 
+/** What the editor needs to show a project. */
+export interface OpenProject {
+  project: ProjectInfo;
+  contents: ProjectContents;
+  /** The scene to start with, usually the one that was open last. Null if there is none. */
+  scene: OpenedFile | null;
+}
+
 /** API the preload script exposes on `window.easel`. */
 export interface EaselBridge {
+  /** The project this editor was opened for. Null without a project. */
+  getProject(): Promise<OpenProject | null>;
+  /** Subscribes to changes found in the project's folder. Returns an unsubscribe function. */
+  onProjectChanged(listener: (contents: ProjectContents) => void): () => void;
   /** Shows an open dialog for scene files. Resolves to null when cancelled. */
   openScene(): Promise<OpenedFile | null>;
   /** Writes a scene to a known path. */
@@ -46,6 +60,8 @@ export interface EaselBridge {
 }
 
 export const IpcChannel = {
+  GetProject: 'easel:get-project',
+  ProjectChanged: 'easel:project-changed',
   OpenScene: 'easel:open-scene',
   SaveScene: 'easel:save-scene',
   SaveSceneAs: 'easel:save-scene-as',
