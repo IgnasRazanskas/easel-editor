@@ -156,31 +156,62 @@ export class InspectorPanel {
       else body.append(missingScriptNote(script.scriptName));
     }
 
-    const removable = components.every((c) => c.gameObject?.canRemove(c) ?? false);
-    if (removable) {
-      const more = h('button', {
-        class: 'icon-button',
-        title: 'Component options',
-        attrs: { type: 'button', 'aria-label': `${title} options` },
-      });
-      more.appendChild(icon('more'));
-      more.addEventListener('click', () => {
-        const rect = more.getBoundingClientRect();
-        showContextMenu(rect.left, rect.bottom + 2, [
-          {
-            label: 'Remove Component',
-            action: () =>
-              this.editor.history.transact('Remove Component', () => {
-                for (const c of components) {
-                  if (c.gameObject) this.editor.removeComponent(c.gameObject, c);
-                }
-              }),
-          },
-        ]);
-      });
-      header.appendChild(more);
-    }
+    const more = h('button', {
+      class: 'icon-button',
+      title: 'Component options',
+      attrs: { type: 'button', 'aria-label': `${title} options` },
+    });
+    more.appendChild(icon('more'));
+    more.addEventListener('click', () => {
+      const rect = more.getBoundingClientRect();
+      showContextMenu(rect.left, rect.bottom + 2, this.componentMenu(type, components));
+    });
+    header.appendChild(more);
+    header.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      showContextMenu(e.clientX, e.clientY, this.componentMenu(type, components));
+    });
     return section;
+  }
+
+  /** Copy and paste values, and remove, for one component of the selected objects. */
+  private componentMenu(type: string, components: Component[]): MenuEntry[] {
+    const { editor, targets } = this;
+    const copied = editor.copiedComponentType;
+    const source = components.at(-1); // the active object's component
+    const entries: MenuEntry[] = [
+      {
+        label: 'Copy Component',
+        action: () => {
+          if (source) editor.copyComponent(source);
+        },
+      },
+      {
+        label: 'Paste Component Values',
+        disabled: copied !== type,
+        action: () => editor.pasteComponentValues(components),
+      },
+      {
+        label: 'Paste Component As New',
+        disabled: !targets.some((t) => editor.canPasteComponentAsNew(t)),
+        action: () => editor.pasteComponentAsNew(targets),
+      },
+    ];
+    if (components.every((c) => c.gameObject?.canRemove(c) ?? false)) {
+      entries.push(
+        { separator: true },
+        {
+          label: 'Remove Component',
+          action: () =>
+            editor.history.transact('Remove Component', () => {
+              for (const c of components) {
+                if (c.gameObject) editor.removeComponent(c.gameObject, c);
+              }
+            }),
+        },
+      );
+    }
+    return entries;
   }
 
   private enabledCheckbox(title: string, scripts: readonly ScriptComponent[]): HTMLElement {
