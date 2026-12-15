@@ -2,6 +2,7 @@ import type { MenuCommand } from '../../../shared/ipc';
 import type { Editor } from '../core/editor';
 import { isTyping } from './dom';
 import type { DocumentController } from './document-controller';
+import type { FocusArea } from './focus-area';
 
 export interface CommandContext {
   editor: Editor;
@@ -10,6 +11,33 @@ export interface CommandContext {
   renameSelected(): void;
   /** True while the scene camera is flying, when W/E/R/Q move the camera instead. */
   isNavigating(): boolean;
+  /** The panel that was last clicked, which Select All and the object commands act on. */
+  focusArea(): FocusArea | null;
+  /** Selects every entry of the folder open in the Project panel. */
+  selectAllAssets(): void;
+}
+
+/** Panels whose selection is made of scene objects, so copy and paste apply to them. */
+function isObjectArea(area: FocusArea | null): boolean {
+  return area !== 'project';
+}
+
+/** Runs a text editing command on the focused field, like the native Edit menu items. */
+function editText(command: 'cut' | 'copy' | 'paste' | 'selectAll'): void {
+  document.execCommand(command);
+}
+
+function selectAll(ctx: CommandContext): void {
+  switch (ctx.focusArea()) {
+    case 'hierarchy':
+    case 'scene':
+      ctx.editor.selectAll();
+      break;
+    case 'project':
+      ctx.selectAllAssets();
+      break;
+    // The Inspector and the toolbar have nothing to select, so Select All does nothing there.
+  }
 }
 
 /** Runs a command from the native menu. */
@@ -39,6 +67,23 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
       break;
     case 'redo':
       editor.redo();
+      break;
+    // The menu also sends these while a text field has the focus; they edit its text then.
+    case 'cut':
+      if (isTyping(document.activeElement)) editText('cut');
+      else if (isObjectArea(ctx.focusArea())) editor.cutSelection();
+      break;
+    case 'copy':
+      if (isTyping(document.activeElement)) editText('copy');
+      else if (isObjectArea(ctx.focusArea())) editor.copySelection();
+      break;
+    case 'paste':
+      if (isTyping(document.activeElement)) editText('paste');
+      else if (isObjectArea(ctx.focusArea())) editor.pasteSelection();
+      break;
+    case 'select-all':
+      if (isTyping(document.activeElement)) editText('selectAll');
+      else selectAll(ctx);
       break;
     case 'duplicate':
       editor.duplicateSelection();
@@ -76,6 +121,20 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
     if (e.code === 'KeyD' && !e.shiftKey) {
       runCommand(ctx, { kind: 'duplicate' });
       return true;
+    }
+    if (!e.shiftKey) {
+      const command = { KeyX: 'cut', KeyC: 'copy', KeyV: 'paste', KeyA: 'select-all' }[e.code];
+      if (command === 'cut' || command === 'copy' || command === 'paste') {
+        // In the Project panel there is nothing to copy; leave the key alone.
+        if (!isObjectArea(ctx.focusArea())) return false;
+        runCommand(ctx, { kind: command });
+        return true;
+      }
+      // Always taken, so Ctrl+A never selects the editor's own interface.
+      if (command === 'select-all') {
+        runCommand(ctx, { kind: command });
+        return true;
+      }
     }
   }
   if (mod || e.altKey) return false;
