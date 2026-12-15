@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { uniqueName } from './naming';
+import { labelFromName, uniqueName } from './naming';
+
+describe('labelFromName', () => {
+  it('turns names from code into words', () => {
+    expect(labelFromName('moveSpeed')).toBe('Move Speed');
+    expect(labelFromName('spawn_point')).toBe('Spawn Point');
+    expect(labelFromName('level2Boss')).toBe('Level2 Boss');
+    expect(labelFromName('_target')).toBe('Target');
+  });
+});
 
 describe('uniqueName', () => {
   it('keeps a free name', () => {

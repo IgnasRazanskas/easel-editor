@@ -6,7 +6,21 @@ import { startPointerDrag } from './pointer-drag';
 export interface Field {
   readonly element: HTMLElement;
   /** Re-reads the values from the model. Fields being edited keep what the user typed. */
-  refresh(): void;
+  readonly refresh: () => void;
+}
+
+/** An input without a label. */
+export interface Input {
+  readonly input: HTMLInputElement;
+  readonly refresh: () => void;
+}
+
+/** Limits for a number. With both limits, `slider` adds a slider next to the input. */
+export interface NumberRange {
+  min?: number;
+  max?: number;
+  step?: number;
+  slider?: boolean;
 }
 
 /** Placeholder for a value that differs between the selected objects. */
@@ -14,14 +28,36 @@ export const MIXED = '—';
 
 const SCRUB_SPEED = 0.05; // units per pixel; Shift for 10x slower
 
-/**
- * A row of three number inputs (X, Y, Z) editing the same property on every target.
- *
- * Values apply as you type, and dragging an axis letter scrubs the value (the cursor is hidden
- * and held in place while dragging). Each edit, however many steps it takes, is one undo step.
- * Axes that differ between targets show "—"; typing a value sets it on all of them, scrubbing
- * moves each by the same amount.
- */
+const AXES = ['X', 'Y', 'Z', 'W'];
+
+/** A row with a label on the left and an input on the right. */
+export function fieldRow(label: string, content: HTMLElement): HTMLElement {
+  const name = h('label', { class: 'field-label', text: label });
+  return h('div', { class: 'field-row' }, name, content);
+}
+
+/** Makes all changes of one continuous edit, such as typing a value, a single undo step. */
+function editSession(history: History, label: string): { start: () => void; stop: () => void } {
+  let editing = false;
+  return {
+    start: () => {
+      if (!editing) history.begin(`Edit ${label}`);
+      editing = true;
+    },
+    stop: () => {
+      if (editing) history.end();
+      editing = false;
+    },
+  };
+}
+
+/** The value all targets share, or undefined if they differ. */
+export function sharedValue<T, V>(targets: readonly T[], get: (target: T) => V): V | undefined {
+  const values = targets.map(get);
+  return values.every((v) => v === values[0]) ? values[0] : undefined;
+}
+
+/** {@link vectorField} for the three axes of a position, rotation or scale. */
 export function vec3Field<T>(
   label: string,
   targets: readonly T[],
@@ -29,50 +65,38 @@ export function vec3Field<T>(
   set: (target: T, value: Vec3) => void,
   history: History,
 ): Field {
-  const inputs = ['X', 'Y', 'Z'].map((axis, i) => {
-    const input = h('input', {
-      class: 'number-input',
-      attrs: {
-        type: 'text',
-        inputmode: 'decimal',
-        spellcheck: 'false',
-        'aria-label': `${label} ${axis}`,
-      },
-    });
-    const axisLabel = h('span', { class: `axis-label axis-${axis.toLowerCase()}`, text: axis });
+  return vectorField(label, 3, targets, get, (t, value) => set(t, value as Vec3), history);
+}
 
+/**
+ * A row of number inputs (X, Y, Z…) editing the same vector on every target.
+ *
+ * Values apply as you type, and dragging an axis letter scrubs the value (the cursor is hidden
+ * and held in place while dragging). Each edit, however many steps it takes, is one undo step.
+ * Axes that differ between targets show "—"; typing a value sets it on all of them, scrubbing
+ * moves each by the same amount.
+ */
+export function vectorField<T>(
+  label: string,
+  size: number,
+  targets: readonly T[],
+  get: (target: T) => readonly number[],
+  set: (target: T, value: number[]) => void,
+  history: History,
+): Field {
+  const inputs = AXES.slice(0, size).map((axis, i) => {
     const setAxis = (compute: (current: number) => number): void => {
-      for (const target of targets) {
-        const value: Vec3 = [...get(target)];
-        value[i] = compute(value[i] ?? 0);
-        set(target, value);
-      }
+      for (const target of targets) set(target, get(target).with(i, compute(get(target)[i] ?? 0)));
     };
+    const { input, refresh } = numberInput(
+      `${label} ${axis}`,
+      targets,
+      (t) => get(t)[i] ?? 0,
+      (t, value) => set(t, get(t).with(i, value)),
+      history,
+    );
 
-    // Typing: one undo step from the first keystroke until the field loses focus.
-    let editing = false;
-    input.addEventListener('input', () => {
-      const n = parseNumber(input.value);
-      if (n === null) return;
-      if (!editing) {
-        editing = true;
-        history.begin(`Edit ${label}`);
-      }
-      setAxis(() => n);
-    });
-    input.addEventListener('blur', () => {
-      if (editing) {
-        editing = false;
-        history.end();
-      }
-      refresh();
-    });
-    input.addEventListener('focus', () => input.select());
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') input.blur();
-      if (e.key === 'Escape') input.blur();
-    });
-
+    const axisLabel = h('span', { class: `axis-label axis-${axis.toLowerCase()}`, text: axis });
     axisLabel.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -86,33 +110,14 @@ export function vec3Field<T>(
         end: () => history.end(),
       });
     });
-
-    return { input, axisLabel };
+    return { element: h('div', { class: 'vector-axis' }, axisLabel, input), refresh };
   });
 
-  const element = h(
-    'div',
-    { class: 'field-row' },
-    h('label', { class: 'field-label', text: label }),
-    h(
-      'div',
-      { class: 'vec3' },
-      ...inputs.map(({ input, axisLabel }) => h('div', { class: 'vec3-axis' }, axisLabel, input)),
-    ),
-  );
-
+  const elements = inputs.map((input) => input.element);
   const refresh = (): void => {
-    inputs.forEach(({ input }, i) => {
-      if (document.activeElement === input) return;
-      const values = targets.map((t) => get(t)[i] ?? 0);
-      const first = values[0] ?? 0;
-      const same = values.every((v) => v === first);
-      input.value = same ? formatNumber(first) : '';
-      input.placeholder = same ? '' : MIXED;
-    });
+    for (const input of inputs) input.refresh();
   };
-  refresh();
-  return { element, refresh };
+  return { element: fieldRow(label, h('div', { class: 'vector' }, ...elements)), refresh };
 }
 
 /** A single number input editing the same property on every target. Values are clamped. */
@@ -122,50 +127,191 @@ export function numberField<T>(
   get: (target: T) => number,
   set: (target: T, value: number) => void,
   history: History,
-  range: { min: number; max: number } = { min: -Infinity, max: Infinity },
+  range: NumberRange = {},
 ): Field {
+  const number = numberInput(label, targets, get, set, history, range);
+  const { min, max, step } = range;
+  if (!range.slider || min === undefined || max === undefined) {
+    return { element: fieldRow(label, number.input), refresh: number.refresh };
+  }
+
+  const slider = h('input', {
+    class: 'slider',
+    attrs: {
+      type: 'range',
+      min: String(min),
+      max: String(max),
+      step: step === undefined ? 'any' : String(step),
+      'aria-label': `${label} slider`,
+    },
+  });
+  const edit = editSession(history, label);
+  slider.addEventListener('input', () => {
+    edit.start();
+    for (const target of targets) set(target, Number(slider.value));
+  });
+  // "change" does not fire when the slider is dragged back to where it started.
+  for (const event of ['change', 'pointerup', 'blur']) slider.addEventListener(event, edit.stop);
+  const refresh = (): void => {
+    number.refresh();
+    slider.value = String(sharedValue(targets, get) ?? min);
+  };
+  refresh();
+  const content = h('div', { class: 'number-with-slider' }, slider, number.input);
+  return { element: fieldRow(label, content), refresh };
+}
+
+/** The text box of {@link numberField}, {@link vectorField} and {@link colorField}. */
+function numberInput<T>(
+  label: string,
+  targets: readonly T[],
+  get: (target: T) => number,
+  set: (target: T, value: number) => void,
+  history: History,
+  { min = -Infinity, max = Infinity }: NumberRange = {},
+): Input {
   const input = h('input', {
     class: 'number-input',
     attrs: { type: 'text', inputmode: 'decimal', spellcheck: 'false', 'aria-label': label },
   });
-  let editing = false;
+  // Typing: one undo step from the first keystroke until the field loses focus.
+  const edit = editSession(history, label);
   input.addEventListener('input', () => {
     const n = parseNumber(input.value);
     if (n === null) return;
-    if (!editing) {
-      editing = true;
-      history.begin(`Edit ${label}`);
-    }
-    const value = Math.min(range.max, Math.max(range.min, n));
+    edit.start();
+    const value = Math.min(max, Math.max(min, n));
     for (const target of targets) set(target, value);
   });
   input.addEventListener('blur', () => {
-    if (editing) {
-      editing = false;
-      history.end();
-    }
+    edit.stop();
     refresh();
   });
   input.addEventListener('focus', () => input.select());
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === 'Escape') input.blur();
-  });
-  const element = h(
-    'div',
-    { class: 'field-row' },
-    h('label', { class: 'field-label', text: label }),
-    input,
-  );
+  blurOnEnter(input);
   const refresh = (): void => {
     if (document.activeElement === input) return;
-    const values = targets.map(get);
-    const first = values[0] ?? 0;
-    const same = values.every((v) => v === first);
-    input.value = same ? formatNumber(first) : '';
-    input.placeholder = same ? '' : MIXED;
+    const value = sharedValue(targets, get);
+    input.value = value === undefined ? '' : formatNumber(value);
+    input.placeholder = value === undefined ? MIXED : '';
   };
   refresh();
-  return { element, refresh };
+  return { input, refresh };
+}
+
+/** A text box editing the same property on every target. */
+export function textField<T>(
+  label: string,
+  targets: readonly T[],
+  get: (target: T) => string,
+  set: (target: T, value: string) => void,
+  history: History,
+  placeholder = '',
+): Field {
+  const input = h('input', {
+    class: 'text-input',
+    attrs: { type: 'text', spellcheck: 'false', 'aria-label': label },
+  });
+  const edit = editSession(history, label);
+  input.addEventListener('input', () => {
+    edit.start();
+    for (const target of targets) set(target, input.value);
+  });
+  input.addEventListener('blur', () => {
+    edit.stop();
+    refresh();
+  });
+  blurOnEnter(input);
+  const refresh = (): void => {
+    if (document.activeElement === input) return;
+    const value = sharedValue(targets, get);
+    input.value = value ?? '';
+    input.placeholder = value === undefined ? MIXED : placeholder;
+  };
+  refresh();
+  return { element: fieldRow(label, input), refresh };
+}
+
+/** A checkbox editing the same property on every target. */
+export function checkboxField<T>(
+  label: string,
+  targets: readonly T[],
+  get: (target: T) => boolean,
+  set: (target: T, value: boolean) => void,
+  history: History,
+): Field {
+  const { input, refresh } = checkbox(label, targets, get, set, history);
+  return { element: fieldRow(label, input), refresh };
+}
+
+/** The bare checkbox of {@link checkboxField}, for places without a label next to it. */
+export function checkbox<T>(
+  label: string,
+  targets: readonly T[],
+  get: (target: T) => boolean,
+  set: (target: T, value: boolean) => void,
+  history: History,
+): Input {
+  const input = h('input', {
+    class: 'checkbox',
+    attrs: { type: 'checkbox', 'aria-label': label },
+  });
+  input.addEventListener('change', () => {
+    history.transact(`Edit ${label}`, () => {
+      for (const target of targets) set(target, input.checked);
+    });
+  });
+  const refresh = (): void => {
+    const value = sharedValue(targets, get);
+    input.checked = value ?? false;
+    input.indeterminate = value === undefined;
+  };
+  refresh();
+  return { input, refresh };
+}
+
+/** A color picker for [r, g, b] or [r, g, b, a] values from 0 to 1. */
+export function colorField<T>(
+  label: string,
+  targets: readonly T[],
+  get: (target: T) => readonly number[],
+  set: (target: T, value: number[]) => void,
+  history: History,
+): Field {
+  const picker = h('input', {
+    class: 'color-input',
+    attrs: { type: 'color', 'aria-label': label },
+  });
+  const edit = editSession(history, label);
+  picker.addEventListener('input', () => {
+    edit.start();
+    const rgb = parseHexColor(picker.value);
+    for (const target of targets) set(target, [...rgb, ...get(target).slice(3)]);
+  });
+  for (const event of ['change', 'blur']) picker.addEventListener(event, edit.stop);
+
+  const content = h('div', { class: 'color' }, picker);
+  const hasAlpha = targets.every((t) => get(t).length === 4);
+  const alpha = hasAlpha
+    ? numberInput(
+        `${label} Alpha`,
+        targets,
+        (t) => get(t)[3] ?? 1,
+        (t, value) => set(t, get(t).with(3, value)),
+        history,
+        { min: 0, max: 1 },
+      )
+    : null;
+  if (alpha) content.append(h('span', { class: 'axis-label', text: 'A' }), alpha.input);
+
+  const refresh = (): void => {
+    const color = sharedValue(targets, (t) => toHexColor(get(t)));
+    picker.value = color ?? '#000000';
+    picker.classList.toggle('mixed', color === undefined);
+    alpha?.refresh();
+  };
+  refresh();
+  return { element: fieldRow(label, content), refresh };
 }
 
 /** A dropdown of fixed options editing the same property on every target. */
@@ -178,7 +324,7 @@ export function selectField<T>(
   history: History,
 ): Field {
   const select = h('select', { class: 'select-input', attrs: { 'aria-label': label } });
-  const mixedOption = h('option', { text: MIXED, attrs: { value: '', disabled: '' } });
+  const mixedOption = h('option', { text: MIXED, attrs: { value: MIXED, disabled: '' } });
   select.appendChild(mixedOption);
   for (const option of options) {
     select.appendChild(h('option', { text: option.label, attrs: { value: option.value } }));
@@ -188,20 +334,12 @@ export function selectField<T>(
       for (const target of targets) set(target, select.value);
     });
   });
-  const element = h(
-    'div',
-    { class: 'field-row' },
-    h('label', { class: 'field-label', text: label }),
-    select,
-  );
   const refresh = (): void => {
-    const values = new Set(targets.map(get));
-    if (values.size !== 1) {
-      select.value = '';
+    const value = sharedValue(targets, get);
+    if (value === undefined) {
+      select.value = MIXED;
       return;
     }
-    const [value] = values;
-    if (value === undefined) return;
     // Keep unknown references visible instead of silently showing the first option.
     if (![...select.options].some((o) => o.value === value)) {
       select.appendChild(h('option', { text: `Missing (${value})`, attrs: { value } }));
@@ -209,7 +347,13 @@ export function selectField<T>(
     select.value = value;
   };
   refresh();
-  return { element, refresh };
+  return { element: fieldRow(label, select), refresh };
+}
+
+function blurOnEnter(input: HTMLInputElement): void {
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === 'Escape') input.blur();
+  });
 }
 
 /** Parses a typed number; accepts a comma as the decimal separator. Null if not a number. */
@@ -218,4 +362,16 @@ export function parseNumber(text: string): number | null {
   if (normalized === '') return null;
   const n = Number(normalized);
   return Number.isFinite(n) ? n : null;
+}
+
+/** [1, 0.5, 0] → `#ff8000` */
+export function toHexColor(color: readonly number[]): string {
+  const channels = color.slice(0, 3).map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255));
+  return `#${channels.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** `#ff8000` → [1, 0.502, 0] */
+export function parseHexColor(hex: string): number[] {
+  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return channels.map((c) => Number(c.toFixed(3)));
 }

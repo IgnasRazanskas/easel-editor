@@ -3,14 +3,17 @@ import type { Component } from '../core/component';
 import { CameraComponent } from '../core/components/camera';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
+import { ScriptComponent, scriptType } from '../core/components/script';
 import { TransformComponent } from '../core/components/transform';
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
+import { labelFromName } from '../core/naming';
 import type { Scene } from '../core/scene';
-import { showContextMenu } from './context-menu';
+import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
-import { MIXED, numberField, selectField, vec3Field, type Field } from './fields';
+import { checkbox, MIXED, numberField, selectField, vec3Field, type Field } from './fields';
 import { icon, meshIcon } from './icons';
+import { finishEditing, scriptFields } from './script-fields';
 
 /**
  * Shows and edits the selected GameObjects. With several selected, it shows the components they
@@ -18,7 +21,7 @@ import { icon, meshIcon } from './icons';
  */
 export class InspectorPanel {
   readonly element: HTMLElement;
-  private fields: Field[] = [];
+  private fields: Pick<Field, 'refresh'>[] = [];
   private nameInput: HTMLInputElement | null = null;
   private unsubscribeScene: () => void = () => undefined;
 
@@ -26,6 +29,11 @@ export class InspectorPanel {
     this.element = h('div', { class: 'inspector' });
     editor.events.on('selection-changed', () => this.render());
     editor.events.on('scene-replaced', (scene) => this.watch(scene));
+    // Scripts may have gained or lost attributes.
+    editor.library.events.on('changed', () => {
+      finishEditing(this.element);
+      this.render();
+    });
     this.watch(editor.scene);
   }
 
@@ -36,21 +44,30 @@ export class InspectorPanel {
   private watch(scene: Scene): void {
     this.unsubscribeScene();
     this.unsubscribeScene = scene.events.on('change', (change) => {
-      if (!('object' in change) || !this.editor.isSelected(change.object)) return;
+      const selected = this.editor.isSelected(change.object);
       switch (change.kind) {
         case 'component-changed':
-          for (const field of this.fields) field.refresh();
-          break;
+          if (selected) this.refreshFields();
+          return;
+        case 'object-added':
+        case 'object-removed':
+          this.refreshFields(); // script attributes may refer to it
+          return;
         case 'object-renamed':
-          this.refreshName();
-          break;
+          this.refreshFields();
+          if (selected) this.refreshName();
+          return;
         case 'component-added':
         case 'component-removed':
-          this.render();
-          break;
+          if (selected) this.render();
+          return;
       }
     });
     this.render();
+  }
+
+  private refreshFields(): void {
+    for (const field of this.fields) field.refresh();
   }
 
   private render(): void {
@@ -117,20 +134,27 @@ export class InspectorPanel {
       body.appendChild(field.element);
     }
 
+    const scripts = components.filter((c) => c instanceof ScriptComponent);
     const header = h(
       'div',
       { class: 'component-header' },
       h('span', { class: 'foldout', text: '▾' }),
-      type === MeshRendererComponent.type
-        ? meshIcon('box')
-        : icon(type === TransformComponent.type ? 'move' : 'gameObject'),
+      componentIcon(type, scripts.length > 0),
+      scripts.length > 0 ? this.enabledCheckbox(title, scripts) : null,
       h('span', { class: 'component-title', text: title }),
     );
     const section = h('section', { class: 'component', dataset: { type } }, header, body);
     header.addEventListener('click', (e) => {
-      if ((e.target as Element).closest('.icon-button')) return;
+      if ((e.target as Element).closest('.icon-button, .checkbox')) return;
       section.classList.toggle('collapsed');
     });
+
+    const [script] = scripts;
+    if (script) {
+      const source = this.editor.library.findScript(script.scriptName);
+      if (source) header.title = source.path;
+      else body.append(missingScriptNote(script.scriptName));
+    }
 
     const removable = components.every((c) => c.gameObject?.canRemove(c) ?? false);
     if (removable) {
@@ -157,6 +181,18 @@ export class InspectorPanel {
       header.appendChild(more);
     }
     return section;
+  }
+
+  private enabledCheckbox(title: string, scripts: readonly ScriptComponent[]): HTMLElement {
+    const { input, refresh } = checkbox(
+      `${title} enabled`,
+      scripts,
+      (s) => s.enabled,
+      (s, enabled) => s.setProperties({ enabled }),
+      this.editor.history,
+    );
+    this.fields.push({ refresh });
+    return input;
   }
 
   private fieldsFor(components: Component[]): Field[] {
@@ -229,37 +265,64 @@ export class InspectorPanel {
         ),
       ];
     }
+    const scripts = components.filter((c) => c instanceof ScriptComponent);
+    const [script] = scripts;
+    if (script && scripts.length === components.length) {
+      const attributes = this.editor.library.findScript(script.scriptName)?.attributes ?? [];
+      return scriptFields(this.editor, attributes, scripts);
+    }
     return [];
   }
 
   private addComponentButton(): HTMLElement {
-    const targets = this.targets;
-    // Components that at least one selected object is missing.
-    const available = listComponentDefinitions().filter(
-      (d) => d.addable && targets.some((t) => !t.hasComponent(d.type)),
-    );
+    const entries = this.addComponentEntries();
     const button = h('button', {
       class: 'add-component',
       text: 'Add Component',
       attrs: { type: 'button' },
     });
-    button.disabled = available.length === 0;
+    button.disabled = entries.length === 0;
     button.addEventListener('click', () => {
       const rect = button.getBoundingClientRect();
-      showContextMenu(
-        rect.left,
-        rect.bottom + 2,
-        available.map((d) => ({
-          label: d.displayName,
-          action: () =>
-            this.editor.history.transact('Add Component', () => {
-              for (const t of this.targets) {
-                if (!t.hasComponent(d.type)) this.editor.addComponent(t, d.create());
-              }
-            }),
-        })),
-      );
+      showContextMenu(rect.left, rect.bottom + 2, entries);
     });
     return h('div', { class: 'add-component-row' }, button);
   }
+
+  /** Built-in components and scripts that at least one selected object is missing. */
+  private addComponentEntries(): MenuEntry[] {
+    const { editor, targets } = this;
+    const isMissing = (type: string): boolean => targets.some((t) => !t.hasComponent(type));
+
+    const builtIn: MenuEntry[] = listComponentDefinitions()
+      .filter((d) => d.addable && isMissing(d.type))
+      .map((d) => ({
+        label: d.displayName,
+        action: () =>
+          editor.history.transact('Add Component', () => {
+            for (const t of targets) {
+              if (!t.hasComponent(d.type)) editor.addComponent(t, d.create());
+            }
+          }),
+      }));
+    const scripts: MenuEntry[] = editor.library.scripts
+      .filter((s) => isMissing(scriptType(s.name)))
+      .map((s) => ({
+        label: labelFromName(s.name),
+        action: () => editor.addScript(targets, s.name),
+      }));
+    const separator: MenuEntry[] = builtIn.length && scripts.length ? [{ separator: true }] : [];
+    return [...builtIn, ...separator, ...scripts];
+  }
+}
+
+function componentIcon(type: string, isScript: boolean): SVGSVGElement {
+  if (type === MeshRendererComponent.type) return meshIcon('box');
+  if (type === TransformComponent.type) return icon('move');
+  return icon(isScript ? 'script' : 'gameObject');
+}
+
+function missingScriptNote(name: string): HTMLElement {
+  const text = `The project has no script named "${name}". Its attribute values are kept.`;
+  return h('div', { class: 'component-note', text });
 }

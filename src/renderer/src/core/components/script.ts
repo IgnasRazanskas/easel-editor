@@ -9,6 +9,11 @@ export interface ScriptProps {
   attributes: Record<string, unknown>;
 }
 
+/** The component type of a script, e.g. `rotate` → `script:rotate`. */
+export function scriptType(name: string): string {
+  return TYPE_PREFIX + name;
+}
+
 /** The script a component type stands for, e.g. `script:rotate` → `rotate`. Null for others. */
 export function scriptNameFromType(type: string): string | null {
   return type.startsWith(TYPE_PREFIX) ? type.slice(TYPE_PREFIX.length) : null;
@@ -29,7 +34,7 @@ export class ScriptComponent extends Component<ScriptProps> {
     props: Partial<ScriptProps> = {},
   ) {
     super({ enabled: props.enabled ?? true, attributes: props.attributes ?? {} });
-    this.type = TYPE_PREFIX + scriptName;
+    this.type = scriptType(scriptName);
   }
 
   get enabled(): boolean {
