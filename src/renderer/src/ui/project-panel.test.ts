@@ -265,6 +265,90 @@ describe('zoom of the Project panel', () => {
   });
 });
 
+describe('search in the Project panel', () => {
+  const field = (): HTMLInputElement => document.querySelector('.project-search')!;
+  const type = (text: string): void => {
+    field().value = text;
+    field().dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const grid = (): Element => document.querySelector('.asset-grid')!;
+
+  it('finds what is in any folder, by all the words and whatever their case', () => {
+    folder('enemies-old').click();
+    type('S');
+    const folderNames = ['bosses', 'enemies', 'enemies-old', 'scripts'];
+    expect(tiles()).toEqual([...folderNames, 'Capsule', 'skin.png', 'Sphere', 'Torus']);
+    expect(breadcrumb()).toBe('Search: 8 results');
+    type(' PNG  ski ');
+    expect(tiles()).toEqual(['skin.png']);
+    expect(breadcrumb()).toBe('Search: 1 result');
+    type('nothing');
+    expect(tiles()).toEqual([]);
+    expect(grid().textContent).toBe('Nothing is named like “nothing”');
+    type('  ');
+    expect(breadcrumb()).toBe('Assets › enemies-old');
+  });
+
+  it('ends with Escape, or by opening a folder', () => {
+    type('skin');
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(field().value).toBe('');
+    expect(breadcrumb()).toBe('Built-in');
+
+    type('bosses');
+    tile('bosses').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(field().value).toBe('');
+    expect(breadcrumb()).toBe('Assets › enemies › bosses');
+
+    type('skin');
+    folder('enemies').click();
+    expect(tiles()).toEqual(['bosses', 'skin.png']);
+  });
+
+  it('renames and deletes what it finds, also if the open folder is built in', async () => {
+    type('skin');
+    rightClick(tile('skin.png'));
+    expect(menu()).toEqual(['Rename', 'Delete']);
+    expect(document.querySelectorAll('.menu-separator')).toHaveLength(0);
+    choose('Rename');
+    await typeName('skin2.png');
+    expect(panel.selection).toEqual(['skin2.png']);
+    expect(editor.library.files.map((f) => f.path)).toEqual(['enemies/skin2.png']);
+    expect(panel.deleteSelected()).toBe(true);
+    await settle();
+    expect(disk.deleted).toEqual([['enemies/skin2.png']]);
+  });
+
+  it('leaves out what goes along with a selected folder', async () => {
+    type('s');
+    panel.selectAll();
+    expect(details()).toEqual(['Folders: 4', 'Files: 1', 'Size: 2 KB']);
+    panel.deleteSelected();
+    await settle();
+    expect(disk.deleted).toEqual([['enemies', 'enemies-old']]);
+  });
+
+  it('only lets files be dropped on a folder that was found', async () => {
+    type('s');
+    expect(await drag(tile('skin.png'), grid())).toBe(false);
+    expect(await drag(tile('skin.png'), tile('Sphere'))).toBe(false);
+    expect(await drag(tile('skin.png'), tile('enemies-old'))).toBe(true);
+    expect(editor.library.files.map((f) => f.path)).toEqual(['enemies-old/skin.png']);
+  });
+
+  it('replaces a prefab it finds in the folder of that prefab', () => {
+    drop(createObject('Enemy'), folder('bosses'));
+    folder('Assets').click();
+    type('enemy');
+    drop(createObject('Other'), tile('Enemy'));
+    choose('Create New Prefab');
+    expect(prefabPaths()).toEqual([
+      'enemies/bosses/Enemy.prefab.json',
+      'enemies/bosses/Other.prefab.json',
+    ]);
+  });
+});
+
 describe('dropping objects in the Project panel', () => {
   it('makes a prefab in the open folder and shows it', () => {
     const enemy = createObject('Enemy');

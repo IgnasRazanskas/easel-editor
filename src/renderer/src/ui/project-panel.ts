@@ -35,7 +35,9 @@ import {
   joinPath,
   listFolders,
   nameOf,
+  outermost,
   parentOf,
+  searchEntries,
   type ProjectEntry,
   type ProjectFolder,
 } from './project-entries';
@@ -55,7 +57,8 @@ const DEFAULT_ZOOM = ZOOM_LEVELS.indexOf('medium');
  * Double-clicking a script adds it to the selected objects.
  *
  * Files and folders can be created, renamed, moved and deleted. What is selected is described in the
- * Inspector. Dropping objects from the Hierarchy saves them as prefabs.
+ * Inspector. Dropping objects from the Hierarchy saves them as prefabs. While something is searched
+ * for, what is found in all folders takes the place of the open folder's entries.
  */
 export class ProjectPanel {
   readonly element: HTMLElement;
@@ -81,20 +84,24 @@ export class ProjectPanel {
       'aria-label': 'Zoom',
     },
   });
+  private readonly searchField = h('input', {
+    class: 'project-search',
+    attrs: { type: 'search', placeholder: 'Search', spellcheck: 'false', 'aria-label': 'Search' },
+  });
   private readonly content = h(
     'div',
     { class: 'project-content' },
-    h('div', { class: 'project-toolbar' }, this.breadcrumb, this.zoomSlider),
+    h('div', { class: 'project-toolbar' }, this.breadcrumb, this.searchField, this.zoomSlider),
     this.grid,
   );
   private folders: ProjectFolder[] = [];
-  /** What is in the open folder. */
+  /** What is shown: the entries of the open folder, or what a search found. */
   private entries: ProjectEntry[] = [];
   /** Key of the folder whose tiles are shown. */
   private open = BUILT_IN_FOLDER;
   /** Keys of the folders whose own folders are hidden in the tree. */
   private collapsed = new Set<string>();
-  /** Keys of the selected entries of the open folder. */
+  /** Keys of the selected entries. */
   private selected = new Set<string>();
   /** True after using the folder tree: Delete and F2 then act on the open folder itself. */
   private isTreeActive = false;
@@ -122,6 +129,13 @@ export class ProjectPanel {
     this.zoomSlider.value = String(DEFAULT_ZOOM);
     this.zoomSlider.addEventListener('input', () => this.applyZoom());
     this.applyZoom();
+    this.searchField.addEventListener('input', () => this.search());
+    this.searchField.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || this.searchField.value === '') return;
+      e.preventDefault();
+      this.clearSearch();
+      this.search();
+    });
     this.element.addEventListener('contextmenu', (e) => this.showMenu(e));
     this.attachDragEvents();
     this.attachBoxSelect();
@@ -133,7 +147,7 @@ export class ProjectPanel {
     this.render();
   }
 
-  /** Selects every entry of the open folder (Ctrl+A in this panel). */
+  /** Selects every entry that is shown (Ctrl+A in this panel). */
   selectAll(): void {
     this.isTreeActive = false;
     this.pick(this.entries.map((entry) => entry.key));
@@ -144,7 +158,7 @@ export class ProjectPanel {
     return projectDetails(this.editor.library, this.openedFolder, this.selectedEntries);
   }
 
-  /** Names of the selected entries of the open folder. */
+  /** Names of the selected entries. */
   get selection(): readonly string[] {
     return this.selectedEntries.map((entry) => entry.name);
   }
@@ -190,8 +204,13 @@ export class ProjectPanel {
     return this.entries.filter((entry) => this.selected.has(entry.key));
   }
 
+  private get isSearching(): boolean {
+    return this.searchField.value.trim() !== '';
+  }
+
+  /** Whether what is shown can be on disk. What a search finds is from all over the project. */
   private get canChangeFiles(): boolean {
-    return this.files !== undefined && this.openedFolder.path !== null;
+    return this.files !== undefined && (this.isSearching || this.openedFolder.path !== null);
   }
 
   /** The files and folders that the keyboard acts on. */
@@ -203,12 +222,25 @@ export class ProjectPanel {
 
   /** The selected files and folders that can be changed. */
   private selectedPaths(): string[] {
-    return this.selectedEntries.flatMap((entry) => (isChangeable(entry) ? [entry.path] : []));
+    const paths = this.selectedEntries.flatMap((e) => (isChangeable(e) ? [e.path] : []));
+    return outermost(paths);
   }
 
   // --- Contents --------------------------------------------------------------------------
 
+  /** Shows what was typed in the search field, or the open folder again if that is nothing. */
+  private search(): void {
+    this.isTreeActive = false;
+    this.render();
+    this.grid.scrollTop = 0;
+  }
+
+  private clearSearch(): void {
+    this.searchField.value = '';
+  }
+
   private openFolder(key: string): void {
+    this.clearSearch();
     if (this.open !== key) this.selected.clear();
     this.open = key;
     this.render();
@@ -233,13 +265,14 @@ export class ProjectPanel {
     const open = this.openedFolder.path;
     if (path !== null && open !== null && isBelow(open, path)) {
       this.open = key;
-      this.selected.clear();
+      if (!this.isSearching) this.selected.clear();
     }
     this.render();
   }
 
   /** Opens a folder of the project and selects files or folders in it. */
   private show(folder: string, paths: readonly string[]): void {
+    this.clearSearch();
     this.isTreeActive = false;
     this.open = folderKey(folder);
     this.selected = new Set(paths);
@@ -271,10 +304,13 @@ export class ProjectPanel {
       }),
     );
 
-    this.breadcrumb.textContent =
-      open.path === null ? open.name : this.pathNames(open.path).join(' › ');
-    this.entries = open.entries();
-    const empty = h('div', { class: 'asset-grid-empty', text: open.emptyText });
+    const search = this.searchField.value.trim();
+    this.entries = search ? searchEntries(this.editor.library, search) : open.entries();
+    const found = `${this.entries.length} ${this.entries.length === 1 ? 'result' : 'results'}`;
+    const path = open.path === null ? open.name : this.pathNames(open.path).join(' › ');
+    this.breadcrumb.textContent = search ? `Search: ${found}` : path;
+    const emptyText = search ? `Nothing is named like “${search}”` : open.emptyText;
+    const empty = h('div', { class: 'asset-grid-empty', text: emptyText });
     const tiles = this.entries.map((entry) => this.tile(entry));
     this.grid.replaceChildren(...(tiles.length > 0 ? tiles : [empty]));
     // Keep what was selected when the folder is read again.
@@ -496,8 +532,9 @@ export class ProjectPanel {
     const isSelected = entry !== undefined && this.selected.has(entry.key);
     this.pick(isSelected ? this.selected : entry ? [entry.key] : []);
 
-    const { path: folder } = this.openedFolder;
-    const create = this.canChangeFiles && folder !== null ? [this.newFolderEntry(folder)] : [];
+    // Search results are in no particular folder to create one in.
+    const folder = this.isSearching ? null : this.openedFolder.path;
+    const create = this.files && folder !== null ? [this.newFolderEntry(folder)] : [];
     if (!entry) return create;
 
     const entries = this.selected.size === 1 ? this.useEntries(entry) : [];
@@ -515,8 +552,7 @@ export class ProjectPanel {
     return [
       ...entries,
       ...separator,
-      ...create,
-      { separator: true },
+      ...(create.length > 0 ? [...create, { separator: true } as const] : []),
       ...this.changeEntries(this.selectedPaths(), canRename ? () => this.startRename(entry) : null),
     ];
   }
@@ -713,8 +749,10 @@ export class ProjectPanel {
   /** Where the dragged files would go. Null if they are there already or cannot go there. */
   private fileDropTarget(e: DragEvent): { element: Element; moves: FileMove[] } | null {
     const target = this.dropTarget(e);
-    const isOnDisk = !this.content.contains(target?.element ?? null) || this.canChangeFiles;
-    if (!target || !isOnDisk) return null;
+    const isInContent = this.content.contains(target?.element ?? null);
+    if (!target || (isInContent && !this.canChangeFiles)) return null;
+    // Search results are from all folders, so only a folder among them says where to go.
+    if (isInContent && this.isSearching && this.entryAt(e.target)?.kind !== 'folder') return null;
     const { folder, prefab } = target;
     const isInItself = (path: string): boolean => folder === path || isBelow(folder, path);
     const moves = this.draggedPaths
@@ -753,8 +791,9 @@ export class ProjectPanel {
     const tile = target.closest('.asset-tile');
     const entry = this.entryAt(target);
     if (tile && entry?.kind === 'folder') return { element: tile, folder: entry.path };
-    const folder = this.openedFolder.path ?? PREFAB_FOLDER;
     const prefab = entry?.kind === 'prefab' ? entry.prefab : undefined;
+    // A search result can be in another folder than the open one.
+    const folder = (prefab ? parentOf(prefab.path) : this.openedFolder.path) ?? PREFAB_FOLDER;
     return { element: prefab && tile ? tile : this.content, folder, prefab };
   }
 }

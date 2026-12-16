@@ -75,10 +75,36 @@ export function listFolders(library: ProjectLibrary): ProjectFolder[] {
     path: null,
     isBuiltIn: true,
     emptyText: '',
-    entries: () =>
-      BUILTIN_MESHES.map((mesh) => ({ key: mesh.ref, name: mesh.name, kind: 'mesh', mesh })),
+    entries: meshEntries,
   };
   return [...tree('', 0), builtIn];
+}
+
+/**
+ * Everything in any folder, built-in ones too, whose name has all the words of a search in it,
+ * whatever their case. Folders come first, and each part is sorted by name.
+ */
+export function searchEntries(library: ProjectLibrary, search: string): ProjectEntry[] {
+  const words = search.toLowerCase().split(/\s+/);
+  const folders = folderPaths(library);
+  const listing = listFiles(library); // once for all folders
+  const all = [
+    ...folders.flatMap((folder) => entriesIn(library, folder, folders, listing)),
+    ...meshEntries(),
+  ];
+  const isFolder = ({ kind }: ProjectEntry): number => Number(kind === 'folder');
+  return all
+    .filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
+    .sort((a, b) => isFolder(b) - isFolder(a) || a.name.localeCompare(b.name));
+}
+
+function meshEntries(): ProjectEntry[] {
+  return BUILTIN_MESHES.map((mesh) => ({ key: mesh.ref, name: mesh.name, kind: 'mesh', mesh }));
+}
+
+/** The files of the project, and its scripts by the files they are in. */
+function listFiles(library: ProjectLibrary) {
+  return { files: library.files, scripts: scriptsByFile(library) };
 }
 
 /**
@@ -89,12 +115,13 @@ function entriesIn(
   library: ProjectLibrary,
   folder: string,
   folders: readonly string[],
+  listing = listFiles(library),
 ): ProjectEntry[] {
   const isHere = ({ path }: { path: string }): boolean => parentOf(path) === folder;
   const prefabs = library.prefabs.all.filter(isHere);
   const prefabPaths = new Set(prefabs.map((prefab) => prefab.path));
-  const files = library.files.filter((file) => isHere(file) && !prefabPaths.has(file.path));
-  const scripts = scriptsByFile(library);
+  const files = listing.files.filter((file) => isHere(file) && !prefabPaths.has(file.path));
+  const { scripts } = listing;
   const elsewhere =
     folder === SCRIPTS_FOLDER ? [...scripts].filter(([path]) => toAssetPath(path) === null) : [];
   return [
@@ -192,6 +219,11 @@ export function joinPath(folder: string, name: string): string {
 /** True if a file or folder is inside a folder, at any depth. */
 export function isBelow(path: string, folder: string): boolean {
   return folder === '' ? path !== '' : path.startsWith(`${folder}/`);
+}
+
+/** Leaves out what is inside of another one of these, which goes along with that one. */
+export function outermost(paths: readonly string[]): string[] {
+  return paths.filter((path) => !paths.some((other) => isBelow(path, other)));
 }
 
 /** The end of the file name that the panel leaves out, because the icon already says it. */

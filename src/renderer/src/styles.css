@@ -788,6 +788,20 @@ svg {
   white-space: nowrap;
 }
 
+.project-search {
+  flex: 0 1 180px;
+  min-width: 60px;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--border-input);
+  border-radius: 9px;
+  background: var(--bg-input);
+  outline: none;
+}
+.project-search:focus {
+  border-color: var(--accent);
+}
+
 .project-zoom {
   flex: none;
   width: 72px;

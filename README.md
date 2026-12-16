@@ -97,6 +97,8 @@ project's `src/scripts/`. After a gap comes what is **Built-in**: you can use th
 
 - Click the arrow of a folder to show or hide the folders inside of it.
 - The slider above the files zooms: smaller or larger tiles, and all the way to the left a list.
+- **Search** above the files looks through all folders, the built-in meshes too, for names with
+  all the words you type. `Esc` or opening a folder ends the search.
 - Right-click a folder or empty space for **New Folder**, and a file or folder to **Rename** or
   **Delete** it. Deleted files go to the Recycle Bin (Trash on macOS and Linux).
 - Drag files and folders onto another folder, on the left or among the files, to move them. Nothing
