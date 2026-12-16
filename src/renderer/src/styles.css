@@ -460,10 +460,13 @@ svg {
   cursor: default;
 }
 
-/* Values that a prefab instance has changed: bold, with a bar at the edge of the panel. */
+/*
+ * What a prefab instance has changed: bold, with a bar at the edge of the panel. Inputs inherit the
+ * font, so this covers the values as well as their names.
+ */
 .name-input.overridden,
-.overridden > .field-label,
-.overridden > summary {
+.field-row.overridden,
+.field-group.overridden {
   font-weight: 700;
 }
 .field-row.overridden,
@@ -502,6 +505,12 @@ svg {
 }
 .component-title {
   flex: 1;
+}
+.inspector.shows-prefab .component-header {
+  font-weight: 400;
+}
+.inspector.shows-prefab .component-header.overridden {
+  font-weight: 700;
 }
 .foldout {
   width: 10px;
