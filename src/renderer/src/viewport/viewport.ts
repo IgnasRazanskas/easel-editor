@@ -21,12 +21,13 @@ import {
 } from 'playcanvas';
 import type { Editor, ToolMode } from '../core/editor';
 import type { GameObject } from '../core/game-object';
+import { Emitter } from '../core/events';
 import type { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
 import { ASSET_DRAG_TYPE, droppedPrefab, PREFAB_DRAG_TYPE } from '../ui/drag-types';
 import { frustumLines } from './camera-frustum';
 import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
-import { intersectGround } from './camera-math';
+import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneSync } from './scene-sync';
@@ -47,6 +48,8 @@ const FRUSTUM_COLOR = new Color(0.8, 0.82, 0.88);
 /** The scene view: renders the open scene with PlayCanvas and handles picking and gizmos. */
 export class Viewport {
   readonly canvas: HTMLCanvasElement;
+  /** Tells when the user moved the camera. */
+  readonly events = new Emitter<{ 'camera-moved': void }>();
   private readonly app: Application;
   private readonly sceneRoot: Entity;
   private readonly sync: SceneSync;
@@ -123,7 +126,12 @@ export class Viewport {
     this.sceneRoot = new Entity('Scene');
     app.root.addChild(this.sceneRoot);
 
-    this.editorCamera = new EditorCamera(camera, container, () => this.updateAltSuppression());
+    this.editorCamera = new EditorCamera(
+      camera,
+      container,
+      () => this.updateAltSuppression(),
+      () => this.events.emit('camera-moved', undefined),
+    );
     this.sync = new SceneSync(this.sceneRoot, this);
     this.picker = new Picker(app, 1, 1);
     this.grid = createGrid(app, camera);
@@ -178,6 +186,15 @@ export class Viewport {
     const wireframe = options.drawMode === 'wireframe';
     this.sync.setWireframe(wireframe);
     this.light.castShadows = options.shadows && !wireframe;
+  }
+
+  /** What the scene view looks at, and from where. A scene that is opened starts with the default. */
+  get cameraView(): OrbitState {
+    return this.editorCamera.view;
+  }
+
+  set cameraView(view: OrbitState) {
+    this.editorCamera.show(view);
   }
 
   /** True while the camera is flying (right mouse held), so tool shortcuts should wait. */

@@ -48,8 +48,22 @@ const PREFAB_FOLDER = 'prefabs';
 const INDENT_PX = 14;
 
 /** How the entries of a folder can be shown, from the smallest: rows, then larger and larger tiles. */
-const ZOOM_LEVELS = ['list', 'small', 'medium', 'large'] as const;
-const DEFAULT_ZOOM = ZOOM_LEVELS.indexOf('medium');
+export const ZOOM_LEVELS = ['list', 'small', 'medium', 'large'] as const;
+
+/** How the panel shows the project. */
+export interface ProjectPanelView {
+  zoom: (typeof ZOOM_LEVELS)[number];
+  /** Key of the folder whose tiles are shown. */
+  openFolder: string;
+  /** Keys of the folders whose own folders are hidden in the tree. */
+  collapsed: string[];
+}
+
+export const DEFAULT_PANEL_VIEW: Readonly<ProjectPanelView> = {
+  zoom: 'medium',
+  openFolder: BUILT_IN_FOLDER,
+  collapsed: [],
+};
 
 /**
  * The files of the project, with its scripts, and the built-in meshes that every project can use.
@@ -62,8 +76,11 @@ const DEFAULT_ZOOM = ZOOM_LEVELS.indexOf('medium');
  */
 export class ProjectPanel {
   readonly element: HTMLElement;
-  /** Also tells when what is selected, or the open folder, may have changed itself. */
-  readonly events = new Emitter<{ 'selection-changed': void }>();
+  /**
+   * `selection-changed` also tells when what is selected, or the open folder, may have changed
+   * itself, and `view-changed` when {@link view} may have.
+   */
+  readonly events = new Emitter<{ 'selection-changed': void; 'view-changed': void }>();
   private readonly folderTree = h('div', {
     class: 'project-folders',
     attrs: { role: 'tree', 'aria-label': 'Folders' },
@@ -98,7 +115,7 @@ export class ProjectPanel {
   /** What is shown: the entries of the open folder, or what a search found. */
   private entries: ProjectEntry[] = [];
   /** Key of the folder whose tiles are shown. */
-  private open = BUILT_IN_FOLDER;
+  private open = DEFAULT_PANEL_VIEW.openFolder;
   /** Keys of the folders whose own folders are hidden in the tree. */
   private collapsed = new Set<string>();
   /** Keys of the selected entries. */
@@ -126,9 +143,11 @@ export class ProjectPanel {
       // Using a control of the toolbar does not change what Delete and F2 act on.
       if (!(e.target instanceof HTMLInputElement)) this.isTreeActive = false;
     });
-    this.zoomSlider.value = String(DEFAULT_ZOOM);
-    this.zoomSlider.addEventListener('input', () => this.applyZoom());
-    this.applyZoom();
+    this.zoomSlider.addEventListener('input', () => {
+      this.applyZoom();
+      this.events.emit('view-changed', undefined);
+    });
+    this.setZoom(DEFAULT_PANEL_VIEW.zoom);
     this.searchField.addEventListener('input', () => this.search());
     this.searchField.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || this.searchField.value === '') return;
@@ -144,6 +163,18 @@ export class ProjectPanel {
     library.events.on('changed', () => this.render());
     library.prefabs.events.on('changed', () => this.render());
     library.prefabs.events.on('reveal-requested', (prefab) => this.reveal(prefab));
+    this.render();
+  }
+
+  /** The zoom, and which folders are open. Set it after the contents of the project are loaded. */
+  get view(): ProjectPanelView {
+    return { zoom: this.zoom, openFolder: this.open, collapsed: [...this.collapsed] };
+  }
+
+  set view({ zoom, openFolder, collapsed }: ProjectPanelView) {
+    this.setZoom(zoom);
+    this.open = openFolder;
+    this.collapsed = new Set(collapsed);
     this.render();
   }
 
@@ -282,8 +313,17 @@ export class ProjectPanel {
     tile?.scrollIntoView({ block: 'nearest' });
   }
 
+  private get zoom(): ProjectPanelView['zoom'] {
+    return ZOOM_LEVELS[Number(this.zoomSlider.value)] ?? DEFAULT_PANEL_VIEW.zoom;
+  }
+
+  private setZoom(zoom: ProjectPanelView['zoom']): void {
+    this.zoomSlider.value = String(ZOOM_LEVELS.indexOf(zoom));
+    this.applyZoom();
+  }
+
   private applyZoom(): void {
-    const zoom = ZOOM_LEVELS[Number(this.zoomSlider.value)] ?? 'medium';
+    const { zoom } = this;
     this.grid.dataset['zoom'] = zoom;
     this.zoomSlider.setAttribute('aria-valuetext', zoom === 'list' ? 'List' : `${zoom} tiles`);
     this.grid.querySelector('.asset-tile.selected')?.scrollIntoView({ block: 'nearest' });
@@ -315,6 +355,7 @@ export class ProjectPanel {
     this.grid.replaceChildren(...(tiles.length > 0 ? tiles : [empty]));
     // Keep what was selected when the folder is read again.
     this.select(this.selectedEntries.map((entry) => entry.key));
+    this.events.emit('view-changed', undefined);
   }
 
   /** The folders that are not inside of a collapsed one. */

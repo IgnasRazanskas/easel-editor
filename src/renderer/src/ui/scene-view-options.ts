@@ -43,7 +43,7 @@ export class SceneViewOptions {
     this.update();
   }
 
-  private change(changes: Partial<ViewOptions>): void {
+  change(changes: Partial<ViewOptions>): void {
     this.options = { ...this.options, ...changes };
     this.update();
     this.onChange({ ...this.options });

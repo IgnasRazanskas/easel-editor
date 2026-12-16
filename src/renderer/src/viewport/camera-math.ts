@@ -1,4 +1,4 @@
-import type { Vec3 } from '../core/math';
+import { isVec3, type Vec3 } from '../core/math';
 
 /**
  * Scene-view camera described as a point it orbits around (the pivot), a direction and a distance.
@@ -24,6 +24,14 @@ export const defaultOrbit = (): OrbitState => ({
   distance: 12,
 });
 
+/** Reads a view that was saved as JSON. Null if it is not one. */
+export function parseOrbit(value: unknown): OrbitState | null {
+  const { pivot, yaw, pitch, distance } = (value ?? {}) as Record<string, unknown>;
+  if (!isVec3(pivot) || !isFiniteNumber(yaw)) return null;
+  if (!isFiniteNumber(pitch) || !isFiniteNumber(distance)) return null;
+  return { pivot, yaw, pitch: clampPitch(pitch), distance: clampDistance(distance) };
+}
+
 export function forward(yaw: number, pitch: number): Vec3 {
   const y = yaw * DEG;
   const p = pitch * DEG;
@@ -46,6 +54,9 @@ export function cameraPosition(s: OrbitState): Vec3 {
 }
 
 const clampPitch = (pitch: number): number => Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
+const clampDistance = (distance: number): number =>
+  Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, distance));
+const isFiniteNumber = (value: unknown): value is number => Number.isFinite(value);
 
 /** Rotates around the pivot (Alt + left drag). */
 export function orbit(s: OrbitState, dYaw: number, dPitch: number): OrbitState {
@@ -83,7 +94,7 @@ export function pan(
 
 /** Moves towards (factor < 1) or away from (factor > 1) the pivot. */
 export function zoom(s: OrbitState, factor: number): OrbitState {
-  return { ...s, distance: Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, s.distance * factor)) };
+  return { ...s, distance: clampDistance(s.distance * factor) };
 }
 
 /** Moves camera and pivot together, in camera-relative directions (right drag + WASDQE). */

@@ -1,4 +1,5 @@
 import type { Editor } from '../core/editor';
+import { Emitter } from '../core/events';
 import type { GameObject } from '../core/game-object';
 import { instanceRoot, isInstanceRoot, overriddenObjects } from '../core/prefabs/overrides';
 import type { Scene } from '../core/scene';
@@ -27,6 +28,8 @@ type DropPosition = 'before' | 'inside' | 'after';
  */
 export class HierarchyPanel {
   readonly element: HTMLElement;
+  /** Tells when the user showed or hid the children of an object. */
+  readonly events = new Emitter<{ 'collapsed-changed': void }>();
   private readonly tree: HTMLElement;
   private readonly sceneLabel: HTMLElement;
   private readonly collapsed = new Set<string>();
@@ -77,6 +80,24 @@ export class HierarchyPanel {
   renameSelected(): void {
     const active = this.editor.activeObject;
     if (active) this.startRename(active);
+  }
+
+  /** Ids of the objects whose children are hidden. A scene that is opened starts with none. */
+  get collapsedObjects(): string[] {
+    return [...this.collapsed].filter((id) => this.editor.scene.findById(id));
+  }
+
+  set collapsedObjects(ids: readonly string[]) {
+    this.collapsed.clear();
+    for (const id of ids) this.collapsed.add(id);
+    this.render();
+  }
+
+  private setCollapsed(object: GameObject, isCollapsed: boolean): void {
+    if (isCollapsed === this.collapsed.has(object.id)) return;
+    if (isCollapsed) this.collapsed.add(object.id);
+    else this.collapsed.delete(object.id);
+    this.events.emit('collapsed-changed', undefined);
   }
 
   private watch(scene: Scene): void {
@@ -246,8 +267,7 @@ export class HierarchyPanel {
       if ((e.target as Element).closest('.tree-caret:not(.empty)')) {
         const object = this.objectAt(e.target);
         if (!object) return;
-        if (this.collapsed.has(object.id)) this.collapsed.delete(object.id);
-        else this.collapsed.add(object.id);
+        this.setCollapsed(object, !this.collapsed.has(object.id));
         this.render();
         return;
       }
@@ -294,7 +314,7 @@ export class HierarchyPanel {
             label: 'Paste As Child',
             disabled: !canPaste,
             action: () => {
-              this.collapsed.delete(object.id);
+              this.setCollapsed(object, false);
               this.editor.pasteObjects(object);
             },
           },
@@ -369,7 +389,7 @@ export class HierarchyPanel {
     if (!target) {
       this.editor.reparent(objects, null);
     } else if (position === 'inside') {
-      this.collapsed.delete(target.id);
+      this.setCollapsed(target, false);
       this.editor.reparent(objects, target);
     } else {
       this.editor.reparent(objects, target.parent, { object: target, place: position });
