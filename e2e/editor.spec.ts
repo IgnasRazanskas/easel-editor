@@ -415,6 +415,35 @@ test('shows files of the project in the file manager', async () => {
     ]);
 });
 
+test('zooms and searches the files of the Project panel', async () => {
+  const zoom = page.getByRole('slider', { name: 'Zoom' });
+  const cube = page.locator('.asset-tile', { hasText: 'Cube' });
+  const boxes = async () => {
+    const [first, second] = await page.locator('.asset-tile').all();
+    return [(await first!.boundingBox())!, (await second!.boundingBox())!] as const;
+  };
+  const widths: number[] = [];
+  for (const level of ['1', '2', '3']) {
+    await zoom.fill(level);
+    const [first, second] = await boxes();
+    expect(second.y).toBe(first.y); // side by side
+    widths.push(first.width);
+  }
+  expect(widths).toEqual([60, 76, 112]);
+
+  // All the way to the left, each entry has a row of its own.
+  await zoom.fill('0');
+  const [first, second] = await boxes();
+  expect(second.x).toBe(first.x);
+  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+  expect(first.height).toBe(20);
+
+  await page.getByRole('searchbox', { name: 'Search' }).fill('sp');
+  await expect(page.locator('.asset-tile')).toHaveText(['Sphere', 'spin.mjs']);
+  await page.getByRole('searchbox', { name: 'Search' }).press('Escape');
+  await expect(cube).toBeVisible();
+});
+
 /** Adds two cubes: "Cube" at the origin and "Cube (1)" at x = 3. */
 async function addTwoCubes(): Promise<void> {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
