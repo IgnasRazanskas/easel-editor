@@ -1,4 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -90,6 +100,21 @@ describe('ProjectScanner', () => {
     expect(assets).toEqual([{ path: 'prefabs/enemies/Orc.prefab.json', type: 'json' }]);
   });
 
+  it('describes all public files and the files of scripts', async () => {
+    write('public/notes.xyz', 'four');
+    write('public/Main.scene.json', '{}');
+    write('src/move.mjs', script('move'));
+    write('src/main.js', 'start();');
+    const { files } = await new ProjectScanner(root).scan();
+    expect(files.map((f) => f.path)).toEqual([
+      'public/Main.scene.json',
+      'public/notes.xyz',
+      'src/move.mjs',
+    ]);
+    expect(files[1]?.size).toBe(4);
+    expect(Math.abs(Date.now() - files[1]!.modified)).toBeLessThan(60_000);
+  });
+
   it('reads the scenes that have prefabs in them', async () => {
     write('public/scenes/Plain.scene.json', '{ "objects": [] }');
     write('public/scenes/Camp.scene.json', '{ "objects": [{ "prefab": {} }] }');
@@ -150,6 +175,116 @@ describe('ProjectSession', () => {
     expect(session.sceneFolder).toBe(root);
     write('public/scenes/Main.scene.json');
     expect(session.sceneFolder).toBe(join(root, 'public', 'scenes'));
+  });
+});
+
+describe('changing files of a ProjectSession', () => {
+  const session = (): ProjectSession => new ProjectSession({ path: root, name: 'Game' });
+  const listPublic = (): string[] =>
+    (readdirSync(join(root, 'public'), { recursive: true }) as string[])
+      .map((path) => path.replaceAll('\\', '/'))
+      .sort();
+
+  it('creates folders, also when there is no public folder yet', async () => {
+    const { contents, problem } = await session().createFolder('models/enemies');
+    expect(problem).toBeNull();
+    expect(contents.folders).toEqual(['models', 'models/enemies']);
+    expect((await session().createFolder('models')).problem).toMatch(/already is/);
+  });
+
+  it('moves and renames files and folders', async () => {
+    write('public/a.png');
+    write('public/enemies/b.png');
+    const project = session();
+    const moves = [
+      { from: 'a.png', to: 'textures/a.png' },
+      { from: 'enemies', to: 'Enemies' },
+    ];
+    const { contents, moved, problem } = await project.move(moves);
+    expect(problem).toBeNull();
+    expect(moved).toEqual(moves);
+    expect(contents.assets.map((a) => a.path)).toEqual(['Enemies/b.png', 'textures/a.png']);
+    expect(await project.refresh()).toBeNull();
+  });
+
+  it('moves nothing if one of the files is in the way', async () => {
+    write('public/a.png', 'first');
+    write('public/b.png');
+    write('public/textures/b.png', 'second');
+    const { moved, problem } = await session().move([
+      { from: 'a.png', to: 'textures/a.png' },
+      { from: 'b.png', to: 'textures/b.png' },
+    ]);
+    expect(problem).toMatch(/already is/);
+    expect(moved).toEqual([]);
+    expect(listPublic()).toEqual(['a.png', 'b.png', 'textures', 'textures/b.png']);
+    expect(readFileSync(join(root, 'public/textures/b.png'), 'utf8')).toBe('second');
+  });
+
+  it.each([
+    ['a.png', '../a.png', /not in the assets/],
+    ['../package.json', 'package.json', /not in the assets/],
+    ['', 'other', /not in the assets/],
+    ['a.png', 'a?.png', /cannot contain/],
+    ['a.png', '.a.png', /start with a dot/],
+    ['gone.png', 'b.png', /does not exist/],
+    ['models', 'models/inner/models', /into itself/],
+  ])('refuses to move "%s" to "%s"', async (from, to, reason) => {
+    write('package.json', '{}');
+    write('public/a.png');
+    write('public/models/b.glb');
+    expect((await session().move([{ from, to }])).problem).toMatch(reason);
+    expect(listPublic()).toEqual(['a.png', 'models', 'models/b.glb']);
+  });
+
+  it('updates the paths of moved assets in scenes and prefabs', async () => {
+    const file = (skin: string): string =>
+      JSON.stringify({
+        objects: [
+          {
+            id: '1',
+            name: 'textures/skin.png',
+            components: [
+              { type: 'transform' },
+              { type: 'script:npc', attributes: { looks: [{ skin }], title: 'textures' } },
+            ],
+          },
+        ],
+      });
+    const scene = write('public/Main.scene.json', file('textures/skin.png'));
+    const prefab = write('public/Npc.prefab.json', file('textures/skin.png'));
+    const other = write('public/Other.scene.json', file('textures/else.png'));
+    write('public/textures/skin.png');
+    await session().move([{ from: 'textures', to: 'images' }]);
+
+    const next = JSON.parse(file('images/skin.png')) as { objects: { name: string }[] };
+    next.objects[0]!.name = 'textures/skin.png'; // the name of an object is not a reference
+    expect(JSON.parse(readFileSync(scene, 'utf8'))).toEqual(next);
+    expect(JSON.parse(readFileSync(prefab, 'utf8'))).toEqual(next);
+    expect(readFileSync(other, 'utf8')).toBe(file('textures/else.png'));
+  });
+
+  it('moves deleted files to the trash', async () => {
+    write('public/enemies/a.png');
+    write('public/enemies/b.png');
+    write('public/c.png');
+    const project = session();
+    expect(await project.countFiles(['enemies', 'c.png'])).toBe(3);
+    const { contents, problem } = await project.delete(['enemies'], (path) =>
+      rm(path, { recursive: true }),
+    );
+    expect(problem).toBeNull();
+    expect(contents.assets.map((a) => a.path)).toEqual(['c.png']);
+  });
+
+  it('does not delete anything outside of the assets', async () => {
+    write('package.json', '{}');
+    write('public/a.png');
+    for (const path of ['', '..', '../package.json']) {
+      const { problem } = await session().delete([path], (p) => rm(p, { recursive: true }));
+      expect(problem).toMatch(/not in the assets/);
+    }
+    expect(existsSync(join(root, 'public', 'a.png'))).toBe(true);
   });
 });
 

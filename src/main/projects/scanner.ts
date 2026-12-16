@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import {
   PREFAB_FILE_EXTENSION,
+  PUBLIC_FOLDER,
+  type FileInfo,
   type ProjectAsset,
   type ProjectContents,
   type ProjectFile,
@@ -16,8 +18,6 @@ const OUTPUT_FOLDERS = new Set(['dist', 'build', 'out', 'coverage']);
 
 /** Larger files are bundled libraries, not scripts someone edits. */
 const MAX_SCRIPT_BYTES = 1_000_000;
-
-const PUBLIC_FOLDER = 'public/';
 
 /** PlayCanvas asset types by file extension. */
 const ASSET_TYPES: ReadonlyMap<string, string> = new Map([
@@ -69,11 +69,14 @@ export class ProjectScanner {
     this.cache = cache;
     const { scripts, problems } = collectScripts([...cache.values()].map((entry) => entry.file));
     const prefabs = await this.readFiles(files.filter(isPrefabPath));
+    const scriptPaths = new Set(scripts.map((script) => script.path));
+    const shown = files.filter((path) => isPublic(path) || scriptPaths.has(path));
     return {
       scripts,
       assets: files.flatMap(toAsset),
       folders: folders.filter(isPublic).map(belowPublic),
       prefabs: prefabs.map(({ path, contents }) => ({ path: belowPublic(path), contents })),
+      files: await this.describeFiles(shown),
       problems,
     };
   }
@@ -83,6 +86,24 @@ export class ProjectScanner {
     const { files } = await listFiles(this.root);
     const scenes = await this.readFiles(files.filter((path) => path.endsWith(SCENE_SUFFIX)));
     return scenes.filter(({ contents }) => contents.includes('"prefab"'));
+  }
+
+  /** All scenes and prefabs of the project, with paths relative to the project. */
+  async readScenesAndPrefabs(): Promise<ProjectFile[]> {
+    const { files } = await listFiles(this.root);
+    return this.readFiles(files.filter((p) => p.endsWith(SCENE_SUFFIX) || isPrefabPath(p)));
+  }
+
+  private async describeFiles(paths: readonly string[]): Promise<FileInfo[]> {
+    const describe = async (path: string): Promise<FileInfo[]> => {
+      try {
+        const { size, mtimeMs } = await stat(join(this.root, path));
+        return [{ path, size, modified: Math.round(mtimeMs) }];
+      } catch {
+        return []; // deleted since it was listed
+      }
+    };
+    return (await Promise.all(paths.map(describe))).flat();
   }
 
   private async readFiles(paths: readonly string[]): Promise<ProjectFile[]> {

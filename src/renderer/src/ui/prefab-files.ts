@@ -1,10 +1,8 @@
 import type { EaselBridge } from '../../../shared/ipc';
-import type { ProjectFile } from '../../../shared/project';
+import { PUBLIC_FOLDER, type ProjectFile } from '../../../shared/project';
 import { sceneNameFromPath, type Editor } from '../core/editor';
 import { refreshSceneFile } from '../core/prefabs/instances';
 import type { Prefab } from '../core/prefabs/prefab';
-
-const PUBLIC_FOLDER = 'public/';
 
 /**
  * Writes prefabs to the project's folder when they change in the editor.

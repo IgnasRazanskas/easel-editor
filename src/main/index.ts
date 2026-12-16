@@ -1,9 +1,15 @@
 import { app, BrowserWindow, ipcMain, Menu, shell, type IpcMainEvent } from 'electron';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { IpcChannel, SCENE_FILE_EXTENSION, type OpenedFile, type OpenProject } from '../shared/ipc';
-import type { ProjectFile, ProjectInfo } from '../shared/project';
+import {
+  movedPath,
+  type FileChange,
+  type FileMove,
+  type ProjectFile,
+  type ProjectInfo,
+} from '../shared/project';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
 import { buildMenu } from './menu';
@@ -176,6 +182,23 @@ function rememberScene(sender: EditorWindow | null, path: string): void {
   if (sender) registry.setLastScene(sender.session.project.path, path);
 }
 
+/** Remembers where the last scene went, so the project still opens with it. */
+function followLastScene({ path }: ProjectInfo, moves: readonly FileMove[]): void {
+  const scene = registry.find(path)?.lastScene;
+  if (!scene) return;
+  const folder = resolve(path, 'public');
+  const below = relative(folder, resolve(path, scene)).split(sep).join('/');
+  const next = movedPath(below, moves);
+  if (next !== below) registry.setLastScene(path, join(folder, next));
+}
+
+/** The editor a request to change files came from. Throws if its project is no longer open. */
+function requireSender(event: Pick<IpcMainEvent, 'sender'>): EditorWindow {
+  const sender = senderOf(event);
+  if (!sender) throw new Error('The project is no longer open');
+  return sender;
+}
+
 function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.GetProject, async (event): Promise<OpenProject | null> => {
     const session = senderOf(event)?.session;
@@ -234,10 +257,35 @@ function registerEditorIpc(): void {
     if (typeof path !== 'string' || typeof contents !== 'string') {
       throw new TypeError('writeProjectFile expects a path and contents');
     }
-    const session = senderOf(event)?.session;
-    if (!session) throw new Error('The project is no longer open');
-    await session.write({ path, contents });
+    await requireSender(event).session.write({ path, contents });
   });
+
+  ipcMain.handle(IpcChannel.CreateFolder, (event, path: unknown): Promise<FileChange> => {
+    if (typeof path !== 'string') throw new TypeError('createFolder expects a path');
+    return requireSender(event).session.createFolder(path);
+  });
+
+  ipcMain.handle(IpcChannel.MoveFiles, async (event, moves: unknown): Promise<FileChange> => {
+    if (!Array.isArray(moves) || !moves.every(isFileMove)) {
+      throw new TypeError('moveFiles expects a list of moves');
+    }
+    const { session } = requireSender(event);
+    const change = await session.move(moves);
+    followLastScene(session.project, change.moved);
+    return change;
+  });
+
+  ipcMain.handle(
+    IpcChannel.DeleteFiles,
+    async (event, paths: unknown): Promise<FileChange | null> => {
+      if (!Array.isArray(paths) || !paths.every((path) => typeof path === 'string')) {
+        throw new TypeError('deleteFiles expects a list of paths');
+      }
+      const sender = requireSender(event);
+      if (paths.length === 0 || !(await sender.confirmDelete(paths))) return null;
+      return sender.session.delete(paths, (path) => shell.trashItem(path));
+    },
+  );
 
   ipcMain.handle(IpcChannel.Play, async (event, scene: unknown) => {
     if (typeof scene !== 'string') throw new TypeError('play expects the contents of a scene');
@@ -258,6 +306,11 @@ function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.ConfirmDiscard, async (event): Promise<boolean> => {
     return (await senderOf(event)?.canDiscard()) ?? true;
   });
+}
+
+function isFileMove(value: unknown): value is FileMove {
+  const { from, to } = (value ?? {}) as Partial<FileMove>;
+  return typeof from === 'string' && typeof to === 'string';
 }
 
 // --- Application -----------------------------------------------------------------------------

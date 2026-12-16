@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { EaselBridge, OpenProject } from '../../../shared/ipc';
 import type { ProjectContents } from '../../../shared/project';
+import { ScriptComponent } from '../core/components/script';
 import { Editor } from '../core/editor';
 import { DocumentController } from './document-controller';
 import { ProjectController } from './project-controller';
@@ -9,10 +10,17 @@ import { ProjectController } from './project-controller';
 const script = (name: string) => ({ name, path: `src/${name}.mjs`, attributes: [] });
 
 function contents(scripts: string[], problems: string[] = []): ProjectContents {
-  return { scripts: scripts.map(script), assets: [], folders: [], prefabs: [], problems };
+  return {
+    scripts: scripts.map(script),
+    assets: [],
+    folders: [],
+    prefabs: [],
+    files: [],
+    problems,
+  };
 }
 
-function openProject(open: Partial<OpenProject>) {
+function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> = {}) {
   const editor = new Editor();
   const notify = vi.fn();
   let sendChange: (contents: ProjectContents) => void = () => undefined;
@@ -30,15 +38,26 @@ function openProject(open: Partial<OpenProject>) {
     saveSceneAs: unused,
     readScenesWithPrefabs: () => Promise.resolve([]),
     writeProjectFile: unused,
+    createFolder: unused,
+    moveFiles: unused,
+    deleteFiles: unused,
     play: unused,
     setDocumentState: () => undefined,
     setAltMenuSuppressed: () => undefined,
     confirmDiscard: unused,
     onMenuCommand: () => () => undefined,
+    ...changes,
   };
   const documents = new DocumentController(editor, bridge, notify);
-  const loaded = new ProjectController(editor, documents, bridge, notify).load();
-  return { editor, notify, loaded, change: (next: ProjectContents) => sendChange(next) };
+  const controller = new ProjectController(editor, documents, bridge, notify);
+  const loaded = controller.load();
+  return {
+    editor,
+    notify,
+    loaded,
+    controller,
+    change: (next: ProjectContents) => sendChange(next),
+  };
 }
 
 function sceneFile(objectName: string): string {
@@ -78,5 +97,68 @@ describe('ProjectController', () => {
     notify.mockClear();
     change(contents(['fly'], ['broken.mjs: unexpected token']));
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('changing files with the ProjectController', () => {
+  const file = (path: string) => ({ path: `public/${path}`, size: 10, modified: 0 });
+  const withFiles = (...paths: string[]): ProjectContents => ({
+    ...contents([]),
+    files: paths.map(file),
+  });
+  const scene = {
+    path: 'C:\\games\\rocket\\public\\levels\\Pad.scene.json',
+    contents: sceneFile('Pad'),
+  };
+
+  it('keeps the open scene connected to its file and to the assets in it', async () => {
+    const moved = [{ from: 'levels', to: 'old/levels' }];
+    const { editor, loaded, controller } = openProject(
+      { scene, contents: withFiles('levels/Pad.scene.json', 'levels/sky.png') },
+      {
+        moveFiles: () =>
+          Promise.resolve({
+            contents: withFiles('old/levels/Pad.scene.json', 'old/levels/sky.png'),
+            moved,
+            problem: null,
+          }),
+      },
+    );
+    await loaded;
+    const pad = editor.scene.roots[0]!;
+    editor.addComponent(pad, new ScriptComponent('sky', { attributes: { map: 'levels/sky.png' } }));
+
+    expect(await controller.move(moved)).toBe(true);
+    expect(editor.document.path).toBe('C:\\games\\rocket\\public\\old\\levels\\Pad.scene.json');
+    const attributes = editor.scene.roots[0]?.components.at(-1)?.toJSON()['attributes'];
+    expect(attributes).toEqual({ map: 'old/levels/sky.png' });
+  });
+
+  it('asks where to save the open scene after its file was deleted', async () => {
+    const result = { contents: withFiles(), moved: [], problem: null };
+    const { editor, loaded, controller } = openProject(
+      { scene, contents: withFiles('levels/Pad.scene.json') },
+      { deleteFiles: () => Promise.resolve(result) },
+    );
+    await loaded;
+    expect(editor.document.dirty).toBe(false);
+    expect(await controller.delete(['levels'])).toBe(true);
+    expect(editor.document).toMatchObject({ name: 'Pad', path: null, dirty: true });
+  });
+
+  it('tells why something was not done, and nothing when it was cancelled', async () => {
+    const problem = 'There already is a levels.';
+    const { loaded, controller, notify } = openProject(
+      {},
+      {
+        createFolder: () => Promise.resolve({ contents: contents([]), moved: [], problem }),
+        deleteFiles: () => Promise.resolve(null),
+      },
+    );
+    await loaded;
+    expect(await controller.delete(['levels'])).toBe(false);
+    expect(notify).not.toHaveBeenCalled();
+    expect(await controller.createFolder('levels')).toBe(false);
+    expect(notify.mock.calls).toEqual([[problem]]);
   });
 });

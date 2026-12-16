@@ -1,3 +1,4 @@
+import { mapTexts } from '../../../../shared/scripts';
 import { Component, type ComponentData } from '../component';
 
 const TYPE_PREFIX = 'script:';
@@ -19,28 +20,13 @@ export function scriptNameFromType(type: string): string | null {
   return type.startsWith(TYPE_PREFIX) ? type.slice(TYPE_PREFIX.length) : null;
 }
 
-/**
- * Replaces the ids of objects in attribute values. Ids are unique, so any text that is one refers
- * to that object, and the types of the attributes do not have to be known.
- * @param remap Gets every text in the values; returns what it does not know as it is.
- */
-function remapIds<T>(value: T, remap: (text: string) => string | null): T {
-  const visit = (v: unknown): unknown => {
-    if (typeof v === 'string') return remap(v);
-    if (Array.isArray(v)) return v.map(visit);
-    if (typeof v !== 'object' || v === null) return v;
-    return Object.fromEntries(Object.entries(v).map(([k, item]) => [k, visit(item)]));
-  };
-  return visit(value) as T;
-}
-
-/** {@link remapIds} for a saved component. Only scripts can refer to objects. */
+/** {@link mapTexts} for a saved component. Only scripts can refer to objects. */
 export function remapComponentIds(
   data: ComponentData,
   remap: (text: string) => string | null,
 ): ComponentData {
   if (scriptNameFromType(data.type) === null) return data;
-  return { ...data, attributes: remapIds(data['attributes'], remap) };
+  return { ...data, attributes: mapTexts(data['attributes'], remap) };
 }
 
 /**
@@ -72,9 +58,9 @@ export class ScriptComponent extends Component<ScriptProps> {
     this.setProperties({ attributes: { ...this.attributes, [name]: value } });
   }
 
-  /** Points attributes that refer to a copied object to the copy instead. */
-  remapObjects(newIds: ReadonlyMap<string, string>): void {
-    this.setProperties({ attributes: remapIds(this.attributes, (id) => newIds.get(id) ?? id) });
+  /** Points attributes to something else: from the id of an object or the path of an asset. */
+  remapReferences(next: ReadonlyMap<string, string>): void {
+    this.setProperties({ attributes: mapTexts(this.attributes, (old) => next.get(old) ?? old) });
   }
 
   static fromJSON(data: ComponentData): ScriptComponent {

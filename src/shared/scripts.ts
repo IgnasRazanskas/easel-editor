@@ -72,6 +72,22 @@ export interface ScriptInfo {
   attributes: ScriptAttribute[];
 }
 
+/**
+ * Replaces texts in attribute values, also inside lists and groups. The ids of objects and the
+ * paths of assets are unique, so any text that is one refers to that object or asset, and the
+ * types of the attributes do not have to be known.
+ * @param map Gets every text in the values; returns what it does not know as it is.
+ */
+export function mapTexts<T>(value: T, map: (text: string) => string | null): T {
+  const visit = (v: unknown): unknown => {
+    if (typeof v === 'string') return map(v);
+    if (Array.isArray(v)) return v.map(visit);
+    if (typeof v !== 'object' || v === null) return v;
+    return Object.fromEntries(Object.entries(v).map(([k, item]) => [k, visit(item)]));
+  };
+  return visit(value) as T;
+}
+
 /** The parts of an attribute that decide which values it can hold. */
 type AttributeShape = Pick<ScriptAttribute, 'type' | 'options' | 'schema'>;
 
