@@ -41,6 +41,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     createFolder: unused,
     moveFiles: unused,
     deleteFiles: unused,
+    showInExplorer: unused,
     play: unused,
     setDocumentState: () => undefined,
     setAltMenuSuppressed: () => undefined,

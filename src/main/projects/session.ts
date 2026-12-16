@@ -50,6 +50,22 @@ export class ProjectSession {
     return folders.find((folder) => existsSync(folder)) ?? this.project.path;
   }
 
+  /**
+   * The absolute path of a file or folder of the project, or if it is not on disk, of the closest
+   * folder above it that is.
+   * @param path Relative to the project. Nothing outside of it can be asked for.
+   */
+  locate(path: string): string {
+    const root = resolve(this.project.path);
+    let full = resolve(root, path);
+    const inside = relative(root, full);
+    if (/^\.\.(?:[\\/]|$)/.test(inside) || isAbsolute(inside)) {
+      throw new Error(`${path} is not in this project`);
+    }
+    while (full !== root && !existsSync(full)) full = dirname(full);
+    return full;
+  }
+
   /** Scenes of the project that have prefabs in them, with paths relative to the project. */
   readScenesWithPrefabs(): Promise<ProjectFile[]> {
     return this.scanner.readScenesWithPrefabs();

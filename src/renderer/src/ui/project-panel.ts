@@ -518,6 +518,7 @@ export class ProjectPanel {
     if (path === null || !this.files) return [];
     return [
       this.newFolderEntry(path),
+      ...this.explorerEntries(toProjectPath(path)),
       { separator: true },
       ...(isFixedFolder(path)
         ? this.changeEntries([], null)
@@ -535,9 +536,13 @@ export class ProjectPanel {
     // Search results are in no particular folder to create one in.
     const folder = this.isSearching ? null : this.openedFolder.path;
     const create = this.files && folder !== null ? [this.newFolderEntry(folder)] : [];
-    if (!entry) return create;
+    if (!entry) {
+      const shown = folder === null ? [] : this.explorerEntries(toProjectPath(folder));
+      return [...create, ...shown];
+    }
 
-    const entries = this.selected.size === 1 ? this.useEntries(entry) : [];
+    const use = this.selected.size === 1 ? this.useEntries(entry) : [];
+    const entries = [...use, ...this.explorerEntries(pathInProject(entry))];
     const separator: MenuEntry[] = entries.length > 0 ? [{ separator: true }] : [];
     if (entry.kind === 'mesh') return [...entries, ...separator, lockedEntry()];
     if (entry.kind === 'script' && !('path' in entry)) {
@@ -584,6 +589,13 @@ export class ProjectPanel {
         ];
       }
     }
+  }
+
+  /** @param path Relative to the project. Null for what is not on disk. */
+  private explorerEntries(path: string | null): MenuEntry[] {
+    const { files } = this;
+    if (!files || path === null) return [];
+    return [{ label: 'Show in Explorer', action: () => void files.showInExplorer(path) }];
   }
 
   private newFolderEntry(parent: string): MenuEntry {
@@ -805,6 +817,12 @@ function folderGap(): HTMLElement {
 
 function lockedEntry(label = 'Built-in, cannot be changed'): MenuEntry {
   return { label, disabled: true, action: () => undefined };
+}
+
+/** Where an entry is on disk, relative to the project. Null for built-in meshes. */
+function pathInProject(entry: ProjectEntry): string | null {
+  if ('path' in entry) return toProjectPath(entry.path);
+  return entry.kind === 'script' ? (entry.scripts[0]?.path ?? null) : null;
 }
 
 /** True for files and folders that can be renamed, moved and deleted. */

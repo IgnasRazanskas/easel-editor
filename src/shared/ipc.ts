@@ -84,6 +84,11 @@ export interface EaselBridge {
   moveFiles(moves: FileMove[]): Promise<FileChange>;
   /** Asks the user, then moves files and folders to the trash. Resolves to null when cancelled. */
   deleteFiles(paths: string[]): Promise<FileChange | null>;
+  /**
+   * Shows a file or folder of the project, given relative to it, selected in the system's file
+   * manager. If it is not on disk, the closest folder above it that is.
+   */
+  showInExplorer(path: string): Promise<void>;
   /** Plays a scene in a new window, with the scripts of the project. */
   play(scene: string): Promise<void>;
   /** Tells the main process the window title and whether there are unsaved changes. */
@@ -117,6 +122,7 @@ export const IpcChannel = {
   CreateFolder: 'easel:create-folder',
   MoveFiles: 'easel:move-files',
   DeleteFiles: 'easel:delete-files',
+  ShowInExplorer: 'easel:show-in-explorer',
   Play: 'easel:play',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',

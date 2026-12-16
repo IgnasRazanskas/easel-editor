@@ -101,6 +101,8 @@ project's `src/scripts/`. After a gap comes what is **Built-in**: you can use th
   all the words you type. `Esc` or opening a folder ends the search.
 - Right-click a folder or empty space for **New Folder**, and a file or folder to **Rename** or
   **Delete** it. Deleted files go to the Recycle Bin (Trash on macOS and Linux).
+- **Show in Explorer**, in the same menus, opens your file manager with that file or folder
+  selected.
 - Drag files and folders onto another folder, on the left or among the files, to move them. Nothing
   is ever replaced: if the name is taken, the files stay where they are.
 - The Inspector describes what you select: the size and number of files in a folder; the type, size

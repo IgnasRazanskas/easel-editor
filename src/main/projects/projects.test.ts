@@ -187,6 +187,25 @@ describe('ProjectSession', () => {
   });
 });
 
+describe('locating files of a ProjectSession', () => {
+  const locate = (path: string): string =>
+    new ProjectSession({ path: root, name: 'Game' }).locate(path);
+
+  it('finds files and folders, or the closest folder that there is', () => {
+    write('public/enemies/skin.png');
+    expect(locate('public/enemies/skin.png')).toBe(join(root, 'public', 'enemies', 'skin.png'));
+    expect(locate('public/')).toBe(join(root, 'public'));
+    expect(locate('public/enemies/gone/old.png')).toBe(join(root, 'public', 'enemies'));
+    expect(locate('src/scripts')).toBe(root);
+  });
+
+  it('does not reach outside of the project', () => {
+    for (const path of ['..', '../other', 'public/../../other', dirname(root)]) {
+      expect(() => locate(path)).toThrow(/not in this project/);
+    }
+  });
+});
+
 describe('changing files of a ProjectSession', () => {
   const session = (): ProjectSession => new ProjectSession({ path: root, name: 'Game' });
   const listPublic = (): string[] =>

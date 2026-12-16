@@ -391,6 +391,30 @@ test('creates, renames, moves and deletes files and folders in the Project panel
   expect(onDisk('../src/scripts/props/spin.mjs')).toBe(true);
 });
 
+test('shows files of the project in the file manager', async () => {
+  // Records the paths instead of opening a window.
+  await app.evaluate(({ shell }) => {
+    const shown: string[] = [];
+    Object.assign(globalThis, { shown });
+    shell.showItemInFolder = (path) => void shown.push(path);
+  });
+  const shown = () => app.evaluate(() => (globalThis as unknown as { shown: string[] }).shown);
+  const show = async (target: Locator): Promise<void> => {
+    await target.click({ button: 'right' });
+    await page.locator('.menu-item', { hasText: 'Show in Explorer' }).click();
+  };
+
+  await page.locator('.project-folders .tree-row', { hasText: 'scripts' }).click();
+  await show(page.locator('.asset-tile', { hasText: 'spin.mjs' }));
+  await show(page.locator('.project-folders .tree-row', { hasText: 'scripts' }));
+  await expect
+    .poll(shown)
+    .toEqual([
+      join(temp, 'Test Game', 'src', 'scripts', 'spin.mjs'),
+      join(temp, 'Test Game', 'src', 'scripts'),
+    ]);
+});
+
 /** Adds two cubes: "Cube" at the origin and "Cube (1)" at x = 3. */
 async function addTwoCubes(): Promise<void> {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
