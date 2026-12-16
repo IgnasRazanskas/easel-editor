@@ -770,23 +770,74 @@ svg {
   min-width: 0;
 }
 
-.breadcrumb {
-  height: 22px;
-  padding: 4px 8px;
+.project-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--border);
+}
+
+.breadcrumb {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-zoom {
+  flex: none;
+  width: 72px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .asset-grid {
+  --tile-width: 76px;
+  --thumb-size: 56px;
+  --thumb-icon-size: 36px;
   position: relative;
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(auto-fill, 76px);
+  grid-template-columns: repeat(auto-fill, var(--tile-width));
   align-content: start;
   min-height: 0;
   gap: 8px;
   padding: 10px;
   overflow: auto;
+}
+
+.asset-grid[data-zoom='small'] {
+  --tile-width: 60px;
+  --thumb-size: 40px;
+  --thumb-icon-size: 24px;
+  gap: 4px;
+}
+.asset-grid[data-zoom='large'] {
+  --tile-width: 112px;
+  --thumb-size: 92px;
+  --thumb-icon-size: 60px;
+}
+/* The smallest zoom: one row for each entry, with its name next to a small icon. */
+.asset-grid[data-zoom='list'] {
+  --thumb-size: 16px;
+  --thumb-icon-size: 13px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 4px 8px;
+}
+.asset-grid[data-zoom='list'] .asset-tile {
+  flex-direction: row;
+  gap: 6px;
+  height: 20px;
+  padding: 0 4px;
+}
+.asset-grid[data-zoom='list'] .inline-rename {
+  flex: 1;
 }
 
 .asset-grid-empty {
@@ -819,15 +870,16 @@ svg {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  flex: none;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
   border-radius: 3px;
   background: #2b2b2b;
   color: #bbb;
 }
 .asset-thumb svg {
-  width: 36px;
-  height: 36px;
+  width: var(--thumb-icon-size);
+  height: var(--thumb-icon-size);
 }
 .asset-tile.prefab .asset-thumb {
   color: var(--prefab);
