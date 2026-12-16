@@ -21,7 +21,8 @@ It runs locally as an Electron app and is written in TypeScript.
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
 - **Gizmos** to move, rotate and scale the selection, in Global or Local space.
-- **Multi-selection**: Ctrl+click, Shift+click in the Hierarchy, or drag a box in the Scene view.
+- **Multi-selection**: Ctrl+click, Shift+click in the Hierarchy, or drag a box in the Scene view,
+  Hierarchy or Project panel.
   The Inspector edits all selected objects at once.
 - **Undo/redo** for every edit, including component values.
 - **Endless grid** that fades out with distance.
@@ -54,7 +55,9 @@ It runs locally as an Electron app and is written in TypeScript.
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`               |
 | Play in a new window        | `Ctrl+P`, or the toolbar button                               |
 
-Drag a row in the Hierarchy onto another to parent it, or above/below it to reorder.
+Drag a row in the Hierarchy onto another to parent it, or above/below it to reorder. To drag a row
+that is not selected, take it by its name or icon: a drag that starts next to the name draws a
+selection box, as it does below the rows. `Esc` while dragging a box brings back what was selected.
 
 Copying an object copies its children and every component value too. Paste puts the copy next to
 the selected object; **Paste As Child** in the Hierarchy's right-click menu puts it inside. To copy

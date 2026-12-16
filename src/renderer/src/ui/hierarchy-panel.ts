@@ -9,6 +9,7 @@ import {
   OBJECT_DRAG_TYPE,
   PREFAB_DRAG_TYPE,
 } from './drag-types';
+import { attachBoxSelect } from './box-select';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { createMenuEntries } from './create-menu';
 import { h } from './dom';
@@ -31,6 +32,7 @@ export class HierarchyPanel {
   /** Objects being dragged within the tree: the selection if the row was selected. */
   private dragged: GameObject[] = [];
   private renaming: GameObject | null = null;
+  private isBoxSelecting = false;
   private renderQueued = false;
 
   constructor(private readonly editor: Editor) {
@@ -162,7 +164,8 @@ export class HierarchyPanel {
       const selected = this.editor.isSelected(object);
       row.classList.toggle('selected', selected);
       row.setAttribute('aria-selected', String(selected));
-      if (object === active) row.scrollIntoView({ block: 'nearest' });
+      // While dragging a box, the mouse decides what is in view.
+      if (object === active && !this.isBoxSelecting) row.scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -172,8 +175,38 @@ export class HierarchyPanel {
     return id ? (this.editor.scene.findById(id) ?? null) : null;
   }
 
+  /**
+   * Dragging a box selects the rows it touches. Rows fill the whole width, so it can also start
+   * next to the name of a row, as in Explorer. A selected row is dragged by any part of it.
+   */
+  private attachBoxSelect(area: HTMLElement): void {
+    let before: GameObject[] = [];
+    const select = (objects: readonly GameObject[]): void => {
+      this.isBoxSelecting = true;
+      this.editor.setSelection(objects);
+      this.isBoxSelecting = false;
+    };
+    attachBoxSelect({
+      area,
+      items: () => this.rows.values(),
+      canStart: (target) => {
+        if (target.closest('.tree-caret, .tree-label, svg, input')) return false;
+        const object = this.objectAt(target);
+        return !object || !this.editor.isSelected(object);
+      },
+      begin: () => (before = [...this.editor.selection]),
+      update: (rows, additive) => {
+        const objects = rows.flatMap((row) => this.objectAt(row) ?? []);
+        const kept = additive ? before.filter((object) => !objects.includes(object)) : [];
+        select([...kept, ...objects]);
+      },
+      cancel: () => select(before),
+    });
+  }
+
   private attachTreeEvents(): void {
     const scroll = this.tree.parentElement ?? this.tree;
+    this.attachBoxSelect(scroll);
 
     scroll.addEventListener('click', (e) => {
       if ((e.target as Element).closest('.tree-caret:not(.empty)')) {
