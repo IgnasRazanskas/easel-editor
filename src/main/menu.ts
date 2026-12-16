@@ -165,6 +165,8 @@ export function buildMenu(actions: MenuActions): Menu {
         { role: 'zoomOut' },
         { type: 'separator' },
         { role: 'togglefullscreen' },
+        { type: 'separator' },
+        { id: 'view.reset-layout', label: 'Reset Layout', click: send({ kind: 'reset-layout' }) },
       ],
     },
   ];

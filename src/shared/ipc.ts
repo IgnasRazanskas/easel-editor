@@ -30,7 +30,8 @@ export type MenuCommand =
   | { kind: 'delete' }
   | { kind: 'frame-selected' }
   | { kind: 'toggle-space' }
-  | { kind: 'play' };
+  | { kind: 'play' }
+  | { kind: 'reset-layout' };
 
 export interface OpenedFile {
   path: string;

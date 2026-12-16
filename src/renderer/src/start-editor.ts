@@ -31,6 +31,7 @@ export function startEditor(root: HTMLElement): void {
     inspector: new InspectorPanel(editor, project).element,
     project: project.element,
   });
+  editor.library.prefabs.events.on('reveal-requested', () => layout.show('project'));
   const focus = new FocusTracker();
   /** While the Inspector shows something of the project, Delete and F2 there must not mean objects. */
   const focusArea = (): FocusArea | null =>
@@ -53,13 +54,20 @@ export function startEditor(root: HTMLElement): void {
   const ctx: CommandContext = {
     editor,
     documents,
-    renameSelected: () => hierarchy.renameSelected(),
+    renameSelected: () => {
+      if (editor.activeObject) layout.show('hierarchy');
+      hierarchy.renameSelected();
+    },
     isNavigating: () => viewport?.isNavigating ?? false,
     focusArea,
     selectAllAssets: () => project.selectAll(),
     deleteAssets: () => project.deleteSelected(),
-    renameAsset: () => project.renameSelected(),
+    renameAsset: () => {
+      layout.show('project');
+      return project.renameSelected();
+    },
     play: () => void game.play(),
+    resetLayout: () => layout.reset(),
   };
 
   bridge?.onMenuCommand((command) => runCommand(ctx, command));

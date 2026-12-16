@@ -1,14 +1,16 @@
+import { PANEL_IDS, type PanelId } from './dock-tree';
+
 /** The parts of the editor that keyboard commands such as Select All act on. */
-export type FocusArea = 'hierarchy' | 'scene' | 'inspector' | 'project';
+export type FocusArea = PanelId;
 
-const AREAS: readonly FocusArea[] = ['hierarchy', 'scene', 'inspector', 'project'];
-
-/** The area an element is in, or null if it is outside the four panels (toolbar, menus). */
+/**
+ * The panel an element is in, or null if it is outside the four panels (toolbar, menus). A tab
+ * belongs to its panel, and the rest of the bar it is in to the panel that is open there.
+ */
 export function areaOf(target: EventTarget | null): FocusArea | null {
   if (!(target instanceof Element)) return null;
-  const panel = target.closest('.panel');
-  if (!panel) return null;
-  return AREAS.find((area) => panel.classList.contains(`area-${area}`)) ?? null;
+  const name = target.closest<HTMLElement>('[data-panel]')?.dataset['panel'];
+  return PANEL_IDS.find((id) => id === name) ?? null;
 }
 
 /**

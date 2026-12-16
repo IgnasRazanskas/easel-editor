@@ -1,3 +1,5 @@
+import { Dock, type DockPanel } from './dock';
+import { defaultTree, parseTree, type DockNode, type PanelId } from './dock-tree';
 import { h } from './dom';
 
 export interface LayoutPanels {
@@ -7,104 +9,75 @@ export interface LayoutPanels {
   project: HTMLElement;
 }
 
-export interface LayoutSlots {
+export interface Layout {
   /** Element the scene view should render into. */
   sceneView: HTMLElement;
   /** Strip above the scene view, for its display options. Not shown while empty. */
   sceneToolbar: HTMLElement;
-  /** Title of the Scene tab. */
-  sceneTab: HTMLElement;
+  mount(panels: LayoutPanels): void;
+  /** Makes sure a panel can be seen, also if it is behind another one. */
+  show(panel: PanelId): void;
+  /** Puts all panels back to where they are at first. */
+  reset(): void;
 }
 
-/**
- * Unity's default layout: Hierarchy left, Scene centre, Inspector right (full height),
- * Project along the bottom. Splitters resize the columns and the bottom row.
- */
-export function createLayout(
-  root: HTMLElement,
-): LayoutSlots & { mount(panels: LayoutPanels): void } {
+/** Where the arrangement of the panels is remembered. It is the same for all projects. */
+export const LAYOUT_KEY = 'easel.layout';
+
+/** The toolbar, and below it the panels, which the user can arrange. */
+export function createLayout(root: HTMLElement): Layout {
   const sceneView = h('div', { class: 'scene-view' });
-  const sceneTab = h('span', { text: 'Scene' });
   const sceneToolbar = h('div', { class: 'panel-toolbar scene-toolbar' });
-
-  const panel = (
-    area: string,
-    title: HTMLElement | string,
-    ...content: HTMLElement[]
-  ): HTMLElement =>
-    h(
-      'section',
-      {
-        class: `panel area-${area}`,
-        attrs: { 'aria-label': typeof title === 'string' ? title : 'Scene' },
-      },
-      h('div', { class: 'panel-tabs' }, h('div', { class: 'panel-tab active' }, title)),
-      ...content,
-    );
-
-  const toolbarSlot = h('div', { class: 'area-toolbar' });
+  const toolbarSlot = h('div');
   const hierarchyBody = h('div', { class: 'panel-body' });
   const inspectorBody = h('div', { class: 'panel-body' });
   const projectBody = h('div', { class: 'panel-body' });
 
+  const panel = (id: PanelId, title: string, ...content: HTMLElement[]): DockPanel => ({
+    title,
+    element: h(
+      'section',
+      { class: 'panel', dataset: { panel: id }, attrs: { 'aria-label': title } },
+      ...content,
+    ),
+  });
+  const panels = {
+    hierarchy: panel('hierarchy', 'Hierarchy', hierarchyBody),
+    scene: panel('scene', 'Scene', sceneToolbar, h('div', { class: 'panel-body' }, sceneView)),
+    inspector: panel('inspector', 'Inspector', inspectorBody),
+    project: panel('project', 'Project', projectBody),
+  };
+  const dock = new Dock(panels, loadTree() ?? defaultTree(), saveTree);
+
   root.classList.add('editor-layout');
-  root.replaceChildren(
-    toolbarSlot,
-    panel('hierarchy', 'Hierarchy', hierarchyBody),
-    splitter('split-left', '--left-width', 'x', 1),
-    panel('scene', sceneTab, sceneToolbar, h('div', { class: 'panel-body' }, sceneView)),
-    splitter('split-right', '--right-width', 'x', -1),
-    panel('inspector', 'Inspector', inspectorBody),
-    splitter('split-bottom', '--bottom-height', 'y', -1),
-    panel('project', 'Project', projectBody),
-  );
+  root.replaceChildren(toolbarSlot, dock.element);
 
   return {
     sceneView,
     sceneToolbar,
-    sceneTab,
     mount(panels) {
       toolbarSlot.replaceChildren(panels.toolbar);
       hierarchyBody.replaceChildren(panels.hierarchy);
       inspectorBody.replaceChildren(panels.inspector);
       projectBody.replaceChildren(panels.project);
     },
+    show: (id) => dock.open(id),
+    reset: () => dock.arrange(defaultTree()),
   };
 }
 
-/**
- * A draggable divider that sets a CSS size variable on the layout.
- * @param direction 1 if dragging right/down grows the panel, -1 if it shrinks it.
- */
-function splitter(area: string, cssVar: string, axis: 'x' | 'y', direction: 1 | -1): HTMLElement {
-  const el = h('div', {
-    class: `splitter splitter-${axis} area-${area}`,
-    attrs: { role: 'separator', 'aria-orientation': axis === 'x' ? 'vertical' : 'horizontal' },
-  });
-  el.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    el.setPointerCapture(e.pointerId);
-    const layout = el.parentElement;
-    if (!layout) return;
-    const start = axis === 'x' ? e.clientX : e.clientY;
-    const initial = parseFloat(getComputedStyle(layout).getPropertyValue(cssVar)) || 250;
-    el.classList.add('dragging');
-    const move = (ev: PointerEvent): void => {
-      const delta = ((axis === 'x' ? ev.clientX : ev.clientY) - start) * direction;
-      const max = (axis === 'x' ? window.innerWidth : window.innerHeight) * 0.6;
-      layout.style.setProperty(
-        cssVar,
-        `${Math.round(Math.max(120, Math.min(max, initial + delta)))}px`,
-      );
-    };
-    const up = (): void => {
-      el.classList.remove('dragging');
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-    };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-  });
-  return el;
+function loadTree(): DockNode | null {
+  try {
+    return parseTree(JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null'));
+  } catch {
+    return null; // not readable: start with the default
+  }
+}
+
+function saveTree(tree: DockNode): void {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(tree));
+  } catch (error) {
+    console.error('The layout could not be saved', error);
+  }
 }

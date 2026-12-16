@@ -31,6 +31,7 @@ beforeEach(() => {
     deleteAssets,
     renameAsset,
     play: () => undefined,
+    resetLayout: () => undefined,
   };
 });
 
@@ -161,7 +162,7 @@ describe('Delete and F2', () => {
 describe('FocusTracker', () => {
   function panel(name: string): HTMLElement {
     const element = document.createElement('section');
-    element.className = `panel area-${name}`;
+    element.dataset['panel'] = name;
     const inner = document.createElement('button');
     element.append(inner);
     document.body.append(element);
