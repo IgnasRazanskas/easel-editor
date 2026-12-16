@@ -9,7 +9,7 @@ import type { Prefab } from '../core/prefabs/prefab';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
 import { icon, meshIcon } from './icons';
-import { countContents, type ProjectEntry, type ProjectFolder } from './project-entries';
+import { countContents, outermost, type ProjectEntry, type ProjectFolder } from './project-entries';
 
 /** A label with its value, and what to show when hovering them. */
 type Row = [label: string, value: string, tip?: string];
@@ -98,10 +98,13 @@ function pathDetails(library: ProjectLibrary, path: string): HTMLElement[] {
 
 function severalDetails(library: ProjectLibrary, selected: readonly ProjectEntry[]): HTMLElement[] {
   const heading = title(`${selected.length} selected`);
-  const paths = selected.flatMap((entry) => ('path' in entry ? [entry.path] : []));
+  // Search results can have a folder and something in it, which must not be counted twice.
+  const paths = outermost(selected.flatMap((entry) => ('path' in entry ? [entry.path] : [])));
   if (paths.length === 0) return [heading];
   const { folders, files, size } = countContents(library, paths);
-  const all = folders + selected.filter((entry) => entry.kind === 'folder').length;
+  const isCounted = (entry: ProjectEntry): boolean =>
+    entry.kind === 'folder' && paths.includes(entry.path);
+  const all = folders + selected.filter(isCounted).length;
   const list: Row[] = [
     ['Files', String(files)],
     ['Size', formatSize(size)],
