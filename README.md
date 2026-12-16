@@ -61,6 +61,7 @@ It runs locally as an Electron app and is written in TypeScript.
 | Deselect                    | `Esc`                                                         |
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`               |
 | Play in a new window        | `Ctrl+P`, or the toolbar button                               |
+| Fullscreen a panel          | `Shift` + `Space` with the mouse over it, and again to return |
 
 Drag a row in the Hierarchy onto another to parent it, or above/below it to reorder. To drag a row
 that is not selected, take it by its name or icon: a drag that starts next to the name draws a
@@ -84,6 +85,9 @@ Drag the tab of a panel to move it. What is highlighted while you drag is where 
 `Esc` while dragging leaves everything as it was. To drop something in a panel that is behind
 another, hold it over the tab of that panel for a moment. Easel remembers the arrangement for all
 projects; **View ▸ Reset Layout** goes back to the one it came with.
+
+`Shift` + `Space` fills the window with just the panel under the mouse. Press it again to get the
+others back, or hold it for a quick look: they return when you let go.
 
 ## Projects
 
