@@ -32,4 +32,9 @@ export class FocusTracker {
   get area(): FocusArea | null {
     return this._area;
   }
+
+  /** For when a panel becomes the one in use without a click, such as by filling the window. */
+  moveTo(area: FocusArea): void {
+    this._area = area;
+  }
 }

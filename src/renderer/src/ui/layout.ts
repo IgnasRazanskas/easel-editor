@@ -1,6 +1,7 @@
 import { Dock, type DockPanel } from './dock';
 import { defaultTree, parseTree, type DockNode, type PanelId } from './dock-tree';
 import { h } from './dom';
+import { areaOf } from './focus-area';
 
 export interface LayoutPanels {
   toolbar: HTMLElement;
@@ -17,12 +18,23 @@ export interface Layout {
   mount(panels: LayoutPanels): void;
   /** Makes sure a panel can be seen, also if it is behind another one. */
   show(panel: PanelId): void;
+  /** The panel that fills the window, if one does. */
+  readonly fullscreen: PanelId | null;
+  /**
+   * Called when Space is pressed for it: fills the window with the panel under the mouse, or shows
+   * all panels again. If Space is held, the panels also come back when it is released.
+   * @returns False if the mouse is not over a panel, so nothing changed.
+   */
+  toggleFullscreen(): boolean;
   /** Puts all panels back to where they are at first. */
   reset(): void;
 }
 
 /** Where the arrangement of the panels is remembered. It is the same for all projects. */
 export const LAYOUT_KEY = 'easel.layout';
+
+/** Space is held, rather than pressed, if it is down for this long. */
+const HOLD_MS = 500;
 
 /** The toolbar, and below it the panels, which the user can arrange. */
 export function createLayout(root: HTMLElement): Layout {
@@ -51,6 +63,7 @@ export function createLayout(root: HTMLElement): Layout {
 
   root.classList.add('editor-layout');
   root.replaceChildren(toolbarSlot, dock.element);
+  const panelUnderMouse = trackMouse();
 
   return {
     sceneView,
@@ -62,8 +75,46 @@ export function createLayout(root: HTMLElement): Layout {
       projectBody.replaceChildren(panels.project);
     },
     show: (id) => dock.open(id),
+    get fullscreen() {
+      return dock.fullscreen;
+    },
+    toggleFullscreen() {
+      if (dock.fullscreen) {
+        dock.setFullscreen(null);
+        return true;
+      }
+      const panel = panelUnderMouse();
+      if (!panel) return false;
+      dock.setFullscreen(panel);
+      onHoldReleased(() => {
+        if (dock.fullscreen === panel) dock.setFullscreen(null);
+      });
+      return true;
+    },
     reset: () => dock.arrange(defaultTree()),
   };
+}
+
+/** Follows the mouse. Returns what finds the panel it is over now, also if the panels moved. */
+function trackMouse(): () => PanelId | null {
+  let mouse: { x: number; y: number } | null = null;
+  // The browser sends no pointer events while something is dragged and dropped.
+  for (const type of ['pointermove', 'pointerdown', 'dragover'] as const) {
+    window.addEventListener(type, (e) => (mouse = { x: e.clientX, y: e.clientY }), true);
+  }
+  document.documentElement.addEventListener('pointerleave', () => (mouse = null));
+  return () => mouse && areaOf(document.elementFromPoint(mouse.x, mouse.y));
+}
+
+/** Calls back when Space, which was pressed just now, is released after holding it for a while. */
+function onHoldReleased(callback: () => void): void {
+  const pressed = performance.now();
+  const release = (e: KeyboardEvent): void => {
+    if (e.code !== 'Space') return;
+    window.removeEventListener('keyup', release, true);
+    if (performance.now() - pressed >= HOLD_MS) callback();
+  };
+  window.addEventListener('keyup', release, true);
 }
 
 function loadTree(): DockNode | null {

@@ -68,6 +68,12 @@ export function startEditor(root: HTMLElement): void {
     },
     play: () => void game.play(),
     resetLayout: () => layout.reset(),
+    toggleFullscreen: () => {
+      const isToggled = layout.toggleFullscreen();
+      // Delete and the like must not act on a panel that cannot be seen.
+      if (layout.fullscreen) focus.moveTo(layout.fullscreen);
+      return isToggled;
+    },
   };
 
   bridge?.onMenuCommand((command) => runCommand(ctx, command));

@@ -25,6 +25,11 @@ export interface CommandContext {
   play(): void;
   /** Puts the panels back to where they are at first. */
   resetLayout(): void;
+  /**
+   * Fills the window with the panel under the mouse, or shows all panels again. Returns false if
+   * there is no panel under the mouse.
+   */
+  toggleFullscreen(): boolean;
 }
 
 /** Panels whose selection is made of scene objects, so copy and paste apply to them. */
@@ -184,6 +189,9 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
     case 'KeyX':
       runCommand(ctx, { kind: 'toggle-space' });
       return true;
+    case 'Space':
+      // It repeats while it is held.
+      return e.shiftKey && (e.repeat || ctx.toggleFullscreen());
   }
   return false;
 }

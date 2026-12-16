@@ -11,6 +11,7 @@ let selectAllAssets: ReturnType<typeof vi.fn<() => void>>;
 let deleteAssets: ReturnType<typeof vi.fn<() => boolean>>;
 let renameAsset: ReturnType<typeof vi.fn<() => boolean>>;
 let renameSelected: ReturnType<typeof vi.fn<() => void>>;
+let toggleFullscreen: ReturnType<typeof vi.fn<() => boolean>>;
 let ctx: CommandContext;
 
 beforeEach(() => {
@@ -21,6 +22,7 @@ beforeEach(() => {
   deleteAssets = vi.fn<() => boolean>(() => true);
   renameAsset = vi.fn<() => boolean>(() => true);
   renameSelected = vi.fn<() => void>();
+  toggleFullscreen = vi.fn<() => boolean>(() => true);
   ctx = {
     editor,
     documents: {} as DocumentController,
@@ -32,6 +34,7 @@ beforeEach(() => {
     renameAsset,
     play: () => undefined,
     resetLayout: () => undefined,
+    toggleFullscreen,
   };
 });
 
@@ -156,6 +159,25 @@ describe('Delete and F2', () => {
     pressBoth();
     expect(deleteAssets).toHaveBeenCalledOnce();
     expect(renameSelected).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Shift+Space', () => {
+  const pressSpace = (init: KeyboardEventInit = {}, target?: EventTarget) =>
+    press('Space', { key: ' ', ctrlKey: false, shiftKey: true, ...init }, target);
+
+  it('toggles fullscreen once, however long it is held', () => {
+    expect(pressSpace()).toBe(true);
+    expect(pressSpace({ repeat: true })).toBe(true);
+    expect(toggleFullscreen).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the key alone without Shift, while typing, and if no panel is under the mouse', () => {
+    expect(pressSpace({ shiftKey: false })).toBe(false);
+    expect(pressSpace({}, document.createElement('input'))).toBe(false);
+    expect(toggleFullscreen).not.toHaveBeenCalled();
+    toggleFullscreen.mockReturnValue(false);
+    expect(pressSpace()).toBe(false);
   });
 });
 

@@ -31,6 +31,7 @@ const OPEN_TAB_DELAY_MS = 500;
 export class Dock {
   readonly element = h('div', { class: 'dock' });
   private tree: DockNode;
+  private _fullscreen: PanelId | null = null;
   /** The element of every area and split that is shown. */
   private readonly elements = new Map<DockNode, HTMLElement>();
 
@@ -44,15 +45,31 @@ export class Dock {
     this.render();
   }
 
+  /** The panel that fills the window, if one does. */
+  get fullscreen(): PanelId | null {
+    return this._fullscreen;
+  }
+
+  /** Fills the window with a panel, or with null shows all of them again, as they were. */
+  setFullscreen(panel: PanelId | null): void {
+    if (panel) this.open(panel);
+    this._fullscreen = panel;
+    for (const [id, { element }] of Object.entries(this.panels)) {
+      element.classList.toggle('fullscreen', id === panel);
+    }
+  }
+
   /** Arranges all panels anew. */
   arrange(tree: DockNode): void {
+    this.setFullscreen(null);
     this.tree = tree;
     this.render();
     this.onChange(tree);
   }
 
-  /** Brings a panel to the front of its area. */
+  /** Makes sure a panel can be seen: brings it to the front, and ends fullscreen of another. */
   open(panel: PanelId): void {
+    if (this._fullscreen && this._fullscreen !== panel) this.setFullscreen(null);
     const group = groupWith(this.tree, panel);
     if (!group || group.active === panel) return;
     group.active = panel;
