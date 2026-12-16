@@ -152,6 +152,8 @@ export class Viewport {
     }
 
     app.on('update', (dt: number) => {
+      // Behind another panel there is nothing to see, so leave the graphics card alone.
+      app.autoRender = container.checkVisibility({ visibilityProperty: true });
       this.editorCamera.update(dt);
       this.updateViewRanges();
     });
