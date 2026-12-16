@@ -1,6 +1,6 @@
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
-import { instanceRoot, isInstanceRoot } from '../core/prefabs/overrides';
+import { instanceRoot, isInstanceRoot, overriddenObjects } from '../core/prefabs/overrides';
 import type { Scene } from '../core/scene';
 import {
   ASSET_DRAG_TYPE,
@@ -21,7 +21,10 @@ const INDENT_PX = 14;
 
 type DropPosition = 'before' | 'inside' | 'after';
 
-/** Tree of the scene's GameObjects: select, rename, reorder and reparent them. */
+/**
+ * Tree of the scene's GameObjects: select, rename, reorder and reparent them. The names of objects
+ * that were changed on a prefab instance are bold.
+ */
 export class HierarchyPanel {
   readonly element: HTMLElement;
   private readonly tree: HTMLElement;
@@ -34,6 +37,7 @@ export class HierarchyPanel {
   private renaming: GameObject | null = null;
   private isBoxSelecting = false;
   private renderQueued = false;
+  private markQueued = false;
 
   constructor(private readonly editor: Editor) {
     const addButton = h('button', {
@@ -79,7 +83,11 @@ export class HierarchyPanel {
     this.unsubscribeScene();
     this.collapsed.clear();
     this.unsubscribeScene = scene.events.on('change', (change) => {
-      if (change.kind === 'component-changed') return;
+      if (change.kind === 'component-changed') {
+        // Values don't change the tree, only which names are bold.
+        if (instanceRoot(change.object)) this.markOverriddenSoon();
+        return;
+      }
       if (change.kind === 'prefab-link-changed') this.renderSoon();
       else this.render();
     });
@@ -101,6 +109,31 @@ export class HierarchyPanel {
     });
   }
 
+  /** Comparing instances with their prefabs is done once for all changes of an edit. */
+  private markOverriddenSoon(): void {
+    if (this.markQueued) return;
+    this.markQueued = true;
+    queueMicrotask(() => {
+      this.markQueued = false;
+      this.markOverridden();
+    });
+  }
+
+  private markOverridden(): void {
+    const overridden = new Set<GameObject>();
+    for (const top of this.editor.scene.roots) {
+      for (const object of top.walk()) {
+        if (!isInstanceRoot(object)) continue;
+        const prefab = this.editor.prefabs.prefabOf(object);
+        if (!prefab) continue;
+        for (const changed of overriddenObjects(object, prefab)) overridden.add(changed);
+      }
+    }
+    for (const [object, row] of this.rows) {
+      row.classList.toggle('overridden', overridden.has(object));
+    }
+  }
+
   private render(): void {
     if (this.renaming) return; // re-rendered when renaming ends
     this.updateSceneLabel();
@@ -117,6 +150,7 @@ export class HierarchyPanel {
     addRows(this.editor.scene.roots, 1);
     this.tree.replaceChildren(fragment);
     this.updateSelection();
+    this.markOverriddenSoon();
   }
 
   private buildRow(object: GameObject, depth: number): HTMLElement {
