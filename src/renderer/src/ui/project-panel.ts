@@ -1,7 +1,14 @@
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
-import { fileNameProblem, movedPath, type FileMove } from '../../../shared/project';
+import {
+  fileNameProblem,
+  isInScripts,
+  movedPath,
+  toProjectPath,
+  type FileMove,
+} from '../../../shared/project';
+import type { ScriptInfo } from '../../../shared/scripts';
 import type { Editor } from '../core/editor';
-import { uniqueName } from '../core/naming';
+import { labelFromName, uniqueName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
 import { attachBoxSelect } from './box-select';
 import { showContextMenu, type MenuEntry } from './context-menu';
@@ -24,6 +31,7 @@ import {
   folderKey,
   hiddenExtension,
   isBelow,
+  isFixedFolder,
   joinPath,
   listFolders,
   nameOf,
@@ -32,15 +40,15 @@ import {
   type ProjectFolder,
 } from './project-entries';
 
-/** Where prefabs are saved when no folder of the project is open. */
+/** Where prefabs are saved when no folder is open that can hold them. */
 const PREFAB_FOLDER = 'prefabs';
 
 const INDENT_PX = 14;
 
 /**
- * The files of the project, its scripts, and the built-in meshes that every project can use. Drag
- * a mesh or prefab into the Scene view or the Hierarchy, or double-click to add it. Double-clicking
- * a script adds it to the selected objects.
+ * The files of the project, with its scripts, and the built-in meshes that every project can use.
+ * Drag a mesh or prefab into the Scene view or the Hierarchy, or double-click to add it.
+ * Double-clicking a script adds it to the selected objects.
  *
  * Files and folders can be created, renamed, moved and deleted. What is selected is described on
  * the right. Dropping objects from the Hierarchy saves them as prefabs.
@@ -162,12 +170,13 @@ export class ProjectPanel {
   /** The files and folders that the keyboard acts on. */
   private targetPaths(): string[] {
     const { path } = this.openedFolder;
-    if (this.isTreeActive) return path ? [path] : [];
+    if (this.isTreeActive) return path !== null && !isFixedFolder(path) ? [path] : [];
     return this.selectedPaths();
   }
 
+  /** The selected files and folders that can be changed. */
   private selectedPaths(): string[] {
-    return this.selectedEntries.flatMap((entry) => ('path' in entry ? [entry.path] : []));
+    return this.selectedEntries.flatMap((entry) => (isChangeable(entry) ? [entry.path] : []));
   }
 
   // --- Contents --------------------------------------------------------------------------
@@ -208,15 +217,19 @@ export class ProjectPanel {
     );
 
     this.breadcrumb.textContent =
-      open.path === null
-        ? open.name
-        : ['Assets', ...open.path.split('/')].filter(Boolean).join(' › ');
+      open.path === null ? open.name : this.pathNames(open.path).join(' › ');
     this.entries = open.entries();
     const empty = h('div', { class: 'asset-grid-empty', text: open.emptyText });
     const tiles = this.entries.map((entry) => this.tile(entry));
     this.grid.replaceChildren(...(tiles.length > 0 ? tiles : [empty]));
     // Keep what was selected when the folder is read again.
     this.select(this.selectedEntries.map((entry) => entry.key));
+  }
+
+  /** The names of the folders that lead to a folder, and of that one itself. */
+  private pathNames(path: string): string[] {
+    const parent = parentOf(path);
+    return parent === null ? ['Assets'] : [...this.pathNames(parent), nameOf(path)];
   }
 
   private folderRow(folder: ProjectFolder, isOpen: boolean): HTMLElement {
@@ -237,7 +250,7 @@ export class ProjectPanel {
     );
     row.classList.toggle('selected', isOpen);
     row.classList.toggle('built-in', folder.isBuiltIn);
-    row.draggable = this.files !== undefined && Boolean(folder.path);
+    row.draggable = this.files !== undefined && folder.path !== null && !isFixedFolder(folder.path);
     row.style.paddingLeft = `${10 + folder.depth * INDENT_PX}px`;
     return row;
   }
@@ -257,7 +270,7 @@ export class ProjectPanel {
     tile.classList.toggle('prefab', entry.kind === 'prefab');
     tile.classList.toggle('built-in', entry.kind === 'mesh');
     const isPlaceable = entry.kind === 'prefab' || entry.kind === 'mesh';
-    tile.draggable = isPlaceable || ('path' in entry && this.files !== undefined);
+    tile.draggable = isPlaceable || (isChangeable(entry) && this.files !== undefined);
     tile.addEventListener('dblclick', () => this.activate(entry));
     tile.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') this.activate(entry);
@@ -269,7 +282,7 @@ export class ProjectPanel {
     switch (entry.kind) {
       case 'folder':
       case 'file':
-        return entry.path;
+        return toProjectPath(entry.path);
       case 'prefab': {
         const { path, base } = entry.prefab;
         const name = base === null ? undefined : this.editor.library.prefabs.find(base)?.name;
@@ -277,7 +290,7 @@ export class ProjectPanel {
         return `${path}${kind} — drag into the scene, or double-click to add`;
       }
       case 'script':
-        return `${entry.script.path} — double-click to add to the selected objects`;
+        return `${entry.scripts[0]?.path ?? ''} — double-click to add to the selected objects`;
       case 'mesh':
         return `${entry.name} — drag into the scene, or double-click to add`;
     }
@@ -299,9 +312,21 @@ export class ProjectPanel {
         editor.createMesh(entry.mesh.ref);
         break;
       case 'script':
-        if (editor.selection.length > 0) editor.addScript(editor.selection, entry.script.name);
-        else showNotification(`Select an object first to add ${entry.name} to it.`);
+        this.addScripts(entry.name, entry.scripts);
         break;
+    }
+  }
+
+  /** Adds the script of a file to the selected objects. @param name What to call the file. */
+  private addScripts(name: string, scripts: readonly ScriptInfo[]): void {
+    const { editor } = this;
+    const [script, ...others] = scripts;
+    if (editor.selection.length === 0) {
+      showNotification(`Select an object first to add ${name} to it.`);
+    } else if (others.length > 0) {
+      showNotification(`${name} has several scripts. Right-click it to choose one.`);
+    } else if (script) {
+      editor.addScript(editor.selection, script.name);
     }
   }
 
@@ -381,7 +406,9 @@ export class ProjectPanel {
     return [
       this.newFolderEntry(path),
       { separator: true },
-      ...this.changeEntries(path === '' ? [] : [path], () => this.startRenameFolder(path)),
+      ...(isFixedFolder(path)
+        ? this.changeEntries([], null)
+        : this.changeEntries([path], () => this.startRenameFolder(path))),
     ];
   }
 
@@ -399,13 +426,21 @@ export class ProjectPanel {
     const entries = this.selected.size === 1 ? this.useEntries(entry) : [];
     const separator: MenuEntry[] = entries.length > 0 ? [{ separator: true }] : [];
     if (entry.kind === 'mesh') return [...entries, ...separator, lockedEntry()];
-    if (entry.kind === 'script' || !this.canChangeFiles) return entries;
+    if (entry.kind === 'script' && !('path' in entry)) {
+      return [
+        ...entries,
+        ...separator,
+        lockedEntry('Not in the scripts folder, cannot be changed'),
+      ];
+    }
+    if (!this.canChangeFiles) return entries;
+    const canRename = this.selected.size === 1 && isChangeable(entry);
     return [
       ...entries,
       ...separator,
       ...create,
       { separator: true },
-      ...this.changeEntries(this.selectedPaths(), () => this.startRename(entry)),
+      ...this.changeEntries(this.selectedPaths(), canRename ? () => this.startRename(entry) : null),
     ];
   }
 
@@ -420,7 +455,11 @@ export class ProjectPanel {
       case 'mesh':
         return [{ label: 'Add to Scene', action }];
       case 'script':
-        return [{ label: 'Add to Selected Objects', action }];
+        if (entry.scripts.length === 1) return [{ label: 'Add to Selected Objects', action }];
+        return entry.scripts.map((script) => {
+          const label = `Add ${labelFromName(script.name)} to Selected Objects`;
+          return { label, action: () => this.addScripts(entry.name, [script]) };
+        });
       case 'prefab': {
         const { prefabs } = this.editor;
         const folder = parentOf(entry.path) ?? '';
@@ -438,10 +477,18 @@ export class ProjectPanel {
     return { label: 'New Folder', action: () => void this.createFolder(parent) };
   }
 
-  /** @param paths What to delete. Renaming is only possible if it is a single one. */
-  private changeEntries(paths: string[], rename: () => void): MenuEntry[] {
+  /**
+   * @param paths What to delete.
+   * @param rename Null if there is not a single file or folder that can be renamed.
+   */
+  private changeEntries(paths: string[], rename: (() => void) | null): MenuEntry[] {
     return [
-      { label: 'Rename', shortcut: 'F2', disabled: paths.length !== 1, action: rename },
+      {
+        label: 'Rename',
+        shortcut: 'F2',
+        disabled: rename === null,
+        action: () => rename?.(),
+      },
       {
         label: 'Delete',
         shortcut: 'Del',
@@ -465,7 +512,7 @@ export class ProjectPanel {
   }
 
   private startRename(entry: ProjectEntry): void {
-    if (!('path' in entry)) return;
+    if (!isChangeable(entry)) return;
     const { path, name, kind } = entry;
     const extension = kind === 'folder' ? '' : hiddenExtension(path);
     const dot = kind === 'folder' || extension ? -1 : name.lastIndexOf('.');
@@ -477,7 +524,7 @@ export class ProjectPanel {
   }
 
   private startRenameFolder(path: string): void {
-    if (path === '') return;
+    if (isFixedFolder(path)) return;
     this.editName(this.folderTree, folderKey(path), path, { name: nameOf(path), extension: '' });
   }
 
@@ -543,7 +590,7 @@ export class ProjectPanel {
       const types = e.dataTransfer?.types ?? [];
       const isObject = types.includes(OBJECT_DRAG_TYPE);
       const target = isObject
-        ? this.dropTarget(e)
+        ? this.prefabDropTarget(e)
         : types.includes(FILE_DRAG_TYPE)
           ? this.fileDropTarget(e)
           : null;
@@ -578,7 +625,7 @@ export class ProjectPanel {
     if (entry?.kind === 'prefab') data.setData(PREFAB_DRAG_TYPE, entry.prefab.id);
 
     const path = entry ? 'path' in entry && entry.path : this.folderAt(e.target)?.path;
-    if (!path || !this.files) return;
+    if (!path || isFixedFolder(path) || !this.files) return;
     const isSelected = entry !== undefined && this.selected.has(entry.key);
     this.draggedPaths = isSelected ? this.selectedPaths() : [path];
     data.setData(FILE_DRAG_TYPE, JSON.stringify(this.draggedPaths));
@@ -599,7 +646,7 @@ export class ProjectPanel {
   }
 
   private dropObjects(e: DragEvent): void {
-    const target = this.dropTarget(e);
+    const target = this.prefabDropTarget(e);
     const id = e.dataTransfer?.getData(OBJECT_DRAG_TYPE);
     const object = id ? this.editor.scene.findById(id) : undefined;
     if (!target || !object) return;
@@ -607,6 +654,13 @@ export class ProjectPanel {
     const objects = draggedObjects(this.editor, object);
     const drop = { objects, folder: target.folder, onto: target.prefab };
     dropObjects(this.editor, { ...drop, x: e.clientX, y: e.clientY }, (p) => this.reveal(p));
+  }
+
+  /** Where objects can be saved as prefabs. The game could not load those next to its scripts. */
+  private prefabDropTarget(e: DragEvent): ReturnType<ProjectPanel['dropTarget']> {
+    const target = this.dropTarget(e);
+    if (!target || !isInScripts(target.folder)) return target;
+    return target.element === this.content ? { ...target, folder: PREFAB_FOLDER } : null;
   }
 
   /** The folder or prefab under the mouse. Elsewhere, it is the folder that is open. */
@@ -646,6 +700,11 @@ function folderGap(): HTMLElement {
   return h('div', { class: 'folder-gap', attrs: { role: 'separator' } });
 }
 
-function lockedEntry(): MenuEntry {
-  return { label: 'Built-in, cannot be changed', disabled: true, action: () => undefined };
+function lockedEntry(label = 'Built-in, cannot be changed'): MenuEntry {
+  return { label, disabled: true, action: () => undefined };
+}
+
+/** True for files and folders that can be renamed, moved and deleted. */
+function isChangeable(entry: ProjectEntry): entry is ProjectEntry & { path: string } {
+  return 'path' in entry && !isFixedFolder(entry.path);
 }

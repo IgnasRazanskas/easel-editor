@@ -1,5 +1,5 @@
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
-import { PUBLIC_FOLDER, type FileInfo } from '../../../shared/project';
+import { toProjectPath, type FileInfo } from '../../../shared/project';
 import type { ScriptAttribute, ScriptInfo } from '../../../shared/scripts';
 import { getComponentDefinition } from '../core/components/registry';
 import { scriptNameFromType } from '../core/components/script';
@@ -8,7 +8,7 @@ import { labelFromName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
-import { countContents, type ProjectEntry, type ProjectFolder } from './project-entries';
+import { countContents, nameOf, type ProjectEntry, type ProjectFolder } from './project-entries';
 
 /** A label with its value, and what to show when hovering them. */
 type Row = [label: string, value: string, tip?: string];
@@ -40,13 +40,13 @@ export function projectDetails(
     case 'folder':
       return pathDetails(library, first.name, first.path);
     case 'file': {
-      const file = library.files.find(({ path }) => path === first.path);
-      return [title(first.name), rows([['Type', fileType(library, first.path)], ...about(file)])];
+      const type = fileType(library, first.path);
+      return [title(first.name), rows([['Type', type], ...aboutAsset(library, first.path)])];
     }
     case 'prefab':
       return prefabDetails(library, first.prefab);
     case 'script':
-      return scriptDetails(library, first.script);
+      return scriptDetails(library, first.scripts);
     case 'mesh':
       return [title(first.name), rows([['Type', 'Built-in mesh']]), note(BUILT_IN_NOTE)];
   }
@@ -54,15 +54,8 @@ export function projectDetails(
 
 function folderDetails(library: ProjectLibrary, folder: ProjectFolder): HTMLElement[] {
   if (folder.path !== null) return pathDetails(library, folder.name, folder.path);
-  const count = folder.entries().length;
-  if (folder.isBuiltIn) {
-    return [title(folder.name), rows([['Contains', plural(count, 'mesh')]]), note(BUILT_IN_NOTE)];
-  }
-  return [
-    title(folder.name),
-    rows([['Contains', plural(count, 'script')]]),
-    note('All scripts of the project, wherever their files are.'),
-  ];
+  const meshes = plural(folder.entries().length, 'mesh');
+  return [title(folder.name), rows([['Contains', meshes]]), note(BUILT_IN_NOTE)];
 }
 
 function pathDetails(library: ProjectLibrary, name: string, path: string): HTMLElement[] {
@@ -77,7 +70,7 @@ function pathDetails(library: ProjectLibrary, name: string, path: string): HTMLE
       ['Type', 'Folder'],
       ['Contains', contents.join(', ') || 'Nothing'],
       ['Size', formatSize(size)],
-      location(PUBLIC_FOLDER + path),
+      location(toProjectPath(path)),
     ]),
   ];
 }
@@ -101,7 +94,7 @@ function prefabDetails(library: ProjectLibrary, prefab: Prefab): HTMLElement[] {
   types.delete(TransformComponent.type); // every object has one
   const list: Row[] = [
     ['Type', prefab.base === null ? 'Prefab' : 'Prefab variant'],
-    ...about(library.files.find(({ path }) => path === prefab.path)),
+    ...aboutAsset(library, prefab.path),
     ['Objects', String(prefab.objects.length)],
   ];
   if (prefab.base !== null) {
@@ -111,20 +104,19 @@ function prefabDetails(library: ProjectLibrary, prefab: Prefab): HTMLElement[] {
   return [title(prefab.name), rows(list)];
 }
 
-function scriptDetails(library: ProjectLibrary, script: ScriptInfo): HTMLElement[] {
-  const { name, path, attributes } = script;
-  const file = library.findScriptFile(path);
-  const details = [
-    title(labelFromName(name)),
-    rows([
-      ['Type', 'Script'],
-      ['Name in code', name],
-      ...(file ? about(file, '') : [location(path)]),
-    ]),
+/** A file, and the scripts in it under the names they have as components. */
+function scriptDetails(library: ProjectLibrary, scripts: readonly ScriptInfo[]): HTMLElement[] {
+  const path = scripts[0]?.path ?? '';
+  return [
+    title(nameOf(path)),
+    rows([['Type', 'Script'], ...about(library.findScriptFile(path), path)]),
+    ...scripts.flatMap(({ name, attributes }) => {
+      const list = attributes.map(attributeRow);
+      if (list.length === 0) list.push(['Attributes', 'None']);
+      const heading = h('div', { class: 'details-heading', text: labelFromName(name) });
+      return [heading, rows([['Name in code', name], ...list])];
+    }),
   ];
-  if (attributes.length === 0) return [...details, note('No attributes')];
-  const heading = h('div', { class: 'details-heading', text: 'Attributes' });
-  return [...details, heading, rows(attributes.map(attributeRow))];
 }
 
 function attributeRow(attribute: ScriptAttribute): Row {
@@ -155,9 +147,14 @@ function fileType(library: ProjectLibrary, path: string): string {
 
 // --- Parts of the details ----------------------------------------------------------------------
 
-/** @param base What the path of the file is relative to, itself relative to the project. */
-function about(file: FileInfo | undefined, base = PUBLIC_FOLDER): Row[] {
-  if (!file) return [];
+function aboutAsset(library: ProjectLibrary, path: string): Row[] {
+  const file = library.files.find((f) => f.path === path);
+  return about(file, toProjectPath(path));
+}
+
+/** @param path Where the file is, relative to the project. */
+function about(file: FileInfo | undefined, path: string): Row[] {
+  if (!file) return [location(path)];
   return [
     ['Size', formatSize(file.size), `${file.size.toLocaleString()} bytes`],
     [
@@ -167,7 +164,7 @@ function about(file: FileInfo | undefined, base = PUBLIC_FOLDER): Row[] {
         timeStyle: 'short',
       }),
     ],
-    location(base + file.path),
+    location(path),
   ];
 }
 

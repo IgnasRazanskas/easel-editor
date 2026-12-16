@@ -4,6 +4,7 @@ import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import {
   PREFAB_FILE_EXTENSION,
   PUBLIC_FOLDER,
+  toAssetPath,
   type FileInfo,
   type ProjectAsset,
   type ProjectContents,
@@ -70,11 +71,11 @@ export class ProjectScanner {
     const { scripts, problems } = collectScripts([...cache.values()].map((entry) => entry.file));
     const prefabs = await this.readFiles(files.filter(isPrefabPath));
     const scriptPaths = new Set(scripts.map((script) => script.path));
-    const shown = files.filter((path) => isPublic(path) || scriptPaths.has(path));
+    const shown = files.filter((path) => toAssetPath(path) !== null || scriptPaths.has(path));
     return {
       scripts,
       assets: files.flatMap(toAsset),
-      folders: folders.filter(isPublic).map(belowPublic),
+      folders: folders.flatMap((path) => toAssetPath(path) ?? []),
       prefabs: prefabs.map(({ path, contents }) => ({ path: belowPublic(path), contents })),
       files: await this.describeFiles(shown),
       problems,
