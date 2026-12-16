@@ -78,7 +78,7 @@ export interface EaselBridge {
   readScenesWithPrefabs(): Promise<ProjectFile[]>;
   /** Writes a prefab or scene of the project. Its path is relative to the project. */
   writeProjectFile(file: ProjectFile): Promise<void>;
-  /** Creates a folder. Its path, like the others here, is below the project's `public` folder. */
+  /** Creates a folder. Its path, like the others here, is relative to the `public` folder. */
   createFolder(path: string): Promise<FileChange>;
   /** Moves or renames files and folders. */
   moveFiles(moves: FileMove[]): Promise<FileChange>;

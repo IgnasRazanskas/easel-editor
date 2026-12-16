@@ -264,6 +264,44 @@ describe('changing files of a ProjectSession', () => {
     expect(readFileSync(other, 'utf8')).toBe(file('textures/else.png'));
   });
 
+  it('changes files in the folder for scripts like those of assets', async () => {
+    const project = session();
+    expect((await project.createFolder('../src/scripts/enemies')).problem).toBeNull();
+    write('src/scripts/walk.mjs', script('walk'));
+    await project.refresh();
+    const { contents, problem } = await project.move([
+      { from: '../src/scripts/walk.mjs', to: '../src/scripts/enemies/run.mjs' },
+    ]);
+    expect(problem).toBeNull();
+    expect(contents.scripts.map((s) => [s.name, s.path])).toEqual([
+      ['walk', 'src/scripts/enemies/run.mjs'],
+    ]);
+
+    expect(await project.countFiles(['../src/scripts/enemies'])).toBe(1);
+    const trash = (path: string): Promise<void> => rm(path, { recursive: true });
+    expect((await project.delete(['../src/scripts/enemies'], trash)).problem).toBeNull();
+    expect(readdirSync(join(root, 'src/scripts'))).toEqual([]);
+    // The folder itself stays, and so does the code around it.
+    for (const path of ['../src/scripts', '../src', '../src/main.js']) {
+      expect((await project.delete([path], trash)).problem).toMatch(/not in the assets/);
+    }
+  });
+
+  it.each([
+    ['a.png', '../src/scripts/a.png', /into the scripts folder/],
+    ['../src/scripts/walk.mjs', 'walk.mjs', /out of the scripts folder/],
+    ['../src/scripts/walk.mjs', '../src/scripts/run.mjs', /already is a scripts\/run\.mjs/],
+    ['models', 'scripts', /already is a scripts/],
+  ])('keeps scripts and other assets apart: "%s" to "%s"', async (from, to, reason) => {
+    write('public/a.png');
+    write('public/models/b.glb');
+    write('src/scripts/walk.mjs', script('walk'));
+    write('src/scripts/run.mjs', script('run'));
+    const { moved, problem } = await session().move([{ from, to }]);
+    expect(problem).toMatch(reason);
+    expect(moved).toEqual([]);
+  });
+
   it('moves deleted files to the trash', async () => {
     write('public/enemies/a.png');
     write('public/enemies/b.png');

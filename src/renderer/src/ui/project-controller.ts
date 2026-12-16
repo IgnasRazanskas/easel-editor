@@ -1,7 +1,7 @@
 import type { EaselBridge } from '../../../shared/ipc';
 import {
   movedFiles,
-  PUBLIC_FOLDER,
+  toProjectPath,
   type FileChange,
   type FileMove,
   type ProjectContents,
@@ -11,8 +11,9 @@ import type { DocumentController } from './document-controller';
 import { PrefabFiles } from './prefab-files';
 
 /**
- * Changes files and folders of the project. Paths are below `public`. Each function resolves to
- * true if everything was done; otherwise the user was told why not, or cancelled it.
+ * Changes files and folders of the project. Paths are relative to `public`, also those of scripts.
+ * Each function resolves to true if everything was done; otherwise the user was told why not, or
+ * cancelled it.
  */
 export interface FileActions {
   createFolder(path: string): Promise<boolean>;
@@ -80,8 +81,9 @@ export class ProjectController implements FileActions {
       const { path } = this.editor.document;
       if (path !== null && scene !== undefined) {
         if (next !== undefined) {
-          const folder = path.slice(0, path.length - scene.length);
-          this.editor.setFile(folder + (path.includes('\\') ? next.replaceAll('/', '\\') : next));
+          const folder = path.slice(0, path.length - toProjectPath(scene).length);
+          const file = toProjectPath(next);
+          this.editor.setFile(folder + (path.includes('\\') ? file.replaceAll('/', '\\') : file));
         } else if (!library.files.some((file) => file.path === scene)) {
           this.editor.setFile(null);
           this.notify('The open scene was deleted. Save it to keep it.');
@@ -98,7 +100,7 @@ export class ProjectController implements FileActions {
   /** The file of the open scene, if it is one of these. */
   private openSceneIn(files: readonly string[]): string | undefined {
     const open = this.editor.document.path?.replaceAll('\\', '/').toLowerCase();
-    return files.find((path) => open?.endsWith(`/${PUBLIC_FOLDER}${path}`.toLowerCase()));
+    return files.find((path) => open?.endsWith(`/${toProjectPath(path)}`.toLowerCase()));
   }
 
   private reload(contents: ProjectContents): void {

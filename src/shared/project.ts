@@ -41,18 +41,45 @@ export interface FileInfo {
 /** Prefabs are saved as `Name.prefab.json`. */
 export const PREFAB_FILE_EXTENSION = 'prefab.json';
 
-/** The folder the game can load files from. The Project panel shows what is in it. */
+/** The folder the game can load files from. It is the `Assets` folder of the Project panel. */
 export const PUBLIC_FOLDER = 'public/';
+
+/**
+ * The folder for scripts, as a path like those of assets. The Project panel shows it in `Assets`,
+ * like any other folder there. On disk it is next to `public`, because scripts are source code that
+ * has to be built, while the game loads the other assets as they are.
+ */
+export const SCRIPTS_FOLDER = '../src/scripts';
+
+/** True for the folder with scripts and everything in it. */
+export function isInScripts(path: string): boolean {
+  return path === SCRIPTS_FOLDER || path.startsWith(`${SCRIPTS_FOLDER}/`);
+}
+
+/** Makes the path of an asset or script, which is relative to `public`, relative to the project. */
+export function toProjectPath(path: string): string {
+  return isInScripts(path) ? path.slice('../'.length) : PUBLIC_FOLDER + path;
+}
+
+/** The reverse of {@link toProjectPath}. Null for what is not among the assets and scripts. */
+export function toAssetPath(projectPath: string): string | null {
+  if (projectPath.startsWith(PUBLIC_FOLDER)) return projectPath.slice(PUBLIC_FOLDER.length);
+  const path = `../${projectPath}`;
+  return isInScripts(path) ? path : null;
+}
 
 /** What the editor found in a project's folder. */
 export interface ProjectContents {
   scripts: ScriptInfo[];
   assets: ProjectAsset[];
-  /** Folders below `public`, as paths like those of assets. */
+  /** Folders below `public` and the one for scripts, as paths like those of assets. */
   folders: string[];
   /** Prefab files, with paths like those of assets. */
   prefabs: ProjectFile[];
-  /** Every file below `public`, whatever it is, and the files that scripts are in. */
+  /**
+   * Every file below `public` and in the folder for scripts, whatever it is, and the files that
+   * other scripts are in.
+   */
   files: FileInfo[];
   /** Messages for the user, such as syntax errors in scripts. */
   problems: string[];
@@ -60,7 +87,7 @@ export interface ProjectContents {
 
 // --- Changing files ----------------------------------------------------------------------------
 
-/** Moves or renames a file or folder. Both paths are below `public`. */
+/** Moves or renames a file or folder. Both are paths like those of assets. */
 export interface FileMove {
   from: string;
   to: string;
