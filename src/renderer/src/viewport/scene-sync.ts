@@ -1,4 +1,10 @@
-import { Entity, type GraphNode } from 'playcanvas';
+import {
+  Entity,
+  RENDERSTYLE_SOLID,
+  RENDERSTYLE_WIREFRAME,
+  type GraphNode,
+  type Mesh,
+} from 'playcanvas';
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
 import { CameraComponent } from '../core/components/camera';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
@@ -15,6 +21,7 @@ export class SceneSync {
   private readonly objects = new Map<GraphNode, GameObject>();
   private scene: Scene | null = null;
   private unsubscribe: (() => void) | null = null;
+  private renderStyle: number = RENDERSTYLE_SOLID;
 
   /**
    * @param root Entity the scene is built under.
@@ -40,6 +47,45 @@ export class SceneSync {
   dispose(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+  }
+
+  /** Draws the meshes of the scene as their edges only, also those added later. */
+  setWireframe(wireframe: boolean): void {
+    this.renderStyle = wireframe ? RENDERSTYLE_WIREFRAME : RENDERSTYLE_SOLID;
+    for (const entity of this.entities.values()) {
+      if (entity.render) entity.render.renderStyle = this.renderStyle;
+    }
+  }
+
+  /**
+   * Calls `draw` with wireframe meshes filled in, so picking hits their faces and not just the
+   * edges. Changing the render style back and forth instead would rebuild the edges every time.
+   */
+  drawFilled(draw: () => void): void {
+    const meshes = new Set<Mesh>();
+    if (this.renderStyle === RENDERSTYLE_WIREFRAME) {
+      for (const entity of this.entities.values()) {
+        for (const { mesh } of entity.render?.meshInstances ?? []) if (mesh) meshes.add(mesh);
+      }
+    }
+    // What a mesh draws as its wireframe is swapped for its triangles meanwhile.
+    const edges = [...meshes].map((mesh) => ({
+      mesh,
+      primitive: mesh.primitive[RENDERSTYLE_WIREFRAME]!,
+      indexBuffer: mesh.indexBuffer[RENDERSTYLE_WIREFRAME]!,
+    }));
+    for (const { mesh } of edges) {
+      mesh.primitive[RENDERSTYLE_WIREFRAME] = mesh.primitive[RENDERSTYLE_SOLID]!;
+      mesh.indexBuffer[RENDERSTYLE_WIREFRAME] = mesh.indexBuffer[RENDERSTYLE_SOLID]!;
+    }
+    try {
+      draw();
+    } finally {
+      for (const { mesh, primitive, indexBuffer } of edges) {
+        mesh.primitive[RENDERSTYLE_WIREFRAME] = primitive;
+        mesh.indexBuffer[RENDERSTYLE_WIREFRAME] = indexBuffer;
+      }
+    }
   }
 
   entityFor(object: GameObject): Entity | undefined {
@@ -94,7 +140,7 @@ export class SceneSync {
           if (change.kind === 'component-changed' && change.source === this.ignoreSource) break;
           applyTransform(entity, change.component);
         } else if (change.component instanceof MeshRendererComponent) {
-          applyMesh(entity, change.kind === 'component-removed' ? null : change.component);
+          this.applyMesh(entity, change.kind === 'component-removed' ? null : change.component);
         } else if (change.component instanceof CameraComponent) {
           applyCamera(entity, change.kind === 'component-removed' ? null : change.component);
         }
@@ -108,11 +154,23 @@ export class SceneSync {
     this.entities.set(object, entity);
     this.objects.set(entity, object);
     applyTransform(entity, object.transform);
-    applyMesh(entity, object.getComponent(MeshRendererComponent) ?? null);
+    this.applyMesh(entity, object.getComponent(MeshRendererComponent) ?? null);
     applyCamera(entity, object.getComponent(CameraComponent) ?? null);
     if (index !== undefined && index >= 0) parent.insertChild(entity, index);
     else parent.addChild(entity);
     for (const child of object.children) this.build(child, entity);
+  }
+
+  private applyMesh(entity: Entity, mesh: MeshRendererComponent | null): void {
+    const primitive = mesh ? findBuiltinMesh(mesh.mesh)?.primitive : undefined;
+    if (mesh && !primitive) console.warn(`Unknown mesh "${mesh.mesh}" on "${entity.name}"`);
+    if (!primitive) {
+      if (entity.render) entity.removeComponent('render');
+      return;
+    }
+    if (entity.render) entity.render.type = primitive;
+    else entity.addComponent('render', { type: primitive });
+    entity.render!.renderStyle = this.renderStyle;
   }
 }
 
@@ -134,15 +192,4 @@ function applyCamera(entity: Entity, camera: CameraComponent | null): void {
   const settings = { fov: camera.fov, nearClip: camera.near, farClip: camera.far };
   if (entity.camera) Object.assign(entity.camera, settings);
   else entity.addComponent('camera', { ...settings, enabled: false });
-}
-
-function applyMesh(entity: Entity, mesh: MeshRendererComponent | null): void {
-  const primitive = mesh ? findBuiltinMesh(mesh.mesh)?.primitive : undefined;
-  if (mesh && !primitive) console.warn(`Unknown mesh "${mesh.mesh}" on "${entity.name}"`);
-  if (!primitive) {
-    if (entity.render) entity.removeComponent('render');
-    return;
-  }
-  if (entity.render) entity.render.type = primitive;
-  else entity.addComponent('render', { type: primitive });
 }

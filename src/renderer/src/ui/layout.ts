@@ -10,6 +10,8 @@ export interface LayoutPanels {
 export interface LayoutSlots {
   /** Element the scene view should render into. */
   sceneView: HTMLElement;
+  /** Strip above the scene view, for its display options. Not shown while empty. */
+  sceneToolbar: HTMLElement;
   /** Title of the Scene tab. */
   sceneTab: HTMLElement;
 }
@@ -23,8 +25,13 @@ export function createLayout(
 ): LayoutSlots & { mount(panels: LayoutPanels): void } {
   const sceneView = h('div', { class: 'scene-view' });
   const sceneTab = h('span', { text: 'Scene' });
+  const sceneToolbar = h('div', { class: 'panel-toolbar scene-toolbar' });
 
-  const panel = (area: string, title: HTMLElement | string, body: HTMLElement): HTMLElement =>
+  const panel = (
+    area: string,
+    title: HTMLElement | string,
+    ...content: HTMLElement[]
+  ): HTMLElement =>
     h(
       'section',
       {
@@ -32,7 +39,7 @@ export function createLayout(
         attrs: { 'aria-label': typeof title === 'string' ? title : 'Scene' },
       },
       h('div', { class: 'panel-tabs' }, h('div', { class: 'panel-tab active' }, title)),
-      body,
+      ...content,
     );
 
   const toolbarSlot = h('div', { class: 'area-toolbar' });
@@ -45,7 +52,7 @@ export function createLayout(
     toolbarSlot,
     panel('hierarchy', 'Hierarchy', hierarchyBody),
     splitter('split-left', '--left-width', 'x', 1),
-    panel('scene', sceneTab, h('div', { class: 'panel-body' }, sceneView)),
+    panel('scene', sceneTab, sceneToolbar, h('div', { class: 'panel-body' }, sceneView)),
     splitter('split-right', '--right-width', 'x', -1),
     panel('inspector', 'Inspector', inspectorBody),
     splitter('split-bottom', '--bottom-height', 'y', -1),
@@ -54,6 +61,7 @@ export function createLayout(
 
   return {
     sceneView,
+    sceneToolbar,
     sceneTab,
     mount(panels) {
       toolbarSlot.replaceChildren(panels.toolbar);
