@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import manifest from '../../../package.json';
 import type { ProjectInfo } from '../../shared/project';
 import { ProjectError, readProjectInfo, toPackageName } from './project-info';
+import { PROJECT_SETTINGS_FILE, type SharedSettings } from './settings';
 
 /** Scene a new project starts with. */
 export const STARTER_SCENE = 'public/scenes/Main.scene.json';
@@ -39,8 +40,14 @@ function projectFiles(name: string): Map<string, string> {
     // Stored without the dot, so it does not affect the editor's own repository.
     files.set(target === 'gitignore' ? '.gitignore' : target, text);
   }
-  files.set('package.json', `${JSON.stringify(packageJson(name), null, 2)}\n`);
+  files.set('package.json', toJson(packageJson(name)));
+  const settings: SharedSettings = { startScene: STARTER_SCENE };
+  files.set(PROJECT_SETTINGS_FILE, toJson(settings));
   return files;
+}
+
+function toJson(data: object): string {
+  return `${JSON.stringify(data, null, 2)}\n`;
 }
 
 function packageJson(name: string): object {

@@ -28,6 +28,7 @@ describe('createProject', () => {
     expect(read('README.md')).toMatch(/^# Cats & Dogs\n/);
     expect(read('.gitignore')).toContain('node_modules');
     expect(existsSync(join(folder, STARTER_SCENE))).toBe(true);
+    expect(JSON.parse(read('.easel/project.json'))).toEqual({ startScene: STARTER_SCENE });
 
     const { scripts, problems } = await new ProjectScanner(folder).scan();
     expect(problems).toEqual([]);

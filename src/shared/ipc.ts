@@ -44,6 +44,11 @@ export interface OpenProject {
   contents: ProjectContents;
   /** The scene to start with, usually the one that was open last. Null if there is none. */
   scene: OpenedFile | null;
+  /**
+   * What {@link EaselBridge.saveUserSettings} was given last for this project, also before a
+   * restart. Comes from a file, so it can be anything: the editor has to check it.
+   */
+  userSettings: unknown;
 }
 
 /** What the launcher does with projects. The main process shows dialogs, also when it fails. */
@@ -90,6 +95,11 @@ export interface EaselBridge {
    * manager. If it is not on disk, the closest folder above it that is.
    */
   showInExplorer(path: string): Promise<void>;
+  /**
+   * Remembers how the user left the editor, for the next time the project is opened. Only for this
+   * user: it is kept in the project, but out of version control.
+   */
+  saveUserSettings(settings: object): void;
   /** Plays a scene in a new window, with the scripts of the project. */
   play(scene: string): Promise<void>;
   /** Tells the main process the window title and whether there are unsaved changes. */
@@ -124,6 +134,7 @@ export const IpcChannel = {
   MoveFiles: 'easel:move-files',
   DeleteFiles: 'easel:delete-files',
   ShowInExplorer: 'easel:show-in-explorer',
+  SaveUserSettings: 'easel:save-user-settings',
   Play: 'easel:play',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',
