@@ -290,6 +290,9 @@ svg {
 .tree-row.prefab-missing {
   color: var(--missing);
 }
+.tree-row.overridden > .tree-label {
+  font-weight: 700;
+}
 
 /* What comes with the editor: it can be used, but not changed. */
 .tree-row.built-in {

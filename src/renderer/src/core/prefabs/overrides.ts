@@ -136,6 +136,20 @@ export function findOverrides(root: GameObject, prefab: Prefab): Override[] {
   return overrides;
 }
 
+/**
+ * The objects of an instance that something was changed on: those with overrides of their own, those
+ * added to the instance, and those that an object of the prefab was removed from.
+ */
+export function overriddenObjects(root: GameObject, prefab: Prefab): Set<GameObject> {
+  const objects = instanceObjects(root);
+  const changed = findOverrides(root, prefab).map((override) => {
+    if (override.kind !== 'object-removed') return override.object;
+    const parent = prefab.find(override.object)?.parent;
+    return parent ? objects.get(parent) : undefined;
+  });
+  return new Set(changed.filter((object) => object !== undefined));
+}
+
 /** The overrides of a single object, without its children. */
 export function compareObject(
   object: GameObject,
