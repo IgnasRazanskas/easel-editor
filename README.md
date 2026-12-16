@@ -22,6 +22,8 @@ It runs locally as an Electron app and is written in TypeScript.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
 - **Camera icons**: every camera has an icon in the Scene view, drawn over everything and always the
   same size. Click it, or drag a box over it, to select the camera.
+- **Field of view**: a selected camera shows lines around what it sees in a 16:9 game window, up to
+  5 units away.
 - **Gizmos** to move, rotate and scale the selection, in Global or Local space.
 - **Scene view options**, above the view: draw the scene **Shaded** or as a **Wireframe**, and
   turn **Shadows** on. They change only what you see in the editor, and are not saved.
