@@ -91,6 +91,7 @@ edited is up to date. It skips `node_modules`, folders starting with a dot, and 
 **Assets** is the project's `public/` folder, with everything in it, and its **scripts** folder is the
 project's `src/scripts/`. After a gap comes what is **Built-in**: you can use that, but not change it.
 
+- Click the arrow of a folder to show or hide the folders inside of it.
 - Right-click a folder or empty space for **New Folder**, and a file or folder to **Rename** or
   **Delete** it. Deleted files go to the Recycle Bin (Trash on macOS and Linux).
 - Drag files and folders onto another folder, on the left or among the files, to move them. Nothing

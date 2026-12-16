@@ -32,6 +32,8 @@ export interface ProjectFolder {
   name: string;
   /** How deep it is in the tree, starting at 0. */
   depth: number;
+  /** True if there are folders in it, which the tree can show or hide. */
+  hasFolders: boolean;
   /** Relative to the project's `public` folder. Null for folders that are not on disk. */
   path: string | null;
   /** It comes with the editor: you can use what is in it, but not change it. */
@@ -55,6 +57,7 @@ export function listFolders(library: ProjectLibrary): ProjectFolder[] {
       key: folderKey(path),
       name: path === '' ? 'Assets' : nameOf(path),
       depth,
+      hasFolders: inside.length > 0,
       path,
       isBuiltIn: false,
       emptyText: isInScripts(path)
@@ -68,6 +71,7 @@ export function listFolders(library: ProjectLibrary): ProjectFolder[] {
     key: BUILT_IN_FOLDER,
     name: 'Built-in',
     depth: 0,
+    hasFolders: false,
     path: null,
     isBuiltIn: true,
     emptyText: '',

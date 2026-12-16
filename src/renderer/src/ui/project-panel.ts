@@ -74,6 +74,8 @@ export class ProjectPanel {
   private entries: ProjectEntry[] = [];
   /** Key of the folder whose tiles are shown. */
   private open = BUILT_IN_FOLDER;
+  /** Keys of the folders whose own folders are hidden in the tree. */
+  private collapsed = new Set<string>();
   /** Keys of the selected entries of the open folder. */
   private selected = new Set<string>();
   /** True after using the folder tree: Delete and F2 then act on the open folder itself. */
@@ -95,8 +97,10 @@ export class ProjectPanel {
       h('aside', { class: 'project-side' }, this.details),
     );
     this.folderTree.addEventListener('click', (e) => {
-      const row = this.folderAt(e.target);
-      if (row) this.openFromTree(row);
+      const folder = this.folderAt(e.target);
+      const isCaret = (e.target as Element).closest('.tree-caret:not(.empty)') !== null;
+      if (folder && isCaret) this.toggleFolder(folder);
+      else if (folder) this.openFromTree(folder);
     });
     this.grid.addEventListener('click', (e) => this.clickGrid(e));
     this.content.addEventListener('pointerdown', () => (this.isTreeActive = false));
@@ -194,6 +198,19 @@ export class ProjectPanel {
     this.openFolder(folder.key);
   }
 
+  /** Shows or hides the folders inside of a folder. */
+  private toggleFolder({ key, path }: ProjectFolder): void {
+    if (this.collapsed.delete(key)) {
+      this.render();
+      return;
+    }
+    this.collapsed.add(key);
+    // The open folder is always in the tree, so it is never unclear what Delete would delete.
+    const open = this.openedFolder.path;
+    if (path !== null && open !== null && isBelow(open, path)) this.openFolder(key);
+    else this.render();
+  }
+
   /** Opens a folder of the project and selects files or folders in it. */
   private show(folder: string, paths: readonly string[]): void {
     this.isTreeActive = false;
@@ -209,8 +226,11 @@ export class ProjectPanel {
     this.folders = listFolders(this.editor.library);
     const open = this.openedFolder;
     this.open = open.key;
+    for (let path = parentOf(open.path ?? ''); path !== null; path = parentOf(path)) {
+      this.collapsed.delete(folderKey(path));
+    }
     this.folderTree.replaceChildren(
-      ...this.folders.flatMap((folder) => {
+      ...this.visibleFolders().flatMap((folder) => {
         const row = this.folderRow(folder, folder === open);
         return folder.isBuiltIn ? [folderGap(), row] : [row];
       }),
@@ -226,6 +246,17 @@ export class ProjectPanel {
     this.select(this.selectedEntries.map((entry) => entry.key));
   }
 
+  /** The folders that are not inside of a collapsed one. */
+  private visibleFolders(): ProjectFolder[] {
+    const isHidden = ({ path }: ProjectFolder): boolean => {
+      for (let p = parentOf(path ?? ''); p !== null; p = parentOf(p)) {
+        if (this.collapsed.has(folderKey(p))) return true;
+      }
+      return false;
+    };
+    return this.folders.filter((folder) => !isHidden(folder));
+  }
+
   /** The names of the folders that lead to a folder, and of that one itself. */
   private pathNames(path: string): string[] {
     const parent = parentOf(path);
@@ -233,6 +264,10 @@ export class ProjectPanel {
   }
 
   private folderRow(folder: ProjectFolder, isOpen: boolean): HTMLElement {
+    const isExpanded = folder.hasFolders && !this.collapsed.has(folder.key);
+    const caret = h('span', { class: `tree-caret${folder.hasFolders ? '' : ' empty'}` });
+    if (folder.hasFolders) caret.append(icon('caret'));
+    caret.classList.toggle('expanded', isExpanded);
     const row = h(
       'div',
       {
@@ -242,8 +277,10 @@ export class ProjectPanel {
           role: 'treeitem',
           'aria-level': String(folder.depth + 1),
           'aria-selected': String(isOpen),
+          ...(folder.hasFolders ? { 'aria-expanded': String(isExpanded) } : {}),
         },
       },
+      caret,
       icon('folder'),
       h('span', { class: 'tree-label', text: folder.name }),
       folder.isBuiltIn ? icon('lock') : null,
@@ -251,7 +288,7 @@ export class ProjectPanel {
     row.classList.toggle('selected', isOpen);
     row.classList.toggle('built-in', folder.isBuiltIn);
     row.draggable = this.files !== undefined && folder.path !== null && !isFixedFolder(folder.path);
-    row.style.paddingLeft = `${10 + folder.depth * INDENT_PX}px`;
+    row.style.paddingLeft = `${4 + (folder.depth + 1) * INDENT_PX}px`;
     return row;
   }
 
@@ -563,6 +600,8 @@ export class ProjectPanel {
     if (!(await this.files?.move(moves))) return;
     // Stay in the open folder, also if that is what was moved.
     if (path !== null) this.open = folderKey(movedPath(path, moves));
+    const collapsed = [...this.collapsed].map((key) => key.slice(folderKey('').length));
+    this.collapsed = new Set(collapsed.map((p) => folderKey(movedPath(p, moves))));
     this.selected = new Set(selected.map((key) => movedPath(key, moves)));
     this.render();
   }
