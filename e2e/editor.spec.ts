@@ -6,6 +6,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -60,11 +61,8 @@ async function switchWindow(action: () => Promise<void>): Promise<void> {
   page = await opened;
 }
 
-test.beforeEach(async () => {
-  temp = mkdtempSync(join(tmpdir(), 'easel-e2e-'));
-  writeProjectFile('package.json', '{ "name": "test-game" }');
-  writeProjectFile('src/scripts/spin.mjs', spinScript('speed'));
-
+/** Starts the app, which shows the launcher. */
+async function launch(): Promise<void> {
   const env = { ...process.env, EASEL_USER_DATA_DIR: join(temp, 'user-data') };
   app = await electron.launch({ args: launchArgs(), env });
   // Answer "Discard Changes" to the unsaved-changes prompt so closing never blocks.
@@ -73,6 +71,13 @@ test.beforeEach(async () => {
     dialog.showMessageBox = () => Promise.resolve({ response: 0, checkboxChecked: false });
   });
   page = await app.firstWindow();
+}
+
+test.beforeEach(async () => {
+  temp = mkdtempSync(join(tmpdir(), 'easel-e2e-'));
+  writeProjectFile('package.json', '{ "name": "test-game" }');
+  writeProjectFile('src/scripts/spin.mjs', spinScript('speed'));
+  await launch();
   await answerDialogs(join(temp, 'Test Game'));
   await switchWindow(() => page.getByRole('button', { name: 'Open Project' }).click());
   await page.locator('.viewport-canvas').waitFor();
@@ -231,6 +236,77 @@ test('lists opened projects in the launcher and reopens their last scene', async
   await page.getByRole('button', { name: 'Remove from list' }).click();
   await expect(page.locator('.project-row')).toHaveCount(0);
   expect(existsSync(join(temp, 'Test Game', 'package.json'))).toBe(true);
+});
+
+test('opens a project the way it was left, also after a restart', async () => {
+  await answerDialogs(join(temp, 'Test Game', 'public', 'Arena.scene.json'));
+  mkdirSync(join(temp, 'Test Game', 'public'));
+  // The icon of a camera shows where the view is.
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  await positionX().fill('2');
+  await positionX().press('Enter');
+  await clickMenu('file.save-as');
+  await expect(page.locator('.scene-row')).toHaveText('Arena');
+  const marker = () => page.locator('.camera-icon').boundingBox();
+  const before = await marker();
+
+  await page.getByRole('radio', { name: 'Wireframe' }).click();
+  await page.getByRole('button', { name: 'Gizmo space' }).click();
+  await page.getByRole('radio', { name: 'Rotate' }).click();
+  await page.locator('.project-folders .tree-row', { hasText: 'scripts' }).click();
+  await page.getByRole('slider', { name: 'Zoom' }).fill('0');
+  const center = await canvasCenter();
+  await page.mouse.move(center.x - 150, center.y - 100);
+  await page.mouse.wheel(0, -300);
+  await page.keyboard.down('Alt');
+  await page.mouse.down();
+  await page.mouse.move(center.x - 50, center.y - 60, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await page.waitForTimeout(100); // drawn
+  const left = await marker();
+  expect(left).not.toEqual(before);
+
+  const expectAsLeft = async (): Promise<void> => {
+    await expect(page.locator('.scene-row')).toHaveText('Arena');
+    await expect(page.getByRole('radio', { name: 'Wireframe' })).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Gizmo space' })).toHaveText('Local');
+    await expect(page.getByRole('radio', { name: 'Rotate' })).toBeChecked();
+    await expect(page.getByRole('slider', { name: 'Zoom' })).toHaveValue('0');
+    await expect(page.locator('.breadcrumb')).toHaveText('Assets › scripts');
+    await expect.poll(marker).toEqual(left);
+  };
+  await switchWindow(() => clickMenu('file.projects'));
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  await expectAsLeft();
+
+  // Closing right after a change is in time.
+  await page.getByRole('button', { name: 'Gizmo space' }).click();
+  await expect(page.getByRole('button', { name: 'Gizmo space' })).toHaveText('Global');
+  await page.getByRole('button', { name: 'Gizmo space' }).click();
+  await app.close();
+  await launch();
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  await expectAsLeft();
+
+  // Only what is shared would be committed.
+  const folder = join(temp, 'Test Game');
+  writeProjectFile('.easel/project.json', '{}');
+  expect(existsSync(join(folder, '.easel', 'user.json'))).toBe(true);
+  execFileSync('git', ['init', '--quiet'], { cwd: folder });
+  const list = ['ls-files', '--others', '--exclude-standard', '.easel'];
+  const files = execFileSync('git', list, { cwd: folder, encoding: 'utf8' });
+  expect(files.trim().split('\n')).toEqual(['.easel/.gitignore', '.easel/project.json']);
+});
+
+test('starts with the scene that the project says, if none was opened before', async () => {
+  const scene = { format: 'easel-scene', version: 1, name: 'Lobby', objects: [], scripts: {} };
+  writeProjectFile('public/levels/Lobby.scene.json', JSON.stringify(scene));
+  writeProjectFile('.easel/project.json', '{ "startScene": "public/levels/Lobby.scene.json" }');
+  await switchWindow(() => clickMenu('file.projects'));
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  await expect(page.locator('.scene-row')).toHaveText('Lobby');
 });
 
 test('creates a project with a starter scene', async () => {
