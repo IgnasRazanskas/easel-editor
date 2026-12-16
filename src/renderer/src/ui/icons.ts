@@ -13,6 +13,7 @@ const markup = {
   rotate: `<svg ${attrs}><path d="M13.2 8A5.2 5.2 0 1 1 11.6 4.2"/><path d="M11.8 1.6v2.8H9"/></svg>`,
   scale: `<svg ${attrs}><rect x="2" y="7" width="7" height="7"/><path d="M9 7l5-5M10.5 2H14v3.5"/></svg>`,
   folder: `<svg ${attrs}><path d="M1.8 4.2h4.5l1.4 1.5h6.5v7.5H1.8z"/></svg>`,
+  lock: `<svg ${attrs}><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`,
   caret: `<svg ${attrs}><path d="M6 4l4 4-4 4" /></svg>`,
   more: `<svg ${attrs}><circle cx="8" cy="3.5" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="8" cy="12.5" r=".6"/></svg>`,
   globalSpace: `<svg ${attrs}><circle cx="8" cy="8" r="6"/><ellipse cx="8" cy="8" rx="2.6" ry="6"/><path d="M2 8h12"/></svg>`,

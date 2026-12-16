@@ -13,6 +13,7 @@ import { showContextMenu, type MenuEntry } from './context-menu';
 import { createMenuEntries } from './create-menu';
 import { h } from './dom';
 import { icon } from './icons';
+import { renameInPlace } from './inline-rename';
 import { prefabEntries } from './prefab-menus';
 
 const INDENT_PX = 14;
@@ -361,30 +362,10 @@ export class HierarchyPanel {
     const label = row?.querySelector('.tree-label');
     if (!row || !label) return;
     this.renaming = object;
-    const input = h('input', {
-      class: 'tree-rename',
-      attrs: { type: 'text', spellcheck: 'false' },
-    });
-    input.value = object.name;
-    label.replaceWith(input);
-    input.focus();
-    input.select();
-
-    let done = false;
-    const finish = (commit: boolean): void => {
-      if (done) return;
-      done = true;
+    renameInPlace(label, object.name, (name) => {
       this.renaming = null;
-      if (commit) this.editor.rename(object, input.value);
+      if (name !== null) this.editor.rename(object, name);
       this.render();
-    };
-    input.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Enter') finish(true);
-      if (e.key === 'Escape') finish(false);
     });
-    input.addEventListener('blur', () => finish(true));
-    input.addEventListener('click', (e) => e.stopPropagation());
-    input.addEventListener('dblclick', (e) => e.stopPropagation());
   }
 }

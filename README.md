@@ -15,6 +15,7 @@ It runs locally as an Electron app and is written in TypeScript.
 - **Script attributes** work like in the PlayCanvas editor, from the same JSDoc tags.
 - **Prefabs and prefab variants** with overrides: drag an object from the Hierarchy to a folder in
   the Project panel to make one.
+- **Project files**: create folders, and rename, move and delete files in the Project panel.
 - **Play** the open scene in its own window, as many at once as you like.
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
@@ -43,8 +44,9 @@ It runs locally as an Electron app and is written in TypeScript.
 | Zoom                        | Mouse wheel                                                   |
 | Frame selection             | `F`, or double-click in Hierarchy                             |
 | Scrub a value               | Drag the X / Y / Z label in the Inspector (`Shift` = finer)   |
-| Rename                      | `F2`, or double-click the name                                |
+| Rename                      | `F2`, or double-click the name in Hierarchy                   |
 | Duplicate / Delete          | `Ctrl+D` / `Delete`                                           |
+| Rename / Delete a file      | `F2` / `Delete` after clicking it in the Project panel        |
 | Copy / Cut / Paste objects  | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` (children come along)          |
 | Select all                  | `Ctrl+A` in the Hierarchy, Scene view or Project panel        |
 | Undo / Redo                 | `Ctrl+Z` / `Ctrl+Y` or `Ctrl+Shift+Z`                         |
@@ -68,8 +70,9 @@ Easel starts with a list of your projects, the one you opened last at the top.
 - **New Project** creates one with a starter scene and a sample script. Press Play to try it. Run
   `npm install` and `npm run dev` in its folder to play it in a browser.
 - **Open Project…** opens a project you already have. The only files Easel writes are the scenes
-  you save, your prefabs, and scenes that contain a prefab you changed. It runs code of the
-  project (its scripts and Vite config) only when you press Play.
+  you save, your prefabs, scenes that contain a prefab you changed, and what you change in the
+  Project panel. It runs code of the project (its scripts and Vite config) only when you press
+  Play.
 - Click a project in the list to open it with the scene you left it with. The buttons next to it
   show its folder in Explorer, or take it off the list without touching its files.
 
@@ -77,6 +80,22 @@ All of this is in the editor's **File** menu too; **All Projects…** goes back 
 
 Easel looks through the folder again each time you come back to its window, so a script you just
 edited is up to date. It skips `node_modules`, folders starting with a dot, and build output.
+
+### Files in the Project panel
+
+**Assets** is the project's `public/` folder, with everything in it. Below it are all **Scripts** of
+the project, and after a gap what is **Built-in**: you can use that, but not change it.
+
+- Right-click a folder or empty space for **New Folder**, and a file or folder to **Rename** or
+  **Delete** it. Deleted files go to the Recycle Bin (Trash on macOS and Linux).
+- Drag files and folders onto another folder, on the left or among the files, to move them. Nothing
+  is ever replaced: if the name is taken, the files stay where they are.
+- The right side describes what is selected: the size and number of files in a folder; the type,
+  size and date of a file; the objects and components of a prefab; the attributes of a script.
+
+When you move or rename an asset, Easel updates the scripts in your scenes and prefabs that use it.
+It does not change code, so paths you wrote there, such as the scene your game starts with, are
+yours to update. Scripts are only listed here: move and rename them where you edit your code.
 
 ### Playing the game
 

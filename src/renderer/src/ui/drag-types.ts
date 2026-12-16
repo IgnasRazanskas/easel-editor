@@ -8,6 +8,9 @@ export const ASSET_DRAG_TYPE = 'application/x-easel-asset';
 /** Data type for prefabs dragged from the Project panel. Value: the prefab's id. */
 export const PREFAB_DRAG_TYPE = 'application/x-easel-prefab';
 
+/** Data type for files and folders dragged within the Project panel. Value: their paths, as JSON. */
+export const FILE_DRAG_TYPE = 'application/x-easel-files';
+
 /** Data type for GameObjects dragged from the Hierarchy. Value: the object's id. */
 export const OBJECT_DRAG_TYPE = 'application/x-easel-gameobject';
 

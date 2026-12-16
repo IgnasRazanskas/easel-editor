@@ -332,6 +332,50 @@ test('makes a prefab by dragging an object to a folder, and a variant of it', as
   await expect(page.locator('.prefab-overrides')).toHaveText('No Overrides');
 });
 
+test('creates, renames, moves and deletes files and folders in the Project panel', async () => {
+  const onDisk = (path: string): boolean => existsSync(join(temp, 'Test Game', 'public', path));
+  const folders = page.locator('.project-folders .tree-row');
+  const tile = (name: string) => page.locator('.asset-tile', { hasText: name });
+  const details = page.locator('.project-details');
+  writeProjectFile('public/grass.txt', 'x'.repeat(2048));
+  // Deletes for real, so tests do not fill the trash.
+  await app.evaluate(({ BrowserWindow, shell }) => {
+    shell.trashItem = (path) =>
+      process.getBuiltinModule('node:fs').promises.rm(path, { recursive: true });
+    BrowserWindow.getAllWindows()[0]!.emit('focus');
+  });
+
+  // What is built in comes last, after a gap.
+  await expect(folders).toHaveText(['Assets', 'Scripts', 'Built-in']);
+  await folders.filter({ hasText: 'Assets' }).click();
+  await expect(details).toContainText('1 file');
+
+  await page.locator('.asset-grid').click({ button: 'right', position: { x: 300, y: 100 } });
+  await page.locator('.menu-item', { hasText: 'New Folder' }).click();
+  await page.locator('.inline-rename').fill('textures');
+  await page.keyboard.press('Enter');
+  await expect(folders).toHaveText(['Assets', 'textures', 'Scripts', 'Built-in']);
+  expect(onDisk('textures')).toBe(true);
+
+  await tile('grass.txt').click();
+  await expect(details).toContainText('Text (TXT)');
+  await expect(details).toContainText('2 KB');
+  await page.keyboard.press('F2');
+  await page.keyboard.type('moss'); // only the name is selected, so the extension stays
+  await page.keyboard.press('Enter');
+  await expect(tile('moss.txt')).toBeVisible();
+
+  await dragAndDrop(tile('moss.txt'), tile('textures'));
+  await expect(tile('moss.txt')).toHaveCount(0);
+  expect(onDisk('textures/moss.txt')).toBe(true);
+  await tile('textures').click();
+  await expect(details).toContainText('1 file');
+
+  await page.keyboard.press('Delete');
+  await expect(folders).toHaveText(['Assets', 'Scripts', 'Built-in']);
+  expect(onDisk('textures')).toBe(false);
+});
+
 /** Adds two cubes: "Cube" at the origin and "Cube (1)" at x = 3. */
 async function addTwoCubes(): Promise<void> {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();

@@ -15,6 +15,12 @@ export interface CommandContext {
   focusArea(): FocusArea | null;
   /** Selects every entry of the folder open in the Project panel. */
   selectAllAssets(): void;
+  /**
+   * Asks to delete, or renames, what is selected in the Project panel. Returns false if its open
+   * folder has no files that can be changed; then the selected objects are meant.
+   */
+  deleteAssets(): boolean;
+  renameAsset(): boolean;
   /** Plays the scene in a new window. */
   play(): void;
 }
@@ -91,7 +97,7 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
       editor.duplicateSelection();
       break;
     case 'delete':
-      editor.deleteSelection();
+      if (ctx.focusArea() !== 'project' || !ctx.deleteAssets()) editor.deleteSelection();
       break;
     case 'toggle-space':
       editor.toggleSpace();
@@ -149,7 +155,7 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
       runCommand(ctx, { kind: 'delete' });
       return true;
     case 'F2':
-      ctx.renameSelected();
+      if (ctx.focusArea() !== 'project' || !ctx.renameAsset()) ctx.renameSelected();
       return true;
     case 'Escape':
       editor.select(null);

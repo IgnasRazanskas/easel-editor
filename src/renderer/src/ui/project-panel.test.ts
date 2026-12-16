@@ -1,24 +1,66 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Editor } from '../core/editor';
+import { movedPath, type FileInfo, type FileMove } from '../../../shared/project';
 import type { GameObject } from '../core/game-object';
 import { closeContextMenu } from './context-menu';
 import { OBJECT_DRAG_TYPE } from './drag-types';
+import type { FileActions } from './project-controller';
+import { formatSize } from './project-details';
 import { ProjectPanel } from './project-panel';
 
 let editor: Editor;
 let panel: ProjectPanel;
+let disk: FakeDisk;
+
+const file = (path: string, size = 10): FileInfo => ({ path: `public/${path}`, size, modified: 0 });
+
+/** Changes what the library lists, as if the files in the project's folder changed. */
+class FakeDisk implements FileActions {
+  readonly deleted: string[][] = [];
+
+  createFolder(path: string): Promise<boolean> {
+    return this.show([...editor.library.folders, path], [...editor.library.files]);
+  }
+
+  move(moves: FileMove[]): Promise<boolean> {
+    const { folders, files } = editor.library;
+    return this.show(
+      folders.map((path) => movedPath(path, moves)),
+      files.map((f) => ({ ...f, path: movedPath(f.path, moves) })),
+    );
+  }
+
+  delete(paths: string[]): Promise<boolean> {
+    this.deleted.push(paths);
+    const isLeft = (path: string): boolean =>
+      !paths.some((p) => path === p || path.startsWith(`${p}/`));
+    const { folders, files } = editor.library;
+    return this.show(
+      folders.filter(isLeft),
+      files.filter((f) => isLeft(f.path)),
+    );
+  }
+
+  private show(folders: string[], files: FileInfo[]): Promise<boolean> {
+    const listed = files.map((f) => ({ ...f, path: `public/${f.path}` }));
+    editor.library.setContents({ scripts: [], assets: [], folders, files: listed });
+    return Promise.resolve(true);
+  }
+}
 
 beforeEach(() => {
   closeContextMenu();
   Element.prototype.scrollIntoView = vi.fn(); // jsdom has no layout
   editor = new Editor();
+  disk = new FakeDisk();
   editor.library.setContents({
     scripts: [],
     assets: [{ path: 'enemies/skin.png', type: 'texture' }],
     folders: ['enemies', 'enemies/bosses', 'enemies-old'],
+    files: [file('enemies/skin.png', 2048)],
   });
-  panel = new ProjectPanel(editor);
+  panel = new ProjectPanel(editor, disk);
   document.body.replaceChildren(panel.element);
 });
 
@@ -26,6 +68,7 @@ const texts = (selector: string): (string | null)[] =>
   [...document.querySelectorAll(selector)].map((e) => e.textContent);
 const folders = (): (string | null)[] => texts('.project-folders .tree-row');
 const tiles = (): (string | null)[] => texts('.asset-tile');
+const breadcrumb = (): string | null => document.querySelector('.breadcrumb')!.textContent;
 const menu = (): (string | null)[] => texts('.menu-item .menu-label');
 
 function find(selector: string, text: string): HTMLElement {
@@ -38,6 +81,48 @@ function find(selector: string, text: string): HTMLElement {
 const folder = (name: string): HTMLElement => find('.project-folders .tree-row', name);
 const tile = (name: string): HTMLElement => find('.asset-tile', name);
 const choose = (label: string): void => find('.menu-item .menu-label', label).click();
+
+function rightClick(element: Element): void {
+  closeContextMenu();
+  element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+}
+
+/** Types a name in the field that replaced the one of a file or folder. */
+async function typeName(name: string, key = 'Enter'): Promise<void> {
+  const input = document.querySelector<HTMLInputElement>('.inline-rename')!;
+  input.value = name;
+  input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  await settle();
+}
+
+/** Waits until a change to the files is shown. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
+
+/** What the details say, as `Label: value`. */
+const details = (): string[] =>
+  [...document.querySelectorAll('.project-details dt')].map(
+    (dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`,
+  );
+
+/** Drags a tile or folder somewhere. Returns false if it cannot be dropped there. */
+async function drag(source: Element, target: Element): Promise<boolean> {
+  const data = new Map<string, string>();
+  const dataTransfer = {
+    get types() {
+      return [...data.keys()];
+    },
+    setData: (type: string, value: string) => data.set(type, value),
+    getData: (type: string) => data.get(type) ?? '',
+  };
+  const send = (type: string, element: Element): boolean => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+    return !element.dispatchEvent(Object.assign(event, { dataTransfer }));
+  };
+  send('dragstart', source);
+  const isDropped = send('dragover', target) && send('drop', target);
+  await settle();
+  return isDropped;
+}
 
 /** Drops an object from the Hierarchy. Returns false if it is not possible there. */
 function drop(object: GameObject, target: Element): boolean {
@@ -60,28 +145,49 @@ const prefabPaths = (): string[] => editor.library.prefabs.all.map((p) => p.path
 describe('folders of the Project panel', () => {
   it('shows the folders of the project as a tree', () => {
     expect(folders()).toEqual([
-      'Built-in',
-      'Scripts',
       'Assets',
       'enemies',
       'bosses',
       'enemies-old',
+      'Scripts',
+      'Built-in',
     ]);
     expect(folder('bosses').getAttribute('aria-level')).toBe('3');
 
     folder('enemies').click();
     expect(tiles()).toEqual(['bosses', 'skin.png']);
     tile('bosses').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    expect(document.querySelector('.breadcrumb')?.textContent).toBe('Assets › enemies › bosses');
+    expect(breadcrumb()).toBe('Assets › enemies › bosses');
   });
 
   it('stays in the open folder when the project is read again', () => {
     folder('enemies').click();
     tile('skin.png').click();
-    const assets = [...editor.library.assets, { path: 'enemies/a.png', type: 'texture' as const }];
-    editor.library.setContents({ scripts: [], assets, folders: ['enemies'] });
-    expect(tiles()).toEqual(['skin.png', 'a.png']);
+    const files = [file('enemies/skin.png'), file('enemies/a.png')];
+    editor.library.setContents({ scripts: [], assets: [], folders: ['enemies'], files });
+    expect(tiles()).toEqual(['a.png', 'skin.png']);
     expect(panel.selection).toEqual(['skin.png']);
+  });
+
+  it('opens the folder above if the open one disappears', () => {
+    folder('bosses').click();
+    editor.library.setContents({ scripts: [], assets: [], folders: ['enemies'] });
+    expect(breadcrumb()).toBe('Assets › enemies');
+  });
+
+  it('sets what is built in apart from the project, at the bottom', () => {
+    const rows = [...document.querySelector('.project-folders')!.children];
+    expect(rows.at(-2)?.getAttribute('role')).toBe('separator');
+    expect(rows.at(-1)?.classList).toContain('built-in');
+    expect((rows.at(-1) as HTMLElement).draggable).toBe(false);
+
+    folder('Built-in').click();
+    rightClick(tile('Cube'));
+    expect(menu()).toEqual(['Add to Scene', 'Built-in, cannot be changed']);
+    rightClick(folder('Built-in'));
+    expect(menu()).toEqual(['Built-in, cannot be changed']);
+    expect(panel.deleteSelected()).toBe(false);
+    expect(panel.renameSelected()).toBe(false);
   });
 });
 
@@ -182,5 +288,186 @@ describe('prefabs in the Project panel', () => {
     expect(prefabPaths()).toContain('enemies/Enemy Variant.prefab.json');
     expect(tiles()).toEqual(['bosses', 'Enemy', 'Enemy Variant', 'skin.png']);
     expect(panel.selection).toEqual(['Enemy Variant']);
+  });
+});
+
+describe('changing files in the Project panel', () => {
+  const paths = (): string[] => [
+    ...editor.library.folders,
+    ...editor.library.files.map((f) => f.path),
+  ];
+
+  it('creates a folder from the menu and lets you name it', async () => {
+    folder('enemies').click();
+    rightClick(document.querySelector('.asset-grid')!);
+    expect(menu()).toEqual(['New Folder']);
+    choose('New Folder');
+    await settle();
+    await typeName('textures');
+    expect(tiles()).toEqual(['bosses', 'textures', 'skin.png']);
+    expect(panel.selection).toEqual(['textures']);
+
+    // The one above keeps its name, and the next one gets a different one.
+    rightClick(folder('enemies'));
+    choose('New Folder');
+    await settle();
+    await typeName('ignored', 'Escape');
+    rightClick(folder('enemies'));
+    choose('New Folder');
+    await settle();
+    await typeName('ignored', 'Escape');
+    expect(tiles()).toEqual(['bosses', 'New Folder', 'New Folder (1)', 'textures', 'skin.png']);
+  });
+
+  it('renames files, and folders in the tree while staying in them', async () => {
+    folder('enemies').click();
+    tile('skin.png').click();
+    tile('skin.png').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(panel.renameSelected()).toBe(true);
+    const input = document.querySelector<HTMLInputElement>('.inline-rename')!;
+    expect(input.value.slice(0, input.selectionEnd!)).toBe('skin');
+    await typeName('fur.png');
+    expect(panel.selection).toEqual(['fur.png']);
+
+    folder('enemies').click();
+    panel.renameSelected();
+    await typeName('monsters');
+    expect(breadcrumb()).toBe('Assets › monsters');
+    expect(paths()).toEqual(['monsters', 'monsters/bosses', 'enemies-old', 'monsters/fur.png']);
+  });
+
+  it('keeps the extension it does not show, and refuses names that are not possible', async () => {
+    drop(createObject('Enemy'), folder('Assets'));
+    const move = vi.spyOn(disk, 'move');
+    rightClick(tile('Enemy'));
+    choose('Rename');
+    await typeName('a/b');
+    expect(move).not.toHaveBeenCalled();
+    rightClick(tile('Enemy'));
+    choose('Rename');
+    await typeName('Orc');
+    expect(move).toHaveBeenCalledWith([{ from: 'Enemy.prefab.json', to: 'Orc.prefab.json' }]);
+  });
+
+  it('does not offer to change the top folder', () => {
+    rightClick(folder('Assets'));
+    expect(menu()).toEqual(['New Folder', 'Rename', 'Delete']);
+    expect(texts('.menu-item.disabled .menu-label')).toEqual(['Rename', 'Delete']);
+  });
+
+  it('deletes the selection, or the open folder after using the tree', async () => {
+    folder('Assets').click();
+    panel.selectAll();
+    expect(panel.deleteSelected()).toBe(true);
+    await settle();
+    expect(disk.deleted).toEqual([['enemies', 'enemies-old']]);
+    expect(tiles()).toEqual([]);
+    panel.deleteSelected();
+    expect(disk.deleted).toHaveLength(1);
+
+    await disk.createFolder('a');
+    await disk.createFolder('a/b');
+    folder('b').click();
+    panel.deleteSelected();
+    await settle();
+    expect(breadcrumb()).toBe('Assets › a');
+    // Nothing is selected now, so pressing Delete again is harmless.
+    panel.deleteSelected();
+    expect(disk.deleted.slice(1)).toEqual([['a/b']]);
+  });
+
+  it('moves what is dragged to another folder, with the rest of the selection', async () => {
+    folder('enemies').click();
+    panel.selectAll();
+    expect(await drag(tile('skin.png'), folder('enemies-old'))).toBe(true);
+    expect(paths()).toEqual([
+      'enemies',
+      'enemies-old/bosses',
+      'enemies-old',
+      'enemies-old/skin.png',
+    ]);
+
+    // From the tree into the folder that is open.
+    expect(await drag(folder('bosses'), document.querySelector('.asset-grid')!)).toBe(true);
+    expect(paths()).toContain('enemies/bosses');
+    folder('Assets').click();
+    expect(await drag(tile('enemies-old'), tile('enemies'))).toBe(true);
+    expect(paths()).toContain('enemies/enemies-old/skin.png');
+  });
+
+  it('does not move anything to where it is, into itself or out of the project', async () => {
+    folder('Assets').click();
+    const enemies = tile('enemies');
+    expect(await drag(enemies, document.querySelector('.asset-grid')!)).toBe(false);
+    expect(await drag(enemies, folder('enemies'))).toBe(false);
+    expect(await drag(enemies, folder('bosses'))).toBe(false);
+    expect(await drag(enemies, folder('Scripts'))).toBe(false);
+    expect(await drag(enemies, folder('Built-in'))).toBe(false);
+    folder('Built-in').click();
+    expect(await drag(folder('enemies'), document.querySelector('.asset-grid')!)).toBe(false);
+    expect(await drag(tile('Cube'), folder('Assets'))).toBe(false);
+  });
+});
+
+describe('details in the Project panel', () => {
+  const heading = (): string | null => document.querySelector('.details-title')!.textContent;
+
+  it('counts what is in a folder, also in the folders inside of it', () => {
+    folder('Assets').click();
+    expect(heading()).toBe('Assets');
+    expect(details()).toEqual([
+      'Type: Folder',
+      'Contains: 3 folders, 1 file',
+      'Size: 2 KB',
+      'Location: public',
+    ]);
+    tile('enemies-old').click();
+    expect(details()).toContain('Contains: Nothing');
+    panel.selectAll();
+    expect(heading()).toBe('2 selected');
+    expect(details()).toEqual(['Folders: 3', 'Files: 1', 'Size: 2 KB']);
+  });
+
+  it('describes files and prefabs', () => {
+    folder('enemies').click();
+    tile('skin.png').click();
+    expect(heading()).toBe('skin.png');
+    expect(details()).toEqual([
+      'Type: Texture (PNG)',
+      'Size: 2 KB',
+      expect.stringMatching(/^Modified: ./),
+      'Location: public/enemies/skin.png',
+    ]);
+
+    const cube = editor.createMesh('builtin:cube');
+    drop(cube, folder('enemies'));
+    expect(details()).toEqual(
+      expect.arrayContaining(['Type: Prefab', 'Objects: 1', 'Components: Mesh Renderer']),
+    );
+  });
+
+  it('lists the attributes of a script', () => {
+    const speed = { name: 'moveSpeed', type: 'number' as const, array: false, default: 5 };
+    const script = { name: 'walk', path: 'src/walk.mjs', attributes: [speed] };
+    const files = [{ path: script.path, size: 300, modified: 0 }];
+    editor.library.setContents({ scripts: [script], assets: [], files });
+    folder('Scripts').click();
+    tile('Walk').click();
+    expect(details()).toEqual(
+      expect.arrayContaining([
+        'Name in code: walk',
+        'Size: 300 bytes',
+        'Location: src/walk.mjs',
+        'Move Speed: number, 5',
+      ]),
+    );
+    // Scripts are code that other code imports, so they cannot be changed here.
+    rightClick(tile('Walk'));
+    expect(menu()).toEqual(['Add to Selected Objects']);
+  });
+
+  it('formats sizes', () => {
+    const sizes = [1, 1023, 1024, 1536, 20_480, 1_048_000, 5 * 1024 ** 3].map(formatSize);
+    expect(sizes).toEqual(['1 byte', '1023 bytes', '1 KB', '1.5 KB', '20 KB', '1023 KB', '5 GB']);
   });
 });
