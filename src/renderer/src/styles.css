@@ -960,6 +960,36 @@ svg {
   color: var(--text);
 }
 
+/* Its own stacking level under the marquee, so the icons' order stays inside it. */
+.camera-icons {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.camera-icon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgb(30 30 32 / 70%);
+  color: #e6e6ea;
+}
+.camera-icon svg {
+  width: 18px;
+  height: 18px;
+}
+/* See-through, so the gizmo's centre handle under it still shows. */
+.camera-icon.selected {
+  background: transparent;
+  color: rgb(140 190 250);
+  opacity: 0.75;
+}
+
 .marquee {
   position: absolute;
   z-index: 1;

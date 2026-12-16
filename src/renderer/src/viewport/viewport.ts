@@ -23,6 +23,7 @@ import type { GameObject } from '../core/game-object';
 import type { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
 import { ASSET_DRAG_TYPE, droppedPrefab, PREFAB_DRAG_TYPE } from '../ui/drag-types';
+import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { intersectGround } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
@@ -60,6 +61,7 @@ export class Viewport {
   private hovering = false;
   private altSuppressed = false;
   private readonly gridFade = new Vec2();
+  private readonly cameraIcons: CameraIcons<GameObject>;
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
   private unwatchScene: () => void = () => undefined;
@@ -73,6 +75,7 @@ export class Viewport {
     this.canvas.className = 'viewport-canvas';
     this.canvas.tabIndex = 0;
     container.appendChild(this.canvas);
+    this.cameraIcons = new CameraIcons(container);
     this.marquee = document.createElement('div');
     this.marquee.className = 'marquee';
     container.appendChild(this.marquee);
@@ -148,6 +151,10 @@ export class Viewport {
       this.editorCamera.update(dt);
       this.updateViewRanges();
     });
+    // Just before drawing, when the camera and the gizmo have moved all they will this frame.
+    app.on('prerender', () => {
+      this.cameraIcons.show(this.projectCameras(), (o) => this.editor.isSelected(o));
+    });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -181,6 +188,7 @@ export class Viewport {
     for (const gizmo of Object.values(this.gizmos)) gizmo.destroy();
     this.grid.destroy();
     this.app.destroy();
+    this.cameraIcons.dispose();
     this.canvas.remove();
     this.marquee.remove();
   }
@@ -272,7 +280,25 @@ export class Viewport {
     this.app.resizeCanvas(width, height);
   }
 
-  // --- Selection: click a mesh, or drag a rectangle --------------------------------------
+  // --- Camera icons ----------------------------------------------------------------------
+
+  /** Where the icons of the scene's cameras are now, leaving out those behind the view. */
+  private projectCameras(): ScreenIcon<GameObject>[] {
+    const view = this.editorCamera.camera;
+    const eye = view.entity.getPosition();
+    const forward = view.entity.forward;
+    const icons: ScreenIcon<GameObject>[] = [];
+    for (const [object, entity] of this.sync.cameras()) {
+      const position = entity.getPosition();
+      const depth = new PcVec3().sub2(position, eye).dot(forward);
+      if (depth <= view.nearClip) continue;
+      const { x, y } = view.worldToScreen(position);
+      icons.push({ target: object, x, y, depth });
+    }
+    return icons;
+  }
+
+  // --- Selection: click a mesh or icon, or drag a rectangle ------------------------------
 
   private localPoint(e: PointerEvent): { x: number; y: number } {
     const rect = this.canvas.getBoundingClientRect();
@@ -326,28 +352,22 @@ export class Viewport {
   }
 
   /**
-   * Selects the GameObjects whose meshes are visible in a rectangle (a click is a 0×0 one).
+   * Selects the GameObjects whose meshes are visible in a rectangle (a click is a 0×0 one), and
+   * those whose camera icons it touches. A click on an icon takes it over the meshes behind.
    * @param additive Add them to the selection (Ctrl/Shift + drag).
    * @param toggle Ctrl+click: add or remove the clicked object, keeping the rest selected.
    */
   private async pickRect(rect: Rect, additive: boolean, toggle = false): Promise<void> {
     const token = ++this.pickToken;
-    const ratio = this.app.graphicsDevice.maxPixelRatio;
-    const width = Math.max(1, Math.floor(this.canvas.clientWidth * ratio));
-    const height = Math.max(1, Math.floor(this.canvas.clientHeight * ratio));
-    this.picker.resize(width, height);
-    this.sync.drawFilled(() =>
-      this.picker.prepare(this.editorCamera.camera, this.app.scene, [this.worldLayer]),
+    const icons = this.projectCameras();
+    const isClick = rect.width === 0 && rect.height === 0;
+    const clicked = isClick ? iconAt(icons, rect) : undefined;
+    const found = new Set<GameObject>(
+      clicked ? [clicked] : iconsIn(icons, rect).map((i) => i.target),
     );
-    const area = toDevicePixels(rect, ratio);
-    const hits = await this.picker.getSelectionAsync(area.x, area.y, area.width, area.height);
-    if (token !== this.pickToken) return; // a newer pick won
-
-    const found = new Set<GameObject>();
-    for (const hit of hits) {
-      if (!(hit instanceof MeshInstance)) continue;
-      const object = this.sync.objectFor(hit.node);
-      if (object) found.add(object);
+    if (!clicked) {
+      for (const object of await this.pickMeshes(rect)) found.add(object);
+      if (token !== this.pickToken) return; // a newer pick won
     }
     // Keep hierarchy order so the result does not depend on draw order.
     const objects = [...this.editor.scene.objects()].filter((o) => found.has(o));
@@ -359,6 +379,22 @@ export class Viewport {
     } else {
       this.editor.setSelection(objects);
     }
+  }
+
+  /** The GameObjects whose meshes are visible in a rectangle. */
+  private async pickMeshes(rect: Rect): Promise<GameObject[]> {
+    const ratio = this.app.graphicsDevice.maxPixelRatio;
+    const width = Math.max(1, Math.floor(this.canvas.clientWidth * ratio));
+    const height = Math.max(1, Math.floor(this.canvas.clientHeight * ratio));
+    this.picker.resize(width, height);
+    this.sync.drawFilled(() =>
+      this.picker.prepare(this.editorCamera.camera, this.app.scene, [this.worldLayer]),
+    );
+    const area = toDevicePixels(rect, ratio);
+    const hits = await this.picker.getSelectionAsync(area.x, area.y, area.width, area.height);
+    return hits.flatMap((hit) =>
+      hit instanceof MeshInstance ? (this.sync.objectFor(hit.node) ?? []) : [],
+    );
   }
 
   // --- Gizmos ----------------------------------------------------------------------------
