@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultTree, movePanel } from './dock-tree';
 import { createLayout, LAYOUT_KEY, type Layout } from './layout';
 
@@ -69,4 +69,65 @@ it('can be reset, and ignores a saved arrangement that makes no sense', () => {
   localStorage.setItem(LAYOUT_KEY, '{"kind":"group","tabs":["scene"]}');
   create();
   expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector']);
+});
+
+describe('fullscreen', () => {
+  const filling = () =>
+    document.querySelector<HTMLElement>('.panel.fullscreen')?.dataset['panel'] ?? null;
+
+  /** Puts the mouse over an element. jsdom has no layout to find it with. */
+  function hover(selector: string): void {
+    document.elementFromPoint = () => document.querySelector(selector);
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 5, clientY: 5 }));
+  }
+
+  function releaseSpaceAfter(ms: number): void {
+    vi.advanceTimersByTime(ms);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+  }
+
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['performance'] }));
+  afterEach(() => void vi.useRealTimers());
+
+  it('fills the window with the panel under the mouse until it is toggled again', () => {
+    hover('.scene-view');
+    expect(layout.toggleFullscreen()).toBe(true);
+    expect(filling()).toBe('scene');
+    expect(layout.fullscreen).toBe('scene');
+    releaseSpaceAfter(100);
+    expect(filling()).toBe('scene');
+
+    hover('body');
+    expect(layout.toggleFullscreen()).toBe(true);
+    expect(filling()).toBeNull();
+    expect(layout.toggleFullscreen()).toBe(false);
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector']);
+  });
+
+  it('ends when Space is released after holding it', () => {
+    hover('.scene-view');
+    layout.toggleFullscreen();
+    releaseSpaceAfter(800);
+    expect(filling()).toBeNull();
+  });
+
+  it('brings the panel of a tab to the front', () => {
+    shareArea();
+    hover('.panel-tab[data-panel="hierarchy"]');
+    layout.toggleFullscreen();
+    expect(filling()).toBe('hierarchy');
+    expect(inFront()).toContain('hierarchy');
+  });
+
+  it('ends when another panel is needed, or the layout is reset', () => {
+    hover('.scene-view');
+    layout.toggleFullscreen();
+    layout.show('scene');
+    expect(filling()).toBe('scene');
+    layout.show('hierarchy');
+    expect(filling()).toBeNull();
+    layout.toggleFullscreen();
+    layout.reset();
+    expect(filling()).toBeNull();
+  });
 });

@@ -144,6 +144,16 @@ svg {
   visibility: hidden;
 }
 
+/* One panel fills the window; the toolbar, the tabs and all other panels are gone meanwhile. */
+.editor-layout:has(.panel.fullscreen) {
+  visibility: hidden;
+}
+.panel.fullscreen {
+  position: fixed;
+  z-index: 20;
+  visibility: visible;
+}
+
 .panel-tabs {
   display: flex;
   flex: none;
