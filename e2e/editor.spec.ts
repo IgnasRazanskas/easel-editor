@@ -891,3 +891,48 @@ test('opens a tab while something is dragged over it', async () => {
   await page.mouse.up();
   await expect(hierarchyRows()).toHaveText(['Cube', 'Sphere']);
 });
+
+test('fills the window with the panel under the mouse on Shift+Space', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  // The panel that was used last is not the one that fills the window.
+  await page.locator('.project-folders .tree-row', { hasText: 'scripts' }).click();
+  await page.locator('.asset-tile', { hasText: 'spin.mjs' }).click();
+  const before = await canvasCenter();
+  await page.mouse.move(before.x - 150, before.y - 100);
+
+  await page.keyboard.press('Shift+Space');
+  for (const name of ['Hierarchy', 'Inspector', 'Project']) {
+    await expect(panel(name)).toBeHidden();
+  }
+  await expect(page.locator('.toolbar')).toBeHidden();
+  await expect(panelTab('Scene')).toBeHidden();
+  const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  expect(await panel('Scene').boundingBox()).toEqual({ x: 0, y: 0, ...size });
+
+  // The view follows: the cube is in the middle of it, and keys mean objects, not files.
+  await page.mouse.click(40, 80);
+  const center = await canvasCenter();
+  await page.mouse.click(center.x, center.y);
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Shift+Space');
+  await expect(panel('Project')).toBeVisible();
+  await expect.poll(canvasCenter).toEqual(before);
+  await expect(hierarchyRows()).toHaveCount(0);
+  await expect(page.locator('.asset-tile', { hasText: 'spin.mjs' })).toBeVisible();
+
+  // Held, it lasts until the keys are released.
+  await page.locator('.asset-tile').first().hover();
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('Space');
+  await expect(panel('Scene')).toBeHidden();
+  expect(await panel('Project').boundingBox()).toEqual({ x: 0, y: 0, ...size });
+  await page.waitForTimeout(600);
+  await page.keyboard.up('Space');
+  await page.keyboard.up('Shift');
+  await expect(panel('Scene')).toBeVisible();
+
+  // A space in a name is only that.
+  await page.getByRole('searchbox', { name: 'Search' }).click();
+  await page.keyboard.press('Shift+Space');
+  await expect(panel('Scene')).toBeVisible();
+});
