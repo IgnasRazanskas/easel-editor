@@ -623,3 +623,23 @@ test('Ctrl+A selects what the focused panel holds and never the interface', asyn
   await page.keyboard.press('Control+A');
   await expect(selectedNames()).toHaveText(['Cube', 'Sphere']);
 });
+
+test('draws the scene as a wireframe, where clicking a face still selects', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  const center = await canvasCenter();
+  await page.mouse.click(center.x - 250, center.y - 150);
+  await expect(inspector()).toContainText('Nothing selected');
+  const canvas = page.locator('.viewport-canvas');
+  const shaded = await canvas.screenshot();
+
+  await page.getByRole('radio', { name: 'Wireframe' }).click();
+  await expect.poll(async () => shaded.equals(await canvas.screenshot())).toBe(false);
+
+  // Between the edges of a face.
+  await page.mouse.click(center.x + 9, center.y + 23);
+  await expect(hierarchyRows().first()).toHaveClass(/selected/);
+
+  await page.mouse.click(center.x - 250, center.y - 150);
+  await page.getByRole('radio', { name: 'Shaded' }).click();
+  await expect.poll(async () => shaded.equals(await canvas.screenshot())).toBe(true);
+});

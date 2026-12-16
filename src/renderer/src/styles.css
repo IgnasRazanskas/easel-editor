@@ -229,6 +229,42 @@ svg {
 
 /* ---------- Scene view ---------- */
 
+/* Without options, for example when the scene view could not start. */
+.scene-toolbar:empty {
+  display: none;
+}
+.scene-toolbar {
+  flex: none;
+}
+.view-options {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.view-option-group {
+  display: flex;
+  gap: 1px;
+}
+.view-option {
+  height: 18px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #2f2f2f;
+  cursor: pointer;
+}
+.view-option:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.view-option.active,
+.view-option.active:hover:not(:disabled) {
+  background: #46607c;
+}
+.view-option:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .scene-view {
   position: absolute;
   inset: 0;

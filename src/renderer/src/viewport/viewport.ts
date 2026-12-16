@@ -26,6 +26,7 @@ import { intersectGround } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneSync } from './scene-sync';
+import type { ViewOptions } from './view-options';
 
 export interface ViewportOptions {
   /**
@@ -148,6 +149,11 @@ export class Viewport {
     this.sync.setScene(editor.scene);
     this.watchScene(editor.scene);
     app.start();
+  }
+
+  /** Changes how the scene view shows the scene. The scene itself stays as it is. */
+  setViewOptions(options: ViewOptions): void {
+    this.sync.setWireframe(options.drawMode === 'wireframe');
   }
 
   /** True while the camera is flying (right mouse held), so tool shortcuts should wait. */
@@ -318,7 +324,9 @@ export class Viewport {
     const width = Math.max(1, Math.floor(this.canvas.clientWidth * ratio));
     const height = Math.max(1, Math.floor(this.canvas.clientHeight * ratio));
     this.picker.resize(width, height);
-    this.picker.prepare(this.editorCamera.camera, this.app.scene, [this.worldLayer]);
+    this.sync.drawFilled(() =>
+      this.picker.prepare(this.editorCamera.camera, this.app.scene, [this.worldLayer]),
+    );
     const area = toDevicePixels(rect, ratio);
     const hits = await this.picker.getSelectionAsync(area.x, area.y, area.width, area.height);
     if (token !== this.pickToken) return; // a newer pick won

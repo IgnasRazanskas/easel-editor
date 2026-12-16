@@ -9,6 +9,7 @@ import { showNotification } from './ui/notifications';
 import { PlayController } from './ui/play-controller';
 import { ProjectController } from './ui/project-controller';
 import { ProjectPanel } from './ui/project-panel';
+import { SceneViewOptions } from './ui/scene-view-options';
 import { Toolbar } from './ui/toolbar';
 import { Viewport } from './viewport/viewport';
 
@@ -34,9 +35,12 @@ export function startEditor(root: HTMLElement): void {
 
   let viewport: Viewport | null = null;
   try {
-    viewport = new Viewport(layout.sceneView, editor, {
+    const view = new Viewport(layout.sceneView, editor, {
       onAltSuppressionChange: (suppressed) => bridge?.setAltMenuSuppressed(suppressed),
     });
+    viewport = view;
+    const viewOptions = new SceneViewOptions((options) => view.setViewOptions(options));
+    layout.sceneToolbar.append(viewOptions.element);
   } catch (error) {
     console.error(error);
     layout.sceneView.append(`The scene view could not start: ${String(error)}`);
