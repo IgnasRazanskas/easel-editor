@@ -684,6 +684,28 @@ test('draws the scene as a wireframe, where clicking a face still selects', asyn
   await expect.poll(async () => shaded.equals(await canvas.screenshot())).toBe(true);
 });
 
+test('marks a camera with an icon in the scene view, which selects it', async () => {
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  const marker = page.locator('.camera-icon');
+  await expect(marker).toHaveClass(/selected/);
+  const center = await canvasCenter();
+
+  await page.mouse.click(center.x - 250, center.y - 150);
+  await expect(inspector()).toContainText('Nothing selected');
+  await expect(marker).toBeVisible();
+  await expect(marker).not.toHaveClass(/selected/);
+
+  // The camera is at the origin, which the view looks at. Off centre, to miss where a gizmo was.
+  await page.mouse.click(center.x + 8, center.y - 8);
+  await expect(hierarchyRows().first()).toHaveClass(/selected/);
+  await expect(marker).toHaveClass(/selected/);
+
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Create Empty' }).click();
+  await expect(marker).toHaveCount(1);
+});
+
 test('turns shadows on and off in the scene view', async () => {
   const enter = async (name: string, value: string): Promise<void> => {
     const field = page.getByRole('textbox', { name });

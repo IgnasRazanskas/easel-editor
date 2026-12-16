@@ -92,6 +92,13 @@ export class SceneSync {
     return this.entities.get(object);
   }
 
+  /** The objects that have a Camera component, with their entities. */
+  *cameras(): Generator<[GameObject, Entity]> {
+    for (const [object, entity] of this.entities) {
+      if (entity.camera) yield [object, entity];
+    }
+  }
+
   /** The GameObject a picked node belongs to, walking up from mesh nodes if needed. */
   objectFor(node: GraphNode | null): GameObject | undefined {
     for (let n: GraphNode | null = node; n; n = n.parent) {
