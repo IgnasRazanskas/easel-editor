@@ -1,4 +1,3 @@
-import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import {
   fileNameProblem,
   isInScripts,
@@ -8,6 +7,7 @@ import {
 } from '../../../shared/project';
 import type { ScriptInfo } from '../../../shared/scripts';
 import type { Editor } from '../core/editor';
+import { Emitter } from '../core/events';
 import { labelFromName, uniqueName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
 import { attachBoxSelect } from './box-select';
@@ -20,12 +20,12 @@ import {
   OBJECT_DRAG_TYPE,
   PREFAB_DRAG_TYPE,
 } from './drag-types';
-import { icon, meshIcon } from './icons';
+import { icon } from './icons';
 import { renameInPlace } from './inline-rename';
 import { showNotification } from './notifications';
 import { dropObjects } from './prefab-menus';
 import type { FileActions } from './project-controller';
-import { projectDetails } from './project-details';
+import { entryIcon, projectDetails } from './project-details';
 import {
   BUILT_IN_FOLDER,
   folderKey,
@@ -50,11 +50,13 @@ const INDENT_PX = 14;
  * Drag a mesh or prefab into the Scene view or the Hierarchy, or double-click to add it.
  * Double-clicking a script adds it to the selected objects.
  *
- * Files and folders can be created, renamed, moved and deleted. What is selected is described on
- * the right. Dropping objects from the Hierarchy saves them as prefabs.
+ * Files and folders can be created, renamed, moved and deleted. What is selected is described in the
+ * Inspector. Dropping objects from the Hierarchy saves them as prefabs.
  */
 export class ProjectPanel {
   readonly element: HTMLElement;
+  /** Also tells when what is selected, or the open folder, may have changed itself. */
+  readonly events = new Emitter<{ 'selection-changed': void }>();
   private readonly folderTree = h('div', {
     class: 'project-folders',
     attrs: { role: 'tree', 'aria-label': 'Folders' },
@@ -65,10 +67,6 @@ export class ProjectPanel {
     attrs: { role: 'list', 'aria-label': 'Assets' },
   });
   private readonly content = h('div', { class: 'project-content' }, this.breadcrumb, this.grid);
-  private readonly details = h('div', {
-    class: 'project-details',
-    attrs: { role: 'group', 'aria-label': 'Details' },
-  });
   private folders: ProjectFolder[] = [];
   /** What is in the open folder. */
   private entries: ProjectEntry[] = [];
@@ -89,13 +87,7 @@ export class ProjectPanel {
     private readonly editor: Editor,
     private readonly files?: FileActions,
   ) {
-    this.element = h(
-      'div',
-      { class: 'project' },
-      this.folderTree,
-      this.content,
-      h('aside', { class: 'project-side' }, this.details),
-    );
+    this.element = h('div', { class: 'project' }, this.folderTree, this.content);
     this.folderTree.addEventListener('click', (e) => {
       const folder = this.folderAt(e.target);
       const isCaret = (e.target as Element).closest('.tree-caret:not(.empty)') !== null;
@@ -118,7 +110,12 @@ export class ProjectPanel {
   /** Selects every entry of the open folder (Ctrl+A in this panel). */
   selectAll(): void {
     this.isTreeActive = false;
-    this.select(this.entries.map((entry) => entry.key));
+    this.pick(this.entries.map((entry) => entry.key));
+  }
+
+  /** Describes what is selected, or the open folder if nothing is, for the Inspector. */
+  describeSelection(): HTMLElement[] {
+    return projectDetails(this.editor.library, this.openedFolder, this.selectedEntries);
   }
 
   /** Names of the selected entries of the open folder. */
@@ -189,6 +186,7 @@ export class ProjectPanel {
     if (this.open !== key) this.selected.clear();
     this.open = key;
     this.render();
+    this.editor.inspect('project');
   }
 
   /** Clicking a folder in the tree shows what it is, also when something in it was selected. */
@@ -207,8 +205,11 @@ export class ProjectPanel {
     this.collapsed.add(key);
     // The open folder is always in the tree, so it is never unclear what Delete would delete.
     const open = this.openedFolder.path;
-    if (path !== null && open !== null && isBelow(open, path)) this.openFolder(key);
-    else this.render();
+    if (path !== null && open !== null && isBelow(open, path)) {
+      this.open = key;
+      this.selected.clear();
+    }
+    this.render();
   }
 
   /** Opens a folder of the project and selects files or folders in it. */
@@ -217,6 +218,7 @@ export class ProjectPanel {
     this.open = folderKey(folder);
     this.selected = new Set(paths);
     this.render();
+    this.editor.inspect('project');
     const tile = this.grid.querySelector('.asset-tile.selected');
     tile?.scrollIntoView({ block: 'nearest' });
   }
@@ -301,7 +303,7 @@ export class ProjectPanel {
         dataset: { key: entry.key },
         attrs: { role: 'listitem', tabindex: '0' },
       },
-      h('div', { class: 'asset-thumb' }, thumbnail(entry)),
+      h('div', { class: 'asset-thumb' }, entryIcon(entry)),
       h('div', { class: 'asset-name', text: entry.name }),
     );
     tile.classList.toggle('prefab', entry.kind === 'prefab');
@@ -364,10 +366,17 @@ export class ProjectPanel {
       showNotification(`${name} has several scripts. Right-click it to choose one.`);
     } else if (script) {
       editor.addScript(editor.selection, script.name);
+      editor.inspect('objects'); // which shows the new component
     }
   }
 
   // --- Selection -------------------------------------------------------------------------
+
+  /** Selects entries because the user asked for it, so the Inspector shows them. */
+  private pick(keys: Iterable<string>): void {
+    this.select(keys);
+    this.editor.inspect('project');
+  }
 
   private select(keys: Iterable<string>): void {
     this.selected = new Set(keys);
@@ -376,9 +385,7 @@ export class ProjectPanel {
       tile.classList.toggle('selected', selected);
       tile.setAttribute('aria-selected', String(selected));
     }
-    const { library } = this.editor;
-    const details = projectDetails(library, this.openedFolder, this.selectedEntries);
-    this.details.replaceChildren(...details);
+    this.events.emit('selection-changed', undefined);
   }
 
   /** Click: select the entry. Ctrl/Cmd+click: toggle it. Click on empty space: select nothing. */
@@ -386,13 +393,13 @@ export class ProjectPanel {
     const key = this.entryAt(e.target)?.key;
     const isToggle = e.ctrlKey || e.metaKey;
     if (key === undefined) {
-      if (!isToggle) this.select([]);
+      if (!isToggle) this.pick([]);
     } else if (!isToggle) {
-      this.select([key]);
+      this.pick([key]);
     } else if (this.selected.has(key)) {
-      this.select([...this.selected].filter((k) => k !== key));
+      this.pick([...this.selected].filter((k) => k !== key));
     } else {
-      this.select([...this.selected, key]);
+      this.pick([...this.selected, key]);
     }
   }
 
@@ -406,9 +413,9 @@ export class ProjectPanel {
       begin: () => (before = [...this.selected]),
       update: (tiles, additive) => {
         const keys = tiles.map((tile) => tile.dataset['key'] ?? '');
-        this.select(additive ? [...before, ...keys] : keys);
+        this.pick(additive ? [...before, ...keys] : keys);
       },
-      cancel: () => this.select(before),
+      cancel: () => this.pick(before),
     });
   }
 
@@ -426,7 +433,6 @@ export class ProjectPanel {
 
   private showMenu(e: MouseEvent): void {
     const target = e.target as Element;
-    if (this.details.contains(target)) return;
     e.preventDefault();
     const entries = this.folderTree.contains(target)
       ? this.folderMenu(this.folderAt(target))
@@ -453,8 +459,8 @@ export class ProjectPanel {
   private gridMenu(entry: ProjectEntry | undefined): MenuEntry[] {
     this.isTreeActive = false;
     // Right-clicking outside the selection selects just that tile, like in the Hierarchy.
-    if (!entry) this.select([]);
-    else if (!this.selected.has(entry.key)) this.select([entry.key]);
+    const isSelected = entry !== undefined && this.selected.has(entry.key);
+    this.pick(isSelected ? this.selected : entry ? [entry.key] : []);
 
     const { path: folder } = this.openedFolder;
     const create = this.canChangeFiles && folder !== null ? [this.newFolderEntry(folder)] : [];
@@ -716,21 +722,6 @@ export class ProjectPanel {
     const folder = this.openedFolder.path ?? PREFAB_FOLDER;
     const prefab = entry?.kind === 'prefab' ? entry.prefab : undefined;
     return { element: prefab && tile ? tile : this.content, folder, prefab };
-  }
-}
-
-function thumbnail(entry: ProjectEntry): SVGSVGElement {
-  switch (entry.kind) {
-    case 'folder':
-      return icon('folder');
-    case 'file':
-      return icon(entry.path.endsWith(`.${SCENE_FILE_EXTENSION}`) ? 'scene' : 'file');
-    case 'prefab':
-      return icon(entry.prefab.base === null ? 'prefab' : 'prefabVariant');
-    case 'script':
-      return icon('script');
-    case 'mesh':
-      return meshIcon(entry.mesh.primitive);
   }
 }
 

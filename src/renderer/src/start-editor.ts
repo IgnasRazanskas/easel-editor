@@ -1,7 +1,7 @@
 import { Editor } from './core/editor';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
 import { DocumentController } from './ui/document-controller';
-import { FocusTracker } from './ui/focus-area';
+import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
@@ -28,10 +28,13 @@ export function startEditor(root: HTMLElement): void {
   layout.mount({
     toolbar: toolbar.element,
     hierarchy: hierarchy.element,
-    inspector: new InspectorPanel(editor).element,
+    inspector: new InspectorPanel(editor, project).element,
     project: project.element,
   });
   const focus = new FocusTracker();
+  /** While the Inspector shows something of the project, Delete and F2 there must not mean objects. */
+  const focusArea = (): FocusArea | null =>
+    focus.area === 'inspector' && editor.inspected === 'project' ? 'project' : focus.area;
 
   let viewport: Viewport | null = null;
   try {
@@ -52,7 +55,7 @@ export function startEditor(root: HTMLElement): void {
     documents,
     renameSelected: () => hierarchy.renameSelected(),
     isNavigating: () => viewport?.isNavigating ?? false,
-    focusArea: () => focus.area,
+    focusArea,
     selectAllAssets: () => project.selectAll(),
     deleteAssets: () => project.deleteSelected(),
     renameAsset: () => project.renameSelected(),

@@ -8,7 +8,8 @@ import { labelFromName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
-import { countContents, nameOf, type ProjectEntry, type ProjectFolder } from './project-entries';
+import { icon, meshIcon } from './icons';
+import { countContents, type ProjectEntry, type ProjectFolder } from './project-entries';
 
 /** A label with its value, and what to show when hovering them. */
 type Row = [label: string, value: string, tip?: string];
@@ -27,6 +28,22 @@ const ASSET_TYPE_NAMES: Readonly<Record<string, string>> = {
   gsplat: 'Gaussian splat',
 };
 
+/** The icon for something in the Project panel. */
+export function entryIcon(entry: ProjectEntry): SVGSVGElement {
+  switch (entry.kind) {
+    case 'folder':
+      return icon('folder');
+    case 'file':
+      return icon(entry.path.endsWith(`.${SCENE_FILE_EXTENSION}`) ? 'scene' : 'file');
+    case 'prefab':
+      return icon(entry.prefab.base === null ? 'prefab' : 'prefabVariant');
+    case 'script':
+      return icon('script');
+    case 'mesh':
+      return meshIcon(entry.mesh.primitive);
+  }
+}
+
 /** Describes what is selected in the Project panel, or the open folder if nothing is. */
 export function projectDetails(
   library: ProjectLibrary,
@@ -36,36 +53,40 @@ export function projectDetails(
   const [first] = selected;
   if (!first) return folderDetails(library, open);
   if (selected.length > 1) return severalDetails(library, selected);
-  switch (first.kind) {
+  return [title(first.name, entryIcon(first)), ...entryDetails(library, first)];
+}
+
+function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement[] {
+  switch (entry.kind) {
     case 'folder':
-      return pathDetails(library, first.name, first.path);
+      return pathDetails(library, entry.path);
     case 'file': {
-      const type = fileType(library, first.path);
-      return [title(first.name), rows([['Type', type], ...aboutAsset(library, first.path)])];
+      const type = fileType(library, entry.path);
+      return [rows([['Type', type], ...aboutAsset(library, entry.path)])];
     }
     case 'prefab':
-      return prefabDetails(library, first.prefab);
+      return prefabDetails(library, entry.prefab);
     case 'script':
-      return scriptDetails(library, first.scripts);
+      return scriptDetails(library, entry.scripts);
     case 'mesh':
-      return [title(first.name), rows([['Type', 'Built-in mesh']]), note(BUILT_IN_NOTE)];
+      return [rows([['Type', 'Built-in mesh']]), note(BUILT_IN_NOTE)];
   }
 }
 
 function folderDetails(library: ProjectLibrary, folder: ProjectFolder): HTMLElement[] {
-  if (folder.path !== null) return pathDetails(library, folder.name, folder.path);
+  const heading = title(folder.name, icon('folder'));
+  if (folder.path !== null) return [heading, ...pathDetails(library, folder.path)];
   const meshes = plural(folder.entries().length, 'mesh');
-  return [title(folder.name), rows([['Contains', meshes]]), note(BUILT_IN_NOTE)];
+  return [heading, rows([['Contains', meshes]]), note(BUILT_IN_NOTE)];
 }
 
-function pathDetails(library: ProjectLibrary, name: string, path: string): HTMLElement[] {
+function pathDetails(library: ProjectLibrary, path: string): HTMLElement[] {
   const { folders, files, size } = countContents(library, [path]);
   const contents = [
     ...(folders > 0 ? [plural(folders, 'folder')] : []),
     ...(files > 0 ? [plural(files, 'file')] : []),
   ];
   return [
-    title(name),
     rows([
       ['Type', 'Folder'],
       ['Contains', contents.join(', ') || 'Nothing'],
@@ -101,14 +122,13 @@ function prefabDetails(library: ProjectLibrary, prefab: Prefab): HTMLElement[] {
     list.splice(1, 0, ['Variant of', library.prefabs.find(prefab.base)?.name ?? 'Missing prefab']);
   }
   if (types.size > 0) list.push(['Components', [...types].map(componentName).join(', ')]);
-  return [title(prefab.name), rows(list)];
+  return [rows(list)];
 }
 
 /** A file, and the scripts in it under the names they have as components. */
 function scriptDetails(library: ProjectLibrary, scripts: readonly ScriptInfo[]): HTMLElement[] {
   const path = scripts[0]?.path ?? '';
   return [
-    title(nameOf(path)),
     rows([['Type', 'Script'], ...about(library.findScriptFile(path), path)]),
     ...scripts.flatMap(({ name, attributes }) => {
       const list = attributes.map(attributeRow);
@@ -173,8 +193,10 @@ function location(path: string): Row {
   return ['Location', text, text];
 }
 
-function title(text: string): HTMLElement {
-  return h('div', { class: 'details-title', text, title: text });
+/** Looks like the header of an object. */
+function title(text: string, image?: SVGSVGElement): HTMLElement {
+  const name = h('div', { class: 'details-title', text, title: text });
+  return h('div', { class: 'inspector-header' }, image, name);
 }
 
 function note(text: string): HTMLElement {

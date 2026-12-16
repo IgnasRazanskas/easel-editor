@@ -96,8 +96,9 @@ project's `src/scripts/`. After a gap comes what is **Built-in**: you can use th
   **Delete** it. Deleted files go to the Recycle Bin (Trash on macOS and Linux).
 - Drag files and folders onto another folder, on the left or among the files, to move them. Nothing
   is ever replaced: if the name is taken, the files stay where they are.
-- The right side describes what is selected: the size and number of files in a folder; the type,
-  size and date of a file; the objects and components of a prefab; the attributes of a script.
+- The Inspector describes what you select: the size and number of files in a folder; the type, size
+  and date of a file; the objects and components of a prefab; the attributes of a script. Objects
+  stay selected meanwhile; click one to see it in the Inspector again.
 
 When you move or rename an asset, Easel updates the scripts in your scenes and prefabs that use it.
 It does not change code, so paths you wrote there, such as the scene your game starts with, are

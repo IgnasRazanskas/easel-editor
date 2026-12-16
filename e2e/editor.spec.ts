@@ -336,7 +336,7 @@ test('creates, renames, moves and deletes files and folders in the Project panel
   const onDisk = (path: string): boolean => existsSync(join(temp, 'Test Game', 'public', path));
   const folders = page.locator('.project-folders .tree-row');
   const tile = (name: string) => page.locator('.asset-tile', { hasText: name });
-  const details = page.locator('.project-details');
+  const details = inspector().locator('.project-details');
   writeProjectFile('public/grass.txt', 'x'.repeat(2048));
   // Deletes for real, so tests do not fill the trash.
   await app.evaluate(({ BrowserWindow, shell }) => {
@@ -381,6 +381,7 @@ test('creates, renames, moves and deletes files and folders in the Project panel
   await page.locator('.menu-item', { hasText: 'New Folder' }).click();
   await page.locator('.inline-rename').fill('props');
   await page.keyboard.press('Enter');
+  await expect(folders).toHaveText(['Assets', 'scripts', 'props', 'Built-in']);
   await dragAndDrop(tile('spin.mjs'), tile('props'));
   await expect(tile('spin.mjs')).toHaveCount(0);
   expect(onDisk('../src/scripts/props/spin.mjs')).toBe(true);
@@ -477,7 +478,7 @@ test('drag-selects files in the Project panel and moves them together', async ()
   await dragBox(below, { x: b.x + 20, y: b.y + 40 });
   await page.mouse.up();
   await expect(selected).toHaveText(['a.txt', 'b.txt']);
-  await expect(page.locator('.project-details')).toContainText('2 selected');
+  await expect(inspector()).toContainText('2 selected');
 
   // Ctrl adds to the selection.
   const c = (await tiles.nth(3).boundingBox())!;
@@ -490,6 +491,31 @@ test('drag-selects files in the Project panel and moves them together', async ()
   await dragAndDrop(tiles.nth(2), tiles.first());
   await expect(tiles).toHaveText(['texts']);
   expect(existsSync(join(temp, 'Test Game', 'public', 'texts', 'c.txt'))).toBe(true);
+});
+
+test('shows in the Inspector what was selected last, an object or a file', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await expect(positionX()).toBeVisible();
+  await page.locator('.project-folders .tree-row', { hasText: 'scripts' }).click();
+  await page.locator('.asset-tile', { hasText: 'spin.mjs' }).click();
+  await expect(inspector()).toContainText('src/scripts/spin.mjs');
+  await expect(positionX()).toHaveCount(0);
+
+  // Keys in the Inspector are about the file now, not about the cube that is still selected.
+  await inspector().locator('.details-title').click();
+  await page.keyboard.press('F2');
+  await expect(page.locator('.project .inline-rename')).toHaveValue('spin.mjs');
+  await page.keyboard.press('Escape');
+  await hierarchyRows().first().click();
+  await expect(positionX()).toBeVisible();
+  await expect(page.locator('.project-details')).toHaveCount(0);
+
+  // The arrow of a folder hides the folders in it.
+  const folders = page.locator('.project-folders .tree-row');
+  await folders.first().locator('.tree-caret').click();
+  await expect(folders).toHaveText(['Assets', 'Built-in']);
+  await folders.first().locator('.tree-caret').click();
+  await expect(folders).toHaveText(['Assets', 'scripts', 'Built-in']);
 });
 
 test('Ctrl+click and Shift+click select several rows in the Hierarchy', async () => {
