@@ -26,6 +26,9 @@ export type ToolMode = 'translate' | 'rotate' | 'scale';
 /** Whether gizmos align with the world axes or with the active object's rotation. */
 export type TransformSpace = 'world' | 'local';
 
+/** What the Inspector shows: the selected objects, or what is selected in the Project panel. */
+export type Inspected = 'objects' | 'project';
+
 export interface DocumentState {
   name: string;
   path: string | null;
@@ -36,6 +39,7 @@ export interface EditorEvents {
   'scene-replaced': Scene;
   /** The selected objects, in the order they were selected; the last one is active. */
   'selection-changed': readonly GameObject[];
+  'inspected-changed': Inspected;
   'tool-changed': ToolMode;
   'space-changed': TransformSpace;
   'document-changed': DocumentState;
@@ -58,6 +62,7 @@ export class Editor {
 
   private _scene: Scene;
   private _selection: GameObject[] = [];
+  private _inspected: Inspected = 'objects';
   private _tool: ToolMode = 'translate';
   private _space: TransformSpace = 'world';
   private _path: string | null = null;
@@ -159,7 +164,7 @@ export class Editor {
     return this._selection;
   }
 
-  /** The most recently selected object: shown in the Inspector, used for local gizmo space. */
+  /** The most recently selected object: first in the Inspector, used for local gizmo space. */
   get activeObject(): GameObject | null {
     return this._selection.at(-1) ?? null;
   }
@@ -175,11 +180,26 @@ export class Editor {
 
   setSelection(objects: readonly GameObject[]): void {
     const next = [...new Set(objects)].filter((o) => o.scene === this._scene);
-    if (next.length === this._selection.length && next.every((o, i) => o === this._selection[i])) {
-      return;
-    }
-    this._selection = next;
-    this.events.emit('selection-changed', this._selection);
+    const current = this._selection;
+    const isSame = next.length === current.length && next.every((o, i) => o === current[i]);
+    if (!isSame) this._selection = next;
+    // Also for the same objects: clicking them is how you get back to them.
+    this.inspect('objects');
+    if (!isSame) this.events.emit('selection-changed', this._selection);
+  }
+
+  get inspected(): Inspected {
+    return this._inspected;
+  }
+
+  /**
+   * Chooses what the Inspector shows, which is whatever was selected last. Selecting something in
+   * the Project panel leaves the objects selected, so that its scripts can be added to them.
+   */
+  inspect(inspected: Inspected): void {
+    if (inspected === this._inspected) return;
+    this._inspected = inspected;
+    this.events.emit('inspected-changed', inspected);
   }
 
   /** Adds an object to the selection, or removes it if already selected (Ctrl+click). */

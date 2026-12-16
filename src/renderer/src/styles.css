@@ -753,7 +753,7 @@ svg {
 
 .project {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr) minmax(150px, 220px);
+  grid-template-columns: 180px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: 100%;
 }
@@ -850,24 +850,17 @@ svg {
   white-space: nowrap;
 }
 
-/* Describes what is selected. */
-.project-side {
-  overflow: auto;
-  border-left: 1px solid var(--border);
-}
-.project-details {
-  padding: 8px;
-  user-select: text;
-}
+/* Describes what is selected in the Project panel, inside the Inspector. */
 .details-title {
-  margin-bottom: 6px;
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .details-heading {
-  margin: 10px 0 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-header);
   font-weight: 600;
 }
 .details-rows {
@@ -875,6 +868,7 @@ svg {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 3px 10px;
   margin: 0;
+  padding: 8px;
 }
 .details-rows dt {
   color: var(--text-dim);
@@ -884,7 +878,7 @@ svg {
   overflow-wrap: anywhere;
 }
 .details-note {
-  margin-top: 8px;
+  padding: 0 8px 8px;
   color: var(--text-dim);
 }
 

@@ -23,6 +23,7 @@ import {
 } from './fields';
 import { icon, meshIcon } from './icons';
 import { overrideEntries, overridesMenu } from './prefab-menus';
+import type { ProjectPanel } from './project-panel';
 import { finishEditing, scriptFields } from './script-fields';
 
 /** An element that shows if the selected objects override something of their prefab. */
@@ -38,6 +39,8 @@ interface OverrideMark {
  *
  * Values that a prefab instance overrides are bold, as are the titles of components with overrides.
  * Right-clicking them can apply the overrides to the prefab or revert them.
+ *
+ * After selecting something in the Project panel, it describes that instead.
  */
 export class InspectorPanel {
   readonly element: HTMLElement;
@@ -49,9 +52,16 @@ export class InspectorPanel {
   /** What to do once the current changes are complete. */
   private queued: 'render' | 'refresh-prefab' | null = null;
 
-  constructor(private readonly editor: Editor) {
+  constructor(
+    private readonly editor: Editor,
+    private readonly project?: Pick<ProjectPanel, 'events' | 'describeSelection'>,
+  ) {
     this.element = h('div', { class: 'inspector' });
     editor.events.on('selection-changed', () => this.render());
+    editor.events.on('inspected-changed', () => this.render());
+    project?.events.on('selection-changed', () => {
+      if (editor.inspected === 'project') this.render();
+    });
     editor.events.on('scene-replaced', (scene) => this.watch(scene));
     // Scripts may have gained or lost attributes.
     editor.library.events.on('changed', () => {
@@ -124,6 +134,12 @@ export class InspectorPanel {
     this.marks = [];
     this.nameInput = null;
     this.prefabOverrides = null;
+    if (this.project && this.editor.inspected === 'project') {
+      const attrs = { role: 'group', 'aria-label': 'Details' };
+      const details = this.project.describeSelection();
+      this.element.replaceChildren(h('div', { class: 'project-details', attrs }, ...details));
+      return;
+    }
     const targets = this.targets;
     const active = this.editor.activeObject;
     if (!active) {

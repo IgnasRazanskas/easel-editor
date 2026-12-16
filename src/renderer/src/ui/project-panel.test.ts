@@ -6,6 +6,7 @@ import type { ScriptInfo } from '../../../shared/scripts';
 import type { GameObject } from '../core/game-object';
 import { closeContextMenu } from './context-menu';
 import { OBJECT_DRAG_TYPE } from './drag-types';
+import { InspectorPanel } from './inspector-panel';
 import type { FileActions } from './project-controller';
 import { formatSize } from './project-details';
 import { ProjectPanel } from './project-panel';
@@ -72,7 +73,7 @@ beforeEach(() => {
     files: [file('enemies/skin.png', 2048)],
   });
   panel = new ProjectPanel(editor, disk);
-  document.body.replaceChildren(panel.element);
+  document.body.replaceChildren(panel.element, new InspectorPanel(editor, panel).element);
 });
 
 const texts = (selector: string): (string | null)[] =>
@@ -111,7 +112,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve)
 
 /** What the details say, as `Label: value`. */
 const details = (): string[] =>
-  [...document.querySelectorAll('.project-details dt')].map(
+  [...document.querySelectorAll('.inspector .project-details dt')].map(
     (dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`,
   );
 
@@ -531,8 +532,11 @@ describe('scripts in the Project panel', () => {
     const object = createObject('Zombie');
     const added = (): string[] => object.components.slice(1).map((c) => c.type);
     folder('scripts').click();
+    tile('walk.mjs').click();
+    expect(texts('.inspector .details-title')).toEqual(['walk.mjs']);
     open(tile('walk.mjs'));
     expect(added()).toEqual(['script:walk']);
+    expect(texts('.inspector .component-title')).toEqual(['Transform', 'Walk']);
 
     // A file with several scripts does not tell which one is meant.
     folder('ai').click();
@@ -555,8 +559,38 @@ describe('scripts in the Project panel', () => {
   });
 });
 
-describe('details in the Project panel', () => {
+describe('details of the Project panel in the Inspector', () => {
   const heading = (): string | null => document.querySelector('.details-title')!.textContent;
+
+  it('take turns with the selected objects', () => {
+    const inspector = document.querySelector('.inspector')!;
+    const shown = (): string | undefined =>
+      inspector.querySelector<HTMLInputElement>('.name-input')?.value;
+    const enemy = createObject('Enemy');
+    expect(shown()).toBe('Enemy');
+    folder('enemies').click();
+    expect(heading()).toBe('enemies');
+    expect(shown()).toBeUndefined();
+    expect(panel.element.querySelector('.project-details')).toBeNull();
+
+    // The object is still selected, and selecting it again shows it.
+    expect(editor.selection).toEqual([enemy]);
+    editor.select(enemy);
+    expect(shown()).toBe('Enemy');
+
+    // Reading the project again does not take the Inspector away from the object.
+    const files = [file('enemies/skin.png', 100)];
+    editor.library.setContents({ scripts: [], assets: [], folders: [], files });
+    expect(shown()).toBe('Enemy');
+    tile('skin.png').click();
+    expect(details()).toContain('Size: 100 bytes');
+    files[0] = file('enemies/skin.png', 200);
+    editor.library.setContents({ scripts: [], assets: [], folders: [], files });
+    expect(details()).toContain('Size: 200 bytes');
+
+    editor.select(null);
+    expect(inspector.textContent).toBe('Nothing selected');
+  });
 
   it('counts what is in a folder, also in the folders inside of it', () => {
     folder('Assets').click();
