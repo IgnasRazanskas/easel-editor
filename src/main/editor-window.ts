@@ -49,6 +49,7 @@ export class EditorWindow {
     });
 
     win.on('closed', () => {
+      session.settings.flush();
       for (const game of [...this.games]) game.destroy();
       this.playServer.close().catch(console.error);
     });

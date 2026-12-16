@@ -28,7 +28,14 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
   const unused = () => Promise.reject(new Error('not used'));
   const bridge: EaselBridge = {
     projects: {} as EaselBridge['projects'],
-    getProject: () => Promise.resolve({ project, contents: contents([]), scene: null, ...open }),
+    getProject: () =>
+      Promise.resolve({
+        project,
+        contents: contents([]),
+        scene: null,
+        userSettings: undefined,
+        ...open,
+      }),
     onProjectChanged: (listener) => {
       sendChange = listener;
       return () => undefined;
@@ -42,6 +49,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     moveFiles: unused,
     deleteFiles: unused,
     showInExplorer: unused,
+    saveUserSettings: () => undefined,
     play: unused,
     setDocumentState: () => undefined,
     setAltMenuSuppressed: () => undefined,

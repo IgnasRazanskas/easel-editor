@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import {
   movedFiles,
@@ -14,17 +14,21 @@ import {
   type ProjectInfo,
 } from '../../shared/project';
 import { createFolder, moveFiles, trashFiles, updateReferences } from './file-changes';
+import { resolveInside } from './paths';
 import { ProjectScanner } from './scanner';
+import { ProjectSettings } from './settings';
 
 /** The only files the editor writes. */
 const WRITABLE = [PREFAB_FILE_EXTENSION, SCENE_FILE_EXTENSION];
 
 /** The project that is open in the editor, and what was last found in its folder. */
 export class ProjectSession {
+  readonly settings: ProjectSettings;
   private readonly scanner: ProjectScanner;
   private latest: Promise<ProjectContents>;
 
   constructor(readonly project: ProjectInfo) {
+    this.settings = new ProjectSettings(project.path);
     this.scanner = new ProjectScanner(project.path);
     this.latest = this.scan();
   }
@@ -57,11 +61,8 @@ export class ProjectSession {
    */
   locate(path: string): string {
     const root = resolve(this.project.path);
-    let full = resolve(root, path);
-    const inside = relative(root, full);
-    if (/^\.\.(?:[\\/]|$)/.test(inside) || isAbsolute(inside)) {
-      throw new Error(`${path} is not in this project`);
-    }
+    let full = resolveInside(root, path);
+    if (full === null) throw new Error(`${path} is not in this project`);
     while (full !== root && !existsSync(full)) full = dirname(full);
     return full;
   }
@@ -76,10 +77,8 @@ export class ProjectSession {
    * @param path Relative to the project.
    */
   async write({ path, contents }: ProjectFile): Promise<void> {
-    const file = resolve(this.project.path, path);
-    const inside = relative(this.project.path, file);
-    const isInside = !inside.startsWith('..') && !isAbsolute(inside);
-    if (!isInside || !WRITABLE.some((extension) => file.endsWith(`.${extension}`))) {
+    const file = resolveInside(this.project.path, path);
+    if (file === null || !WRITABLE.some((extension) => file.endsWith(`.${extension}`))) {
       throw new Error(`${path} is not a prefab or scene of this project`);
     }
     // Take turns with scans, so none of them reads half a file. One that is still running reports

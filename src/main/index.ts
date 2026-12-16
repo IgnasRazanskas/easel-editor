@@ -14,8 +14,10 @@ import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
 import { buildMenu } from './menu';
 import { createProject, STARTER_SCENE } from './projects/create-project';
+import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
 import { ProjectRegistry } from './projects/registry';
+import type { ProjectSession } from './projects/session';
 import { createLauncherWindow } from './window';
 
 // Lets tests run without touching the user's own project list.
@@ -136,11 +138,16 @@ async function switchProject(command: () => Promise<void>): Promise<void> {
   }
 }
 
-/** The scene a project was left with, or the one new projects start with. */
-async function readStartScene(project: ProjectInfo): Promise<OpenedFile | null> {
-  for (const scene of [registry.find(project.path)?.lastScene, STARTER_SCENE]) {
-    if (!scene) continue;
-    const path = resolve(project.path, scene);
+/** The scene a project was left with, or else the one it says to start with. */
+async function readStartScene({ project, settings }: ProjectSession): Promise<OpenedFile | null> {
+  const last = registry.find(project.path)?.lastScene;
+  const { startScene = STARTER_SCENE } = settings.readShared();
+  // The shared settings can come from someone else, so they only get to open scenes of the project.
+  for (const path of [
+    last && resolve(project.path, last),
+    resolveInside(project.path, startScene),
+  ]) {
+    if (!path) continue;
     try {
       return { path, contents: await readFile(path, 'utf8') };
     } catch {
@@ -203,9 +210,14 @@ function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.GetProject, async (event): Promise<OpenProject | null> => {
     const session = senderOf(event)?.session;
     if (!session) return null;
-    const scene = await readStartScene(session.project);
+    const scene = await readStartScene(session);
     // Last, so a newer scan cannot reach the editor before this one.
-    return { project: session.project, scene, contents: await session.contents() };
+    return {
+      project: session.project,
+      scene,
+      userSettings: session.settings.readUser(),
+      contents: await session.contents(),
+    };
   });
 
   ipcMain.handle(IpcChannel.OpenScene, async (event): Promise<OpenedFile | null> => {
@@ -272,6 +284,7 @@ function registerEditorIpc(): void {
     const { session } = requireSender(event);
     const change = await session.move(moves);
     followLastScene(session.project, change.moved);
+    session.settings.followMoves(change.moved);
     return change;
   });
 
@@ -290,6 +303,11 @@ function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.ShowInExplorer, (event, path: unknown) => {
     if (typeof path !== 'string') throw new TypeError('showInExplorer expects a path');
     shell.showItemInFolder(requireSender(event).session.locate(path));
+  });
+
+  ipcMain.on(IpcChannel.SaveUserSettings, (event, settings: unknown) => {
+    if (typeof settings !== 'object' || settings === null) return;
+    senderOf(event)?.session.settings.saveUser(settings);
   });
 
   ipcMain.handle(IpcChannel.Play, async (event, scene: unknown) => {
