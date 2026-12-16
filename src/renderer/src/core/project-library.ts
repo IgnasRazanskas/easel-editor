@@ -1,5 +1,5 @@
 import {
-  PUBLIC_FOLDER,
+  toAssetPath,
   type FileInfo,
   type ProjectAsset,
   type ProjectContents,
@@ -43,21 +43,20 @@ export class ProjectLibrary {
     return this._assets;
   }
 
-  /** Folders that assets can be in, as paths below `public`. */
+  /** Folders that assets and scripts can be in, as paths relative to `public`. */
   get folders(): readonly string[] {
     return this._folders;
   }
 
   /**
-   * All files below `public`, with paths like those of assets. A prefab that was only just made is
-   * listed even if its file has not been found in the folder yet.
+   * All files below `public` and in the folder for scripts, with paths like those of assets. A
+   * prefab that was only just made is listed even if its file has not been found yet.
    */
   get files(): readonly FileInfo[] {
     const files = new Map<string, FileInfo>();
     for (const file of this.filesByPath.values()) {
-      if (!file.path.startsWith(PUBLIC_FOLDER)) continue;
-      const path = file.path.slice(PUBLIC_FOLDER.length);
-      files.set(path, { ...file, path });
+      const path = toAssetPath(file.path);
+      if (path !== null) files.set(path, { ...file, path });
     }
     for (const prefab of this.prefabs.all) {
       if (files.has(prefab.path)) continue;

@@ -88,8 +88,8 @@ edited is up to date. It skips `node_modules`, folders starting with a dot, and 
 
 ### Files in the Project panel
 
-**Assets** is the project's `public/` folder, with everything in it. Below it are all **Scripts** of
-the project, and after a gap what is **Built-in**: you can use that, but not change it.
+**Assets** is the project's `public/` folder, with everything in it, and its **scripts** folder is the
+project's `src/scripts/`. After a gap comes what is **Built-in**: you can use that, but not change it.
 
 - Right-click a folder or empty space for **New Folder**, and a file or folder to **Rename** or
   **Delete** it. Deleted files go to the Recycle Bin (Trash on macOS and Linux).
@@ -100,7 +100,13 @@ the project, and after a gap what is **Built-in**: you can use that, but not cha
 
 When you move or rename an asset, Easel updates the scripts in your scenes and prefabs that use it.
 It does not change code, so paths you wrote there, such as the scene your game starts with, are
-yours to update. Scripts are only listed here: move and rename them where you edit your code.
+yours to update.
+
+Scripts are files like all others: put them in folders, and rename, move and delete them. Objects
+keep their scripts, but if code imports a file you moved, update that `import`. Only the **scripts**
+folder itself stays, and files cannot move between it and the rest of Assets: the game builds the
+code in there, and loads all other files as they are. Scripts that are elsewhere in your project are
+listed there too, so you can add them to objects, but not changed.
 
 ### Playing the game
 
@@ -120,8 +126,8 @@ developer tools.
 
 ### Scripts as components
 
-Every script in the project is listed under **Add Component** and in the Project panel's
-**Scripts** folder. Both kinds of PlayCanvas script work: classes that extend `Script`, and
+Every script in the project is listed under **Add Component**. To add one from the Project panel to
+the selected objects, double-click its file. Both kinds of PlayCanvas script work: classes that extend `Script`, and
 `pc.createScript('name')` with `attributes.add`. Easel reads the source without running it.
 
 ```js
@@ -154,7 +160,7 @@ export class Turret extends Script {
 
 ### Prefabs
 
-The Project panel shows the folders in the project's `public/` folder under **Assets**. Drag an
+The Project panel shows the folders of the project under **Assets**. Drag an
 object from the Hierarchy into one to save it, with its children, as a prefab
 (`Enemy.prefab.json`). The object becomes an instance of the prefab: it turns blue, and follows
 changes to the prefab. Drag a prefab into the Scene view or the Hierarchy, or double-click it, to

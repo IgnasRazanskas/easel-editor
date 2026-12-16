@@ -100,6 +100,15 @@ describe('ProjectScanner', () => {
     expect(assets).toEqual([{ path: 'prefabs/enemies/Orc.prefab.json', type: 'json' }]);
   });
 
+  it('lists what is in the folder for scripts next to the assets', async () => {
+    write('src/scripts/move.mjs', script('move'));
+    write('src/scripts/ai/math.js', 'export const half = 0.5;');
+    const { assets, folders, files } = await new ProjectScanner(root).scan();
+    expect(assets).toEqual([]); // the game cannot load them
+    expect(folders).toEqual(['../src/scripts', '../src/scripts/ai']);
+    expect(files.map((f) => f.path)).toEqual(['src/scripts/ai/math.js', 'src/scripts/move.mjs']);
+  });
+
   it('describes all public files and the files of scripts', async () => {
     write('public/notes.xyz', 'four');
     write('public/Main.scene.json', '{}');

@@ -199,8 +199,8 @@ test('saves a scene and opens it again', async () => {
 
 test('adds a script of the project and follows changes to it', async () => {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
-  await page.locator('.project-folders .tree-row', { hasText: 'Scripts' }).click();
-  await page.locator('.asset-tile', { hasText: 'Spin' }).dblclick();
+  await page.locator('.project-folders .tree-row', { hasText: 'scripts' }).click();
+  await page.locator('.asset-tile', { hasText: 'spin.mjs' }).dblclick();
   await expect(page.getByRole('textbox', { name: 'Speed' })).toHaveValue('3');
 
   // The folder is read again when the window gets focus.
@@ -346,15 +346,15 @@ test('creates, renames, moves and deletes files and folders in the Project panel
   });
 
   // What is built in comes last, after a gap.
-  await expect(folders).toHaveText(['Assets', 'Scripts', 'Built-in']);
+  await expect(folders).toHaveText(['Assets', 'scripts', 'Built-in']);
   await folders.filter({ hasText: 'Assets' }).click();
-  await expect(details).toContainText('1 file');
+  await expect(details).toContainText('2 files');
 
   await page.locator('.asset-grid').click({ button: 'right', position: { x: 300, y: 100 } });
   await page.locator('.menu-item', { hasText: 'New Folder' }).click();
   await page.locator('.inline-rename').fill('textures');
   await page.keyboard.press('Enter');
-  await expect(folders).toHaveText(['Assets', 'textures', 'Scripts', 'Built-in']);
+  await expect(folders).toHaveText(['Assets', 'scripts', 'textures', 'Built-in']);
   expect(onDisk('textures')).toBe(true);
 
   await tile('grass.txt').click();
@@ -372,8 +372,22 @@ test('creates, renames, moves and deletes files and folders in the Project panel
   await expect(details).toContainText('1 file');
 
   await page.keyboard.press('Delete');
-  await expect(folders).toHaveText(['Assets', 'Scripts', 'Built-in']);
+  await expect(folders).toHaveText(['Assets', 'scripts', 'Built-in']);
   expect(onDisk('textures')).toBe(false);
+
+  // Scripts are moved like any other file, but stay where the game builds them.
+  await tile('scripts').dblclick();
+  await page.locator('.asset-grid').click({ button: 'right', position: { x: 300, y: 100 } });
+  await page.locator('.menu-item', { hasText: 'New Folder' }).click();
+  await page.locator('.inline-rename').fill('props');
+  await page.keyboard.press('Enter');
+  await dragAndDrop(tile('spin.mjs'), tile('props'));
+  await expect(tile('spin.mjs')).toHaveCount(0);
+  expect(onDisk('../src/scripts/props/spin.mjs')).toBe(true);
+  await tile('props').dblclick();
+  await dragAndDrop(tile('spin.mjs'), folders.filter({ hasText: 'Assets' }));
+  await expect(page.locator('.notification').last()).toContainText('cannot be moved out of');
+  expect(onDisk('../src/scripts/props/spin.mjs')).toBe(true);
 });
 
 /** Adds two cubes: "Cube" at the origin and "Cube (1)" at x = 3. */
@@ -453,7 +467,7 @@ test('drag-selects files in the Project panel and moves them together', async ()
   mkdirSync(join(temp, 'Test Game', 'public', 'texts'));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
   await page.locator('.project-folders .tree-row', { hasText: 'Assets' }).click();
-  const tiles = page.locator('.asset-tile');
+  const tiles = page.locator('.asset-tile', { hasNotText: 'scripts' });
   await expect(tiles).toHaveText(['texts', 'a.txt', 'b.txt', 'c.txt']);
   const selected = page.locator('.asset-tile.selected');
 

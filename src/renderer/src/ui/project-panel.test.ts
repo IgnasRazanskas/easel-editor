@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Editor } from '../core/editor';
-import { movedPath, type FileInfo, type FileMove } from '../../../shared/project';
+import { movedPath, toProjectPath, type FileInfo, type FileMove } from '../../../shared/project';
+import type { ScriptInfo } from '../../../shared/scripts';
 import type { GameObject } from '../core/game-object';
 import { closeContextMenu } from './context-menu';
 import { OBJECT_DRAG_TYPE } from './drag-types';
@@ -13,7 +14,12 @@ let editor: Editor;
 let panel: ProjectPanel;
 let disk: FakeDisk;
 
-const file = (path: string, size = 10): FileInfo => ({ path: `public/${path}`, size, modified: 0 });
+/** @param path Like those of assets, so relative to `public`. */
+const file = (path: string, size = 10): FileInfo => ({
+  path: toProjectPath(path),
+  size,
+  modified: 0,
+});
 
 /** Changes what the library lists, as if the files in the project's folder changed. */
 class FakeDisk implements FileActions {
@@ -24,10 +30,11 @@ class FakeDisk implements FileActions {
   }
 
   move(moves: FileMove[]): Promise<boolean> {
-    const { folders, files } = editor.library;
+    const { folders, files, scripts } = editor.library;
     return this.show(
       folders.map((path) => movedPath(path, moves)),
       files.map((f) => ({ ...f, path: movedPath(f.path, moves) })),
+      scripts.map((s) => ({ ...s, path: movedPath(`../${s.path}`, moves).slice('../'.length) })),
     );
   }
 
@@ -42,9 +49,13 @@ class FakeDisk implements FileActions {
     );
   }
 
-  private show(folders: string[], files: FileInfo[]): Promise<boolean> {
-    const listed = files.map((f) => ({ ...f, path: `public/${f.path}` }));
-    editor.library.setContents({ scripts: [], assets: [], folders, files: listed });
+  private show(
+    folders: string[],
+    files: FileInfo[],
+    scripts = [...editor.library.scripts],
+  ): Promise<boolean> {
+    const listed = files.map((f) => ({ ...f, path: toProjectPath(f.path) }));
+    editor.library.setContents({ scripts, assets: [], folders, files: listed });
     return Promise.resolve(true);
   }
 }
@@ -149,7 +160,7 @@ describe('folders of the Project panel', () => {
       'enemies',
       'bosses',
       'enemies-old',
-      'Scripts',
+      'scripts',
       'Built-in',
     ]);
     expect(folder('bosses').getAttribute('aria-level')).toBe('3');
@@ -207,7 +218,7 @@ describe('dropping objects in the Project panel', () => {
     expect(prefabPaths()).toEqual(['enemies/bosses/Boss.prefab.json']);
 
     folder('Built-in').click();
-    expect(drop(createObject('Tree'), folder('Scripts'))).toBe(false);
+    expect(drop(createObject('Tree'), folder('scripts'))).toBe(false);
     drop(createObject('Tree'), document.querySelector('.project-content')!);
     expect(prefabPaths()).toContain('prefabs/Tree.prefab.json');
     expect(folder('prefabs').classList.contains('selected')).toBe(true);
@@ -361,7 +372,7 @@ describe('changing files in the Project panel', () => {
     expect(panel.deleteSelected()).toBe(true);
     await settle();
     expect(disk.deleted).toEqual([['enemies', 'enemies-old']]);
-    expect(tiles()).toEqual([]);
+    expect(tiles()).toEqual(['scripts']); // every project needs it
     panel.deleteSelected();
     expect(disk.deleted).toHaveLength(1);
 
@@ -401,11 +412,115 @@ describe('changing files in the Project panel', () => {
     expect(await drag(enemies, document.querySelector('.asset-grid')!)).toBe(false);
     expect(await drag(enemies, folder('enemies'))).toBe(false);
     expect(await drag(enemies, folder('bosses'))).toBe(false);
-    expect(await drag(enemies, folder('Scripts'))).toBe(false);
     expect(await drag(enemies, folder('Built-in'))).toBe(false);
     folder('Built-in').click();
     expect(await drag(folder('enemies'), document.querySelector('.asset-grid')!)).toBe(false);
     expect(await drag(tile('Cube'), folder('Assets'))).toBe(false);
+  });
+});
+
+describe('scripts in the Project panel', () => {
+  const script = (name: string, path: string): ScriptInfo => ({ name, path, attributes: [] });
+  const open = (element: HTMLElement): boolean =>
+    element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+
+  beforeEach(() => {
+    editor.library.setContents({
+      scripts: [
+        script('walk', 'src/scripts/walk.mjs'),
+        script('bite', 'src/scripts/ai/zombie.mjs'),
+        script('moan', 'src/scripts/ai/zombie.mjs'),
+        script('old', 'public/enemies/old.js'),
+        script('player', 'src/player.mjs'),
+      ],
+      assets: [],
+      folders: ['enemies', '../src/scripts', '../src/scripts/ai'],
+      files: [
+        file('enemies/old.js'),
+        file('../src/scripts/math.mjs'),
+        file('../src/scripts/walk.mjs'),
+        file('../src/scripts/ai/zombie.mjs'),
+        { path: 'src/player.mjs', size: 10, modified: 0 },
+      ],
+    });
+  });
+
+  it('are files in a folder inside Assets', () => {
+    expect(folders()).toEqual(['Assets', 'enemies', 'scripts', 'ai', 'Built-in']);
+    expect(folder('scripts').getAttribute('aria-level')).toBe('2');
+    folder('Assets').click();
+    expect(tiles()).toEqual(['enemies', 'scripts']);
+    open(tile('scripts'));
+    expect(breadcrumb()).toBe('Assets › scripts');
+    // One that is elsewhere in the project comes last, so it can still be used.
+    expect(tiles()).toEqual(['ai', 'math.mjs', 'walk.mjs', 'player.mjs']);
+    folder('enemies').click();
+    expect(tiles()).toEqual(['old.js']);
+  });
+
+  it('can be put in folders, moved, renamed and deleted', async () => {
+    folder('scripts').click();
+    rightClick(document.querySelector('.asset-grid')!);
+    choose('New Folder');
+    await settle();
+    await typeName('player');
+    expect(breadcrumb()).toBe('Assets › scripts');
+    expect(await drag(tile('walk.mjs'), tile('player'))).toBe(true);
+    folder('player').click();
+    expect(tiles()).toEqual(['walk.mjs']);
+    expect(editor.library.findScript('walk')?.path).toBe('src/scripts/player/walk.mjs');
+
+    rightClick(tile('walk.mjs'));
+    expect(menu()).toEqual(['Add to Selected Objects', 'New Folder', 'Rename', 'Delete']);
+    choose('Rename');
+    await typeName('run.mjs');
+    expect(panel.selection).toEqual(['run.mjs']);
+    panel.deleteSelected();
+    expect(disk.deleted).toEqual([['../src/scripts/player/run.mjs']]);
+  });
+
+  it('keeps the folder itself, and scripts that are elsewhere, where they are', async () => {
+    rightClick(folder('scripts'));
+    expect(menu()).toEqual(['New Folder', 'Rename', 'Delete']);
+    expect(texts('.menu-item.disabled .menu-label')).toEqual(['Rename', 'Delete']);
+    expect(folder('scripts').draggable).toBe(false);
+    panel.deleteSelected();
+    expect(await drag(folder('scripts'), folder('enemies'))).toBe(false);
+
+    rightClick(tile('player.mjs'));
+    expect(menu()).toEqual([
+      'Add to Selected Objects',
+      'Not in the scripts folder, cannot be changed',
+    ]);
+    panel.deleteSelected();
+    expect(disk.deleted).toEqual([]);
+  });
+
+  it('are added to the selected objects', () => {
+    const object = createObject('Zombie');
+    const added = (): string[] => object.components.slice(1).map((c) => c.type);
+    folder('scripts').click();
+    open(tile('walk.mjs'));
+    expect(added()).toEqual(['script:walk']);
+
+    // A file with several scripts does not tell which one is meant.
+    folder('ai').click();
+    open(tile('zombie.mjs'));
+    expect(added()).toEqual(['script:walk']);
+    rightClick(tile('zombie.mjs'));
+    expect(menu().slice(0, 2)).toEqual([
+      'Add Bite to Selected Objects',
+      'Add Moan to Selected Objects',
+    ]);
+    choose('Add Moan to Selected Objects');
+    expect(added()).toEqual(['script:walk', 'script:moan']);
+  });
+
+  it('do not get prefabs next to them, because the game could not load those', () => {
+    folder('scripts').click();
+    expect(drop(createObject('Tree'), tile('ai'))).toBe(false);
+    expect(drop(createObject('Bush'), document.querySelector('.asset-grid')!)).toBe(true);
+    expect(prefabPaths()).toEqual(['prefabs/Bush.prefab.json']);
   });
 });
 
@@ -417,15 +532,15 @@ describe('details in the Project panel', () => {
     expect(heading()).toBe('Assets');
     expect(details()).toEqual([
       'Type: Folder',
-      'Contains: 3 folders, 1 file',
+      'Contains: 4 folders, 1 file',
       'Size: 2 KB',
       'Location: public',
     ]);
     tile('enemies-old').click();
     expect(details()).toContain('Contains: Nothing');
     panel.selectAll();
-    expect(heading()).toBe('2 selected');
-    expect(details()).toEqual(['Folders: 3', 'Files: 1', 'Size: 2 KB']);
+    expect(heading()).toBe('3 selected');
+    expect(details()).toEqual(['Folders: 4', 'Files: 1', 'Size: 2 KB']);
   });
 
   it('describes files and prefabs', () => {
@@ -448,22 +563,20 @@ describe('details in the Project panel', () => {
 
   it('lists the attributes of a script', () => {
     const speed = { name: 'moveSpeed', type: 'number' as const, array: false, default: 5 };
-    const script = { name: 'walk', path: 'src/walk.mjs', attributes: [speed] };
+    const script = { name: 'walk', path: 'src/scripts/player.mjs', attributes: [speed] };
     const files = [{ path: script.path, size: 300, modified: 0 }];
     editor.library.setContents({ scripts: [script], assets: [], files });
-    folder('Scripts').click();
-    tile('Walk').click();
-    expect(details()).toEqual(
-      expect.arrayContaining([
-        'Name in code: walk',
-        'Size: 300 bytes',
-        'Location: src/walk.mjs',
-        'Move Speed: number, 5',
-      ]),
-    );
-    // Scripts are code that other code imports, so they cannot be changed here.
-    rightClick(tile('Walk'));
-    expect(menu()).toEqual(['Add to Selected Objects']);
+    folder('scripts').click();
+    tile('player.mjs').click();
+    expect(details()).toEqual([
+      'Type: Script',
+      'Size: 300 bytes',
+      expect.stringMatching(/^Modified: ./),
+      'Location: src/scripts/player.mjs',
+      'Name in code: walk',
+      'Move Speed: number, 5',
+    ]);
+    expect(texts('.details-heading')).toEqual(['Walk']);
   });
 
   it('formats sizes', () => {
