@@ -13,3 +13,5 @@ npm run dev
   `@attribute` properties in the Inspector.
 - `public/` is also the place for prefabs, and for models, textures and sounds that scripts use as
   attributes. `addPrefab` in `src/easel/load-scene.js` adds a prefab while the game runs.
+- `.easel/` holds settings of the editor, which the game does not use. Commit it: how you left the
+  editor yourself is in `user.json`, which Git ignores.

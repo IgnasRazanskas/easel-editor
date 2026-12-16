@@ -27,7 +27,9 @@ It runs locally as an Electron app and is written in TypeScript.
   5 units away.
 - **Gizmos** to move, rotate and scale the selection, in Global or Local space.
 - **Scene view options**, above the view: draw the scene **Shaded** or as a **Wireframe**, and
-  turn **Shadows** on. They change only what you see in the editor, and are not saved.
+  turn **Shadows** on. They change only what you see in the editor.
+- **Picks up where you left off**: each project [remembers](#what-easel-remembers-about-a-project) the
+  view of its scenes and how you had things set up.
 - **Multi-selection**: Ctrl+click, Shift+click in the Hierarchy, or drag a box in the Scene view,
   Hierarchy or Project panel.
   The Inspector edits all selected objects at once.
@@ -97,9 +99,9 @@ Easel starts with a list of your projects, the one you opened last at the top.
 - **New Project** creates one with a starter scene and a sample script. Press Play to try it. Run
   `npm install` and `npm run dev` in its folder to play it in a browser.
 - **Open Project…** opens a project you already have. The only files Easel writes are the scenes
-  you save, your prefabs, scenes that contain a prefab you changed, and what you change in the
-  Project panel. It runs code of the project (its scripts and Vite config) only when you press
-  Play.
+  you save, your prefabs, scenes that contain a prefab you changed, what you change in the
+  Project panel, and [its own settings](#what-easel-remembers-about-a-project) in `.easel/`. It runs
+  code of the project (its scripts and Vite config) only when you press Play.
 - Click a project in the list to open it with the scene you left it with. The buttons next to it
   show its folder in Explorer, or take it off the list without touching its files.
 
@@ -107,6 +109,29 @@ All of this is in the editor's **File** menu too; **All Projects…** goes back 
 
 Easel looks through the folder again each time you come back to its window, so a script you just
 edited is up to date. It skips `node_modules`, folders starting with a dot, and build output.
+
+### What Easel remembers about a project
+
+Settings of the editor are in the `.easel/` folder of the project. The game never uses them. There
+are two kinds:
+
+| File                  | Whose it is                              | Commit it? |
+| --------------------- | ---------------------------------------- | ---------- |
+| `.easel/project.json` | Shared by all who work on the project    | Yes        |
+| `.easel/user.json`    | Yours: how you left the project in Easel | No         |
+
+Easel adds `.easel/.gitignore`, which keeps `user.json` out of Git; commit that file too. With another
+version control system, ignore `.easel/user.json` yourself.
+
+- **Yours** are, for each scene, where the view was and which objects were collapsed in the Hierarchy;
+  and for the project the draw mode and shadows, the tool, Global or Local gizmos, and the zoom and
+  folders of the Project panel. They are saved by themselves. To start afresh, delete the file while the project is closed.
+- **Shared** is for now only `startScene`, the scene that opens for someone who has not had a scene of
+  the project open before, such as `"public/scenes/Main.scene.json"`. New projects have it. There is
+  no window for it yet, so edit the file to change it. Easel follows the scene if you move it in the
+  Project panel.
+
+How the panels are arranged is the same for all projects, so it is not in here.
 
 ### Files in the Project panel
 
@@ -262,7 +287,8 @@ npm run dev
 ```
 src/
   main/        Electron main process: windows, native menus, file dialogs
-    projects/  Creating, opening and scanning projects, and reading their scripts
+    projects/  Creating, opening and scanning projects, reading their scripts, and the files with
+               their settings (`settings.ts`)
     play/      Game windows, and the Vite server they load the project's scripts from
       runtime/ The page in those windows. It runs in the browser, next to the project's code
   preload/     Exposes a small typed API (window.easel) to the editor
@@ -273,7 +299,8 @@ src/
       prefabs/ Prefabs, their instances and overrides
     viewport/  PlayCanvas scene view: mirrors the core scene, camera, picking, gizmos
     ui/        Panels and widgets, plain DOM + TypeScript. `dock-tree.ts` describes how the
-               panels are arranged, `dock.ts` shows that
+               panels are arranged, `dock.ts` shows that. `user-settings.ts` describes what is
+               remembered for the user, `remember-view.ts` does it
     launcher/  The list of projects the app starts with
 e2e/           End-to-end tests against the real Electron app
 ```
