@@ -45,6 +45,10 @@ const PREFAB_FOLDER = 'prefabs';
 
 const INDENT_PX = 14;
 
+/** How the entries of a folder can be shown, from the smallest: rows, then larger and larger tiles. */
+const ZOOM_LEVELS = ['list', 'small', 'medium', 'large'] as const;
+const DEFAULT_ZOOM = ZOOM_LEVELS.indexOf('medium');
+
 /**
  * The files of the project, with its scripts, and the built-in meshes that every project can use.
  * Drag a mesh or prefab into the Scene view or the Hierarchy, or double-click to add it.
@@ -66,7 +70,23 @@ export class ProjectPanel {
     class: 'asset-grid',
     attrs: { role: 'list', 'aria-label': 'Assets' },
   });
-  private readonly content = h('div', { class: 'project-content' }, this.breadcrumb, this.grid);
+  private readonly zoomSlider = h('input', {
+    class: 'project-zoom',
+    title: 'Zoom: all the way to the left shows a list',
+    attrs: {
+      type: 'range',
+      min: '0',
+      max: String(ZOOM_LEVELS.length - 1),
+      step: '1',
+      'aria-label': 'Zoom',
+    },
+  });
+  private readonly content = h(
+    'div',
+    { class: 'project-content' },
+    h('div', { class: 'project-toolbar' }, this.breadcrumb, this.zoomSlider),
+    this.grid,
+  );
   private folders: ProjectFolder[] = [];
   /** What is in the open folder. */
   private entries: ProjectEntry[] = [];
@@ -95,7 +115,13 @@ export class ProjectPanel {
       else if (folder) this.openFromTree(folder);
     });
     this.grid.addEventListener('click', (e) => this.clickGrid(e));
-    this.content.addEventListener('pointerdown', () => (this.isTreeActive = false));
+    this.content.addEventListener('pointerdown', (e) => {
+      // Using a control of the toolbar does not change what Delete and F2 act on.
+      if (!(e.target instanceof HTMLInputElement)) this.isTreeActive = false;
+    });
+    this.zoomSlider.value = String(DEFAULT_ZOOM);
+    this.zoomSlider.addEventListener('input', () => this.applyZoom());
+    this.applyZoom();
     this.element.addEventListener('contextmenu', (e) => this.showMenu(e));
     this.attachDragEvents();
     this.attachBoxSelect();
@@ -221,6 +247,13 @@ export class ProjectPanel {
     this.editor.inspect('project');
     const tile = this.grid.querySelector('.asset-tile.selected');
     tile?.scrollIntoView({ block: 'nearest' });
+  }
+
+  private applyZoom(): void {
+    const zoom = ZOOM_LEVELS[Number(this.zoomSlider.value)] ?? 'medium';
+    this.grid.dataset['zoom'] = zoom;
+    this.zoomSlider.setAttribute('aria-valuetext', zoom === 'list' ? 'List' : `${zoom} tiles`);
+    this.grid.querySelector('.asset-tile.selected')?.scrollIntoView({ block: 'nearest' });
   }
 
   private render(): void {
@@ -434,6 +467,7 @@ export class ProjectPanel {
   private showMenu(e: MouseEvent): void {
     const target = e.target as Element;
     e.preventDefault();
+    if (target instanceof HTMLInputElement) return;
     const entries = this.folderTree.contains(target)
       ? this.folderMenu(this.folderAt(target))
       : this.gridMenu(this.entryAt(target));

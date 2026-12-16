@@ -234,6 +234,37 @@ describe('folders of the Project panel', () => {
   });
 });
 
+describe('zoom of the Project panel', () => {
+  const zoom = (): string | undefined =>
+    document.querySelector<HTMLElement>('.asset-grid')!.dataset['zoom'];
+  const slider = (): HTMLInputElement => document.querySelector('.project-zoom')!;
+  const slide = (value: number): void => {
+    slider().value = String(value);
+    slider().dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  it('goes from a list to large tiles, and stays when another folder is opened', () => {
+    expect(zoom()).toBe('medium');
+    const levels = [0, 1, 2, 3].map((value) => {
+      slide(value);
+      return zoom();
+    });
+    expect(levels).toEqual(['list', 'small', 'medium', 'large']);
+    slide(0);
+    folder('enemies').click();
+    expect(zoom()).toBe('list');
+    expect(tiles()).toEqual(['bosses', 'skin.png']);
+  });
+
+  it('does not change what Delete acts on', async () => {
+    folder('bosses').click();
+    slider().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    panel.deleteSelected();
+    await settle();
+    expect(disk.deleted).toEqual([['enemies/bosses']]);
+  });
+});
+
 describe('dropping objects in the Project panel', () => {
   it('makes a prefab in the open folder and shows it', () => {
     const enemy = createObject('Enemy');
