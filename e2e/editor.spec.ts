@@ -643,3 +643,27 @@ test('draws the scene as a wireframe, where clicking a face still selects', asyn
   await page.getByRole('radio', { name: 'Shaded' }).click();
   await expect.poll(async () => shaded.equals(await canvas.screenshot())).toBe(true);
 });
+
+test('turns shadows on and off in the scene view', async () => {
+  const enter = async (name: string, value: string): Promise<void> => {
+    const field = page.getByRole('textbox', { name });
+    await field.fill(value);
+    await field.press('Enter');
+  };
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await enter('Position Y', '2');
+  await page.locator('.asset-tile', { hasText: 'Plane' }).dblclick();
+  await enter('Scale X', '8');
+  await enter('Scale Z', '8');
+  const center = await canvasCenter();
+  await page.mouse.click(center.x - 250, center.y - 250);
+  await expect(inspector()).toContainText('Nothing selected');
+  const canvas = page.locator('.viewport-canvas');
+  const unshadowed = await canvas.screenshot();
+
+  const shadows = page.getByRole('button', { name: 'Shadows' });
+  await shadows.click();
+  await expect.poll(async () => unshadowed.equals(await canvas.screenshot())).toBe(false);
+  await shadows.click();
+  await expect.poll(async () => unshadowed.equals(await canvas.screenshot())).toBe(true);
+});
