@@ -23,6 +23,8 @@ export interface CommandContext {
   renameAsset(): boolean;
   /** Plays the scene in a new window. */
   play(): void;
+  /** Puts the panels back to where they are at first. */
+  resetLayout(): void;
 }
 
 /** Panels whose selection is made of scene objects, so copy and paste apply to them. */
@@ -107,6 +109,9 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
       break;
     case 'play':
       ctx.play();
+      break;
+    case 'reset-layout':
+      ctx.resetLayout();
       break;
   }
 }
