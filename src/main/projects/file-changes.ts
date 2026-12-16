@@ -1,17 +1,23 @@
 import { mkdir, rename, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
-import { fileNameProblem, type FileMove } from '../../shared/project';
+import { fileNameProblem, isInScripts, SCRIPTS_FOLDER, type FileMove } from '../../shared/project';
 import { mapTexts } from '../../shared/scripts';
 
 /*
- * What the Project panel can do with files. All paths are below `root`, the `public` folder of a
- * project, and nothing outside of it can be reached. The errors are meant for the user.
+ * What the Project panel can do with files. All paths are relative to `root`, the `public` folder of
+ * a project. Nothing outside of it and the folder for scripts can be reached. The errors are meant
+ * for the user.
  */
+
+/** Where the folder for scripts is in the Project panel. */
+const SHOWN_SCRIPTS_FOLDER = basename(SCRIPTS_FOLDER);
 
 export async function createFolder(root: string, path: string): Promise<void> {
   const folder = inside(root, path);
   checkName(path);
-  if (await identify(folder)) throw new Error(`There already is something named ${path}.`);
+  if (isTakenByScripts(root, folder) || (await identify(folder))) {
+    throw new Error(`There already is something named ${shown(path)}.`);
+  }
   await mkdir(folder, { recursive: true });
 }
 
@@ -30,15 +36,21 @@ export async function moveFiles(
 
   // Look at all of them first, so usually either everything is moved or nothing.
   const targets = new Set<string>();
+  const scripts = resolve(root, SCRIPTS_FOLDER);
   for (const { move, source, target } of steps) {
     checkName(move.to);
     const sourceId = await identify(source);
-    if (!sourceId) throw new Error(`${move.from} does not exist anymore.`);
-    if (isInside(source, target)) throw new Error(`${move.from} cannot be moved into itself.`);
+    if (!sourceId) throw new Error(`${shown(move.from)} does not exist anymore.`);
+    if (isInside(source, target)) {
+      throw new Error(`${shown(move.from)} cannot be moved into itself.`);
+    }
+    if (isInside(scripts, source) !== isInside(scripts, target)) {
+      throw new Error(whyNotMoved(basename(source), isInside(scripts, target)));
+    }
     const targetId = await identify(target);
     // It is the same one if only the case of its name changes, on Windows and macOS.
-    const isTaken = targetId !== null && targetId !== sourceId;
-    if (isTaken || targets.has(target)) throw new Error(`There already is a ${move.to}.`);
+    const isTaken = (targetId !== null && targetId !== sourceId) || isTakenByScripts(root, target);
+    if (isTaken || targets.has(target)) throw new Error(`There already is a ${shown(move.to)}.`);
     targets.add(target);
   }
   for (const { move, source, target } of steps) {
@@ -90,8 +102,28 @@ export function updateReferences(
 
 function inside(root: string, path: string): string {
   const full = resolve(root, path);
-  if (!isInside(root, full)) throw new Error(`"${path}" is not in the assets of this project.`);
+  if (!isInside(root, full) && !isInside(resolve(root, SCRIPTS_FOLDER), full)) {
+    throw new Error(`"${path}" is not in the assets of this project.`);
+  }
   return full;
+}
+
+/** True if the Project panel shows the folder for scripts at this path. */
+function isTakenByScripts(root: string, path: string): boolean {
+  return relative(resolve(root, SHOWN_SCRIPTS_FOLDER), path) === '';
+}
+
+/** A path the way the Project panel shows it. */
+function shown(path: string): string {
+  return isInScripts(path) ? SHOWN_SCRIPTS_FOLDER + path.slice(SCRIPTS_FOLDER.length) : path;
+}
+
+/** The game builds scripts, and loads all other assets as they are, so it finds neither elsewhere. */
+function whyNotMoved(name: string, intoScripts: boolean): string {
+  const folder = `the ${SHOWN_SCRIPTS_FOLDER} folder`;
+  return intoScripts
+    ? `${name} cannot be moved into ${folder}, because the game could not load it from there.`
+    : `${name} cannot be moved out of ${folder}, because the game only builds the code in there.`;
 }
 
 function isInside(folder: string, path: string): boolean {

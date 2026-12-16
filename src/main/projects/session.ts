@@ -6,6 +6,7 @@ import {
   movedFiles,
   PREFAB_FILE_EXTENSION,
   PUBLIC_FOLDER,
+  toAssetPath,
   type FileChange,
   type FileMove,
   type ProjectContents,
@@ -79,7 +80,10 @@ export class ProjectSession {
     await written;
   }
 
-  /** Creates a folder, also the ones it is in. Paths here and below are relative to `public`. */
+  /**
+   * Creates a folder, also the ones it is in. Paths here and below are relative to `public`, also
+   * those of scripts.
+   */
   createFolder(path: string): Promise<FileChange> {
     return this.change(() => createFolder(this.publicFolder, path));
   }
@@ -94,7 +98,7 @@ export class ProjectSession {
         await moveFiles(this.publicFolder, moves, moved);
       } finally {
         // Also when only some of them could be moved.
-        await this.followMoves(movedFiles(publicFiles(before), moved));
+        await this.followMoves(movedFiles(assetFiles(before), moved));
       }
     });
   }
@@ -108,7 +112,7 @@ export class ProjectSession {
   async countFiles(paths: readonly string[]): Promise<number> {
     const isIn = (file: string): boolean =>
       paths.some((path) => file === path || file.startsWith(`${path}/`));
-    return publicFiles(await this.contents()).filter(isIn).length;
+    return assetFiles(await this.contents()).filter(isIn).length;
   }
 
   private get publicFolder(): string {
@@ -151,8 +155,7 @@ export class ProjectSession {
   }
 }
 
-/** The files below `public`, with paths below it. */
-function publicFiles({ files }: ProjectContents): string[] {
-  const inPublic = files.filter(({ path }) => path.startsWith(PUBLIC_FOLDER));
-  return inPublic.map(({ path }) => path.slice(PUBLIC_FOLDER.length));
+/** The files that can be changed here, with paths relative to `public`. */
+function assetFiles({ files }: ProjectContents): string[] {
+  return files.flatMap(({ path }) => toAssetPath(path) ?? []);
 }
