@@ -9,6 +9,7 @@ import {
 import type { Editor } from '../core/editor';
 import type { DocumentController } from './document-controller';
 import { PrefabFiles } from './prefab-files';
+import type { UserSettingsStore } from './user-settings';
 
 /**
  * What can be done with the files and folders of the project. To change them, paths are relative to
@@ -36,6 +37,7 @@ export class ProjectController implements FileActions {
     private readonly documents: DocumentController,
     private readonly bridge: EaselBridge,
     private readonly notify: (message: string) => void,
+    private readonly settings: UserSettingsStore,
   ) {
     this.prefabFiles = new PrefabFiles(editor, bridge, notify);
   }
@@ -47,6 +49,8 @@ export class ProjectController implements FileActions {
       const open = await this.bridge.getProject();
       if (!open) return;
       this.show(open.contents);
+      // After the folders are known, and before the scene, which opens with its own view.
+      this.settings.load(open.project, open.userSettings);
       this.documents.openProject(open.project.name, open.scene);
     } catch (error) {
       this.notify(`Could not load the project: ${String(error)}`);
@@ -85,6 +89,7 @@ export class ProjectController implements FileActions {
       const before = library.files.map((file) => file.path);
       const scene = this.openSceneIn(before);
       this.reload(change.contents);
+      this.settings.followMoves(change.moved);
 
       // The files on disk were updated already; the open scene is only in memory.
       const moved = movedFiles(before, change.moved);

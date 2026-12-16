@@ -9,8 +9,10 @@ import { showNotification } from './ui/notifications';
 import { PlayController } from './ui/play-controller';
 import { ProjectController } from './ui/project-controller';
 import { ProjectPanel } from './ui/project-panel';
+import { rememberView } from './ui/remember-view';
 import { SceneViewOptions } from './ui/scene-view-options';
 import { Toolbar } from './ui/toolbar';
+import { UserSettingsStore } from './ui/user-settings';
 import { Viewport } from './viewport/viewport';
 
 /** Shows the editor in the window and loads the project it was opened for. */
@@ -20,7 +22,8 @@ export function startEditor(root: HTMLElement): void {
   const bridge = window.easel;
   const notify = (message: string): void => showNotification(message);
   const documents = new DocumentController(editor, bridge, notify);
-  const controller = bridge && new ProjectController(editor, documents, bridge, notify);
+  const settings = new UserSettingsStore((changed) => bridge?.saveUserSettings(changed));
+  const controller = bridge && new ProjectController(editor, documents, bridge, notify, settings);
   const hierarchy = new HierarchyPanel(editor);
   const project = new ProjectPanel(editor, controller);
   const toolbar = new Toolbar(editor, () => void game.play());
@@ -43,13 +46,18 @@ export function startEditor(root: HTMLElement): void {
       onAltSuppressionChange: (suppressed) => bridge?.setAltMenuSuppressed(suppressed),
     });
     viewport = view;
-    const viewOptions = new SceneViewOptions((options) => view.setViewOptions(options));
+    const viewOptions = new SceneViewOptions((options) => {
+      view.setViewOptions(options);
+      settings.update({ sceneView: options });
+    });
+    settings.events.on('loaded', ({ sceneView }) => viewOptions.change(sceneView));
     layout.sceneToolbar.append(viewOptions.element);
   } catch (error) {
     console.error(error);
     layout.sceneView.append(`The scene view could not start: ${String(error)}`);
     layout.sceneView.classList.add('scene-view-error');
   }
+  rememberView(settings, editor, viewport, hierarchy, project);
 
   const ctx: CommandContext = {
     editor,
