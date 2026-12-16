@@ -287,6 +287,11 @@ function registerEditorIpc(): void {
     },
   );
 
+  ipcMain.handle(IpcChannel.ShowInExplorer, (event, path: unknown) => {
+    if (typeof path !== 'string') throw new TypeError('showInExplorer expects a path');
+    shell.showItemInFolder(requireSender(event).session.locate(path));
+  });
+
   ipcMain.handle(IpcChannel.Play, async (event, scene: unknown) => {
     if (typeof scene !== 'string') throw new TypeError('play expects the contents of a scene');
     await senderOf(event)?.play(scene);

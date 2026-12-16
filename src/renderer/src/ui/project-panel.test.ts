@@ -25,6 +25,12 @@ const file = (path: string, size = 10): FileInfo => ({
 /** Changes what the library lists, as if the files in the project's folder changed. */
 class FakeDisk implements FileActions {
   readonly deleted: string[][] = [];
+  readonly shown: string[] = [];
+
+  showInExplorer(path: string): Promise<void> {
+    this.shown.push(path);
+    return Promise.resolve();
+  }
 
   createFolder(path: string): Promise<boolean> {
     return this.show([...editor.library.folders, path], [...editor.library.files]);
@@ -308,8 +314,8 @@ describe('search in the Project panel', () => {
   it('renames and deletes what it finds, also if the open folder is built in', async () => {
     type('skin');
     rightClick(tile('skin.png'));
-    expect(menu()).toEqual(['Rename', 'Delete']);
-    expect(document.querySelectorAll('.menu-separator')).toHaveLength(0);
+    expect(menu()).toEqual(['Show in Explorer', 'Rename', 'Delete']);
+    expect(document.querySelectorAll('.menu-separator')).toHaveLength(1);
     choose('Rename');
     await typeName('skin2.png');
     expect(panel.selection).toEqual(['skin2.png']);
@@ -458,7 +464,7 @@ describe('changing files in the Project panel', () => {
   it('creates a folder from the menu and lets you name it', async () => {
     folder('enemies').click();
     rightClick(document.querySelector('.asset-grid')!);
-    expect(menu()).toEqual(['New Folder']);
+    expect(menu()).toEqual(['New Folder', 'Show in Explorer']);
     choose('New Folder');
     await settle();
     await typeName('textures');
@@ -509,7 +515,7 @@ describe('changing files in the Project panel', () => {
 
   it('does not offer to change the top folder', () => {
     rightClick(folder('Assets'));
-    expect(menu()).toEqual(['New Folder', 'Rename', 'Delete']);
+    expect(menu()).toEqual(['New Folder', 'Show in Explorer', 'Rename', 'Delete']);
     expect(texts('.menu-item.disabled .menu-label')).toEqual(['Rename', 'Delete']);
   });
 
@@ -566,6 +572,50 @@ describe('changing files in the Project panel', () => {
   });
 });
 
+describe('Show in Explorer in the Project panel', () => {
+  const show = (element: Element): void => {
+    rightClick(element);
+    choose('Show in Explorer');
+  };
+  const grid = (): Element => document.querySelector('.asset-grid')!;
+
+  it('shows files, folders, prefabs and the open folder', () => {
+    drop(createObject('Enemy'), folder('enemies'));
+    show(tile('Enemy'));
+    show(tile('skin.png'));
+    show(tile('bosses'));
+    show(grid());
+    show(folder('enemies-old'));
+    show(folder('scripts'));
+    show(folder('Assets'));
+    expect(disk.shown).toEqual([
+      'public/enemies/Enemy.prefab.json',
+      'public/enemies/skin.png',
+      'public/enemies/bosses',
+      'public/enemies',
+      'public/enemies-old',
+      'src/scripts',
+      'public/',
+    ]);
+  });
+
+  it('shows scripts wherever they are', () => {
+    const scripts = [{ name: 'player', path: 'src/player.mjs', attributes: [] }];
+    editor.library.setContents({ scripts, assets: [] });
+    folder('scripts').click();
+    show(tile('player.mjs'));
+    expect(disk.shown).toEqual(['src/player.mjs']);
+  });
+
+  it('is not offered for what is built in, which is not a file of the project', () => {
+    folder('Built-in').click();
+    rightClick(grid());
+    expect(menu()).toEqual([]);
+    rightClick(tile('Cube'));
+    expect(menu()).not.toContain('Show in Explorer');
+  });
+});
+
 describe('scripts in the Project panel', () => {
   const script = (name: string, path: string): ScriptInfo => ({ name, path, attributes: [] });
   const open = (element: HTMLElement): boolean =>
@@ -618,7 +668,13 @@ describe('scripts in the Project panel', () => {
     expect(editor.library.findScript('walk')?.path).toBe('src/scripts/player/walk.mjs');
 
     rightClick(tile('walk.mjs'));
-    expect(menu()).toEqual(['Add to Selected Objects', 'New Folder', 'Rename', 'Delete']);
+    expect(menu()).toEqual([
+      'Add to Selected Objects',
+      'Show in Explorer',
+      'New Folder',
+      'Rename',
+      'Delete',
+    ]);
     choose('Rename');
     await typeName('run.mjs');
     expect(panel.selection).toEqual(['run.mjs']);
@@ -628,7 +684,7 @@ describe('scripts in the Project panel', () => {
 
   it('keeps the folder itself, and scripts that are elsewhere, where they are', async () => {
     rightClick(folder('scripts'));
-    expect(menu()).toEqual(['New Folder', 'Rename', 'Delete']);
+    expect(menu()).toEqual(['New Folder', 'Show in Explorer', 'Rename', 'Delete']);
     expect(texts('.menu-item.disabled .menu-label')).toEqual(['Rename', 'Delete']);
     expect(folder('scripts').draggable).toBe(false);
     panel.deleteSelected();
@@ -637,6 +693,7 @@ describe('scripts in the Project panel', () => {
     rightClick(tile('player.mjs'));
     expect(menu()).toEqual([
       'Add to Selected Objects',
+      'Show in Explorer',
       'Not in the scripts folder, cannot be changed',
     ]);
     panel.deleteSelected();

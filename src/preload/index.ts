@@ -41,6 +41,7 @@ const bridge: EaselBridge = {
   moveFiles: (moves) => ipcRenderer.invoke(IpcChannel.MoveFiles, moves) as Promise<FileChange>,
   deleteFiles: (paths) =>
     ipcRenderer.invoke(IpcChannel.DeleteFiles, paths) as Promise<FileChange | null>,
+  showInExplorer: (path) => ipcRenderer.invoke(IpcChannel.ShowInExplorer, path) as Promise<void>,
   play: (scene) => ipcRenderer.invoke(IpcChannel.Play, scene) as Promise<void>,
   setDocumentState: (state) => ipcRenderer.send(IpcChannel.SetDocumentState, state),
   setAltMenuSuppressed: (suppressed) =>

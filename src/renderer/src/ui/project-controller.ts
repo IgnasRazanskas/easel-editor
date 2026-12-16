@@ -11,14 +11,16 @@ import type { DocumentController } from './document-controller';
 import { PrefabFiles } from './prefab-files';
 
 /**
- * Changes files and folders of the project. Paths are relative to `public`, also those of scripts.
- * Each function resolves to true if everything was done; otherwise the user was told why not, or
- * cancelled it.
+ * What can be done with the files and folders of the project. To change them, paths are relative to
+ * `public`, also those of scripts, and each function resolves to true if everything was done;
+ * otherwise the user was told why not, or cancelled it.
  */
 export interface FileActions {
   createFolder(path: string): Promise<boolean>;
   move(moves: FileMove[]): Promise<boolean>;
   delete(paths: string[]): Promise<boolean>;
+  /** Shows a file or folder, given relative to the project, in the system's file manager. */
+  showInExplorer(path: string): Promise<void>;
 }
 
 /**
@@ -61,6 +63,16 @@ export class ProjectController implements FileActions {
 
   delete(paths: string[]): Promise<boolean> {
     return this.change(() => this.bridge.deleteFiles(paths));
+  }
+
+  async showInExplorer(path: string): Promise<void> {
+    try {
+      // A prefab that was only just made may still be on its way to disk.
+      await this.prefabFiles.settled();
+      await this.bridge.showInExplorer(path);
+    } catch (error) {
+      this.notify(`Could not show it in Explorer: ${String(error)}`);
+    }
   }
 
   private async change(request: () => Promise<FileChange | null>): Promise<boolean> {
