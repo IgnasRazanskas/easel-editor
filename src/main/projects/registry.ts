@@ -1,7 +1,7 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { access } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import type { ProjectInfo, RecentProject } from '../../shared/project';
+import { readJson, writeJson } from './json-file';
 
 export interface RegisteredProject extends ProjectInfo {
   lastOpened: number;
@@ -18,13 +18,7 @@ export class ProjectRegistry {
 
   /** Most recently opened first. */
   list(): RegisteredProject[] {
-    let data: unknown;
-    try {
-      data = JSON.parse(readFileSync(this.file, 'utf8'));
-    } catch {
-      return []; // not written yet, or damaged
-    }
-    const { projects } = (data ?? {}) as { projects?: unknown };
+    const { projects } = (readJson(this.file) ?? {}) as { projects?: unknown };
     const valid = Array.isArray(projects) ? projects.filter(isRegisteredProject) : [];
     return valid.sort((a, b) => b.lastOpened - a.lastOpened);
   }
@@ -69,11 +63,7 @@ export class ProjectRegistry {
   }
 
   private save(projects: RegisteredProject[]): void {
-    mkdirSync(dirname(this.file), { recursive: true });
-    // Write next to the file and swap, so a crash cannot leave half a list behind.
-    const temporary = `${this.file}.tmp`;
-    writeFileSync(temporary, `${JSON.stringify({ version: 1, projects }, null, 2)}\n`, 'utf8');
-    renameSync(temporary, this.file);
+    writeJson(this.file, { version: 1, projects });
   }
 }
 
