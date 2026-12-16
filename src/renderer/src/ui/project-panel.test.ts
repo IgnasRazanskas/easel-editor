@@ -171,6 +171,37 @@ describe('folders of the Project panel', () => {
     expect(breadcrumb()).toBe('Assets › enemies › bosses');
   });
 
+  it('collapses and expands folders with their arrows', async () => {
+    const toggle = (name: string): boolean =>
+      folder(name)
+        .querySelector('.tree-caret')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const expanded = (name: string): string | null => folder(name).getAttribute('aria-expanded');
+    expect([expanded('enemies'), expanded('bosses')]).toEqual(['true', null]);
+
+    toggle('enemies');
+    expect(expanded('enemies')).toBe('false');
+    expect(folders()).toEqual(['Assets', 'enemies', 'enemies-old', 'scripts', 'Built-in']);
+    expect(breadcrumb()).toBe('Built-in'); // the arrow does not open the folder
+    toggle('Assets');
+    expect(folders()).toEqual(['Assets', 'Built-in']);
+    toggle('Assets');
+    expect(expanded('enemies')).toBe('false');
+
+    // It stays collapsed when it gets another name, until a folder inside of it is opened.
+    rightClick(folder('enemies'));
+    choose('Rename');
+    await typeName('monsters');
+    expect(expanded('monsters')).toBe('false');
+    tile('bosses').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(expanded('monsters')).toBe('true');
+    expect(folder('bosses').classList).toContain('selected');
+
+    // The open folder never is one that the tree does not show.
+    toggle('monsters');
+    expect(breadcrumb()).toBe('Assets › monsters');
+  });
+
   it('stays in the open folder when the project is read again', () => {
     folder('enemies').click();
     tile('skin.png').click();
