@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_USER_SETTINGS, parseUserSettings, UserSettingsStore } from './user-settings';
+
+const project = { path: 'f:\\games\\Rocket', name: 'Rocket' };
+const camera = { pivot: [1, 2, 3], yaw: 10, pitch: -20, distance: 5 };
+
+describe('parseUserSettings', () => {
+  it('gives the defaults if nothing was saved', () => {
+    for (const nothing of [undefined, null, 5, [], {}]) {
+      expect(parseUserSettings(nothing)).toEqual(DEFAULT_USER_SETTINGS);
+    }
+  });
+
+  it('reads back what was saved', () => {
+    const settings = {
+      tool: 'scale',
+      space: 'local',
+      sceneView: { drawMode: 'wireframe', shadows: true },
+      projectPanel: { zoom: 'list', openFolder: 'folder:levels', collapsed: ['folder:textures'] },
+      scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'] } },
+    };
+    expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
+  });
+
+  it('replaces only what is not valid', () => {
+    const settings = parseUserSettings({
+      tool: 'hammer',
+      space: 'local',
+      sceneView: { drawMode: 'wireframe', shadows: 'yes' },
+      projectPanel: { zoom: 'huge', collapsed: ['folder:a', 1] },
+      scenes: {
+        broken: { camera: { ...camera, pivot: [1, 2] } },
+        far: { camera: { ...camera, pitch: 400, distance: -1 } },
+      },
+    });
+    expect(settings).toEqual({
+      tool: 'translate',
+      space: 'local',
+      sceneView: { drawMode: 'wireframe', shadows: false },
+      projectPanel: { zoom: 'medium', openFolder: 'built-in', collapsed: ['folder:a'] },
+      scenes: {
+        broken: { camera: null, collapsed: [] },
+        far: { camera: { ...camera, pitch: 89.9, distance: 0.05 }, collapsed: [] },
+      },
+    });
+  });
+});
+
+describe('UserSettingsStore', () => {
+  it('saves changes, but not before the project is loaded or if nothing is different', () => {
+    const save = vi.fn();
+    const store = new UserSettingsStore(save);
+    store.update({ tool: 'rotate' });
+    expect(store.current.tool).toBe('translate');
+    store.load(project, undefined);
+    store.update({ tool: 'translate' });
+    expect(save).not.toHaveBeenCalled();
+    store.update({ tool: 'rotate' });
+    expect(save.mock.calls).toEqual([[{ ...DEFAULT_USER_SETTINGS, tool: 'rotate' }]]);
+  });
+
+  it('names scenes by their place in the project, so that it can be moved', () => {
+    const store = new UserSettingsStore(() => undefined);
+    store.load(project, undefined);
+    const key = 'public/Pad.scene.json';
+    expect(store.sceneKey('f:\\games\\Rocket\\public\\Pad.scene.json')).toBe(key);
+    expect(store.sceneKey('F:\\games\\Rocket\\public\\Pad.scene.json')).toBe(key);
+    expect(store.sceneKey('f:\\games\\Rocket 2\\Pad.scene.json')).toBe(
+      'f:/games/Rocket 2/Pad.scene.json',
+    );
+    expect(store.sceneKey(null)).toBe('');
+  });
+});

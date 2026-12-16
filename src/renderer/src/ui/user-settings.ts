@@ -1,0 +1,136 @@
+import {
+  movedPath,
+  toAssetPath,
+  toProjectPath,
+  type FileMove,
+  type ProjectInfo,
+} from '../../../shared/project';
+import type { ToolMode, TransformSpace } from '../core/editor';
+import { Emitter } from '../core/events';
+import { valuesEqual } from '../core/values';
+import { parseOrbit, type OrbitState } from '../viewport/camera-math';
+import { DEFAULT_VIEW_OPTIONS, type DrawMode, type ViewOptions } from '../viewport/view-options';
+import { DEFAULT_PANEL_VIEW, ZOOM_LEVELS, type ProjectPanelView } from './project-panel';
+
+/** How one scene was left. */
+export interface SceneView {
+  /** Null if it was not shown yet. */
+  camera: OrbitState | null;
+  /** Ids of the objects whose children are hidden in the Hierarchy. */
+  collapsed: string[];
+}
+
+/**
+ * How the user left the editor, which is remembered for each project. Nothing in here is of use to
+ * others who work on the project, or to the game. (Settings that are: `main/projects/settings.ts`.)
+ */
+export interface UserSettings {
+  tool: ToolMode;
+  space: TransformSpace;
+  sceneView: ViewOptions;
+  projectPanel: ProjectPanelView;
+  /** By the file of the scene, see {@link UserSettingsStore.sceneKey}. */
+  scenes: Record<string, SceneView>;
+}
+
+export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
+  tool: 'translate',
+  space: 'world',
+  sceneView: DEFAULT_VIEW_OPTIONS,
+  projectPanel: DEFAULT_PANEL_VIEW,
+  scenes: {},
+};
+
+const TOOLS: readonly ToolMode[] = ['translate', 'rotate', 'scale'];
+const SPACES: readonly TransformSpace[] = ['world', 'local'];
+const DRAW_MODES: readonly DrawMode[] = ['shaded', 'wireframe'];
+
+/** Holds the settings of the user for the open project, and saves them when they change. */
+export class UserSettingsStore {
+  /** Emitted once, when the project is opened. */
+  readonly events = new Emitter<{ loaded: UserSettings }>();
+  private settings = DEFAULT_USER_SETTINGS;
+  private project: ProjectInfo | null = null;
+
+  constructor(private readonly save: (settings: UserSettings) => void) {}
+
+  get current(): Readonly<UserSettings> {
+    return this.settings;
+  }
+
+  /** @param saved What was saved for this project, or anything else if nothing was. */
+  load(project: ProjectInfo, saved: unknown): void {
+    this.project = project;
+    this.settings = parseUserSettings(saved);
+    this.events.emit('loaded', this.settings);
+  }
+
+  /** Changes some settings. Does nothing before the project is loaded, when there are none yet. */
+  update(changes: Partial<UserSettings>): void {
+    const next = { ...this.settings, ...changes };
+    if (!this.project || valuesEqual(next, this.settings)) return;
+    this.settings = next;
+    this.save(next);
+  }
+
+  /** What {@link UserSettings.scenes} calls a scene: its path in the project, or `''` if unsaved. */
+  sceneKey(path: string | null): string {
+    if (path === null) return '';
+    const file = path.replaceAll('\\', '/');
+    const folder = `${this.project?.path.replaceAll('\\', '/').replace(/\/$/, '')}/`;
+    // Windows paths ignore case, and those from a dialog can start with `F:` or `f:`.
+    const isInside = file.toLowerCase().startsWith(folder.toLowerCase());
+    return isInside ? file.slice(folder.length) : file;
+  }
+
+  /** Keeps the views of scenes that were moved. Paths of moves are like those of assets. */
+  followMoves(moves: readonly FileMove[]): void {
+    const follow = (key: string): string => {
+      const path = toAssetPath(key);
+      return path === null ? key : toProjectPath(movedPath(path, moves));
+    };
+    const scenes = Object.entries(this.settings.scenes);
+    this.update({
+      scenes: Object.fromEntries(scenes.map(([key, view]) => [follow(key), view] as const)),
+    });
+  }
+}
+
+/** Reads settings from a file. What is missing or not valid gets its default. */
+export function parseUserSettings(value: unknown): UserSettings {
+  const { tool, space, sceneView, projectPanel, scenes } = asRecord(value);
+  const { drawMode, shadows } = asRecord(sceneView);
+  const { zoom, openFolder, collapsed } = asRecord(projectPanel);
+  const defaults = DEFAULT_USER_SETTINGS;
+  return {
+    tool: oneOf(TOOLS, tool, defaults.tool),
+    space: oneOf(SPACES, space, defaults.space),
+    sceneView: {
+      drawMode: oneOf(DRAW_MODES, drawMode, defaults.sceneView.drawMode),
+      shadows: typeof shadows === 'boolean' ? shadows : defaults.sceneView.shadows,
+    },
+    projectPanel: {
+      zoom: oneOf(ZOOM_LEVELS, zoom, defaults.projectPanel.zoom),
+      openFolder: typeof openFolder === 'string' ? openFolder : defaults.projectPanel.openFolder,
+      collapsed: strings(collapsed),
+    },
+    scenes: Object.fromEntries(
+      Object.entries(asRecord(scenes)).map(([key, view]) => {
+        const { camera, collapsed } = asRecord(view);
+        return [key, { camera: parseOrbit(camera), collapsed: strings(collapsed) }];
+      }),
+    ),
+  };
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+function oneOf<T>(values: readonly T[], value: unknown, fallback: T): T {
+  return values.find((v) => v === value) ?? fallback;
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
+}

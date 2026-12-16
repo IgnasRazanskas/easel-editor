@@ -6,6 +6,7 @@ import { ScriptComponent } from '../core/components/script';
 import { Editor } from '../core/editor';
 import { DocumentController } from './document-controller';
 import { ProjectController } from './project-controller';
+import { UserSettingsStore } from './user-settings';
 
 const script = (name: string) => ({ name, path: `src/${name}.mjs`, attributes: [] });
 
@@ -58,13 +59,15 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     ...changes,
   };
   const documents = new DocumentController(editor, bridge, notify);
-  const controller = new ProjectController(editor, documents, bridge, notify);
+  const settings = new UserSettingsStore((next) => bridge.saveUserSettings(next));
+  const controller = new ProjectController(editor, documents, bridge, notify, settings);
   const loaded = controller.load();
   return {
     editor,
     notify,
     loaded,
     controller,
+    settings,
     change: (next: ProjectContents) => sendChange(next),
   };
 }
@@ -106,6 +109,44 @@ describe('ProjectController', () => {
     notify.mockClear();
     change(contents(['fly'], ['broken.mjs: unexpected token']));
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('settings of the user in the ProjectController', () => {
+  const view = { camera: null, collapsed: ['tower'] };
+
+  it('are loaded when the folders are known, and before the scene opens', async () => {
+    const scene = { path: '/games/rocket/public/Pad.scene.json', contents: sceneFile('Pad') };
+    const { editor, loaded, settings } = openProject({
+      scene,
+      contents: { ...contents([]), folders: ['levels'] },
+      userSettings: { tool: 'scale' },
+    });
+    const seen = vi.fn();
+    settings.events.on('loaded', ({ tool }) => {
+      seen(tool, editor.library.folders, editor.document.path);
+    });
+    await loaded;
+    expect(seen.mock.calls).toEqual([['scale', ['levels'], null]]);
+  });
+
+  it('follow scenes that are moved', async () => {
+    const saveUserSettings = vi.fn();
+    const moved = [{ from: 'levels', to: 'old/levels' }];
+    const { loaded, controller } = openProject(
+      { userSettings: { scenes: { 'public/levels/Pad.scene.json': view, 'C:/other.json': view } } },
+      {
+        saveUserSettings,
+        moveFiles: () => Promise.resolve({ contents: contents([]), moved, problem: null }),
+      },
+    );
+    await loaded;
+    expect(saveUserSettings).not.toHaveBeenCalled();
+    await controller.move(moved);
+    expect(saveUserSettings).toHaveBeenCalledOnce();
+    expect(saveUserSettings.mock.calls[0]).toMatchObject([
+      { scenes: { 'public/old/levels/Pad.scene.json': view, 'C:/other.json': view } },
+    ]);
   });
 });
 
