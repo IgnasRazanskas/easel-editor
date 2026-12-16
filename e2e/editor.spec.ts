@@ -782,3 +782,112 @@ test('turns shadows on and off in the scene view', async () => {
   await shadows.click();
   await expect.poll(async () => unshadowed.equals(await canvas.screenshot())).toBe(true);
 });
+
+const panelTab = (name: string) => page.getByRole('tab', { name, exact: true });
+const panel = (name: string) => page.getByRole('region', { name });
+
+/** Drags the tab of a panel to a point in another panel, as a share of that panel's size. */
+async function dragTab(name: string, target: Locator, x: number, y: number): Promise<void> {
+  const from = (await panelTab(name).boundingBox())!;
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width * x, to.y + to.height * y, { steps: 8 });
+  await expect(page.locator('.dock-preview')).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator('.dock-preview')).toHaveCount(0);
+}
+
+test('docks panels as tabs and next to each other, and remembers that', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+
+  // The Inspector in the same area as the Hierarchy.
+  await dragTab('Inspector', panel('Hierarchy'), 0.5, 0.5);
+  await expect(panel('Inspector')).toBeVisible();
+  await expect(panel('Hierarchy')).toBeHidden();
+  await expect(positionX()).toHaveValue('0');
+  await panelTab('Hierarchy').click();
+  await expect(panel('Hierarchy')).toBeVisible();
+  await expect(panel('Inspector')).toBeHidden();
+  await expect(hierarchyRows()).toHaveText(['Cube']);
+
+  // The Project panel to the right of the Scene, which still draws and can be clicked.
+  await dragTab('Project', panel('Scene'), 0.9, 0.5);
+  const scene = (await panel('Scene').boundingBox())!;
+  const project = (await panel('Project').boundingBox())!;
+  expect(project.x).toBeGreaterThanOrEqual(scene.x + scene.width);
+  expect(project.y).toBe(scene.y);
+  const center = await canvasCenter();
+  await page.mouse.click(center.x - 150, center.y - 150);
+  await expect(hierarchyRows().first()).not.toHaveClass(/selected/);
+  await page.mouse.click(center.x, center.y);
+  await expect(hierarchyRows().first()).toHaveClass(/selected/);
+
+  // F2 needs the Hierarchy, so it comes to the front.
+  await panelTab('Inspector').click();
+  await page.keyboard.press('F2');
+  await expect(page.locator('.hierarchy .inline-rename')).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  // Escape puts a tab back.
+  const tab = (await panelTab('Scene').boundingBox())!;
+  await page.mouse.move(tab.x + 10, tab.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(project.x + project.width / 2, project.y + project.height / 2, {
+    steps: 5,
+  });
+  await expect(page.locator('.dock-preview')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.dock-preview')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(panel('Project')).toBeVisible();
+
+  // Another window starts with the same arrangement.
+  await switchWindow(() => clickMenu('file.projects'));
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  await expect(panel('Hierarchy')).toBeVisible();
+  await expect(panel('Inspector')).toBeHidden();
+
+  await clickMenu('view.reset-layout');
+  for (const name of ['Hierarchy', 'Scene', 'Inspector', 'Project']) {
+    await expect(panel(name)).toBeVisible();
+  }
+});
+
+test('resizes areas, and keeps panels scrolled when they are moved', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  for (let i = 0; i < 40; i++) await page.keyboard.press('Control+D');
+  const tree = page.locator('.hierarchy .tree-scroll');
+  await tree.evaluate((element) => (element.scrollTop = 100));
+
+  const before = (await panel('Hierarchy').boundingBox())!;
+  const scene = (await panel('Scene').boundingBox())!;
+  await page.mouse.move(scene.x - 1, scene.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(scene.x + 79, scene.y + 100, { steps: 4 });
+  await page.mouse.up();
+  expect((await panel('Hierarchy').boundingBox())!.width).toBeCloseTo(before.width + 80, 0);
+
+  await dragTab('Hierarchy', panel('Inspector'), 0.5, 0.5);
+  await panelTab('Inspector').click();
+  await panelTab('Hierarchy').click();
+  expect(await tree.evaluate((element) => element.scrollTop)).toBe(100);
+});
+
+test('opens a tab while something is dragged over it', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await dragTab('Project', panel('Scene'), 0.5, 0.5);
+  await expect(panel('Scene')).toBeHidden();
+
+  const tile = (await page.locator('.asset-tile', { hasText: 'Sphere' }).boundingBox())!;
+  const tab = (await panelTab('Scene').boundingBox())!;
+  await page.mouse.move(tile.x + 20, tile.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(tile.x + 30, tile.y + 30, { steps: 4 });
+  await page.mouse.move(tab.x + 10, tab.y + 10, { steps: 8 });
+  await expect(panel('Scene')).toBeVisible();
+  const center = await canvasCenter();
+  await page.mouse.move(center.x, center.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Sphere']);
+});

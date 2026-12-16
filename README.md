@@ -8,7 +8,8 @@ It runs locally as an Electron app and is written in TypeScript.
 
 ## Features
 
-- **Unity-style layout**: Hierarchy, Scene, Inspector and Project panels, resizable.
+- **Unity-style layout**: Hierarchy, Scene, Inspector and Project panels, resizable. Drag them by
+  their tabs to [arrange them](#arranging-the-panels) any way you like.
 - **Projects** are ordinary Vite + PlayCanvas apps: create one, or open one you already have.
 - **GameObjects and components**: every GameObject has a Transform, which cannot be removed.
   The other components are **Mesh Renderer**, **Camera** and the scripts of your project.
@@ -70,6 +71,19 @@ the selected object; **Paste As Child** in the Hierarchy's right-click menu puts
 one component, right-click its header or use the three dots: **Copy Component**, then **Paste
 Component Values** on another object's component of the same kind, or **Paste Component As New**
 to add it. Select All acts on the panel you clicked last, so it never selects the editor itself.
+
+### Arranging the panels
+
+Drag the tab of a panel to move it. What is highlighted while you drag is where it goes:
+
+- In the **middle** of another panel, or among its tabs, the two share that place and you switch
+  between them with their tabs. Drag a tab sideways to change the order.
+- Near a **side** of another panel, it goes next to that panel.
+- At the very **edge** of the window, it goes along that whole side.
+
+`Esc` while dragging leaves everything as it was. To drop something in a panel that is behind
+another, hold it over the tab of that panel for a moment. Easel remembers the arrangement for all
+projects; **View ▸ Reset Layout** goes back to the one it came with.
 
 ## Projects
 
@@ -254,7 +268,8 @@ src/
                No rendering, so it is unit-tested in Node.
       prefabs/ Prefabs, their instances and overrides
     viewport/  PlayCanvas scene view: mirrors the core scene, camera, picking, gizmos
-    ui/        Panels and widgets, plain DOM + TypeScript
+    ui/        Panels and widgets, plain DOM + TypeScript. `dock-tree.ts` describes how the
+               panels are arranged, `dock.ts` shows that
     launcher/  The list of projects the app starts with
 e2e/           End-to-end tests against the real Electron app
 ```
