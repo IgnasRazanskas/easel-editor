@@ -33,11 +33,13 @@ export class EditorCamera {
 
   /**
    * @param onDragChange Called when a camera drag (look, pan or orbit) starts or ends.
+   * @param onMove Called when the user moves the camera, not when {@link show} does.
    */
   constructor(
     private readonly entity: Entity,
     private readonly element: HTMLElement,
     private readonly onDragChange: () => void = () => undefined,
+    private readonly onMove: () => void = () => undefined,
   ) {
     const options = { signal: this.abort.signal };
     element.addEventListener('pointerdown', (e) => this.onPointerDown(e), options);
@@ -74,14 +76,22 @@ export class EditorCamera {
     return [...this.state.pivot];
   }
 
-  frame(center: Vec3, radius: number): void {
-    this.state = frame(this.state, center, radius, this.camera.fov);
+  /** What the camera looks at, and from where. */
+  get view(): OrbitState {
+    return this.state;
+  }
+
+  show(view: OrbitState): void {
+    this.state = view;
     this.apply();
   }
 
+  frame(center: Vec3, radius: number): void {
+    this.move(frame(this.state, center, radius, this.camera.fov));
+  }
+
   reset(): void {
-    this.state = defaultOrbit();
-    this.apply();
+    this.show(defaultOrbit());
   }
 
   /** Call once per frame. */
@@ -90,12 +100,13 @@ export class EditorCamera {
     const axis = (plus: string, minus: string): number =>
       (this.keys.has(plus) ? 1 : 0) - (this.keys.has(minus) ? 1 : 0);
     const speed = FLY_SPEED * Math.max(1, this.state.distance / 10) * (this.shift ? 3 : 1) * dt;
-    this.state = fly(this.state, {
-      forward: axis('KeyW', 'KeyS') * speed,
-      right: axis('KeyD', 'KeyA') * speed,
-      up: axis('KeyE', 'KeyQ') * speed,
-    });
-    this.apply();
+    this.move(
+      fly(this.state, {
+        forward: axis('KeyW', 'KeyS') * speed,
+        right: axis('KeyD', 'KeyA') * speed,
+        up: axis('KeyE', 'KeyQ') * speed,
+      }),
+    );
   }
 
   dispose(): void {
@@ -127,23 +138,21 @@ export class EditorCamera {
   private onDrag(mode: DragMode, dx: number, dy: number): void {
     switch (mode) {
       case 'orbit':
-        this.state = orbit(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED);
+        this.move(orbit(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED));
         break;
       case 'look':
-        this.state = look(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED);
+        this.move(look(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED));
         break;
       case 'pan':
-        this.state = pan(this.state, dx, dy, this.element.clientHeight, this.camera.fov);
+        this.move(pan(this.state, dx, dy, this.element.clientHeight, this.camera.fov));
         break;
     }
-    this.apply();
   }
 
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
     const steps = e.deltaY / (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 3 : 100);
-    this.state = zoom(this.state, Math.pow(1.15, steps));
-    this.apply();
+    this.move(zoom(this.state, Math.pow(1.15, steps)));
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {
@@ -156,6 +165,11 @@ export class EditorCamera {
     } else {
       this.keys.delete(e.code);
     }
+  }
+
+  private move(state: OrbitState): void {
+    this.show(state);
+    this.onMove();
   }
 
   private apply(): void {
