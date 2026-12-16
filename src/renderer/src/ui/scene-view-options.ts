@@ -11,6 +11,7 @@ export class SceneViewOptions {
   readonly element: HTMLElement;
   private options: ViewOptions = { ...DEFAULT_VIEW_OPTIONS };
   private readonly modeButtons: { button: HTMLButtonElement; mode: DrawMode }[];
+  private readonly shadowsButton: HTMLButtonElement;
 
   constructor(private readonly onChange: (options: ViewOptions) => void) {
     const modes = h('div', {
@@ -29,7 +30,16 @@ export class SceneViewOptions {
       return { button, mode };
     });
 
-    this.element = h('div', { class: 'view-options' }, modes);
+    this.shadowsButton = h('button', {
+      class: 'view-option',
+      text: 'Shadows',
+      attrs: { type: 'button' },
+    });
+    this.shadowsButton.addEventListener('click', () =>
+      this.change({ shadows: !this.options.shadows }),
+    );
+
+    this.element = h('div', { class: 'view-options' }, modes, this.shadowsButton);
     this.update();
   }
 
@@ -45,5 +55,14 @@ export class SceneViewOptions {
       button.classList.toggle('active', active);
       button.setAttribute('aria-checked', String(active));
     }
+    // Lines cast no useful shadows, so the choice waits until the view is shaded again.
+    const wireframe = this.options.drawMode === 'wireframe';
+    const { shadows } = this.options;
+    this.shadowsButton.disabled = wireframe;
+    this.shadowsButton.classList.toggle('active', shadows);
+    this.shadowsButton.setAttribute('aria-pressed', String(shadows));
+    this.shadowsButton.title = wireframe
+      ? 'Shadows are not drawn in wireframe'
+      : `${shadows ? 'Hide' : 'Show'} shadows in the scene view`;
   }
 }

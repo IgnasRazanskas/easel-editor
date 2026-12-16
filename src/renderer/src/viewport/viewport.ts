@@ -7,6 +7,7 @@ import {
   Gizmo,
   Grid,
   Layer,
+  type LightComponent,
   MeshInstance,
   Picker,
   RESOLUTION_AUTO,
@@ -46,6 +47,7 @@ export class Viewport {
   private readonly sceneRoot: Entity;
   private readonly sync: SceneSync;
   private readonly editorCamera: EditorCamera;
+  private readonly light: LightComponent;
   private readonly worldLayer: Layer;
   private readonly picker: Picker;
   private readonly gizmos: Record<ToolMode, TransformGizmo>;
@@ -101,9 +103,15 @@ export class Viewport {
       type: 'directional',
       intensity: 1,
       color: new Color(1, 0.98, 0.94),
+      // Used when the view options turn shadows on.
+      castShadows: false,
+      shadowResolution: 2048,
+      shadowBias: 0.2,
+      normalOffsetBias: 0.05,
     });
     light.setEulerAngles(50, -30, 0);
     app.root.addChild(light);
+    this.light = light.light!;
 
     this.sceneRoot = new Entity('Scene');
     app.root.addChild(this.sceneRoot);
@@ -138,7 +146,7 @@ export class Viewport {
 
     app.on('update', (dt: number) => {
       this.editorCamera.update(dt);
-      this.updateGridFade();
+      this.updateViewRanges();
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -153,7 +161,9 @@ export class Viewport {
 
   /** Changes how the scene view shows the scene. The scene itself stays as it is. */
   setViewOptions(options: ViewOptions): void {
-    this.sync.setWireframe(options.drawMode === 'wireframe');
+    const wireframe = options.drawMode === 'wireframe';
+    this.sync.setWireframe(wireframe);
+    this.light.castShadows = options.shadows && !wireframe;
   }
 
   /** True while the camera is flying (right mouse held), so tool shortcuts should wait. */
@@ -238,12 +248,14 @@ export class Viewport {
   /**
    * Fades the endless grid out with distance, like fog, so only the area around the camera is
    * drawn. The range grows as you zoom out, so the grid always reaches the horizon smoothly.
+   * Shadows reach as far as the zoom needs too: a longer range makes them coarser.
    */
-  private updateGridFade(): void {
+  private updateViewRanges(): void {
     const height = Math.abs(this.editorCamera.camera.entity.getPosition().y);
     const reach = Math.max(this.editorCamera.distance, height);
     this.gridFade.set(reach * 3 + 15, reach * 9 + 40);
     this.grid.fadeRange = this.gridFade;
+    this.light.shadowDistance = reach * 3 + 15;
   }
 
   /** Alt belongs to the scene view while the pointer is over it or the camera is being moved. */

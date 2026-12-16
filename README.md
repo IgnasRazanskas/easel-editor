@@ -21,8 +21,8 @@ It runs locally as an Electron app and is written in TypeScript.
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
 - **Gizmos** to move, rotate and scale the selection, in Global or Local space.
-- **Scene view options**, above the view: draw the scene **Shaded** or as a **Wireframe**. They
-  change only what you see in the editor, and are not saved.
+- **Scene view options**, above the view: draw the scene **Shaded** or as a **Wireframe**, and
+  turn **Shadows** on. They change only what you see in the editor, and are not saved.
 - **Multi-selection**: Ctrl+click, Shift+click in the Hierarchy, or drag a box in the Scene view,
   Hierarchy or Project panel.
   The Inspector edits all selected objects at once.
