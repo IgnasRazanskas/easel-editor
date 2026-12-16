@@ -16,10 +16,12 @@ import { Viewport } from './viewport/viewport';
 export function startEditor(root: HTMLElement): void {
   const editor = new Editor();
   const layout = createLayout(root);
-  const hierarchy = new HierarchyPanel(editor);
-  const project = new ProjectPanel(editor);
   const bridge = window.easel;
   const notify = (message: string): void => showNotification(message);
+  const documents = new DocumentController(editor, bridge, notify);
+  const controller = bridge && new ProjectController(editor, documents, bridge, notify);
+  const hierarchy = new HierarchyPanel(editor);
+  const project = new ProjectPanel(editor, controller);
   const toolbar = new Toolbar(editor, () => void game.play());
   const game = new PlayController(editor, bridge, notify, (is) => toolbar.setStarting(is));
   layout.mount({
@@ -41,7 +43,6 @@ export function startEditor(root: HTMLElement): void {
     layout.sceneView.classList.add('scene-view-error');
   }
 
-  const documents = new DocumentController(editor, bridge, notify);
   const ctx: CommandContext = {
     editor,
     documents,
@@ -49,11 +50,13 @@ export function startEditor(root: HTMLElement): void {
     isNavigating: () => viewport?.isNavigating ?? false,
     focusArea: () => focus.area,
     selectAllAssets: () => project.selectAll(),
+    deleteAssets: () => project.deleteSelected(),
+    renameAsset: () => project.renameSelected(),
     play: () => void game.play(),
   };
 
   bridge?.onMenuCommand((command) => runCommand(ctx, command));
-  if (bridge) void new ProjectController(editor, documents, bridge, notify).load();
+  void controller?.load();
   window.addEventListener('keydown', (e) => {
     if (handleShortcut(ctx, e)) e.preventDefault();
   });

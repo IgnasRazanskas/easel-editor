@@ -1,39 +1,48 @@
-import { BUILTIN_MESHES } from '../../../shared/builtin-assets';
-import type { ScriptInfo } from '../../../shared/scripts';
+import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
+import { fileNameProblem, movedPath, type FileMove } from '../../../shared/project';
 import type { Editor } from '../core/editor';
-import { labelFromName } from '../core/naming';
+import { uniqueName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
-import { showContextMenu } from './context-menu';
+import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
-import { ASSET_DRAG_TYPE, draggedObjects, OBJECT_DRAG_TYPE, PREFAB_DRAG_TYPE } from './drag-types';
+import {
+  ASSET_DRAG_TYPE,
+  draggedObjects,
+  FILE_DRAG_TYPE,
+  OBJECT_DRAG_TYPE,
+  PREFAB_DRAG_TYPE,
+} from './drag-types';
 import { icon, meshIcon } from './icons';
+import { renameInPlace } from './inline-rename';
 import { showNotification } from './notifications';
 import { dropObjects } from './prefab-menus';
+import type { FileActions } from './project-controller';
+import { projectDetails } from './project-details';
+import {
+  BUILT_IN_FOLDER,
+  folderKey,
+  hiddenExtension,
+  isBelow,
+  joinPath,
+  listFolders,
+  nameOf,
+  parentOf,
+  type ProjectEntry,
+  type ProjectFolder,
+} from './project-entries';
 
 /** Where prefabs are saved when no folder of the project is open. */
 const PREFAB_FOLDER = 'prefabs';
 
 const INDENT_PX = 14;
 
-interface Folder {
-  /** Tells folders apart, also after the project was read again. */
-  key: string;
-  name: string;
-  /** How deep it is in the tree, starting at 0. */
-  depth: number;
-  /** Path below the project's `public` folder. Null for folders that are not on disk. */
-  path: string | null;
-  /** Shown instead of tiles when the folder has none. */
-  emptyText: string;
-  tiles: () => HTMLElement[];
-}
-
 /**
- * What you can place in a scene: the built-in meshes, which every project can use, and the
- * scripts and assets of the open project. Drag a mesh or prefab into the Scene view or the
- * Hierarchy, or double-click to add it. Double-clicking a script adds it to the selected objects.
+ * The files of the project, its scripts, and the built-in meshes that every project can use. Drag
+ * a mesh or prefab into the Scene view or the Hierarchy, or double-click to add it. Double-clicking
+ * a script adds it to the selected objects.
  *
- * Dropping objects from the Hierarchy saves them as prefabs.
+ * Files and folders can be created, renamed, moved and deleted. What is selected is described on
+ * the right. Dropping objects from the Hierarchy saves them as prefabs.
  */
 export class ProjectPanel {
   readonly element: HTMLElement;
@@ -47,20 +56,43 @@ export class ProjectPanel {
     attrs: { role: 'list', 'aria-label': 'Assets' },
   });
   private readonly content = h('div', { class: 'project-content' }, this.breadcrumb, this.grid);
-  private folders: Folder[] = [];
+  private readonly details = h('div', {
+    class: 'project-details',
+    attrs: { role: 'group', 'aria-label': 'Details' },
+  });
+  private folders: ProjectFolder[] = [];
+  /** What is in the open folder. */
+  private entries: ProjectEntry[] = [];
   /** Key of the folder whose tiles are shown. */
-  private open = 'built-in';
-  /** Names of the selected tiles of the open folder. */
+  private open = BUILT_IN_FOLDER;
+  /** Keys of the selected entries of the open folder. */
   private selected = new Set<string>();
+  /** True after using the folder tree: Delete and F2 then act on the open folder itself. */
+  private isTreeActive = false;
+  private isRenaming = false;
+  /** Files and folders being dragged. A drag only tells what it carries when it is dropped. */
+  private draggedPaths: string[] = [];
 
-  constructor(private readonly editor: Editor) {
+  /** @param files Left out if the files of the project cannot be changed. */
+  constructor(
+    private readonly editor: Editor,
+    private readonly files?: FileActions,
+  ) {
+    this.element = h(
+      'div',
+      { class: 'project' },
+      this.folderTree,
+      this.content,
+      h('aside', { class: 'project-side' }, this.details),
+    );
     this.folderTree.addEventListener('click', (e) => {
-      const key = (e.target as Element).closest<HTMLElement>('.tree-row')?.dataset['key'];
-      if (key !== undefined) this.openFolder(key);
+      const row = this.folderAt(e.target);
+      if (row) this.openFromTree(row);
     });
     this.grid.addEventListener('click', (e) => this.clickGrid(e));
-    this.element = h('div', { class: 'project' }, this.folderTree, this.content);
-    this.acceptObjects();
+    this.content.addEventListener('pointerdown', () => (this.isTreeActive = false));
+    this.element.addEventListener('contextmenu', (e) => this.showMenu(e));
+    this.attachDragEvents();
 
     const { library } = editor;
     library.events.on('changed', () => this.render());
@@ -71,23 +103,72 @@ export class ProjectPanel {
 
   /** Selects every entry of the open folder (Ctrl+A in this panel). */
   selectAll(): void {
-    this.selected = new Set(this.tiles().map((tile) => tile.dataset['name'] ?? ''));
-    this.updateSelection();
+    this.isTreeActive = false;
+    this.select(this.entries.map((entry) => entry.key));
   }
 
   /** Names of the selected entries of the open folder. */
   get selection(): readonly string[] {
-    return [...this.selected];
+    return this.selectedEntries.map((entry) => entry.name);
   }
 
   /** Opens the folder a prefab is in and selects it. */
   reveal(prefab: Prefab): void {
-    this.open = keyOf(parentOf(prefab.path) ?? '');
-    this.selected = new Set([prefab.name]);
-    this.render();
-    const tile = this.tiles().find((t) => t.classList.contains('selected'));
-    tile?.scrollIntoView({ block: 'nearest' });
+    this.show(parentOf(prefab.path) ?? '', [prefab.path]);
   }
+
+  /**
+   * Asks to delete what is selected (Delete in this panel).
+   * @returns False if a folder is open that is not on disk, so there is nothing to delete.
+   */
+  deleteSelected(): boolean {
+    if (!this.canChangeFiles) return false;
+    const paths = this.targetPaths();
+    if (paths.length > 0) void this.deletePaths(paths);
+    return true;
+  }
+
+  /** Starts renaming what is selected (F2 in this panel). Returns the same as deleting. */
+  renameSelected(): boolean {
+    if (!this.canChangeFiles) return false;
+    const { path } = this.openedFolder;
+    const [entry, ...others] = this.selectedEntries;
+    if (this.isTreeActive) this.startRenameFolder(path ?? '');
+    else if (entry && others.length === 0) this.startRename(entry);
+    return true;
+  }
+
+  /** The open folder. If that is gone, the folder it was in. */
+  private get openedFolder(): ProjectFolder {
+    const find = (key: string): ProjectFolder | undefined =>
+      this.folders.find((folder) => folder.key === key);
+    const root = folderKey('');
+    if (!this.open.startsWith(root)) return find(this.open) ?? this.folders[0]!;
+    let path: string | null = this.open.slice(root.length);
+    while (path && !find(folderKey(path))) path = parentOf(path);
+    return find(folderKey(path ?? '')) ?? this.folders[0]!;
+  }
+
+  private get selectedEntries(): ProjectEntry[] {
+    return this.entries.filter((entry) => this.selected.has(entry.key));
+  }
+
+  private get canChangeFiles(): boolean {
+    return this.files !== undefined && this.openedFolder.path !== null;
+  }
+
+  /** The files and folders that the keyboard acts on. */
+  private targetPaths(): string[] {
+    const { path } = this.openedFolder;
+    if (this.isTreeActive) return path ? [path] : [];
+    return this.selectedPaths();
+  }
+
+  private selectedPaths(): string[] {
+    return this.selectedEntries.flatMap((entry) => ('path' in entry ? [entry.path] : []));
+  }
+
+  // --- Contents --------------------------------------------------------------------------
 
   private openFolder(key: string): void {
     if (this.open !== key) this.selected.clear();
@@ -95,280 +176,458 @@ export class ProjectPanel {
     this.render();
   }
 
-  private get openedFolder(): Folder {
-    return this.folders.find((f) => f.key === this.open) ?? this.folders[0]!;
+  /** Clicking a folder in the tree shows what it is, also when something in it was selected. */
+  private openFromTree(folder: ProjectFolder): void {
+    this.isTreeActive = true;
+    this.selected.clear();
+    this.openFolder(folder.key);
   }
 
-  // --- Contents --------------------------------------------------------------------------
+  /** Opens a folder of the project and selects files or folders in it. */
+  private show(folder: string, paths: readonly string[]): void {
+    this.isTreeActive = false;
+    this.open = folderKey(folder);
+    this.selected = new Set(paths);
+    this.render();
+    const tile = this.grid.querySelector('.asset-tile.selected');
+    tile?.scrollIntoView({ block: 'nearest' });
+  }
 
   private render(): void {
-    this.folders = this.listFolders();
+    if (this.isRenaming) return; // rendered when that is done
+    this.folders = listFolders(this.editor.library);
     const open = this.openedFolder;
     this.open = open.key;
-    this.folderTree.replaceChildren(...this.folders.map((f) => folderRow(f, f === open)));
+    this.folderTree.replaceChildren(
+      ...this.folders.flatMap((folder) => {
+        const row = this.folderRow(folder, folder === open);
+        return folder.isBuiltIn ? [folderGap(), row] : [row];
+      }),
+    );
 
     this.breadcrumb.textContent =
       open.path === null
         ? open.name
         : ['Assets', ...open.path.split('/')].filter(Boolean).join(' › ');
-    const tiles = open.tiles();
+    this.entries = open.entries();
     const empty = h('div', { class: 'asset-grid-empty', text: open.emptyText });
+    const tiles = this.entries.map((entry) => this.tile(entry));
     this.grid.replaceChildren(...(tiles.length > 0 ? tiles : [empty]));
     // Keep what was selected when the folder is read again.
-    const names = new Set(tiles.map((tile) => tile.dataset['name'] ?? ''));
-    this.selected = new Set([...this.selected].filter((name) => names.has(name)));
-    this.updateSelection();
+    this.select(this.selectedEntries.map((entry) => entry.key));
   }
 
-  private listFolders(): Folder[] {
-    const { library } = this.editor;
-    const builtIn: Folder = {
-      key: 'built-in',
-      name: 'Built-in',
-      depth: 0,
-      path: null,
-      emptyText: '',
-      tiles: () => BUILTIN_MESHES.map((mesh) => this.meshTile(mesh)),
-    };
-    const scripts: Folder = {
-      key: 'scripts',
-      name: 'Scripts',
-      depth: 0,
-      path: null,
-      emptyText: 'No scripts found in this project',
-      tiles: () => library.scripts.map((script) => this.scriptTile(script)),
-    };
-
-    // A prefab can be in a folder that was only just created for it.
-    const paths = new Set(['', ...library.folders]);
-    for (const { path } of library.prefabs.all) {
-      for (let p = parentOf(path); p; p = parentOf(p)) paths.add(p);
-    }
-    const onDisk = [...paths].sort(comparePaths).map((path): Folder => ({
-      key: keyOf(path),
-      name: path === '' ? 'Assets' : nameOf(path),
-      depth: path === '' ? 0 : path.split('/').length,
-      path,
-      emptyText: 'Drag an object from the Hierarchy here to make a prefab of it',
-      tiles: () => this.folderTiles(path, [...paths]),
-    }));
-    return [builtIn, scripts, ...onDisk];
-  }
-
-  /** Folders first, then prefabs, then other files. */
-  private folderTiles(folder: string, folders: readonly string[]): HTMLElement[] {
-    const { library } = this.editor;
-    const isHere = ({ path }: { path: string }): boolean => parentOf(path) === folder;
-    // By name, so that "Enemy" comes before "Enemy Variant".
-    const prefabs = library.prefabs.all.filter(isHere).sort((a, b) => a.name.localeCompare(b.name));
-    const prefabPaths = new Set(prefabs.map((p) => p.path));
-    return [
-      ...folders.filter((path) => isHere({ path })).map((path) => this.folderTile(path)),
-      ...prefabs.map((prefab) => this.prefabTile(prefab)),
-      ...library.assets
-        .filter((asset) => isHere(asset) && !prefabPaths.has(asset.path))
-        .map(({ path }) => assetTile(nameOf(path), path, icon('file'), () => undefined)),
-    ];
-  }
-
-  private folderTile(path: string): HTMLElement {
-    const tile = assetTile(nameOf(path), path, icon('folder'), () => this.openFolder(keyOf(path)));
-    tile.dataset['folder'] = path;
-    return tile;
-  }
-
-  private prefabTile(prefab: Prefab): HTMLElement {
-    const base = prefab.base === null ? undefined : this.editor.library.prefabs.find(prefab.base);
-    const kind = prefab.base === null ? '' : ` — variant of ${base?.name ?? 'a missing prefab'}`;
-    const tip = `${prefab.path}${kind} — drag into the scene, or double-click to add`;
-    const thumbnail = icon(prefab.base === null ? 'prefab' : 'prefabVariant');
-    const add = (): void => void this.editor.prefabs.instantiate(prefab);
-    const tile = assetTile(prefab.name, tip, thumbnail, add);
-    tile.classList.add('prefab');
-    tile.dataset['prefab'] = prefab.id;
-    makeDraggable(tile, PREFAB_DRAG_TYPE, prefab.id);
-    tile.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      const folder = parentOf(prefab.path) ?? '';
-      showContextMenu(e.clientX, e.clientY, [
-        { label: 'Add to Scene', action: add },
-        {
-          label: 'Create Variant',
-          action: () => this.reveal(this.editor.prefabs.createVariantOf(prefab, folder)),
+  private folderRow(folder: ProjectFolder, isOpen: boolean): HTMLElement {
+    const row = h(
+      'div',
+      {
+        class: 'tree-row',
+        dataset: { key: folder.key },
+        attrs: {
+          role: 'treeitem',
+          'aria-level': String(folder.depth + 1),
+          'aria-selected': String(isOpen),
         },
-      ]);
-    });
-    return tile;
-  }
-
-  private meshTile(mesh: (typeof BUILTIN_MESHES)[number]): HTMLElement {
-    const tile = assetTile(
-      mesh.name,
-      `${mesh.name} — drag into the scene, or double-click to add`,
-      meshIcon(mesh.primitive),
-      () => this.editor.createMesh(mesh.ref),
+      },
+      icon('folder'),
+      h('span', { class: 'tree-label', text: folder.name }),
+      folder.isBuiltIn ? icon('lock') : null,
     );
-    tile.dataset['ref'] = mesh.ref;
-    makeDraggable(tile, ASSET_DRAG_TYPE, mesh.ref);
+    row.classList.toggle('selected', isOpen);
+    row.classList.toggle('built-in', folder.isBuiltIn);
+    row.draggable = this.files !== undefined && Boolean(folder.path);
+    row.style.paddingLeft = `${10 + folder.depth * INDENT_PX}px`;
+    return row;
+  }
+
+  private tile(entry: ProjectEntry): HTMLElement {
+    const tile = h(
+      'div',
+      {
+        class: 'asset-tile',
+        title: this.tipFor(entry),
+        dataset: { key: entry.key },
+        attrs: { role: 'listitem', tabindex: '0' },
+      },
+      h('div', { class: 'asset-thumb' }, thumbnail(entry)),
+      h('div', { class: 'asset-name', text: entry.name }),
+    );
+    tile.classList.toggle('prefab', entry.kind === 'prefab');
+    tile.classList.toggle('built-in', entry.kind === 'mesh');
+    const isPlaceable = entry.kind === 'prefab' || entry.kind === 'mesh';
+    tile.draggable = isPlaceable || ('path' in entry && this.files !== undefined);
+    tile.addEventListener('dblclick', () => this.activate(entry));
+    tile.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') this.activate(entry);
+    });
     return tile;
   }
 
-  private scriptTile({ name, path }: ScriptInfo): HTMLElement {
-    const label = labelFromName(name);
-    const tip = `${path} — double-click to add to the selected objects`;
-    return assetTile(label, tip, icon('script'), () => {
-      if (this.editor.selection.length > 0) this.editor.addScript(this.editor.selection, name);
-      else showNotification(`Select an object first to add ${label} to it.`);
-    });
+  private tipFor(entry: ProjectEntry): string {
+    switch (entry.kind) {
+      case 'folder':
+      case 'file':
+        return entry.path;
+      case 'prefab': {
+        const { path, base } = entry.prefab;
+        const name = base === null ? undefined : this.editor.library.prefabs.find(base)?.name;
+        const kind = base === null ? '' : ` — variant of ${name ?? 'a missing prefab'}`;
+        return `${path}${kind} — drag into the scene, or double-click to add`;
+      }
+      case 'script':
+        return `${entry.script.path} — double-click to add to the selected objects`;
+      case 'mesh':
+        return `${entry.name} — drag into the scene, or double-click to add`;
+    }
+  }
+
+  /** What double-clicking an entry does: open the folder, or use the asset in the scene. */
+  private activate(entry: ProjectEntry): void {
+    const { editor } = this;
+    switch (entry.kind) {
+      case 'folder':
+        this.openFolder(folderKey(entry.path));
+        break;
+      case 'file':
+        break;
+      case 'prefab':
+        editor.prefabs.instantiate(entry.prefab);
+        break;
+      case 'mesh':
+        editor.createMesh(entry.mesh.ref);
+        break;
+      case 'script':
+        if (editor.selection.length > 0) editor.addScript(editor.selection, entry.script.name);
+        else showNotification(`Select an object first to add ${entry.name} to it.`);
+        break;
+    }
   }
 
   // --- Selection -------------------------------------------------------------------------
 
-  private tiles(): HTMLElement[] {
-    return [...this.grid.querySelectorAll<HTMLElement>('.asset-tile')];
-  }
-
-  private updateSelection(): void {
-    for (const tile of this.tiles()) {
-      const selected = this.selected.has(tile.dataset['name'] ?? '');
+  private select(keys: Iterable<string>): void {
+    this.selected = new Set(keys);
+    for (const tile of this.grid.querySelectorAll<HTMLElement>('.asset-tile')) {
+      const selected = this.selected.has(tile.dataset['key'] ?? '');
       tile.classList.toggle('selected', selected);
       tile.setAttribute('aria-selected', String(selected));
     }
+    const { library } = this.editor;
+    const details = projectDetails(library, this.openedFolder, this.selectedEntries);
+    this.details.replaceChildren(...details);
   }
 
   /** Click: select the entry. Ctrl/Cmd+click: toggle it. Click on empty space: select nothing. */
   private clickGrid(e: MouseEvent): void {
-    const tile = (e.target as Element).closest<HTMLElement>('.asset-tile');
-    const name = tile?.dataset['name'];
-    if (!name) {
-      if (!e.ctrlKey && !e.metaKey) this.selected.clear();
-    } else if (e.ctrlKey || e.metaKey) {
-      if (!this.selected.delete(name)) this.selected.add(name);
+    const key = this.entryAt(e.target)?.key;
+    const isToggle = e.ctrlKey || e.metaKey;
+    if (key === undefined) {
+      if (!isToggle) this.select([]);
+    } else if (!isToggle) {
+      this.select([key]);
+    } else if (this.selected.has(key)) {
+      this.select([...this.selected].filter((k) => k !== key));
     } else {
-      this.selected = new Set([name]);
+      this.select([...this.selected, key]);
     }
-    this.updateSelection();
   }
 
-  // --- Dropping objects from the Hierarchy -----------------------------------------------
+  private entryAt(target: EventTarget | null): ProjectEntry | undefined {
+    const tile = (target as Element | null)?.closest<HTMLElement>('.asset-tile');
+    return tile ? this.entries.find((entry) => entry.key === tile.dataset['key']) : undefined;
+  }
 
-  private acceptObjects(): void {
+  private folderAt(target: EventTarget | null): ProjectFolder | undefined {
+    const row = (target as Element | null)?.closest<HTMLElement>('.tree-row');
+    return row ? this.folders.find((folder) => folder.key === row.dataset['key']) : undefined;
+  }
+
+  // --- Context menu ----------------------------------------------------------------------
+
+  private showMenu(e: MouseEvent): void {
+    const target = e.target as Element;
+    if (this.details.contains(target)) return;
+    e.preventDefault();
+    const entries = this.folderTree.contains(target)
+      ? this.folderMenu(this.folderAt(target))
+      : this.gridMenu(this.entryAt(target));
+    if (entries.length > 0) showContextMenu(e.clientX, e.clientY, entries);
+  }
+
+  /** @param folder Undefined for the empty space below the folders. */
+  private folderMenu(folder: ProjectFolder | undefined): MenuEntry[] {
+    if (folder) this.openFromTree(folder);
+    if (folder?.isBuiltIn) return [lockedEntry()];
+    const path = folder ? folder.path : '';
+    if (path === null || !this.files) return [];
+    return [
+      this.newFolderEntry(path),
+      { separator: true },
+      ...this.changeEntries(path === '' ? [] : [path], () => this.startRenameFolder(path)),
+    ];
+  }
+
+  /** @param entry Undefined for the empty space around the tiles. */
+  private gridMenu(entry: ProjectEntry | undefined): MenuEntry[] {
+    this.isTreeActive = false;
+    // Right-clicking outside the selection selects just that tile, like in the Hierarchy.
+    if (!entry) this.select([]);
+    else if (!this.selected.has(entry.key)) this.select([entry.key]);
+
+    const { path: folder } = this.openedFolder;
+    const create = this.canChangeFiles && folder !== null ? [this.newFolderEntry(folder)] : [];
+    if (!entry) return create;
+
+    const entries = this.selected.size === 1 ? this.useEntries(entry) : [];
+    const separator: MenuEntry[] = entries.length > 0 ? [{ separator: true }] : [];
+    if (entry.kind === 'mesh') return [...entries, ...separator, lockedEntry()];
+    if (entry.kind === 'script' || !this.canChangeFiles) return entries;
+    return [
+      ...entries,
+      ...separator,
+      ...create,
+      { separator: true },
+      ...this.changeEntries(this.selectedPaths(), () => this.startRename(entry)),
+    ];
+  }
+
+  /** What can be done with a single entry without changing its file. */
+  private useEntries(entry: ProjectEntry): MenuEntry[] {
+    const action = (): void => this.activate(entry);
+    switch (entry.kind) {
+      case 'folder':
+        return [{ label: 'Open', action }];
+      case 'file':
+        return [];
+      case 'mesh':
+        return [{ label: 'Add to Scene', action }];
+      case 'script':
+        return [{ label: 'Add to Selected Objects', action }];
+      case 'prefab': {
+        const { prefabs } = this.editor;
+        const folder = parentOf(entry.path) ?? '';
+        const createVariant = (): void =>
+          this.reveal(prefabs.createVariantOf(entry.prefab, folder));
+        return [
+          { label: 'Add to Scene', action },
+          { label: 'Create Variant', action: createVariant },
+        ];
+      }
+    }
+  }
+
+  private newFolderEntry(parent: string): MenuEntry {
+    return { label: 'New Folder', action: () => void this.createFolder(parent) };
+  }
+
+  /** @param paths What to delete. Renaming is only possible if it is a single one. */
+  private changeEntries(paths: string[], rename: () => void): MenuEntry[] {
+    return [
+      { label: 'Rename', shortcut: 'F2', disabled: paths.length !== 1, action: rename },
+      {
+        label: 'Delete',
+        shortcut: 'Del',
+        disabled: paths.length === 0,
+        action: () => void this.deletePaths(paths),
+      },
+    ];
+  }
+
+  // --- Changing files --------------------------------------------------------------------
+
+  /** Creates a folder, then lets the user name it. */
+  private async createFolder(parent: string): Promise<void> {
+    const siblings = this.folders.find((f) => f.path === parent)?.entries() ?? [];
+    const taken = siblings.flatMap((entry) => ('path' in entry ? [nameOf(entry.path)] : []));
+    const path = joinPath(parent, uniqueName('New Folder', taken));
+    if (!(await this.files?.createFolder(path))) return;
+    this.show(parent, [path]);
+    const [entry] = this.selectedEntries;
+    if (entry) this.startRename(entry);
+  }
+
+  private startRename(entry: ProjectEntry): void {
+    if (!('path' in entry)) return;
+    const { path, name, kind } = entry;
+    const extension = kind === 'folder' ? '' : hiddenExtension(path);
+    const dot = kind === 'folder' || extension ? -1 : name.lastIndexOf('.');
+    this.editName(this.grid, entry.key, path, {
+      name,
+      extension,
+      selectTo: dot > 0 ? dot : undefined,
+    });
+  }
+
+  private startRenameFolder(path: string): void {
+    if (path === '') return;
+    this.editName(this.folderTree, folderKey(path), path, { name: nameOf(path), extension: '' });
+  }
+
+  /** @param shown The part of the file name that is edited, and the extension left out of it. */
+  private editName(
+    parent: HTMLElement,
+    key: string,
+    path: string,
+    shown: { name: string; extension: string; selectTo?: number },
+  ): void {
+    const elements = [...parent.querySelectorAll<HTMLElement>('[data-key]')];
+    const element = elements.find((e) => e.dataset['key'] === key);
+    const label = element?.querySelector('.asset-name, .tree-label');
+    if (!element || !label || !this.files) return;
+    this.isRenaming = true;
+    element.draggable = false; // so the mouse can select text
+    element.scrollIntoView({ block: 'nearest' });
+    const done = (typed: string | null): void => {
+      this.isRenaming = false;
+      this.render();
+      const name = typed?.trim();
+      if (name && name !== shown.name) void this.rename(path, name + shown.extension);
+    };
+    renameInPlace(label, shown.name, done, shown.selectTo);
+  }
+
+  private async rename(path: string, name: string): Promise<void> {
+    const problem = fileNameProblem(name);
+    if (problem !== null) showNotification(problem);
+    else await this.move([{ from: path, to: joinPath(parentOf(path) ?? '', name) }]);
+  }
+
+  private async move(moves: FileMove[]): Promise<void> {
+    const { path } = this.openedFolder;
+    const selected = [...this.selected];
+    if (!(await this.files?.move(moves))) return;
+    // Stay in the open folder, also if that is what was moved.
+    if (path !== null) this.open = folderKey(movedPath(path, moves));
+    this.selected = new Set(selected.map((key) => movedPath(key, moves)));
+    this.render();
+  }
+
+  private async deletePaths(paths: string[]): Promise<void> {
+    // Pressing Delete again must not go on with the folder that is shown next.
+    if (await this.files?.delete(paths)) this.isTreeActive = false;
+  }
+
+  // --- Dragging --------------------------------------------------------------------------
+
+  private attachDragEvents(): void {
     let marked: Element | null = null;
     const mark = (element: Element | null): void => {
       marked?.classList.remove('drop-target');
       marked = element;
       marked?.classList.add('drop-target');
     };
+    this.element.addEventListener('dragstart', (e) => this.startDrag(e));
+    this.element.addEventListener('dragend', () => {
+      this.draggedPaths = [];
+      mark(null);
+    });
     this.element.addEventListener('dragover', (e) => {
-      const target = e.dataTransfer?.types.includes(OBJECT_DRAG_TYPE) ? this.dropTarget(e) : null;
+      const types = e.dataTransfer?.types ?? [];
+      const isObject = types.includes(OBJECT_DRAG_TYPE);
+      const target = isObject
+        ? this.dropTarget(e)
+        : types.includes(FILE_DRAG_TYPE)
+          ? this.fileDropTarget(e)
+          : null;
       mark(target?.element ?? null);
       if (!target || !e.dataTransfer) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
+      e.dataTransfer.dropEffect = isObject ? 'copy' : 'move';
     });
     this.element.addEventListener('dragleave', (e) => {
       if (!this.element.contains(e.relatedTarget as Node | null)) mark(null);
     });
     this.element.addEventListener('drop', (e) => {
       mark(null);
-      const target = this.dropTarget(e);
-      const id = e.dataTransfer?.getData(OBJECT_DRAG_TYPE);
-      const object = id ? this.editor.scene.findById(id) : undefined;
-      if (!target || !object) return;
-      e.preventDefault();
-      const objects = draggedObjects(this.editor, object);
-      const drop = { objects, folder: target.folder, onto: target.prefab };
-      dropObjects(this.editor, { ...drop, x: e.clientX, y: e.clientY }, (p) => this.reveal(p));
+      if (e.dataTransfer?.types.includes(FILE_DRAG_TYPE)) {
+        const target = this.fileDropTarget(e);
+        this.draggedPaths = [];
+        if (!target) return;
+        e.preventDefault();
+        void this.move(target.moves);
+      } else {
+        this.dropObjects(e);
+      }
     });
+  }
+
+  private startDrag(e: DragEvent): void {
+    const data = e.dataTransfer;
+    const entry = this.entryAt(e.target);
+    if (!data) return;
+    data.effectAllowed = 'copyMove';
+    if (entry?.kind === 'mesh') data.setData(ASSET_DRAG_TYPE, entry.mesh.ref);
+    if (entry?.kind === 'prefab') data.setData(PREFAB_DRAG_TYPE, entry.prefab.id);
+
+    const path = entry ? 'path' in entry && entry.path : this.folderAt(e.target)?.path;
+    if (!path || !this.files) return;
+    const isSelected = entry !== undefined && this.selected.has(entry.key);
+    this.draggedPaths = isSelected ? this.selectedPaths() : [path];
+    data.setData(FILE_DRAG_TYPE, JSON.stringify(this.draggedPaths));
+  }
+
+  /** Where the dragged files would go. Null if they are there already or cannot go there. */
+  private fileDropTarget(e: DragEvent): { element: Element; moves: FileMove[] } | null {
+    const target = this.dropTarget(e);
+    const isOnDisk = !this.content.contains(target?.element ?? null) || this.canChangeFiles;
+    if (!target || !isOnDisk) return null;
+    const { folder, prefab } = target;
+    const isInItself = (path: string): boolean => folder === path || isBelow(folder, path);
+    const moves = this.draggedPaths
+      .filter((path) => parentOf(path) !== folder)
+      .map((path) => ({ from: path, to: joinPath(folder, nameOf(path)) }));
+    if (moves.length === 0 || this.draggedPaths.some(isInItself)) return null;
+    return { element: prefab ? this.content : target.element, moves };
+  }
+
+  private dropObjects(e: DragEvent): void {
+    const target = this.dropTarget(e);
+    const id = e.dataTransfer?.getData(OBJECT_DRAG_TYPE);
+    const object = id ? this.editor.scene.findById(id) : undefined;
+    if (!target || !object) return;
+    e.preventDefault();
+    const objects = draggedObjects(this.editor, object);
+    const drop = { objects, folder: target.folder, onto: target.prefab };
+    dropObjects(this.editor, { ...drop, x: e.clientX, y: e.clientY }, (p) => this.reveal(p));
   }
 
   /** The folder or prefab under the mouse. Elsewhere, it is the folder that is open. */
   private dropTarget(e: DragEvent): { element: Element; folder: string; prefab?: Prefab } | null {
     const target = e.target as Element;
-    const row = target.closest<HTMLElement>('.tree-row');
-    if (row || !this.content.contains(target)) {
-      const folder = this.folders.find((f) => f.key === row?.dataset['key']);
-      return row && folder && folder.path !== null ? { element: row, folder: folder.path } : null;
+    if (!this.content.contains(target)) {
+      const row = target.closest('.tree-row');
+      const path = this.folderAt(target)?.path;
+      return row && typeof path === 'string' ? { element: row, folder: path } : null;
     }
-    const tile = target.closest<HTMLElement>('.asset-tile');
-    const inner = tile?.dataset['folder'];
-    if (tile && inner !== undefined) return { element: tile, folder: inner };
+    const tile = target.closest('.asset-tile');
+    const entry = this.entryAt(target);
+    if (tile && entry?.kind === 'folder') return { element: tile, folder: entry.path };
     const folder = this.openedFolder.path ?? PREFAB_FOLDER;
-    const prefab = this.editor.library.prefabs.find(tile?.dataset['prefab'] ?? '');
+    const prefab = entry?.kind === 'prefab' ? entry.prefab : undefined;
     return { element: prefab && tile ? tile : this.content, folder, prefab };
   }
 }
 
-function folderRow(folder: Folder, isOpen: boolean): HTMLElement {
-  const row = h(
-    'div',
-    {
-      class: `tree-row${isOpen ? ' selected' : ''}`,
-      dataset: { key: folder.key },
-      attrs: {
-        role: 'treeitem',
-        'aria-level': String(folder.depth + 1),
-        'aria-selected': String(isOpen),
-      },
-    },
-    icon('folder'),
-    h('span', { class: 'tree-label', text: folder.name }),
-  );
-  row.style.paddingLeft = `${10 + folder.depth * INDENT_PX}px`;
-  return row;
-}
-
-/** @param activate Runs on double-click and Enter. */
-function assetTile(
-  name: string,
-  tip: string,
-  thumbnail: SVGSVGElement,
-  activate: () => void,
-): HTMLElement {
-  const tile = h(
-    'div',
-    { class: 'asset-tile', title: tip, attrs: { role: 'listitem', tabindex: '0' } },
-    h('div', { class: 'asset-thumb' }, thumbnail),
-    h('div', { class: 'asset-name', text: name }),
-  );
-  tile.dataset['name'] = name;
-  tile.addEventListener('dblclick', activate);
-  tile.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') activate();
-  });
-  return tile;
-}
-
-function makeDraggable(tile: HTMLElement, type: string, value: string): void {
-  tile.draggable = true;
-  tile.addEventListener('dragstart', (e) => {
-    e.dataTransfer?.setData(type, value);
-    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
-  });
-}
-
-// --- Paths below `public`, such as `prefabs/Enemy.prefab.json` ---------------------------------
-
-function keyOf(folder: string): string {
-  return `folder:${folder}`;
-}
-
-/** The folder a file or folder is in: `''` at the top, and null for the top itself. */
-function parentOf(path: string): string | null {
-  if (path === '') return null;
-  return path.slice(0, Math.max(0, path.lastIndexOf('/')));
-}
-
-function nameOf(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1);
-}
-
-/** Sorts folders like a tree: each one is followed by what is inside of it. */
-function comparePaths(a: string, b: string): number {
-  const [left, right] = [a.split('/'), b.split('/')];
-  for (let i = 0; i < Math.min(left.length, right.length); i++) {
-    const order = left[i]!.localeCompare(right[i]!);
-    if (order !== 0) return order;
+function thumbnail(entry: ProjectEntry): SVGSVGElement {
+  switch (entry.kind) {
+    case 'folder':
+      return icon('folder');
+    case 'file':
+      return icon(entry.path.endsWith(`.${SCENE_FILE_EXTENSION}`) ? 'scene' : 'file');
+    case 'prefab':
+      return icon(entry.prefab.base === null ? 'prefab' : 'prefabVariant');
+    case 'script':
+      return icon('script');
+    case 'mesh':
+      return meshIcon(entry.mesh.primitive);
   }
-  return left.length - right.length;
+}
+
+/** Sets what comes with the editor apart from the folders of the project. */
+function folderGap(): HTMLElement {
+  return h('div', { class: 'folder-gap', attrs: { role: 'separator' } });
+}
+
+function lockedEntry(): MenuEntry {
+  return { label: 'Built-in, cannot be changed', disabled: true, action: () => undefined };
 }

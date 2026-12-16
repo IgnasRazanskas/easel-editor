@@ -8,6 +8,9 @@ import { FocusTracker, type FocusArea } from './focus-area';
 let editor: Editor;
 let area: FocusArea | null;
 let selectAllAssets: ReturnType<typeof vi.fn<() => void>>;
+let deleteAssets: ReturnType<typeof vi.fn<() => boolean>>;
+let renameAsset: ReturnType<typeof vi.fn<() => boolean>>;
+let renameSelected: ReturnType<typeof vi.fn<() => void>>;
 let ctx: CommandContext;
 
 beforeEach(() => {
@@ -15,13 +18,18 @@ beforeEach(() => {
   editor = new Editor();
   area = null;
   selectAllAssets = vi.fn<() => void>();
+  deleteAssets = vi.fn<() => boolean>(() => true);
+  renameAsset = vi.fn<() => boolean>(() => true);
+  renameSelected = vi.fn<() => void>();
   ctx = {
     editor,
     documents: {} as DocumentController,
-    renameSelected: () => undefined,
+    renameSelected,
     isNavigating: () => false,
     focusArea: () => area,
     selectAllAssets,
+    deleteAssets,
+    renameAsset,
     play: () => undefined,
   };
 });
@@ -115,6 +123,38 @@ describe('Ctrl+C, Ctrl+X and Ctrl+V', () => {
     expect(press('KeyC', {}, input)).toBe(false);
     expect(press('KeyV', {}, input)).toBe(false);
     expect(editor.scene.size).toBe(1);
+  });
+});
+
+describe('Delete and F2', () => {
+  const pressBoth = (): void => {
+    press('Delete', { key: 'Delete', ctrlKey: false });
+    press('F2', { key: 'F2', ctrlKey: false });
+  };
+
+  it('act on files when the project panel has the focus, and not on objects', () => {
+    area = 'project';
+    editor.createEmpty();
+    pressBoth();
+    expect(deleteAssets).toHaveBeenCalledOnce();
+    expect(renameAsset).toHaveBeenCalledOnce();
+    expect(renameSelected).not.toHaveBeenCalled();
+    expect(editor.scene.size).toBe(1);
+  });
+
+  it('act on objects when the project panel has no files to change, or for other panels', () => {
+    area = 'project';
+    deleteAssets.mockReturnValue(false);
+    renameAsset.mockReturnValue(false);
+    editor.createEmpty();
+    pressBoth();
+    expect(editor.scene.size).toBe(0);
+    expect(renameSelected).toHaveBeenCalledOnce();
+
+    area = 'hierarchy';
+    pressBoth();
+    expect(deleteAssets).toHaveBeenCalledOnce();
+    expect(renameSelected).toHaveBeenCalledTimes(2);
   });
 });
 
