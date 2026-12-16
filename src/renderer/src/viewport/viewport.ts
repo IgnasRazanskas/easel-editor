@@ -8,6 +8,7 @@ import {
   Grid,
   Layer,
   type LightComponent,
+  Mat4,
   MeshInstance,
   Picker,
   RESOLUTION_AUTO,
@@ -23,6 +24,7 @@ import type { GameObject } from '../core/game-object';
 import type { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
 import { ASSET_DRAG_TYPE, droppedPrefab, PREFAB_DRAG_TYPE } from '../ui/drag-types';
+import { frustumLines } from './camera-frustum';
 import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { intersectGround } from './camera-math';
 import { EditorCamera } from './editor-camera';
@@ -40,6 +42,7 @@ export interface ViewportOptions {
 
 const CLICK_TOLERANCE_PX = 4;
 const MAX_DROP_DISTANCE = 500;
+const FRUSTUM_COLOR = new Color(0.8, 0.82, 0.88);
 
 /** The scene view: renders the open scene with PlayCanvas and handles picking and gizmos. */
 export class Viewport {
@@ -51,6 +54,7 @@ export class Viewport {
   private readonly light: LightComponent;
   private readonly worldLayer: Layer;
   private readonly picker: Picker;
+  private readonly gizmoLayer: Layer;
   private readonly gizmos: Record<ToolMode, TransformGizmo>;
   private readonly grid: Grid;
   private readonly resizeObserver: ResizeObserver;
@@ -124,12 +128,12 @@ export class Viewport {
     this.picker = new Picker(app, 1, 1);
     this.grid = createGrid(app, camera);
 
-    const gizmoLayer = Gizmo.createLayer(app);
+    this.gizmoLayer = Gizmo.createLayer(app);
     const cameraComponent = this.editorCamera.camera;
     this.gizmos = {
-      translate: new TranslateGizmo(cameraComponent, gizmoLayer),
-      rotate: new RotateGizmo(cameraComponent, gizmoLayer),
-      scale: new ScaleGizmo(cameraComponent, gizmoLayer),
+      translate: new TranslateGizmo(cameraComponent, this.gizmoLayer),
+      rotate: new RotateGizmo(cameraComponent, this.gizmoLayer),
+      scale: new ScaleGizmo(cameraComponent, this.gizmoLayer),
     };
     const labels: Record<ToolMode, string> = {
       translate: 'Move',
@@ -154,6 +158,7 @@ export class Viewport {
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
       this.cameraIcons.show(this.projectCameras(), (o) => this.editor.isSelected(o));
+      this.drawFrustums();
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -280,7 +285,22 @@ export class Viewport {
     this.app.resizeCanvas(width, height);
   }
 
-  // --- Camera icons ----------------------------------------------------------------------
+  // --- Camera icons and fields of view ---------------------------------------------------
+
+  /** Outlines what each selected camera sees, for this frame only. Drawn over the scene. */
+  private drawFrustums(): void {
+    const transform = new Mat4();
+    for (const [object, entity] of this.sync.cameras()) {
+      const camera = entity.camera;
+      if (!camera || !this.editor.isSelected(object)) continue;
+      // Scale does not change what a camera sees.
+      transform.setTRS(entity.getPosition(), entity.getRotation(), PcVec3.ONE);
+      const points = frustumLines(camera.fov, camera.nearClip, camera.farClip).map((p) =>
+        transform.transformPoint(new PcVec3(...p)),
+      );
+      this.app.drawLines(points, FRUSTUM_COLOR, false, this.gizmoLayer);
+    }
+  }
 
   /** Where the icons of the scene's cameras are now, leaving out those behind the view. */
   private projectCameras(): ScreenIcon<GameObject>[] {
