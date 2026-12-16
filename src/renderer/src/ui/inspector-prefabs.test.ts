@@ -91,12 +91,12 @@ describe('prefab instances in the Inspector', () => {
     type('Speed', '5');
     input('Mover enabled').click();
     await update();
-    expect(marked()).toEqual(['Scale', 'Mover', 'Speed']);
+    expect(marked()).toEqual(['Transform', 'Scale', 'Mover', 'Speed']);
 
     editor.undo();
     editor.undo();
     await update();
-    expect(marked()).toEqual(['Scale']);
+    expect(marked()).toEqual(['Transform', 'Scale']);
   });
 
   it('applies and reverts one value from its menu', async () => {
@@ -110,7 +110,7 @@ describe('prefab instances in the Inspector', () => {
     expect(menu()).toEqual(['Apply to GameObject', 'Revert to Prefab']);
     choose('Apply to GameObject');
     await update();
-    expect(marked()).toEqual(['Field of View']);
+    expect(marked()).toEqual(['Camera', 'Field of View']);
     expect(other.getComponent(CameraComponent)?.fov).not.toBe(30);
     expect(editor.prefabs.overridesOf(other)).toEqual([]);
 
@@ -127,7 +127,7 @@ describe('prefab instances in the Inspector', () => {
     type('Near', '2');
     type('Far', '50');
     await update();
-    expect(marked()).toEqual(['Near', 'Far']);
+    expect(marked()).toEqual(['Camera', 'Near', 'Far']);
     expect(inspector.querySelector('.prefab-bar')).toBeNull();
 
     rightClick(inspector.querySelector('[data-type="camera"] .component-header')!);

@@ -168,10 +168,10 @@ Dragging an instance into a folder again asks what you want:
 Drop an object on a prefab instead of next to it to replace that prefab with the object.
 
 Whatever you change on an instance is an override: it stays when the prefab changes. The Inspector
-shows overrides in bold with a blue bar. Right-click one to **Apply** it to the prefab or **Revert**
-it, or use the **Overrides** button for the whole instance. The name, position and rotation of the
-instance itself are never overrides. **Prefab ▸ Unpack** in the Hierarchy's right-click menu
-disconnects an instance.
+shows overrides, names and values, in bold with a blue bar, and so are the titles of their
+components. Right-click one to **Apply** it to the prefab or **Revert** it, or use the **Overrides**
+button for the whole instance. The name, position and rotation of the instance itself are never
+overrides. **Prefab ▸ Unpack** in the Hierarchy's right-click menu disconnects an instance.
 
 Prefabs are saved right away, without `Ctrl+S`. `Ctrl+Z` undoes a change to a prefab in its file
 too; undoing the creation of a prefab disconnects the object but leaves the file. Scenes contain a

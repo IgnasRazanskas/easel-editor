@@ -28,16 +28,16 @@ import { finishEditing, scriptFields } from './script-fields';
 /** An element that shows if the selected objects override something of their prefab. */
 interface OverrideMark {
   element: HTMLElement;
-  /** See {@link overrideKey}. */
-  keys: readonly string[];
+  /** Gets the key of an override, see {@link overrideKey}. */
+  matches: (key: string) => boolean;
 }
 
 /**
  * Shows and edits the selected GameObjects. With several selected, it shows the components they
  * all have; values that differ show "—", and edits apply to every selected object.
  *
- * Values that a prefab instance overrides are bold, and right-clicking them can apply them to the
- * prefab or revert them.
+ * Values that a prefab instance overrides are bold, as are the titles of components with overrides.
+ * Right-clicking them can apply the overrides to the prefab or revert them.
  */
 export class InspectorPanel {
   readonly element: HTMLElement;
@@ -187,12 +187,15 @@ export class InspectorPanel {
   private refreshPrefab(): void {
     const { prefabs } = this.editor;
     const overridden = new Set(this.targets.flatMap((t) => [...prefabs.overriddenKeys(t)]));
-    for (const { element, keys } of this.marks) {
-      element.classList.toggle(
-        'overridden',
-        keys.some((key) => overridden.has(key)),
-      );
+    const keys = [...overridden];
+    for (const { element, matches } of this.marks) {
+      element.classList.toggle('overridden', keys.some(matches));
     }
+    // Titles are only lighter in prefab instances, so that the bold ones stand out.
+    this.element.classList.toggle(
+      'shows-prefab',
+      this.targets.some((t) => instanceRoot(t) !== null),
+    );
     if (this.prefabOverrides) {
       const { button, root } = this.prefabOverrides;
       const count = prefabs.overridesOf(root).length;
@@ -203,7 +206,7 @@ export class InspectorPanel {
 
   /** Marks an element if one of these is overridden; right-clicking it can apply or revert that. */
   private markOverrides(element: HTMLElement, ...keys: string[]): void {
-    this.marks.push({ element, keys });
+    this.marks.push({ element, matches: (key) => keys.includes(key) });
     element.addEventListener('contextmenu', (e) => {
       const entries = this.overrideEntries((key) => keys.includes(key));
       if (entries.length === 0) return;
@@ -298,9 +301,8 @@ export class InspectorPanel {
       showContextMenu(rect.left, rect.bottom + 2, this.componentMenu(type, components));
     });
     header.appendChild(more);
-    // The component was added to the instance, or a script was turned on or off. The menu of the
-    // component can apply and revert this.
-    this.marks.push({ element: header, keys: [type, propertyKey(type, 'enabled')] });
+    // The component has overrides, or was added to the instance. Its menu can apply and revert them.
+    this.marks.push({ element: header, matches: isOfComponent(type) });
     header.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       showContextMenu(e.clientX, e.clientY, this.componentMenu(type, components));
@@ -345,9 +347,7 @@ export class InspectorPanel {
         },
       );
     }
-    const overrides = this.overrideEntries(
-      (key) => key === type || key.startsWith(propertyKey(type, '')),
-    );
+    const overrides = this.overrideEntries(isOfComponent(type));
     if (overrides.length > 0) entries.push({ separator: true }, ...overrides);
     return entries;
   }
@@ -486,6 +486,11 @@ export class InspectorPanel {
     const separator: MenuEntry[] = builtIn.length && scripts.length ? [{ separator: true }] : [];
     return [...builtIn, ...separator, ...scripts];
   }
+}
+
+/** Matches the keys of all overrides of a component, see {@link overrideKey}. */
+function isOfComponent(type: string): (key: string) => boolean {
+  return (key) => key === type || key.startsWith(propertyKey(type, ''));
 }
 
 function componentIcon(type: string, isScript: boolean): SVGSVGElement {
