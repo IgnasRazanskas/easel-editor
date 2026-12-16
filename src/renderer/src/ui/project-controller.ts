@@ -1,14 +1,30 @@
 import type { EaselBridge } from '../../../shared/ipc';
-import type { ProjectContents } from '../../../shared/project';
+import {
+  movedFiles,
+  PUBLIC_FOLDER,
+  type FileChange,
+  type FileMove,
+  type ProjectContents,
+} from '../../../shared/project';
 import type { Editor } from '../core/editor';
 import type { DocumentController } from './document-controller';
 import { PrefabFiles } from './prefab-files';
 
 /**
+ * Changes files and folders of the project. Paths are below `public`. Each function resolves to
+ * true if everything was done; otherwise the user was told why not, or cancelled it.
+ */
+export interface FileActions {
+  createFolder(path: string): Promise<boolean>;
+  move(moves: FileMove[]): Promise<boolean>;
+  delete(paths: string[]): Promise<boolean>;
+}
+
+/**
  * Loads the project the editor was opened for, and keeps its scripts, assets and prefabs up to
  * date. The main process looks for changes in the project's folder whenever the editor gets focus.
  */
-export class ProjectController {
+export class ProjectController implements FileActions {
   private problems: readonly string[] = [];
   private readonly prefabFiles: PrefabFiles;
 
@@ -32,6 +48,57 @@ export class ProjectController {
     } catch (error) {
       this.notify(`Could not load the project: ${String(error)}`);
     }
+  }
+
+  createFolder(path: string): Promise<boolean> {
+    return this.change(() => this.bridge.createFolder(path));
+  }
+
+  move(moves: FileMove[]): Promise<boolean> {
+    return this.change(() => this.bridge.moveFiles(moves));
+  }
+
+  delete(paths: string[]): Promise<boolean> {
+    return this.change(() => this.bridge.deleteFiles(paths));
+  }
+
+  private async change(request: () => Promise<FileChange | null>): Promise<boolean> {
+    try {
+      // A prefab that is still being written would end up in its old place.
+      await this.prefabFiles.settled();
+      const change = await request();
+      if (!change) return false;
+      const { library } = this.editor;
+      const before = library.files.map((file) => file.path);
+      const scene = this.openSceneIn(before);
+      this.reload(change.contents);
+
+      // The files on disk were updated already; the open scene is only in memory.
+      const moved = movedFiles(before, change.moved);
+      this.editor.followFiles(moved);
+      const next = scene === undefined ? undefined : moved.get(scene);
+      const { path } = this.editor.document;
+      if (path !== null && scene !== undefined) {
+        if (next !== undefined) {
+          const folder = path.slice(0, path.length - scene.length);
+          this.editor.setFile(folder + (path.includes('\\') ? next.replaceAll('/', '\\') : next));
+        } else if (!library.files.some((file) => file.path === scene)) {
+          this.editor.setFile(null);
+          this.notify('The open scene was deleted. Save it to keep it.');
+        }
+      }
+      if (change.problem !== null) this.notify(change.problem);
+      return change.problem === null;
+    } catch (error) {
+      this.notify(`Could not change the files: ${String(error)}`);
+      return false;
+    }
+  }
+
+  /** The file of the open scene, if it is one of these. */
+  private openSceneIn(files: readonly string[]): string | undefined {
+    const open = this.editor.document.path?.replaceAll('\\', '/').toLowerCase();
+    return files.find((path) => open?.endsWith(`/${PUBLIC_FOLDER}${path}`.toLowerCase()));
   }
 
   private reload(contents: ProjectContents): void {

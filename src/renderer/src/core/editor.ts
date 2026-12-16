@@ -3,6 +3,7 @@ import type { Component, ComponentData } from './component';
 import { CameraComponent } from './components/camera';
 import { MeshRendererComponent } from './components/mesh-renderer';
 import { getComponentDefinition } from './components/registry';
+import { ScriptComponent } from './components/script';
 import { TransformComponent } from './components/transform';
 import { Emitter } from './events';
 import { GameObject } from './game-object';
@@ -16,6 +17,9 @@ import { ProjectLibrary } from './project-library';
 import { Scene } from './scene';
 import { serializeSubtree, type GameObjectData } from './serialization';
 import { worldPointToLocal } from './world-transform';
+
+/** Differs from every marker of the history, so the scene counts as changed. */
+const NOT_SAVED = -1;
 
 export type ToolMode = 'translate' | 'rotate' | 'scale';
 
@@ -115,6 +119,27 @@ export class Editor {
     this.savedMarker = this.history.marker;
     this.lastDirty = false;
     this.emitDocument();
+  }
+
+  /** Call after the file of the open scene was moved, or with null after it was deleted. */
+  setFile(path: string | null): void {
+    this._path = path;
+    if (path) this._scene.name = sceneNameFromPath(path);
+    else this.savedMarker = NOT_SAVED;
+    this.lastDirty = this.isDirty();
+    this.emitDocument();
+  }
+
+  /** Points script attributes of the open scene to files that were moved, by their old path. */
+  followFiles(moved: ReadonlyMap<string, string>): void {
+    if (moved.size === 0) return;
+    this.history.transact('Move Files', () => {
+      for (const object of this._scene.objects()) {
+        for (const component of object.components) {
+          if (component instanceof ScriptComponent) component.remapReferences(moved);
+        }
+      }
+    });
   }
 
   // --- Undo ------------------------------------------------------------------------------

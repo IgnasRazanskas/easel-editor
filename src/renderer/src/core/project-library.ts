@@ -1,4 +1,10 @@
-import type { ProjectAsset, ProjectContents, ProjectFile } from '../../../shared/project';
+import {
+  PUBLIC_FOLDER,
+  type FileInfo,
+  type ProjectAsset,
+  type ProjectContents,
+  type ProjectFile,
+} from '../../../shared/project';
 import type { JsonValue, ScriptAttribute, ScriptInfo } from '../../../shared/scripts';
 import { ScriptComponent, scriptNameFromType } from './components/script';
 import { Emitter } from './events';
@@ -28,6 +34,7 @@ export class ProjectLibrary {
   private _scripts: readonly ScriptInfo[] = [];
   private _assets: readonly ProjectAsset[] = [];
   private _folders: readonly string[] = [];
+  private filesByPath: ReadonlyMap<string, FileInfo> = new Map();
 
   get scripts(): readonly ScriptInfo[] {
     return this._scripts;
@@ -41,15 +48,42 @@ export class ProjectLibrary {
     return this._folders;
   }
 
+  /**
+   * All files below `public`, with paths like those of assets. A prefab that was only just made is
+   * listed even if its file has not been found in the folder yet.
+   */
+  get files(): readonly FileInfo[] {
+    const files = new Map<string, FileInfo>();
+    for (const file of this.filesByPath.values()) {
+      if (!file.path.startsWith(PUBLIC_FOLDER)) continue;
+      const path = file.path.slice(PUBLIC_FOLDER.length);
+      files.set(path, { ...file, path });
+    }
+    for (const prefab of this.prefabs.all) {
+      if (files.has(prefab.path)) continue;
+      const size = new TextEncoder().encode(this.prefabFile(prefab).contents).length;
+      files.set(prefab.path, { path: prefab.path, size, modified: Date.now() });
+    }
+    return [...files.values()];
+  }
+
+  /** Looks up a file of a script. Unlike {@link files}, by its path relative to the project. */
+  findScriptFile(path: string): FileInfo | undefined {
+    return this.filesByPath.get(path);
+  }
+
   /** Prefabs are loaded separately, because the open scene has to follow changes to them. */
   setContents({
     scripts,
     assets,
     folders = [],
-  }: Pick<ProjectContents, 'scripts' | 'assets'> & { folders?: string[] }): void {
+    files = [],
+  }: Pick<ProjectContents, 'scripts' | 'assets'> &
+    Partial<Pick<ProjectContents, 'folders' | 'files'>>): void {
     this._scripts = scripts;
     this._assets = assets;
     this._folders = folders;
+    this.filesByPath = new Map(files.map((file) => [file.path, file]));
     this.events.emit('changed', undefined);
   }
 

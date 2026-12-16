@@ -1,6 +1,6 @@
 import { app, dialog, type BrowserWindow } from 'electron';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { IpcChannel } from '../shared/ipc';
 import { isBareAltKey } from './alt-key';
 import { createGameWindow } from './play/game-window';
@@ -90,6 +90,23 @@ export class EditorWindow {
       cancelId: 1,
       message: 'The scene has unsaved changes.',
       detail: 'Discard them?',
+    });
+    return response === 0;
+  }
+
+  /** Asks whether to delete files and folders of the project. */
+  async confirmDelete(paths: readonly string[]): Promise<boolean> {
+    const trash = process.platform === 'win32' ? 'Recycle Bin' : 'Trash';
+    const count = await this.session.countFiles(paths);
+    const what = paths.length === 1 ? `"${basename(paths[0]!)}"` : `these ${paths.length} items`;
+    const files = count === 1 ? '1 file' : `${count} files`;
+    const { response } = await dialog.showMessageBox(this.window, {
+      type: 'warning',
+      buttons: [`Move to ${trash}`, 'Cancel'],
+      defaultId: 0,
+      cancelId: 1,
+      message: `Delete ${what}?`,
+      detail: `This moves ${files} to the ${trash}. Undo in the editor does not bring them back.`,
     });
     return response === 0;
   }

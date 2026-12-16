@@ -167,7 +167,7 @@ export function instantiate(
     const newIds = new Map([...built].map(([id, object]) => [id, object.id]));
     for (const object of built.values()) {
       for (const component of object.components) {
-        if (component instanceof ScriptComponent) component.remapObjects(newIds);
+        if (component instanceof ScriptComponent) component.remapReferences(newIds);
       }
     }
   }

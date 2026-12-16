@@ -3,7 +3,14 @@
  * Both sides import these types, so a change here is type-checked end to end.
  */
 
-import type { ProjectContents, ProjectFile, ProjectInfo, RecentProject } from './project';
+import type {
+  FileChange,
+  FileMove,
+  ProjectContents,
+  ProjectFile,
+  ProjectInfo,
+  RecentProject,
+} from './project';
 
 /** Commands the native application menu sends to the editor. */
 export type MenuCommand =
@@ -71,6 +78,12 @@ export interface EaselBridge {
   readScenesWithPrefabs(): Promise<ProjectFile[]>;
   /** Writes a prefab or scene of the project. Its path is relative to the project. */
   writeProjectFile(file: ProjectFile): Promise<void>;
+  /** Creates a folder. Its path, like the others here, is below the project's `public` folder. */
+  createFolder(path: string): Promise<FileChange>;
+  /** Moves or renames files and folders. */
+  moveFiles(moves: FileMove[]): Promise<FileChange>;
+  /** Asks the user, then moves files and folders to the trash. Resolves to null when cancelled. */
+  deleteFiles(paths: string[]): Promise<FileChange | null>;
   /** Plays a scene in a new window, with the scripts of the project. */
   play(scene: string): Promise<void>;
   /** Tells the main process the window title and whether there are unsaved changes. */
@@ -101,6 +114,9 @@ export const IpcChannel = {
   SaveSceneAs: 'easel:save-scene-as',
   ReadScenesWithPrefabs: 'easel:read-scenes-with-prefabs',
   WriteProjectFile: 'easel:write-project-file',
+  CreateFolder: 'easel:create-folder',
+  MoveFiles: 'easel:move-files',
+  DeleteFiles: 'easel:delete-files',
   Play: 'easel:play',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',

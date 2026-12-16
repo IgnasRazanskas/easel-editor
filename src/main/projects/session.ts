@@ -3,11 +3,16 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import {
+  movedFiles,
   PREFAB_FILE_EXTENSION,
+  PUBLIC_FOLDER,
+  type FileChange,
+  type FileMove,
   type ProjectContents,
   type ProjectFile,
   type ProjectInfo,
 } from '../../shared/project';
+import { createFolder, moveFiles, trashFiles, updateReferences } from './file-changes';
 import { ProjectScanner } from './scanner';
 
 /** The only files the editor writes. */
@@ -74,12 +79,80 @@ export class ProjectSession {
     await written;
   }
 
+  /** Creates a folder, also the ones it is in. Paths here and below are relative to `public`. */
+  createFolder(path: string): Promise<FileChange> {
+    return this.change(() => createFolder(this.publicFolder, path));
+  }
+
+  /**
+   * Moves or renames files and folders. Scenes and prefabs whose scripts use one of the files get
+   * its new path.
+   */
+  move(moves: readonly FileMove[]): Promise<FileChange> {
+    return this.change(async (moved, before) => {
+      try {
+        await moveFiles(this.publicFolder, moves, moved);
+      } finally {
+        // Also when only some of them could be moved.
+        await this.followMoves(movedFiles(publicFiles(before), moved));
+      }
+    });
+  }
+
+  /** @param trash Moves something, given as an absolute path, to the system's trash. */
+  delete(paths: readonly string[], trash: (path: string) => Promise<void>): Promise<FileChange> {
+    return this.change(() => trashFiles(this.publicFolder, paths, trash));
+  }
+
+  /** How many files are in these files and folders, which count as one themselves if a file. */
+  async countFiles(paths: readonly string[]): Promise<number> {
+    const isIn = (file: string): boolean =>
+      paths.some((path) => file === path || file.startsWith(`${path}/`));
+    return publicFiles(await this.contents()).filter(isIn).length;
+  }
+
+  private get publicFolder(): string {
+    return join(this.project.path, PUBLIC_FOLDER);
+  }
+
+  /** Changes files in turn with scans, like {@link write}, and then scans the folder again. */
+  private async change(
+    action: (moved: FileMove[], before: ProjectContents) => Promise<void>,
+  ): Promise<FileChange> {
+    const moved: FileMove[] = [];
+    let problem: string | null = null;
+    const next = this.latest.then(async (before) => {
+      try {
+        await action(moved, before);
+      } catch (error) {
+        problem = (error as Error).message;
+      }
+      return this.scan();
+    });
+    this.latest = next;
+    return { contents: await next, moved, problem };
+  }
+
+  private async followMoves(files: ReadonlyMap<string, string>): Promise<void> {
+    if (files.size === 0) return;
+    for (const { path, contents } of await this.scanner.readScenesAndPrefabs()) {
+      const updated = updateReferences(contents, files);
+      if (updated !== null) await writeFile(join(this.project.path, path), updated, 'utf8');
+    }
+  }
+
   private async scan(): Promise<ProjectContents> {
     try {
       return await this.scanner.scan();
     } catch (error) {
       const problem = `Could not read the project: ${(error as Error).message}`;
-      return { scripts: [], assets: [], folders: [], prefabs: [], problems: [problem] };
+      return { scripts: [], assets: [], folders: [], prefabs: [], files: [], problems: [problem] };
     }
   }
+}
+
+/** The files below `public`, with paths below it. */
+function publicFiles({ files }: ProjectContents): string[] {
+  const inPublic = files.filter(({ path }) => path.startsWith(PUBLIC_FOLDER));
+  return inPublic.map(({ path }) => path.slice(PUBLIC_FOLDER.length));
 }
