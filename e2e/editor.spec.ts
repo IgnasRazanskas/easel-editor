@@ -413,6 +413,71 @@ test('drag-selects several objects in the scene view and Ctrl+clicks to deselect
   await expect(selectedNames()).toHaveText(['Cube (1)']);
 });
 
+/** Drags from one point to another and checks that a box is shown meanwhile. */
+async function dragBox(from: { x: number; y: number }, to: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await expect(page.locator('.marquee.active')).toBeVisible();
+}
+
+test('drag-selects rows in the Hierarchy, from below them or next to a name', async () => {
+  for (const name of ['Cube', 'Sphere', 'Capsule', 'Cone']) {
+    await page.locator('.asset-tile', { hasText: name }).dblclick();
+  }
+  const row = async (index: number) => (await hierarchyRows().nth(index).boundingBox())!;
+  const [first, second, last] = [await row(0), await row(1), await row(3)];
+
+  await dragBox({ x: last.x + 200, y: last.y + 80 }, { x: last.x + 60, y: second.y + 10 });
+  await page.mouse.up();
+  await expect(selectedNames()).toHaveText(['Sphere', 'Capsule', 'Cone']);
+
+  // The first row is not selected, so this does not drag the row itself.
+  await dragBox({ x: first.x + 200, y: first.y + 5 }, { x: first.x + 100, y: second.y + 10 });
+  await expect(selectedNames()).toHaveText(['Cube', 'Sphere']);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.marquee.active')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(selectedNames()).toHaveText(['Sphere', 'Capsule', 'Cone']);
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Sphere', 'Capsule', 'Cone']);
+
+  // Selected rows are still dragged together.
+  await dragAndDrop(hierarchyRows().nth(2), hierarchyRows().first());
+  await expect(hierarchyRows().nth(1)).toHaveAttribute('aria-level', '2');
+  await expect(hierarchyRows().nth(3)).toHaveAttribute('aria-level', '2');
+});
+
+test('drag-selects files in the Project panel and moves them together', async () => {
+  for (const name of ['a', 'b', 'c']) writeProjectFile(`public/${name}.txt`, name);
+  mkdirSync(join(temp, 'Test Game', 'public', 'texts'));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.project-folders .tree-row', { hasText: 'Assets' }).click();
+  const tiles = page.locator('.asset-tile');
+  await expect(tiles).toHaveText(['texts', 'a.txt', 'b.txt', 'c.txt']);
+  const selected = page.locator('.asset-tile.selected');
+
+  const a = (await tiles.nth(1).boundingBox())!;
+  const b = (await tiles.nth(2).boundingBox())!;
+  const below = { x: a.x + 5, y: a.y + a.height + 15 };
+  await dragBox(below, { x: b.x + 20, y: b.y + 40 });
+  await page.mouse.up();
+  await expect(selected).toHaveText(['a.txt', 'b.txt']);
+  await expect(page.locator('.project-details')).toContainText('2 selected');
+
+  // Ctrl adds to the selection.
+  const c = (await tiles.nth(3).boundingBox())!;
+  await page.keyboard.down('Control');
+  await dragBox({ x: c.x + 20, y: below.y }, { x: c.x + 30, y: c.y + 40 });
+  await page.mouse.up();
+  await page.keyboard.up('Control');
+  await expect(selected).toHaveText(['a.txt', 'b.txt', 'c.txt']);
+
+  await dragAndDrop(tiles.nth(2), tiles.first());
+  await expect(tiles).toHaveText(['texts']);
+  expect(existsSync(join(temp, 'Test Game', 'public', 'texts', 'c.txt'))).toBe(true);
+});
+
 test('Ctrl+click and Shift+click select several rows in the Hierarchy', async () => {
   for (const name of ['Cube', 'Sphere', 'Capsule']) {
     await page.locator('.asset-tile', { hasText: name }).dblclick();

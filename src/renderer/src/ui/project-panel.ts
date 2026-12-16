@@ -3,6 +3,7 @@ import { fileNameProblem, movedPath, type FileMove } from '../../../shared/proje
 import type { Editor } from '../core/editor';
 import { uniqueName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
+import { attachBoxSelect } from './box-select';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
 import {
@@ -93,6 +94,7 @@ export class ProjectPanel {
     this.content.addEventListener('pointerdown', () => (this.isTreeActive = false));
     this.element.addEventListener('contextmenu', (e) => this.showMenu(e));
     this.attachDragEvents();
+    this.attachBoxSelect();
 
     const { library } = editor;
     library.events.on('changed', () => this.render());
@@ -330,6 +332,22 @@ export class ProjectPanel {
     } else {
       this.select([...this.selected, key]);
     }
+  }
+
+  /** Dragging a box from the space between the tiles selects the ones it touches. */
+  private attachBoxSelect(): void {
+    let before: string[] = [];
+    attachBoxSelect({
+      area: this.grid,
+      items: () => this.grid.querySelectorAll<HTMLElement>('.asset-tile'),
+      canStart: (target) => !target.closest('.asset-tile'),
+      begin: () => (before = [...this.selected]),
+      update: (tiles, additive) => {
+        const keys = tiles.map((tile) => tile.dataset['key'] ?? '');
+        this.select(additive ? [...before, ...keys] : keys);
+      },
+      cancel: () => this.select(before),
+    });
   }
 
   private entryAt(target: EventTarget | null): ProjectEntry | undefined {
