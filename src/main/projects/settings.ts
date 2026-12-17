@@ -50,6 +50,16 @@ export class ProjectSettings {
     this.write(PROJECT_SETTINGS_FILE, { ...this.readSharedFile(), startScene: next });
   }
 
+  /**
+   * Sets the scene that opens for who has not opened the project before, relative to the project.
+   * Null takes it out of the file, so the default is used. Throws if the file cannot be written.
+   */
+  setStartScene(path: string | null): void {
+    const next: Record<string, unknown> = { ...this.readSharedFile(), startScene: path };
+    if (path === null) delete next.startScene;
+    this.writeFile(PROJECT_SETTINGS_FILE, next);
+  }
+
   /** What was saved by {@link saveUser}. The editor knows what it means, and checks it. */
   readUser(): unknown {
     return this.unsaved ?? readJson(join(this.root, USER_SETTINGS_FILE));
@@ -78,14 +88,18 @@ export class ProjectSettings {
   /** A project that cannot be written to, or is gone, can do without: losing a view is no error. */
   private write(file: string, data: object): void {
     try {
-      const folder = join(this.root, SETTINGS_FOLDER);
-      // Not recursive, which would bring back a project that was deleted.
-      if (!existsSync(folder)) mkdirSync(folder);
-      const ignore = join(this.root, IGNORE_FILE);
-      if (!existsSync(ignore)) writeFileSync(ignore, IGNORED, 'utf8');
-      writeJson(join(this.root, file), data);
+      this.writeFile(file, data);
     } catch (error) {
       console.error('The settings of the project could not be saved', error);
     }
+  }
+
+  private writeFile(file: string, data: object): void {
+    const folder = join(this.root, SETTINGS_FOLDER);
+    // Not recursive, which would bring back a project that was deleted.
+    if (!existsSync(folder)) mkdirSync(folder);
+    const ignore = join(this.root, IGNORE_FILE);
+    if (!existsSync(ignore)) writeFileSync(ignore, IGNORED, 'utf8');
+    writeJson(join(this.root, file), data);
   }
 }

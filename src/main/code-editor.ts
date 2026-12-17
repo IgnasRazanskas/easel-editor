@@ -1,36 +1,52 @@
 import { spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
-import { readJson } from './projects/json-file';
-
-/** The code editor Easel opens when the user has not chosen another: Visual Studio Code. */
-export const DEFAULT_CODE_EDITOR = 'vscode';
-
-/** Names that can be used for `codeEditor` in the preferences file, with the command they run. */
-export const CODE_EDITORS: ReadonlyMap<string, string> = new Map([
-  ['vscode', 'code'],
-  ['vscode-insiders', 'code-insiders'],
-  ['vscodium', 'codium'],
-  ['cursor', 'cursor'],
-  ['windsurf', 'windsurf'],
-  ['zed', 'zed'],
-  ['sublime', 'subl'],
-  ['webstorm', 'webstorm'],
-]);
+import { posix, win32 } from 'node:path';
+import { knownCodeEditor } from '../shared/settings';
+import { readPreferences } from './preferences';
 
 /** How long the editor has to say that it did not start, before it counts as started. */
 const START_WAIT_MS = 3000;
 
 /**
- * The command that starts the code editor the user prefers. A name from {@link CODE_EDITORS} stands
- * for its command; any other text is a command or the path of a program, used as it is.
+ * The command that starts the code editor the user prefers. A name from `KNOWN_CODE_EDITORS`
+ * stands for its command; any other text is a command or the path of a program, used as it is.
  * @param preferences What was read from the preferences file, which can be anything.
  */
 export function codeEditorCommand(preferences: unknown): string {
   const chosen = (preferences as { codeEditor?: unknown } | null | undefined)?.codeEditor;
   const typed = typeof chosen === 'string' ? chosen.trim() : '';
   const text = typed.replace(/^"(.*)"$/, '$1').trim(); // a path may be quoted, as in a shell
-  const name = text === '' ? DEFAULT_CODE_EDITOR : text;
-  return CODE_EDITORS.get(name.toLowerCase()) ?? name;
+  return knownCodeEditor(text)?.command ?? text;
+}
+
+/**
+ * Where a command would be found when it is run: the program itself if it is a path, or else the
+ * first match in a folder of the PATH. Null if there is none, so the editor cannot be started.
+ */
+export function findProgram(
+  command: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string | null {
+  const path = platform === 'win32' ? win32 : posix;
+  if (command === '') return null;
+  if (path.isAbsolute(command) || /[\\/]/.test(command)) {
+    return isFile(command) ? path.resolve(command) : null;
+  }
+  // Windows finds `code` as `code.cmd`, by the extensions of PATHEXT. It does not run the `code`
+  // without one next to it, which is for WSL.
+  const extensions =
+    platform === 'win32' && path.extname(command) === ''
+      ? (env['PATHEXT'] ?? '.COM;.EXE;.BAT;.CMD').toLowerCase().split(';').filter(Boolean)
+      : [''];
+  const folders = (env['PATH'] ?? env['Path'] ?? '').split(path.delimiter).filter(Boolean);
+  for (const folder of folders) {
+    for (const extension of extensions) {
+      const file = path.join(folder.replace(/^"(.*)"$/, '$1'), command + extension);
+      if (isFile(file)) return file;
+    }
+  }
+  return null;
 }
 
 /** What to start the editor with: the project, so it is the workspace, and the file to show. */
@@ -102,7 +118,7 @@ export async function openInCodeEditor(
   project: string,
   file?: string,
 ): Promise<void> {
-  const command = codeEditorCommand(readJson(preferencesFile));
+  const command = codeEditorCommand(readPreferences(preferencesFile));
   try {
     await startProgram(command, codeEditorArguments(project, file));
   } catch (error) {
