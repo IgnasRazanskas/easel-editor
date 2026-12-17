@@ -342,6 +342,11 @@ folder, as tiles or a list.
 
 When an asset is moved or renamed, scenes and prefabs that use it are updated; code is not.
 
+On Windows, a folder cannot be renamed or moved while another program, such as the code editor, has
+one of the files in it open. Easel tries again for about a second, then copies the folder to its new
+name and removes the old one. If something of the old folder cannot be removed because a program is
+using it, a message says so and the rest of the old folder has to be deleted by hand.
+
 ## Prefabs
 
 - Dragging an object from the Hierarchy into a folder saves it with its children as
