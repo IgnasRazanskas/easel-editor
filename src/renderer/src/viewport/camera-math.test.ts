@@ -2,6 +2,7 @@ import { Quat, Vec3 as PcVec3 } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../core/math';
 import {
+  alignTo,
   cameraPosition,
   defaultOrbit,
   forward,
@@ -12,6 +13,7 @@ import {
   pan,
   right,
   up,
+  VIEW_ANGLES,
   zoom,
 } from './camera-math';
 
@@ -80,5 +82,30 @@ describe('camera math', () => {
     expectClose(intersectGround([0, 10, 0], [0, -1, 1])!, [0, 0, 10]);
     expect(intersectGround([0, 10, 0], [1, 0, 0])).toBeNull();
     expect(intersectGround([0, 10, 0], [0, 1, 0])).toBeNull();
+  });
+});
+
+describe('fixed view angles', () => {
+  const start = { pivot: [1, 2, 3] as Vec3, yaw: 35, pitch: -25, distance: 7 };
+
+  it.each([
+    ['top', [0, -1, 0], [0, 0, -1]],
+    ['bottom', [0, 1, 0], [0, 0, 1]],
+    ['front', [0, 0, -1], [0, 1, 0]],
+    ['back', [0, 0, 1], [0, 1, 0]],
+    ['right', [-1, 0, 0], [0, 1, 0]],
+    ['left', [1, 0, 0], [0, 1, 0]],
+  ] as const)('%s looks along %j with %j up the screen', (angle, direction, screenUp) => {
+    const view = alignTo(start, angle);
+    expectClose(forward(view.yaw, view.pitch), direction);
+    expectClose(up(view.yaw, view.pitch), screenUp);
+  });
+
+  it('keeps the pivot and the distance for every angle', () => {
+    for (const angle of VIEW_ANGLES) {
+      const view = alignTo(start, angle);
+      expect(view.pivot).toEqual([1, 2, 3]);
+      expect(view.distance).toBe(7);
+    }
   });
 });

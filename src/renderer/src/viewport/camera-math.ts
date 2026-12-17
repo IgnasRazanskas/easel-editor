@@ -24,6 +24,37 @@ export const defaultOrbit = (): OrbitState => ({
   distance: 12,
 });
 
+/** A fixed direction to look along. The name is the side of the scene the camera looks at. */
+export type ViewAngle = 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right';
+
+export const VIEW_ANGLES: readonly ViewAngle[] = [
+  'top',
+  'bottom',
+  'front',
+  'back',
+  'left',
+  'right',
+];
+
+/**
+ * Where each angle looks. Front looks along -Z, like a new camera, so +X is to the right; Back
+ * looks along +Z. Right is seen from the +X side, Left from the -X side. Top and bottom look
+ * straight down and up, with -Z at the top of the screen.
+ */
+const ANGLE_ORBITS: Record<ViewAngle, { yaw: number; pitch: number }> = {
+  top: { yaw: 0, pitch: -90 },
+  bottom: { yaw: 0, pitch: 90 },
+  front: { yaw: 0, pitch: 0 },
+  back: { yaw: 180, pitch: 0 },
+  right: { yaw: 90, pitch: 0 },
+  left: { yaw: -90, pitch: 0 },
+};
+
+/** Turns the camera to a fixed angle, still looking at the same pivot from the same distance. */
+export function alignTo(s: OrbitState, angle: ViewAngle): OrbitState {
+  return { ...s, ...ANGLE_ORBITS[angle] };
+}
+
 /** Reads a view that was saved as JSON. Null if it is not one. */
 export function parseOrbit(value: unknown): OrbitState | null {
   const { pivot, yaw, pitch, distance } = (value ?? {}) as Record<string, unknown>;

@@ -10,6 +10,7 @@ import { PlayController } from './ui/play-controller';
 import { ProjectController } from './ui/project-controller';
 import { ProjectPanel } from './ui/project-panel';
 import { rememberView } from './ui/remember-view';
+import { SceneViewAngles } from './ui/scene-view-angles';
 import { SceneViewOptions } from './ui/scene-view-options';
 import { Toolbar } from './ui/toolbar';
 import { UserSettingsStore } from './ui/user-settings';
@@ -52,6 +53,11 @@ export function startEditor(root: HTMLElement): void {
     });
     settings.events.on('loaded', ({ sceneView }) => viewOptions.change(sceneView));
     layout.sceneToolbar.append(viewOptions.element);
+    const angles = new SceneViewAngles(
+      (angle) => view.alignTo(angle),
+      (orthographic) => (view.orthographic = orthographic),
+    );
+    layout.sceneToolbar.append(angles.element);
   } catch (error) {
     console.error(error);
     layout.sceneView.append(`The scene view could not start: ${String(error)}`);

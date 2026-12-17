@@ -142,7 +142,38 @@ is seen through the scene's cameras.
   dropped.
 - Above the view: **Shaded** or **Wireframe**, and **Shadows**. These change only the editor's
   view, not the game.
+- Next to them, **Top**, **Bottom**, **Front**, **Back**, **Left** and **Right** turn the editor
+  camera to a fixed angle, see [Fixed angles](#fixed-angles).
 - The Scene view has light of its own so meshes can be seen; scenes have no lights.
+
+### Fixed angles
+
+The buttons above the Scene view turn the editor camera to look straight along an axis, to line
+things up. The camera keeps what it looks at (the pivot) and its distance; only the direction
+changes. Each button looks at the scene from one side:
+
+| Button   | Camera is on | Looks along | Up the screen | Right on the screen |
+| -------- | ------------ | ----------- | ------------- | ------------------- |
+| `Top`    | +Y           | -Y          | -Z            | +X                  |
+| `Bottom` | -Y           | +Y          | +Z            | +X                  |
+| `Front`  | +Z           | -Z          | +Y            | +X                  |
+| `Back`   | -Z           | +Z          | +Y            | -X                  |
+| `Right`  | +X           | -X          | +Y            | -Z                  |
+| `Left`   | -X           | +X          | +Y            | +Z                  |
+
+**Front** looks the way a new camera does, along -Z. After an angle is chosen the camera can be
+moved as usual; orbiting leaves the angle, and looking up or down is limited to 89.9° again.
+
+**Perspective** and **Orthographic** (a radio group beside the angles) switch the projection of the
+editor camera. In Orthographic there is no perspective: objects do not get smaller with distance
+and parallel lines stay parallel. The wheel still zooms, and the view shows the same height at the
+pivot as Perspective does, so switching does not change the scale there. Perspective is the default.
+
+Only the editor camera changes: the Camera components of the scene, their fields and the game are
+untouched, and nothing is written to the scene. The angle is remembered per scene like any camera
+move, but the projection is not: it is Perspective each time the editor starts. Not possible yet:
+a custom angle name, a cube to click for the angle, and an orthographic size separate from the
+distance.
 
 ### Snapping
 
