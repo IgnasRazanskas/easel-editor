@@ -146,38 +146,62 @@ is seen through the scene's cameras.
   dropped.
 - Above the view: **Shaded** or **Wireframe**, and **Shadows**. These change only the editor's
   view, not the game.
-- Next to them, **Top**, **Bottom**, **Front**, **Back**, **Left** and **Right** turn the editor
-  camera to a fixed angle, see [Fixed angles](#fixed-angles).
+- In the top right corner of the view, the **view gizmo** (a cube with an arm along each axis)
+  shows which way the editor camera looks; click its arms for a fixed angle and its cube to switch
+  between perspective and orthographic, see [View gizmo](#view-gizmo).
 - The Scene view has light of its own so meshes can be seen; scenes have no lights.
 
-### Fixed angles
+### View gizmo
 
-The buttons above the Scene view turn the editor camera to look straight along an axis, to line
-things up. The camera keeps what it looks at (the pivot) and its distance; only the direction
-changes. Each button looks at the scene from one side:
+The view gizmo, in the top right corner of the Scene view, works like Unity's Scene Gizmo. A small
+grey cube sits in the middle, with six cones around it, one along each world axis, their points
+towards the cube. It turns with the editor camera, so it always shows where the world axes point.
 
-| Button   | Camera is on | Looks along | Up the screen | Right on the screen |
-| -------- | ------------ | ----------- | ------------- | ------------------- |
-| `Top`    | +Y           | -Y          | -Z            | +X                  |
-| `Bottom` | -Y           | +Y          | +Z            | +X                  |
-| `Front`  | +Z           | -Z          | +Y            | +X                  |
-| `Back`   | -Z           | +Z          | +Y            | -X                  |
-| `Right`  | +X           | -X          | +Y            | -Z                  |
-| `Left`   | -X           | +X          | +Y            | +Z                  |
+- The cones of the positive axes are coloured, with a letter beyond them: **X** red, **Y** green,
+  **Z** blue. The cones of the negative axes are grey and have no letter. A cone under the pointer
+  turns yellow.
+- A cone that points almost straight at you fades out, so it does not hide the cube; while it is
+  faded it cannot be clicked. That is the side you already look from.
+- Under the gizmo a label names the projection: **Persp** (perspective) or **Iso** (orthographic).
+  When the camera looks straight along an axis, the label starts with the side's name, for example
+  **Top · Iso** or **Right · Persp**.
 
-**Front** looks the way a new camera does, along -Z. After an angle is chosen the camera can be
-moved as usual; orbiting leaves the angle, and looking up or down is limited to 89.9° again.
+| Do                                | How                                               |
+| --------------------------------- | ------------------------------------------------- |
+| Look from one side                | Click a cone (or its letter)                      |
+| Switch perspective / orthographic | Click the cube, or the label under it             |
+| Back to the default angle         | `Shift`+click the cube (also back to perspective) |
+| Orbit                             | Left-drag the gizmo, like `Alt` + left drag       |
+| Move the view as usual            | Right, middle or `Alt` + left drag over it        |
 
-**Perspective** and **Orthographic** (a radio group beside the angles) switch the projection of the
-editor camera. In Orthographic there is no perspective: objects do not get smaller with distance
-and parallel lines stay parallel. The wheel still zooms, and the view shows the same height at the
-pivot as Perspective does, so switching does not change the scale there. Perspective is the default.
+A click on a cone turns the camera, over a quarter of a second, to look at the scene from that
+side. The camera keeps what it looks at (the pivot) and its distance; only the direction changes.
+The wheel and panning still work during the turn; looking around or orbiting stops it where it is.
+
+| Cone | Side     | Camera is on | Looks along | Up the screen | Right on the screen |
+| ---- | -------- | ------------ | ----------- | ------------- | ------------------- |
+| +Y   | `Top`    | +Y           | -Y          | -Z            | +X                  |
+| -Y   | `Bottom` | -Y           | +Y          | +Z            | +X                  |
+| +Z   | `Front`  | +Z           | -Z          | +Y            | +X                  |
+| -Z   | `Back`   | -Z           | +Z          | +Y            | -X                  |
+| +X   | `Right`  | +X           | -X          | +Y            | -Z                  |
+| -X   | `Left`   | -X           | +X          | +Y            | +Z                  |
+
+**Front** looks the way a new camera does, along -Z. After a side is chosen the camera can be
+moved as usual; orbiting leaves the side, and looking up or down is limited to 89.9° again. The
+default angle, which a newly opened scene starts with too, looks down at the pivot from 25° above,
+turned 35° to the right of Front.
+
+In orthographic there is no perspective: objects do not get smaller with distance and parallel
+lines stay parallel. The wheel still zooms, and the view shows the same height at the pivot as
+perspective does, so switching does not change the scale there. Choosing a side does not change
+the projection: click the cube as well to get a flat front, top or side view.
 
 Only the editor camera changes: the Camera components of the scene, their fields and the game are
 untouched, and nothing is written to the scene. The angle is remembered per scene like any camera
-move, but the projection is not: it is Perspective each time the editor starts. Not possible yet:
-a custom angle name, a cube to click for the angle, and an orthographic size separate from the
-distance.
+move, but the projection is not: it is perspective each time the editor starts. Not possible yet:
+a menu of the sides (Unity's right-click menu), locking the angle, moving or hiding the gizmo, and
+an orthographic size separate from the distance.
 
 ### Snapping
 

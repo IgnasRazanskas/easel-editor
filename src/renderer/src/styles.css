@@ -1404,6 +1404,90 @@ svg {
   background: rgb(59 130 246 / 55%);
 }
 
+/* The cube and axes in the corner of the scene view; see viewport/view-gizmo.ts. Only its shapes
+   take the pointer, so the scene around them can still be clicked. */
+.view-gizmo {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.view-gizmo-drawing {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.view-gizmo-cube polygon {
+  stroke: rgb(0 0 0 / 35%);
+  stroke-width: 0.75;
+  stroke-linejoin: round;
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+.view-gizmo-cube:hover polygon {
+  filter: brightness(1.12);
+}
+.view-gizmo-arm {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+.view-gizmo-arm.hidden {
+  pointer-events: none;
+}
+.view-gizmo-cone {
+  stroke: rgb(0 0 0 / 30%);
+  stroke-width: 0.75;
+  stroke-linejoin: round;
+}
+.view-gizmo-arm.x .view-gizmo-cone {
+  fill: #e0524c;
+}
+.view-gizmo-arm.y .view-gizmo-cone {
+  fill: #7cc44f;
+}
+.view-gizmo-arm.z .view-gizmo-cone {
+  fill: #4a86e8;
+}
+.view-gizmo-arm.negative .view-gizmo-cone {
+  fill: #b8bac0;
+}
+.view-gizmo-arm:hover .view-gizmo-cone {
+  fill: #f2d14c;
+}
+.view-gizmo-letter {
+  fill: #e6e7ea;
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: rgb(0 0 0 / 55%);
+  stroke-width: 2px;
+}
+.view-gizmo-label {
+  margin-top: -6px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #d6d9de;
+  font-size: 11px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.view-gizmo-label:hover {
+  background: rgb(0 0 0 / 30%);
+}
+.view-gizmo-label:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
 .space-button {
   display: flex;
   align-items: center;

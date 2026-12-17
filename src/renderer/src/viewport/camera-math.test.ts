@@ -14,6 +14,7 @@ import {
   right,
   up,
   VIEW_ANGLES,
+  wrapDegrees,
   zoom,
 } from './camera-math';
 
@@ -99,6 +100,14 @@ describe('fixed view angles', () => {
     const view = alignTo(start, angle);
     expectClose(forward(view.yaw, view.pitch), direction);
     expectClose(up(view.yaw, view.pitch), screenUp);
+  });
+
+  it('turns the shorter way round', () => {
+    expect(wrapDegrees(0)).toBe(0);
+    expect(wrapDegrees(-35)).toBe(-35);
+    expect(wrapDegrees(270)).toBe(-90);
+    expect(wrapDegrees(-270)).toBe(90);
+    expect(wrapDegrees(395)).toBe(35);
   });
 
   it('keeps the pivot and the distance for every angle', () => {

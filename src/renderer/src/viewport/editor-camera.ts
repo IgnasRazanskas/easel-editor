@@ -18,11 +18,14 @@ import {
   zoom,
   type OrbitState,
   type ViewAngle,
+  wrapDegrees,
 } from './camera-math';
 
 type DragMode = 'orbit' | 'look' | 'pan';
+type Direction = Pick<OrbitState, 'yaw' | 'pitch'>;
 
 const ROTATE_SPEED = 0.3; // degrees per pixel
+const TURN_SECONDS = 0.25; // how long a turn to a fixed angle takes
 const FLY_SPEED = 6; // units per second, scaled by distance
 const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
 
@@ -37,6 +40,8 @@ export class EditorCamera {
   private readonly keys = new Set<string>();
   private shift = false;
   private _orthographic = false;
+  /** A turn to a fixed angle that is under way. */
+  private turn: { from: Direction; to: Direction; time: number } | null = null;
   private readonly abort = new AbortController();
 
   /**
@@ -90,6 +95,7 @@ export class EditorCamera {
   }
 
   show(view: OrbitState): void {
+    this.turn = null;
     this.state = view;
     this.apply();
   }
@@ -112,13 +118,27 @@ export class EditorCamera {
     this.apply();
   }
 
-  /** Looks along a fixed angle from the same pivot and distance. */
+  /** Turns, over a moment, to look along a fixed angle from the same pivot and distance. */
   align(angle: ViewAngle): void {
-    this.move(alignTo(this.state, angle));
+    this.turnTo(alignTo(this.state, angle));
+  }
+
+  /** Turns back to the angle a new scene starts with, in perspective, keeping pivot and distance. */
+  resetAngle(): void {
+    this.orthographic = false;
+    const { yaw, pitch } = defaultOrbit();
+    this.turnTo({ ...this.state, yaw, pitch });
+  }
+
+  /** Orbits around the pivot by a drag of this many pixels, like `Alt` + left drag. */
+  orbitBy(dx: number, dy: number): void {
+    this.turn = null;
+    this.move(orbit(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED));
   }
 
   /** Call once per frame. */
   update(dt: number): void {
+    this.updateTurn(dt);
     if (!this.isFlying || this.keys.size === 0) return;
     const axis = (plus: string, minus: string): number =>
       (this.keys.has(plus) ? 1 : 0) - (this.keys.has(minus) ? 1 : 0);
@@ -144,6 +164,8 @@ export class EditorCamera {
     else if (e.button === 0 && e.altKey) mode = 'orbit';
     if (!mode) return;
     e.preventDefault();
+    // Turning by hand stops a turn to a fixed angle.
+    if (mode !== 'pan') this.turn = null;
     this.drag = mode;
     this.onDragChange();
     startPointerDrag(this.element, e, {
@@ -190,8 +212,35 @@ export class EditorCamera {
     }
   }
 
+  /** A move by the user. A turn under way goes on: zooming and panning do not change direction. */
   private move(state: OrbitState): void {
-    this.show(state);
+    this.state = state;
+    this.apply();
+    this.onMove();
+  }
+
+  /** Starts turning to the direction of `target`, the shorter way round. */
+  private turnTo(target: OrbitState): void {
+    const from = { yaw: this.state.yaw, pitch: this.state.pitch };
+    const yaw = from.yaw + wrapDegrees(target.yaw - from.yaw);
+    this.turn = { from, to: { yaw, pitch: target.pitch }, time: 0 };
+  }
+
+  private updateTurn(dt: number): void {
+    const turn = this.turn;
+    if (!turn) return;
+    turn.time = Math.min(TURN_SECONDS, turn.time + dt);
+    const t = turn.time / TURN_SECONDS;
+    const eased = 1 - Math.pow(1 - t, 3);
+    const lerp = (a: number, b: number): number => a + (b - a) * eased;
+    // Only the direction is animated, so zooming and panning meanwhile still count.
+    this.state = {
+      ...this.state,
+      yaw: lerp(turn.from.yaw, turn.to.yaw),
+      pitch: lerp(turn.from.pitch, turn.to.pitch),
+    };
+    if (t >= 1) this.turn = null;
+    this.apply();
     this.onMove();
   }
 
