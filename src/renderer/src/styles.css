@@ -1095,14 +1095,23 @@ svg {
   outline: none;
 }
 .add-back {
+  flex: none;
   height: 22px;
-  padding: 0 10px;
+  padding: 0 12px;
+  border: 0;
   border-bottom: 1px solid #444;
+  border-radius: 0;
+  background: transparent;
   text-align: left;
   color: var(--text-dim);
-  cursor: pointer;
+  cursor: default;
 }
 .add-back:hover {
+  background: var(--bg-hover);
+  color: inherit;
+}
+.add-back:focus-visible {
+  outline: none;
   color: inherit;
 }
 .add-back[hidden] {
