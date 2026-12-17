@@ -28,11 +28,12 @@ import type { Vec3 } from '../core/math';
 import { ASSET_DRAG_TYPE, droppedPrefab, PREFAB_DRAG_TYPE } from '../ui/drag-types';
 import { frustumLines, GAME_ASPECT } from './camera-frustum';
 import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
-import { intersectGround, type OrbitState, type ViewAngle } from './camera-math';
+import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneSync } from './scene-sync';
 import { VertexSnapTool } from './vertex-snap-tool';
+import { ViewGizmo } from './view-gizmo';
 import type { ViewOptions } from './view-options';
 
 export interface ViewportOptions {
@@ -77,6 +78,8 @@ export class Viewport {
   private readonly vertexSnap: VertexSnapTool;
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
+  /** The cube and axes in the corner that turn the view and switch its projection. */
+  private readonly viewGizmo: ViewGizmo;
   private unwatchScene: () => void = () => undefined;
 
   constructor(
@@ -138,6 +141,13 @@ export class Viewport {
       () => this.updateAltSuppression(),
       () => this.events.emit('camera-moved', undefined),
     );
+    const editorCamera = this.editorCamera;
+    this.viewGizmo = new ViewGizmo(container, {
+      align: (angle) => editorCamera.align(angle),
+      toggleProjection: () => (editorCamera.orthographic = !editorCamera.orthographic),
+      reset: () => editorCamera.resetAngle(),
+      orbit: (dx, dy) => editorCamera.orbitBy(dx, dy),
+    });
     this.sync = new SceneSync(this.sceneRoot, this, (object) => editor.isHiddenInView(object));
     this.picker = new Picker(app, 1, 1);
     this.grid = createGrid(app, camera);
@@ -188,6 +198,8 @@ export class Viewport {
       this.cameraIcons.show(this.projectCameras(), (o) => this.editor.isSelected(o));
       this.drawFrustums();
       this.vertexSnap.update();
+      const { yaw, pitch } = this.editorCamera.view;
+      this.viewGizmo.update(yaw, pitch, this.editorCamera.orthographic);
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -205,16 +217,6 @@ export class Viewport {
     const wireframe = options.drawMode === 'wireframe';
     this.sync.setWireframe(wireframe);
     this.light.castShadows = options.shadows && !wireframe;
-  }
-
-  /** Switches the scene view between perspective and orthographic. The game's cameras stay. */
-  set orthographic(value: boolean) {
-    this.editorCamera.orthographic = value;
-  }
-
-  /** Looks along a fixed angle (top, front…) from the same pivot and distance. */
-  alignTo(angle: ViewAngle): void {
-    this.editorCamera.align(angle);
   }
 
   /** What the scene view looks at, and from where. A scene that is opened starts with the default. */
@@ -243,6 +245,7 @@ export class Viewport {
     this.app.destroy();
     this.cameraIcons.dispose();
     this.vertexSnap.dispose();
+    this.viewGizmo.dispose();
     this.canvas.remove();
     this.marquee.remove();
   }
@@ -358,15 +361,8 @@ export class Viewport {
       // The game window is 16:9 and the camera draws in a part of it.
       const aspect = (GAME_ASPECT * camera.rect.z) / camera.rect.w;
       const ortho = camera.projection === PROJECTION_ORTHOGRAPHIC ? camera.orthoHeight : undefined;
-      const points = frustumLines(
-        camera.fov,
-        camera.nearClip,
-        camera.farClip,
-        aspect,
-        ortho,
-      ).map((p) =>
-        transform.transformPoint(new PcVec3(...p)),
-      );
+      const lines = frustumLines(camera.fov, camera.nearClip, camera.farClip, aspect, ortho);
+      const points = lines.map((p) => transform.transformPoint(new PcVec3(...p)));
       this.app.drawLines(points, FRUSTUM_COLOR, false, this.gizmoLayer);
     }
   }

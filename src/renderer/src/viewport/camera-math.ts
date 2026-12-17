@@ -55,6 +55,11 @@ export function alignTo(s: OrbitState, angle: ViewAngle): OrbitState {
   return { ...s, ...ANGLE_ORBITS[angle] };
 }
 
+/** The same turn as `degrees`, between -180 and 180, so it goes the shorter way round. */
+export function wrapDegrees(degrees: number): number {
+  return ((((degrees + 180) % 360) + 360) % 360) - 180;
+}
+
 /** Reads a view that was saved as JSON. Null if it is not one. */
 export function parseOrbit(value: unknown): OrbitState | null {
   const { pivot, yaw, pitch, distance } = (value ?? {}) as Record<string, unknown>;
