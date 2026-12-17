@@ -18,6 +18,7 @@ import { createProject, STARTER_SCENE } from './projects/create-project';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
 import { ProjectRegistry } from './projects/registry';
+import { ensureTypings } from './projects/typings';
 import type { ProjectSession } from './projects/session';
 import { createLauncherWindow } from './window';
 
@@ -320,6 +321,8 @@ function registerEditorIpc(): void {
     }
     const { session } = requireSender(event);
     const file = path === null ? undefined : session.locate(path);
+    // Projects from before Easel wrote one, or made elsewhere, get autocomplete for PlayCanvas too.
+    await ensureTypings(session.project.path);
     await openInCodeEditor(preferencesFile, session.project.path, file);
   });
 

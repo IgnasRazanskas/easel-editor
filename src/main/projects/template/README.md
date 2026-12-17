@@ -15,3 +15,6 @@ npm run dev
   attributes. `addPrefab` in `src/easel/load-scene.js` adds a prefab while the game runs.
 - `.easel/` holds settings of the editor, which the game does not use. Commit it: how you left the
   editor yourself is in `user.json`, which Git ignores.
+- `tsconfig.json` is only for your code editor: after `npm install` it completes the PlayCanvas API
+  in scripts (set `"checkJs": true` in it to also see type errors in JavaScript).
+  `src/easel/types.d.ts` has the types of scene and prefab files.

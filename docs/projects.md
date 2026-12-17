@@ -11,9 +11,11 @@ folder, names the project after it, and writes:
 ```
 MyGame/
   package.json              Vite + playcanvas, scripts `dev`, `build`, `preview`
+  tsconfig.json             For code editors: autocomplete for PlayCanvas ([below](#autocomplete))
   index.html                A full-window <canvas id="app"> and /src/main.js
   README.md
   .gitignore
+  .vscode/extensions.json   Suggests the Vue and shader extensions of Visual Studio Code
   .easel/
     project.json            { "startScene": "public/scenes/Main.scene.json" }
   public/
@@ -22,6 +24,7 @@ MyGame/
     main.js                 Starts the app, registers the scripts, adds lights, loads Main
     style.css
     easel/load-scene.js     Turns scene and prefab files into entities
+    easel/types.d.ts        Types of scene and prefab files (`EaselScene`, `EaselPrefab`…)
     scripts/rotate.mjs      The sample script
 ```
 
@@ -201,6 +204,52 @@ The command has to be on the `PATH`, as the installer of Visual Studio Code does
 cannot be started (it ended with an error, or does not exist), Easel shows a message with the name
 of the command and of the file to change, and nothing else happens. A program that keeps running
 for 3 seconds counts as started.
+
+### Autocomplete
+
+`playcanvas` ships its own types, so an editor completes the whole API (`Entity`, `Vec3`,
+`this.entity.rotate(…)`, `this.app.keyboard`…) as soon as `npm install` has run in the project.
+Easel adds what the editor needs to read the project.
+
+**`tsconfig.json`** in the project's folder. New Project writes it, and Easel also writes it the
+first time a project that has neither a `tsconfig.json` nor a `jsconfig.json` is opened in the code
+editor; an existing one is never changed. It is for editors only: Vite does not need it and nothing
+is checked or built from it.
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "allowJs": true,
+    "checkJs": false,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}
+```
+
+`allowJs` makes `.js` and `.mjs` scripts get the same completion as TypeScript. `vite/client` types
+`import.meta.glob`, `import.meta.env` and imports such as `./water.frag?raw`. `checkJs` is `false`,
+so JavaScript has no red squiggles; set it to `true` to have type errors reported.
+
+**`src/easel/types.d.ts`**, only in projects made by New Project, has the types of the files Easel
+writes: `EaselScene`, `EaselPrefab`, `EaselObject`, the components (`EaselTransform`,
+`EaselMeshRenderer`, `EaselCamera`, `EaselScript`), `EaselMesh` and `EaselScriptSchemas`.
+`load-scene.js` names them in its comments (`addScene(app, scene)` takes an `EaselScene`), and your
+own code can too: `/** @type {import('./easel/types').EaselScene} */`.
+
+**`.vscode/extensions.json`**, only in projects made by New Project, suggests the Vue (`Vue.volar`)
+and shader (`slevesque.shader`) extensions, because Visual Studio Code cannot show `.vue` or shader
+files well without them. Other editors ignore it.
+
+The `@attribute`, `@range` and the other [tags](scripts.md#tags) of script attributes are ordinary
+comments to the editor: it does not complete them, and does not complain about them either.
 
 ## The game
 
