@@ -10,6 +10,8 @@ import {
   type ProjectFile,
   type ProjectInfo,
 } from '../shared/project';
+import type { SettingsState } from '../shared/settings';
+import { applySettingsChange, isSettingsChange, readSettings } from './app-settings';
 import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
@@ -20,6 +22,7 @@ import { readProjectInfo } from './projects/project-info';
 import { ProjectRegistry } from './projects/registry';
 import { ensureTypings } from './projects/typings';
 import type { ProjectSession } from './projects/session';
+import { SettingsWindowHolder } from './settings-window';
 import { createLauncherWindow } from './window';
 
 // Lets tests run without touching the user's own project list.
@@ -28,8 +31,10 @@ if (userData) app.setPath('userData', userData);
 
 const registry = new ProjectRegistry(join(app.getPath('userData'), 'projects.json'));
 
-/** The user's own choices for Easel, such as `codeEditor`. Easel only reads it. */
+/** The user's own choices for Easel, such as `codeEditor`. The Settings window writes it. */
 const preferencesFile = join(app.getPath('userData'), 'preferences.json');
+
+const settingsWindow = new SettingsWindowHolder();
 
 // The app shows one of these at a time.
 let launcher: BrowserWindow | null = null;
@@ -49,8 +54,11 @@ function showLauncher(): void {
   const previous = [launcher, editor?.window];
   launcher = next;
   editor = null;
+  settingsWindow.close(); // it shows the settings of the project that was open
   next.on('closed', () => {
-    if (launcher === next) launcher = null;
+    if (launcher !== next) return;
+    launcher = null;
+    settingsWindow.close(); // or it would keep the app running
   });
   // Only now, because the app quits when its last window closes.
   for (const win of previous) win?.destroy();
@@ -65,8 +73,11 @@ async function openProject(project: ProjectInfo): Promise<void> {
   const previous = [launcher, editor?.window];
   editor = next;
   launcher = null;
+  settingsWindow.close(); // it shows the settings of the project that was open, if any
   next.window.on('closed', () => {
-    if (editor === next) editor = null;
+    if (editor !== next) return;
+    editor = null;
+    settingsWindow.close(); // or it would keep the app running
   });
   for (const win of previous) win?.destroy();
 }
@@ -180,6 +191,42 @@ function registerLauncherIpc(): void {
   );
   ipcMain.handle(IpcChannel.RemoveProject, (_event, path: unknown) => {
     if (typeof path === 'string') registry.remove(path);
+  });
+}
+
+// --- Messages from the Settings window -------------------------------------------------------
+
+function registerSettingsIpc(): void {
+  const requireSettingsWindow = (event: Pick<IpcMainEvent, 'sender'>): void => {
+    if (!settingsWindow.isSender(event.sender)) throw new Error('Only the Settings window may ask');
+  };
+  const read = () => readSettings(preferencesFile, editor?.session ?? null);
+
+  ipcMain.handle(IpcChannel.OpenSettings, () => settingsWindow.open(currentWindow()));
+  ipcMain.handle(IpcChannel.ReadSettings, (event): Promise<SettingsState> => {
+    requireSettingsWindow(event);
+    return read();
+  });
+  ipcMain.handle(IpcChannel.ChangeSettings, (event, change: unknown): Promise<SettingsState> => {
+    requireSettingsWindow(event);
+    if (!isSettingsChange(change)) throw new TypeError('changeSettings expects a change');
+    applySettingsChange(preferencesFile, editor?.session ?? null, change);
+    return read();
+  });
+  ipcMain.handle(IpcChannel.ChooseCodeEditorProgram, (event): Promise<string | null> => {
+    requireSettingsWindow(event);
+    return askToOpen(settingsWindow.current, {
+      title: 'Choose Code Editor',
+      buttonLabel: 'Choose',
+      properties: ['openFile'],
+      filters:
+        process.platform === 'win32'
+          ? [
+              { name: 'Programs', extensions: ['exe', 'cmd', 'bat'] },
+              { name: 'All Files', extensions: ['*'] },
+            ]
+          : [],
+    });
   });
 }
 
@@ -384,12 +431,14 @@ function isFileMove(value: unknown): value is FileMove {
 void app.whenReady().then(() => {
   registerLauncherIpc();
   registerEditorIpc();
+  registerSettingsIpc();
   Menu.setApplicationMenu(
     buildMenu({
       getWindow: () => editor?.window ?? null,
       newProject: () => void switchProject(chooseNewProject),
       openProject: () => void switchProject(chooseProject),
       showProjects: () => void switchProject(leaveProject),
+      openSettings: () => settingsWindow.open(currentWindow()),
     }),
   );
   showLauncher();

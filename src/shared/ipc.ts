@@ -11,6 +11,7 @@ import type {
   ProjectInfo,
   RecentProject,
 } from './project';
+import type { SettingsChange, SettingsState } from './settings';
 
 /** Commands the native application menu sends to the editor. */
 export type MenuCommand =
@@ -67,9 +68,25 @@ export interface ProjectsBridge {
   showFolder: (path: string) => Promise<void>;
 }
 
+/** The Settings window: preferences of the user, and settings of the open project. */
+export interface SettingsBridge {
+  /** Opens the Settings window above the window that asks, or brings it to the front. */
+  open(): Promise<void>;
+  /** What the Settings window shows. Only the Settings window may ask. */
+  read(): Promise<SettingsState>;
+  /**
+   * Saves one change right away, then resolves to what the window shows now. Rejects with a message
+   * for the user if it is not valid or cannot be written.
+   */
+  change(change: SettingsChange): Promise<SettingsState>;
+  /** Asks for the program of a code editor. Resolves to its path, or null when cancelled. */
+  chooseProgram(): Promise<string | null>;
+}
+
 /** API the preload script exposes on `window.easel`. */
 export interface EaselBridge {
   readonly projects: ProjectsBridge;
+  readonly settings: SettingsBridge;
   /** The project this editor was opened for. Null if the window is no longer the open editor. */
   getProject(): Promise<OpenProject | null>;
   /** Subscribes to changes found in the project's folder. Returns an unsubscribe function. */
@@ -144,6 +161,10 @@ export const IpcChannel = {
   OpenProject: 'easel:open-project',
   RemoveProject: 'easel:remove-project',
   ShowProjectFolder: 'easel:show-project-folder',
+  OpenSettings: 'easel:open-settings',
+  ReadSettings: 'easel:read-settings',
+  ChangeSettings: 'easel:change-settings',
+  ChooseCodeEditorProgram: 'easel:choose-code-editor-program',
   GetProject: 'easel:get-project',
   ProjectChanged: 'easel:project-changed',
   OpenScene: 'easel:open-scene',

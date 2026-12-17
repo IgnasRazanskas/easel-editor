@@ -133,8 +133,11 @@ but not code.
 ```
 
 `startScene` is relative to the project (not to `public/`) and is the scene that opens for someone
-who has not had a scene of the project open before. There is no window for it; edit the file.
-Easel updates it when that scene is moved in the Project panel, and keeps other keys in the file.
+who has not had a scene of the project open before. Without it, that is
+`public/scenes/Main.scene.json`. Set it in [File ▸ Settings…](editor.md#settings), which lists the
+`*.scene.json` files of the project, or edit the file. Easel updates it when that scene is moved in
+the Project panel, and keeps other keys in the file. Choosing **Default** in Settings takes
+`startScene` out of the file.
 
 `user.json` is written by Easel about a second after something changes. It holds the move, rotate
 or scale tool (`tool`: `translate`, `rotate`, `scale`), the gizmo space (`space`: `world`, `local`),
@@ -177,33 +180,39 @@ these files are offered: `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `
 and prefabs), `.txt`, `.md`, `.yaml`, `.yml`, `.xml`, `.html`, `.htm`, `.css`, `.scss`, `.sass`,
 `.less`, `.glsl`, `.vert`, `.frag`, `.wgsl` and `.hlsl`.
 
-The choice is in `preferences.json` in the folder where Easel keeps its own data for the user, next
-to `projects.json` (`%APPDATA%\easel-editor` on Windows, `~/Library/Application Support/easel-editor`
-on macOS, `~/.config/easel-editor` on Linux), for all projects. Easel reads it each time a file is
-opened and never writes it, so create it yourself. There is no window for it yet:
+Choose the editor in **File ▸ Settings…** ([the Settings window](editor.md#settings)), or under
+**Settings…** in the list of projects. The choice is for all projects and is saved in
+`preferences.json` in the folder where Easel keeps its own data for the user, next to
+`projects.json` (`%APPDATA%\easel-editor` on Windows, `~/Library/Application Support/easel-editor`
+on macOS, `~/.config/easel-editor` on Linux). Easel reads it each time a file is opened, so a change
+works right away, also when the file is edited by hand:
 
 ```json
 { "codeEditor": "cursor" }
 ```
 
-`codeEditor` is one of these names or else the command or full path of a program, which gets the
-project folder and the file as arguments:
+`codeEditor` is one of these names (any case) or else the command or full path of a program, which
+gets the project folder and the file as arguments. A missing or empty `codeEditor` means `vscode`;
+choosing an editor in Settings writes its name, and Settings keeps the other keys of the file.
 
-| Name               | Command         |
-| ------------------ | --------------- |
-| `vscode` (default) | `code`          |
-| `vscode-insiders`  | `code-insiders` |
-| `vscodium`         | `codium`        |
-| `cursor`           | `cursor`        |
-| `windsurf`         | `windsurf`      |
-| `zed`              | `zed`           |
-| `sublime`          | `subl`          |
-| `webstorm`         | `webstorm`      |
+| Name               | In Settings                 | Command         |
+| ------------------ | --------------------------- | --------------- |
+| `vscode` (default) | Visual Studio Code          | `code`          |
+| `vscode-insiders`  | Visual Studio Code Insiders | `code-insiders` |
+| `vscodium`         | VSCodium                    | `codium`        |
+| `cursor`           | Cursor                      | `cursor`        |
+| `windsurf`         | Windsurf                    | `windsurf`      |
+| `zed`              | Zed                         | `zed`           |
+| `sublime`          | Sublime Text                | `subl`          |
+| `webstorm`         | WebStorm                    | `webstorm`      |
 
-The command has to be on the `PATH`, as the installer of Visual Studio Code does by default. If it
-cannot be started (it ended with an error, or does not exist), Easel shows a message with the name
-of the command and of the file to change, and nothing else happens. A program that keeps running
-for 3 seconds counts as started.
+The command has to be on the `PATH`, as the installer of Visual Studio Code does by default. The
+Settings window says where it found the command, or that it did not. If it cannot be started (it
+ended with an error, or does not exist), Easel shows a message with the name of the command, that
+it can be changed in File ▸ Settings…, and the path of `preferences.json`, and nothing else
+happens. A program that keeps running for 3 seconds counts as started. On macOS, choose the
+command-line program of an editor (such as `/usr/local/bin/code`), not its `.app`, which cannot be
+started this way.
 
 ### Autocomplete
 

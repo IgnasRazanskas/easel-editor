@@ -126,6 +126,7 @@ describe('openInCodeEditor', () => {
     writeFileSync(preferences, JSON.stringify({ codeEditor: 'easel-no-such-editor' }));
     const result = openInCodeEditor(preferences, folder);
     await expect(result).rejects.toThrow(/easel-no-such-editor/);
+    await expect(result).rejects.toThrow(/File ▸ Settings…/);
     await expect(result).rejects.toThrow(/"codeEditor" in .*preferences\.json/);
   });
 });

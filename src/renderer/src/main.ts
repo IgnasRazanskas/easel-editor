@@ -9,6 +9,9 @@ async function start(): Promise<void> {
   if (window.location.hash === '#launcher') {
     const { startLauncher } = await import('./launcher/launcher');
     startLauncher(root);
+  } else if (window.location.hash === '#settings') {
+    const { startSettings } = await import('./settings/settings-page');
+    startSettings(root);
   } else {
     const { startEditor } = await import('./start-editor');
     startEditor(root);

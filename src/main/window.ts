@@ -6,7 +6,7 @@ import icon from '../../resources/icon.png?asset';
 export const APP_ICON = icon;
 
 /** What a window shows. The page reads this from the address, see `renderer/src/main.ts`. */
-export type Page = 'editor' | 'launcher';
+export type Page = 'editor' | 'launcher' | 'settings';
 
 /** Creates a window that appears once its page is ready to be shown. */
 export function createWindow(page: Page, options: BrowserWindowConstructorOptions): BrowserWindow {

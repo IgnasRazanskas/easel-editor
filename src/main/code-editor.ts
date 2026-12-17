@@ -122,8 +122,8 @@ export async function openInCodeEditor(
   try {
     await startProgram(command, codeEditorArguments(project, file));
   } catch (error) {
-    const how = `Choose another editor with "codeEditor" in ${preferencesFile}:`;
-    const examples = 'a name like "cursor" or "sublime", or the path of its program.';
-    throw new Error(`${(error as Error).message}\n${how} ${examples}`, { cause: error });
+    const how = 'Choose another code editor, or the path of its program, in File ▸ Settings…';
+    const where = `(it is "codeEditor" in ${preferencesFile}).`;
+    throw new Error(`${(error as Error).message}\n${how} ${where}`, { cause: error });
   }
 }

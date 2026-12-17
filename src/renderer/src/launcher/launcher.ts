@@ -17,7 +17,11 @@ export class Launcher {
   private times: { element: HTMLElement; lastOpened: number }[] = [];
   private shown = '';
 
-  constructor(private readonly projects: ProjectsBridge) {
+  /** @param openSettings Opens the Settings window. Without it, there is no Settings button. */
+  constructor(
+    private readonly projects: ProjectsBridge,
+    openSettings?: () => void,
+  ) {
     const create = button('New Project', () => void projects.create());
     create.classList.add('primary');
     this.element = h(
@@ -28,6 +32,7 @@ export class Launcher {
         { class: 'launcher-header' },
         h('img', { class: 'launcher-logo', attrs: { src: logo, alt: 'Easel' } }),
         h('h1', { text: 'Projects' }),
+        openSettings && button('Settings…', openSettings),
         button('Open Project…', () => void projects.choose()),
         create,
       ),
@@ -91,7 +96,8 @@ export function startLauncher(root: HTMLElement): void {
     root.append('The list of projects needs the desktop app.');
     return;
   }
-  const launcher = new Launcher(projects);
+  const settings = window.easel?.settings;
+  const launcher = new Launcher(projects, settings && (() => void settings.open()));
   root.append(launcher.element);
   window.addEventListener('focus', () => void launcher.refresh());
   void launcher.refresh();
