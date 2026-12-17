@@ -160,7 +160,15 @@ export class ProjectPanel {
     private readonly editor: Editor,
     private readonly files?: FileActions,
   ) {
-    this.element = h('div', { class: 'project' }, this.folderTree, this.resizer, this.content);
+    // Focusable itself, so that clicking empty space or a folder in the tree keeps the keys here.
+    this.element = h(
+      'div',
+      { class: 'project', attrs: { tabindex: '-1' } },
+      this.folderTree,
+      this.resizer,
+      this.content,
+    );
+    this.element.addEventListener('keydown', (e) => this.onKey(e));
     this.setFolderWidth(this.folderWidth);
     this.attachResizer();
     this.folderTree.addEventListener('click', (e) => {
@@ -429,10 +437,19 @@ export class ProjectPanel {
     const emptyText = search ? `Nothing is named like “${search}”` : open.emptyText;
     const empty = h('div', { class: 'asset-grid-empty', text: emptyText });
     const tiles = this.entries.map((entry) => this.tile(entry));
+    const hadFocus = this.grid.contains(document.activeElement);
     this.grid.replaceChildren(...(tiles.length > 0 ? tiles : [empty]));
     // Keep what was selected when the folder is read again.
     this.select(this.selectedEntries.map((entry) => entry.key));
+    // The tile that had the focus is gone, and the keys must go on working.
+    if (hadFocus) this.focusSelected();
     this.events.emit('view-changed', undefined);
+  }
+
+  /** Gives the keyboard focus to the selected tile, or to the panel if there is none. */
+  private focusSelected(): void {
+    const tile = this.grid.querySelector<HTMLElement>('.asset-tile.selected');
+    (tile ?? this.element).focus({ preventScroll: true });
   }
 
   /** The folders that are not inside of a collapsed one. */
@@ -499,9 +516,6 @@ export class ProjectPanel {
     const isPlaceable = ['prefab', 'mesh', 'script'].includes(entry.kind);
     tile.draggable = isPlaceable || (isChangeable(entry) && this.files !== undefined);
     tile.addEventListener('dblclick', () => this.activate(entry));
-    tile.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this.activate(entry);
-    });
     return tile;
   }
 
@@ -605,6 +619,101 @@ export class ProjectPanel {
     } else {
       this.pick([...this.selected, key]);
     }
+  }
+
+  // --- Keyboard --------------------------------------------------------------------------
+
+  /**
+   * Enter opens the selected entry like a double-click, the arrow keys move the selection (or the
+   * open folder, after using the tree) and Backspace goes to the folder above. Shift+arrow adds to
+   * the selection.
+   */
+  private onKey(e: KeyboardEvent): void {
+    const target = e.target as Element;
+    const isField = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+    if (e.defaultPrevented || isField || this.resizer.contains(target)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const isHandled = this.isTreeActive ? this.keyInTree(e.key) : this.keyInGrid(e, target);
+    if (isHandled) e.preventDefault();
+  }
+
+  private keyInGrid(e: KeyboardEvent, target: Element): boolean {
+    switch (e.key) {
+      case 'Enter': {
+        const [selected, ...others] = this.selectedEntries;
+        const entry = others.length === 0 && selected ? selected : this.entryAt(target);
+        if (entry) this.activate(entry);
+        return entry !== undefined;
+      }
+      case 'Backspace':
+        return this.openParent();
+      case 'ArrowLeft':
+      case 'ArrowRight':
+      case 'ArrowUp':
+      case 'ArrowDown':
+        return this.moveSelection(e.key, e.shiftKey);
+      default:
+        return false;
+    }
+  }
+
+  private keyInTree(key: string): boolean {
+    const visible = this.visibleFolders();
+    const open = this.openedFolder;
+    const at = visible.findIndex((folder) => folder.key === open.key);
+    switch (key) {
+      case 'ArrowUp':
+      case 'ArrowDown': {
+        const next = visible[at + (key === 'ArrowDown' ? 1 : -1)];
+        if (next) this.openFromTree(next);
+        return true;
+      }
+      case 'ArrowRight':
+        if (open.hasFolders && this.collapsed.has(open.key)) this.toggleFolder(open);
+        return true;
+      case 'ArrowLeft':
+        if (open.hasFolders && !this.collapsed.has(open.key)) this.toggleFolder(open);
+        else this.openParentFromTree();
+        return true;
+      case 'Backspace':
+        this.openParentFromTree();
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** Opens the folder that the open one is in, and selects the open one there. */
+  private openParent(): boolean {
+    const { path } = this.openedFolder;
+    const parent = path === null ? null : parentOf(path);
+    if (path === null || parent === null) return false;
+    this.show(parent, [path]);
+    return true;
+  }
+
+  private openParentFromTree(): void {
+    const { path } = this.openedFolder;
+    const parent = path === null ? null : parentOf(path);
+    const folder = this.folders.find((f) => f.path === parent);
+    if (folder) this.openFromTree(folder);
+  }
+
+  /** Selects the tile next to the one that was selected last, in the direction of an arrow key. */
+  private moveSelection(key: string, isExtending: boolean): boolean {
+    const tiles = [...this.grid.querySelectorAll<HTMLElement>('.asset-tile[data-key]')];
+    if (tiles.length === 0) return false;
+    const keys = tiles.map((tile) => tile.dataset['key'] ?? '');
+    const lead = [...this.selected].filter((k) => keys.includes(k)).at(-1);
+    const current = lead === undefined ? -1 : keys.indexOf(lead);
+    const isBackward = key === 'ArrowLeft' || key === 'ArrowUp';
+    const next = current < 0 ? (isBackward ? tiles.length - 1 : 0) : neighbour(tiles, current, key);
+    const picked = keys[next]!;
+    this.pick(isExtending ? [...[...this.selected].filter((k) => k !== picked), picked] : [picked]);
+    const tile = tiles[next]!;
+    tile.focus({ preventScroll: true });
+    tile.scrollIntoView({ block: 'nearest' });
+    return true;
   }
 
   /** Dragging a box from the space between the tiles selects the ones it touches. */
@@ -1009,6 +1118,29 @@ export class ProjectPanel {
     const folder = (prefab ? parentOf(prefab.path) : this.openedFolder.path) ?? PREFAB_FOLDER;
     return { element: prefab && tile ? tile : this.content, folder, prefab };
   }
+}
+
+/**
+ * The index of the tile that an arrow key goes to from another one. Left and right go to the one
+ * before and after; up and down to the one in the row above or below that is closest to it, and
+ * nowhere from the first or last row. Without layout, all tiles count as one column.
+ */
+function neighbour(tiles: readonly HTMLElement[], current: number, key: string): number {
+  const last = tiles.length - 1;
+  if (key === 'ArrowLeft') return Math.max(0, current - 1);
+  if (key === 'ArrowRight') return Math.min(last, current + 1);
+  const sign = key === 'ArrowDown' ? 1 : -1;
+  const rects = tiles.map((tile) => tile.getBoundingClientRect());
+  const here = rects[current]!;
+  if (here.height === 0) return Math.min(last, Math.max(0, current + sign));
+  const centre = (r: DOMRect): number => r.left + r.width / 2;
+  const beyond = rects.flatMap((r, index) => (sign * (r.top - here.top) > 1 ? [{ r, index }] : []));
+  if (beyond.length === 0) return current;
+  // The nearest row, and in it the tile that is closest in the other direction.
+  const rowTop = Math.min(...beyond.map(({ r }) => sign * r.top)) * sign;
+  const row = beyond.filter(({ r }) => Math.abs(r.top - rowTop) <= 1);
+  const distance = ({ r }: { r: DOMRect }): number => Math.abs(centre(r) - centre(here));
+  return row.reduce((best, item) => (distance(item) < distance(best) ? item : best)).index;
 }
 
 /** Sets what comes with the editor apart from the folders of the project. */

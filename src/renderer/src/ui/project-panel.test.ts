@@ -974,6 +974,135 @@ describe('New Script in the Project panel', () => {
   });
 });
 
+describe('keyboard in the Project panel', () => {
+  const press = (
+    key: string,
+    target: Element = panel.element,
+    init: KeyboardEventInit = {},
+  ): void => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+  };
+
+  /** Using the tiles, as opposed to the tree, which is what the keys then act on. */
+  const useTiles = (): void => {
+    const grid = document.querySelector('.asset-grid')!;
+    grid.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  };
+
+  it('moves the selection with the arrow keys', () => {
+    folder('enemies').click();
+    useTiles();
+    expect(tiles()).toEqual(['bosses', 'skin.png']);
+    press('ArrowDown');
+    expect(panel.selection).toEqual(['bosses']);
+    press('ArrowRight');
+    expect(panel.selection).toEqual(['skin.png']);
+    press('ArrowRight'); // there is nothing after the last one
+    expect(panel.selection).toEqual(['skin.png']);
+    press('ArrowLeft');
+    expect(panel.selection).toEqual(['bosses']);
+    press('ArrowDown'); // without layout, tiles are in one column
+    expect(panel.selection).toEqual(['skin.png']);
+    press('ArrowUp');
+    expect(panel.selection).toEqual(['bosses']);
+    expect(document.activeElement).toBe(tile('bosses'));
+  });
+
+  it('starts at the end the key points to, and Shift adds to the selection', () => {
+    folder('enemies').click();
+    useTiles();
+    press('ArrowUp');
+    expect(panel.selection).toEqual(['skin.png']);
+    press('ArrowLeft', panel.element, { shiftKey: true });
+    expect(panel.selection).toEqual(['bosses', 'skin.png']);
+  });
+
+  it('goes to the tile above or below in the same column of a grid', () => {
+    folder('Assets').click();
+    const names = tiles();
+    expect(names).toEqual(['enemies', 'enemies-old', 'scripts']);
+    // Two columns: enemies | enemies-old, then scripts under enemies.
+    const places = [
+      [0, 0],
+      [100, 0],
+      [0, 100],
+    ];
+    document.querySelectorAll<HTMLElement>('.asset-tile').forEach((element, i) => {
+      const [left, top] = places[i]!;
+      element.getBoundingClientRect = () => new DOMRect(left, top, 90, 90);
+    });
+    useTiles();
+    tile('enemies-old').click();
+    press('ArrowDown');
+    expect(panel.selection).toEqual(['scripts']); // the closest one in the row below
+    press('ArrowUp');
+    expect(panel.selection).toEqual(['enemies']);
+    press('ArrowUp'); // the first row is the top
+    expect(panel.selection).toEqual(['enemies']);
+  });
+
+  it('opens what is selected with Enter, like a double-click', () => {
+    folder('Assets').click();
+    useTiles();
+    tile('enemies').click();
+    press('Enter', tile('enemies'));
+    expect(breadcrumb()).toBe('Assets › enemies');
+    tile('skin.png').click();
+    press('Enter', tile('skin.png')); // an image is not opened anywhere
+    expect(disk.opened).toEqual([]);
+  });
+
+  it('goes up one folder with Backspace and selects the folder it came from', () => {
+    folder('bosses').click();
+    useTiles();
+    press('Backspace');
+    expect(breadcrumb()).toBe('Assets › enemies');
+    expect(panel.selection).toEqual(['bosses']);
+    press('Backspace');
+    expect(breadcrumb()).toBe('Assets');
+    expect(panel.selection).toEqual(['enemies']);
+    press('Backspace'); // there is nothing above Assets
+    expect(breadcrumb()).toBe('Assets');
+  });
+
+  it('keeps the keys working after Enter has opened a folder', () => {
+    folder('Assets').click();
+    useTiles();
+    tile('enemies').click();
+    tile('enemies').focus();
+    press('Enter', tile('enemies'));
+    expect(panel.element.contains(document.activeElement)).toBe(true);
+    press('ArrowDown');
+    expect(panel.selection).toEqual(['bosses']);
+  });
+
+  it('moves among the folders after using the tree, which Left and Right collapse and expand', () => {
+    folder('enemies').click();
+    press('ArrowDown');
+    expect(breadcrumb()).toBe('Assets › enemies › bosses');
+    press('Backspace');
+    expect(breadcrumb()).toBe('Assets › enemies');
+    press('ArrowLeft'); // collapses it
+    expect(folders()).not.toContain('bosses');
+    press('ArrowLeft'); // and then goes up
+    expect(breadcrumb()).toBe('Assets');
+    press('ArrowDown');
+    press('ArrowRight');
+    expect(folders()).toContain('bosses');
+  });
+
+  it('leaves the keys of a text field alone', () => {
+    folder('enemies').click();
+    tile('skin.png').click();
+    const search = document.querySelector<HTMLInputElement>('.project-search')!;
+    press('Backspace', search);
+    press('ArrowLeft', search);
+    expect(breadcrumb()).toBe('Assets › enemies');
+    expect(panel.selection).toEqual(['skin.png']);
+  });
+});
+
 describe('details of the Project panel in the Inspector', () => {
   const heading = (): string | null => document.querySelector('.details-title')!.textContent;
 

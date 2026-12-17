@@ -941,6 +941,7 @@ svg {
   grid-template-columns: min(var(--folder-width, 180px), 70%) 3px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: 100%;
+  outline: none; /* it takes the keyboard focus when empty space is clicked, so keys work there */
 }
 
 .project-folders {
