@@ -144,6 +144,31 @@ describe('GameObject', () => {
     });
   });
 
+  describe('tags', () => {
+    it('are cleaned up: no spaces around them, no empty or repeated ones', () => {
+      const object = new GameObject('Enemy', { tags: [' enemy ', '', 'enemy', 'boss'] });
+      expect(object.tags).toEqual(['enemy', 'boss']);
+      expect(object.hasTag('boss')).toBe(true);
+      expect(object.hasTag('Boss')).toBe(false);
+    });
+
+    it('are reported when they change, but not when they stay the same', () => {
+      const scene = new Scene();
+      const object = scene.add(new GameObject());
+      const listener = vi.fn();
+      scene.events.on('change', listener);
+      object.setTags(['a', 'b']);
+      object.setTags(['a', 'b']);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith({
+        kind: 'object-tags-changed',
+        object,
+        oldTags: [],
+        newTags: ['a', 'b'],
+      });
+    });
+  });
+
   it('does not report a change when a value is set to what it already is', () => {
     const scene = new Scene();
     const object = scene.add(new GameObject());

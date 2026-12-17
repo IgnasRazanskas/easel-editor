@@ -1,5 +1,7 @@
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
-import { toProjectPath, type FileInfo } from '../../../shared/project';
+import { updateAssetTags } from '../../../shared/asset-tags';
+import { isInScripts, toProjectPath, type FileInfo } from '../../../shared/project';
+import { commonTags } from '../../../shared/tags';
 import type { ScriptAttribute, ScriptInfo } from '../../../shared/scripts';
 import { getComponentDefinition } from '../core/components/registry';
 import { scriptNameFromType } from '../core/components/script';
@@ -8,7 +10,10 @@ import { labelFromName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
+import { fieldRow } from './fields';
 import { icon, meshIcon } from './icons';
+import type { FileActions } from './project-controller';
+import { tagEditor } from './tag-editor';
 import { countContents, outermost, type ProjectEntry, type ProjectFolder } from './project-entries';
 
 /** A label with its value, and what to show when hovering them. */
@@ -49,11 +54,50 @@ export function projectDetails(
   library: ProjectLibrary,
   open: ProjectFolder,
   selected: readonly ProjectEntry[],
+  files?: Pick<FileActions, 'setAssetTags'>,
 ): HTMLElement[] {
   const [first] = selected;
   if (!first) return folderDetails(library, open);
-  if (selected.length > 1) return severalDetails(library, selected);
-  return [title(first.name, entryIcon(first)), ...entryDetails(library, first)];
+  const tags = tagsRow(library, selected, files);
+  if (selected.length > 1) {
+    const [heading, ...rest] = severalDetails(library, selected);
+    return [...(heading ? [heading] : []), ...tags, ...rest];
+  }
+  const [heading, ...rest] = [title(first.name, entryIcon(first)), ...entryDetails(library, first)];
+  return [heading!, ...tags, ...rest];
+}
+
+/** The path of what can have tags: files that the game loads, which are not scenes. */
+function taggablePath(entry: ProjectEntry): string | null {
+  if (entry.kind === 'prefab') return entry.prefab.path;
+  if (entry.kind !== 'file' || isInScripts(entry.path)) return null;
+  return entry.path.endsWith(`.${SCENE_FILE_EXTENSION}`) ? null : entry.path;
+}
+
+/**
+ * The tags of the selected files, which can be changed. With several selected, it shows the tags
+ * they all have, and what is added goes to all of them. Nothing if one of them cannot have tags.
+ */
+function tagsRow(
+  library: ProjectLibrary,
+  selected: readonly ProjectEntry[],
+  files: Pick<FileActions, 'setAssetTags'> | undefined,
+): HTMLElement[] {
+  const paths = selected.map(taggablePath);
+  if (!files || paths.length === 0 || paths.some((path) => path === null)) return [];
+  const targets = paths.filter((path) => path !== null);
+  const change = (edit: (tags: readonly string[]) => readonly string[]): void => {
+    void files.setAssetTags(updateAssetTags(library.assetTags, targets, edit));
+  };
+  const field = tagEditor({
+    label: 'Tags',
+    tags: () => commonTags(targets.map((path) => library.tagsOf(path))),
+    add: (added) => change((tags) => [...tags, ...added]),
+    remove: (tag) => change((tags) => tags.filter((t) => t !== tag)),
+  });
+  const row = fieldRow('Tags', field.element);
+  row.classList.add('tags-row');
+  return [row];
 }
 
 function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement[] {

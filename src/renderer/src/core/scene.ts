@@ -21,6 +21,12 @@ export type SceneChange =
   | { kind: 'object-renamed'; object: GameObject; oldName: string; newName: string }
   | { kind: 'object-enabled-changed'; object: GameObject; oldValue: boolean; newValue: boolean }
   | {
+      kind: 'object-tags-changed';
+      object: GameObject;
+      oldTags: readonly string[];
+      newTags: readonly string[];
+    }
+  | {
       kind: 'prefab-link-changed';
       object: GameObject;
       oldLink: PrefabLink | null;

@@ -1,3 +1,4 @@
+import { ASSET_TAGS_FILE, type AssetTags } from './asset-tags';
 import type { ScriptInfo } from './scripts';
 
 /** A project is the folder of a Vite + PlayCanvas app: the one with `package.json` in it. */
@@ -44,6 +45,9 @@ export const PREFAB_FILE_EXTENSION = 'prefab.json';
 /** The folder the game can load files from. It is the `Assets` folder of the Project panel. */
 export const PUBLIC_FOLDER = 'public/';
 
+/** The file with the tags of assets, relative to the project. The Project panel does not list it. */
+export const ASSET_TAGS_PATH = PUBLIC_FOLDER + ASSET_TAGS_FILE;
+
 /**
  * The folder for scripts, as a path like those of assets. The Project panel shows it in `Assets`,
  * like any other folder there. On disk it is next to `public`, because scripts are source code that
@@ -81,6 +85,8 @@ export interface ProjectContents {
    * other scripts are in.
    */
   files: FileInfo[];
+  /** Tags of assets, from `public/asset-tags.json`. Left out when no asset has tags. */
+  assetTags?: AssetTags;
   /** Messages for the user, such as syntax errors in scripts. */
   problems: string[];
 }

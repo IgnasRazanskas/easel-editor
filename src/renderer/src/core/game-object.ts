@@ -1,3 +1,4 @@
+import { normalizeTags } from '../../../shared/tags';
 import type { Component, PropertyChange } from './component';
 import { TransformComponent } from './components/transform';
 import { getComponentDefinition } from './components/registry';
@@ -21,6 +22,7 @@ export interface PrefabLink {
 export interface GameObjectOptions {
   id?: string;
   enabled?: boolean;
+  tags?: readonly string[];
   transform?: TransformComponent;
   prefabLink?: PrefabLink | null;
 }
@@ -37,6 +39,7 @@ export class GameObject {
 
   private _name: string;
   private _enabled: boolean;
+  private _tags: readonly string[];
   private _parent: GameObject | null = null;
   private readonly _children: GameObject[] = [];
   private readonly _components: Component[] = [];
@@ -47,6 +50,7 @@ export class GameObject {
     this.id = options.id ?? createId();
     this._name = name;
     this._enabled = options.enabled ?? true;
+    this._tags = normalizeTags(options.tags ?? []);
     this._prefabLink = options.prefabLink ?? null;
     this.transform = options.transform ?? new TransformComponent();
     this.transform.setOwner(this);
@@ -84,6 +88,24 @@ export class GameObject {
       oldValue: !enabled,
       newValue: enabled,
     });
+  }
+
+  /** Text labels that scripts find the object by, with `entity.findByTag`. */
+  get tags(): readonly string[] {
+    return this._tags;
+  }
+
+  hasTag(tag: string): boolean {
+    return this._tags.includes(tag);
+  }
+
+  /** Replaces the tags. Spaces around them are dropped, as are empty tags and repeated ones. */
+  setTags(tags: readonly string[]): void {
+    const next = normalizeTags(tags);
+    if (next.length === this._tags.length && next.every((tag, i) => tag === this._tags[i])) return;
+    const oldTags = this._tags;
+    this._tags = next;
+    this._scene?.notify({ kind: 'object-tags-changed', object: this, oldTags, newTags: next });
   }
 
   /** Set if this object is part of a prefab instance. */

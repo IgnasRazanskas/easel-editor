@@ -89,6 +89,7 @@ function withNewIds(objects) {
  * only start when everything is complete and they can use each other's entities.
  */
 async function createEntities(app, { objects, scripts: schemas = {} }, name) {
+  await addTaggedAssets(app);
   // The schemas tell the engine how to convert attribute values, e.g. [0, 1, 0] to a Vec3.
   for (const [script, schema] of Object.entries(schemas)) app.scripts.addSchema(script, schema);
 
@@ -117,6 +118,7 @@ function createEntity(app, object) {
   const entity = new Entity(object.name, app);
   entity.guid = object.id; // attributes refer to entities by this id
   entity.enabled = object.enabled !== false; // its children are off with it
+  if (object.tags?.length > 0) entity.tags.add(...object.tags); // for entity.findByTag
   for (const component of object.components) {
     const enabled = component.enabled !== false;
     switch (component.type) {
@@ -168,8 +170,31 @@ async function loadAssets(app, fields, values) {
   return loaded;
 }
 
-function loadAsset(app, path) {
-  if (!path) return null;
+/** The apps whose tagged assets were added already. */
+const taggedApps = new WeakSet();
+
+/**
+ * Adds the assets that have tags in `public/asset-tags.json` to `app.assets`, without loading
+ * them, so that `app.assets.findByTag('ui')` finds them. The file is made by the editor and is
+ * optional.
+ */
+async function addTaggedAssets(app) {
+  if (taggedApps.has(app)) return;
+  taggedApps.add(app);
+  let tags;
+  try {
+    const response = await fetch(import.meta.env.BASE_URL + 'asset-tags.json');
+    if (!response.ok) return;
+    ({ tags } = await response.json());
+  } catch {
+    return; // there is none, or it is not JSON
+  }
+  for (const [path, list] of Object.entries(tags ?? {})) {
+    if (Array.isArray(list)) findOrAddAsset(app, path).tags.add(...list);
+  }
+}
+
+function findOrAddAsset(app, path) {
   let asset = app.assets.find(path);
   if (!asset) {
     const extension = path.split('.').pop().toLowerCase();
@@ -177,6 +202,12 @@ function loadAsset(app, path) {
     asset = new Asset(path, type ?? 'binary', { url: import.meta.env.BASE_URL + path });
     app.assets.add(asset);
   }
+  return asset;
+}
+
+function loadAsset(app, path) {
+  if (!path) return null;
+  const asset = findOrAddAsset(app, path);
   return new Promise((resolve, reject) => {
     asset.ready(() => resolve(asset));
     asset.once('error', (message) => reject(new Error(`Could not load ${path}: ${message}`)));

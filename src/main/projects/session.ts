@@ -1,8 +1,15 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import {
+  assetTagsToJson,
+  moveAssetTags,
+  pruneAssetTags,
+  type AssetTags,
+} from '../../shared/asset-tags';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import {
+  ASSET_TAGS_PATH,
   movedFiles,
   PREFAB_FILE_EXTENSION,
   PUBLIC_FOLDER,
@@ -78,7 +85,8 @@ export class ProjectSession {
    */
   async write({ path, contents }: ProjectFile): Promise<void> {
     const file = resolveInside(this.project.path, path);
-    if (file === null || !WRITABLE.some((extension) => file.endsWith(`.${extension}`))) {
+    const isTagsFile = file !== null && file === resolveInside(this.project.path, ASSET_TAGS_PATH);
+    if (file === null || !(isTagsFile || WRITABLE.some((e) => file.endsWith(`.${e}`)))) {
       throw new Error(`${path} is not a prefab or scene of this project`);
     }
     // Take turns with scans, so none of them reads half a file. One that is still running reports
@@ -146,7 +154,7 @@ export class ProjectSession {
       } catch (error) {
         problem = (error as Error).message;
       }
-      return this.scan();
+      return this.forgetDeletedTags(await this.scan());
     });
     this.latest = next;
     return { contents: await next, moved, problem };
@@ -154,10 +162,38 @@ export class ProjectSession {
 
   private async followMoves(files: ReadonlyMap<string, string>): Promise<void> {
     if (files.size === 0) return;
+    const tags = await this.scanner.readAssetTags();
+    if (Object.keys(tags).some((path) => files.has(path))) {
+      await this.writeAssetTags(moveAssetTags(tags, files));
+    }
     for (const { path, contents } of await this.scanner.readScenesAndPrefabs()) {
       const updated = updateReferences(contents, files);
       if (updated !== null) await writeFile(join(this.project.path, path), updated, 'utf8');
     }
+  }
+
+  private async writeAssetTags(tags: AssetTags): Promise<void> {
+    const file = join(this.project.path, ASSET_TAGS_PATH);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, assetTagsToJson(tags), 'utf8');
+  }
+
+  /** Assets that were deleted take their tags with them. */
+  private async forgetDeletedTags(contents: ProjectContents): Promise<ProjectContents> {
+    const { assetTags } = contents;
+    if (!assetTags) return contents;
+    const existing = new Set(assetFiles(contents));
+    const kept = pruneAssetTags(assetTags, (path) => existing.has(path));
+    if (Object.keys(kept).length === Object.keys(assetTags).length) return contents;
+    try {
+      await this.writeAssetTags(kept);
+    } catch {
+      return contents; // the tags of files that are gone are harmless
+    }
+    const next: ProjectContents = { ...contents };
+    delete next.assetTags;
+    if (Object.keys(kept).length > 0) next.assetTags = kept;
+    return next;
   }
 
   private async scan(): Promise<ProjectContents> {

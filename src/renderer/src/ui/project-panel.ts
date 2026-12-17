@@ -216,7 +216,7 @@ export class ProjectPanel {
 
   /** Describes what is selected, or the open folder if nothing is, for the Inspector. */
   describeSelection(): HTMLElement[] {
-    return projectDetails(this.editor.library, this.openedFolder, this.selectedEntries);
+    return projectDetails(this.editor.library, this.openedFolder, this.selectedEntries, this.files);
   }
 
   /** Names of the selected entries. */

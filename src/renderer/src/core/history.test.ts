@@ -50,6 +50,20 @@ describe('undo/redo', () => {
     expect(cube.enabled).toBe(false);
   });
 
+  it('undoes adding and removing tags', () => {
+    const editor = new Editor();
+    const cube = editor.createMesh('builtin:cube');
+    editor.addTags([cube], ['enemy', 'boss']);
+    editor.removeTag([cube], 'enemy');
+    expect(cube.tags).toEqual(['boss']);
+    editor.undo();
+    expect(cube.tags).toEqual(['enemy', 'boss']);
+    editor.undo();
+    expect(cube.tags).toEqual([]);
+    editor.redo();
+    expect(cube.tags).toEqual(['enemy', 'boss']);
+  });
+
   it('undoes component property changes', () => {
     const editor = new Editor();
     const cube = editor.createMesh('builtin:cube');

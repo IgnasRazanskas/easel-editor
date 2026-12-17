@@ -196,6 +196,18 @@ describe('overrides', () => {
     expect(overridesOf(b)).toEqual([]);
   });
 
+  it('counts tags as an override, which can be applied to the prefab', () => {
+    const { a, b } = createEnemyPrefab();
+    b.setTags(['enemy']);
+    expect(overridesOf(b)).toEqual(['Enemy (1) tags']);
+    editor.prefabs.apply(b);
+    expect(a.tags).toEqual(['enemy']);
+    expect(overridesOf(b)).toEqual([]);
+    a.setTags([]);
+    editor.prefabs.revert(a);
+    expect(a.tags).toEqual(['enemy']);
+  });
+
   it('applies to the prefab and so to its other instances, unless they override it', () => {
     const { prefab, a, b } = createEnemyPrefab();
     const c = editor.prefabs.instantiate(prefab);

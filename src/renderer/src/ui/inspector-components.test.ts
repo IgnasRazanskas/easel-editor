@@ -308,6 +308,43 @@ describe('moving components in the Inspector', () => {
   });
 });
 
+describe('tags', () => {
+  const field = (): HTMLInputElement =>
+    inspector.querySelector<HTMLInputElement>('input[aria-label="Tags"]')!;
+  const shown = (): (string | null)[] =>
+    [...inspector.querySelectorAll('.tag-text')].map((e) => e.textContent);
+  const type = (text: string): void => {
+    field().value = text;
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  };
+
+  it('are added by typing, with several at once separated by commas', () => {
+    type('enemy, boss');
+    expect(object.tags).toEqual(['enemy', 'boss']);
+    expect(shown()).toEqual(['enemy', 'boss']);
+    expect(field().value).toBe('');
+  });
+
+  it('are removed with their ×, and that can be undone', () => {
+    editor.addTags([object], ['enemy', 'boss']);
+    inspector.querySelector<HTMLElement>('button[aria-label="Remove tag enemy"]')?.click();
+    expect(object.tags).toEqual(['boss']);
+    editor.history.undo();
+    expect(shown()).toEqual(['enemy', 'boss']);
+  });
+
+  it('show those that all selected objects have, and are added to all', () => {
+    const other = editor.createEmpty();
+    editor.addTags([object, other], ['shared']);
+    editor.addTags([object], ['mine']);
+    editor.setSelection([other, object]);
+    expect(shown()).toEqual(['shared']);
+    type('both');
+    expect(other.tags).toEqual(['shared', 'both']);
+    expect(object.tags).toEqual(['shared', 'mine', 'both']);
+  });
+});
+
 describe('enabling', () => {
   const checkbox = (label: string): HTMLInputElement | null =>
     inspector.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);

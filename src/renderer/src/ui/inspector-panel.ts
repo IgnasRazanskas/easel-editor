@@ -1,4 +1,5 @@
 import { BUILTIN_MESHES } from '../../../shared/builtin-assets';
+import { commonTags } from '../../../shared/tags';
 import type { Component } from '../core/component';
 import { CameraComponent } from '../core/components/camera';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
@@ -16,6 +17,7 @@ import { h } from './dom';
 import { COMPONENT_DRAG_TYPE, droppedScripts, SCRIPT_DRAG_TYPE } from './drag-types';
 import {
   checkbox,
+  fieldRow,
   MIXED,
   numberField,
   selectField,
@@ -28,6 +30,7 @@ import { showNotification } from './notifications';
 import { overrideEntries, overridesMenu } from './prefab-menus';
 import type { ProjectPanel } from './project-panel';
 import { finishEditing, scriptFields } from './script-fields';
+import { tagEditor } from './tag-editor';
 
 /** An element that shows if the selected objects override something of their prefab. */
 interface OverrideMark {
@@ -104,6 +107,7 @@ export class InspectorPanel {
           if (selected) this.refreshName();
           return;
         case 'object-enabled-changed':
+        case 'object-tags-changed':
           if (selected) this.refreshFields();
           return;
         case 'component-added':
@@ -175,6 +179,7 @@ export class InspectorPanel {
     this.element.replaceChildren(
       this.header(targets),
       ...(targets.length === 1 ? this.prefabBar(active) : []),
+      this.tagsRow(),
       ...sections,
       this.addComponentButton(),
     );
@@ -290,6 +295,25 @@ export class InspectorPanel {
         ? h('span', { class: 'selection-count', text: `${targets.length} objects` })
         : null;
     return h('div', { class: 'inspector-header' }, enabled.input, icon('gameObject'), input, count);
+  }
+
+  /**
+   * The tags of the selected objects. With several selected, it shows the tags they all have;
+   * typing a tag gives it to all of them, and removing one takes it from all.
+   */
+  private tagsRow(): HTMLElement {
+    const { editor } = this;
+    const field = tagEditor({
+      label: 'Tags',
+      tags: () => commonTags(this.targets.map((t) => t.tags)),
+      add: (tags) => editor.addTags(this.targets, tags),
+      remove: (tag) => editor.removeTag(this.targets, tag),
+    });
+    this.fields.push({ refresh: field.refresh });
+    const row = fieldRow('Tags', field.element);
+    row.classList.add('tags-row');
+    this.markOverrides(row, 'tags');
+    return row;
   }
 
   private refreshName(): void {

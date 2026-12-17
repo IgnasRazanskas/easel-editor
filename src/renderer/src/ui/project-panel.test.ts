@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AssetTags } from '../../../shared/asset-tags';
 import { Editor } from '../core/editor';
 import { movedPath, toProjectPath, type FileInfo, type FileMove } from '../../../shared/project';
 import type { ScriptInfo } from '../../../shared/scripts';
@@ -30,6 +31,11 @@ class FakeDisk implements FileActions {
   showInExplorer(path: string): Promise<void> {
     this.shown.push(path);
     return Promise.resolve();
+  }
+
+  setAssetTags(tags: AssetTags): Promise<boolean> {
+    editor.library.setAssetTags(tags);
+    return Promise.resolve(true);
   }
 
   createFolder(path: string): Promise<boolean> {

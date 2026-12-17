@@ -366,6 +366,10 @@ function copyOverride(
     target.setEnabled(override.object.enabled);
     return;
   }
+  if (override.kind === 'tags') {
+    target.setTags(override.object.tags);
+    return;
+  }
   const source = override.object.getComponentByType(override.component);
   const data = source && remapComponentIds(source.toJSON(), remap);
   const component = target.getComponentByType(override.component);
