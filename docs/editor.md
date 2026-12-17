@@ -319,6 +319,13 @@ folder, as tiles or a list.
   opening a folder ends it.
 - Clicking selects, with `Ctrl`, `Shift`, boxes and `Ctrl+A` as in the Hierarchy. The Inspector
   shows the selected file; the selected objects stay selected meanwhile.
+- Keys, while the panel is the one last clicked and no text field has the focus: `Enter` does what
+  double-clicking the selected file or folder does; `←` `→` `↑` `↓` select the neighbouring tile
+  (`↑` `↓` go to the tile above or below in the same column; `Shift` adds to the selection; with
+  nothing selected the first key press selects the first, or for `←` `↑` the last, tile);
+  `Backspace` opens the folder above and selects the one it came from. After clicking a folder in
+  the tree, `↑` `↓` open the previous or next folder of the tree, `←` collapses the folder or else
+  opens the one above, `→` expands it, and `Backspace` opens the one above.
 - Double-clicking a folder opens it, a scene opens it, a mesh or a prefab adds it to the scene, and
   a script adds it to the selected objects. Any other file of code, markup, style, shader or data
   (`.vue`, `.json`, `.html`, `.css`, `.frag`…) opens in the [code editor](projects.md#code-editor).
