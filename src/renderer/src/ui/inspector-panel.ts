@@ -50,6 +50,8 @@ export class InspectorPanel {
   private marks: OverrideMark[] = [];
   /** The components shown, from top to bottom. */
   private sections: { type: string; element: HTMLElement }[] = [];
+  /** Types of the components that are collapsed, whichever object shows them. */
+  private readonly collapsed = new Set<string>();
   /** The section that shows where a dragged component or script would go. */
   private dropMark: HTMLElement | null = null;
   private nameInput: HTMLInputElement | null = null;
@@ -305,9 +307,13 @@ export class InspectorPanel {
     );
     const section = h('section', { class: 'component', dataset: { type } }, header, body);
     this.sections.push({ type, element: section });
+    section.classList.toggle('collapsed', this.collapsed.has(type));
     header.addEventListener('click', (e) => {
       if ((e.target as Element).closest('.icon-button, .checkbox')) return;
-      section.classList.toggle('collapsed');
+      const isCollapsed = section.classList.toggle('collapsed');
+      // Every object shows this component the same way, so does the next one that is selected.
+      if (isCollapsed) this.collapsed.add(type);
+      else this.collapsed.delete(type);
     });
 
     // The Transform and other mandatory components stay where they are.
