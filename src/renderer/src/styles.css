@@ -1,19 +1,22 @@
-/* Dark theme modelled on Unity's editor. */
+/* Dark theme: near-black blue-grey surfaces, rounded controls and a bright blue accent. */
 :root {
-  --bg-app: #191919;
-  --bg-panel: #383838;
-  --bg-tabs: #282828;
-  --bg-tab-active: #3c3c3c;
-  --bg-input: #2a2a2a;
-  --bg-hover: #454545;
-  --bg-selected: #2c5d87;
-  --bg-selected-inactive: #4d4d4d;
-  --bg-header: #3e3e3e;
-  --border: #1f1f1f;
-  --border-input: #212121;
-  --text: #d2d2d2;
-  --text-dim: #999;
-  --accent: #3a79bb;
+  --bg-app: #111214;
+  --bg-panel: #1e2023;
+  --bg-tabs: #17181b;
+  --bg-tab-active: #1e2023;
+  --bg-input: #131416;
+  --bg-hover: #2a2d32;
+  --bg-selected: #2a4a7f;
+  --bg-selected-inactive: #3a3d42;
+  --bg-header: #272a2f;
+  --bg-button: #2b2e34;
+  --bg-button-hover: #363a41;
+  --bg-active: #2f5fb3;
+  --border: #0d0e10;
+  --border-input: #2e3137;
+  --text: #d6d9de;
+  --text-dim: #8b9099;
+  --accent: #3b82f6;
   --prefab: #7fb6f2;
   --missing: #e07a72;
   --axis-x: #c0544f;
@@ -108,7 +111,7 @@ svg {
   position: absolute;
   z-index: 10;
   border: 1px solid var(--accent);
-  background: rgb(58 121 187 / 35%);
+  background: rgb(59 130 246 / 30%);
   pointer-events: none;
 }
 
@@ -157,17 +160,19 @@ svg {
 .panel-tabs {
   display: flex;
   flex: none;
-  height: 22px;
+  height: 26px;
+  padding-left: 4px;
   background: var(--bg-tabs);
   border-bottom: 1px solid var(--border);
 }
 
 .panel-tab {
   min-width: 0;
-  padding: 0 12px 2px;
+  padding: 0 14px;
   overflow: hidden;
   border: 0;
-  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 4px 4px 0 0;
   background: none;
   color: var(--text-dim);
   font-weight: 600;
@@ -178,7 +183,7 @@ svg {
   color: var(--text);
 }
 .panel-tab.active {
-  border-top-color: var(--accent);
+  border-bottom-color: var(--accent);
   background: var(--bg-tab-active);
   color: var(--text);
 }
@@ -201,8 +206,8 @@ svg {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
-  padding: 0 4px;
+  height: 26px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -210,10 +215,10 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  height: 18px;
-  padding: 0 4px;
+  height: 20px;
+  padding: 0 5px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 4px;
   background: transparent;
   cursor: pointer;
 }
@@ -242,8 +247,8 @@ svg {
 
 .tool-group {
   display: flex;
-  border: 1px solid var(--border);
-  border-radius: 3px;
+  border: 1px solid var(--border-input);
+  border-radius: 5px;
   overflow: hidden;
 }
 
@@ -254,8 +259,8 @@ svg {
   width: 28px;
   height: 22px;
   border: 0;
-  border-right: 1px solid var(--border);
-  background: #2f2f2f;
+  border-right: 1px solid var(--border-input);
+  background: var(--bg-button);
   cursor: pointer;
 }
 .tool-button:last-child {
@@ -265,7 +270,8 @@ svg {
   background: var(--bg-hover);
 }
 .tool-button.active {
-  background: #46607c;
+  background: var(--bg-active);
+  color: #fff;
 }
 .tool-button svg {
   width: 16px;
@@ -293,17 +299,18 @@ svg {
 .view-option {
   height: 18px;
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: #2f2f2f;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-button);
   cursor: pointer;
 }
 .view-option:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: var(--bg-button-hover);
 }
 .view-option.active,
 .view-option.active:hover:not(:disabled) {
-  background: #46607c;
+  background: var(--bg-active);
+  color: #fff;
 }
 .view-option:disabled {
   opacity: 0.5;
@@ -313,7 +320,7 @@ svg {
 .scene-view {
   position: absolute;
   inset: 0;
-  background: #303032;
+  background: #26282b;
 }
 
 .scene-view-error {
@@ -359,6 +366,7 @@ svg {
 }
 .tree-row.selected {
   background: var(--bg-selected);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 /* Objects that come from a prefab. */
@@ -389,7 +397,7 @@ svg {
 }
 .folder-gap {
   margin: 8px 10px;
-  border-top: 1px solid #505050;
+  border-top: 1px solid #34373d;
 }
 
 .scene-row {
@@ -481,9 +489,9 @@ svg {
 .select-input {
   height: 20px;
   min-width: 0;
-  padding: 0 4px;
+  padding: 0 6px;
   border: 1px solid var(--border-input);
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--bg-input);
   outline: none;
 }
@@ -492,6 +500,7 @@ svg {
 .text-input:focus,
 .select-input:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 1px rgb(59 130 246 / 40%);
 }
 .name-input {
   flex: 1;
@@ -532,12 +541,12 @@ svg {
 .prefab-overrides {
   flex: none;
   padding: 0 8px;
-  border-color: var(--border);
-  background: #4c4c4c;
+  border-color: var(--border-input);
+  background: var(--bg-button);
 }
 .prefab-name:hover,
 .prefab-overrides:hover:not(:disabled) {
-  background: #5a5a5a;
+  background: var(--bg-button-hover);
 }
 .prefab-overrides:disabled {
   opacity: 0.5;
@@ -575,7 +584,7 @@ svg {
 
 .component {
   position: relative;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 2px solid var(--border);
 }
 .component.dragging {
   opacity: 0.5;
@@ -602,9 +611,10 @@ svg {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 24px;
-  padding: 0 6px;
+  height: 26px;
+  padding: 0 8px;
   background: var(--bg-header);
+  border-top: 1px solid rgb(255 255 255 / 4%);
   font-weight: 600;
   cursor: default;
 }
@@ -720,7 +730,7 @@ svg {
   height: 20px;
   padding: 1px;
   border: 1px solid var(--border-input);
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--bg-input);
 }
 .color-input.mixed {
@@ -733,9 +743,9 @@ svg {
   gap: 4px;
   min-width: 0;
   height: 20px;
-  padding: 0 4px;
+  padding: 0 6px;
   border: 1px solid var(--border-input);
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--bg-input);
   text-align: left;
   cursor: pointer;
@@ -784,13 +794,13 @@ svg {
   height: 20px;
   margin: 2px 0 4px;
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: #4c4c4c;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-button);
   cursor: pointer;
 }
 .list-add:hover {
-  background: #5a5a5a;
+  background: var(--bg-button-hover);
 }
 
 .add-component-row {
@@ -801,14 +811,16 @@ svg {
 .add-component {
   width: 70%;
   max-width: 240px;
-  height: 24px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: #585858;
+  height: 26px;
+  border: 1px solid #2563c9;
+  border-radius: 5px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
   cursor: pointer;
 }
 .add-component:hover:not(:disabled) {
-  background: #676767;
+  background: #5b9bff;
 }
 .add-component:disabled {
   opacity: 0.5;
@@ -850,7 +862,7 @@ svg {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 24px;
+  height: 26px;
   padding: 0 8px;
   border-bottom: 1px solid var(--border);
 }
@@ -870,7 +882,7 @@ svg {
   height: 18px;
   padding: 0 6px;
   border: 1px solid var(--border-input);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--bg-input);
   outline: none;
 }
@@ -941,7 +953,7 @@ svg {
   align-items: center;
   gap: 4px;
   padding: 4px;
-  border-radius: 3px;
+  border-radius: 5px;
   cursor: default;
   outline: none;
 }
@@ -963,9 +975,9 @@ svg {
   flex: none;
   width: var(--thumb-size);
   height: var(--thumb-size);
-  border-radius: 3px;
-  background: #2b2b2b;
-  color: #bbb;
+  border-radius: 5px;
+  background: #15171a;
+  color: #aab0ba;
 }
 .asset-thumb svg {
   width: var(--thumb-icon-size);
@@ -975,8 +987,8 @@ svg {
   color: var(--prefab);
 }
 .asset-tile.built-in .asset-thumb {
-  background: #313131;
-  color: #8f8f8f;
+  background: #191b1e;
+  color: #7d838d;
 }
 .asset-tile.built-in:not(.selected) .asset-name {
   color: var(--text-dim);
@@ -1038,18 +1050,20 @@ svg {
   max-height: calc(100vh - 8px);
   padding: 4px 0;
   overflow-y: auto;
-  border: 1px solid #111;
-  border-radius: 4px;
-  background: #2d2d2d;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 50%);
+  border: 1px solid #2e3137;
+  border-radius: 8px;
+  background: #1b1d20;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 55%);
 }
 
 .menu-item {
   display: flex;
   align-items: center;
   gap: 16px;
-  height: 22px;
-  padding: 0 12px;
+  height: 24px;
+  margin: 0 4px;
+  padding: 0 10px;
+  border-radius: 4px;
 }
 .menu-item:hover:not(.disabled) {
   background: var(--bg-selected);
@@ -1067,7 +1081,7 @@ svg {
 .menu-separator {
   height: 1px;
   margin: 4px 0;
-  background: #444;
+  background: #2e3137;
 }
 
 /* The list of what Add Component can add: a search field above one folder at a time. */
@@ -1077,17 +1091,17 @@ svg {
   flex-direction: column;
   width: 260px;
   max-height: min(380px, calc(100vh - 8px));
-  border: 1px solid #111;
-  border-radius: 4px;
-  background: #2d2d2d;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 50%);
+  border: 1px solid #2e3137;
+  border-radius: 8px;
+  background: #1b1d20;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 55%);
 }
 .add-search {
   margin: 6px;
   height: 22px;
   padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
   background: var(--bg-input);
 }
 .add-search:focus {
@@ -1099,7 +1113,7 @@ svg {
   height: 22px;
   padding: 0 12px;
   border: 0;
-  border-bottom: 1px solid #444;
+  border-bottom: 1px solid #2e3137;
   border-radius: 0;
   background: transparent;
   text-align: left;
@@ -1128,8 +1142,10 @@ svg {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 22px;
-  padding: 0 12px;
+  height: 24px;
+  margin: 0 4px;
+  padding: 0 8px;
+  border-radius: 4px;
   cursor: default;
 }
 .add-row.active {
@@ -1170,9 +1186,9 @@ svg {
 .notification {
   padding: 8px 12px;
   border-left: 3px solid #d9822b;
-  border-radius: 3px;
-  background: #2d2d2d;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  border-radius: 6px;
+  background: #1b1d20;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 50%);
   white-space: pre-line;
   user-select: text;
 }
@@ -1213,7 +1229,7 @@ svg {
 /* See-through, so the gizmo's centre handle under it still shows. */
 .camera-icon.selected {
   background: transparent;
-  color: rgb(140 190 250);
+  color: rgb(125 180 255);
   opacity: 0.75;
 }
 
@@ -1221,8 +1237,8 @@ svg {
   position: absolute;
   z-index: 1;
   display: none;
-  border: 1px solid rgb(120 170 230 / 90%);
-  background: rgb(80 140 220 / 18%);
+  border: 1px solid rgb(96 165 250 / 90%);
+  background: rgb(59 130 246 / 16%);
   pointer-events: none;
 }
 .marquee.active {
@@ -1236,13 +1252,13 @@ svg {
   height: 22px;
   margin-left: 6px;
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: #2f2f2f;
+  border: 1px solid var(--border-input);
+  border-radius: 5px;
+  background: var(--bg-button);
   cursor: pointer;
 }
 .space-button:hover {
-  background: var(--bg-hover);
+  background: var(--bg-button-hover);
 }
 
 /* In the middle of the window, like in Unity. */
@@ -1254,17 +1270,17 @@ svg {
   justify-content: center;
   width: 36px;
   height: 22px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: #2f2f2f;
+  border: 1px solid var(--border-input);
+  border-radius: 5px;
+  background: var(--bg-button);
   cursor: pointer;
   transform: translateX(-50%);
 }
 .play-button:hover {
-  background: var(--bg-hover);
+  background: var(--bg-button-hover);
 }
 .play-button[aria-busy='true'] {
-  background: #46607c;
+  background: var(--bg-active);
 }
 .play-button svg {
   width: 14px;

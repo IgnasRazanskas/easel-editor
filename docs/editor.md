@@ -1,6 +1,8 @@
 # The editor
 
-Easel is an Electron app for Windows, macOS and Linux, with a dark interface laid out like Unity.
+Easel is an Electron app for Windows, macOS and Linux, with a dark interface laid out like Unity. The
+look is near-black blue-grey panels with rounded controls; the active tab has a blue underline, and
+selected rows, active tools and the **Add Component** button are bright blue.
 It opens on a list of projects; opening one shows the editor window.
 
 ## The list of projects
