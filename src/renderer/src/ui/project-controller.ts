@@ -11,6 +11,7 @@ import {
 import type { Editor } from '../core/editor';
 import type { DocumentController } from './document-controller';
 import { PrefabFiles } from './prefab-files';
+import { reasonOf } from './reason-of';
 import type { UserSettingsStore } from './user-settings';
 
 /**
@@ -31,6 +32,8 @@ export interface FileActions {
    * there is one. The user is told if that does not work.
    */
   openInCodeEditor(path: string | null): Promise<void>;
+  /** Opens a scene file, given relative to the project, after asking about unsaved changes. */
+  openScene(path: string): Promise<void>;
   /** Saves the tags of all assets, by path relative to `public`. */
   setAssetTags(tags: AssetTags): Promise<boolean>;
 }
@@ -122,6 +125,10 @@ export class ProjectController implements FileActions {
     }
   }
 
+  openScene(path: string): Promise<void> {
+    return this.documents.openSceneFile(path);
+  }
+
   private async change(request: () => Promise<FileChange | null>): Promise<boolean> {
     try {
       // A prefab that is still being written would end up in its old place.
@@ -178,12 +185,6 @@ export class ProjectController implements FileActions {
     if (problems.length > 0) this.notify(summarize(problems));
     this.problems = all;
   }
-}
-
-/** What went wrong, without the words that Electron adds to an error from the main process. */
-function reasonOf(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error);
-  return text.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '');
 }
 
 const MAX_SHOWN_PROBLEMS = 3;

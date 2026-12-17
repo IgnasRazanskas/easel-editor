@@ -238,6 +238,18 @@ function registerEditorIpc(): void {
     return { path, contents };
   });
 
+  ipcMain.handle(IpcChannel.OpenSceneFile, async (event, path: unknown): Promise<OpenedFile> => {
+    if (typeof path !== 'string') throw new TypeError('openSceneFile expects a path');
+    const sender = requireSender(event);
+    const file = resolveInside(sender.session.project.path, path);
+    if (file === null || !file.endsWith(`.${SCENE_FILE_EXTENSION}`)) {
+      throw new Error(`${path} is not a scene of this project`);
+    }
+    const contents = await readFile(file, 'utf8');
+    rememberScene(sender, file);
+    return { path: file, contents };
+  });
+
   ipcMain.handle(IpcChannel.SaveScene, async (event, path: unknown, contents: unknown) => {
     if (typeof path !== 'string' || typeof contents !== 'string') {
       throw new TypeError('saveScene expects a path and contents');

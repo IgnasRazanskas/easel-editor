@@ -29,6 +29,8 @@ const bridge: EaselBridge = {
   getProject: () => ipcRenderer.invoke(IpcChannel.GetProject) as Promise<OpenProject | null>,
   onProjectChanged: (listener) => subscribe(IpcChannel.ProjectChanged, listener),
   openScene: () => ipcRenderer.invoke(IpcChannel.OpenScene) as Promise<OpenedFile | null>,
+  openSceneFile: (path) =>
+    ipcRenderer.invoke(IpcChannel.OpenSceneFile, path) as Promise<OpenedFile>,
   saveScene: (path, contents) =>
     ipcRenderer.invoke(IpcChannel.SaveScene, path, contents) as Promise<void>,
   saveSceneAs: (suggestedName, contents) =>

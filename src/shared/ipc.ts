@@ -76,6 +76,11 @@ export interface EaselBridge {
   onProjectChanged(listener: (contents: ProjectContents) => void): () => void;
   /** Shows an open dialog for scene files. Resolves to null when cancelled. */
   openScene(): Promise<OpenedFile | null>;
+  /**
+   * Reads a scene file of the project, given relative to the project, and remembers it as the one
+   * to open next time. Rejects if it cannot be read.
+   */
+  openSceneFile(path: string): Promise<OpenedFile>;
   /** Writes a scene to a known path. */
   saveScene(path: string, contents: string): Promise<void>;
   /** Shows a save dialog, then writes the scene. Resolves to the chosen path, or null. */
@@ -137,6 +142,7 @@ export const IpcChannel = {
   GetProject: 'easel:get-project',
   ProjectChanged: 'easel:project-changed',
   OpenScene: 'easel:open-scene',
+  OpenSceneFile: 'easel:open-scene-file',
   SaveScene: 'easel:save-scene',
   SaveSceneAs: 'easel:save-scene-as',
   ReadScenesWithPrefabs: 'easel:read-scenes-with-prefabs',

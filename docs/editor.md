@@ -326,12 +326,17 @@ folder, as tiles or a list.
   `Backspace` opens the folder above and selects the one it came from. After clicking a folder in
   the tree, `↑` `↓` open the previous or next folder of the tree, `←` collapses the folder or else
   opens the one above, `→` expands it, and `Backspace` opens the one above.
-- Double-clicking a folder opens it, a scene opens it, a mesh or a prefab adds it to the scene, and
-  a script adds it to the selected objects. Any other file of code, markup, style, shader or data
-  (`.vue`, `.json`, `.html`, `.css`, `.frag`…) opens in the [code editor](projects.md#code-editor).
+- Double-clicking a folder opens it, a scene file (`*.scene.json`) opens it in the editor (after
+  asking, if the open scene has unsaved changes), and a mesh or a prefab adds it to the scene. A
+  script, and any other file of code, markup, style, shader or data (`.vue`, `.json`, `.html`,
+  `.css`, `.frag`…), opens in the [code editor](projects.md#code-editor): the whole project with
+  that file shown, like **Open in Code Editor**. Double-clicking a script does not add it to the
+  selected objects: use **Add to Selected Objects** in its right-click menu, or drag it to the
+  Inspector.
 - Right-click: **New Folder** and **New Script** on a folder, a file or empty space; **Rename**
   (`F2`), **Delete** (`Delete`) and **Show in Explorer** on a file or folder; **Open**, **Add to
-  Scene**, **Add to Selected Objects** or **Create Variant** depending on the file. Deleted files go
+  Scene**, **Add to Selected Objects**, **Create Variant** or, for a scene file, **Open**, depending
+  on the file. Deleted files go
   to the Recycle Bin or Trash.
 - **Open in Code Editor** on a file of code, markup, a style, a shader or data (scripts, `.vue`,
   `.json` including scenes and prefabs, `.html`, `.css`, `.glsl`, `.frag`…) opens it, with the

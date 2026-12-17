@@ -1,6 +1,7 @@
 import type { EaselBridge, OpenedFile } from '../../../shared/ipc';
 import type { Editor } from '../core/editor';
 import { SceneFormatError } from '../core/serialization';
+import { reasonOf } from './reason-of';
 
 /**
  * New / Open / Save for scenes, using the Electron bridge for file dialogs. Keeps the window
@@ -28,6 +29,20 @@ export class DocumentController {
     if (!bridge || !(await this.confirmDiscard())) return;
     const file = await bridge.openScene();
     if (file) this.openFile(file);
+  }
+
+  /**
+   * Opens a scene file of the project, after asking about unsaved changes.
+   * @param path Relative to the project.
+   */
+  async openSceneFile(path: string): Promise<void> {
+    const bridge = this.requireBridge();
+    if (!bridge || !(await this.confirmDiscard())) return;
+    try {
+      this.openFile(await bridge.openSceneFile(path));
+    } catch (error) {
+      this.notify(`Could not open ${path}: ${reasonOf(error)}`);
+    }
   }
 
   /** Opens the project's scene, unless the user already started on a new one. */
