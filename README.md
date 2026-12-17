@@ -180,8 +180,13 @@ developer tools.
 
 ### Scripts as components
 
-Every script in the project is listed under **Add Component**. To add one from the Project panel to
-the selected objects, double-click its file. Both kinds of PlayCanvas script work: classes that extend `Script`, and
+Every script in the project is listed under **Add Component**, in the **Scripts** folder and the
+folders inside of it, like in the Project panel. The search field has the focus when the list
+opens: typing finds scripts and components in all folders. To add a script from the Project panel
+to the selected objects, double-click its file, or drag it to the Inspector to put it between two
+components. Drag the header of a component, or use **Move Up** and **Move Down** in its menu, to put
+the components in another order; the Transform stays first. A component is collapsed or expanded
+for all objects. Both kinds of PlayCanvas script work: classes that extend `Script`, and
 `pc.createScript('name')` with `attributes.add`. Easel reads the source without running it.
 
 ```js
