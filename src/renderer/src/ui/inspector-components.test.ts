@@ -169,6 +169,40 @@ describe('dropping scripts in the Inspector', () => {
   });
 });
 
+describe('collapsing components in the Inspector', () => {
+  const isCollapsed = (title: string): boolean => section(title).classList.contains('collapsed');
+
+  it('collapses a component on the other objects too', () => {
+    const other = editor.createEmpty();
+    editor.addComponent(other, new MeshRendererComponent());
+    editor.select(object);
+    header('Mesh Renderer').click();
+    expect(isCollapsed('Mesh Renderer')).toBe(true);
+    expect(isCollapsed('Camera')).toBe(false);
+
+    editor.select(other);
+    expect(isCollapsed('Mesh Renderer')).toBe(true);
+    editor.select(object);
+    expect(isCollapsed('Mesh Renderer')).toBe(true);
+  });
+
+  it('expands it again everywhere', () => {
+    header('Camera').click();
+    header('Camera').click();
+    editor.select(null);
+    editor.select(object);
+    expect(isCollapsed('Camera')).toBe(false);
+  });
+
+  it('keeps it collapsed when the components change', () => {
+    header('Mover').click();
+    editor.addScript([object], 'spinner');
+    expect(titles()).toContain('Spinner');
+    expect(isCollapsed('Mover')).toBe(true);
+    expect(isCollapsed('Spinner')).toBe(false);
+  });
+});
+
 describe('moving components in the Inspector', () => {
   it('shows the components in the order of the object', () => {
     expect(titles()).toEqual(['Transform', 'Mesh Renderer', 'Camera', 'Mover']);
