@@ -30,6 +30,10 @@ export function createGameWindow(url: string, previous: BrowserWindow | undefine
   win.webContents.on('before-input-event', (event, input) => {
     if (runShortcut(win, input)) event.preventDefault();
   });
+  // The page has a console of its own, which hides while the developer tools show theirs.
+  win.webContents.on('devtools-opened', () => markDevTools(win, true));
+  win.webContents.on('devtools-closed', () => markDevTools(win, false));
+  win.webContents.on('dom-ready', () => markDevTools(win, win.webContents.isDevToolsOpened()));
   // Close the window even if the game would ask in a browser whether to leave the page.
   win.webContents.on('will-prevent-unload', (event) => event.preventDefault());
   win.loadURL(url).catch((error: unknown) => {
@@ -41,6 +45,13 @@ export function createGameWindow(url: string, previous: BrowserWindow | undefine
 function nextTo(previous: BrowserWindow): { x: number; y: number } {
   const { x, y } = previous.getBounds();
   return { x: x + CASCADE_OFFSET, y: y + CASCADE_OFFSET };
+}
+
+/** Tells the page whether the developer tools are open; `console.js` hides its console then. */
+function markDevTools(win: BrowserWindow, isOpen: boolean): void {
+  if (win.isDestroyed()) return;
+  const script = `document.documentElement.toggleAttribute('data-devtools', ${isOpen})`;
+  win.webContents.executeJavaScript(script).catch(() => undefined); // the page may be loading
 }
 
 function runShortcut(win: BrowserWindow, input: Input): boolean {
