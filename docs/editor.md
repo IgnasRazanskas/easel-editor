@@ -4,6 +4,8 @@ Easel is an Electron app for Windows, macOS and Linux, with a dark interface lai
 look is near-black blue-grey panels with rounded controls; the active tab has a blue underline, and
 selected rows, active tools and the **Add Component** button are bright blue.
 It opens on a list of projects; opening one shows the editor window.
+Every window, including the windows that play a game, has the Easel icon: a white easel on a blue
+rounded square.
 
 ## The list of projects
 
@@ -85,7 +87,7 @@ objects added to an instance and objects that something was removed from.
 - Objects that are disabled, and everything inside them, are drawn dimmed.
 - The **Search** field next to the **+** button filters the tree. Each word typed has to be part
   of the object's name, one of its tags, the name of one of its components (`camera`, `mesh
-  renderer`) or the name of one of its scripts (`playerController` or `player controller`), in
+renderer`) or the name of one of its scripts (`playerController` or `player controller`), in
   any case; a word may match something different from the others. Matching objects are listed
   with the objects they are inside, which are dimmed, and everything is expanded whatever was
   collapsed. Without a match it says "No objects match". `Esc` in the field clears it. Selecting,

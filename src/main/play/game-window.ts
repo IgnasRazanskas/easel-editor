@@ -1,5 +1,5 @@
 import { BrowserWindow, type Input } from 'electron';
-import { openLinksInBrowser } from '../window';
+import { APP_ICON, openLinksInBrowser } from '../window';
 import { gameShortcut } from './shortcuts';
 
 /** How far a window is from the one opened before it, so it does not hide it. */
@@ -16,6 +16,7 @@ export function createGameWindow(url: string, previous: BrowserWindow | undefine
     useContentSize: true,
     ...(previous && !previous.isMinimized() ? nextTo(previous) : {}),
     title: 'Easel',
+    icon: APP_ICON,
     backgroundColor: '#000000',
     webPreferences: {
       contextIsolation: true,

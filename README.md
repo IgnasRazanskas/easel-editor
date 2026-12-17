@@ -1,3 +1,5 @@
+<p align="center"><img src="resources/icon.png" alt="Easel" width="128" /></p>
+
 # Easel
 
 A desktop scene editor for the [PlayCanvas](https://playcanvas.com) engine, laid out like Unity.
