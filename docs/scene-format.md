@@ -1,0 +1,339 @@
+# Scenes and prefabs
+
+Scenes (`Name.scene.json`) and prefabs (`Name.prefab.json`) are JSON files below `public/`. The
+editor writes them with two-space indentation and a newline at the end. The game reads the same
+files with `src/easel/load-scene.js` ([Projects](projects.md#the-game)).
+
+## A scene
+
+```json
+{
+  "format": "easel-scene",
+  "version": 1,
+  "name": "Arena",
+  "scripts": {
+    "turret": {
+      "attributes": {
+        "fireRate": { "type": "number" },
+        "target": { "type": "entity" }
+      }
+    }
+  },
+  "objects": [
+    {
+      "id": "6f1c9a52-0d3e-4f0a-9a43-3c2b1e7d5a01",
+      "name": "Camera",
+      "parent": null,
+      "components": [
+        { "type": "transform", "position": [0, 3, 8], "rotation": [-15, 0, 0], "scale": [1, 1, 1] },
+        { "type": "camera", "fov": 60, "near": 0.1, "far": 1000 }
+      ]
+    },
+    {
+      "id": "6f1c9a52-0d3e-4f0a-9a43-3c2b1e7d5a02",
+      "name": "Turret",
+      "parent": null,
+      "components": [
+        { "type": "transform", "position": [0, 0.5, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
+        { "type": "mesh-renderer", "mesh": "builtin:cylinder" },
+        {
+          "type": "script:turret",
+          "enabled": true,
+          "attributes": { "fireRate": 2, "target": "6f1c9a52-0d3e-4f0a-9a43-3c2b1e7d5a03" }
+        }
+      ]
+    },
+    {
+      "id": "6f1c9a52-0d3e-4f0a-9a43-3c2b1e7d5a03",
+      "name": "Barrel",
+      "parent": "6f1c9a52-0d3e-4f0a-9a43-3c2b1e7d5a02",
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 0.5, -0.5],
+          "rotation": [90, 0, 0],
+          "scale": [0.2, 1, 0.2]
+        },
+        { "type": "mesh-renderer", "mesh": "builtin:cylinder" }
+      ]
+    }
+  ]
+}
+```
+
+| Key       | What it is                                                                                                                         |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `format`  | Always `"easel-scene"`                                                                                                             |
+| `version` | `1`, the only version so far                                                                                                       |
+| `name`    | The scene's name. When a file is opened, the editor names the scene after the file instead                                         |
+| `scripts` | The attribute types of every script the scene uses, for the game ([below](#the-scripts-key)). Left out when no object has a script |
+| `objects` | Every object of the scene, parents before their children                                                                           |
+
+## Objects
+
+An object is what the editor calls a GameObject and PlayCanvas an entity.
+
+| Key          | What it is                                                                                                                              |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | A unique string. The editor makes UUIDs. Script attributes refer to objects by it, and the game uses it as `entity.guid`                |
+| `name`       | Shown in the Hierarchy. Names do not have to be unique; the editor makes new ones unique among siblings: `Cube`, `Cube (1)`, `Cube (2)` |
+| `parent`     | The `id` of the parent, or `null` for an object at the top of the scene                                                                 |
+| `prefab`     | Only on objects of a prefab instance ([below](#prefab-instances))                                                                       |
+| `components` | The components, in the order the Inspector shows them, the transform first                                                              |
+
+The order of the objects is their order in the Hierarchy: the children of an object, and the
+objects at the top, come in the order they appear in the list.
+
+## Components
+
+Every object has exactly one `transform`. The other components can each be on an object once.
+
+### `transform`
+
+```json
+{ "type": "transform", "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+```
+
+| Field      | Default     | What it is                                      |
+| ---------- | ----------- | ----------------------------------------------- |
+| `position` | `[0, 0, 0]` | Relative to the parent, in metres               |
+| `rotation` | `[0, 0, 0]` | Euler angles in degrees, relative to the parent |
+| `scale`    | `[1, 1, 1]` | Relative to the parent                          |
+
+Each is a list of three numbers. A field that is left out gets its default, and an object without a
+`transform` gets one with all defaults. The axes are those of PlayCanvas: `+Y` is up, and cameras
+look along their `-Z`. A camera at `[0, 3, 8]` with rotation `[-15, 0, 0]` looks down at the origin
+from the front.
+
+Inspector: **Transform** with **Position**, **Rotation** and **Scale**, each X / Y / Z. It cannot be
+removed.
+
+### `mesh-renderer`
+
+```json
+{ "type": "mesh-renderer", "mesh": "builtin:cube" }
+```
+
+`mesh` is one of the built-in meshes. Each is centred on the object's position:
+
+| `mesh`             | Name     | Size at scale 1                                         |
+| ------------------ | -------- | ------------------------------------------------------- |
+| `builtin:cube`     | Cube     | 1 × 1 × 1                                               |
+| `builtin:sphere`   | Sphere   | radius 0.5                                              |
+| `builtin:capsule`  | Capsule  | radius 0.5, height 2, along Y                           |
+| `builtin:cylinder` | Cylinder | radius 0.5, height 1, along Y                           |
+| `builtin:cone`     | Cone     | base radius 0.5, height 1, point up                     |
+| `builtin:plane`    | Plane    | 1 × 1 in X and Z, facing up; seen only from above       |
+| `builtin:torus`    | Torus    | ring radius 0.3, tube radius 0.2, lying flat in X and Z |
+
+The game draws them with the engine's default material; there are no materials in scenes yet. The mesh is also what is clicked to
+select the object in the Scene view.
+
+Inspector: **Mesh Renderer** with **Mesh**, a list of the seven names.
+
+### `camera`
+
+```json
+{ "type": "camera", "fov": 60, "near": 0.1, "far": 1000 }
+```
+
+| Field  | Default | What it is                         | Limits                |
+| ------ | ------- | ---------------------------------- | --------------------- |
+| `fov`  | `60`    | Vertical field of view, in degrees | above 0 and below 180 |
+| `near` | `0.1`   | Nearest distance that is drawn     | above 0               |
+| `far`  | `1000`  | Farthest distance that is drawn    | above 0               |
+
+The game is seen through every enabled camera in the scene. Without one, nothing is drawn.
+
+Inspector: **Camera** with **Field of View** (1 to 179), **Near** and **Far**.
+
+### Scripts: `script:<name>`
+
+```json
+{ "type": "script:turret", "enabled": true, "attributes": { "fireRate": 2 } }
+```
+
+`<name>` is the name the script is registered under, such as `turret` for a class with
+`static scriptName = 'turret'` ([Scripts](scripts.md)).
+
+| Field        | Default | What it is                                 |
+| ------------ | ------- | ------------------------------------------ |
+| `enabled`    | `true`  | Whether the script runs                    |
+| `attributes` | `{}`    | Values of the script's attributes, by name |
+
+An attribute that is left out has the default the script gives it. Values are stored the way
+PlayCanvas stores them:
+
+| Attribute type         | Stored as                                                    | Example                  |
+| ---------------------- | ------------------------------------------------------------ | ------------------------ |
+| `boolean`              | `true` or `false`                                            | `true`                   |
+| `number`               | a number                                                     | `2.5`                    |
+| `string`               | a string                                                     | `"Player 1"`             |
+| `vec2`, `vec3`, `vec4` | a list of 2, 3 or 4 numbers                                  | `[0, 1, 0]`              |
+| `rgb`, `rgba`          | a list of 3 or 4 numbers from 0 to 1                         | `[1, 0.5, 0, 1]`         |
+| `entity`               | the `id` of an object in the same scene or prefab, or `null` | `"6f1c…5a03"`            |
+| `asset`                | a path below `public/`, or `null`                            | `"textures/wood.png"`    |
+| `json`                 | an object with a value for each field of the group           | `{ "damage": 10 }`       |
+| enum                   | one of the values of the enum                                | `"bow"`                  |
+| list (`array`)         | a list of values of the type                                 | `[[0, 0, 0], [1, 0, 0]]` |
+| `curve`                | not written; the game uses the curve in the script           |                          |
+
+The editor keeps the values of a script it cannot find, such as one that was renamed or has an
+error, and shows them again when the script is back.
+
+Inspector: the title is the script's name as words (`playerController` → **Player Controller**),
+with a checkbox for `enabled` and a field for each attribute ([Scripts](scripts.md#in-the-inspector)).
+
+## The `scripts` key
+
+The game needs to know the type of each attribute to turn `[0, 1, 0]` into a `Vec3`, an id into an
+entity and a path into a loaded asset. `scripts` has that, for every script used in the file:
+
+```json
+"scripts": {
+  "spawner": {
+    "attributes": {
+      "speed": { "type": "number" },
+      "points": { "type": "vec3", "array": true },
+      "enemy": { "type": "asset" },
+      "wave": {
+        "type": "json",
+        "schema": [
+          { "name": "count", "default": 5, "type": "number" },
+          { "name": "tint", "default": [1, 0, 0, 1], "type": "rgba" }
+        ]
+      }
+    }
+  }
+}
+```
+
+Each attribute has its `type`, `"array": true` for lists, and for `json` groups a `schema` with the
+`name`, `default` and type of each field. Enums have the type of their values. The editor writes
+this from the scripts it found each time it saves; it does not read it. When writing a scene by
+hand, include every attribute that is a vector, color, entity, asset or group, or the game gets the
+plain JSON value.
+
+## Prefabs
+
+A prefab is an object with its children, saved to be placed in scenes many times. Its file looks
+like a scene with the format `easel-prefab`, without `name` (the prefab's name is its file name:
+`Enemy.prefab.json` is **Enemy**) and with exactly one object whose `parent` is null, first:
+
+```json
+{
+  "format": "easel-prefab",
+  "version": 1,
+  "scripts": { "enemy": { "attributes": { "speed": { "type": "number" } } } },
+  "objects": [
+    {
+      "id": "a3d0c1e2-5b6f-4a7c-8d9e-0f1a2b3c4d01",
+      "name": "Enemy",
+      "parent": null,
+      "components": [
+        { "type": "transform", "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
+        { "type": "mesh-renderer", "mesh": "builtin:capsule" },
+        { "type": "script:enemy", "enabled": true, "attributes": { "speed": 3 } }
+      ]
+    },
+    {
+      "id": "a3d0c1e2-5b6f-4a7c-8d9e-0f1a2b3c4d02",
+      "name": "Hat",
+      "parent": "a3d0c1e2-5b6f-4a7c-8d9e-0f1a2b3c4d01",
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 1.1, 0],
+          "rotation": [0, 0, 0],
+          "scale": [0.6, 0.4, 0.6]
+        },
+        { "type": "mesh-renderer", "mesh": "builtin:cone" }
+      ]
+    }
+  ]
+}
+```
+
+The `id` of the root is the id of the prefab. It stays the same when the file is renamed or moved,
+which is how scenes find their prefabs, so give every prefab a root id of its own. Entity
+attributes in a prefab can point to objects of the same prefab.
+
+### Prefab instances
+
+An instance of a prefab in a scene (or in another prefab) is saved in full, with ids of its own, so
+the game can load it without the prefab. Each of its objects also says where it comes from:
+
+```json
+{
+  "id": "0d9b7e61-2c4a-4f3b-9e8d-7a6b5c4d3e01",
+  "name": "Enemy",
+  "parent": null,
+  "prefab": {
+    "id": "a3d0c1e2-5b6f-4a7c-8d9e-0f1a2b3c4d01",
+    "object": "a3d0c1e2-5b6f-4a7c-8d9e-0f1a2b3c4d01",
+    "overrides": ["script:enemy.attributes.speed"],
+    "removed": ["a3d0c1e2-5b6f-4a7c-8d9e-0f1a2b3c4d02"]
+  },
+  "components": [
+    { "type": "transform", "position": [4, 0, -2], "rotation": [0, 90, 0], "scale": [1, 1, 1] },
+    { "type": "mesh-renderer", "mesh": "builtin:capsule" },
+    { "type": "script:enemy", "enabled": true, "attributes": { "speed": 5 } }
+  ]
+}
+```
+
+| Key         | What it is                                                                                      |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| `id`        | The id of the prefab (the id of its root)                                                       |
+| `object`    | The id of the object in the prefab that this one is. On the root of the instance it equals `id` |
+| `overrides` | What differs from the prefab, and is kept when the prefab changes                               |
+| `removed`   | Only on the root: ids of the prefab's objects that were deleted from this instance              |
+
+Overrides are written as:
+
+| Override                        | Meaning                                                   |
+| ------------------------------- | --------------------------------------------------------- |
+| `name`                          | The object's name differs                                 |
+| `camera.fov`                    | One field of a component differs                          |
+| `script:enemy.enabled`          | Whether a script is enabled differs                       |
+| `script:enemy.attributes.speed` | One attribute of a script differs                         |
+| `camera`, `script:enemy`        | Only one of the two has that component (added or removed) |
+
+The name, position and rotation of the root of an instance are never overrides: they are where
+this instance is placed. Objects added to an instance have no `prefab` key, unless they are an
+instance themselves.
+
+When the editor opens a scene, it brings each instance up to date with its prefab: everything that
+is not an override is taken from the prefab, objects added to the prefab appear, and objects listed
+in `removed` stay away. If `overrides` is left out, everything counts as an override and the object
+is kept as it is. When a prefab changes in the editor, Easel updates every scene and prefab of the
+project that has instances of it, and writes those files right away.
+
+To place a prefab by hand, copy its objects into the scene with new ids, give each a `prefab` key
+with `id`, its `object` id and `"overrides": []`, change the root's `parent` to where it goes and
+set its position, and change entity attributes that point inside the prefab to the new ids.
+
+### Variants
+
+A variant is a prefab whose root is an instance of another prefab: its root has a `prefab` key.
+It follows the other prefab in everything that is not one of its overrides. Variants can have
+variants too.
+
+## Rules the editor checks
+
+Opening a file fails with a message if any of these is broken:
+
+- The file is JSON with the right `format`, and `version` is a number from 1 to 1.
+- `objects` is a list. Each object has a non-empty string `id` used by no other object, a string
+  `name`, a `parent` that is null or the id of an object earlier in the list, a list of
+  `components`, and if it has `prefab`, string `id` and `object` and lists of strings for
+  `overrides` and `removed`.
+- Each component has a string `type` that is `transform`, `mesh-renderer`, `camera` or starts with
+  `script:`. No type is on an object twice.
+- Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string.
+  Camera fields are positive numbers and `fov` is below 180. A script's `enabled` is a boolean and
+  `attributes` an object.
+- A prefab has exactly one object with a null `parent`, and it is the first.
+
+Attribute values are not checked when a file is read: a value that does not fit the attribute's
+type (after the script changed, say) is kept in the file, and the Inspector shows the attribute's default instead.
