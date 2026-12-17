@@ -138,7 +138,8 @@ How the loader builds a scene:
   `entity.guid` set to the object's `id`. Objects whose `parent` is null go directly below it.
 - `transform` sets the local position, Euler angles and scale. `mesh-renderer` adds a `render`
   component of the matching primitive type. `camera` adds a `camera` component with `fov`,
-  `nearClip` and `farClip`.
+  `nearClip` and `farClip`. An object with `"enabled": false` gets `entity.enabled = false`, which
+  turns its children off too; a component with `"enabled": false` is added disabled.
 - It registers the attribute types in the file's `scripts` with `app.scripts.addSchema`, then adds
   each script with `entity.script.create(name, { enabled, attributes })`. Asset attributes are
   loaded first and passed as `Asset`s. A script that is not registered is skipped with a warning.

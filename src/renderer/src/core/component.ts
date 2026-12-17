@@ -17,6 +17,24 @@ export interface PropertyChange {
 export type ComponentProps = Record<string, unknown>;
 
 /**
+ * Reads the `enabled` field of a saved component, which is on when it is left out.
+ * @throws TypeError if it is not a boolean.
+ */
+export function readEnabled(data: ComponentData): boolean {
+  const { enabled = true } = data;
+  if (typeof enabled !== 'boolean') throw new TypeError(`${data.type}.enabled must be a boolean`);
+  return enabled;
+}
+
+/** Saved components say `enabled` only when they are off, since that is what the game assumes. */
+export function omitEnabledWhenOn<T extends ComponentData>(data: T): T {
+  if (data['enabled'] !== true) return data;
+  const rest: ComponentData = { ...data };
+  delete rest['enabled'];
+  return rest as T;
+}
+
+/**
  * Base class for everything attached to a GameObject.
  *
  * A component's state is a set of named properties holding plain data (numbers, strings,
@@ -35,6 +53,16 @@ export abstract class Component<P extends ComponentProps = ComponentProps> {
 
   get gameObject(): GameObject | null {
     return this.owner;
+  }
+
+  /** False for a component that was switched off. Components without the property are always on. */
+  get enabled(): boolean {
+    return this.props['enabled'] !== false;
+  }
+
+  /** True for components that have the `enabled` property, which is all but the Transform. */
+  get canBeDisabled(): boolean {
+    return Object.hasOwn(this.props, 'enabled');
   }
 
   /** @internal Called by GameObject when the component is attached or detached. */

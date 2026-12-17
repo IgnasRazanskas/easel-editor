@@ -79,8 +79,9 @@ objects added to an instance and objects that something was removed from.
   **3D Object** ▸ Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus. Right-clicking an object
   makes the new one its child.
 - Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
-  **Rename**, **Duplicate**, **Delete**, and for prefab instances the **Prefab** menu. Right-clicking
-  empty space has **Paste**.
+  **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**, **Delete**, and
+  for prefab instances the **Prefab** menu. Right-clicking empty space has **Paste**.
+- Objects that are disabled, and everything inside them, are drawn dimmed.
 
 New objects are named **GameObject**, **Camera** or the mesh's name, made unique among their
 siblings with ` (1)`, ` (2)`… They are placed at the origin of their parent, or where they were
@@ -107,6 +108,9 @@ is seen through the scene's cameras.
 - Every camera has an icon, always the same size and drawn over everything. Clicking it or boxing
   it selects the camera. A selected camera shows lines around what it sees in a 16:9 window, up to
   5 units away.
+- Disabled objects, and objects inside them, are not drawn, and neither are meshes whose Mesh
+  Renderer is disabled. Disabled cameras have no icon. Disabled objects can still be selected in
+  the Hierarchy.
 - Built-in meshes and prefabs can be dragged in from the Project panel; they land where they are
   dropped.
 - Above the view: **Shaded** or **Wireframe**, and **Shadows**. These change only the editor's
@@ -117,10 +121,17 @@ is seen through the scene's cameras.
 
 Shows what is selected: objects, or a file of the Project panel.
 
-For objects it has the **Name** field, then a block for each component with a header (an arrow to
-collapse it, its name, a checkbox for scripts, and a **⋮** button for the component menu) and its
-fields ([Transform, Mesh Renderer, Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)).
-At the bottom is **Add Component**.
+For objects it has a header with a checkbox (**Enabled**) and the **Name** field, then a block for
+each component with a header (an arrow to collapse it, a checkbox that enables the component, its
+name, and a **⋮** button for the component menu) and its fields ([Transform, Mesh Renderer,
+Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At the bottom is
+**Add Component**.
+
+- The checkbox of an object switches it off together with all of its children, which keep their
+  own checkbox as it is. Every component has one except the Transform, which is part of the object
+  and is off with it. A disabled Mesh Renderer is not drawn, a disabled Camera does not render, a
+  disabled script does not run. With several objects selected, a checkbox that differs between them
+  is shown as a dash; clicking it sets all of them.
 
 - With several objects selected, a field edits all of them. Components that not all of them have
   are not shown, and values that differ show "—".

@@ -47,9 +47,6 @@ export class ScriptComponent extends Component<ScriptProps> {
     this.type = scriptType(scriptName);
   }
 
-  get enabled(): boolean {
-    return this.getProperty('enabled');
-  }
   get attributes(): Readonly<Record<string, unknown>> {
     return this.getProperty('attributes');
   }

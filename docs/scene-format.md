@@ -78,6 +78,7 @@ An object is what the editor calls a GameObject and PlayCanvas an entity.
 | `id`         | A unique string. The editor makes UUIDs. Script attributes refer to objects by it, and the game uses it as `entity.guid`                |
 | `name`       | Shown in the Hierarchy. Names do not have to be unique; the editor makes new ones unique among siblings: `Cube`, `Cube (1)`, `Cube (2)` |
 | `parent`     | The `id` of the parent, or `null` for an object at the top of the scene                                                                 |
+| `enabled`    | `false` if the object is switched off, which also turns off all of its children. Left out when it is on                                 |
 | `prefab`     | Only on objects of a prefab instance ([below](#prefab-instances))                                                                       |
 | `components` | The components, in the order the Inspector shows them, the transform first                                                              |
 
@@ -87,6 +88,12 @@ objects at the top, come in the order they appear in the list.
 ## Components
 
 Every object has exactly one `transform`. The other components can each be on an object once.
+
+Every component but the `transform` has a boolean `enabled`. It is `true` when left out, and the
+editor leaves it out of `mesh-renderer` and `camera` when it is `true` (a script always has it).
+A component that is not enabled stays in the file and in the Inspector but does nothing: a Mesh
+Renderer is not drawn, a Camera does not render, a script does not run. The `transform` is
+switched off with its object (see `enabled` of [objects](#objects)).
 
 ### `transform`
 
@@ -114,7 +121,8 @@ removed.
 { "type": "mesh-renderer", "mesh": "builtin:cube" }
 ```
 
-`mesh` is one of the built-in meshes. Each is centred on the object's position:
+`mesh` is one of the built-in meshes, and `"enabled": false` (default `true`) stops it from being
+drawn. Each mesh is centred on the object's position:
 
 | `mesh`             | Name     | Size at scale 1                                         |
 | ------------------ | -------- | ------------------------------------------------------- |
@@ -129,7 +137,7 @@ removed.
 The game draws them with the engine's default material; there are no materials in scenes yet. The mesh is also what is clicked to
 select the object in the Scene view.
 
-Inspector: **Mesh Renderer** with **Mesh**, a list of the seven names.
+Inspector: **Mesh Renderer** with a checkbox for `enabled` and **Mesh**, a list of the seven names.
 
 ### `camera`
 
@@ -137,15 +145,18 @@ Inspector: **Mesh Renderer** with **Mesh**, a list of the seven names.
 { "type": "camera", "fov": 60, "near": 0.1, "far": 1000 }
 ```
 
-| Field  | Default | What it is                         | Limits                |
-| ------ | ------- | ---------------------------------- | --------------------- |
-| `fov`  | `60`    | Vertical field of view, in degrees | above 0 and below 180 |
-| `near` | `0.1`   | Nearest distance that is drawn     | above 0               |
-| `far`  | `1000`  | Farthest distance that is drawn    | above 0               |
+| Field     | Default | What it is                         | Limits                |
+| --------- | ------- | ---------------------------------- | --------------------- |
+| `fov`     | `60`    | Vertical field of view, in degrees | above 0 and below 180 |
+| `near`    | `0.1`   | Nearest distance that is drawn     | above 0               |
+| `far`     | `1000`  | Farthest distance that is drawn    | above 0               |
+| `enabled` | `true`  | Whether the camera renders         | `true` or `false`     |
 
-The game is seen through every enabled camera in the scene. Without one, nothing is drawn.
+The game is seen through every enabled camera of an enabled object in the scene. Without one,
+nothing is drawn.
 
-Inspector: **Camera** with **Field of View** (1 to 179), **Near** and **Far**.
+Inspector: **Camera** with a checkbox for `enabled`, **Field of View** (1 to 179), **Near** and
+**Far**.
 
 ### Scripts: `script:<name>`
 
@@ -294,13 +305,15 @@ Overrides are written as:
 | Override                        | Meaning                                                   |
 | ------------------------------- | --------------------------------------------------------- |
 | `name`                          | The object's name differs                                 |
+| `enabled`                       | Whether the object is enabled differs                     |
 | `camera.fov`                    | One field of a component differs                          |
+| `camera.enabled`                | Whether a component is enabled differs                    |
 | `script:enemy.enabled`          | Whether a script is enabled differs                       |
 | `script:enemy.attributes.speed` | One attribute of a script differs                         |
 | `camera`, `script:enemy`        | Only one of the two has that component (added or removed) |
 
-The name, position and rotation of the root of an instance are never overrides: they are where
-this instance is placed. Objects added to an instance have no `prefab` key, unless they are an
+The name, whether it is enabled, position and rotation of the root of an instance are never
+overrides: they are where and how this instance is placed. Objects added to an instance have no `prefab` key, unless they are an
 instance themselves.
 
 When the editor opens a scene, it brings each instance up to date with its prefab: everything that
@@ -326,13 +339,13 @@ Opening a file fails with a message if any of these is broken:
 - The file is JSON with the right `format`, and `version` is a number from 1 to 1.
 - `objects` is a list. Each object has a non-empty string `id` used by no other object, a string
   `name`, a `parent` that is null or the id of an object earlier in the list, a list of
-  `components`, and if it has `prefab`, string `id` and `object` and lists of strings for
-  `overrides` and `removed`.
+  `components`, if it has `enabled` a boolean, and if it has `prefab`, string `id` and `object`
+  and lists of strings for `overrides` and `removed`.
 - Each component has a string `type` that is `transform`, `mesh-renderer`, `camera` or starts with
   `script:`. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string.
-  Camera fields are positive numbers and `fov` is below 180. A script's `enabled` is a boolean and
-  `attributes` an object.
+  Camera fields are positive numbers and `fov` is below 180. The `enabled` of a mesh renderer,
+  camera or script is a boolean, and a script's `attributes` an object.
 - A prefab has exactly one object with a null `parent`, and it is the first.
 
 Attribute values are not checked when a file is read: a value that does not fit the attribute's

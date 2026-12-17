@@ -198,6 +198,8 @@ export class HierarchyPanel {
       h('span', { class: 'tree-label', text: object.name }),
     );
     row.style.paddingLeft = `${depth * INDENT_PX}px`;
+    // Switched off, or inside something that is.
+    if (!object.enabledInHierarchy) row.classList.add('off');
     if (instanceRoot(object)) {
       const isMissing = !this.editor.prefabs.prefabOf(object);
       row.classList.add(isMissing ? 'prefab-missing' : 'prefab');
@@ -320,6 +322,10 @@ export class HierarchyPanel {
           },
           { separator: true },
           { label: 'Rename', shortcut: 'F2', action: () => this.startRename(object) },
+          {
+            label: object.enabled ? 'Disable' : 'Enable',
+            action: () => this.editor.setEnabled(this.editor.selection, !object.enabled),
+          },
           {
             label: 'Duplicate',
             shortcut: 'Ctrl+D',

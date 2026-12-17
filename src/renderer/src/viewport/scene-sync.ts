@@ -92,10 +92,11 @@ export class SceneSync {
     return this.entities.get(object);
   }
 
-  /** The objects that have a Camera component, with their entities. */
+  /** The objects that have an enabled Camera component and are enabled, with their entities. */
   *cameras(): Generator<[GameObject, Entity]> {
     for (const [object, entity] of this.entities) {
-      if (entity.camera) yield [object, entity];
+      const isOn = object.enabledInHierarchy && object.getComponent(CameraComponent)?.enabled;
+      if (entity.camera && isOn) yield [object, entity];
     }
   }
 
@@ -138,6 +139,12 @@ export class SceneSync {
         if (entity) entity.name = change.object.name;
         break;
       }
+      case 'object-enabled-changed': {
+        // The engine turns the children off with it, as the game does.
+        const entity = this.entities.get(change.object);
+        if (entity) entity.enabled = change.object.enabled;
+        break;
+      }
       case 'component-added':
       case 'component-removed':
       case 'component-changed': {
@@ -160,6 +167,7 @@ export class SceneSync {
     const entity = new Entity(object.name);
     this.entities.set(object, entity);
     this.objects.set(entity, object);
+    entity.enabled = object.enabled;
     applyTransform(entity, object.transform);
     this.applyMesh(entity, object.getComponent(MeshRendererComponent) ?? null);
     applyCamera(entity, object.getComponent(CameraComponent) ?? null);
@@ -171,13 +179,14 @@ export class SceneSync {
   private applyMesh(entity: Entity, mesh: MeshRendererComponent | null): void {
     const primitive = mesh ? findBuiltinMesh(mesh.mesh)?.primitive : undefined;
     if (mesh && !primitive) console.warn(`Unknown mesh "${mesh.mesh}" on "${entity.name}"`);
-    if (!primitive) {
+    if (!mesh || !primitive) {
       if (entity.render) entity.removeComponent('render');
       return;
     }
     if (entity.render) entity.render.type = primitive;
     else entity.addComponent('render', { type: primitive });
     entity.render!.renderStyle = this.renderStyle;
+    entity.render!.enabled = mesh.enabled;
   }
 }
 

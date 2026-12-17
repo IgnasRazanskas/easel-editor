@@ -47,6 +47,39 @@ describe('scene serialization', () => {
     expect(cube?.getComponent(MeshRendererComponent)?.mesh).toBe('builtin:cube');
   });
 
+  it('saves what is switched off, and leaves out what is on', () => {
+    const scene = sampleScene();
+    const cube = scene.findById('cube');
+    cube?.setEnabled(false);
+    cube?.getComponent(MeshRendererComponent)?.setProperties({ enabled: false });
+    const [root, saved] = serializeScene(scene).objects;
+    expect(root).not.toHaveProperty('enabled');
+    expect(saved?.enabled).toBe(false);
+    expect(saved?.components[1]).toEqual({
+      type: 'mesh-renderer',
+      mesh: 'builtin:cube',
+      enabled: false,
+    });
+
+    const loaded = deserializeScene(sceneToJSON(scene));
+    expect(loaded.findById('cube')?.enabled).toBe(false);
+    expect(loaded.findById('cube')?.getComponent(MeshRendererComponent)?.enabled).toBe(false);
+    expect(loaded.findById('root')?.enabled).toBe(true);
+  });
+
+  it('refuses an enabled that is not a boolean', () => {
+    const load = (object: object): unknown =>
+      deserializeScene({
+        format: 'easel-scene',
+        version: 1,
+        objects: [{ id: 'a', name: 'A', parent: null, components: [], ...object }],
+      });
+    expect(() => load({ enabled: 'no' })).toThrow(SceneFormatError);
+    expect(() => load({ components: [{ type: 'camera', enabled: 0 }] })).toThrow(
+      /camera.enabled must be a boolean/,
+    );
+  });
+
   it('gives a Transform to objects saved without one', () => {
     const scene = deserializeScene({
       format: 'easel-scene',

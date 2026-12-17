@@ -1,9 +1,11 @@
-import { Component, type ComponentData } from '../component';
+import { Component, omitEnabledWhenOn, readEnabled, type ComponentData } from '../component';
 
 export interface MeshRendererProps {
   [key: string]: unknown;
   /** Asset reference, e.g. `builtin:cube`. */
   mesh: string;
+  /** False hides the mesh in the game and in the scene view. */
+  enabled: boolean;
 }
 
 export interface MeshRendererData extends ComponentData, MeshRendererProps {
@@ -18,8 +20,8 @@ export class MeshRendererComponent extends Component<MeshRendererProps> {
   static readonly type = 'mesh-renderer';
   readonly type = MeshRendererComponent.type;
 
-  constructor(mesh = 'builtin:cube') {
-    super({ mesh });
+  constructor(mesh = 'builtin:cube', enabled = true) {
+    super({ mesh, enabled });
   }
 
   get mesh(): string {
@@ -31,7 +33,7 @@ export class MeshRendererComponent extends Component<MeshRendererProps> {
   }
 
   override toJSON(): MeshRendererData {
-    return super.toJSON() as MeshRendererData;
+    return omitEnabledWhenOn(super.toJSON() as MeshRendererData);
   }
 
   static fromJSON(data: ComponentData): MeshRendererComponent {
@@ -39,6 +41,6 @@ export class MeshRendererComponent extends Component<MeshRendererProps> {
     if (typeof mesh !== 'string' || mesh.length === 0) {
       throw new TypeError('mesh-renderer.mesh must be a non-empty string');
     }
-    return new MeshRendererComponent(mesh);
+    return new MeshRendererComponent(mesh, readEnabled(data));
   }
 }

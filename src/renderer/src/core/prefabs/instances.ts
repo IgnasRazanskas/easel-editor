@@ -140,7 +140,9 @@ function buildObject(
 ): GameObject {
   const components = data.components.map((c) => remapComponentIds(c, remap));
   const link = { id: prefab.id, object: data.id };
-  const [object] = instantiate([{ id, name: data.name, parent: null, prefab: link, components }]);
+  const [object] = instantiate([
+    { id, name: data.name, parent: null, enabled: data.enabled, prefab: link, components },
+  ]);
   return object!;
 }
 
@@ -169,6 +171,7 @@ function syncObject(
 ): void {
   const isRoot = isInstanceRoot(object);
   if (!isRoot && !kept.has(data.id, 'name')) object.setName(data.name);
+  if (!isRoot && !kept.has(data.id, 'enabled')) object.setEnabled(data.enabled ?? true);
 
   for (const component of [...object.components]) {
     const isInPrefab = data.components.some((c) => c.type === component.type);

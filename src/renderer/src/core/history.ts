@@ -253,6 +253,9 @@ function revert(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'object-renamed':
       change.object.setName(change.oldName);
       break;
+    case 'object-enabled-changed':
+      change.object.setEnabled(change.oldValue);
+      break;
     case 'component-added':
       change.object.removeComponent(change.component);
       break;
@@ -290,6 +293,9 @@ function reapply(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'object-renamed':
       change.object.setName(change.newName);
       break;
+    case 'object-enabled-changed':
+      change.object.setEnabled(change.newValue);
+      break;
     case 'component-added':
       change.object.addComponent(change.component, change.index);
       break;
@@ -320,6 +326,8 @@ function describe(change: SceneChange | ExternalChange): string {
       return 'Reparent';
     case 'object-renamed':
       return 'Rename';
+    case 'object-enabled-changed':
+      return change.newValue ? 'Enable' : 'Disable';
     case 'component-added':
       return 'Add Component';
     case 'component-removed':

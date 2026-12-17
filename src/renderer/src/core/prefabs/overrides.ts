@@ -8,7 +8,7 @@ import type { Prefab, PrefabLinkData, PrefabLookup } from './prefab';
 
 /** A difference between an object of a prefab instance and that object in the prefab. */
 export type ObjectOverride =
-  | { kind: 'name'; object: GameObject }
+  | { kind: 'name' | 'enabled'; object: GameObject }
   | { kind: 'property'; object: GameObject; component: string; property: string }
   | { kind: 'component-added' | 'component-removed'; object: GameObject; component: string };
 
@@ -70,7 +70,10 @@ export function attributeProperty(name: string): string {
   return ATTRIBUTE_PREFIX + name;
 }
 
-/** The values of a component, with script attributes one by one so each can be overridden. */
+/**
+ * The values of a component, with script attributes one by one so each can be overridden. A
+ * component that does not say whether it is enabled is, so that does not count as a difference.
+ */
 export function readProperties(data: ComponentData): Map<string, unknown> {
   const properties = new Map<string, unknown>();
   for (const [name, value] of Object.entries(data)) {
@@ -80,6 +83,9 @@ export function readProperties(data: ComponentData): Map<string, unknown> {
     } else {
       properties.set(name, value);
     }
+  }
+  if (data.type !== TransformComponent.type && !properties.has('enabled')) {
+    properties.set('enabled', true);
   }
   return properties;
 }
@@ -159,6 +165,10 @@ export function compareObject(
   const overrides: ObjectOverride[] = [];
   const isRoot = isInstanceRoot(object);
   if (!isRoot && object.name !== data.name) overrides.push({ kind: 'name', object });
+  // Like its place, whether an instance is on is up to whoever uses it.
+  if (!isRoot && object.enabled !== (data.enabled ?? true)) {
+    overrides.push({ kind: 'enabled', object });
+  }
 
   const inPrefab = new Map(data.components.map((c) => [c.type, c]));
   for (const component of object.components) {
@@ -187,7 +197,8 @@ export function compareObject(
 export function overrideKey(override: ObjectOverride): string {
   switch (override.kind) {
     case 'name':
-      return 'name';
+    case 'enabled':
+      return override.kind;
     case 'property':
       return propertyKey(override.component, override.property);
     default:

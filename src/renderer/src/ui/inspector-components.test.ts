@@ -307,3 +307,41 @@ describe('moving components in the Inspector', () => {
     expect(other.components.map((c) => c.type)).toEqual(['transform', 'camera', 'mesh-renderer']);
   });
 });
+
+describe('enabling', () => {
+  const checkbox = (label: string): HTMLInputElement | null =>
+    inspector.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+
+  it('has a checkbox for the object and every component but the Transform', () => {
+    expect(checkbox('Enabled')?.checked).toBe(true);
+    expect(checkbox('Mesh Renderer enabled')).not.toBeNull();
+    expect(checkbox('Camera enabled')).not.toBeNull();
+    expect(checkbox('Mover enabled')).not.toBeNull();
+    expect(checkbox('Transform enabled')).toBeNull();
+    expect(header('Transform').querySelector('.checkbox')).toBeNull();
+  });
+
+  it('switches the object off and on, which can be undone', () => {
+    checkbox('Enabled')?.click();
+    expect(object.enabled).toBe(false);
+    editor.history.undo();
+    expect(object.enabled).toBe(true);
+    expect(checkbox('Enabled')?.checked).toBe(true);
+  });
+
+  it('switches a component off without touching the object', () => {
+    checkbox('Camera enabled')?.click();
+    expect(object.getComponent(CameraComponent)?.enabled).toBe(false);
+    expect(object.getComponent(MeshRendererComponent)?.enabled).toBe(true);
+    expect(object.enabled).toBe(true);
+  });
+
+  it('shows a dash for objects that differ, and switches all of them on when clicked', () => {
+    const other = editor.createEmpty();
+    other.setEnabled(false);
+    editor.setSelection([other, object]);
+    expect(checkbox('Enabled')?.indeterminate).toBe(true);
+    checkbox('Enabled')?.click();
+    expect([object.enabled, other.enabled]).toEqual([true, true]);
+  });
+});
