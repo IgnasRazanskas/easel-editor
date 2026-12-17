@@ -102,6 +102,48 @@ describe('GameObject', () => {
     );
   });
 
+  describe('enabled', () => {
+    it('is on by default, and off for the whole subtree when a parent is off', () => {
+      const scene = new Scene();
+      const parent = scene.add(new GameObject('Parent'));
+      const child = scene.add(new GameObject('Child'), parent);
+      expect(child.enabledInHierarchy).toBe(true);
+      parent.setEnabled(false);
+      expect(child.enabled).toBe(true);
+      expect(child.enabledInHierarchy).toBe(false);
+      parent.setEnabled(true);
+      expect(child.enabledInHierarchy).toBe(true);
+    });
+
+    it('reports the change once, with the old and new value', () => {
+      const scene = new Scene();
+      const object = scene.add(new GameObject());
+      const listener = vi.fn();
+      scene.events.on('change', listener);
+      object.setEnabled(false);
+      object.setEnabled(false);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith({
+        kind: 'object-enabled-changed',
+        object,
+        oldValue: true,
+        newValue: false,
+      });
+    });
+
+    it('can be set on every component but the Transform', () => {
+      const object = new GameObject();
+      const mesh = object.addComponent(new MeshRendererComponent());
+      const camera = object.addComponent(new CameraComponent());
+      expect(object.transform.canBeDisabled).toBe(false);
+      expect(mesh.canBeDisabled && camera.canBeDisabled).toBe(true);
+      expect(mesh.enabled).toBe(true);
+      camera.setProperties({ enabled: false });
+      expect(camera.enabled).toBe(false);
+      expect(camera.toJSON()).toMatchObject({ type: 'camera', enabled: false });
+    });
+  });
+
   it('does not report a change when a value is set to what it already is', () => {
     const scene = new Scene();
     const object = scene.add(new GameObject());

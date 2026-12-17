@@ -420,7 +420,8 @@ export class Editor {
     if (!data) return;
     const targets = components.filter((c) => c.type === data.type);
     if (targets.length === 0) return;
-    const values: Record<string, unknown> = { ...data };
+    // A saved component leaves out `enabled` when it is on. The Transform has no such property.
+    const values: Record<string, unknown> = { enabled: true, ...data };
     delete values['type'];
     this.history.transact('Paste Component Values', () => {
       for (const component of targets) component.applyValues(values);
@@ -444,6 +445,15 @@ export class Editor {
     if (trimmed && trimmed !== object.name) {
       this.history.transact('Rename', () => object.setName(trimmed));
     }
+  }
+
+  /** Switches objects on or off. Their children go with them, but keep their own setting. */
+  setEnabled(objects: readonly GameObject[], enabled: boolean): void {
+    const targets = objects.filter((o) => o.scene === this._scene && o.enabled !== enabled);
+    if (targets.length === 0) return;
+    this.history.transact(enabled ? 'Enable' : 'Disable', () => {
+      for (const object of targets) object.setEnabled(enabled);
+    });
   }
 
   /**

@@ -383,6 +383,12 @@ svg {
   font-weight: 700;
 }
 
+/* Objects that are switched off, and what is inside them. */
+.tree-row.off > .tree-label,
+.tree-row.off > svg {
+  opacity: 0.45;
+}
+
 /* What comes with the editor: it can be used, but not changed. */
 .tree-row.built-in {
   color: var(--text-dim);

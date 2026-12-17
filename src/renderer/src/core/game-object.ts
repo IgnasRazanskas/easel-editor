@@ -20,6 +20,7 @@ export interface PrefabLink {
 
 export interface GameObjectOptions {
   id?: string;
+  enabled?: boolean;
   transform?: TransformComponent;
   prefabLink?: PrefabLink | null;
 }
@@ -35,6 +36,7 @@ export class GameObject {
   readonly transform: TransformComponent;
 
   private _name: string;
+  private _enabled: boolean;
   private _parent: GameObject | null = null;
   private readonly _children: GameObject[] = [];
   private readonly _components: Component[] = [];
@@ -44,6 +46,7 @@ export class GameObject {
   constructor(name = 'GameObject', options: GameObjectOptions = {}) {
     this.id = options.id ?? createId();
     this._name = name;
+    this._enabled = options.enabled ?? true;
     this._prefabLink = options.prefabLink ?? null;
     this.transform = options.transform ?? new TransformComponent();
     this.transform.setOwner(this);
@@ -59,6 +62,28 @@ export class GameObject {
     const oldName = this._name;
     this._name = name;
     this._scene?.notify({ kind: 'object-renamed', object: this, oldName, newName: name });
+  }
+
+  /** False if the object was switched off itself. Its children are off too, see below. */
+  get enabled(): boolean {
+    return this._enabled;
+  }
+
+  /** True when the object and everything above it is enabled, which is when it is active. */
+  get enabledInHierarchy(): boolean {
+    return this._enabled && (this._parent?.enabledInHierarchy ?? true);
+  }
+
+  /** Switching an object off also turns off its children, without changing their own setting. */
+  setEnabled(enabled: boolean): void {
+    if (enabled === this._enabled) return;
+    this._enabled = enabled;
+    this._scene?.notify({
+      kind: 'object-enabled-changed',
+      object: this,
+      oldValue: !enabled,
+      newValue: enabled,
+    });
   }
 
   /** Set if this object is part of a prefab instance. */

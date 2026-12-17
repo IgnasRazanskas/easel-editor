@@ -116,7 +116,9 @@ async function createEntities(app, { objects, scripts: schemas = {} }, name) {
 function createEntity(app, object) {
   const entity = new Entity(object.name, app);
   entity.guid = object.id; // attributes refer to entities by this id
+  entity.enabled = object.enabled !== false; // its children are off with it
   for (const component of object.components) {
+    const enabled = component.enabled !== false;
     switch (component.type) {
       case 'transform':
         entity.setLocalPosition(...component.position);
@@ -124,13 +126,14 @@ function createEntity(app, object) {
         entity.setLocalScale(...component.scale);
         break;
       case 'mesh-renderer':
-        entity.addComponent('render', { type: MESHES[component.mesh] });
+        entity.addComponent('render', { type: MESHES[component.mesh], enabled });
         break;
       case 'camera':
         entity.addComponent('camera', {
           fov: component.fov,
           nearClip: component.near,
           farClip: component.far,
+          enabled,
         });
         break;
     }
@@ -138,7 +141,7 @@ function createEntity(app, object) {
   return entity;
 }
 
-async function addScript(app, entity, name, { enabled, attributes }, fields) {
+async function addScript(app, entity, name, { enabled = true, attributes }, fields) {
   if (!app.scripts.has(name)) {
     console.warn(`"${entity.name}" uses the script "${name}", which is not registered`);
     return;

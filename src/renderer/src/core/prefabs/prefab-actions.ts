@@ -304,7 +304,7 @@ export class PrefabActions {
     const byOwnId = new Map([...ids].map(([object, id]) => [object.id, id]));
     return this.serialize(top).map((data) => {
       const isRoot = data.parent === null && rootName !== undefined;
-      return {
+      const object: GameObjectData = {
         ...data,
         id: byOwnId.get(data.id) ?? data.id,
         parent: data.parent && (byOwnId.get(data.parent) ?? null),
@@ -315,6 +315,9 @@ export class PrefabActions {
             : remapComponentIds(c, remap),
         ),
       };
+      // Whether the root is on is up to each instance, like its name and position.
+      if (isRoot) delete object.enabled;
+      return object;
     });
   }
 
@@ -357,6 +360,10 @@ function copyOverride(
 ): void {
   if (override.kind === 'name') {
     target.setName(override.object.name);
+    return;
+  }
+  if (override.kind === 'enabled') {
+    target.setEnabled(override.object.enabled);
     return;
   }
   const source = override.object.getComponentByType(override.component);

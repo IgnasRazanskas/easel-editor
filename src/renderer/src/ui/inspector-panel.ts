@@ -103,6 +103,9 @@ export class InspectorPanel {
           this.refreshFields();
           if (selected) this.refreshName();
           return;
+        case 'object-enabled-changed':
+          if (selected) this.refreshFields();
+          return;
         case 'component-added':
         case 'component-removed':
         case 'component-moved':
@@ -271,11 +274,22 @@ export class InspectorPanel {
     this.refreshName();
     this.markOverrides(input, 'name');
 
+    const enabled = checkbox(
+      'Enabled',
+      targets,
+      (t) => t.enabled,
+      (t, value) => t.setEnabled(value),
+      this.editor.history,
+    );
+    enabled.input.title = 'Enabled. A disabled object and its children are off in the game.';
+    this.fields.push({ refresh: enabled.refresh });
+    this.markOverrides(enabled.input, 'enabled');
+
     const count =
       targets.length > 1
         ? h('span', { class: 'selection-count', text: `${targets.length} objects` })
         : null;
-    return h('div', { class: 'inspector-header' }, icon('gameObject'), input, count);
+    return h('div', { class: 'inspector-header' }, enabled.input, icon('gameObject'), input, count);
   }
 
   private refreshName(): void {
@@ -298,12 +312,14 @@ export class InspectorPanel {
     }
 
     const scripts = components.filter((c) => c instanceof ScriptComponent);
+    // Every component but the Transform can be switched off.
+    const canDisable = components.every((c) => c.canBeDisabled);
     const header = h(
       'div',
       { class: 'component-header' },
       h('span', { class: 'foldout', text: '▾' }),
       componentIcon(type, scripts.length > 0),
-      scripts.length > 0 ? this.enabledCheckbox(title, scripts) : null,
+      canDisable ? this.enabledCheckbox(title, components, type) : null,
       h('span', { class: 'component-title', text: title }),
     );
     const section = h('section', { class: 'component', dataset: { type } }, header, body);
@@ -502,15 +518,21 @@ export class InspectorPanel {
     return entries;
   }
 
-  private enabledCheckbox(title: string, scripts: readonly ScriptComponent[]): HTMLElement {
+  /** Switches components on and off. Disabled ones stay in the scene but do nothing. */
+  private enabledCheckbox(
+    title: string,
+    components: readonly Component[],
+    type: string,
+  ): HTMLElement {
     const { input, refresh } = checkbox(
       `${title} enabled`,
-      scripts,
-      (s) => s.enabled,
-      (s, enabled) => s.setProperties({ enabled }),
+      components,
+      (c) => c.enabled,
+      (c, enabled) => c.setProperties({ enabled }),
       this.editor.history,
     );
     this.fields.push({ refresh });
+    this.markOverrides(input, propertyKey(type, 'enabled'));
     return input;
   }
 

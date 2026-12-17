@@ -19,6 +19,7 @@ export type SceneChange =
       newIndex: number;
     }
   | { kind: 'object-renamed'; object: GameObject; oldName: string; newName: string }
+  | { kind: 'object-enabled-changed'; object: GameObject; oldValue: boolean; newValue: boolean }
   | {
       kind: 'prefab-link-changed';
       object: GameObject;

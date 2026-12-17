@@ -33,6 +33,23 @@ describe('undo/redo', () => {
     expect(editor.selection).toEqual([last]);
   });
 
+  it('undoes switching objects and components off', () => {
+    const editor = new Editor();
+    const cube = editor.createMesh('builtin:cube');
+    editor.setEnabled([cube], false);
+    editor.history.transact('Disable Mesh', () => {
+      cube.getComponent(MeshRendererComponent)!.setProperties({ enabled: false });
+    });
+    expect(cube.enabled).toBe(false);
+    editor.undo();
+    expect(cube.getComponent(MeshRendererComponent)!.enabled).toBe(true);
+    expect(cube.enabled).toBe(false);
+    editor.undo();
+    expect(cube.enabled).toBe(true);
+    editor.redo();
+    expect(cube.enabled).toBe(false);
+  });
+
   it('undoes component property changes', () => {
     const editor = new Editor();
     const cube = editor.createMesh('builtin:cube');

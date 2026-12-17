@@ -177,6 +177,25 @@ describe('overrides', () => {
     expect(overridesOf(b)).toContain('-Gun');
   });
 
+  it('counts what is switched off as an override, but not the root being off', () => {
+    const { a, b } = createEnemyPrefab();
+    b.setEnabled(false);
+    expect(overridesOf(b)).toEqual([]);
+    child(b, 'Gun').setEnabled(false);
+    child(b, 'Body').getComponent(MeshRendererComponent)!.setProperties({ enabled: false });
+    expect(overridesOf(b)).toEqual(['Body mesh-renderer.enabled', 'Gun enabled']);
+
+    const [, gun] = editor.prefabs.overridesOf(b);
+    editor.prefabs.apply(b, [gun!]);
+    expect(child(a, 'Gun').enabled).toBe(false);
+    expect(a.enabled).toBe(true);
+    expect(overridesOf(b)).toEqual(['Body mesh-renderer.enabled']);
+
+    editor.prefabs.revert(b);
+    expect(child(b, 'Body').getComponent(MeshRendererComponent)!.enabled).toBe(true);
+    expect(overridesOf(b)).toEqual([]);
+  });
+
   it('applies to the prefab and so to its other instances, unless they override it', () => {
     const { prefab, a, b } = createEnemyPrefab();
     const c = editor.prefabs.instantiate(prefab);
