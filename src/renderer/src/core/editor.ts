@@ -29,6 +29,12 @@ export type TransformSpace = 'world' | 'local';
 /** What the Inspector shows: the selected objects, or what is selected in the Project panel. */
 export type Inspected = 'objects' | 'project';
 
+/** A position in the list of components: just before or after the component of a type. */
+export interface ComponentPlace {
+  type: string;
+  place: 'before' | 'after';
+}
+
 export interface DocumentState {
   name: string;
   path: string | null;
@@ -485,6 +491,23 @@ export class Editor {
       for (const object of objects) {
         const script = this.library.createScript(name);
         if (!object.hasComponent(script.type)) object.addComponent(script);
+      }
+    });
+  }
+
+  /**
+   * Moves the components of a type, of the objects that have it, next to the components of another
+   * type. The Transform cannot be moved, and stays first.
+   */
+  moveComponent(objects: readonly GameObject[], type: string, to: ComponentPlace): void {
+    if (type === to.type) return;
+    this.history.transact('Move Component', () => {
+      for (const object of objects) {
+        const component = object.getComponentByType(type);
+        const index = object.indexNextTo(to.type, to.place, component);
+        if (component && index !== undefined && object.canMove(component)) {
+          object.moveComponent(component, index);
+        }
       }
     });
   }

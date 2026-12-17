@@ -5,13 +5,14 @@ import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
 import { ScriptComponent, scriptType } from '../core/components/script';
 import { TransformComponent } from '../core/components/transform';
-import type { Editor } from '../core/editor';
+import type { ComponentPlace, Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { labelFromName } from '../core/naming';
 import { instanceRoot, overrideKey, propertyKey } from '../core/prefabs/overrides';
 import type { Scene } from '../core/scene';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
+import { COMPONENT_DRAG_TYPE } from './drag-types';
 import {
   checkbox,
   MIXED,
@@ -46,6 +47,10 @@ export class InspectorPanel {
   readonly element: HTMLElement;
   private fields: Pick<Field, 'refresh'>[] = [];
   private marks: OverrideMark[] = [];
+  /** The components shown, from top to bottom. */
+  private sections: { type: string; element: HTMLElement }[] = [];
+  /** The section that shows where a dragged component or script would go. */
+  private dropMark: HTMLElement | null = null;
   private nameInput: HTMLInputElement | null = null;
   private prefabOverrides: { button: HTMLButtonElement; root: GameObject } | null = null;
   private unsubscribeScene: () => void = () => undefined;
@@ -69,6 +74,7 @@ export class InspectorPanel {
       this.render();
     });
     editor.library.prefabs.events.on('changed', () => this.queue('render'));
+    this.attachDragEvents();
     this.watch(editor.scene);
   }
 
@@ -95,6 +101,7 @@ export class InspectorPanel {
           return;
         case 'component-added':
         case 'component-removed':
+        case 'component-moved':
           if (selected) this.render();
           return;
         case 'prefab-link-changed':
@@ -132,6 +139,8 @@ export class InspectorPanel {
   private render(): void {
     this.fields = [];
     this.marks = [];
+    this.sections = [];
+    this.dropMark = null;
     this.nameInput = null;
     this.prefabOverrides = null;
     if (this.project && this.editor.inspected === 'project') {
@@ -294,9 +303,23 @@ export class InspectorPanel {
       h('span', { class: 'component-title', text: title }),
     );
     const section = h('section', { class: 'component', dataset: { type } }, header, body);
+    this.sections.push({ type, element: section });
     header.addEventListener('click', (e) => {
       if ((e.target as Element).closest('.icon-button, .checkbox')) return;
       section.classList.toggle('collapsed');
+    });
+
+    // The Transform and other mandatory components stay where they are.
+    header.draggable = components.every((c) => c.gameObject?.canMove(c) ?? false);
+    header.addEventListener('dragstart', (e) => {
+      if (!e.dataTransfer) return;
+      e.dataTransfer.setData(COMPONENT_DRAG_TYPE, type);
+      e.dataTransfer.effectAllowed = 'move';
+      section.classList.add('dragging');
+    });
+    header.addEventListener('dragend', () => {
+      section.classList.remove('dragging');
+      this.markDrop(null);
     });
 
     const [script] = scripts;
@@ -326,6 +349,61 @@ export class InspectorPanel {
     return section;
   }
 
+  // --- Dragging --------------------------------------------------------------------------
+
+  /** Components are dragged by their headers, to put them in another order. */
+  private attachDragEvents(): void {
+    this.element.addEventListener('dragover', (e) => {
+      const types = e.dataTransfer?.types ?? [];
+      const drop = types.includes(COMPONENT_DRAG_TYPE) ? this.dropPlaceAt(e) : null;
+      this.markDrop(drop?.element ?? null, drop?.place.place);
+      if (!drop || !e.dataTransfer) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    });
+    this.element.addEventListener('dragleave', (e) => {
+      if (!this.element.contains(e.relatedTarget as Node | null)) this.markDrop(null);
+    });
+    this.element.addEventListener('drop', (e) => {
+      this.markDrop(null);
+      const type = e.dataTransfer?.getData(COMPONENT_DRAG_TYPE);
+      const drop = type ? this.dropPlaceAt(e) : null;
+      if (!type || !drop) return;
+      e.preventDefault();
+      this.editor.moveComponent(this.targets, type, drop.place);
+    });
+  }
+
+  /**
+   * Where a dragged component or script would go: before or after the component the mouse is over,
+   * depending on which half of it that is. Below the last one, it goes last.
+   */
+  private dropPlaceAt(e: DragEvent): { place: ComponentPlace; element: HTMLElement } | null {
+    const last = this.sections.at(-1);
+    if (!last) return null;
+    const over = (e.target as Element).closest('.component');
+    const section = this.sections.find((s) => s.element === over) ?? last;
+    const rect = section.element.getBoundingClientRect();
+    const isBefore = over !== null && e.clientY < rect.top + rect.height / 2;
+    // Nothing can go before the Transform, so that is the same as going after it.
+    const place = isBefore && this.canPlace(section.type, 'before') ? 'before' : 'after';
+    return { place: { type: section.type, place }, element: section.element };
+  }
+
+  /** False for going before a component that is mandatory, which has to stay first. */
+  private canPlace(type: string, place: 'before' | 'after'): boolean {
+    const object = this.editor.activeObject;
+    const component = object?.getComponentByType(type);
+    return place === 'after' || (component !== undefined && object?.canMove(component) === true);
+  }
+
+  /** Shows where something would go, with a line above or below a component. */
+  private markDrop(section: HTMLElement | null, place: 'before' | 'after' = 'after'): void {
+    this.dropMark?.classList.remove('drop-before', 'drop-after');
+    this.dropMark = section;
+    section?.classList.add(place === 'before' ? 'drop-before' : 'drop-after');
+  }
+
   /** Copy and paste values, remove, and prefab overrides of a component of the selected objects. */
   private componentMenu(type: string, components: Component[]): MenuEntry[] {
     const { editor, targets } = this;
@@ -349,6 +427,30 @@ export class InspectorPanel {
         action: () => editor.pasteComponentAsNew(targets),
       },
     ];
+    const index = this.sections.findIndex((s) => s.type === type);
+    const above = this.sections[index - 1];
+    const below = this.sections[index + 1];
+    if (components.every((c) => c.gameObject?.canMove(c) ?? false)) {
+      const move = (to: ComponentPlace): void => editor.moveComponent(targets, type, to);
+      entries.push(
+        { separator: true },
+        {
+          label: 'Move Up',
+          // Not above the Transform, or whatever else cannot be moved.
+          disabled: !above || !this.canPlace(above.type, 'before'),
+          action: () => {
+            if (above) move({ type: above.type, place: 'before' });
+          },
+        },
+        {
+          label: 'Move Down',
+          disabled: !below,
+          action: () => {
+            if (below) move({ type: below.type, place: 'after' });
+          },
+        },
+      );
+    }
     if (components.every((c) => c.gameObject?.canRemove(c) ?? false)) {
       entries.push(
         { separator: true },

@@ -28,6 +28,13 @@ export type SceneChange =
   | { kind: 'component-added'; object: GameObject; component: Component; index: number }
   | { kind: 'component-removed'; object: GameObject; component: Component; index: number }
   | {
+      kind: 'component-moved';
+      object: GameObject;
+      component: Component;
+      oldIndex: number;
+      newIndex: number;
+    }
+  | {
       kind: 'component-changed';
       object: GameObject;
       component: Component;

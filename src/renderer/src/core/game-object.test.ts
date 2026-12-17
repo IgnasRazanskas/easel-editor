@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Component } from './component';
+import { CameraComponent } from './components/camera';
 import { MeshRendererComponent } from './components/mesh-renderer';
 import { TransformComponent } from './components/transform';
 import { GameObject } from './game-object';
@@ -32,6 +34,60 @@ describe('GameObject', () => {
     const object = new GameObject();
     object.addComponent(new MeshRendererComponent());
     expect(() => object.addComponent(new MeshRendererComponent())).toThrow(/already has/);
+  });
+
+  describe('moving components', () => {
+    function withComponents(): { object: GameObject; mesh: Component; camera: Component } {
+      const object = new GameObject();
+      const mesh = object.addComponent(new MeshRendererComponent());
+      const camera = object.addComponent(new CameraComponent());
+      return { object, mesh, camera };
+    }
+    const order = (object: GameObject): string[] => object.components.map((c) => c.type);
+
+    it('moves a component to an index and reports it', () => {
+      const { object, mesh, camera } = withComponents();
+      const scene = new Scene();
+      scene.add(object);
+      const listener = vi.fn();
+      scene.events.on('change', listener);
+      object.moveComponent(mesh, 2);
+      expect(object.components).toEqual([object.transform, camera, mesh]);
+      expect(listener).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'component-moved',
+          component: mesh,
+          oldIndex: 1,
+          newIndex: 2,
+        }),
+      );
+    });
+
+    it('keeps the Transform first, and does not move it', () => {
+      const { object, camera } = withComponents();
+      expect(object.canMove(object.transform)).toBe(false);
+      expect(() => object.moveComponent(object.transform, 2)).toThrow(/cannot be moved/);
+      object.moveComponent(camera, 0);
+      expect(object.components[0]).toBe(object.transform);
+      expect(object.components[1]).toBe(camera);
+    });
+
+    it('does nothing if the component is already there', () => {
+      const { object, mesh } = withComponents();
+      const before = order(object);
+      object.moveComponent(mesh, 1);
+      expect(order(object)).toEqual(before);
+    });
+
+    it('finds the index next to a component', () => {
+      const { object, mesh, camera } = withComponents();
+      expect(object.indexNextTo(CameraComponent.type, 'before')).toBe(2);
+      expect(object.indexNextTo(CameraComponent.type, 'after')).toBe(3);
+      expect(object.indexNextTo('script:none', 'after')).toBeUndefined();
+      // Taking the moved component out of the list first shifts what is after it.
+      expect(object.indexNextTo(CameraComponent.type, 'after', mesh)).toBe(2);
+      expect(object.indexNextTo(MeshRendererComponent.type, 'before', camera)).toBe(1);
+    });
   });
 
   it('reports component changes through its scene with the source', () => {

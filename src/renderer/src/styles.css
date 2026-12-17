@@ -574,7 +574,28 @@ svg {
 }
 
 .component {
+  position: relative;
   border-bottom: 1px solid var(--border);
+}
+.component.dragging {
+  opacity: 0.5;
+}
+.component.drop-before::before,
+.component.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.component.drop-before::before {
+  top: 0;
+}
+.component.drop-after::after {
+  bottom: 0;
 }
 
 .component-header {
