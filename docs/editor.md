@@ -1,0 +1,226 @@
+# The editor
+
+Easel is an Electron app for Windows, macOS and Linux, with a dark interface laid out like Unity.
+It opens on a list of projects; opening one shows the editor window.
+
+## The list of projects
+
+The projects opened before, the last one at the top, with when each was opened. A project whose
+folder is gone is marked as missing.
+
+- **New Project** makes a project in a new or empty folder ([what is in it](projects.md#a-new-project)).
+- **Open Project…** opens the folder of an existing Vite + PlayCanvas app.
+- Clicking a project opens it with the scene it was left with, or else the `startScene` of
+  `.easel/project.json`. The buttons next to it show its folder in Explorer, or take it off the
+  list without touching its files.
+
+**File ▸ All Projects…** in the editor goes back to this list.
+
+## The editor window
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ File  Edit  GameObject  View                                         │
+│ [Move][Rotate][Scale] [Global]        [▶ Play]                        │
+├───────────────┬──────────────────────────────────────┬───────────────┤
+│ Hierarchy  [+]│ Scene         [Shaded|Wireframe] [Shadows] │ Inspector │
+│  Camera       │                                      │               │
+│  Ground       │        3D view of the scene          │  Name         │
+│  Cube         │                                      │  Transform    │
+│               │                                      │  Mesh Renderer│
+├───────────────┴──────────────────────────────────────┤  Rotate       │
+│ Project   [zoom ─●─] [Search]                         │ [Add Component]│
+│  ▾ Assets        │  scenes  scripts  Enemy.prefab    │               │
+│    ▸ scenes      │                                   │               │
+│    ▸ scripts     │                                   │               │
+│  Built-in        │                                   │               │
+└──────────────────┴───────────────────────────────────┴───────────────┘
+```
+
+The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the gizmo space
+button (**Global** or **Local**, `X`) and, in the middle, **Play** (`Ctrl+P`).
+
+### Arranging the panels
+
+The four panels are **Hierarchy**, **Scene**, **Inspector** and **Project**. At first the Hierarchy
+is on the left, the Scene in the middle, the Project panel along the bottom of those two, and the
+Inspector on the right at full height. The borders between them can be dragged.
+
+Dragging a panel by its tab moves it; the highlight shows where it goes:
+
+- in the **middle** of another panel or among its tabs, the two share that place with tabs;
+  dragging a tab sideways reorders the tabs;
+- near a **side** of another panel, next to that panel;
+- at the very **edge** of the window, along that whole side.
+
+`Esc` during the drag cancels it. Holding a panel over the tab of a hidden one shows that one, to
+drop into it. `Shift`+`Space` with the mouse over a panel fills the window with it; pressing it
+again brings the others back, and holding it gives a quick look until it is let go.
+
+The arrangement is the same for all projects. **View ▸ Reset Layout** goes back to the first one.
+
+## Hierarchy
+
+The objects of the scene as a tree, children indented below their parent with an arrow to collapse
+them. Objects of prefab instances are blue; names of objects with overrides are bold, as are
+objects added to an instance and objects that something was removed from.
+
+- Click selects, `Ctrl`+click adds or removes, `Shift`+click selects a range, and dragging from
+  next to the names or below the rows draws a selection box. `Ctrl+A` selects all.
+- Double-clicking an object frames it in the Scene view. Double-clicking its name, or `F2`,
+  renames it.
+- Dragging a row onto another makes it a child of that one; above or below it, it moves there. A
+  row that is not selected is taken by its name or icon. Dragging a row into a folder of the
+  Project panel makes a prefab ([Prefabs](#prefabs)).
+- Dragging a built-in mesh or a prefab from the Project panel into the Hierarchy adds it.
+- The **+** button, and right-clicking, open the create menu: **Create Empty**, **Camera**, and
+  **3D Object** ▸ Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus. Right-clicking an object
+  makes the new one its child.
+- Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
+  **Rename**, **Duplicate**, **Delete**, and for prefab instances the **Prefab** menu. Right-clicking
+  empty space has **Paste**.
+
+New objects are named **GameObject**, **Camera** or the mesh's name, made unique among their
+siblings with ` (1)`, ` (2)`… They are placed at the origin of their parent, or where they were
+dropped in the Scene view.
+
+## Scene view
+
+A 3D view of the scene with an endless grid that fades with distance. It is only a view; the game
+is seen through the scene's cameras.
+
+| Do                  | How                                                                      |
+| ------------------- | ------------------------------------------------------------------------ |
+| Select              | Left-click a mesh; `Ctrl`+click to add or remove                         |
+| Box select          | Left-drag on empty space (`Ctrl` or `Shift` to add)                      |
+| Look around         | Hold the right mouse button and drag                                     |
+| Fly                 | Hold the right mouse button + `W` `A` `S` `D` `Q` `E`; `Shift` is faster |
+| Orbit               | `Alt` + left drag                                                        |
+| Pan                 | Middle drag                                                              |
+| Zoom                | Mouse wheel                                                              |
+| Frame the selection | `F`                                                                      |
+
+- The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale, along
+  the world axes (**Global**) or the object's own (**Local**).
+- Every camera has an icon, always the same size and drawn over everything. Clicking it or boxing
+  it selects the camera. A selected camera shows lines around what it sees in a 16:9 window, up to
+  5 units away.
+- Built-in meshes and prefabs can be dragged in from the Project panel; they land where they are
+  dropped.
+- Above the view: **Shaded** or **Wireframe**, and **Shadows**. These change only the editor's
+  view, not the game.
+- The Scene view has light of its own so meshes can be seen; scenes have no lights.
+
+## Inspector
+
+Shows what is selected: objects, or a file of the Project panel.
+
+For objects it has the **Name** field, then a block for each component with a header (an arrow to
+collapse it, its name, a checkbox for scripts, and a **⋮** button for the component menu) and its
+fields ([Transform, Mesh Renderer, Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)).
+At the bottom is **Add Component**.
+
+- With several objects selected, a field edits all of them. Components that not all of them have
+  are not shown, and values that differ show "—".
+- Numbers can be typed, or changed by dragging their label (`Shift` is finer).
+- **Add Component** opens a list with a search field that has the focus: **Mesh Renderer**,
+  **Camera**, and a **Scripts** folder with the project's scripts in their folders. Typing searches
+  all folders. A component is offered while at least one selected object does not have it.
+- The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste
+  Component Values** (onto a component of the same kind), **Paste Component As New**, **Move Up**,
+  **Move Down** and **Remove Component**. The Transform stays first and cannot be removed.
+- Dragging a component header moves it among the others. Dragging a script from the Project panel
+  between two components adds it there.
+- Collapsing a component collapses it for all objects.
+- On a prefab instance, a bar at the top names its prefab (clicking it shows the file in the
+  Project panel) and has the **Overrides** button. Overrides are bold with a blue bar, and so are
+  the titles of their components. Right-clicking a field or a title has **Apply to** the prefab
+  and **Revert to Prefab**. If the prefab is missing, the bar says so and the values are kept.
+
+For a file it shows: for a folder, its size and number of files; for a file, its type, size and
+date; for a prefab, its objects and components; for a script, its attributes.
+
+## Project panel
+
+The files of the project. On the left, a tree of folders; on the right, what is in the open
+folder, as tiles or a list.
+
+- **Assets** is the project's `public/` folder, and its **scripts** folder is `src/scripts/`.
+  Below a gap is **Built-in**, with the seven meshes, which can be used but not changed.
+- The arrow of a folder shows or hides the folders in it. The border between the tree and the files
+  can be dragged; double-clicking it resets it.
+- The slider zooms the tiles; all the way to the left is a list.
+- **Search** finds names with all the words typed, in all folders and the built-in meshes. `Esc` or
+  opening a folder ends it.
+- Clicking selects, with `Ctrl`, `Shift`, boxes and `Ctrl+A` as in the Hierarchy. The Inspector
+  shows the selected file; the selected objects stay selected meanwhile.
+- Double-clicking a folder opens it, a scene opens it, a mesh or a prefab adds it to the scene, and
+  a script adds it to the selected objects.
+- Right-click: **New Folder** on a folder or empty space; **Rename** (`F2`), **Delete** (`Delete`)
+  and **Show in Explorer** on a file or folder; **Open**, **Add to Scene**, **Add to Selected
+  Objects** or **Create Variant** depending on the file. Deleted files go to the Recycle Bin or
+  Trash.
+- Dragging files and folders onto a folder moves them. Nothing is ever replaced: if a name is
+  taken, the files stay. Files cannot move between the scripts folder and the rest of Assets, and
+  the scripts folder itself cannot be moved or renamed.
+
+When an asset is moved or renamed, scenes and prefabs that use it are updated; code is not.
+
+## Prefabs
+
+- Dragging an object from the Hierarchy into a folder saves it with its children as
+  `Name.prefab.json` there, and the object becomes an instance of it.
+- Dragging an instance into a folder again asks: **Replace** (write the instance's changes into its
+  prefab), **Create Variant** or **Create New Prefab**. Dropping an object onto a prefab file
+  offers to replace that prefab with it.
+- The **Prefab** menu of an instance in the Hierarchy: **Show in Project**, **Select Root**,
+  **Overrides** (each override, with **Apply** and **Revert**, and for all of them), **Unpack**
+  (disconnect one level, so an instance of a variant becomes one of its base) and **Unpack
+  Completely**.
+- Prefabs are saved at once, without `Ctrl+S`, and other scenes with instances of them are
+  updated. `Ctrl+Z` undoes a change to a prefab in its file too; undoing the creation of a prefab
+  disconnects the object but leaves the file.
+
+How all this is written is in [Scenes and prefabs](scene-format.md#prefabs).
+
+## Menus
+
+| Menu       | Items                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects… |
+| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global/Local, Frame Selected, Play in New Window                 |
+| GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                           |
+| View       | Reset Layout                                                                                                                         |
+
+A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
+project, or closing the window with unsaved changes asks whether to discard them.
+
+## Shortcuts
+
+| Action                       | Keys                                                  |
+| ---------------------------- | ----------------------------------------------------- |
+| Move / Rotate / Scale tool   | `W` / `E` / `R`                                       |
+| Global / Local gizmos        | `X`                                                   |
+| Frame selection              | `F`, or double-click in the Hierarchy                 |
+| Rename                       | `F2`                                                  |
+| Duplicate / Delete           | `Ctrl+D` / `Delete`                                   |
+| Copy / Cut / Paste           | `Ctrl+C` / `Ctrl+X` / `Ctrl+V`; children come along   |
+| Select all                   | `Ctrl+A`, in the panel clicked last                   |
+| Undo / Redo                  | `Ctrl+Z` / `Ctrl+Y` or `Ctrl+Shift+Z`                 |
+| Deselect                     | `Esc`; during a box selection it restores the old one |
+| New / Open / Save / Save As  | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`       |
+| Play in a new window         | `Ctrl+P`                                              |
+| Fill the window with a panel | `Shift+Space`                                         |
+
+Copy, Cut, Paste, Duplicate, Delete, Rename and Select All act on the Project panel when it was
+clicked last, and on objects otherwise. Every edit can be undone, component values included.
+
+## Notifications
+
+Messages such as problems in scripts or files that could not be moved appear in the bottom-right
+corner for about nine seconds. They stay while the mouse is over them, and a click closes one.
+
+## Play
+
+**Play** opens the scene in a game window. What runs there, its keys and its console are in
+[Projects](projects.md#play-in-the-editor).

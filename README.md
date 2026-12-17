@@ -6,6 +6,8 @@ It runs locally as an Electron app and is written in TypeScript.
 > Early days: you can build scenes from built-in meshes, add the scripts of your project to them
 > save them and play them. More components and importing models come later.
 
+Everything Easel does, and every file it reads and writes, is described in [docs/](docs/README.md).
+
 ## Features
 
 - **Unity-style layout**: Hierarchy, Scene, Inspector and Project panels, resizable. Drag them by
