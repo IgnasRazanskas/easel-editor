@@ -70,6 +70,15 @@ it('serves scripts that use the same engine as the game, without installed packa
   expect((await read(engine, game.url)).includes('PlayCanvas Engine')).toBe(true);
 });
 
+it('starts the game with the console of the play window', async () => {
+  const game = await add();
+  const entry = await read(await entryOf(game));
+  expect(entry).toContain('/@id/virtual:easel/console');
+  expect(entry).toContain('console: installConsole()');
+  const source = await read('/@id/virtual:easel/console', game.url);
+  expect(source).toContain('export function installConsole');
+});
+
 it('uses the engine and the Vite config of the project if there are any', async () => {
   write('src/spin.ts', `${script}\nimport 'greeting';`);
   write('src/hello.ts', `console.log('hello');`);

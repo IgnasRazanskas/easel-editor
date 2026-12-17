@@ -9,6 +9,8 @@ import * as pc from 'playcanvas';
  * @property {string} project - Name of the project.
  * @property {object} scene - The parsed scene file.
  * @property {{ path: string, load: () => Promise<object> }[]} scripts - Files with scripts in them.
+ * @property {{ addScriptFile: (path: string, types: Function[]) => void }} [console] - The console
+ *   of the window, see `console.js`, which tells by their scripts who printed what.
  */
 
 /** @param {Game} game */
@@ -32,7 +34,7 @@ export async function play(game) {
     canvas.focus();
   } catch (error) {
     console.error(error);
-    message.textContent = `Could not start the game: ${error.message}\nPress F12 for details.`;
+    message.textContent = `Could not start the game: ${error.message}\nSee the console below.`;
   }
 }
 
@@ -42,10 +44,14 @@ export async function play(game) {
  * @param {Game} game
  * @param {HTMLElement} message - Shows what keeps the game from being visible.
  */
-export async function startGame(app, { addScene, scene, scripts }, message) {
+export async function startGame(
+  app,
+  { addScene, scene, scripts, console: gameConsole },
+  message,
+) {
   // Classic scripts expect the engine and the running app here.
   window.pc = { ...pc, app };
-  await registerScripts(app, scripts);
+  await registerScripts(app, scripts, gameConsole);
   addLights(app);
   app.start();
   await addScene(app, scene);
@@ -61,19 +67,24 @@ export async function startGame(app, { addScene, scene, scripts }, message) {
 }
 
 /** One broken script should not keep the others from running. */
-async function registerScripts(app, scripts) {
+async function registerScripts(app, scripts, gameConsole) {
   const results = await Promise.allSettled(scripts.map((script) => script.load()));
   results.forEach((result, i) => {
     if (result.status === 'rejected') {
       console.error(`Could not load ${scripts[i].path}:`, result.reason);
       return;
     }
-    for (const value of Object.values(result.value)) {
-      const isScript = value?.prototype instanceof pc.Script;
+    const types = [...new Set(Object.values(result.value).filter(isScriptType))];
+    for (const type of types) {
       // Some files register their scripts themselves, or export those of another file.
-      if (isScript && !app.scripts.has(value)) app.scripts.add(value);
+      if (!app.scripts.has(type)) app.scripts.add(type);
     }
+    gameConsole?.addScriptFile(scripts[i].path, types);
   });
+}
+
+function isScriptType(value) {
+  return value?.prototype instanceof pc.Script;
 }
 
 /** Scenes have no lights of their own yet, so use the ones new projects start with. */
