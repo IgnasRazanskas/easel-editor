@@ -64,7 +64,7 @@ export function projectDetails(
     return [...(heading ? [heading] : []), ...tags, ...rest];
   }
   const [heading, ...rest] = [title(first.name, entryIcon(first)), ...entryDetails(library, first)];
-  return [heading!, ...tags, ...rest];
+  return [heading, ...tags, ...rest];
 }
 
 /** The path of what can have tags: files that the game loads, which are not scenes. */

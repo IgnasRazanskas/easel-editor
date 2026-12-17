@@ -33,7 +33,7 @@ export class SnapControls {
       attrs: { type: 'button', 'aria-label': 'Snap steps', 'aria-expanded': 'false' },
     });
     this.stepsButton.appendChild(icon('caretDown'));
-    this.stepsButton.addEventListener('click', () => this.setOpen(this.popover.hidden));
+    this.stepsButton.addEventListener('click', () => this.setOpen(this.popover.hidden !== false));
 
     this.popover = h('div', {
       class: 'snap-popover',

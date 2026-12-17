@@ -149,7 +149,7 @@ export function instantiate(
     const object = new GameObject(name, {
       id: options.newIds ? createId() : id,
       enabled,
-      tags: tags as string[],
+      tags,
       ...(transform ? { transform } : {}),
       ...(prefab ? { prefabLink: { prefab: prefab.id, object: prefab.object } } : {}),
     });
