@@ -5,6 +5,12 @@ import { showNotification } from './notifications';
 const notes = (): HTMLElement[] =>
   Array.from(document.querySelectorAll<HTMLElement>('.notification'));
 
+const firstNote = (): HTMLElement => {
+  const note = notes()[0];
+  if (!note) throw new Error('no notification is showing');
+  return note;
+};
+
 describe('showNotification', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -25,7 +31,7 @@ describe('showNotification', () => {
 
   it('does not disappear while the pointer is over it', () => {
     showNotification('saved', 1000);
-    const note = notes()[0];
+    const note = firstNote();
     note.dispatchEvent(new Event('pointerenter'));
     vi.advanceTimersByTime(60_000);
     expect(notes()).toEqual([note]);
@@ -33,7 +39,7 @@ describe('showNotification', () => {
 
   it('starts the full time again when the pointer leaves', () => {
     showNotification('saved', 1000);
-    const note = notes()[0];
+    const note = firstNote();
     note.dispatchEvent(new Event('pointerenter'));
     vi.advanceTimersByTime(10_000);
     note.dispatchEvent(new Event('pointerleave'));
@@ -45,7 +51,7 @@ describe('showNotification', () => {
 
   it('is removed at once when clicked', () => {
     showNotification('saved', 1000);
-    notes()[0].click();
+    firstNote().click();
     expect(notes()).toHaveLength(0);
   });
 });
