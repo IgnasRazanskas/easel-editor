@@ -109,6 +109,21 @@ describe('rememberView', () => {
     expect(rows()).toBe(1);
   });
 
+  it('brings back the objects hidden in each scene', () => {
+    const first = start(PAD);
+    const root = first.editor.scene.roots[0]!;
+    first.editor.setHidden([root], true);
+    expect(saved?.scenes['public/Pad.scene.json']?.hidden).toEqual([root.id]);
+    first.editor.openScene(sceneContents, MOON);
+    expect(first.editor.hiddenObjects).toEqual([]);
+    first.editor.openScene(sceneContents, PAD);
+    expect(first.editor.hiddenObjects).toEqual([root.id]);
+
+    const second = start(PAD);
+    expect(second.editor.isHidden(second.editor.scene.roots[0]!)).toBe(true);
+    expect(start(MOON).editor.hiddenObjects).toEqual([]);
+  });
+
   it('keeps the view when a new scene is saved or its file moves', () => {
     const { editor, camera } = start();
     camera.moveTo(30);

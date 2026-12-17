@@ -27,11 +27,21 @@ export class SceneSync {
    * @param root Entity the scene is built under.
    * @param ignoreSource Transform changes made with this source are not applied back, because
    *   they came from the entity (the gizmo moved it).
+   * @param isHidden Whether the user hid the object, or something it is inside, in the Hierarchy.
+   *   Such objects draw nothing in the scene view.
    */
   constructor(
     private readonly root: Entity,
     private readonly ignoreSource: unknown,
+    private readonly isHidden: (object: GameObject) => boolean = () => false,
   ) {}
+
+  /** Draws the meshes again after objects were hidden or shown. */
+  refreshVisibility(): void {
+    for (const [object, entity] of this.entities) {
+      if (entity.render) entity.render.enabled = this.isDrawn(object);
+    }
+  }
 
   setScene(scene: Scene): void {
     this.unsubscribe?.();
@@ -92,11 +102,14 @@ export class SceneSync {
     return this.entities.get(object);
   }
 
-  /** The objects that have an enabled Camera component and are enabled, with their entities. */
+  /**
+   * The objects that have an enabled Camera component, are enabled and are not hidden, with their
+   * entities.
+   */
   *cameras(): Generator<[GameObject, Entity]> {
     for (const [object, entity] of this.entities) {
       const isOn = object.enabledInHierarchy && object.getComponent(CameraComponent)?.enabled;
-      if (entity.camera && isOn) yield [object, entity];
+      if (entity.camera && isOn && !this.isHidden(object)) yield [object, entity];
     }
   }
 
@@ -154,7 +167,11 @@ export class SceneSync {
           if (change.kind === 'component-changed' && change.source === this.ignoreSource) break;
           applyTransform(entity, change.component);
         } else if (change.component instanceof MeshRendererComponent) {
-          this.applyMesh(entity, change.kind === 'component-removed' ? null : change.component);
+          this.applyMesh(
+            change.object,
+            entity,
+            change.kind === 'component-removed' ? null : change.component,
+          );
         } else if (change.component instanceof CameraComponent) {
           applyCamera(entity, change.kind === 'component-removed' ? null : change.component);
         }
@@ -169,14 +186,19 @@ export class SceneSync {
     this.objects.set(entity, object);
     entity.enabled = object.enabled;
     applyTransform(entity, object.transform);
-    this.applyMesh(entity, object.getComponent(MeshRendererComponent) ?? null);
+    this.applyMesh(object, entity, object.getComponent(MeshRendererComponent) ?? null);
     applyCamera(entity, object.getComponent(CameraComponent) ?? null);
     if (index !== undefined && index >= 0) parent.insertChild(entity, index);
     else parent.addChild(entity);
     for (const child of object.children) this.build(child, entity);
   }
 
-  private applyMesh(entity: Entity, mesh: MeshRendererComponent | null): void {
+  /** Whether the object's mesh is drawn: its Mesh Renderer is on and the user did not hide it. */
+  private isDrawn(object: GameObject): boolean {
+    return (object.getComponent(MeshRendererComponent)?.enabled ?? false) && !this.isHidden(object);
+  }
+
+  private applyMesh(object: GameObject, entity: Entity, mesh: MeshRendererComponent | null): void {
     const primitive = mesh ? findBuiltinMesh(mesh.mesh)?.primitive : undefined;
     if (mesh && !primitive) console.warn(`Unknown mesh "${mesh.mesh}" on "${entity.name}"`);
     if (!mesh || !primitive) {
@@ -186,7 +208,7 @@ export class SceneSync {
     if (entity.render) entity.render.type = primitive;
     else entity.addComponent('render', { type: primitive });
     entity.render!.renderStyle = this.renderStyle;
-    entity.render!.enabled = mesh.enabled;
+    entity.render!.enabled = mesh.enabled && !this.isHidden(object);
   }
 }
 

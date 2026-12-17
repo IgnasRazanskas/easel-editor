@@ -52,6 +52,8 @@ export interface EditorEvents {
   'document-changed': DocumentState;
   /** The scene view should move its camera to look at these objects. */
   'frame-requested': readonly GameObject[];
+  /** Objects were hidden in the scene view or shown again, or the scene changed. */
+  'visibility-changed': void;
 }
 
 /**
@@ -76,6 +78,8 @@ export class Editor {
   /** Copied objects (each with its children) and the one copied component. Kept in memory only. */
   private copiedObjects: GameObjectData[] = [];
   private copiedComponent: ComponentData | null = null;
+  /** Ids of the objects the user hid in the scene view. This is not part of the scene. */
+  private hiddenIds = new Set<string>();
   private savedMarker = 0;
   private lastDirty = false;
   private unsubscribeScene: () => void;
@@ -152,6 +156,47 @@ export class Editor {
         }
       }
     });
+  }
+
+  // --- Visibility in the scene view ------------------------------------------------------
+
+  /**
+   * Whether the user hid the object with its eye in the Hierarchy. That hides its meshes, and those
+   * of its children, in the scene view only: it is not saved in the scene, cannot be undone and
+   * leaves the game alone.
+   */
+  isHidden(object: GameObject): boolean {
+    return this.hiddenIds.has(object.id);
+  }
+
+  /** True if the object or something it is inside was hidden: then the scene view skips it. */
+  isHiddenInView(object: GameObject): boolean {
+    for (let node: GameObject | null = object; node; node = node.parent) {
+      if (this.hiddenIds.has(node.id)) return true;
+    }
+    return false;
+  }
+
+  setHidden(objects: readonly GameObject[], hidden: boolean): void {
+    let isChanged = false;
+    for (const object of objects) {
+      if (object.scene !== this._scene || this.hiddenIds.has(object.id) === hidden) continue;
+      if (hidden) this.hiddenIds.add(object.id);
+      else this.hiddenIds.delete(object.id);
+      isChanged = true;
+    }
+    if (isChanged) this.events.emit('visibility-changed', undefined);
+  }
+
+  /** The ids of the hidden objects of the open scene, which is what is remembered for it. */
+  get hiddenObjects(): string[] {
+    return [...this.hiddenIds].filter((id) => this._scene.findById(id));
+  }
+
+  /** Hides these objects of the open scene, and shows all others. */
+  setHiddenObjects(ids: readonly string[]): void {
+    this.hiddenIds = new Set(ids);
+    this.events.emit('visibility-changed', undefined);
   }
 
   // --- Undo ------------------------------------------------------------------------------
@@ -579,6 +624,8 @@ export class Editor {
   private replaceScene(scene: Scene, path: string | null): void {
     this.unsubscribeScene();
     this.setSelection([]);
+    // Every scene starts out showing all of its objects, until its remembered view is applied.
+    this.hiddenIds = new Set();
     this._scene = scene;
     this._path = path;
     this.history.attach(scene);

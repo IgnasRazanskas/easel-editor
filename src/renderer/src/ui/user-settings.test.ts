@@ -23,7 +23,7 @@ describe('parseUserSettings', () => {
         collapsed: ['folder:textures'],
         folderWidth: 240,
       },
-      scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'] } },
+      scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'], hidden: ['lamp'] } },
     };
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
   });
@@ -36,7 +36,7 @@ describe('parseUserSettings', () => {
       projectPanel: { zoom: 'huge', collapsed: ['folder:a', 1], folderWidth: 5000 },
       scenes: {
         broken: { camera: { ...camera, pivot: [1, 2] } },
-        far: { camera: { ...camera, pitch: 400, distance: -1 } },
+        far: { camera: { ...camera, pitch: 400, distance: -1 }, hidden: ['lamp', 7] },
       },
     });
     expect(settings).toEqual({
@@ -50,8 +50,12 @@ describe('parseUserSettings', () => {
         folderWidth: 600,
       },
       scenes: {
-        broken: { camera: null, collapsed: [] },
-        far: { camera: { ...camera, pitch: 89.9, distance: 0.05 }, collapsed: [] },
+        broken: { camera: null, collapsed: [], hidden: [] },
+        far: {
+          camera: { ...camera, pitch: 89.9, distance: 0.05 },
+          collapsed: [],
+          hidden: ['lamp'],
+        },
       },
     });
   });

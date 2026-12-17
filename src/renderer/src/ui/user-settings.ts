@@ -18,6 +18,8 @@ export interface SceneView {
   camera: OrbitState | null;
   /** Ids of the objects whose children are hidden in the Hierarchy. */
   collapsed: string[];
+  /** Ids of the objects that were hidden with their eye in the Hierarchy. */
+  hidden: string[];
 }
 
 /**
@@ -120,8 +122,13 @@ export function parseUserSettings(value: unknown): UserSettings {
     },
     scenes: Object.fromEntries(
       Object.entries(asRecord(scenes)).map(([key, view]) => {
-        const { camera, collapsed } = asRecord(view);
-        return [key, { camera: parseOrbit(camera), collapsed: strings(collapsed) }];
+        const { camera, collapsed, hidden } = asRecord(view);
+        const parsed: SceneView = {
+          camera: parseOrbit(camera),
+          collapsed: strings(collapsed),
+          hidden: strings(hidden),
+        };
+        return [key, parsed];
       }),
     ),
   };

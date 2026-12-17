@@ -23,6 +23,8 @@ const markup = {
   plus: `<svg ${attrs}><path d="M8 3v10M3 8h10"/></svg>`,
   minus: `<svg ${attrs}><path d="M3 8h10"/></svg>`,
   close: `<svg ${attrs}><path d="M4 4l8 8M12 4l-8 8"/></svg>`,
+  eye: `<svg ${attrs}><path d="M1.2 8S3.6 3.6 8 3.6 14.8 8 14.8 8 12.4 12.4 8 12.4 1.2 8 1.2 8z"/><circle cx="8" cy="8" r="2.1"/></svg>`,
+  eyeOff: `<svg ${attrs}><path d="M1.2 8S3.6 3.6 8 3.6 14.8 8 14.8 8 12.4 12.4 8 12.4 1.2 8 1.2 8z"/><circle cx="8" cy="8" r="2.1"/><path d="M2.5 13.5 13.5 2.5"/></svg>`,
   script: `<svg ${attrs}><path d="M3 1.8h6.5L13 5.3v8.9H3z"/><path d="M9.5 1.8v3.5H13M6.6 8 5 9.6l1.6 1.6M9.4 8 11 9.6l-1.6 1.6"/></svg>`,
 } as const;
 

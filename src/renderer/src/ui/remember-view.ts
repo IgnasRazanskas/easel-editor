@@ -32,6 +32,7 @@ export function rememberView(
     const view = {
       camera: camera?.cameraView ?? scenes[scene]?.camera ?? null,
       collapsed: hierarchy.collapsedObjects,
+      hidden: editor.hiddenObjects,
     };
     settings.update({ scenes: { ...scenes, [scene]: view } });
   };
@@ -40,6 +41,7 @@ export function rememberView(
     if (!view) return;
     if (camera && view.camera) camera.cameraView = view.camera;
     hierarchy.collapsedObjects = view.collapsed;
+    editor.setHiddenObjects(view.hidden);
   };
 
   settings.events.on('loaded', ({ tool, space, projectPanel }) => {
@@ -55,6 +57,7 @@ export function rememberView(
   project.events.on('view-changed', () => settings.update({ projectPanel: project.view }));
   camera?.events.on('camera-moved', saveScene);
   hierarchy.events.on('collapsed-changed', saveScene);
+  editor.events.on('visibility-changed', saveScene);
 
   editor.events.on('scene-replaced', () => {
     const { path } = editor.document;

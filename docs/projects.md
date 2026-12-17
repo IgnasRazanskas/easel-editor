@@ -136,8 +136,27 @@ Easel updates it when that scene is moved in the Project panel, and keeps other 
 `user.json` is written by Easel about a second after something changes. It holds the move, rotate
 or scale tool (`tool`: `translate`, `rotate`, `scale`), the gizmo space (`space`: `world`, `local`),
 the Scene view options, the zoom and folder width of the Project panel, and for each scene (by its
-path in the project) where the view camera was and which objects are collapsed in the Hierarchy.
-Nothing in it matters to the game. Delete it while the project is closed to start afresh.
+path in the project) where the view camera was, which objects are collapsed in the Hierarchy and
+which objects are hidden in the Scene view with their eye. Objects are listed by their `id` in the
+scene file. An entry of `scenes` looks like this:
+
+```json
+{
+  "scenes": {
+    "public/scenes/Main.scene.json": {
+      "camera": { "pivot": [0, 1, 0], "yaw": 30, "pitch": -20, "distance": 8 },
+      "collapsed": ["3f2a9c1e"],
+      "hidden": ["b81d77a0"]
+    }
+  }
+}
+```
+
+`hidden` lists only objects hidden with their own eye, not the children that are hidden because of
+them. Ids of objects that are no longer in the scene are dropped the next time it is written, and a
+missing or invalid `hidden` means that nothing is hidden. Nothing in the file matters to the game:
+the scene file does not say what is hidden. Delete the file while the project is closed to start
+afresh.
 
 How the panels are arranged is the same for all projects and is kept by the editor itself, not in
 the project.
