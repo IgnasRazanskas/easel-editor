@@ -12,7 +12,7 @@ import { instanceRoot, overrideKey, propertyKey } from '../core/prefabs/override
 import type { Scene } from '../core/scene';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
-import { COMPONENT_DRAG_TYPE } from './drag-types';
+import { COMPONENT_DRAG_TYPE, droppedScripts, SCRIPT_DRAG_TYPE } from './drag-types';
 import {
   checkbox,
   MIXED,
@@ -23,6 +23,7 @@ import {
   type Field,
 } from './fields';
 import { icon, meshIcon } from './icons';
+import { showNotification } from './notifications';
 import { overrideEntries, overridesMenu } from './prefab-menus';
 import type { ProjectPanel } from './project-panel';
 import { finishEditing, scriptFields } from './script-fields';
@@ -355,11 +356,12 @@ export class InspectorPanel {
   private attachDragEvents(): void {
     this.element.addEventListener('dragover', (e) => {
       const types = e.dataTransfer?.types ?? [];
-      const drop = types.includes(COMPONENT_DRAG_TYPE) ? this.dropPlaceAt(e) : null;
+      const isScript = types.includes(SCRIPT_DRAG_TYPE);
+      const drop = isScript || types.includes(COMPONENT_DRAG_TYPE) ? this.dropPlaceAt(e) : null;
       this.markDrop(drop?.element ?? null, drop?.place.place);
       if (!drop || !e.dataTransfer) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
+      e.dataTransfer.dropEffect = isScript ? 'copy' : 'move';
     });
     this.element.addEventListener('dragleave', (e) => {
       if (!this.element.contains(e.relatedTarget as Node | null)) this.markDrop(null);
@@ -367,10 +369,33 @@ export class InspectorPanel {
     this.element.addEventListener('drop', (e) => {
       this.markDrop(null);
       const type = e.dataTransfer?.getData(COMPONENT_DRAG_TYPE);
-      const drop = type ? this.dropPlaceAt(e) : null;
-      if (!type || !drop) return;
+      const scripts = droppedScripts(e.dataTransfer);
+      const drop = type || scripts.length > 0 ? this.dropPlaceAt(e) : null;
+      if (!drop) return;
       e.preventDefault();
-      this.editor.moveComponent(this.targets, type, drop.place);
+      if (type) this.editor.moveComponent(this.targets, type, drop.place);
+      else this.addScripts(scripts, drop.place);
+    });
+  }
+
+  /** Adds scripts to the selected objects, one after the other from `place`. */
+  private addScripts(names: readonly string[], place: ComponentPlace): void {
+    const { editor, targets } = this;
+    const known = names.filter((name) => editor.library.findScript(name));
+    const missing = known.filter((name) => {
+      const type = scriptType(name);
+      return targets.some((t) => !t.hasComponent(type));
+    });
+    if (known.length > 0 && missing.length === 0) {
+      showNotification('The selected objects have this script already.');
+      return;
+    }
+    editor.history.transact('Add Component', () => {
+      let at = place;
+      for (const name of known) {
+        editor.addScript(targets, name, at);
+        at = { type: scriptType(name), place: 'after' };
+      }
     });
   }
 

@@ -19,6 +19,7 @@ import {
   FILE_DRAG_TYPE,
   OBJECT_DRAG_TYPE,
   PREFAB_DRAG_TYPE,
+  SCRIPT_DRAG_TYPE,
 } from './drag-types';
 import { icon } from './icons';
 import { renameInPlace } from './inline-rename';
@@ -418,7 +419,8 @@ export class ProjectPanel {
     );
     tile.classList.toggle('prefab', entry.kind === 'prefab');
     tile.classList.toggle('built-in', entry.kind === 'mesh');
-    const isPlaceable = entry.kind === 'prefab' || entry.kind === 'mesh';
+    // Scripts can be dragged to the Inspector, to add them to an object.
+    const isPlaceable = ['prefab', 'mesh', 'script'].includes(entry.kind);
     tile.draggable = isPlaceable || (isChangeable(entry) && this.files !== undefined);
     tile.addEventListener('dblclick', () => this.activate(entry));
     tile.addEventListener('keydown', (e) => {
@@ -791,6 +793,9 @@ export class ProjectPanel {
     data.effectAllowed = 'copyMove';
     if (entry?.kind === 'mesh') data.setData(ASSET_DRAG_TYPE, entry.mesh.ref);
     if (entry?.kind === 'prefab') data.setData(PREFAB_DRAG_TYPE, entry.prefab.id);
+    if (entry?.kind === 'script') {
+      data.setData(SCRIPT_DRAG_TYPE, JSON.stringify(entry.scripts.map((s) => s.name)));
+    }
 
     const path = entry ? 'path' in entry && entry.path : this.folderAt(e.target)?.path;
     if (!path || isFixedFolder(path) || !this.files) return;

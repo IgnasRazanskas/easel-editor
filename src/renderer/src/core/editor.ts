@@ -485,12 +485,17 @@ export class Editor {
     this.history.transact('Add Component', () => object.addComponent(component));
   }
 
-  /** Adds a script of the project to every object that does not have it yet. */
-  addScript(objects: readonly GameObject[], name: string): void {
+  /**
+   * Adds a script of the project to every object that does not have it yet.
+   * @param place Where to put it, next to a component of that type. It goes last on objects that
+   * do not have one.
+   */
+  addScript(objects: readonly GameObject[], name: string, place?: ComponentPlace): void {
     this.history.transact('Add Component', () => {
       for (const object of objects) {
         const script = this.library.createScript(name);
-        if (!object.hasComponent(script.type)) object.addComponent(script);
+        if (object.hasComponent(script.type)) continue;
+        object.addComponent(script, place && object.indexNextTo(place.type, place.place));
       }
     });
   }
