@@ -150,18 +150,41 @@ Inspector: **Mesh Renderer** with a checkbox for `enabled` and **Mesh**, a list 
 { "type": "camera", "fov": 60, "near": 0.1, "far": 1000 }
 ```
 
-| Field     | Default | What it is                         | Limits                |
-| --------- | ------- | ---------------------------------- | --------------------- |
-| `fov`     | `60`    | Vertical field of view, in degrees | above 0 and below 180 |
-| `near`    | `0.1`   | Nearest distance that is drawn     | above 0               |
-| `far`     | `1000`  | Farthest distance that is drawn    | above 0               |
-| `enabled` | `true`  | Whether the camera renders         | `true` or `false`     |
+| Field                | Default                | What it is                                                                | Limits                                       |
+| -------------------- | ---------------------- | ------------------------------------------------------------------------- | -------------------------------------------- |
+| `fov`                | `60`                   | Vertical field of view, in degrees (perspective only)                     | above 0 and below 180                        |
+| `near`               | `0.1`                  | Nearest distance that is drawn                                            | above 0                                      |
+| `far`                | `1000`                 | Farthest distance that is drawn                                           | above 0                                      |
+| `projection`         | `"perspective"`        | How depth is drawn                                                        | `"perspective"` or `"orthographic"`          |
+| `orthoHeight`        | `5`                    | Half of the height seen, in units (orthographic only; the width follows the window) | above 0                            |
+| `clearColor`         | `[0.75, 0.75, 0.75, 1]` | Background color `[r, g, b, a]`                                          | each from 0 to 1                             |
+| `clearColorBuffer`   | `true`                 | Whether the color is cleared to `clearColor` before drawing               | `true` or `false`                            |
+| `clearDepthBuffer`   | `true`                 | Whether the depth is cleared before drawing                               | `true` or `false`                            |
+| `clearStencilBuffer` | `true`                 | Whether the stencil is cleared before drawing                             | `true` or `false`                            |
+| `rect`               | `[0, 0, 1, 1]`         | `[x, y, width, height]` of the part of the window the camera draws in; `[0, 0]` is the bottom left | `x`, `y` at least 0; `width`, `height` above 0; `x + width` and `y + height` at most 1 |
+| `priority`           | `0`                    | Cameras draw in order of priority, the lowest first, so a higher one is drawn over a lower one | an integer             |
+| `frustumCulling`     | `true`                 | Whether objects outside of what the camera sees are skipped; `false` draws them all | `true` or `false`                  |
+| `enabled`            | `true`                 | Whether the camera renders                                                | `true` or `false`                            |
+
+The editor leaves a field out of the file while it has its default (and `enabled` while it is
+`true`), so the example above stays short. A split screen or minimap is a second camera with a
+`rect` that is smaller than the window, a higher `priority` and `"clearColorBuffer": false` if it
+should be drawn over the first one:
+
+```json
+{ "type": "camera", "priority": 1, "rect": [0.7, 0.7, 0.3, 0.3], "projection": "orthographic", "orthoHeight": 20, "clearDepthBuffer": true }
+```
 
 The game is seen through every enabled camera of an enabled object in the scene. Without one,
-nothing is drawn.
+nothing is drawn. Layers, render targets and per-camera culling by layer are not possible yet.
 
-Inspector: **Camera** with a checkbox for `enabled`, **Field of View** (1 to 179), **Near** and
-**Far**.
+Inspector: **Camera** with a checkbox for `enabled`, **Field of View** (1 to 179), **Near**,
+**Far**, **Projection** (Perspective or Orthographic), **Ortho Height**, **Background** (a color
+picker and alpha), the checkboxes **Clear Color**, **Clear Depth** and **Clear Stencil**,
+**Viewport Rect** (four numbers X, Y, Z, W for x, y, width and height; they are kept inside the
+window), **Priority** (a whole number from -1000 to 1000) and **Frustum Culling**. In the Scene view,
+a selected camera draws its outline as a box when it is orthographic, and with the shape of its
+`rect` (the 16:9 window times width over height).
 
 ### Scripts: `script:<name>`
 
@@ -351,7 +374,10 @@ Opening a file fails with a message if any of these is broken:
 - Each component has a string `type` that is `transform`, `mesh-renderer`, `camera` or starts with
   `script:`. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string.
-  Camera fields are positive numbers and `fov` is below 180. The `enabled` of a mesh renderer,
+  Camera `fov`, `near`, `far` and `orthoHeight` are positive numbers and `fov` is below 180;
+  `projection` is `"perspective"` or `"orthographic"`, `clearColor` four numbers from 0 to 1,
+  `rect` four numbers inside the window, `priority` an integer, and the clear and culling flags
+  booleans. The `enabled` of a mesh renderer,
   camera or script is a boolean, and a script's `attributes` an object.
 - A prefab has exactly one object with a null `parent`, and it is the first.
 
