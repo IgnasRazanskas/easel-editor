@@ -48,7 +48,12 @@ export async function loadScene(app, path) {
   return addScene(app, await loadJson(path));
 }
 
-/** Builds the entities of a parsed scene file. */
+/**
+ * Builds the entities of a parsed scene file.
+ * @param {import('playcanvas').AppBase} app
+ * @param {import('./types').EaselScene} scene
+ * @returns {Promise<Entity>} The scene's root. Destroy it to unload the scene.
+ */
 export async function addScene(app, scene) {
   const root = await createEntities(app, scene, scene.name);
   root.enabled = true;
@@ -58,6 +63,7 @@ export async function addScene(app, scene) {
 /**
  * Loads a prefab file. Use {@link addPrefab} to create entities from it, as often as you like.
  * @param {string} path - Path below the `public` folder, e.g. `prefabs/Enemy.prefab.json`.
+ * @returns {Promise<import('./types').EaselPrefab>}
  */
 export function loadPrefab(path) {
   return loadJson(path);
@@ -66,7 +72,7 @@ export function loadPrefab(path) {
 /**
  * Creates an entity, with its children, from a prefab.
  * @param {import('playcanvas').AppBase} app
- * @param {object} prefab - What {@link loadPrefab} returned.
+ * @param {import('./types').EaselPrefab} prefab - What {@link loadPrefab} returned.
  * @param {object} [options]
  * @param {Entity} [options.parent] - Defaults to the root of the app.
  * @param {Vec3} [options.position] - Position relative to the parent.

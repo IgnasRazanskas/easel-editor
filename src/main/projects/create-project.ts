@@ -4,6 +4,13 @@ import manifest from '../../../package.json';
 import type { ProjectInfo } from '../../shared/project';
 import { ProjectError, readProjectInfo, toPackageName } from './project-info';
 import { PROJECT_SETTINGS_FILE, type SharedSettings } from './settings';
+import {
+  RECOMMENDED_EXTENSIONS,
+  RECOMMENDED_EXTENSIONS_FILE,
+  toJson,
+  TSCONFIG,
+  TSCONFIG_FILE,
+} from './typings';
 
 /** Scene a new project starts with. */
 export const STARTER_SCENE = 'public/scenes/Main.scene.json';
@@ -43,11 +50,10 @@ function projectFiles(name: string): Map<string, string> {
   files.set('package.json', toJson(packageJson(name)));
   const settings: SharedSettings = { startScene: STARTER_SCENE };
   files.set(PROJECT_SETTINGS_FILE, toJson(settings));
+  // For the code editor, which completes the PlayCanvas API with them.
+  files.set(TSCONFIG_FILE, toJson(TSCONFIG));
+  files.set(RECOMMENDED_EXTENSIONS_FILE, toJson(RECOMMENDED_EXTENSIONS));
   return files;
-}
-
-function toJson(data: object): string {
-  return `${JSON.stringify(data, null, 2)}\n`;
 }
 
 function packageJson(name: string): object {

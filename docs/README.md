@@ -41,4 +41,7 @@ Plan around these; they are not in the files either.
   one through an asset attribute.
 - Curve attributes cannot be edited; the game uses the curve written in the script.
 - There is no window for the shared project settings; edit `.easel/project.json`.
+- Easel has no code editor of its own. Scripts, Vue files, JSON, shaders, HTML and CSS open in
+  Visual Studio Code, or the editor named in `preferences.json`, which also has no window yet
+  ([details](projects.md#code-editor)).
 - Play does not run the project's own page or `src/main.js` ([details](projects.md#play-in-the-editor)).

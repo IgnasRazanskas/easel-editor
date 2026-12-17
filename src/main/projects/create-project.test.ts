@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createProject, STARTER_SCENE } from './create-project';
 import { ProjectScanner } from './scanner';
+import { RECOMMENDED_EXTENSIONS, TSCONFIG } from './typings';
 
 let root: string;
 
@@ -37,6 +38,22 @@ describe('createProject', () => {
       { name: 'speed', type: 'number', default: 45, min: -360, max: 360 },
       { name: 'axis', type: 'vec3', default: [0, 1, 0] },
     ]);
+  });
+
+  it('sets the project up for a code editor that completes the PlayCanvas API', async () => {
+    const folder = join(root, 'Game');
+    await createProject(folder);
+    const read = (path: string): string => readFileSync(join(folder, path), 'utf8');
+
+    expect(JSON.parse(read('tsconfig.json'))).toEqual(TSCONFIG);
+    expect(JSON.parse(read('.vscode/extensions.json'))).toEqual(RECOMMENDED_EXTENSIONS);
+    // The types of scene files, which the loader names in its comments.
+    expect(read('src/easel/types.d.ts')).toContain('export interface EaselScene');
+    expect(read('src/easel/load-scene.js')).toContain("import('./types').EaselScene");
+    // A file of types is no script, so the editor does not look for scripts in it.
+    const { scripts, problems } = await new ProjectScanner(folder).scan();
+    expect(scripts.map((s) => s.path)).toEqual(['src/scripts/rotate.mjs']);
+    expect(problems).toEqual([]);
   });
 
   it('does not touch a folder that has files in it', async () => {
