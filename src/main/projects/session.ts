@@ -20,7 +20,13 @@ import {
   type ProjectFile,
   type ProjectInfo,
 } from '../../shared/project';
-import { createFolder, moveFiles, trashFiles, updateReferences } from './file-changes';
+import {
+  createFolder,
+  createScript,
+  moveFiles,
+  trashFiles,
+  updateReferences,
+} from './file-changes';
 import { resolveInside } from './paths';
 import { ProjectScanner } from './scanner';
 import { ProjectSettings } from './settings';
@@ -109,6 +115,11 @@ export class ProjectSession {
    */
   createFolder(path: string): Promise<FileChange> {
     return this.change(() => createFolder(this.publicFolder, path));
+  }
+
+  /** Creates a script from the template. Its path is below the scripts folder, like the others. */
+  createScript(path: string): Promise<FileChange> {
+    return this.change(() => createScript(this.publicFolder, path));
   }
 
   /**

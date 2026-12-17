@@ -8,6 +8,52 @@ Put scripts in `src/scripts/` (any folder inside it). New projects register ever
 from there that extends `Script` (see `src/main.js`). Scripts elsewhere in the project can be added
 to objects too, but the Project panel shows them as read-only, and the game has to register them.
 
+## Creating a script
+
+In the Project panel, right-click a folder or empty space and choose **New Script**, type a name and
+press `Enter` ([the panel](editor.md#project-panel)). Easel writes the file in `src/scripts/` (or
+the folder in it that is open) from this template, here for `enemy-spawner`:
+
+```js
+import { Script } from 'playcanvas';
+
+/** Describe what this script does. */
+export class EnemySpawner extends Script {
+  static scriptName = 'enemySpawner';
+
+  /**
+   * Units per second. Properties with @attribute are fields in the Inspector, and this text is
+   * shown when the mouse is over the field.
+   *
+   * @attribute
+   * @range [0, 10]
+   */
+  speed = 1;
+
+  /** Runs once, when the object is created. */
+  initialize() {
+    // this.entity is the object the script is on.
+  }
+
+  /** Runs every frame. @param dt The time since the last frame, in seconds. */
+  update(dt) {
+    // this.entity.translateLocal(0, 0, -this.speed * dt);
+  }
+}
+```
+
+- The file is `<name>.mjs`. If the typed name ends in `.js`, `.mjs`, `.ts` or `.mts`, that is the
+  extension; the two TypeScript ones get a template with `dt: number` and `: void`.
+- The class is the name with each word capitalized and everything but letters, digits, `_` and `$`
+  left out: `enemy-spawner` and `New Script (1)` become `EnemySpawner` and `NewScript1`. A name that
+  starts with a digit gets `Script` in front (`Script2dMover`), and `Script` itself becomes
+  `CustomScript`, because it would clash with the engine's class. `scriptName` is the class name
+  with a lower-case first letter.
+- A name needs a letter or a digit, must be a valid file name, and must not be taken. Otherwise
+  nothing is written and the user is told why.
+- The script is a component right away: select an object and double-click it in the panel, or add
+  it in the Inspector. New Script never overwrites a file.
+
 ## A script
 
 ```js

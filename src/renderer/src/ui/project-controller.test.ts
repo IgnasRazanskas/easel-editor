@@ -47,6 +47,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     readScenesWithPrefabs: () => Promise.resolve([]),
     writeProjectFile: unused,
     createFolder: unused,
+    createScript: unused,
     moveFiles: unused,
     deleteFiles: unused,
     showInExplorer: unused,

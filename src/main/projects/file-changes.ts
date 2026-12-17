@@ -1,6 +1,7 @@
-import { mkdir, rename, stat } from 'node:fs/promises';
+import { mkdir, rename, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileNameProblem, isInScripts, SCRIPTS_FOLDER, type FileMove } from '../../shared/project';
+import { scriptTemplate } from '../../shared/script-template';
 import { mapTexts } from '../../shared/scripts';
 
 /*
@@ -19,6 +20,22 @@ export async function createFolder(root: string, path: string): Promise<void> {
     throw new Error(`There already is something named ${shown(path)}.`);
   }
   await mkdir(folder, { recursive: true });
+}
+
+/** Writes a new script from the template, in the scripts folder or a folder in it. */
+export async function createScript(root: string, path: string): Promise<void> {
+  const file = inside(root, path);
+  checkName(path);
+  if (!isInside(resolve(root, SCRIPTS_FOLDER), file)) {
+    throw new Error('Scripts can only be created in the scripts folder.');
+  }
+  const contents = scriptTemplate(basename(file));
+  if (contents === null) {
+    throw new Error(`${basename(file)} cannot be a script: its name needs a letter or a digit.`);
+  }
+  if (await identify(file)) throw new Error(`There already is a ${shown(path)}.`);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, contents, { encoding: 'utf8', flag: 'wx' });
 }
 
 /**

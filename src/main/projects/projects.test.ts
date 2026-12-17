@@ -315,6 +315,41 @@ describe('changing files of a ProjectSession', () => {
     }
   });
 
+  it('creates scripts from the template, and the editor reads them as scripts', async () => {
+    const project = session();
+    const { contents, problem } = await project.createScript('../src/scripts/ai/enemy-spawner.mjs');
+    expect(problem).toBeNull();
+    expect(contents.scripts.map((s) => [s.name, s.path])).toEqual([
+      ['enemySpawner', 'src/scripts/ai/enemy-spawner.mjs'],
+    ]);
+    expect(contents.scripts[0]?.attributes.map((a) => [a.name, a.type, a.default])).toEqual([
+      ['speed', 'number', 1],
+    ]);
+    expect(readFileSync(join(root, 'src/scripts/ai/enemy-spawner.mjs'), 'utf8')).toContain(
+      'export class EnemySpawner extends Script',
+    );
+
+    const typed = await project.createScript('../src/scripts/Boss.ts');
+    expect(typed.problem).toBeNull();
+    expect(typed.contents.scripts.map((s) => s.name)).toEqual(['boss', 'enemySpawner']);
+    expect(typed.contents.problems).toEqual([]);
+  });
+
+  it.each([
+    ['../src/scripts/walk.mjs', /already is a scripts\/walk\.mjs/],
+    ['a.mjs', /only be created in the scripts folder/],
+    ['models/a.mjs', /only be created in the scripts folder/],
+    ['../src/scripts/---.mjs', /needs a letter or a digit/],
+    ['../src/scripts/a:b.mjs', /cannot contain/],
+    ['../../outside.mjs', /not in the assets/],
+  ])('does not create the script %s', async (path, reason) => {
+    write('src/scripts/walk.mjs', 'export const walk = 1;');
+    const { problem } = await session().createScript(path);
+    expect(problem).toMatch(reason);
+    expect(readFileSync(join(root, 'src/scripts/walk.mjs'), 'utf8')).toBe('export const walk = 1;');
+    expect(readdirSync(join(root, 'src/scripts'))).toEqual(['walk.mjs']);
+  });
+
   it.each([
     ['a.png', '../src/scripts/a.png', /into the scripts folder/],
     ['../src/scripts/walk.mjs', 'walk.mjs', /out of the scripts folder/],
