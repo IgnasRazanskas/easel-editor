@@ -1368,6 +1368,42 @@ svg {
   display: block;
 }
 
+/* Squares on vertices while V is held; see viewport/vertex-snap-tool.ts. */
+.vertex-markers {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.vertex-marker {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
+}
+.vertex-marker.nearest,
+.vertex-marker.source {
+  top: -6px;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  background: rgb(255 255 255 / 25%);
+}
+/* The vertex it snaps to. */
+.vertex-marker.target {
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  background: rgb(59 130 246 / 55%);
+}
+
 .space-button {
   display: flex;
   align-items: center;

@@ -31,6 +31,7 @@ import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneSync } from './scene-sync';
+import { VertexSnapTool } from './vertex-snap-tool';
 import type { ViewOptions } from './view-options';
 
 export interface ViewportOptions {
@@ -71,6 +72,8 @@ export class Viewport {
   private snapHeld = false;
   private readonly gridFade = new Vec2();
   private readonly cameraIcons: CameraIcons<GameObject>;
+  /** Hold `V` to move objects by their vertices onto those of others. */
+  private readonly vertexSnap: VertexSnapTool;
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
   private unwatchScene: () => void = () => undefined;
@@ -155,12 +158,23 @@ export class Viewport {
     for (const [mode, gizmo] of Object.entries(this.gizmos) as [ToolMode, TransformGizmo][]) {
       // A whole drag is one undo step.
       gizmo.on(TransformGizmo.EVENT_TRANSFORMSTART, () => editor.history.begin(labels[mode]));
-      gizmo.on(TransformGizmo.EVENT_TRANSFORMMOVE, () => this.writeBackFromGizmo());
+      gizmo.on(TransformGizmo.EVENT_TRANSFORMMOVE, () => this.writeBack(this.gizmoTargets()));
       gizmo.on(TransformGizmo.EVENT_TRANSFORMEND, () => {
-        this.writeBackFromGizmo();
+        this.writeBack(this.gizmoTargets());
         editor.history.end();
       });
     }
+
+    // Listens before the gizmos and the selection do, so a drag from a vertex goes to it alone.
+    this.vertexSnap = new VertexSnapTool({
+      editor,
+      sync: this.sync,
+      camera: cameraComponent,
+      canvas: this.canvas,
+      container,
+      writeBack: (objects) => this.writeBack(objects),
+      moveStep: () => (editor.snap.enabled || this.snapHeld ? editor.snap.move : null),
+    });
 
     app.on('update', (dt: number) => {
       // Behind another panel there is nothing to see, so leave the graphics card alone.
@@ -172,6 +186,7 @@ export class Viewport {
     app.on('prerender', () => {
       this.cameraIcons.show(this.projectCameras(), (o) => this.editor.isSelected(o));
       this.drawFrustums();
+      this.vertexSnap.update();
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -216,6 +231,7 @@ export class Viewport {
     this.grid.destroy();
     this.app.destroy();
     this.cameraIcons.dispose();
+    this.vertexSnap.dispose();
     this.canvas.remove();
     this.marquee.remove();
   }
@@ -494,9 +510,9 @@ export class Viewport {
     for (const gizmo of Object.values(this.gizmos)) gizmo.detach();
   }
 
-  /** Copies the gizmo-moved entities' local transforms back into the scene model. */
-  private writeBackFromGizmo(): void {
-    for (const object of this.gizmoTargets()) {
+  /** Copies the local transforms of entities a gizmo or vertex snapping moved into the scene. */
+  private writeBack(objects: readonly GameObject[]): void {
+    for (const object of objects) {
       const entity = this.sync.entityFor(object);
       if (!entity) continue;
       const p = entity.getLocalPosition();
