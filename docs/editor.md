@@ -131,8 +131,9 @@ is seen through the scene's cameras.
 - Gizmo drags can snap to fixed steps, see [Snapping](#snapping), and objects can be put vertex to
   vertex, see [Vertex snapping](#vertex-snapping).
 - Every camera has an icon, always the same size and drawn over everything. Clicking it or boxing
-  it selects the camera. A selected camera shows lines around what it sees in a 16:9 window, up to
-  5 units away.
+  it selects the camera. A selected camera shows lines around what it sees in a 16:9 window (narrowed by
+  the camera's viewport rect), up to 5 units away; an orthographic camera shows a box. The scene
+  view ignores the camera's background, priority and viewport: it is always drawn by the editor camera.
 - Disabled objects, and objects inside them, are not drawn, and neither are meshes whose Mesh
   Renderer is disabled. Disabled cameras have no icon. Disabled objects can still be selected in
   the Hierarchy.

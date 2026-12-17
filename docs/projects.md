@@ -191,7 +191,8 @@ How the loader builds a scene:
   `entity.guid` set to the object's `id`. Objects whose `parent` is null go directly below it.
 - `transform` sets the local position, Euler angles and scale. `mesh-renderer` adds a `render`
   component of the matching primitive type. `camera` adds a `camera` component with `fov`,
-  `nearClip` and `farClip`. An object with `"enabled": false` gets `entity.enabled = false`, which
+  `nearClip`, `farClip`, `projection`, `orthoHeight`, `clearColor`, the three clear flags,
+  `rect`, `priority` and `frustumCulling`. An object with `"enabled": false` gets `entity.enabled = false`, which
   turns its children off too; a component with `"enabled": false` is added disabled. The object's
   `tags` are added with `entity.tags.add`, so `app.root.findByTag('enemy')` finds it.
 - It registers the attribute types in the file's `scripts` with `app.scripts.addSchema`, then adds

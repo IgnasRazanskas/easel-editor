@@ -11,6 +11,7 @@ import {
   Mat4,
   MeshInstance,
   Picker,
+  PROJECTION_ORTHOGRAPHIC,
   RESOLUTION_AUTO,
   RotateGizmo,
   ScaleGizmo,
@@ -25,7 +26,7 @@ import { Emitter } from '../core/events';
 import type { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
 import { ASSET_DRAG_TYPE, droppedPrefab, PREFAB_DRAG_TYPE } from '../ui/drag-types';
-import { frustumLines } from './camera-frustum';
+import { frustumLines, GAME_ASPECT } from './camera-frustum';
 import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { intersectGround, type OrbitState, type ViewAngle } from './camera-math';
 import { EditorCamera } from './editor-camera';
@@ -354,7 +355,16 @@ export class Viewport {
       if (!camera || !this.editor.isSelected(object)) continue;
       // Scale does not change what a camera sees.
       transform.setTRS(entity.getPosition(), entity.getRotation(), PcVec3.ONE);
-      const points = frustumLines(camera.fov, camera.nearClip, camera.farClip).map((p) =>
+      // The game window is 16:9 and the camera draws in a part of it.
+      const aspect = (GAME_ASPECT * camera.rect.z) / camera.rect.w;
+      const ortho = camera.projection === PROJECTION_ORTHOGRAPHIC ? camera.orthoHeight : undefined;
+      const points = frustumLines(
+        camera.fov,
+        camera.nearClip,
+        camera.farClip,
+        aspect,
+        ortho,
+      ).map((p) =>
         transform.transformPoint(new PcVec3(...p)),
       );
       this.app.drawLines(points, FRUSTUM_COLOR, false, this.gizmoLayer);
