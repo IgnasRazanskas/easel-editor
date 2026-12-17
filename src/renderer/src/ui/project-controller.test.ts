@@ -113,7 +113,7 @@ describe('ProjectController', () => {
 });
 
 describe('settings of the user in the ProjectController', () => {
-  const view = { camera: null, collapsed: ['tower'] };
+  const view = { camera: null, collapsed: ['tower'], hidden: [] };
 
   it('are loaded when the folders are known, and before the scene opens', async () => {
     const scene = { path: '/games/rocket/public/Pad.scene.json', contents: sceneFile('Pad') };

@@ -94,6 +94,7 @@ export class HierarchyPanel {
     this.attachTreeEvents();
     editor.events.on('scene-replaced', (scene) => this.watch(scene));
     editor.events.on('selection-changed', () => this.updateSelection());
+    editor.events.on('visibility-changed', () => this.render());
     editor.events.on('document-changed', () => this.updateSceneLabel());
     editor.library.prefabs.events.on('changed', () => this.renderSoon());
     this.watch(editor.scene);
@@ -236,6 +237,7 @@ export class HierarchyPanel {
       caret,
       this.objectIcon(object),
       h('span', { class: 'tree-label', text: object.name }),
+      this.eyeButton(object),
     );
     row.style.paddingLeft = `${depth * INDENT_PX}px`;
     // Switched off, or inside something that is.
@@ -247,6 +249,39 @@ export class HierarchyPanel {
     }
     this.rows.set(object, row);
     return row;
+  }
+
+  /**
+   * The eye that hides the meshes of the object and of its children in the scene view. It shows
+   * crossed out when this object was hidden, and dimmed when something it is inside was.
+   */
+  private eyeButton(object: GameObject): HTMLElement {
+    const isHidden = this.editor.isHidden(object);
+    const isInherited = !isHidden && this.editor.isHiddenInView(object);
+    const title = isHidden
+      ? 'Show in the scene view'
+      : isInherited
+        ? 'Hidden in the scene view by the object it is inside'
+        : 'Hide in the scene view';
+    const classes = ['tree-eye', isHidden ? 'on' : '', isInherited ? 'inherited' : ''];
+    const button = h('button', {
+      class: classes.filter(Boolean).join(' '),
+      title,
+      attrs: {
+        type: 'button',
+        draggable: 'false',
+        'aria-label': `${isHidden ? 'Show' : 'Hide'} ${object.name} in the scene view`,
+        'aria-pressed': String(isHidden),
+      },
+    });
+    button.appendChild(icon(isHidden || isInherited ? 'eyeOff' : 'eye'));
+    return button;
+  }
+
+  /** Hides or shows the object, and the rest of the selection if the object is part of it. */
+  private toggleHidden(object: GameObject): void {
+    const targets = this.editor.isSelected(object) ? this.editor.selection : [object];
+    this.editor.setHidden(targets, !this.editor.isHidden(object));
   }
 
   private objectIcon(object: GameObject): SVGSVGElement {
@@ -287,7 +322,7 @@ export class HierarchyPanel {
       area,
       items: () => this.rows.values(),
       canStart: (target) => {
-        if (target.closest('.tree-caret, .tree-label, svg, input')) return false;
+        if (target.closest('.tree-caret, .tree-label, .tree-eye, svg, input')) return false;
         const object = this.objectAt(target);
         return !object || !this.editor.isSelected(object);
       },
@@ -306,6 +341,12 @@ export class HierarchyPanel {
     this.attachBoxSelect(scroll);
 
     scroll.addEventListener('click', (e) => {
+      // The eye only hides: it leaves the selection as it is.
+      if ((e.target as Element).closest('.tree-eye')) {
+        const object = this.objectAt(e.target);
+        if (object) this.toggleHidden(object);
+        return;
+      }
       if ((e.target as Element).closest('.tree-caret:not(.empty)')) {
         const object = this.objectAt(e.target);
         if (!object) return;
@@ -319,6 +360,7 @@ export class HierarchyPanel {
     scroll.addEventListener('dblclick', (e) => {
       const object = this.objectAt(e.target);
       if (!object || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if ((e.target as Element).closest('.tree-eye')) return;
       if ((e.target as Element).closest('.tree-label')) this.startRename(object);
       else this.editor.frameSelected();
     });

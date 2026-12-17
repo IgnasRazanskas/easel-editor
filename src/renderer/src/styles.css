@@ -389,6 +389,45 @@ svg {
   opacity: 0.45;
 }
 
+/* The eye that hides an object in the scene view: shown on hover, and always once it hides. */
+.tree-eye {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-dim);
+  opacity: 0;
+  cursor: pointer;
+}
+.tree-eye svg {
+  width: 13px;
+  height: 13px;
+}
+.tree-row:hover > .tree-eye,
+.tree-row.selected > .tree-eye,
+.tree-eye:focus-visible,
+.tree-eye.on,
+.tree-eye.inherited {
+  opacity: 1;
+}
+.tree-eye.inherited {
+  opacity: 0.5;
+}
+.tree-eye:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.tree-eye.on {
+  color: var(--accent);
+}
+
 /* What comes with the editor: it can be used, but not changed. */
 .tree-row.built-in {
   color: var(--text-dim);

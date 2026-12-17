@@ -90,6 +90,19 @@ objects added to an instance and objects that something was removed from.
   collapsed. Without a match it says "No objects match". `Esc` in the field clears it. Selecting,
   renaming and the context menu work on the filtered rows as usual; the filter stays when objects
   change and when another scene is opened. It is not remembered when the project is closed.
+- Every row ends with an **eye**: it shows when the pointer is over the row or the row is
+  selected, and always once the object is hidden. Clicking it hides the object in the
+  [Scene view](#scene-view): its meshes and those of all its children are not drawn, and the
+  cameras among them have no icon. A hidden object has a crossed-out eye, in the accent colour;
+  its children have a dimmed crossed-out eye, and can be hidden on their own as well, so they stay
+  hidden when the parent is shown again. Clicking the eye does not select the row. If the row is
+  selected, the eye hides or shows all selected objects. Hiding is only about the Scene view: the
+  object stays enabled, is still in the Hierarchy, can still be selected there, and is in the game
+  and in Play as usual. It is not part of the scene: it does not change the scene file, does not
+  mark the scene as changed and cannot be undone. It is saved for you, the project and the scene
+  ([Settings in `.easel/`](projects.md#settings-in-easel)), so the scene opens with the same objects
+  hidden next time and others who work on the project are not affected. A new object, a copy or a
+  prefab instance is not hidden.
 
 New objects are named **GameObject**, **Camera** or the mesh's name, made unique among their
 siblings with ` (1)`, ` (2)`… They are placed at the origin of their parent, or where they were
@@ -119,6 +132,8 @@ is seen through the scene's cameras.
 - Disabled objects, and objects inside them, are not drawn, and neither are meshes whose Mesh
   Renderer is disabled. Disabled cameras have no icon. Disabled objects can still be selected in
   the Hierarchy.
+- Objects hidden with their eye in the Hierarchy, and objects inside them, are not drawn, cannot be
+  picked or boxed in the view, and their cameras have no icon or lines.
 - Built-in meshes and prefabs can be dragged in from the Project panel; they land where they are
   dropped.
 - Above the view: **Shaded** or **Wireframe**, and **Shadows**. These change only the editor's

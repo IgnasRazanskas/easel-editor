@@ -132,7 +132,7 @@ export class Viewport {
       () => this.updateAltSuppression(),
       () => this.events.emit('camera-moved', undefined),
     );
-    this.sync = new SceneSync(this.sceneRoot, this);
+    this.sync = new SceneSync(this.sceneRoot, this, (object) => editor.isHiddenInView(object));
     this.picker = new Picker(app, 1, 1);
     this.grid = createGrid(app, camera);
 
@@ -230,6 +230,7 @@ export class Viewport {
       editor.events.on('tool-changed', () => this.updateGizmo()),
       editor.events.on('space-changed', () => this.applySpace()),
       editor.events.on('frame-requested', (objects) => this.frame(objects)),
+      editor.events.on('visibility-changed', () => this.sync.refreshVisibility()),
     );
 
     const options = { signal: this.abort.signal };
