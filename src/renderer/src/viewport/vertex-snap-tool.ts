@@ -74,8 +74,8 @@ interface DrawnMesh {
 }
 
 /**
- * Vertex snapping, like Unity's: hold `V` and the vertices of the mesh under the pointer get white
- * squares, the nearest one larger. Dragging from there moves the object so that vertex lands
+ * Vertex snapping, like Unity's: hold `V` and the vertices of the selected mesh under the pointer
+ * get white squares, the nearest one larger. Dragging from there moves the object so that vertex lands
  * exactly on the vertex of another mesh nearest the pointer.
  */
 export class VertexSnapTool {
@@ -196,19 +196,11 @@ export class VertexSnapTool {
 
   // --- Dragging --------------------------------------------------------------------------
 
-  /**
-   * Moves the selection if the vertex is on a selected object or inside one; otherwise selects the
-   * object of the vertex and moves that.
-   */
+  /** Moves the selection by a vertex of it; hovering only finds vertices of selected objects. */
   private startDrag(pointerId: number, vertex: Vertex): void {
     const { editor, sync } = this.host;
-    // Before selecting, so undoing it selects what was selected before.
     editor.history.begin('Vertex Snap');
-    let objects = editor.topLevelSelection();
-    if (!objects.some((o) => o.contains(vertex.object))) {
-      editor.select(vertex.object);
-      objects = [vertex.object];
-    }
+    const objects = editor.topLevelSelection();
     const entities = objects.flatMap((o) => sync.entityFor(o) ?? []);
     this.hover = null;
     this.drag = {
@@ -255,7 +247,10 @@ export class VertexSnapTool {
 
   private updateHover(): void {
     const pointer = this.pointer;
-    const vertex = pointer && this.findVertex(pointer.x, pointer.y, []);
+    // Only vertices of the selected objects (and their children) can be taken.
+    const selected = this.host.editor.topLevelSelection();
+    const vertex =
+      pointer && selected.length > 0 ? this.findVertex(pointer.x, pointer.y, [], selected) : null;
     if (!pointer || !vertex) {
       this.hover = null;
       return;
@@ -265,9 +260,12 @@ export class VertexSnapTool {
       this.meshesOf([vertex.object]).flatMap(({ positions }) => [...positions]),
     );
     const points = vertices.map((v) => this.project(v));
-    const nearby = nearestOnScreen(points, pointer.x, pointer.y, VERTEX_MARKER_RADIUS)
-      .slice(0, MAX_VERTEX_MARKERS)
-      .flatMap((i) => vertices[i] ?? []);
+    const nearby: Vec3[] = [];
+    const order = nearestOnScreen(points, pointer.x, pointer.y, VERTEX_MARKER_RADIUS);
+    for (const i of order.slice(0, MAX_VERTEX_MARKERS)) {
+      const v = vertices[i];
+      if (v) nearby.push(v);
+    }
     this.hover = { vertex, nearby };
   }
 
@@ -276,10 +274,17 @@ export class VertexSnapTool {
    * of any mesh with a vertex close enough to the pointer.
    * @param exclude Objects whose meshes, and those of their children, are left out.
    */
-  private findVertex(x: number, y: number, exclude: readonly GameObject[]): Vertex | null {
+  private findVertex(
+    x: number,
+    y: number,
+    exclude: readonly GameObject[],
+    only: readonly GameObject[] | null = null,
+  ): Vertex | null {
     const candidates: GameObject[] = [];
     for (const [object] of this.host.sync.drawnMeshes()) {
-      if (!exclude.some((o) => o.contains(object))) candidates.push(object);
+      if (exclude.some((o) => o.contains(object))) continue;
+      if (only && !only.some((o) => o.contains(object))) continue;
+      candidates.push(object);
     }
     const meshes = this.meshesOf(candidates);
 

@@ -209,17 +209,18 @@ another, use [vertex snapping](#vertex-snapping).
 
 Holding `V` with the pointer over the Scene view moves objects by their vertices (the corners of
 their meshes) onto the vertices of other objects, so they meet with no gap. For example, to put two
-planes edge to edge: hold `V`, press the left button on the corner of one plane, drag to the corner
-of the other plane and let go.
+planes edge to edge: select one plane, hold `V`, press the left button on its corner, drag to the
+corner of the other plane and let go.
 
-- While `V` is held, the vertices of the mesh under the pointer that are within 90 pixels of it get
-  small white squares (12 at most), and the vertex nearest the pointer gets a larger one. With no
-  mesh under the pointer, a vertex of any mesh within 24 pixels can be taken, so corners can be
-  taken from just outside the mesh. Vertices on the far side of a mesh count too.
-- Pressing the left button takes the vertex with the larger square. If its object is selected, or
-  is inside a selected object, all selected objects move together (children with their parents);
-  otherwise its object is selected and moves alone. Gizmo handles are ignored while `V` is held over
-  a mesh.
+- Only the vertices of the selected objects (and of their children) can be taken; select the object
+  first. With nothing selected, `V` shows no squares. Other objects are only snapped onto.
+- While `V` is held, the vertices of the selected mesh under the pointer that are within 90 pixels of
+  it get small white squares (12 at most), and the vertex nearest the pointer gets a larger one. With
+  no selected mesh under the pointer, a vertex of a selected mesh within 24 pixels can be taken, so
+  corners can be taken from just outside the mesh. Vertices on the far side of a mesh count too.
+- Pressing the left button takes the vertex with the larger square. All selected objects move
+  together (children with their parents); the selection does not change. Gizmo handles are ignored
+  while `V` is held over a selected mesh.
 - Dragging moves the objects so the taken vertex is under the pointer, at the same distance from the
   camera. When the pointer is over another mesh, or within 24 pixels of a vertex of one, the taken
   vertex jumps exactly onto that mesh's vertex nearest the pointer: its square turns blue. The
