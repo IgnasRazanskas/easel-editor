@@ -370,6 +370,8 @@ function copyOverride(
     target.setTags(override.object.tags);
     return;
   }
+  // The checks above do not narrow a member whose kind is one of several.
+  if (!('component' in override)) return;
   const source = override.object.getComponentByType(override.component);
   const data = source && remapComponentIds(source.toJSON(), remap);
   const component = target.getComponentByType(override.component);
