@@ -58,12 +58,22 @@ export interface ProjectPanelView {
   openFolder: string;
   /** Keys of the folders whose own folders are hidden in the tree. */
   collapsed: string[];
+  /** Width of the folder tree, in pixels. */
+  folderWidth: number;
+}
+
+/** The narrowest and widest the folder tree can be made, in pixels. */
+export const FOLDER_WIDTH_RANGE = { min: 80, max: 600 } as const;
+
+export function clampFolderWidth(width: number): number {
+  return Math.round(Math.min(FOLDER_WIDTH_RANGE.max, Math.max(FOLDER_WIDTH_RANGE.min, width)));
 }
 
 export const DEFAULT_PANEL_VIEW: Readonly<ProjectPanelView> = {
   zoom: 'medium',
   openFolder: BUILT_IN_FOLDER,
   collapsed: [],
+  folderWidth: 180,
 };
 
 /**
@@ -86,6 +96,17 @@ export class ProjectPanel {
     class: 'project-folders',
     attrs: { role: 'tree', 'aria-label': 'Folders' },
   });
+  private readonly resizer = h('div', {
+    class: 'project-resizer',
+    title: 'Drag to resize the folders, double-click to reset',
+    attrs: {
+      role: 'separator',
+      'aria-orientation': 'vertical',
+      'aria-label': 'Folders width',
+      tabindex: '0',
+    },
+  });
+  private folderWidth = DEFAULT_PANEL_VIEW.folderWidth;
   private readonly breadcrumb = h('div', { class: 'breadcrumb' });
   private readonly grid = h('div', {
     class: 'asset-grid',
@@ -132,7 +153,9 @@ export class ProjectPanel {
     private readonly editor: Editor,
     private readonly files?: FileActions,
   ) {
-    this.element = h('div', { class: 'project' }, this.folderTree, this.content);
+    this.element = h('div', { class: 'project' }, this.folderTree, this.resizer, this.content);
+    this.setFolderWidth(this.folderWidth);
+    this.attachResizer();
     this.folderTree.addEventListener('click', (e) => {
       const folder = this.folderAt(e.target);
       const isCaret = (e.target as Element).closest('.tree-caret:not(.empty)') !== null;
@@ -169,11 +192,17 @@ export class ProjectPanel {
 
   /** The zoom, and which folders are open. Set it after the contents of the project are loaded. */
   get view(): ProjectPanelView {
-    return { zoom: this.zoom, openFolder: this.open, collapsed: [...this.collapsed] };
+    return {
+      zoom: this.zoom,
+      openFolder: this.open,
+      collapsed: [...this.collapsed],
+      folderWidth: this.folderWidth,
+    };
   }
 
-  set view({ zoom, openFolder, collapsed }: ProjectPanelView) {
+  set view({ zoom, openFolder, collapsed, folderWidth }: ProjectPanelView) {
     this.setZoom(zoom);
+    this.setFolderWidth(folderWidth);
     this.open = openFolder;
     this.collapsed = new Set(collapsed);
     this.render();
@@ -312,6 +341,46 @@ export class ProjectPanel {
     this.editor.inspect('project');
     const tile = this.grid.querySelector('.asset-tile.selected');
     tile?.scrollIntoView({ block: 'nearest' });
+  }
+
+  private setFolderWidth(width: number): void {
+    this.folderWidth = clampFolderWidth(width);
+    this.element.style.setProperty('--folder-width', `${this.folderWidth}px`);
+    this.resizer.setAttribute('aria-valuenow', String(this.folderWidth));
+  }
+
+  /** Dragging the bar between the folders and the assets, or using the arrow keys on it. */
+  private attachResizer(): void {
+    const change = (width: number): void => {
+      const before = this.folderWidth;
+      this.setFolderWidth(width);
+      if (this.folderWidth !== before) this.events.emit('view-changed', undefined);
+    };
+    this.resizer.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startWidth = this.folderWidth;
+      this.resizer.setPointerCapture(e.pointerId);
+      this.resizer.classList.add('dragging');
+      const move = (ev: PointerEvent): void => change(startWidth + ev.clientX - startX);
+      const end = (): void => {
+        this.resizer.classList.remove('dragging');
+        this.resizer.removeEventListener('pointermove', move);
+        this.resizer.removeEventListener('pointerup', end);
+        this.resizer.removeEventListener('pointercancel', end);
+      };
+      this.resizer.addEventListener('pointermove', move);
+      this.resizer.addEventListener('pointerup', end);
+      this.resizer.addEventListener('pointercancel', end);
+    });
+    this.resizer.addEventListener('dblclick', () => change(DEFAULT_PANEL_VIEW.folderWidth));
+    this.resizer.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 40 : 10;
+      if (e.key === 'ArrowLeft') change(this.folderWidth - step);
+      else if (e.key === 'ArrowRight') change(this.folderWidth + step);
+      else return;
+      e.preventDefault();
+    });
   }
 
   private get zoom(): ProjectPanelView['zoom'] {
