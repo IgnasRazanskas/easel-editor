@@ -240,6 +240,33 @@ describe('folders of the Project panel', () => {
   });
 });
 
+describe('width of the folders of the Project panel', () => {
+  const resizer = (): HTMLElement => document.querySelector<HTMLElement>('.project-resizer')!;
+  const key = (name: string, shiftKey = false): void => {
+    resizer().dispatchEvent(new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true }));
+  };
+
+  it('changes with the arrow keys, within limits, and is part of the view', () => {
+    const changed = vi.fn();
+    panel.events.on('view-changed', changed);
+    key('ArrowRight');
+    expect(panel.view.folderWidth).toBe(190);
+    expect(changed).toHaveBeenCalledTimes(1);
+    key('ArrowLeft', true);
+    expect(panel.view.folderWidth).toBe(150);
+    for (let i = 0; i < 20; i++) key('ArrowLeft', true);
+    expect(panel.view.folderWidth).toBe(80);
+    expect(panel.element.style.getPropertyValue('--folder-width')).toBe('80px');
+  });
+
+  it('is restored by the view, and reset by a double-click', () => {
+    panel.view = { ...panel.view, folderWidth: 300 };
+    expect(panel.element.style.getPropertyValue('--folder-width')).toBe('300px');
+    resizer().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(panel.view.folderWidth).toBe(180);
+  });
+});
+
 describe('zoom of the Project panel', () => {
   const zoom = (): string | undefined =>
     document.querySelector<HTMLElement>('.asset-grid')!.dataset['zoom'];

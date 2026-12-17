@@ -17,7 +17,12 @@ describe('parseUserSettings', () => {
       tool: 'scale',
       space: 'local',
       sceneView: { drawMode: 'wireframe', shadows: true },
-      projectPanel: { zoom: 'list', openFolder: 'folder:levels', collapsed: ['folder:textures'] },
+      projectPanel: {
+        zoom: 'list',
+        openFolder: 'folder:levels',
+        collapsed: ['folder:textures'],
+        folderWidth: 240,
+      },
       scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'] } },
     };
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
@@ -28,7 +33,7 @@ describe('parseUserSettings', () => {
       tool: 'hammer',
       space: 'local',
       sceneView: { drawMode: 'wireframe', shadows: 'yes' },
-      projectPanel: { zoom: 'huge', collapsed: ['folder:a', 1] },
+      projectPanel: { zoom: 'huge', collapsed: ['folder:a', 1], folderWidth: 5000 },
       scenes: {
         broken: { camera: { ...camera, pivot: [1, 2] } },
         far: { camera: { ...camera, pitch: 400, distance: -1 } },
@@ -38,7 +43,12 @@ describe('parseUserSettings', () => {
       tool: 'translate',
       space: 'local',
       sceneView: { drawMode: 'wireframe', shadows: false },
-      projectPanel: { zoom: 'medium', openFolder: 'built-in', collapsed: ['folder:a'] },
+      projectPanel: {
+        zoom: 'medium',
+        openFolder: 'built-in',
+        collapsed: ['folder:a'],
+        folderWidth: 600,
+      },
       scenes: {
         broken: { camera: null, collapsed: [] },
         far: { camera: { ...camera, pitch: 89.9, distance: 0.05 }, collapsed: [] },

@@ -82,6 +82,7 @@ describe('rememberView', () => {
       zoom: 'list',
       openFolder: 'folder:levels',
       collapsed: ['folder:levels'],
+      folderWidth: 180,
     });
     expect(document.querySelector('.breadcrumb')?.textContent).toBe('Assets › levels');
     expect(document.querySelector<HTMLInputElement>('.project-zoom')?.value).toBe('0');

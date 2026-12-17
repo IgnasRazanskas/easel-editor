@@ -819,15 +819,25 @@ svg {
 
 .project {
   display: grid;
-  grid-template-columns: min(180px, 40%) minmax(0, 1fr);
+  grid-template-columns: min(var(--folder-width, 180px), 70%) 3px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: 100%;
 }
 
 .project-folders {
   padding: 4px 0;
-  border-right: 1px solid var(--border);
   overflow: auto;
+}
+
+.project-resizer {
+  cursor: col-resize;
+  background: var(--border);
+  outline: none;
+}
+.project-resizer:hover,
+.project-resizer:focus-visible,
+.project-resizer.dragging {
+  background: var(--accent);
 }
 
 .project-content {

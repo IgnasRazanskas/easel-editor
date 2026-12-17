@@ -10,7 +10,7 @@ import { Emitter } from '../core/events';
 import { valuesEqual } from '../core/values';
 import { parseOrbit, type OrbitState } from '../viewport/camera-math';
 import { DEFAULT_VIEW_OPTIONS, type DrawMode, type ViewOptions } from '../viewport/view-options';
-import { DEFAULT_PANEL_VIEW, ZOOM_LEVELS, type ProjectPanelView } from './project-panel';
+import { clampFolderWidth, DEFAULT_PANEL_VIEW, ZOOM_LEVELS, type ProjectPanelView } from './project-panel';
 
 /** How one scene was left. */
 export interface SceneView {
@@ -100,7 +100,7 @@ export class UserSettingsStore {
 export function parseUserSettings(value: unknown): UserSettings {
   const { tool, space, sceneView, projectPanel, scenes } = asRecord(value);
   const { drawMode, shadows } = asRecord(sceneView);
-  const { zoom, openFolder, collapsed } = asRecord(projectPanel);
+  const { zoom, openFolder, collapsed, folderWidth } = asRecord(projectPanel);
   const defaults = DEFAULT_USER_SETTINGS;
   return {
     tool: oneOf(TOOLS, tool, defaults.tool),
@@ -113,6 +113,10 @@ export function parseUserSettings(value: unknown): UserSettings {
       zoom: oneOf(ZOOM_LEVELS, zoom, defaults.projectPanel.zoom),
       openFolder: typeof openFolder === 'string' ? openFolder : defaults.projectPanel.openFolder,
       collapsed: strings(collapsed),
+      folderWidth:
+        typeof folderWidth === 'number' && Number.isFinite(folderWidth)
+          ? clampFolderWidth(folderWidth)
+          : defaults.projectPanel.folderWidth,
     },
     scenes: Object.fromEntries(
       Object.entries(asRecord(scenes)).map(([key, view]) => {
