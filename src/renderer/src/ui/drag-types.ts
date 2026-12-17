@@ -17,6 +17,21 @@ export const OBJECT_DRAG_TYPE = 'application/x-easel-gameobject';
 /** Data type for components dragged in the Inspector to put them in another order. Value: the type. */
 export const COMPONENT_DRAG_TYPE = 'application/x-easel-component';
 
+/** Data type for scripts dragged from the Project panel. Value: the names in a file, as JSON. */
+export const SCRIPT_DRAG_TYPE = 'application/x-easel-scripts';
+
+/** The names of the scripts in a drop, none if something else was dropped. */
+export function droppedScripts(data: DataTransfer | null): string[] {
+  const text = data?.getData(SCRIPT_DRAG_TYPE);
+  if (!text) return [];
+  try {
+    const names: unknown = JSON.parse(text);
+    return Array.isArray(names) ? names.filter((n) => typeof n === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 /** The prefab in a drop, or undefined if something else was dropped. */
 export function droppedPrefab(editor: Editor, data: DataTransfer | null): Prefab | undefined {
   const id = data?.getData(PREFAB_DRAG_TYPE);

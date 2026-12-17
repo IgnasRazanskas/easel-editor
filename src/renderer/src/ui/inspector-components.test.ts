@@ -5,7 +5,7 @@ import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { closeContextMenu } from './context-menu';
-import { COMPONENT_DRAG_TYPE } from './drag-types';
+import { COMPONENT_DRAG_TYPE, SCRIPT_DRAG_TYPE } from './drag-types';
 import { InspectorPanel } from './inspector-panel';
 
 let editor: Editor;
@@ -17,7 +17,11 @@ beforeEach(() => {
   closeContextMenu();
   editor = new Editor();
   editor.library.setContents({
-    scripts: [{ name: 'mover', path: 'src/scripts/mover.mjs', attributes: [] }],
+    scripts: [
+      { name: 'mover', path: 'src/scripts/mover.mjs', attributes: [] },
+      { name: 'spinner', path: 'src/scripts/spinner.mjs', attributes: [] },
+      { name: 'jumper', path: 'src/scripts/jumper.mjs', attributes: [] },
+    ],
     assets: [],
   });
   inspector = new InspectorPanel(editor).element;
@@ -81,6 +85,89 @@ function dragComponent(from: string, over: string, half: 'upper' | 'lower'): boo
   expect(inspector.querySelectorAll('.drop-before, .drop-after')).toHaveLength(0);
   return isDropped && marked === 1;
 }
+
+/** Drags scripts from the Project panel over a component. False if they cannot be dropped there. */
+function dropScripts(names: string[], over: string | null, half: 'upper' | 'lower'): boolean {
+  const dataTransfer = {
+    types: [SCRIPT_DRAG_TYPE],
+    getData: (type: string) => (type === SCRIPT_DRAG_TYPE ? JSON.stringify(names) : ''),
+    dropEffect: 'none',
+  };
+  // Below the last component, there is only the button to add one.
+  const target = over === null ? inspector.querySelector('.add-component-row')! : section(over);
+  target.getBoundingClientRect = () => ({ top: 100, height: 100 }) as DOMRect;
+  const clientY = half === 'upper' ? 110 : 190;
+  const send = (type: string): boolean => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
+    return !target.dispatchEvent(Object.assign(event, { dataTransfer }));
+  };
+  const isOver = send('dragover');
+  const marked = inspector.querySelectorAll('.drop-before, .drop-after').length;
+  const isDropped = isOver && send('drop');
+  expect(inspector.querySelectorAll('.drop-before, .drop-after')).toHaveLength(0);
+  return isDropped && marked === 1;
+}
+
+describe('dropping scripts in the Inspector', () => {
+  it('adds a script at the place where it is dropped', () => {
+    expect(dropScripts(['spinner'], 'Mesh Renderer', 'upper')).toBe(true);
+    expect(titles()).toEqual(['Transform', 'Spinner', 'Mesh Renderer', 'Camera', 'Mover']);
+    expect(dropScripts(['jumper'], 'Camera', 'lower')).toBe(true);
+    expect(titles()).toEqual([
+      'Transform',
+      'Spinner',
+      'Mesh Renderer',
+      'Camera',
+      'Jumper',
+      'Mover',
+    ]);
+  });
+
+  it('adds it below the Transform when it is dropped above it', () => {
+    expect(dropScripts(['spinner'], 'Transform', 'upper')).toBe(true);
+    expect(titles()).toEqual(['Transform', 'Spinner', 'Mesh Renderer', 'Camera', 'Mover']);
+  });
+
+  it('adds it last when it is dropped below the components', () => {
+    expect(dropScripts(['spinner'], null, 'lower')).toBe(true);
+    expect(titles()).toEqual(['Transform', 'Mesh Renderer', 'Camera', 'Mover', 'Spinner']);
+  });
+
+  it('adds the scripts of a file in the order they have there, as one undo step', () => {
+    dropScripts(['spinner', 'jumper'], 'Mesh Renderer', 'lower');
+    expect(titles()).toEqual([
+      'Transform',
+      'Mesh Renderer',
+      'Spinner',
+      'Jumper',
+      'Camera',
+      'Mover',
+    ]);
+    editor.history.undo();
+    expect(titles()).toEqual(['Transform', 'Mesh Renderer', 'Camera', 'Mover']);
+  });
+
+  it('does not add a script twice', () => {
+    dropScripts(['mover'], 'Transform', 'lower');
+    expect(titles()).toEqual(['Transform', 'Mesh Renderer', 'Camera', 'Mover']);
+    expect(document.querySelector('.notifications')?.textContent).toMatch(/already/);
+  });
+
+  it('adds it on every selected object', () => {
+    const other = editor.createEmpty();
+    editor.addComponent(other, new CameraComponent());
+    editor.setSelection([other, object]);
+    dropScripts(['spinner'], 'Camera', 'upper');
+    expect(other.components.map((c) => c.type)).toEqual(['transform', 'script:spinner', 'camera']);
+    expect(object.components.map((c) => c.type)).toEqual([
+      'transform',
+      'mesh-renderer',
+      'script:spinner',
+      'camera',
+      'script:mover',
+    ]);
+  });
+});
 
 describe('moving components in the Inspector', () => {
   it('shows the components in the order of the object', () => {

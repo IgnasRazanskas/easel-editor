@@ -5,7 +5,7 @@ import { movedPath, toProjectPath, type FileInfo, type FileMove } from '../../..
 import type { ScriptInfo } from '../../../shared/scripts';
 import type { GameObject } from '../core/game-object';
 import { closeContextMenu } from './context-menu';
-import { OBJECT_DRAG_TYPE } from './drag-types';
+import { OBJECT_DRAG_TYPE, SCRIPT_DRAG_TYPE } from './drag-types';
 import { InspectorPanel } from './inspector-panel';
 import type { FileActions } from './project-controller';
 import { formatSize } from './project-details';
@@ -721,6 +721,18 @@ describe('scripts in the Project panel', () => {
     ]);
     choose('Add Moan to Selected Objects');
     expect(added()).toEqual(['script:walk', 'script:moan']);
+  });
+
+  it('tell the Inspector which scripts they have when they are dragged to it', () => {
+    const data = new Map<string, string>();
+    const dataTransfer = { setData: (type: string, value: string) => data.set(type, value) };
+    const event = new MouseEvent('dragstart', { bubbles: true });
+    folder('ai').click();
+    expect(tile('zombie.mjs').draggable).toBe(true);
+    tile('zombie.mjs').dispatchEvent(Object.assign(event, { dataTransfer }));
+    expect(data.get(SCRIPT_DRAG_TYPE)).toBe('["bite","moan"]');
+    folder('scripts').click();
+    expect(tile('player.mjs').draggable).toBe(true); // also if it cannot be changed
   });
 
   it('do not get prefabs next to them, because the game could not load those', () => {
