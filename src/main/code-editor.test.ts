@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   codeEditorArguments,
   codeEditorCommand,
+  findProgram,
   openInCodeEditor,
   startProgram,
   windowsCommandLine,
@@ -126,5 +127,43 @@ describe('openInCodeEditor', () => {
     const result = openInCodeEditor(preferences, folder);
     await expect(result).rejects.toThrow(/easel-no-such-editor/);
     await expect(result).rejects.toThrow(/"codeEditor" in .*preferences\.json/);
+  });
+});
+
+describe('findProgram', () => {
+  let folder: string;
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'easel-editor-find-'));
+    writeFileSync(join(folder, 'code.cmd'), '');
+    writeFileSync(join(folder, 'subl'), '');
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const onWindows = process.platform === 'win32';
+
+  it.runIf(onWindows)('finds a command on the PATH by the extensions of PATHEXT', () => {
+    const env = { PATH: `${join(folder, 'none')};${folder}`, PATHEXT: '.EXE;.CMD' };
+    expect(findProgram('code', env, 'win32')).toBe(join(folder, 'code.cmd'));
+    expect(findProgram('code.cmd', env, 'win32')).toBe(join(folder, 'code.cmd'));
+    expect(findProgram('cursor', env, 'win32')).toBeNull();
+    // A file without an extension is not a program on Windows.
+    expect(findProgram('subl', env, 'win32')).toBeNull();
+  });
+
+  it.runIf(!onWindows)('finds a command without an extension elsewhere', () => {
+    const env = { PATH: folder };
+    expect(findProgram('subl', env, process.platform)).toBe(join(folder, 'subl'));
+    expect(findProgram('code', env, process.platform)).toBeNull();
+  });
+
+  it('takes a path as it is, if it is a file', () => {
+    expect(findProgram(join(folder, 'code.cmd'), {})).toBe(join(folder, 'code.cmd'));
+    expect(findProgram(join(folder, 'gone.exe'), {})).toBeNull();
+    expect(findProgram(folder, {})).toBeNull();
+    expect(findProgram('', {})).toBeNull();
   });
 });

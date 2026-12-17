@@ -1,0 +1,88 @@
+import { relative, sep } from 'node:path';
+import { SCENE_FILE_EXTENSION } from '../shared/ipc';
+import type { ProjectContents, ProjectInfo } from '../shared/project';
+import type { ProjectSettingsState, SettingsChange, SettingsState } from '../shared/settings';
+import { codeEditorCommand, findProgram } from './code-editor';
+import { readCodeEditor, savePreferences } from './preferences';
+import { STARTER_SCENE } from './projects/create-project';
+import { resolveInside } from './projects/paths';
+import type { ProjectSettings } from './projects/settings';
+
+/** What the Settings window needs of the open project. */
+export interface SettingsProject {
+  readonly project: ProjectInfo;
+  readonly settings: ProjectSettings;
+  contents(): Promise<ProjectContents>;
+}
+
+/** What the Settings window shows: the preferences of the user, and those of the open project. */
+export async function readSettings(
+  preferencesFile: string,
+  open: SettingsProject | null,
+): Promise<SettingsState> {
+  const value = readCodeEditor(preferencesFile);
+  const command = codeEditorCommand({ codeEditor: value });
+  return {
+    codeEditor: { value, command, found: findProgram(command) },
+    project: open && (await readProjectSettings(open)),
+  };
+}
+
+async function readProjectSettings(open: SettingsProject): Promise<ProjectSettingsState> {
+  const { project, settings } = open;
+  const { startScene } = settings.readShared();
+  const { files } = await open.contents();
+  const scenes = files
+    .map((file) => file.path)
+    .filter((path) => path.endsWith(`.${SCENE_FILE_EXTENSION}`))
+    .sort((a, b) => a.localeCompare(b));
+  return {
+    name: project.name,
+    path: project.path,
+    startScene: startScene ?? null,
+    defaultStartScene: STARTER_SCENE,
+    scenes,
+  };
+}
+
+/**
+ * Saves one change of the Settings window. Throws with a message for the user if it is not valid
+ * or cannot be saved.
+ */
+export function applySettingsChange(
+  preferencesFile: string,
+  open: SettingsProject | null,
+  change: SettingsChange,
+): void {
+  switch (change.kind) {
+    case 'code-editor': {
+      const value = change.value.trim();
+      // Empty text is the default, which needs nothing in the file.
+      savePreferences(preferencesFile, { codeEditor: value === '' ? undefined : value });
+      return;
+    }
+    case 'start-scene': {
+      if (!open) throw new Error('No project is open.');
+      if (change.path === null) {
+        open.settings.setStartScene(null);
+        return;
+      }
+      const file = resolveInside(open.project.path, change.path);
+      if (!file?.endsWith(`.${SCENE_FILE_EXTENSION}`)) {
+        throw new Error(`${change.path} is not a scene of this project.`);
+      }
+      open.settings.setStartScene(relative(open.project.path, file).split(sep).join('/'));
+      return;
+    }
+  }
+}
+
+/** True if a message from the renderer is a change the Settings window can make. */
+export function isSettingsChange(value: unknown): value is SettingsChange {
+  const change = (value ?? {}) as Partial<Record<string, unknown>>;
+  if (change['kind'] === 'code-editor') return typeof change['value'] === 'string';
+  if (change['kind'] === 'start-scene') {
+    return change['path'] === null || typeof change['path'] === 'string';
+  }
+  return false;
+}
