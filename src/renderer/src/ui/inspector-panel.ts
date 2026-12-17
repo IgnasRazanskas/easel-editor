@@ -10,6 +10,7 @@ import type { GameObject } from '../core/game-object';
 import { labelFromName } from '../core/naming';
 import { instanceRoot, overrideKey, propertyKey } from '../core/prefabs/overrides';
 import type { Scene } from '../core/scene';
+import { scriptFolders, showAddComponentMenu, type AddItem } from './add-component-menu';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
 import { COMPONENT_DRAG_TYPE, droppedScripts, SCRIPT_DRAG_TYPE } from './drag-types';
@@ -596,44 +597,53 @@ export class InspectorPanel {
   }
 
   private addComponentButton(): HTMLElement {
-    const entries = this.addComponentEntries();
     const button = h('button', {
       class: 'add-component',
       text: 'Add Component',
       attrs: { type: 'button' },
     });
-    button.disabled = entries.length === 0;
+    button.disabled = this.addComponentItems().length === 0;
     button.addEventListener('click', () => {
       const rect = button.getBoundingClientRect();
-      showContextMenu(rect.left, rect.bottom + 2, entries);
+      showAddComponentMenu(rect.left, rect.bottom + 2, this.addComponentItems());
     });
     return h('div', { class: 'add-component-row' }, button);
   }
 
-  /** Built-in components and scripts that at least one selected object is missing. */
-  private addComponentEntries(): MenuEntry[] {
+  /**
+   * Built-in components and scripts that at least one selected object is missing. The scripts are
+   * in folders like those of the project, so that the menu does not list all of them at once.
+   */
+  private addComponentItems(): AddItem[] {
     const { editor, targets } = this;
     const isMissing = (type: string): boolean => targets.some((t) => !t.hasComponent(type));
 
-    const builtIn: MenuEntry[] = listComponentDefinitions()
+    const builtIn = listComponentDefinitions()
       .filter((d) => d.addable && isMissing(d.type))
-      .map((d) => ({
-        label: d.displayName,
-        action: () =>
-          editor.history.transact('Add Component', () => {
-            for (const t of targets) {
-              if (!t.hasComponent(d.type)) editor.addComponent(t, d.create());
-            }
-          }),
-      }));
-    const scripts: MenuEntry[] = editor.library.scripts
+      .map(
+        (d): AddItem => ({
+          label: d.displayName,
+          folders: [],
+          kind: 'component',
+          action: () =>
+            editor.history.transact('Add Component', () => {
+              for (const t of targets) {
+                if (!t.hasComponent(d.type)) editor.addComponent(t, d.create());
+              }
+            }),
+        }),
+      );
+    const scripts = editor.library.scripts
       .filter((s) => isMissing(scriptType(s.name)))
-      .map((s) => ({
-        label: labelFromName(s.name),
-        action: () => editor.addScript(targets, s.name),
-      }));
-    const separator: MenuEntry[] = builtIn.length && scripts.length ? [{ separator: true }] : [];
-    return [...builtIn, ...separator, ...scripts];
+      .map(
+        (s): AddItem => ({
+          label: labelFromName(s.name),
+          folders: scriptFolders(s.path),
+          kind: 'script',
+          action: () => editor.addScript(targets, s.name),
+        }),
+      );
+    return [...builtIn, ...scripts];
   }
 }
 

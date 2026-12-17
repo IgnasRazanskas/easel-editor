@@ -20,7 +20,7 @@ beforeEach(() => {
     scripts: [
       { name: 'mover', path: 'src/scripts/mover.mjs', attributes: [] },
       { name: 'spinner', path: 'src/scripts/spinner.mjs', attributes: [] },
-      { name: 'jumper', path: 'src/scripts/jumper.mjs', attributes: [] },
+      { name: 'jumper', path: 'src/scripts/moves/jumper.mjs', attributes: [] },
     ],
     assets: [],
   });
@@ -166,6 +166,47 @@ describe('dropping scripts in the Inspector', () => {
       'camera',
       'script:mover',
     ]);
+  });
+});
+
+describe('adding components in the Inspector', () => {
+  const rows = (): (string | null)[] =>
+    [...document.querySelectorAll('.add-row .add-label')].map((e) => e.textContent);
+  const click = (label: string): void => {
+    const row = [...document.querySelectorAll<HTMLElement>('.add-row')].find(
+      (r) => r.querySelector('.add-label')?.textContent === label,
+    );
+    row?.click();
+  };
+  const openList = (): void => inspector.querySelector<HTMLElement>('.add-component')?.click();
+
+  it('focuses the search field, and lists the scripts by folder', () => {
+    openList();
+    expect(document.activeElement).toBe(document.querySelector('.add-search'));
+    // The object has what is built in already, and the script it has is left out.
+    expect(rows()).toEqual(['Scripts']);
+    click('Scripts');
+    expect(rows()).toEqual(['moves', 'Spinner']);
+    click('moves');
+    expect(rows()).toEqual(['Jumper']);
+  });
+
+  it('adds the script that is chosen', () => {
+    openList();
+    click('Scripts');
+    click('Spinner');
+    expect(titles()).toEqual(['Transform', 'Mesh Renderer', 'Camera', 'Mover', 'Spinner']);
+    expect(document.querySelector('.add-popup')).toBeNull();
+  });
+
+  it('adds one that is found by searching', () => {
+    openList();
+    const search = document.querySelector<HTMLInputElement>('.add-search')!;
+    search.value = 'jump';
+    search.dispatchEvent(new Event('input'));
+    expect(rows()).toEqual(['Jumper']);
+    click('Jumper');
+    expect(titles()).toContain('Jumper');
   });
 });
 

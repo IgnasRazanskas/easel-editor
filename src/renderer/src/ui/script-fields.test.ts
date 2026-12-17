@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { JsonValue, ScriptAttribute, ScriptAttributeType } from '../../../shared/scripts';
 import { ScriptComponent } from '../core/components/script';
 import { Editor } from '../core/editor';
+import { closeContextMenu } from './context-menu';
 import { InspectorPanel } from './inspector-panel';
 
 function attribute(
@@ -188,8 +189,13 @@ describe('script attributes in the Inspector', () => {
     expect(script.enabled).toBe(false);
 
     const menuLabels = (): (string | null)[] => {
+      closeContextMenu();
       inspector.querySelector<HTMLElement>('.add-component')?.click();
-      return [...document.querySelectorAll('.menu-item')].map((i) => i.textContent);
+      // Searching finds scripts in all folders.
+      const search = document.querySelector<HTMLInputElement>('.add-search')!;
+      search.value = 'mover';
+      search.dispatchEvent(new Event('input'));
+      return [...document.querySelectorAll('.add-item .add-label')].map((i) => i.textContent);
     };
     expect(menuLabels()).not.toContain('Mover');
     editor.createEmpty();
