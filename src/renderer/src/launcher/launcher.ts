@@ -1,6 +1,7 @@
 import type { ProjectsBridge } from '../../../shared/ipc';
 import type { RecentProject } from '../../../shared/project';
 import { h } from '../ui/dom';
+import logo from '../assets/logo.png';
 import { icon, type IconName } from '../ui/icons';
 import './launcher.css';
 import { timeAgo } from './time-ago';
@@ -25,6 +26,7 @@ export class Launcher {
       h(
         'header',
         { class: 'launcher-header' },
+        h('img', { class: 'launcher-logo', attrs: { src: logo, alt: 'Easel' } }),
         h('h1', { text: 'Projects' }),
         button('Open Project…', () => void projects.choose()),
         create,
