@@ -6,6 +6,8 @@ import {
   toProjectPath,
   type FileMove,
 } from '../../../shared/project';
+import { isCodeFile } from '../../../shared/code-files';
+import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { scriptClassName, scriptFileName } from '../../../shared/script-template';
 import type { ScriptInfo } from '../../../shared/scripts';
 import type { Editor } from '../core/editor';
@@ -506,8 +508,11 @@ export class ProjectPanel {
   private tipFor(entry: ProjectEntry): string {
     switch (entry.kind) {
       case 'folder':
-      case 'file':
         return toProjectPath(entry.path);
+      case 'file': {
+        if (!this.opensInCodeEditor(entry.path)) return toProjectPath(entry.path);
+        return `${toProjectPath(entry.path)} — double-click to open in the code editor`;
+      }
       case 'prefab': {
         const { path, base } = entry.prefab;
         const name = base === null ? undefined : this.editor.library.prefabs.find(base)?.name;
@@ -529,6 +534,9 @@ export class ProjectPanel {
         this.openFolder(folderKey(entry.path));
         break;
       case 'file':
+        if (this.opensInCodeEditor(entry.path)) {
+          void this.files?.openInCodeEditor(toProjectPath(entry.path));
+        }
         break;
       case 'prefab':
         editor.prefabs.instantiate(entry.prefab);
@@ -540,6 +548,16 @@ export class ProjectPanel {
         this.addScripts(entry.name, entry.scripts);
         break;
     }
+  }
+
+  /**
+   * Whether double-clicking a file opens it in the code editor: it is code, markup, a style, a
+   * shader or data. Scenes are not opened this way, because they are for the editor itself.
+   * @param path Like those of assets, so relative to `public`.
+   */
+  private opensInCodeEditor(path: string): boolean {
+    const isScene = path.endsWith(`.${SCENE_FILE_EXTENSION}`);
+    return this.files !== undefined && isCodeFile(path) && !isScene;
   }
 
   /** Adds the script of a file to the selected objects. @param name What to call the file. */
@@ -635,6 +653,7 @@ export class ProjectPanel {
     if (path === null || !this.files) return [];
     return [
       ...this.createEntries(path),
+      ...this.codeEntries(null),
       ...this.explorerEntries(toProjectPath(path)),
       { separator: true },
       ...(isFixedFolder(path)
@@ -654,12 +673,15 @@ export class ProjectPanel {
     const folder = this.isSearching ? null : this.openedFolder.path;
     const create = this.files && folder !== null ? this.createEntries(folder) : [];
     if (!entry) {
-      const shown = folder === null ? [] : this.explorerEntries(toProjectPath(folder));
-      return [...create, ...shown];
+      if (folder === null) return create;
+      const where = toProjectPath(folder);
+      return [...create, ...this.codeEntries(null), ...this.explorerEntries(where)];
     }
 
     const use = this.selected.size === 1 ? this.useEntries(entry) : [];
-    const entries = [...use, ...this.explorerEntries(pathInProject(entry))];
+    const path = pathInProject(entry);
+    const code = entry.kind === 'folder' || path === null ? [] : this.codeEntries(path);
+    const entries = [...use, ...code, ...this.explorerEntries(path)];
     const separator: MenuEntry[] = entries.length > 0 ? [{ separator: true }] : [];
     if (entry.kind === 'mesh') return [...entries, ...separator, lockedEntry()];
     if (entry.kind === 'script' && !('path' in entry)) {
@@ -706,6 +728,17 @@ export class ProjectPanel {
         ];
       }
     }
+  }
+
+  /**
+   * Opening in the code editor.
+   * @param path Relative to the project. Null to open the project itself.
+   */
+  private codeEntries(path: string | null): MenuEntry[] {
+    const { files } = this;
+    if (!files || (path !== null && !isCodeFile(path))) return [];
+    const label = path === null ? 'Open Project in Code Editor' : 'Open in Code Editor';
+    return [{ label, action: () => void files.openInCodeEditor(path) }];
   }
 
   /** @param path Relative to the project. Null for what is not on disk. */

@@ -43,6 +43,8 @@ const bridge: EaselBridge = {
   deleteFiles: (paths) =>
     ipcRenderer.invoke(IpcChannel.DeleteFiles, paths) as Promise<FileChange | null>,
   showInExplorer: (path) => ipcRenderer.invoke(IpcChannel.ShowInExplorer, path) as Promise<void>,
+  openInCodeEditor: (path) =>
+    ipcRenderer.invoke(IpcChannel.OpenInCodeEditor, path) as Promise<void>,
   saveUserSettings: (settings) => ipcRenderer.send(IpcChannel.SaveUserSettings, settings),
   play: (scene) => ipcRenderer.invoke(IpcChannel.Play, scene) as Promise<void>,
   setDocumentState: (state) => ipcRenderer.send(IpcChannel.SetDocumentState, state),

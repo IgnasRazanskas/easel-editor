@@ -10,6 +10,7 @@ import {
   type ProjectFile,
   type ProjectInfo,
 } from '../shared/project';
+import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
 import { buildMenu } from './menu';
@@ -25,6 +26,9 @@ const userData = process.env['EASEL_USER_DATA_DIR'];
 if (userData) app.setPath('userData', userData);
 
 const registry = new ProjectRegistry(join(app.getPath('userData'), 'projects.json'));
+
+/** The user's own choices for Easel, such as `codeEditor`. Easel only reads it. */
+const preferencesFile = join(app.getPath('userData'), 'preferences.json');
 
 // The app shows one of these at a time.
 let launcher: BrowserWindow | null = null;
@@ -308,6 +312,15 @@ function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.ShowInExplorer, (event, path: unknown) => {
     if (typeof path !== 'string') throw new TypeError('showInExplorer expects a path');
     shell.showItemInFolder(requireSender(event).session.locate(path));
+  });
+
+  ipcMain.handle(IpcChannel.OpenInCodeEditor, async (event, path: unknown) => {
+    if (path !== null && typeof path !== 'string') {
+      throw new TypeError('openInCodeEditor expects a path, or null for the project');
+    }
+    const { session } = requireSender(event);
+    const file = path === null ? undefined : session.locate(path);
+    await openInCodeEditor(preferencesFile, session.project.path, file);
   });
 
   ipcMain.on(IpcChannel.SaveUserSettings, (event, settings: unknown) => {

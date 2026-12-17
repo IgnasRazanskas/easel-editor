@@ -1,0 +1,130 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  codeEditorArguments,
+  codeEditorCommand,
+  openInCodeEditor,
+  startProgram,
+  windowsCommandLine,
+} from './code-editor';
+
+describe('codeEditorCommand', () => {
+  it('is Visual Studio Code unless something else is chosen', () => {
+    expect(codeEditorCommand(undefined)).toBe('code');
+    expect(codeEditorCommand(null)).toBe('code');
+    expect(codeEditorCommand({})).toBe('code');
+    expect(codeEditorCommand({ codeEditor: '  ' })).toBe('code');
+    expect(codeEditorCommand({ codeEditor: 42 })).toBe('code');
+    expect(codeEditorCommand({ codeEditor: 'vscode' })).toBe('code');
+  });
+
+  it('knows the names of other editors, whatever their case', () => {
+    expect(codeEditorCommand({ codeEditor: 'Cursor' })).toBe('cursor');
+    expect(codeEditorCommand({ codeEditor: 'sublime' })).toBe('subl');
+    expect(codeEditorCommand({ codeEditor: 'vscodium' })).toBe('codium');
+    expect(codeEditorCommand({ codeEditor: 'webstorm' })).toBe('webstorm');
+  });
+
+  it('uses any other text as the command, without the quotes around it', () => {
+    expect(codeEditorCommand({ codeEditor: 'nvim-qt' })).toBe('nvim-qt');
+    expect(codeEditorCommand({ codeEditor: '"C:\\Tools\\My Editor\\edit.exe"' })).toBe(
+      'C:\\Tools\\My Editor\\edit.exe',
+    );
+    expect(codeEditorCommand({ codeEditor: 'constructor' })).toBe('constructor');
+  });
+});
+
+describe('codeEditorArguments', () => {
+  let folder: string;
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'easel-editor-args-'));
+    mkdirSync(join(folder, 'src'));
+    writeFileSync(join(folder, 'src', 'main.js'), '');
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('gives the project, and the file if there is one', () => {
+    const file = join(folder, 'src', 'main.js');
+    expect(codeEditorArguments(folder, file)).toEqual([folder, file]);
+    expect(codeEditorArguments(folder)).toEqual([folder]);
+  });
+
+  it('leaves out what is not a file that exists', () => {
+    expect(codeEditorArguments(folder, folder)).toEqual([folder]);
+    expect(codeEditorArguments(folder, join(folder, 'src'))).toEqual([folder]);
+    expect(codeEditorArguments(folder, join(folder, 'gone.js'))).toEqual([folder]);
+  });
+});
+
+describe('windowsCommandLine', () => {
+  it('puts every part in quotes, so spaces are no problem', () => {
+    expect(windowsCommandLine('code', ['C:\\My Games\\Space', 'C:\\My Games\\Space\\a.js'])).toBe(
+      '"code" "C:\\My Games\\Space" "C:\\My Games\\Space\\a.js"',
+    );
+  });
+
+  it('refuses a quote, which would end them', () => {
+    expect(() => windowsCommandLine('code', ['a" & calc & "'])).toThrow(/quote/);
+  });
+});
+
+describe('startProgram', () => {
+  const node = process.execPath;
+
+  it('resolves when the program ends without an error', async () => {
+    await expect(startProgram(node, ['-e', 'process.exit(0)'])).resolves.toBeUndefined();
+  });
+
+  it('resolves for a program that goes on running, like an editor that stays open', async () => {
+    const running = startProgram(node, ['-e', 'setTimeout(() => {}, 1500)'], 200);
+    await expect(running).resolves.toBeUndefined();
+  });
+
+  it('rejects when the program ends with an error', async () => {
+    await expect(startProgram(node, ['-e', 'process.exit(3)'])).rejects.toThrow(/code 3/);
+  });
+
+  it('rejects when there is no such program', async () => {
+    await expect(startProgram('easel-no-such-editor', ['.'])).rejects.toThrow(
+      /Could not start "easel-no-such-editor"/,
+    );
+  });
+});
+
+describe('openInCodeEditor', () => {
+  let folder: string;
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'easel-editor-open-'));
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('starts the editor of the preferences with the project as its argument', async () => {
+    // Node stands in for the editor: given a folder it runs the `index.js` in it, which ends well
+    // only if the folder was really passed.
+    writeFileSync(join(folder, 'index.js'), 'process.exit(0);');
+    const preferences = join(folder, 'preferences.json');
+    writeFileSync(preferences, JSON.stringify({ codeEditor: process.execPath }));
+    await expect(openInCodeEditor(preferences, folder)).resolves.toBeUndefined();
+
+    rmSync(join(folder, 'index.js'));
+    await expect(openInCodeEditor(preferences, folder)).rejects.toThrow(/Could not start/);
+  });
+
+  it('tells which setting to change when the editor cannot be started', async () => {
+    const preferences = join(folder, 'preferences.json');
+    writeFileSync(preferences, JSON.stringify({ codeEditor: 'easel-no-such-editor' }));
+    const result = openInCodeEditor(preferences, folder);
+    await expect(result).rejects.toThrow(/easel-no-such-editor/);
+    await expect(result).rejects.toThrow(/"codeEditor" in .*preferences\.json/);
+  });
+});

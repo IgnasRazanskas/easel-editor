@@ -162,6 +162,46 @@ afresh.
 How the panels are arranged is the same for all projects and is kept by the editor itself, not in
 the project.
 
+## Code editor
+
+Easel does not edit code itself. Scripts, Vue files, JSON, shaders, HTML and CSS open in an
+external code editor, which is Visual Studio Code unless the user chose another. It is started
+with the project's folder, so it is the workspace, and the file to show:
+`code <project folder> <file>`. In the [Project panel](editor.md#project-panel), right-click a file
+and choose **Open in Code Editor**, or double-click a file that is not a script or a scene. **Open
+Project in Code Editor** on a folder or empty space opens only the project. Only these files are
+offered: `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.vue`, `.json` (also scenes
+and prefabs), `.txt`, `.md`, `.yaml`, `.yml`, `.xml`, `.html`, `.htm`, `.css`, `.scss`, `.sass`,
+`.less`, `.glsl`, `.vert`, `.frag`, `.wgsl` and `.hlsl`.
+
+The choice is in `preferences.json` in the folder where Easel keeps its own data for the user, next
+to `projects.json` (`%APPDATA%\easel-editor` on Windows, `~/Library/Application Support/easel-editor`
+on macOS, `~/.config/easel-editor` on Linux), for all projects. Easel reads it each time a file is
+opened and never writes it, so create it yourself. There is no window for it yet:
+
+```json
+{ "codeEditor": "cursor" }
+```
+
+`codeEditor` is one of these names or else the command or full path of a program, which gets the
+project folder and the file as arguments:
+
+| Name               | Command         |
+| ------------------ | --------------- |
+| `vscode` (default) | `code`          |
+| `vscode-insiders`  | `code-insiders` |
+| `vscodium`         | `codium`        |
+| `cursor`           | `cursor`        |
+| `windsurf`         | `windsurf`      |
+| `zed`              | `zed`           |
+| `sublime`          | `subl`          |
+| `webstorm`         | `webstorm`      |
+
+The command has to be on the `PATH`, as the installer of Visual Studio Code does by default. If it
+cannot be started (it ended with an error, or does not exist), Easel shows a message with the name
+of the command and of the file to change, and nothing else happens. A program that keeps running
+for 3 seconds counts as started.
+
 ## The game
 
 `src/main.js` creates a full-window `Application` with keyboard and mouse, registers every class
