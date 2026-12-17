@@ -124,10 +124,12 @@ is seen through the scene's cameras.
 | Pan                 | Middle drag                                                              |
 | Zoom                | Mouse wheel                                                              |
 | Frame the selection | `F`                                                                      |
+| Vertex snap         | Hold `V`, drag from a vertex onto another ([how](#vertex-snapping))      |
 
 - The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale, along
   the world axes (**Global**) or the object's own (**Local**).
-- Gizmo drags can snap to fixed steps, see [Snapping](#snapping).
+- Gizmo drags can snap to fixed steps, see [Snapping](#snapping), and objects can be put vertex to
+  vertex, see [Vertex snapping](#vertex-snapping).
 - Every camera has an icon, always the same size and drawn over everything. Clicking it or boxing
   it selects the camera. A selected camera shows lines around what it sees in a 16:9 window, up to
   5 units away.
@@ -165,7 +167,37 @@ comma works as the decimal separator.
 Whether snapping is on and the steps are remembered for you and the project in
 [`.easel/user.json`](projects.md#settings-in-easel). Snapping changes only how gizmos drag:
 numbers typed or dragged in the Inspector are not snapped, and the grid does not change. Snapping
-to the grid or to other objects' surfaces is not possible.
+to the grid lines or onto other objects' surfaces is not possible; to put an object exactly against
+another, use [vertex snapping](#vertex-snapping).
+
+### Vertex snapping
+
+Holding `V` with the pointer over the Scene view moves objects by their vertices (the corners of
+their meshes) onto the vertices of other objects, so they meet with no gap. For example, to put two
+planes edge to edge: hold `V`, press the left button on the corner of one plane, drag to the corner
+of the other plane and let go.
+
+- While `V` is held, the vertices of the mesh under the pointer that are within 90 pixels of it get
+  small white squares (12 at most), and the vertex nearest the pointer gets a larger one. With no
+  mesh under the pointer, a vertex of any mesh within 24 pixels can be taken, so corners can be
+  taken from just outside the mesh. Vertices on the far side of a mesh count too.
+- Pressing the left button takes the vertex with the larger square. If its object is selected, or
+  is inside a selected object, all selected objects move together (children with their parents);
+  otherwise its object is selected and moves alone. Gizmo handles are ignored while `V` is held over
+  a mesh.
+- Dragging moves the objects so the taken vertex is under the pointer, at the same distance from the
+  camera. When the pointer is over another mesh, or within 24 pixels of a vertex of one, the taken
+  vertex jumps exactly onto that mesh's vertex nearest the pointer: its square turns blue. The
+  moving objects themselves and their children are never snapped to.
+- With [snapping](#snapping) on, or `Ctrl` held, the free moves (not onto a vertex) go in whole
+  move steps along the world axes.
+- The drag ends when the button is let go, even if `V` was let go before. The whole drag is one
+  undo step, **Vertex Snap**. Only the position changes, never the rotation or scale, and it is
+  written to the objects' Transform like a move with the gizmo.
+- Only meshes that are drawn count: not those of objects hidden with their eye, disabled objects or
+  disabled Mesh Renderers. In **Wireframe** the faces count as in **Shaded**. Cameras have no
+  vertices. `V` does nothing while typing in a field, or together with `Ctrl` (`Ctrl+V` pastes).
+  Snapping onto the middle of an edge or a face, or onto the grid, is not possible.
 
 ## Inspector
 
@@ -275,6 +307,7 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Move / Rotate / Scale tool   | `W` / `E` / `R`                                       |
 | Global / Local gizmos        | `X`                                                   |
 | Snap a gizmo drag            | Hold `Ctrl` while dragging                            |
+| Vertex snapping              | Hold `V`, drag from a vertex onto another             |
 | Frame selection              | `F`, or double-click in the Hierarchy                 |
 | Rename                       | `F2`                                                  |
 | Duplicate / Delete           | `Ctrl+D` / `Delete`                                   |
