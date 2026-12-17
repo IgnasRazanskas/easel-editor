@@ -15,6 +15,11 @@
   background: var(--bg-tabs);
   border-bottom: 1px solid var(--border);
 }
+.launcher-logo {
+  flex: none;
+  height: 32px;
+  margin-right: 4px;
+}
 .launcher-header h1 {
   flex: 1;
   margin: 0;

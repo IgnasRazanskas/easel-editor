@@ -9,7 +9,8 @@ rounded square.
 
 ## The list of projects
 
-The projects opened before, the last one at the top, with when each was opened. A project whose
+Its header shows the Easel logo, a white easel, to the left of the title **Projects**. The projects
+opened before, the last one at the top, with when each was opened. A project whose
 folder is gone is marked as missing.
 
 - **New Project** makes a project in a new or empty folder ([what is in it](projects.md#a-new-project)).
