@@ -333,7 +333,9 @@ folder, as tiles or a list.
   that file shown, like **Open in Code Editor**. Double-clicking a script does not add it to the
   selected objects: use **Add to Selected Objects** in its right-click menu, or drag it to the
   Inspector.
-- Right-click: **New Folder** and **New Script** on a folder, a file or empty space; **Rename**
+- Right-click: **New Folder**, **New Script** and **New Scene** on a folder, a file or empty space
+  (not **New Scene** in the scripts folder, which only holds code, and neither is offered for
+  **Built-in**); **Rename**
   (`F2`), **Delete** (`Delete`) and **Show in Explorer** on a file or folder; **Open**, **Add to
   Scene**, **Add to Selected Objects**, **Create Variant** or, for a scene file, **Open**, depending
   on the file. Deleted files go
@@ -348,6 +350,11 @@ folder, as tiles or a list.
   from the [script template](scripts.md#creating-a-script) and selects it; `Esc` cancels. Opened
   anywhere else in Assets, it makes the script at the top of the scripts folder, because only code
   there is built. It is not offered for **Built-in**.
+- **New Scene** writes an empty scene, `New Scene.scene.json` (then `New Scene (1)`…), in the open
+  folder, or in the folder right-clicked, and its name is typed in place (the `.scene.json` stays).
+  It does not open it and does not change the open scene: double-click it. Scenes made with
+  **File ▸ New Scene** are not files until **Save** or **Save As…**; to have one in the Project
+  panel, save it in `public/` or a folder in it.
 - Dragging files and folders onto a folder moves them. Nothing is ever replaced: if a name is
   taken, the files stay. Files cannot move between the scripts folder and the rest of Assets, and
   the scripts folder itself cannot be moved or renamed.

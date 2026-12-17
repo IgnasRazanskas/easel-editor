@@ -8,7 +8,9 @@ import {
   type FileMove,
   type ProjectContents,
 } from '../../../shared/project';
-import type { Editor } from '../core/editor';
+import { sceneNameFromPath, type Editor } from '../core/editor';
+import { Scene } from '../core/scene';
+import { sceneToJSON } from '../core/serialization';
 import type { DocumentController } from './document-controller';
 import { PrefabFiles } from './prefab-files';
 import { reasonOf } from './reason-of';
@@ -23,6 +25,8 @@ export interface FileActions {
   createFolder(path: string): Promise<boolean>;
   /** Writes a script from the template. Its path is in the scripts folder. */
   createScript(path: string): Promise<boolean>;
+  /** Writes an empty scene, as `Name.scene.json`. It does not open it. */
+  createScene(path: string): Promise<boolean>;
   move(moves: FileMove[]): Promise<boolean>;
   delete(paths: string[]): Promise<boolean>;
   /** Shows a file or folder, given relative to the project, in the system's file manager. */
@@ -77,6 +81,11 @@ export class ProjectController implements FileActions {
 
   createScript(path: string): Promise<boolean> {
     return this.change(() => this.bridge.createScript(path));
+  }
+
+  createScene(path: string): Promise<boolean> {
+    const scene = new Scene(sceneNameFromPath(path));
+    return this.change(() => this.bridge.createScene(path, sceneToJSON(scene)));
   }
 
   move(moves: FileMove[]): Promise<boolean> {
