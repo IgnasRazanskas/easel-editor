@@ -1,0 +1,161 @@
+# Scripts
+
+Behaviour comes from PlayCanvas scripts in the project. Every script is a component: it is added
+to objects in the Inspector, and its attributes are fields there. Easel reads the source of the
+scripts without running it, so a script only has to parse; it runs only in the game and in Play.
+
+Put scripts in `src/scripts/` (any folder inside it). New projects register every class exported
+from there that extends `Script` (see `src/main.js`). Scripts elsewhere in the project can be added
+to objects too, but the Project panel shows them as read-only, and the game has to register them.
+
+## A script
+
+```js
+import { Entity, Script, Vec3 } from 'playcanvas';
+
+export class Turret extends Script {
+  static scriptName = 'turret';
+
+  /**
+   * Shots per second.
+   * @attribute
+   * @range [0, 20]
+   * @step 0.5
+   */
+  fireRate = 2;
+
+  /**
+   * @attribute
+   * @type {Entity}
+   */
+  target;
+
+  /** @attribute */
+  aimOffset = new Vec3(0, 1, 0);
+
+  update(dt) {
+    if (this.target) this.entity.lookAt(this.target.getPosition());
+  }
+}
+```
+
+- The script's name is `static scriptName`. Without one it is the class name with a lower-case
+  first letter (`Turret` → `turret`). The component type is `script:` + the name.
+- A property is an attribute when its JSDoc comment has `@attribute`. Static properties are not.
+- The type comes from `@type`, the TypeScript type, or the initial value, in that order. The
+  initial value is also the default.
+- The text of the comment is the attribute's description, shown when the mouse is over its field.
+- Attributes of a base class (`class Boss extends Enemy`) are attributes of the script too, also
+  when the base class is imported from another file.
+- TypeScript (`.ts`) and JavaScript work alike. Imports between files are followed, including
+  the alias `@/` for `src/`.
+
+Classic scripts work as well:
+
+```js
+var Spinner = pc.createScript('spinner');
+Spinner.attributes.add('speed', { type: 'number', default: 90, min: 0, max: 360, title: 'Speed' });
+Spinner.attributes.add('mode', { type: 'string', enum: [{ Slow: 'slow' }, { Fast: 'fast' }] });
+Spinner.prototype.update = function (dt) {
+  this.entity.rotate(0, this.speed * dt, 0);
+};
+```
+
+The options read from `attributes.add` are `type`, `default`, `array`, `title`, `description`,
+`placeholder`, `assetType`, `min`, `max`, `step`, `precision`, `enum` and, for `json`, `schema` (a
+list of options objects with a `name` each).
+
+A file with a syntax error, or an attribute whose type cannot be worked out, is reported to the
+user as a problem; the other scripts still work.
+
+## Attribute types
+
+| Type                   | Written as                                                                          | Default without an initial value |
+| ---------------------- | ----------------------------------------------------------------------------------- | -------------------------------- |
+| `boolean`              | `flag = false`, `@type {boolean}`                                                   | `false`                          |
+| `number`               | `speed = 1`, `@type {number}`                                                       | `0`                              |
+| `string`               | `label = ''`, `@type {string}`                                                      | `''`                             |
+| `vec2`, `vec3`, `vec4` | `new Vec3(0, 1, 0)`, `Vec3.UP`, `@type {Vec3}`                                      | zeros                            |
+| `rgba`                 | `new Color(1, 0, 0)`, `Color.RED`, `@type {Color}`                                  | `[1, 1, 1, 1]`                   |
+| `rgb`                  | classic scripts only: `{ type: 'rgb' }`                                             | `[1, 1, 1]`                      |
+| `entity`               | `@type {Entity}` or `@type {GraphNode}`                                             | `null`                           |
+| `asset`                | `@type {Asset}`, with `@resource texture` to accept one kind                        | `null`                           |
+| `curve`                | `@type {Curve}` or `@type {CurveSet}`                                               | the script's own                 |
+| `json`                 | a group: `@type {Weapon}` where `Weapon` is an `@interface` class or a TS interface | its fields' defaults             |
+| enum                   | a TS `enum`, a const object of values, or a union of literals                       | the first value                  |
+| list                   | `number[]`, `@type {Entity[]}`, or an array as the initial value                    | `[]`                             |
+
+The constants `Vec2.ZERO`, `ONE`, `UP`, `DOWN`, `LEFT`, `RIGHT`, the same for `Vec3` with
+`FORWARD` (`[0, 0, -1]`) and `BACK`, `Vec4.ZERO` and `ONE`, and `Color.BLACK`, `WHITE`, `GRAY`,
+`RED`, `GREEN`, `BLUE`, `YELLOW`, `MAGENTA` and `CYAN` are understood as initial values.
+
+Enums and groups can be imported from other files:
+
+```js
+// src/scripts/weapon.mjs
+export const WeaponKind = { Sword: 'sword', Bow: 'bow' };
+
+/** @interface */
+export class Weapon {
+  damage = 10;
+  /** @type {WeaponKind} */
+  kind = WeaponKind.Bow;
+  /** @private */
+  secret = 1; // not a field: @private, @ignore and private members are left out
+}
+
+// src/scripts/hero.mjs
+import { Script } from 'playcanvas';
+import { Weapon } from './weapon.mjs';
+
+export class Hero extends Script {
+  static scriptName = 'hero';
+  /** @attribute */
+  weapon = new Weapon(); // json: { "damage": 10, "kind": "bow" }
+  /** @attribute @type {Weapon[]} */
+  spares = []; // a list of groups
+}
+```
+
+How each type is stored in a scene is in [Scenes and prefabs](scene-format.md#scripts-scriptname).
+
+## Tags
+
+| Tag                   | Example                             | Effect                                                    |
+| --------------------- | ----------------------------------- | --------------------------------------------------------- |
+| `@attribute`          |                                     | Makes the property an attribute                           |
+| `@type`               | `@type {Entity}`                    | Its type                                                  |
+| `@title`              | `@title Fire Rate`                  | The label in the Inspector, instead of the name as words  |
+| `@description`        | `@description Shots per second`     | The text shown on hover, instead of the comment           |
+| `@range`              | `@range [0, 20]`, `@range [0]`      | Minimum and maximum of a number                           |
+| `@step`               | `@step 0.5`                         | How much a number changes per step                        |
+| `@precision`          | `@precision 2`                      | Two decimals, so a step of 0.01, when there is no `@step` |
+| `@placeholder`        | `@placeholder Your name`            | Grey text in an empty text field                          |
+| `@resource`           | `@resource texture`                 | The asset type an asset attribute accepts                 |
+| `@default`            | `@default 5`                        | The default of an accessor that has no initial value      |
+| `@visibleif`          | `@visibleif {enabled && count > 1}` | Shows the field only when the condition holds             |
+| `@enabledif`          | `@enabledif {!locked}`              | Lets the field be edited only when the condition holds    |
+| `@private`, `@ignore` |                                     | Leaves a field out of a group                             |
+
+Conditions use the names of the other attributes of the same script or group, literals, `!`, `&&`,
+`||`, `==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=` and parentheses.
+
+## In the Inspector
+
+Labels are the `@title`, or the attribute's name as words (`fireRate` → **Fire Rate**).
+
+| Type                   | Field                                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `boolean`              | A checkbox                                                                                         |
+| `number`               | A number, within the range; drag its label to change it                                            |
+| `string`               | A text field                                                                                       |
+| `vec2`, `vec3`, `vec4` | X / Y (/ Z / W) numbers                                                                            |
+| `rgb`, `rgba`          | A color picker                                                                                     |
+| enum                   | A list of the choices                                                                              |
+| `entity`               | A field with the object's name; drag an object from the Hierarchy onto it, or click it to pick one |
+| `asset`                | A list of the files below `public/` of the accepted type, and **None**                             |
+| `json`                 | A foldout with the group's fields                                                                  |
+| list                   | A foldout with **Element 0**, **Element 1**…, a button to remove each and one to add               |
+| `curve`                | "Set in the script"; it cannot be edited                                                           |
+
+When several objects with the same script are selected, the fields edit all of them.
