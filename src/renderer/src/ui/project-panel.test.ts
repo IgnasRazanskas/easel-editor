@@ -42,6 +42,15 @@ class FakeDisk implements FileActions {
     return this.show([...editor.library.folders, path], [...editor.library.files]);
   }
 
+  readonly createdScripts: string[] = [];
+  createScript(path: string): Promise<boolean> {
+    this.createdScripts.push(path);
+    const { folders, files, scripts } = editor.library;
+    const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+    const info: ScriptInfo = { name, path: toProjectPath(path), attributes: [] };
+    return this.show([...folders], [...files, { path, size: 10, modified: 0 }], [...scripts, info]);
+  }
+
   move(moves: FileMove[]): Promise<boolean> {
     const { folders, files, scripts } = editor.library;
     return this.show(
@@ -497,7 +506,7 @@ describe('changing files in the Project panel', () => {
   it('creates a folder from the menu and lets you name it', async () => {
     folder('enemies').click();
     rightClick(document.querySelector('.asset-grid')!);
-    expect(menu()).toEqual(['New Folder', 'Show in Explorer']);
+    expect(menu()).toEqual(['New Folder', 'New Script', 'Show in Explorer']);
     choose('New Folder');
     await settle();
     await typeName('textures');
@@ -548,7 +557,7 @@ describe('changing files in the Project panel', () => {
 
   it('does not offer to change the top folder', () => {
     rightClick(folder('Assets'));
-    expect(menu()).toEqual(['New Folder', 'Show in Explorer', 'Rename', 'Delete']);
+    expect(menu()).toEqual(['New Folder', 'New Script', 'Show in Explorer', 'Rename', 'Delete']);
     expect(texts('.menu-item.disabled .menu-label')).toEqual(['Rename', 'Delete']);
   });
 
@@ -705,6 +714,7 @@ describe('scripts in the Project panel', () => {
       'Add to Selected Objects',
       'Show in Explorer',
       'New Folder',
+      'New Script',
       'Rename',
       'Delete',
     ]);
@@ -717,7 +727,7 @@ describe('scripts in the Project panel', () => {
 
   it('keeps the folder itself, and scripts that are elsewhere, where they are', async () => {
     rightClick(folder('scripts'));
-    expect(menu()).toEqual(['New Folder', 'Show in Explorer', 'Rename', 'Delete']);
+    expect(menu()).toEqual(['New Folder', 'New Script', 'Show in Explorer', 'Rename', 'Delete']);
     expect(texts('.menu-item.disabled .menu-label')).toEqual(['Rename', 'Delete']);
     expect(folder('scripts').draggable).toBe(false);
     panel.deleteSelected();
@@ -773,6 +783,76 @@ describe('scripts in the Project panel', () => {
     expect(drop(createObject('Tree'), tile('ai'))).toBe(false);
     expect(drop(createObject('Bush'), document.querySelector('.asset-grid')!)).toBe(true);
     expect(prefabPaths()).toEqual(['prefabs/Bush.prefab.json']);
+  });
+});
+
+describe('New Script in the Project panel', () => {
+  const grid = (): Element => document.querySelector('.asset-grid')!;
+
+  it('asks for a name in the scripts folder, then creates the script and selects it', async () => {
+    folder('scripts').click();
+    rightClick(grid());
+    choose('New Script');
+    expect(document.querySelector<HTMLInputElement>('.inline-rename')!.value).toBe('NewScript');
+    await typeName('enemy-spawner');
+    expect(disk.createdScripts).toEqual(['../src/scripts/enemy-spawner.mjs']);
+    expect(tiles()).toEqual(['enemy-spawner.mjs']);
+    expect(panel.selection).toEqual(['enemy-spawner.mjs']);
+  });
+
+  it('keeps the extension of a script, and gives a name that is taken another one', async () => {
+    folder('scripts').click();
+    rightClick(grid());
+    choose('New Script');
+    await typeName('Boss.ts');
+    rightClick(grid());
+    choose('New Script');
+    await typeName('NewScript');
+    rightClick(grid());
+    choose('New Script');
+    expect(document.querySelector<HTMLInputElement>('.inline-rename')!.value).toBe('NewScript (1)');
+    await typeName('ignored', 'Escape');
+    expect(disk.createdScripts).toEqual(['../src/scripts/Boss.ts', '../src/scripts/NewScript.mjs']);
+    expect(tiles()).toEqual(['Boss.ts', 'NewScript.mjs']);
+  });
+
+  it('makes it in the scripts folder, or in the folder of scripts that is open', async () => {
+    folder('enemies').click();
+    rightClick(grid());
+    choose('New Script');
+    await typeName('Zombie');
+    expect(breadcrumb()).toBe('Assets › scripts');
+    expect(disk.createdScripts).toEqual(['../src/scripts/Zombie.mjs']);
+
+    await disk.createFolder('../src/scripts/ai');
+    folder('ai').click();
+    rightClick(folder('ai'));
+    choose('New Script');
+    await typeName('Brain');
+    expect(breadcrumb()).toBe('Assets › scripts › ai');
+    expect(disk.createdScripts[1]).toBe('../src/scripts/ai/Brain.mjs');
+  });
+
+  it('does not create anything when the name is not possible or Escape is pressed', async () => {
+    folder('scripts').click();
+    rightClick(grid());
+    choose('New Script');
+    await typeName('a/b');
+    rightClick(grid());
+    choose('New Script');
+    await typeName('---');
+    rightClick(grid());
+    choose('New Script');
+    await typeName('x', 'Escape');
+    expect(disk.createdScripts).toEqual([]);
+    expect(tiles()).toEqual([]);
+    expect(document.querySelector('.asset-tile .inline-rename')).toBeNull();
+  });
+
+  it('is not offered for what is built in', () => {
+    folder('Built-in').click();
+    rightClick(grid());
+    expect(menu()).toEqual([]);
   });
 });
 

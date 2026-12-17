@@ -277,6 +277,11 @@ function registerEditorIpc(): void {
     return requireSender(event).session.createFolder(path);
   });
 
+  ipcMain.handle(IpcChannel.CreateScript, (event, path: unknown): Promise<FileChange> => {
+    if (typeof path !== 'string') throw new TypeError('createScript expects a path');
+    return requireSender(event).session.createScript(path);
+  });
+
   ipcMain.handle(IpcChannel.MoveFiles, async (event, moves: unknown): Promise<FileChange> => {
     if (!Array.isArray(moves) || !moves.every(isFileMove)) {
       throw new TypeError('moveFiles expects a list of moves');

@@ -20,6 +20,8 @@ import type { UserSettingsStore } from './user-settings';
  */
 export interface FileActions {
   createFolder(path: string): Promise<boolean>;
+  /** Writes a script from the template. Its path is in the scripts folder. */
+  createScript(path: string): Promise<boolean>;
   move(moves: FileMove[]): Promise<boolean>;
   delete(paths: string[]): Promise<boolean>;
   /** Shows a file or folder, given relative to the project, in the system's file manager. */
@@ -63,6 +65,10 @@ export class ProjectController implements FileActions {
 
   createFolder(path: string): Promise<boolean> {
     return this.change(() => this.bridge.createFolder(path));
+  }
+
+  createScript(path: string): Promise<boolean> {
+    return this.change(() => this.bridge.createScript(path));
   }
 
   move(moves: FileMove[]): Promise<boolean> {

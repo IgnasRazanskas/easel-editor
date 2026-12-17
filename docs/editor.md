@@ -296,10 +296,15 @@ folder, as tiles or a list.
   shows the selected file; the selected objects stay selected meanwhile.
 - Double-clicking a folder opens it, a scene opens it, a mesh or a prefab adds it to the scene, and
   a script adds it to the selected objects.
-- Right-click: **New Folder** on a folder or empty space; **Rename** (`F2`), **Delete** (`Delete`)
-  and **Show in Explorer** on a file or folder; **Open**, **Add to Scene**, **Add to Selected
-  Objects** or **Create Variant** depending on the file. Deleted files go to the Recycle Bin or
-  Trash.
+- Right-click: **New Folder** and **New Script** on a folder, a file or empty space; **Rename**
+  (`F2`), **Delete** (`Delete`) and **Show in Explorer** on a file or folder; **Open**, **Add to
+  Scene**, **Add to Selected Objects** or **Create Variant** depending on the file. Deleted files go
+  to the Recycle Bin or Trash.
+- **New Script** opens the scripts folder, or the folder inside it that is open, and shows a new
+  tile whose name is typed in place (`NewScript`, then `NewScript (1)`…). `Enter` writes the file
+  from the [script template](scripts.md#creating-a-script) and selects it; `Esc` cancels. Opened
+  anywhere else in Assets, it makes the script at the top of the scripts folder, because only code
+  there is built. It is not offered for **Built-in**.
 - Dragging files and folders onto a folder moves them. Nothing is ever replaced: if a name is
   taken, the files stay. Files cannot move between the scripts folder and the rest of Assets, and
   the scripts folder itself cannot be moved or renamed.

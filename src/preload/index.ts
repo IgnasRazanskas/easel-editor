@@ -38,6 +38,7 @@ const bridge: EaselBridge = {
   writeProjectFile: (file) =>
     ipcRenderer.invoke(IpcChannel.WriteProjectFile, file) as Promise<void>,
   createFolder: (path) => ipcRenderer.invoke(IpcChannel.CreateFolder, path) as Promise<FileChange>,
+  createScript: (path) => ipcRenderer.invoke(IpcChannel.CreateScript, path) as Promise<FileChange>,
   moveFiles: (moves) => ipcRenderer.invoke(IpcChannel.MoveFiles, moves) as Promise<FileChange>,
   deleteFiles: (paths) =>
     ipcRenderer.invoke(IpcChannel.DeleteFiles, paths) as Promise<FileChange | null>,

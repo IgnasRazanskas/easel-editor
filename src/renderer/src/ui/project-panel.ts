@@ -2,9 +2,11 @@ import {
   fileNameProblem,
   isInScripts,
   movedPath,
+  SCRIPTS_FOLDER,
   toProjectPath,
   type FileMove,
 } from '../../../shared/project';
+import { scriptClassName, scriptFileName } from '../../../shared/script-template';
 import type { ScriptInfo } from '../../../shared/scripts';
 import type { Editor } from '../core/editor';
 import { Emitter } from '../core/events';
@@ -45,6 +47,9 @@ import {
 
 /** Where prefabs are saved when no folder is open that can hold them. */
 const PREFAB_FOLDER = 'prefabs';
+
+/** What a new script is called until the user names it. */
+const NEW_SCRIPT_NAME = 'NewScript';
 
 const INDENT_PX = 14;
 
@@ -629,7 +634,7 @@ export class ProjectPanel {
     const path = folder ? folder.path : '';
     if (path === null || !this.files) return [];
     return [
-      this.newFolderEntry(path),
+      ...this.createEntries(path),
       ...this.explorerEntries(toProjectPath(path)),
       { separator: true },
       ...(isFixedFolder(path)
@@ -647,7 +652,7 @@ export class ProjectPanel {
 
     // Search results are in no particular folder to create one in.
     const folder = this.isSearching ? null : this.openedFolder.path;
-    const create = this.files && folder !== null ? [this.newFolderEntry(folder)] : [];
+    const create = this.files && folder !== null ? this.createEntries(folder) : [];
     if (!entry) {
       const shown = folder === null ? [] : this.explorerEntries(toProjectPath(folder));
       return [...create, ...shown];
@@ -710,8 +715,12 @@ export class ProjectPanel {
     return [{ label: 'Show in Explorer', action: () => void files.showInExplorer(path) }];
   }
 
-  private newFolderEntry(parent: string): MenuEntry {
-    return { label: 'New Folder', action: () => void this.createFolder(parent) };
+  /** What can be made in a folder. */
+  private createEntries(folder: string): MenuEntry[] {
+    return [
+      { label: 'New Folder', action: () => void this.createFolder(folder) },
+      { label: 'New Script', action: () => this.startNewScript(folder) },
+    ];
   }
 
   /**
@@ -746,6 +755,50 @@ export class ProjectPanel {
     this.show(parent, [path]);
     const [entry] = this.selectedEntries;
     if (entry) this.startRename(entry);
+  }
+
+  /**
+   * Lets the user name a new script where it will be, then writes it from the template. Scripts
+   * are only built in the scripts folder, so elsewhere they are made in the top of that one.
+   * @param folder Where the menu was opened.
+   */
+  private startNewScript(folder: string): void {
+    if (!this.files) return;
+    const target = isInScripts(folder) ? folder : SCRIPTS_FOLDER;
+    this.show(target, []);
+    const siblings = this.folders.find((f) => f.path === target)?.entries() ?? [];
+    const taken = siblings.map((entry) => entry.name.replace(/\.[^.]+$/, ''));
+    const name = uniqueName(NEW_SCRIPT_NAME, taken);
+    const label = h('div', { class: 'asset-name', text: name });
+    const tile = h(
+      'div',
+      { class: 'asset-tile', attrs: { role: 'listitem' } },
+      h('div', { class: 'asset-thumb' }, icon('script')),
+      label,
+    );
+    this.grid.querySelector('.asset-grid-empty')?.remove();
+    this.grid.append(tile);
+    tile.scrollIntoView({ block: 'nearest' });
+    this.isRenaming = true; // so the tile is not replaced when files change meanwhile
+    renameInPlace(label, name, (typed) => {
+      this.isRenaming = false;
+      tile.remove();
+      this.render();
+      if (typed?.trim()) void this.createScript(target, typed);
+    });
+  }
+
+  private async createScript(folder: string, typed: string): Promise<void> {
+    const name = scriptFileName(typed);
+    const problem =
+      fileNameProblem(name) ??
+      (scriptClassName(name) === null ? 'A script name needs a letter or a digit.' : null);
+    if (problem !== null) {
+      showNotification(problem);
+      return;
+    }
+    const path = joinPath(folder, name);
+    if (await this.files?.createScript(path)) this.show(folder, [path]);
   }
 
   private startRename(entry: ProjectEntry): void {
