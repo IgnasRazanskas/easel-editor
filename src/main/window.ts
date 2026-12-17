@@ -1,5 +1,9 @@
 import { app, BrowserWindow, shell, type BrowserWindowConstructorOptions } from 'electron';
 import { join } from 'node:path';
+import icon from '../../resources/icon.png?asset';
+
+/** The icon of every window, in the taskbar and the corner of the title bar. */
+export const APP_ICON = icon;
 
 /** What a window shows. The page reads this from the address, see `renderer/src/main.ts`. */
 export type Page = 'editor' | 'launcher';
@@ -10,6 +14,7 @@ export function createWindow(page: Page, options: BrowserWindowConstructorOption
     show: false,
     backgroundColor: '#1e1e1e',
     title: 'Easel',
+    icon: APP_ICON,
     ...options,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
