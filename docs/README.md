@@ -1,0 +1,44 @@
+# Easel documentation
+
+These pages describe everything Easel can do, for someone who will make games with it without
+seeing the editor: an agent that writes scenes, prefabs and scripts as files, or tells a person
+what to click. Each page says what a feature does, how it looks in the editor, and how it is
+written on disk.
+
+Easel is a desktop scene editor for the [PlayCanvas](https://playcanvas.com) engine, laid out like
+Unity. A project is an ordinary Vite + PlayCanvas app; Easel edits the scenes and prefabs in it and
+reads its scripts.
+
+| Page                                  | What is in it                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| [Projects](projects.md)               | The folders and files of a project, settings in `.easel/`, how the game runs   |
+| [Scenes and prefabs](scene-format.md) | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
+| [Scripts](scripts.md)                 | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
+| [The editor](editor.md)               | The window, every panel, menu, button and shortcut, and Play                   |
+
+## Making a game without the editor
+
+Everything Easel saves is readable JSON, so a scene can be written by hand:
+
+1. Start from a project made by **New Project** ([its files](projects.md#a-new-project)).
+2. Write scripts in `src/scripts/` ([Scripts](scripts.md)).
+3. Write scenes in `public/scenes/` and prefabs anywhere below `public/`
+   ([Scenes and prefabs](scene-format.md)). Fill in `scripts` with the attribute types of the
+   scripts used, or the game cannot convert vectors, colors, entities and assets.
+4. Run `npm install` and `npm run dev` in the project to play it in a browser.
+
+The editor accepts such files as long as they follow the rules in
+[Scenes and prefabs](scene-format.md#rules-the-editor-checks). It rewrites them in its own form the
+next time someone saves them.
+
+## What Easel cannot do yet
+
+Plan around these; they are not in the files either.
+
+- Scenes have no lights, materials, textures on meshes, physics, sound or UI components. The only
+  components are Transform, Mesh Renderer, Camera and scripts. Anything else is done in scripts.
+- Meshes are the seven built-in primitives; models (`.glb`) cannot be placed yet. A script can load
+  one through an asset attribute.
+- Curve attributes cannot be edited; the game uses the curve written in the script.
+- There is no window for the shared project settings; edit `.easel/project.json`.
+- Play does not run the project's own page or `src/main.js` ([details](projects.md#play-in-the-editor)).
