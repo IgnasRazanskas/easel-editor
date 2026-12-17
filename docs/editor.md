@@ -15,6 +15,8 @@ folder is gone is marked as missing.
 
 - **New Project** makes a project in a new or empty folder ([what is in it](projects.md#a-new-project)).
 - **Open Project…** opens the folder of an existing Vite + PlayCanvas app.
+- **Settings…**, left of **Open Project…**, opens the [Settings window](#settings) with only the
+  preferences for all projects, since no project is open.
 - Clicking a project opens it with the scene it was left with, or else the `startScene` of
   `.easel/project.json`. The buttons next to it show its folder in Explorer, or take it off the
   list without touching its files.
@@ -385,12 +387,12 @@ How all this is written is in [Scenes and prefabs](scene-format.md#prefabs).
 
 ## Menus
 
-| Menu       | Items                                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects… |
-| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global/Local, Frame Selected, Play in New Window                 |
-| GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                           |
-| View       | Reset Layout                                                                                                                         |
+| Menu       | Items                                                                                                                                                      |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Settings… (`Ctrl+,`) |
+| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global/Local, Frame Selected, Play in New Window                                       |
+| GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                 |
+| View       | Reset Layout                                                                                                                                               |
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
 project, or closing the window with unsaved changes asks whether to discard them.
@@ -413,9 +415,60 @@ project, or closing the window with unsaved changes asks whether to discard them
 | New / Open / Save / Save As  | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`       |
 | Play in a new window         | `Ctrl+P`                                              |
 | Fill the window with a panel | `Shift+Space`                                         |
+| Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
 
 Copy, Cut, Paste, Duplicate, Delete, Rename and Select All act on the Project panel when it was
 clicked last, and on objects otherwise. Every edit can be undone, component values included.
+
+## Settings
+
+**File ▸ Settings…** (`Ctrl+,`) in the editor, or **Settings…** in the list of projects, opens a
+small window titled **Settings** above the window it was opened from. There is one at a time;
+opening it again brings it to the front. Every change is saved as soon as it is made, so there is
+no OK or Cancel button: close the window, or press `Esc`. It reads the files again each time it
+gets the focus, and closes when another project is opened or the editor goes back to the list of
+projects.
+
+```
+┌ Settings ─────────────────────────────────────────────────┐
+│ Code Editor                                               │
+│ Opens scripts and other code files of every project.      │
+│ Editor       [Visual Studio Code                       ▾] │
+│              ✓ Starts code: C:\…\VS Code\bin\code.cmd     │
+├───────────────────────────────────────────────────────────┤
+│ Project: My Game                                          │
+│ Shared with everyone who works on the project, in         │
+│ .easel/project.json.                                      │
+│ Start scene  [Default (public/scenes/Main.scene.json)  ▾] │
+└───────────────────────────────────────────────────────────┘
+```
+
+**Code Editor**, for all projects and only for this user (saved in `preferences.json`, see
+[Code editor](projects.md#code-editor)):
+
+- **Editor** lists Visual Studio Code, Visual Studio Code Insiders, VSCodium, Cursor, Windsurf, Zed,
+  Sublime Text, WebStorm and **Other program…**. Choosing one saves it.
+- **Other program…** shows a **Program** field and a **Browse…** button. Type a command (such as
+  `nvim-qt`) or the full path of a program and press `Enter` or leave the field to save it, or pick
+  the program with **Browse…** (on Windows it offers `.exe`, `.cmd` and `.bat` files). Until a
+  program is given, the editor chosen before stays in use.
+- The line below says what is started and where it was found on the `PATH` (with a green check),
+  or in red that the command was not found or the path does not exist. Easel still saves the
+  choice; it only fails when a file is opened.
+
+**Project: _name_**, only when a project is open (saved in `.easel/project.json`, shared with
+everyone on the project, see [Settings in `.easel/`](projects.md#settings-in-easel)):
+
+- **Start scene** lists **Default (public/scenes/Main.scene.json)** and every `*.scene.json` of the
+  project by its path in the project. It is the scene that opens for someone who has not opened the
+  project before; after that, each person gets the scene they had open last. A `startScene` that
+  is not a file of the project any more is shown with **(not found)** after it.
+
+If a change cannot be saved, the window says why in red at the bottom.
+
+What `.easel/user.json` holds (tools, snapping, Scene view options, the Project panel and how each
+scene was left) is not in Settings: those are changed where they are used, in the toolbar, the
+Scene view and the panels.
 
 ## Notifications
 

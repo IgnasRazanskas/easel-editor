@@ -1,0 +1,243 @@
+import type { SettingsBridge } from '../../../shared/ipc';
+import {
+  KNOWN_CODE_EDITORS,
+  knownCodeEditor,
+  type SettingsChange,
+  type SettingsState,
+} from '../../../shared/settings';
+import { h } from '../ui/dom';
+import './settings.css';
+
+/** The value of the choice for a program that is not one of the known editors. */
+export const OTHER_PROGRAM = 'other';
+
+/**
+ * The Settings window: the preferences of the user for all projects, and the shared settings of the
+ * project that is open. Every change is saved right away; there is no OK button.
+ */
+export class SettingsPage {
+  readonly element: HTMLElement;
+  private state: SettingsState | null = null;
+  /** True while the user has chosen Other program, also before they gave one. */
+  private isOtherProgram = false;
+
+  private readonly editorSelect = h('select', {
+    class: 'select-input settings-input',
+    attrs: { id: 'settings-code-editor' },
+  });
+  private readonly programRow: HTMLElement;
+  private readonly programInput = h('input', {
+    class: 'text-input settings-input',
+    attrs: {
+      id: 'settings-program',
+      type: 'text',
+      spellcheck: 'false',
+      placeholder: 'A command, like nvim-qt, or the path of a program',
+    },
+  });
+  private readonly editorStatus = h('p', { class: 'settings-status' });
+
+  private readonly projectSection: HTMLElement;
+  private readonly projectTitle = h('h2', { class: 'settings-heading' });
+  private readonly projectPath = h('p', { class: 'settings-hint' });
+  private readonly startSceneSelect = h('select', {
+    class: 'select-input settings-input',
+    attrs: { id: 'settings-start-scene' },
+  });
+
+  private readonly error = h('p', { class: 'settings-error', attrs: { role: 'alert' } });
+
+  constructor(private readonly bridge: SettingsBridge) {
+    this.editorSelect.append(
+      ...KNOWN_CODE_EDITORS.map((editor) =>
+        h('option', { text: editor.label, attrs: { value: editor.name } }),
+      ),
+      h('option', { text: 'Other program…', attrs: { value: OTHER_PROGRAM } }),
+    );
+    this.editorSelect.addEventListener('change', () => this.chooseEditor());
+
+    const browse = h('button', {
+      class: 'settings-button',
+      text: 'Browse…',
+      attrs: { type: 'button' },
+    });
+    browse.addEventListener('click', () => void this.browse());
+    this.programInput.addEventListener('change', () => {
+      void this.save({ kind: 'code-editor', value: this.programInput.value });
+    });
+    this.programRow = row('Program', 'settings-program', this.programInput, browse);
+
+    this.startSceneSelect.addEventListener('change', () => {
+      const path = this.startSceneSelect.value;
+      void this.save({ kind: 'start-scene', path: path === '' ? null : path });
+    });
+    this.projectSection = h(
+      'section',
+      { class: 'settings-section' },
+      this.projectTitle,
+      this.projectPath,
+      row('Start scene', 'settings-start-scene', this.startSceneSelect),
+      h('p', {
+        class: 'settings-hint',
+        text:
+          'Opens for someone who has not opened the project before; after that, each person gets ' +
+          'the scene they had open last.',
+      }),
+    );
+
+    this.element = h(
+      'main',
+      { class: 'settings' },
+      h(
+        'section',
+        { class: 'settings-section' },
+        h('h2', { class: 'settings-heading', text: 'Code Editor' }),
+        h('p', {
+          class: 'settings-hint',
+          text: 'Opens scripts and other code files of every project. Saved for you only.',
+        }),
+        row('Editor', 'settings-code-editor', this.editorSelect),
+        this.programRow,
+        this.editorStatus,
+      ),
+      this.projectSection,
+      this.error,
+    );
+    this.render();
+  }
+
+  /** Reads the settings again, as they can have changed in the files or the project. */
+  async refresh(): Promise<void> {
+    try {
+      this.state = await this.bridge.read();
+      this.error.textContent = '';
+    } catch (error) {
+      this.error.textContent = `The settings could not be read: ${messageOf(error)}`;
+    }
+    this.render();
+  }
+
+  private chooseEditor(): void {
+    const value = this.editorSelect.value;
+    this.isOtherProgram = value === OTHER_PROGRAM;
+    if (!this.isOtherProgram) {
+      void this.save({ kind: 'code-editor', value });
+      return;
+    }
+    // A program the user typed before stays; a known editor is not one.
+    const current = this.state?.codeEditor.value ?? '';
+    this.programInput.value = knownCodeEditor(current) ? '' : current;
+    this.render();
+    this.programInput.focus();
+  }
+
+  private async browse(): Promise<void> {
+    const path = await this.bridge.chooseProgram();
+    if (path === null) return;
+    this.isOtherProgram = true;
+    this.programInput.value = path;
+    await this.save({ kind: 'code-editor', value: path });
+  }
+
+  private async save(change: SettingsChange): Promise<void> {
+    try {
+      this.state = await this.bridge.change(change);
+      this.error.textContent = '';
+    } catch (error) {
+      this.error.textContent = `Could not save: ${messageOf(error)}`;
+    }
+    this.render();
+  }
+
+  private render(): void {
+    const state = this.state;
+    // Nothing to show until the settings were read.
+    for (const section of this.element.querySelectorAll('section')) section.hidden = !state;
+    if (!state) return;
+    this.renderCodeEditor(state.codeEditor);
+    this.renderProject(state.project);
+  }
+
+  private renderCodeEditor({ value, command, found }: SettingsState['codeEditor']): void {
+    const known = knownCodeEditor(value);
+    const isOther = this.isOtherProgram || known === null;
+    this.editorSelect.value = isOther ? OTHER_PROGRAM : known.name;
+    this.programRow.hidden = !isOther;
+    // What the user is typing stays, and a name of a known editor is no program.
+    if (known === null && document.activeElement !== this.programInput) {
+      this.programInput.value = value;
+    }
+    if (isOther && this.programInput.value.trim() === '') {
+      this.editorStatus.className = 'settings-status';
+      this.editorStatus.textContent =
+        'Type the command of the editor, or choose its program with Browse…. Until then, ' +
+        `${known?.label ?? command} is used.`;
+      return;
+    }
+    const isPath = /[\\/]/.test(command);
+    this.editorStatus.className = found ? 'settings-status found' : 'settings-status missing';
+    if (found) {
+      this.editorStatus.textContent = isPath ? `Starts ${found}` : `Starts ${command}: ${found}`;
+    } else if (isPath) {
+      this.editorStatus.textContent = `${command} does not exist.`;
+    } else {
+      this.editorStatus.textContent =
+        `"${command}" was not found on the PATH. Install the editor with its command-line ` +
+        'command, or choose its program with Other program….';
+    }
+  }
+
+  private renderProject(project: SettingsState['project']): void {
+    this.projectSection.hidden = project === null;
+    if (!project) return;
+    this.projectTitle.textContent = `Project: ${project.name}`;
+    this.projectPath.textContent =
+      'Shared with everyone who works on the project, in .easel/project.json.';
+    this.projectPath.title = project.path;
+
+    const { startScene, defaultStartScene, scenes } = project;
+    const options: HTMLOptionElement[] = [
+      h('option', { text: `Default (${defaultStartScene})`, attrs: { value: '' } }),
+      ...scenes.map((scene) => h('option', { text: scene, attrs: { value: scene } })),
+    ];
+    if (startScene !== null && !scenes.includes(startScene)) {
+      const missing = `${startScene} (not found)`;
+      options.push(h('option', { text: missing, attrs: { value: startScene } }));
+    }
+    this.startSceneSelect.replaceChildren(...options);
+    this.startSceneSelect.value = startScene ?? '';
+  }
+}
+
+/** A label and its control, on one line. */
+function row(label: string, id: string, ...controls: HTMLElement[]): HTMLElement {
+  return h(
+    'div',
+    { class: 'settings-row' },
+    h('label', { class: 'settings-label', text: label, attrs: { for: id } }),
+    ...controls,
+  );
+}
+
+function messageOf(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  // Electron puts this before the message of an error thrown in the main process.
+  return message.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '');
+}
+
+/** Shows the Settings window's page. */
+export function startSettings(root: HTMLElement): void {
+  const bridge = window.easel?.settings;
+  if (!bridge) {
+    root.append('Settings need the desktop app.');
+    return;
+  }
+  document.title = 'Settings';
+  const page = new SettingsPage(bridge);
+  root.append(page.element);
+  window.addEventListener('focus', () => void page.refresh());
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') window.close();
+  });
+  void page.refresh();
+}

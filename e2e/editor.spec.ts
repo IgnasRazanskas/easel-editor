@@ -312,6 +312,34 @@ test('starts with the scene that the project says, if none was opened before', a
   await expect(page.locator('.scene-row')).toHaveText('Lobby');
 });
 
+test('chooses the code editor and the start scene in the Settings window', async () => {
+  const scene = { format: 'easel-scene', version: 1, name: 'Lobby', objects: [], scripts: {} };
+  writeProjectFile('public/levels/Lobby.scene.json', JSON.stringify(scene));
+  await switchWindow(() => clickMenu('file.projects'));
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+
+  const opened = app.waitForEvent('window');
+  await clickMenu('file.settings');
+  const settings = await opened;
+  const readFile = (path: string) => () => {
+    try {
+      return JSON.parse(readFileSync(path, 'utf8')) as unknown;
+    } catch {
+      return null;
+    }
+  };
+
+  await settings.getByLabel('Editor', { exact: true }).selectOption('cursor');
+  await expect
+    .poll(readFile(join(temp, 'user-data', 'preferences.json')))
+    .toEqual({ codeEditor: 'cursor' });
+
+  await settings.getByLabel('Start scene').selectOption('public/levels/Lobby.scene.json');
+  await expect
+    .poll(readFile(join(temp, 'Test Game', '.easel', 'project.json')))
+    .toMatchObject({ startScene: 'public/levels/Lobby.scene.json' });
+});
+
 test('creates a project with a starter scene', async () => {
   const folder = join(temp, 'New Game');
   await answerDialogs(folder);

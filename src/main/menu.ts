@@ -9,6 +9,8 @@ export interface MenuActions {
   openProject: () => void;
   /** Goes back to the launcher. */
   showProjects: () => void;
+  /** Opens the Settings window. */
+  openSettings: () => void;
 }
 
 export function buildMenu(actions: MenuActions): Menu {
@@ -51,6 +53,13 @@ export function buildMenu(actions: MenuActions): Menu {
         { id: 'file.new-project', label: 'New Project…', click: actions.newProject },
         { id: 'file.open-project', label: 'Open Project…', click: actions.openProject },
         { id: 'file.projects', label: 'All Projects…', click: actions.showProjects },
+        { type: 'separator' },
+        {
+          id: 'file.settings',
+          label: 'Settings…',
+          accelerator: 'CmdOrCtrl+,',
+          click: actions.openSettings,
+        },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
       ],

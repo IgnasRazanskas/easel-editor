@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import { beforeEach, expect, it, vi, type Mock } from 'vitest';
+import type { SettingsBridge } from '../../../shared/ipc';
+import { knownCodeEditor, type SettingsChange, type SettingsState } from '../../../shared/settings';
+import { OTHER_PROGRAM, SettingsPage } from './settings-page';
+
+let state: SettingsState;
+let change: Mock<SettingsBridge['change']>;
+let page: SettingsPage;
+
+beforeEach(async () => {
+  state = {
+    codeEditor: { value: '', command: 'code', found: 'C:\\VS Code\\bin\\code.cmd' },
+    project: {
+      name: 'Rocket',
+      path: 'F:\\games\\rocket',
+      startScene: null,
+      defaultStartScene: 'public/scenes/Main.scene.json',
+      scenes: ['public/levels/A.scene.json', 'public/scenes/Main.scene.json'],
+    },
+  };
+  // Stands in for the main process: saves, then tells what the window shows now.
+  change = vi.fn((made: SettingsChange) => {
+    if (made.kind === 'code-editor') {
+      const value = made.value.trim();
+      const command = knownCodeEditor(value)?.command ?? value;
+      state = { ...state, codeEditor: { value, command, found: null } };
+    } else if (state.project) {
+      state = { ...state, project: { ...state.project, startScene: made.path } };
+    }
+    return Promise.resolve(state);
+  });
+  page = new SettingsPage({
+    open: () => Promise.resolve(),
+    read: () => Promise.resolve(state),
+    change,
+    chooseProgram: () => Promise.resolve('C:\\Tools\\edit.exe'),
+  });
+  document.body.replaceChildren(page.element);
+  await page.refresh();
+});
+
+const select = (id: string) => page.element.querySelector<HTMLSelectElement>(`#${id}`)!;
+const programInput = () => page.element.querySelector<HTMLInputElement>('#settings-program')!;
+const programRow = () => programInput().closest<HTMLElement>('.settings-row')!;
+const status = () => page.element.querySelector('.settings-status')!.textContent;
+const flush = () => new Promise((resolve) => setTimeout(resolve));
+
+function choose(element: HTMLSelectElement | HTMLInputElement, value: string): void {
+  element.value = value;
+  element.dispatchEvent(new Event('change'));
+}
+
+it('shows Visual Studio Code, where it was found, and the default start scene', () => {
+  expect(select('settings-code-editor').value).toBe('vscode');
+  expect(programRow().hidden).toBe(true);
+  expect(status()).toBe('Starts code: C:\\VS Code\\bin\\code.cmd');
+  const scenes = select('settings-start-scene');
+  expect([...scenes.options].map((option) => option.text)).toEqual([
+    'Default (public/scenes/Main.scene.json)',
+    'public/levels/A.scene.json',
+    'public/scenes/Main.scene.json',
+  ]);
+  expect(scenes.value).toBe('');
+});
+
+it('saves a known editor as soon as it is chosen, and says if it is not installed', async () => {
+  choose(select('settings-code-editor'), 'cursor');
+  await flush();
+  expect(change).toHaveBeenCalledWith({ kind: 'code-editor', value: 'cursor' });
+  expect(status()).toMatch(/"cursor" was not found on the PATH/);
+});
+
+it('asks for a program for Other, and saves what is typed or browsed', async () => {
+  choose(select('settings-code-editor'), OTHER_PROGRAM);
+  expect(change).not.toHaveBeenCalled();
+  expect(programRow().hidden).toBe(false);
+  expect(status()).toMatch(/Until then, Visual Studio Code is used/);
+
+  choose(programInput(), 'nvim-qt');
+  await flush();
+  expect(change).toHaveBeenLastCalledWith({ kind: 'code-editor', value: 'nvim-qt' });
+  expect(select('settings-code-editor').value).toBe(OTHER_PROGRAM);
+
+  page.element.querySelector<HTMLButtonElement>('.settings-button')!.click();
+  await flush();
+  expect(change).toHaveBeenLastCalledWith({
+    kind: 'code-editor',
+    value: 'C:\\Tools\\edit.exe',
+  });
+  expect(programInput().value).toBe('C:\\Tools\\edit.exe');
+  expect(status()).toBe('C:\\Tools\\edit.exe does not exist.');
+});
+
+it('shows a program from the file as Other', async () => {
+  const program = 'D:\\ed.exe';
+  state = { ...state, codeEditor: { value: program, command: program, found: program } };
+  await page.refresh();
+  expect(select('settings-code-editor').value).toBe(OTHER_PROGRAM);
+  expect(programInput().value).toBe('D:\\ed.exe');
+  expect(status()).toBe('Starts D:\\ed.exe');
+});
+
+it('sets the start scene, and goes back to the default', async () => {
+  choose(select('settings-start-scene'), 'public/levels/A.scene.json');
+  await flush();
+  expect(change).toHaveBeenLastCalledWith({
+    kind: 'start-scene',
+    path: 'public/levels/A.scene.json',
+  });
+  expect(select('settings-start-scene').value).toBe('public/levels/A.scene.json');
+  choose(select('settings-start-scene'), '');
+  await flush();
+  expect(change).toHaveBeenLastCalledWith({ kind: 'start-scene', path: null });
+});
+
+it('keeps a start scene that is gone, marked as not found', async () => {
+  state = { ...state, project: { ...state.project!, startScene: 'public/Old.scene.json' } };
+  await page.refresh();
+  const scenes = select('settings-start-scene');
+  expect(scenes.selectedOptions[0]?.text).toBe('public/Old.scene.json (not found)');
+});
+
+it('hides the project in the launcher, where none is open', async () => {
+  state = { ...state, project: null };
+  await page.refresh();
+  expect(select('settings-start-scene').closest('section')!.hidden).toBe(true);
+});
+
+it('shows why a change was not saved', async () => {
+  const message = "Error invoking remote method 'easel:change-settings': Error: Denied";
+  change.mockImplementationOnce(() => Promise.reject(new Error(message)));
+  choose(select('settings-code-editor'), 'zed');
+  await flush();
+  expect(page.element.querySelector('.settings-error')!.textContent).toBe('Could not save: Denied');
+});

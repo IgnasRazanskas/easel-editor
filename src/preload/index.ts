@@ -5,8 +5,10 @@ import {
   type OpenedFile,
   type OpenProject,
   type ProjectsBridge,
+  type SettingsBridge,
 } from '../shared/ipc';
 import type { FileChange, ProjectFile, RecentProject } from '../shared/project';
+import type { SettingsState } from '../shared/settings';
 
 /** Listens to a channel. Returns a function that stops listening. */
 function subscribe<T>(channel: string, listener: (message: T) => void): () => void {
@@ -24,8 +26,18 @@ const projects: ProjectsBridge = {
   showFolder: (path) => ipcRenderer.invoke(IpcChannel.ShowProjectFolder, path) as Promise<void>,
 };
 
+const settings: SettingsBridge = {
+  open: () => ipcRenderer.invoke(IpcChannel.OpenSettings) as Promise<void>,
+  read: () => ipcRenderer.invoke(IpcChannel.ReadSettings) as Promise<SettingsState>,
+  change: (change) =>
+    ipcRenderer.invoke(IpcChannel.ChangeSettings, change) as Promise<SettingsState>,
+  chooseProgram: () =>
+    ipcRenderer.invoke(IpcChannel.ChooseCodeEditorProgram) as Promise<string | null>,
+};
+
 const bridge: EaselBridge = {
   projects,
+  settings,
   getProject: () => ipcRenderer.invoke(IpcChannel.GetProject) as Promise<OpenProject | null>,
   onProjectChanged: (listener) => subscribe(IpcChannel.ProjectChanged, listener),
   openScene: () => ipcRenderer.invoke(IpcChannel.OpenScene) as Promise<OpenedFile | null>,
