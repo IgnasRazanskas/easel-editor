@@ -171,6 +171,12 @@ the project. In a game window, `F5` starts over, `F11` is full screen, and `F12`
 `Ctrl+Shift+I` (`Cmd+Option+I` on a Mac) opens the developer tools, as in a browser; so do
 `Ctrl+Shift+J` and `Ctrl+Shift+C`.
 
+- The **Console** at the bottom of a game window counts what the game printed: grey for logs, blue
+  for info, yellow for warnings and red for errors. Click it to see the messages. Show or hide each
+  kind, search for text, and choose the scripts whose messages to show only (**Only**) or to hide
+  (**Hide**); click the script name next to a message to show only that script, or Alt+click it to
+  hide it. Messages the engine prints come from **engine**. The filters stay when the game starts
+  over. The console hides while the developer tools are open, which have a console of their own.
 - The game is shown by the cameras in the scene, so add a **Camera** first.
 - All scripts of the project are loaded, through a Vite server like the one of `npm run dev`:
   TypeScript, packages and your Vite config work, and running games reload when you edit a script.

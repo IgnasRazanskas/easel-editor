@@ -1,0 +1,236 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+
+interface Entry {
+  type: string;
+  text: string;
+  source: string | null;
+  count: number;
+}
+
+interface Filter {
+  hiddenTypes: string[];
+  only: string[];
+  hide: string[];
+  search: string;
+}
+
+interface ScriptFile {
+  name: string;
+  scripts: { className: string; name: string }[];
+}
+
+interface GameConsole {
+  addScriptFile: (path: string, types: unknown[]) => void;
+  readonly entries: Entry[];
+  readonly element: HTMLElement;
+  flush: () => void;
+  expand: () => void;
+}
+
+interface ConsoleModule {
+  installConsole: (options: { target: Console; storage: Storage | null }) => GameConsole;
+  sourceOf: (stack: string, files: Map<string, ScriptFile>) => string | null;
+  formatArgs: (args: unknown[], origin?: string) => string;
+  isShown: (entry: Entry, filter: Filter) => boolean;
+}
+
+// Plain JavaScript without types, as Vite serves it to play windows.
+const [runtime] = Object.values(import.meta.glob<ConsoleModule>('./console.js', { eager: true }));
+const { installConsole, sourceOf, formatArgs, isShown } = runtime!;
+
+const METHODS = ['log', 'debug', 'info', 'warn', 'error', 'assert', 'clear', 'trace', 'dir'];
+
+function memoryStorage(): Storage {
+  const items = new Map<string, string>();
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+  } as Storage;
+}
+
+/** Installs the console on a console of its own, so the real one stays as it is. */
+function install(storage: Storage | null = null) {
+  const spies = Object.fromEntries(METHODS.map((name) => [name, vi.fn()]));
+  const target = { ...spies } as unknown as Console;
+  return { target, spies, game: installConsole({ target, storage }) };
+}
+
+function find<T extends Element>(game: GameConsole, selector: string): T {
+  const found = game.element.querySelector<T>(selector);
+  expect(found, selector).not.toBeNull();
+  return found!;
+}
+
+function rowTexts(game: GameConsole): string[] {
+  const rows = game.element.querySelectorAll('.row .text');
+  return Array.from(rows, (row) => row.textContent ?? '');
+}
+
+/** An error thrown in a script that the server serves at this path. */
+function errorFrom(path: string, functionName = 'Rotate.update'): Error {
+  const error = new Error('broken');
+  error.stack = `Error: broken\n    at ${functionName} (http://127.0.0.1:5280${path}?t=12:4:9)`;
+  return error;
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+it('counts what the game prints in the collapsed bar, and still prints it', () => {
+  const { target, spies, game } = install();
+  target.log('a');
+  target.warn('b');
+  target.error('c');
+  target.error('d');
+  game.flush();
+
+  expect(spies.log).toHaveBeenCalledWith('a');
+  expect(spies.warn).toHaveBeenCalledWith('b');
+  expect(spies.error).toHaveBeenCalledWith('d');
+  expect(find(game, '.bar').textContent).toContain('Console');
+  const badges = Array.from(game.element.querySelectorAll('.badge'), (badge) => [
+    badge.className,
+    badge.textContent,
+    badge.getAttribute('title'),
+  ]);
+  expect(badges).toEqual([
+    ['badge log', '1', '1 log'],
+    ['badge warn', '1', '1 warning'],
+    ['badge error', '2', '2 errors'],
+  ]);
+  expect(game.element.classList.contains('expanded')).toBe(false);
+});
+
+it('lists the messages when expanded, and counts repeats once', () => {
+  const { target, game } = install();
+  for (let i = 0; i < 3; i++) target.log('again');
+  target.info('done');
+  find<HTMLButtonElement>(game, '.bar').click();
+
+  expect(game.element.classList.contains('expanded')).toBe(true);
+  expect(rowTexts(game)).toEqual(['again', 'done']);
+  expect(find(game, '.row .count').textContent).toBe('3');
+
+  target.warn('later');
+  game.flush();
+  expect(rowTexts(game)).toEqual(['again', 'done', 'later']);
+  expect(find(game, '.badge.log').textContent).toBe('3');
+
+  find<HTMLButtonElement>(game, '.collapse').click();
+  expect(game.element.classList.contains('expanded')).toBe(false);
+});
+
+it('tells which script printed a message', () => {
+  const { target, game } = install();
+  class Rotate {
+    static __name = 'rotate';
+  }
+  game.addScriptFile('src/scripts/rotate.ts', [Rotate]);
+  target.error(errorFrom('/src/scripts/rotate.ts'));
+  target.log('from the test');
+
+  expect(game.entries.map((entry) => entry.source)).toEqual(['rotate', null]);
+  expect(game.entries[0]!.text).toBe(
+    'Error: broken\n    at Rotate.update (http://127.0.0.1:5280/src/scripts/rotate.ts:4:9)',
+  );
+  game.expand();
+  expect(find(game, '.row .source').textContent).toBe('rotate');
+});
+
+it('finds the script in the stack trace, else the engine', () => {
+  const files = new Map<string, ScriptFile>();
+  files.set('/src/one.ts', { name: 'one', scripts: [{ className: 'Spin', name: 'spin' }] });
+  const walk = { className: 'Walk', name: 'walk' };
+  const jump = { className: 'Jump', name: 'jump' };
+  files.set('/src/many.ts', { name: 'many', scripts: [walk, jump] });
+  files.set('/old script.js', { name: 'old script', scripts: [] });
+  const at = (where: string) => `    at ${where}`;
+  const self = at('record (http://h/@id/virtual:easel/console:1:1)');
+  const engine = at('Debug.warn (http://h/node_modules/.vite/deps/playcanvas.js?v=1:9:9)');
+  const spin = at('Spin.update (http://h/src/one.ts:2:2)');
+
+  // The engine calls scripts, and scripts call the engine: the script counts.
+  expect(sourceOf([self, engine, spin].join('\n'), files)).toBe('spin');
+  expect(sourceOf(at('Jump.update (http://h/src/many.ts:2:2)'), files)).toBe('jump');
+  expect(sourceOf(at('http://h/src/many.ts:2:2'), files)).toBe('many');
+  expect(sourceOf(at('http://h/old%20script.js:1:1'), files)).toBe('old script');
+  expect(sourceOf([self, engine].join('\n'), files)).toBe('engine');
+  expect(sourceOf(at('somewhere (<anonymous>)'), files)).toBeNull();
+});
+
+it('formats messages like the developer tools', () => {
+  expect(formatArgs(['%s has %d coins', 'Ann', 3.7])).toBe('Ann has 3 coins');
+  expect(formatArgs(['%cBig', 'color: red'])).toBe('Big');
+  expect(formatArgs(['score', 10, true, null, undefined])).toBe('score 10 true null undefined');
+  const nested = { a: 1, b: [1, 'two'], c: { d: { e: 1 } } };
+  expect(formatArgs([nested])).toBe('{a: 1, b: [1, "two"], c: {d: Object {…}}}');
+  const loop: { self?: unknown } = {};
+  loop.self = loop;
+  expect(formatArgs([loop])).toBe('{self: [Circular]}');
+  expect(formatArgs([new Map([['k', 1]]), new Set([2])])).toBe('Map(1) {"k" => 1} Set(1) {2}');
+  const error = new Error('oops');
+  error.stack = 'Error: oops\n    at http://localhost:5280/src/a.ts?t=99:1:2';
+  expect(formatArgs([error], 'http://localhost:5280')).toBe('Error: oops\n    at /src/a.ts:1:2');
+});
+
+it('filters by kind, text and script', () => {
+  const entry: Entry = { type: 'warn', text: 'Low Health', source: 'player', count: 1 };
+  const none: Filter = { hiddenTypes: [], only: [], hide: [], search: '' };
+  expect(isShown(entry, none)).toBe(true);
+  expect(isShown(entry, { ...none, hiddenTypes: ['warn'] })).toBe(false);
+  expect(isShown(entry, { ...none, search: 'health' })).toBe(true);
+  expect(isShown(entry, { ...none, search: 'mana' })).toBe(false);
+  expect(isShown(entry, { ...none, only: ['player'] })).toBe(true);
+  expect(isShown(entry, { ...none, only: ['enemy'] })).toBe(false);
+  expect(isShown({ ...entry, source: null }, { ...none, only: ['enemy'] })).toBe(false);
+  expect(isShown(entry, { ...none, hide: ['player'] })).toBe(false);
+  expect(isShown({ ...entry, source: null }, { ...none, hide: ['player'] })).toBe(true);
+});
+
+it('filters from its toolbar, and remembers the filters', () => {
+  const storage = memoryStorage();
+  const { target, game } = install(storage);
+  class Rotate {
+    static __name = 'rotate';
+  }
+  game.addScriptFile('src/rotate.ts', [Rotate]);
+  target.log('plain');
+  target.warn(errorFrom('/src/rotate.ts'));
+  game.expand();
+
+  find<HTMLButtonElement>(game, '.kind.log').click();
+  expect(rowTexts(game)).toHaveLength(1);
+  find<HTMLButtonElement>(game, '.kind.log').click();
+  expect(rowTexts(game)).toHaveLength(2);
+
+  const hide = game.element.querySelectorAll('select')[1]!;
+  expect(Array.from(hide.options, (option) => option.value)).toEqual(['', 'engine', 'rotate']);
+  hide.value = 'rotate';
+  hide.dispatchEvent(new Event('change'));
+  expect(rowTexts(game)).toEqual(['plain']);
+  expect(find(game, '.chip').textContent).toBe('rotate ×');
+
+  const search = find<HTMLInputElement>(game, '.search');
+  search.value = 'nothing like it';
+  search.dispatchEvent(new Event('input'));
+  expect(rowTexts(game)).toEqual([]);
+
+  // The filters stay after the game starts over, but the search does not.
+  const next = install(storage).game;
+  next.expand();
+  expect(next.element.querySelector('.chip')?.textContent).toBe('rotate ×');
+  expect(find<HTMLInputElement>(next, '.search').value).toBe('');
+});
+
+it('does not pass what is typed in the search to the game', () => {
+  const { game } = install();
+  game.expand();
+  const onKey = vi.fn();
+  window.addEventListener('keydown', onKey);
+  find(game, '.search').dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
+  find(game, '.kind.log').dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
+  window.removeEventListener('keydown', onKey);
+  expect(onKey).toHaveBeenCalledTimes(1);
+});

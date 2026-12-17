@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type * as Vite from 'vite';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
+import consoleSource from './runtime/console.js?raw';
 import pageSource from './runtime/play.html?raw';
 import playSource from './runtime/play.js?raw';
 
@@ -145,6 +146,7 @@ export class PlayServer {
     if (!id.startsWith(MODULE_PREFIX)) return null;
     const name = id.slice(MODULE_PREFIX.length);
     if (name === 'play') return playSource;
+    if (name === 'console') return consoleSource;
     if (name === 'load-scene') return loadSceneSource;
     if (name === 'playcanvas') return `export * from 'playcanvas';`;
     const game = name.startsWith(GAME_PREFIX) && this.games.get(name.slice(GAME_PREFIX.length));
@@ -160,9 +162,12 @@ function gameModule({ project, scene, scripts }: Game): string {
       : `import(${JSON.stringify(`/${path}`)})`;
     return `{ path: ${JSON.stringify(path)}, load: () => ${load} }`;
   });
-  return `import { addScene } from '${MODULE_PREFIX}load-scene';
+  // The console comes first, to show what the engine and the scripts print while they load.
+  return `import { installConsole } from '${MODULE_PREFIX}console';
+import { addScene } from '${MODULE_PREFIX}load-scene';
 import { loadPublicScript, play } from '${MODULE_PREFIX}play';
 play({
+  console: installConsole(),
   addScene,
   project: ${JSON.stringify(project)},
   scene: JSON.parse(${JSON.stringify(scene)}),
