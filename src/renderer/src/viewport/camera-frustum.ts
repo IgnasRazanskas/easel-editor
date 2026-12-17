@@ -13,11 +13,19 @@ export const FRUSTUM_REACH = 5;
  * The edges of what a camera sees, as pairs of points, in the camera's own space: it is at the
  * origin and looks down -Z.
  * @param fov Vertical field of view in degrees.
+ * @param orthoHeight Half of the height seen, in units. Given, it makes the lines of an
+ * orthographic camera: a box, whatever the fov.
  */
-export function frustumLines(fov: number, near: number, far: number, aspect = GAME_ASPECT): Vec3[] {
+export function frustumLines(
+  fov: number,
+  near: number,
+  far: number,
+  aspect = GAME_ASPECT,
+  orthoHeight?: number,
+): Vec3[] {
   const slope = Math.tan((fov * Math.PI) / 360);
   const corners = (distance: number): Vec3[] => {
-    const y = slope * distance;
+    const y = orthoHeight ?? slope * distance;
     const x = y * aspect;
     return [
       [-x, -y, -distance],

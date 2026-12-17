@@ -1,4 +1,13 @@
-import { Asset, Entity, guid, Vec3 } from 'playcanvas';
+import {
+  Asset,
+  Color,
+  Entity,
+  guid,
+  PROJECTION_ORTHOGRAPHIC,
+  PROJECTION_PERSPECTIVE,
+  Vec3,
+  Vec4,
+} from 'playcanvas';
 
 /**
  * Loads scenes and prefabs made in the Easel editor. To use them in another project, copy this
@@ -135,6 +144,18 @@ function createEntity(app, object) {
           fov: component.fov,
           nearClip: component.near,
           farClip: component.far,
+          projection:
+            component.projection === 'orthographic'
+              ? PROJECTION_ORTHOGRAPHIC
+              : PROJECTION_PERSPECTIVE,
+          orthoHeight: component.orthoHeight ?? 5,
+          clearColor: new Color(...(component.clearColor ?? [0.75, 0.75, 0.75, 1])),
+          clearColorBuffer: component.clearColorBuffer !== false,
+          clearDepthBuffer: component.clearDepthBuffer !== false,
+          clearStencilBuffer: component.clearStencilBuffer !== false,
+          rect: new Vec4(...(component.rect ?? [0, 0, 1, 1])),
+          priority: component.priority ?? 0,
+          frustumCulling: component.frustumCulling !== false,
           enabled,
         });
         break;

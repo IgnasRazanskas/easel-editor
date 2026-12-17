@@ -1,7 +1,11 @@
 import {
+  Color,
   Entity,
+  PROJECTION_ORTHOGRAPHIC,
+  PROJECTION_PERSPECTIVE,
   RENDERSTYLE_SOLID,
   RENDERSTYLE_WIREFRAME,
+  Vec4,
   type GraphNode,
   type Mesh,
 } from 'playcanvas';
@@ -234,7 +238,21 @@ function applyCamera(entity: Entity, camera: CameraComponent | null): void {
     if (entity.camera) entity.removeComponent('camera');
     return;
   }
-  const settings = { fov: camera.fov, nearClip: camera.near, farClip: camera.far };
+  const settings = {
+    fov: camera.fov,
+    nearClip: camera.near,
+    farClip: camera.far,
+    projection:
+      camera.projection === 'orthographic' ? PROJECTION_ORTHOGRAPHIC : PROJECTION_PERSPECTIVE,
+    orthoHeight: camera.orthoHeight,
+    clearColor: new Color(...(camera.clearColor as [number, number, number, number])),
+    clearColorBuffer: camera.getProperty('clearColorBuffer'),
+    clearDepthBuffer: camera.getProperty('clearDepthBuffer'),
+    clearStencilBuffer: camera.getProperty('clearStencilBuffer'),
+    rect: new Vec4(...(camera.rect as [number, number, number, number])),
+    priority: camera.priority,
+    frustumCulling: camera.getProperty('frustumCulling'),
+  };
   if (entity.camera) Object.assign(entity.camera, settings);
   else entity.addComponent('camera', { ...settings, enabled: false });
 }
