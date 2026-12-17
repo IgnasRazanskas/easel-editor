@@ -44,9 +44,10 @@ export function rememberView(
     editor.setHiddenObjects(view.hidden);
   };
 
-  settings.events.on('loaded', ({ tool, space, projectPanel }) => {
+  settings.events.on('loaded', ({ tool, space, snap, projectPanel }) => {
     editor.setTool(tool);
     editor.setSpace(space);
+    editor.setSnap(snap);
     project.view = projectPanel;
     scene = settings.sceneKey(editor.document.path);
     showScene();
@@ -54,6 +55,7 @@ export function rememberView(
 
   editor.events.on('tool-changed', (tool) => settings.update({ tool }));
   editor.events.on('space-changed', (space) => settings.update({ space }));
+  editor.events.on('snap-changed', (snap) => settings.update({ snap: { ...snap } }));
   project.events.on('view-changed', () => settings.update({ projectPanel: project.view }));
   camera?.events.on('camera-moved', saveScene);
   hierarchy.events.on('collapsed-changed', saveScene);

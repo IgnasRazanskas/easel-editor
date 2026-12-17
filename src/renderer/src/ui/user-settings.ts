@@ -7,6 +7,7 @@ import {
 } from '../../../shared/project';
 import type { ToolMode, TransformSpace } from '../core/editor';
 import { Emitter } from '../core/events';
+import { DEFAULT_SNAP, parseSnapSettings, type SnapSettings } from '../core/snapping';
 import { valuesEqual } from '../core/values';
 import { parseOrbit, type OrbitState } from '../viewport/camera-math';
 import { DEFAULT_VIEW_OPTIONS, type DrawMode, type ViewOptions } from '../viewport/view-options';
@@ -29,6 +30,7 @@ export interface SceneView {
 export interface UserSettings {
   tool: ToolMode;
   space: TransformSpace;
+  snap: SnapSettings;
   sceneView: ViewOptions;
   projectPanel: ProjectPanelView;
   /** By the file of the scene, see {@link UserSettingsStore.sceneKey}. */
@@ -38,6 +40,7 @@ export interface UserSettings {
 export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   tool: 'translate',
   space: 'world',
+  snap: DEFAULT_SNAP,
   sceneView: DEFAULT_VIEW_OPTIONS,
   projectPanel: DEFAULT_PANEL_VIEW,
   scenes: {},
@@ -100,13 +103,14 @@ export class UserSettingsStore {
 
 /** Reads settings from a file. What is missing or not valid gets its default. */
 export function parseUserSettings(value: unknown): UserSettings {
-  const { tool, space, sceneView, projectPanel, scenes } = asRecord(value);
+  const { tool, space, snap, sceneView, projectPanel, scenes } = asRecord(value);
   const { drawMode, shadows } = asRecord(sceneView);
   const { zoom, openFolder, collapsed, folderWidth } = asRecord(projectPanel);
   const defaults = DEFAULT_USER_SETTINGS;
   return {
     tool: oneOf(TOOLS, tool, defaults.tool),
     space: oneOf(SPACES, space, defaults.space),
+    snap: parseSnapSettings(snap),
     sceneView: {
       drawMode: oneOf(DRAW_MODES, drawMode, defaults.sceneView.drawMode),
       shadows: typeof shadows === 'boolean' ? shadows : defaults.sceneView.shadows,

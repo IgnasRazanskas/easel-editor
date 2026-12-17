@@ -151,6 +151,20 @@ describe('Editor', () => {
     expect(listener).toHaveBeenCalledWith('local');
   });
 
+  it('switches snapping and keeps its steps within their limits', () => {
+    const editor = new Editor();
+    const listener = vi.fn();
+    editor.events.on('snap-changed', listener);
+    expect(editor.snap).toEqual({ enabled: false, move: 1, rotate: 15, scale: 0.1 });
+    editor.toggleSnap();
+    expect(editor.snap.enabled).toBe(true);
+    editor.setSnap({ move: 0.25, rotate: 1000, scale: -2 });
+    expect(editor.snap).toEqual({ enabled: true, move: 0.25, rotate: 180, scale: 0.1 });
+    expect(listener).toHaveBeenCalledTimes(2);
+    editor.setSnap({ move: 0.25, scale: Number.NaN });
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
   it('tracks unsaved changes, including undoing back to the saved state', () => {
     const editor = new Editor();
     expect(editor.document.dirty).toBe(false);

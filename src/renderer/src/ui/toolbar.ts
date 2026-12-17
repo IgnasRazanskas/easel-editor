@@ -1,6 +1,7 @@
 import type { Editor, ToolMode } from '../core/editor';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
+import { SnapControls } from './snap-controls';
 
 const TOOLS: { mode: ToolMode; label: string; key: string; icon: IconName }[] = [
   { mode: 'translate', label: 'Move', key: 'W', icon: 'move' },
@@ -8,7 +9,7 @@ const TOOLS: { mode: ToolMode; label: string; key: string; icon: IconName }[] = 
   { mode: 'scale', label: 'Scale', key: 'R', icon: 'scale' },
 ];
 
-/** The strip above the panels: transform tools, the Global/Local gizmo space and Play. */
+/** The strip above the panels: transform tools, the Global/Local gizmo space, snapping and Play. */
 export class Toolbar {
   readonly element: HTMLElement;
   private readonly playButton: HTMLButtonElement;
@@ -64,7 +65,9 @@ export class Toolbar {
     this.playButton.appendChild(icon('play'));
     this.playButton.addEventListener('click', onPlay);
 
-    this.element = h('div', { class: 'toolbar' }, group, space, this.playButton);
+    const snap = new SnapControls(editor);
+
+    this.element = h('div', { class: 'toolbar' }, group, space, snap.element, this.playButton);
   }
 
   /** Shows that a game is starting. The button still works, to start another one. */

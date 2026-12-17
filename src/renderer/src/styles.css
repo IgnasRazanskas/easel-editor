@@ -1384,6 +1384,74 @@ svg {
   background: var(--bg-button-hover);
 }
 
+/* The Snap toggle with the arrow that opens its steps, joined like the tool buttons. */
+.snap-controls {
+  position: relative;
+  display: flex;
+  margin-left: 6px;
+}
+.snap-button,
+.snap-steps-button {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  border: 1px solid var(--border-input);
+  background: var(--bg-button);
+  cursor: pointer;
+}
+.snap-button {
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 5px 0 0 5px;
+}
+.snap-steps-button {
+  padding: 0 3px;
+  border-left: 0;
+  border-radius: 0 5px 5px 0;
+}
+.snap-button:hover,
+.snap-steps-button:hover {
+  background: var(--bg-button-hover);
+}
+.snap-button.active,
+.snap-button.active:hover {
+  background: var(--bg-active);
+  color: #fff;
+}
+.snap-steps-button.active {
+  background: var(--bg-hover);
+}
+.snap-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 50;
+  display: grid;
+  gap: 6px;
+  min-width: 190px;
+  padding: 8px 10px 10px;
+  border: 1px solid #2e3137;
+  border-radius: 8px;
+  background: #1b1d20;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 55%);
+}
+.snap-popover-title {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.snap-step {
+  display: grid;
+  grid-template-columns: 52px 1fr 34px;
+  align-items: center;
+  gap: 6px;
+}
+.snap-step .number-input {
+  width: 100%;
+}
+.snap-step-unit {
+  color: var(--text-dim);
+}
+
 /* In the middle of the window, like in Unity. */
 .play-button {
   position: absolute;

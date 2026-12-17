@@ -16,6 +16,7 @@ describe('parseUserSettings', () => {
     const settings = {
       tool: 'scale',
       space: 'local',
+      snap: { enabled: true, move: 0.25, rotate: 45, scale: 0.5 },
       sceneView: { drawMode: 'wireframe', shadows: true },
       projectPanel: {
         zoom: 'list',
@@ -32,6 +33,7 @@ describe('parseUserSettings', () => {
     const settings = parseUserSettings({
       tool: 'hammer',
       space: 'local',
+      snap: { enabled: 'yes', move: -1, rotate: 500, scale: 0.5 },
       sceneView: { drawMode: 'wireframe', shadows: 'yes' },
       projectPanel: { zoom: 'huge', collapsed: ['folder:a', 1], folderWidth: 5000 },
       scenes: {
@@ -42,6 +44,7 @@ describe('parseUserSettings', () => {
     expect(settings).toEqual({
       tool: 'translate',
       space: 'local',
+      snap: { enabled: false, move: 1, rotate: 180, scale: 0.5 },
       sceneView: { drawMode: 'wireframe', shadows: false },
       projectPanel: {
         zoom: 'medium',

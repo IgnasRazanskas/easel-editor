@@ -23,7 +23,7 @@ folder is gone is marked as missing.
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ File  Edit  GameObject  View                                         │
-│ [Move][Rotate][Scale] [Global]        [▶ Play]                        │
+│ [Move][Rotate][Scale] [Global] [Snap|▾]   [▶ Play]                    │
 ├───────────────┬──────────────────────────────────────┬───────────────┤
 │ Hierarchy  [+]│ Scene         [Shaded|Wireframe] [Shadows] │ Inspector │
 │  Camera       │                                      │               │
@@ -40,7 +40,8 @@ folder is gone is marked as missing.
 ```
 
 The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the gizmo space
-button (**Global** or **Local**, `X`) and, in the middle, **Play** (`Ctrl+P`).
+button (**Global** or **Local**, `X`), the **Snap** button with its steps
+([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`).
 
 ### Arranging the panels
 
@@ -126,6 +127,7 @@ is seen through the scene's cameras.
 
 - The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale, along
   the world axes (**Global**) or the object's own (**Local**).
+- Gizmo drags can snap to fixed steps, see [Snapping](#snapping).
 - Every camera has an icon, always the same size and drawn over everything. Clicking it or boxing
   it selects the camera. A selected camera shows lines around what it sees in a 16:9 window, up to
   5 units away.
@@ -139,6 +141,31 @@ is seen through the scene's cameras.
 - Above the view: **Shaded** or **Wireframe**, and **Shadows**. These change only the editor's
   view, not the game.
 - The Scene view has light of its own so meshes can be seen; scenes have no lights.
+
+### Snapping
+
+The **Snap** button (a magnet) in the toolbar makes gizmo drags go in fixed steps; it is blue while
+it is on. Holding `Ctrl` while dragging a gizmo snaps that drag while the button is off; letting go
+of `Ctrl` stops snapping from the next mouse move on. The steps are counted from where the drag
+started, not from the grid:
+
+- **Move**, step `1` unit by default: how far the selection moved along each axis of the gizmo
+  (Global or Local).
+- **Rotate**, step `15`° by default: the angle turned around the ring.
+- **Scale**, step `0.1` by default: how much the scale factor changed, so the scale becomes 1, 1.1,
+  1.2… times what it was.
+
+An object at x = 0.3 moved with a step of 1 goes to 1.3, 2.3…; to put it on whole units, type the
+position in the Inspector first. The arrow (**▾**) next to **Snap** opens **Snap steps**, with a
+field for each step. A value applies on `Enter` or when the field loses focus; `Esc` closes it. The
+limits are 0.001 to 1000 units for Move, 0.1 to 180° for Rotate and 0.001 to 100 for Scale; a value
+outside them is set to the nearest limit, and something that is not a number above 0 is ignored. A
+comma works as the decimal separator.
+
+Whether snapping is on and the steps are remembered for you and the project in
+[`.easel/user.json`](projects.md#settings-in-easel). Snapping changes only how gizmos drag:
+numbers typed or dragged in the Inspector are not snapped, and the grid does not change. Snapping
+to the grid or to other objects' surfaces is not possible.
 
 ## Inspector
 
@@ -247,6 +274,7 @@ project, or closing the window with unsaved changes asks whether to discard them
 | ---------------------------- | ----------------------------------------------------- |
 | Move / Rotate / Scale tool   | `W` / `E` / `R`                                       |
 | Global / Local gizmos        | `X`                                                   |
+| Snap a gizmo drag            | Hold `Ctrl` while dragging                            |
 | Frame selection              | `F`, or double-click in the Hierarchy                 |
 | Rename                       | `F2`                                                  |
 | Duplicate / Delete           | `Ctrl+D` / `Delete`                                   |
