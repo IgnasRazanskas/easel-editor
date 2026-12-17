@@ -167,8 +167,9 @@ listed there too, so you can add them to objects, but not changed.
 **Play** in the middle of the toolbar starts the open scene in a window of its own, with the
 changes you have not saved yet. Click it again for another instance, for example to test a
 multiplayer game with several players. They keep running while you edit, and close when you close
-the project. In a game window, `F5` starts over, `F11` is full screen and `F12` opens the
-developer tools.
+the project. In a game window, `F5` starts over, `F11` is full screen, and `F12` or
+`Ctrl+Shift+I` (`Cmd+Option+I` on a Mac) opens the developer tools, as in a browser; so do
+`Ctrl+Shift+J` and `Ctrl+Shift+C`.
 
 - The game is shown by the cameras in the scene, so add a **Camera** first.
 - All scripts of the project are loaded, through a Vite server like the one of `npm run dev`:

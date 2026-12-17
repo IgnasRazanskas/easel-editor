@@ -1,5 +1,6 @@
 import { BrowserWindow, type Input } from 'electron';
 import { openLinksInBrowser } from '../window';
+import { gameShortcut } from './shortcuts';
 
 /** How far a window is from the one opened before it, so it does not hide it. */
 const CASCADE_OFFSET = 32;
@@ -42,17 +43,15 @@ function nextTo(previous: BrowserWindow): { x: number; y: number } {
   return { x: x + CASCADE_OFFSET, y: y + CASCADE_OFFSET };
 }
 
-/** The keys a game has in a browser too. */
-function runShortcut(win: BrowserWindow, { type, key }: Input): boolean {
-  if (type !== 'keyDown') return false;
-  switch (key) {
-    case 'F5':
+function runShortcut(win: BrowserWindow, input: Input): boolean {
+  switch (gameShortcut(input, process.platform)) {
+    case 'reload':
       win.webContents.reload();
       return true;
-    case 'F11':
+    case 'fullScreen':
       win.setFullScreen(!win.isFullScreen());
       return true;
-    case 'F12':
+    case 'devTools':
       win.webContents.toggleDevTools();
       return true;
     default:
