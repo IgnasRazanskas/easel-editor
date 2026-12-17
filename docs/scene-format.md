@@ -79,8 +79,13 @@ An object is what the editor calls a GameObject and PlayCanvas an entity.
 | `name`       | Shown in the Hierarchy. Names do not have to be unique; the editor makes new ones unique among siblings: `Cube`, `Cube (1)`, `Cube (2)` |
 | `parent`     | The `id` of the parent, or `null` for an object at the top of the scene                                                                 |
 | `enabled`    | `false` if the object is switched off, which also turns off all of its children. Left out when it is on                                 |
+| `tags`       | A list of text labels, such as `["enemy", "boss"]`. Left out when there are none. The game adds them to `entity.tags`                   |
 | `prefab`     | Only on objects of a prefab instance ([below](#prefab-instances))                                                                       |
 | `components` | The components, in the order the Inspector shows them, the transform first                                                              |
+
+Tags are case sensitive. The editor drops spaces around them, and empty and repeated tags. In the
+game, `entity.findByTag('enemy')` on any entity (such as `app.root`) finds the objects with that
+tag. Tags of assets are kept in [`public/asset-tags.json`](projects.md#asset-tags).
 
 The order of the objects is their order in the Hierarchy: the children of an object, and the
 objects at the top, come in the order they appear in the list.
@@ -306,6 +311,7 @@ Overrides are written as:
 | ------------------------------- | --------------------------------------------------------- |
 | `name`                          | The object's name differs                                 |
 | `enabled`                       | Whether the object is enabled differs                     |
+| `tags`                          | The object's tags differ                                  |
 | `camera.fov`                    | One field of a component differs                          |
 | `camera.enabled`                | Whether a component is enabled differs                    |
 | `script:enemy.enabled`          | Whether a script is enabled differs                       |
@@ -313,7 +319,8 @@ Overrides are written as:
 | `camera`, `script:enemy`        | Only one of the two has that component (added or removed) |
 
 The name, whether it is enabled, position and rotation of the root of an instance are never
-overrides: they are where and how this instance is placed. Objects added to an instance have no `prefab` key, unless they are an
+overrides: they are where and how this instance is placed. Its tags are overrides like those of
+any other object. Objects added to an instance have no `prefab` key, unless they are an
 instance themselves.
 
 When the editor opens a scene, it brings each instance up to date with its prefab: everything that
@@ -339,8 +346,8 @@ Opening a file fails with a message if any of these is broken:
 - The file is JSON with the right `format`, and `version` is a number from 1 to 1.
 - `objects` is a list. Each object has a non-empty string `id` used by no other object, a string
   `name`, a `parent` that is null or the id of an object earlier in the list, a list of
-  `components`, if it has `enabled` a boolean, and if it has `prefab`, string `id` and `object`
-  and lists of strings for `overrides` and `removed`.
+  `components`, if it has `enabled` a boolean, if it has `tags` a list of strings, and if it has
+  `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
 - Each component has a string `type` that is `transform`, `mesh-renderer`, `camera` or starts with
   `script:`. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string.

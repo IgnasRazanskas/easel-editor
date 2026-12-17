@@ -17,6 +17,8 @@ export interface GameObjectData {
   parent: string | null;
   /** False if the object is switched off. Left out when it is on. */
   enabled?: boolean;
+  /** Text labels to find the object by. Left out when there are none. */
+  tags?: string[];
   /**
    * Set on objects of a prefab instance. The object is saved completely all the same, so the game
    * can load it without the prefab.
@@ -48,6 +50,7 @@ export function serializeGameObject(object: GameObject, links?: Links): GameObje
     name: object.name,
     parent: object.parent?.id ?? null,
     ...(object.enabled ? {} : { enabled: false }),
+    ...(object.tags.length > 0 ? { tags: [...object.tags] } : {}),
     ...(prefab ? { prefab } : {}),
     components: object.components.map((c) => c.toJSON()),
   };
@@ -103,7 +106,7 @@ export function instantiate(
   data.forEach((raw: unknown, i) => {
     const where = `objects[${i}]`;
     if (!isRecord(raw)) throw new SceneFormatError(`${where} must be an object`);
-    const { id, name, parent, enabled = true, prefab, components } = raw;
+    const { id, name, parent, enabled = true, tags = [], prefab, components } = raw;
     if (typeof id !== 'string' || id === '') {
       throw new SceneFormatError(`${where}.id must be a string`);
     }
@@ -114,6 +117,9 @@ export function instantiate(
     }
     if (typeof enabled !== 'boolean') {
       throw new SceneFormatError(`${where}.enabled must be true or false`);
+    }
+    if (!Array.isArray(tags) || !tags.every((tag) => typeof tag === 'string')) {
+      throw new SceneFormatError(`${where}.tags must be a list of strings`);
     }
     if (prefab !== undefined && !isPrefabLink(prefab)) {
       throw new SceneFormatError(`${where}.prefab must have an id and an object`);
@@ -143,6 +149,7 @@ export function instantiate(
     const object = new GameObject(name, {
       id: options.newIds ? createId() : id,
       enabled,
+      tags: tags as string[],
       ...(transform ? { transform } : {}),
       ...(prefab ? { prefabLink: { prefab: prefab.id, object: prefab.object } } : {}),
     });

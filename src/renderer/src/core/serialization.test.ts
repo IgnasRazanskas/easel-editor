@@ -67,6 +67,28 @@ describe('scene serialization', () => {
     expect(loaded.findById('root')?.enabled).toBe(true);
   });
 
+  it('saves tags, and leaves the key out when there are none', () => {
+    const scene = sampleScene();
+    scene.findById('cube')?.setTags(['enemy', 'ui']);
+    const [root, cube] = serializeScene(scene).objects;
+    expect(root).not.toHaveProperty('tags');
+    expect(cube?.tags).toEqual(['enemy', 'ui']);
+    const loaded = deserializeScene(sceneToJSON(scene));
+    expect(loaded.findById('cube')?.tags).toEqual(['enemy', 'ui']);
+    expect(loaded.findById('root')?.tags).toEqual([]);
+  });
+
+  it('refuses tags that are not a list of strings', () => {
+    const load = (tags: unknown): unknown =>
+      deserializeScene({
+        format: 'easel-scene',
+        version: 1,
+        objects: [{ id: 'a', name: 'A', parent: null, components: [], tags }],
+      });
+    expect(() => load('enemy')).toThrow(/tags must be a list of strings/);
+    expect(() => load([1])).toThrow(SceneFormatError);
+  });
+
   it('refuses an enabled that is not a boolean', () => {
     const load = (object: object): unknown =>
       deserializeScene({

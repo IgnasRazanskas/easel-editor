@@ -1,5 +1,7 @@
 import type { EaselBridge } from '../../../shared/ipc';
+import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared/asset-tags';
 import {
+  ASSET_TAGS_PATH,
   movedFiles,
   toProjectPath,
   type FileChange,
@@ -22,6 +24,8 @@ export interface FileActions {
   delete(paths: string[]): Promise<boolean>;
   /** Shows a file or folder, given relative to the project, in the system's file manager. */
   showInExplorer(path: string): Promise<void>;
+  /** Saves the tags of all assets, by path relative to `public`. */
+  setAssetTags(tags: AssetTags): Promise<boolean>;
 }
 
 /**
@@ -67,6 +71,24 @@ export class ProjectController implements FileActions {
 
   delete(paths: string[]): Promise<boolean> {
     return this.change(() => this.bridge.deleteFiles(paths));
+  }
+
+  async setAssetTags(tags: AssetTags): Promise<boolean> {
+    const { library } = this.editor;
+    // Only the tags of files that are there, so that the file does not collect old ones.
+    const existing = new Set(library.files.map((file) => file.path));
+    const kept = pruneAssetTags(tags, (path) => existing.has(path));
+    try {
+      await this.bridge.writeProjectFile({
+        path: ASSET_TAGS_PATH,
+        contents: assetTagsToJson(kept),
+      });
+      library.setAssetTags(kept);
+      return true;
+    } catch (error) {
+      this.notify(`Could not save the tags: ${String(error)}`);
+      return false;
+    }
   }
 
   async showInExplorer(path: string): Promise<void> {

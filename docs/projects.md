@@ -42,6 +42,7 @@ The starter scene:
 | `public/`                    | **Assets** in the Project panel. The game loads these files as they are, at the URL of their path below `public/` |
 | `public/scenes/*.scene.json` | Scenes, by convention. A scene can be anywhere below `public/`                                                    |
 | `public/**/*.prefab.json`    | Prefabs, in any folder below `public/`                                                                            |
+| `public/asset-tags.json`     | The tags of assets ([below](#asset-tags)). The Project panel does not list it                                     |
 | `src/scripts/`               | The **scripts** folder in Assets. Code there is built by Vite                                                     |
 | `src/easel/load-scene.js`    | The scene loader the game uses                                                                                    |
 | `src/main.js`                | The game's entry point. Easel does not run it                                                                     |
@@ -74,10 +75,42 @@ attributes accept them:
 
 Anything else is `binary`.
 
+## Asset tags
+
+Files below `public/`, prefabs included, can have tags: text labels that scripts find them by with
+`app.assets.findByTag('ui')`. Scenes and files in the scripts folder cannot have tags. They are
+set in the Inspector after selecting the files in the Project panel, and are saved at once, without
+`Ctrl+S`, in `public/asset-tags.json`:
+
+```json
+{
+  "format": "easel-asset-tags",
+  "version": 1,
+  "tags": {
+    "textures/ui/button.png": ["ui", "button"],
+    "audio/click.ogg": ["ui"]
+  }
+}
+```
+
+Each key is the path of an asset below `public/`, and its value the list of its tags. Tags are case
+sensitive; the editor drops spaces around them, and empty and repeated ones. The file can also be
+written by hand. Moving or renaming an asset in the Project panel moves its tags along, and
+deleting it takes them away. The editor never changes `asset-tags.json` in other ways.
+
+The loader (`src/easel/load-scene.js`) reads the file when it first loads a scene or prefab, and
+adds an asset with those tags to `app.assets` for each path in it, without loading the file. After
+that, `app.assets.findByTag('ui')` returns those assets, and `app.assets.load(asset)` loads one.
+Assets that have no tags are not in `app.assets` until a script attribute loads them. Play windows
+always use the current loader; a project made with an older Easel has an older copy of
+`load-scene.js`, which ignores tags (of assets and objects) and `enabled`, until it is replaced by
+the one in `src/main/projects/template/src/easel/` of this repository.
+
 ## What Easel writes
 
 Easel only writes the scenes you save, prefabs, scenes that contain a prefab that was changed,
-what you change in the Project panel (new folders, moves, renames, deletes), and `.easel/`. It runs
+`public/asset-tags.json`, what you change in the Project panel (new folders, moves, renames,
+deletes), and `.easel/`. It runs
 code of the project (its scripts and Vite config) only for Play. When an asset is moved or renamed
 in the Project panel, Easel updates the script attributes in all scenes and prefabs that use it,
 but not code.
@@ -139,7 +172,8 @@ How the loader builds a scene:
 - `transform` sets the local position, Euler angles and scale. `mesh-renderer` adds a `render`
   component of the matching primitive type. `camera` adds a `camera` component with `fov`,
   `nearClip` and `farClip`. An object with `"enabled": false` gets `entity.enabled = false`, which
-  turns its children off too; a component with `"enabled": false` is added disabled.
+  turns its children off too; a component with `"enabled": false` is added disabled. The object's
+  `tags` are added with `entity.tags.add`, so `app.root.findByTag('enemy')` finds it.
 - It registers the attribute types in the file's `scripts` with `app.scripts.addSchema`, then adds
   each script with `entity.script.create(name, { enabled, attributes })`. Asset attributes are
   loaded first and passed as `Asset`s. A script that is not registered is skipped with a warning.

@@ -1,7 +1,9 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { parseAssetTags, type AssetTags } from '../../shared/asset-tags';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import {
+  ASSET_TAGS_PATH,
   PREFAB_FILE_EXTENSION,
   PUBLIC_FOLDER,
   toAssetPath,
@@ -71,13 +73,17 @@ export class ProjectScanner {
     const { scripts, problems } = collectScripts([...cache.values()].map((entry) => entry.file));
     const prefabs = await this.readFiles(files.filter(isPrefabPath));
     const scriptPaths = new Set(scripts.map((script) => script.path));
-    const shown = files.filter((path) => toAssetPath(path) !== null || scriptPaths.has(path));
+    const shown = files.filter(
+      (path) => path !== ASSET_TAGS_PATH && (toAssetPath(path) !== null || scriptPaths.has(path)),
+    );
+    const assetTags = await this.readAssetTags(files);
     return {
       scripts,
       assets: files.flatMap(toAsset),
       folders: folders.flatMap((path) => toAssetPath(path) ?? []),
       prefabs: prefabs.map(({ path, contents }) => ({ path: belowPublic(path), contents })),
       files: await this.describeFiles(shown),
+      ...(Object.keys(assetTags).length > 0 ? { assetTags } : {}),
       problems,
     };
   }
@@ -93,6 +99,14 @@ export class ProjectScanner {
   async readScenesAndPrefabs(): Promise<ProjectFile[]> {
     const { files } = await listFiles(this.root);
     return this.readFiles(files.filter((p) => p.endsWith(SCENE_SUFFIX) || isPrefabPath(p)));
+  }
+
+  /** The tags of assets, in `public/asset-tags.json`. Nothing if there is no such file. */
+  async readAssetTags(files?: readonly string[]): Promise<AssetTags> {
+    const listed = files ?? (await listFiles(this.root)).files;
+    if (!listed.includes(ASSET_TAGS_PATH)) return {};
+    const [file] = await this.readFiles([ASSET_TAGS_PATH]);
+    return file ? parseAssetTags(file.contents) : {};
   }
 
   private async describeFiles(paths: readonly string[]): Promise<FileInfo[]> {
@@ -175,7 +189,7 @@ function isPrefabPath(path: string): boolean {
 }
 
 function toAsset(path: string): ProjectAsset[] {
-  if (!isPublic(path) || path.endsWith(SCENE_SUFFIX)) return [];
+  if (!isPublic(path) || path.endsWith(SCENE_SUFFIX) || path === ASSET_TAGS_PATH) return [];
   const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
   const type = ASSET_TYPES.get(extension);
   return type ? [{ path: belowPublic(path), type }] : [];

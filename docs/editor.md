@@ -133,6 +133,12 @@ Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At
   disabled script does not run. With several objects selected, a checkbox that differs between them
   is shown as a dash; clicking it sets all of them.
 
+- Below the name (and the prefab bar) is **Tags**: the object's tags as labels, each with a **×**
+  that removes it, and a field **Add tag**. `Enter` or a comma adds what was typed; several tags
+  can be typed at once, separated by commas. `Backspace` in the empty field removes the last tag.
+  Tags are case sensitive; scripts find objects by them with `entity.findByTag('enemy')`. With
+  several objects selected it shows the tags they all have, and adds or removes tags on all of
+  them. [How tags are saved](scene-format.md#objects).
 - With several objects selected, a field edits all of them. Components that not all of them have
   are not shown, and values that differ show "—".
 - Numbers can be typed, or changed by dragging their label (`Shift` is finer).
@@ -151,7 +157,11 @@ Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At
   and **Revert to Prefab**. If the prefab is missing, the bar says so and the values are kept.
 
 For a file it shows: for a folder, its size and number of files; for a file, its type, size and
-date; for a prefab, its objects and components; for a script, its attributes.
+date; for a prefab, its objects and components; for a script, its attributes. Files and prefabs
+(not scenes, scripts or folders) also have **Tags**, edited like those of objects and saved at
+once in `public/asset-tags.json` ([asset tags](projects.md#asset-tags)); with several selected,
+adding a tag adds it to all of them. A tag is how a script finds assets, with
+`app.assets.findByTag('ui')`.
 
 ## Project panel
 

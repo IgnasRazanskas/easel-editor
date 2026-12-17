@@ -1,4 +1,5 @@
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
+import { normalizeTags } from '../../../shared/tags';
 import type { Component, ComponentData } from './component';
 import { CameraComponent } from './components/camera';
 import { MeshRendererComponent } from './components/mesh-renderer';
@@ -453,6 +454,24 @@ export class Editor {
     if (targets.length === 0) return;
     this.history.transact(enabled ? 'Enable' : 'Disable', () => {
       for (const object of targets) object.setEnabled(enabled);
+    });
+  }
+
+  /** Gives objects tags, which they do not have yet. Several can be given, separated by commas. */
+  addTags(objects: readonly GameObject[], tags: readonly string[]): void {
+    const added = normalizeTags(tags);
+    const targets = objects.filter((o) => o.scene === this._scene);
+    if (added.length === 0 || targets.length === 0) return;
+    this.history.transact('Add Tag', () => {
+      for (const object of targets) object.setTags([...object.tags, ...added]);
+    });
+  }
+
+  removeTag(objects: readonly GameObject[], tag: string): void {
+    const targets = objects.filter((o) => o.scene === this._scene && o.hasTag(tag));
+    if (targets.length === 0) return;
+    this.history.transact('Remove Tag', () => {
+      for (const object of targets) object.setTags(object.tags.filter((t) => t !== tag));
     });
   }
 

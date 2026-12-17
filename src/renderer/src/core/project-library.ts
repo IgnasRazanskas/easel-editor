@@ -1,3 +1,4 @@
+import type { AssetTags } from '../../../shared/asset-tags';
 import {
   toAssetPath,
   type FileInfo,
@@ -35,6 +36,23 @@ export class ProjectLibrary {
   private _assets: readonly ProjectAsset[] = [];
   private _folders: readonly string[] = [];
   private filesByPath: ReadonlyMap<string, FileInfo> = new Map();
+  private _assetTags: Readonly<AssetTags> = {};
+
+  /** The tags of assets by their path, for the assets that have any. */
+  get assetTags(): Readonly<AssetTags> {
+    return this._assetTags;
+  }
+
+  /** The tags of one asset, or of a prefab, given by its path. */
+  tagsOf(path: string): readonly string[] {
+    return this._assetTags[path] ?? [];
+  }
+
+  /** Takes over tags that were just saved, before the folder is read again. */
+  setAssetTags(tags: Readonly<AssetTags>): void {
+    this._assetTags = tags;
+    this.events.emit('changed', undefined);
+  }
 
   get scripts(): readonly ScriptInfo[] {
     return this._scripts;
@@ -77,11 +95,13 @@ export class ProjectLibrary {
     assets,
     folders = [],
     files = [],
+    assetTags = {},
   }: Pick<ProjectContents, 'scripts' | 'assets'> &
-    Partial<Pick<ProjectContents, 'folders' | 'files'>>): void {
+    Partial<Pick<ProjectContents, 'folders' | 'files' | 'assetTags'>>): void {
     this._scripts = scripts;
     this._assets = assets;
     this._folders = folders;
+    this._assetTags = assetTags;
     this.filesByPath = new Map(files.map((file) => [file.path, file]));
     this.events.emit('changed', undefined);
   }

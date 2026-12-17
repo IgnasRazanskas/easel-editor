@@ -1,3 +1,4 @@
+import { sameTags } from '../../../../shared/tags';
 import type { Component, ComponentData } from '../component';
 import { remapComponentIds, ScriptComponent } from '../components/script';
 import { TransformComponent } from '../components/transform';
@@ -8,7 +9,7 @@ import type { Prefab, PrefabLinkData, PrefabLookup } from './prefab';
 
 /** A difference between an object of a prefab instance and that object in the prefab. */
 export type ObjectOverride =
-  | { kind: 'name' | 'enabled'; object: GameObject }
+  | { kind: 'name' | 'enabled' | 'tags'; object: GameObject }
   | { kind: 'property'; object: GameObject; component: string; property: string }
   | { kind: 'component-added' | 'component-removed'; object: GameObject; component: string };
 
@@ -169,6 +170,7 @@ export function compareObject(
   if (!isRoot && object.enabled !== (data.enabled ?? true)) {
     overrides.push({ kind: 'enabled', object });
   }
+  if (!sameTags(object.tags, data.tags ?? [])) overrides.push({ kind: 'tags', object });
 
   const inPrefab = new Map(data.components.map((c) => [c.type, c]));
   for (const component of object.components) {
@@ -198,6 +200,7 @@ export function overrideKey(override: ObjectOverride): string {
   switch (override.kind) {
     case 'name':
     case 'enabled':
+    case 'tags':
       return override.kind;
     case 'property':
       return propertyKey(override.component, override.property);

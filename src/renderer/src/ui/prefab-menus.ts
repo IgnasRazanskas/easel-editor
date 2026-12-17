@@ -165,6 +165,8 @@ function describeOverride(override: Override): string {
       return `${name}: Name`;
     case 'enabled':
       return `${name}: Enabled`;
+    case 'tags':
+      return `${name}: Tags`;
     case 'component-added':
       return `${name}: ${componentName(override.component)} added`;
     case 'component-removed':
