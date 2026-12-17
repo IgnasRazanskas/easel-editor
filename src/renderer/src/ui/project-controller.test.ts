@@ -49,6 +49,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     writeProjectFile: unused,
     createFolder: unused,
     createScript: unused,
+    createScene: unused,
     moveFiles: unused,
     deleteFiles: unused,
     showInExplorer: unused,
@@ -138,6 +139,20 @@ describe('opening scenes in the ProjectController', () => {
     expect(confirmDiscard).toHaveBeenCalled();
     expect(openSceneFile).not.toHaveBeenCalled();
     expect(editor.scene.roots.map((o) => o.name)).toEqual(['GameObject']);
+  });
+
+  it('writes an empty scene named after its file, without opening it', async () => {
+    const createScene = vi.fn(() =>
+      Promise.resolve({ contents: contents([]), moved: [], problem: null }),
+    );
+    const { loaded, controller, editor } = openProject({}, { createScene });
+    await loaded;
+    expect(await controller.createScene('levels/Arena.scene.json')).toBe(true);
+    const [[file, written]] = createScene.mock.calls as unknown as [[string, string]];
+    expect(file).toBe('levels/Arena.scene.json');
+    const scene = { format: 'easel-scene', name: 'Arena', objects: [] };
+    expect(JSON.parse(written)).toMatchObject(scene);
+    expect(editor.document.path).toBeNull();
   });
 
   it('tells the user why a scene could not be opened', async () => {

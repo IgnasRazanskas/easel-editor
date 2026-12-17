@@ -220,6 +220,28 @@ describe('changing files of a ProjectSession', () => {
     expect((await session().createFolder('models')).problem).toMatch(/already is/);
   });
 
+  it('creates scenes, also in new folders, and never over a file', async () => {
+    const project = session();
+    const created = await project.createScene('levels/Arena.scene.json', '{"a":1}');
+    expect(created.problem).toBeNull();
+    expect(created.contents.files.map((f) => f.path)).toEqual(['public/levels/Arena.scene.json']);
+    expect(readFileSync(join(root, 'public/levels/Arena.scene.json'), 'utf8')).toBe('{"a":1}');
+
+    const again = await project.createScene('levels/Arena.scene.json', 'other');
+    expect(again.problem).toMatch(/already is/);
+    expect(readFileSync(join(root, 'public/levels/Arena.scene.json'), 'utf8')).toBe('{"a":1}');
+  });
+
+  it.each([
+    ['Arena.json', /is named like/],
+    ['../src/scripts/Arena.scene.json', /only for code/],
+    ['../Arena.scene.json', /not in the assets/],
+    ['a?.scene.json', /cannot contain/],
+  ])('does not create the scene "%s"', async (path, reason) => {
+    expect((await session().createScene(path, '{}')).problem).toMatch(reason);
+    expect(existsSync(join(root, 'src/scripts'))).toBe(false);
+  });
+
   it('moves and renames files and folders', async () => {
     write('public/a.png');
     write('public/enemies/b.png');

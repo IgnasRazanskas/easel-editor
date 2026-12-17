@@ -22,6 +22,7 @@ import {
 } from '../../shared/project';
 import {
   createFolder,
+  createScene,
   createScript,
   moveFiles,
   trashFiles,
@@ -120,6 +121,11 @@ export class ProjectSession {
   /** Creates a script from the template. Its path is below the scripts folder, like the others. */
   createScript(path: string): Promise<FileChange> {
     return this.change(() => createScript(this.publicFolder, path));
+  }
+
+  /** Creates a scene file with the contents the editor made. Its path is relative to `public`. */
+  createScene(path: string, contents: string): Promise<FileChange> {
+    return this.change(() => createScene(this.publicFolder, path, contents));
   }
 
   /**

@@ -96,6 +96,11 @@ export interface EaselBridge {
    * others, and in the scripts folder.
    */
   createScript(path: string): Promise<FileChange>;
+  /**
+   * Writes a new scene file, `Name.scene.json`, outside the scripts folder. Its path is relative to
+   * the `public` folder like the others, and the contents are those of a scene.
+   */
+  createScene(path: string, contents: string): Promise<FileChange>;
   /** Moves or renames files and folders. */
   moveFiles(moves: FileMove[]): Promise<FileChange>;
   /** Asks the user, then moves files and folders to the trash. Resolves to null when cancelled. */
@@ -149,6 +154,7 @@ export const IpcChannel = {
   WriteProjectFile: 'easel:write-project-file',
   CreateFolder: 'easel:create-folder',
   CreateScript: 'easel:create-script',
+  CreateScene: 'easel:create-scene',
   MoveFiles: 'easel:move-files',
   DeleteFiles: 'easel:delete-files',
   ShowInExplorer: 'easel:show-in-explorer',

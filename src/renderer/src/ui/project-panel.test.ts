@@ -54,6 +54,13 @@ class FakeDisk implements FileActions {
     return this.show([...editor.library.folders, path], [...editor.library.files]);
   }
 
+  readonly createdScenes: string[] = [];
+  createScene(path: string): Promise<boolean> {
+    this.createdScenes.push(path);
+    const created = { path, size: 10, modified: 0 };
+    return this.show([...editor.library.folders], [...editor.library.files, created]);
+  }
+
   readonly createdScripts: string[] = [];
   createScript(path: string): Promise<boolean> {
     this.createdScripts.push(path);
@@ -521,6 +528,7 @@ describe('changing files in the Project panel', () => {
     expect(menu()).toEqual([
       'New Folder',
       'New Script',
+      'New Scene',
       'Open Project in Code Editor',
       'Show in Explorer',
     ]);
@@ -577,6 +585,7 @@ describe('changing files in the Project panel', () => {
     expect(menu()).toEqual([
       'New Folder',
       'New Script',
+      'New Scene',
       'Open Project in Code Editor',
       'Show in Explorer',
       'Rename',
@@ -1002,6 +1011,46 @@ describe('New Script in the Project panel', () => {
     folder('Built-in').click();
     rightClick(grid());
     expect(menu()).toEqual([]);
+  });
+});
+
+describe('New Scene in the Project panel', () => {
+  it('makes a scene in the open folder, lets you name it, and does not open it', async () => {
+    folder('enemies').click();
+    rightClick(document.querySelector('.asset-grid')!);
+    choose('New Scene');
+    await settle();
+    expect(disk.createdScenes).toEqual(['enemies/New Scene.scene.json']);
+    expect(document.querySelector<HTMLInputElement>('.inline-rename')!.value).toBe('New Scene');
+    const move = vi.spyOn(disk, 'move');
+    await typeName('Arena');
+    expect(move).toHaveBeenCalledWith([
+      { from: 'enemies/New Scene.scene.json', to: 'enemies/Arena.scene.json' },
+    ]);
+    expect(tiles()).toEqual(['bosses', 'Arena', 'skin.png']);
+    expect(editor.document.path).toBeNull();
+  });
+
+  it('is offered on folders and empty space, gives names that are taken another one', async () => {
+    rightClick(folder('enemies-old'));
+    choose('New Scene');
+    await settle();
+    await typeName('ignored', 'Escape');
+    rightClick(folder('enemies-old'));
+    choose('New Scene');
+    await settle();
+    expect(disk.createdScenes).toEqual([
+      'enemies-old/New Scene.scene.json',
+      'enemies-old/New Scene (1).scene.json',
+    ]);
+  });
+
+  it('is not offered in the scripts folder, which only holds code, or for what is built in', () => {
+    rightClick(folder('scripts'));
+    expect(menu()).not.toContain('New Scene');
+    folder('Built-in').click();
+    rightClick(document.querySelector('.asset-grid')!);
+    expect(menu()).not.toContain('New Scene');
   });
 });
 

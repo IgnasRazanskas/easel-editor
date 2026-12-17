@@ -53,6 +53,9 @@ const PREFAB_FOLDER = 'prefabs';
 /** What a new script is called until the user names it. */
 const NEW_SCRIPT_NAME = 'NewScript';
 
+/** What a new scene is called until the user names it. */
+const NEW_SCENE_NAME = 'New Scene';
+
 const INDENT_PX = 14;
 
 /** How the entries of a folder can be shown, from the smallest: rows, then larger and larger tiles. */
@@ -872,6 +875,10 @@ export class ProjectPanel {
     return [
       { label: 'New Folder', action: () => void this.createFolder(folder) },
       { label: 'New Script', action: () => this.startNewScript(folder) },
+      // The game loads scenes as they are, which the scripts folder does not allow.
+      ...(isInScripts(folder)
+        ? []
+        : [{ label: 'New Scene', action: () => void this.createScene(folder) }]),
     ];
   }
 
@@ -904,6 +911,20 @@ export class ProjectPanel {
     const taken = siblings.flatMap((entry) => ('path' in entry ? [nameOf(entry.path)] : []));
     const path = joinPath(parent, uniqueName('New Folder', taken));
     if (!(await this.files?.createFolder(path))) return;
+    this.show(parent, [path]);
+    const [entry] = this.selectedEntries;
+    if (entry) this.startRename(entry);
+  }
+
+  /** Creates an empty scene in a folder, then lets the user name it. It is not opened. */
+  private async createScene(parent: string): Promise<void> {
+    const siblings = this.folders.find((f) => f.path === parent)?.entries() ?? [];
+    const name = uniqueName(
+      NEW_SCENE_NAME,
+      siblings.map((entry) => entry.name),
+    );
+    const path = joinPath(parent, `${name}.${SCENE_FILE_EXTENSION}`);
+    if (!(await this.files?.createScene(path))) return;
     this.show(parent, [path]);
     const [entry] = this.selectedEntries;
     if (entry) this.startRename(entry);

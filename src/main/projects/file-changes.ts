@@ -1,5 +1,6 @@
 import { cp, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
+import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { fileNameProblem, isInScripts, SCRIPTS_FOLDER, type FileMove } from '../../shared/project';
 import { scriptTemplate } from '../../shared/script-template';
 import { mapTexts } from '../../shared/scripts';
@@ -32,6 +33,25 @@ export async function createScript(root: string, path: string): Promise<void> {
   const contents = scriptTemplate(basename(file));
   if (contents === null) {
     throw new Error(`${basename(file)} cannot be a script: its name needs a letter or a digit.`);
+  }
+  if (await identify(file)) throw new Error(`There already is a ${shown(path)}.`);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, contents, { encoding: 'utf8', flag: 'wx' });
+}
+
+/**
+ * Writes a new scene file. Scenes are loaded by the game as they are, so they cannot be in the
+ * scripts folder, which only holds code that is built.
+ * @param contents What the file holds, which the editor makes.
+ */
+export async function createScene(root: string, path: string, contents: string): Promise<void> {
+  const file = inside(root, path);
+  checkName(path);
+  if (!path.endsWith(`.${SCENE_FILE_EXTENSION}`)) {
+    throw new Error(`A scene file is named like Name.${SCENE_FILE_EXTENSION}.`);
+  }
+  if (isInside(resolve(root, SCRIPTS_FOLDER), file)) {
+    throw new Error('Scenes cannot be created in the scripts folder, because it is only for code.');
   }
   if (await identify(file)) throw new Error(`There already is a ${shown(path)}.`);
   await mkdir(dirname(file), { recursive: true });

@@ -299,6 +299,16 @@ function registerEditorIpc(): void {
     return requireSender(event).session.createScript(path);
   });
 
+  ipcMain.handle(
+    IpcChannel.CreateScene,
+    (event, path: unknown, contents: unknown): Promise<FileChange> => {
+      if (typeof path !== 'string' || typeof contents !== 'string') {
+        throw new TypeError('createScene expects a path and the contents of a scene');
+      }
+      return requireSender(event).session.createScene(path, contents);
+    },
+  );
+
   ipcMain.handle(IpcChannel.MoveFiles, async (event, moves: unknown): Promise<FileChange> => {
     if (!Array.isArray(moves) || !moves.every(isFileMove)) {
       throw new TypeError('moveFiles expects a list of moves');
