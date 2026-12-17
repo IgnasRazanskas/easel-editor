@@ -26,7 +26,7 @@ export function droppedScripts(data: DataTransfer | null): string[] {
   if (!text) return [];
   try {
     const names: unknown = JSON.parse(text);
-    return Array.isArray(names) ? names.filter((n) => typeof n === 'string') : [];
+    return Array.isArray(names) ? names.filter((n): n is string => typeof n === 'string') : [];
   } catch {
     return [];
   }
