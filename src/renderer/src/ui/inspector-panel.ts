@@ -1,7 +1,7 @@
 import { BUILTIN_MESHES } from '../../../shared/builtin-assets';
 import { commonTags } from '../../../shared/tags';
 import type { Component } from '../core/component';
-import { CameraComponent } from '../core/components/camera';
+import { CameraComponent, type CameraProjection } from '../core/components/camera';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
 import { ScriptComponent, scriptType } from '../core/components/script';
@@ -17,11 +17,14 @@ import { h } from './dom';
 import { COMPONENT_DRAG_TYPE, droppedScripts, SCRIPT_DRAG_TYPE } from './drag-types';
 import {
   checkbox,
+  checkboxField,
+  colorField,
   fieldRow,
   MIXED,
   numberField,
   selectField,
   vec3Field,
+  vectorField,
   withProperties,
   type Field,
 } from './fields';
@@ -630,8 +633,91 @@ export class InspectorPanel {
           history,
           { min: 0.01, max: 1e7 },
         ),
+        selectField(
+          'Projection',
+          [
+            { value: 'perspective', label: 'Perspective' },
+            { value: 'orthographic', label: 'Orthographic' },
+          ],
+          cameras,
+          (c) => c.projection,
+          (c, v) => c.setProperties({ projection: v as CameraProjection }),
+          history,
+        ),
+        numberField(
+          'Ortho Height',
+          cameras,
+          (c) => c.orthoHeight,
+          (c, v) => c.setProperties({ orthoHeight: v }),
+          history,
+          { min: 0.001, max: 1e6 },
+        ),
+        colorField(
+          'Background',
+          cameras,
+          (c) => c.clearColor,
+          (c, v) => c.setProperties({ clearColor: v }),
+          history,
+        ),
+        checkboxField(
+          'Clear Color',
+          cameras,
+          (c) => c.getProperty('clearColorBuffer'),
+          (c, v) => c.setProperties({ clearColorBuffer: v }),
+          history,
+        ),
+        checkboxField(
+          'Clear Depth',
+          cameras,
+          (c) => c.getProperty('clearDepthBuffer'),
+          (c, v) => c.setProperties({ clearDepthBuffer: v }),
+          history,
+        ),
+        checkboxField(
+          'Clear Stencil',
+          cameras,
+          (c) => c.getProperty('clearStencilBuffer'),
+          (c, v) => c.setProperties({ clearStencilBuffer: v }),
+          history,
+        ),
+        vectorField(
+          'Viewport Rect',
+          4,
+          cameras,
+          (c) => c.rect,
+          (c, v) => c.setProperties({ rect: clampRect(v) }),
+          history,
+        ),
+        numberField(
+          'Priority',
+          cameras,
+          (c) => c.priority,
+          (c, v) => c.setProperties({ priority: Math.round(v) }),
+          history,
+          { min: -1000, max: 1000, step: 1 },
+        ),
+        checkboxField(
+          'Frustum Culling',
+          cameras,
+          (c) => c.getProperty('frustumCulling'),
+          (c, v) => c.setProperties({ frustumCulling: v }),
+          history,
+        ),
       ];
-      return withProperties(fields, ['fov', 'near', 'far']);
+      return withProperties(fields, [
+        'fov',
+        'near',
+        'far',
+        'projection',
+        'orthoHeight',
+        'clearColor',
+        'clearColorBuffer',
+        'clearDepthBuffer',
+        'clearStencilBuffer',
+        'rect',
+        'priority',
+        'frustumCulling',
+      ]);
     }
     const scripts = components.filter((c) => c instanceof ScriptComponent);
     const [script] = scripts;
@@ -691,6 +777,18 @@ export class InspectorPanel {
       );
     return [...builtIn, ...scripts];
   }
+}
+
+/** Keeps a camera's viewport rectangle [x, y, width, height] inside the window. */
+function clampRect([x = 0, y = 0, w = 1, h = 1]: readonly number[]): number[] {
+  const left = Math.min(1 - 0.001, Math.max(0, x));
+  const top = Math.min(1 - 0.001, Math.max(0, y));
+  return [
+    left,
+    top,
+    Math.min(1 - left, Math.max(0.001, w)),
+    Math.min(1 - top, Math.max(0.001, h)),
+  ];
 }
 
 /** Matches the keys of all overrides of a component, see {@link overrideKey}. */
