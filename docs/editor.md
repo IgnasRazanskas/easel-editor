@@ -82,6 +82,14 @@ objects added to an instance and objects that something was removed from.
   **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**, **Delete**, and
   for prefab instances the **Prefab** menu. Right-clicking empty space has **Paste**.
 - Objects that are disabled, and everything inside them, are drawn dimmed.
+- The **Search** field next to the **+** button filters the tree. Each word typed has to be part
+  of the object's name, one of its tags, the name of one of its components (`camera`, `mesh
+  renderer`) or the name of one of its scripts (`playerController` or `player controller`), in
+  any case; a word may match something different from the others. Matching objects are listed
+  with the objects they are inside, which are dimmed, and everything is expanded whatever was
+  collapsed. Without a match it says "No objects match". `Esc` in the field clears it. Selecting,
+  renaming and the context menu work on the filtered rows as usual; the filter stays when objects
+  change and when another scene is opened. It is not remembered when the project is closed.
 
 New objects are named **GameObject**, **Camera** or the mesh's name, made unique among their
 siblings with ` (1)`, ` (2)`… They are placed at the origin of their parent, or where they were

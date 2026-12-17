@@ -1,6 +1,7 @@
 import type { Editor } from '../core/editor';
 import { Emitter } from '../core/events';
 import type { GameObject } from '../core/game-object';
+import { searchScene, searchWords } from '../core/object-search';
 import { instanceRoot, isInstanceRoot, overriddenObjects } from '../core/prefabs/overrides';
 import type { Scene } from '../core/scene';
 import {
@@ -32,6 +33,9 @@ export class HierarchyPanel {
   readonly events = new Emitter<{ 'collapsed-changed': void }>();
   private readonly tree: HTMLElement;
   private readonly sceneLabel: HTMLElement;
+  private readonly searchField: HTMLInputElement;
+  /** The words the search looks for. None shows all objects. */
+  private words: string[] = [];
   private readonly collapsed = new Set<string>();
   private readonly rows = new Map<GameObject, HTMLElement>();
   private unsubscribeScene: () => void = () => undefined;
@@ -54,12 +58,31 @@ export class HierarchyPanel {
       showContextMenu(rect.left, rect.bottom + 2, createMenuEntries(editor, null));
     });
 
+    this.searchField = h('input', {
+      class: 'project-search hierarchy-search',
+      attrs: {
+        type: 'search',
+        placeholder: 'Search',
+        spellcheck: 'false',
+        title: 'Finds objects by name, tag, component or script',
+        'aria-label': 'Search Hierarchy',
+      },
+    });
+    this.searchField.addEventListener('input', () => this.applySearch());
+    this.searchField.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || this.searchField.value === '') return;
+      e.preventDefault();
+      e.stopPropagation(); // not also "deselect"
+      this.searchField.value = '';
+      this.applySearch();
+    });
+
     this.sceneLabel = h('span', { class: 'tree-label' });
     this.tree = h('div', { class: 'tree', attrs: { role: 'tree', 'aria-label': 'Hierarchy' } });
     this.element = h(
       'div',
       { class: 'hierarchy' },
-      h('div', { class: 'panel-toolbar' }, addButton),
+      h('div', { class: 'panel-toolbar' }, addButton, this.searchField),
       h(
         'div',
         { class: 'tree-scroll' },
@@ -155,27 +178,44 @@ export class HierarchyPanel {
     }
   }
 
+  /** Shows only the objects that match the search field, and the ones they are in. */
+  private applySearch(): void {
+    this.words = searchWords(this.searchField.value);
+    this.render();
+  }
+
   private render(): void {
     if (this.renaming) return; // re-rendered when renaming ends
     this.updateSceneLabel();
     this.rows.clear();
     const fragment = document.createDocumentFragment();
+    const isSearching = this.words.length > 0;
+    const { found, shown } = searchScene(this.editor.scene.roots, this.words);
     const addRows = (objects: readonly GameObject[], depth: number): void => {
       for (const object of objects) {
-        fragment.appendChild(this.buildRow(object, depth));
-        if (object.children.length > 0 && !this.collapsed.has(object.id)) {
+        if (isSearching && !shown.has(object)) continue;
+        const row = this.buildRow(object, depth, isSearching);
+        // The objects that are only listed because a match is inside them.
+        if (isSearching && !found.has(object)) row.classList.add('context');
+        fragment.appendChild(row);
+        // A search shows everything it found, whatever is collapsed.
+        if (object.children.length > 0 && (isSearching || !this.collapsed.has(object.id))) {
           addRows(object.children, depth + 1);
         }
       }
     };
     addRows(this.editor.scene.roots, 1);
+    if (isSearching && found.size === 0) {
+      fragment.appendChild(h('div', { class: 'tree-empty', text: 'No objects match' }));
+    }
     this.tree.replaceChildren(fragment);
     this.updateSelection();
     this.markOverriddenSoon();
   }
 
-  private buildRow(object: GameObject, depth: number): HTMLElement {
-    const hasChildren = object.children.length > 0;
+  /** @param isSearching Rows cannot be collapsed then, because the search decides what shows. */
+  private buildRow(object: GameObject, depth: number, isSearching: boolean): HTMLElement {
+    const hasChildren = object.children.length > 0 && !isSearching;
     const expanded = hasChildren && !this.collapsed.has(object.id);
     const caret = h('span', { class: `tree-caret${hasChildren ? '' : ' empty'}` });
     if (hasChildren) caret.appendChild(icon('caret'));

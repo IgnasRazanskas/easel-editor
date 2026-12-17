@@ -958,6 +958,22 @@ svg {
   border-color: var(--accent);
 }
 
+/* In the toolbar of the Hierarchy it takes what the button leaves. */
+.hierarchy-search {
+  flex: 1 1 auto;
+  max-width: none;
+}
+
+/* Rows a search lists only because something it found is inside them. */
+.tree-row.context > .tree-label,
+.tree-row.context > svg {
+  opacity: 0.55;
+}
+.tree-empty {
+  padding: 8px 10px;
+  color: var(--text-dim);
+}
+
 .project-zoom {
   flex: none;
   width: 72px;
