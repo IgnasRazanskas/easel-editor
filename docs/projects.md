@@ -1,0 +1,184 @@
+# Projects
+
+A project is the folder of a Vite app that uses PlayCanvas: the folder with `package.json` in it.
+Easel does not need anything else in it; any such app can be opened.
+
+## A new project
+
+**New Project** (in the list of projects, or **File ▸ New Project…**) asks for a new or empty
+folder, names the project after it, and writes:
+
+```
+MyGame/
+  package.json              Vite + playcanvas, scripts `dev`, `build`, `preview`
+  index.html                A full-window <canvas id="app"> and /src/main.js
+  README.md
+  .gitignore
+  .easel/
+    project.json            { "startScene": "public/scenes/Main.scene.json" }
+  public/
+    scenes/Main.scene.json  A Camera, a Ground plane and a Cube with the Rotate script
+  src/
+    main.js                 Starts the app, registers the scripts, adds lights, loads Main
+    style.css
+    easel/load-scene.js     Turns scene and prefab files into entities
+    scripts/rotate.mjs      The sample script
+```
+
+The starter scene:
+
+| Object | Transform                                    | Other components                       |
+| ------ | -------------------------------------------- | -------------------------------------- |
+| Camera | position `[0, 3, 8]`, rotation `[-15, 0, 0]` | Camera, fov 60, near 0.1, far 1000     |
+| Ground | position `[0, 0, 0]`, scale `[10, 1, 10]`    | Mesh Renderer `builtin:plane`          |
+| Cube   | position `[0, 1, 0]`                         | Mesh Renderer `builtin:cube`, `rotate` |
+
+`rotate` has the attributes `speed` (number, degrees per second, 45) and `axis` (vec3, `[0, 1, 0]`).
+
+## Where things go
+
+| Path                         | What it is                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `public/`                    | **Assets** in the Project panel. The game loads these files as they are, at the URL of their path below `public/` |
+| `public/scenes/*.scene.json` | Scenes, by convention. A scene can be anywhere below `public/`                                                    |
+| `public/**/*.prefab.json`    | Prefabs, in any folder below `public/`                                                                            |
+| `src/scripts/`               | The **scripts** folder in Assets. Code there is built by Vite                                                     |
+| `src/easel/load-scene.js`    | The scene loader the game uses                                                                                    |
+| `src/main.js`                | The game's entry point. Easel does not run it                                                                     |
+| `.easel/`                    | Settings of the editor. The game never uses them                                                                  |
+
+Paths in scene files are relative to `public/`: `scenes/Main.scene.json`, `textures/wood.png`.
+The scripts folder has the path `../src/scripts` in that form, which is how the editor tells it
+apart from the rest of Assets.
+
+Easel finds scripts in every `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`, `.cts`, `.jsx` and `.tsx` file of
+the project, except `.d.ts` and `.min.js` files and files over 1 MB. Scripts outside
+`src/scripts/` can be added to objects but are shown as read-only. When it looks through the
+folder, Easel skips `node_modules`, every folder whose name starts with a dot, and `dist`, `build`,
+`out` and `coverage` at the top of the project. It looks again each time its window gets the focus.
+
+Files below `public/` get a PlayCanvas asset type from their extension, which decides which asset
+attributes accept them:
+
+| Type        | Extensions                                             |
+| ----------- | ------------------------------------------------------ |
+| `texture`   | avif, basis, dds, hdr, jpeg, jpg, ktx, ktx2, png, webp |
+| `container` | glb, gltf                                              |
+| `audio`     | aac, m4a, mp3, ogg, wav                                |
+| `css`       | css                                                    |
+| `html`      | html                                                   |
+| `json`      | json                                                   |
+| `text`      | txt                                                    |
+| `shader`    | frag, glsl, vert, wgsl                                 |
+| `gsplat`    | ply, sog                                               |
+
+Anything else is `binary`.
+
+## What Easel writes
+
+Easel only writes the scenes you save, prefabs, scenes that contain a prefab that was changed,
+what you change in the Project panel (new folders, moves, renames, deletes), and `.easel/`. It runs
+code of the project (its scripts and Vite config) only for Play. When an asset is moved or renamed
+in the Project panel, Easel updates the script attributes in all scenes and prefabs that use it,
+but not code.
+
+## Settings in `.easel/`
+
+| File                  | Whose                                                                    | In version control |
+| --------------------- | ------------------------------------------------------------------------ | ------------------ |
+| `.easel/project.json` | Shared by everyone on the project                                        | Yes                |
+| `.easel/user.json`    | How one user left the editor                                             | No                 |
+| `.easel/.gitignore`   | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |
+
+`project.json` has one setting so far:
+
+```json
+{ "startScene": "public/scenes/Main.scene.json" }
+```
+
+`startScene` is relative to the project (not to `public/`) and is the scene that opens for someone
+who has not had a scene of the project open before. There is no window for it; edit the file.
+Easel updates it when that scene is moved in the Project panel, and keeps other keys in the file.
+
+`user.json` is written by Easel about a second after something changes. It holds the move, rotate
+or scale tool (`tool`: `translate`, `rotate`, `scale`), the gizmo space (`space`: `world`, `local`),
+the Scene view options, the zoom and folder width of the Project panel, and for each scene (by its
+path in the project) where the view camera was and which objects are collapsed in the Hierarchy.
+Nothing in it matters to the game. Delete it while the project is closed to start afresh.
+
+How the panels are arranged is the same for all projects and is kept by the editor itself, not in
+the project.
+
+## The game
+
+`src/main.js` creates a full-window `Application` with keyboard and mouse, registers every class
+that extends `Script` exported from `src/scripts/**/*.{js,mjs,ts}`, sets the ambient light to
+`(0.3, 0.3, 0.3)`, adds a directional light **Sun** at Euler angles `(45, 30, 0)`, starts the app
+and loads `scenes/Main.scene.json`. To start with another scene, change that line.
+
+`src/easel/load-scene.js` exports:
+
+```js
+import { loadScene, addScene, loadPrefab, addPrefab } from './easel/load-scene.js';
+
+// A scene file below public/. Returns its root entity; destroy it to unload the scene.
+const root = await loadScene(app, 'scenes/Main.scene.json');
+
+// A scene that was already parsed.
+await addScene(app, sceneData);
+
+// A prefab, added as often as you like while the game runs.
+const enemy = await loadPrefab('prefabs/Enemy.prefab.json');
+const entity = await addPrefab(app, enemy, { parent: app.root, position: new Vec3(0, 0, 5) });
+```
+
+How the loader builds a scene:
+
+- It creates an entity named after the scene and adds every object below it as an entity, with
+  `entity.guid` set to the object's `id`. Objects whose `parent` is null go directly below it.
+- `transform` sets the local position, Euler angles and scale. `mesh-renderer` adds a `render`
+  component of the matching primitive type. `camera` adds a `camera` component with `fov`,
+  `nearClip` and `farClip`.
+- It registers the attribute types in the file's `scripts` with `app.scripts.addSchema`, then adds
+  each script with `entity.script.create(name, { enabled, attributes })`. Asset attributes are
+  loaded first and passed as `Asset`s. A script that is not registered is skipped with a warning.
+- The scene root stays disabled until every script is added, so scripts start when all entities
+  exist and can find each other.
+- `addPrefab` gives every entity a new guid, so the same prefab can be added many times. Entity
+  attributes inside the prefab point to the new copies.
+
+To use Easel scenes in a project that was not made by Easel, copy
+`src/main/projects/template/src/easel/load-scene.js` of this repository into it, save scenes below
+`public/`, and register the scripts with `app.scripts.add(MyScript)` before loading a scene.
+
+## Play in the editor
+
+**Play** opens the open scene in a window of its own, with the changes that are not saved yet.
+Every click opens another window, so several players can be tested at once. The windows keep
+running while you edit and close with the project.
+
+A play window is not the game's own page:
+
+- `index.html` and `src/main.js` do not run, so nothing they set up is there.
+- Easel adds the same lights as `src/main.js`: ambient `(0.3, 0.3, 0.3)` and a directional light at
+  `(45, 30, 0)`.
+- The app has keyboard, mouse, touch, gamepads and element input. `window.pc` is the engine, with
+  `pc.app` the running app, for classic scripts.
+- Every script file of the project is loaded through a Vite server like `npm run dev`, so
+  TypeScript, packages and the project's Vite config work. A file that fails to load is reported
+  and the others still run. `.mjs` files in `public/` are loaded as modules, other scripts there as
+  classic scripts.
+- Before `npm install` has been run, Easel uses its own Vite and PlayCanvas. Scripts that import
+  other packages need them installed.
+- Editing a script reloads running games.
+- Without an enabled camera the window says "No camera is rendering. Add a Camera to the scene."
+
+Keys in a play window: `F5` starts over, `F11` full screen, `F12` or `Ctrl+Shift+I`
+(`Cmd+Option+I` on macOS) the developer tools; `Ctrl+Shift+J` and `Ctrl+Shift+C` open them too.
+
+The **Console** along the bottom of a play window counts what the game printed: grey logs, blue
+info, yellow warnings, red errors. Clicking it shows the messages. Each kind can be shown or
+hidden, text can be searched, and scripts can be chosen to show only (**Only**) or hide
+(**Hide**). Clicking the script name next to a message shows only that script; `Alt`+click hides
+it. Messages of the engine come from **engine**. The filters stay when the game starts over. The
+console hides while the developer tools are open.
