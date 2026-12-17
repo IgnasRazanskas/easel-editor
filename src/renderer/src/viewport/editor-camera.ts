@@ -1,7 +1,13 @@
-import type { CameraComponent, Entity } from 'playcanvas';
+import {
+  PROJECTION_ORTHOGRAPHIC,
+  PROJECTION_PERSPECTIVE,
+  type CameraComponent,
+  type Entity,
+} from 'playcanvas';
 import type { Vec3 } from '../core/math';
 import { startPointerDrag } from '../ui/pointer-drag';
 import {
+  alignTo,
   cameraPosition,
   defaultOrbit,
   fly,
@@ -11,6 +17,7 @@ import {
   pan,
   zoom,
   type OrbitState,
+  type ViewAngle,
 } from './camera-math';
 
 type DragMode = 'orbit' | 'look' | 'pan';
@@ -29,6 +36,7 @@ export class EditorCamera {
   private drag: DragMode | null = null;
   private readonly keys = new Set<string>();
   private shift = false;
+  private _orthographic = false;
   private readonly abort = new AbortController();
 
   /**
@@ -92,6 +100,21 @@ export class EditorCamera {
 
   reset(): void {
     this.show(defaultOrbit());
+  }
+
+  /** Whether the view is orthographic: no perspective, so parallel lines stay parallel. */
+  get orthographic(): boolean {
+    return this._orthographic;
+  }
+
+  set orthographic(value: boolean) {
+    this._orthographic = value;
+    this.apply();
+  }
+
+  /** Looks along a fixed angle from the same pivot and distance. */
+  align(angle: ViewAngle): void {
+    this.move(alignTo(this.state, angle));
   }
 
   /** Call once per frame. */
@@ -177,6 +200,10 @@ export class EditorCamera {
     this.entity.setPosition(x, y, z);
     this.entity.setEulerAngles(this.state.pitch, this.state.yaw, 0);
     // Keep the near plane useful when zoomed far in or out.
+    const camera = this.camera;
+    camera.projection = this._orthographic ? PROJECTION_ORTHOGRAPHIC : PROJECTION_PERSPECTIVE;
+    // Shows as much as a perspective view does at the pivot, so switching keeps the scale.
+    camera.orthoHeight = this.state.distance * Math.tan((camera.fov * Math.PI) / 360);
     this.camera.nearClip = Math.max(0.01, this.state.distance / 1000);
     this.camera.farClip = Math.max(1000, this.state.distance * 100);
   }

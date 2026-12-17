@@ -27,7 +27,7 @@ import type { Vec3 } from '../core/math';
 import { ASSET_DRAG_TYPE, droppedPrefab, PREFAB_DRAG_TYPE } from '../ui/drag-types';
 import { frustumLines } from './camera-frustum';
 import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
-import { intersectGround, type OrbitState } from './camera-math';
+import { intersectGround, type OrbitState, type ViewAngle } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneSync } from './scene-sync';
@@ -204,6 +204,16 @@ export class Viewport {
     const wireframe = options.drawMode === 'wireframe';
     this.sync.setWireframe(wireframe);
     this.light.castShadows = options.shadows && !wireframe;
+  }
+
+  /** Switches the scene view between perspective and orthographic. The game's cameras stay. */
+  set orthographic(value: boolean) {
+    this.editorCamera.orthographic = value;
+  }
+
+  /** Looks along a fixed angle (top, front…) from the same pivot and distance. */
+  alignTo(angle: ViewAngle): void {
+    this.editorCamera.align(angle);
   }
 
   /** What the scene view looks at, and from where. A scene that is opened starts with the default. */
