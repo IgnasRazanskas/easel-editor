@@ -38,6 +38,12 @@ class FakeDisk implements FileActions {
     return Promise.resolve(true);
   }
 
+  readonly scenes: string[] = [];
+  openScene(path: string): Promise<void> {
+    this.scenes.push(path);
+    return Promise.resolve();
+  }
+
   readonly opened: (string | null)[] = [];
   openInCodeEditor(path: string | null): Promise<void> {
     this.opened.push(path);
@@ -770,20 +776,34 @@ describe('scripts in the Project panel', () => {
     expect(disk.deleted).toEqual([]);
   });
 
-  it('are added to the selected objects', () => {
+  it('open in the code editor on double-click, and do not change the selected objects', () => {
+    const object = createObject('Zombie');
+    folder('scripts').click();
+    open(tile('walk.mjs'));
+    open(tile('player.mjs')); // also one that is elsewhere in the project
+    folder('ai').click();
+    open(tile('zombie.mjs'));
+    expect(disk.opened).toEqual([
+      'src/scripts/walk.mjs',
+      'src/player.mjs',
+      'src/scripts/ai/zombie.mjs',
+    ]);
+    expect(object.components.map((c) => c.type)).toEqual(['transform']);
+  });
+
+  it('are added to the selected objects from the menu', () => {
     const object = createObject('Zombie');
     const added = (): string[] => object.components.slice(1).map((c) => c.type);
     folder('scripts').click();
     tile('walk.mjs').click();
     expect(texts('.inspector .details-title')).toEqual(['walk.mjs']);
-    open(tile('walk.mjs'));
+    rightClick(tile('walk.mjs'));
+    choose('Add to Selected Objects');
     expect(added()).toEqual(['script:walk']);
     expect(texts('.inspector .component-title')).toEqual(['Transform', 'Walk']);
 
     // A file with several scripts does not tell which one is meant.
     folder('ai').click();
-    open(tile('zombie.mjs'));
-    expect(added()).toEqual(['script:walk']);
     rightClick(tile('zombie.mjs'));
     expect(menu().slice(0, 2)).toEqual([
       'Add Bite to Selected Objects',
@@ -877,12 +897,15 @@ describe('the code editor in the Project panel', () => {
     expect(disk.opened).toEqual([null, null]);
   });
 
-  it('opens files on double-click, except scenes and scripts, which have another use', () => {
+  it('opens files on double-click, and scenes in the editor itself', () => {
     const open = (element: HTMLElement): boolean =>
       element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     folder('Assets').click();
     open(tile('skin.png'));
+    expect(disk.opened).toEqual([]);
+    expect(disk.scenes).toEqual([]);
     open(tile('Main'));
+    expect(disk.scenes).toEqual(['public/Main.scene.json']);
     expect(disk.opened).toEqual([]);
 
     folder('data').click();
@@ -890,7 +913,15 @@ describe('the code editor in the Project panel', () => {
     expect(disk.opened).toEqual(['public/data/levels.json']);
     folder('scripts').click();
     open(tile('walk.mjs'));
-    expect(disk.opened).toHaveLength(1);
+    expect(disk.opened).toEqual(['public/data/levels.json', 'src/scripts/walk.mjs']);
+    expect(disk.scenes).toHaveLength(1);
+
+    rightClick(tile('walk.mjs'));
+    expect(menu()).toContain('Open in Code Editor');
+    folder('Assets').click();
+    rightClick(tile('Main'));
+    choose('Open');
+    expect(disk.scenes).toEqual(['public/Main.scene.json', 'public/Main.scene.json']);
   });
 
   it('is not offered when the files of the project cannot be reached', () => {

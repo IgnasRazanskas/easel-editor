@@ -86,7 +86,7 @@ export const DEFAULT_PANEL_VIEW: Readonly<ProjectPanelView> = {
 /**
  * The files of the project, with its scripts, and the built-in meshes that every project can use.
  * Drag a mesh or prefab into the Scene view or the Hierarchy, or double-click to add it.
- * Double-clicking a script adds it to the selected objects.
+ * Double-clicking a scene opens it, and a script or other code file opens in the code editor.
  *
  * Files and folders can be created, renamed, moved and deleted. What is selected is described in the
  * Inspector. Dropping objects from the Hierarchy saves them as prefabs. While something is searched
@@ -524,8 +524,10 @@ export class ProjectPanel {
       case 'folder':
         return toProjectPath(entry.path);
       case 'file': {
-        if (!this.opensInCodeEditor(entry.path)) return toProjectPath(entry.path);
-        return `${toProjectPath(entry.path)} — double-click to open in the code editor`;
+        const path = toProjectPath(entry.path);
+        if (this.files && isScene(entry.path)) return `${path} — double-click to open the scene`;
+        if (!this.opensInCodeEditor(entry.path)) return path;
+        return `${path} — double-click to open in the code editor`;
       }
       case 'prefab': {
         const { path, base } = entry.prefab;
@@ -533,8 +535,10 @@ export class ProjectPanel {
         const kind = base === null ? '' : ` — variant of ${name ?? 'a missing prefab'}`;
         return `${path}${kind} — drag into the scene, or double-click to add`;
       }
-      case 'script':
-        return `${entry.scripts[0]?.path ?? ''} — double-click to add to the selected objects`;
+      case 'script': {
+        const path = entry.scripts[0]?.path ?? '';
+        return `${path}${this.files ? ' — double-click to open in the code editor' : ''}`;
+      }
       case 'mesh':
         return `${entry.name} — drag into the scene, or double-click to add`;
     }
@@ -548,7 +552,8 @@ export class ProjectPanel {
         this.openFolder(folderKey(entry.path));
         break;
       case 'file':
-        if (this.opensInCodeEditor(entry.path)) {
+        if (isScene(entry.path)) void this.files?.openScene(toProjectPath(entry.path));
+        else if (this.opensInCodeEditor(entry.path)) {
           void this.files?.openInCodeEditor(toProjectPath(entry.path));
         }
         break;
@@ -558,9 +563,12 @@ export class ProjectPanel {
       case 'mesh':
         editor.createMesh(entry.mesh.ref);
         break;
-      case 'script':
-        this.addScripts(entry.name, entry.scripts);
+      case 'script': {
+        // Adding it to objects is in the menu and by dragging; opening it is what a file does.
+        const path = pathInProject(entry);
+        if (path !== null) void this.files?.openInCodeEditor(path);
         break;
+      }
     }
   }
 
@@ -570,8 +578,7 @@ export class ProjectPanel {
    * @param path Like those of assets, so relative to `public`.
    */
   private opensInCodeEditor(path: string): boolean {
-    const isScene = path.endsWith(`.${SCENE_FILE_EXTENSION}`);
-    return this.files !== undefined && isCodeFile(path) && !isScene;
+    return this.files !== undefined && isCodeFile(path) && !isScene(path);
   }
 
   /** Adds the script of a file to the selected objects. @param name What to call the file. */
@@ -817,11 +824,14 @@ export class ProjectPanel {
       case 'folder':
         return [{ label: 'Open', action }];
       case 'file':
-        return [];
+        return this.files && isScene(entry.path) ? [{ label: 'Open', action }] : [];
       case 'mesh':
         return [{ label: 'Add to Scene', action }];
       case 'script':
-        if (entry.scripts.length === 1) return [{ label: 'Add to Selected Objects', action }];
+        if (entry.scripts.length === 1) {
+          const add = (): void => this.addScripts(entry.name, entry.scripts);
+          return [{ label: 'Add to Selected Objects', action: add }];
+        }
         return entry.scripts.map((script) => {
           const label = `Add ${labelFromName(script.name)} to Selected Objects`;
           return { label, action: () => this.addScripts(entry.name, [script]) };
@@ -1150,6 +1160,10 @@ function folderGap(): HTMLElement {
 
 function lockedEntry(label = 'Built-in, cannot be changed'): MenuEntry {
   return { label, disabled: true, action: () => undefined };
+}
+
+function isScene(path: string): boolean {
+  return path.endsWith(`.${SCENE_FILE_EXTENSION}`);
 }
 
 /** Where an entry is on disk, relative to the project. Null for built-in meshes. */

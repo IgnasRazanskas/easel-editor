@@ -42,6 +42,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
       return () => undefined;
     },
     openScene: unused,
+    openSceneFile: unused,
     saveScene: unused,
     saveSceneAs: unused,
     readScenesWithPrefabs: () => Promise.resolve([]),
@@ -111,6 +112,41 @@ describe('ProjectController', () => {
     notify.mockClear();
     change(contents(['fly'], ['broken.mjs: unexpected token']));
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('opening scenes in the ProjectController', () => {
+  const path = '/games/rocket/public/levels/Pad.scene.json';
+
+  it('opens a scene file of the project', async () => {
+    const openSceneFile = vi.fn(() => Promise.resolve({ path, contents: sceneFile('Pad') }));
+    const { loaded, controller, editor } = openProject({}, { openSceneFile });
+    await loaded;
+    await controller.openScene('public/levels/Pad.scene.json');
+    expect(openSceneFile).toHaveBeenCalledWith('public/levels/Pad.scene.json');
+    expect(editor.scene.roots.map((o) => o.name)).toEqual(['Pad']);
+    expect(editor.document).toMatchObject({ name: 'Pad', path, dirty: false });
+  });
+
+  it('asks before it discards changes, and keeps the scene if they are kept', async () => {
+    const openSceneFile = vi.fn(() => Promise.resolve({ path, contents: sceneFile('Pad') }));
+    const confirmDiscard = vi.fn(() => Promise.resolve(false));
+    const { loaded, controller, editor } = openProject({}, { openSceneFile, confirmDiscard });
+    await loaded;
+    editor.createEmpty();
+    await controller.openScene('public/levels/Pad.scene.json');
+    expect(confirmDiscard).toHaveBeenCalled();
+    expect(openSceneFile).not.toHaveBeenCalled();
+    expect(editor.scene.roots.map((o) => o.name)).toEqual(['GameObject']);
+  });
+
+  it('tells the user why a scene could not be opened', async () => {
+    const message = "Error invoking remote method 'easel:open-scene-file': Error: ENOENT";
+    const openSceneFile = vi.fn(() => Promise.reject(new Error(message)));
+    const { loaded, controller, notify } = openProject({}, { openSceneFile });
+    await loaded;
+    await controller.openScene('public/Gone.scene.json');
+    expect(notify).toHaveBeenCalledWith('Could not open public/Gone.scene.json: ENOENT');
   });
 });
 

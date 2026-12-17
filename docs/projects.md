@@ -171,9 +171,9 @@ Easel does not edit code itself. Scripts, Vue files, JSON, shaders, HTML and CSS
 external code editor, which is Visual Studio Code unless the user chose another. It is started
 with the project's folder, so it is the workspace, and the file to show:
 `code <project folder> <file>`. In the [Project panel](editor.md#project-panel), right-click a file
-and choose **Open in Code Editor**, or double-click a file that is not a script or a scene. **Open
-Project in Code Editor** on a folder or empty space opens only the project. Only these files are
-offered: `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.vue`, `.json` (also scenes
+and choose **Open in Code Editor**, or double-click it (scripts too; a scene file opens in Easel
+instead). **Open Project in Code Editor** on a folder or empty space opens only the project. Only
+these files are offered: `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.vue`, `.json` (also scenes
 and prefabs), `.txt`, `.md`, `.yaml`, `.yml`, `.xml`, `.html`, `.htm`, `.css`, `.scss`, `.sass`,
 `.less`, `.glsl`, `.vert`, `.frag`, `.wgsl` and `.hlsl`.
 
