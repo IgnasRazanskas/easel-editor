@@ -143,9 +143,12 @@ test('adds a built-in cube with a Transform and a Mesh Renderer', async () => {
     'Paste Component As New',
   ]);
   await page.keyboard.press('Escape');
-  // Only what the cube does not have yet.
+  // Only what the cube does not have yet. Scripts are in folders, and the search is ready to type.
   await page.getByRole('button', { name: 'Add Component' }).click();
-  await expect(page.locator('.menu-item')).toHaveText(['Camera', 'Spin']);
+  await expect(page.locator('.add-search')).toBeFocused();
+  await expect(page.locator('.add-row .add-label')).toHaveText(['Scripts', 'Camera']);
+  await page.locator('.add-row', { hasText: 'Scripts' }).click();
+  await expect(page.locator('.add-row .add-label')).toHaveText(['Spin']);
 });
 
 test('an empty GameObject has only a Transform', async () => {
@@ -323,7 +326,8 @@ test('plays the unsaved scene in windows of their own, as often as you like', as
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
   await page.locator('.menu-item', { hasText: 'Camera' }).click();
   await page.getByRole('button', { name: 'Add Component' }).click();
-  await page.locator('.menu-item', { hasText: 'Spin' }).click();
+  await page.keyboard.type('spin');
+  await page.locator('.add-item', { hasText: 'Spin' }).click();
   await expect(page.getByRole('textbox', { name: 'Speed' })).toHaveValue('3');
 
   /** Clicks Play and waits until the script runs in the new window. */

@@ -15,13 +15,22 @@ export function closeContextMenu(): void {
 
 /** Shows a menu at a screen position. Clicking an item or anywhere else closes it. */
 export function showContextMenu(x: number, y: number, entries: MenuEntry[]): void {
+  showInLayer((layer) => openMenu(entries, x, y, layer));
+}
+
+/**
+ * Shows something above everything else, as the only thing of its kind. Clicking anywhere else,
+ * or pressing Escape, closes it, and so does {@link closeContextMenu}.
+ * @param fill Puts what to show in the layer, which is part of the page by then.
+ */
+export function showInLayer(fill: (layer: HTMLElement) => void): void {
   closeContextMenu();
   const root = h('div', { class: 'menu-layer' });
   const abort = new AbortController();
   document.body.appendChild(root);
   open = { root, abort };
 
-  openMenu(entries, x, y, root);
+  fill(root);
   root.addEventListener(
     'pointerdown',
     (e) => {
