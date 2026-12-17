@@ -1,4 +1,4 @@
-import { mkdir, rename, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileNameProblem, isInScripts, SCRIPTS_FOLDER, type FileMove } from '../../shared/project';
 import { scriptTemplate } from '../../shared/script-template';
@@ -72,9 +72,55 @@ export async function moveFiles(
   }
   for (const { move, source, target } of steps) {
     await mkdir(dirname(target), { recursive: true });
-    await rename(source, target);
+    const leftover = await renameOrCopy(source, target);
     moved.push(move);
+    if (leftover) throw new Error(leftover);
   }
+}
+
+/** Errors that Windows gives when a program has a file in a folder open, and often only briefly. */
+const LOCKED_CODES = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+/** How long to wait before each new attempt to rename something that is in use, in milliseconds. */
+const RETRY_DELAYS_MS = [50, 100, 200, 400];
+
+/**
+ * Renames a file or folder. A folder with files in it cannot be renamed on Windows while another
+ * program, such as a code editor, has one of them open. After a few tries it is copied instead,
+ * and the old one removed as far as it can be.
+ * @returns What is wrong if the old folder could not be removed completely, otherwise null.
+ */
+export async function renameOrCopy(source: string, target: string): Promise<string | null> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(source, target);
+      return null;
+    } catch (error) {
+      if (!isLocked(error)) throw error;
+      const delay = RETRY_DELAYS_MS[attempt];
+      if (delay === undefined) break;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  if (!(await stat(source)).isDirectory()) {
+    throw new Error(`${basename(source)} is in use by another program, so it cannot be moved.`);
+  }
+  try {
+    await cp(source, target, { recursive: true, errorOnExist: true, force: false });
+  } catch {
+    await rm(target, { recursive: true, force: true });
+    throw new Error(`${basename(source)} is in use by another program, so it cannot be moved.`);
+  }
+  try {
+    await rm(source, { recursive: true, maxRetries: 3, retryDelay: 100 });
+    return null;
+  } catch {
+    return `${basename(source)} was copied to ${basename(target)}, but another program is using files in the old folder, so some of it is left. Close that program and delete the rest.`;
+  }
+}
+
+function isLocked(error: unknown): boolean {
+  return LOCKED_CODES.has((error as NodeJS.ErrnoException).code ?? '');
 }
 
 export async function trashFiles(
