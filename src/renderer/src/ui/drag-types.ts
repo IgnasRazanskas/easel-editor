@@ -14,6 +14,9 @@ export const FILE_DRAG_TYPE = 'application/x-easel-files';
 /** Data type for GameObjects dragged from the Hierarchy. Value: the object's id. */
 export const OBJECT_DRAG_TYPE = 'application/x-easel-gameobject';
 
+/** Data type for components dragged in the Inspector to put them in another order. Value: the type. */
+export const COMPONENT_DRAG_TYPE = 'application/x-easel-component';
+
 /** The prefab in a drop, or undefined if something else was dropped. */
 export function droppedPrefab(editor: Editor, data: DataTransfer | null): Prefab | undefined {
   const id = data?.getData(PREFAB_DRAG_TYPE);

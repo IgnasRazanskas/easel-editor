@@ -124,6 +124,41 @@ export class GameObject {
     return getComponentDefinition(component.type)?.removable ?? true;
   }
 
+  /** Mandatory components stay where they are: the Transform is first and never moves. */
+  canMove(component: Component): boolean {
+    return this._components.includes(component) && this.canRemove(component);
+  }
+
+  /**
+   * Moves a component in the list, to be at `index` once it has moved. The index is kept below the
+   * Transform and within the list.
+   */
+  moveComponent(component: Component, index: number): void {
+    const oldIndex = this._components.indexOf(component);
+    if (oldIndex < 0) return;
+    if (!this.canMove(component)) {
+      throw new Error(`The ${component.type} component cannot be moved`);
+    }
+    const newIndex = Math.max(1, Math.min(index, this._components.length - 1));
+    if (newIndex === oldIndex) return;
+    this._components.splice(oldIndex, 1);
+    this._components.splice(newIndex, 0, component);
+    this._scene?.notify({ kind: 'component-moved', object: this, component, oldIndex, newIndex });
+  }
+
+  /**
+   * Where a component goes to be next to another one, as an index for {@link addComponent} or,
+   * with `moving`, for {@link moveComponent}. Undefined if the other one is not there.
+   * @param moving A component of this object that is taken out of the list first.
+   */
+  indexNextTo(type: string, place: 'before' | 'after', moving?: Component): number | undefined {
+    const anchor = this._components.findIndex((c) => c.type === type);
+    if (anchor < 0) return undefined;
+    const index = anchor + (place === 'after' ? 1 : 0);
+    const from = moving ? this._components.indexOf(moving) : -1;
+    return from >= 0 && from < index ? index - 1 : index;
+  }
+
   getComponent<T extends Component>(ctor: abstract new (...args: never[]) => T): T | undefined {
     return this._components.find((c): c is T => c instanceof ctor);
   }

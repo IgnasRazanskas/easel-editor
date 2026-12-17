@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { CameraComponent } from '../core/components/camera';
+import { MeshRendererComponent } from '../core/components/mesh-renderer';
+import { Editor } from '../core/editor';
+import type { GameObject } from '../core/game-object';
+import { closeContextMenu } from './context-menu';
+import { COMPONENT_DRAG_TYPE } from './drag-types';
+import { InspectorPanel } from './inspector-panel';
+
+let editor: Editor;
+let inspector: HTMLElement;
+/** Has a Transform, a Mesh Renderer, a Camera and the `mover` script, in that order. */
+let object: GameObject;
+
+beforeEach(() => {
+  closeContextMenu();
+  editor = new Editor();
+  editor.library.setContents({
+    scripts: [{ name: 'mover', path: 'src/scripts/mover.mjs', attributes: [] }],
+    assets: [],
+  });
+  inspector = new InspectorPanel(editor).element;
+  document.body.replaceChildren(inspector);
+  object = editor.createEmpty();
+  editor.addComponent(object, new MeshRendererComponent());
+  editor.addComponent(object, new CameraComponent());
+  editor.addScript([object], 'mover');
+});
+
+const titles = (): (string | null)[] =>
+  [...inspector.querySelectorAll('.component-title')].map((e) => e.textContent);
+const section = (title: string): HTMLElement => {
+  const found = [...inspector.querySelectorAll<HTMLElement>('.component')].find(
+    (s) => s.querySelector('.component-title')?.textContent === title,
+  );
+  if (!found) throw new Error(`No "${title}" in the Inspector`);
+  return found;
+};
+const header = (title: string): HTMLElement => section(title).querySelector('.component-header')!;
+const menu = (): (string | null)[] =>
+  [...document.querySelectorAll('.menu-item .menu-label')].map((e) => e.textContent);
+
+function openMenu(title: string): void {
+  closeContextMenu();
+  header(title).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+}
+
+function choose(label: string): void {
+  const items = [...document.querySelectorAll<HTMLElement>('.menu-item')];
+  items.find((i) => i.querySelector('.menu-label')?.textContent === label)?.click();
+}
+
+const isDisabled = (label: string): boolean =>
+  [...document.querySelectorAll('.menu-item')]
+    .find((i) => i.querySelector('.menu-label')?.textContent === label)
+    ?.classList.contains('disabled') ?? false;
+
+/** Drags a component header over a component, in its upper or lower half. */
+function dragComponent(from: string, over: string, half: 'upper' | 'lower'): boolean {
+  const data = new Map<string, string>();
+  const dataTransfer = {
+    types: [COMPONENT_DRAG_TYPE],
+    setData: (type: string, value: string) => data.set(type, value),
+    getData: (type: string) => data.get(type) ?? '',
+    dropEffect: 'none',
+    effectAllowed: 'none',
+  };
+  const target = section(over);
+  target.getBoundingClientRect = () => ({ top: 100, height: 100 }) as DOMRect;
+  const clientY = half === 'upper' ? 110 : 190;
+  const send = (type: string, element: Element): boolean => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
+    return !element.dispatchEvent(Object.assign(event, { dataTransfer }));
+  };
+  send('dragstart', header(from));
+  const isOver = send('dragover', header(over));
+  const marked = [...inspector.querySelectorAll('.drop-before, .drop-after')].length;
+  const isDropped = isOver && send('drop', header(over));
+  send('dragend', header(from));
+  expect(inspector.querySelectorAll('.drop-before, .drop-after')).toHaveLength(0);
+  return isDropped && marked === 1;
+}
+
+describe('moving components in the Inspector', () => {
+  it('shows the components in the order of the object', () => {
+    expect(titles()).toEqual(['Transform', 'Mesh Renderer', 'Camera', 'Mover']);
+  });
+
+  it('moves a component up and down from its menu', () => {
+    openMenu('Camera');
+    choose('Move Up');
+    expect(titles()).toEqual(['Transform', 'Camera', 'Mesh Renderer', 'Mover']);
+    openMenu('Camera');
+    choose('Move Down');
+    openMenu('Camera');
+    choose('Move Down');
+    expect(titles()).toEqual(['Transform', 'Mesh Renderer', 'Mover', 'Camera']);
+  });
+
+  it('cannot move the first and last components further', () => {
+    openMenu('Mesh Renderer');
+    expect(isDisabled('Move Up')).toBe(true); // it would go above the Transform
+    expect(isDisabled('Move Down')).toBe(false);
+    openMenu('Mover');
+    expect(isDisabled('Move Up')).toBe(false);
+    expect(isDisabled('Move Down')).toBe(true);
+  });
+
+  it('does not let the Transform be moved', () => {
+    openMenu('Transform');
+    expect(menu()).not.toContain('Move Up');
+    expect(menu()).not.toContain('Move Down');
+    expect(header('Transform').draggable).toBe(false);
+    expect(header('Camera').draggable).toBe(true);
+  });
+
+  it('moves a component by dragging it, and can undo that', () => {
+    expect(dragComponent('Mover', 'Mesh Renderer', 'upper')).toBe(true);
+    expect(titles()).toEqual(['Transform', 'Mover', 'Mesh Renderer', 'Camera']);
+    expect(dragComponent('Mover', 'Camera', 'lower')).toBe(true);
+    expect(titles()).toEqual(['Transform', 'Mesh Renderer', 'Camera', 'Mover']);
+    editor.history.undo();
+    expect(titles()).toEqual(['Transform', 'Mover', 'Mesh Renderer', 'Camera']);
+  });
+
+  it('keeps a component below the Transform when it is dragged above it', () => {
+    expect(dragComponent('Camera', 'Transform', 'upper')).toBe(true);
+    expect(titles()).toEqual(['Transform', 'Camera', 'Mesh Renderer', 'Mover']);
+  });
+
+  it('puts the component in the same place on all selected objects', () => {
+    const other = editor.createEmpty();
+    editor.addComponent(other, new MeshRendererComponent());
+    editor.addComponent(other, new CameraComponent());
+    editor.setSelection([other, object]); // the last one is active, which sets the order shown
+    openMenu('Camera');
+    choose('Move Up');
+    expect(object.components.map((c) => c.type)).toEqual([
+      'transform',
+      'camera',
+      'mesh-renderer',
+      'script:mover',
+    ]);
+    expect(other.components.map((c) => c.type)).toEqual(['transform', 'camera', 'mesh-renderer']);
+  });
+});

@@ -259,6 +259,9 @@ function revert(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'component-removed':
       change.object.addComponent(change.component, change.index);
       break;
+    case 'component-moved':
+      change.object.moveComponent(change.component, change.oldIndex);
+      break;
     case 'component-changed':
       change.component.applyValues(
         Object.fromEntries(change.changes.map((c) => [c.property, c.oldValue])),
@@ -293,6 +296,9 @@ function reapply(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'component-removed':
       change.object.removeComponent(change.component);
       break;
+    case 'component-moved':
+      change.object.moveComponent(change.component, change.newIndex);
+      break;
     case 'component-changed':
       change.component.applyValues(
         Object.fromEntries(change.changes.map((c) => [c.property, c.newValue])),
@@ -318,6 +324,8 @@ function describe(change: SceneChange | ExternalChange): string {
       return 'Add Component';
     case 'component-removed':
       return 'Remove Component';
+    case 'component-moved':
+      return 'Move Component';
     case 'component-changed':
       return `Modify ${change.changes.map((c) => c.property).join(', ')}`;
   }
