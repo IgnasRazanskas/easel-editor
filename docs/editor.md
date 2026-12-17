@@ -295,11 +295,17 @@ folder, as tiles or a list.
 - Clicking selects, with `Ctrl`, `Shift`, boxes and `Ctrl+A` as in the Hierarchy. The Inspector
   shows the selected file; the selected objects stay selected meanwhile.
 - Double-clicking a folder opens it, a scene opens it, a mesh or a prefab adds it to the scene, and
-  a script adds it to the selected objects.
+  a script adds it to the selected objects. Any other file of code, markup, style, shader or data
+  (`.vue`, `.json`, `.html`, `.css`, `.frag`…) opens in the [code editor](projects.md#code-editor).
 - Right-click: **New Folder** and **New Script** on a folder, a file or empty space; **Rename**
   (`F2`), **Delete** (`Delete`) and **Show in Explorer** on a file or folder; **Open**, **Add to
   Scene**, **Add to Selected Objects** or **Create Variant** depending on the file. Deleted files go
   to the Recycle Bin or Trash.
+- **Open in Code Editor** on a file of code, markup, a style, a shader or data (scripts, `.vue`,
+  `.json` including scenes and prefabs, `.html`, `.css`, `.glsl`, `.frag`…) opens it, with the
+  project as the workspace, in Visual Studio Code or the editor the user chose
+  ([how](projects.md#code-editor)). **Open Project in Code Editor** on a folder or empty space
+  opens just the project. If the editor cannot be started, a message says which command failed.
 - **New Script** opens the scripts folder, or the folder inside it that is open, and shows a new
   tile whose name is typed in place (`NewScript`, then `NewScript (1)`…). `Enter` writes the file
   from the [script template](scripts.md#creating-a-script) and selects it; `Esc` cancels. Opened

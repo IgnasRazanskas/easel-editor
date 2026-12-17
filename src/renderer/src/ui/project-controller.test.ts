@@ -51,6 +51,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     moveFiles: unused,
     deleteFiles: unused,
     showInExplorer: unused,
+    openInCodeEditor: unused,
     saveUserSettings: () => undefined,
     play: unused,
     setDocumentState: () => undefined,
@@ -110,6 +111,50 @@ describe('ProjectController', () => {
     notify.mockClear();
     change(contents(['fly'], ['broken.mjs: unexpected token']));
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('the code editor in the ProjectController', () => {
+  it('opens the project, or a file of it', async () => {
+    const openInCodeEditor = vi.fn(() => Promise.resolve());
+    const { loaded, controller, notify } = openProject({}, { openInCodeEditor });
+    await loaded;
+    await controller.openInCodeEditor(null);
+    await controller.openInCodeEditor('src/scripts/walk.mjs');
+    expect(openInCodeEditor.mock.calls).toEqual([[null], ['src/scripts/walk.mjs']]);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('tells the user why it could not be opened, without the words Electron adds', async () => {
+    const message = "Error invoking remote method 'easel:open-in-code-editor': Error: No editor";
+    const openInCodeEditor = vi.fn(() => Promise.reject(new Error(message)));
+    const { loaded, controller, notify } = openProject({}, { openInCodeEditor });
+    await loaded;
+    await controller.openInCodeEditor(null);
+    expect(notify).toHaveBeenCalledWith('Could not open the code editor. No editor');
+  });
+});
+
+describe('creating scripts in the ProjectController', () => {
+  it('shows the new script, and says why when it was not made', async () => {
+    const written = contents(['enemy']);
+    const createScript = vi.fn(() =>
+      Promise.resolve({ contents: written, moved: [], problem: null }),
+    );
+    const { loaded, controller, editor } = openProject({}, { createScript });
+    await loaded;
+    expect(await controller.createScript('../src/scripts/enemy.mjs')).toBe(true);
+    expect(createScript).toHaveBeenCalledWith('../src/scripts/enemy.mjs');
+    expect(editor.library.findScript('enemy')).toBeDefined();
+  });
+
+  it('reports a problem, and returns false', async () => {
+    const problem = 'There already is a scripts/enemy.mjs.';
+    const createScript = () => Promise.resolve({ contents: contents([]), moved: [], problem });
+    const { loaded, controller, notify } = openProject({}, { createScript });
+    await loaded;
+    expect(await controller.createScript('../src/scripts/enemy.mjs')).toBe(false);
+    expect(notify).toHaveBeenCalledWith(problem);
   });
 });
 

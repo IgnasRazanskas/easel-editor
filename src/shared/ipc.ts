@@ -101,6 +101,12 @@ export interface EaselBridge {
    */
   showInExplorer(path: string): Promise<void>;
   /**
+   * Opens the project in the user's code editor (Visual Studio Code unless they chose another), and
+   * a file of it, given relative to the project, if there is one. Rejects with a message for the
+   * user if the editor cannot be started.
+   */
+  openInCodeEditor(path: string | null): Promise<void>;
+  /**
    * Remembers how the user left the editor, for the next time the project is opened. Only for this
    * user: it is kept in the project, but out of version control.
    */
@@ -140,6 +146,7 @@ export const IpcChannel = {
   MoveFiles: 'easel:move-files',
   DeleteFiles: 'easel:delete-files',
   ShowInExplorer: 'easel:show-in-explorer',
+  OpenInCodeEditor: 'easel:open-in-code-editor',
   SaveUserSettings: 'easel:save-user-settings',
   Play: 'easel:play',
   SetDocumentState: 'easel:set-document-state',

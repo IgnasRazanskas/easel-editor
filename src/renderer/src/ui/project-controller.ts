@@ -26,6 +26,11 @@ export interface FileActions {
   delete(paths: string[]): Promise<boolean>;
   /** Shows a file or folder, given relative to the project, in the system's file manager. */
   showInExplorer(path: string): Promise<void>;
+  /**
+   * Opens the project in the code editor, and a file of it, given relative to the project, if
+   * there is one. The user is told if that does not work.
+   */
+  openInCodeEditor(path: string | null): Promise<void>;
   /** Saves the tags of all assets, by path relative to `public`. */
   setAssetTags(tags: AssetTags): Promise<boolean>;
 }
@@ -107,6 +112,16 @@ export class ProjectController implements FileActions {
     }
   }
 
+  async openInCodeEditor(path: string | null): Promise<void> {
+    try {
+      // A prefab that was only just made may still be on its way to disk.
+      await this.prefabFiles.settled();
+      await this.bridge.openInCodeEditor(path);
+    } catch (error) {
+      this.notify(`Could not open the code editor. ${reasonOf(error)}`);
+    }
+  }
+
   private async change(request: () => Promise<FileChange | null>): Promise<boolean> {
     try {
       // A prefab that is still being written would end up in its old place.
@@ -163,6 +178,12 @@ export class ProjectController implements FileActions {
     if (problems.length > 0) this.notify(summarize(problems));
     this.problems = all;
   }
+}
+
+/** What went wrong, without the words that Electron adds to an error from the main process. */
+function reasonOf(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '');
 }
 
 const MAX_SHOWN_PROBLEMS = 3;

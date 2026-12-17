@@ -10,7 +10,7 @@ import { OBJECT_DRAG_TYPE, SCRIPT_DRAG_TYPE } from './drag-types';
 import { InspectorPanel } from './inspector-panel';
 import type { FileActions } from './project-controller';
 import { formatSize } from './project-details';
-import { ProjectPanel } from './project-panel';
+import { DEFAULT_PANEL_VIEW, ProjectPanel } from './project-panel';
 
 let editor: Editor;
 let panel: ProjectPanel;
@@ -36,6 +36,12 @@ class FakeDisk implements FileActions {
   setAssetTags(tags: AssetTags): Promise<boolean> {
     editor.library.setAssetTags(tags);
     return Promise.resolve(true);
+  }
+
+  readonly opened: (string | null)[] = [];
+  openInCodeEditor(path: string | null): Promise<void> {
+    this.opened.push(path);
+    return Promise.resolve();
   }
 
   createFolder(path: string): Promise<boolean> {
@@ -506,7 +512,12 @@ describe('changing files in the Project panel', () => {
   it('creates a folder from the menu and lets you name it', async () => {
     folder('enemies').click();
     rightClick(document.querySelector('.asset-grid')!);
-    expect(menu()).toEqual(['New Folder', 'New Script', 'Show in Explorer']);
+    expect(menu()).toEqual([
+      'New Folder',
+      'New Script',
+      'Open Project in Code Editor',
+      'Show in Explorer',
+    ]);
     choose('New Folder');
     await settle();
     await typeName('textures');
@@ -557,7 +568,14 @@ describe('changing files in the Project panel', () => {
 
   it('does not offer to change the top folder', () => {
     rightClick(folder('Assets'));
-    expect(menu()).toEqual(['New Folder', 'New Script', 'Show in Explorer', 'Rename', 'Delete']);
+    expect(menu()).toEqual([
+      'New Folder',
+      'New Script',
+      'Open Project in Code Editor',
+      'Show in Explorer',
+      'Rename',
+      'Delete',
+    ]);
     expect(texts('.menu-item.disabled .menu-label')).toEqual(['Rename', 'Delete']);
   });
 
@@ -712,6 +730,7 @@ describe('scripts in the Project panel', () => {
     rightClick(tile('walk.mjs'));
     expect(menu()).toEqual([
       'Add to Selected Objects',
+      'Open in Code Editor',
       'Show in Explorer',
       'New Folder',
       'New Script',
@@ -727,7 +746,14 @@ describe('scripts in the Project panel', () => {
 
   it('keeps the folder itself, and scripts that are elsewhere, where they are', async () => {
     rightClick(folder('scripts'));
-    expect(menu()).toEqual(['New Folder', 'New Script', 'Show in Explorer', 'Rename', 'Delete']);
+    expect(menu()).toEqual([
+      'New Folder',
+      'New Script',
+      'Open Project in Code Editor',
+      'Show in Explorer',
+      'Rename',
+      'Delete',
+    ]);
     expect(texts('.menu-item.disabled .menu-label')).toEqual(['Rename', 'Delete']);
     expect(folder('scripts').draggable).toBe(false);
     panel.deleteSelected();
@@ -736,6 +762,7 @@ describe('scripts in the Project panel', () => {
     rightClick(tile('player.mjs'));
     expect(menu()).toEqual([
       'Add to Selected Objects',
+      'Open in Code Editor',
       'Show in Explorer',
       'Not in the scripts folder, cannot be changed',
     ]);
@@ -783,6 +810,97 @@ describe('scripts in the Project panel', () => {
     expect(drop(createObject('Tree'), tile('ai'))).toBe(false);
     expect(drop(createObject('Bush'), document.querySelector('.asset-grid')!)).toBe(true);
     expect(prefabPaths()).toEqual(['prefabs/Bush.prefab.json']);
+  });
+});
+
+describe('the code editor in the Project panel', () => {
+  const grid = (): Element => document.querySelector('.asset-grid')!;
+
+  beforeEach(() => {
+    editor.library.setContents({
+      scripts: [{ name: 'walk', path: 'src/scripts/walk.mjs', attributes: [] }],
+      assets: [{ path: 'skin.png', type: 'texture' }],
+      folders: ['data', 'ui'],
+      files: [
+        file('skin.png'),
+        file('Main.scene.json'),
+        file('ui/hud.html'),
+        file('ui/hud.css'),
+        file('ui/Menu.vue'),
+        file('data/levels.json'),
+        file('data/water.frag'),
+        file('../src/scripts/walk.mjs'),
+      ],
+    });
+  });
+
+  it('opens a file from the menu, by its path in the project', () => {
+    folder('ui').click();
+    for (const name of ['hud.html', 'hud.css', 'Menu.vue']) {
+      rightClick(tile(name));
+      choose('Open in Code Editor');
+    }
+    folder('data').click();
+    rightClick(tile('levels.json'));
+    choose('Open in Code Editor');
+    rightClick(tile('water.frag'));
+    choose('Open in Code Editor');
+    folder('scripts').click();
+    rightClick(tile('walk.mjs'));
+    choose('Open in Code Editor');
+    expect(disk.opened).toEqual([
+      'public/ui/hud.html',
+      'public/ui/hud.css',
+      'public/ui/Menu.vue',
+      'public/data/levels.json',
+      'public/data/water.frag',
+      'src/scripts/walk.mjs',
+    ]);
+  });
+
+  it('is not offered for images, folders and the built-in meshes', () => {
+    folder('Assets').click();
+    rightClick(tile('skin.png'));
+    expect(menu()).not.toContain('Open in Code Editor');
+    rightClick(tile('ui'));
+    expect(menu()).not.toContain('Open in Code Editor');
+    folder('Built-in').click();
+    rightClick(tile('Cube'));
+    expect(menu().join()).not.toContain('Code Editor');
+  });
+
+  it('opens the project from the menu of a folder or of the empty space', () => {
+    rightClick(folder('ui'));
+    choose('Open Project in Code Editor');
+    rightClick(grid());
+    choose('Open Project in Code Editor');
+    expect(disk.opened).toEqual([null, null]);
+  });
+
+  it('opens files on double-click, except scenes and scripts, which have another use', () => {
+    const open = (element: HTMLElement): boolean =>
+      element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    folder('Assets').click();
+    open(tile('skin.png'));
+    open(tile('Main'));
+    expect(disk.opened).toEqual([]);
+
+    folder('data').click();
+    open(tile('levels.json'));
+    expect(disk.opened).toEqual(['public/data/levels.json']);
+    folder('scripts').click();
+    open(tile('walk.mjs'));
+    expect(disk.opened).toHaveLength(1);
+  });
+
+  it('is not offered when the files of the project cannot be reached', () => {
+    const readOnly = new ProjectPanel(editor);
+    readOnly.view = { ...DEFAULT_PANEL_VIEW, openFolder: 'folder:ui' };
+    document.body.replaceChildren(readOnly.element);
+    rightClick(readOnly.element.querySelector('.asset-grid')!);
+    expect(menu()).toEqual([]);
+    rightClick(readOnly.element.querySelector('.asset-tile')!);
+    expect(menu()).toEqual([]);
   });
 });
 
