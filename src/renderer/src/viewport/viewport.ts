@@ -67,6 +67,8 @@ export class Viewport {
   private pickToken = 0;
   private hovering = false;
   private altSuppressed = false;
+  /** `Ctrl` is held, which snaps gizmo drags while snapping is off. */
+  private snapHeld = false;
   private readonly gridFade = new Vec2();
   private readonly cameraIcons: CameraIcons<GameObject>;
   /** Rectangle shown while drag-selecting. */
@@ -149,6 +151,7 @@ export class Viewport {
       scale: 'Scale',
     };
     this.applySpace();
+    this.applySnap();
     for (const [mode, gizmo] of Object.entries(this.gizmos) as [ToolMode, TransformGizmo][]) {
       // A whole drag is one undo step.
       gizmo.on(TransformGizmo.EVENT_TRANSFORMSTART, () => editor.history.begin(labels[mode]));
@@ -229,6 +232,7 @@ export class Viewport {
       editor.events.on('selection-changed', () => this.updateGizmo()),
       editor.events.on('tool-changed', () => this.updateGizmo()),
       editor.events.on('space-changed', () => this.applySpace()),
+      editor.events.on('snap-changed', () => this.applySnap()),
       editor.events.on('frame-requested', (objects) => this.frame(objects)),
       editor.events.on('visibility-changed', () => this.sync.refreshVisibility()),
     );
@@ -239,6 +243,15 @@ export class Viewport {
     // Gizmos stop events over their handles; listen on the window, before they do, so a
     // drag-select that ends over a handle still finishes.
     const capture = { ...options, capture: true };
+    // Before the gizmos see the pointer, so a drag snaps from the move on which Ctrl is held.
+    const followSnapKey = (e: KeyboardEvent | PointerEvent): void =>
+      this.setSnapHeld(e.ctrlKey || e.metaKey);
+    for (const type of ['keydown', 'keyup'] as const) {
+      window.addEventListener(type, followSnapKey, capture);
+    }
+    window.addEventListener('pointerdown', followSnapKey, capture);
+    window.addEventListener('pointermove', followSnapKey, capture);
+    window.addEventListener('blur', () => this.setSnapHeld(false), options);
     window.addEventListener('pointermove', (e) => this.onPointerMove(e), capture);
     window.addEventListener('pointerup', (e) => this.onPointerUp(e), capture);
     this.container.addEventListener(
@@ -457,6 +470,24 @@ export class Viewport {
   private applySpace(): void {
     this.gizmos.translate.coordSpace = this.editor.space;
     this.gizmos.rotate.coordSpace = this.editor.space;
+  }
+
+  /**
+   * Gizmo drags snap to the steps while snapping is on or `Ctrl` is held: moves by whole steps of
+   * units along each axis, rotations by whole steps of degrees, scale factors by whole steps.
+   */
+  private applySnap(): void {
+    const { enabled, move, rotate, scale } = this.editor.snap;
+    for (const gizmo of Object.values(this.gizmos)) gizmo.snap = enabled || this.snapHeld;
+    this.gizmos.translate.snapIncrement = move;
+    this.gizmos.rotate.snapAngleIncrement = rotate;
+    this.gizmos.scale.snapIncrement = scale;
+  }
+
+  private setSnapHeld(held: boolean): void {
+    if (held === this.snapHeld) return;
+    this.snapHeld = held;
+    this.applySnap();
   }
 
   private detachGizmos(): void {

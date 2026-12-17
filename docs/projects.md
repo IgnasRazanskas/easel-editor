@@ -135,7 +135,8 @@ Easel updates it when that scene is moved in the Project panel, and keeps other 
 
 `user.json` is written by Easel about a second after something changes. It holds the move, rotate
 or scale tool (`tool`: `translate`, `rotate`, `scale`), the gizmo space (`space`: `world`, `local`),
-the Scene view options, the zoom and folder width of the Project panel, and for each scene (by its
+[snapping](editor.md#snapping) (`snap`: `{ "enabled": false, "move": 1, "rotate": 15, "scale": 0.1 }`
+are the defaults), the Scene view options, the zoom and folder width of the Project panel, and for each scene (by its
 path in the project) where the view camera was, which objects are collapsed in the Hierarchy and
 which objects are hidden in the Scene view with their eye. Objects are listed by their `id` in the
 scene file. An entry of `scenes` looks like this:

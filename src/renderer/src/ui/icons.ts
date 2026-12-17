@@ -19,6 +19,8 @@ const markup = {
   more: `<svg ${attrs}><circle cx="8" cy="3.5" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="8" cy="12.5" r=".6"/></svg>`,
   globalSpace: `<svg ${attrs}><circle cx="8" cy="8" r="6"/><ellipse cx="8" cy="8" rx="2.6" ry="6"/><path d="M2 8h12"/></svg>`,
   localSpace: `<svg ${attrs}><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M8 8.2 13.5 5M8 8.2v6M8 8.2 2.5 5" stroke-dasharray="1.5 1.5"/></svg>`,
+  magnet: `<svg ${attrs}><path d="M3 2.5v5.7a5 5 0 0 0 10 0V2.5H9.8v5.7a1.8 1.8 0 0 1-3.6 0V2.5z"/><path d="M3 5.2h3.2M9.8 5.2H13"/></svg>`,
+  caretDown: `<svg ${attrs}><path d="M4 6l4 4 4-4"/></svg>`,
   play: `<svg ${attrs}><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>`,
   plus: `<svg ${attrs}><path d="M8 3v10M3 8h10"/></svg>`,
   minus: `<svg ${attrs}><path d="M3 8h10"/></svg>`,

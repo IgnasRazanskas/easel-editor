@@ -17,6 +17,8 @@ import { PrefabActions } from './prefabs/prefab-actions';
 import { ProjectLibrary } from './project-library';
 import { Scene } from './scene';
 import { serializeSubtree, type GameObjectData } from './serialization';
+import { clampSnapStep, DEFAULT_SNAP, isStep, SNAP_STEPS, type SnapSettings } from './snapping';
+import { valuesEqual } from './values';
 import { worldPointToLocal } from './world-transform';
 
 /** Differs from every marker of the history, so the scene counts as changed. */
@@ -49,6 +51,8 @@ export interface EditorEvents {
   'inspected-changed': Inspected;
   'tool-changed': ToolMode;
   'space-changed': TransformSpace;
+  /** Snapping was switched on or off, or a step changed. */
+  'snap-changed': Readonly<SnapSettings>;
   'document-changed': DocumentState;
   /** The scene view should move its camera to look at these objects. */
   'frame-requested': readonly GameObject[];
@@ -74,6 +78,7 @@ export class Editor {
   private _inspected: Inspected = 'objects';
   private _tool: ToolMode = 'translate';
   private _space: TransformSpace = 'world';
+  private _snap: Readonly<SnapSettings> = DEFAULT_SNAP;
   private _path: string | null = null;
   /** Copied objects (each with its children) and the one copied component. Kept in memory only. */
   private copiedObjects: GameObjectData[] = [];
@@ -103,6 +108,10 @@ export class Editor {
   }
   get space(): TransformSpace {
     return this._space;
+  }
+  /** Whether gizmo drags snap, and the steps they snap to. */
+  get snap(): Readonly<SnapSettings> {
+    return this._snap;
   }
   get document(): DocumentState {
     return { name: this._scene.name, path: this._path, dirty: this.isDirty() };
@@ -296,6 +305,23 @@ export class Editor {
 
   toggleSpace(): void {
     this.setSpace(this._space === 'world' ? 'local' : 'world');
+  }
+
+  /** Changes snapping. Steps are kept within their limits; steps that are not numbers are ignored. */
+  setSnap(changes: Partial<SnapSettings>): void {
+    const next: SnapSettings = { ...this._snap };
+    if (changes.enabled !== undefined) next.enabled = changes.enabled;
+    for (const step of SNAP_STEPS) {
+      const value = changes[step];
+      if (isStep(value)) next[step] = clampSnapStep(step, value);
+    }
+    if (valuesEqual(next, this._snap)) return;
+    this._snap = next;
+    this.events.emit('snap-changed', next);
+  }
+
+  toggleSnap(): void {
+    this.setSnap({ enabled: !this._snap.enabled });
   }
 
   frameSelected(): void {
