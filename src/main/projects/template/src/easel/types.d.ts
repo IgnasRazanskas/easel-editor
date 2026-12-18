@@ -1,7 +1,8 @@
 /**
- * The types of the files that the Easel editor writes: `*.scene.json` and `*.prefab.json`. They
- * let a code editor complete and check what `load-scene.js` and your own code do with them.
- * See docs/scene-format.md of Easel for what every field means.
+ * The types of the files that the Easel editor writes: `*.scene.json`, `*.prefab.json`,
+ * `*.material.json`, `*.animgraph.json` and `texture-settings.json`. They let a code editor
+ * complete and check what `load-scene.js` and your own code do with them.
+ * See docs/scene-format.md and docs/assets.md of Easel for what every field means.
  */
 
 type Vec3Array = [number, number, number];
@@ -16,7 +17,9 @@ export interface EaselTransform {
   scale?: Vec3Array;
 }
 
+/** A built-in shape, or the path of a `.mesh.glb` file below `public`. */
 export type EaselMesh =
+  | `${string}.mesh.glb`
   | 'builtin:cube'
   | 'builtin:sphere'
   | 'builtin:capsule'
@@ -29,6 +32,26 @@ export interface EaselMeshRenderer {
   type: 'mesh-renderer';
   enabled?: boolean;
   mesh: EaselMesh;
+  /** Path of the `.material.json` for each slot of the mesh. Null is the default material. */
+  materials?: (string | null)[];
+  /** The `id` of the object that the bones of a skinned mesh are in. */
+  rootBone?: string | null;
+  /** The box that decides whether the mesh is in view, instead of the one around the mesh. */
+  bounds?: { center: Vec3Array; halfExtents: Vec3Array } | null;
+}
+
+/** Plays animation clips on the objects below its own. */
+export interface EaselAnim {
+  type: 'anim';
+  enabled?: boolean;
+  /** Path of a `.anim.glb` file. Not used if there is a graph. */
+  clip?: string | null;
+  /** Path of a `.animgraph.json` file. */
+  graph?: string | null;
+  speed?: number;
+  loop?: boolean;
+  /** False waits until a script sets `entity.anim.playing = true`. */
+  autoplay?: boolean;
 }
 
 export interface EaselCamera {
@@ -62,7 +85,8 @@ export interface EaselScript {
   attributes?: Record<string, unknown>;
 }
 
-export type EaselComponent = EaselTransform | EaselMeshRenderer | EaselCamera | EaselScript;
+export type EaselComponent =
+  EaselTransform | EaselMeshRenderer | EaselAnim | EaselCamera | EaselScript;
 
 export interface EaselObject {
   /** Unique in the file. The game uses it as `entity.guid`; entity attributes refer to it. */
@@ -120,4 +144,90 @@ export interface EaselPrefab {
   scripts?: EaselScriptSchemas;
   /** The first one is the root, whose `parent` is null. */
   objects: EaselObject[];
+}
+
+type MapChannel = 'r' | 'g' | 'b' | 'a';
+
+/** What is in a `.material.json` file. All images are paths below `public`. */
+export interface EaselMaterial {
+  format: 'easel-material';
+  version: 1;
+  color?: Vec3Array;
+  colorMap?: string | null;
+  opacity?: number;
+  opacityMap?: string | null;
+  opacityChannel?: MapChannel;
+  normalMap?: string | null;
+  normalStrength?: number;
+  metalness?: number;
+  metalnessMap?: string | null;
+  metalnessChannel?: MapChannel;
+  gloss?: number;
+  glossMap?: string | null;
+  glossChannel?: MapChannel;
+  glossInvert?: boolean;
+  occlusionMap?: string | null;
+  occlusionChannel?: MapChannel;
+  emissive?: Vec3Array;
+  emissiveMap?: string | null;
+  emissiveIntensity?: number;
+  blend?: 'opaque' | 'alpha' | 'additive' | 'multiply';
+  alphaTest?: number;
+  twoSided?: boolean;
+  unlit?: boolean;
+  tiling?: [number, number];
+  offset?: [number, number];
+  /** The fields of the images that use the second set of texture coordinates. */
+  secondUv?: string[];
+}
+
+/** What is in a `.animgraph.json` file. */
+export interface EaselAnimGraph {
+  format: 'easel-anim-graph';
+  version: 1;
+  parameters: Record<
+    string,
+    { type: 'boolean' | 'number' | 'integer' | 'trigger'; value?: boolean | number }
+  >;
+  /** The name of the state to begin with. */
+  start?: string;
+  states: {
+    name: string;
+    /** Path of a `.anim.glb` file. */
+    clip: string | null;
+    speed?: number;
+    loop?: boolean;
+    /** Where it is in the graph editor. */
+    position?: [number, number];
+  }[];
+  /** The first one whose conditions are met is taken. */
+  transitions: {
+    /** The name of a state, or `Any`. */
+    from: string;
+    to: string;
+    duration?: number;
+    exitTime?: number | null;
+    conditions?: {
+      parameter: string;
+      is?: '==' | '!=' | '>' | '>=' | '<' | '<=';
+      value?: boolean | number;
+    }[];
+  }[];
+}
+
+/** What is in `texture-settings.json`. */
+export interface EaselTextureSettings {
+  format: 'easel-texture-settings';
+  version: 1;
+  textures: Record<
+    string,
+    {
+      filter?: 'nearest' | 'bilinear' | 'trilinear';
+      wrapU?: 'repeat' | 'clamp' | 'mirror';
+      wrapV?: 'repeat' | 'clamp' | 'mirror';
+      mipmaps?: boolean;
+      anisotropy?: number;
+      srgb?: boolean | 'auto';
+    }
+  >;
 }

@@ -24,6 +24,8 @@ MyGame/
     main.js                 Starts the app, registers the scripts, adds lights, loads Main
     style.css
     easel/load-scene.js     Turns scene and prefab files into entities
+    easel/load-assets.js    Loads the meshes, materials, textures and animations they use
+    easel/load-assets.d.ts  Types for code editors
     easel/types.d.ts        Types of scene and prefab files (`EaselScene`, `EaselPrefab`…)
     scripts/rotate.mjs      The sample script
 ```
@@ -106,8 +108,9 @@ adds an asset with those tags to `app.assets` for each path in it, without loadi
 that, `app.assets.findByTag('ui')` returns those assets, and `app.assets.load(asset)` loads one.
 Assets that have no tags are not in `app.assets` until a script attribute loads them. Play windows
 always use the current loader; a project made with an older Easel has an older copy of
-`load-scene.js`, which ignores tags (of assets and objects) and `enabled`, until it is replaced by
-the one in `src/main/projects/template/src/easel/` of this repository.
+`load-scene.js`, which ignores tags (of assets and objects), `enabled`, materials, meshes of the
+project and animation, until the files in `src/easel/` are replaced by those in
+`src/main/projects/template/src/easel/` of this repository.
 
 ## What Easel writes
 
@@ -249,7 +252,8 @@ so JavaScript has no red squiggles; set it to `true` to have type errors reporte
 
 **`src/easel/types.d.ts`**, only in projects made by New Project, has the types of the files Easel
 writes: `EaselScene`, `EaselPrefab`, `EaselObject`, the components (`EaselTransform`,
-`EaselMeshRenderer`, `EaselCamera`, `EaselScript`), `EaselMesh` and `EaselScriptSchemas`.
+`EaselMeshRenderer`, `EaselAnim`, `EaselCamera`, `EaselScript`), `EaselMesh`, `EaselScriptSchemas`,
+`EaselMaterial`, `EaselAnimGraph` and `EaselTextureSettings`.
 `load-scene.js` names them in its comments (`addScene(app, scene)` takes an `EaselScene`), and your
 own code can too: `/** @type {import('./easel/types').EaselScene} */`.
 
@@ -287,8 +291,11 @@ How the loader builds a scene:
 
 - It creates an entity named after the scene and adds every object below it as an entity, with
   `entity.guid` set to the object's `id`. Objects whose `parent` is null go directly below it.
+- It loads the meshes, materials, clips and graphs that the objects use before it creates them
+  ([how](assets.md#in-the-game)), so nothing pops in later.
 - `transform` sets the local position, Euler angles and scale. `mesh-renderer` adds a `render`
-  component of the matching primitive type. `camera` adds a `camera` component with `fov`,
+  component of the matching primitive type or with the mesh file as its `asset`, with
+  `materialAssets`, `rootBone` and `customAabb`. `anim` adds an `anim` component. `camera` adds a `camera` component with `fov`,
   `nearClip`, `farClip`, `projection`, `orthoHeight`, `clearColor`, the three clear flags,
   `rect`, `priority` and `frustumCulling`. An object with `"enabled": false` gets `entity.enabled = false`, which
   turns its children off too; a component with `"enabled": false` is added disabled. The object's
@@ -301,9 +308,9 @@ How the loader builds a scene:
 - `addPrefab` gives every entity a new guid, so the same prefab can be added many times. Entity
   attributes inside the prefab point to the new copies.
 
-To use Easel scenes in a project that was not made by Easel, copy
-`src/main/projects/template/src/easel/load-scene.js` of this repository into it, save scenes below
-`public/`, and register the scripts with `app.scripts.add(MyScript)` before loading a scene.
+To use Easel scenes in a project that was not made by Easel, copy `load-scene.js` and
+`load-assets.js` from `src/main/projects/template/src/easel/` of this repository into one folder of
+it, save scenes below `public/`, and register the scripts with `app.scripts.add(MyScript)` before loading a scene.
 
 ## Play in the editor
 

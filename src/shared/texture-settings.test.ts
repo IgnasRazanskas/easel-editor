@@ -35,7 +35,8 @@ describe('texture settings', () => {
   });
 
   it('leave out what is the default', () => {
-    const changed = updateTextureSettings({}, ['a.png', 'b.png'], { wrapU: 'clamp', srgb: true });
+    const change = { wrapU: 'clamp', srgb: 'auto' } as const;
+    const changed = updateTextureSettings({}, ['a.png', 'b.png'], change);
     expect(changed).toEqual({ 'a.png': { wrapU: 'clamp' }, 'b.png': { wrapU: 'clamp' } });
     expect(updateTextureSettings(changed, ['a.png'], { wrapU: 'repeat' })).toEqual({
       'b.png': { wrapU: 'clamp' },

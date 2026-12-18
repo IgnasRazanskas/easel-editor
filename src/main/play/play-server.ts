@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type * as Vite from 'vite';
+import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
 import consoleSource from './runtime/console.js?raw';
 import pageSource from './runtime/play.html?raw';
@@ -124,7 +125,12 @@ export class PlayServer {
     return {
       name: 'easel-play',
       enforce: 'pre',
-      resolveId: (id) => (id.startsWith(MODULE_PREFIX) ? id : null),
+      resolveId: (id, importer) => {
+        if (id.startsWith(MODULE_PREFIX)) return id;
+        // The scene loader is one of these modules, but imports the file next to it in a project.
+        const isNext = importer?.startsWith(MODULE_PREFIX) && id === './load-assets.js';
+        return isNext ? `${MODULE_PREFIX}load-assets` : null;
+      },
       load: (id) => this.load(id),
       configureServer: (server) => {
         server.middlewares.use((req, res, next) => {
@@ -148,6 +154,7 @@ export class PlayServer {
     if (name === 'play') return playSource;
     if (name === 'console') return consoleSource;
     if (name === 'load-scene') return loadSceneSource;
+    if (name === 'load-assets') return loadAssetsSource;
     if (name === 'playcanvas') return `export * from 'playcanvas';`;
     const game = name.startsWith(GAME_PREFIX) && this.games.get(name.slice(GAME_PREFIX.length));
     return game ? gameModule(game) : null;

@@ -82,6 +82,7 @@ export function defaultParameterValue(type: AnimParameterType): boolean | number
 export function stateNameProblem(name: string, others: readonly string[]): string | null {
   if (name.trim() === '') return 'A state needs a name.';
   if (RESERVED_NAMES.has(name)) return `A state cannot be named ${name}.`;
+  if (name.includes('.')) return 'The name of a state cannot have a dot in it.'; // like a path
   return others.includes(name) ? `There already is a state named ${name}.` : null;
 }
 
