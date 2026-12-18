@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssetTags } from '../../../shared/asset-tags';
+import type { DroppedFile } from '../../../shared/ipc';
 import { Editor } from '../core/editor';
 import { movedPath, toProjectPath, type FileInfo, type FileMove } from '../../../shared/project';
 import type { ScriptInfo } from '../../../shared/scripts';
@@ -68,6 +69,22 @@ class FakeDisk implements FileActions {
     const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
     const info: ScriptInfo = { name, path: toProjectPath(path), attributes: [] };
     return this.show([...folders], [...files, { path, size: 10, modified: 0 }], [...scripts, info]);
+  }
+
+  readonly imported: [names: string[], folder: string][] = [];
+  async importFiles(dropped: readonly DroppedFile[], folder: string): Promise<string[]> {
+    this.imported.push([dropped.map((f) => f.name), folder]);
+    const added = dropped.map((f) => (folder === '' ? f.name : `${folder}/${f.name}`));
+    const files = added.map((path) => ({ path, size: 10, modified: 0 }));
+    await this.show([...editor.library.folders], [...editor.library.files, ...files]);
+    return added;
+  }
+
+  async splitModel(path: string): Promise<string[]> {
+    const folder = path.replace(/\.glb$/, '');
+    const mesh = { path: `${folder}/Body.mesh.glb`, size: 10, modified: 0 };
+    await this.show([...editor.library.folders, folder], [...editor.library.files, mesh]);
+    return [folder];
   }
 
   move(moves: FileMove[]): Promise<boolean> {
@@ -644,6 +661,58 @@ describe('changing files in the Project panel', () => {
     folder('Built-in').click();
     expect(await drag(folder('enemies'), document.querySelector('.asset-grid')!)).toBe(false);
     expect(await drag(tile('Cube'), folder('Assets'))).toBe(false);
+  });
+});
+
+describe('importing files in the Project panel', () => {
+  /** Drops files from the desktop. Returns false if nothing takes them there. */
+  async function dropFiles(names: string[], target: Element): Promise<boolean> {
+    const files = names.map((name) => new File([], name));
+    const dataTransfer = { types: ['Files'], files, getData: () => '', dropEffect: 'none' };
+    const send = (type: string): boolean => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+      return !target.dispatchEvent(Object.assign(event, { dataTransfer }));
+    };
+    const isDropped = send('dragover') && send('drop');
+    await settle();
+    return isDropped;
+  }
+
+  it('copies what is dropped into the open folder, and selects it', async () => {
+    folder('enemies').click();
+    const grid = document.querySelector('.asset-grid')!;
+    expect(await dropFiles(['sky.png', 'wood.png'], grid)).toBe(true);
+    expect(disk.imported).toEqual([[['sky.png', 'wood.png'], 'enemies']]);
+    expect(panel.selection).toEqual(['sky.png', 'wood.png']);
+  });
+
+  it('opens the folder that files are dropped on', async () => {
+    folder('Assets').click();
+    expect(await dropFiles(['sky.png'], tile('enemies'))).toBe(true);
+    expect(breadcrumb()).toBe('Assets › enemies');
+    expect(await dropFiles(['wood.png'], folder('Assets'))).toBe(true);
+    expect(disk.imported.map(([, where]) => where)).toEqual(['enemies', '']);
+    expect(tiles()).toContain('wood.png');
+  });
+
+  it('takes nothing where files cannot be', async () => {
+    folder('Built-in').click();
+    expect(await dropFiles(['sky.png'], document.querySelector('.asset-grid')!)).toBe(false);
+    expect(await dropFiles(['sky.png'], folder('Built-in'))).toBe(false);
+    expect(disk.imported).toEqual([]);
+  });
+
+  it('splits a model that is in the project already', async () => {
+    const files = [file('robot.glb'), file('arm.mesh.glb')];
+    editor.library.setContents({ scripts: [], assets: [], folders: [], files });
+    folder('Assets').click();
+    rightClick(tile('arm.mesh.glb'));
+    expect(menu()).not.toContain('Split Into Assets');
+    rightClick(tile('robot.glb'));
+    choose('Split Into Assets');
+    await settle();
+    expect(breadcrumb()).toBe('Assets › robot');
+    expect(tiles()).toEqual(['Body.mesh.glb']);
   });
 });
 

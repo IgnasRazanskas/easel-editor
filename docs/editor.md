@@ -357,6 +357,13 @@ folder, as tiles or a list.
   It does not open it and does not change the open scene: double-click it. Scenes made with
   **File ▸ New Scene** are not files until **Save** or **Save As…**; to have one in the Project
   panel, save it in `public/` or a folder in it.
+- Dragging files and folders from the desktop onto a folder, or onto the files of the open one,
+  copies them into the project and selects them. A `.glb` or `.gltf` becomes a folder with its
+  meshes, materials, images, animation clips and a prefab ([how](assets.md#importing-files)).
+  Nothing is replaced: a name that is taken gets a number. Files that cannot be used, such as
+  `.fbx`, are named in a message. Files dropped anywhere else in the window do nothing.
+- **Split Into Assets** in the right-click menu of a `.glb` or `.gltf` that is in the project already
+  does the same with that one, in a folder next to it.
 - Dragging files and folders onto a folder moves them. Nothing is ever replaced: if a name is
   taken, the files stay. Files cannot move between the scripts folder and the rest of Assets, and
   the scripts folder itself cannot be moved or renamed.

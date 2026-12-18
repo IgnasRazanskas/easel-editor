@@ -20,7 +20,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 - **Script attributes** work like in the PlayCanvas editor, from the same JSDoc tags.
 - **Prefabs and prefab variants** with overrides: drag an object from the Hierarchy to a folder in
   the Project panel to make one.
-- **Project files**: create folders, and rename, move and delete files in the Project panel.
+- **Project files**: drag files in from your desktop, create folders, and rename, move and delete
+  files in the Project panel.
 - **Play** the open scene in its own window, as many at once as you like.
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
@@ -150,6 +151,9 @@ project's `src/scripts/`. After a gap comes what is **Built-in**: you can use th
   **Delete** it. Deleted files go to the Recycle Bin (Trash on macOS and Linux).
 - **Show in Explorer**, in the same menus, opens your file manager with that file or folder
   selected.
+- Drag files and folders from your desktop onto a folder, or among the files, to copy them into the
+  project. A `.glb` or `.gltf` model is split into its meshes, materials, images, animation clips and
+  a prefab to drag into your scene.
 - Drag files and folders onto another folder, on the left or among the files, to move them. Nothing
   is ever replaced: if the name is taken, the files stay where they are.
 - The Inspector describes what you select: the size and number of files in a folder; the type, size

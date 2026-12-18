@@ -1,6 +1,7 @@
 import { Editor } from './core/editor';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
 import { DocumentController } from './ui/document-controller';
+import { ignoreStrayFiles } from './ui/drag-types';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { InspectorPanel } from './ui/inspector-panel';
@@ -84,6 +85,7 @@ export function startEditor(root: HTMLElement): void {
     },
   };
 
+  ignoreStrayFiles(window);
   bridge?.onMenuCommand((command) => runCommand(ctx, command));
   void controller?.load();
   window.addEventListener('keydown', (e) => {

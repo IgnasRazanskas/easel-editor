@@ -8,6 +8,7 @@ import {
 } from '../../../shared/project';
 import { isCodeFile } from '../../../shared/code-files';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
+import { isModelPath } from '../../../shared/models/model-files';
 import { scriptClassName, scriptFileName } from '../../../shared/script-template';
 import type { ScriptInfo } from '../../../shared/scripts';
 import type { Editor } from '../core/editor';
@@ -19,6 +20,7 @@ import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
 import {
   ASSET_DRAG_TYPE,
+  DESKTOP_DRAG_TYPE,
   draggedObjects,
   FILE_DRAG_TYPE,
   OBJECT_DRAG_TYPE,
@@ -827,7 +829,9 @@ export class ProjectPanel {
       case 'folder':
         return [{ label: 'Open', action }];
       case 'file':
-        return this.files && isScene(entry.path) ? [{ label: 'Open', action }] : [];
+        if (this.files && isScene(entry.path)) return [{ label: 'Open', action }];
+        if (!this.files || !isModelPath(entry.path)) return [];
+        return [{ label: 'Split Into Assets', action: () => void this.splitModel(entry.path) }];
       case 'mesh':
         return [{ label: 'Add to Scene', action }];
       case 'script':
@@ -974,6 +978,18 @@ export class ProjectPanel {
     if (await this.files?.createScript(path)) this.show(folder, [path]);
   }
 
+  /** Brings in files from the desktop and selects them. */
+  private async importFiles(files: readonly File[], folder: string): Promise<void> {
+    const added = (await this.files?.importFiles(files, folder)) ?? [];
+    if (added.length > 0) this.show(folder, added);
+  }
+
+  /** Splits a model into files in a folder next to it, and opens that folder. */
+  private async splitModel(path: string): Promise<void> {
+    const [folder] = (await this.files?.splitModel(path)) ?? [];
+    if (folder !== undefined) this.show(folder, []);
+  }
+
   private startRename(entry: ProjectEntry): void {
     if (!isChangeable(entry)) return;
     const { path, name, kind } = entry;
@@ -1053,16 +1069,15 @@ export class ProjectPanel {
     });
     this.element.addEventListener('dragover', (e) => {
       const types = e.dataTransfer?.types ?? [];
-      const isObject = types.includes(OBJECT_DRAG_TYPE);
-      const target = isObject
-        ? this.prefabDropTarget(e)
-        : types.includes(FILE_DRAG_TYPE)
-          ? this.fileDropTarget(e)
-          : null;
+      const isMove = types.includes(FILE_DRAG_TYPE);
+      let target: { element: Element } | null = null;
+      if (isMove) target = this.fileDropTarget(e);
+      else if (types.includes(OBJECT_DRAG_TYPE)) target = this.prefabDropTarget(e);
+      else if (types.includes(DESKTOP_DRAG_TYPE)) target = this.folderDropTarget(e);
       mark(target?.element ?? null);
       if (!target || !e.dataTransfer) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = isObject ? 'copy' : 'move';
+      e.dataTransfer.dropEffect = isMove ? 'move' : 'copy';
     });
     this.element.addEventListener('dragleave', (e) => {
       if (!this.element.contains(e.relatedTarget as Node | null)) mark(null);
@@ -1075,6 +1090,11 @@ export class ProjectPanel {
         if (!target) return;
         e.preventDefault();
         void this.move(target.moves);
+      } else if (e.dataTransfer?.types.includes(DESKTOP_DRAG_TYPE)) {
+        const target = this.folderDropTarget(e);
+        if (!target) return;
+        e.preventDefault();
+        void this.importFiles([...e.dataTransfer.files], target.folder);
       } else {
         this.dropObjects(e);
       }
@@ -1101,18 +1121,25 @@ export class ProjectPanel {
 
   /** Where the dragged files would go. Null if they are there already or cannot go there. */
   private fileDropTarget(e: DragEvent): { element: Element; moves: FileMove[] } | null {
-    const target = this.dropTarget(e);
-    const isInContent = this.content.contains(target?.element ?? null);
-    if (!target || (isInContent && !this.canChangeFiles)) return null;
-    // Search results are from all folders, so only a folder among them says where to go.
-    if (isInContent && this.isSearching && this.entryAt(e.target)?.kind !== 'folder') return null;
-    const { folder, prefab } = target;
+    const target = this.folderDropTarget(e);
+    if (!target) return null;
+    const { element, folder } = target;
     const isInItself = (path: string): boolean => folder === path || isBelow(folder, path);
     const moves = this.draggedPaths
       .filter((path) => parentOf(path) !== folder)
       .map((path) => ({ from: path, to: joinPath(folder, nameOf(path)) }));
     if (moves.length === 0 || this.draggedPaths.some(isInItself)) return null;
-    return { element: prefab ? this.content : target.element, moves };
+    return { element, moves };
+  }
+
+  /** The folder that files dropped here go into. Null if there is none, or it is not on disk. */
+  private folderDropTarget(e: DragEvent): { element: Element; folder: string } | null {
+    const target = this.dropTarget(e);
+    const isInContent = this.content.contains(target?.element ?? null);
+    if (!this.files || !target || (isInContent && !this.canChangeFiles)) return null;
+    // Search results are from all folders, so only a folder among them says where to go.
+    if (isInContent && this.isSearching && this.entryAt(e.target)?.kind !== 'folder') return null;
+    return { element: target.prefab ? this.content : target.element, folder: target.folder };
   }
 
   private dropObjects(e: DragEvent): void {

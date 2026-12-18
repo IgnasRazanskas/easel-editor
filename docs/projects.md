@@ -122,10 +122,10 @@ project and animation, until the files in `src/easel/` are replaced by those in
 
 Easel only writes the scenes you save, prefabs, scenes that contain a prefab that was changed,
 materials and animation graphs, `public/asset-tags.json`, `public/texture-settings.json`, what you
-change in the Project panel (new files and folders, moves, renames, deletes), and `.easel/`. It runs
-code of the project (its scripts and Vite config) only for Play. When an asset is moved or renamed
-in the Project panel, Easel updates its path in all scenes, prefabs, materials and animation graphs
-that use it, in its tags and in its texture settings, but not in code.
+change in the Project panel (new and imported files and folders, moves, renames, deletes), and
+`.easel/`. It runs code of the project (its scripts and Vite config) only for Play. When an asset is
+moved or renamed in the Project panel, Easel updates its path in all scenes, prefabs, materials and
+animation graphs that use it, in its tags and in its texture settings, but not in code.
 
 ## Settings in `.easel/`
 
