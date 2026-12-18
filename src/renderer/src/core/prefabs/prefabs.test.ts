@@ -208,6 +208,25 @@ describe('overrides', () => {
     expect(a.tags).toEqual(['enemy']);
   });
 
+  it('follows a field that gets its default back, which files leave out', () => {
+    const { prefab, a, b } = createEnemyPrefab();
+    const cameraOf = (object: GameObject) => object.getComponent(CameraComponent);
+    a.addComponent(new CameraComponent({ priority: 3 }));
+    editor.prefabs.apply(a);
+    expect(cameraOf(b)?.priority).toBe(3);
+
+    cameraOf(a)?.setProperties({ priority: 0 });
+    expect(overridesOf(a)).toEqual(['Enemy camera.priority']);
+    editor.prefabs.apply(a);
+    expect(current(prefab).objects[0]?.components.at(-1)).not.toHaveProperty('priority');
+    expect(cameraOf(b)?.priority).toBe(0);
+    expect(overridesOf(b)).toEqual([]);
+
+    cameraOf(b)?.setProperties({ priority: 5 });
+    editor.prefabs.revert(b);
+    expect(cameraOf(b)?.priority).toBe(0);
+  });
+
   it('applies to the prefab and so to its other instances, unless they override it', () => {
     const { prefab, a, b } = createEnemyPrefab();
     const c = editor.prefabs.instantiate(prefab);

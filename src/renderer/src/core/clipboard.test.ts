@@ -141,6 +141,17 @@ describe('copying and pasting components', () => {
     expect(b.transform.scale).toEqual([2, 2, 2]);
   });
 
+  it('pastes values that are the default too', () => {
+    const editor = new Editor();
+    const source = editor.createCamera().getComponent(CameraComponent)!;
+    const target = editor.createCamera().getComponent(CameraComponent)!;
+    target.setProperties({ priority: 2, enabled: false });
+    editor.copyComponent(source);
+    editor.pasteComponentValues([target]);
+    expect(target.priority).toBe(0);
+    expect(target.enabled).toBe(true);
+  });
+
   it('ignores components of another type when pasting values', () => {
     const editor = new Editor();
     const camera = editor.createCamera();

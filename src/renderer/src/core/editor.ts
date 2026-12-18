@@ -477,7 +477,7 @@ export class Editor {
 
   /** Remembers a component's values, to paste onto other objects. */
   copyComponent(component: Component): void {
-    this.copiedComponent = component.toJSON();
+    this.copiedComponent = component.allProperties();
   }
 
   /** True if the copied component can be added to this object as a new component. */
@@ -492,8 +492,7 @@ export class Editor {
     if (!data) return;
     const targets = components.filter((c) => c.type === data.type);
     if (targets.length === 0) return;
-    // A saved component leaves out `enabled` when it is on. The Transform has no such property.
-    const values: Record<string, unknown> = { enabled: true, ...data };
+    const values: Record<string, unknown> = { ...data };
     delete values['type'];
     this.history.transact('Paste Component Values', () => {
       for (const component of targets) component.applyValues(values);
