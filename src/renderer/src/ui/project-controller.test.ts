@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { EaselBridge, OpenProject } from '../../../shared/ipc';
+import { materialToJson } from '../../../shared/materials';
 import type { ProjectContents } from '../../../shared/project';
 import { ScriptComponent } from '../core/components/script';
 import { Editor } from '../core/editor';
@@ -156,6 +157,10 @@ describe('opening scenes in the ProjectController', () => {
     const scene = { format: 'easel-scene', name: 'Arena', objects: [] };
     expect(JSON.parse(written)).toMatchObject(scene);
     expect(editor.document.path).toBeNull();
+
+    await controller.createMaterial('Gold.material.json');
+    const material = ['Gold.material.json', materialToJson({})];
+    expect(createFile.mock.lastCall).toEqual(material);
   });
 
   it('tells the user why a scene could not be opened', async () => {

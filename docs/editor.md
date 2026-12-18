@@ -80,7 +80,7 @@ objects added to an instance and objects that something was removed from.
 - Dragging a row onto another makes it a child of that one; above or below it, it moves there. A
   row that is not selected is taken by its name or icon. Dragging a row into a folder of the
   Project panel makes a prefab ([Prefabs](#prefabs)).
-- Dragging a built-in mesh or a prefab from the Project panel into the Hierarchy adds it.
+- Dragging a mesh or a prefab from the Project panel into the Hierarchy adds it.
 - The **+** button, and right-clicking, open the create menu: **Create Empty**, **Camera**, and
   **3D Object** ▸ Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus. Right-clicking an object
   makes the new one its child.
@@ -144,8 +144,8 @@ is seen through the scene's cameras.
   the Hierarchy.
 - Objects hidden with their eye in the Hierarchy, and objects inside them, are not drawn, cannot be
   picked or boxed in the view, and their cameras have no icon or lines.
-- Built-in meshes and prefabs can be dragged in from the Project panel; they land where they are
-  dropped.
+- Meshes (built-in ones and `.mesh.glb` files) and prefabs can be dragged in from the Project panel;
+  they land where they are dropped.
 - Above the view: **Shaded** or **Wireframe**, and **Shadows**. These change only the editor's
   view, not the game.
 - In the top right corner of the view, the **view gizmo** (a cube with an arm along each axis)
@@ -308,7 +308,8 @@ Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At
   and **Revert to Prefab**. If the prefab is missing, the bar says so and the values are kept.
 
 For a file it shows: for a folder, its size and number of files; for a file, its type, size and
-date; for a prefab, its objects and components; for a script, its attributes. Files and prefabs
+date; for a mesh, also its dimensions, the names of its material slots and the number of bones; for a
+prefab, its objects and components; for a script, its attributes. Files and prefabs
 (not scenes, scripts or folders) also have **Tags**, edited like those of objects and saved at
 once in `public/asset-tags.json` ([asset tags](projects.md#asset-tags)); with several selected,
 adding a tag adds it to all of them. A tag is how a script finds assets, with
@@ -321,6 +322,10 @@ folder, as tiles or a list.
 
 - **Assets** is the project's `public/` folder, and its **scripts** folder is `src/scripts/`.
   Below a gap is **Built-in**, with the seven meshes, which can be used but not changed.
+- Scenes, prefabs, materials, meshes, animation clips and animation graphs are listed without the end
+  of their file name (`.scene.json`, `.prefab.json`, `.material.json`, `.mesh.glb`, `.anim.glb`,
+  `.animgraph.json`): their icons tell them apart. Renaming them keeps it. The name with all of it
+  is in the tooltip.
 - The arrow of a folder shows or hides the folders in it. The border between the tree and the files
   can be dragged; double-clicking it resets it.
 - The slider zooms the tiles; all the way to the left is a list.
@@ -339,12 +344,13 @@ folder, as tiles or a list.
   asking, if the open scene has unsaved changes), and a mesh or a prefab adds it to the scene. A
   script, and any other file of code, markup, style, shader or data (`.vue`, `.json`, `.html`,
   `.css`, `.frag`…), opens in the [code editor](projects.md#code-editor): the whole project with
-  that file shown, like **Open in Code Editor**. Double-clicking a script does not add it to the
+  that file shown, like **Open in Code Editor**. Materials do not: selecting one shows it in the
+  Inspector. Double-clicking a script does not add it to the
   selected objects: use **Add to Selected Objects** in its right-click menu, or drag it to the
   Inspector.
-- Right-click: **New Folder**, **New Script** and **New Scene** on a folder, a file or empty space
-  (not **New Scene** in the scripts folder, which only holds code, and neither is offered for
-  **Built-in**); **Rename**
+- Right-click: **New Folder**, **New Script**, **New Scene** and **New Material** on a folder, a file
+  or empty space (in the scripts folder, which only holds code, just the first two, and none of them
+  for **Built-in**); **Rename**
   (`F2`), **Delete** (`Delete`) and **Show in Explorer** on a file or folder; **Open**, **Add to
   Scene**, **Add to Selected Objects**, **Create Variant** or, for a scene file, **Open**, depending
   on the file. Deleted files go
@@ -364,6 +370,8 @@ folder, as tiles or a list.
   It does not open it and does not change the open scene: double-click it. Scenes made with
   **File ▸ New Scene** are not files until **Save** or **Save As…**; to have one in the Project
   panel, save it in `public/` or a folder in it.
+- **New Material** writes a plain white [material](assets.md#materials), `New Material.material.json`,
+  in the same way: its name is typed in place, and it is selected.
 - Dragging files and folders from the desktop onto a folder, or onto the files of the open one,
   copies them into the project and selects them. A `.glb` or `.gltf` becomes a folder with its
   meshes, materials, images, animation clips and a prefab ([how](assets.md#importing-files)).

@@ -1,5 +1,6 @@
 import type { DroppedFile, EaselBridge } from '../../../shared/ipc';
 import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared/asset-tags';
+import { materialToJson } from '../../../shared/materials';
 import {
   ASSET_TAGS_PATH,
   movedFiles,
@@ -29,6 +30,8 @@ export interface FileActions {
   createScript(path: string): Promise<boolean>;
   /** Writes an empty scene, as `Name.scene.json`. It does not open it. */
   createScene(path: string): Promise<boolean>;
+  /** Writes a plain material, as `Name.material.json`. */
+  createMaterial(path: string): Promise<boolean>;
   /**
    * Copies files that were dropped on the window into a folder, and splits the models among them.
    * Resolves to the files and folders that were added, not to what is in those folders.
@@ -102,6 +105,10 @@ export class ProjectController implements FileActions {
   createScene(path: string): Promise<boolean> {
     const scene = new Scene(sceneNameFromPath(path));
     return this.change(() => this.bridge.createFile(path, sceneToJSON(scene)));
+  }
+
+  createMaterial(path: string): Promise<boolean> {
+    return this.change(() => this.bridge.createFile(path, materialToJson({})));
   }
 
   importFiles(files: readonly DroppedFile[], folder: string): Promise<readonly string[]> {
