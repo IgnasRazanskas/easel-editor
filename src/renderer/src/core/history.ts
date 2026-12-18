@@ -2,7 +2,7 @@ import { Emitter } from './events';
 import type { GameObject } from './game-object';
 import type { Scene, SceneChange } from './scene';
 
-/** A change to something outside the scene, such as a prefab, that belongs to an undo step. */
+/** A change to something outside the scene, such as a material, that belongs to an undo step. */
 export interface ExternalChange {
   kind: 'external';
   undo: () => void;
@@ -55,6 +55,8 @@ export class History {
   } | null = null;
   private applying = false;
   private nextId = 1;
+  /** The marker of the scene before the first step that can still be undone. */
+  private firstMarker = 0;
   private scene: Scene | null = null;
   private unsubscribe: (() => void) | null = null;
 
@@ -70,6 +72,7 @@ export class History {
     this.open = null;
     this.undoStack.length = 0;
     this.redoStack.length = 0;
+    this.firstMarker = 0;
     this.unsubscribe = scene.events.on('change', (change) => this.record(change));
     this.events.emit('changed', undefined);
   }
@@ -96,12 +99,18 @@ export class History {
     return (this.open?.changes.length ?? 0) > 0;
   }
 
+  /** Like {@link hasPendingChanges}, but only for changes of the scene itself. */
+  get hasPendingSceneChanges(): boolean {
+    return this.open !== null && hasSceneChange(this.open);
+  }
+
   /**
    * Identifies the current state of the scene: equal markers mean equal content. Used to tell
-   * whether the scene still matches what was saved, even after undoing and redoing.
+   * whether the scene still matches what was saved, even after undoing and redoing. Steps that
+   * only changed something outside the scene, such as a material, do not count.
    */
   get marker(): number {
-    return this.undoStack.at(-1)?.id ?? 0;
+    return this.undoStack.findLast(hasSceneChange)?.id ?? this.firstMarker;
   }
 
   /** Opens a transaction. Calls nest; changes are committed when the outermost one ends. */
@@ -159,7 +168,7 @@ export class History {
       }
     });
     this.redoStack.push(transaction);
-    this.restoreSelection(transaction.selectionBefore);
+    this.restoreSelection(transaction, transaction.selectionBefore);
     this.events.emit('changed', undefined);
     return true;
   }
@@ -172,7 +181,7 @@ export class History {
       for (const change of transaction.changes) reapply(change, this.scene!);
     });
     this.undoStack.push(transaction);
-    this.restoreSelection(transaction.selectionAfter);
+    this.restoreSelection(transaction, transaction.selectionAfter);
     this.events.emit('changed', undefined);
     return true;
   }
@@ -214,7 +223,10 @@ export class History {
       selectionBefore: open.selectionBefore,
       selectionAfter: [...this.selection.get()],
     });
-    if (this.undoStack.length > this.limit) this.undoStack.shift();
+    if (this.undoStack.length > this.limit) {
+      const dropped = this.undoStack.shift();
+      if (dropped && hasSceneChange(dropped)) this.firstMarker = dropped.id;
+    }
     this.redoStack.length = 0;
     this.events.emit('changed', undefined);
   }
@@ -228,9 +240,15 @@ export class History {
     }
   }
 
-  private restoreSelection(objects: readonly GameObject[]): void {
+  /** Undoing a change to a file, such as a material, leaves what is selected alone. */
+  private restoreSelection(transaction: Transaction, objects: readonly GameObject[]): void {
+    if (!hasSceneChange(transaction)) return;
     this.selection.set(objects.filter((o) => o.scene === this.scene));
   }
+}
+
+function hasSceneChange({ changes }: Pick<Transaction, 'changes'>): boolean {
+  return changes.some((change) => change.kind !== 'external');
 }
 
 function revert(change: SceneChange | ExternalChange, scene: Scene): void {

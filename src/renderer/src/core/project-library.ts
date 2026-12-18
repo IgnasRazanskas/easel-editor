@@ -1,4 +1,17 @@
+import {
+  animGraphToJson,
+  isAnimGraphPath,
+  parseAnimGraph,
+  type AnimGraph,
+} from '../../../shared/anim-graph';
 import type { AssetTags } from '../../../shared/asset-tags';
+import {
+  isMaterialPath,
+  materialToJson,
+  parseMaterial,
+  type MaterialData,
+} from '../../../shared/materials';
+import type { MeshInfo } from '../../../shared/models/mesh-info';
 import {
   toAssetPath,
   type FileInfo,
@@ -7,11 +20,19 @@ import {
   type ProjectFile,
 } from '../../../shared/project';
 import type { JsonValue, ScriptAttribute, ScriptInfo } from '../../../shared/scripts';
+import {
+  updateTextureSettings,
+  type TextureSettings,
+  type TextureSettingsByPath,
+} from '../../../shared/texture-settings';
 import { ScriptComponent, scriptNameFromType } from './components/script';
+import { DocumentStore } from './document-store';
 import { Emitter } from './events';
+import type { History } from './history';
 import { prefabToJSON, type Prefab } from './prefabs/prefab';
 import { PrefabLibrary } from './prefabs/prefab-library';
 import type { Scene } from './scene';
+import { valuesEqual } from './values';
 
 /** How PlayCanvas describes an attribute, so it can convert the stored value. */
 export interface AttributeSchema {
@@ -25,18 +46,35 @@ export interface ScriptSchema {
 }
 
 export interface ProjectLibraryEvents {
+  /** The files of the project changed, or their tags. */
   changed: void;
+  /** The settings of images changed, in the editor or on disk. */
+  'texture-settings-changed': void;
+  /** The settings of images changed in the editor, so their file has to be written. */
+  'texture-settings-edited': void;
 }
 
 /** The scripts and assets of the open project. Empty until its folder has been scanned. */
 export class ProjectLibrary {
   readonly events = new Emitter<ProjectLibraryEvents>();
   readonly prefabs = new PrefabLibrary();
+  readonly materials = new DocumentStore<MaterialData>({
+    isPath: isMaterialPath,
+    parse: parseMaterial,
+    toJson: materialToJson,
+  });
+  readonly animGraphs = new DocumentStore<AnimGraph>({
+    isPath: isAnimGraphPath,
+    parse: parseAnimGraph,
+    toJson: animGraphToJson,
+  });
   private _scripts: readonly ScriptInfo[] = [];
   private _assets: readonly ProjectAsset[] = [];
   private _folders: readonly string[] = [];
+  private _meshes: readonly MeshInfo[] = [];
   private filesByPath: ReadonlyMap<string, FileInfo> = new Map();
   private _assetTags: Readonly<AssetTags> = {};
+  private _textureSettings: Readonly<TextureSettingsByPath> = {};
 
   /** The tags of assets by their path, for the assets that have any. */
   get assetTags(): Readonly<AssetTags> {
@@ -52,6 +90,59 @@ export class ProjectLibrary {
   setAssetTags(tags: Readonly<AssetTags>): void {
     this._assetTags = tags;
     this.events.emit('changed', undefined);
+  }
+
+  /** What differs from the default settings of images, by their path. */
+  get textureSettings(): Readonly<TextureSettingsByPath> {
+    return this._textureSettings;
+  }
+
+  /** Changes the settings of images, as part of the current undo step. */
+  changeTextureSettings(
+    paths: readonly string[],
+    change: Partial<TextureSettings>,
+    history: History,
+  ): void {
+    const before = this._textureSettings;
+    const after = updateTextureSettings(before, paths, change);
+    if (valuesEqual(before, after)) return;
+    // Only these images, so that undoing it leaves alone what else happened since.
+    const restore = (from: Readonly<TextureSettingsByPath>): void => {
+      const next = { ...this._textureSettings };
+      for (const path of paths) {
+        const settings = from[path];
+        if (settings) next[path] = settings;
+        else delete next[path];
+      }
+      this.setTextureSettings(next);
+      this.events.emit('texture-settings-edited', undefined);
+    };
+    restore(after);
+    history.recordExternal(
+      () => restore(before),
+      () => restore(after),
+    );
+  }
+
+  private setTextureSettings(settings: Readonly<TextureSettingsByPath>): void {
+    if (valuesEqual(settings, this._textureSettings)) return;
+    this._textureSettings = settings;
+    this.events.emit('texture-settings-changed', undefined);
+  }
+
+  /** The meshes of the project, apart from the built-in ones. */
+  get meshes(): readonly MeshInfo[] {
+    return this._meshes;
+  }
+
+  findMesh(path: string): MeshInfo | undefined {
+    return this._meshes.find((mesh) => mesh.path === path);
+  }
+
+  /** The paths of the project's assets of a type, such as `texture`, sorted. */
+  pathsOfType(type: string): string[] {
+    const paths = this._assets.filter((asset) => asset.type === type).map((asset) => asset.path);
+    return paths.sort((a, b) => a.localeCompare(b));
   }
 
   get scripts(): readonly ScriptInfo[] {
@@ -89,21 +180,37 @@ export class ProjectLibrary {
     return this.filesByPath.get(path);
   }
 
-  /** Prefabs are loaded separately, because the open scene has to follow changes to them. */
+  /**
+   * Takes over what was found in the project's folder. Returns what is wrong with its materials and
+   * animation graphs. Prefabs are loaded separately, because the open scene has to follow changes
+   * to them.
+   */
   setContents({
     scripts,
     assets,
     folders = [],
     files = [],
     assetTags = {},
-  }: Pick<ProjectContents, 'scripts' | 'assets'> &
-    Partial<Pick<ProjectContents, 'folders' | 'files' | 'assetTags'>>): void {
+    documents = [],
+    textureSettings = {},
+    meshes = [],
+  }: Pick<ProjectContents, 'scripts' | 'assets'> & Partial<ProjectContents>): string[] {
     this._scripts = scripts;
     this._assets = assets;
     this._folders = folders;
     this._assetTags = assetTags;
+    this._meshes = meshes;
     this.filesByPath = new Map(files.map((file) => [file.path, file]));
+    this.setTextureSettings(textureSettings);
+    const problems = [...this.materials.load(documents), ...this.animGraphs.load(documents)];
     this.events.emit('changed', undefined);
+    return problems;
+  }
+
+  /** Keeps track of files that were moved, by their old path. Call it before {@link setContents}. */
+  followFiles(moved: ReadonlyMap<string, string>): void {
+    this.materials.move(moved);
+    this.animGraphs.move(moved);
   }
 
   findScript(name: string): ScriptInfo | undefined {

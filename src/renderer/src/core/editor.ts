@@ -670,7 +670,7 @@ export class Editor {
   }
 
   private isDirty(): boolean {
-    return this.history.hasPendingChanges || this.history.marker !== this.savedMarker;
+    return this.history.hasPendingSceneChanges || this.history.marker !== this.savedMarker;
   }
 
   private updateDirty(): void {

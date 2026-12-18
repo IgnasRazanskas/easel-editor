@@ -28,7 +28,13 @@ export function startEditor(root: HTMLElement): void {
   const hierarchy = new HierarchyPanel(editor);
   const project = new ProjectPanel(editor, controller);
   const toolbar = new Toolbar(editor, () => void game.play());
-  const game = new PlayController(editor, bridge, notify, (is) => toolbar.setStarting(is));
+  const game = new PlayController(
+    editor,
+    bridge,
+    notify,
+    (is) => toolbar.setStarting(is),
+    () => controller?.settled() ?? Promise.resolve(),
+  );
   layout.mount({
     toolbar: toolbar.element,
     hierarchy: hierarchy.element,
