@@ -108,7 +108,13 @@ export abstract class Component<P extends ComponentProps = ComponentProps> {
     if (changes.length > 0) this.owner?.notifyComponentChanged(this, changes, source);
   }
 
-  toJSON(): ComponentData {
+  /** Every property, also those that {@link toJSON} leaves out while they have their default. */
+  allProperties(): ComponentData {
     return { type: this.type, ...cloneValue(this.props) };
+  }
+
+  /** How the component is saved. */
+  toJSON(): ComponentData {
+    return this.allProperties();
   }
 }

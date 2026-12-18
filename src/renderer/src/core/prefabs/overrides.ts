@@ -1,5 +1,6 @@
 import { sameTags } from '../../../../shared/tags';
 import type { Component, ComponentData } from '../component';
+import { withDefaults } from '../components/registry';
 import { remapComponentIds, ScriptComponent } from '../components/script';
 import { TransformComponent } from '../components/transform';
 import type { GameObject } from '../game-object';
@@ -181,8 +182,8 @@ export function compareObject(
       overrides.push({ kind: 'component-added', object, component: type });
       continue;
     }
-    const own = readProperties(component.toJSON());
-    const expected = readProperties(remapComponentIds(theirs, toInstance));
+    const own = readProperties(component.allProperties());
+    const expected = readProperties(withDefaults(remapComponentIds(theirs, toInstance)));
     for (const property of new Set([...own.keys(), ...expected.keys()])) {
       if (isRoot && isPlacement(type, property)) continue;
       if (valuesEqual(own.get(property), expected.get(property))) continue;

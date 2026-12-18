@@ -63,6 +63,15 @@ function scriptDefinition(type: string): ComponentDefinition | undefined {
   };
 }
 
+/** A saved component with the properties that were left out because they have their default. */
+export function withDefaults(data: ComponentData): ComponentData {
+  try {
+    return getComponentDefinition(data.type)?.fromJSON(data).allProperties() ?? data;
+  } catch {
+    return data; // not valid, which is reported when it is built
+  }
+}
+
 /** The built-in components. Scripts of the project are listed by the project library. */
 export function listComponentDefinitions(): readonly ComponentDefinition[] {
   return definitions;

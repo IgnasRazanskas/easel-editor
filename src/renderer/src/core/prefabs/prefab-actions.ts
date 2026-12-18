@@ -373,7 +373,7 @@ function copyOverride(
   // The checks above do not narrow a member whose kind is one of several.
   if (!('component' in override)) return;
   const source = override.object.getComponentByType(override.component);
-  const data = source && remapComponentIds(source.toJSON(), remap);
+  const data = source && remapComponentIds(source.allProperties(), remap);
   const component = target.getComponentByType(override.component);
   switch (override.kind) {
     case 'component-added':
@@ -385,7 +385,7 @@ function copyOverride(
     case 'property': {
       if (!data || !component) break;
       const { property } = override;
-      const values = readProperties(component.toJSON());
+      const values = readProperties(component.allProperties());
       const own = readProperties(data);
       if (own.has(property)) values.set(property, own.get(property));
       else values.delete(property);

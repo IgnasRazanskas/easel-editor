@@ -1,5 +1,5 @@
 import type { Component, ComponentData } from '../component';
-import { getComponentDefinition } from '../components/registry';
+import { getComponentDefinition, withDefaults } from '../components/registry';
 import { remapComponentIds } from '../components/script';
 import { createId, type GameObject } from '../game-object';
 import type { ScriptSchema } from '../project-library';
@@ -199,8 +199,8 @@ function syncObject(
     }
     const isKept = (property: string): boolean =>
       (isRoot && isPlacement(type, property)) || kept.has(data.id, propertyKey(type, property));
-    const own = readProperties(component.toJSON());
-    const target = readProperties(expected);
+    const own = readProperties(component.allProperties());
+    const target = readProperties(withDefaults(expected));
     const values = new Map<string, unknown>();
     for (const property of new Set([...target.keys(), ...own.keys()])) {
       const source = isKept(property) ? own : target;
