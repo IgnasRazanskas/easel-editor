@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { materialToJson } from '../../../shared/materials';
+import { Editor } from '../core/editor';
+import { InspectorPanel } from './inspector-panel';
+import type { FileActions } from './project-controller';
+import { ProjectPanel } from './project-panel';
+
+const METAL = 'Metal.material.json';
+const GLASS = 'Glass.material.json';
+
+let editor: Editor;
+let inspector: HTMLElement;
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn(); // jsdom has no layout
+  editor = new Editor();
+  const names = [METAL, GLASS, 'Broken.material.json', 'sky.png', 'wood.png'];
+  editor.library.setContents({
+    scripts: [],
+    assets: ['sky.png', 'wood.png'].map((path) => ({ path, type: 'texture' })),
+    files: names.map((name) => ({ path: `public/${name}`, size: 1, modified: 5 })),
+    documents: [
+      { path: METAL, contents: materialToJson({ color: [1, 0, 0] }) },
+      { path: GLASS, contents: materialToJson({ blend: 'alpha', opacity: 0.5 }) },
+      { path: 'Broken.material.json', contents: '{}' },
+    ],
+  });
+  const panel = new ProjectPanel(editor, {} as FileActions);
+  inspector = new InspectorPanel(editor, panel).element;
+  document.body.replaceChildren(panel.element, inspector);
+  document.querySelector<HTMLElement>('.project-folders .tree-row')!.click();
+});
+
+/** Selects files by the names of their tiles. */
+function select(...names: string[]): void {
+  for (const [i, name] of names.entries()) {
+    const tiles = [...document.querySelectorAll('.asset-tile')];
+    const tile = tiles.find((t) => t.textContent === name)!;
+    tile.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: i > 0 }));
+  }
+}
+
+const field = <T extends HTMLElement = HTMLInputElement>(label: string): T => {
+  const found = inspector.querySelector<T>(`[aria-label="${label}"]`);
+  if (!found) throw new Error(`No field "${label}"`);
+  return found;
+};
+
+const isShown = (label: string): boolean => field(label).closest('[hidden]') === null;
+
+function type(label: string, value: string): void {
+  field(label).value = value;
+  field(label).dispatchEvent(new Event('input'));
+}
+
+function choose(label: string, value: string): void {
+  field(label).value = value;
+  expect(field(label).value).toBe(value);
+  field(label).dispatchEvent(new Event('change'));
+}
+
+const metal = () => editor.library.materials.get(METAL)!;
+const glass = () => editor.library.materials.get(GLASS)!;
+
+describe('a material in the Inspector', () => {
+  it('is edited as one undo step for each field', () => {
+    select('Metal');
+    expect(field('Color').value).toBe('#ff0000');
+    field('Metalness').focus();
+    type('Metalness', '0.2');
+    type('Metalness', '0.25');
+    expect(metal().metalness).toBe(0.25);
+    field('Metalness').blur();
+    field('Two Sided').click();
+    expect(metal().twoSided).toBe(true);
+
+    editor.undo();
+    expect(field('Two Sided').checked).toBe(false);
+    editor.undo();
+    expect(metal().metalness).toBe(0);
+    expect(field('Metalness').value).toBe('0');
+    expect(editor.document.dirty).toBe(false); // materials save themselves
+  });
+
+  it('makes a new map visible in the same step', () => {
+    select('Metal');
+    choose('Emissive Map', 'sky.png');
+    choose('Metalness Map', 'wood.png');
+    expect(metal()).toMatchObject({ emissiveMap: 'sky.png', emissive: [1, 1, 1], metalness: 1 });
+    editor.undo();
+    editor.undo();
+    expect(metal()).toMatchObject({ emissiveMap: null, emissive: [0, 0, 0], metalness: 0 });
+    // Only with a new one: this color was chosen.
+    editor.library.materials.change(METAL, { emissiveMap: 'sky.png' }, editor.history);
+    choose('Emissive Map', 'wood.png');
+    expect(metal().emissive).toEqual([0, 0, 0]);
+  });
+
+  it('hides what makes no difference', () => {
+    select('Metal');
+    const opacity = ['Opacity', 'Opacity Map', 'Opacity Channel'];
+    expect(opacity.map(isShown)).toEqual([false, false, false]);
+    choose('Blending', 'alpha');
+    expect(opacity.map(isShown)).toEqual([true, true, false]);
+    choose('Opacity Map', 'wood.png');
+    expect(opacity.map(isShown)).toEqual([true, true, true]);
+    choose('Blending', 'opaque');
+    expect(opacity.map(isShown)).toEqual([false, false, false]);
+
+    expect(isShown('Opacity Map Uses UV 2')).toBe(true);
+    field('Opacity Map Uses UV 2').click();
+    expect(metal().secondUv).toEqual(['opacityMap']);
+    field('Unlit').click();
+    expect([isShown('Gloss'), isShown('Emissive'), isShown('Color')]).toEqual([false, false, true]);
+  });
+
+  it('is edited together with others', () => {
+    select('Metal', 'Glass');
+    expect(field('Opacity').placeholder).toBe('—');
+    choose('Blending', 'additive');
+    type('Opacity', '0.3');
+    for (const material of [metal(), glass()]) {
+      expect(material).toMatchObject({ blend: 'additive', opacity: 0.3 });
+    }
+    expect(metal().color).toEqual([1, 0, 0]);
+  });
+
+  it('cannot be edited if its file is broken', () => {
+    select('Broken');
+    expect(inspector.querySelector('.details-fields')).toBeNull();
+    expect(inspector.textContent).toContain('not a valid material');
+  });
+});
+
+describe('an image in the Inspector', () => {
+  it('has settings, which can be undone', () => {
+    select('sky.png');
+    const image = inspector.querySelector<HTMLImageElement>('.details-preview');
+    expect(image?.src).toBe('easel-asset://project/sky.png?v=5');
+    choose('Filter', 'nearest');
+    choose('Wrap U', 'clamp');
+    choose('Holds Colors (sRGB)', 'false');
+    field('Mipmaps').click();
+    type('Anisotropy', '7.6');
+    const settings = { filter: 'nearest', wrapU: 'clamp', mipmaps: false, anisotropy: 8 };
+    expect(editor.library.textureSettings).toEqual({ 'sky.png': { ...settings, srgb: false } });
+
+    choose('Holds Colors (sRGB)', 'auto');
+    expect(editor.library.textureSettings).toEqual({ 'sky.png': settings });
+    for (let i = 0; i < 6; i++) editor.undo();
+    expect(editor.library.textureSettings).toEqual({});
+    expect(field('Filter').value).toBe('trilinear');
+  });
+
+  it('is edited together with others, but not with materials', () => {
+    select('sky.png', 'wood.png');
+    choose('Wrap V', 'mirror');
+    const expected = { 'sky.png': { wrapV: 'mirror' }, 'wood.png': { wrapV: 'mirror' } };
+    expect(editor.library.textureSettings).toEqual(expected);
+    select('sky.png', 'Metal');
+    expect(inspector.querySelector('.details-fields')).toBeNull();
+  });
+});

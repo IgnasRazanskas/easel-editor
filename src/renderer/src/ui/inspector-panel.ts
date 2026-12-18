@@ -76,8 +76,15 @@ export class InspectorPanel {
     editor.events.on('selection-changed', () => this.render());
     editor.events.on('inspected-changed', () => this.render());
     project?.events.on('selection-changed', () => {
-      if (editor.inspected === 'project') this.render();
+      if (editor.inspected !== 'project') return;
+      finishEditing(this.element);
+      this.render();
     });
+    const refreshFiles = (): void => {
+      if (editor.inspected === 'project') this.refreshFields();
+    };
+    editor.library.materials.events.on('changed', refreshFiles);
+    editor.library.events.on('texture-settings-changed', refreshFiles);
     editor.events.on('scene-replaced', (scene) => this.watch(scene));
     // Scripts may have gained or lost attributes.
     editor.library.events.on('changed', () => {
@@ -160,8 +167,9 @@ export class InspectorPanel {
     this.prefabOverrides = null;
     if (this.project && this.editor.inspected === 'project') {
       const attrs = { role: 'group', 'aria-label': 'Details' };
-      const details = this.project.describeSelection();
-      this.element.replaceChildren(h('div', { class: 'project-details', attrs }, ...details));
+      const { elements, fields } = this.project.describeSelection();
+      this.fields = [...fields];
+      this.element.replaceChildren(h('div', { class: 'project-details', attrs }, ...elements));
       return;
     }
     const targets = this.targets;
