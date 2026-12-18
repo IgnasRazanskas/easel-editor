@@ -13,6 +13,7 @@ import {
 } from '../shared/project';
 import type { SettingsState } from '../shared/settings';
 import { applySettingsChange, isSettingsChange, readSettings } from './app-settings';
+import { registerAssetScheme, serveAssets } from './asset-protocol';
 import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
@@ -29,6 +30,8 @@ import { createLauncherWindow } from './window';
 // Lets tests run without touching the user's own project list.
 const userData = process.env['EASEL_USER_DATA_DIR'];
 if (userData) app.setPath('userData', userData);
+
+registerAssetScheme();
 
 const registry = new ProjectRegistry(join(app.getPath('userData'), 'projects.json'));
 
@@ -452,6 +455,7 @@ void app.whenReady().then(() => {
   registerLauncherIpc();
   registerEditorIpc();
   registerSettingsIpc();
+  serveAssets(() => editor?.session.publicFolder ?? null);
   Menu.setApplicationMenu(
     buildMenu({
       getWindow: () => editor?.window ?? null,

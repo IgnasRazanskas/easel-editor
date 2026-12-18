@@ -317,13 +317,17 @@ export class VertexSnapTool {
     return best && { object: best.object, position: best.position };
   }
 
-  /** The drawn meshes of these objects (not of their children), with world positions. */
+  /**
+   * The drawn meshes of these objects (not of their children), with world positions. Not those
+   * that bones deform: only the graphics card knows where their vertices are.
+   */
   private meshesOf(objects: readonly GameObject[]): DrawnMesh[] {
     const wanted = new Set(objects);
     const meshes: DrawnMesh[] = [];
     for (const [object, entity] of this.host.sync.drawnMeshes()) {
       if (!wanted.has(object)) continue;
       for (const instance of entity.render?.meshInstances ?? []) {
+        if (instance.skinInstance) continue;
         const data = this.dataOf(instance.mesh);
         if (!data) continue;
         const matrix = instance.node.getWorldTransform().data;

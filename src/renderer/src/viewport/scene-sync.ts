@@ -1,20 +1,27 @@
 import {
+  Asset,
+  BoundingBox,
   Color,
   Entity,
   PROJECTION_ORTHOGRAPHIC,
   PROJECTION_PERSPECTIVE,
   RENDERSTYLE_SOLID,
   RENDERSTYLE_WIREFRAME,
+  Vec3,
   Vec4,
   type GraphNode,
   type Mesh,
+  type RenderComponent,
+  type RenderComponentSystem,
 } from 'playcanvas';
-import { findBuiltinMesh } from '../../../shared/builtin-assets';
+import { findSkeleton } from '../../../main/projects/template/src/easel/load-assets.js';
+import { findBuiltinMesh, type BuiltinPrimitive } from '../../../shared/builtin-assets';
 import { CameraComponent } from '../core/components/camera';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { TransformComponent } from '../core/components/transform';
 import type { GameObject } from '../core/game-object';
 import type { Scene, SceneChange } from '../core/scene';
+import { bonesOf, type SceneAssets } from './scene-assets';
 
 /**
  * Mirrors a core {@link Scene} as PlayCanvas entities under `root`, and keeps them in step as
@@ -26,6 +33,10 @@ export class SceneSync {
   private scene: Scene | null = null;
   private unsubscribe: (() => void) | null = null;
   private renderStyle: number = RENDERSTYLE_SOLID;
+  /** What the render component of an entity was made for, see {@link shapeOf}. */
+  private readonly shapes = new WeakMap<Entity, BuiltinPrimitive | Asset>();
+  private areSkinsOutdated = false;
+  private readonly disposers: (() => void)[] = [];
 
   /**
    * @param root Entity the scene is built under.
@@ -33,12 +44,27 @@ export class SceneSync {
    *   they came from the entity (the gizmo moved it).
    * @param isHidden Whether the user hid the object, or something it is inside, in the Hierarchy.
    *   Such objects draw nothing in the scene view.
+   * @param assets The meshes and materials of the project. Without it, there are only the built-in
+   *   meshes.
    */
   constructor(
     private readonly root: Entity,
     private readonly ignoreSource: unknown,
     private readonly isHidden: (object: GameObject) => boolean = () => false,
-  ) {}
+    private readonly assets?: SceneAssets,
+  ) {
+    if (!assets) return;
+    this.disposers.push(
+      assets.events.on('mesh-changed', (path) => {
+        for (const [object, entity, mesh] of this.meshes()) {
+          if (mesh.mesh === path) this.applyMesh(object, entity, mesh);
+        }
+      }),
+      assets.events.on('materials-changed', () => {
+        for (const [, entity, mesh] of this.meshes()) this.applyMaterials(entity, mesh);
+      }),
+    );
+  }
 
   /** Draws the meshes again after objects were hidden or shown. */
   refreshVisibility(): void {
@@ -61,6 +87,7 @@ export class SceneSync {
   dispose(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    for (const dispose of this.disposers) dispose();
   }
 
   /** Draws the meshes of the scene as their edges only, also those added later. */
@@ -134,6 +161,8 @@ export class SceneSync {
   }
 
   private apply(change: SceneChange): void {
+    // Bones are found by name in the hierarchy, so any of these can be about one.
+    if (change.kind.startsWith('object-')) this.areSkinsOutdated = true;
     switch (change.kind) {
       case 'object-added': {
         const parent = change.object.parent ? this.entities.get(change.object.parent) : this.root;
@@ -210,16 +239,69 @@ export class SceneSync {
   }
 
   private applyMesh(object: GameObject, entity: Entity, mesh: MeshRendererComponent | null): void {
-    const primitive = mesh ? findBuiltinMesh(mesh.mesh)?.primitive : undefined;
-    if (mesh && !primitive) console.warn(`Unknown mesh "${mesh.mesh}" on "${entity.name}"`);
-    if (!mesh || !primitive) {
-      if (entity.render) entity.removeComponent('render');
-      return;
+    const shape = mesh && this.shapeOf(mesh);
+    if (this.shapes.get(entity) !== shape && entity.render) {
+      entity.removeComponent('render');
+      this.shapes.delete(entity);
     }
-    if (entity.render) entity.render.type = primitive;
-    else entity.addComponent('render', { type: primitive });
-    entity.render!.renderStyle = this.renderStyle;
-    entity.render!.enabled = mesh.enabled && !this.isHidden(object);
+    if (!mesh || !shape) return;
+    if (!entity.render) {
+      const isBuiltin = typeof shape === 'string';
+      entity.addComponent('render', isBuiltin ? { type: shape } : { asset: shape.id });
+      this.shapes.set(entity, shape);
+    }
+    const render = entity.render!;
+    render.renderStyle = this.renderStyle;
+    this.applyMaterials(entity, mesh);
+    const { bounds } = mesh;
+    render.customAabb =
+      bounds && new BoundingBox(new Vec3(...bounds.center), new Vec3(...bounds.halfExtents));
+    render.enabled = this.isDrawn(object);
+    this.areSkinsOutdated = true;
+  }
+
+  /** The name of a shape of the engine, or a mesh of the project. Null if it is not there (yet). */
+  private shapeOf({ mesh }: MeshRendererComponent): BuiltinPrimitive | Asset | null {
+    return findBuiltinMesh(mesh)?.primitive ?? this.assets?.mesh(mesh) ?? null;
+  }
+
+  private applyMaterials(entity: Entity, mesh: MeshRendererComponent): void {
+    const { render } = entity;
+    if (!render) return;
+    const { defaultMaterial } = render.system as RenderComponentSystem;
+    for (const [slot, instance] of render.meshInstances.entries()) {
+      const material = this.assets?.material(mesh.materialAt(slot)) ?? defaultMaterial;
+      if (instance.material !== material) instance.material = material;
+    }
+  }
+
+  private *meshes(): Generator<[GameObject, Entity, MeshRendererComponent]> {
+    for (const [object, entity] of this.entities) {
+      const mesh = object.getComponent(MeshRendererComponent);
+      if (mesh) yield [object, entity, mesh];
+    }
+  }
+
+  /**
+   * Connects skinned meshes with the entities of the objects that are their bones. Call it before
+   * drawing: which objects those are can change when any object does.
+   */
+  updateSkins(): void {
+    if (!this.areSkinsOutdated) return;
+    this.areSkinsOutdated = false;
+    const skinned: [RenderComponent, Entity | null][] = [];
+    for (const [, entity, mesh] of this.meshes()) {
+      const shape = this.shapes.get(entity);
+      if (!entity.render || !(shape instanceof Asset)) continue;
+      const bones = bonesOf(shape);
+      if (bones.length === 0) continue;
+      const chosen = mesh.rootBone === null ? undefined : this.scene?.findById(mesh.rootBone);
+      const root = (chosen && this.entities.get(chosen)) ?? findSkeleton(entity, bones);
+      skinned.push([entity.render, root]);
+    }
+    // All of them first: meshes with the same bones share them until none uses them.
+    for (const [render] of skinned) render.rootBone = null;
+    for (const [render, root] of skinned) render.rootBone = root;
   }
 }
 

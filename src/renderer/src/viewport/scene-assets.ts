@@ -1,0 +1,234 @@
+import { StandardMaterial, type AppBase, type Asset, type Mesh, type Texture } from 'playcanvas';
+import {
+  applyMaterial,
+  ProjectAssets,
+} from '../../../main/projects/template/src/easel/load-assets.js';
+import { assetUrl } from '../../../shared/asset-url';
+import { MATERIAL_MAPS, type MaterialData } from '../../../shared/materials';
+import { Emitter } from '../core/events';
+import type { ProjectLibrary } from '../core/project-library';
+
+export interface SceneAssetsEvents {
+  /** A mesh was loaded, or its file changed. The payload is its path. */
+  'mesh-changed': string;
+  /** Materials were added or removed, so objects may need another one. */
+  'materials-changed': void;
+}
+
+/** A file that was loaded, or is being loaded. */
+interface LoadedFile {
+  /** The version of the file, see {@link ProjectLibrary.modifiedAt}. */
+  version: number;
+  /** Null until it is loaded, or if it could not be. */
+  asset: Asset | null;
+}
+
+/** The names of the bones that deform a loaded mesh. None if it is not skinned. */
+export function bonesOf(mesh: Asset): string[] {
+  const { meshes } = mesh.resource as { meshes: readonly Mesh[] | null };
+  return (meshes ?? []).flatMap(({ skin }) => skin?.boneNames ?? []);
+}
+
+/**
+ * The meshes, materials and images of the project for the scene view, loaded with the same code as
+ * in games. They follow the files on disk and what is edited in the Inspector.
+ */
+export class SceneAssets {
+  readonly events = new Emitter<SceneAssetsEvents>();
+  private readonly assets: ProjectAssets;
+  private readonly meshes = new Map<string, LoadedFile>();
+  /** Meshes that objects use but that the project does not have. */
+  private readonly missingMeshes = new Set<string>();
+  /** The images that materials use, with the version of their file that is loaded. */
+  private readonly images = new Map<string, number>();
+  private readonly materials = new Map<string, StandardMaterial>();
+  private readonly disposers: (() => void)[];
+
+  constructor(
+    private readonly app: AppBase,
+    private readonly library: ProjectLibrary,
+  ) {
+    const { materials } = this;
+    class EditorAssets extends ProjectAssets {
+      override materials(): Iterable<StandardMaterial> {
+        return materials.values(); // which are not assets here, because they are edited
+      }
+    }
+    this.assets = new EditorAssets(app, {
+      urlOf: (path) => assetUrl(path, library.modifiedAt(path) ?? 0),
+      textureSettings: library.textureSettings,
+    });
+    this.disposers = [
+      library.events.on('changed', () => this.reloadChanged()),
+      library.events.on('texture-settings-changed', () => this.applyTextureSettings()),
+      library.materials.events.on('changed', (paths) => this.updateMaterials(paths)),
+    ];
+  }
+
+  dispose(): void {
+    for (const dispose of this.disposers) dispose();
+    this.meshes.clear();
+    this.materials.clear();
+  }
+
+  /**
+   * A loaded mesh of the project, as an asset for render components. Null while it is loading,
+   * which `mesh-changed` tells the end of, and if it is missing or broken.
+   */
+  mesh(path: string): Asset | null {
+    const known = this.meshes.get(path);
+    if (known) return known.asset;
+    const version = this.library.modifiedAt(path);
+    if (version === undefined) this.missingMeshes.add(path);
+    else void this.loadMesh(path, version);
+    return null;
+  }
+
+  /** A material of the project, the same one every time. Null if it is missing or broken. */
+  material(path: string | null): StandardMaterial | null {
+    if (path === null || !this.library.materials.get(path)) return null;
+    const known = this.materials.get(path);
+    if (known) return known;
+    const material = new StandardMaterial();
+    material.name = path;
+    this.materials.set(path, material);
+    this.updateMaterial(path);
+    return material;
+  }
+
+  private async loadMesh(path: string, version: number): Promise<void> {
+    const file: LoadedFile = { version, asset: null };
+    this.meshes.set(path, file);
+    const asset = (await this.assets.loadAll([path])).get(path);
+    if (!asset || this.meshes.get(path) !== file) return; // broken, or changed meanwhile
+    file.asset = asset;
+    this.events.emit('mesh-changed', path);
+  }
+
+  // --- Materials -------------------------------------------------------------------------
+
+  private updateMaterials(paths: readonly string[]): void {
+    let isListChanged = false;
+    for (const path of paths) {
+      if (this.materials.has(path) && this.library.materials.get(path)) {
+        this.updateMaterial(path);
+      } else {
+        this.materials.delete(path);
+        isListChanged = true;
+      }
+    }
+    if (isListChanged) this.events.emit('materials-changed', undefined);
+  }
+
+  /** Makes a material look like its file. Images appear once they are loaded. */
+  private updateMaterial(path: string): void {
+    const material = this.materials.get(path);
+    const data = this.library.materials.get(path);
+    if (!material || !data) return;
+    const usable = this.withUsableImages(data);
+    const loads = this.assets.loadTextures(usable);
+    applyMaterial(material, data, this.loadedTextures(usable));
+    void loads.then((textures) => {
+      const isSame = this.materials.get(path) === material;
+      if (isSame && this.library.materials.get(path) === data) {
+        applyMaterial(material, data, textures);
+      }
+    });
+  }
+
+  /** Leaves out images that are missing or broken, so they are not tried at every change. */
+  private withUsableImages(data: Readonly<MaterialData>): MaterialData {
+    const result = { ...data };
+    for (const field of MATERIAL_MAPS) {
+      const path = data[field];
+      if (path === null) continue;
+      const version = this.library.modifiedAt(path);
+      const isBroken = this.images.has(path) && this.isBroken(path);
+      if (version === undefined || isBroken) result[field] = null;
+      else if (!this.images.has(path)) this.images.set(path, version);
+    }
+    return result;
+  }
+
+  /** An asset counts as loaded also when that failed. */
+  private isBroken(path: string): boolean {
+    const asset = this.assets.find(path);
+    return asset.loaded && !asset.resource;
+  }
+
+  private loadedTextures(data: Readonly<MaterialData>): Record<string, Texture> {
+    const textures: Record<string, Texture> = {};
+    for (const field of MATERIAL_MAPS) {
+      const path = data[field];
+      const texture = path === null ? undefined : this.assets.find(path).resource;
+      if (texture) textures[field] = texture as Texture;
+    }
+    return textures;
+  }
+
+  // --- Following changes -----------------------------------------------------------------
+
+  /** Loads the files that changed on disk again. */
+  private reloadChanged(): void {
+    for (const [path, { version }] of [...this.meshes]) {
+      if (this.library.modifiedAt(path) === version) continue;
+      this.meshes.delete(path);
+      this.forget(path);
+      this.events.emit('mesh-changed', path); // which asks for it again
+    }
+    for (const path of [...this.missingMeshes]) {
+      if (this.library.modifiedAt(path) === undefined) continue;
+      this.missingMeshes.delete(path);
+      this.events.emit('mesh-changed', path);
+    }
+    let isImageChanged = false;
+    for (const [path, version] of [...this.images]) {
+      if (this.library.modifiedAt(path) === version) continue;
+      this.images.delete(path);
+      isImageChanged = true;
+      // Not while a material still draws with it.
+      this.useWithout(path);
+      this.forget(path);
+    }
+    if (isImageChanged) for (const path of this.materials.keys()) this.updateMaterial(path);
+    // An image that was missing may be there now.
+    else this.updateIncomplete();
+  }
+
+  private updateIncomplete(): void {
+    for (const path of this.materials.keys()) {
+      const data = this.library.materials.get(path);
+      const images = MATERIAL_MAPS.flatMap((field) => data?.[field] ?? []);
+      const isNew = (image: string): boolean =>
+        !this.images.has(image) && this.library.modifiedAt(image) !== undefined;
+      if (images.some(isNew)) this.updateMaterial(path);
+    }
+  }
+
+  /** Takes an image out of the materials that have it. */
+  private useWithout(image: string): void {
+    for (const [path, material] of this.materials) {
+      const data = this.library.materials.get(path);
+      if (!data || !MATERIAL_MAPS.some((field) => data[field] === image)) continue;
+      applyMaterial(material, data);
+    }
+  }
+
+  private forget(path: string): void {
+    const asset = this.app.assets.find(path);
+    if (!asset) return;
+    this.app.assets.remove(asset);
+    asset.unload();
+  }
+
+  private applyTextureSettings(): void {
+    this.assets.textureSettings = this.library.textureSettings;
+    for (const path of this.images.keys()) {
+      const asset = this.assets.find(path);
+      const { srgb } = asset.data as { srgb?: boolean };
+      // This changes the texture too, if it is loaded.
+      asset.data = { ...this.assets.textureData(path), srgb };
+      this.assets.useImage(path, true);
+    }
+  }
+}
