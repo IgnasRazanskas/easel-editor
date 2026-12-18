@@ -162,6 +162,7 @@ describe('the loader of games, with an imported model', () => {
           conditions: [{ parameter: 'moving', is: '==', value: false }],
         },
       ],
+      anyPosition: [0, 0],
     };
     files.set('Robot.animgraph.json', animGraphToJson(graph));
     const root = await addScene(app, scene({ type: 'anim', graph: 'Robot.animgraph.json' }));

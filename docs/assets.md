@@ -244,10 +244,15 @@ Scripts set its parameters:
   `clip` is a path, or `null` to leave the objects where they are; `speed` (`1`) is multiplied by that
   of the Anim component; `loop` (`true`). `position`, two numbers, is only where the editor shows it.
 - `transitions`: `from` a state, or `"Any"` for all of them, `to` a state. `duration` (`0`) is how long
-  the clips are blended, in seconds. With an `exitTime` the transition waits until that much of the
-  clip has played: `1` is its end, `0.5` its middle; `null`, `0` or none does not wait. All
-  `conditions` have to be met at the same time. If several transitions are possible, the first in the
-  list is taken. A transition that has begun is not interrupted by another.
+  the clips are blended, in seconds. All `conditions` have to be met at the same time. If several
+  transitions are possible, the first in the list is taken, and those from `"Any"` only after the ones
+  from the state itself. A transition that has begun is not interrupted by another, and one to the
+  state that plays already is never taken.
+- `exitTime` of a transition waits until that much of the clip has played: `1` is its end, `0.5` its
+  middle; `null`, `0` or none does not wait. The conditions are only looked at in that moment. If they
+  are not met then, a looping state with an `exitTime` below `1` looks again each time the clip gets
+  there, and at `1` or more the transition is not taken any more.
+- `anyPosition` (`[0, -100]`): where the editor shows the node of `"Any"`.
 - A condition has a `parameter`, `is` (`"=="`, `"!="`, and for numbers also `">"`, `">="`, `"<"`, `"<="`) and
   a `value` of the parameter's type. For a trigger, the parameter is enough.
 

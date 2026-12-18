@@ -10,7 +10,7 @@ const ANIM_GRAPH_VERSION = 1;
 export const ANY_STATE = 'Any';
 
 /** Names that the engine uses for states of its own, and the one above. */
-const RESERVED_NAMES: ReadonlySet<string> = new Set([ANY_STATE, 'ANY', 'START', 'END']);
+export const RESERVED_STATE_NAMES: readonly string[] = [ANY_STATE, 'ANY', 'START', 'END'];
 
 export const PARAMETER_TYPES = ['boolean', 'number', 'integer', 'trigger'] as const;
 export const OPERATORS = ['==', '!=', '>', '>=', '<', '<='] as const;
@@ -58,13 +58,18 @@ export interface AnimTransition {
   conditions: AnimCondition[];
 }
 
-/** Decides which clip plays. Where several transitions are possible, the first one is taken. */
+/**
+ * Decides which clip plays. Where several transitions are possible, the first one is taken, and
+ * those of the state itself before those of {@link ANY_STATE}.
+ */
 export interface AnimGraph {
   parameters: Record<string, AnimParameter>;
   /** The state to begin with. Null only if there are no states. */
   start: string | null;
   states: AnimState[];
   transitions: AnimTransition[];
+  /** Where {@link ANY_STATE} is in the editor of the graph. */
+  anyPosition: [number, number];
 }
 
 export const EMPTY_ANIM_GRAPH: Readonly<AnimGraph> = {
@@ -72,6 +77,7 @@ export const EMPTY_ANIM_GRAPH: Readonly<AnimGraph> = {
   start: null,
   states: [],
   transitions: [],
+  anyPosition: [0, -100], // above the first state
 };
 
 export function defaultParameterValue(type: AnimParameterType): boolean | number {
@@ -81,7 +87,7 @@ export function defaultParameterValue(type: AnimParameterType): boolean | number
 /** Says why a state cannot have this name, or null if it can. */
 export function stateNameProblem(name: string, others: readonly string[]): string | null {
   if (name.trim() === '') return 'A state needs a name.';
-  if (RESERVED_NAMES.has(name)) return `A state cannot be named ${name}.`;
+  if (RESERVED_STATE_NAMES.includes(name)) return `A state cannot be named ${name}.`;
   if (name.includes('.')) return 'The name of a state cannot have a dot in it.'; // like a path
   return others.includes(name) ? `There already is a state named ${name}.` : null;
 }
@@ -113,11 +119,14 @@ export function parseAnimGraph(text: string): AnimGraph {
   if (start !== null && !names.includes(start as string)) {
     throw new Error(`start must be the name of a state, not ${JSON.stringify(start)}`);
   }
+  const anyPosition = data['anyPosition'] ?? EMPTY_ANIM_GRAPH.anyPosition;
+  if (!isPoint(anyPosition)) throw new Error('anyPosition must be a list of two numbers');
   return {
     parameters,
     start: start as string | null,
     states,
     transitions: readTransitions(data['transitions'] ?? [], names, parameters),
+    anyPosition,
   };
 }
 
@@ -233,6 +242,7 @@ export function animGraphToJson(graph: Readonly<AnimGraph>): string {
     ...(graph.start === null ? {} : { start: graph.start }),
     states: graph.states,
     transitions,
+    anyPosition: graph.anyPosition,
   };
   return `${JSON.stringify(data, null, 2)}\n`;
 }
