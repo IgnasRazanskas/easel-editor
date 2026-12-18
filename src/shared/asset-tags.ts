@@ -1,3 +1,4 @@
+import { asRecord, moveKeys, pruneKeys, sortKeys } from './records';
 import { normalizeTags } from './tags';
 
 /** Where the tags of the assets are kept, as a path below `public` so the game can load it. */
@@ -31,12 +32,8 @@ export function parseAssetTags(text: string): AssetTags {
 
 /** The contents of the file of asset tags, with the paths sorted so that changes are small. */
 export function assetTagsToJson(tags: Readonly<AssetTags>): string {
-  const sorted = Object.fromEntries(
-    Object.entries(tags)
-      .filter(([, list]) => list.length > 0)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-  );
-  const data = { format: ASSET_TAGS_FORMAT, version: ASSET_TAGS_VERSION, tags: sorted };
+  const used = Object.fromEntries(Object.entries(tags).filter(([, list]) => list.length > 0));
+  const data = { format: ASSET_TAGS_FORMAT, version: ASSET_TAGS_VERSION, tags: sortKeys(used) };
   return `${JSON.stringify(data, null, 2)}\n`;
 }
 
@@ -56,25 +53,7 @@ export function updateAssetTags(
 }
 
 /** Gives the tags of assets that were moved their new paths, from old path to new path. */
-export function moveAssetTags(
-  tags: Readonly<AssetTags>,
-  moves: ReadonlyMap<string, string>,
-): AssetTags {
-  return Object.fromEntries(
-    Object.entries(tags).map(([path, list]) => [moves.get(path) ?? path, list]),
-  );
-}
+export const moveAssetTags = moveKeys<string[]>;
 
 /** Leaves out the tags of assets that are gone. */
-export function pruneAssetTags(
-  tags: Readonly<AssetTags>,
-  exists: (path: string) => boolean,
-): AssetTags {
-  return Object.fromEntries(Object.entries(tags).filter(([path]) => exists(path)));
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
+export const pruneAssetTags = pruneKeys<string[]>;
