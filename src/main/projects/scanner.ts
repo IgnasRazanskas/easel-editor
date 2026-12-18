@@ -1,17 +1,29 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isAnimGraphPath } from '../../shared/anim-graph';
 import { parseAssetTags, type AssetTags } from '../../shared/asset-tags';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
+import { isMaterialPath } from '../../shared/materials';
+import { parseGlb } from '../../shared/models/gltf';
+import {
+  GLB_HEADER_BYTES,
+  glbDescriptionEnd,
+  meshInfo,
+  type MeshInfo,
+} from '../../shared/models/mesh-info';
+import { isClipPath, isMeshPath } from '../../shared/models/model-files';
 import {
   ASSET_TAGS_PATH,
   PREFAB_FILE_EXTENSION,
   PUBLIC_FOLDER,
+  TEXTURE_SETTINGS_PATH,
   toAssetPath,
   type FileInfo,
   type ProjectAsset,
   type ProjectContents,
   type ProjectFile,
 } from '../../shared/project';
+import { parseTextureSettings, type TextureSettingsByPath } from '../../shared/texture-settings';
 import { collectScripts, indexScriptFile, type ScriptFile } from './script-parser';
 
 const SCENE_SUFFIX = `.${SCENE_FILE_EXTENSION}`;
@@ -21,6 +33,9 @@ const OUTPUT_FOLDERS = new Set(['dist', 'build', 'out', 'coverage']);
 
 /** Larger files are bundled libraries, not scripts someone edits. */
 const MAX_SCRIPT_BYTES = 1_000_000;
+
+/** Files that hold settings of other files, which the Project panel does not list. */
+const SETTINGS_PATHS: ReadonlySet<string> = new Set([ASSET_TAGS_PATH, TEXTURE_SETTINGS_PATH]);
 
 /** PlayCanvas asset types by file extension. */
 const ASSET_TYPES: ReadonlyMap<string, string> = new Map([
@@ -59,6 +74,7 @@ const ASSET_TYPES: ReadonlyMap<string, string> = new Map([
  */
 export class ProjectScanner {
   private cache = new Map<string, { stamp: string; file: ScriptFile }>();
+  private meshCache = new Map<string, { stamp: string; info: MeshInfo }>();
 
   constructor(private readonly root: string) {}
 
@@ -74,16 +90,22 @@ export class ProjectScanner {
     const prefabs = await this.readFiles(files.filter(isPrefabPath));
     const scriptPaths = new Set(scripts.map((script) => script.path));
     const shown = files.filter(
-      (path) => path !== ASSET_TAGS_PATH && (toAssetPath(path) !== null || scriptPaths.has(path)),
+      (path) => !SETTINGS_PATHS.has(path) && (toAssetPath(path) !== null || scriptPaths.has(path)),
     );
     const assetTags = await this.readAssetTags(files);
+    const textureSettings = await this.readTextureSettings(files);
+    const documents = await this.readFiles(files.filter(isDocumentPath));
+    const meshes = await this.readMeshes(files);
     return {
       scripts,
       assets: files.flatMap(toAsset),
       folders: folders.flatMap((path) => toAssetPath(path) ?? []),
-      prefabs: prefabs.map(({ path, contents }) => ({ path: belowPublic(path), contents })),
+      prefabs: prefabs.map(withAssetPath),
       files: await this.describeFiles(shown),
       ...(Object.keys(assetTags).length > 0 ? { assetTags } : {}),
+      ...(Object.keys(textureSettings).length > 0 ? { textureSettings } : {}),
+      ...(documents.length > 0 ? { documents: documents.map(withAssetPath) } : {}),
+      ...(meshes.length > 0 ? { meshes } : {}),
       problems,
     };
   }
@@ -95,18 +117,68 @@ export class ProjectScanner {
     return scenes.filter(({ contents }) => contents.includes('"prefab"'));
   }
 
-  /** All scenes and prefabs of the project, with paths relative to the project. */
-  async readScenesAndPrefabs(): Promise<ProjectFile[]> {
+  /**
+   * All files of the project that name other files: scenes, prefabs, materials and animation
+   * graphs, with paths relative to the project.
+   */
+  async readReferringFiles(): Promise<ProjectFile[]> {
     const { files } = await listFiles(this.root);
-    return this.readFiles(files.filter((p) => p.endsWith(SCENE_SUFFIX) || isPrefabPath(p)));
+    const isReferring = (path: string): boolean =>
+      path.endsWith(SCENE_SUFFIX) || isPrefabPath(path) || isDocumentPath(path);
+    return this.readFiles(files.filter(isReferring));
   }
 
   /** The tags of assets, in `public/asset-tags.json`. Nothing if there is no such file. */
   async readAssetTags(files?: readonly string[]): Promise<AssetTags> {
+    const contents = await this.readSettings(ASSET_TAGS_PATH, files);
+    return contents === null ? {} : parseAssetTags(contents);
+  }
+
+  /** The settings of images, in `public/texture-settings.json`. Nothing if there is none. */
+  async readTextureSettings(files?: readonly string[]): Promise<TextureSettingsByPath> {
+    const contents = await this.readSettings(TEXTURE_SETTINGS_PATH, files);
+    return contents === null ? {} : parseTextureSettings(contents);
+  }
+
+  /** @param files Every file of the project, if they were listed already. */
+  private async readSettings(path: string, files?: readonly string[]): Promise<string | null> {
     const listed = files ?? (await listFiles(this.root)).files;
-    if (!listed.includes(ASSET_TAGS_PATH)) return {};
-    const [file] = await this.readFiles([ASSET_TAGS_PATH]);
-    return file ? parseAssetTags(file.contents) : {};
+    const [file] = listed.includes(path) ? await this.readFiles([path]) : [];
+    return file?.contents ?? null;
+  }
+
+  private async readMeshes(files: readonly string[]): Promise<MeshInfo[]> {
+    const cache: typeof this.meshCache = new Map();
+    for (const path of files.filter((file) => isPublic(file) && isMeshPath(file))) {
+      const entry = await this.readMesh(path);
+      if (entry) cache.set(path, entry);
+    }
+    this.meshCache = cache;
+    return [...cache.values()].map(({ info }) => info);
+  }
+
+  /** Describes a mesh. Null if its file is damaged; using it in a scene tells what is wrong. */
+  private async readMesh(path: string): Promise<{ stamp: string; info: MeshInfo } | null> {
+    const fullPath = join(this.root, path);
+    try {
+      const { mtimeMs, size } = await stat(fullPath);
+      const stamp = `${mtimeMs}:${size}`;
+      const cached = this.meshCache.get(path);
+      if (cached?.stamp === stamp) return cached;
+      const file = await open(fullPath);
+      try {
+        const header = new Uint8Array(GLB_HEADER_BYTES);
+        await file.read(header, 0, header.length, 0);
+        const description = new Uint8Array(Math.min(glbDescriptionEnd(header), size));
+        await file.read(description, 0, description.length, 0);
+        const info = { path: belowPublic(path), ...meshInfo(parseGlb(description).json) };
+        return { stamp, info };
+      } finally {
+        await file.close();
+      }
+    } catch {
+      return null;
+    }
   }
 
   private async describeFiles(paths: readonly string[]): Promise<FileInfo[]> {
@@ -184,13 +256,31 @@ function belowPublic(path: string): string {
   return path.slice(PUBLIC_FOLDER.length);
 }
 
+/** Gives a file a path like those of assets. */
+function withAssetPath({ path, contents }: ProjectFile): ProjectFile {
+  return { path: belowPublic(path), contents };
+}
+
 function isPrefabPath(path: string): boolean {
   return isPublic(path) && path.endsWith(`.${PREFAB_FILE_EXTENSION}`);
 }
 
+/** True for files that are edited in the editor like documents: materials and animation graphs. */
+function isDocumentPath(path: string): boolean {
+  return isPublic(path) && (isMaterialPath(path) || isAnimGraphPath(path));
+}
+
 function toAsset(path: string): ProjectAsset[] {
-  if (!isPublic(path) || path.endsWith(SCENE_SUFFIX) || path === ASSET_TAGS_PATH) return [];
-  const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
-  const type = ASSET_TYPES.get(extension);
+  if (!isPublic(path) || path.endsWith(SCENE_SUFFIX) || SETTINGS_PATHS.has(path)) return [];
+  const type = assetTypeOf(path);
   return type ? [{ path: belowPublic(path), type }] : [];
+}
+
+/** The files that only Easel has come first, since they are also JSON and glTF files. */
+function assetTypeOf(path: string): string | undefined {
+  if (isMaterialPath(path)) return 'material';
+  if (isAnimGraphPath(path)) return 'animstategraph';
+  if (isMeshPath(path)) return 'render';
+  if (isClipPath(path)) return 'animation';
+  return ASSET_TYPES.get(path.slice(path.lastIndexOf('.') + 1).toLowerCase());
 }

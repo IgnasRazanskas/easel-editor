@@ -1,5 +1,7 @@
 import { ASSET_TAGS_FILE, type AssetTags } from './asset-tags';
+import type { MeshInfo } from './models/mesh-info';
 import type { ScriptInfo } from './scripts';
+import { TEXTURE_SETTINGS_FILE, type TextureSettingsByPath } from './texture-settings';
 
 /** A project is the folder of a Vite + PlayCanvas app: the one with `package.json` in it. */
 export interface ProjectInfo {
@@ -48,6 +50,9 @@ export const PUBLIC_FOLDER = 'public/';
 /** The file with the tags of assets, relative to the project. The Project panel does not list it. */
 export const ASSET_TAGS_PATH = PUBLIC_FOLDER + ASSET_TAGS_FILE;
 
+/** The file with the settings of images, like {@link ASSET_TAGS_PATH}. */
+export const TEXTURE_SETTINGS_PATH = PUBLIC_FOLDER + TEXTURE_SETTINGS_FILE;
+
 /**
  * The folder for scripts, as a path like those of assets. The Project panel shows it in `Assets`,
  * like any other folder there. On disk it is next to `public`, because scripts are source code that
@@ -87,6 +92,12 @@ export interface ProjectContents {
   files: FileInfo[];
   /** Tags of assets, from `public/asset-tags.json`. Left out when no asset has tags. */
   assetTags?: AssetTags;
+  /** Materials and animation graphs, with paths like those of assets. Left out if there are none. */
+  documents?: ProjectFile[];
+  /** Settings of images, from `public/texture-settings.json`. Left out when all have the defaults. */
+  textureSettings?: TextureSettingsByPath;
+  /** The meshes of the project. Left out if there are none. */
+  meshes?: MeshInfo[];
   /** Messages for the user, such as syntax errors in scripts. */
   problems: string[];
 }
@@ -107,6 +118,14 @@ export interface FileChange {
   moved: FileMove[];
   /** Why not everything was done, for the user. Null if it was. */
   problem: string | null;
+}
+
+/** The result of bringing files into the project from elsewhere on the computer. */
+export interface ImportResult extends FileChange {
+  /** The files and folders that were added, not what is in those folders. Paths like of assets. */
+  added: string[];
+  /** What of the files could not be kept, for the user. */
+  warnings: string[];
 }
 
 /** Where a path is after some moves, which can be of a folder it is in. */

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { ANIM_GRAPH_FILE_EXTENSION } from '../../shared/anim-graph';
 import {
   assetTagsToJson,
   moveAssetTags,
@@ -8,11 +9,13 @@ import {
   type AssetTags,
 } from '../../shared/asset-tags';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
+import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
 import {
   ASSET_TAGS_PATH,
   movedFiles,
   PREFAB_FILE_EXTENSION,
   PUBLIC_FOLDER,
+  TEXTURE_SETTINGS_PATH,
   toAssetPath,
   type FileChange,
   type FileMove,
@@ -21,8 +24,14 @@ import {
   type ProjectInfo,
 } from '../../shared/project';
 import {
+  moveTextureSettings,
+  pruneTextureSettings,
+  textureSettingsToJson,
+  type TextureSettingsByPath,
+} from '../../shared/texture-settings';
+import {
+  createFile,
   createFolder,
-  createScene,
   createScript,
   moveFiles,
   trashFiles,
@@ -32,8 +41,14 @@ import { resolveInside } from './paths';
 import { ProjectScanner } from './scanner';
 import { ProjectSettings } from './settings';
 
-/** The only files the editor writes. */
-const WRITABLE = [PREFAB_FILE_EXTENSION, SCENE_FILE_EXTENSION];
+/** The only files the editor writes, apart from {@link WRITABLE_SETTINGS}. */
+const WRITABLE = [
+  PREFAB_FILE_EXTENSION,
+  SCENE_FILE_EXTENSION,
+  MATERIAL_FILE_EXTENSION,
+  ANIM_GRAPH_FILE_EXTENSION,
+];
+const WRITABLE_SETTINGS = [ASSET_TAGS_PATH, TEXTURE_SETTINGS_PATH];
 
 /** The project that is open in the editor, and what was last found in its folder. */
 export class ProjectSession {
@@ -87,14 +102,16 @@ export class ProjectSession {
   }
 
   /**
-   * Writes a prefab or scene of the project, creating its folder if needed.
+   * Writes a file that is edited in the editor, such as a prefab or material, creating its folder
+   * if needed.
    * @param path Relative to the project.
    */
   async write({ path, contents }: ProjectFile): Promise<void> {
-    const file = resolveInside(this.project.path, path);
-    const isTagsFile = file !== null && file === resolveInside(this.project.path, ASSET_TAGS_PATH);
-    if (file === null || !(isTagsFile || WRITABLE.some((e) => file.endsWith(`.${e}`)))) {
-      throw new Error(`${path} is not a prefab or scene of this project`);
+    const root = this.project.path;
+    const file = resolveInside(root, path);
+    const isSettings = WRITABLE_SETTINGS.some((name) => file === resolveInside(root, name));
+    if (file === null || !(isSettings || WRITABLE.some((e) => file.endsWith(`.${e}`)))) {
+      throw new Error(`${path} is not a file of this project that Easel writes`);
     }
     // Take turns with scans, so none of them reads half a file. One that is still running reports
     // to the editor before this is done, which tells the editor that its result is out of date.
@@ -123,14 +140,14 @@ export class ProjectSession {
     return this.change(() => createScript(this.publicFolder, path));
   }
 
-  /** Creates a scene file with the contents the editor made. Its path is relative to `public`. */
-  createScene(path: string, contents: string): Promise<FileChange> {
-    return this.change(() => createScene(this.publicFolder, path, contents));
+  /** Creates a scene, material or animation graph with the contents the editor made. */
+  createFile(path: string, contents: string): Promise<FileChange> {
+    return this.change(() => createFile(this.publicFolder, path, contents));
   }
 
   /**
-   * Moves or renames files and folders. Scenes and prefabs whose scripts use one of the files get
-   * its new path.
+   * Moves or renames files and folders. Scenes, prefabs, materials and animation graphs that use
+   * one of the files get its new path.
    */
   move(moves: readonly FileMove[]): Promise<FileChange> {
     return this.change(async (moved, before) => {
@@ -171,7 +188,7 @@ export class ProjectSession {
       } catch (error) {
         problem = (error as Error).message;
       }
-      return this.forgetDeletedTags(await this.scan());
+      return this.forgetDeleted(await this.scan());
     });
     this.latest = next;
     return { contents: await next, moved, problem };
@@ -179,37 +196,50 @@ export class ProjectSession {
 
   private async followMoves(files: ReadonlyMap<string, string>): Promise<void> {
     if (files.size === 0) return;
+    const isMoved = (path: string): boolean => files.has(path);
     const tags = await this.scanner.readAssetTags();
-    if (Object.keys(tags).some((path) => files.has(path))) {
-      await this.writeAssetTags(moveAssetTags(tags, files));
+    if (Object.keys(tags).some(isMoved)) await this.writeAssetTags(moveAssetTags(tags, files));
+    const textures = await this.scanner.readTextureSettings();
+    if (Object.keys(textures).some(isMoved)) {
+      await this.writeTextureSettings(moveTextureSettings(textures, files));
     }
-    for (const { path, contents } of await this.scanner.readScenesAndPrefabs()) {
+    for (const { path, contents } of await this.scanner.readReferringFiles()) {
       const updated = updateReferences(contents, files);
       if (updated !== null) await writeFile(join(this.project.path, path), updated, 'utf8');
     }
   }
 
-  private async writeAssetTags(tags: AssetTags): Promise<void> {
-    const file = join(this.project.path, ASSET_TAGS_PATH);
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, assetTagsToJson(tags), 'utf8');
+  private writeAssetTags(tags: AssetTags): Promise<void> {
+    return this.writeSettings(ASSET_TAGS_PATH, assetTagsToJson(tags));
   }
 
-  /** Assets that were deleted take their tags with them. */
-  private async forgetDeletedTags(contents: ProjectContents): Promise<ProjectContents> {
-    const { assetTags } = contents;
-    if (!assetTags) return contents;
+  private writeTextureSettings(settings: TextureSettingsByPath): Promise<void> {
+    return this.writeSettings(TEXTURE_SETTINGS_PATH, textureSettingsToJson(settings));
+  }
+
+  private async writeSettings(path: string, contents: string): Promise<void> {
+    const file = join(this.project.path, path);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, contents, 'utf8');
+  }
+
+  /** Assets that were deleted take their tags and settings with them. */
+  private async forgetDeleted(contents: ProjectContents): Promise<ProjectContents> {
+    const { assetTags = {}, textureSettings = {} } = contents;
     const existing = new Set(assetFiles(contents));
-    const kept = pruneAssetTags(assetTags, (path) => existing.has(path));
-    if (Object.keys(kept).length === Object.keys(assetTags).length) return contents;
+    const exists = (path: string): boolean => existing.has(path);
+    const tags = pruneAssetTags(assetTags, exists);
+    const settings = pruneTextureSettings(textureSettings, exists);
+    const count = (record: object): number => Object.keys(record).length;
     try {
-      await this.writeAssetTags(kept);
+      if (count(tags) !== count(assetTags)) await this.writeAssetTags(tags);
+      if (count(settings) !== count(textureSettings)) await this.writeTextureSettings(settings);
     } catch {
-      return contents; // the tags of files that are gone are harmless
+      return contents; // those of files that are gone are harmless
     }
-    const next: ProjectContents = { ...contents };
-    delete next.assetTags;
-    if (Object.keys(kept).length > 0) next.assetTags = kept;
+    const next: ProjectContents = { ...contents, assetTags: tags, textureSettings: settings };
+    if (count(tags) === 0) delete next.assetTags;
+    if (count(settings) === 0) delete next.textureSettings;
     return next;
   }
 

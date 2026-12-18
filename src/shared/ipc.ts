@@ -104,7 +104,10 @@ export interface EaselBridge {
   saveSceneAs(suggestedName: string, contents: string): Promise<string | null>;
   /** Reads the project's scenes that have prefabs in them. Paths are relative to the project. */
   readScenesWithPrefabs(): Promise<ProjectFile[]>;
-  /** Writes a prefab or scene of the project. Its path is relative to the project. */
+  /**
+   * Writes a prefab, scene, material or animation graph of the project, or the file with the tags of
+   * assets or the settings of images. Its path is relative to the project.
+   */
   writeProjectFile(file: ProjectFile): Promise<void>;
   /** Creates a folder. Its path, like the others here, is relative to the `public` folder. */
   createFolder(path: string): Promise<FileChange>;
@@ -114,10 +117,10 @@ export interface EaselBridge {
    */
   createScript(path: string): Promise<FileChange>;
   /**
-   * Writes a new scene file, `Name.scene.json`, outside the scripts folder. Its path is relative to
-   * the `public` folder like the others, and the contents are those of a scene.
+   * Writes a new scene, material or animation graph, such as `Name.scene.json`, outside the scripts
+   * folder. Its path is relative to the `public` folder like the others.
    */
-  createScene(path: string, contents: string): Promise<FileChange>;
+  createFile(path: string, contents: string): Promise<FileChange>;
   /** Moves or renames files and folders. */
   moveFiles(moves: FileMove[]): Promise<FileChange>;
   /** Asks the user, then moves files and folders to the trash. Resolves to null when cancelled. */
@@ -175,7 +178,7 @@ export const IpcChannel = {
   WriteProjectFile: 'easel:write-project-file',
   CreateFolder: 'easel:create-folder',
   CreateScript: 'easel:create-script',
-  CreateScene: 'easel:create-scene',
+  CreateFile: 'easel:create-file',
   MoveFiles: 'easel:move-files',
   DeleteFiles: 'easel:delete-files',
   ShowInExplorer: 'easel:show-in-explorer',

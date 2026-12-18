@@ -12,6 +12,9 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readModel } from '../../shared/models/gltf';
+import { splitModel } from '../../shared/models/split-model';
+import { robotGlb } from '../../shared/models/test-model';
 import { readProjectInfo } from './project-info';
 import { ProjectRegistry } from './registry';
 import { ProjectScanner } from './scanner';
@@ -27,7 +30,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function write(path: string, contents = ''): string {
+function write(path: string, contents: string | Uint8Array = ''): string {
   const file = join(root, path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, contents);
@@ -124,6 +127,34 @@ describe('ProjectScanner', () => {
     expect(Math.abs(Date.now() - files[1]!.modified)).toBeLessThan(60_000);
   });
 
+  it('reads materials, graphs, meshes and the settings of images', async () => {
+    const model = await readModel(robotGlb(), () => Promise.reject(new Error('no files')));
+    const { files } = splitModel(model, { name: 'Robot', folder: 'robot', createId: () => 'id' });
+    for (const { path, contents } of files) write(`public/${path}`, contents);
+    write('public/robot/Broken.mesh.glb', 'not a mesh');
+    write('public/texture-settings.json', '{ "textures": { "robot/skin.png": { "srgb": true } } }');
+
+    const { assets, documents, files: listed, ...contents } = await new ProjectScanner(root).scan();
+    expect(contents.textureSettings).toEqual({ 'robot/skin.png': { srgb: true } });
+    expect(documents?.map((d) => d.path)).toEqual([
+      'robot/Glass.material.json',
+      'robot/Metal.material.json',
+    ]);
+    expect(contents.meshes?.map((mesh) => [mesh.path, mesh.slots, mesh.bones])).toEqual([
+      ['robot/Body.mesh.glb', ['Metal', 'Glass'], ['Hip', 'Leg']],
+      ['robot/Lamp.mesh.glb', ['Slot 1'], []],
+    ]);
+    expect(contents.meshes?.[0]?.bounds).toEqual({
+      center: [0.5, 1, 0],
+      halfExtents: [0.5, 1, 0],
+    });
+    const types = new Map(assets.map(({ path, type }) => [path.split('/').pop(), type]));
+    expect(types.get('Body.mesh.glb')).toBe('render');
+    expect(types.get('Idle.anim.glb')).toBe('animation');
+    expect(types.get('Metal.material.json')).toBe('material');
+    expect(listed.map((file) => file.path)).not.toContain('public/texture-settings.json');
+  });
+
   it('reads the scenes that have prefabs in them', async () => {
     write('public/scenes/Plain.scene.json', '{ "objects": [] }');
     write('public/scenes/Camp.scene.json', '{ "objects": [{ "prefab": {} }] }');
@@ -146,7 +177,7 @@ describe('ProjectSession', () => {
     'refuses to write %s',
     async (path) => {
       const session = new ProjectSession({ path: root, name: 'Game' });
-      await expect(session.write({ path, contents: '' })).rejects.toThrow(/not a prefab or scene/);
+      await expect(session.write({ path, contents: '' })).rejects.toThrow(/is not a file of/);
     },
   );
 
@@ -222,12 +253,12 @@ describe('changing files of a ProjectSession', () => {
 
   it('creates scenes, also in new folders, and never over a file', async () => {
     const project = session();
-    const created = await project.createScene('levels/Arena.scene.json', '{"a":1}');
+    const created = await project.createFile('levels/Arena.scene.json', '{"a":1}');
     expect(created.problem).toBeNull();
     expect(created.contents.files.map((f) => f.path)).toEqual(['public/levels/Arena.scene.json']);
     expect(readFileSync(join(root, 'public/levels/Arena.scene.json'), 'utf8')).toBe('{"a":1}');
 
-    const again = await project.createScene('levels/Arena.scene.json', 'other');
+    const again = await project.createFile('levels/Arena.scene.json', 'other');
     expect(again.problem).toMatch(/already is/);
     expect(readFileSync(join(root, 'public/levels/Arena.scene.json'), 'utf8')).toBe('{"a":1}');
   });
@@ -238,8 +269,47 @@ describe('changing files of a ProjectSession', () => {
     ['../Arena.scene.json', /not in the assets/],
     ['a?.scene.json', /cannot contain/],
   ])('does not create the scene "%s"', async (path, reason) => {
-    expect((await session().createScene(path, '{}')).problem).toMatch(reason);
+    expect((await session().createFile(path, '{}')).problem).toMatch(reason);
     expect(existsSync(join(root, 'src/scripts'))).toBe(false);
+  });
+
+  it('updates the paths of moved assets in materials, graphs and all components', async () => {
+    write('public/wood.png');
+    write('public/Idle.anim.glb');
+    write('public/Crate.mesh.glb');
+    const material = write('public/Wood.material.json', '{ "colorMap": "wood.png" }');
+    const states = [{ clip: 'Idle.anim.glb' }];
+    const graph = write('public/Crate.animgraph.json', JSON.stringify({ states }));
+    const component = { type: 'mesh-renderer', mesh: 'Crate.mesh.glb', materials: [null] };
+    const scene = write(
+      'public/Main.scene.json',
+      JSON.stringify({ objects: [{ components: [component] }] }),
+    );
+    write('public/texture-settings.json', '{ "textures": { "wood.png": { "mipmaps": false } } }');
+    const { contents } = await session().move(
+      ['wood.png', 'Idle.anim.glb', 'Crate.mesh.glb'].map((path) => ({
+        from: path,
+        to: `crate/${path}`,
+      })),
+    );
+    expect(JSON.parse(readFileSync(material, 'utf8'))).toEqual({ colorMap: 'crate/wood.png' });
+    expect(readFileSync(graph, 'utf8')).toContain('"crate/Idle.anim.glb"');
+    expect(readFileSync(scene, 'utf8')).toContain('"crate/Crate.mesh.glb"');
+    expect(contents.textureSettings).toEqual({ 'crate/wood.png': { mipmaps: false } });
+  });
+
+  it('forgets the settings of deleted images', async () => {
+    write('public/a.png');
+    write('public/b.png');
+    const settings = '{ "textures": { "a.png": { "mipmaps": false }, "b.png": { "srgb": true } } }';
+    const file = write('public/texture-settings.json', settings);
+    const project = session();
+    const trash = (path: string): Promise<void> => rm(path);
+    const { contents } = await project.delete(['a.png'], trash);
+    expect(contents.textureSettings).toEqual({ 'b.png': { srgb: true } });
+    expect(readFileSync(file, 'utf8')).not.toContain('a.png');
+    expect(await project.refresh()).toBeNull();
+    expect((await project.delete(['b.png'], trash)).contents.textureSettings).toBeUndefined();
   });
 
   it('moves and renames files and folders', async () => {

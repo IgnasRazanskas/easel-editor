@@ -1,6 +1,8 @@
 import { cp, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
+import { ANIM_GRAPH_FILE_EXTENSION } from '../../shared/anim-graph';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
+import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
 import { fileNameProblem, isInScripts, SCRIPTS_FOLDER, type FileMove } from '../../shared/project';
 import { scriptTemplate } from '../../shared/script-template';
 import { mapTexts } from '../../shared/scripts';
@@ -39,19 +41,27 @@ export async function createScript(root: string, path: string): Promise<void> {
   await writeFile(file, contents, { encoding: 'utf8', flag: 'wx' });
 }
 
+/** The kinds of files that {@link createFile} writes. */
+const CREATED_EXTENSIONS = [
+  SCENE_FILE_EXTENSION,
+  MATERIAL_FILE_EXTENSION,
+  ANIM_GRAPH_FILE_EXTENSION,
+] as const;
+
 /**
- * Writes a new scene file. Scenes are loaded by the game as they are, so they cannot be in the
- * scripts folder, which only holds code that is built.
+ * Writes a new scene, material or animation graph. The game loads them as they are, so they cannot
+ * be in the scripts folder, which only holds code that is built.
  * @param contents What the file holds, which the editor makes.
  */
-export async function createScene(root: string, path: string, contents: string): Promise<void> {
+export async function createFile(root: string, path: string, contents: string): Promise<void> {
   const file = inside(root, path);
   checkName(path);
-  if (!path.endsWith(`.${SCENE_FILE_EXTENSION}`)) {
-    throw new Error(`A scene file is named like Name.${SCENE_FILE_EXTENSION}.`);
+  if (!CREATED_EXTENSIONS.some((extension) => path.endsWith(`.${extension}`))) {
+    const names = CREATED_EXTENSIONS.map((extension) => `Name.${extension}`);
+    throw new Error(`A new file is named like ${names.join(' or ')}.`);
   }
   if (isInside(resolve(root, SCRIPTS_FOLDER), file)) {
-    throw new Error('Scenes cannot be created in the scripts folder, because it is only for code.');
+    throw new Error(`${basename(path)} cannot be in the scripts folder, which is only for code.`);
   }
   if (await identify(file)) throw new Error(`There already is a ${shown(path)}.`);
   await mkdir(dirname(file), { recursive: true });
@@ -155,7 +165,7 @@ export async function trashFiles(
 }
 
 /**
- * Changes the paths of assets that scripts in a scene or prefab use.
+ * Changes the paths of assets that a scene, prefab, material or animation graph uses.
  * @param files New paths by old path.
  * @returns The new contents, or null if nothing changed.
  */
@@ -163,19 +173,26 @@ export function updateReferences(
   contents: string,
   files: ReadonlyMap<string, string>,
 ): string | null {
-  // Most scenes do not use the file, so do not parse them.
+  // Most files do not use the one that moved, so do not parse them.
   if (![...files.keys()].some((path) => contents.includes(JSON.stringify(path)))) return null;
-  let data: { objects?: { components?: { attributes?: unknown }[] }[] };
+  let data: { objects?: { components?: { type?: unknown }[] }[] };
   let isChanged = false;
+  const follow = (text: string): string => {
+    const next = files.get(text);
+    isChanged ||= next !== undefined;
+    return next ?? text;
+  };
   try {
     data = JSON.parse(contents) as typeof data;
-    for (const component of (data.objects ?? []).flatMap((object) => object.components ?? [])) {
-      if (component.attributes === undefined) continue; // not a script
-      component.attributes = mapTexts(component.attributes, (text) => {
-        const next = files.get(text);
-        isChanged ||= next !== undefined;
-        return next ?? text;
-      });
+    if (data.objects) {
+      // Only in components: the name of an object can look like a path too.
+      for (const { components = [] } of data.objects) {
+        for (const component of components) {
+          Object.assign(component, mapTexts(component, follow), { type: component.type });
+        }
+      }
+    } else {
+      data = mapTexts(data, follow);
     }
   } catch {
     return null; // damaged; opening it tells what is wrong
