@@ -20,6 +20,23 @@ export const COMPONENT_DRAG_TYPE = 'application/x-easel-component';
 /** Data type for scripts dragged from the Project panel. Value: the names in a file, as JSON. */
 export const SCRIPT_DRAG_TYPE = 'application/x-easel-scripts';
 
+/** What browsers call files and folders that are dragged in from the desktop. */
+export const DESKTOP_DRAG_TYPE = 'Files';
+
+/**
+ * Keeps files from the desktop from doing anything where nothing takes them. The browser would
+ * open them in place of the editor.
+ */
+export function ignoreStrayFiles(target: Window): void {
+  const ignore = (e: DragEvent): void => {
+    if (e.defaultPrevented || !e.dataTransfer?.types.includes(DESKTOP_DRAG_TYPE)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'none';
+  };
+  target.addEventListener('dragover', ignore);
+  target.addEventListener('drop', ignore);
+}
+
 /** The names of the scripts in a drop, none if something else was dropped. */
 export function droppedScripts(data: DataTransfer | null): string[] {
   const text = data?.getData(SCRIPT_DRAG_TYPE);

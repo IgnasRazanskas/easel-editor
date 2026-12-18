@@ -1,12 +1,13 @@
 import { app, BrowserWindow, ipcMain, Menu, shell, type IpcMainEvent } from 'electron';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { IpcChannel, SCENE_FILE_EXTENSION, type OpenedFile, type OpenProject } from '../shared/ipc';
 import {
   movedPath,
   type FileChange,
   type FileMove,
+  type ImportResult,
   type ProjectFile,
   type ProjectInfo,
 } from '../shared/project';
@@ -356,6 +357,21 @@ function registerEditorIpc(): void {
     },
   );
 
+  ipcMain.handle(
+    IpcChannel.ImportFiles,
+    (event, paths: unknown, folder: unknown): Promise<ImportResult> => {
+      if (!isTextList(paths) || !paths.every(isAbsolute) || typeof folder !== 'string') {
+        throw new TypeError('importFiles expects a list of absolute paths and a folder');
+      }
+      return requireSender(event).session.importFiles(paths, folder);
+    },
+  );
+
+  ipcMain.handle(IpcChannel.SplitModel, (event, path: unknown): Promise<ImportResult> => {
+    if (typeof path !== 'string') throw new TypeError('splitModel expects a path');
+    return requireSender(event).session.splitModel(path);
+  });
+
   ipcMain.handle(IpcChannel.MoveFiles, async (event, moves: unknown): Promise<FileChange> => {
     if (!Array.isArray(moves) || !moves.every(isFileMove)) {
       throw new TypeError('moveFiles expects a list of moves');
@@ -370,7 +386,7 @@ function registerEditorIpc(): void {
   ipcMain.handle(
     IpcChannel.DeleteFiles,
     async (event, paths: unknown): Promise<FileChange | null> => {
-      if (!Array.isArray(paths) || !paths.every((path) => typeof path === 'string')) {
+      if (!isTextList(paths)) {
         throw new TypeError('deleteFiles expects a list of paths');
       }
       const sender = requireSender(event);
@@ -419,6 +435,10 @@ function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.ConfirmDiscard, async (event): Promise<boolean> => {
     return (await senderOf(event)?.canDiscard()) ?? true;
   });
+}
+
+function isTextList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 function isFileMove(value: unknown): value is FileMove {

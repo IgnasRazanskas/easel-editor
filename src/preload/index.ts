@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 import {
   IpcChannel,
   type EaselBridge,
@@ -7,7 +7,7 @@ import {
   type ProjectsBridge,
   type SettingsBridge,
 } from '../shared/ipc';
-import type { FileChange, ProjectFile, RecentProject } from '../shared/project';
+import type { FileChange, ImportResult, ProjectFile, RecentProject } from '../shared/project';
 import type { SettingsState } from '../shared/settings';
 
 /** Listens to a channel. Returns a function that stops listening. */
@@ -55,6 +55,12 @@ const bridge: EaselBridge = {
   createScript: (path) => ipcRenderer.invoke(IpcChannel.CreateScript, path) as Promise<FileChange>,
   createFile: (path, contents) =>
     ipcRenderer.invoke(IpcChannel.CreateFile, path, contents) as Promise<FileChange>,
+  importFiles: (files, folder) => {
+    const paths = files.map((file) => webUtils.getPathForFile(file as File));
+    const onDisk = paths.filter((path) => path !== ''); // an image dragged from a page has none
+    return ipcRenderer.invoke(IpcChannel.ImportFiles, onDisk, folder) as Promise<ImportResult>;
+  },
+  splitModel: (path) => ipcRenderer.invoke(IpcChannel.SplitModel, path) as Promise<ImportResult>,
   moveFiles: (moves) => ipcRenderer.invoke(IpcChannel.MoveFiles, moves) as Promise<FileChange>,
   deleteFiles: (paths) =>
     ipcRenderer.invoke(IpcChannel.DeleteFiles, paths) as Promise<FileChange | null>,

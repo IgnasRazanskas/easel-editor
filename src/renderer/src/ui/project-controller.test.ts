@@ -51,6 +51,8 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     createFolder: unused,
     createScript: unused,
     createFile: unused,
+    importFiles: unused,
+    splitModel: unused,
     moveFiles: unused,
     deleteFiles: unused,
     showInExplorer: unused,
@@ -292,6 +294,28 @@ describe('changing files with the ProjectController', () => {
     expect(editor.document.dirty).toBe(false);
     expect(await controller.delete(['levels'])).toBe(true);
     expect(editor.document).toMatchObject({ name: 'Pad', path: null, dirty: true });
+  });
+
+  it('imports files, and tells what of them was left out', async () => {
+    const importFiles = vi.fn(() =>
+      Promise.resolve({
+        contents: withFiles('models/sky.png'),
+        moved: [],
+        problem: 'a.fbx cannot be used.\nb.fbx cannot be used.',
+        added: ['models/sky.png'],
+        warnings: ['Robot.glb: its cameras were left out.'],
+      }),
+    );
+    const { loaded, controller, editor, notify } = openProject({}, { importFiles });
+    await loaded;
+    const files = [{ name: 'sky.png' }, { name: 'a.fbx' }, { name: 'b.fbx' }];
+    expect(await controller.importFiles(files, 'models')).toEqual(['models/sky.png']);
+    expect(importFiles).toHaveBeenCalledWith(files, 'models');
+    expect(editor.library.files.map((f) => f.path)).toEqual(['models/sky.png']);
+    expect(notify.mock.calls).toEqual([
+      ['a.fbx cannot be used.\nb.fbx cannot be used.'],
+      ['Robot.glb: its cameras were left out.'],
+    ]);
   });
 
   it('tells why something was not done, and nothing when it was cancelled', async () => {

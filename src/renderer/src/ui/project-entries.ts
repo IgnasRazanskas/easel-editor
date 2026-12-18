@@ -62,7 +62,7 @@ export function listFolders(library: ProjectLibrary): ProjectFolder[] {
       isBuiltIn: false,
       emptyText: isInScripts(path)
         ? 'No scripts in this folder yet'
-        : 'Drag an object from the Hierarchy here to make a prefab of it',
+        : 'Drag models, images and other files here, or an object to make a prefab of it',
       entries: () => entriesIn(library, path, paths),
     };
     return [folder, ...inside.flatMap((p) => tree(p, depth + 1))];

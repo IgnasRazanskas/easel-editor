@@ -19,6 +19,7 @@ import {
   toAssetPath,
   type FileChange,
   type FileMove,
+  type ImportResult,
   type ProjectContents,
   type ProjectFile,
   type ProjectInfo,
@@ -33,10 +34,12 @@ import {
   createFile,
   createFolder,
   createScript,
+  inside,
   moveFiles,
   trashFiles,
   updateReferences,
 } from './file-changes';
+import { importFiles } from './import-files';
 import { resolveInside } from './paths';
 import { ProjectScanner } from './scanner';
 import { ProjectSettings } from './settings';
@@ -163,6 +166,32 @@ export class ProjectSession {
   /** @param trash Moves something, given as an absolute path, to the system's trash. */
   delete(paths: readonly string[], trash: (path: string) => Promise<void>): Promise<FileChange> {
     return this.change(() => trashFiles(this.publicFolder, paths, trash));
+  }
+
+  /**
+   * Copies files and folders from anywhere on the computer into a folder of the project, and splits
+   * the models among them.
+   * @param sources Absolute paths.
+   */
+  async importFiles(sources: readonly string[], folder: string): Promise<ImportResult> {
+    const result: Pick<ImportResult, 'added' | 'warnings'> = { added: [], warnings: [] };
+    const change = await this.change(async () => {
+      const imported = await importFiles(this.publicFolder, sources, folder);
+      result.added = imported.added;
+      result.warnings = imported.warnings;
+      if (Object.keys(imported.textures).length > 0) {
+        const before = await this.scanner.readTextureSettings();
+        await this.writeTextureSettings({ ...before, ...imported.textures });
+      }
+      if (imported.problems.length > 0) throw new Error(imported.problems.join('\n'));
+    });
+    return { ...change, ...result };
+  }
+
+  /** Splits a model that is in the project already, next to it. @param path Like of assets. */
+  splitModel(path: string): Promise<ImportResult> {
+    const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    return this.importFiles([inside(this.publicFolder, path)], folder);
   }
 
   /** How many files are in these files and folders, which count as one themselves if a file. */

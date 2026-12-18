@@ -6,6 +6,7 @@
 import type {
   FileChange,
   FileMove,
+  ImportResult,
   ProjectContents,
   ProjectFile,
   ProjectInfo,
@@ -50,6 +51,11 @@ export interface OpenProject {
    * restart. Comes from a file, so it can be anything: the editor has to check it.
    */
   userSettings: unknown;
+}
+
+/** A `File` of the browser. Only the preload script can tell where on the computer it is. */
+export interface DroppedFile {
+  readonly name: string;
 }
 
 /** What the launcher does with projects. The main process shows dialogs, also when it fails. */
@@ -121,6 +127,13 @@ export interface EaselBridge {
    * folder. Its path is relative to the `public` folder like the others.
    */
   createFile(path: string, contents: string): Promise<FileChange>;
+  /**
+   * Copies files and folders that were dropped on the window into a folder, which is relative to
+   * `public` like the others. Models are split into meshes, materials, images, clips and a prefab.
+   */
+  importFiles(files: readonly DroppedFile[], folder: string): Promise<ImportResult>;
+  /** Splits a model that is in the project already, like {@link importFiles} does. */
+  splitModel(path: string): Promise<ImportResult>;
   /** Moves or renames files and folders. */
   moveFiles(moves: FileMove[]): Promise<FileChange>;
   /** Asks the user, then moves files and folders to the trash. Resolves to null when cancelled. */
@@ -179,6 +192,8 @@ export const IpcChannel = {
   CreateFolder: 'easel:create-folder',
   CreateScript: 'easel:create-script',
   CreateFile: 'easel:create-file',
+  ImportFiles: 'easel:import-files',
+  SplitModel: 'easel:split-model',
   MoveFiles: 'easel:move-files',
   DeleteFiles: 'easel:delete-files',
   ShowInExplorer: 'easel:show-in-explorer',

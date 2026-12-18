@@ -200,7 +200,8 @@ export function updateReferences(
   return isChanged ? `${JSON.stringify(data, null, 2)}\n` : null;
 }
 
-function inside(root: string, path: string): string {
+/** The absolute path of an asset or script. Throws if the Project panel does not show it. */
+export function inside(root: string, path: string): string {
   const full = resolve(root, path);
   if (!isInside(root, full) && !isInside(resolve(root, SCRIPTS_FOLDER), full)) {
     throw new Error(`"${path}" is not in the assets of this project.`);
@@ -209,7 +210,7 @@ function inside(root: string, path: string): string {
 }
 
 /** True if the Project panel shows the folder for scripts at this path. */
-function isTakenByScripts(root: string, path: string): boolean {
+export function isTakenByScripts(root: string, path: string): boolean {
   return relative(resolve(root, SHOWN_SCRIPTS_FOLDER), path) === '';
 }
 
@@ -226,7 +227,8 @@ function whyNotMoved(name: string, intoScripts: boolean): string {
     : `${name} cannot be moved out of ${folder}, because the game only builds the code in there.`;
 }
 
-function isInside(folder: string, path: string): boolean {
+/** True for something in a folder, but not for the folder itself. Both are absolute paths. */
+export function isInside(folder: string, path: string): boolean {
   const below = relative(folder, path);
   return below !== '' && !/^\.\.(?:[\\/]|$)/.test(below) && !isAbsolute(below);
 }
@@ -237,7 +239,7 @@ function checkName(path: string): void {
 }
 
 /** Tells files and folders apart, whatever the path. Null if there is nothing there. */
-async function identify(path: string): Promise<string | null> {
+export async function identify(path: string): Promise<string | null> {
   try {
     const { dev, ino } = await stat(path, { bigint: true });
     return `${dev}:${ino}`;

@@ -10,6 +10,64 @@ These files are below `public/`, in any folder. Scenes and other files name them
 - `Name.anim.glb`: one animation clip, played by an [Anim](scene-format.md#anim) component
 - `Name.animgraph.json`: decides which clip plays ([Animation graphs](#animation-graphs))
 
+## Importing files
+
+In the editor, files and folders are dragged from the desktop or the file manager onto a folder of
+the [Project panel](editor.md#project-panel), in its tree or among its tiles, or onto the empty space
+of the open folder. Easel copies them there and selects them. Putting files in `public/` by hand does
+the same, except that models are not split.
+
+- Nothing is replaced: if the name is taken, the copy is called `wood 1.png`, `wood 2.png`…
+- Characters that are not allowed in names on Windows (`< > : " / \ | ? *`) become `_`.
+- Folders are copied with everything in them, apart from hidden files, `node_modules` and the files
+  that Windows and macOS add.
+- Only code can go into the scripts folder, and code dropped elsewhere is not built.
+- `.fbx`, `.obj`, `.dae`, `.blend`, `.stl`, `.3ds`, `.max` and `.usd` files are refused: export them as
+  `.glb` from the program they were made with.
+
+### Models
+
+A dropped `.glb` or `.gltf` (glTF 2.0) is not copied but split, into a folder with its name:
+
+```
+models/Robot/
+  Robot.prefab.json      The objects of the model, with its meshes, materials and a clip
+  Body.mesh.glb          One for each mesh
+  Metal.material.json    One for each material that a mesh uses
+  scratches.png          One for each image of those materials
+  Idle.anim.glb          One for each animation clip
+  Walk.anim.glb
+```
+
+- The prefab has an object for each node of the model, with the same names, hierarchy and transforms.
+  Names that are used twice get a number, because clips and skinned meshes find objects by name. All
+  of it is below one object that is named after the model, unless the model is a single object that is
+  neither moved nor animated itself.
+- Each object with a mesh gets a [Mesh Renderer](scene-format.md#mesh-renderer) with the materials in
+  its `materials`, and for a skinned mesh the `rootBone`.
+- If the model has clips, the first object gets an [Anim](scene-format.md#anim) component that plays
+  the one whose name starts with `Idle`, or else the first one.
+- The filter, wrapping and mipmaps of the images are put in the
+  [texture settings](#texture-settings).
+- A `.gltf` needs its `.bin` and images in the same folder, or in folders inside of it. Easel reads
+  them from there, also when only the `.gltf` is dropped.
+
+Afterwards these are ordinary files with no connection to the model: they can be renamed, moved,
+edited and used on their own. Drag the prefab into the scene to use the model.
+
+A `.glb` that is in the project already, such as one put there by hand, stays as it is, and scripts
+can use it as a `container` asset. **Split Into Assets** in its right-click menu splits it into a
+folder next to it.
+
+Easel says in a message what a model has that it cannot keep: clear coat, sheen, transmission and
+other special properties of materials, rotated images, and tiling that differs between the images of
+a material. Lights and cameras of a model are left out without a message; their objects stay.
+
+Not possible yet: importing a changed model over the files it was split into (import it again, and
+pick the new mesh files or copy them over the old ones), settings for the scale or the axes of a
+model, morph targets that a clip or the Inspector controls (a mesh does keep them, for scripts), and
+models with Draco, Meshopt or Basis compression.
+
 ## Meshes
 
 A `.mesh.glb` is a binary glTF file with one mesh in it. Each primitive of the mesh is a slot that

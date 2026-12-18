@@ -1,4 +1,4 @@
-import type { EaselBridge } from '../../../shared/ipc';
+import type { DroppedFile, EaselBridge } from '../../../shared/ipc';
 import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared/asset-tags';
 import {
   ASSET_TAGS_PATH,
@@ -6,6 +6,7 @@ import {
   toProjectPath,
   type FileChange,
   type FileMove,
+  type ImportResult,
   type ProjectContents,
 } from '../../../shared/project';
 import { sceneNameFromPath, type Editor } from '../core/editor';
@@ -27,6 +28,13 @@ export interface FileActions {
   createScript(path: string): Promise<boolean>;
   /** Writes an empty scene, as `Name.scene.json`. It does not open it. */
   createScene(path: string): Promise<boolean>;
+  /**
+   * Copies files that were dropped on the window into a folder, and splits the models among them.
+   * Resolves to the files and folders that were added, not to what is in those folders.
+   */
+  importFiles(files: readonly DroppedFile[], folder: string): Promise<readonly string[]>;
+  /** Splits a model of the project into a folder next to it. Resolves to that folder. */
+  splitModel(path: string): Promise<readonly string[]>;
   move(moves: FileMove[]): Promise<boolean>;
   delete(paths: string[]): Promise<boolean>;
   /** Shows a file or folder, given relative to the project, in the system's file manager. */
@@ -88,6 +96,14 @@ export class ProjectController implements FileActions {
     return this.change(() => this.bridge.createFile(path, sceneToJSON(scene)));
   }
 
+  importFiles(files: readonly DroppedFile[], folder: string): Promise<readonly string[]> {
+    return this.add(() => this.bridge.importFiles(files, folder));
+  }
+
+  splitModel(path: string): Promise<readonly string[]> {
+    return this.add(() => this.bridge.splitModel(path));
+  }
+
   move(moves: FileMove[]): Promise<boolean> {
     return this.change(() => this.bridge.moveFiles(moves));
   }
@@ -138,6 +154,15 @@ export class ProjectController implements FileActions {
     return this.documents.openSceneFile(path);
   }
 
+  /** A change that adds files. Some may have been added also if there was a problem with others. */
+  private async add(request: () => Promise<ImportResult>): Promise<readonly string[]> {
+    let result: ImportResult | undefined;
+    await this.change(async () => (result = await request()));
+    if (!result) return [];
+    if (result.warnings.length > 0) this.notify(summarize(result.warnings));
+    return result.added;
+  }
+
   private async change(request: () => Promise<FileChange | null>): Promise<boolean> {
     try {
       // A prefab that is still being written would end up in its old place.
@@ -165,7 +190,7 @@ export class ProjectController implements FileActions {
           this.notify('The open scene was deleted. Save it to keep it.');
         }
       }
-      if (change.problem !== null) this.notify(change.problem);
+      if (change.problem !== null) this.notify(summarize(change.problem.split('\n')));
       return change.problem === null;
     } catch (error) {
       this.notify(`Could not change the files: ${String(error)}`);
