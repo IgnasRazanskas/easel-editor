@@ -108,6 +108,7 @@ describe('animation graph files', () => {
     expect(stateNameProblem('Walk', ['Idle'])).toBeNull();
     expect(stateNameProblem('Idle', ['Idle'])).toMatch(/already/);
     expect(stateNameProblem('START', [])).toMatch(/cannot/);
+    expect(stateNameProblem('Idle.001', [])).toMatch(/dot/);
     expect(stateNameProblem(' ', [])).toMatch(/needs a name/);
     expect(isAnimGraphPath('a/Robot.animgraph.json')).toBe(true);
   });

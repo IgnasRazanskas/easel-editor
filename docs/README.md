@@ -13,6 +13,7 @@ reads its scripts.
 | ------------------------------------- | ------------------------------------------------------------------------------ |
 | [Projects](projects.md)               | The folders and files of a project, settings in `.easel/`, how the game runs   |
 | [Scenes and prefabs](scene-format.md) | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
+| [Assets](assets.md)                   | Meshes, materials, texture settings, animation clips and animation graphs      |
 | [Scripts](scripts.md)                 | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
 | [The editor](editor.md)               | The window, every panel, menu, button and shortcut, and Play                   |
 
@@ -35,10 +36,10 @@ next time someone saves them.
 
 Plan around these; they are not in the files either.
 
-- Scenes have no lights, materials, textures on meshes, physics, sound or UI components. The only
-  components are Transform, Mesh Renderer, Camera and scripts. Anything else is done in scripts.
-- Meshes are the seven built-in primitives; models (`.glb`) cannot be placed yet. A script can load
-  one through an asset attribute.
+- Scenes have no lights, physics, sound or UI components. The only components are Transform, Mesh
+  Renderer, Anim, Camera and scripts. Anything else is done in scripts.
+- Textures and meshes cannot be compressed with Basis or Draco
+  ([details](assets.md#compression)).
 - Curve attributes cannot be edited; the game uses the curve written in the script.
 - Easel has no code editor of its own. Scripts, Vue files, JSON, shaders, HTML and CSS open in
   Visual Studio Code, or the editor chosen in File ▸ Settings… ([details](projects.md#code-editor)).

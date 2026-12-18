@@ -12,7 +12,7 @@ import {
   type Model,
 } from './gltf';
 import { ANIM_FILE_EXTENSION, MESH_FILE_EXTENSION } from './model-files';
-import { colorTextures, convertMaterial, samplerSettings } from './model-materials';
+import { convertMaterial, samplerSettings } from './model-materials';
 import { transformOfNode, type NodeTransform } from './node-transform';
 
 /** A file that a model is split into. */
@@ -366,24 +366,10 @@ class ModelSplitter {
     this.imagePaths.set(source, path);
     if (path !== null && known === undefined) {
       const sampler = texture?.sampler === undefined ? undefined : texture.sampler;
-      this.textures = updateTextureSettings(this.textures, [path], {
-        ...samplerSettings(sampler === undefined ? undefined : this.json.samplers?.[sampler]),
-        srgb: this.isColor(source),
-      });
+      const settings = sampler === undefined ? undefined : this.json.samplers?.[sampler];
+      this.textures = updateTextureSettings(this.textures, [path], samplerSettings(settings));
     }
     return path;
-  }
-
-  /** True if any texture with this image is used for colors. */
-  private isColor(image: number): boolean {
-    return [...colorTextures(this.json)].some((index) => {
-      const { source, extensions = {} } = this.json.textures?.[index] ?? {};
-      return (
-        source === image ||
-        extensions['EXT_texture_webp']?.source === image ||
-        extensions['EXT_texture_avif']?.source === image
-      );
-    });
   }
 
   private writeImage(index: number, material: string): string | null {

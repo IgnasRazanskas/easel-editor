@@ -1,6 +1,6 @@
 import { DEFAULT_MATERIAL, type MaterialData, type MaterialMap } from '../materials';
 import type { TextureSettings, TextureWrap } from '../texture-settings';
-import type { Gltf, GltfMaterial, GltfSampler, GltfTextureInfo } from './gltf';
+import type { GltfMaterial, GltfSampler, GltfTextureInfo } from './gltf';
 
 /** What of glTF materials has no counterpart in the materials of the editor. */
 const LOST_EXTENSIONS: ReadonlyMap<string, string> = new Map([
@@ -123,19 +123,6 @@ function transformOf(info: GltfTextureInfo): {
   rotation?: number;
 } {
   return info.extensions?.KHR_texture_transform ?? {};
-}
-
-/** The images of a glTF that hold colors. The others hold data, such as normals. */
-export function colorTextures({ materials = [] }: Gltf): Set<number> {
-  const infos = materials.flatMap((material) => [
-    material.pbrMetallicRoughness?.baseColorTexture,
-    material.emissiveTexture,
-    (
-      material.extensions?.['KHR_materials_pbrSpecularGlossiness'] as
-        { diffuseTexture?: GltfTextureInfo } | undefined
-    )?.diffuseTexture,
-  ]);
-  return new Set(infos.flatMap((info) => (info ? [info.index] : [])));
 }
 
 /** The settings of an image that a glTF sampler stands for. */

@@ -128,7 +128,6 @@ describe('splitting a model', () => {
     expect(read('Glass')).toMatchObject({ color: [1, 0, 0], opacity: 0.5, blend: 'alpha' });
     expect(result.textures).toEqual({
       'models/Robot/skin.png': { filter: 'nearest', wrapU: 'clamp', mipmaps: false },
-      'models/Robot/bumps.png': { srgb: false },
     });
   });
 

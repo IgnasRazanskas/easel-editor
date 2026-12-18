@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+import {
+  Application,
+  Asset,
+  BLEND_NONE,
+  BLEND_NORMAL,
+  FILTER_LINEAR_MIPMAP_LINEAR,
+  FILTER_NEAREST,
+  NullGraphicsDevice,
+  type AppBase,
+  type Entity,
+  type StandardMaterial,
+} from 'playcanvas';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { animGraphToJson, type AnimGraph } from '../../../shared/anim-graph';
+import { materialToJson } from '../../../shared/materials';
+import { readModel } from '../../../shared/models/gltf';
+import { splitModel } from '../../../shared/models/split-model';
+import { robotGlb } from '../../../shared/models/test-model';
+import { textureSettingsToJson } from '../../../shared/texture-settings';
+
+interface Loader {
+  addScene: (app: AppBase, scene: unknown) => Promise<Entity>;
+  addPrefab: (app: AppBase, prefab: unknown) => Promise<Entity>;
+}
+
+const path = '../../../main/projects/template/src/easel/load-scene.js';
+const { addScene, addPrefab } = import.meta.glob<Loader>(
+  '../../../main/projects/template/src/easel/load-scene.js',
+  { eager: true },
+)[path]!;
+
+/** What is in the `public` folder of the game. */
+const files = new Map<string, string | Uint8Array>();
+let app: AppBase;
+
+beforeEach(async () => {
+  files.clear();
+  let ids = 0;
+  const model = await readModel(robotGlb(), () => Promise.reject(new Error('no files')));
+  const createId = (): string => `id-${++ids}`;
+  const split = splitModel(model, { name: 'Robot', folder: 'models', createId });
+  for (const file of split.files) files.set(file.path, file.contents);
+  files.set('texture-settings.json', textureSettingsToJson(split.textures));
+
+  const read = (url: string): string | Uint8Array | undefined =>
+    files.get(decodeURIComponent(url.replace(/^\//, '')));
+  vi.stubGlobal('fetch', (url: string) => {
+    const contents = read(url);
+    const status = contents === undefined ? 404 : 200;
+    return Promise.resolve(new Response(contents as string | undefined, { status }));
+  });
+  vi.spyOn(Asset, 'fetchArrayBuffer').mockImplementation((url, callback) => {
+    const contents = read(url) as Uint8Array | undefined;
+    if (contents) callback(null, contents.slice().buffer);
+    else callback('404');
+  });
+
+  const canvas = document.createElement('canvas');
+  app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
+  const textures = app.loader.getHandler('texture')!;
+  textures.load = (url, callback) => {
+    const { original } = url as unknown as { original: string };
+    if (!read(original)) return callback('404', null);
+    const image = document.createElement('canvas');
+    callback(null, Object.assign(image, { width: 4, height: 4 }));
+  };
+});
+
+afterEach(() => {
+  app.destroy();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const prefab = (): unknown => JSON.parse(files.get('models/Robot.prefab.json') as string);
+
+const scene = (...components: object[]): unknown => ({
+  name: 'Main',
+  objects: [{ id: 'a', name: 'Thing', parent: null, components }],
+});
+
+const render = (entity: Entity, name = entity.name) => (entity.findByName(name) as Entity).render!;
+
+describe('the loader of games, with an imported model', () => {
+  it('builds its meshes with their materials and images', async () => {
+    const robot = await addPrefab(app, prefab());
+    const { meshInstances } = render(robot, 'Body');
+    expect(meshInstances.length).toBe(2);
+    const [metal, glass] = meshInstances.map((m) => m.material as StandardMaterial);
+    expect(metal?.diffuseMap?.width).toBe(4);
+    expect(metal?.diffuseMap?.minFilter).toBe(FILTER_NEAREST);
+    expect(metal?.diffuseMap?.srgb).toBe(true);
+    expect(metal?.normalMap?.minFilter).toBe(FILTER_LINEAR_MIPMAP_LINEAR);
+    expect(metal?.normalMap?.srgb).toBe(false); // it holds directions
+    expect(metal).toMatchObject({ metalness: 1, gloss: 0.75, bumpiness: 0.5, depthWrite: true });
+    expect(metal?.blendType).toBe(BLEND_NONE);
+    expect(glass).toMatchObject({ opacity: 0.5, blendType: BLEND_NORMAL, depthWrite: false });
+    expect(render(robot, 'Lamp').meshInstances.length).toBe(1);
+    // The engine's own parts of the files are not left behind as assets.
+    expect(app.assets.filter((asset) => asset.name.includes('/render/'))).toEqual([]);
+  });
+
+  it('deforms skinned meshes with the bones of each copy', async () => {
+    const copies = [await addPrefab(app, prefab()), await addPrefab(app, prefab())];
+    for (const robot of copies) {
+      const { skinInstance } = render(robot, 'Body').meshInstances[0]!;
+      const { bones } = skinInstance as unknown as { bones: Entity[] };
+      expect(bones.map((bone) => bone.name)).toEqual(['Hip', 'Leg']);
+      expect(bones[1]).toBe(robot.findByName('Leg'));
+    }
+  });
+
+  it('finds the bones without a root bone, and uses own bounds', async () => {
+    const data = prefab() as { objects: { components: Record<string, unknown>[] }[] };
+    const body = data.objects[4]!.components[1]!;
+    delete body['rootBone'];
+    body['bounds'] = { center: [0, 1, 0], halfExtents: [2, 3, 4] };
+    const robot = await addPrefab(app, data);
+    const component = render(robot, 'Body');
+    expect(component.rootBone?.name).toBe('Armature'); // the closest object they are all in
+    expect(component.customAabb?.halfExtents.y).toBe(3);
+  });
+
+  it('plays a clip from the start, or when a script says so', async () => {
+    const robot = await addPrefab(app, prefab());
+    const leg = robot.findByName('Leg') as Entity;
+    app.systems.fire('animationUpdate', 0.25);
+    app.systems.fire('animationUpdate', 0.1);
+    expect(robot.anim?.baseLayer?.activeState).toBe('Idle');
+    expect(leg.getLocalPosition().y).toBeGreaterThan(0.2);
+
+    const clip = 'models/Walk.anim.glb';
+    const waiting = await addScene(app, scene({ type: 'anim', clip, autoplay: false, speed: 2 }));
+    const { anim } = waiting.findByName('Thing') as Entity;
+    expect(anim).toMatchObject({ playing: false, speed: 2 });
+    expect(anim?.baseLayer?.states).toContain('Walk');
+  });
+
+  it('lets a graph decide which clip plays', async () => {
+    const graph: AnimGraph = {
+      parameters: { moving: { type: 'boolean', value: false } },
+      start: 'Idle',
+      states: [
+        { name: 'Idle', clip: 'models/Idle.anim.glb', speed: 1, loop: true, position: [0, 0] },
+        { name: 'Walk', clip: 'models/Walk.anim.glb', speed: 2, loop: true, position: [0, 0] },
+        { name: 'Rest', clip: null, speed: 1, loop: true, position: [0, 0] },
+      ],
+      transitions: [
+        {
+          from: 'Idle',
+          to: 'Walk',
+          duration: 0.1,
+          exitTime: null,
+          conditions: [{ parameter: 'moving', is: '==', value: true }],
+        },
+        {
+          from: 'Any',
+          to: 'Idle',
+          duration: 0,
+          exitTime: null,
+          conditions: [{ parameter: 'moving', is: '==', value: false }],
+        },
+      ],
+    };
+    files.set('Robot.animgraph.json', animGraphToJson(graph));
+    const root = await addScene(app, scene({ type: 'anim', graph: 'Robot.animgraph.json' }));
+    const anim = (root.findByName('Thing') as Entity).anim!;
+    const step = (): string => {
+      for (let i = 0; i < 4; i++) app.systems.fire('animationUpdate', 0.05);
+      return anim.baseLayer!.activeState;
+    };
+    expect(step()).toBe('Idle');
+    anim.setBoolean('moving', true);
+    expect(step()).toBe('Walk');
+    anim.setBoolean('moving', false);
+    expect(step()).toBe('Idle');
+  });
+
+  it('runs without the files that are missing, and says which ones', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    files.delete('models/Glass.material.json');
+    files.delete('models/Lamp.mesh.glb');
+    files.delete('models/skin.png');
+    const robot = await addPrefab(app, prefab());
+    expect(render(robot, 'Body').meshInstances[1]?.material).toBeTruthy();
+    expect((robot.findByName('Lamp') as Entity).render).toBeUndefined();
+    const messages = error.mock.calls.map(([message]) => String(message));
+    for (const file of ['Glass.material.json', 'Lamp.mesh.glb', 'skin.png']) {
+      expect(messages).toContainEqual(expect.stringContaining(`Could not load models/${file}`));
+    }
+  });
+
+  it('gives built-in shapes a material, which scripts can also load', async () => {
+    const unlit = { color: [1, 0, 0] as [number, number, number], unlit: true, twoSided: true };
+    files.set('Red 1.material.json', materialToJson(unlit));
+    const cube = { type: 'mesh-renderer', mesh: 'builtin:cube' };
+    const root = await addScene(app, scene({ ...cube, materials: ['Red 1.material.json'] }));
+    const material = render(root, 'Thing').meshInstances[0]?.material as StandardMaterial;
+    expect(material.emissive.r).toBe(1);
+    expect(material).toMatchObject({ useLighting: false, twoSidedLighting: true });
+    expect(app.assets.find('Red 1.material.json')?.resource).toBe(material);
+  });
+});

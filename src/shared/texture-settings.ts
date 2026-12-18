@@ -27,8 +27,11 @@ export interface TextureSettings {
   mipmaps: boolean;
   /** 1 to 16. Higher keeps surfaces seen at a flat angle sharper. */
   anisotropy: number;
-  /** True for colors, false for data such as a normal or metalness map. */
-  srgb: boolean;
+  /**
+   * True for colors, false for data such as a normal or metalness map. `auto` looks at which maps
+   * of materials the image is used for.
+   */
+  srgb: boolean | 'auto';
 }
 
 export const DEFAULT_TEXTURE_SETTINGS: Readonly<TextureSettings> = {
@@ -37,7 +40,7 @@ export const DEFAULT_TEXTURE_SETTINGS: Readonly<TextureSettings> = {
   wrapV: 'repeat',
   mipmaps: true,
   anisotropy: 1,
-  srgb: true,
+  srgb: 'auto',
 };
 
 /** What differs from the defaults, by the path of the image below `public`. */
@@ -104,7 +107,7 @@ function clean(value: Readonly<Record<string, unknown>> | Partial<TextureSetting
     wrapV: isOneOf(TEXTURE_WRAPS, raw['wrapV']),
     mipmaps: typeof raw['mipmaps'] === 'boolean',
     anisotropy: isAnisotropy(raw['anisotropy']),
-    srgb: typeof raw['srgb'] === 'boolean',
+    srgb: typeof raw['srgb'] === 'boolean' || raw['srgb'] === 'auto',
   };
   const defaults = DEFAULT_TEXTURE_SETTINGS as unknown as Record<string, unknown>;
   const kept = Object.keys(valid).filter((key) => valid[key] && raw[key] !== defaults[key]);

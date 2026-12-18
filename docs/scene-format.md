@@ -95,7 +95,7 @@ objects at the top, come in the order they appear in the list.
 Every object has exactly one `transform`. The other components can each be on an object once.
 
 Every component but the `transform` has a boolean `enabled`. It is `true` when left out, and the
-editor leaves it out of `mesh-renderer` and `camera` when it is `true` (a script always has it).
+editor leaves it out of `mesh-renderer`, `anim` and `camera` when it is `true` (a script always has it).
 A component that is not enabled stays in the file and in the Inspector but does nothing: a Mesh
 Renderer is not drawn, a Camera does not render, a script does not run. The `transform` is
 switched off with its object (see `enabled` of [objects](#objects)).
@@ -126,8 +126,32 @@ removed.
 { "type": "mesh-renderer", "mesh": "builtin:cube" }
 ```
 
-`mesh` is one of the built-in meshes, and `"enabled": false` (default `true`) stops it from being
-drawn. Each mesh is centred on the object's position:
+```json
+{
+  "type": "mesh-renderer",
+  "mesh": "models/Robot/Body.mesh.glb",
+  "materials": ["models/Robot/Metal.material.json", null],
+  "rootBone": "6f1c9a52-0d3e-4f0a-9a43-3c2b1e7d5a02",
+  "bounds": { "center": [0, 1, 0], "halfExtents": [1, 1, 1] }
+}
+```
+
+- `mesh` is one of the built-in meshes below, or the path of a
+  [`.mesh.glb` file](assets.md#meshes) below `public/`.
+- `materials` (default `[]`) has the path of a [material](assets.md#materials) for each slot of the
+  mesh, in the order of the mesh's parts. `null`, or a list that ends before the slot, is the
+  engine's default material: grey, not shiny. Built-in meshes have one slot.
+- `rootBone` (default `null`) is for skinned meshes, which bones deform. It is the `id` of an object
+  of the same scene or prefab; the bones are found by their names in it and below it. `null` looks
+  in the closest object around the mesh that has them all. Meshes without bones ignore it.
+- `bounds` (default `null`) is the box that decides whether the mesh is in view, in the space of the
+  object: its `center` and the `halfExtents` from there to its sides. `null` is the box around the
+  mesh. Set a larger one for a mesh that disappears at the edge of the window, as happens when a
+  shader or script moves it.
+- `"enabled": false` (default `true`) stops it from being drawn.
+
+The editor leaves out every field but `mesh` while it has its default. The built-in meshes are
+centred on the object's position:
 
 | `mesh`             | Name     | Size at scale 1                                         |
 | ------------------ | -------- | ------------------------------------------------------- |
@@ -139,10 +163,38 @@ drawn. Each mesh is centred on the object's position:
 | `builtin:plane`    | Plane    | 1 × 1 in X and Z, facing up; seen only from above       |
 | `builtin:torus`    | Torus    | ring radius 0.3, tube radius 0.2, lying flat in X and Z |
 
-The game draws them with the engine's default material; there are no materials in scenes yet. The mesh is also what is clicked to
-select the object in the Scene view.
+The mesh is also what is clicked to select the object in the Scene view.
 
 Inspector: **Mesh Renderer** with a checkbox for `enabled` and **Mesh**, a list of the seven names.
+
+### `anim`
+
+Plays animation clips on the objects below its own:
+
+```json
+{ "type": "anim", "clip": "models/Robot/Idle.anim.glb" }
+```
+
+- `clip` (default `null`): path of the `.anim.glb` file to play.
+- `graph` (default `null`): path of an [animation graph](assets.md#animation-graphs) that decides
+  which clip plays. The `clip` is not used then.
+- `speed` (default `1`): how fast everything plays. `0` stands still.
+- `loop` (default `true`): whether the clip starts again at its end. States of a graph have their own.
+- `autoplay` (default `true`): `false` waits until a script sets `entity.anim.playing = true`.
+- `enabled` (default `true`): `false` holds the animation still.
+
+Fields that have their default are left out. A clip finds the objects it moves by their names and
+place below the object with the component, such as `Armature/Hip/Leg`, so it belongs on the root of a
+model. Objects that are not found are skipped.
+
+In the game it is the engine's `anim` component. With a `clip`, it has one state named after the file
+(`Idle`, with dots replaced by spaces), and a script can add others:
+
+```js
+const run = await projectAssets(this.app).load('models/Robot/Run.anim.glb');
+this.entity.anim.assignAnimation('Run', run.resource);
+this.entity.anim.baseLayer.transition('Run', 0.2); // blends for 0.2 seconds
+```
 
 ### `camera`
 
@@ -336,6 +388,7 @@ Overrides are written as:
 | `enabled`                       | Whether the object is enabled differs                     |
 | `tags`                          | The object's tags differ                                  |
 | `camera.fov`                    | One field of a component differs                          |
+| `mesh-renderer.materials`       | The list of materials differs, as a whole                 |
 | `camera.enabled`                | Whether a component is enabled differs                    |
 | `script:enemy.enabled`          | Whether a script is enabled differs                       |
 | `script:enemy.attributes.speed` | One attribute of a script differs                         |
@@ -371,13 +424,16 @@ Opening a file fails with a message if any of these is broken:
   `name`, a `parent` that is null or the id of an object earlier in the list, a list of
   `components`, if it has `enabled` a boolean, if it has `tags` a list of strings, and if it has
   `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
-- Each component has a string `type` that is `transform`, `mesh-renderer`, `camera` or starts with
-  `script:`. No type is on an object twice.
-- Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string.
+- Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera` or starts
+  with `script:`. No type is on an object twice.
+- Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string,
+  `materials` a list of strings and nulls, `rootBone` a string or null, and `bounds` null or an
+  object with `center` and `halfExtents`, lists of three numbers, the latter not negative. `clip` and
+  `graph` of `anim` are non-empty strings or null, `speed` a number, `loop` and `autoplay` booleans.
   Camera `fov`, `near`, `far` and `orthoHeight` are positive numbers and `fov` is below 180;
   `projection` is `"perspective"` or `"orthographic"`, `clearColor` four numbers from 0 to 1,
   `rect` four numbers inside the window, `priority` an integer, and the clear and culling flags
-  booleans. The `enabled` of a mesh renderer,
+  booleans. The `enabled` of a mesh renderer, anim,
   camera or script is a boolean, and a script's `attributes` an object.
 - A prefab has exactly one object with a null `parent`, and it is the first.
 

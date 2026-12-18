@@ -1,5 +1,6 @@
 import {
-  Asset,
+  AnimTrack,
+  BoundingBox,
   Color,
   Entity,
   guid,
@@ -8,10 +9,11 @@ import {
   Vec3,
   Vec4,
 } from 'playcanvas';
+import { projectAssets } from './load-assets.js';
 
 /**
  * Loads scenes and prefabs made in the Easel editor. To use them in another project, copy this
- * file.
+ * file and `load-assets.js`.
  */
 
 const SCRIPT_PREFIX = 'script:';
@@ -24,18 +26,6 @@ const MESHES = {
   'builtin:cone': 'cone',
   'builtin:plane': 'plane',
   'builtin:torus': 'torus',
-};
-
-const ASSET_TYPES = {
-  texture: ['avif', 'basis', 'dds', 'hdr', 'jpeg', 'jpg', 'ktx', 'ktx2', 'png', 'webp'],
-  container: ['glb', 'gltf'],
-  audio: ['aac', 'm4a', 'mp3', 'ogg', 'wav'],
-  css: ['css'],
-  html: ['html'],
-  json: ['json'],
-  text: ['txt'],
-  shader: ['frag', 'glsl', 'vert', 'wgsl'],
-  gsplat: ['ply', 'sog'],
 };
 
 /**
@@ -104,7 +94,8 @@ function withNewIds(objects) {
  * only start when everything is complete and they can use each other's entities.
  */
 async function createEntities(app, { objects, scripts: schemas = {} }, name) {
-  await addTaggedAssets(app);
+  await projectAssets(app).prepare();
+  const files = await loadFiles(app, objects);
   // The schemas tell the engine how to convert attribute values, e.g. [0, 1, 0] to a Vec3.
   for (const [script, schema] of Object.entries(schemas)) app.scripts.addSchema(script, schema);
 
@@ -118,15 +109,39 @@ async function createEntities(app, { objects, scripts: schemas = {} }, name) {
 
   root.enabled = false;
   app.root.addChild(root);
+  // These refer to other entities, so all of them have to be there.
   for (const object of objects) {
+    const entity = entities.get(object.id);
     for (const component of object.components) {
+      if (component.type === 'mesh-renderer') addRender(entity, component, files, entities);
+      if (component.type === 'anim') addAnim(entity, component, files);
       if (!component.type.startsWith(SCRIPT_PREFIX)) continue;
       const script = component.type.slice(SCRIPT_PREFIX.length);
       const fields = Object.entries(schemas[script]?.attributes ?? {});
-      await addScript(app, entities.get(object.id), script, component, fields);
+      await addScript(app, entity, script, component, fields);
     }
   }
   return root;
+}
+
+/**
+ * Loads the meshes, materials and animations of objects. Returns the assets by their path, without
+ * those that could not be loaded.
+ */
+async function loadFiles(app, objects) {
+  const assets = projectAssets(app);
+  const components = objects.flatMap((object) => object.components);
+  const renderers = components.filter(({ type }) => type === 'mesh-renderer');
+  const anims = components.filter(({ type }) => type === 'anim');
+  const files = await assets.loadAll([
+    ...renderers.map(({ mesh }) => (mesh in MESHES ? null : mesh)),
+    ...renderers.flatMap(({ materials = [] }) => materials),
+    ...anims.map(({ clip, graph }) => graph ?? clip),
+  ]);
+  const graphs = anims.flatMap(({ graph }) => files.get(graph)?.resource ?? []);
+  const states = graphs.flatMap((graph) => graph.states);
+  const clips = await assets.loadAll(states.map((state) => state.clip));
+  return new Map([...files, ...clips]);
 }
 
 function createEntity(app, object) {
@@ -141,9 +156,6 @@ function createEntity(app, object) {
         entity.setLocalPosition(...component.position);
         entity.setLocalEulerAngles(...component.rotation);
         entity.setLocalScale(...component.scale);
-        break;
-      case 'mesh-renderer':
-        entity.addComponent('render', { type: MESHES[component.mesh], enabled });
         break;
       case 'camera':
         entity.addComponent('camera', {
@@ -170,6 +182,54 @@ function createEntity(app, object) {
   return entity;
 }
 
+function addRender(entity, component, files, entities) {
+  const { mesh, materials = [], rootBone, bounds, enabled = true } = component;
+  const asset = files.get(mesh);
+  if (!(mesh in MESHES) && !asset) return; // loading it has told what is wrong
+  entity.addComponent('render', {
+    ...(asset ? { asset } : { type: MESHES[mesh] }),
+    materialAssets: materials.map((path) => files.get(path) ?? null),
+    enabled,
+  });
+  if (bounds) {
+    const { center, halfExtents } = bounds;
+    entity.render.customAabb = new BoundingBox(new Vec3(...center), new Vec3(...halfExtents));
+  }
+  const bones = asset?.resource.meshes.flatMap(({ skin }) => skin?.boneNames ?? []) ?? [];
+  if (bones.length > 0) {
+    entity.render.rootBone = entities.get(rootBone) ?? findSkeleton(entity, bones);
+  }
+}
+
+/** The closest entity around a skinned mesh that has all of its bones, or else most of them. */
+function findSkeleton(entity, bones) {
+  let best = entity;
+  let most = 0;
+  for (let candidate = entity; candidate; candidate = candidate.parent) {
+    const found = bones.filter((name) => candidate.findByName(name)).length;
+    if (found > most) [best, most] = [candidate, found];
+    if (found === bones.length) break;
+  }
+  return best;
+}
+
+function addAnim(entity, component, files) {
+  const { clip, graph, speed = 1, loop = true, autoplay = true, enabled = true } = component;
+  entity.addComponent('anim', { speed, activate: autoplay, enabled });
+  if (graph) {
+    const resource = files.get(graph)?.resource;
+    if (!resource) return;
+    entity.anim.loadStateGraph(resource);
+    for (const state of resource.states) {
+      const track = files.get(state.clip)?.resource ?? AnimTrack.EMPTY;
+      entity.anim.assignAnimation(state.name, track, 'Base', state.speed ?? 1, state.loop ?? true);
+    }
+  } else if (files.has(clip)) {
+    const name = clip.split('/').pop().replace('.anim.glb', '').replaceAll('.', ' ');
+    entity.anim.assignAnimation(name, files.get(clip).resource, undefined, 1, loop);
+  }
+}
+
 async function addScript(app, entity, name, { enabled = true, attributes }, fields) {
   if (!app.scripts.has(name)) {
     console.warn(`"${entity.name}" uses the script "${name}", which is not registered`);
@@ -187,7 +247,7 @@ async function loadAssets(app, fields, values) {
     const value = values[name];
     if (value === undefined || value === null) continue;
     let load;
-    if (field.type === 'asset') load = (path) => loadAsset(app, path);
+    if (field.type === 'asset') load = (path) => (path ? projectAssets(app).load(path) : null);
     else if (field.type === 'json') {
       const children = field.schema.map((child) => [child.name, child]);
       load = (group) => loadAssets(app, children, group);
@@ -195,49 +255,4 @@ async function loadAssets(app, fields, values) {
     loaded[name] = await (field.array ? Promise.all(value.map(load)) : load(value));
   }
   return loaded;
-}
-
-/** The apps whose tagged assets were added already. */
-const taggedApps = new WeakSet();
-
-/**
- * Adds the assets that have tags in `public/asset-tags.json` to `app.assets`, without loading
- * them, so that `app.assets.findByTag('ui')` finds them. The file is made by the editor and is
- * optional.
- */
-async function addTaggedAssets(app) {
-  if (taggedApps.has(app)) return;
-  taggedApps.add(app);
-  let tags;
-  try {
-    const response = await fetch(import.meta.env.BASE_URL + 'asset-tags.json');
-    if (!response.ok) return;
-    ({ tags } = await response.json());
-  } catch {
-    return; // there is none, or it is not JSON
-  }
-  for (const [path, list] of Object.entries(tags ?? {})) {
-    if (Array.isArray(list)) findOrAddAsset(app, path).tags.add(...list);
-  }
-}
-
-function findOrAddAsset(app, path) {
-  let asset = app.assets.find(path);
-  if (!asset) {
-    const extension = path.split('.').pop().toLowerCase();
-    const type = Object.keys(ASSET_TYPES).find((t) => ASSET_TYPES[t].includes(extension));
-    asset = new Asset(path, type ?? 'binary', { url: import.meta.env.BASE_URL + path });
-    app.assets.add(asset);
-  }
-  return asset;
-}
-
-function loadAsset(app, path) {
-  if (!path) return null;
-  const asset = findOrAddAsset(app, path);
-  return new Promise((resolve, reject) => {
-    asset.ready(() => resolve(asset));
-    asset.once('error', (message) => reject(new Error(`Could not load ${path}: ${message}`)));
-    app.assets.load(asset);
-  });
 }
