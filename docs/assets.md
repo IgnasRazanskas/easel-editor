@@ -81,7 +81,8 @@ images, and no Draco, Meshopt or Basis compression.
 The bones of a skinned mesh are ordinary objects of the scene. The mesh finds them by name, below
 the object that `rootBone` of its Mesh Renderer names, or else below the closest object around it
 that has them all. So bones of one model need names that differ from each other, and renaming a bone
-in the Hierarchy breaks the mesh.
+in the Hierarchy breaks the mesh. Without any of its bones, a skinned mesh is drawn in the pose it was
+modelled in.
 
 ## Materials
 

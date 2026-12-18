@@ -47,6 +47,14 @@ const MAPS = {
 /** The images of a material that hold colors. The others hold data, such as directions. */
 const COLOR_MAPS = ['colorMap', 'emissiveMap'];
 
+/** The fields that say which channel of an image is used. */
+const CHANNELS = {
+  opacityMap: 'opacityChannel',
+  metalnessMap: 'metalnessChannel',
+  glossMap: 'glossChannel',
+  occlusionMap: 'occlusionChannel',
+};
+
 const BLEND_TYPES = {
   opaque: BLEND_NONE,
   alpha: BLEND_NORMAL,
@@ -172,7 +180,11 @@ export class ProjectAssets {
   /** Loads the images of a material. Returns their textures by the field they are in. */
   async loadTextures(material) {
     const fields = Object.keys(MAPS).filter((field) => material[field]);
-    for (const field of fields) this.useImage(material[field], COLOR_MAPS.includes(field));
+    for (const field of fields) {
+      const channel = material[CHANNELS[field]] ?? (field === 'opacityMap' ? 'a' : 'r');
+      // The alpha channel is the same in an image with colors, so it leaves that choice to others.
+      this.useImage(material[field], COLOR_MAPS.includes(field) || channel === 'a');
+    }
     const assets = await this.loadAll(fields.map((field) => material[field]));
     const entries = fields.map((field) => [field, assets.get(material[field])?.resource]);
     return Object.fromEntries(entries.filter(([, texture]) => texture));
@@ -212,7 +224,16 @@ export class ProjectAssets {
     const { srgb } = this.textureData(path, isPhoto && !this.dataImages.has(path));
     if (asset.data.srgb === srgb) return;
     asset.data.srgb = srgb;
-    if (asset.resource) asset.resource.srgb = srgb;
+    if (!asset.resource) return;
+    asset.resource.srgb = srgb;
+    // The shaders that use it read it as what it was before.
+    for (const material of this.materials()) material.clearVariants();
+  }
+
+  /** The materials that were loaded. */
+  materials() {
+    const assets = this.app.assets.filter(({ type }) => type === 'material');
+    return assets.map(({ resource }) => resource).filter(Boolean);
   }
 
   /** Lets the engine load the files of Easel of one type, next to what it can load itself. */
@@ -357,6 +378,23 @@ export function applyMaterial(material, file, textures = {}) {
   material.cull = twoSided ? CULLFACE_NONE : CULLFACE_BACK;
   material.update();
   return material;
+}
+
+/**
+ * The closest entity around a skinned mesh that has all of its bones, or else most of them. Null if
+ * there are none, and then the mesh is drawn as it was modelled.
+ * @param {import('playcanvas').Entity} entity
+ * @param {string[]} bones - Their names.
+ */
+export function findSkeleton(entity, bones) {
+  let best = null;
+  let most = 0;
+  for (let candidate = entity; candidate; candidate = candidate.parent) {
+    const found = bones.filter((name) => candidate.findByName(name)).length;
+    if (found > most) [best, most] = [candidate, found];
+    if (found === bones.length) break;
+  }
+  return best;
 }
 
 function assetTypeOf(path) {
