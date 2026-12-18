@@ -165,7 +165,20 @@ centred on the object's position:
 
 The mesh is also what is clicked to select the object in the Scene view.
 
-Inspector: **Mesh Renderer** with a checkbox for `enabled` and **Mesh**, a list of the seven names.
+Inspector: **Mesh Renderer** with a checkbox for `enabled` and these fields:
+
+- **Mesh**: a list of the seven names, followed by the meshes of the project by their path.
+- **Materials**: a list for each slot of the mesh, under the slot's name, with **Default** (`null`) and
+  the materials of the project. The button next to it shows the chosen one in the Project panel,
+  where it can be [edited](assets.md#materials). If `materials` has more entries than the mesh has
+  slots, they are shown as **Slot 3** and so on.
+- **Root Bone**, only for skinned meshes: drop an object from the Hierarchy on it, or click it to
+  choose one.
+- **Bounds**: with the checkbox **Custom Bounds** on, **Center** and **Half Extents**. They start as
+  the box around the mesh (a cube of 1 unit for built-in meshes).
+
+A mesh or material can also be dragged from the Project panel onto its field. Dropping a material on an
+object in the Scene view or the Hierarchy does nothing yet.
 
 ### `anim`
 
@@ -195,6 +208,11 @@ const run = await projectAssets(this.app).load('models/Robot/Run.anim.glb');
 this.entity.anim.assignAnimation('Run', run.resource);
 this.entity.anim.baseLayer.transition('Run', 0.2); // blends for 0.2 seconds
 ```
+
+Inspector: **Anim** with a checkbox for `enabled`, **Graph** and **Clip** (lists of the project's
+files, which can also be dragged there from the Project panel), **Speed** (0 or more), **Loop** and
+**Autoplay**. **Clip** and **Loop** are hidden while a graph is chosen. Animations play only in the
+game, not in the Scene view.
 
 ### `camera`
 

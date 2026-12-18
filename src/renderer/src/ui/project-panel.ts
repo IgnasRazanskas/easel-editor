@@ -207,6 +207,7 @@ export class ProjectPanel {
     library.events.on('changed', () => this.render());
     library.prefabs.events.on('changed', () => this.render());
     library.prefabs.events.on('reveal-requested', (prefab) => this.reveal(prefab));
+    library.events.on('reveal-requested', (path) => this.show(parentOf(path) ?? '', [path]));
     this.render();
   }
 

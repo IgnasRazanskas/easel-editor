@@ -39,11 +39,26 @@ export function ignoreStrayFiles(target: Window): void {
 
 /** The names of the scripts in a drop, none if something else was dropped. */
 export function droppedScripts(data: DataTransfer | null): string[] {
-  const text = data?.getData(SCRIPT_DRAG_TYPE);
+  return parseList(data?.getData(SCRIPT_DRAG_TYPE));
+}
+
+/** Whether files or built-in meshes are dragged. Which ones is only known when they are dropped. */
+export function isAssetDrag(data: DataTransfer | null): boolean {
+  return [ASSET_DRAG_TYPE, FILE_DRAG_TYPE].some((type) => data?.types.includes(type));
+}
+
+/** The files in a drop by their paths, or the built-in mesh. None if it was something else. */
+export function droppedAssets(data: DataTransfer | null): string[] {
+  const files = parseList(data?.getData(FILE_DRAG_TYPE));
+  const mesh = data?.getData(ASSET_DRAG_TYPE);
+  return files.length === 0 && mesh ? [mesh] : files;
+}
+
+function parseList(text: string | undefined): string[] {
   if (!text) return [];
   try {
-    const names: unknown = JSON.parse(text);
-    return Array.isArray(names) ? names.filter((n): n is string => typeof n === 'string') : [];
+    const list: unknown = JSON.parse(text);
+    return Array.isArray(list) ? list.filter((item) => typeof item === 'string') : [];
   } catch {
     return [];
   }

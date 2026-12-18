@@ -1,6 +1,6 @@
-import { BUILTIN_MESHES } from '../../../shared/builtin-assets';
 import { commonTags } from '../../../shared/tags';
 import type { Component } from '../core/component';
+import { AnimComponent } from '../core/components/anim';
 import { CameraComponent, type CameraProjection } from '../core/components/camera';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
@@ -29,6 +29,7 @@ import {
   type Field,
 } from './fields';
 import { icon, meshIcon } from './icons';
+import { animFields, meshRendererFields } from './model-fields';
 import { showNotification } from './notifications';
 import { overrideEntries, overridesMenu } from './prefab-menus';
 import type { ProjectPanel } from './project-panel';
@@ -594,17 +595,11 @@ export class InspectorPanel {
     }
     const meshes = components.filter((c) => c instanceof MeshRendererComponent);
     if (meshes.length === components.length && meshes.length > 0) {
-      const fields = [
-        selectField(
-          'Mesh',
-          BUILTIN_MESHES.map((m) => ({ value: m.ref, label: m.name })),
-          meshes,
-          (m) => m.mesh,
-          (m, ref) => m.setMesh(ref),
-          history,
-        ),
-      ];
-      return withProperties(fields, ['mesh']);
+      return meshRendererFields(this.editor, meshes);
+    }
+    const anims = components.filter((c) => c instanceof AnimComponent);
+    if (anims.length === components.length && anims.length > 0) {
+      return animFields(this.editor, anims);
     }
     const cameras = components.filter((c) => c instanceof CameraComponent);
     if (cameras.length === components.length && cameras.length > 0) {
@@ -783,12 +778,7 @@ export class InspectorPanel {
 function clampRect([x = 0, y = 0, w = 1, h = 1]: readonly number[]): number[] {
   const left = Math.min(1 - 0.001, Math.max(0, x));
   const top = Math.min(1 - 0.001, Math.max(0, y));
-  return [
-    left,
-    top,
-    Math.min(1 - left, Math.max(0.001, w)),
-    Math.min(1 - top, Math.max(0.001, h)),
-  ];
+  return [left, top, Math.min(1 - left, Math.max(0.001, w)), Math.min(1 - top, Math.max(0.001, h))];
 }
 
 /** Matches the keys of all overrides of a component, see {@link overrideKey}. */
@@ -799,6 +789,7 @@ function isOfComponent(type: string): (key: string) => boolean {
 function componentIcon(type: string, isScript: boolean): SVGSVGElement {
   if (type === MeshRendererComponent.type) return meshIcon('box');
   if (type === TransformComponent.type) return icon('move');
+  if (type === AnimComponent.type) return icon('clip');
   return icon(isScript ? 'script' : 'gameObject');
 }
 

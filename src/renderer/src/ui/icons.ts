@@ -28,6 +28,7 @@ const markup = {
   caretDown: `<svg ${attrs}><path d="M4 6l4 4 4-4"/></svg>`,
   play: `<svg ${attrs}><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>`,
   plus: `<svg ${attrs}><path d="M8 3v10M3 8h10"/></svg>`,
+  reveal: `<svg ${attrs}><path d="M7 3.5H2.8v9.7h9.7V9"/><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/></svg>`,
   minus: `<svg ${attrs}><path d="M3 8h10"/></svg>`,
   close: `<svg ${attrs}><path d="M4 4l8 8M12 4l-8 8"/></svg>`,
   eye: `<svg ${attrs}><path d="M1.2 8S3.6 3.6 8 3.6 14.8 8 14.8 8 12.4 12.4 8 12.4 1.2 8 1.2 8z"/><circle cx="8" cy="8" r="2.1"/></svg>`,

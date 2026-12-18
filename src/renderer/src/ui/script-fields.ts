@@ -16,7 +16,9 @@ import { h } from './dom';
 import {
   checkboxField,
   colorField,
+  fieldGroup,
   fieldRow,
+  groupField,
   numberField,
   selectField,
   textField,
@@ -184,8 +186,7 @@ function jsonField(
     get: (script) => get(script) as JsonObject,
     set: (script, name, value) => set(script, { ...(get(script) as JsonObject), [name]: value }),
   });
-  const elements = fields.map((f) => f.element);
-  return { element: foldout(label, ...elements), refresh: () => refreshAll(fields) };
+  return groupField(label, fields);
 }
 
 /** A list of values: a field for each of them, with buttons to add and remove values. */
@@ -251,21 +252,12 @@ function listField(context: Context, label: string, attribute: ScriptAttribute, 
     add.hidden = length < 0;
   };
   refresh();
-  return { element: foldout(label, items, add), refresh };
+  return { element: fieldGroup(label, items, add), refresh };
 }
 
 function noteField(label: string, text: string): Field {
   const note = h('span', { class: 'field-note', text });
   return { element: fieldRow(label, note), refresh: () => undefined };
-}
-
-function foldout(label: string, ...content: HTMLElement[]): HTMLElement {
-  return h(
-    'details',
-    { class: 'field-group', attrs: { open: '' } },
-    h('summary', { text: label }),
-    h('div', { class: 'field-group-body' }, ...content),
-  );
 }
 
 function refreshAll(fields: readonly Field[]): void {

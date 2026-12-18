@@ -53,6 +53,8 @@ export interface ProjectLibraryEvents {
   'texture-settings-changed': void;
   /** The settings of images changed in the editor, so their file has to be written. */
   'texture-settings-edited': void;
+  /** The user asked to see a file in the Project panel. The payload is its path. */
+  'reveal-requested': string;
 }
 
 /** The scripts and assets of the open project. Empty until its folder has been scanned. */
