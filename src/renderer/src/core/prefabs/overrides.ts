@@ -1,7 +1,7 @@
 import { sameTags } from '../../../../shared/tags';
-import type { Component, ComponentData } from '../component';
+import { remapComponentIds, type Component, type ComponentData } from '../component';
 import { withDefaults } from '../components/registry';
-import { remapComponentIds, ScriptComponent } from '../components/script';
+import { ScriptComponent } from '../components/script';
 import { TransformComponent } from '../components/transform';
 import type { GameObject } from '../game-object';
 import type { GameObjectData } from '../serialization';

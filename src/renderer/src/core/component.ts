@@ -1,3 +1,4 @@
+import { mapTexts } from '../../../shared/scripts';
 import type { GameObject } from './game-object';
 import { cloneValue, valuesEqual } from './values';
 
@@ -26,12 +27,27 @@ export function readEnabled(data: ComponentData): boolean {
   return enabled;
 }
 
-/** Saved components say `enabled` only when they are off, since that is what the game assumes. */
-export function omitEnabledWhenOn<T extends ComponentData>(data: T): T {
-  if (data['enabled'] !== true) return data;
-  const rest: ComponentData = { ...data };
-  delete rest['enabled'];
-  return rest as T;
+/** Saved components leave out what has its default, since that is what the game assumes. */
+export function omitDefaults<T extends ComponentData>(
+  data: T,
+  defaults: Readonly<Record<string, unknown>>,
+): T {
+  const kept = Object.entries(data).filter(
+    ([name, value]) => !(Object.hasOwn(defaults, name) && valuesEqual(value, defaults[name])),
+  );
+  return Object.fromEntries(kept) as T;
+}
+
+/**
+ * {@link mapTexts} for a saved component: points it to other objects, by their ids, or to other
+ * files, by their paths.
+ */
+export function remapComponentIds(
+  data: ComponentData,
+  remap: (text: string) => string | null,
+): ComponentData {
+  const { type, ...values } = data;
+  return { type, ...mapTexts(values, remap) };
 }
 
 /**
@@ -89,6 +105,11 @@ export abstract class Component<P extends ComponentProps = ComponentProps> {
 
   setProperty<K extends keyof P & string>(key: K, value: P[K], source?: unknown): void {
     this.applyValues({ [key]: value }, source);
+  }
+
+  /** Points the component to something else: from the id of an object or the path of an asset. */
+  remapReferences(next: ReadonlyMap<string, string>): void {
+    this.applyValues(mapTexts(this.props, (old) => next.get(old) ?? old));
   }
 
   /**
