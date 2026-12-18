@@ -862,6 +862,9 @@ svg {
   border-color: var(--accent);
   outline: none;
 }
+.field-row.drop-target .select-input {
+  border-color: var(--accent);
+}
 .object-field.empty {
   color: var(--text-dim);
 }

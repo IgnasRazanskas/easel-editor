@@ -274,7 +274,7 @@ Shows what is selected: objects, or a file of the Project panel.
 
 For objects it has a header with a checkbox (**Enabled**) and the **Name** field, then a block for
 each component with a header (an arrow to collapse it, a checkbox that enables the component, its
-name, and a **⋮** button for the component menu) and its fields ([Transform, Mesh Renderer,
+name, and a **⋮** button for the component menu) and its fields ([Transform, Mesh Renderer, Anim,
 Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At the bottom is
 **Add Component**.
 
@@ -294,7 +294,7 @@ Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At
   are not shown, and values that differ show "—".
 - Numbers can be typed, or changed by dragging their label (`Shift` is finer).
 - **Add Component** opens a list with a search field that has the focus: **Mesh Renderer**,
-  **Camera**, and a **Scripts** folder with the project's scripts in their folders. Typing searches
+  **Camera**, **Anim**, and a **Scripts** folder with the project's scripts in their folders. Typing searches
   all folders. A component is offered while at least one selected object does not have it.
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste
   Component Values** (onto a component of the same kind), **Paste Component As New**, **Move Up**,

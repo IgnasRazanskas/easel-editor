@@ -43,6 +43,34 @@ export function fieldRow(label: string, content: HTMLElement): HTMLElement {
   return h('div', { class: 'field-row' }, name, content);
 }
 
+/** Fields that belong together, below a label that folds them. */
+export function fieldGroup(label: string, ...content: HTMLElement[]): HTMLElement {
+  return h(
+    'details',
+    { class: 'field-group', attrs: { open: '' } },
+    h('summary', { text: label }),
+    h('div', { class: 'field-group-body' }, ...content),
+  );
+}
+
+/** {@link fieldGroup} as a field of its own, which refreshes the ones in it. */
+export function groupField(label: string, fields: readonly Field[]): Field {
+  const refresh = (): void => {
+    for (const field of fields) field.refresh();
+  };
+  return { element: fieldGroup(label, ...fields.map((f) => f.element)), refresh };
+}
+
+/** Hides a field while something about what is edited makes it useless. */
+export function visibleIf(isVisible: () => boolean, field: Field): Field {
+  const refresh = (): void => {
+    field.refresh();
+    field.element.hidden = !isVisible();
+  };
+  refresh();
+  return { ...field, refresh };
+}
+
 /** Makes all changes of one continuous edit, such as typing a value, a single undo step. */
 function editSession(history: History, label: string): { start: () => void; stop: () => void } {
   let editing = false;
