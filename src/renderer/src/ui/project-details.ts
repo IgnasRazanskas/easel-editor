@@ -1,5 +1,7 @@
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { updateAssetTags } from '../../../shared/asset-tags';
+import { assetUrl } from '../../../shared/asset-url';
+import { isMaterialPath } from '../../../shared/materials';
 import type { MeshInfo } from '../../../shared/models/mesh-info';
 import { isInScripts, toProjectPath, type FileInfo } from '../../../shared/project';
 import { commonTags } from '../../../shared/tags';
@@ -8,14 +10,17 @@ import { isImagePath } from '../../../shared/texture-settings';
 import { getComponentDefinition } from '../core/components/registry';
 import { scriptNameFromType } from '../core/components/script';
 import { TransformComponent } from '../core/components/transform';
+import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
-import { fieldRow } from './fields';
+import { fieldRow, type Field } from './fields';
 import { icon, meshIcon } from './icons';
+import { materialFields } from './material-fields';
 import type { FileActions } from './project-controller';
 import { tagEditor } from './tag-editor';
+import { textureFields } from './texture-fields';
 import {
   countContents,
   easelFile,
@@ -59,22 +64,46 @@ export function entryIcon(entry: ProjectEntry): SVGSVGElement {
   }
 }
 
-/** Describes what is selected in the Project panel, or the open folder if nothing is. */
+export interface ProjectDetails {
+  elements: HTMLElement[];
+  /** The fields among them, which have to be refreshed when a material or image setting changes. */
+  fields: readonly Field[];
+}
+
+/**
+ * Describes what is selected in the Project panel, or the open folder if nothing is. Materials and
+ * images can be edited there.
+ */
 export function projectDetails(
-  library: ProjectLibrary,
+  editor: Editor,
   open: ProjectFolder,
   selected: readonly ProjectEntry[],
   files?: Pick<FileActions, 'setAssetTags'>,
-): HTMLElement[] {
+): ProjectDetails {
+  const { library } = editor;
   const [first] = selected;
-  if (!first) return folderDetails(library, open);
+  if (!first) return { elements: folderDetails(library, open), fields: [] };
   const tags = tagsRow(library, selected, files);
-  if (selected.length > 1) {
-    const [heading, ...rest] = severalDetails(library, selected);
-    return [...(heading ? [heading] : []), ...tags, ...rest];
+  const [heading, ...rest] =
+    selected.length > 1
+      ? severalDetails(library, selected)
+      : [title(first.name, entryIcon(first)), ...entryDetails(library, first)];
+  const fields = files ? editableFields(editor, selected) : [];
+  const elements = [...(heading ? [heading] : []), ...tags, ...rest];
+  if (fields.length > 0) {
+    const attrs = { role: 'group', 'aria-label': 'Settings' };
+    elements.push(h('div', { class: 'details-fields', attrs }, ...fields.map((f) => f.element)));
   }
-  const [heading, ...rest] = [title(first.name, entryIcon(first)), ...entryDetails(library, first)];
-  return [heading, ...tags, ...rest];
+  return { elements, fields };
+}
+
+/** The fields of the selected materials or images, if it is only one of these kinds. */
+function editableFields(editor: Editor, selected: readonly ProjectEntry[]): Field[] {
+  const { library } = editor;
+  const paths = selected.flatMap((entry) => (entry.kind === 'file' ? [entry.path] : []));
+  if (paths.length < selected.length || paths.some(isInScripts)) return [];
+  if (paths.every((path) => library.materials.get(path))) return materialFields(editor, paths);
+  return paths.every(isImagePath) ? textureFields(editor, paths) : [];
 }
 
 /** The path of what can have tags: files that the game loads, which are not scenes. */
@@ -118,7 +147,12 @@ function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement
       const type = fileType(library, entry.path);
       const list: Row[] = [['Type', type], ...aboutAsset(library, entry.path)];
       const mesh = library.findMesh(entry.path);
-      return [rows(mesh ? [...list, ...aboutMesh(mesh)] : list)];
+      const isBroken = isMaterialPath(entry.path) && !library.materials.get(entry.path);
+      return [
+        ...preview(library, entry.path),
+        rows(mesh ? [...list, ...aboutMesh(mesh)] : list),
+        ...(isBroken ? [note('This file is not a valid material, so it is not used.')] : []),
+      ];
     }
     case 'prefab':
       return prefabDetails(library, entry.prefab);
@@ -230,6 +264,14 @@ function fileType(library: ProjectLibrary, path: string): string {
 function aboutAsset(library: ProjectLibrary, path: string): Row[] {
   const file = library.files.find((f) => f.path === path);
   return about(file, toProjectPath(path));
+}
+
+/** The image itself, for the kinds that browsers can show. */
+function preview(library: ProjectLibrary, path: string): HTMLElement[] {
+  const version = library.modifiedAt(path);
+  if (version === undefined || !/\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(path)) return [];
+  const src = assetUrl(path, version);
+  return [h('img', { class: 'details-preview', attrs: { src, alt: '', draggable: 'false' } })];
 }
 
 function aboutMesh({ slots, bones, bounds }: MeshInfo): Row[] {

@@ -1151,6 +1151,18 @@ svg {
   margin: 0;
   padding: 8px;
 }
+.details-fields {
+  padding: 4px 8px 8px;
+  border-top: 1px solid var(--border);
+}
+/* Squares behind an image, so that one that is see-through looks so. */
+.details-preview {
+  display: block;
+  max-width: calc(100% - 16px);
+  max-height: 160px;
+  margin: 8px auto 0;
+  background: repeating-conic-gradient(#808080 0% 25%, #a0a0a0 0% 50%) 0 0 / 16px 16px;
+}
 .details-rows dt {
   color: var(--text-dim);
 }

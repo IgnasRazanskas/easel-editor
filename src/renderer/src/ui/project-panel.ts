@@ -33,7 +33,7 @@ import { renameInPlace } from './inline-rename';
 import { showNotification } from './notifications';
 import { dropObjects } from './prefab-menus';
 import type { FileActions } from './project-controller';
-import { entryIcon, projectDetails } from './project-details';
+import { entryIcon, projectDetails, type ProjectDetails } from './project-details';
 import {
   BUILT_IN_FOLDER,
   folderKey,
@@ -236,8 +236,8 @@ export class ProjectPanel {
   }
 
   /** Describes what is selected, or the open folder if nothing is, for the Inspector. */
-  describeSelection(): HTMLElement[] {
-    return projectDetails(this.editor.library, this.openedFolder, this.selectedEntries, this.files);
+  describeSelection(): ProjectDetails {
+    return projectDetails(this.editor, this.openedFolder, this.selectedEntries, this.files);
   }
 
   /** Names of the selected entries. */

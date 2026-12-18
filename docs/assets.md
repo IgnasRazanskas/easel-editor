@@ -133,6 +133,24 @@ its default:
 A metal surface needs something to reflect, so it looks dark in a scene with only lights and no
 skybox.
 
+In the editor, **New Material** in the right-click menu of the Project panel makes one. Selecting it
+shows its fields in the Inspector, and with several materials selected a field changes all of them:
+
+- **Color**: **Color**, **Color Map**, **Unlit**
+- **Surface** (hidden while unlit): **Metalness**, **Metalness Map**, **Gloss**, **Gloss Map**,
+  **Gloss Is Roughness** (`glossInvert`), **Normal Map**, **Normal Strength**, **Occlusion Map**
+- **Emissive** (hidden while unlit): **Emissive**, **Emissive Map**, **Emissive Intensity**
+- **Transparency**: **Blending**, **Alpha Test**, **Two Sided**, and, once the blending is not Opaque or
+  the alpha test is above 0, **Opacity** and **Opacity Map**
+- **Images**: **Tiling**, **Offset**, and a checkbox such as **Occlusion Map Uses UV 2** (`secondUv`)
+  for each map that has an image
+
+A map is chosen from a list of the project's images, or dragged there from the Project panel. Its
+**Channel** field is shown once it has an image. Choosing a first metalness map while the metalness is 0
+also sets that to 1, and a first emissive map while the emissive color is black makes that white, because
+the maps would not be seen otherwise. Materials are saved as soon as they are changed, without
+`Ctrl+S`; `Ctrl+Z` undoes a change in the file too. The Scene view shows it at once.
+
 Not possible yet: shaders of your own, clear coat, sheen, transmission, detail maps, height maps,
 lightmaps and cube maps. A script can change a loaded material, which is an ordinary
 `StandardMaterial`; all objects that use the file change with it:
@@ -170,6 +188,10 @@ images that differ from the defaults:
 - `srgb` (`"auto"`): `true` if the image holds colors, `false` if it holds data. `"auto"` is right for
   nearly all images: one that a material uses as color or emissive map holds colors, and any other
   holds data.
+
+In the editor, selecting one or more images in the Project panel shows these under **Texture
+Settings** in the Inspector: **Holds Colors (sRGB)** (Automatic, Yes or No), **Filter**, **Wrap U**,
+**Wrap V**, **Mipmaps** and **Anisotropy**. They are saved at once and can be undone, like materials.
 
 A setting that is not valid is ignored. Moving or renaming an image in the Project panel moves its
 settings along, and deleting it takes them away. The settings count for every image that the game loads

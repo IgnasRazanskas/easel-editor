@@ -61,11 +61,12 @@ export function groupField(label: string, fields: readonly Field[]): Field {
   return { element: fieldGroup(label, ...fields.map((f) => f.element)), refresh };
 }
 
-/** Hides a field while something about what is edited makes it useless. */
+/** Hides a field while something about what is edited makes it useless. It can be nested. */
 export function visibleIf(isVisible: () => boolean, field: Field): Field {
   const refresh = (): void => {
-    field.refresh();
-    field.element.hidden = !isVisible();
+    field.element.hidden = false;
+    field.refresh(); // which hides it if the field has a condition of its own
+    if (!isVisible()) field.element.hidden = true;
   };
   refresh();
   return { ...field, refresh };

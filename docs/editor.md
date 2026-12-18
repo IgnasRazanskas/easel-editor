@@ -309,7 +309,11 @@ Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At
 
 For a file it shows: for a folder, its size and number of files; for a file, its type, size and
 date; for a mesh, also its dimensions, the names of its material slots and the number of bones; for a
-prefab, its objects and components; for a script, its attributes. Files and prefabs
+prefab, its objects and components; for a script, its attributes. A [material](assets.md#materials)
+also has fields for how it looks, and an image shows itself and its
+[texture settings](assets.md#texture-settings); both are saved as soon as they are changed, and can be
+undone with `Ctrl+Z`. With several materials or several images selected, a field changes all of them.
+Files and prefabs
 (not scenes, scripts or folders) also have **Tags**, edited like those of objects and saved at
 once in `public/asset-tags.json` ([asset tags](projects.md#asset-tags)); with several selected,
 adding a tag adds it to all of them. A tag is how a script finds assets, with
@@ -440,7 +444,8 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
 
 Copy, Cut, Paste, Duplicate, Delete, Rename and Select All act on the Project panel when it was
-clicked last, and on objects otherwise. Every edit can be undone, component values included.
+clicked last, and on objects otherwise. Every edit can be undone, component values and materials
+included. Opening another scene clears what can be undone.
 
 ## Settings
 
