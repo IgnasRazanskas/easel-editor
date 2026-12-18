@@ -155,7 +155,9 @@ export function numberField<T>(
   const edit = editSession(history, label);
   slider.addEventListener('input', () => {
     edit.start();
-    for (const target of targets) set(target, Number(slider.value));
+    // Read once: the first change shows that the targets differ now, which moves the slider.
+    const value = Number(slider.value);
+    for (const target of targets) set(target, value);
   });
   // "change" does not fire when the slider is dragged back to where it started.
   for (const event of ['change', 'pointerup', 'blur']) slider.addEventListener(event, edit.stop);
@@ -264,8 +266,9 @@ export function checkbox<T>(
     attrs: { type: 'checkbox', 'aria-label': label },
   });
   input.addEventListener('change', () => {
+    const { checked } = input; // which the first change refreshes
     history.transact(`Edit ${label}`, () => {
-      for (const target of targets) set(target, input.checked);
+      for (const target of targets) set(target, checked);
     });
   });
   const refresh = (): void => {
@@ -337,8 +340,9 @@ export function selectField<T>(
     select.appendChild(h('option', { text: option.label, attrs: { value: option.value } }));
   }
   select.addEventListener('change', () => {
+    const { value } = select; // which the first change refreshes
     history.transact(`Edit ${label}`, () => {
-      for (const target of targets) set(target, select.value);
+      for (const target of targets) set(target, value);
     });
   });
   const refresh = (): void => {

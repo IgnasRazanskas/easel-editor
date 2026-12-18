@@ -345,6 +345,26 @@ describe('tags', () => {
   });
 });
 
+describe('editing several objects', () => {
+  it('gives all of them the same choice, also where one had it already', () => {
+    const others = [editor.createEmpty(), editor.createEmpty()];
+    for (const other of others) editor.addComponent(other, new CameraComponent());
+    editor.setSelection([...others, object]);
+    const cameras = [...others, object].map((o) => o.getComponent(CameraComponent)!);
+
+    const projection = inspector.querySelector<HTMLSelectElement>('[aria-label="Projection"]')!;
+    projection.value = 'orthographic';
+    projection.dispatchEvent(new Event('change'));
+    expect(cameras.map((c) => c.projection)).toEqual(Array(3).fill('orthographic'));
+
+    const culling = inspector.querySelector<HTMLElement>('[aria-label="Frustum Culling"]')!;
+    culling.click();
+    expect(cameras.map((c) => c.getProperty('frustumCulling'))).toEqual([false, false, false]);
+    culling.click();
+    expect(cameras.map((c) => c.getProperty('frustumCulling'))).toEqual([true, true, true]);
+  });
+});
+
 describe('enabling', () => {
   const checkbox = (label: string): HTMLInputElement | null =>
     inspector.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
