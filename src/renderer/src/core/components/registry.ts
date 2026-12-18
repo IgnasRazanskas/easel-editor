@@ -1,5 +1,6 @@
 import type { Component, ComponentData } from '../component';
 import { labelFromName } from '../naming';
+import { AnimComponent } from './anim';
 import { CameraComponent } from './camera';
 import { MeshRendererComponent } from './mesh-renderer';
 import { ScriptComponent, scriptNameFromType } from './script';
@@ -40,6 +41,14 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new CameraComponent(),
     fromJSON: (data) => CameraComponent.fromJSON(data),
+  },
+  {
+    type: AnimComponent.type,
+    displayName: 'Anim',
+    removable: true,
+    addable: true,
+    create: () => new AnimComponent(),
+    fromJSON: (data) => AnimComponent.fromJSON(data),
   },
 ];
 

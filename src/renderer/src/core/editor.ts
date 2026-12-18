@@ -1,10 +1,10 @@
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
+import { partName } from '../../../shared/models/model-files';
 import { normalizeTags } from '../../../shared/tags';
 import type { Component, ComponentData } from './component';
 import { CameraComponent } from './components/camera';
 import { MeshRendererComponent } from './components/mesh-renderer';
 import { getComponentDefinition } from './components/registry';
-import { ScriptComponent } from './components/script';
 import { TransformComponent } from './components/transform';
 import { Emitter } from './events';
 import { GameObject } from './game-object';
@@ -155,14 +155,12 @@ export class Editor {
     this.emitDocument();
   }
 
-  /** Points script attributes of the open scene to files that were moved, by their old path. */
+  /** Points the components of the open scene to files that were moved, by their old path. */
   followFiles(moved: ReadonlyMap<string, string>): void {
     if (moved.size === 0) return;
     this.history.transact('Move Files', () => {
       for (const object of this._scene.objects()) {
-        for (const component of object.components) {
-          if (component instanceof ScriptComponent) component.remapReferences(moved);
-        }
+        for (const component of object.components) component.remapReferences(moved);
       }
     });
   }
@@ -344,7 +342,7 @@ export class Editor {
     meshRef: string,
     options: { parent?: GameObject | null; worldPosition?: Vec3; select?: boolean } = {},
   ): GameObject {
-    const name = findBuiltinMesh(meshRef)?.name ?? 'Mesh';
+    const name = findBuiltinMesh(meshRef)?.name ?? partName(meshRef);
     return this.history.transact(`Create ${name}`, () => {
       const object = new GameObject(name);
       object.addComponent(new MeshRendererComponent(meshRef));

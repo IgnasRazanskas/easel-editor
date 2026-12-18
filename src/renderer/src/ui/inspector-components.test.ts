@@ -183,8 +183,8 @@ describe('adding components in the Inspector', () => {
   it('focuses the search field, and lists the scripts by folder', () => {
     openList();
     expect(document.activeElement).toBe(document.querySelector('.add-search'));
-    // The object has what is built in already, and the script it has is left out.
-    expect(rows()).toEqual(['Scripts']);
+    // What the object has already is left out.
+    expect(rows()).toEqual(['Scripts', 'Anim']);
     click('Scripts');
     expect(rows()).toEqual(['moves', 'Spinner']);
     click('moves');

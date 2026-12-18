@@ -1,6 +1,5 @@
 import type { ComponentData } from './component';
 import { getComponentDefinition } from './components/registry';
-import { ScriptComponent } from './components/script';
 import { TransformComponent } from './components/transform';
 import { createId, GameObject } from './game-object';
 import type { PrefabLinkData } from './prefabs/prefab';
@@ -180,9 +179,7 @@ export function instantiate(
   if (options.newIds) {
     const newIds = new Map([...built].map(([id, object]) => [id, object.id]));
     for (const object of built.values()) {
-      for (const component of object.components) {
-        if (component instanceof ScriptComponent) component.remapReferences(newIds);
-      }
+      for (const component of object.components) component.remapReferences(newIds);
     }
   }
   return roots;

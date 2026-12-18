@@ -1,6 +1,5 @@
-import type { Component, ComponentData } from '../component';
+import { remapComponentIds, type Component, type ComponentData } from '../component';
 import { getComponentDefinition, withDefaults } from '../components/registry';
-import { remapComponentIds } from '../components/script';
 import { createId, type GameObject } from '../game-object';
 import type { ScriptSchema } from '../project-library';
 import { Scene } from '../scene';

@@ -1,4 +1,4 @@
-import { Component, omitEnabledWhenOn, readEnabled, type ComponentData } from '../component';
+import { Component, readEnabled, type ComponentData } from '../component';
 import { valuesEqual } from '../values';
 
 export type CameraProjection = 'perspective' | 'orthographic';
@@ -64,6 +64,7 @@ const OPTIONAL_FIELDS = [
   'rect',
   'priority',
   'frustumCulling',
+  'enabled',
 ] as const;
 
 const POSITIVE_NUMBERS = ['fov', 'near', 'far', 'orthoHeight'] as const;
@@ -109,7 +110,7 @@ export class CameraComponent extends Component<CameraProps> {
   }
 
   override toJSON(): CameraData {
-    const data = omitEnabledWhenOn(super.toJSON() as CameraData);
+    const data = this.allProperties() as CameraData;
     for (const key of OPTIONAL_FIELDS) {
       if (valuesEqual(data[key], DEFAULT_CAMERA[key])) delete data[key];
     }

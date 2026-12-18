@@ -1,5 +1,5 @@
 import { PREFAB_FILE_EXTENSION, type ProjectFile } from '../../../../shared/project';
-import { remapComponentIds } from '../components/script';
+import { remapComponentIds } from '../component';
 import { TransformComponent } from '../components/transform';
 import type { Editor } from '../editor';
 import { createId, type GameObject } from '../game-object';

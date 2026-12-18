@@ -1,4 +1,3 @@
-import { mapTexts } from '../../../../shared/scripts';
 import { Component, type ComponentData } from '../component';
 
 const TYPE_PREFIX = 'script:';
@@ -18,15 +17,6 @@ export function scriptType(name: string): string {
 /** The script a component type stands for, e.g. `script:rotate` → `rotate`. Null for others. */
 export function scriptNameFromType(type: string): string | null {
   return type.startsWith(TYPE_PREFIX) ? type.slice(TYPE_PREFIX.length) : null;
-}
-
-/** {@link mapTexts} for a saved component. Only scripts can refer to objects. */
-export function remapComponentIds(
-  data: ComponentData,
-  remap: (text: string) => string | null,
-): ComponentData {
-  if (scriptNameFromType(data.type) === null) return data;
-  return { ...data, attributes: mapTexts(data['attributes'], remap) };
 }
 
 /**
@@ -53,11 +43,6 @@ export class ScriptComponent extends Component<ScriptProps> {
 
   setAttribute(name: string, value: unknown): void {
     this.setProperties({ attributes: { ...this.attributes, [name]: value } });
-  }
-
-  /** Points attributes to something else: from the id of an object or the path of an asset. */
-  remapReferences(next: ReadonlyMap<string, string>): void {
-    this.setProperties({ attributes: mapTexts(this.attributes, (old) => next.get(old) ?? old) });
   }
 
   static fromJSON(data: ComponentData): ScriptComponent {
