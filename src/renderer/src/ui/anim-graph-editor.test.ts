@@ -1,0 +1,355 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  animGraphToJson,
+  EMPTY_ANIM_GRAPH,
+  type AnimGraph,
+  type AnimState,
+} from '../../../shared/anim-graph';
+import type { ProjectFile } from '../../../shared/project';
+import { addTransition } from '../core/anim-graph-edits';
+import { Editor } from '../core/editor';
+import { lineOf, stateAt } from './anim-graph-canvas';
+import { AnimGraphEditor } from './anim-graph-editor';
+import { closeContextMenu } from './context-menu';
+
+const PATH = 'Robot.animgraph.json';
+const IDLE = 'Robot/Idle.anim.glb';
+const WALK = 'Robot/Walk.anim.glb';
+
+const state = (name: string, x: number, y: number, clip: string | null = null): AnimState => ({
+  name,
+  clip,
+  speed: 1,
+  loop: true,
+  position: [x, y],
+});
+
+/** Two states next to each other, without any transition. */
+const robot: AnimGraph = {
+  ...EMPTY_ANIM_GRAPH,
+  start: 'Idle',
+  states: [state('Idle', 0, 0, IDLE), state('Walk', 200, 0, WALK)],
+};
+
+let editor: Editor;
+let graphEditor: AnimGraphEditor;
+
+/** Reads the project again with these animation graphs in it. */
+function load(...documents: ProjectFile[]): void {
+  const assets = [IDLE, WALK].map((path) => ({ path, type: 'animation' }));
+  editor.library.setContents({ scripts: [], assets, documents });
+}
+
+beforeEach(() => {
+  closeContextMenu();
+  document.body.replaceChildren();
+  graphEditor?.close();
+  editor = new Editor();
+  load({ path: PATH, contents: animGraphToJson(robot) });
+  graphEditor = new AnimGraphEditor(editor);
+  graphEditor.open(PATH);
+});
+
+const graph = (): AnimGraph => editor.library.animGraphs.get(PATH)!;
+const arrows = (): string[] => graph().transitions.map(({ from, to }) => `${from} > ${to}`);
+const isShown = (): boolean => document.querySelector('.graph-editor') !== null;
+
+const nodes = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.graph-node')];
+const nodeNames = (): (string | null)[] =>
+  nodes().map((n) => n.querySelector('.graph-node-name')!.textContent);
+const node = (name: string): HTMLElement => nodes()[nodeNames().indexOf(name)]!;
+const canvas = (): HTMLElement => document.querySelector<HTMLElement>('.graph-canvas')!;
+
+const field = <T extends HTMLElement = HTMLInputElement>(label: string): T => {
+  const found = document.querySelector<T>(`.graph-side [aria-label="${label}"]`);
+  if (!found) throw new Error(`No field "${label}"`);
+  return found;
+};
+
+function click(text: string, within = 'button, .menu-item'): void {
+  const all = [...document.querySelectorAll<HTMLElement>(within)];
+  const found = all.find((e) => (e.querySelector('.menu-label') ?? e).textContent === text);
+  if (!found) throw new Error(`No "${text}" among ${all.map((e) => e.textContent).join(', ')}`);
+  found.click();
+}
+
+function type(label: string, value: string): void {
+  field(label).focus();
+  field(label).value = value;
+  field(label).dispatchEvent(new Event('input'));
+  field(label).blur();
+}
+
+function choose(label: string, value: string): void {
+  field(label).value = value;
+  expect(field(label).value).toBe(value);
+  field(label).dispatchEvent(new Event('change'));
+}
+
+function key(name: string, options: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key: name, bubbles: true, ...options });
+  (document.activeElement ?? document.body).dispatchEvent(event);
+  return event;
+}
+
+/** Nothing has a size or a place in jsdom, so a point on the page is the same one in the graph. */
+function drag(target: Element, from: [number, number], to: [number, number], button = 0): void {
+  const send = (on: EventTarget, name: string, [clientX, clientY]: [number, number]): void => {
+    on.dispatchEvent(new MouseEvent(name, { bubbles: true, button, clientX, clientY }));
+  };
+  send(target, 'pointerdown', from);
+  send(document, 'pointermove', to);
+  send(document, 'pointerup', to);
+}
+
+function rightClick(target: Element, clientX = 0, clientY = 0): void {
+  const options = { bubbles: true, cancelable: true, clientX, clientY };
+  target.dispatchEvent(new MouseEvent('contextmenu', options));
+}
+
+/** Presses the mouse on something without moving it. */
+const press = (target: Element): void => drag(target, [0, 0], [0, 0]);
+
+describe('the window of an animation graph', () => {
+  it('opens when it is requested, and closes with Escape', () => {
+    expect(nodeNames()).toEqual(['Any State', 'Idle', 'Walk']);
+    expect(node('Idle').classList).toContain('start');
+    expect(node('Idle').textContent).toBe('IdleIdle'); // the name, and the clip
+    key('Escape');
+    expect(isShown()).toBe(false);
+    editor.library.events.emit('graph-requested', PATH);
+    expect(isShown()).toBe(true);
+  });
+
+  it('closes if the file is gone, and stays closed if it is not valid', () => {
+    load();
+    expect(isShown()).toBe(false);
+    load({ path: PATH, contents: '{}' });
+    graphEditor.open(PATH);
+    expect(isShown()).toBe(false);
+    expect(document.querySelector('.notifications')?.textContent).toContain('not a valid');
+  });
+
+  it('keeps the shortcuts of the scene from acting behind it', () => {
+    const shortcut = vi.fn();
+    window.addEventListener('keydown', shortcut);
+    for (const name of ['Delete', 'w', 'a']) key(name);
+    expect(shortcut).not.toHaveBeenCalled();
+    key('z', { code: 'KeyZ', ctrlKey: true });
+    expect(shortcut).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', shortcut);
+
+    expect(graphEditor.runCommand({ kind: 'duplicate' })).toBe(true);
+    expect(graphEditor.runCommand({ kind: 'undo' })).toBe(false);
+    expect(isShown()).toBe(true);
+    expect(graphEditor.runCommand({ kind: 'create-empty' })).toBe(false);
+    expect(isShown()).toBe(false);
+    expect(graphEditor.runCommand({ kind: 'delete' })).toBe(false);
+  });
+
+  it('says which clips are missing', () => {
+    const broken = { ...robot, states: [state('Idle', 0, 0, 'Gone.anim.glb')] };
+    load({ path: PATH, contents: animGraphToJson(broken) });
+    expect(node('Idle').classList).toContain('missing');
+    expect(node('Idle').textContent).toBe('IdleMissing: Gone');
+  });
+});
+
+describe('states in the window of a graph', () => {
+  it('are moved by dragging them, as one undo step', () => {
+    drag(node('Walk'), [210, 10], [263, 88]);
+    expect(graph().states[1]?.position).toEqual([250, 80]);
+    expect(node('Walk').style.left).toBe('250px');
+    drag(node('Any State'), [5, -95], [105, -95]);
+    expect(graph().anyPosition).toEqual([100, -100]);
+    editor.undo();
+    editor.undo();
+    expect(graph()).toEqual(robot);
+    expect(editor.document.dirty).toBe(false); // graphs save themselves
+  });
+
+  it('are added where the menu was opened, also with a clip', () => {
+    rightClick(canvas(), 48, 203);
+    click('Add State', '.menu-item');
+    expect(graph().states[2]).toEqual(state('New State', 50, 200));
+    expect(document.activeElement).toBe(field('Name')); // to type a name right away
+    type('Name', 'Jump');
+    expect(nodeNames()).toEqual(['Any State', 'Idle', 'Walk', 'Jump']);
+
+    rightClick(canvas(), 48, 203);
+    const items = [...document.querySelectorAll('.menu-item')];
+    const submenu = items.find((item) => item.textContent?.startsWith('Add State With Clip'));
+    submenu?.dispatchEvent(new Event('pointerenter'));
+    click('Robot/Walk');
+    expect(graph().states[3]).toEqual(state('Walk (1)', 70, 220, WALK));
+  });
+
+  it('are edited on the right', () => {
+    press(node('Idle'));
+    expect(node('Idle').classList).toContain('selected');
+    choose('Clip', WALK);
+    type('Speed', '1.5');
+    field('Loop').click();
+    expect(graph().states[0]).toMatchObject({ clip: WALK, speed: 1.5, loop: false });
+    press(node('Walk'));
+    expect(field('Speed').value).toBe('1');
+    click('Start With This State');
+    expect(graph().start).toBe('Walk');
+    expect(node('Walk').classList).toContain('start');
+  });
+
+  it('only get names that are possible', () => {
+    press(node('Idle'));
+    type('Name', 'Walk');
+    expect(graph()).toEqual(robot);
+    expect(field('Name').value).toBe('Idle');
+    expect(document.querySelector('.notifications')?.textContent).toContain('already is a state');
+    key('F2');
+    expect(document.activeElement).toBe(field('Name'));
+    field('Name').value = 'Rest';
+    key('Enter');
+    expect(graph()).toMatchObject({ start: 'Rest', states: [{ name: 'Rest' }, {}] });
+    expect(node('Rest').classList).toContain('selected');
+  });
+
+  it('are deleted with their transitions', () => {
+    drag(node('Idle').querySelector('.graph-handle')!, [150, 20], [210, 20]);
+    press(node('Walk'));
+    key('Delete');
+    expect(graph()).toMatchObject({ states: [{ name: 'Idle' }], transitions: [] });
+    expect(nodeNames()).toEqual(['Any State', 'Idle']);
+    key('Delete'); // nothing is selected any more
+    press(node('Any State'));
+    key('Delete');
+    expect(graph().states).toHaveLength(1);
+    editor.undo();
+    expect(nodeNames()).toEqual(['Any State', 'Idle', 'Walk']);
+    expect(arrows()).toEqual(['Idle > Walk']);
+  });
+});
+
+describe('transitions in the window of a graph', () => {
+  const connect = (from: string, to: string): void => {
+    rightClick(node(from));
+    const items = [...document.querySelectorAll('.menu-item')];
+    items
+      .find((i) => i.textContent?.startsWith('Make Transition'))
+      ?.dispatchEvent(new Event('pointerenter'));
+    click(to, '.menu:last-child .menu-item');
+  };
+
+  it('are made by dragging the dot of a state to another one', () => {
+    const handle = node('Idle').querySelector('.graph-handle')!;
+    drag(handle, [150, 20], [180, 90]);
+    drag(handle, [150, 20], [10, 10]); // to itself
+    expect(graph().transitions).toEqual([]);
+    drag(handle, [150, 20], [210, 20]);
+    expect(graph().transitions).toEqual([
+      { from: 'Idle', to: 'Walk', duration: 0.2, exitTime: null, conditions: [] },
+    ]);
+    expect(document.querySelector('.graph-line')?.classList).toContain('selected');
+    expect(document.querySelector('.graph-canvas + .graph-side .graph-heading')?.textContent).toBe(
+      'Idle → Walk',
+    );
+  });
+
+  it('have a duration, an exit time and conditions on parameters', () => {
+    click('Add Parameter');
+    click('Boolean (true or false)');
+    expect(document.activeElement).toBe(field('Parameter 1 Name'));
+    type('Parameter 1 Name', 'moving');
+    click('Add Parameter');
+    click('Trigger (on until a transition uses it)');
+    type('Parameter 2 Name', 'jump');
+    connect('Idle', 'Walk');
+    type('Duration', '0.4');
+    field('Wait for Clip').click();
+    type('Exit Time', '0');
+    type('Exit Time', '0.5');
+    click('Add Condition');
+    choose('Condition 1 Value', 'false');
+    click('Add Condition');
+    choose('Condition 2 Parameter', 'jump');
+    expect(graph().transitions).toEqual([
+      {
+        from: 'Idle',
+        to: 'Walk',
+        duration: 0.4,
+        exitTime: 0.5,
+        conditions: [
+          { parameter: 'moving', is: '==', value: false },
+          { parameter: 'jump', is: '==', value: true },
+        ],
+      },
+    ]);
+    press(node('Idle'));
+    const link = document.querySelector<HTMLElement>('.graph-link')!;
+    expect(link.textContent).toBe('→ Walkafter 50% of the clip if moving == false and jump');
+
+    link.click();
+    field('Remove Condition 1').click();
+    field('Wait for Clip').click();
+    expect(graph().transitions[0]).toMatchObject({ exitTime: null, conditions: [{}] });
+    press(document.querySelector('.graph-line-hit')!);
+    key('Delete');
+    expect(graph().transitions).toEqual([]);
+  });
+
+  it('are considered in an order that can be changed', () => {
+    rightClick(canvas(), 0, 200);
+    click('Add State');
+    connect('Idle', 'Walk');
+    connect('Any State', 'Walk');
+    connect('Idle', 'New State');
+    press(node('Idle'));
+    const links = (): (string | null)[] =>
+      [...document.querySelectorAll('.graph-link span:first-child')].map((e) => e.textContent);
+    expect(links()).toEqual(['→ Walk', '→ New State']);
+    expect(field<HTMLButtonElement>('Move Transition 1 Up').disabled).toBe(true);
+    field('Move Transition 2 Up').click();
+    expect(links()).toEqual(['→ New State', '→ Walk']);
+    expect(arrows()).toEqual(['Idle > New State', 'Any > Walk', 'Idle > Walk']);
+  });
+
+  it('have lines next to each other if they join the same states', () => {
+    const one = addTransition(robot, 'Idle', 'Walk');
+    expect(lineOf(one, 0)).toEqual([
+      [75, 20],
+      [275, 20],
+    ]);
+    const both = addTransition(one, 'Walk', 'Idle');
+    const heights = [0, 1].map((index) => lineOf(both, index)[0][1]);
+    expect(heights).toEqual([27, 13]);
+    const same = addTransition(one, 'Idle', 'Walk');
+    expect([0, 1].map((index) => lineOf(same, index)[0][1])).toEqual([13, 27]);
+    expect([stateAt(robot, [10, 10]), stateAt(robot, [170, 10])]).toEqual([0, null]);
+  });
+});
+
+describe('parameters in the window of a graph', () => {
+  it('have a type and a value to start with', () => {
+    click('Add Parameter');
+    click('Integer (whole)');
+    type('Parameter 1 Name', 'weapon');
+    type('Parameter 1 Value', '2.4');
+    expect(graph().parameters).toEqual({ weapon: { type: 'integer', value: 2 } });
+    choose('Parameter 1 Type', 'boolean');
+    field('Parameter 1 Value').click();
+    expect(graph().parameters).toEqual({ weapon: { type: 'boolean', value: true } });
+    field('Remove Parameter 1').click();
+    expect(graph().parameters).toEqual({});
+    editor.undo();
+    expect(field('Parameter 1 Name').value).toBe('weapon');
+  });
+
+  it('cannot have the same name', () => {
+    for (let i = 0; i < 2; i++) {
+      click('Add Parameter');
+      click('Number (with decimals)');
+    }
+    expect(Object.keys(graph().parameters)).toEqual(['parameter', 'parameter (1)']);
+    type('Parameter 2 Name', 'parameter');
+    expect(Object.keys(graph().parameters)).toEqual(['parameter', 'parameter (1)']);
+  });
+});

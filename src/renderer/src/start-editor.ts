@@ -1,4 +1,5 @@
 import { Editor } from './core/editor';
+import { AnimGraphEditor } from './ui/anim-graph-editor';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
 import { DocumentController } from './ui/document-controller';
 import { ignoreStrayFiles } from './ui/drag-types';
@@ -92,7 +93,10 @@ export function startEditor(root: HTMLElement): void {
   };
 
   ignoreStrayFiles(window);
-  bridge?.onMenuCommand((command) => runCommand(ctx, command));
+  const graphEditor = new AnimGraphEditor(editor);
+  bridge?.onMenuCommand((command) => {
+    if (!graphEditor.runCommand(command)) runCommand(ctx, command);
+  });
   void controller?.load();
   window.addEventListener('keydown', (e) => {
     if (handleShortcut(ctx, e)) e.preventDefault();

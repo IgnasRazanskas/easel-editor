@@ -6,6 +6,7 @@ import {
   toProjectPath,
   type FileMove,
 } from '../../../shared/project';
+import { ANIM_GRAPH_FILE_EXTENSION, isAnimGraphPath } from '../../../shared/anim-graph';
 import { isCodeFile } from '../../../shared/code-files';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { isMaterialPath, MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
@@ -91,7 +92,7 @@ export const DEFAULT_PANEL_VIEW: Readonly<ProjectPanelView> = {
  * The files of the project, with its scripts, and the built-in meshes that every project can use.
  * Drag a mesh or prefab into the Scene view or the Hierarchy, or double-click to add it.
  * Double-clicking a scene opens it, and a script or other code file opens in the code editor.
- * Materials and images are edited in the Inspector.
+ * Materials and images are edited in the Inspector, and animation graphs in a window of their own.
  *
  * Files and folders can be created, renamed, moved and deleted. What is selected is described in the
  * Inspector. Dropping objects from the Hierarchy saves them as prefabs. While something is searched
@@ -533,6 +534,7 @@ export class ProjectPanel {
         const path = toProjectPath(entry.path);
         if (meshRef(entry)) return `${path} — drag into the scene, or double-click to add`;
         if (this.files && isScene(entry.path)) return `${path} — double-click to open the scene`;
+        if (this.files && isAnimGraphPath(entry.path)) return `${path} — double-click to edit`;
         if (!this.opensInCodeEditor(entry.path)) return path;
         return `${path} — double-click to open in the code editor`;
       }
@@ -561,7 +563,9 @@ export class ProjectPanel {
       case 'file':
         if (isMeshPath(entry.path)) editor.createMesh(entry.path);
         else if (isScene(entry.path)) void this.files?.openScene(toProjectPath(entry.path));
-        else if (this.opensInCodeEditor(entry.path)) {
+        else if (this.files && isAnimGraphPath(entry.path)) {
+          editor.library.events.emit('graph-requested', entry.path);
+        } else if (this.opensInCodeEditor(entry.path)) {
           void this.files?.openInCodeEditor(toProjectPath(entry.path));
         }
         break;
@@ -582,12 +586,12 @@ export class ProjectPanel {
 
   /**
    * Whether double-clicking a file opens it in the code editor: it is code, markup, a style, a
-   * shader or data. Scenes and materials are not opened this way, because they are for the editor
-   * itself: the Inspector shows a material once it is selected.
+   * shader or data. Scenes, animation graphs and materials are not opened this way, because they are
+   * for the editor itself: the Inspector shows a material once it is selected.
    * @param path Like those of assets, so relative to `public`.
    */
   private opensInCodeEditor(path: string): boolean {
-    const isForEasel = isScene(path) || isMaterialPath(path);
+    const isForEasel = isScene(path) || isMaterialPath(path) || isAnimGraphPath(path);
     return this.files !== undefined && isCodeFile(path) && !isForEasel;
   }
 
@@ -835,7 +839,9 @@ export class ProjectPanel {
         return [{ label: 'Open', action }];
       case 'file':
         if (isMeshPath(entry.path)) return [{ label: 'Add to Scene', action }];
-        if (this.files && isScene(entry.path)) return [{ label: 'Open', action }];
+        if (this.files && (isScene(entry.path) || isAnimGraphPath(entry.path))) {
+          return [{ label: 'Open', action }];
+        }
         if (!this.files || !isModelPath(entry.path)) return [];
         return [{ label: 'Split Into Assets', action: () => void this.splitModel(entry.path) }];
       case 'mesh':
@@ -889,6 +895,10 @@ export class ProjectPanel {
       void this.createFile(folder, 'New Material', MATERIAL_FILE_EXTENSION, (path) =>
         files?.createMaterial(path),
       );
+    const createAnimGraph = (): void =>
+      void this.createFile(folder, 'New Animation Graph', ANIM_GRAPH_FILE_EXTENSION, (path) =>
+        files?.createAnimGraph(path),
+      );
     return [
       { label: 'New Folder', action: () => void this.createFolder(folder) },
       { label: 'New Script', action: () => this.startNewScript(folder) },
@@ -898,6 +908,7 @@ export class ProjectPanel {
         : [
             { label: 'New Scene', action: createScene },
             { label: 'New Material', action: createMaterial },
+            { label: 'New Animation Graph', action: createAnimGraph },
           ]),
     ];
   }

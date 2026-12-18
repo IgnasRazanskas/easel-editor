@@ -55,6 +55,8 @@ export interface ProjectLibraryEvents {
   'texture-settings-edited': void;
   /** The user asked to see a file in the Project panel. The payload is its path. */
   'reveal-requested': string;
+  /** The user asked for the window that edits an animation graph. The payload is its path. */
+  'graph-requested': string;
 }
 
 /** The scripts and assets of the open project. Empty until its folder has been scanned. */

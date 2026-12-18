@@ -69,6 +69,10 @@ class FakeDisk implements FileActions {
     return this.show([...editor.library.folders], [...editor.library.files, created]);
   }
 
+  createAnimGraph(path: string): Promise<boolean> {
+    return this.createMaterial(path);
+  }
+
   readonly createdScripts: string[] = [];
   createScript(path: string): Promise<boolean> {
     this.createdScripts.push(path);
@@ -554,6 +558,7 @@ describe('changing files in the Project panel', () => {
       'New Script',
       'New Scene',
       'New Material',
+      'New Animation Graph',
       'Open Project in Code Editor',
       'Show in Explorer',
     ]);
@@ -612,6 +617,7 @@ describe('changing files in the Project panel', () => {
       'New Script',
       'New Scene',
       'New Material',
+      'New Animation Graph',
       'Open Project in Code Editor',
       'Show in Explorer',
       'Rename',
@@ -772,6 +778,23 @@ describe('meshes, materials and clips in the Project panel', () => {
     expect(disk.opened).toEqual([]);
     rightClick(folder('scripts'));
     expect(menu()).not.toContain('New Material');
+  });
+
+  it('makes animation graphs, and asks for their window to edit them', async () => {
+    const request = vi.fn();
+    editor.library.events.on('graph-requested', request);
+    rightClick(folder('Assets'));
+    choose('New Animation Graph');
+    await settle();
+    await typeName('Robot');
+    dblclick(tile('Robot'));
+    expect(request).toHaveBeenLastCalledWith('Robot.animgraph.json');
+    rightClick(tile('Robot'));
+    choose('Open');
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(disk.opened).toEqual([]);
+    rightClick(folder('scripts'));
+    expect(menu()).not.toContain('New Animation Graph');
   });
 });
 

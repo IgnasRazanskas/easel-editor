@@ -294,8 +294,8 @@ Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At
   are not shown, and values that differ show "—".
 - Numbers can be typed, or changed by dragging their label (`Shift` is finer).
 - **Add Component** opens a list with a search field that has the focus: **Mesh Renderer**,
-  **Camera**, **Anim**, and a **Scripts** folder with the project's scripts in their folders. Typing searches
-  all folders. A component is offered while at least one selected object does not have it.
+  **Camera**, **Anim**, and a **Scripts** folder with the project's scripts in their folders. Typing
+  searches all folders. A component is offered while at least one selected object does not have it.
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste
   Component Values** (onto a component of the same kind), **Paste Component As New**, **Move Up**,
   **Move Down** and **Remove Component**. The Transform stays first and cannot be removed.
@@ -308,16 +308,15 @@ Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At
   and **Revert to Prefab**. If the prefab is missing, the bar says so and the values are kept.
 
 For a file it shows: for a folder, its size and number of files; for a file, its type, size and
-date; for a mesh, also its dimensions, the names of its material slots and the number of bones; for a
-prefab, its objects and components; for a script, its attributes. A [material](assets.md#materials)
-also has fields for how it looks, and an image shows itself and its
-[texture settings](assets.md#texture-settings); both are saved as soon as they are changed, and can be
-undone with `Ctrl+Z`. With several materials or several images selected, a field changes all of them.
-Files and prefabs
-(not scenes, scripts or folders) also have **Tags**, edited like those of objects and saved at
-once in `public/asset-tags.json` ([asset tags](projects.md#asset-tags)); with several selected,
-adding a tag adds it to all of them. A tag is how a script finds assets, with
-`app.assets.findByTag('ui')`.
+date; for a mesh, also its dimensions, the names of its material slots and the number of bones; for an
+animation graph, its states and parameters; for a prefab, its objects and components; for a script,
+its attributes. A [material](assets.md#materials) also has fields for how it looks, and an image shows
+itself and its [texture settings](assets.md#texture-settings); both are saved as soon as they are
+changed, and can be undone with `Ctrl+Z`. With several materials or several images selected, a field
+changes all of them. Files and prefabs (not scenes, scripts or folders) also have **Tags**, edited
+like those of objects and saved at once in `public/asset-tags.json`
+([asset tags](projects.md#asset-tags)); with several selected, adding a tag adds it to all of them. A
+tag is how a script finds assets, with `app.assets.findByTag('ui')`.
 
 ## Project panel
 
@@ -345,19 +344,18 @@ folder, as tiles or a list.
   the tree, `↑` `↓` open the previous or next folder of the tree, `←` collapses the folder or else
   opens the one above, `→` expands it, and `Backspace` opens the one above.
 - Double-clicking a folder opens it, a scene file (`*.scene.json`) opens it in the editor (after
-  asking, if the open scene has unsaved changes), and a mesh or a prefab adds it to the scene. A
-  script, and any other file of code, markup, style, shader or data (`.vue`, `.json`, `.html`,
-  `.css`, `.frag`…), opens in the [code editor](projects.md#code-editor): the whole project with
-  that file shown, like **Open in Code Editor**. Materials do not: selecting one shows it in the
-  Inspector. Double-clicking a script does not add it to the
-  selected objects: use **Add to Selected Objects** in its right-click menu, or drag it to the
-  Inspector.
-- Right-click: **New Folder**, **New Script**, **New Scene** and **New Material** on a folder, a file
-  or empty space (in the scripts folder, which only holds code, just the first two, and none of them
-  for **Built-in**); **Rename**
-  (`F2`), **Delete** (`Delete`) and **Show in Explorer** on a file or folder; **Open**, **Add to
-  Scene**, **Add to Selected Objects**, **Create Variant** or, for a scene file, **Open**, depending
-  on the file. Deleted files go
+  asking, if the open scene has unsaved changes), an animation graph (`*.animgraph.json`) opens
+  [its window](#animation-graph-window), and a mesh or a prefab adds it to the scene. A script, and
+  any other file of code, markup, style, shader or data (`.vue`, `.json`, `.html`, `.css`, `.frag`…),
+  opens in the [code editor](projects.md#code-editor): the whole project with that file shown, like
+  **Open in Code Editor**. Materials do not: selecting one shows it in the Inspector. Double-clicking
+  a script does not add it to the selected objects: use **Add to Selected Objects** in its right-click
+  menu, or drag it to the Inspector.
+- Right-click: **New Folder**, **New Script**, **New Scene**, **New Material** and **New Animation
+  Graph** on a folder, a file or empty space (in the scripts folder, which only holds code, just the
+  first two, and none of them for **Built-in**); **Rename** (`F2`), **Delete** (`Delete`) and **Show
+  in Explorer** on a file or folder; **Open** (folders, scenes and animation graphs), **Add to
+  Scene**, **Add to Selected Objects** or **Create Variant**, depending on the file. Deleted files go
   to the Recycle Bin or Trash.
 - **Open in Code Editor** on a file of code, markup, a style, a shader or data (scripts, `.vue`,
   `.json` including scenes and prefabs, `.html`, `.css`, `.glsl`, `.frag`…) opens it, with the
@@ -376,6 +374,8 @@ folder, as tiles or a list.
   panel, save it in `public/` or a folder in it.
 - **New Material** writes a plain white [material](assets.md#materials), `New Material.material.json`,
   in the same way: its name is typed in place, and it is selected.
+- **New Animation Graph** writes an [animation graph](assets.md#animation-graphs) without states,
+  `New Animation Graph.animgraph.json`, in the same way. Double-click it to edit it.
 - Dragging files and folders from the desktop onto a folder, or onto the files of the open one,
   copies them into the project and selects them. A `.glb` or `.gltf` becomes a folder with its
   meshes, materials, images, animation clips and a prefab ([how](assets.md#importing-files)).
@@ -411,6 +411,60 @@ using it, a message says so and the rest of the old folder has to be deleted by 
 
 How all this is written is in [Scenes and prefabs](scene-format.md#prefabs).
 
+## Animation graph window
+
+Edits an [animation graph](assets.md#animation-graphs): which clip plays when. It opens by
+double-clicking a `.animgraph.json` file in the Project panel, or with **Edit Graph** below the
+**Graph** field of an [Anim component](scene-format.md#anim). It covers all panels, but not the toolbar,
+until `Esc` or the **×** in its corner closes it. Every change is saved at once, without `Ctrl+S`, and
+`Ctrl+Z` undoes it.
+
+In the middle are the states as boxes, each with its name and clip. The one the graph starts with is
+orange, the turquoise **Any State** stands for all states, and a clip that the project does not have
+is called **Missing** in red. An arrow is a transition.
+
+- Adding a state: **Add State** at the top, or right-click the empty space for **Add State** and
+  **Add State With Clip ▸** one of the project's clips. The first state is the one to start with.
+- Moving it: drag the box. It lands on a grid of 10 units.
+- Making a transition: drag the dot at the right edge of a box onto another box, or right-click the
+  box for **Make Transition ▸** the other state. The new one is blended in 0.2 seconds and has no
+  conditions yet, so it is taken at once until it gets one. A state cannot have a transition to itself.
+- Selecting: click a box or an arrow. `Delete` removes it; a state takes its transitions with it.
+- Right-click a state for **Start With This State**, **Rename** and **Delete** as well.
+- Moving the view: drag the empty space, or anything with the middle mouse button. The mouse wheel
+  zooms, from 25% to 200%. **Show All** (`F`) shows the whole graph.
+
+On the left are the **Parameters**, which scripts set: each has a name, a type (Boolean, Number,
+Integer or Trigger) and the value it starts with. **Add Parameter** asks for the type, then the name is
+typed. Conditions follow when a parameter is renamed. When its type changes, they become `== true`,
+or `> 0` for numbers, and removing it removes them.
+
+On the right is what is selected:
+
+- A state: **Name**, **Clip**, **Speed**, **Loop**, **Start With This State**, and its
+  **Transitions** in the order in which they are considered, each with when it is taken, such as
+  `→ Walk if moving == true`. Clicking one selects it, the arrow next to it moves it up, and **Add
+  Transition** makes one.
+- **Any State**: just its transitions, which are considered after those of the state that plays.
+- A transition: **Duration** of the blend in seconds; **Wait for Clip**, which shows **Exit Time** (1
+  is the end of the clip, 0.5 its middle); and **Conditions**, each with a parameter, a comparison and
+  a value, or just a trigger. All of them have to be met. **Add Condition** needs a parameter first.
+
+A name that another state or parameter has, or that a state [cannot have](assets.md#animation-graphs),
+is refused with a message.
+
+| Action in this window   | Keys                                  |
+| ----------------------- | ------------------------------------- |
+| Delete what is selected | `Delete`                              |
+| Rename the state        | `F2`, or double-click it              |
+| Show the whole graph    | `F`                                   |
+| Undo / Redo             | `Ctrl+Z` / `Ctrl+Y` or `Ctrl+Shift+Z` |
+| Close                   | `Esc`                                 |
+
+The other shortcuts do nothing while it is open, except those of the File menu and `Ctrl+P`, which
+plays the scene. Not possible yet: playing the graph in this window or in the Scene view, selecting or
+copying several states, and dragging clips into it.
+
 ## Menus
 
 | Menu       | Items                                                                                                                                                      |
@@ -444,8 +498,9 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
 
 Copy, Cut, Paste, Duplicate, Delete, Rename and Select All act on the Project panel when it was
-clicked last, and on objects otherwise. Every edit can be undone, component values and materials
-included. Opening another scene clears what can be undone.
+clicked last, and on objects otherwise. Every edit can be undone, component values, materials and
+animation graphs included. Opening another scene clears what can be undone. The window of an animation
+graph has [keys of its own](#animation-graph-window).
 
 ## Settings
 

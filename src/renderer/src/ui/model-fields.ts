@@ -10,6 +10,7 @@ import {
   fieldGroup,
   groupField,
   numberField,
+  sharedValue,
   vec3Field,
   visibleIf,
   withProperties,
@@ -138,6 +139,16 @@ function materialsField(editor: Editor, meshes: readonly MeshRendererComponent[]
 export function animFields(editor: Editor, anims: readonly AnimComponent[]): Field[] {
   const { library, history } = editor;
   const usesClip = (): boolean => anims.some((a) => a.graph === null);
+  const edit = h('button', { class: 'list-add', text: 'Edit Graph', attrs: { type: 'button' } });
+  const graph = (): string | null => sharedValue(anims, (a) => a.graph) ?? null;
+  edit.addEventListener('click', () => {
+    const path = graph();
+    if (path !== null) library.events.emit('graph-requested', path);
+  });
+  const editGraph = visibleIf(() => library.animGraphs.get(graph()) !== undefined, {
+    element: edit,
+    refresh: () => undefined,
+  });
   const fields = [
     assetField(
       'Graph',
@@ -184,5 +195,6 @@ export function animFields(editor: Editor, anims: readonly AnimComponent[]): Fie
       history,
     ),
   ];
-  return withProperties(fields, ['graph', 'clip', 'speed', 'loop', 'autoplay']);
+  const all = withProperties(fields, ['graph', 'clip', 'speed', 'loop', 'autoplay']);
+  return all.toSpliced(1, 0, editGraph);
 }
