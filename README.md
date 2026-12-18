@@ -5,8 +5,9 @@
 A desktop scene editor for the [PlayCanvas](https://playcanvas.com) engine, laid out like Unity.
 It runs locally as an Electron app and is written in TypeScript.
 
-> Early days: you can build scenes from built-in meshes, add the scripts of your project to them
-> save them and play them. More components and importing models come later.
+> Early days: you can build scenes from built-in meshes and your own models, add materials,
+> animations and the scripts of your project to them, save them and play them. More components,
+> such as lights and physics, come later.
 
 Everything Easel does, and every file it reads and writes, is described in [docs/](docs/README.md).
 
@@ -16,12 +17,18 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   their tabs to [arrange them](#arranging-the-panels) any way you like.
 - **Projects** are ordinary Vite + PlayCanvas apps: create one, or open one you already have.
 - **GameObjects and components**: every GameObject has a Transform, which cannot be removed.
-  The other components are **Mesh Renderer**, **Camera** and the scripts of your project.
+  The other components are **Mesh Renderer**, **Anim**, **Camera** and the scripts of your project.
 - **Script attributes** work like in the PlayCanvas editor, from the same JSDoc tags.
 - **Prefabs and prefab variants** with overrides: drag an object from the Hierarchy to a folder in
   the Project panel to make one.
 - **Project files**: drag files in from your desktop, create folders, and rename, move and delete
   files in the Project panel.
+- **Models**: drop a `.glb` or `.gltf` file on the Project panel and it becomes meshes, materials,
+  images, animation clips and a prefab. Skinned meshes follow their bones.
+- **Materials and textures**: make materials in the Project panel and edit them in the Inspector,
+  one for each slot of a mesh. Every image has settings for filtering, wrapping, mipmaps and sRGB.
+- **Animation**: an Anim component plays clips, or an
+  [animation graph](#animating-a-model) with states, timed transitions and conditions.
 - **Play** the open scene in its own window, as many at once as you like.
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
@@ -261,12 +268,40 @@ Prefabs are saved right away, without `Ctrl+S`. `Ctrl+Z` undoes a change to a pr
 too; undoing the creation of a prefab disconnects the object but leaves the file. Scenes contain a
 copy of the prefabs in them, so Easel also updates your other scenes when a prefab changes.
 
+### Models and materials
+
+Drag a `.glb` or `.gltf` file from your desktop into the Project panel. It becomes a folder with its
+meshes, materials, images and animation clips, and a prefab with all its objects: drag that into
+your scene. From then on they are ordinary files that you can rename, move and use on their own.
+Export models in other formats, such as `.fbx`, as `.glb` first.
+
+Right-click a folder for **New Material**, or select one that came with a model, and the Inspector
+shows its color, images, metalness, gloss, transparency and the rest. A Mesh Renderer has a field
+for each material slot of its mesh. Select an image for its filtering, wrapping, mipmaps,
+anisotropy and sRGB setting. These changes are saved right away, and `Ctrl+Z` undoes them too.
+
+Compressing images with Basis and meshes with Draco is not possible yet.
+
+### Animating a model
+
+A model with animation clips gets an **Anim** component that plays one of them. Set its clip, speed
+and whether it starts by itself in the Inspector. To go from one clip to another, such as from
+standing to walking, right-click a folder for **New Animation Graph**, double-click it, and:
+
+1. Right-click the empty space for **Add State With Clip**, once for each clip.
+2. Add a parameter on the left, such as `moving`.
+3. Drag the dot at the edge of a state onto another one to make a transition, and give it a duration
+   and a condition, such as `moving == true`.
+4. Choose the graph in the Anim component of your model.
+
+Your script decides what happens with `this.entity.anim.setBoolean('moving', true)`.
+
 ### Loading scenes in your game
 
-New projects come with `src/easel/load-scene.js`, which turns a scene file into entities. To use
-scenes in a project you already have, copy that file from
-[the template](src/main/projects/template/src/easel/load-scene.js), save your scenes below
-`public/`, and register your scripts before loading one:
+New projects come with `src/easel/load-scene.js`, which turns a scene file into entities, and
+`load-assets.js`, which loads the models and materials in it. To use scenes in a project you
+already have, copy both files from [the template](src/main/projects/template/src/easel/) into one
+folder, save your scenes below `public/`, and register your scripts before loading one:
 
 ```js
 import { loadScene } from './easel/load-scene.js';
