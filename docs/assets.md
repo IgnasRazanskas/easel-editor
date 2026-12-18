@@ -112,7 +112,8 @@ images that differ from the defaults:
   nearly all images: one that a material uses as color or emissive map holds colors, and any other
   holds data.
 
-A setting that is not valid is ignored. The settings count for every image that the game loads
+A setting that is not valid is ignored. Moving or renaming an image in the Project panel moves its
+settings along, and deleting it takes them away. The settings count for every image that the game loads
 through a material or an asset attribute of a script, and not for images that a script loads by
 itself with `app.assets.loadFromUrl`.
 

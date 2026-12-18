@@ -66,19 +66,25 @@ folder, Easel skips `node_modules`, every folder whose name starts with a dot, a
 Files below `public/` get a PlayCanvas asset type from their extension, which decides which asset
 attributes accept them:
 
-| Type        | Extensions                                             |
-| ----------- | ------------------------------------------------------ |
-| `texture`   | avif, basis, dds, hdr, jpeg, jpg, ktx, ktx2, png, webp |
-| `container` | glb, gltf                                              |
-| `audio`     | aac, m4a, mp3, ogg, wav                                |
-| `css`       | css                                                    |
-| `html`      | html                                                   |
-| `json`      | json                                                   |
-| `text`      | txt                                                    |
-| `shader`    | frag, glsl, vert, wgsl                                 |
-| `gsplat`    | ply, sog                                               |
+| Type             | Extensions                                             |
+| ---------------- | ------------------------------------------------------ |
+| `material`       | material.json                                          |
+| `animstategraph` | animgraph.json                                         |
+| `render`         | mesh.glb                                               |
+| `animation`      | anim.glb                                               |
+| `texture`        | avif, basis, dds, hdr, jpeg, jpg, ktx, ktx2, png, webp |
+| `container`      | glb, gltf                                              |
+| `audio`          | aac, m4a, mp3, ogg, wav                                |
+| `css`            | css                                                    |
+| `html`           | html                                                   |
+| `json`           | json                                                   |
+| `text`           | txt                                                    |
+| `shader`         | frag, glsl, vert, wgsl                                 |
+| `gsplat`         | ply, sog                                               |
 
-Anything else is `binary`.
+Anything else is `binary`. The first four are files of Easel ([Assets](assets.md)).
+`public/texture-settings.json`, with the [settings of images](assets.md#texture-settings), is not an
+asset, and the Project panel does not list it.
 
 ## Asset tags
 
@@ -115,11 +121,11 @@ project and animation, until the files in `src/easel/` are replaced by those in
 ## What Easel writes
 
 Easel only writes the scenes you save, prefabs, scenes that contain a prefab that was changed,
-`public/asset-tags.json`, what you change in the Project panel (new folders, moves, renames,
-deletes), and `.easel/`. It runs
+materials and animation graphs, `public/asset-tags.json`, `public/texture-settings.json`, what you
+change in the Project panel (new files and folders, moves, renames, deletes), and `.easel/`. It runs
 code of the project (its scripts and Vite config) only for Play. When an asset is moved or renamed
-in the Project panel, Easel updates the script attributes in all scenes and prefabs that use it,
-but not code.
+in the Project panel, Easel updates its path in all scenes, prefabs, materials and animation graphs
+that use it, in its tags and in its texture settings, but not in code.
 
 ## Settings in `.easel/`
 

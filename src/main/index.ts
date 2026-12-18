@@ -347,12 +347,12 @@ function registerEditorIpc(): void {
   });
 
   ipcMain.handle(
-    IpcChannel.CreateScene,
+    IpcChannel.CreateFile,
     (event, path: unknown, contents: unknown): Promise<FileChange> => {
       if (typeof path !== 'string' || typeof contents !== 'string') {
-        throw new TypeError('createScene expects a path and the contents of a scene');
+        throw new TypeError('createFile expects a path and contents');
       }
-      return requireSender(event).session.createScene(path, contents);
+      return requireSender(event).session.createFile(path, contents);
     },
   );
 

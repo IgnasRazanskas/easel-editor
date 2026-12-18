@@ -85,7 +85,7 @@ export class ProjectController implements FileActions {
 
   createScene(path: string): Promise<boolean> {
     const scene = new Scene(sceneNameFromPath(path));
-    return this.change(() => this.bridge.createScene(path, sceneToJSON(scene)));
+    return this.change(() => this.bridge.createFile(path, sceneToJSON(scene)));
   }
 
   move(moves: FileMove[]): Promise<boolean> {
