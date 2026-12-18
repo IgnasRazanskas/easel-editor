@@ -1,8 +1,10 @@
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { updateAssetTags } from '../../../shared/asset-tags';
+import type { MeshInfo } from '../../../shared/models/mesh-info';
 import { isInScripts, toProjectPath, type FileInfo } from '../../../shared/project';
 import { commonTags } from '../../../shared/tags';
 import type { ScriptAttribute, ScriptInfo } from '../../../shared/scripts';
+import { isImagePath } from '../../../shared/texture-settings';
 import { getComponentDefinition } from '../core/components/registry';
 import { scriptNameFromType } from '../core/components/script';
 import { TransformComponent } from '../core/components/transform';
@@ -14,7 +16,13 @@ import { fieldRow } from './fields';
 import { icon, meshIcon } from './icons';
 import type { FileActions } from './project-controller';
 import { tagEditor } from './tag-editor';
-import { countContents, outermost, type ProjectEntry, type ProjectFolder } from './project-entries';
+import {
+  countContents,
+  easelFile,
+  outermost,
+  type ProjectEntry,
+  type ProjectFolder,
+} from './project-entries';
 
 /** A label with its value, and what to show when hovering them. */
 type Row = [label: string, value: string, tip?: string];
@@ -38,8 +46,10 @@ export function entryIcon(entry: ProjectEntry): SVGSVGElement {
   switch (entry.kind) {
     case 'folder':
       return icon('folder');
-    case 'file':
-      return icon(entry.path.endsWith(`.${SCENE_FILE_EXTENSION}`) ? 'scene' : 'file');
+    case 'file': {
+      const name = isImagePath(entry.path) ? 'image' : 'file';
+      return icon(easelFile(entry.path)?.icon ?? name);
+    }
     case 'prefab':
       return icon(entry.prefab.base === null ? 'prefab' : 'prefabVariant');
     case 'script':
@@ -106,7 +116,9 @@ function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement
       return pathDetails(library, entry.path);
     case 'file': {
       const type = fileType(library, entry.path);
-      return [rows([['Type', type], ...aboutAsset(library, entry.path)])];
+      const list: Row[] = [['Type', type], ...aboutAsset(library, entry.path)];
+      const mesh = library.findMesh(entry.path);
+      return [rows(mesh ? [...list, ...aboutMesh(mesh)] : list)];
     }
     case 'prefab':
       return prefabDetails(library, entry.prefab);
@@ -203,7 +215,8 @@ function componentName(type: string): string {
 
 /** `Texture (PNG)`. */
 function fileType(library: ProjectLibrary, path: string): string {
-  if (path.endsWith(`.${SCENE_FILE_EXTENSION}`)) return 'Scene';
+  const own = easelFile(path);
+  if (own) return own.type;
   const asset = library.assets.find((a) => a.path === path);
   const isScript = /\.(?:[cm]?[jt]s|[jt]sx)$/i.test(path);
   const type = isScript ? 'Code' : ASSET_TYPE_NAMES[asset?.type ?? ''];
@@ -217,6 +230,17 @@ function fileType(library: ProjectLibrary, path: string): string {
 function aboutAsset(library: ProjectLibrary, path: string): Row[] {
   const file = library.files.find((f) => f.path === path);
   return about(file, toProjectPath(path));
+}
+
+function aboutMesh({ slots, bones, bounds }: MeshInfo): Row[] {
+  const list: Row[] = [];
+  if (bounds) {
+    const size = bounds.halfExtents.map((half) => Number((2 * half).toPrecision(3)));
+    list.push(['Dimensions', size.join(' × '), 'Width, height and depth, in units']);
+  }
+  list.push(['Material slots', slots.join(', ')]);
+  if (bones.length > 0) list.push(['Bones', String(bones.length), bones.join(', ')]);
+  return list;
 }
 
 /** @param path Where the file is, relative to the project. */

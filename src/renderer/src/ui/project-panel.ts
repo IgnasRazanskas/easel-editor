@@ -8,7 +8,8 @@ import {
 } from '../../../shared/project';
 import { isCodeFile } from '../../../shared/code-files';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
-import { isModelPath } from '../../../shared/models/model-files';
+import { isMaterialPath, MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
+import { isMeshPath, isModelPath } from '../../../shared/models/model-files';
 import { scriptClassName, scriptFileName } from '../../../shared/script-template';
 import type { ScriptInfo } from '../../../shared/scripts';
 import type { Editor } from '../core/editor';
@@ -41,6 +42,7 @@ import {
   isFixedFolder,
   joinPath,
   listFolders,
+  meshRef,
   nameOf,
   outermost,
   parentOf,
@@ -54,9 +56,6 @@ const PREFAB_FOLDER = 'prefabs';
 
 /** What a new script is called until the user names it. */
 const NEW_SCRIPT_NAME = 'NewScript';
-
-/** What a new scene is called until the user names it. */
-const NEW_SCENE_NAME = 'New Scene';
 
 const INDENT_PX = 14;
 
@@ -92,6 +91,7 @@ export const DEFAULT_PANEL_VIEW: Readonly<ProjectPanelView> = {
  * The files of the project, with its scripts, and the built-in meshes that every project can use.
  * Drag a mesh or prefab into the Scene view or the Hierarchy, or double-click to add it.
  * Double-clicking a scene opens it, and a script or other code file opens in the code editor.
+ * Materials and images are edited in the Inspector.
  *
  * Files and folders can be created, renamed, moved and deleted. What is selected is described in the
  * Inspector. Dropping objects from the Hierarchy saves them as prefabs. While something is searched
@@ -518,7 +518,7 @@ export class ProjectPanel {
     tile.classList.toggle('prefab', entry.kind === 'prefab');
     tile.classList.toggle('built-in', entry.kind === 'mesh');
     // Scripts can be dragged to the Inspector, to add them to an object.
-    const isPlaceable = ['prefab', 'mesh', 'script'].includes(entry.kind);
+    const isPlaceable = ['prefab', 'script'].includes(entry.kind) || meshRef(entry) !== null;
     tile.draggable = isPlaceable || (isChangeable(entry) && this.files !== undefined);
     tile.addEventListener('dblclick', () => this.activate(entry));
     return tile;
@@ -530,6 +530,7 @@ export class ProjectPanel {
         return toProjectPath(entry.path);
       case 'file': {
         const path = toProjectPath(entry.path);
+        if (meshRef(entry)) return `${path} — drag into the scene, or double-click to add`;
         if (this.files && isScene(entry.path)) return `${path} — double-click to open the scene`;
         if (!this.opensInCodeEditor(entry.path)) return path;
         return `${path} — double-click to open in the code editor`;
@@ -557,7 +558,8 @@ export class ProjectPanel {
         this.openFolder(folderKey(entry.path));
         break;
       case 'file':
-        if (isScene(entry.path)) void this.files?.openScene(toProjectPath(entry.path));
+        if (isMeshPath(entry.path)) editor.createMesh(entry.path);
+        else if (isScene(entry.path)) void this.files?.openScene(toProjectPath(entry.path));
         else if (this.opensInCodeEditor(entry.path)) {
           void this.files?.openInCodeEditor(toProjectPath(entry.path));
         }
@@ -579,11 +581,13 @@ export class ProjectPanel {
 
   /**
    * Whether double-clicking a file opens it in the code editor: it is code, markup, a style, a
-   * shader or data. Scenes are not opened this way, because they are for the editor itself.
+   * shader or data. Scenes and materials are not opened this way, because they are for the editor
+   * itself: the Inspector shows a material once it is selected.
    * @param path Like those of assets, so relative to `public`.
    */
   private opensInCodeEditor(path: string): boolean {
-    return this.files !== undefined && isCodeFile(path) && !isScene(path);
+    const isForEasel = isScene(path) || isMaterialPath(path);
+    return this.files !== undefined && isCodeFile(path) && !isForEasel;
   }
 
   /** Adds the script of a file to the selected objects. @param name What to call the file. */
@@ -829,6 +833,7 @@ export class ProjectPanel {
       case 'folder':
         return [{ label: 'Open', action }];
       case 'file':
+        if (isMeshPath(entry.path)) return [{ label: 'Add to Scene', action }];
         if (this.files && isScene(entry.path)) return [{ label: 'Open', action }];
         if (!this.files || !isModelPath(entry.path)) return [];
         return [{ label: 'Split Into Assets', action: () => void this.splitModel(entry.path) }];
@@ -876,13 +881,23 @@ export class ProjectPanel {
 
   /** What can be made in a folder. */
   private createEntries(folder: string): MenuEntry[] {
+    const { files } = this;
+    const createScene = (): void =>
+      void this.createFile(folder, 'New Scene', SCENE_FILE_EXTENSION, (p) => files?.createScene(p));
+    const createMaterial = (): void =>
+      void this.createFile(folder, 'New Material', MATERIAL_FILE_EXTENSION, (path) =>
+        files?.createMaterial(path),
+      );
     return [
       { label: 'New Folder', action: () => void this.createFolder(folder) },
       { label: 'New Script', action: () => this.startNewScript(folder) },
-      // The game loads scenes as they are, which the scripts folder does not allow.
+      // The game loads the others as they are, which the scripts folder does not allow.
       ...(isInScripts(folder)
         ? []
-        : [{ label: 'New Scene', action: () => void this.createScene(folder) }]),
+        : [
+            { label: 'New Scene', action: createScene },
+            { label: 'New Material', action: createMaterial },
+          ]),
     ];
   }
 
@@ -920,15 +935,23 @@ export class ProjectPanel {
     if (entry) this.startRename(entry);
   }
 
-  /** Creates an empty scene in a folder, then lets the user name it. It is not opened. */
-  private async createScene(parent: string): Promise<void> {
+  /**
+   * Creates a file in a folder, then lets the user name it. It is not opened.
+   * @param name What it is called until then.
+   * @param create Writes the file at a path.
+   */
+  private async createFile(
+    parent: string,
+    name: string,
+    extension: string,
+    create: (path: string) => Promise<boolean> | undefined,
+  ): Promise<void> {
     const siblings = this.folders.find((f) => f.path === parent)?.entries() ?? [];
-    const name = uniqueName(
-      NEW_SCENE_NAME,
-      siblings.map((entry) => entry.name),
-    );
-    const path = joinPath(parent, `${name}.${SCENE_FILE_EXTENSION}`);
-    if (!(await this.files?.createScene(path))) return;
+    const isSameKind = (entry: ProjectEntry): boolean =>
+      'path' in entry && entry.path.endsWith(`.${extension}`);
+    const taken = siblings.filter(isSameKind).map((entry) => entry.name);
+    const path = joinPath(parent, `${uniqueName(name, taken)}.${extension}`);
+    if (!(await create(path))) return;
     this.show(parent, [path]);
     const [entry] = this.selectedEntries;
     if (entry) this.startRename(entry);
@@ -1106,7 +1129,8 @@ export class ProjectPanel {
     const entry = this.entryAt(e.target);
     if (!data) return;
     data.effectAllowed = 'copyMove';
-    if (entry?.kind === 'mesh') data.setData(ASSET_DRAG_TYPE, entry.mesh.ref);
+    const mesh = entry ? meshRef(entry) : null;
+    if (mesh !== null) data.setData(ASSET_DRAG_TYPE, mesh);
     if (entry?.kind === 'prefab') data.setData(PREFAB_DRAG_TYPE, entry.prefab.id);
     if (entry?.kind === 'script') {
       data.setData(SCRIPT_DRAG_TYPE, JSON.stringify(entry.scripts.map((s) => s.name)));

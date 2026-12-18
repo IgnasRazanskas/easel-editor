@@ -4,7 +4,9 @@ import type { AssetTags } from '../../../shared/asset-tags';
 import type { DroppedFile } from '../../../shared/ipc';
 import { Editor } from '../core/editor';
 import { movedPath, toProjectPath, type FileInfo, type FileMove } from '../../../shared/project';
+import type { MeshInfo } from '../../../shared/models/mesh-info';
 import type { ScriptInfo } from '../../../shared/scripts';
+import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import type { GameObject } from '../core/game-object';
 import { closeContextMenu } from './context-menu';
 import { OBJECT_DRAG_TYPE, SCRIPT_DRAG_TYPE } from './drag-types';
@@ -58,6 +60,11 @@ class FakeDisk implements FileActions {
   readonly createdScenes: string[] = [];
   createScene(path: string): Promise<boolean> {
     this.createdScenes.push(path);
+    const created = { path, size: 10, modified: 0 };
+    return this.show([...editor.library.folders], [...editor.library.files, created]);
+  }
+
+  createMaterial(path: string): Promise<boolean> {
     const created = { path, size: 10, modified: 0 };
     return this.show([...editor.library.folders], [...editor.library.files, created]);
   }
@@ -546,6 +553,7 @@ describe('changing files in the Project panel', () => {
       'New Folder',
       'New Script',
       'New Scene',
+      'New Material',
       'Open Project in Code Editor',
       'Show in Explorer',
     ]);
@@ -603,6 +611,7 @@ describe('changing files in the Project panel', () => {
       'New Folder',
       'New Script',
       'New Scene',
+      'New Material',
       'Open Project in Code Editor',
       'Show in Explorer',
       'Rename',
@@ -706,13 +715,63 @@ describe('importing files in the Project panel', () => {
     const files = [file('robot.glb'), file('arm.mesh.glb')];
     editor.library.setContents({ scripts: [], assets: [], folders: [], files });
     folder('Assets').click();
-    rightClick(tile('arm.mesh.glb'));
+    rightClick(tile('arm'));
     expect(menu()).not.toContain('Split Into Assets');
     rightClick(tile('robot.glb'));
     choose('Split Into Assets');
     await settle();
     expect(breadcrumb()).toBe('Assets › robot');
-    expect(tiles()).toEqual(['Body.mesh.glb']);
+    expect(tiles()).toEqual(['Body']);
+  });
+});
+
+describe('meshes, materials and clips in the Project panel', () => {
+  const dblclick = (element: Element): boolean =>
+    element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+
+  beforeEach(() => {
+    const names = ['Arm.mesh.glb', 'Metal.material.json', 'Walk.anim.glb', 'wood.png'];
+    const files = names.map((name) => file(name, 10));
+    const bounds = { center: [0, 0, 0], halfExtents: [0.5, 1, 1 / 3] } satisfies MeshInfo['bounds'];
+    const mesh = { path: 'Arm.mesh.glb', slots: ['Metal', 'Glass'], bones: ['Hip'], bounds };
+    editor.library.setContents({ scripts: [], assets: [], folders: [], files, meshes: [mesh] });
+    folder('Assets').click();
+  });
+
+  it('are shown by their names, with what they are in the Inspector', () => {
+    expect(tiles()).toEqual(['scripts', 'Arm', 'Metal', 'Walk', 'wood.png']);
+    tile('Walk').click();
+    expect(details()[0]).toBe('Type: Animation clip');
+    tile('Arm').click();
+    expect(details()[0]).toBe('Type: Mesh');
+    expect(details().slice(-3)).toEqual([
+      'Dimensions: 1 × 2 × 0.667',
+      'Material slots: Metal, Glass',
+      'Bones: 1',
+    ]);
+  });
+
+  it('adds meshes to the scene like the built-in ones', () => {
+    dblclick(tile('Arm'));
+    const [arm] = editor.scene.roots;
+    expect(arm?.name).toBe('Arm');
+    expect(arm?.getComponent(MeshRendererComponent)?.mesh).toBe('Arm.mesh.glb');
+    rightClick(tile('Arm'));
+    choose('Add to Scene');
+    expect(editor.scene.roots.map((o) => o.name)).toEqual(['Arm', 'Arm (1)']);
+  });
+
+  it('makes materials, which are not opened in the code editor', async () => {
+    rightClick(folder('Assets'));
+    choose('New Material');
+    await settle();
+    await typeName('Gold');
+    expect(panel.selection).toEqual(['Gold']);
+    expect(editor.library.files.map((f) => f.path)).toContain('Gold.material.json');
+    dblclick(tile('Gold'));
+    expect(disk.opened).toEqual([]);
+    rightClick(folder('scripts'));
+    expect(menu()).not.toContain('New Material');
   });
 });
 

@@ -1,5 +1,12 @@
+import { ANIM_GRAPH_FILE_EXTENSION } from '../../../shared/anim-graph';
 import { BUILTIN_MESHES, type BuiltinMesh } from '../../../shared/builtin-assets';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
+import { MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
+import {
+  ANIM_FILE_EXTENSION,
+  isMeshPath,
+  MESH_FILE_EXTENSION,
+} from '../../../shared/models/model-files';
 import {
   isInScripts,
   PREFAB_FILE_EXTENSION,
@@ -226,8 +233,29 @@ export function outermost(paths: readonly string[]): string[] {
   return paths.filter((path) => !paths.some((other) => isBelow(path, other)));
 }
 
+/** The kinds of files that only Easel has, or that it uses in its own way. */
+const EASEL_FILES = [
+  { extension: PREFAB_FILE_EXTENSION, type: 'Prefab', icon: 'prefab' },
+  { extension: SCENE_FILE_EXTENSION, type: 'Scene', icon: 'scene' },
+  { extension: MATERIAL_FILE_EXTENSION, type: 'Material', icon: 'material' },
+  { extension: MESH_FILE_EXTENSION, type: 'Mesh', icon: 'mesh' },
+  { extension: ANIM_FILE_EXTENSION, type: 'Animation clip', icon: 'clip' },
+  { extension: ANIM_GRAPH_FILE_EXTENSION, type: 'Animation graph', icon: 'animGraph' },
+] as const;
+
+/** What kind of file of Easel this is. Undefined for all others. */
+export function easelFile(path: string): (typeof EASEL_FILES)[number] | undefined {
+  return EASEL_FILES.find(({ extension }) => path.endsWith(`.${extension}`));
+}
+
 /** The end of the file name that the panel leaves out, because the icon already says it. */
 export function hiddenExtension(path: string): string {
-  const extensions = [`.${PREFAB_FILE_EXTENSION}`, `.${SCENE_FILE_EXTENSION}`];
-  return extensions.find((extension) => path.endsWith(extension)) ?? '';
+  const file = easelFile(path);
+  return file ? `.${file.extension}` : '';
+}
+
+/** What a Mesh Renderer calls the mesh of an entry. Null if it is something else. */
+export function meshRef(entry: ProjectEntry): string | null {
+  if (entry.kind === 'mesh') return entry.mesh.ref;
+  return entry.kind === 'file' && isMeshPath(entry.path) ? entry.path : null;
 }

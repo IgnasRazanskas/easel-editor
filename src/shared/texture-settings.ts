@@ -43,6 +43,11 @@ export const DEFAULT_TEXTURE_SETTINGS: Readonly<TextureSettings> = {
   srgb: 'auto',
 };
 
+/** True for the images that the engine can make a texture of. */
+export function isImagePath(path: string): boolean {
+  return /\.(?:avif|basis|dds|hdr|jpe?g|ktx2?|png|webp)$/i.test(path);
+}
+
 /** What differs from the defaults, by the path of the image below `public`. */
 export type TextureSettingsByPath = Record<string, Partial<TextureSettings>>;
 
