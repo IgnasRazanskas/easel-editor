@@ -14,6 +14,7 @@ import {
 import type { MeshInfo } from '../../../shared/models/mesh-info';
 import {
   toAssetPath,
+  toProjectPath,
   type FileInfo,
   type ProjectAsset,
   type ProjectContents,
@@ -173,6 +174,11 @@ export class ProjectLibrary {
       files.set(prefab.path, { path: prefab.path, size, modified: Date.now() });
     }
     return [...files.values()];
+  }
+
+  /** When an asset was last changed, in milliseconds since 1970. Undefined if there is none. */
+  modifiedAt(path: string): number | undefined {
+    return this.filesByPath.get(toProjectPath(path))?.modified;
   }
 
   /** Looks up a file of a script. Unlike {@link files}, by its path relative to the project. */

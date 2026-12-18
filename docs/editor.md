@@ -152,6 +152,12 @@ is seen through the scene's cameras.
   shows which way the editor camera looks; click its arms for a fixed angle and its cube to switch
   between perspective and orthographic, see [View gizmo](#view-gizmo).
 - The Scene view has light of its own so meshes can be seen; scenes have no lights.
+- Meshes are drawn with their [materials and images](assets.md), as in the game, and with the engine's
+  grey material where a Mesh Renderer names none, or one that is missing. Changes to these files are
+  seen at once, also those made by other programs. A mesh whose file is missing is not drawn.
+- Skinned meshes follow their bones, which are ordinary objects: select and rotate one to pose the
+  model. Animations play only in the game. Bones have no shape of their own in the view, so they are
+  selected in the Hierarchy.
 
 ### View gizmo
 
@@ -258,8 +264,9 @@ corner of the other plane and let go.
   written to the objects' Transform like a move with the gizmo.
 - Only meshes that are drawn count: not those of objects hidden with their eye, disabled objects or
   disabled Mesh Renderers. In **Wireframe** the faces count as in **Shaded**. Cameras have no
-  vertices. `V` does nothing while typing in a field, or together with `Ctrl` (`Ctrl+V` pastes).
-  Snapping onto the middle of an edge or a face, or onto the grid, is not possible.
+  vertices, and neither do skinned meshes that follow their bones. `V` does nothing while typing in a
+  field, or together with `Ctrl` (`Ctrl+V` pastes). Snapping onto the middle of an edge or a face, or
+  onto the grid, is not possible.
 
 ## Inspector
 

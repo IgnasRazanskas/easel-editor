@@ -201,7 +201,8 @@ export class ProjectSession {
     return assetFiles(await this.contents()).filter(isIn).length;
   }
 
-  private get publicFolder(): string {
+  /** Where the assets are, as an absolute path. */
+  get publicFolder(): string {
     return join(this.project.path, PUBLIC_FOLDER);
   }
 

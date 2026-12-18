@@ -31,6 +31,7 @@ import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
+import { SceneAssets } from './scene-assets';
 import { SceneSync } from './scene-sync';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
@@ -55,6 +56,8 @@ export class Viewport {
   readonly events = new Emitter<{ 'camera-moved': void }>();
   private readonly app: Application;
   private readonly sceneRoot: Entity;
+  /** The meshes and materials of the project, as the scene draws them. */
+  private readonly assets: SceneAssets;
   private readonly sync: SceneSync;
   private readonly editorCamera: EditorCamera;
   private readonly light: LightComponent;
@@ -148,7 +151,9 @@ export class Viewport {
       reset: () => editorCamera.resetAngle(),
       orbit: (dx, dy) => editorCamera.orbitBy(dx, dy),
     });
-    this.sync = new SceneSync(this.sceneRoot, this, (object) => editor.isHiddenInView(object));
+    this.assets = new SceneAssets(app, editor.library);
+    const isHidden = (object: GameObject): boolean => editor.isHiddenInView(object);
+    this.sync = new SceneSync(this.sceneRoot, this, isHidden, this.assets);
     this.picker = new Picker(app, 1, 1);
     this.grid = createGrid(app, camera);
 
@@ -192,6 +197,7 @@ export class Viewport {
       app.autoRender = container.checkVisibility({ visibilityProperty: true });
       this.editorCamera.update(dt);
       this.updateViewRanges();
+      this.sync.updateSkins();
     });
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
@@ -240,6 +246,7 @@ export class Viewport {
     this.resizeObserver.disconnect();
     this.editorCamera.dispose();
     this.sync.dispose();
+    this.assets.dispose();
     for (const gizmo of Object.values(this.gizmos)) gizmo.destroy();
     this.grid.destroy();
     this.app.destroy();
