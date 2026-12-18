@@ -12,6 +12,7 @@ import {
 import { sceneNameFromPath, type Editor } from '../core/editor';
 import { Scene } from '../core/scene';
 import { sceneToJSON } from '../core/serialization';
+import { AssetFiles } from './asset-files';
 import type { DocumentController } from './document-controller';
 import { PrefabFiles } from './prefab-files';
 import { reasonOf } from './reason-of';
@@ -57,6 +58,7 @@ export interface FileActions {
 export class ProjectController implements FileActions {
   private problems: readonly string[] = [];
   private readonly prefabFiles: PrefabFiles;
+  private readonly assetFiles: AssetFiles;
 
   constructor(
     private readonly editor: Editor,
@@ -66,6 +68,12 @@ export class ProjectController implements FileActions {
     private readonly settings: UserSettingsStore,
   ) {
     this.prefabFiles = new PrefabFiles(editor, bridge, notify);
+    this.assetFiles = new AssetFiles(editor.library, bridge, notify);
+  }
+
+  /** Resolves once the files that save themselves, such as prefabs and materials, are written. */
+  async settled(): Promise<void> {
+    await Promise.all([this.prefabFiles.settled(), this.assetFiles.settled()]);
   }
 
   async load(): Promise<void> {
@@ -133,7 +141,7 @@ export class ProjectController implements FileActions {
   async showInExplorer(path: string): Promise<void> {
     try {
       // A prefab that was only just made may still be on its way to disk.
-      await this.prefabFiles.settled();
+      await this.settled();
       await this.bridge.showInExplorer(path);
     } catch (error) {
       this.notify(`Could not show it in Explorer: ${String(error)}`);
@@ -143,7 +151,7 @@ export class ProjectController implements FileActions {
   async openInCodeEditor(path: string | null): Promise<void> {
     try {
       // A prefab that was only just made may still be on its way to disk.
-      await this.prefabFiles.settled();
+      await this.settled();
       await this.bridge.openInCodeEditor(path);
     } catch (error) {
       this.notify(`Could not open the code editor. ${reasonOf(error)}`);
@@ -166,17 +174,18 @@ export class ProjectController implements FileActions {
   private async change(request: () => Promise<FileChange | null>): Promise<boolean> {
     try {
       // A prefab that is still being written would end up in its old place.
-      await this.prefabFiles.settled();
+      await this.settled();
       const change = await request();
       if (!change) return false;
       const { library } = this.editor;
       const before = library.files.map((file) => file.path);
       const scene = this.openSceneIn(before);
+      const moved = movedFiles(before, change.moved);
+      library.followFiles(moved);
       this.reload(change.contents);
       this.settings.followMoves(change.moved);
 
       // The files on disk were updated already; the open scene is only in memory.
-      const moved = movedFiles(before, change.moved);
       this.editor.followFiles(moved);
       const next = scene === undefined ? undefined : moved.get(scene);
       const { path } = this.editor.document;
@@ -211,9 +220,9 @@ export class ProjectController implements FileActions {
   }
 
   private show(contents: ProjectContents): void {
-    this.editor.library.setContents(contents);
+    const invalid = this.editor.library.setContents(this.assetFiles.withUnsaved(contents));
     const prefabs = this.prefabFiles.withUnsaved(contents.prefabs);
-    const all = [...contents.problems, ...this.editor.prefabs.load(prefabs)];
+    const all = [...contents.problems, ...invalid, ...this.editor.prefabs.load(prefabs)];
     // Only tell about new problems, not again each time another file changes.
     const problems = all.filter((p) => !this.problems.includes(p));
     if (problems.length > 0) this.notify(summarize(problems));

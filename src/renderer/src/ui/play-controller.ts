@@ -5,12 +5,16 @@ import type { Editor } from '../core/editor';
 export class PlayController {
   private starting = 0;
 
-  /** @param onStartingChange Called when the first game starts loading and the last is done. */
+  /**
+   * @param onStartingChange Called when the first game starts loading and the last is done.
+   * @param settled Waits until the materials and other files that the game loads are written.
+   */
   constructor(
     private readonly editor: Editor,
     private readonly bridge: EaselBridge | undefined,
     private readonly notify: (message: string) => void,
     private readonly onStartingChange: (isStarting: boolean) => void = () => undefined,
+    private readonly settled: () => Promise<void> = () => Promise.resolve(),
   ) {}
 
   async play(): Promise<void> {
@@ -20,7 +24,9 @@ export class PlayController {
     }
     if (this.starting++ === 0) this.onStartingChange(true);
     try {
-      await this.bridge.play(this.editor.serialize());
+      const scene = this.editor.serialize();
+      await this.settled();
+      await this.bridge.play(scene);
     } catch (error) {
       this.notify(`Could not play: ${String(error)}`);
     } finally {
