@@ -9,7 +9,7 @@ import {
   Vec3,
   Vec4,
 } from 'playcanvas';
-import { projectAssets } from './load-assets.js';
+import { findSkeleton, projectAssets } from './load-assets.js';
 
 /**
  * Loads scenes and prefabs made in the Easel editor. To use them in another project, copy this
@@ -199,18 +199,6 @@ function addRender(entity, component, files, entities) {
   if (bones.length > 0) {
     entity.render.rootBone = entities.get(rootBone) ?? findSkeleton(entity, bones);
   }
-}
-
-/** The closest entity around a skinned mesh that has all of its bones, or else most of them. */
-function findSkeleton(entity, bones) {
-  let best = entity;
-  let most = 0;
-  for (let candidate = entity; candidate; candidate = candidate.parent) {
-    const found = bones.filter((name) => candidate.findByName(name)).length;
-    if (found > most) [best, most] = [candidate, found];
-    if (found === bones.length) break;
-  }
-  return best;
 }
 
 function addAnim(entity, component, files) {

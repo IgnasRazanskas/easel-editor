@@ -1,4 +1,4 @@
-import type { AppBase, Asset, StandardMaterial, Texture } from 'playcanvas';
+import type { AppBase, Asset, Entity, StandardMaterial, Texture } from 'playcanvas';
 
 /** Settings of images by their path below `public`, as in `texture-settings.json`. */
 type TextureSettingsByPath = Readonly<Record<string, object>>;
@@ -26,10 +26,20 @@ export class ProjectAssets {
   loadTextures(material: object): Promise<Record<string, Texture>>;
   /** The settings of an image in the words of the engine. */
   textureData(path: string, isColor?: boolean): Record<string, string | number | boolean>;
+  /** Finds out whether an image holds colors, for those that have no setting for it. */
+  useImage(path: string, isColor: boolean): void;
+  /** The materials that were loaded. */
+  materials(): Iterable<StandardMaterial>;
 }
 
 /** The files in the `public` folder, for an app. The same object every time. */
 export function projectAssets(app: AppBase): ProjectAssets;
+
+/**
+ * The closest entity around a skinned mesh that has all of its bones, or else most of them. Null if
+ * there are none.
+ */
+export function findSkeleton(entity: Entity, bones: readonly string[]): Entity | null;
 
 /** Makes a material look like its `.material.json` file says. Returns the same material. */
 export function applyMaterial(
