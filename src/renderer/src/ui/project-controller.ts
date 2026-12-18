@@ -1,3 +1,4 @@
+import { animGraphToJson, EMPTY_ANIM_GRAPH } from '../../../shared/anim-graph';
 import type { DroppedFile, EaselBridge } from '../../../shared/ipc';
 import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared/asset-tags';
 import { materialToJson } from '../../../shared/materials';
@@ -32,6 +33,8 @@ export interface FileActions {
   createScene(path: string): Promise<boolean>;
   /** Writes a plain material, as `Name.material.json`. */
   createMaterial(path: string): Promise<boolean>;
+  /** Writes an animation graph without states, as `Name.animgraph.json`. */
+  createAnimGraph(path: string): Promise<boolean>;
   /**
    * Copies files that were dropped on the window into a folder, and splits the models among them.
    * Resolves to the files and folders that were added, not to what is in those folders.
@@ -109,6 +112,10 @@ export class ProjectController implements FileActions {
 
   createMaterial(path: string): Promise<boolean> {
     return this.change(() => this.bridge.createFile(path, materialToJson({})));
+  }
+
+  createAnimGraph(path: string): Promise<boolean> {
+    return this.change(() => this.bridge.createFile(path, animGraphToJson(EMPTY_ANIM_GRAPH)));
   }
 
   importFiles(files: readonly DroppedFile[], folder: string): Promise<readonly string[]> {

@@ -163,5 +163,15 @@ describe('an Anim component in the Inspector', () => {
     choose('Graph', 'Robot.animgraph.json');
     expect(shown()).toEqual(['Graph', 'Speed', 'Autoplay']);
     expect(anim.graph).toBe('Robot.animgraph.json');
+
+    const request = vi.fn();
+    editor.library.events.on('graph-requested', request);
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('.list-add')];
+    const edit = buttons.find((button) => button.textContent === 'Edit Graph');
+    expect(edit?.hidden).toBe(false);
+    edit?.click();
+    expect(request).toHaveBeenCalledWith('Robot.animgraph.json');
+    choose('Graph', '');
+    expect(edit?.hidden).toBe(true);
   });
 });

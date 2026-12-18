@@ -1,4 +1,5 @@
 import {
+  ANY_STATE,
   defaultParameterValue,
   RESERVED_STATE_NAMES,
   type AnimCondition,
@@ -22,6 +23,11 @@ export type GraphNode = number | 'any';
 
 /** How long a new transition blends the clips, in seconds. */
 const NEW_DURATION = 0.2;
+
+/** What transitions call a node. Empty if there is no such state. */
+export function nodeName(graph: Graph, node: GraphNode): string {
+  return node === 'any' ? ANY_STATE : (graph.states[node]?.name ?? '');
+}
 
 /** Adds a state. It starts the graph if it is the first one. Its name is made one that is free. */
 export function addState(graph: Graph, state: Partial<AnimState>): AnimGraph {

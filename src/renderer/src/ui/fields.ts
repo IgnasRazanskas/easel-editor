@@ -17,8 +17,8 @@ export function withProperties(fields: readonly Field[], properties: readonly st
 }
 
 /** An input without a label. */
-export interface Input {
-  readonly input: HTMLInputElement;
+export interface Input<E extends HTMLElement = HTMLInputElement> {
+  readonly input: E;
   readonly refresh: () => void;
 }
 
@@ -200,7 +200,7 @@ export function numberField<T>(
 }
 
 /** The text box of {@link numberField}, {@link vectorField} and {@link colorField}. */
-function numberInput<T>(
+export function numberInput<T>(
   label: string,
   targets: readonly T[],
   get: (target: T) => number,
@@ -362,6 +362,19 @@ export function selectField<T>(
   set: (target: T, value: string) => void,
   history: History,
 ): Field {
+  const { input, refresh } = dropdown(label, options, targets, get, set, history);
+  return { element: fieldRow(label, input), refresh };
+}
+
+/** The bare dropdown of {@link selectField}, for places without a label next to it. */
+export function dropdown<T>(
+  label: string,
+  options: readonly { value: string; label: string }[],
+  targets: readonly T[],
+  get: (target: T) => string,
+  set: (target: T, value: string) => void,
+  history: History,
+): Input<HTMLSelectElement> {
   const select = h('select', { class: 'select-input', attrs: { 'aria-label': label } });
   const mixedOption = h('option', { text: MIXED, attrs: { value: MIXED, disabled: '' } });
   select.appendChild(mixedOption);
@@ -387,7 +400,7 @@ export function selectField<T>(
     select.value = value;
   };
   refresh();
-  return { element: fieldRow(label, select), refresh };
+  return { input: select, refresh };
 }
 
 function blurOnEnter(input: HTMLInputElement): void {

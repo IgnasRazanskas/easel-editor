@@ -13,6 +13,11 @@ export function closeContextMenu(): void {
   open = null;
 }
 
+/** True while a menu, or what {@link showInLayer} shows, is open. */
+export function isMenuOpen(): boolean {
+  return open !== null;
+}
+
 /** Shows a menu at a screen position. Clicking an item or anywhere else closes it. */
 export function showContextMenu(x: number, y: number, entries: MenuEntry[]): void {
   showInLayer((layer) => openMenu(entries, x, y, layer));

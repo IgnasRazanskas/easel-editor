@@ -1,3 +1,4 @@
+import { isAnimGraphPath, type AnimGraph } from '../../../shared/anim-graph';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { updateAssetTags } from '../../../shared/asset-tags';
 import { assetUrl } from '../../../shared/asset-url';
@@ -147,11 +148,18 @@ function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement
       const type = fileType(library, entry.path);
       const list: Row[] = [['Type', type], ...aboutAsset(library, entry.path)];
       const mesh = library.findMesh(entry.path);
-      const isBroken = isMaterialPath(entry.path) && !library.materials.get(entry.path);
+      const graph = library.animGraphs.get(entry.path);
+      if (mesh) list.push(...aboutMesh(mesh));
+      if (graph) list.push(...aboutAnimGraph(graph));
+      const isBroken =
+        (isMaterialPath(entry.path) && !library.materials.get(entry.path)) ||
+        (isAnimGraphPath(entry.path) && !graph);
+      const problem = `This file is not a valid ${type.toLowerCase()}, so it is not used.`;
       return [
         ...preview(library, entry.path),
-        rows(mesh ? [...list, ...aboutMesh(mesh)] : list),
-        ...(isBroken ? [note('This file is not a valid material, so it is not used.')] : []),
+        rows(list),
+        ...(isBroken ? [note(problem)] : []),
+        ...(graph ? [note('Double-click it in the Project panel to edit it.')] : []),
       ];
     }
     case 'prefab':
@@ -283,6 +291,14 @@ function aboutMesh({ slots, bones, bounds }: MeshInfo): Row[] {
   list.push(['Material slots', slots.join(', ')]);
   if (bones.length > 0) list.push(['Bones', String(bones.length), bones.join(', ')]);
   return list;
+}
+
+function aboutAnimGraph({ states, parameters }: Readonly<AnimGraph>): Row[] {
+  const list = (names: readonly string[]): string => names.join(', ') || 'None';
+  return [
+    ['States', list(states.map((state) => state.name))],
+    ['Parameters', list(Object.keys(parameters))],
+  ];
 }
 
 /** @param path Where the file is, relative to the project. */

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+import { animGraphToJson, EMPTY_ANIM_GRAPH } from '../../../shared/anim-graph';
 import type { EaselBridge, OpenProject } from '../../../shared/ipc';
 import { materialToJson } from '../../../shared/materials';
 import type { ProjectContents } from '../../../shared/project';
@@ -161,6 +162,10 @@ describe('opening scenes in the ProjectController', () => {
     await controller.createMaterial('Gold.material.json');
     const material = ['Gold.material.json', materialToJson({})];
     expect(createFile.mock.lastCall).toEqual(material);
+
+    await controller.createAnimGraph('Robot.animgraph.json');
+    const graph = ['Robot.animgraph.json', animGraphToJson(EMPTY_ANIM_GRAPH)];
+    expect(createFile.mock.lastCall).toEqual(graph);
   });
 
   it('tells the user why a scene could not be opened', async () => {

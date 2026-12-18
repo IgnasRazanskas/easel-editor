@@ -909,8 +909,13 @@ svg {
   background: var(--bg-button);
   cursor: pointer;
 }
-.list-add:hover {
+.list-add:hover:not(:disabled) {
   background: var(--bg-button-hover);
+}
+.list-add:disabled,
+.icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .add-component-row {
@@ -1173,6 +1178,217 @@ svg {
 .details-note {
   padding: 0 8px 8px;
   color: var(--text-dim);
+}
+
+/* ---------- Animation graphs ---------- */
+
+/* Covers the panels, also one that fills the window, but not the toolbar with its play button. */
+.graph-editor {
+  position: fixed;
+  inset: 32px 0 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  outline: none;
+}
+.graph-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-tabs);
+}
+.graph-title {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graph-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) minmax(220px, 320px);
+  min-height: 0;
+}
+
+.graph-side {
+  overflow: auto;
+  border-right: 1px solid var(--border);
+}
+.graph-canvas + .graph-side {
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+.graph-heading {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-header);
+  font-weight: 600;
+}
+.graph-fields {
+  padding: 6px 8px;
+}
+.graph-note {
+  padding: 4px 0;
+  color: var(--text-dim);
+}
+.graph-row {
+  display: grid;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+.graph-parameter {
+  grid-template-columns: minmax(0, 1fr) 72px 48px auto;
+}
+.graph-condition {
+  grid-template-columns: minmax(0, 1fr) 44px 56px auto;
+}
+.graph-condition-trigger {
+  grid-column: 2 / 4;
+  color: var(--text-dim);
+}
+.graph-link {
+  display: flex;
+  gap: 6px;
+  height: 22px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.graph-link:hover {
+  background: var(--bg-hover);
+}
+.graph-link-detail {
+  overflow: hidden;
+  color: var(--text-dim);
+  text-overflow: ellipsis;
+}
+
+/* The grid moves and scales along with the graph; see ui/anim-graph-canvas.ts. */
+.graph-canvas {
+  position: relative;
+  overflow: hidden;
+  outline: none;
+  background: #191b1e radial-gradient(circle, #2c2f35 1px, transparent 1px) 0 0 / 20px 20px;
+  touch-action: none;
+}
+.graph-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.graph-lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+.graph-line {
+  color: #7b828d;
+  cursor: pointer;
+}
+.graph-line:hover {
+  color: var(--text);
+}
+.graph-line.selected,
+.graph-line.new {
+  color: var(--accent);
+}
+.graph-line.new {
+  pointer-events: none;
+}
+.graph-line-path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.graph-line-head {
+  fill: currentcolor;
+}
+/* Wider than the line that is seen, so that it is easy to click. */
+.graph-line-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+}
+
+.graph-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border: 1px solid #454a53;
+  border-radius: 6px;
+  background: var(--bg-button);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
+  cursor: grab;
+}
+.graph-node:hover {
+  background: var(--bg-button-hover);
+}
+.graph-node.start {
+  border-color: #c98a3a;
+  background: #6b4a1f;
+}
+.graph-node.any {
+  border-color: #3d8a86;
+  background: #24514f;
+}
+.graph-node.selected,
+.graph-node.target,
+.graph-node:focus-visible {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.graph-node-name,
+.graph-node-clip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graph-node-name {
+  font-weight: 600;
+}
+.graph-node-clip {
+  color: rgb(255 255 255 / 55%);
+  font-size: 11px;
+}
+.graph-node.missing .graph-node-clip {
+  color: var(--missing);
+}
+.graph-handle {
+  position: absolute;
+  top: 50%;
+  right: -7px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #191b1e;
+  border-radius: 50%;
+  background: #7b828d;
+  cursor: crosshair;
+  transform: translateY(-50%);
+}
+.graph-handle:hover {
+  background: var(--accent);
 }
 
 /* ---------- Menus ---------- */
