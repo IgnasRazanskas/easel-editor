@@ -38,6 +38,7 @@ const graph: AnimGraph = {
       ],
     },
   ],
+  anyPosition: [100, -80],
 };
 
 const file = (fields: object): string =>
@@ -68,6 +69,7 @@ describe('animation graph files', () => {
         { name: 'Walk', clip: 'Walk.anim.glb', speed: 1, loop: true, position: [200, 0] },
       ],
       transitions: [{ from: 'Idle', to: 'Walk', duration: 0, exitTime: null, conditions: [] }],
+      anyPosition: [0, -100],
     });
   });
 
@@ -80,6 +82,7 @@ describe('animation graph files', () => {
       [{ states: [{ name: 'A' }, { name: 'A' }] }, /already is a state named A/],
       [{ states, start: 'Run' }, /start must be the name of a state/],
       [{ states, transitions: [{ from: 'Idle', to: 'Run' }] }, /transitions\[0\]\.to/],
+      [{ anyPosition: [1] }, /anyPosition must be/],
       [{ parameters: { a: { type: 'vec3' } } }, /parameters\.a\.type/],
       [{ parameters: { a: { type: 'number', value: true } } }, /must be a number/],
       [

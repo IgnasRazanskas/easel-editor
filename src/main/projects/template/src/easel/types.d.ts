@@ -200,7 +200,7 @@ export interface EaselAnimGraph {
     /** Where it is in the graph editor. */
     position?: [number, number];
   }[];
-  /** The first one whose conditions are met is taken. */
+  /** The first one whose conditions are met is taken, and those from `Any` after the others. */
   transitions: {
     /** The name of a state, or `Any`. */
     from: string;
@@ -213,6 +213,8 @@ export interface EaselAnimGraph {
       value?: boolean | number;
     }[];
   }[];
+  /** Where `Any` is in the graph editor. */
+  anyPosition?: [number, number];
 }
 
 /** What is in `texture-settings.json`. */
