@@ -1261,6 +1261,25 @@ async function dragTab(name: string, target: Locator, x: number, y: number): Pro
   await expect(page.locator('.dock-preview')).toHaveCount(0);
 }
 
+test('closes a dock tab and restores it from the empty part of another tab bar', async () => {
+  await panelTab('Scene').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Close Tab' }).click();
+  await expect(panelTab('Scene')).toHaveCount(0);
+
+  await switchWindow(() => clickMenu('file.projects'));
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  const bar = page.getByRole('tablist').filter({ has: panelTab('Inspector') });
+  await expect(bar).toBeVisible();
+  await expect(panelTab('Scene')).toHaveCount(0);
+  await bar.click({ button: 'right', position: { x: 200, y: 12 } });
+  await expect(page.getByRole('menuitem', { name: 'Close Tab' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Add Tab' }).hover();
+  await page.getByRole('menuitem', { name: 'Scene' }).click();
+  await expect(bar.getByRole('tab')).toHaveText(['Inspector', 'Scene']);
+  await expect(page.locator('.viewport-canvas')).toBeVisible();
+  await expect(panel('Inspector')).toBeHidden();
+});
+
 test('docks panels as tabs and next to each other, and remembers that', async () => {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
 

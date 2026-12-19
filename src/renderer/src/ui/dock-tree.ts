@@ -79,10 +79,10 @@ export function flexOf(children: readonly DockNode[]): string[] {
   return children.map((child, i) => (hasScene[i] ? '1 1 0px' : `0 1 ${child.size}px`));
 }
 
-/** The arrangement after moving a panel. The one passed in stays as it is. */
+/** The arrangement after moving or reopening a panel. The one passed in stays as it is. */
 export function movePanel(root: DockNode, panel: PanelId, target: DockTarget): DockNode {
   if (target.beside === panel) return root;
-  const rest = without(root, panel);
+  const rest = closePanel(root, panel);
   if (!rest) return root;
 
   if (target.kind === 'tab') {
@@ -104,10 +104,10 @@ export function movePanel(root: DockNode, panel: PanelId, target: DockTarget): D
   return beside === null ? divide(rest) : replaceGroup(rest, beside, divide);
 }
 
-/** Takes a panel out. An area it leaves empty goes away. */
-function without(node: DockNode, panel: PanelId): DockNode | null {
+/** Removes a panel and any area it leaves empty. Null if this was the last panel. */
+export function closePanel(node: DockNode, panel: PanelId): DockNode | null {
   if (node.kind === 'split') {
-    return tidy({ ...node, children: node.children.flatMap((c) => without(c, panel) ?? []) });
+    return tidy({ ...node, children: node.children.flatMap((c) => closePanel(c, panel) ?? []) });
   }
   const index = node.tabs.indexOf(panel);
   if (index < 0) return node;
@@ -136,14 +136,12 @@ function tidy(node: DockSplit): DockNode {
   return { ...node, children };
 }
 
-/** Reads an arrangement that was saved as JSON. Null if it is not one with every panel once. */
+/** Closed panels are absent from the saved arrangement. Each open panel can occur only once. */
 export function parseTree(value: unknown): DockNode | null {
   const root = parseNode(value);
   if (!root) return null;
   const panels = groupsOf(root).flatMap((g) => g.tabs);
-  const isComplete =
-    panels.length === PANEL_IDS.length && PANEL_IDS.every((id) => panels.includes(id));
-  return isComplete ? root : null;
+  return new Set(panels).size === panels.length ? root : null;
 }
 
 function parseNode(value: unknown): DockNode | null {
