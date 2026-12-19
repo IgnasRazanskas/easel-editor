@@ -49,6 +49,21 @@ it('keeps the shadows choice while the view is a wireframe', () => {
   expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, shadows: true });
 });
 
+it('toggles the grid in wireframe independently of gizmos', () => {
+  const grid = button('Grid');
+  expect(grid.getAttribute('aria-pressed')).toBe('true');
+  button('Wireframe').click();
+  grid.click();
+  expect(grid.getAttribute('aria-pressed')).toBe('false');
+  expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, drawMode: 'wireframe', grid: false });
+
+  button('Gizmos').click();
+  expect(grid.getAttribute('aria-pressed')).toBe('false');
+  grid.click();
+  expect(grid.getAttribute('aria-pressed')).toBe('true');
+  expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, drawMode: 'wireframe', gizmos: false });
+});
+
 it('keeps individual gizmo choices when the master switch is toggled', () => {
   const master = button('Gizmos');
   const icon = [...element.querySelectorAll('label')]

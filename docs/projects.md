@@ -187,6 +187,7 @@ are:
   "sceneView": {
     "drawMode": "shaded",
     "shadows": false,
+    "grid": true,
     "gizmos": true,
     "transformGizmos": true,
     "cameraIcons": true,
@@ -197,7 +198,8 @@ are:
 ```
 
 `drawMode` accepts `"shaded"` or `"wireframe"`. The other fields are booleans. Missing or invalid
-values use their defaults. Set `gizmos` to `false` to hide all four kinds and keep their individual
+values use their defaults. Set `grid` to `false` to hide the ground grid and its colored axis
+lines. Set `gizmos` to `false` to hide all four kinds of gizmos and keep their individual
 choices for when it is turned back on. Set an individual field such as `cameraIcons` to `false`
 to hide just that kind. See [Gizmo visibility](editor.md#gizmo-visibility) for the corresponding
 checkboxes. The settings file is personal to the editor and does not change scene files or gameplay.
