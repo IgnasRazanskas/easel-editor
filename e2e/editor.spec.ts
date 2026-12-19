@@ -847,6 +847,50 @@ test('edits an inspector color and dismisses its picker without clearing the sel
   await expect(picker).toBeHidden();
 });
 
+test('dismisses the material color picker on any outside mouse press and allows flying', async () => {
+  writeProjectFile(
+    'public/Red.material.json',
+    JSON.stringify({ format: 'easel-material', version: 1, color: [1, 0, 0] }),
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await page.locator('.project-folders .tree-row').filter({ hasText: 'Assets' }).click();
+  await page.locator('.asset-tile', { hasText: 'Red' }).click();
+  const swatch = inspector().getByRole('button', { name: 'Color', exact: true });
+  const picker = page.getByRole('dialog', { name: 'Color color picker', exact: true });
+  const canvas = page.locator('.viewport-canvas');
+  const center = await canvasCenter();
+  const outside = { x: center.x + 120, y: center.y };
+
+  // A gizmo handle can intercept the press before the Scene view takes focus.
+  await swatch.click();
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down({ button: 'right' });
+  await expect(picker).toBeHidden();
+  await page.mouse.up({ button: 'right' });
+
+  await swatch.click();
+  await expect(picker.getByRole('textbox', { name: 'Hex' })).toBeFocused();
+  await page.mouse.move(outside.x, outside.y);
+  await page.mouse.down({ button: 'right' });
+  await expect(picker).toBeHidden();
+  await expect(canvas).toBeFocused();
+  const before = await canvas.screenshot();
+  await page.keyboard.down('d');
+  await expect.poll(async () => before.equals(await canvas.screenshot())).toBe(false);
+  await page.keyboard.up('d');
+  await page.mouse.up({ button: 'right' });
+
+  for (const button of ['middle', 'left'] as const) {
+    await swatch.click();
+    await expect(picker).toBeVisible();
+    await page.mouse.move(outside.x, outside.y);
+    await page.mouse.down({ button });
+    await expect(picker).toBeHidden();
+    await page.mouse.up({ button });
+  }
+});
+
 test('switches gizmos between Global and Local space', async () => {
   const toggle = page.getByRole('button', { name: 'Gizmo space' });
   await expect(toggle).toHaveText('Global');
