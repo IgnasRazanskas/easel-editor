@@ -33,7 +33,7 @@ import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneAssets } from './scene-assets';
 import { SceneDrag } from './scene-drag';
-import { SceneSync } from './scene-sync';
+import { SceneSync, type MaterialSlot } from './scene-sync';
 import { SelectionOutlines } from './selection-outlines';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
@@ -69,6 +69,7 @@ export class Viewport {
   private readonly light: LightComponent;
   private readonly worldLayer: Layer;
   private readonly picker: Picker;
+  private materialPickReady = false;
   private readonly gizmoLayer: Layer;
   private readonly gizmos: Record<ToolMode, TransformGizmo>;
   private readonly grid: Grid;
@@ -294,7 +295,12 @@ export class Viewport {
 
   private listen(): void {
     const { editor } = this;
+    const invalidatePick = (): void => {
+      this.materialPickReady = false;
+    };
     this.disposers.push(
+      this.events.on('camera-moved', invalidatePick),
+      this.assets.events.on('mesh-changed', invalidatePick),
       editor.events.on('scene-replaced', (scene) => {
         this.endDrag();
         this.detachGizmos();
@@ -307,7 +313,10 @@ export class Viewport {
       editor.events.on('space-changed', () => this.applySpace()),
       editor.events.on('snap-changed', () => this.applySnap()),
       editor.events.on('frame-requested', (objects) => this.frame(objects)),
-      editor.events.on('visibility-changed', () => this.sync.refreshVisibility()),
+      editor.events.on('visibility-changed', () => {
+        invalidatePick();
+        this.sync.refreshVisibility();
+      }),
     );
 
     const options = { signal: this.abort.signal };
@@ -361,6 +370,7 @@ export class Viewport {
     window.addEventListener(
       'dragstart',
       (e) => {
+        this.materialPickReady = false;
         this.dropMarker.remove();
         this.sceneDrag.start(e.defaultPrevented ? null : e.dataTransfer);
       },
@@ -381,6 +391,7 @@ export class Viewport {
       'dragleave',
       (e) => {
         if (this.container.contains(e.relatedTarget as Node | null)) return;
+        this.materialPickReady = false;
         this.sceneDrag.leave();
         this.dropMarker.remove();
       },
@@ -393,6 +404,7 @@ export class Viewport {
   private watchScene(scene: Scene): void {
     this.unwatchScene();
     this.unwatchScene = scene.events.on('change', (change) => {
+      this.materialPickReady = false;
       if (change.kind !== 'object-added') return;
       if (this.editor.selection.some((o) => change.object.contains(o))) this.updateGizmo();
     });
@@ -420,6 +432,7 @@ export class Viewport {
   }
 
   private resize(): void {
+    this.materialPickReady = false;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     this.app.resizeCanvas(width, height);
@@ -558,8 +571,7 @@ export class Viewport {
     }
   }
 
-  /** The GameObjects whose meshes are visible in a rectangle. */
-  private async pickMeshes(rect: Rect): Promise<GameObject[]> {
+  private preparePicker(): void {
     const ratio = this.app.graphicsDevice.maxPixelRatio;
     const width = Math.max(1, Math.floor(this.canvas.clientWidth * ratio));
     const height = Math.max(1, Math.floor(this.canvas.clientHeight * ratio));
@@ -567,7 +579,12 @@ export class Viewport {
     this.sync.drawFilled(() =>
       this.picker.prepare(this.editorCamera.camera, this.app.scene, [this.worldLayer]),
     );
-    const area = toDevicePixels(rect, ratio);
+  }
+
+  /** The GameObjects whose meshes are visible in a rectangle. */
+  private async pickMeshes(rect: Rect): Promise<GameObject[]> {
+    this.preparePicker();
+    const area = toDevicePixels(rect, this.app.graphicsDevice.maxPixelRatio);
     const hits = await this.picker.getSelectionAsync(area.x, area.y, area.width, area.height);
     return hits.flatMap((hit) =>
       hit instanceof MeshInstance ? (this.sync.objectFor(hit.node) ?? []) : [],
@@ -668,16 +685,32 @@ export class Viewport {
   // --- Placing Project assets and Hierarchy objects ---------------------------------------
 
   private endDrag(): void {
+    this.materialPickReady = false;
     this.sceneDrag.end();
     this.dropMarker.remove();
+  }
+
+  /** Reuse the pre-preview image so a transparent material cannot change its own drop target. */
+  private dragTarget(x: number, y: number): Vec3 | MaterialSlot | null {
+    if (!this.sceneDrag.isMaterial) return this.groundPointAt(x, y);
+    if (!this.materialPickReady) {
+      this.sceneDrag.leave();
+      this.preparePicker();
+      this.materialPickReady = true;
+    }
+    // Read one pixel synchronously so even a quick release uses the actual drop coordinates.
+    const ratio = this.app.graphicsDevice.maxPixelRatio;
+    const [hit] = this.picker.getSelection(x * ratio, y * ratio);
+    return hit instanceof MeshInstance ? this.sync.materialSlot(hit) : null;
   }
 
   private onDragOver(e: DragEvent): void {
     if (!e.dataTransfer) return;
     const { x, y } = this.localPoint(e);
-    const point = this.groundPointAt(x, y);
+    const point = this.dragTarget(x, y);
     if (!this.sceneDrag.show(e.dataTransfer, point)) return;
     e.preventDefault();
+    if (!Array.isArray(point)) return;
     // Keep the pivot visible even for empty objects and meshes that are still loading.
     const pivot = this.editorCamera.camera.worldToScreen(new PcVec3(...point));
     this.dropMarker.style.transform = `translate(${pivot.x}px, ${pivot.y}px)`;
@@ -686,7 +719,7 @@ export class Viewport {
 
   private onDrop(e: DragEvent): void {
     const { x, y } = this.localPoint(e);
-    if (!e.dataTransfer || !this.sceneDrag.drop(e.dataTransfer, this.groundPointAt(x, y))) return;
+    if (!e.dataTransfer || !this.sceneDrag.drop(e.dataTransfer, this.dragTarget(x, y))) return;
     e.preventDefault();
     this.canvas.focus();
   }

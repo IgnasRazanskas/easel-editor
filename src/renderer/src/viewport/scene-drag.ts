@@ -10,10 +10,11 @@ import {
   ASSET_DRAG_TYPE,
   draggedObjects,
   droppedPrefab,
+  MATERIAL_DRAG_TYPE,
   OBJECT_DRAG_TYPE,
   PREFAB_DRAG_TYPE,
 } from '../ui/drag-types';
-import type { SceneSync } from './scene-sync';
+import type { MaterialSlot, SceneSync } from './scene-sync';
 
 interface ObjectMove {
   type: typeof OBJECT_DRAG_TYPE;
@@ -22,11 +23,14 @@ interface ObjectMove {
 }
 
 type Placement =
+  | { type: typeof MATERIAL_DRAG_TYPE; path: string }
   | { type: typeof ASSET_DRAG_TYPE; mesh: string }
   | { type: typeof PREFAB_DRAG_TYPE; prefab: Prefab }
   | ObjectMove;
 
 function readPlacement(editor: Editor, data: DataTransfer): Placement | null {
+  const path = data.getData(MATERIAL_DRAG_TYPE);
+  if (path && editor.library.materials.get(path)) return { type: MATERIAL_DRAG_TYPE, path };
   const prefab = droppedPrefab(editor, data);
   if (prefab) return { type: PREFAB_DRAG_TYPE, prefab };
   const mesh = data.getData(ASSET_DRAG_TYPE);
@@ -67,9 +71,24 @@ export class SceneDrag {
     this.drag = data && readPlacement(this.editor, data);
   }
 
-  show(data: DataTransfer, point: Vec3): boolean {
+  get isMaterial(): boolean {
+    return this.drag?.type === MATERIAL_DRAG_TYPE;
+  }
+
+  show(data: DataTransfer, target: Vec3 | MaterialSlot | null): boolean {
     const drag = this.drag;
     if (!drag || !data.types.includes(drag.type)) return false;
+    if (drag.type === MATERIAL_DRAG_TYPE) {
+      const preview =
+        target && !Array.isArray(target) && this.editor.library.materials.get(drag.path)
+          ? { ...target, path: drag.path }
+          : null;
+      this.sync.previewMaterial(preview);
+      data.dropEffect = preview ? 'copy' : 'none';
+      return preview !== null;
+    }
+    if (!Array.isArray(target)) return false;
+    const point = target;
     data.dropEffect = drag.type === OBJECT_DRAG_TYPE ? 'move' : 'copy';
     this.showing = true;
     if (drag.type === OBJECT_DRAG_TYPE) {
@@ -94,6 +113,7 @@ export class SceneDrag {
 
   /** Leaving the view clears the preview but keeps the payload for re-entry. */
   leave(): void {
+    if (this.isMaterial) this.sync.previewMaterial(null);
     if (!this.showing) return;
     this.showing = false;
     if (this.drag?.type === OBJECT_DRAG_TYPE) {
@@ -110,10 +130,26 @@ export class SceneDrag {
     this.drag = null;
   }
 
-  drop(data: DataTransfer, point: Vec3): boolean {
+  drop(data: DataTransfer, target: Vec3 | MaterialSlot | null): boolean {
     const drag = this.drag;
     this.end();
     if (!drag) return false;
+    if (drag.type === MATERIAL_DRAG_TYPE) {
+      if (
+        !target ||
+        Array.isArray(target) ||
+        data.getData(drag.type) !== drag.path ||
+        !this.editor.library.materials.get(drag.path)
+      )
+        return false;
+      const { mesh, slot } = target;
+      if (mesh.gameObject?.scene !== this.editor.scene) return false;
+      const label = this.editor.library.findMesh(mesh.mesh)?.slots[slot] ?? 'Material';
+      this.editor.history.transact(`Edit ${label}`, () => mesh.setMaterial(slot, drag.path));
+      return true;
+    }
+    if (!Array.isArray(target)) return false;
+    const point = target;
     if (drag.type === OBJECT_DRAG_TYPE) {
       if (
         data.getData(OBJECT_DRAG_TYPE) !== drag.anchor.id ||

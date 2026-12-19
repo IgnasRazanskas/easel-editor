@@ -25,6 +25,7 @@ import {
   DESKTOP_DRAG_TYPE,
   draggedObjects,
   FILE_DRAG_TYPE,
+  MATERIAL_DRAG_TYPE,
   OBJECT_DRAG_TYPE,
   PREFAB_DRAG_TYPE,
   SCRIPT_DRAG_TYPE,
@@ -520,7 +521,10 @@ export class ProjectPanel {
     tile.classList.toggle('prefab', entry.kind === 'prefab');
     tile.classList.toggle('built-in', entry.kind === 'mesh');
     // Scripts can be dragged to the Inspector, to add them to an object.
-    const isPlaceable = ['prefab', 'script'].includes(entry.kind) || meshRef(entry) !== null;
+    const isPlaceable =
+      ['prefab', 'script'].includes(entry.kind) ||
+      meshRef(entry) !== null ||
+      (entry.kind === 'file' && this.editor.library.materials.get(entry.path) !== undefined);
     tile.draggable = isPlaceable || (isChangeable(entry) && this.files !== undefined);
     tile.addEventListener('dblclick', () => this.activate(entry));
     return tile;
@@ -533,6 +537,8 @@ export class ProjectPanel {
       case 'file': {
         const path = toProjectPath(entry.path);
         if (meshRef(entry)) return `${path} — drag into the scene, or double-click to add`;
+        if (this.editor.library.materials.get(entry.path))
+          return `${path} — drag onto a mesh in the scene to apply`;
         if (this.files && isScene(entry.path)) return `${path} — double-click to open the scene`;
         if (this.files && isAnimGraphPath(entry.path)) return `${path} — double-click to edit`;
         if (!this.opensInCodeEditor(entry.path)) return path;
@@ -1143,6 +1149,9 @@ export class ProjectPanel {
     data.effectAllowed = 'copyMove';
     const mesh = entry ? meshRef(entry) : null;
     if (mesh !== null) data.setData(ASSET_DRAG_TYPE, mesh);
+    if (entry?.kind === 'file' && this.editor.library.materials.get(entry.path)) {
+      data.setData(MATERIAL_DRAG_TYPE, entry.path);
+    }
     if (entry?.kind === 'prefab') data.setData(PREFAB_DRAG_TYPE, entry.prefab.id);
     if (entry?.kind === 'script') {
       data.setData(SCRIPT_DRAG_TYPE, JSON.stringify(entry.scripts.map((s) => s.name)));

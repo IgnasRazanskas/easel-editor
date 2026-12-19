@@ -423,6 +423,47 @@ test('previews a mesh while dragging and only adds it on drop', async () => {
   await expect.poll(async () => empty.equals(await image())).toBe(true);
 });
 
+test('previews a material only over a mesh and drops it into the Inspector slot', async () => {
+  writeProjectFile(
+    'public/Red.material.json',
+    JSON.stringify({
+      format: 'easel-material',
+      version: 1,
+      color: [1, 0, 0],
+      unlit: true,
+    }),
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await page.locator('.project-folders .tree-row').filter({ hasText: 'Assets' }).click();
+  const source = page.locator('.asset-tile', { hasText: 'Red' });
+  const canvas = page.locator('.viewport-canvas');
+  const center = await canvasCenter();
+  const away = { x: center.x + 100, y: center.y };
+  await page.mouse.click(away.x, away.y);
+  await expect(inspector()).toContainText('Nothing selected');
+  const original = await canvas.screenshot();
+  await dragOver(source, canvas);
+  await expect.poll(async () => original.equals(await canvas.screenshot())).toBe(false);
+  const preview = await canvas.screenshot();
+  await page.mouse.move(away.x, away.y, { steps: 5 });
+  await expect.poll(async () => original.equals(await canvas.screenshot())).toBe(true);
+  await page.mouse.move(center.x, center.y, { steps: 5 });
+  await expect.poll(async () => preview.equals(await canvas.screenshot())).toBe(true);
+  await page.mouse.up();
+  await hierarchyRows().first().click();
+  const slot = inspector().getByRole('combobox', { name: 'Material', exact: true });
+  await expect(slot).toHaveValue('Red.material.json');
+  await canvas.focus();
+  await page.keyboard.press('Control+Z');
+  await hierarchyRows().first().click();
+  await expect(slot).toHaveValue('');
+  await canvas.focus();
+  await page.keyboard.press('Control+Y');
+  await hierarchyRows().first().click();
+  await expect(slot).toHaveValue('Red.material.json');
+});
+
 test('previews a Hierarchy move without changing the object until release', async () => {
   const canvas = page.locator('.viewport-canvas');
   const center = await canvasCenter();

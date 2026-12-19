@@ -177,8 +177,16 @@ Inspector: **Mesh Renderer** with a checkbox for `enabled` and these fields:
 - **Bounds**: with the checkbox **Custom Bounds** on, **Center** and **Half Extents**. They start as
   the box around the mesh (a cube of 1 unit for built-in meshes).
 
-A mesh or material can also be dragged from the Project panel onto its field. Dropping a material on an
-object in the Scene view or the Hierarchy does nothing yet.
+A mesh or material can also be dragged from the Project panel onto its field. To choose a material
+by sight, drag a valid `.material.json` file from **Project** over a mesh in **Scene**. Only the
+part under the pointer previews the material. Moving to another part, moving off the mesh or
+pressing `Esc` restores its original appearance. Previewing leaves the scene and undo/redo history
+unchanged.
+
+Release over a mesh to set that one **Materials** slot in a single undo step, even if several
+objects are selected. For example, dropping `public/paint/Red.material.json` on the second part of
+a mesh with default materials saves `"materials": [null, "paint/Red.material.json"]`. The usual
+prefab override rules apply. Dropping on empty space or a Hierarchy row has no effect.
 
 ### `anim`
 
