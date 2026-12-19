@@ -5,6 +5,9 @@ import type { Prefab } from '../core/prefabs/prefab';
 /** Drag-and-drop data type for meshes dragged from the Project panel. Value: asset ref. */
 export const ASSET_DRAG_TYPE = 'application/x-easel-asset';
 
+/** Path of the material grabbed in Project, even when several files are selected. */
+export const MATERIAL_DRAG_TYPE = 'application/x-easel-material';
+
 /** Data type for prefabs dragged from the Project panel. Value: the prefab's id. */
 export const PREFAB_DRAG_TYPE = 'application/x-easel-prefab';
 

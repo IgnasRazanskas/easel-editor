@@ -11,6 +11,7 @@ import {
   Vec4,
   type GraphNode,
   type Mesh,
+  type MeshInstance,
   type RenderComponent,
   type RenderComponentSystem,
 } from 'playcanvas';
@@ -23,6 +24,11 @@ import type { GameObject } from '../core/game-object';
 import type { Scene, SceneChange } from '../core/scene';
 import { bonesOf, type SceneAssets } from './scene-assets';
 
+export interface MaterialSlot {
+  mesh: MeshRendererComponent;
+  slot: number;
+}
+
 /**
  * Mirrors a core {@link Scene} as PlayCanvas entities under `root`, and keeps them in step as
  * the scene changes. The core scene is the source of truth; entities are only a view of it.
@@ -33,6 +39,7 @@ export class SceneSync {
   private scene: Scene | null = null;
   private unsubscribe: (() => void) | null = null;
   private renderStyle: number = RENDERSTYLE_SOLID;
+  private materialPreview: (MaterialSlot & { path: string }) | null = null;
   /** What the render component of an entity was made for, see {@link shapeOf}. */
   private readonly shapes = new WeakMap<Entity, BuiltinPrimitive | Asset>();
   private areSkinsOutdated = false;
@@ -74,6 +81,7 @@ export class SceneSync {
   }
 
   setScene(scene: Scene): void {
+    this.materialPreview = null;
     this.unsubscribe?.();
     for (const child of [...this.root.children]) (child as Entity).destroy();
     this.entities.clear();
@@ -158,6 +166,34 @@ export class SceneSync {
       if (object) return object;
     }
     return undefined;
+  }
+
+  /** One render mesh instance per material slot, in the same order as the Inspector. */
+  materialSlot(hit: MeshInstance): MaterialSlot | null {
+    const object = this.objectFor(hit.node);
+    if (!object?.enabledInHierarchy) return null;
+    const render = this.entities.get(object)?.render;
+    const mesh = object.getComponent(MeshRendererComponent);
+    if (!render?.enabled || !mesh || !hit.visible) return null;
+    const slot = render.meshInstances.indexOf(hit);
+    return slot < 0 ? null : { mesh, slot };
+  }
+
+  /** Redraw only the affected renderers, always restoring from the current component values. */
+  previewMaterial(next: (MaterialSlot & { path: string }) | null): void {
+    const previous = this.materialPreview;
+    if (
+      previous?.mesh === next?.mesh &&
+      previous?.slot === next?.slot &&
+      previous?.path === next?.path
+    )
+      return;
+    this.materialPreview = next;
+    for (const mesh of new Set([previous?.mesh, next?.mesh])) {
+      if (!mesh?.gameObject) continue;
+      const entity = this.entities.get(mesh.gameObject);
+      if (entity) this.applyMaterials(entity, mesh);
+    }
   }
 
   private apply(change: SceneChange): void {
@@ -269,8 +305,13 @@ export class SceneSync {
     const { render } = entity;
     if (!render) return;
     const { defaultMaterial } = render.system as RenderComponentSystem;
+    const preview = this.materialPreview;
     for (const [slot, instance] of render.meshInstances.entries()) {
-      const material = this.assets?.material(mesh.materialAt(slot)) ?? defaultMaterial;
+      const override =
+        preview?.mesh === mesh && preview.slot === slot
+          ? this.assets?.material(preview.path)
+          : null;
+      const material = override ?? this.assets?.material(mesh.materialAt(slot)) ?? defaultMaterial;
       if (instance.material !== material) instance.material = material;
     }
   }

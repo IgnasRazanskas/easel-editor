@@ -171,6 +171,9 @@ is seen through the scene's cameras.
   scene. Saving writes the usual [scene objects](scene-format.md#a-scene) in
   `public/*.scene.json`, with the Transform's `position` relative to the parent. For example, a
   root dropped at `[3, 0, 2]` has `"position": [3, 0, 2]`. The preview has no saved fields.
+- Drag a material from **Project** over a mesh to preview it on the part under the pointer.
+  Move away to restore the previous material or release to set that
+  [Mesh Renderer slot](scene-format.md#mesh-renderer) in one undo step.
 - Above the view: **Shaded** or **Wireframe**, **Shadows**, **Grid**, and **Gizmos**. These change
   only the Scene view.
 - **Grid** toggles the ground grid and its colored axis lines. The button starts on and is blue

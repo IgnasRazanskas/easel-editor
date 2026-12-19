@@ -18,7 +18,7 @@ import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { worldPosition } from '../core/world-transform';
-import { OBJECT_DRAG_TYPE, PREFAB_DRAG_TYPE } from '../ui/drag-types';
+import { MATERIAL_DRAG_TYPE, OBJECT_DRAG_TYPE, PREFAB_DRAG_TYPE } from '../ui/drag-types';
 import { SceneAssets } from './scene-assets';
 import { SceneDrag } from './scene-drag';
 import { SceneSync } from './scene-sync';
@@ -134,6 +134,71 @@ describe('placing objects in the scene view', () => {
     drag.start(data);
     return data;
   }
+
+  it('restores materials when changing targets, missing a mesh or cancelling, keeping redo', () => {
+    const cube = editor.createMesh('builtin:cube');
+    const sphere = editor.createMesh('builtin:sphere');
+    editor.createEmpty();
+    editor.history.undo();
+    const marker = editor.history.marker;
+    const before = editor.serialize();
+    const original = materialsOf(cube)[0];
+    const first = sync.materialSlot(render(cube).meshInstances[0]!)!;
+    const second = sync.materialSlot(render(sphere).meshInstances[0]!)!;
+    const data = start(MATERIAL_DRAG_TYPE, METAL);
+    expect(drag.show(data, first)).toBe(true);
+    expect(materialsOf(cube)[0]).toBe(assets.material(METAL));
+    expect(editor.serialize()).toBe(before);
+    expect(editor.history.hasPendingChanges).toBe(false);
+    drag.show(data, second);
+    expect(materialsOf(cube)[0]).toBe(original);
+    expect(materialsOf(sphere)[0]).toBe(assets.material(METAL));
+    expect(drag.show(data, null)).toBe(false);
+    expect(materialsOf(sphere)[0]).toBe(original);
+    drag.show(data, first);
+    drag.leave();
+    expect(materialsOf(cube)[0]).toBe(original);
+    drag.show(data, first);
+    drag.end();
+    expect(materialsOf(cube)[0]).toBe(original);
+    expect(editor.history.marker).toBe(marker);
+    expect(editor.history.canRedo).toBe(true);
+    expect(editor.serialize()).toBe(before);
+  });
+
+  it('commits only the dropped slot of a prefab mesh as one undoable edit', async () => {
+    const body = find(await placeRobot(), 'Body');
+    const mesh = body.getComponent(MeshRendererComponent)!;
+    const [metal, glass] = materialsOf(body);
+    const original = mesh.materials;
+    const target = sync.materialSlot(render(body).meshInstances[1]!)!;
+    const data = start(MATERIAL_DRAG_TYPE, METAL);
+    drag.show(data, target);
+    expect(materialsOf(body)[1]).toBe(metal);
+    expect(mesh.materials).toEqual(original);
+    expect(drag.drop(data, target)).toBe(true);
+    expect(mesh.materials).toEqual([METAL, METAL]);
+    expect(editor.prefabs.overriddenKeys(body).has('mesh-renderer.materials')).toBe(true);
+    editor.history.undo();
+    expect(mesh.materials).toEqual(original);
+    expect(materialsOf(body)[1]).toBe(glass);
+    editor.history.redo();
+    expect(materialsOf(body)[1]).toBe(metal);
+  });
+
+  it('restores a custom material if the dragged file disappears before drop', async () => {
+    const body = find(await placeRobot(), 'Body');
+    const target = sync.materialSlot(render(body).meshInstances[1]!)!;
+    const glass = materialsOf(body)[1];
+    const marker = editor.history.marker;
+    const data = start(MATERIAL_DRAG_TYPE, METAL);
+    drag.show(data, target);
+    files.delete(METAL);
+    readProject();
+    expect(materialsOf(body)[1]).toBe(glass);
+    expect(drag.drop(data, target)).toBe(false);
+    expect(editor.history.marker).toBe(marker);
+  });
 
   it('previews the imported prefab tree without creating an instance in the open scene', async () => {
     const prefab = editor.library.prefabs.all[0]!;
