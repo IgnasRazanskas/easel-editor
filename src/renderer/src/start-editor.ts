@@ -93,7 +93,7 @@ export function startEditor(root: HTMLElement): void {
   };
 
   ignoreStrayFiles(window);
-  const graphEditor = new AnimGraphEditor(editor);
+  const graphEditor = new AnimGraphEditor(editor, layout, focus);
   bridge?.onMenuCommand((command) => {
     if (!graphEditor.runCommand(command)) runCommand(ctx, command);
   });
@@ -110,6 +110,6 @@ export function startEditor(root: HTMLElement): void {
     { capture: true },
   );
   window.addEventListener('keydown', (e) => {
-    if (handleShortcut(ctx, e)) e.preventDefault();
+    if (!graphEditor.handleShortcut(e) && handleShortcut(ctx, e)) e.preventDefault();
   });
 }

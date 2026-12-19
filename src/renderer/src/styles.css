@@ -1283,13 +1283,19 @@ svg {
 
 /* ---------- Animation graphs ---------- */
 
-/* Covers the panels, also one that fills the window, but not the toolbar with its play button. */
+.graph-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 12px;
+  text-align: center;
+  color: var(--text-dim);
+}
 .graph-editor {
-  position: fixed;
-  inset: 32px 0 0;
-  z-index: 30;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
+  height: 100%;
   background: var(--bg-panel);
   outline: none;
 }
@@ -1300,6 +1306,8 @@ svg {
   gap: 8px;
   height: 32px;
   padding: 0 8px;
+  overflow-x: auto;
+  white-space: nowrap;
   border-bottom: 1px solid var(--border);
   background: var(--bg-tabs);
 }
@@ -1313,8 +1321,26 @@ svg {
 .graph-body {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) minmax(220px, 320px);
+  grid-template-columns: min(28%, 280px) minmax(0, 1fr) min(30%, 320px);
   min-height: 0;
+}
+
+/* In a narrow dock, keep the full width for the canvas and put both lists below it. */
+@container (width < 760px) {
+  .graph-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 60% 40%;
+  }
+  .graph-canvas {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}
+@container (width < 460px) {
+  .graph-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 50% 20% 30%;
+  }
 }
 
 .graph-side {
@@ -1332,6 +1358,7 @@ svg {
   font-weight: 600;
 }
 .graph-fields {
+  min-width: 210px;
   padding: 6px 8px;
 }
 .graph-note {
@@ -1386,8 +1413,8 @@ svg {
 }
 .graph-world {
   position: absolute;
-  top: 0;
-  left: 0;
+  top: 50%;
+  left: 50%;
   transform-origin: 0 0;
 }
 .graph-lines {

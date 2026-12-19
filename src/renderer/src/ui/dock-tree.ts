@@ -1,6 +1,6 @@
 /** How the panels are arranged: areas with tabs, next to and above each other. No DOM in here. */
 
-export const PANEL_IDS = ['hierarchy', 'scene', 'inspector', 'project'] as const;
+export const PANEL_IDS = ['hierarchy', 'scene', 'inspector', 'project', 'animGraph'] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
 /** `x` puts things next to each other, `y` above each other. */

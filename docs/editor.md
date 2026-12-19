@@ -50,13 +50,14 @@ button (**Global** or **Local**, `X`), the **Snap** button with its steps
 
 ### Arranging the panels
 
-The four panels are **Hierarchy**, **Scene**, **Inspector** and **Project**. At first the Hierarchy
-is on the left, the Scene in the middle, the Project panel along the bottom of those two, and the
-Inspector on the right at full height. The borders between them can be dragged.
+The four default panels are **Hierarchy**, **Scene**, **Inspector** and **Project**. At first
+the Hierarchy is on the left, the Scene in the middle, the Project panel along the bottom of
+those two, and the Inspector on the right at full height. Drag the borders to resize them.
 
 Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
-**Inspector** or **Project**. The panel opens at the end of that bar and becomes active. Each
-panel has one tab. Adding an open panel moves it from its old area. Panels already on this bar
+**Inspector**, **Project** or [**Animation Graph**](#animation-graph-panel). The panel opens at
+the end of that bar and becomes active. Each panel has one tab. Adding an open panel moves it
+from its old area. Panels already on this bar
 are greyed out. Near the window's right edge, the submenu opens to the left.
 
 Right-click a tab and choose **Close Tab** to close that specific panel, even if another tab is
@@ -78,7 +79,7 @@ again brings the others back, and holding it gives a quick look until it is let 
 
 Easel remembers the arrangement, including closed panels and active tabs, across all projects
 in local storage under `easel.layout`. No project files change. **View ▸ Reset Layout** restores
-all four panels in their original positions.
+the four default panels in their original positions and closes the Animation Graph tab.
 
 ## Hierarchy
 
@@ -421,7 +422,7 @@ folder, as tiles or a list.
   opens the one above, `→` expands it, and `Backspace` opens the one above.
 - Double-clicking a folder opens it, a scene file (`*.scene.json`) opens it in the editor (after
   asking, if the open scene has unsaved changes), an animation graph (`*.animgraph.json`) opens
-  [its window](#animation-graph-window), and a mesh or a prefab adds it to the scene. A script, and
+  [its panel](#animation-graph-panel), and a mesh or a prefab adds it to the scene. A script, and
   any other file of code, markup, style, shader or data (`.vue`, `.json`, `.html`, `.css`, `.frag`…),
   opens in the [code editor](projects.md#code-editor): the whole project with that file shown, like
   **Open in Code Editor**. Materials do not: selecting one shows it in the Inspector. Double-clicking
@@ -487,13 +488,20 @@ using it, a message says so and the rest of the old folder has to be deleted by 
 
 How all this is written is in [Scenes and prefabs](scene-format.md#prefabs).
 
-## Animation graph window
+## Animation Graph panel
 
-Edits an [animation graph](assets.md#animation-graphs): which clip plays when. It opens by
-double-clicking a `.animgraph.json` file in the Project panel, or with **Edit Graph** below the
-**Graph** field of an [Anim component](scene-format.md#anim). It covers all panels, but not the toolbar,
-until `Esc` or the **×** in its corner closes it. Every change is saved at once, without `Ctrl+S`, and
-`Ctrl+Z` undoes it.
+Double-click a `.animgraph.json` file in Project or click **Edit Graph** below the **Graph** field
+of an [Anim component](scene-format.md#anim). **Animation Graph** opens as the active tab on the
+Scene bar, or on the first remaining bar if Scene is closed. Click **Scene** to switch back.
+Drag the graph tab to [move or split it](#arranging-the-panels), for example to see the graph
+and Scene side by side. Opening another graph uses the same tab wherever you moved it.
+
+Close the tab with **×**, `Esc` while the panel has focus, or **Close Tab** on its right-click
+menu. **Add Tab ▸ Animation Graph** brings back the last graph during this session. Easel saves
+the tab position as `animGraph` in `easel.layout`. The file choice lasts only for this project
+session. A restored tab prompts you to open a graph, as does a tab whose file was moved or
+deleted. Moving the tab changes no project files. Each edit to the
+[graph file](assets.md#animation-graphs) saves immediately and `Ctrl+Z` undoes it.
 
 In the middle are the states as boxes, each with its name and clip. The one the graph starts with is
 orange, the turquoise **Any State** stands for all states, and a clip that the project does not have
@@ -510,12 +518,15 @@ is called **Missing** in red. An arrow is a transition.
 - Moving the view: drag the empty space, or anything with the middle mouse button. The mouse wheel
   zooms, from 25% to 200%. **Show All** (`F`) shows the whole graph.
 
-On the left are the **Parameters**, which scripts set: each has a name, a type (Boolean, Number,
-Integer or Trigger) and the value it starts with. **Add Parameter** asks for the type, then the name is
-typed. Conditions follow when a parameter is renamed. When its type changes, they become `== true`,
-or `> 0` for numbers, and removing it removes them.
+In a wide dock, **Parameters** is on the left and **Selection** on the right. Below 760 pixels
+wide the canvas sits above both lists. Below 460 pixels wide the lists stack vertically.
 
-On the right is what is selected:
+Scripts set **Parameters**. Each has a name, a type (Boolean, Number, Integer or Trigger) and
+the value it starts with. **Add Parameter** asks for the type, then the name. Conditions follow
+when a parameter is renamed. When its type changes, they become `== true`, or `> 0` for numbers,
+and removing it removes them.
+
+**Selection** shows the fields for the selected item.
 
 - A state: **Name**, **Clip**, **Speed**, **Loop**, **Start With This State**, and its
   **Transitions** in the order in which they are considered, each with when it is taken, such as
@@ -529,7 +540,7 @@ On the right is what is selected:
 A name that another state or parameter has, or that a state [cannot have](assets.md#animation-graphs),
 is refused with a message.
 
-| Action in this window   | Keys                                  |
+| Action in this panel    | Keys                                  |
 | ----------------------- | ------------------------------------- |
 | Delete what is selected | `Delete`                              |
 | Rename the state        | `F2`, or double-click it              |
@@ -537,9 +548,10 @@ is refused with a message.
 | Undo / Redo             | `Ctrl+Z` / `Ctrl+Y` or `Ctrl+Shift+Z` |
 | Close                   | `Esc`                                 |
 
-The other shortcuts do nothing while it is open, except those of the File menu and `Ctrl+P`, which
-plays the scene. Not possible yet: playing the graph in this window or in the Scene view, selecting or
-copying several states, and dragging clips into it.
+These shortcuts apply while the graph panel has focus. Click another panel to use its shortcuts.
+`Shift+Space` over the graph fills the window as for other panels. File commands and `Ctrl+P`
+still work. Graph playback is only available in the game. Selecting or copying several states
+and dragging clips into the graph are unsupported.
 
 ## Menus
 
@@ -574,9 +586,9 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
 
 Copy, Cut, Paste, Duplicate, Delete, Rename and Select All act on the Project panel when it was
-clicked last, and on objects otherwise. Every edit can be undone, component values, materials and
-animation graphs included. Opening another scene clears what can be undone. The window of an animation
-graph has [keys of its own](#animation-graph-window).
+clicked last. The [Animation Graph panel](#animation-graph-panel) has its own shortcuts. Otherwise
+these commands act on objects. Every edit can be undone, component values, materials and animation
+graphs included. Opening another scene clears what can be undone.
 
 ## Settings
 
