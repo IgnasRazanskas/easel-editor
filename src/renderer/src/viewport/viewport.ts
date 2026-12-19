@@ -36,7 +36,7 @@ import { SceneAssets } from './scene-assets';
 import { SceneSync } from './scene-sync';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
-import type { ViewOptions } from './view-options';
+import { DEFAULT_VIEW_OPTIONS, type GizmoKind, type ViewOptions } from './view-options';
 
 export interface ViewportOptions {
   /**
@@ -84,6 +84,7 @@ export class Viewport {
   private readonly marquee: HTMLElement;
   /** The cube and axes in the corner that turn the view and switch its projection. */
   private readonly viewGizmo: ViewGizmo;
+  private viewOptions: Readonly<ViewOptions> = DEFAULT_VIEW_OPTIONS;
   private unwatchScene: () => void = () => undefined;
 
   constructor(
@@ -204,7 +205,7 @@ export class Viewport {
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
       this.cameraIcons.show(this.projectCameras(), (o) => this.editor.isSelected(o));
-      this.drawFrustums();
+      if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
       this.vertexSnap.update();
       const { yaw, pitch } = this.editorCamera.view;
       this.viewGizmo.update(yaw, pitch, this.editorCamera.orthographic);
@@ -222,9 +223,20 @@ export class Viewport {
 
   /** Changes how the scene view shows the scene. The scene itself stays as it is. */
   setViewOptions(options: ViewOptions): void {
+    const showedHandles = this.showsGizmo('transformGizmos');
+    const showedIcons = this.showsGizmo('cameraIcons');
+    this.viewOptions = options;
+    if (showedHandles !== this.showsGizmo('transformGizmos')) this.updateGizmo();
+    if (showedIcons !== this.showsGizmo('cameraIcons')) this.pickToken++;
+    this.viewGizmo.element.hidden = !this.showsGizmo('viewGizmo');
+
     const wireframe = options.drawMode === 'wireframe';
     this.sync.setWireframe(wireframe);
     this.light.castShadows = options.shadows && !wireframe;
+  }
+
+  private showsGizmo(kind: GizmoKind): boolean {
+    return this.viewOptions.gizmos && this.viewOptions[kind];
   }
 
   /** What the scene view looks at, and from where. A scene that is opened starts with the default. */
@@ -392,6 +404,7 @@ export class Viewport {
 
   /** Where the icons of the scene's cameras are now, leaving out those behind the view. */
   private projectCameras(): ScreenIcon<GameObject>[] {
+    if (!this.showsGizmo('cameraIcons')) return [];
     const view = this.editorCamera.camera;
     const eye = view.entity.getPosition();
     const forward = view.entity.forward;
@@ -517,6 +530,7 @@ export class Viewport {
 
   private updateGizmo(): void {
     this.detachGizmos();
+    if (!this.showsGizmo('transformGizmos')) return;
     const entities = this.gizmoTargets().flatMap((o) => this.sync.entityFor(o) ?? []);
     if (entities.length > 0) this.gizmos[this.editor.tool].attach(entities);
   }

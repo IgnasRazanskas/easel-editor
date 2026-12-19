@@ -154,8 +154,8 @@ is seen through the scene's cameras.
   picked or boxed in the view, and their cameras have no icon or lines.
 - Meshes (built-in ones and `.mesh.glb` files) and prefabs can be dragged in from the Project panel;
   they land where they are dropped.
-- Above the view: **Shaded** or **Wireframe**, and **Shadows**. These change only the editor's
-  view, not the game.
+- Above the view: **Shaded** or **Wireframe**, **Shadows**, and **Gizmos**. These change only
+  the Scene view.
 - In the top right corner of the view, the **view gizmo** (a cube with an arm along each axis)
   shows which way the editor camera looks; click its arms for a fixed angle and its cube to switch
   between perspective and orthographic, see [View gizmo](#view-gizmo).
@@ -166,6 +166,23 @@ is seen through the scene's cameras.
 - Skinned meshes follow their bones, which are ordinary objects: select and rotate one to pose the
   model. Animations play only in the game. Bones have no shape of their own in the view, so they are
   selected in the Hierarchy.
+
+### Gizmo visibility
+
+Click **Gizmos** to hide all four kinds of gizmos at once. Click it again to show the kinds you
+enabled. The button is blue while on. The arrow next to it opens checkboxes you can change even
+while the master switch is off:
+
+- **Transform Handles** shows the Move, Rotate and Scale handles on selected objects. Hidden
+  handles cannot be dragged. You can still edit transforms in the Inspector or use vertex snapping.
+- **Camera Icons** shows a camera marker you can click or box-select. With the icon hidden, select
+  the camera in the Hierarchy or in the view by its mesh if the object has one.
+- **Camera Frustums** shows the outline of a selected camera's view.
+- **View Gizmo** shows the orientation cube and projection control in the top right.
+
+All four kinds and the master switch start on. The grid stays visible, and vertex snapping markers
+still appear while using that tool. Choices apply across scenes in the open project and are
+remembered in [`.easel/user.json`](projects.md#scene-view-settings).
 
 ### View gizmo
 

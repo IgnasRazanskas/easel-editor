@@ -888,6 +888,66 @@ test('marks a camera with an icon in the scene view, which selects it', async ()
   await expect(marker).toHaveCount(1);
 });
 
+test('hides Scene view gizmos individually and remembers the choices', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  const marker = page.locator('.camera-icon');
+  const viewGizmo = () => page.locator('.view-gizmo');
+  const canvas = page.locator('.viewport-canvas');
+  const master = () => page.getByRole('button', { name: 'Gizmos', exact: true });
+  const options = () => page.getByRole('button', { name: 'Gizmo options' });
+  const hideGizmo = async (name: string): Promise<void> => {
+    await options().click();
+    await page.getByRole('checkbox', { name }).uncheck();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('group', { name: 'Gizmo options' })).toBeHidden();
+  };
+  const center = await canvasCenter();
+  await expect(marker).toBeVisible();
+  await expect(viewGizmo()).toBeVisible();
+  const withHandles = await canvas.screenshot();
+
+  await hideGizmo('Transform Handles');
+  await expect(marker).toHaveClass(/selected/);
+  await expect.poll(async () => withHandles.equals(await canvas.screenshot())).toBe(false);
+  const withFrustum = await canvas.screenshot();
+
+  await hideGizmo('Camera Frustums');
+  await expect.poll(async () => withFrustum.equals(await canvas.screenshot())).toBe(false);
+  await expect(marker).toBeVisible();
+
+  await page.mouse.click(center.x - 250, center.y - 150);
+  await expect(inspector()).toContainText('Nothing selected');
+  await hideGizmo('Camera Icons');
+  await expect(marker).toHaveCount(0);
+  await page.mouse.click(center.x, center.y);
+  await expect(selectedNames()).toHaveText(['Cube']);
+
+  // A marquee covering the hidden icon and cube must select only the cube.
+  await page.mouse.click(center.x - 250, center.y - 150);
+  await expect(selectedNames()).toHaveCount(0);
+  await page.mouse.move(center.x - 20, center.y - 20);
+  await page.mouse.down();
+  await page.mouse.move(center.x + 20, center.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect(selectedNames()).toHaveText(['Cube']);
+
+  await master().click();
+  await expect(viewGizmo()).toBeHidden();
+  await switchWindow(() => clickMenu('file.projects'));
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  await expect(master()).toHaveAttribute('aria-pressed', 'false');
+  await expect(viewGizmo()).toBeHidden();
+  await master().click();
+  await expect(viewGizmo()).toBeVisible();
+  await options().click();
+  for (const name of ['Transform Handles', 'Camera Frustums', 'Camera Icons']) {
+    await expect(page.getByRole('checkbox', { name })).not.toBeChecked();
+  }
+  await expect(page.getByRole('checkbox', { name: 'View Gizmo' })).toBeChecked();
+});
+
 test('turns shadows on and off in the scene view', async () => {
   const enter = async (name: string, value: string): Promise<void> => {
     const field = page.getByRole('textbox', { name });
