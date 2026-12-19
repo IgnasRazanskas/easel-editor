@@ -141,6 +141,12 @@ is seen through the scene's cameras.
   to `1×` when you close the editor window.
 - The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale, along
   the world axes (**Global**) or the object's own (**Local**).
+- **Selected object outlines** draw an orange line around the projected silhouettes of selected
+  meshes. Overlapping silhouettes share one outline with no line between them. Meshes that are
+  apart in the view each have their own outline. Select a mesh in the Scene view or select its
+  GameObject in the Hierarchy. An outline follows the mesh in **Shaded** and **Wireframe**, even
+  behind other objects. Hidden and disabled meshes have no outline. The outline is drawn by the
+  Scene view independently of **Gizmos** and has no field in the project files.
 - Gizmo drags can snap to fixed steps, see [Snapping](#snapping), and objects can be put vertex to
   vertex, see [Vertex snapping](#vertex-snapping).
 - Every camera has an icon, always the same size and drawn over everything. Clicking it or boxing
