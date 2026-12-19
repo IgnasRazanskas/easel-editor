@@ -54,18 +54,31 @@ The four panels are **Hierarchy**, **Scene**, **Inspector** and **Project**. At 
 is on the left, the Scene in the middle, the Project panel along the bottom of those two, and the
 Inspector on the right at full height. The borders between them can be dragged.
 
-Dragging a panel by its tab moves it; the highlight shows where it goes:
+Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
+**Inspector** or **Project**. The panel opens at the end of that bar and becomes active. Each
+panel has one tab. Adding an open panel moves it from its old area. Panels already on this bar
+are greyed out. Near the window's right edge, the submenu opens to the left.
 
-- in the **middle** of another panel or among its tabs, the two share that place with tabs;
-  dragging a tab sideways reorders the tabs;
-- near a **side** of another panel, next to that panel;
-- at the very **edge** of the window, along that whole side.
+Right-click a tab and choose **Close Tab** to close that specific panel, even if another tab is
+active. Closing the active tab selects the tab to its right, or the one to its left if it was
+last on the bar. Empty areas disappear. The last tab in the window cannot be closed. Commands
+that need a closed panel, such as `F2` to rename a selected object in the Hierarchy, reopen it
+on the Scene bar or the first remaining bar if Scene is closed.
+
+Drag a panel by its tab to move it. The highlight shows where it goes.
+
+- Drop in the **middle** of another panel or among its tabs to share that area. Drag a tab
+  sideways to reorder the tabs.
+- Drop near a **side** of another panel to place the two next to each other.
+- Drop at the very **edge** of the window to take up that whole side.
 
 `Esc` during the drag cancels it. Holding a panel over the tab of a hidden one shows that one, to
 drop into it. `Shift`+`Space` with the mouse over a panel fills the window with it; pressing it
 again brings the others back, and holding it gives a quick look until it is let go.
 
-The arrangement is the same for all projects. **View ▸ Reset Layout** goes back to the first one.
+Easel remembers the arrangement, including closed panels and active tabs, across all projects
+in local storage under `easel.layout`. No project files change. **View ▸ Reset Layout** restores
+all four panels in their original positions.
 
 ## Hierarchy
 

@@ -1,9 +1,13 @@
 import type { Rect } from '../viewport/marquee';
+import { showContextMenu, type MenuEntry } from './context-menu';
 import { dropZoneAt, startTabDrag, type GroupBox } from './dock-drag';
 import {
+  closePanel,
   flexOf,
+  groupsOf,
   groupWith,
   movePanel,
+  PANEL_IDS,
   type DockGroup,
   type DockNode,
   type DockSplit,
@@ -11,6 +15,7 @@ import {
   type PanelId,
 } from './dock-tree';
 import { h } from './dom';
+import { areaOf } from './focus-area';
 
 export interface DockPanel {
   title: string;
@@ -67,11 +72,15 @@ export class Dock {
     this.onChange(tree);
   }
 
-  /** Makes sure a panel can be seen: brings it to the front, and ends fullscreen of another. */
+  /** Reopens a closed panel beside the Scene, or in the first area if the Scene is closed. */
   open(panel: PanelId): void {
     if (this._fullscreen && this._fullscreen !== panel) this.setFullscreen(null);
     const group = groupWith(this.tree, panel);
-    if (!group || group.active === panel) return;
+    if (!group) {
+      this.addTab(groupWith(this.tree, 'scene') ?? groupsOf(this.tree)[0]!, panel);
+      return;
+    }
+    if (group.active === panel) return;
     group.active = panel;
     this.showActive(group);
     this.onChange(this.tree);
@@ -80,6 +89,43 @@ export class Dock {
   private move(panel: PanelId, target: DockTarget): void {
     this.measure();
     this.arrange(movePanel(this.tree, panel, target));
+  }
+
+  private addTab(group: DockGroup, panel: PanelId): void {
+    this.move(panel, { kind: 'tab', beside: group.active, index: group.tabs.length });
+    this.element.querySelector<HTMLElement>(`.panel-tab[data-panel="${panel}"]`)?.focus();
+  }
+
+  private closeTab(group: DockGroup, panel: PanelId): void {
+    this.measure();
+    const tree = closePanel(this.tree, panel);
+    if (!tree) return;
+    this.arrange(tree);
+    // Keep keyboard commands in the same area if it still exists.
+    const remaining = group.tabs.find((id) => id !== panel);
+    const area = remaining && groupWith(tree, remaining);
+    const root = (area && this.elements.get(area)) ?? this.element;
+    root.querySelector<HTMLElement>('.panel-tab.active')?.focus();
+  }
+
+  private tabMenu(group: DockGroup, panel: PanelId | null): MenuEntry[] {
+    const entries: MenuEntry[] = [];
+    if (panel) {
+      entries.push({
+        label: 'Close Tab',
+        disabled: group === this.tree && group.tabs.length === 1,
+        action: () => this.closeTab(group, panel),
+      });
+    }
+    entries.push({
+      label: 'Add Tab',
+      submenu: PANEL_IDS.map((id) => ({
+        label: this.panels[id].title,
+        disabled: group.tabs.includes(id),
+        action: () => this.addTab(group, id),
+      })),
+    });
+    return entries;
   }
 
   // --- Showing the tree ------------------------------------------------------------------
@@ -109,6 +155,11 @@ export class Dock {
 
   private renderGroup(group: DockGroup): HTMLElement {
     const bar = h('div', { class: 'panel-tabs', attrs: { role: 'tablist' } });
+    bar.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const panel = e.target === bar ? null : areaOf(e.target);
+      showContextMenu(e.clientX, e.clientY, this.tabMenu(group, panel));
+    });
     const content = h('div', { class: 'dock-content' });
     for (const panel of group.tabs) {
       bar.append(this.tab(panel));

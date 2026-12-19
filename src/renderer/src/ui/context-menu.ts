@@ -61,7 +61,13 @@ export function showInLayer(fill: (layer: HTMLElement) => void): void {
 }
 
 /** Adds a menu to `layer`. Returns a function that removes it, together with its open submenus. */
-function openMenu(entries: MenuEntry[], x: number, y: number, layer: HTMLElement): () => void {
+function openMenu(
+  entries: MenuEntry[],
+  x: number,
+  y: number,
+  layer: HTMLElement,
+  parentLeft?: number,
+): () => void {
   const menu = h('div', { class: 'menu', attrs: { role: 'menu' } });
   let closeSubmenu: (() => void) | null = null;
 
@@ -86,7 +92,7 @@ function openMenu(entries: MenuEntry[], x: number, y: number, layer: HTMLElement
       closeSubmenu = null;
       if (!('submenu' in entry)) return;
       const rect = item.getBoundingClientRect();
-      closeSubmenu = openMenu(entry.submenu, rect.right - 2, rect.top - 4, layer);
+      closeSubmenu = openMenu(entry.submenu, rect.right - 2, rect.top - 4, layer, rect.left);
     });
     item.addEventListener('click', () => {
       if ('action' in entry && !entry.disabled) {
@@ -98,8 +104,11 @@ function openMenu(entries: MenuEntry[], x: number, y: number, layer: HTMLElement
   }
 
   layer.appendChild(menu);
-  // Keep the menu on screen.
+  // Open to the left near the right edge so a submenu doesn't cover its parent item.
   const { width, height } = menu.getBoundingClientRect();
+  if (parentLeft !== undefined && x + width > window.innerWidth - 4 && parentLeft >= width) {
+    x = parentLeft - width + 2;
+  }
   menu.style.left = `${Math.max(0, Math.min(x, window.innerWidth - width - 4))}px`;
   menu.style.top = `${Math.max(0, Math.min(y, window.innerHeight - height - 4))}px`;
   return () => {

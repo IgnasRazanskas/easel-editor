@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultTree, movePanel } from './dock-tree';
+import { closeContextMenu } from './context-menu';
+import { defaultTree, group, movePanel } from './dock-tree';
 import { createLayout, LAYOUT_KEY, type Layout } from './layout';
 
 let layout: Layout;
@@ -59,6 +60,71 @@ it('shows a panel that is behind another', () => {
   layout.show('hierarchy');
   expect(inFront()).toContain('hierarchy');
   expect(inFront()).not.toContain('inspector');
+});
+
+describe('tab menus', () => {
+  afterEach(closeContextMenu);
+
+  function rightClick(element: Element): void {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    element.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  }
+
+  function item(label: string): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('.menu-item')].find(
+      (entry) => entry.querySelector('.menu-label')?.textContent === label,
+    );
+  }
+
+  it('closes the clicked background tab and remembers the remaining tabs', () => {
+    shareArea();
+    rightClick(tab('hierarchy'));
+    expect(inFront()).toContain('inspector');
+    item('Close Tab')!.click();
+    expect(document.activeElement).toBe(tab('inspector'));
+    create();
+    expect(areas()).toEqual(['Inspector', 'Scene', 'Project']);
+    layout.show('hierarchy');
+    expect(areas()).toEqual(['Inspector', 'Scene+Hierarchy', 'Project']);
+    expect(inFront()).toContain('hierarchy');
+  });
+
+  it('moves a panel from another area and reopens it from the empty strip', () => {
+    const inspector = document.querySelector('.panel[data-panel="inspector"]');
+    rightClick(tab('hierarchy'));
+    item('Add Tab')!.dispatchEvent(new Event('pointerenter'));
+    expect(item('Hierarchy')!.classList.contains('disabled')).toBe(true);
+    item('Inspector')!.click();
+    expect(areas()).toEqual(['Hierarchy+Inspector', 'Scene', 'Project']);
+    expect(document.activeElement).toBe(tab('inspector'));
+    rightClick(tab('inspector'));
+    item('Close Tab')!.click();
+    expect(inFront()).toContain('hierarchy');
+
+    rightClick(tab('project').parentElement!);
+    expect(item('Close Tab')).toBeUndefined();
+    item('Add Tab')!.dispatchEvent(new Event('pointerenter'));
+    item('Inspector')!.click();
+    expect(document.querySelector('.panel[data-panel="inspector"]')).toBe(inspector);
+    create();
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project+Inspector']);
+    expect(inFront()).toEqual(['hierarchy', 'scene', 'inspector']);
+  });
+
+  it('keeps the last tab and can show a closed panel without the Scene', () => {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(group(0, 'project')));
+    create();
+    rightClick(tab('project'));
+    expect(item('Close Tab')!.classList.contains('disabled')).toBe(true);
+    item('Close Tab')!.click();
+    closeContextMenu();
+    expect(areas()).toEqual(['Project']);
+    layout.show('hierarchy');
+    expect(areas()).toEqual(['Project+Hierarchy']);
+    layout.reset();
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector']);
+  });
 });
 
 it('can be reset, and ignores a saved arrangement that makes no sense', () => {

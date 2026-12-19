@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  closePanel,
   defaultTree,
   flexOf,
   group,
@@ -15,6 +16,27 @@ function outline(node: DockNode): string {
   if (node.kind === 'split') return `${node.axis}(${node.children.map(outline).join(' ')})`;
   return `[${node.tabs.map((tab) => (tab === node.active ? tab.toUpperCase() : tab)).join(' ')}]`;
 }
+
+describe('closePanel', () => {
+  it('keeps the active tab or selects its next neighbour, then the previous one', () => {
+    const root = group(0, 'hierarchy', 'scene', 'inspector');
+    root.active = 'scene';
+    expect(outline(closePanel(root, 'hierarchy')!)).toBe('[SCENE inspector]');
+    const two = closePanel(root, 'scene')!;
+    expect(outline(two)).toBe('[hierarchy INSPECTOR]');
+    const last = closePanel(two, 'inspector')!;
+    expect(outline(last)).toBe('[HIERARCHY]');
+    expect(closePanel(last, 'hierarchy')).toBeNull();
+    expect(outline(root)).toBe('[hierarchy SCENE inspector]');
+  });
+
+  it('collapses empty areas and allows the panel to reopen in another area', () => {
+    const closed = closePanel(defaultTree(), 'project')!;
+    expect(outline(closed)).toBe('x([HIERARCHY] [SCENE] [INSPECTOR])');
+    const reopened = movePanel(closed, 'project', { kind: 'tab', beside: 'scene', index: 1 });
+    expect(outline(reopened)).toBe('x([HIERARCHY] [scene PROJECT] [INSPECTOR])');
+  });
+});
 
 describe('movePanel', () => {
   it('puts a panel in the tabs of another, in front, and closes the area it leaves', () => {
@@ -96,9 +118,9 @@ describe('parseTree', () => {
 
   it.each<[string, unknown]>([
     ['nothing', null],
-    ['a missing panel', group(0, 'hierarchy', 'scene', 'inspector')],
-    ['a panel twice', group(0, 'hierarchy', 'scene', 'inspector', 'project', 'scene')],
-    ['an unknown panel', { ...defaultTree(), children: [{ kind: 'group', tabs: ['console'] }] }],
+    ['an empty area', { ...group(0, 'scene'), tabs: [] }],
+    ['a panel twice', split('x', 0, group(100, 'scene'), group(200, 'scene'))],
+    ['an unknown panel', { ...group(0, 'scene'), tabs: ['scene', 'console'] }],
     ['an active tab that is not there', { ...group(0, 'scene'), active: 'project' }],
     ['a size that is no number', { ...defaultTree(), size: '10' }],
   ])('refuses %s', (_, value) => {
