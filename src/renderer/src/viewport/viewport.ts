@@ -34,6 +34,7 @@ import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneAssets } from './scene-assets';
 import { SceneSync } from './scene-sync';
+import { SelectionOutlines } from './selection-outlines';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
 import { DEFAULT_VIEW_OPTIONS, type GizmoKind, type ViewOptions } from './view-options';
@@ -60,6 +61,7 @@ export class Viewport {
   /** The meshes and materials of the project, as the scene draws them. */
   private readonly assets: SceneAssets;
   private readonly sync: SceneSync;
+  private readonly selectionOutlines: SelectionOutlines;
   private readonly editorCamera: EditorCamera;
   private readonly light: LightComponent;
   private readonly worldLayer: Layer;
@@ -164,6 +166,7 @@ export class Viewport {
     this.gridLayer = layer;
 
     this.gizmoLayer = Gizmo.createLayer(app);
+    this.selectionOutlines = new SelectionOutlines(app, this.sync, this.gizmoLayer);
     const cameraComponent = this.editorCamera.camera;
     this.gizmos = {
       translate: new TranslateGizmo(cameraComponent, this.gizmoLayer),
@@ -207,6 +210,7 @@ export class Viewport {
     });
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
+      this.selectionOutlines.update(camera, editor.selection);
       this.cameraIcons.show(this.projectCameras(), (o) => this.editor.isSelected(o));
       if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
       this.vertexSnap.update();
@@ -263,6 +267,7 @@ export class Viewport {
     this.unwatchScene();
     this.resizeObserver.disconnect();
     this.editorCamera.dispose();
+    this.selectionOutlines.dispose();
     this.sync.dispose();
     this.assets.dispose();
     for (const gizmo of Object.values(this.gizmos)) gizmo.destroy();

@@ -887,6 +887,83 @@ test('toggles the Scene view grid and remembers its visibility', async () => {
   await expect.poll(async () => withGrid.equals(await canvas().screenshot())).toBe(true);
 });
 
+test('outlines overlapping selected meshes together and separated meshes individually', async () => {
+  const cube = page.locator('.asset-tile', { hasText: 'Cube' });
+  const canvas = page.locator('.viewport-canvas');
+
+  // Count contiguous runs of orange on a horizontal line through the cubes' centers.
+  const outlineEdges = async (): Promise<number[]> => {
+    const screenshot = await canvas.screenshot();
+    return page.evaluate(async (data) => {
+      const image = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${data}`)).blob(),
+      );
+      const surface = new OffscreenCanvas(image.width, image.height);
+      const context = surface.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      image.close();
+      const { data: pixels } = context.getImageData(
+        0,
+        Math.floor(surface.height / 2),
+        surface.width,
+        1,
+      );
+      const edges: number[] = [];
+      let previous = false;
+      for (let x = 0; x < surface.width; x++) {
+        const [r, g, b] = [pixels[x * 4]!, pixels[x * 4 + 1]!, pixels[x * 4 + 2]!];
+        const orange = r > 165 && r - g > 40 && g - b > 45;
+        if (orange && !previous) edges.push(x);
+        previous = orange;
+      }
+      return edges;
+    }, screenshot.toString('base64'));
+  };
+
+  await cube.dblclick();
+  await page.locator('.view-gizmo [data-part="front"] text').click();
+  const projection = page.locator('.view-gizmo-label');
+  await expect(projection).toHaveText(/Front.*Persp/);
+  await projection.click();
+  await expect(projection).toHaveText(/Front.*Iso/);
+  await page.getByRole('button', { name: 'Gizmos', exact: true }).click();
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  await expect.poll(outlineEdges).toHaveLength(2);
+  const [left, right] = await outlineEdges();
+
+  await cube.dblclick();
+  await positionX().fill('0.6');
+  await positionX().press('Enter');
+  const selectBoth = () =>
+    hierarchyRows()
+      .first()
+      .click({ modifiers: ['Control'] });
+  await selectBoth();
+  await expect(selectedNames()).toHaveCount(2);
+  await expect
+    .poll(async () => {
+      const edges = await outlineEdges();
+      return edges.length === 2 ? edges[1]! - edges[0]! : 0;
+    })
+    .toBeGreaterThan(right! - left!);
+
+  await hierarchyRows().last().click();
+  await positionX().fill('2');
+  await positionX().press('Enter');
+  await selectBoth();
+  await expect.poll(outlineEdges).toHaveLength(4);
+  await page.getByRole('radio', { name: 'Wireframe' }).click();
+  await expect.poll(outlineEdges).toHaveLength(4);
+  await hierarchyRows().first().locator('.tree-eye').click();
+  await expect.poll(outlineEdges).toHaveLength(0);
+  await hierarchyRows().first().locator('.tree-eye').click();
+  await expect.poll(outlineEdges).toHaveLength(4);
+
+  await canvas.focus();
+  await page.keyboard.press('Escape');
+  await expect.poll(outlineEdges).toHaveLength(0);
+});
+
 test('marks a camera with an icon in the scene view, which selects it', async () => {
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
   await page.locator('.menu-item', { hasText: 'Camera' }).click();
