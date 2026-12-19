@@ -28,14 +28,17 @@ const ROTATE_SPEED = 0.3; // degrees per pixel
 const TURN_SECONDS = 0.25; // how long a turn to a fixed angle takes
 const FLY_SPEED = 6; // units per second, scaled by distance
 const SHIFT_SPEED_MULTIPLIER = 3;
-const ZOOM_PER_STEP = 1.15;
+const MIN_SPEED_MULTIPLIER = 0.1;
+const MAX_SPEED_MULTIPLIER = 10;
+const SCROLL_STEP_FACTOR = 1.15;
 const KEYBOARD_ZOOM_STEPS_PER_SECOND = 8;
 const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
 
 /**
  * Unity-style scene-view navigation:
  * - Right drag: look around, or orbit after framing. Use W/A/S/D/Q/E to fly (Shift for faster).
- * - Middle drag: pan (Shift for faster). Alt + left drag: orbit. Wheel: zoom.
+ * - Middle drag: pan (Shift for faster). Alt + left drag: orbit.
+ * - Wheel: adjust keyboard movement speed, or zoom after framing.
  */
 export class EditorCamera {
   private state: OrbitState = defaultOrbit();
@@ -43,6 +46,7 @@ export class EditorCamera {
   private drag: DragMode | null = null;
   private readonly keys = new Set<string>();
   private shift = false;
+  private speedMultiplier = 1;
   private _orthographic = false;
   /** Iso zoom changes the view size while holding the camera back from the pivot. */
   private orthographicDistance = this.state.distance;
@@ -167,7 +171,8 @@ export class EditorCamera {
     const axis = (plus: string, minus: string): number =>
       (this.keys.has(plus) ? 1 : 0) - (this.keys.has(minus) ? 1 : 0);
     const boost = this.shift ? SHIFT_SPEED_MULTIPLIER : 1;
-    const speed = FLY_SPEED * Math.max(1, this.state.distance / 10) * boost * dt;
+    const rate = this.speedMultiplier * boost;
+    const speed = FLY_SPEED * Math.max(1, this.state.distance / 10) * rate * dt;
     const forward = axis('KeyW', 'KeyS');
     const movement = {
       forward: this.orthographic ? 0 : forward * speed,
@@ -176,10 +181,8 @@ export class EditorCamera {
     };
     if (movement.forward || movement.right || movement.up) this.orbitFramedSelection = false;
     const view = fly(this.state, movement);
-    const zoomSteps = this.orthographic
-      ? -forward * KEYBOARD_ZOOM_STEPS_PER_SECOND * boost * dt
-      : 0;
-    this.move(zoomSteps ? zoom(view, Math.pow(ZOOM_PER_STEP, zoomSteps)) : view);
+    const zoomSteps = this.orthographic ? -forward * KEYBOARD_ZOOM_STEPS_PER_SECOND * rate * dt : 0;
+    this.move(zoomSteps ? zoom(view, Math.pow(SCROLL_STEP_FACTOR, zoomSteps)) : view);
   }
 
   dispose(): void {
@@ -238,7 +241,15 @@ export class EditorCamera {
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
     const steps = e.deltaY / (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 3 : 100);
-    this.move(zoom(this.state, Math.pow(ZOOM_PER_STEP, steps)));
+    const factor = Math.pow(SCROLL_STEP_FACTOR, steps);
+    if (this.orbitFramedSelection) {
+      this.move(zoom(this.state, factor));
+    } else {
+      this.speedMultiplier = Math.min(
+        MAX_SPEED_MULTIPLIER,
+        Math.max(MIN_SPEED_MULTIPLIER, this.speedMultiplier / factor),
+      );
+    }
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {

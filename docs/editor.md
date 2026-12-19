@@ -127,14 +127,18 @@ is seen through the scene's cameras.
 | Fly                 | Hold the right mouse button + `W` `A` `S` `D` `Q` `E`; `Shift` is faster |
 | Orbit               | `Alt` + left drag                                                        |
 | Pan                 | Middle drag (`Shift` triples the speed while held)                       |
-| Zoom                | Mouse wheel                                                              |
+| Adjust fly speed    | Mouse wheel up to go faster, down to go slower                           |
+| Zoom while framed   | Mouse wheel after framing the selection                                  |
 | Frame the selection | `F`                                                                      |
 | Vertex snap         | Hold `V`, drag from a vertex onto another ([how](#vertex-snapping))      |
 
 - Framing the selection centers it at a distance based on its size. Right-drag then orbits that
-  center. The wheel zooms, as do `W` and `S` in **Iso**. Flying or middle-drag panning returns
-  right-drag to looking around in place. The orbit mode lasts until you move this way or reopen
-  the scene.
+  center, and the wheel zooms. Flying or middle-drag panning restores free look and wheel speed
+  control. Reopening the scene also restores these controls.
+- Wheel speed starts at `1×` and ranges from `0.1×` to `10×`. A wheel step up multiplies the
+  speed by `1.15` and a step down divides by `1.15`. This sets the rate for keyboard movement,
+  including `W` and `S` zoom in **Iso**. `Shift` triples that rate while held. The speed resets
+  to `1×` when you close the editor window.
 - The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale, along
   the world axes (**Global**) or the object's own (**Local**).
 - Gizmo drags can snap to fixed steps, see [Snapping](#snapping), and objects can be put vertex to
@@ -205,9 +209,9 @@ default angle, which a newly opened scene starts with too, looks down at the piv
 turned 35° to the right of Front.
 
 In **Iso**, objects stay the same size at every depth and parallel lines stay parallel. Hold the
-right mouse button and use `W` to zoom in or `S` to zoom out. `Shift` triples the zoom rate. The
-wheel also zooms. Both controls resize the view without moving its clipping planes through the
-scene. In **Persp**, `W` and `S` fly forward and back.
+right mouse button and use `W` to zoom in or `S` to zoom out. The wheel also zooms after framing
+the selection. Zoom resizes the view without moving its clipping planes through the scene.
+In **Persp**, `W` and `S` fly forward and back.
 
 Switching projection matches the view scale at the depth of the nearest mesh bounds under the
 center of the view. When the center ray misses the scene meshes, it matches at the pivot. To get a
