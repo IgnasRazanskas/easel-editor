@@ -75,7 +75,7 @@ describe('script attributes in the Inspector', () => {
     type('Move Speed', '25');
     type('Greeting', 'Hello');
     type('Offset Z', '-2');
-    type('Tint', '#00ff00');
+    find('Tint color picker').querySelector<HTMLButtonElement>('[aria-label="Green"]')!.click();
     expect(script.attributes).toEqual({
       moveSpeed: 10, // the script's maximum
       title: 'Hello',
@@ -84,6 +84,7 @@ describe('script attributes in the Inspector', () => {
     });
 
     editor.undo();
+    expect(script.attributes['tint']).toEqual([1, 0, 0, 0.5]);
     editor.undo();
     expect(script.attributes['offset']).toEqual([0, 1, 0]);
     expect((find('Offset Z') as HTMLInputElement).value).toBe('0');

@@ -317,19 +317,81 @@ export function colorField<T>(
   set: (target: T, value: number[]) => void,
   history: History,
 ): Field {
-  const picker = h('input', {
-    class: 'color-input',
-    attrs: { type: 'color', 'aria-label': label },
+  const swatch = h('button', {
+    class: 'color-swatch',
+    attrs: { type: 'button', 'aria-label': label, 'aria-haspopup': 'dialog' },
+  });
+  const hex = h('input', {
+    class: 'text-input',
+    attrs: { type: 'text', 'aria-label': 'Hex', spellcheck: 'false', autofocus: '' },
   });
   const edit = editSession(history, label);
-  picker.addEventListener('input', () => {
-    edit.start();
-    const rgb = parseHexColor(picker.value);
+  const apply = (value: string): void => {
+    const rgb = parseHexColor(value);
     for (const target of targets) set(target, [...rgb, ...get(target).slice(3)]);
+    refresh();
+  };
+  const palette = h('div', { class: 'color-presets' });
+  for (const [name, value] of COLOR_PRESETS) {
+    const button = h('button', {
+      class: 'color-swatch',
+      title: name,
+      attrs: { type: 'button', 'aria-label': name },
+    });
+    button.style.setProperty('--swatch', value);
+    button.addEventListener('click', () => history.transact(`Edit ${label}`, () => apply(value)));
+    palette.append(button);
+  }
+  const channels = ['Red', 'Green', 'Blue'].map((name) => {
+    const input = h('input', {
+      class: 'color-channel',
+      attrs: { type: 'range', min: '0', max: '255', 'aria-label': name },
+    });
+    input.addEventListener('input', () => {
+      const rgb = channels.map((channel) => Number(channel.input.value) / 255);
+      edit.start();
+      apply(toHexColor(rgb));
+    });
+    for (const event of ['change', 'pointerup', 'pointercancel', 'blur']) {
+      input.addEventListener(event, edit.stop);
+    }
+    return { input, row: h('label', { class: 'color-picker-row' }, name, input) };
   });
-  for (const event of ['change', 'blur']) picker.addEventListener(event, edit.stop);
+  hex.addEventListener('focus', () => hex.select());
+  hex.addEventListener('input', () => {
+    const value = hex.value.trim();
+    if (!/^#?[\da-f]{6}$/i.test(value)) return;
+    edit.start();
+    apply(value.startsWith('#') ? value : `#${value}`);
+  });
+  hex.addEventListener('blur', () => {
+    edit.stop();
+    refresh();
+  });
+  hex.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') popup.hidePopover();
+  });
+  const popup = h(
+    'div',
+    {
+      class: 'color-picker',
+      attrs: { popover: 'auto', role: 'dialog', 'aria-label': `${label} color picker` },
+    },
+    palette,
+    ...channels.map(({ row }) => row),
+    h('label', { class: 'color-picker-row' }, 'Hex', hex),
+  );
+  swatch.popoverTargetElement = popup;
+  const content = h('div', { class: 'color' }, swatch, popup);
+  popup.addEventListener('focusout', (event) => {
+    if (event.relatedTarget instanceof Node && !content.contains(event.relatedTarget)) {
+      popup.hidePopover();
+    }
+  });
+  popup.addEventListener('beforetoggle', (event) => {
+    if (event.newState === 'closed') edit.stop();
+  });
 
-  const content = h('div', { class: 'color' }, picker);
   const hasAlpha = targets.every((t) => get(t).length === 4);
   const alpha = hasAlpha
     ? numberInput(
@@ -345,13 +407,33 @@ export function colorField<T>(
 
   const refresh = (): void => {
     const color = sharedValue(targets, (t) => toHexColor(get(t)));
-    picker.value = color ?? '#000000';
-    picker.classList.toggle('mixed', color === undefined);
+    const preview = color ?? toHexColor(targets.length ? get(targets[0]!) : [0, 0, 0]);
+    swatch.style.setProperty('--swatch', color ?? 'transparent');
+    swatch.textContent = color === undefined ? MIXED : '';
+    if (document.activeElement !== hex) hex.value = color ?? '';
+    hex.placeholder = color ?? MIXED;
+    const rgb = parseHexColor(preview);
+    channels.forEach(({ input }, index) => {
+      input.value = String(Math.round(rgb[index]! * 255));
+      input.style.setProperty('--channel-min', toHexColor(rgb.with(index, 0)));
+      input.style.setProperty('--channel-max', toHexColor(rgb.with(index, 1)));
+    });
     alpha?.refresh();
   };
   refresh();
   return { element: fieldRow(label, content), refresh };
 }
+
+const COLOR_PRESETS = [
+  ['Black', '#000000'],
+  ['White', '#ffffff'],
+  ['Red', '#ff0000'],
+  ['Yellow', '#ffff00'],
+  ['Green', '#00ff00'],
+  ['Cyan', '#00ffff'],
+  ['Blue', '#0000ff'],
+  ['Magenta', '#ff00ff'],
+] as const;
 
 /** A dropdown of fixed options editing the same property on every target. */
 export function selectField<T>(

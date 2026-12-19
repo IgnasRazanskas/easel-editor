@@ -805,6 +805,48 @@ test('undoes and redoes edits, including inspector values', async () => {
   await expect(positionX()).toHaveValue('4');
 });
 
+test('edits an inspector color and dismisses its picker without clearing the selection', async () => {
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  const swatch = inspector().getByRole('button', { name: 'Background', exact: true });
+  const alpha = inspector().getByRole('textbox', { name: 'Background Alpha' });
+  const picker = page.getByRole('dialog', { name: 'Background color picker' });
+  const hex = picker.getByRole('textbox', { name: 'Hex' });
+  const green = picker.getByRole('slider', { name: 'Green' });
+
+  await alpha.fill('0.5');
+  await swatch.click();
+  await expect(hex).toHaveValue('#bfbfbf');
+  await hex.fill('#12');
+  await hex.fill('#123456');
+  await expect(green).toHaveValue('52');
+  await hex.fill('#654321');
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(swatch).toBeFocused();
+  await expect(alpha).toHaveValue('0.5');
+
+  await page.keyboard.press('Control+Z');
+  await swatch.click();
+  await expect(hex).toHaveValue('#bfbfbf');
+  await picker.getByRole('button', { name: 'Blue' }).click();
+  await green.press('End');
+  await expect(hex).toHaveValue('#00ffff');
+  await inspector().getByText('Background', { exact: true }).click();
+  await expect(picker).toBeHidden();
+
+  await swatch.click();
+  await expect(hex).toHaveValue('#00ffff');
+  await picker.click({ position: { x: 4, y: 4 } });
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(swatch).toBeVisible();
+
+  await swatch.click();
+  await swatch.click();
+  await expect(picker).toBeHidden();
+});
+
 test('switches gizmos between Global and Local space', async () => {
   const toggle = page.getByRole('button', { name: 'Gizmo space' });
   await expect(toggle).toHaveText('Global');
