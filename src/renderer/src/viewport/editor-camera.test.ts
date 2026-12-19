@@ -44,6 +44,11 @@ it('triples middle-drag panning while Shift is held', () => {
 
 it('orbits the framed center until flying, then looks in place during the same right drag', () => {
   camera.frame([4, 2, -3], 2);
+  const frameDistance = camera.distance;
+  canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+  expect(camera.distance).toBeCloseTo(frameDistance / 1.15);
+  expect(camera.pivot).toEqual([4, 2, -3]);
+
   const framed = camera.view;
   canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }));
   document.dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 10 }));
@@ -55,6 +60,8 @@ it('orbits the framed center until flying, then looks in place during the same r
   const flown = camera.view;
   expect(flown.pivot).not.toEqual(framed.pivot);
 
+  canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+  expect(camera.view).toEqual(flown);
   document.dispatchEvent(new PointerEvent('pointermove', { clientX: 20, clientY: 20 }));
   expect(camera.view).toEqual(look(flown, -3, -3));
 });
@@ -71,17 +78,36 @@ it('returns right drag to free look after panning a framed view', () => {
   expect(camera.view).toEqual(look(panned, -3, 0));
 });
 
+it.each([
+  [-100, 1.15],
+  [100, 1 / 1.15],
+  [-10_000, 10],
+  [10_000, 0.1],
+])('adjusts fly speed without zooming for a wheel delta of %s', (deltaY, multiplier) => {
+  camera.show({ pivot: [0, 0, 0], yaw: 0, pitch: 0, distance: 10 });
+  const start = camera.view;
+  canvas.dispatchEvent(new WheelEvent('wheel', { deltaY }));
+  expect(camera.view).toEqual(start);
+
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }));
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+  camera.update(0.5);
+  expect(camera.pivot[2]).toBeCloseTo(-3 * multiplier);
+});
+
 it('zooms in and out with W and S in Iso without moving the camera or clip planes', () => {
   camera.setOrthographic(true);
   const start = camera.view;
   const position = entity.getPosition().clone();
   const { nearClip, farClip, orthoHeight } = camera.camera;
+  canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+  expect(camera.camera.orthoHeight).toBe(orthoHeight);
   canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }));
 
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
   camera.update(0.5);
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
-  expect(camera.camera.orthoHeight).toBeLessThan(orthoHeight);
+  expect(camera.camera.orthoHeight).toBeCloseTo(orthoHeight / Math.pow(1.15, 4 * 1.15));
   expect(camera.pivot).toEqual(start.pivot);
   expect(entity.getPosition()).toEqual(position);
   expect(camera.camera.nearClip).toBe(nearClip);
@@ -111,7 +137,10 @@ it.each([false, true])(
     expect(screenX(meshEdge)).toBeCloseTo(perspectiveX);
     expect(entity.getPosition().z).toBeCloseTo(eyeZ);
 
-    canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    camera.update(0.125);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
     const otherMeshEdge = new Vec3(0.5, 0, 6);
     const isoX = screenX(otherMeshEdge);
     expect(isoX).toBeGreaterThan(perspectiveX);
