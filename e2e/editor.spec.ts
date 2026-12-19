@@ -1261,6 +1261,46 @@ async function dragTab(name: string, target: Locator, x: number, y: number): Pro
   await expect(page.locator('.dock-preview')).toHaveCount(0);
 }
 
+test('opens Animation Graph with Scene and remembers where its tab is moved', async () => {
+  writeProjectFile(
+    'public/Robot.animgraph.json',
+    JSON.stringify({ format: 'easel-anim-graph', version: 1, states: [{ name: 'Idle' }] }),
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  const openGraph = async (): Promise<void> => {
+    await page.locator('.project-folders .tree-row', { hasText: 'Assets' }).click();
+    await page.locator('.asset-tile', { hasText: 'Robot' }).dblclick();
+  };
+  const graphBar = () => page.getByRole('tablist').filter({ has: panelTab('Animation Graph') });
+  const idle = () => page.getByRole('button', { name: 'Idle, start' });
+  await openGraph();
+  await expect(graphBar().getByRole('tab')).toHaveText(['Scene', 'Animation Graph']);
+  await expect(panel('Scene')).toBeHidden();
+  await expect(panel('Project')).toBeVisible();
+  await idle().click();
+  await page.keyboard.press('F2');
+  await expect(page.locator('.graph-side input[aria-label="Name"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await dragTab('Animation Graph', panel('Inspector'), 0.5, 0.5);
+  await expect(panel('Scene')).toBeVisible();
+  await idle().click();
+  await panelTab('Inspector').click();
+  await openGraph();
+  await expect(graphBar().getByRole('tab')).toHaveText(['Inspector', 'Animation Graph']);
+  await expect(idle()).toBeVisible();
+
+  await switchWindow(() => clickMenu('file.projects'));
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  await expect(graphBar().getByRole('tab')).toHaveText(['Inspector', 'Animation Graph']);
+  await expect(panel('Animation Graph')).toContainText('Double-click');
+  await openGraph();
+  await idle().click();
+  await page.keyboard.press('Escape');
+  await expect(panelTab('Animation Graph')).toHaveCount(0);
+  await expect(panel('Inspector')).toBeVisible();
+});
+
 test('closes a dock tab and restores it from the empty part of another tab bar', async () => {
   await panelTab('Scene').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Close Tab' }).click();

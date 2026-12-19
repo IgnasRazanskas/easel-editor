@@ -27,7 +27,9 @@ import { shortPath } from './asset-field';
 import { closeContextMenu, isMenuOpen, showContextMenu, type MenuEntry } from './context-menu';
 import { h, isTyping } from './dom';
 import type { Field } from './fields';
+import type { FocusTracker } from './focus-area';
 import { icon } from './icons';
+import type { Layout } from './layout';
 import { showNotification } from './notifications';
 import { nameOf } from './project-entries';
 import { finishEditing } from './script-fields';
@@ -35,10 +37,8 @@ import { finishEditing } from './script-fields';
 type Point = [number, number];
 
 /**
- * The window in which an animation graph is edited: its parameters on the left, its states and
- * transitions in the middle, and what is selected of them on the right. It covers the panels, and
- * opens when the library says that a graph is requested. Every change is saved by itself and can be
- * undone.
+ * One dock panel edits the requested graph. Its position belongs to the layout, while the
+ * choice of file lasts only as long as this project is open.
  */
 export class AnimGraphEditor implements GraphEditing {
   private readonly title = h('div', { class: 'graph-title' });
@@ -52,14 +52,16 @@ export class AnimGraphEditor implements GraphEditing {
   private readonly parameters = new Side('Parameters');
   private readonly details = new Side('Selection');
   private readonly element: HTMLElement;
-  /** Null while the window is closed. */
   private path: string | null = null;
   private selection: GraphSelection = null;
   /** How many states and transitions there were when they were last shown. */
   private counts = { states: 0, transitions: 0 };
-  private opened: AbortController | null = null;
 
-  constructor(readonly editor: Editor) {
+  constructor(
+    readonly editor: Editor,
+    private readonly layout: Layout,
+    private readonly focus: FocusTracker,
+  ) {
     const add = h('button', { class: 'list-add', text: 'Add State', attrs: { type: 'button' } });
     add.addEventListener('click', () => {
       const [x, y] = this.canvas.centre;
@@ -81,10 +83,7 @@ export class AnimGraphEditor implements GraphEditing {
     close.addEventListener('click', () => this.close());
     this.element = h(
       'div',
-      {
-        class: 'graph-editor',
-        attrs: { role: 'dialog', 'aria-label': 'Animation Graph', tabindex: '-1' },
-      },
+      { class: 'graph-editor', attrs: { tabindex: '-1' } },
       h('div', { class: 'graph-header' }, icon('animGraph'), this.title, add, showAll, close),
       h(
         'div',
@@ -95,14 +94,26 @@ export class AnimGraphEditor implements GraphEditing {
       ),
     );
 
+    this.showEmpty();
     const { library } = editor;
     library.events.on('graph-requested', (path) => this.open(path));
     library.animGraphs.events.on('changed', () => this.update());
     library.events.on('changed', () => this.update()); // the clips may be other ones
   }
 
-  get isOpen(): boolean {
-    return this.path !== null;
+  private get focused(): boolean {
+    return this.focus.area === 'animGraph' && this.layout.isActive('animGraph');
+  }
+
+  private showEmpty(): void {
+    this.path = null;
+    this.selection = null;
+    this.layout.animGraphView.replaceChildren(
+      h('div', {
+        class: 'graph-empty',
+        text: 'Double-click an animation graph in the Project panel to edit it.',
+      }),
+    );
   }
 
   get graph(): Readonly<AnimGraph> {
@@ -115,32 +126,21 @@ export class AnimGraphEditor implements GraphEditing {
       showNotification(`${shortPath(path)} is not a valid animation graph. ${hint}`);
       return;
     }
-    this.close();
+    finishEditing(this.element);
     closeContextMenu();
-    const before = document.activeElement;
     this.path = path;
     this.selection = null;
     this.title.textContent = shortPath(path);
-    document.body.append(this.element);
+    this.layout.animGraphView.replaceChildren(this.element);
+    this.layout.show('animGraph');
     this.update();
     this.canvas.frame();
     this.element.focus({ preventScroll: true });
-    this.opened = new AbortController();
-    const { signal } = this.opened;
-    // Capture, to run before the shortcuts of the editor.
-    const options = { capture: true, signal };
-    window.addEventListener('keydown', (e) => this.onKey(e), options);
-    signal.addEventListener('abort', () => {
-      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
-    });
   }
 
-  close(): void {
-    if (this.path === null) return;
+  private close(): void {
     finishEditing(this.element);
-    this.path = null;
-    this.element.remove();
-    this.opened?.abort();
+    this.layout.close('animGraph');
   }
 
   edit(label: string, change: (graph: Readonly<AnimGraph>) => AnimGraph): void {
@@ -169,11 +169,11 @@ export class AnimGraphEditor implements GraphEditing {
   }
 
   /**
-   * Carries out a command of the application menu that means something else in this window.
+   * Carries out a command of the application menu that means something else in this panel.
    * @returns False if it still has to be carried out.
    */
   runCommand({ kind }: MenuCommand): boolean {
-    if (!this.isOpen) return false;
+    if (!this.focused) return false;
     switch (kind) {
       case 'cut':
       case 'copy':
@@ -189,10 +189,6 @@ export class AnimGraphEditor implements GraphEditing {
       case 'duplicate':
       case 'toggle-space':
         return true; // nothing to do it with
-      case 'create-empty':
-      case 'create-primitive':
-        this.close(); // so that the new object can be seen
-        return false;
       default:
         return false;
     }
@@ -203,7 +199,7 @@ export class AnimGraphEditor implements GraphEditing {
     if (path === null) return;
     const { library } = editor;
     if (!library.animGraphs.get(path)) {
-      this.close(); // its file was deleted or moved
+      this.showEmpty(); // its file was deleted or moved
       return;
     }
     const { graph } = this;
@@ -286,19 +282,20 @@ export class AnimGraphEditor implements GraphEditing {
     ];
   }
 
-  /** The keys of this window. The other ones must not act on the scene behind it. */
-  private onKey(e: KeyboardEvent): void {
+  /** Leave text editing, undo, redo and panel maximization to the shared shortcuts. */
+  handleShortcut(e: KeyboardEvent): boolean {
+    if (!this.focused || e.defaultPrevented || isTyping(e.target)) return false;
     const isModified = e.ctrlKey || e.metaKey || e.altKey;
     const isUndo = isModified && (e.code === 'KeyZ' || e.code === 'KeyY');
-    if (isTyping(e.target) || isUndo) return;
-    e.stopPropagation();
-    if (isMenuOpen() || isModified) return;
+    if (isUndo || (e.shiftKey && e.code === 'Space')) return false;
+    if (isMenuOpen() || isModified) return true;
     if (e.key === 'Escape') this.close();
     else if (e.key === 'Delete') this.deleteSelected();
     else if (e.key === 'F2') this.renameSelected();
     else if (e.code === 'KeyF') this.canvas.frame();
-    else return;
+    else return true; // Other scene shortcuts do not apply here.
     e.preventDefault();
+    return true;
   }
 }
 

@@ -220,8 +220,7 @@ this.entity.anim.baseLayer.transition('Run', 0.2); // blends for 0.2 seconds
 Inspector: **Anim** with a checkbox for `enabled`, **Graph** and **Clip** (lists of the project's
 files, which can also be dragged there from the Project panel), **Speed** (0 or more), **Loop** and
 **Autoplay**. While a graph is chosen, **Clip** and **Loop** are hidden, and **Edit Graph** opens
-[its window](editor.md#animation-graph-window). Animations play only in the game, not in the Scene
-view.
+[the Animation Graph tab](editor.md#animation-graph-panel). Animations play only in the game.
 
 ### `camera`
 

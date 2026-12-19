@@ -15,9 +15,13 @@ export interface Layout {
   sceneView: HTMLElement;
   /** Strip above the scene view, for its display options. Not shown while empty. */
   sceneToolbar: HTMLElement;
+  /** Hosts the graph editor even when its tab is closed. */
+  animGraphView: HTMLElement;
   mount(panels: LayoutPanels): void;
   /** Makes sure a panel can be seen, also if it is behind another one. */
   show(panel: PanelId): void;
+  isActive(panel: PanelId): boolean;
+  close(panel: PanelId): void;
   /** The panel that fills the window, if one does. */
   readonly fullscreen: PanelId | null;
   /**
@@ -44,6 +48,7 @@ export function createLayout(root: HTMLElement): Layout {
   const hierarchyBody = h('div', { class: 'panel-body' });
   const inspectorBody = h('div', { class: 'panel-body' });
   const projectBody = h('div', { class: 'panel-body' });
+  const animGraphView = h('div', { class: 'panel-body' });
 
   const panel = (id: PanelId, title: string, ...content: HTMLElement[]): DockPanel => ({
     title,
@@ -58,6 +63,7 @@ export function createLayout(root: HTMLElement): Layout {
     scene: panel('scene', 'Scene', sceneToolbar, h('div', { class: 'panel-body' }, sceneView)),
     inspector: panel('inspector', 'Inspector', inspectorBody),
     project: panel('project', 'Project', projectBody),
+    animGraph: panel('animGraph', 'Animation Graph', animGraphView),
   };
   const dock = new Dock(panels, loadTree() ?? defaultTree(), saveTree);
 
@@ -68,6 +74,7 @@ export function createLayout(root: HTMLElement): Layout {
   return {
     sceneView,
     sceneToolbar,
+    animGraphView,
     mount(panels) {
       toolbarSlot.replaceChildren(panels.toolbar);
       hierarchyBody.replaceChildren(panels.hierarchy);
@@ -75,6 +82,8 @@ export function createLayout(root: HTMLElement): Layout {
       projectBody.replaceChildren(panels.project);
     },
     show: (id) => dock.open(id),
+    isActive: (id) => dock.isActive(id),
+    close: (id) => dock.close(id),
     get fullscreen() {
       return dock.fullscreen;
     },

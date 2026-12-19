@@ -96,7 +96,14 @@ export class Dock {
     this.element.querySelector<HTMLElement>(`.panel-tab[data-panel="${panel}"]`)?.focus();
   }
 
-  private closeTab(group: DockGroup, panel: PanelId): void {
+  isActive(panel: PanelId): boolean {
+    if (this._fullscreen) return this._fullscreen === panel;
+    return groupWith(this.tree, panel)?.active === panel;
+  }
+
+  close(panel: PanelId): void {
+    const group = groupWith(this.tree, panel);
+    if (!group) return;
     this.measure();
     const tree = closePanel(this.tree, panel);
     if (!tree) return;
@@ -114,7 +121,7 @@ export class Dock {
       entries.push({
         label: 'Close Tab',
         disabled: group === this.tree && group.tabs.length === 1,
-        action: () => this.closeTab(group, panel),
+        action: () => this.close(panel),
       });
     }
     entries.push({

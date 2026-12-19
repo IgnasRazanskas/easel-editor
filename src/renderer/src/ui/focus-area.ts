@@ -4,7 +4,7 @@ import { PANEL_IDS, type PanelId } from './dock-tree';
 export type FocusArea = PanelId;
 
 /**
- * The panel an element is in, or null if it is outside the four panels (toolbar, menus). A tab
+ * The panel an element is in, or null if it is outside the panels (toolbar, menus). A tab
  * belongs to its panel, and the rest of the bar it is in to the panel that is open there.
  */
 export function areaOf(target: EventTarget | null): FocusArea | null {

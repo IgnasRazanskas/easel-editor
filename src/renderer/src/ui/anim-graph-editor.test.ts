@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   animGraphToJson,
   EMPTY_ANIM_GRAPH,
@@ -12,6 +12,8 @@ import { Editor } from '../core/editor';
 import { lineOf, stateAt } from './anim-graph-canvas';
 import { AnimGraphEditor } from './anim-graph-editor';
 import { closeContextMenu } from './context-menu';
+import { FocusTracker } from './focus-area';
+import { createLayout, type Layout } from './layout';
 
 const PATH = 'Robot.animgraph.json';
 const IDLE = 'Robot/Idle.anim.glb';
@@ -34,6 +36,7 @@ const robot: AnimGraph = {
 
 let editor: Editor;
 let graphEditor: AnimGraphEditor;
+let layout: Layout;
 
 /** Reads the project again with these animation graphs in it. */
 function load(...documents: ProjectFile[]): void {
@@ -43,11 +46,13 @@ function load(...documents: ProjectFile[]): void {
 
 beforeEach(() => {
   closeContextMenu();
-  document.body.replaceChildren();
-  graphEditor?.close();
+  localStorage.clear();
+  const root = document.createElement('div');
+  document.body.replaceChildren(root);
+  layout = createLayout(root);
   editor = new Editor();
   load({ path: PATH, contents: animGraphToJson(robot) });
-  graphEditor = new AnimGraphEditor(editor);
+  graphEditor = new AnimGraphEditor(editor, layout, new FocusTracker(root));
   graphEditor.open(PATH);
 });
 
@@ -87,10 +92,10 @@ function choose(label: string, value: string): void {
   field(label).dispatchEvent(new Event('change'));
 }
 
-function key(name: string, options: KeyboardEventInit = {}): KeyboardEvent {
+function key(name: string, options: KeyboardEventInit = {}): boolean {
   const event = new KeyboardEvent('keydown', { key: name, bubbles: true, ...options });
   (document.activeElement ?? document.body).dispatchEvent(event);
-  return event;
+  return graphEditor.handleShortcut(event);
 }
 
 /** Nothing has a size or a place in jsdom, so a point on the page is the same one in the graph. */
@@ -111,41 +116,77 @@ function rightClick(target: Element, clientX = 0, clientY = 0): void {
 /** Presses the mouse on something without moving it. */
 const press = (target: Element): void => drag(target, [0, 0], [0, 0]);
 
-describe('the window of an animation graph', () => {
-  it('opens when it is requested, and closes with Escape', () => {
+describe('the Animation Graph panel', () => {
+  it('opens as a tab with Scene, closes with Escape and reuses the tab on request', () => {
+    const tabs = () =>
+      [...document.querySelectorAll('.panel-tabs:has([data-panel="scene"]) .panel-tab')].map(
+        (tab) => tab.textContent,
+      );
+    expect(tabs()).toEqual(['Scene', 'Animation Graph']);
+    expect(layout.isActive('animGraph')).toBe(true);
+    expect(layout.isActive('scene')).toBe(false);
     expect(nodeNames()).toEqual(['Any State', 'Idle', 'Walk']);
     expect(node('Idle').classList).toContain('start');
     expect(node('Idle').textContent).toBe('IdleIdle'); // the name, and the clip
     key('Escape');
     expect(isShown()).toBe(false);
+    expect(layout.isActive('scene')).toBe(true);
+    editor.library.events.emit('graph-requested', PATH);
+    layout.show('scene');
     editor.library.events.emit('graph-requested', PATH);
     expect(isShown()).toBe(true);
+    expect(layout.isActive('animGraph')).toBe(true);
+    expect(tabs()).toEqual(['Scene', 'Animation Graph']);
   });
 
-  it('closes if the file is gone, and stays closed if it is not valid', () => {
+  it('uses the first area without Scene and switches files in the same tab', () => {
+    layout.reset();
+    layout.close('scene');
+    const other = 'Other.animgraph.json';
+    load(
+      { path: PATH, contents: animGraphToJson(robot) },
+      { path: other, contents: animGraphToJson(EMPTY_ANIM_GRAPH) },
+    );
+    graphEditor.open(PATH);
+    const tab = document.querySelector('.panel-tab[data-panel="animGraph"]')!;
+    expect(tab.previousElementSibling?.textContent).toBe('Hierarchy');
+    press(node('Idle'));
+    graphEditor.open(other);
+    expect(document.querySelector('.panel-tab[data-panel="animGraph"]')).toBe(tab);
+    expect(nodeNames()).toEqual(['Any State']);
+    expect(document.querySelector('.graph-title')?.textContent).toBe('Other');
+    expect(key('Delete')).toBe(true);
+    expect(graph()).toEqual(robot);
+  });
+
+  it('clears the panel if the file is gone and skips invalid graphs', () => {
     load();
     expect(isShown()).toBe(false);
+    expect(document.querySelector('.graph-empty')?.textContent).toContain('Project panel');
     load({ path: PATH, contents: '{}' });
     graphEditor.open(PATH);
     expect(isShown()).toBe(false);
     expect(document.querySelector('.notifications')?.textContent).toContain('not a valid');
   });
 
-  it('keeps the shortcuts of the scene from acting behind it', () => {
-    const shortcut = vi.fn();
-    window.addEventListener('keydown', shortcut);
-    for (const name of ['Delete', 'w', 'a']) key(name);
-    expect(shortcut).not.toHaveBeenCalled();
-    key('z', { code: 'KeyZ', ctrlKey: true });
-    expect(shortcut).toHaveBeenCalledTimes(1);
-    window.removeEventListener('keydown', shortcut);
-
+  it('handles shortcuts and menu commands only while active and focused', () => {
+    for (const name of ['Delete', 'w', 'a']) expect(key(name)).toBe(true);
+    expect(key('z', { code: 'KeyZ', ctrlKey: true })).toBe(false);
+    expect(key(' ', { code: 'Space', shiftKey: true })).toBe(false);
     expect(graphEditor.runCommand({ kind: 'duplicate' })).toBe(true);
     expect(graphEditor.runCommand({ kind: 'undo' })).toBe(false);
-    expect(isShown()).toBe(true);
     expect(graphEditor.runCommand({ kind: 'create-empty' })).toBe(false);
-    expect(isShown()).toBe(false);
+    press(node('Idle'));
+    layout.show('scene');
+    expect(key('Delete')).toBe(false);
+    layout.show('animGraph');
+    press(document.querySelector('.panel[data-panel="hierarchy"]')!);
+    expect(key('Delete')).toBe(false);
     expect(graphEditor.runCommand({ kind: 'delete' })).toBe(false);
+    expect(graph()).toEqual(robot);
+    press(node('Idle'));
+    expect(graphEditor.runCommand({ kind: 'delete' })).toBe(true);
+    expect(graph().states).toHaveLength(1);
   });
 
   it('says which clips are missing', () => {
@@ -156,7 +197,7 @@ describe('the window of an animation graph', () => {
   });
 });
 
-describe('states in the window of a graph', () => {
+describe('states in the graph panel', () => {
   it('are moved by dragging them, as one undo step', () => {
     drag(node('Walk'), [210, 10], [263, 88]);
     expect(graph().states[1]?.position).toEqual([250, 80]);
@@ -229,7 +270,7 @@ describe('states in the window of a graph', () => {
   });
 });
 
-describe('transitions in the window of a graph', () => {
+describe('transitions in the graph panel', () => {
   const connect = (from: string, to: string): void => {
     rightClick(node(from));
     const items = [...document.querySelectorAll('.menu-item')];
@@ -327,7 +368,7 @@ describe('transitions in the window of a graph', () => {
   });
 });
 
-describe('parameters in the window of a graph', () => {
+describe('parameters in the graph panel', () => {
   it('have a type and a value to start with', () => {
     click('Add Parameter');
     click('Integer (whole)');

@@ -49,6 +49,7 @@ export class AnimGraphCanvas {
   private graph: Readonly<AnimGraph> = EMPTY_ANIM_GRAPH;
   private selection: GraphSelection = null;
   private isMissing: (clip: string) => boolean = () => false;
+  /** Offset from the canvas centre, so resizing the dock keeps the same point in view. */
   private pan: Point = [0, 0];
   private zoom = 1;
   private moving: { node: GraphNode; position: Point } | null = null;
@@ -101,20 +102,22 @@ export class AnimGraphCanvas {
     const [x, y] = [range(0), range(1)];
     const fitting = Math.min((width - 2 * MARGIN_PX) / x.size, (height - 2 * MARGIN_PX) / y.size);
     this.zoom = Math.max(ZOOM_RANGE.min, Math.min(1, fitting));
-    this.pan = [width / 2 - x.middle * this.zoom, height / 2 - y.middle * this.zoom];
+    this.pan = [-x.middle * this.zoom, -y.middle * this.zoom];
     this.applyView();
   }
 
   /** The point of the graph that is in the middle of the view. */
   get centre(): Point {
-    const { left, top, width, height } = this.element.getBoundingClientRect();
-    return this.pointAt({ clientX: left + width / 2, clientY: top + height / 2 });
+    return [-this.pan[0] / this.zoom, -this.pan[1] / this.zoom];
   }
 
   private pointAt({ clientX, clientY }: { clientX: number; clientY: number }): Point {
-    const { left, top } = this.element.getBoundingClientRect();
+    const { left, top, width, height } = this.element.getBoundingClientRect();
     const [x, y] = this.pan;
-    return [(clientX - left - x) / this.zoom, (clientY - top - y) / this.zoom];
+    return [
+      (clientX - left - width / 2 - x) / this.zoom,
+      (clientY - top - height / 2 - y) / this.zoom,
+    ];
   }
 
   // --- Mouse -----------------------------------------------------------------------------
@@ -211,7 +214,7 @@ export class AnimGraphCanvas {
   private applyView(): void {
     const [x, y] = this.pan;
     this.world.style.transform = `translate(${x}px, ${y}px) scale(${this.zoom})`;
-    this.element.style.backgroundPosition = `${x}px ${y}px`;
+    this.element.style.backgroundPosition = `calc(50% + ${x}px) calc(50% + ${y}px)`;
     this.element.style.backgroundSize = `${2 * GRID * this.zoom}px ${2 * GRID * this.zoom}px`;
   }
 
