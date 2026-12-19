@@ -325,7 +325,8 @@ svg {
   place-items: center;
   padding-inline: 3px;
 }
-.gizmo-options {
+.gizmo-options,
+.color-picker {
   inset: auto;
   top: anchor(bottom);
   right: anchor(right);
@@ -868,17 +869,80 @@ svg {
 .color .axis-label {
   cursor: default;
 }
-.color-input {
+.color > .color-swatch {
   flex: 1;
   min-width: 0;
+}
+.color-swatch {
+  position: relative;
   height: 20px;
-  padding: 1px;
+  padding: 0;
   border: 1px solid var(--border-input);
   border-radius: 4px;
   background: var(--bg-input);
+  color: var(--text-dim);
+  cursor: pointer;
 }
-.color-input.mixed {
-  opacity: 0.4;
+.color-swatch::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 2px;
+  background: var(--swatch);
+}
+.color-swatch:hover,
+.color-swatch:focus-visible,
+.color:has(> .color-picker:popover-open) > .color-swatch {
+  border-color: var(--accent);
+}
+.color-swatch:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+.color-picker {
+  width: 224px;
+  padding: 10px;
+}
+.color-presets {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.color-picker-row {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.color-channel {
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.color-channel::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--channel-min), var(--channel-max));
+}
+.color-channel::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -3px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--text);
+}
+.color-channel:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 4px;
 }
 
 .object-field {

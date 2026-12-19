@@ -168,6 +168,8 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
       if (ctx.focusArea() !== 'project' || !ctx.renameAsset()) ctx.renameSelected();
       return true;
     case 'Escape':
+      // Let the browser dismiss the picker even if focus is outside its controls.
+      if (document.querySelector('.color-picker:popover-open')) return false;
       editor.select(null);
       return true;
   }
