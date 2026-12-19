@@ -744,6 +744,19 @@ test('drag-selects files in the Project panel and moves them together', async ()
   expect(existsSync(join(temp, 'Test Game', 'public', 'texts', 'c.txt'))).toBe(true);
 });
 
+test('clears the Project file selection when clicking an empty Scene view', async () => {
+  await page.locator('.project-folders .tree-row', { hasText: 'scripts' }).click();
+  const script = page.locator('.asset-tile', { hasText: 'spin.mjs' });
+  await script.click();
+  await expect(script).toHaveClass(/\bselected\b/);
+  await expect(inspector()).toContainText('src/scripts/spin.mjs');
+
+  await page.locator('.viewport-canvas').click();
+  await expect(inspector()).toContainText('Nothing selected');
+  await expect(script).not.toHaveClass(/\bselected\b/);
+  await expect(script).toHaveAttribute('aria-selected', 'false');
+});
+
 test('shows in the Inspector what was selected last, an object or a file', async () => {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await expect(positionX()).toBeVisible();

@@ -1365,6 +1365,9 @@ describe('details of the Project panel in the Inspector', () => {
 
     editor.select(null);
     expect(inspector.textContent).toBe('Nothing selected');
+    expect(panel.selection).toEqual([]);
+    expect(tile('skin.png').classList.contains('selected')).toBe(false);
+    expect(tile('skin.png').getAttribute('aria-selected')).toBe('false');
   });
 
   it('counts what is in a folder, also in the folders inside of it', () => {
