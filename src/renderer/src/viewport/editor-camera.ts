@@ -27,12 +27,13 @@ type Direction = Pick<OrbitState, 'yaw' | 'pitch'>;
 const ROTATE_SPEED = 0.3; // degrees per pixel
 const TURN_SECONDS = 0.25; // how long a turn to a fixed angle takes
 const FLY_SPEED = 6; // units per second, scaled by distance
+const SHIFT_SPEED_MULTIPLIER = 3;
 const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
 
 /**
  * Unity-style scene-view navigation:
  * - Right drag: look around; hold it and use W/A/S/D/Q/E to fly (Shift for faster).
- * - Middle drag: pan. Alt + left drag: orbit. Wheel: zoom.
+ * - Middle drag: pan (Shift for faster). Alt + left drag: orbit. Wheel: zoom.
  */
 export class EditorCamera {
   private state: OrbitState = defaultOrbit();
@@ -142,7 +143,8 @@ export class EditorCamera {
     if (!this.isFlying || this.keys.size === 0) return;
     const axis = (plus: string, minus: string): number =>
       (this.keys.has(plus) ? 1 : 0) - (this.keys.has(minus) ? 1 : 0);
-    const speed = FLY_SPEED * Math.max(1, this.state.distance / 10) * (this.shift ? 3 : 1) * dt;
+    const boost = this.shift ? SHIFT_SPEED_MULTIPLIER : 1;
+    const speed = FLY_SPEED * Math.max(1, this.state.distance / 10) * boost * dt;
     this.move(
       fly(this.state, {
         forward: axis('KeyW', 'KeyS') * speed,
@@ -171,7 +173,7 @@ export class EditorCamera {
     startPointerDrag(this.element, e, {
       // Looking around and panning hide the cursor and keep it in place, like Unity.
       lockPointer: mode === 'look' || mode === 'pan',
-      move: (dx, dy) => this.onDrag(mode, dx, dy),
+      move: (dx, dy, event) => this.onDrag(mode, dx, dy, event.shiftKey),
       end: () => {
         this.drag = null;
         this.keys.clear();
@@ -180,7 +182,7 @@ export class EditorCamera {
     });
   }
 
-  private onDrag(mode: DragMode, dx: number, dy: number): void {
+  private onDrag(mode: DragMode, dx: number, dy: number, shift: boolean): void {
     switch (mode) {
       case 'orbit':
         this.move(orbit(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED));
@@ -188,9 +190,13 @@ export class EditorCamera {
       case 'look':
         this.move(look(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED));
         break;
-      case 'pan':
-        this.move(pan(this.state, dx, dy, this.element.clientHeight, this.camera.fov));
+      case 'pan': {
+        const boost = shift ? SHIFT_SPEED_MULTIPLIER : 1;
+        this.move(
+          pan(this.state, dx * boost, dy * boost, this.element.clientHeight, this.camera.fov),
+        );
         break;
+      }
     }
   }
 

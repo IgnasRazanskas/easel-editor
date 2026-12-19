@@ -126,7 +126,7 @@ is seen through the scene's cameras.
 | Look around         | Hold the right mouse button and drag                                     |
 | Fly                 | Hold the right mouse button + `W` `A` `S` `D` `Q` `E`; `Shift` is faster |
 | Orbit               | `Alt` + left drag                                                        |
-| Pan                 | Middle drag                                                              |
+| Pan                 | Middle drag (`Shift` triples the speed while held)                       |
 | Zoom                | Mouse wheel                                                              |
 | Frame the selection | `F`                                                                      |
 | Vertex snap         | Hold `V`, drag from a vertex onto another ([how](#vertex-snapping))      |
