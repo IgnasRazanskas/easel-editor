@@ -28,6 +28,8 @@ const ROTATE_SPEED = 0.3; // degrees per pixel
 const TURN_SECONDS = 0.25; // how long a turn to a fixed angle takes
 const FLY_SPEED = 6; // units per second, scaled by distance
 const SHIFT_SPEED_MULTIPLIER = 3;
+const ZOOM_PER_STEP = 1.15;
+const KEYBOARD_ZOOM_STEPS_PER_SECOND = 8;
 const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
 
 /**
@@ -42,6 +44,8 @@ export class EditorCamera {
   private readonly keys = new Set<string>();
   private shift = false;
   private _orthographic = false;
+  /** Iso zoom changes the view size while holding the camera back from the pivot. */
+  private orthographicDistance = this.state.distance;
   /** A turn to a fixed angle that is under way. */
   private turn: { from: Direction; to: Direction; time: number } | null = null;
   private readonly abort = new AbortController();
@@ -100,12 +104,15 @@ export class EditorCamera {
     this.turn = null;
     this.orbitFramedSelection = false;
     this.state = view;
+    this.orthographicDistance = view.distance;
     this.apply();
   }
 
   frame(center: Vec3, radius: number): void {
     this.orbitFramedSelection = true;
-    this.move(frame(this.state, center, radius, this.camera.fov));
+    const view = frame(this.state, center, radius, this.camera.fov);
+    this.orthographicDistance = view.distance;
+    this.move(view);
   }
 
   reset(): void {
@@ -117,9 +124,22 @@ export class EditorCamera {
     return this._orthographic;
   }
 
-  set orthographic(value: boolean) {
+  /** Match the scale at the centered mesh depth, or at the pivot if the view is empty there. */
+  setOrthographic(value: boolean, centerDepth?: number): void {
+    if (value === this._orthographic) return;
+    let view = this.state;
+    if (centerDepth !== undefined) {
+      if (value) view = zoom(view, centerDepth / view.distance);
+      const pivotDepth = value ? view.distance : centerDepth;
+      view = fly(view, { forward: pivotDepth - this.renderDistance, right: 0, up: 0 });
+    }
+    this.orthographicDistance = view.distance;
     this._orthographic = value;
-    this.apply();
+    this.move(view);
+  }
+
+  private get renderDistance(): number {
+    return this.orthographic ? this.orthographicDistance : this.state.distance;
   }
 
   /** Turns, over a moment, to look along a fixed angle from the same pivot and distance. */
@@ -129,7 +149,7 @@ export class EditorCamera {
 
   /** Turns back to the angle a new scene starts with, in perspective, keeping pivot and distance. */
   resetAngle(): void {
-    this.orthographic = false;
+    this.setOrthographic(false);
     const { yaw, pitch } = defaultOrbit();
     this.turnTo({ ...this.state, yaw, pitch });
   }
@@ -148,13 +168,18 @@ export class EditorCamera {
       (this.keys.has(plus) ? 1 : 0) - (this.keys.has(minus) ? 1 : 0);
     const boost = this.shift ? SHIFT_SPEED_MULTIPLIER : 1;
     const speed = FLY_SPEED * Math.max(1, this.state.distance / 10) * boost * dt;
+    const forward = axis('KeyW', 'KeyS');
     const movement = {
-      forward: axis('KeyW', 'KeyS') * speed,
+      forward: this.orthographic ? 0 : forward * speed,
       right: axis('KeyD', 'KeyA') * speed,
       up: axis('KeyE', 'KeyQ') * speed,
     };
     if (movement.forward || movement.right || movement.up) this.orbitFramedSelection = false;
-    this.move(fly(this.state, movement));
+    const view = fly(this.state, movement);
+    const zoomSteps = this.orthographic
+      ? -forward * KEYBOARD_ZOOM_STEPS_PER_SECOND * boost * dt
+      : 0;
+    this.move(zoomSteps ? zoom(view, Math.pow(ZOOM_PER_STEP, zoomSteps)) : view);
   }
 
   dispose(): void {
@@ -189,8 +214,14 @@ export class EditorCamera {
     switch (mode) {
       case 'orbit':
       case 'look': {
-        const rotate = mode === 'orbit' || this.orbitFramedSelection ? orbit : look;
-        this.move(rotate(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED));
+        const yaw = -dx * ROTATE_SPEED;
+        const pitch = -dy * ROTATE_SPEED;
+        const orbits = mode === 'orbit' || this.orbitFramedSelection;
+        this.move(
+          orbits
+            ? orbit(this.state, yaw, pitch)
+            : look(this.state, yaw, pitch, this.renderDistance),
+        );
         break;
       }
       case 'pan': {
@@ -207,7 +238,7 @@ export class EditorCamera {
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
     const steps = e.deltaY / (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 3 : 100);
-    this.move(zoom(this.state, Math.pow(1.15, steps)));
+    this.move(zoom(this.state, Math.pow(ZOOM_PER_STEP, steps)));
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {
@@ -255,7 +286,8 @@ export class EditorCamera {
   }
 
   private apply(): void {
-    const [x, y, z] = cameraPosition(this.state);
+    const distance = this.renderDistance;
+    const [x, y, z] = cameraPosition(this.state, distance);
     this.entity.setPosition(x, y, z);
     this.entity.setEulerAngles(this.state.pitch, this.state.yaw, 0);
     // Keep the near plane useful when zoomed far in or out.
@@ -263,7 +295,7 @@ export class EditorCamera {
     camera.projection = this._orthographic ? PROJECTION_ORTHOGRAPHIC : PROJECTION_PERSPECTIVE;
     // Shows as much as a perspective view does at the pivot, so switching keeps the scale.
     camera.orthoHeight = this.state.distance * Math.tan((camera.fov * Math.PI) / 360);
-    this.camera.nearClip = Math.max(0.01, this.state.distance / 1000);
-    this.camera.farClip = Math.max(1000, this.state.distance * 100);
+    camera.nearClip = Math.max(0.01, distance / 1000);
+    camera.farClip = Math.max(1000, distance * 100);
   }
 }

@@ -131,10 +131,10 @@ is seen through the scene's cameras.
 | Frame the selection | `F`                                                                      |
 | Vertex snap         | Hold `V`, drag from a vertex onto another ([how](#vertex-snapping))      |
 
-- Framing the selection centers it at a distance based on its size.
-  Right-drag then orbits that center. The wheel changes the orbit distance. Flying with
-  `W` `A` `S` `D` `Q` `E` or panning with middle-drag returns right-drag to looking around in
-  place. The orbit mode lasts until you move this way or reopen the scene.
+- Framing the selection centers it at a distance based on its size. Right-drag then orbits that
+  center. The wheel zooms, as do `W` and `S` in **Iso**. Flying or middle-drag panning returns
+  right-drag to looking around in place. The orbit mode lasts until you move this way or reopen
+  the scene.
 - The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale, along
   the world axes (**Global**) or the object's own (**Local**).
 - Gizmo drags can snap to fixed steps, see [Snapping](#snapping), and objects can be put vertex to
@@ -204,16 +204,21 @@ moved as usual; orbiting leaves the side, and looking up or down is limited to 8
 default angle, which a newly opened scene starts with too, looks down at the pivot from 25° above,
 turned 35° to the right of Front.
 
-In orthographic there is no perspective: objects do not get smaller with distance and parallel
-lines stay parallel. The wheel still zooms, and the view shows the same height at the pivot as
-perspective does, so switching does not change the scale there. Choosing a side does not change
-the projection: click the cube as well to get a flat front, top or side view.
+In **Iso**, objects stay the same size at every depth and parallel lines stay parallel. Hold the
+right mouse button and use `W` to zoom in or `S` to zoom out. `Shift` triples the zoom rate. The
+wheel also zooms. Both controls resize the view without moving its clipping planes through the
+scene. In **Persp**, `W` and `S` fly forward and back.
+
+Switching projection matches the view scale at the depth of the nearest mesh bounds under the
+center of the view. When the center ray misses the scene meshes, it matches at the pivot. To get a
+flat front, top or side view, choose the side and switch to **Iso**.
 
 Only the editor camera changes: the Camera components of the scene, their fields and the game are
 untouched, and nothing is written to the scene. The angle is remembered per scene like any camera
-move, but the projection is not: it is perspective each time the editor starts. Not possible yet:
-a menu of the sides (Unity's right-click menu), locking the angle, moving or hiding the gizmo, and
-an orthographic size separate from the distance.
+move, but the projection is not: it is perspective each time the editor starts. The per-scene
+`camera.distance` in `.easel/user.json` stores the perspective-equivalent distance for either
+projection. Not possible yet: a menu of the sides (Unity's right-click menu), locking the angle,
+and moving or hiding the gizmo.
 
 ### Snapping
 

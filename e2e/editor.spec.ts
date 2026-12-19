@@ -736,6 +736,27 @@ test('locks and hides the pointer while looking around with the right mouse butt
   await expect.poll(isLocked).toBe(false);
 });
 
+test('switches to Iso at the depth of the mesh in the center of the Scene view', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await expect(hierarchyRows()).toHaveText(['Cube']);
+  await page.locator('.view-gizmo [data-part="front"] text').click();
+  const projection = page.locator('.view-gizmo-label');
+  await expect(projection).toHaveText('Front · Persp');
+  await projection.click();
+  await expect(projection).toHaveText('Front · Iso');
+
+  const settings = join(temp, 'Test Game', '.easel', 'user.json');
+  await expect
+    .poll(() => {
+      if (!existsSync(settings)) return undefined;
+      const saved = JSON.parse(readFileSync(settings, 'utf8')) as {
+        scenes: Record<string, { camera?: { distance: number } }>;
+      };
+      return saved.scenes['']?.camera?.distance;
+    })
+    .toBeCloseTo(11.5); // The cube's front face is half a unit in front of the default pivot.
+});
+
 test('keeps Alt from reaching the menu bar while the pointer is over the scene view', async () => {
   // A key swallowed before the menu bar sees it never reaches the page either, so count what
   // the page receives. Playwright's keyboard skips Electron's input hooks, so send native input.

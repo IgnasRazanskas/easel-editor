@@ -85,8 +85,8 @@ export function up(yaw: number, pitch: number): Vec3 {
   return [Math.sin(p) * Math.sin(y), Math.cos(p), Math.sin(p) * Math.cos(y)];
 }
 
-export function cameraPosition(s: OrbitState): Vec3 {
-  return add(s.pivot, scale(forward(s.yaw, s.pitch), -s.distance));
+export function cameraPosition(s: OrbitState, distance = s.distance): Vec3 {
+  return add(s.pivot, scale(forward(s.yaw, s.pitch), -distance));
 }
 
 const clampPitch = (pitch: number): number => Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
@@ -100,11 +100,16 @@ export function orbit(s: OrbitState, dYaw: number, dPitch: number): OrbitState {
 }
 
 /** Turns the camera in place, moving the pivot instead (right drag). */
-export function look(s: OrbitState, dYaw: number, dPitch: number): OrbitState {
-  const position = cameraPosition(s);
+export function look(
+  s: OrbitState,
+  dYaw: number,
+  dPitch: number,
+  distance = s.distance,
+): OrbitState {
+  const position = cameraPosition(s, distance);
   const yaw = s.yaw + dYaw;
   const pitch = clampPitch(s.pitch + dPitch);
-  return { ...s, yaw, pitch, pivot: add(position, scale(forward(yaw, pitch), s.distance)) };
+  return { ...s, yaw, pitch, pivot: add(position, scale(forward(yaw, pitch), distance)) };
 }
 
 /**
