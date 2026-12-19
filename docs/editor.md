@@ -349,8 +349,9 @@ Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At
 - Numbers can be typed, or changed by dragging their label (`Shift` is finer).
 - Click a color swatch to open the dark color picker. Choose a preset, adjust the **Red**, **Green**
   and **Blue** sliders from 0 to 255, or type six hexadecimal digits in **Hex** (for example
-  `#ff8000`). Valid colors apply immediately. Click the swatch again, click outside the picker, or
-  press `Enter` in **Hex** or `Esc` to close it. With several selected values, the swatch shows a dash
+  `#ff8000`). Valid colors apply immediately. Click the swatch again, press any mouse button
+  outside the picker, or press `Enter` in **Hex** or `Esc` to close it. This lets you start navigating
+  the Scene view with the same mouse press. With several selected values, the swatch shows a dash
   when the colors differ and an edit applies to all of them. The separate **A** field edits alpha
   from 0 to 1 where available. Colors are stored as arrays of numbers from 0 to 1, for example
   `"color": [1, 0.502, 0]` in a [material](assets.md#materials) or

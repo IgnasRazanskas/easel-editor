@@ -98,6 +98,17 @@ export function startEditor(root: HTMLElement): void {
     if (!graphEditor.runCommand(command)) runCommand(ctx, command);
   });
   void controller?.load();
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      const picker = document.querySelector<HTMLElement>('.color-picker:popover-open');
+      if (!picker || !(e.target instanceof Element) || picker.contains(e.target)) return;
+      if (e.target.closest('button')?.popoverTargetElement === picker) return;
+      // Dismiss before the pressed control takes focus or stops propagation, including gizmos.
+      picker.hidePopover();
+    },
+    { capture: true },
+  );
   window.addEventListener('keydown', (e) => {
     if (handleShortcut(ctx, e)) e.preventDefault();
   });
