@@ -412,7 +412,9 @@ folder, as tiles or a list.
 - **Search** finds names with all the words typed, in all folders and the built-in meshes. `Esc` or
   opening a folder ends it.
 - Clicking selects, with `Ctrl`, `Shift`, boxes and `Ctrl+A` as in the Hierarchy. The Inspector
-  shows the selected file; the selected objects stay selected meanwhile.
+  shows the selected file while keeping the current object selection. Clicking an object in the
+  Scene view or Hierarchy, or clicking empty space in the Scene view, clears the Project tile
+  selection and its highlight. The Project panel stays in the open folder.
 - Keys, while the panel is the one last clicked and no text field has the focus: `Enter` does what
   double-clicking the selected file or folder does; `←` `→` `↑` `↓` select the neighbouring tile
   (`↑` `↓` go to the tile above or below in the same column; `Shift` adds to the selection; with

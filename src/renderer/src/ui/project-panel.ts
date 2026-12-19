@@ -205,6 +205,9 @@ export class ProjectPanel {
     this.attachDragEvents();
     this.attachBoxSelect();
 
+    editor.events.on('inspected-changed', (inspected) => {
+      if (inspected === 'objects' && this.selected.size > 0) this.select([]);
+    });
     const { library } = editor;
     library.events.on('changed', () => this.render());
     library.prefabs.events.on('changed', () => this.render());
