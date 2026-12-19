@@ -1649,6 +1649,8 @@ svg {
   pointer-events: none;
 }
 .view-gizmo-drawing {
+  width: 110px;
+  height: 110px;
   display: block;
   overflow: visible;
   pointer-events: none;
