@@ -131,6 +131,10 @@ is seen through the scene's cameras.
 | Frame the selection | `F`                                                                      |
 | Vertex snap         | Hold `V`, drag from a vertex onto another ([how](#vertex-snapping))      |
 
+- Framing the selection centers it at a distance based on its size.
+  Right-drag then orbits that center. The wheel changes the orbit distance. Flying with
+  `W` `A` `S` `D` `Q` `E` or panning with middle-drag returns right-drag to looking around in
+  place. The orbit mode lasts until you move this way or reopen the scene.
 - The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale, along
   the world axes (**Global**) or the object's own (**Local**).
 - Gizmo drags can snap to fixed steps, see [Snapping](#snapping), and objects can be put vertex to
