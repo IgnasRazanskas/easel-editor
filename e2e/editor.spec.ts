@@ -105,7 +105,7 @@ async function clickMenu(id: string): Promise<void> {
  * HTML drag and drop with real mouse steps. A single jump (like locator.dragTo) is sometimes
  * missed by Chromium's drag detection.
  */
-async function dragAndDrop(source: Locator, target: Locator): Promise<void> {
+async function dragOver(source: Locator, target: Locator): Promise<void> {
   const from = (await source.boundingBox())!;
   const to = (await target.boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -113,6 +113,10 @@ async function dragAndDrop(source: Locator, target: Locator): Promise<void> {
   await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 + 8, { steps: 4 });
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
   await page.mouse.move(to.x + to.width / 2 + 1, to.y + to.height / 2, { steps: 2 });
+}
+
+async function dragAndDrop(source: Locator, target: Locator): Promise<void> {
+  await dragOver(source, target);
   await page.mouse.up();
 }
 
@@ -390,11 +394,56 @@ test('plays the unsaved scene in windows of their own, as often as you like', as
   await expect.poll(() => app.windows().length).toBe(1);
 });
 
-test('drops a built-in mesh from the Project panel into the scene view', async () => {
+test('previews a mesh while dragging and only adds it on drop', async () => {
   const canvas = page.locator('.viewport-canvas');
-  await dragAndDrop(page.locator('.asset-tile', { hasText: 'Cylinder' }), canvas);
+  const source = page.locator('.asset-tile', { hasText: 'Cylinder' });
+  const center = await canvasCenter();
+  // Compare the rendered mesh itself, without the placement ring.
+  const image = () => canvas.screenshot({ style: '.drop-marker { visibility: hidden }' });
+  const empty = await image();
+  await dragOver(source, canvas);
+  await expect.poll(async () => empty.equals(await image())).toBe(false);
+  const first = await image();
+  await page.mouse.move(center.x + 90, center.y, { steps: 5 });
+  await expect.poll(async () => first.equals(await image())).toBe(false);
+  await expect(hierarchyRows()).toHaveCount(0);
+  await expect(page.locator('.scene-row')).toHaveText('Untitled');
+
+  const tile = (await source.boundingBox())!;
+  await page.mouse.move(tile.x + 5, tile.y + 5, { steps: 5 });
+  await expect.poll(async () => empty.equals(await image())).toBe(true);
+  await page.mouse.move(center.x + 90, center.y, { steps: 5 });
+  await expect.poll(async () => empty.equals(await image())).toBe(false);
+  await page.mouse.up();
   await expect(hierarchyRows()).toHaveText(['Cylinder']);
   await expect(page.getByRole('textbox', { name: 'Position Y' })).toHaveValue('0');
+  await expect(positionX()).not.toHaveValue('0');
+  await page.keyboard.press('Control+Z');
+  await expect(hierarchyRows()).toHaveCount(0);
+  await expect.poll(async () => empty.equals(await image())).toBe(true);
+});
+
+test('previews a Hierarchy move without changing the object until release', async () => {
+  const canvas = page.locator('.viewport-canvas');
+  const center = await canvasCenter();
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  const row = hierarchyRows().first();
+  await dragOver(row, canvas);
+  await page.mouse.move(center.x + 90, center.y, { steps: 5 });
+  await expect(page.locator('.drop-marker')).toBeVisible();
+  await expect(positionX()).toHaveValue('0');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.drop-marker')).toHaveCount(0);
+  await expect(positionX()).toHaveValue('0');
+
+  await dragOver(row, canvas);
+  await page.mouse.move(center.x + 90, center.y, { steps: 5 });
+  await page.mouse.up();
+  await expect(hierarchyRows()).toHaveText(['Cube']);
+  await expect(positionX()).not.toHaveValue('0');
+  await page.keyboard.press('Control+Z');
+  await expect(positionX()).toHaveValue('0');
 });
 
 test('reparents by dragging in the Hierarchy', async () => {

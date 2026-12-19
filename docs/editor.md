@@ -158,8 +158,19 @@ is seen through the scene's cameras.
   the Hierarchy.
 - Objects hidden with their eye in the Hierarchy, and objects inside them, are not drawn, cannot be
   picked or boxed in the view, and their cameras have no icon or lines.
-- Meshes (built-in ones and `.mesh.glb` files) and prefabs can be dragged in from the Project panel;
-  they land where they are dropped.
+- Drag a built-in mesh, a `.mesh.glb` file or a prefab from **Project** into **Scene**. The object
+  and its children appear as soon as the pointer enters the view and follow it until release.
+  A white ring marks the pivot, even for empty objects or while a mesh loads.
+- Drag a **Hierarchy** row into **Scene** to move that GameObject with its children. Dragging a
+  selected row moves the selection together, keeping the spacing and parents. The ring marks the
+  pivot of the row you grabbed.
+- Placement uses the ground plane (`Y = 0`). If the viewing ray misses it or reaches it 500 units
+  or more from the near plane, placement uses the Scene camera's orbit pivot. Leaving the view
+  clears the preview. Returning resumes it, and `Esc` cancels the drag.
+- Releasing in **Scene** adds or moves the objects in one undo step. Only the drop changes the
+  scene. Saving writes the usual [scene objects](scene-format.md#a-scene) in
+  `public/*.scene.json`, with the Transform's `position` relative to the parent. For example, a
+  root dropped at `[3, 0, 2]` has `"position": [3, 0, 2]`. The preview has no saved fields.
 - Above the view: **Shaded** or **Wireframe**, **Shadows**, **Grid**, and **Gizmos**. These change
   only the Scene view.
 - **Grid** toggles the ground grid and its colored axis lines. The button starts on and is blue
