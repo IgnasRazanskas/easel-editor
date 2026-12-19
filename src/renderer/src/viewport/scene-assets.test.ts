@@ -17,7 +17,10 @@ import type { TextureSettingsByPath } from '../../../shared/texture-settings';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
+import { worldPosition } from '../core/world-transform';
+import { OBJECT_DRAG_TYPE, PREFAB_DRAG_TYPE } from '../ui/drag-types';
 import { SceneAssets } from './scene-assets';
+import { SceneDrag } from './scene-drag';
 import { SceneSync } from './scene-sync';
 
 const ROBOT = 'models/Robot.prefab.json';
@@ -109,6 +112,81 @@ const bonesIn = (object: GameObject): Entity[] => {
   const { skinInstance } = render(object).meshInstances[0]!;
   return (skinInstance as unknown as { bones: Entity[] }).bones;
 };
+
+describe('placing objects in the scene view', () => {
+  let preview: SceneSync;
+  let drag: SceneDrag;
+
+  beforeEach(() => {
+    const root = new Entity('Preview');
+    app.root.addChild(root);
+    preview = new SceneSync(root, null, undefined, assets);
+    drag = new SceneDrag(editor, sync, preview);
+  });
+
+  afterEach(() => preview.dispose());
+
+  function start(type: string, id: string): DataTransfer {
+    const data = {
+      types: [type] as readonly string[],
+      getData: (key: string) => (key === type ? id : ''),
+    } as DataTransfer;
+    drag.start(data);
+    return data;
+  }
+
+  it('previews the imported prefab tree without creating an instance in the open scene', async () => {
+    const prefab = editor.library.prefabs.all[0]!;
+    const data = start(PREFAB_DRAG_TYPE, prefab.id);
+    const marker = editor.history.marker;
+    drag.show(data, [1, 0, 2]);
+    await settle();
+    preview.updateSkins();
+    const body = [...preview.drawnMeshes()].find(([object]) => object.name === 'Body')![0];
+    expect(preview.entityFor(body)?.render?.meshInstances).toHaveLength(2);
+    drag.show(data, [4, 0, 3]);
+    expect(preview.entityFor(body)).toBeDefined();
+    expect(editor.scene.size).toBe(0);
+    expect(editor.selection).toEqual([]);
+    expect(editor.history.marker).toBe(marker);
+    expect(editor.history.hasPendingChanges).toBe(false);
+
+    expect(drag.drop(data, [5, 0, 6])).toBe(true);
+    expect([...preview.drawnMeshes()]).toHaveLength(0);
+    expect(editor.scene.roots).toHaveLength(1);
+    expect(editor.activeObject?.prefabLink?.prefab).toBe(prefab.id);
+    expect(editor.activeObject?.transform.position).toEqual([5, 0, 6]);
+    editor.history.undo();
+    expect(editor.scene.size).toBe(0);
+  });
+
+  it('moves a selection by the grabbed child and restores the view on cancellation', () => {
+    const parent = editor.createEmpty();
+    parent.transform.setPosition([10, 0, 0]);
+    parent.transform.setScale([2, 1, 1]);
+    const child = editor.createEmpty({ parent });
+    child.transform.setPosition([1, 0, 0]);
+    const other = editor.createEmpty();
+    editor.setSelection([parent, child, other]);
+    const x = (object: GameObject) => sync.entityFor(object)!.getPosition().x;
+    const first = start(OBJECT_DRAG_TYPE, child.id);
+    drag.show(first, [5, 0, 0]);
+    expect([x(parent), x(child), x(other)]).toEqual([3, 5, -7]);
+    expect(worldPosition(child)).toEqual([12, 0, 0]);
+    drag.end();
+    expect([x(parent), x(child), x(other)]).toEqual([10, 12, 0]);
+
+    editor.setSelection([child, other]);
+    const data = start(OBJECT_DRAG_TYPE, child.id);
+    drag.show(data, [6, 0, 0]);
+    expect([x(child), x(other)]).toEqual([6, -6]);
+    expect(drag.drop(data, [6, 0, 0])).toBe(true);
+    expect(child.transform.position).toEqual([-2, 0, 0]);
+    expect(other.transform.position).toEqual([-6, 0, 0]);
+    editor.history.undo();
+    expect([x(parent), x(child), x(other)]).toEqual([10, 12, 0]);
+  });
+});
 
 describe('the scene view', () => {
   it('shows meshes of the project with their materials and images', async () => {

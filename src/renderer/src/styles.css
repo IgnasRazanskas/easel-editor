@@ -1625,6 +1625,18 @@ svg {
   opacity: 0.75;
 }
 
+.drop-marker {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 60%);
+  pointer-events: none;
+}
+
 .marquee {
   position: absolute;
   z-index: 1;

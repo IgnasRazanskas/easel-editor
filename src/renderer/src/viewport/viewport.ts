@@ -26,13 +26,13 @@ import type { GameObject } from '../core/game-object';
 import { Emitter } from '../core/events';
 import type { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
-import { ASSET_DRAG_TYPE, droppedPrefab, PREFAB_DRAG_TYPE } from '../ui/drag-types';
 import { frustumLines, GAME_ASPECT } from './camera-frustum';
 import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneAssets } from './scene-assets';
+import { SceneDrag } from './scene-drag';
 import { SceneSync } from './scene-sync';
 import { SelectionOutlines } from './selection-outlines';
 import { VertexSnapTool } from './vertex-snap-tool';
@@ -61,6 +61,9 @@ export class Viewport {
   /** The meshes and materials of the project, as the scene draws them. */
   private readonly assets: SceneAssets;
   private readonly sync: SceneSync;
+  private readonly previewSync: SceneSync;
+  private readonly sceneDrag: SceneDrag;
+  private readonly dropMarker = document.createElement('div');
   private readonly selectionOutlines: SelectionOutlines;
   private readonly editorCamera: EditorCamera;
   private readonly light: LightComponent;
@@ -160,6 +163,11 @@ export class Viewport {
     this.assets = new SceneAssets(app, editor.library);
     const isHidden = (object: GameObject): boolean => editor.isHiddenInView(object);
     this.sync = new SceneSync(this.sceneRoot, this, isHidden, this.assets);
+    const previewRoot = new Entity('Placement Preview');
+    app.root.addChild(previewRoot);
+    this.previewSync = new SceneSync(previewRoot, this, undefined, this.assets);
+    this.sceneDrag = new SceneDrag(editor, this.sync, this.previewSync);
+    this.dropMarker.className = 'drop-marker';
     this.picker = new Picker(app, 1, 1);
     const { grid, layer } = createGrid(app, camera);
     this.grid = grid;
@@ -207,6 +215,7 @@ export class Viewport {
       this.editorCamera.update(dt);
       this.updateViewRanges();
       this.sync.updateSkins();
+      this.previewSync.updateSkins();
     });
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
@@ -240,6 +249,7 @@ export class Viewport {
 
     const wireframe = options.drawMode === 'wireframe';
     this.sync.setWireframe(wireframe);
+    this.previewSync.setWireframe(wireframe);
     this.light.castShadows = options.shadows && !wireframe;
   }
 
@@ -268,6 +278,8 @@ export class Viewport {
     this.resizeObserver.disconnect();
     this.editorCamera.dispose();
     this.selectionOutlines.dispose();
+    this.endDrag();
+    this.previewSync.dispose();
     this.sync.dispose();
     this.assets.dispose();
     for (const gizmo of Object.values(this.gizmos)) gizmo.destroy();
@@ -284,6 +296,7 @@ export class Viewport {
     const { editor } = this;
     this.disposers.push(
       editor.events.on('scene-replaced', (scene) => {
+        this.endDrag();
         this.detachGizmos();
         this.sync.setScene(scene);
         this.watchScene(scene);
@@ -311,7 +324,14 @@ export class Viewport {
     }
     window.addEventListener('pointerdown', followSnapKey, capture);
     window.addEventListener('pointermove', followSnapKey, capture);
-    window.addEventListener('blur', () => this.setSnapHeld(false), options);
+    window.addEventListener(
+      'blur',
+      () => {
+        this.setSnapHeld(false);
+        this.endDrag();
+      },
+      options,
+    );
     window.addEventListener('pointermove', (e) => this.onPointerMove(e), capture);
     window.addEventListener('pointerup', (e) => this.onPointerUp(e), capture);
     this.container.addEventListener(
@@ -338,7 +358,34 @@ export class Viewport {
       },
       options,
     );
+    window.addEventListener(
+      'dragstart',
+      (e) => {
+        this.dropMarker.remove();
+        this.sceneDrag.start(e.defaultPrevented ? null : e.dataTransfer);
+      },
+      options,
+    );
+    window.addEventListener('dragend', () => this.endDrag(), capture);
+    window.addEventListener('drop', () => this.endDrag(), options);
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape') this.endDrag();
+      },
+      capture,
+    );
+    this.container.addEventListener('dragenter', (e) => this.onDragOver(e), options);
     this.container.addEventListener('dragover', (e) => this.onDragOver(e), options);
+    this.container.addEventListener(
+      'dragleave',
+      (e) => {
+        if (this.container.contains(e.relatedTarget as Node | null)) return;
+        this.sceneDrag.leave();
+        this.dropMarker.remove();
+      },
+      options,
+    );
     this.container.addEventListener('drop', (e) => this.onDrop(e), options);
   }
 
@@ -418,7 +465,7 @@ export class Viewport {
     const eye = view.entity.getPosition();
     const forward = view.entity.forward;
     const icons: ScreenIcon<GameObject>[] = [];
-    for (const [object, entity] of this.sync.cameras()) {
+    for (const [object, entity] of [...this.sync.cameras(), ...this.previewSync.cameras()]) {
       const position = entity.getPosition();
       const depth = new PcVec3().sub2(position, eye).dot(forward);
       if (depth <= view.nearClip) continue;
@@ -430,7 +477,7 @@ export class Viewport {
 
   // --- Selection: click a mesh or icon, or drag a rectangle ------------------------------
 
-  private localPoint(e: PointerEvent): { x: number; y: number } {
+  private localPoint(e: MouseEvent): { x: number; y: number } {
     const rect = this.canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
@@ -618,24 +665,29 @@ export class Viewport {
     }
   }
 
-  // --- Dropping assets from the Project panel --------------------------------------------
+  // --- Placing Project assets and Hierarchy objects ---------------------------------------
+
+  private endDrag(): void {
+    this.sceneDrag.end();
+    this.dropMarker.remove();
+  }
 
   private onDragOver(e: DragEvent): void {
-    const types = e.dataTransfer?.types ?? [];
-    if (!types.includes(ASSET_DRAG_TYPE) && !types.includes(PREFAB_DRAG_TYPE)) return;
+    if (!e.dataTransfer) return;
+    const { x, y } = this.localPoint(e);
+    const point = this.groundPointAt(x, y);
+    if (!this.sceneDrag.show(e.dataTransfer, point)) return;
     e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    // Keep the pivot visible even for empty objects and meshes that are still loading.
+    const pivot = this.editorCamera.camera.worldToScreen(new PcVec3(...point));
+    this.dropMarker.style.transform = `translate(${pivot.x}px, ${pivot.y}px)`;
+    if (!this.dropMarker.isConnected) this.container.appendChild(this.dropMarker);
   }
 
   private onDrop(e: DragEvent): void {
-    const ref = e.dataTransfer?.getData(ASSET_DRAG_TYPE);
-    const prefab = droppedPrefab(this.editor, e.dataTransfer);
-    if (!ref && !prefab) return;
+    const { x, y } = this.localPoint(e);
+    if (!e.dataTransfer || !this.sceneDrag.drop(e.dataTransfer, this.groundPointAt(x, y))) return;
     e.preventDefault();
-    const rect = this.canvas.getBoundingClientRect();
-    const worldPosition = this.groundPointAt(e.clientX - rect.left, e.clientY - rect.top);
-    if (prefab) this.editor.prefabs.instantiate(prefab, { worldPosition });
-    else if (ref) this.editor.createMesh(ref, { worldPosition });
     this.canvas.focus();
   }
 
