@@ -12,6 +12,7 @@ import {
   MeshInstance,
   Picker,
   PROJECTION_ORTHOGRAPHIC,
+  Ray,
   RESOLUTION_AUTO,
   RotateGizmo,
   ScaleGizmo,
@@ -147,7 +148,8 @@ export class Viewport {
     const editorCamera = this.editorCamera;
     this.viewGizmo = new ViewGizmo(container, {
       align: (angle) => editorCamera.align(angle),
-      toggleProjection: () => (editorCamera.orthographic = !editorCamera.orthographic),
+      toggleProjection: () =>
+        editorCamera.setOrthographic(!editorCamera.orthographic, this.centerMeshDepth()),
       reset: () => editorCamera.resetAngle(),
       orbit: (dx, dy) => editorCamera.orbitBy(dx, dy),
     });
@@ -353,6 +355,20 @@ export class Viewport {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     this.app.resizeCanvas(width, height);
+  }
+
+  /** The closest visible mesh bounds under the center of the view, if there are any. */
+  private centerMeshDepth(): number | undefined {
+    const camera = this.editorCamera.camera;
+    const ray = new Ray(camera.entity.getPosition(), camera.entity.forward);
+    const hit = new PcVec3();
+    let closest = camera.farClip;
+    for (const mesh of this.worldLayer.meshInstances) {
+      if (!mesh.visible || !mesh.aabb.intersectsRay(ray, hit)) continue;
+      const depth = hit.sub(ray.origin).dot(ray.direction);
+      if (depth > camera.nearClip && depth < closest) closest = depth;
+    }
+    return closest < camera.farClip ? closest : undefined;
   }
 
   // --- Camera icons and fields of view ---------------------------------------------------
