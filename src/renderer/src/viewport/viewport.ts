@@ -67,6 +67,7 @@ export class Viewport {
   private readonly gizmoLayer: Layer;
   private readonly gizmos: Record<ToolMode, TransformGizmo>;
   private readonly grid: Grid;
+  private readonly gridLayer: Layer;
   private readonly resizeObserver: ResizeObserver;
   private readonly abort = new AbortController();
   private readonly disposers: (() => void)[] = [];
@@ -158,7 +159,9 @@ export class Viewport {
     const isHidden = (object: GameObject): boolean => editor.isHiddenInView(object);
     this.sync = new SceneSync(this.sceneRoot, this, isHidden, this.assets);
     this.picker = new Picker(app, 1, 1);
-    this.grid = createGrid(app, camera);
+    const { grid, layer } = createGrid(app, camera);
+    this.grid = grid;
+    this.gridLayer = layer;
 
     this.gizmoLayer = Gizmo.createLayer(app);
     const cameraComponent = this.editorCamera.camera;
@@ -229,6 +232,7 @@ export class Viewport {
     if (showedHandles !== this.showsGizmo('transformGizmos')) this.updateGizmo();
     if (showedIcons !== this.showsGizmo('cameraIcons')) this.pickToken++;
     this.viewGizmo.element.hidden = !this.showsGizmo('viewGizmo');
+    this.gridLayer.enabled = options.grid;
 
     const wireframe = options.drawMode === 'wireframe';
     this.sync.setWireframe(wireframe);
@@ -648,7 +652,7 @@ export class Viewport {
  * An endless ground grid whose line spacing follows the zoom. It gets its own layer, after the
  * scene and before the gizmos, so it is never picked when clicking objects.
  */
-function createGrid(app: Application, camera: Entity): Grid {
+function createGrid(app: Application, camera: Entity): { grid: Grid; layer: Layer } {
   const layer = new Layer({ name: 'Editor Grid' });
   app.scene.layers.push(layer);
   if (camera.camera) camera.camera.layers = [...camera.camera.layers, layer.id];
@@ -672,5 +676,5 @@ function createGrid(app: Application, camera: Entity): Grid {
     layers: [layer.id],
   });
   app.root.addChild(entity);
-  return grid;
+  return { grid, layer };
 }

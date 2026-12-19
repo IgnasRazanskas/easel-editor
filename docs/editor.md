@@ -154,8 +154,12 @@ is seen through the scene's cameras.
   picked or boxed in the view, and their cameras have no icon or lines.
 - Meshes (built-in ones and `.mesh.glb` files) and prefabs can be dragged in from the Project panel;
   they land where they are dropped.
-- Above the view: **Shaded** or **Wireframe**, **Shadows**, and **Gizmos**. These change only
-  the Scene view.
+- Above the view: **Shaded** or **Wireframe**, **Shadows**, **Grid**, and **Gizmos**. These change
+  only the Scene view.
+- **Grid** toggles the ground grid and its colored axis lines. The button starts on and is blue
+  while the grid is visible. It works in both draw modes, independently of **Gizmos** and
+  [snapping](#snapping). Easel remembers the choice across scenes in the project in
+  [`.easel/user.json`](projects.md#scene-view-settings).
 - In the top right corner of the view, the **view gizmo** (a cube with an arm along each axis)
   shows which way the editor camera looks; click its arms for a fixed angle and its cube to switch
   between perspective and orthographic, see [View gizmo](#view-gizmo).
@@ -180,9 +184,9 @@ while the master switch is off:
 - **Camera Frustums** shows the outline of a selected camera's view.
 - **View Gizmo** shows the orientation cube and projection control in the top right.
 
-All four kinds and the master switch start on. The grid stays visible, and vertex snapping markers
-still appear while using that tool. Choices apply across scenes in the open project and are
-remembered in [`.easel/user.json`](projects.md#scene-view-settings).
+All four kinds and the master switch start on. The **Grid** button controls the grid separately.
+Vertex snapping markers still appear while using that tool. Choices apply across scenes in the
+open project and are remembered in [`.easel/user.json`](projects.md#scene-view-settings).
 
 ### View gizmo
 

@@ -20,6 +20,7 @@ describe('parseUserSettings', () => {
       sceneView: {
         drawMode: 'wireframe',
         shadows: true,
+        grid: false,
         gizmos: false,
         transformGizmos: false,
         cameraIcons: false,
@@ -42,7 +43,13 @@ describe('parseUserSettings', () => {
       tool: 'hammer',
       space: 'local',
       snap: { enabled: 'yes', move: -1, rotate: 500, scale: 0.5 },
-      sceneView: { drawMode: 'wireframe', shadows: 'yes', cameraIcons: 'no', viewGizmo: false },
+      sceneView: {
+        drawMode: 'wireframe',
+        shadows: 'yes',
+        grid: 'no',
+        cameraIcons: 'no',
+        viewGizmo: false,
+      },
       projectPanel: { zoom: 'huge', collapsed: ['folder:a', 1], folderWidth: 5000 },
       scenes: {
         broken: { camera: { ...camera, pivot: [1, 2] } },
@@ -71,13 +78,14 @@ describe('parseUserSettings', () => {
     });
   });
 
-  it('keeps every gizmo visible for older Scene view settings', () => {
+  it('keeps the grid and gizmos visible for older Scene view settings', () => {
     const { sceneView } = parseUserSettings({
       sceneView: { drawMode: 'wireframe', shadows: true },
     });
     expect(sceneView).toEqual({
       drawMode: 'wireframe',
       shadows: true,
+      grid: true,
       gizmos: true,
       transformGizmos: true,
       cameraIcons: true,

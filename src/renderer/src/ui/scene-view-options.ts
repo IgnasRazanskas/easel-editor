@@ -25,6 +25,7 @@ export class SceneViewOptions {
   private options: ViewOptions = { ...DEFAULT_VIEW_OPTIONS };
   private readonly modeButtons: { button: HTMLButtonElement; mode: DrawMode }[];
   private readonly shadowsButton: HTMLButtonElement;
+  private readonly gridButton: HTMLButtonElement;
   private readonly gizmosButton: HTMLButtonElement;
   private readonly gizmoInputs: { input: HTMLInputElement; kind: GizmoKind }[];
 
@@ -53,6 +54,13 @@ export class SceneViewOptions {
     this.shadowsButton.addEventListener('click', () =>
       this.change({ shadows: !this.options.shadows }),
     );
+
+    this.gridButton = h('button', {
+      class: 'view-option',
+      text: 'Grid',
+      attrs: { type: 'button' },
+    });
+    this.gridButton.addEventListener('click', () => this.change({ grid: !this.options.grid }));
 
     this.gizmosButton = h('button', {
       class: 'view-option',
@@ -89,6 +97,7 @@ export class SceneViewOptions {
       { class: 'view-options' },
       modes,
       this.shadowsButton,
+      this.gridButton,
       gizmos,
       gizmoOptions,
     );
@@ -121,7 +130,11 @@ export class SceneViewOptions {
       ? 'Shadows are not drawn in wireframe'
       : `${shadows ? 'Hide' : 'Show'} shadows in the scene view`;
 
-    const { gizmos } = this.options;
+    const { grid, gizmos } = this.options;
+    this.gridButton.classList.toggle('active', grid);
+    this.gridButton.setAttribute('aria-pressed', String(grid));
+    this.gridButton.title = grid ? 'Hide the ground grid' : 'Show the ground grid';
+
     this.gizmosButton.classList.toggle('active', gizmos);
     this.gizmosButton.setAttribute('aria-pressed', String(gizmos));
     this.gizmosButton.title = gizmos ? 'Hide all gizmos' : 'Show enabled gizmos';

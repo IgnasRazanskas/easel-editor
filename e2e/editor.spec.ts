@@ -866,6 +866,27 @@ test('draws the scene as a wireframe, where clicking a face still selects', asyn
   await expect.poll(async () => shaded.equals(await canvas.screenshot())).toBe(true);
 });
 
+test('toggles the Scene view grid and remembers its visibility', async () => {
+  const grid = () => page.getByRole('button', { name: 'Grid', exact: true });
+  const canvas = () => page.locator('.viewport-canvas');
+  await expect(grid()).toHaveAttribute('aria-pressed', 'true');
+  const withGrid = await canvas().screenshot();
+
+  await grid().click();
+  await expect(grid()).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => withGrid.equals(await canvas().screenshot())).toBe(false);
+  const withoutGrid = await canvas().screenshot();
+  await expect(page.locator('.view-gizmo')).toBeVisible();
+
+  await switchWindow(() => clickMenu('file.projects'));
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  await expect(grid()).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => withoutGrid.equals(await canvas().screenshot())).toBe(true);
+  await grid().click();
+  await expect(grid()).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => withGrid.equals(await canvas().screenshot())).toBe(true);
+});
+
 test('marks a camera with an icon in the scene view, which selects it', async () => {
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
   await page.locator('.menu-item', { hasText: 'Camera' }).click();

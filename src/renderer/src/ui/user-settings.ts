@@ -109,8 +109,16 @@ export class UserSettingsStore {
 /** Reads settings from a file. What is missing or not valid gets its default. */
 export function parseUserSettings(value: unknown): UserSettings {
   const { tool, space, snap, sceneView, projectPanel, scenes } = asRecord(value);
-  const { drawMode, shadows, gizmos, transformGizmos, cameraIcons, cameraFrustums, viewGizmo } =
-    asRecord(sceneView);
+  const {
+    drawMode,
+    shadows,
+    grid,
+    gizmos,
+    transformGizmos,
+    cameraIcons,
+    cameraFrustums,
+    viewGizmo,
+  } = asRecord(sceneView);
   const { zoom, openFolder, collapsed, folderWidth } = asRecord(projectPanel);
   const defaults = DEFAULT_USER_SETTINGS;
   return {
@@ -120,6 +128,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     sceneView: {
       drawMode: oneOf(DRAW_MODES, drawMode, defaults.sceneView.drawMode),
       shadows: booleanOr(shadows, defaults.sceneView.shadows),
+      grid: booleanOr(grid, defaults.sceneView.grid),
       gizmos: booleanOr(gizmos, defaults.sceneView.gizmos),
       transformGizmos: booleanOr(transformGizmos, defaults.sceneView.transformGizmos),
       cameraIcons: booleanOr(cameraIcons, defaults.sceneView.cameraIcons),
