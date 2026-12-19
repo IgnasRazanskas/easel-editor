@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it } from 'vitest';
-import type { ViewOptions } from '../viewport/view-options';
+import { DEFAULT_VIEW_OPTIONS, type ViewOptions } from '../viewport/view-options';
 import { SceneViewOptions } from './scene-view-options';
 
 let changes: ViewOptions[];
@@ -9,6 +9,7 @@ let element: HTMLElement;
 beforeEach(() => {
   changes = [];
   element = new SceneViewOptions((options) => changes.push(options)).element;
+  document.body.replaceChildren(element);
 });
 
 const button = (label: string): HTMLButtonElement =>
@@ -26,8 +27,8 @@ it('switches between the draw modes', () => {
   expect(button('Shaded').getAttribute('aria-checked')).toBe('false');
   button('Shaded').click();
   expect(changes).toEqual([
-    { drawMode: 'wireframe', shadows: false },
-    { drawMode: 'shaded', shadows: false },
+    { ...DEFAULT_VIEW_OPTIONS, drawMode: 'wireframe' },
+    DEFAULT_VIEW_OPTIONS,
   ]);
 });
 
@@ -45,5 +46,24 @@ it('keeps the shadows choice while the view is a wireframe', () => {
   expect(button('Shadows').disabled).toBe(true);
   button('Shaded').click();
   expect(button('Shadows').disabled).toBe(false);
-  expect(changes.at(-1)).toEqual({ drawMode: 'shaded', shadows: true });
+  expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, shadows: true });
+});
+
+it('keeps individual gizmo choices when the master switch is toggled', () => {
+  const master = button('Gizmos');
+  const icon = [...element.querySelectorAll('label')]
+    .find((label) => label.textContent === 'Camera Icons')!
+    .querySelector('input')!;
+  expect(master.getAttribute('aria-pressed')).toBe('true');
+  expect(icon.checked).toBe(true);
+
+  icon.click();
+  master.click();
+  expect(master.getAttribute('aria-pressed')).toBe('false');
+  expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, gizmos: false, cameraIcons: false });
+
+  master.click();
+  expect(master.getAttribute('aria-pressed')).toBe('true');
+  expect(icon.checked).toBe(false);
+  expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, cameraIcons: false });
 });

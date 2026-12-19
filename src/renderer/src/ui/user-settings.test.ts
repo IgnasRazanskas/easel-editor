@@ -17,7 +17,15 @@ describe('parseUserSettings', () => {
       tool: 'scale',
       space: 'local',
       snap: { enabled: true, move: 0.25, rotate: 45, scale: 0.5 },
-      sceneView: { drawMode: 'wireframe', shadows: true },
+      sceneView: {
+        drawMode: 'wireframe',
+        shadows: true,
+        gizmos: false,
+        transformGizmos: false,
+        cameraIcons: false,
+        cameraFrustums: true,
+        viewGizmo: true,
+      },
       projectPanel: {
         zoom: 'list',
         openFolder: 'folder:levels',
@@ -34,7 +42,7 @@ describe('parseUserSettings', () => {
       tool: 'hammer',
       space: 'local',
       snap: { enabled: 'yes', move: -1, rotate: 500, scale: 0.5 },
-      sceneView: { drawMode: 'wireframe', shadows: 'yes' },
+      sceneView: { drawMode: 'wireframe', shadows: 'yes', cameraIcons: 'no', viewGizmo: false },
       projectPanel: { zoom: 'huge', collapsed: ['folder:a', 1], folderWidth: 5000 },
       scenes: {
         broken: { camera: { ...camera, pivot: [1, 2] } },
@@ -45,7 +53,7 @@ describe('parseUserSettings', () => {
       tool: 'translate',
       space: 'local',
       snap: { enabled: false, move: 1, rotate: 180, scale: 0.5 },
-      sceneView: { drawMode: 'wireframe', shadows: false },
+      sceneView: { ...DEFAULT_USER_SETTINGS.sceneView, drawMode: 'wireframe', viewGizmo: false },
       projectPanel: {
         zoom: 'medium',
         openFolder: 'built-in',
@@ -60,6 +68,21 @@ describe('parseUserSettings', () => {
           hidden: ['lamp'],
         },
       },
+    });
+  });
+
+  it('keeps every gizmo visible for older Scene view settings', () => {
+    const { sceneView } = parseUserSettings({
+      sceneView: { drawMode: 'wireframe', shadows: true },
+    });
+    expect(sceneView).toEqual({
+      drawMode: 'wireframe',
+      shadows: true,
+      gizmos: true,
+      transformGizmos: true,
+      cameraIcons: true,
+      cameraFrustums: true,
+      viewGizmo: true,
     });
   });
 });

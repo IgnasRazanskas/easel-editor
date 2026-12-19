@@ -1,9 +1,22 @@
-import { DEFAULT_VIEW_OPTIONS, type DrawMode, type ViewOptions } from '../viewport/view-options';
+import {
+  DEFAULT_VIEW_OPTIONS,
+  type DrawMode,
+  type GizmoKind,
+  type ViewOptions,
+} from '../viewport/view-options';
 import { h } from './dom';
+import { icon } from './icons';
 
 const DRAW_MODES: { mode: DrawMode; label: string; title: string }[] = [
   { mode: 'shaded', label: 'Shaded', title: 'Draw meshes with lit surfaces' },
   { mode: 'wireframe', label: 'Wireframe', title: 'Draw only the edges of meshes' },
+];
+
+const GIZMO_KINDS: { kind: GizmoKind; label: string }[] = [
+  { kind: 'transformGizmos', label: 'Transform Handles' },
+  { kind: 'cameraIcons', label: 'Camera Icons' },
+  { kind: 'cameraFrustums', label: 'Camera Frustums' },
+  { kind: 'viewGizmo', label: 'View Gizmo' },
 ];
 
 /** The controls above the scene view that change how it shows the scene. */
@@ -12,6 +25,8 @@ export class SceneViewOptions {
   private options: ViewOptions = { ...DEFAULT_VIEW_OPTIONS };
   private readonly modeButtons: { button: HTMLButtonElement; mode: DrawMode }[];
   private readonly shadowsButton: HTMLButtonElement;
+  private readonly gizmosButton: HTMLButtonElement;
+  private readonly gizmoInputs: { input: HTMLInputElement; kind: GizmoKind }[];
 
   constructor(private readonly onChange: (options: ViewOptions) => void) {
     const modes = h('div', {
@@ -39,7 +54,48 @@ export class SceneViewOptions {
       this.change({ shadows: !this.options.shadows }),
     );
 
-    this.element = h('div', { class: 'view-options' }, modes, this.shadowsButton);
+    this.gizmosButton = h('button', {
+      class: 'view-option',
+      text: 'Gizmos',
+      attrs: { type: 'button' },
+    });
+    this.gizmosButton.addEventListener('click', () =>
+      this.change({ gizmos: !this.options.gizmos }),
+    );
+    const gizmoOptions = h('div', {
+      class: 'gizmo-options',
+      attrs: { popover: 'auto', role: 'group', 'aria-label': 'Gizmo options' },
+    });
+    this.gizmoInputs = GIZMO_KINDS.map(({ kind, label }) => {
+      const input = h('input', { attrs: { type: 'checkbox' } });
+      input.addEventListener('change', () => this.change({ [kind]: input.checked }));
+      gizmoOptions.append(h('label', {}, input, label));
+      return { input, kind };
+    });
+    const gizmoOptionsButton = h(
+      'button',
+      {
+        class: 'view-option gizmo-options-button',
+        title: 'Gizmo options',
+        attrs: { type: 'button', 'aria-label': 'Gizmo options' },
+      },
+      icon('caretDown'),
+    );
+    gizmoOptionsButton.popoverTargetElement = gizmoOptions;
+    const gizmos = h('div', { class: 'view-option-group' }, this.gizmosButton, gizmoOptionsButton);
+
+    this.element = h(
+      'div',
+      { class: 'view-options' },
+      modes,
+      this.shadowsButton,
+      gizmos,
+      gizmoOptions,
+    );
+    this.element.addEventListener('keydown', (event) => {
+      // Let the browser dismiss the popover before the editor clears the selection.
+      if (event.key === 'Escape' && gizmoOptions.matches(':popover-open')) event.stopPropagation();
+    });
     this.update();
   }
 
@@ -64,5 +120,11 @@ export class SceneViewOptions {
     this.shadowsButton.title = wireframe
       ? 'Shadows are not drawn in wireframe'
       : `${shadows ? 'Hide' : 'Show'} shadows in the scene view`;
+
+    const { gizmos } = this.options;
+    this.gizmosButton.classList.toggle('active', gizmos);
+    this.gizmosButton.setAttribute('aria-pressed', String(gizmos));
+    this.gizmosButton.title = gizmos ? 'Hide all gizmos' : 'Show enabled gizmos';
+    for (const { input, kind } of this.gizmoInputs) input.checked = this.options[kind];
   }
 }

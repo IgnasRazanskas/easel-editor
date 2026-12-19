@@ -11,7 +11,12 @@ import { DEFAULT_SNAP, parseSnapSettings, type SnapSettings } from '../core/snap
 import { valuesEqual } from '../core/values';
 import { parseOrbit, type OrbitState } from '../viewport/camera-math';
 import { DEFAULT_VIEW_OPTIONS, type DrawMode, type ViewOptions } from '../viewport/view-options';
-import { clampFolderWidth, DEFAULT_PANEL_VIEW, ZOOM_LEVELS, type ProjectPanelView } from './project-panel';
+import {
+  clampFolderWidth,
+  DEFAULT_PANEL_VIEW,
+  ZOOM_LEVELS,
+  type ProjectPanelView,
+} from './project-panel';
 
 /** How one scene was left. */
 export interface SceneView {
@@ -104,7 +109,8 @@ export class UserSettingsStore {
 /** Reads settings from a file. What is missing or not valid gets its default. */
 export function parseUserSettings(value: unknown): UserSettings {
   const { tool, space, snap, sceneView, projectPanel, scenes } = asRecord(value);
-  const { drawMode, shadows } = asRecord(sceneView);
+  const { drawMode, shadows, gizmos, transformGizmos, cameraIcons, cameraFrustums, viewGizmo } =
+    asRecord(sceneView);
   const { zoom, openFolder, collapsed, folderWidth } = asRecord(projectPanel);
   const defaults = DEFAULT_USER_SETTINGS;
   return {
@@ -113,7 +119,12 @@ export function parseUserSettings(value: unknown): UserSettings {
     snap: parseSnapSettings(snap),
     sceneView: {
       drawMode: oneOf(DRAW_MODES, drawMode, defaults.sceneView.drawMode),
-      shadows: typeof shadows === 'boolean' ? shadows : defaults.sceneView.shadows,
+      shadows: booleanOr(shadows, defaults.sceneView.shadows),
+      gizmos: booleanOr(gizmos, defaults.sceneView.gizmos),
+      transformGizmos: booleanOr(transformGizmos, defaults.sceneView.transformGizmos),
+      cameraIcons: booleanOr(cameraIcons, defaults.sceneView.cameraIcons),
+      cameraFrustums: booleanOr(cameraFrustums, defaults.sceneView.cameraFrustums),
+      viewGizmo: booleanOr(viewGizmo, defaults.sceneView.viewGizmo),
     },
     projectPanel: {
       zoom: oneOf(ZOOM_LEVELS, zoom, defaults.projectPanel.zoom),
@@ -144,6 +155,10 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function oneOf<T>(values: readonly T[], value: unknown, fallback: T): T {
   return values.find((v) => v === value) ?? fallback;
+}
+
+function booleanOr(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
 }
 
 function strings(value: unknown): string[] {
