@@ -8,7 +8,7 @@ too. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for tests and pull request checks
 - Check `git status` before editing. Preserve existing work, including staged changes.
 - Commit every completed change locally without waiting for a reminder. Split larger tasks into
   small, coherent commits as you go. Include the relevant tests and documentation in each step.
-- Run `npm run check` before **each** commit. Fix failures and rerun the checks. If a failure
+- Choose checks for each commit using [Checks in CLAUDE.md](CLAUDE.md#checks). If a failure
   blocks the commit, explain what failed and what remains uncommitted.
 - Stage only the files or hunks for that step and review the diff before committing.
 - Use lowercase Conventional Commits with an imperative summary, such as

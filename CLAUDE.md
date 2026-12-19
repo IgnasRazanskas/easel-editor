@@ -2,7 +2,18 @@
 
 ## Checks
 
-Run `npm run check` before each commit and fix anything it reports.
+Before a local commit, choose the smallest check that covers what could break.
+
+- For docs, agent instructions, or purely visual UI changes such as spacing or colors,
+  review the diff and skip automated tests. Check the affected view if useful.
+- For behavior changes, including UI interactions, run only relevant tests, for example
+  `npm test -- src/renderer/src/viewport/camera-math.test.ts`. If no test covers the
+  change, verify the affected behavior directly when practical.
+- Reserve `npm run check` for changes with broad impact that focused checks cannot cover,
+  explicit requests, and pull request preparation. Follow [CONTRIBUTING.md](CONTRIBUTING.md)
+  for the full pre-PR checks.
+
+Fix failures and rerun the affected checks.
 
 ## Documentation
 
