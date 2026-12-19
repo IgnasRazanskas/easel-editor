@@ -32,11 +32,12 @@ const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
 
 /**
  * Unity-style scene-view navigation:
- * - Right drag: look around; hold it and use W/A/S/D/Q/E to fly (Shift for faster).
+ * - Right drag: look around, or orbit after framing. Use W/A/S/D/Q/E to fly (Shift for faster).
  * - Middle drag: pan (Shift for faster). Alt + left drag: orbit. Wheel: zoom.
  */
 export class EditorCamera {
   private state: OrbitState = defaultOrbit();
+  private orbitFramedSelection = false;
   private drag: DragMode | null = null;
   private readonly keys = new Set<string>();
   private shift = false;
@@ -97,11 +98,13 @@ export class EditorCamera {
 
   show(view: OrbitState): void {
     this.turn = null;
+    this.orbitFramedSelection = false;
     this.state = view;
     this.apply();
   }
 
   frame(center: Vec3, radius: number): void {
+    this.orbitFramedSelection = true;
     this.move(frame(this.state, center, radius, this.camera.fov));
   }
 
@@ -145,13 +148,13 @@ export class EditorCamera {
       (this.keys.has(plus) ? 1 : 0) - (this.keys.has(minus) ? 1 : 0);
     const boost = this.shift ? SHIFT_SPEED_MULTIPLIER : 1;
     const speed = FLY_SPEED * Math.max(1, this.state.distance / 10) * boost * dt;
-    this.move(
-      fly(this.state, {
-        forward: axis('KeyW', 'KeyS') * speed,
-        right: axis('KeyD', 'KeyA') * speed,
-        up: axis('KeyE', 'KeyQ') * speed,
-      }),
-    );
+    const movement = {
+      forward: axis('KeyW', 'KeyS') * speed,
+      right: axis('KeyD', 'KeyA') * speed,
+      up: axis('KeyE', 'KeyQ') * speed,
+    };
+    if (movement.forward || movement.right || movement.up) this.orbitFramedSelection = false;
+    this.move(fly(this.state, movement));
   }
 
   dispose(): void {
@@ -185,12 +188,13 @@ export class EditorCamera {
   private onDrag(mode: DragMode, dx: number, dy: number, shift: boolean): void {
     switch (mode) {
       case 'orbit':
-        this.move(orbit(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED));
+      case 'look': {
+        const rotate = mode === 'orbit' || this.orbitFramedSelection ? orbit : look;
+        this.move(rotate(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED));
         break;
-      case 'look':
-        this.move(look(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED));
-        break;
+      }
       case 'pan': {
+        if (dx || dy) this.orbitFramedSelection = false;
         const boost = shift ? SHIFT_SPEED_MULTIPLIER : 1;
         this.move(
           pan(this.state, dx * boost, dy * boost, this.element.clientHeight, this.camera.fov),
