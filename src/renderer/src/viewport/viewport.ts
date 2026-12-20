@@ -124,6 +124,7 @@ export class Viewport {
       graphicsDeviceOptions: { antialias: true, alpha: false },
     });
     this.app = app;
+    app.scene.gsplat.enableIds = true; // Include splat components in scene picks.
     app.setCanvasFillMode(FILLMODE_NONE);
     app.setCanvasResolution(RESOLUTION_AUTO);
     app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio, 2);
@@ -311,7 +312,7 @@ export class Viewport {
     };
     this.disposers.push(
       this.events.on('camera-moved', invalidatePick),
-      this.assets.events.on('mesh-changed', invalidatePick),
+      this.assets.events.on('geometry-changed', invalidatePick),
       this.assets.events.on('images-changed', () => {
         if (editor.scene.settings.skybox.every(Boolean)) this.applyEnvironment(editor.scene);
       }),
@@ -606,14 +607,14 @@ export class Viewport {
     );
   }
 
-  /** The GameObjects whose meshes are visible in a rectangle. */
+  /** The GameObjects whose meshes or splats are visible in a rectangle. */
   private async pickMeshes(rect: Rect): Promise<GameObject[]> {
     this.dragPickReady = false;
     this.preparePicker();
     const area = toDevicePixels(rect, this.app.graphicsDevice.maxPixelRatio);
     const hits = await this.picker.getSelectionAsync(area.x, area.y, area.width, area.height);
-    return hits.flatMap((hit) =>
-      hit instanceof MeshInstance ? (this.sync.objectFor(hit.node) ?? []) : [],
+    return hits.flatMap(
+      (hit) => this.sync.objectFor(hit instanceof MeshInstance ? hit.node : hit.entity) ?? [],
     );
   }
 
@@ -680,17 +681,26 @@ export class Viewport {
   // --- Framing ---------------------------------------------------------------------------
 
   private frame(objects: readonly GameObject[]): void {
-    let bounds: BoundingBox | null = null;
+    const bounds = new BoundingBox();
+    let hasBounds = false;
+    const include = (box: BoundingBox): void => {
+      if (hasBounds) bounds.add(box);
+      else bounds.copy(box);
+      hasBounds = true;
+    };
     const nodes = objects.flatMap((o) => [...o.walk()]);
     for (const node of nodes) {
-      for (const mesh of this.sync.entityFor(node)?.render?.meshInstances ?? []) {
-        if (!bounds) {
-          bounds = new BoundingBox();
-          bounds.copy(mesh.aabb);
-        } else bounds.add(mesh.aabb);
+      const entity = this.sync.entityFor(node);
+      if (!entity) continue;
+      for (const mesh of entity.render?.meshInstances ?? []) include(mesh.aabb);
+      const splatBounds = entity.gsplat?.customAabb;
+      if (splatBounds) {
+        const worldBounds = new BoundingBox();
+        worldBounds.setFromTransformedAabb(splatBounds, entity.getWorldTransform());
+        include(worldBounds);
       }
     }
-    if (bounds) {
+    if (hasBounds) {
       const c = bounds.center;
       this.editorCamera.frame([c.x, c.y, c.z], bounds.halfExtents.length());
     } else {

@@ -1,4 +1,4 @@
-# Models, textures, materials and animation
+# Models, textures, materials, animation and splats
 
 These files are below `public/`, in any folder. Scenes and other files name them by their path below
 `public/`, such as `models/Robot/Metal.material.json`.
@@ -9,6 +9,7 @@ These files are below `public/`, in any folder. Scenes and other files name them
   in `public/texture-settings.json` ([Texture settings](#texture-settings))
 - `Name.anim.glb`: one animation clip, played by an [Anim](scene-format.md#anim) component
 - `Name.animgraph.json`: decides which clip plays ([Animation graphs](#animation-graphs))
+- `Name.ply` and `Name.sog`: scans drawn by a [GSplat](scene-format.md#gsplat) component
 
 ## Importing files
 
@@ -67,6 +68,14 @@ Not possible yet: importing a changed model over the files it was split into (im
 pick the new mesh files or copy them over the old ones), settings for the scale or the axes of a
 model, morph targets that a clip or the Inspector controls (a mesh does keep them, for scripts), and
 models with Draco, Meshopt or Basis compression.
+
+### Gaussian splats
+
+Import a binary little-endian Gaussian splat `.ply` or a bundled `.sog` the same way as other
+files. A splat PLY contains Gaussian properties such as opacity, scale, and rotation.
+Export ordinary point-cloud PLY files as Gaussian splats before using them here. A bundled SOG
+contains its metadata and textures in a single file. The editor keeps these files as imported.
+Assign one in the **Splat** field of a [GSplat](scene-format.md#gsplat) component.
 
 ## Meshes
 
@@ -296,7 +305,8 @@ entity.render.meshInstances[0].material = gold.resource;
 ```
 
 Their asset types are `material` (a `StandardMaterial`), `render` for meshes (a `Render`), `animation`
-(an `AnimTrack`) and `animstategraph` (an `AnimStateGraph`), so asset attributes of scripts with these
+(an `AnimTrack`), `animstategraph` (an `AnimStateGraph`) and `gsplat` (a Gaussian splat resource),
+so asset attributes of scripts with these
 types accept them.
 
 A file that is missing or broken is reported in the console, and the rest of the scene still loads:

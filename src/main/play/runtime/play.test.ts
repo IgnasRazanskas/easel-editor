@@ -147,6 +147,7 @@ it('applies scene settings to the world and its cameras, resetting them for a ne
       cells: [8, 4, 8],
       maxLightsPerCell: 22,
       skyboxIntensity: 0.7,
+      gsplatMinPixelSize: 3.5,
     },
   });
   expect(thing.camera).toMatchObject({ toneMapping: TONEMAP_ACES, gammaCorrection: GAMMA_NONE });
@@ -156,9 +157,11 @@ it('applies scene settings to the world and its cameras, resetting them for a ne
   expect(app.scene.lighting.maxLightsPerCell).toBe(22);
   expect(app.scene.exposure).toBe(2);
   expect(app.scene.skyboxIntensity).toBe(0.7);
+  expect(app.scene.gsplat.minPixelSize).toBe(3.5);
   await loader!.addScene(app, { name: 'Next', objects: [] });
   expect(app.scene.exposure).toBe(1);
   expect(app.scene.fog.type).toBe('none');
+  expect(app.scene.gsplat.minPixelSize).toBe(2);
 });
 
 it('keeps unbaked meshes dynamic and lets other lights illuminate baked surfaces', async () => {

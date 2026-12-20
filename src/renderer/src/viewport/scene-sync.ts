@@ -25,6 +25,7 @@ import { LightComponent } from '../core/components/light';
 import { findSkeleton } from '../../../main/projects/template/src/easel/load-assets.js';
 import { findBuiltinMesh, type BuiltinPrimitive } from '../../../shared/builtin-assets';
 import { CameraComponent } from '../core/components/camera';
+import { GSplatComponent } from '../core/components/gsplat';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { TransformComponent } from '../core/components/transform';
 import type { GameObject } from '../core/game-object';
@@ -72,9 +73,13 @@ export class SceneSync {
   ) {
     if (!assets) return;
     this.disposers.push(
-      assets.events.on('mesh-changed', (path) => {
+      assets.events.on('geometry-changed', (path) => {
         for (const [object, entity, mesh] of this.meshes()) {
           if (mesh.mesh === path) this.applyMesh(object, entity, mesh);
+        }
+        for (const [object, entity] of this.entities) {
+          const splat = object.getComponent(GSplatComponent);
+          if (splat?.asset === path) this.applySplat(object, entity, splat);
         }
       }),
       assets.events.on('lightmap-changed', (path) => {
@@ -97,6 +102,9 @@ export class SceneSync {
       if (entity.light)
         entity.light.castShadows =
           enabled && !!object.getComponent(LightComponent)?.getProperty('castShadows');
+      if (entity.gsplat)
+        entity.gsplat.castShadows =
+          enabled && !!object.getComponent(GSplatComponent)?.getProperty('castShadows');
     }
   }
 
@@ -104,6 +112,9 @@ export class SceneSync {
   refreshVisibility(): void {
     for (const [object, entity] of this.entities) {
       if (entity.render) entity.render.enabled = this.isDrawn(object);
+      if (entity.gsplat)
+        entity.gsplat.enabled =
+          !!object.getComponent(GSplatComponent)?.enabled && !this.isHidden(object);
       if (entity.light)
         entity.light.enabled =
           !!object.getComponent(LightComponent)?.enabled && !this.isHidden(object);
@@ -302,6 +313,8 @@ export class SceneSync {
           );
         } else if (change.component instanceof LightComponent) {
           this.applyLight(change.object, entity);
+        } else if (change.component instanceof GSplatComponent) {
+          this.applySplat(change.object, entity, change.object.getComponent(GSplatComponent));
         } else if (change.component instanceof CameraComponent) {
           applyCamera(entity, change.kind === 'component-removed' ? null : change.component);
         }
@@ -317,6 +330,7 @@ export class SceneSync {
     entity.enabled = object.enabled;
     applyTransform(entity, object.transform);
     this.applyMesh(object, entity, object.getComponent(MeshRendererComponent) ?? null);
+    this.applySplat(object, entity, object.getComponent(GSplatComponent));
     this.applyLight(object, entity);
     applyCamera(entity, object.getComponent(CameraComponent) ?? null);
     if (index !== undefined && index >= 0) parent.insertChild(entity, index);
@@ -385,7 +399,23 @@ export class SceneSync {
 
   /** The name of a shape of the engine, or a mesh of the project. Null if it is not there (yet). */
   private shapeOf({ mesh }: MeshRendererComponent): BuiltinPrimitive | Asset | null {
-    return findBuiltinMesh(mesh)?.primitive ?? this.assets?.mesh(mesh) ?? null;
+    return findBuiltinMesh(mesh)?.primitive ?? this.assets?.geometryAsset(mesh) ?? null;
+  }
+
+  private applySplat(object: GameObject, entity: Entity, splat?: GSplatComponent): void {
+    const asset = splat?.asset ? this.assets?.geometryAsset(splat.asset) : null;
+    if (!splat || asset?.type !== 'gsplat') {
+      if (entity.gsplat) entity.removeComponent('gsplat');
+      return;
+    }
+    const enabled = splat.enabled && !this.isHidden(object);
+    const castShadows = this.shadows && splat.getProperty('castShadows');
+    if (!entity.gsplat) entity.addComponent('gsplat', { asset, enabled, castShadows });
+    else {
+      entity.gsplat.asset = asset;
+      entity.gsplat.castShadows = castShadows;
+      entity.gsplat.enabled = enabled;
+    }
   }
 
   private applyMaterials(entity: Entity, mesh: MeshRendererComponent): void {

@@ -2,6 +2,7 @@ import { commonTags } from '../../../shared/tags';
 import type { Component } from '../core/component';
 import { AnimComponent } from '../core/components/anim';
 import { CameraComponent, type CameraProjection } from '../core/components/camera';
+import { GSplatComponent } from '../core/components/gsplat';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { lightFields } from './light-fields';
 import { LightComponent } from '../core/components/light';
@@ -15,6 +16,7 @@ import { labelFromName } from '../core/naming';
 import { instanceRoot, overrideKey, propertyKey } from '../core/prefabs/overrides';
 import type { Scene } from '../core/scene';
 import { scriptFolders, showAddComponentMenu, type AddItem } from './add-component-menu';
+import { assetField } from './asset-field';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
 import { COMPONENT_DRAG_TYPE, droppedScripts, SCRIPT_DRAG_TYPE } from './drag-types';
@@ -610,6 +612,32 @@ export class InspectorPanel {
     const meshes = components.filter((c) => c instanceof MeshRendererComponent);
     if (meshes.length === components.length && meshes.length > 0) {
       return [...meshRendererFields(this.editor, meshes), layerField(this.editor, meshes)];
+    }
+    const splats = components.filter((c) => c instanceof GSplatComponent);
+    if (splats.length && splats.length === components.length) {
+      return [
+        ...withProperties(
+          [
+            assetField(
+              'Splat',
+              { paths: this.editor.library.pathsOfType('gsplat'), canShow: true },
+              this.editor,
+              splats,
+              (splat) => splat.asset,
+              (splat, asset) => splat.setProperty('asset', asset),
+            ),
+            checkboxField(
+              'Cast Shadows',
+              splats,
+              (splat) => splat.getProperty('castShadows'),
+              (splat, castShadows) => splat.setProperty('castShadows', castShadows),
+              history,
+            ),
+          ],
+          ['asset', 'castShadows'],
+        ),
+        layerField(this.editor, splats),
+      ];
     }
     const lights = components.filter((c) => c instanceof LightComponent);
     if (lights.length && lights.length === components.length)

@@ -54,6 +54,10 @@ export type SceneSettings = {
   skybox: (string | null)[];
   skyboxIntensity: number;
   skyboxRotation: number;
+  gsplatRenderer: 'auto' | 'cpu' | 'gpu';
+  gsplatMinPixelSize: number;
+  gsplatMinContribution: number;
+  gsplatAlphaClipForward: number;
 };
 export function sceneSettings(input?: unknown): SceneSettings;
 export function applyEnvironment(

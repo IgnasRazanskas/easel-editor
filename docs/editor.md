@@ -221,6 +221,8 @@ is seen through the scene's cameras.
 - Meshes are drawn with their [materials and images](assets.md), as in the game, and with the engine's
   grey material where a Mesh Renderer names none, or one that is missing. Changes to these files are
   seen at once, also those made by other programs. A mesh whose file is missing is not drawn.
+- [GSplat](scene-format.md#gsplat) objects draw their scan in both **Shaded** and **Wireframe**.
+  Click the splat to select its object. Framing uses the scan's bounds after its file loads.
 - Skinned meshes follow their bones, which are ordinary objects: select and rotate one to pose the
   model. Animations play only in the game. Bones have no shape of their own in the view, so they are
   selected in the Hierarchy.
@@ -395,7 +397,8 @@ Camera, Light](scene-format.md#components), [scripts](scripts.md#in-the-inspecto
   `"color": [1, 0.502, 0]` in a [material](assets.md#materials) or
   `"clearColor": [1, 0.502, 0, 1]` on a [camera](scene-format.md#camera).
 - **Add Component** opens a list with a search field that has the focus: **Mesh Renderer**,
-  **Camera**, **Light**, **Anim**, [**Sound** and **Audio Listener**](scene-format.md#sound),
+  **Camera**, **Light**, **Anim**, [**GSplat**](scene-format.md#gsplat),
+  [**Sound** and **Audio Listener**](scene-format.md#sound),
   and a **Scripts** folder with the project's scripts in their folders. Typing
   searches all folders. A component is offered while at least one selected object does not have it.
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste

@@ -86,6 +86,15 @@ export interface EaselAudioListener {
   enabled?: boolean;
 }
 
+export interface EaselGSplat {
+  type: 'gsplat';
+  /** Path of a Gaussian splat file below `public`. */
+  asset?: string | null;
+  castShadows?: boolean;
+  layers?: string[];
+  enabled?: boolean;
+}
+
 export interface EaselCamera {
   layers?: string[];
   type: 'camera';
@@ -132,6 +141,7 @@ export type EaselComponent =
   | EaselLight
   | EaselSound
   | EaselAudioListener
+  | EaselGSplat
   | EaselScript;
 
 export interface EaselObject {

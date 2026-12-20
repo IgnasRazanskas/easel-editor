@@ -86,6 +86,11 @@ const toneMaps = {
   none: pc.TONEMAP_NONE,
 };
 const environments = new WeakMap();
+const gsplatRenderers = {
+  auto: pc.GSPLAT_RENDERER_AUTO,
+  cpu: pc.GSPLAT_RENDERER_RASTER_CPU_SORT,
+  gpu: pc.GSPLAT_RENDERER_RASTER_GPU_SORT,
+};
 
 export function sceneSettings(input) {
   const d = input ?? {};
@@ -122,6 +127,10 @@ export function sceneSettings(input) {
     skybox: cubeFaces(d.skybox),
     skyboxIntensity: number(d.skyboxIntensity, 1),
     skyboxRotation: number(d.skyboxRotation, 0, -Infinity),
+    gsplatRenderer: choice(d.gsplatRenderer, Object.keys(gsplatRenderers), 'auto'),
+    gsplatMinPixelSize: number(d.gsplatMinPixelSize, 2),
+    gsplatMinContribution: number(d.gsplatMinContribution, 2),
+    gsplatAlphaClipForward: number(d.gsplatAlphaClipForward, 1 / 255, 0, 1),
   };
 }
 
@@ -142,6 +151,13 @@ export async function applyEnvironment(app, data, loadTexture) {
   environments.set(app, current);
   scene.ambientLight = new pc.Color(...settings.ambientLight);
   scene.exposure = settings.exposure;
+  const splats = scene.getGsplatParams();
+  if (splats) {
+    splats.renderer = gsplatRenderers[settings.gsplatRenderer];
+    splats.minPixelSize = settings.gsplatMinPixelSize;
+    splats.minContribution = settings.gsplatMinContribution;
+    splats.alphaClipForward = settings.gsplatAlphaClipForward;
+  }
   Object.assign(scene.fog, {
     type: settings.fog,
     color: new pc.Color(...settings.fogColor),

@@ -290,7 +290,8 @@ so JavaScript has no red squiggles; set it to `true` to have type errors reporte
 
 **`src/easel/types.d.ts`**, only in projects made by New Project, has the types of the files Easel
 writes: `EaselScene`, `EaselPrefab`, `EaselObject`, the components (`EaselTransform`,
-`EaselMeshRenderer`, `EaselAnim`, `EaselCamera`, `EaselSound`, `EaselAudioListener`, `EaselScript`),
+`EaselMeshRenderer`, `EaselAnim`, `EaselCamera`, `EaselSound`, `EaselAudioListener`, `EaselGSplat`,
+`EaselScript`),
 `EaselSoundSlot`, `EaselMesh`, `EaselScriptSchemas`,
 `EaselMaterial`, `EaselAnimGraph` and `EaselTextureSettings`.
 `load-scene.js` names them in its comments (`addScene(app, scene)` takes an `EaselScene`), and your
@@ -333,7 +334,7 @@ How the loader builds a scene:
 
 - It creates an entity named after the scene and adds every object below it as an entity, with
   `entity.guid` set to the object's `id`. Objects whose `parent` is null go directly below it.
-- It loads the meshes, materials, clips, graphs and slot audio that the objects use before it creates them
+- It loads the meshes, materials, clips, graphs, slot audio and splats that the objects use before it creates them
   ([how](assets.md#in-the-game)), so nothing pops in later.
 - `transform` sets the local position, Euler angles and scale. `mesh-renderer` adds a `render`
   component of the matching primitive type or with the mesh file as its `asset`, with
@@ -346,6 +347,10 @@ How the loader builds a scene:
   `audiolistener` components. If a project has an older copy of the game loader, copy the updated
   `load-scene.js` and `types.d.ts` from `src/main/projects/template/src/easel/` in this repository
   into that project's `src/easel/` to use these components in its own build.
+- [`gsplat`](scene-format.md#gsplat) adds a PlayCanvas GSplat component with the loaded asset and
+  the configured layers and shadow setting. For standalone projects with an older copy of the
+  loader, copy the updated `load-scene.js`, `lighting.js`, `lighting.d.ts`, and `types.d.ts`
+  from `src/main/projects/template/src/easel/` into the project's `src/easel/`.
 - It registers the attribute types in the file's `scripts` with `app.scripts.addSchema`, then adds
   each script with `entity.script.create(name, { enabled, attributes })`. Asset attributes are
   loaded first and passed as `Asset`s. A script that is not registered is skipped with a warning.

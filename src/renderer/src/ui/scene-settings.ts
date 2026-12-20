@@ -10,8 +10,9 @@ function number(
   set: (n: number) => void,
   min: number | null = 0,
   max?: number,
+  step = max === undefined ? 'any' : '1',
 ): HTMLElement {
-  const input = h('input', { attrs: { type: 'number', step: max ? '1' : 'any', required: '' } });
+  const input = h('input', { attrs: { type: 'number', step, required: '' } });
   if (min !== null) input.min = String(min);
   if (max !== undefined) input.max = String(max);
   input.value = String(value);
@@ -157,6 +158,28 @@ export function openSceneSettings(
           draft.shadowType,
           { pcf1: 'PCF 1', pcf3: 'PCF 3', pcf5: 'PCF 5' },
           (v) => (draft.shadowType = v),
+        ),
+      ],
+      GSplat: [
+        choice(
+          'Splat Sorting',
+          draft.gsplatRenderer,
+          { auto: 'Auto', cpu: 'CPU', gpu: 'GPU (WebGPU)' },
+          (v) => (draft.gsplatRenderer = v),
+        ),
+        number('Min Pixel Size', draft.gsplatMinPixelSize, (v) => (draft.gsplatMinPixelSize = v)),
+        number(
+          'Min Contribution (GPU)',
+          draft.gsplatMinContribution,
+          (v) => (draft.gsplatMinContribution = v),
+        ),
+        number(
+          'Opacity Cutoff',
+          draft.gsplatAlphaClipForward,
+          (v) => (draft.gsplatAlphaClipForward = v),
+          0,
+          1,
+          'any',
         ),
       ],
     },
