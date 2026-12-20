@@ -48,6 +48,7 @@ export interface ScriptSchema {
 }
 
 export interface ProjectLibraryEvents {
+  'game-settings-edited': void;
   /** The files of the project changed, or their tags. */
   changed: void;
   /** The settings of images changed, in the editor or on disk. */
@@ -90,6 +91,16 @@ export class ProjectLibrary {
   setGame(settings: GameSettings): void {
     this._game = settings;
     this.events.emit('changed', undefined);
+  }
+
+  setPreload(paths: string[], enabled: boolean): void {
+    const marked = new Set(this.game.preload);
+    for (const path of paths) {
+      if (enabled) marked.add(path);
+      else marked.delete(path);
+    }
+    this.setGame({ ...this.game, preload: [...marked] });
+    this.events.emit('game-settings-edited', undefined);
   }
 
   private _scripts: readonly ScriptInfo[] = [];

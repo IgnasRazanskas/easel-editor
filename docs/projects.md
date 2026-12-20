@@ -114,7 +114,8 @@ deleting it takes them away. The editor never changes `asset-tags.json` in other
 The loader (`src/easel/load-scene.js`) reads the file when it first loads a scene or prefab, and
 adds an asset with those tags to `app.assets` for each path in it, without loading the file. After
 that, `app.assets.findByTag('ui')` returns those assets, and `app.assets.load(asset)` loads one.
-Assets that have no tags are not in `app.assets` until a script attribute loads them. Play windows
+Other assets enter `app.assets` when requested by the loader, including those marked for
+[preloading](game-settings.md#loading). Play windows
 always use the current loader; a project made with an older Easel has an older copy of
 `load-scene.js`, which ignores tags (of assets and objects), `enabled`, materials, meshes of the
 project and animation, until the files in `src/easel/` are replaced by those in

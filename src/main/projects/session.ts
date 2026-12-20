@@ -18,6 +18,7 @@ import {
   PUBLIC_FOLDER,
   TEXTURE_SETTINGS_PATH,
   toAssetPath,
+  toProjectPath,
   type CopyResult,
   type FileChange,
   type FileMove,
@@ -255,7 +256,13 @@ export class ProjectSession {
       } catch (error) {
         problem = (error as Error).message;
       }
-      return this.forgetDeleted(await this.scan());
+      const contents = await this.scan();
+      try {
+        await this.followGameFiles(before, contents, moved);
+      } catch (error) {
+        problem ??= (error as Error).message;
+      }
+      return this.forgetDeleted(contents);
     });
     this.latest = next;
     return { contents: await next, moved, problem };
@@ -274,6 +281,37 @@ export class ProjectSession {
       const updated = updateReferences(contents, files);
       if (updated !== null) await writeFile(join(this.project.path, path), updated, 'utf8');
     }
+  }
+
+  /** Only drop paths that disappeared during this operation. An external drive may be offline. */
+  private async followGameFiles(
+    before: ProjectContents,
+    after: ProjectContents,
+    moves: FileMove[],
+  ): Promise<void> {
+    const game = after.gameSettings;
+    if (!game) return;
+    const old = assetFiles(before);
+    const moved = movedFiles(old, moves);
+    const deleted = new Set(old);
+    for (const path of assetFiles(after)) deleted.delete(path);
+    const follow = (path: string): string => moved.get(path) ?? (deleted.has(path) ? '' : path);
+    const updated = {
+      ...game,
+      preload: game.preload.map(follow).filter(Boolean),
+      loadingScreen: { ...game.loadingScreen, image: follow(game.loadingScreen.image) },
+      scriptOrder: game.scriptOrder
+        .map((path) => {
+          const file = toAssetPath(path);
+          if (file === null) return path;
+          const next = follow(file);
+          return next ? toProjectPath(next) : '';
+        })
+        .filter(Boolean),
+    };
+    if (JSON.stringify(game) === JSON.stringify(updated)) return;
+    await this.writeSettings(GAME_SETTINGS_PATH, JSON.stringify(updated, null, 2) + '\n');
+    after.gameSettings = updated;
   }
 
   private writeAssetTags(tags: AssetTags): Promise<void> {

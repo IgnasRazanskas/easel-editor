@@ -127,3 +127,16 @@
   width: 100%;
   resize: vertical;
 }
+
+.preload-assets label {
+  grid-template-columns: 1fr auto;
+  overflow-wrap: anywhere;
+}
+.game-pages input[type='search'] {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.game-pages input[type='color'] {
+  padding: 1px;
+  width: 100%;
+}

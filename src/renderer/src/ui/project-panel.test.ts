@@ -356,10 +356,13 @@ describe('zoom of the Project panel', () => {
   });
 
   it('zooms one level per Ctrl+wheel step and clamps at each end', () => {
-    const wheel = (deltaY: number): void =>
-      document.querySelector<HTMLElement>('.project')!.dispatchEvent(
-        new WheelEvent('wheel', { deltaY, ctrlKey: true, cancelable: true, bubbles: true }),
-      );
+    const wheel = (deltaY: number): void => {
+      document
+        .querySelector<HTMLElement>('.project')!
+        .dispatchEvent(
+          new WheelEvent('wheel', { deltaY, ctrlKey: true, cancelable: true, bubbles: true }),
+        );
+    };
     slide(2);
     wheel(-100);
     expect(zoom()).toBe('large');
@@ -769,7 +772,13 @@ describe('meshes, materials and clips in the Project panel', () => {
     const files = names.map((name) => file(name, 10));
     const bounds = { center: [0, 0, 0], halfExtents: [0.5, 1, 1 / 3] } satisfies MeshInfo['bounds'];
     const mesh = { path: 'Arm.mesh.glb', slots: ['Metal', 'Glass'], bones: ['Hip'], bounds };
-    editor.library.setContents({ scripts: [], assets: [], folders: [], files, meshes: [mesh] });
+    editor.library.setContents({
+      scripts: [],
+      assets: [{ path: mesh.path, type: 'render' }],
+      folders: [],
+      files,
+      meshes: [mesh],
+    });
     folder('Assets').click();
   });
 
@@ -779,7 +788,8 @@ describe('meshes, materials and clips in the Project panel', () => {
     expect(details()[0]).toBe('Type: Animation clip');
     tile('Arm').click();
     expect(details()[0]).toBe('Type: Mesh');
-    expect(details().slice(-3)).toEqual([
+    expect(document.querySelector('[aria-label="Preload"]')).not.toBeNull();
+    expect(details().slice(1, 4)).toEqual([
       'Dimensions: 1 × 2 × 0.667',
       'Material slots: Metal, Glass',
       'Bones: 1',

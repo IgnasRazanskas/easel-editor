@@ -25,7 +25,17 @@ export function validImports(value) {
 export function gameSettings(file) {
   const size = (n, fallback) => (Number.isInteger(n) && n >= 1 && n <= 16384 ? n : fallback);
   const input = file?.input;
+  const screen = file?.loadingScreen;
+  const color = (value, fallback) =>
+    typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
+    preload: paths(file?.preload),
+    loadingScreen: {
+      title: typeof screen?.title === 'string' ? screen.title : 'Loading…',
+      image: typeof screen?.image === 'string' ? screen.image : '',
+      background: color(screen?.background, '#111214'),
+      accent: color(screen?.accent, '#3b82f6'),
+    },
     scriptOrder: paths(file?.scriptOrder),
     importMap: { imports: validImports(file?.importMap?.imports) ? file.importMap.imports : {} },
     width: size(file?.width, 1280),

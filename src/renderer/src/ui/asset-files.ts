@@ -1,4 +1,5 @@
 import type { EaselBridge } from '../../../shared/ipc';
+import { GAME_SETTINGS_FILE } from '../../../shared/game-settings';
 import { PUBLIC_FOLDER, type ProjectContents } from '../../../shared/project';
 import { TEXTURE_SETTINGS_FILE, textureSettingsToJson } from '../../../shared/texture-settings';
 import type { DocumentStore } from '../core/document-store';
@@ -24,6 +25,9 @@ export class AssetFiles {
   ) {
     this.watch(library.materials);
     this.watch(library.animGraphs);
+    library.events.on('game-settings-edited', () =>
+      this.save(GAME_SETTINGS_FILE, () => JSON.stringify(library.game, null, 2) + '\n'),
+    );
     library.events.on('texture-settings-edited', () =>
       this.save(TEXTURE_SETTINGS_FILE, () => textureSettingsToJson(library.textureSettings)),
     );
@@ -43,7 +47,12 @@ export class AssetFiles {
     });
     const isUnsaved = this.unsaved.has(TEXTURE_SETTINGS_FILE);
     const textureSettings = isUnsaved ? this.library.textureSettings : contents.textureSettings;
-    return { ...contents, documents, ...(textureSettings ? { textureSettings } : {}) };
+    return {
+      ...contents,
+      documents,
+      ...(textureSettings ? { textureSettings } : {}),
+      ...(this.unsaved.has(GAME_SETTINGS_FILE) ? { gameSettings: this.library.game } : {}),
+    };
   }
 
   private watch<T extends object>(store: DocumentStore<T>): void {

@@ -90,10 +90,27 @@ export function projectDetails(
       ? severalDetails(library, selected)
       : [title(first.name, entryIcon(first)), ...entryDetails(library, first)];
   const fields = files ? editableFields(editor, selected) : [];
-  const metadata = selected.length === 1 && first.kind === 'file'
-    ? metadataRows(library, first.path)
-    : [];
+  const metadata =
+    selected.length === 1 && first.kind === 'file' ? metadataRows(library, first.path) : [];
   const elements = [...(heading ? [heading] : []), ...tags, ...rest];
+  if (files) {
+    const assets = new Set(library.assets.map((asset) => asset.path));
+    const paths = selected.flatMap((entry) => {
+      const path = taggablePath(entry);
+      return path && assets.has(path) ? [path] : [];
+    });
+    if (paths.length === selected.length) {
+      const input = h('input', {
+        class: 'checkbox',
+        attrs: { type: 'checkbox', 'aria-label': 'Preload' },
+      });
+      const marked = paths.filter((path) => library.game.preload.includes(path)).length;
+      input.checked = marked === paths.length;
+      input.indeterminate = marked > 0 && !input.checked;
+      input.addEventListener('change', () => library.setPreload(paths, input.checked));
+      elements.push(fieldRow('Preload', input));
+    }
+  }
   if (fields.length > 0) {
     const attrs = { role: 'group', 'aria-label': 'Settings' };
     elements.push(h('div', { class: 'details-fields', attrs }, ...fields.map((f) => f.element)));
