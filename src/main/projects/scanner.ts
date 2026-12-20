@@ -203,7 +203,7 @@ export class ProjectScanner {
     const describe = async (path: string): Promise<FileInfo[]> => {
       try {
         const { size, mtimeMs } = await stat(join(this.root, path));
-        return [{ path, size, modified: Math.round(mtimeMs) }];
+        return [{ path, size, modified: mtimeMs }];
       } catch {
         return []; // deleted since it was listed
       }

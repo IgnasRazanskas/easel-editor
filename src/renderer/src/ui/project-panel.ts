@@ -18,6 +18,7 @@ import type { GameObject } from '../core/game-object';
 import { labelFromName, uniqueName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
 import { attachBoxSelect } from './box-select';
+import { AssetThumbnails } from './asset-thumbnails';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
 import {
@@ -100,6 +101,7 @@ export const DEFAULT_PANEL_VIEW: Readonly<ProjectPanelView> = {
  * for, what is found in all folders takes the place of the open folder's entries.
  */
 export class ProjectPanel {
+  private readonly thumbnails?: AssetThumbnails;
   readonly element: HTMLElement;
   /**
    * `selection-changed` also tells when what is selected, or the open folder, may have changed
@@ -221,6 +223,7 @@ export class ProjectPanel {
       if (inspected === 'objects' && this.selected.size > 0) this.select([]);
     });
     const { library } = editor;
+    if (typeof IntersectionObserver !== 'undefined') this.thumbnails = new AssetThumbnails(library);
     library.events.on('changed', () => this.render());
     library.prefabs.events.on('changed', () => this.render());
     library.prefabs.events.on('reveal-requested', (prefab) => this.reveal(prefab));
@@ -471,6 +474,7 @@ export class ProjectPanel {
     this.breadcrumb.textContent = search ? `Search: ${found}` : path;
     const emptyText = search ? `Nothing is named like “${search}”` : open.emptyText;
     const empty = h('div', { class: 'asset-grid-empty', text: emptyText });
+    this.thumbnails?.clear();
     const tiles = this.entries.map((entry) => this.tile(entry));
     const hadFocus = this.grid.contains(document.activeElement);
     this.grid.replaceChildren(...(tiles.length > 0 ? tiles : [empty]));
@@ -534,6 +538,8 @@ export class ProjectPanel {
   }
 
   private tile(entry: ProjectEntry): HTMLElement {
+    const thumb = h('div', { class: 'asset-thumb' }, entryIcon(entry));
+    this.thumbnails?.watch(thumb, entry);
     const tile = h(
       'div',
       {
@@ -542,7 +548,7 @@ export class ProjectPanel {
         dataset: { key: entry.key },
         attrs: { role: 'listitem', tabindex: '0' },
       },
-      h('div', { class: 'asset-thumb' }, entryIcon(entry)),
+      thumb,
       h('div', { class: 'asset-name', text: entry.name }),
     );
     tile.classList.toggle('prefab', entry.kind === 'prefab');

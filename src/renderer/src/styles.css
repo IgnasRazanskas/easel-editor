@@ -1268,6 +1268,12 @@ svg {
   width: var(--thumb-icon-size);
   height: var(--thumb-icon-size);
 }
+.asset-thumb img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
 .asset-tile.prefab .asset-thumb {
   color: var(--prefab);
 }
