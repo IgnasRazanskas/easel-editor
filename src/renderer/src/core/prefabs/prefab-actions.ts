@@ -67,24 +67,63 @@ export class PrefabActions {
 
   // --- Prefab files ----------------------------------------------------------------------
 
-  /** Takes over the project's prefab files, and updates the open scene to them. */
+  /**
+   * Takes over the project's prefab files, and updates the open scene to them, and the prefab open
+   * in prefab mode. If that prefab is gone, prefab mode is left without saving.
+   */
   load(files: readonly ProjectFile[]): string[] {
     const { changes, problems } = this.library.load(files);
-    this.editor.history.transact('Update Prefabs', () => this.syncScene(changes));
+    for (const [scene, history] of this.editor.openScenes()) {
+      history.transact('Update Prefabs', () => this.syncScene(changes, scene));
+    }
+    const focus = this.editor.focus;
+    if (focus && !this.library.find(focus.prefab)) {
+      this.editor.closePrefab();
+      problems.push(`${focus.root.name} was deleted, so its changes in prefab mode were dropped.`);
+    }
     return problems;
   }
 
+  /** The prefab open in prefab mode. Undefined while the scene is shown, or if it is missing. */
+  focused(): Prefab | undefined {
+    const focus = this.editor.focus;
+    return focus ? this.library.find(focus.prefab) : undefined;
+  }
+
   /**
-   * Adds a prefab to the scene.
+   * Saves the prefab that is open in prefab mode, and brings its instances in the scene up to
+   * date. Undo cannot take that back, neither in prefab mode nor in the scene: there it goes on
+   * with the changes that were made before.
+   */
+  saveOpen(): Prefab {
+    const focus = this.editor.focus;
+    if (!focus) throw new PrefabError('No prefab is open.');
+    const prefab = this.library.find(focus.prefab);
+    if (!prefab) throw new PrefabError(`${focus.root.name} was deleted.`);
+    this.assertCanContain(prefab, [focus.root]);
+    // Its objects have the ids of the prefab already.
+    const ids = new Map([...focus.root.walk()].map((object) => [object, object.id]));
+    const objects = this.toPrefabObjects(focus.root, ids, prefab.name);
+    const changes = this.library.update(new Prefab(prefab.path, objects));
+    this.editor.changeSceneUntracked((scene) => this.syncScene(changes, scene));
+    this.editor.markPrefabSaved();
+    return this.library.find(prefab.id) ?? prefab;
+  }
+
+  /**
+   * Adds a prefab to the scene. In prefab mode, it cannot go into the open prefab if that would
+   * put the open prefab inside itself.
    * @param options.worldPosition Where to place it; defaults to the parent's origin.
    */
   instantiate(
     prefab: Prefab,
     options: { parent?: GameObject | null; worldPosition?: Vec3; select?: boolean } = {},
   ): GameObject {
+    const open = this.focused();
+    if (open) this.assertCanHold(open, prefab.id, prefab.name);
     return this.editor.history.transact(`Add ${prefab.name}`, () => {
       const object = createInstance(prefab);
-      const parent = options.parent ?? null;
+      const parent = this.editor.parentFor(options.parent ?? null);
       if (options.worldPosition) {
         object.transform.setPosition(worldPointToLocal(options.worldPosition, parent));
       }
@@ -101,6 +140,7 @@ export class PrefabActions {
    * An object inside an instance stays as it is, because that instance still needs it.
    */
   create(object: GameObject, folder: string): Prefab {
+    this.assertNotOpenRoot(object);
     const { find } = this.library;
     const path = this.newPath(folder, object.name);
     return this.editor.history.transact('Create Prefab', () => {
@@ -113,6 +153,7 @@ export class PrefabActions {
 
   /** Saves a prefab instance, with its overrides, as a variant and makes it an instance of that. */
   createVariant(root: GameObject, folder: string): Prefab {
+    this.assertNotOpenRoot(root);
     const prefab = this.requirePrefab(root);
     const path = this.newPath(folder, `${prefab.name} Variant`);
     return this.editor.history.transact('Create Prefab Variant', () => this.save(root, path));
@@ -129,6 +170,7 @@ export class PrefabActions {
    * itself is the simplest case: all of its overrides are applied.
    */
   replace(prefab: Prefab, object: GameObject): void {
+    this.assertNotInPrefabMode();
     if (object.prefabLink?.prefab === prefab.id && isInstanceRoot(object)) {
       this.apply(object);
       return;
@@ -150,6 +192,7 @@ export class PrefabActions {
 
   /** Writes overrides of an instance into its prefab, and so into all of its other instances. */
   apply(object: GameObject, overrides = this.overridesOf(object)): void {
+    this.assertNotInPrefabMode();
     const prefab = this.requirePrefab(object);
     const root = instanceRoot(object);
     if (!root || overrides.length === 0) return;
@@ -203,15 +246,36 @@ export class PrefabActions {
   private assertCanContain(prefab: Prefab, objects: readonly GameObject[]): void {
     for (const node of objects.flatMap((o) => [...o.walk()])) {
       const id = node.prefabLink?.prefab;
-      if (id === undefined) continue;
-      if (id !== prefab.id && !this.library.dependsOn(id, prefab.id)) continue;
-      const inner = this.library.find(id)?.name ?? node.name;
-      throw new PrefabError(
-        id === prefab.id
-          ? `${prefab.name} cannot contain itself.`
-          : `${prefab.name} cannot contain ${inner}, because ${inner} is made from it.`,
-      );
+      if (id !== undefined) this.assertCanHold(prefab, id, node.name);
     }
+  }
+
+  /** Throws if an instance of the prefab with this id cannot be in `prefab`. */
+  private assertCanHold(prefab: Prefab, id: string, name: string): void {
+    if (id !== prefab.id && !this.library.dependsOn(id, prefab.id)) return;
+    const inner = this.library.find(id)?.name ?? name;
+    throw new PrefabError(
+      id === prefab.id
+        ? `${prefab.name} cannot contain itself.`
+        : `${prefab.name} cannot contain ${inner}, because ${inner} is made from it.`,
+    );
+  }
+
+  /**
+   * Writing into another prefab right away would not wait for the open one to be saved, and its
+   * instances in the scene would not follow.
+   */
+  private assertNotInPrefabMode(): void {
+    if (!this.editor.focus) return;
+    throw new PrefabError(
+      'Changes cannot be applied to another prefab in prefab mode. Open that prefab to change it.',
+    );
+  }
+
+  /** The root of the open prefab is what the prefab is; it cannot become another one. */
+  private assertNotOpenRoot(object: GameObject): void {
+    if (!this.editor.isPrefabRoot(object)) return;
+    throw new PrefabError(`${object.name} is the prefab that is open. Select an object inside it.`);
   }
 
   /** Saves an object as a new prefab and connects it. The object does not have to be in a scene. */
@@ -235,12 +299,11 @@ export class PrefabActions {
       () => library.restore(changes, 'after'),
     );
     link(prefab, ids);
-    this.syncScene(changes, source);
+    this.syncScene(changes, this.editor.scene, source);
   }
 
   /** @param upToDate An instance the changes came from, which needs no update. */
-  private syncScene(changes: readonly PrefabChange[], upToDate?: GameObject): void {
-    const { scene } = this.editor;
+  private syncScene(changes: readonly PrefabChange[], scene: Scene, upToDate?: GameObject): void {
     const roots = [...scene.objects()].filter((o) => isInstanceRoot(o) && o !== upToDate);
     for (const { before, after } of changes) {
       if (!before || !after) continue;
@@ -321,10 +384,16 @@ export class PrefabActions {
     });
   }
 
-  /** Attributes cannot refer to objects outside of the prefab, so those become empty. */
+  /**
+   * Attributes cannot refer to objects outside of the prefab, so those become empty. In prefab
+   * mode, those can also be objects of the scene, which were copied along.
+   */
   private toPrefabIds(ids: ReadonlyMap<GameObject, string>): (text: string) => string | null {
     const byOwnId = new Map([...ids].map(([object, id]) => [object.id, id]));
-    return (text) => byOwnId.get(text) ?? (this.editor.scene.findById(text) ? null : text);
+    const { scene, documentScene } = this.editor;
+    const isOutside = (id: string): boolean =>
+      scene.findById(id) !== undefined || documentScene.findById(id) !== undefined;
+    return (text) => byOwnId.get(text) ?? (isOutside(text) ? null : text);
   }
 
   private serialize(root: GameObject): GameObjectData[] {

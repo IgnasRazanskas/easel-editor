@@ -153,6 +153,20 @@ export class History {
     this.record({ kind: 'external', undo, redo });
   }
 
+  /**
+   * Runs `fn` without recording what it changes, so undo leaves that as it is. For changes that
+   * come from elsewhere, such as a prefab that was saved in prefab mode.
+   */
+  untracked<T>(fn: () => T): T {
+    const wasApplying = this.applying;
+    this.applying = true;
+    try {
+      return fn();
+    } finally {
+      this.applying = wasApplying;
+    }
+  }
+
   /** Commits an open implicit transaction (changes made outside any `transact`). */
   flush(): void {
     if (this.open?.implicit) this.commit();
