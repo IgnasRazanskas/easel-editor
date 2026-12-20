@@ -123,6 +123,12 @@ async function dragAndDrop(source: Locator, target: Locator): Promise<void> {
   await page.mouse.up();
 }
 
+/** Chooses a gizmo space from the toolbar's menu, such as `Local`. */
+async function chooseSpace(label: string): Promise<void> {
+  await page.getByRole('button', { name: 'Gizmo space' }).click();
+  await page.getByRole('menuitemradio', { name: label }).click();
+}
+
 async function canvasCenter(): Promise<{ x: number; y: number }> {
   const box = await page.locator('.viewport-canvas').boundingBox();
   if (!box) throw new Error('Scene view is not visible');
@@ -302,7 +308,7 @@ test('opens a project the way it was left, also after a restart', async () => {
   const before = await marker();
 
   await page.getByRole('radio', { name: 'Wireframe' }).click();
-  await page.getByRole('button', { name: 'Gizmo space' }).click();
+  await chooseSpace('Local');
   await page.getByRole('radio', { name: 'Rotate' }).click();
   await page.locator('.project-folders .tree-row', { hasText: 'scripts' }).click();
   await page.getByRole('slider', { name: 'Zoom' }).fill('0');
@@ -332,9 +338,9 @@ test('opens a project the way it was left, also after a restart', async () => {
   await expectAsLeft();
 
   // Closing right after a change is in time.
-  await page.getByRole('button', { name: 'Gizmo space' }).click();
+  await chooseSpace('Global');
   await expect(page.getByRole('button', { name: 'Gizmo space' })).toHaveText('Global');
-  await page.getByRole('button', { name: 'Gizmo space' }).click();
+  await chooseSpace('Local');
   await app.close();
   await launch();
   await switchWindow(() => page.locator('.project-row .project-open').click());
@@ -1981,14 +1987,27 @@ test('dismisses the material color picker on any outside mouse press and allows 
   }
 });
 
-test('switches gizmos between Global and Local space', async () => {
-  const toggle = page.getByRole('button', { name: 'Gizmo space' });
-  await expect(toggle).toHaveText('Global');
-  await toggle.click();
-  await expect(toggle).toHaveText('Local');
+test('chooses the gizmo space from a menu, and switches to Global with X', async () => {
+  const button = page.getByRole('button', { name: 'Gizmo space' });
+  await expect(button).toHaveText('Global');
+  await button.click();
+  await expect(page.getByRole('menuitemradio')).toHaveText([
+    'Global',
+    'Local',
+    'Normal',
+    'View',
+    'Parent',
+  ]);
+  await expect(page.getByRole('menuitemradio', { name: 'Global' })).toBeChecked();
+  await page.getByRole('menuitemradio', { name: 'View' }).click();
+  await expect(page.getByRole('menu', { name: 'Gizmo spaces' })).toBeHidden();
+  await expect(button).toHaveText('View');
   await page.locator('.viewport-canvas').focus();
   await page.keyboard.press('x');
-  await expect(toggle).toHaveText('Global');
+  await expect(button).toHaveText('Global');
+  await page.keyboard.press('x');
+  await expect(button).toHaveText('View');
+  await chooseSpace('Global');
 });
 
 test('locks and hides the pointer while looking around with the right mouse button', async () => {
