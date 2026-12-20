@@ -130,8 +130,8 @@ before World and particles afterward.
   or `none`.
 - Check [Layers](scene-format.md#components) on each Camera, Light and Mesh Renderer.
   A mesh draws once in each matching camera layer. Removing a layer leaves its assignments
-  marked **(missing)**. Recreate it by name or uncheck it. The editor camera and editor light
-  stay independent so you can select objects on any game layer.
+  marked **(missing)**. Recreate it by name or uncheck it. The editor camera
+  stays independent so you can select objects on any game layer.
 
 ## Batch Groups
 

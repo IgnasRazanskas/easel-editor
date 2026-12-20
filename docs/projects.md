@@ -21,7 +21,7 @@ MyGame/
   public/
     scenes/Main.scene.json  A Camera, a Ground plane and a Cube with the Rotate script
   src/
-    main.js                 Starts the app, registers the scripts, adds lights, loads Main
+    main.js                 Starts the app, registers the scripts, loads Main
     easel/startup.js        Configures the app from public/game-settings.json
     easel/game-settings.js  Shared defaults, with game-settings.d.ts for types
     style.css
@@ -306,8 +306,8 @@ comments to the editor: it does not complete them, and does not complain about t
 `src/main.js` creates an `Application` using [Game Settings](game-settings.md), loads
 [scripts and helpers in order](game-settings.md#scripts), sets the ambient light to
 `(0.3, 0.3, 0.3)`, loads `scenes/Main.scene.json` and starts the app. To start with another
-scene, change that line. When there is no Light, startup supplies a directional **Sun** at
-Euler angles `(45, 30, 0)` on all [render layers](game-settings.md#render-layers).
+scene, change that line. New projects have an editable directional **Sun** in Main,
+rotated by `(45, 30, 0)`. Delete it to use ambient light alone.
 
 `src/easel/load-scene.js` exports:
 
@@ -378,7 +378,7 @@ ports would change the storage origin.
 A play window is not the game's own page:
 
 - `index.html` and `src/main.js` do not run, so nothing they set up is there.
-- Play uses the same render layers, ambient light and fallback Sun as `src/main.js`.
+- Play uses the same render layers, ambient light and scene lights as `src/main.js`.
 - [Game Settings](game-settings.md) controls display and input. `window.pc` is the engine, with
   `pc.app` the running app, for classic scripts.
 - Every script file of the project is loaded through a Vite server like `npm run dev`, so

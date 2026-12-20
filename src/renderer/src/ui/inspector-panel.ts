@@ -3,6 +3,7 @@ import type { Component } from '../core/component';
 import { AnimComponent } from '../core/components/anim';
 import { CameraComponent, type CameraProjection } from '../core/components/camera';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
+import { lightFields } from './light-fields';
 import { LightComponent } from '../core/components/light';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
 import { ScriptComponent, scriptType } from '../core/components/script';
@@ -609,7 +610,7 @@ export class InspectorPanel {
     }
     const lights = components.filter((c) => c instanceof LightComponent);
     if (lights.length && lights.length === components.length)
-      return [layerField(this.editor, lights)];
+      return [...lightFields(this.editor, lights), layerField(this.editor, lights)];
     const anims = components.filter((c) => c instanceof AnimComponent);
     if (anims.length === components.length && anims.length > 0) {
       return animFields(this.editor, anims);

@@ -42,6 +42,15 @@
           "attributes": { "speed": 45, "axis": [0, 1, 0] }
         }
       ]
+    },
+    {
+      "id": "0b7c1c52-6f0e-4b52-9d0e-2a0a3c6f1a04",
+      "name": "Sun",
+      "parent": null,
+      "components": [
+        { "type": "transform", "position": [0, 0, 0], "rotation": [45, 30, 0], "scale": [1, 1, 1] },
+        { "type": "light" }
+      ]
     }
   ]
 }

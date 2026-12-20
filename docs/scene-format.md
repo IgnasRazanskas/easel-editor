@@ -109,12 +109,46 @@ selects no game layers. A missing layer stays in the file but is skipped during 
 ### `light`
 
 ```json
-{ "type": "light", "layers": ["Effects"] }
+{
+  "type": "light",
+  "lightType": "spot",
+  "color": [1, 0.75, 0.3],
+  "range": 15,
+  "innerConeAngle": 20,
+  "outerConeAngle": 32,
+  "cookie": "images/window.png",
+  "castShadows": true,
+  "shadowResolution": 2048,
+  "layers": ["Effects"]
+}
 ```
 
-**Add Component ▸ Light** creates a white directional light. Rotate the object to aim it.
-Its **Layers** choose which meshes receive its light. Use the component checkbox to switch it
-off. Startup supplies a Sun only when there are no Light components, even disabled ones.
+**Add Component ▸ Light** creates a white directional light. Rotate the object to aim its
+local negative Y axis. Its **Layers** choose which meshes receive its light. Use the component
+checkbox to switch it off. A scene can have any number of lights, including zero.
+
+- **Type** sets `lightType` to `"directional"` (default, parallel rays), `"point"` (all
+  directions) or `"spot"` (cone). **Color** is `color`, RGB from 0 to 1, default `[1,1,1]`.
+  **Intensity** sets `intensity`, at least 0, default 1.
+- **Shape** sets `shape` to `"punctual"` (default), `"rect"`, `"disk"` or `"sphere"`.
+  Scale the light in X and Z to size an area emitter.
+- Point and spot lights have **Range** (`range`, at least 0.01, default 10 world units)
+  and **Falloff** (`falloff`, `"linear"` or `"inverseSquared"`, default linear).
+- A spot's **Inner Cone** and **Outer Cone** are half angles in degrees from the axis.
+  `innerConeAngle` defaults to 40 and `outerConeAngle` to 45. Both range from 0 to 90,
+  inner at most outer. The light fades between the two. **Cookie** projects an RGB image
+  (`cookie`, path below `public`, default `null`) from a spot. **Cookie Intensity**
+  (`cookieIntensity`, 0–1, default 1) controls the strength of the pattern.
+- Check **Cast Shadows** (`castShadows`, default false) to reveal **Shadow Type**
+  (`shadowType`, `"pcf1"`, `"pcf3"` by default, or `"pcf5"` for softer edges),
+  **Resolution** (`shadowResolution`, powers of two from 128 to 4096, default 1024),
+  **Bias** (`shadowBias`, default 0.05) and **Normal Bias** (`normalOffsetBias`, default 0).
+  Biases range from 0 to 1. Increase slightly if surfaces shadow themselves.
+  Clustered point and spot shadows use a shared atlas and filter.
+- Directional shadows also have **Distance** (`shadowDistance`, at least 0.01, default 40),
+  **Cascades** (`numCascades`, integer 1–4, default 1) and **Distribution**
+  (`cascadeDistribution`, 0–1, default 0.5). More cascades split the view into more
+  shadow maps. Larger distribution puts more detail near the camera.
 
 ### `transform`
 
@@ -154,6 +188,9 @@ removed.
 
 - `mesh` is one of the built-in meshes below, or the path of a
   [`.mesh.glb` file](assets.md#meshes) below `public/`.
+- **Cast Shadows** (`castShadows`) and **Receive Shadows** (`receiveShadows`) both
+  default to true. For example, use `{"type":"mesh-renderer","mesh":"builtin:plane","castShadows":false}`
+  for ground that receives shadows without casting any.
 - **Batch Group** sets `batchGroup` to a non-empty [group name](game-settings.md#batch-groups)
   such as `"Trees"`. The default **None** (`null`) keeps the mesh separate.
 - `materials` (default `[]`) has the path of a [material](assets.md#materials) for each slot of the

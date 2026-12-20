@@ -211,7 +211,8 @@ is seen through the scene's cameras.
 - In the top right corner of the view, the **view gizmo** (a cube with an arm along each axis)
   shows which way the editor camera looks; click its arms for a fixed angle and its cube to switch
   between perspective and orthographic, see [View gizmo](#view-gizmo).
-- The Scene view uses its own light and shows all game layers for editing. Use Play to see
+- The Scene view uses scene lights. Enable **Shadows** to preview shadows in Shaded
+  mode. All game layers are shown together for editing. Use Play to see
   [layer order and lighting](game-settings.md#render-layers).
 - Meshes are drawn with their [materials and images](assets.md), as in the game, and with the engine's
   grey material where a Mesh Renderer names none, or one that is missing. Changes to these files are

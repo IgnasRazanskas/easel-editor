@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import type * as Vite from 'vite';
 import { gameScripts } from '../projects/template/vite.config.js';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
+import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
 import settingsSource from '../projects/template/src/easel/game-settings.js?raw';
 import startupSource from '../projects/template/src/easel/startup.js?raw';
@@ -147,6 +148,7 @@ export class PlayServer {
         if (importer?.startsWith(MODULE_PREFIX)) {
           if (id === '../../projects/template/src/easel/startup.js')
             return MODULE_PREFIX + 'startup';
+          if (id === './lighting.js') return MODULE_PREFIX + 'lighting';
           if (id === './game-settings.js') return MODULE_PREFIX + 'game-settings';
           if (id === './load-assets.js') return MODULE_PREFIX + 'load-assets';
           if (id === './load-scene.js') return MODULE_PREFIX + 'load-scene';
@@ -177,6 +179,7 @@ export class PlayServer {
     if (name === 'game-settings') return settingsSource;
     if (name === 'play') return playSource;
     if (name === 'console') return consoleSource;
+    if (name === 'lighting') return lightingSource;
     if (name === 'load-scene') return loadSceneSource;
     if (name === 'load-assets') return loadAssetsSource;
     if (name === 'playcanvas') return `export * from 'playcanvas';`;

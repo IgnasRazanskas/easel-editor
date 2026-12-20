@@ -5,6 +5,8 @@
  * See docs/scene-format.md and docs/assets.md of Easel for what every field means.
  */
 
+import type { LightSettings } from './lighting.js';
+
 type Vec3Array = [number, number, number];
 type ColorArray = [number, number, number, number];
 
@@ -32,6 +34,8 @@ export interface EaselMeshRenderer {
   batchGroup?: string | null;
   layers?: string[];
   type: 'mesh-renderer';
+  castShadows?: boolean;
+  receiveShadows?: boolean;
   enabled?: boolean;
   mesh: EaselMesh;
   /** Path of the `.material.json` for each slot of the mesh. Null is the default material. */
@@ -88,7 +92,7 @@ export interface EaselScript {
   attributes?: Record<string, unknown>;
 }
 
-export interface EaselLight {
+export interface EaselLight extends Partial<LightSettings> {
   type: 'light';
   layers?: string[];
   enabled?: boolean;

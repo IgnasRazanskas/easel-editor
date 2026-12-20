@@ -390,7 +390,7 @@ test('creates a project with a starter scene', async () => {
   await answerDialogs(folder);
   await switchWindow(() => clickMenu('file.new-project'));
   await expect(page.locator('.scene-row')).toHaveText('Main');
-  await expect(hierarchyRows()).toHaveText(['Camera', 'Ground', 'Cube']);
+  await expect(hierarchyRows()).toHaveText(['Camera', 'Ground', 'Cube', 'Sun']);
   const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as object;
   expect(manifest).toMatchObject({ name: 'new-game', scripts: { dev: 'vite' } });
 });

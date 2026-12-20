@@ -9,6 +9,8 @@ export interface MeshBounds {
 }
 
 export interface MeshRendererProps {
+  castShadows: boolean;
+  receiveShadows: boolean;
   batchGroup: string | null;
   layers: string[];
   [key: string]: unknown;
@@ -34,6 +36,8 @@ export interface MeshRendererData extends ComponentData, Partial<MeshRendererPro
 
 /** The fields that files leave out while they have these values. */
 const OPTIONAL_FIELDS = {
+  castShadows: true,
+  receiveShadows: true,
   batchGroup: null,
   layers: ['World'],
   materials: [],
@@ -110,6 +114,8 @@ export class MeshRendererComponent extends Component<MeshRendererProps> {
     return new MeshRendererComponent(mesh, {
       batchGroup,
       layers: readLayers(data),
+      castShadows: data['castShadows'] !== false,
+      receiveShadows: data['receiveShadows'] !== false,
       materials,
       rootBone,
       bounds: bounds && { center: bounds.center, halfExtents: bounds.halfExtents },
