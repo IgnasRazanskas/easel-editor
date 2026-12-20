@@ -3,8 +3,10 @@ import { partName } from '../../../shared/models/model-files';
 import { normalizeTags } from '../../../shared/tags';
 import type { Component, ComponentData } from './component';
 import { CameraComponent } from './components/camera';
+import { LightComponent } from './components/light';
 import { MeshRendererComponent } from './components/mesh-renderer';
 import { getComponentDefinition } from './components/registry';
+import { AudioListenerComponent, SoundComponent } from './components/sound';
 import { TransformComponent } from './components/transform';
 import { Emitter } from './events';
 import { GameObject } from './game-object';
@@ -42,6 +44,13 @@ export const TRANSFORM_SPACES: readonly TransformSpace[] = [
   'view',
   'parent',
 ];
+
+/** Where a created object goes. */
+interface CreateOptions {
+  parent?: GameObject | null;
+  worldPosition?: Vec3;
+  select?: boolean;
+}
 
 /** What the Inspector shows: the selected objects, or what is selected in the Project panel. */
 export type Inspected = 'objects' | 'project';
@@ -385,12 +394,39 @@ export class Editor {
   }
 
   /** Creates a GameObject with a Camera component. */
-  createCamera(
-    options: { parent?: GameObject | null; worldPosition?: Vec3; select?: boolean } = {},
+  createCamera(options: CreateOptions = {}): GameObject {
+    return this.createWithComponent('Camera', new CameraComponent(), options);
+  }
+
+  /** Creates a GameObject with a Light component of the given type. */
+  createLight(
+    lightType: 'directional' | 'point' | 'spot',
+    options: CreateOptions = {},
   ): GameObject {
-    return this.history.transact('Create Camera', () => {
-      const object = new GameObject('Camera');
-      object.addComponent(new CameraComponent());
+    const name = { directional: 'Directional Light', point: 'Point Light', spot: 'Spot Light' }[
+      lightType
+    ];
+    return this.createWithComponent(name, new LightComponent({ lightType }), options);
+  }
+
+  /** Creates a GameObject with a Sound component, which plays audio from named slots. */
+  createSound(options: CreateOptions = {}): GameObject {
+    return this.createWithComponent('Sound', new SoundComponent(), options);
+  }
+
+  /** Creates a GameObject with an Audio Listener component, the ears of the scene. */
+  createAudioListener(options: CreateOptions = {}): GameObject {
+    return this.createWithComponent('Audio Listener', new AudioListenerComponent(), options);
+  }
+
+  private createWithComponent(
+    name: string,
+    component: Component,
+    options: CreateOptions,
+  ): GameObject {
+    return this.history.transact(`Create ${name}`, () => {
+      const object = new GameObject(name);
+      object.addComponent(component);
       const parent = options.parent ?? null;
       if (options.worldPosition) {
         object.transform.setPosition(worldPointToLocal(options.worldPosition, parent));

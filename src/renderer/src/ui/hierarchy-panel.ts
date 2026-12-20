@@ -1,5 +1,8 @@
 import type { Editor } from '../core/editor';
 import { Emitter } from '../core/events';
+import { CameraComponent } from '../core/components/camera';
+import { LightComponent } from '../core/components/light';
+import { AudioListenerComponent, SoundComponent } from '../core/components/sound';
 import type { GameObject } from '../core/game-object';
 import { searchScene, searchWords } from '../core/object-search';
 import { instanceRoot, isInstanceRoot, overriddenObjects } from '../core/prefabs/overrides';
@@ -15,7 +18,7 @@ import { attachBoxSelect } from './box-select';
 import { isMenuOpen, showContextMenu, type MenuEntry } from './context-menu';
 import { createMenuEntries } from './create-menu';
 import { h, isTyping } from './dom';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
 import { renameInPlace } from './inline-rename';
 import { prefabEntries } from './prefab-menus';
 
@@ -23,7 +26,16 @@ const INDENT_PX = 14;
 /** Space left of the arrows, equal to the gap between an arrow and the icon after it. */
 const ROW_INSET_PX = 4;
 
-type DropPosition = 'before' | 'inside' | 'after';
+/** An object with a camera, light or audio component shows that instead of the plain cube. */
+function componentIcon(object: GameObject): IconName {
+  if (object.getComponent(CameraComponent)) return 'camera';
+  if (object.getComponent(LightComponent)) return 'light';
+  if (object.getComponent(SoundComponent)) return 'sound';
+  if (object.getComponent(AudioListenerComponent)) return 'audioListener';
+  return 'gameObject';
+}
+
+type DropPosition ='before' | 'inside' | 'after';
 
 /**
  * Tree of the scene's GameObjects: select, rename, reorder and reparent them. The names of objects
@@ -327,7 +339,7 @@ export class HierarchyPanel {
   }
 
   private objectIcon(object: GameObject): SVGSVGElement {
-    if (!isInstanceRoot(object)) return icon('gameObject');
+    if (!isInstanceRoot(object)) return icon(componentIcon(object));
     const isVariant = (this.editor.prefabs.prefabOf(object)?.base ?? null) !== null;
     return icon(isVariant ? 'prefabVariant' : 'prefab');
   }

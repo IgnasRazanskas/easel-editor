@@ -105,9 +105,14 @@ objects added to an instance and objects that something was removed from.
   row that is not selected is taken by its name or icon. Dragging a row into a folder of the
   Project panel makes a prefab ([Prefabs](#prefabs)).
 - Dragging a mesh or a prefab from the Project panel into the Hierarchy adds it.
-- The **+** button, and right-clicking, open the create menu: **Create Empty**, **Camera**, and
-  **3D Object** ▸ Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus. Right-clicking an object
-  makes the new one its child.
+- The **+** button, and right-clicking, open the create menu: **Create Empty**, **Camera**,
+  **Light** ▸ Directional Light, Point Light, Spot Light (an object named like that, with a Light
+  component of that `lightType`), **Audio** ▸ Sound, Audio Listener (an object with a Sound or
+  Audio Listener component), and **3D Object** ▸ Cube, Sphere, Capsule, Cylinder, Cone, Plane,
+  Torus. Right-clicking an object makes the new one its child.
+- The icon of a row shows what the object has: a camera for a Camera component, a light bulb for
+  a Light, a speaker for a Sound, headphones for an Audio Listener (in that order if there are
+  several), and a cube otherwise. Prefab instance roots keep their prefab icon.
 - Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
   **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**, **Delete**, and
   for prefab instances the **Prefab** menu. Right-clicking empty space has **Paste**.

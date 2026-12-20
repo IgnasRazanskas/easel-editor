@@ -1,0 +1,54 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Editor } from '../core/editor';
+import type { GameObject } from '../core/game-object';
+import { createMenuEntries } from './create-menu';
+import { HierarchyPanel } from './hierarchy-panel';
+import { icon, type IconName } from './icons';
+
+let editor: Editor;
+let hierarchy: HTMLElement;
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = () => undefined; // jsdom does not implement it
+  editor = new Editor();
+  hierarchy = new HierarchyPanel(editor).element;
+  document.body.replaceChildren(hierarchy);
+});
+
+const rowIcon = (object: GameObject): string =>
+  hierarchy.querySelector(`[data-id="${object.id}"] > svg`)!.outerHTML;
+
+describe('object icons', () => {
+  it('show what the components of an object are', () => {
+    const expected: [GameObject, IconName][] = [
+      [editor.createEmpty(), 'gameObject'],
+      [editor.createCamera(), 'camera'],
+      [editor.createLight('point'), 'light'],
+      [editor.createSound(), 'sound'],
+      [editor.createAudioListener(), 'audioListener'],
+    ];
+    for (const [object, name] of expected) expect(rowIcon(object)).toBe(icon(name).outerHTML);
+  });
+});
+
+describe('create menu', () => {
+  it('lists lights and audio, which create objects under the parent', () => {
+    const parent = editor.createEmpty();
+    const entries = createMenuEntries(editor, parent);
+    const submenu = (label: string) => {
+      const entry = entries.find((e) => 'label' in e && e.label === label);
+      return entry && 'submenu' in entry ? entry.submenu : [];
+    };
+    expect(submenu('Light').map((e) => ('label' in e ? e.label : ''))).toEqual([
+      'Directional Light',
+      'Point Light',
+      'Spot Light',
+    ]);
+    const spot = submenu('Light')[2];
+    if (spot && 'action' in spot) spot.action();
+    expect(editor.activeObject?.name).toBe('Spot Light');
+    expect(editor.activeObject?.parent).toBe(parent);
+    expect(submenu('Audio')).toHaveLength(2);
+  });
+});

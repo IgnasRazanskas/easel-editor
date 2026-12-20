@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CameraComponent } from './components/camera';
+import { LightComponent } from './components/light';
 import { MeshRendererComponent } from './components/mesh-renderer';
+import { AudioListenerComponent, SoundComponent } from './components/sound';
 import { Editor, sceneNameFromPath } from './editor';
 import { GameObject } from './game-object';
 import { worldPosition } from './world-transform';
@@ -61,6 +63,22 @@ describe('Editor', () => {
     expect(camera.name).toBe('Camera');
     expect(camera.getComponent(CameraComponent)?.fov).toBe(60);
     expect(editor.selection).toEqual([camera]);
+  });
+
+  it('creates lights of each type and audio objects', () => {
+    const editor = new Editor();
+    const spot = editor.createLight('spot');
+    expect(spot.name).toBe('Spot Light');
+    expect(spot.getComponent(LightComponent)?.getProperty('lightType')).toBe('spot');
+    expect(editor.createLight('directional').name).toBe('Directional Light');
+    expect(editor.createSound().getComponent(SoundComponent)).toBeDefined();
+    expect(editor.createAudioListener().getComponent(AudioListenerComponent)).toBeDefined();
+    editor.undo();
+    expect(editor.scene.roots.map((o) => o.name)).toEqual([
+      'Spot Light',
+      'Directional Light',
+      'Sound',
+    ]);
   });
 
   it('round-trips a camera through the scene file', () => {
