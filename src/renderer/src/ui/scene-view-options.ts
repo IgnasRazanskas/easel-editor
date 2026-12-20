@@ -63,7 +63,7 @@ export class SceneViewOptions {
     this.gridButton.addEventListener('click', () => this.change({ grid: !this.options.grid }));
 
     this.gizmosButton = h('button', {
-      class: 'view-option',
+      class: 'split-main',
       text: 'Gizmos',
       attrs: { type: 'button' },
     });
@@ -83,14 +83,14 @@ export class SceneViewOptions {
     const gizmoOptionsButton = h(
       'button',
       {
-        class: 'view-option gizmo-options-button',
+        class: 'split-arrow',
         title: 'Gizmo options',
         attrs: { type: 'button', 'aria-label': 'Gizmo options' },
       },
       icon('caretDown'),
     );
     gizmoOptionsButton.popoverTargetElement = gizmoOptions;
-    const gizmos = h('div', { class: 'view-option-group' }, this.gizmosButton, gizmoOptionsButton);
+    const gizmos = h('div', { class: 'split-button' }, this.gizmosButton, gizmoOptionsButton);
 
     this.element = h(
       'div',

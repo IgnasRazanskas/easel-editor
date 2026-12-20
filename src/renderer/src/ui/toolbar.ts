@@ -60,7 +60,7 @@ export class Toolbar {
     updateSpace();
 
     this.playButton = h('button', {
-      class: 'play-button',
+      class: 'split-main play-button',
       title: 'Play in a new window (Ctrl+P). Click again for more players.',
       attrs: { type: 'button', 'aria-label': 'Play' },
     });
@@ -76,7 +76,16 @@ export class Toolbar {
       h('option', { attrs: { value: '1' }, text: '1 instance' }),
       h('option', { attrs: { value: '2' }, text: '2 instances' }),
     );
-    const play = h('div', { class: 'play-controls' }, this.playButton, this.instances);
+    // The arrow shows no text, so the tooltip says which one is chosen.
+    const describeInstances = (): void => {
+      const count = this.playInstances;
+      this.instances.title = `Instances per Play window: ${count}. Two run side by side.`;
+    };
+    this.instances.addEventListener('change', describeInstances);
+    describeInstances();
+    // The select covers the arrow, so the arrow is the same as the other split buttons.
+    const arrow = h('span', { class: 'split-arrow' }, this.instances, icon('caretDown'));
+    const play = h('div', { class: 'split-button play-controls' }, this.playButton, arrow);
 
     const snap = new SnapControls(editor);
 

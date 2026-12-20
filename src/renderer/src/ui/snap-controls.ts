@@ -22,13 +22,13 @@ export class SnapControls {
 
   constructor(private readonly editor: Editor) {
     const toggle = h('button', {
-      class: 'snap-button',
+      class: 'split-main snap-button',
       attrs: { type: 'button', 'aria-label': 'Snap' },
     });
     toggle.addEventListener('click', () => editor.toggleSnap());
 
     this.stepsButton = h('button', {
-      class: 'snap-steps-button',
+      class: 'split-arrow snap-steps-button',
       title: 'Snap steps',
       attrs: { type: 'button', 'aria-label': 'Snap steps', 'aria-expanded': 'false' },
     });
@@ -77,7 +77,7 @@ export class SnapControls {
       return { step, input };
     });
 
-    this.element = h('div', { class: 'snap-controls' }, toggle, this.stepsButton, this.popover);
+    this.element = h('div', { class: 'split-button snap-controls' }, toggle, this.stepsButton, this.popover);
 
     // Clicking anywhere else closes the steps.
     document.addEventListener(
