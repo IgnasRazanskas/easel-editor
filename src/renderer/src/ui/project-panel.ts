@@ -12,9 +12,9 @@ import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { isMaterialPath, MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
 import { isMeshPath, isModelPath } from '../../../shared/models/model-files';
 import { scriptClassName, scriptFileName } from '../../../shared/script-template';
-import type { ScriptInfo } from '../../../shared/scripts';
 import type { Editor } from '../core/editor';
 import { Emitter } from '../core/events';
+import type { GameObject } from '../core/game-object';
 import { labelFromName, uniqueName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
 import { attachBoxSelect } from './box-select';
@@ -604,18 +604,16 @@ export class ProjectPanel {
     return this.files !== undefined && isCodeFile(path) && !isForEasel;
   }
 
-  /** Adds the script of a file to the selected objects. @param name What to call the file. */
-  private addScripts(name: string, scripts: readonly ScriptInfo[]): void {
+  /** Adds a script to the objects selected when its menu opened. */
+  private addScript(file: string, script: string, objects: readonly GameObject[]): void {
     const { editor } = this;
-    const [script, ...others] = scripts;
-    if (editor.selection.length === 0) {
-      showNotification(`Select an object first to add ${name} to it.`);
-    } else if (others.length > 0) {
-      showNotification(`${name} has several scripts. Right-click it to choose one.`);
-    } else if (script) {
-      editor.addScript(editor.selection, script.name);
-      editor.inspect('objects'); // which shows the new component
+    const targets = objects.filter((object) => object.scene === editor.scene);
+    if (targets.length === 0) {
+      showNotification(`Select an object, then right-click ${file} to add it.`);
+      return;
     }
+    editor.setSelection(targets);
+    editor.addScript(targets, script);
   }
 
   // --- Selection -------------------------------------------------------------------------
@@ -804,6 +802,8 @@ export class ProjectPanel {
   /** @param entry Undefined for the empty space around the tiles. */
   private gridMenu(entry: ProjectEntry | undefined): MenuEntry[] {
     this.isTreeActive = false;
+    // The script action uses the objects selected before this tile takes over the selection.
+    const objects = this.editor.selection;
     // Right-clicking outside the selection selects just that tile, like in the Hierarchy.
     const isSelected = entry !== undefined && this.selected.has(entry.key);
     this.pick(isSelected ? this.selected : entry ? [entry.key] : []);
@@ -817,7 +817,7 @@ export class ProjectPanel {
       return [...create, ...this.codeEntries(null), ...this.explorerEntries(where)];
     }
 
-    const use = this.selected.size === 1 ? this.useEntries(entry) : [];
+    const use = this.selected.size === 1 ? this.useEntries(entry, objects) : [];
     const path = pathInProject(entry);
     const code = entry.kind === 'folder' || path === null ? [] : this.codeEntries(path);
     const entries = [...use, ...code, ...this.explorerEntries(path)];
@@ -841,7 +841,7 @@ export class ProjectPanel {
   }
 
   /** What can be done with a single entry without changing its file. */
-  private useEntries(entry: ProjectEntry): MenuEntry[] {
+  private useEntries(entry: ProjectEntry, objects: readonly GameObject[]): MenuEntry[] {
     const action = (): void => this.activate(entry);
     switch (entry.kind) {
       case 'folder':
@@ -856,14 +856,13 @@ export class ProjectPanel {
       case 'mesh':
         return [{ label: 'Add to Scene', action }];
       case 'script':
-        if (entry.scripts.length === 1) {
-          const add = (): void => this.addScripts(entry.name, entry.scripts);
-          return [{ label: 'Add to Selected Objects', action: add }];
-        }
-        return entry.scripts.map((script) => {
-          const label = `Add ${labelFromName(script.name)} to Selected Objects`;
-          return { label, action: () => this.addScripts(entry.name, [script]) };
-        });
+        return entry.scripts.map((script) => ({
+          label:
+            entry.scripts.length === 1
+              ? 'Add to Selected Objects'
+              : `Add ${labelFromName(script.name)} to Selected Objects`,
+          action: () => this.addScript(entry.name, script.name, objects),
+        }));
       case 'prefab': {
         const { prefabs } = this.editor;
         const folder = parentOf(entry.path) ?? '';

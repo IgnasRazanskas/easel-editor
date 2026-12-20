@@ -51,8 +51,9 @@ export class EnemySpawner extends Script {
   with a lower-case first letter.
 - A name needs a letter or a digit, must be a valid file name, and must not be taken. Otherwise
   nothing is written and the user is told why.
-- The script is a component right away: select an object and choose **Add to Selected Objects** in
-  the script's right-click menu in the panel, drag it to the Inspector, or add it there.
+- The script is a component right away. With the script's folder already open in Project, select an
+  object, then right-click the script and choose **Add to Selected Objects**, or drag the script
+  tile straight to the object's Inspector. You can also add it through **Add Component**.
   Double-clicking a script opens it in the code editor instead. New Script never overwrites a file.
 
 ## A script

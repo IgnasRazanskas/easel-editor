@@ -212,7 +212,9 @@ test('saves a scene and opens it again', async () => {
 test('adds a script of the project and follows changes to it', async () => {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await page.locator('.project-folders .tree-row', { hasText: 'scripts' }).click();
-  await page.locator('.asset-tile', { hasText: 'spin.mjs' }).dblclick();
+  await hierarchyRows().first().click();
+  await page.locator('.asset-tile', { hasText: 'spin.mjs' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Add to Selected Objects' }).click();
   await expect(page.getByRole('textbox', { name: 'Speed' })).toHaveValue('3');
 
   // The folder is read again when the window gets focus.
@@ -757,22 +759,35 @@ test('clears the Project file selection when clicking an empty Scene view', asyn
   await expect(script).toHaveAttribute('aria-selected', 'false');
 });
 
-test('shows in the Inspector what was selected last, an object or a file', async () => {
+test('selecting a Project file clears the Hierarchy selection and prevents object duplication', async () => {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
-  await expect(positionX()).toBeVisible();
   await page.locator('.project-folders .tree-row', { hasText: 'scripts' }).click();
-  await page.locator('.asset-tile', { hasText: 'spin.mjs' }).click();
+  const cube = hierarchyRows().first();
+  await cube.click();
+  await expect(cube).toHaveAttribute('aria-selected', 'true');
+  await expect(positionX()).toBeVisible();
+
+  const script = page.locator('.asset-tile', { hasText: 'spin.mjs' });
+  await script.click();
   await expect(inspector()).toContainText('src/scripts/spin.mjs');
   await expect(positionX()).toHaveCount(0);
+  await page.keyboard.press('Control+d');
+  await expect(hierarchyRows()).toHaveText(['Cube']);
+  await expect(cube).toHaveAttribute('aria-selected', 'false');
+  await expect(cube).not.toHaveClass(/\bselected\b/);
+  await expect(script).toHaveAttribute('aria-selected', 'true');
 
-  // Keys in the Inspector are about the file now, not about the cube that is still selected.
+  // The Inspector's shortcuts follow the selected file.
   await inspector().locator('.details-title').click();
   await page.keyboard.press('F2');
   await expect(page.locator('.project .inline-rename')).toHaveValue('spin.mjs');
   await page.keyboard.press('Escape');
-  await hierarchyRows().first().click();
+  await cube.click();
   await expect(positionX()).toBeVisible();
   await expect(page.locator('.project-details')).toHaveCount(0);
+  await expect(script).toHaveAttribute('aria-selected', 'false');
+  await page.keyboard.press('Control+d');
+  await expect(hierarchyRows()).toHaveCount(2);
 
   // The arrow of a folder hides the folders in it.
   const folders = page.locator('.project-folders .tree-row');
@@ -1448,6 +1463,7 @@ test('fills the window with the panel under the mouse on Shift+Space', async () 
   await page.mouse.click(40, 80);
   const center = await canvasCenter();
   await page.mouse.click(center.x, center.y);
+  await expect(hierarchyRows().first()).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Delete');
   await page.keyboard.press('Shift+Space');
   await expect(panel('Project')).toBeVisible();
@@ -1467,7 +1483,7 @@ test('fills the window with the panel under the mouse on Shift+Space', async () 
   await expect(panel('Scene')).toBeVisible();
 
   // A space in a name is only that.
-  await page.getByRole('searchbox', { name: 'Search' }).click();
+  await page.getByRole('searchbox', { name: 'Search', exact: true }).click();
   await page.keyboard.press('Shift+Space');
   await expect(panel('Scene')).toBeVisible();
 });

@@ -251,14 +251,14 @@ export class Editor {
     return this._inspected;
   }
 
-  /**
-   * Chooses what the Inspector shows, which is whatever was selected last. Selecting something in
-   * the Project panel leaves the objects selected, so that its scripts can be added to them.
-   */
+  /** Shows the most recent selection. An active Project selection clears the scene selection. */
   inspect(inspected: Inspected): void {
     if (inspected === this._inspected) return;
+    const clearObjects = inspected === 'project' && this._selection.length > 0;
+    if (clearObjects) this._selection = [];
     this._inspected = inspected;
     this.events.emit('inspected-changed', inspected);
+    if (clearObjects) this.events.emit('selection-changed', this._selection);
   }
 
   /** Adds an object to the selection, or removes it if already selected (Ctrl+click). */
