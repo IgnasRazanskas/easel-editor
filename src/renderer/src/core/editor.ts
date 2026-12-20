@@ -26,8 +26,22 @@ const NOT_SAVED = -1;
 
 export type ToolMode = 'translate' | 'rotate' | 'scale';
 
-/** Whether gizmos align with the world axes or with the active object's rotation. */
-export type TransformSpace = 'world' | 'local';
+/**
+ * How the Move and Rotate gizmos are turned, like Blender's transform orientations: with the
+ * world axes (Global), with each object's own axes (Local), with the active object's axes for
+ * all objects (Normal), with the scene view's camera (View), or with the active object's parent
+ * (Parent).
+ */
+export type TransformSpace = 'world' | 'local' | 'normal' | 'view' | 'parent';
+
+/** Every gizmo space, in the order of the toolbar's menu. */
+export const TRANSFORM_SPACES: readonly TransformSpace[] = [
+  'world',
+  'local',
+  'normal',
+  'view',
+  'parent',
+];
 
 /** What the Inspector shows: the selected objects, or what is selected in the Project panel. */
 export type Inspected = 'objects' | 'project';
@@ -78,6 +92,7 @@ export class Editor {
   private _inspected: Inspected = 'objects';
   private _tool: ToolMode = 'translate';
   private _space: TransformSpace = 'world';
+  private _otherSpace: Exclude<TransformSpace, 'world'> = 'local';
   private _snap: Readonly<SnapSettings> = DEFAULT_SNAP;
   private _path: string | null = null;
   /** Copied objects (each with its children) and the one copied component. Kept in memory only. */
@@ -303,11 +318,21 @@ export class Editor {
   setSpace(space: TransformSpace): void {
     if (space === this._space) return;
     this._space = space;
+    if (space !== 'world') this._otherSpace = space;
     this.events.emit('space-changed', space);
   }
 
+  /**
+   * The space other than Global that was chosen last, at first Local. {@link toggleSpace} goes
+   * there from Global.
+   */
+  get otherSpace(): Exclude<TransformSpace, 'world'> {
+    return this._otherSpace;
+  }
+
+  /** Switches between Global and {@link otherSpace}. */
   toggleSpace(): void {
-    this.setSpace(this._space === 'world' ? 'local' : 'world');
+    this.setSpace(this._space === 'world' ? this._otherSpace : 'world');
   }
 
   /** Changes snapping. Steps are kept within their limits; steps that are not numbers are ignored. */

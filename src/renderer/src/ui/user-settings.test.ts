@@ -38,6 +38,13 @@ describe('parseUserSettings', () => {
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
   });
 
+  it('reads every gizmo space', () => {
+    for (const space of ['world', 'local', 'normal', 'view', 'parent']) {
+      expect(parseUserSettings({ space }).space).toBe(space);
+    }
+    expect(parseUserSettings({ space: 'gimbal' }).space).toBe('world');
+  });
+
   it('replaces only what is not valid', () => {
     const settings = parseUserSettings({
       tool: 'hammer',
