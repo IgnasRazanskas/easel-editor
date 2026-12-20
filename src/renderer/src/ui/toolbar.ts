@@ -1,3 +1,4 @@
+import type { PlayInstances } from '../../../shared/ipc';
 import type { Editor, ToolMode } from '../core/editor';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
@@ -13,6 +14,7 @@ const TOOLS: { mode: ToolMode; label: string; key: string; icon: IconName }[] = 
 export class Toolbar {
   readonly element: HTMLElement;
   private readonly playButton: HTMLButtonElement;
+  private readonly instances: HTMLSelectElement;
 
   constructor(editor: Editor, onPlay: () => void) {
     const group = h('div', {
@@ -64,10 +66,25 @@ export class Toolbar {
     });
     this.playButton.appendChild(icon('play'));
     this.playButton.addEventListener('click', onPlay);
+    this.instances = h(
+      'select',
+      {
+        class: 'play-instances',
+        title: 'Instances per Play window. Two run side by side.',
+        attrs: { 'aria-label': 'Play instances' },
+      },
+      h('option', { attrs: { value: '1' }, text: '1 instance' }),
+      h('option', { attrs: { value: '2' }, text: '2 instances' }),
+    );
+    const play = h('div', { class: 'play-controls' }, this.playButton, this.instances);
 
     const snap = new SnapControls(editor);
 
-    this.element = h('div', { class: 'toolbar' }, group, space, snap.element, this.playButton);
+    this.element = h('div', { class: 'toolbar' }, group, space, snap.element, play);
+  }
+
+  get playInstances(): PlayInstances {
+    return this.instances.value === '2' ? 2 : 1;
   }
 
   /** Shows that a game is starting. The button still works, to start another one. */

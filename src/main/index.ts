@@ -430,9 +430,10 @@ function registerEditorIpc(): void {
     senderOf(event)?.session.settings.saveUser(settings);
   });
 
-  ipcMain.handle(IpcChannel.Play, async (event, scene: unknown) => {
+  ipcMain.handle(IpcChannel.Play, async (event, scene: unknown, instances: unknown = 1) => {
     if (typeof scene !== 'string') throw new TypeError('play expects the contents of a scene');
-    await senderOf(event)?.play(scene);
+    if (instances !== 1 && instances !== 2) throw new TypeError('play expects 1 or 2 instances');
+    await senderOf(event)?.play(scene, instances);
   });
 
   ipcMain.on(IpcChannel.SetDocumentState, (event, state: unknown) => {

@@ -1,4 +1,10 @@
-import { app, BrowserWindow, shell, type BrowserWindowConstructorOptions } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  shell,
+  type BrowserWindowConstructorOptions,
+  type WebContents,
+} from 'electron';
 import { join } from 'node:path';
 import icon from '../../resources/icon.png?asset';
 
@@ -25,7 +31,7 @@ export function createWindow(page: Page, options: BrowserWindowConstructorOption
   });
   win.once('ready-to-show', () => win.show());
 
-  openLinksInBrowser(win);
+  openLinksInBrowser(win.webContents);
 
   const devServerUrl = process.env['ELECTRON_RENDERER_URL'];
   if (!app.isPackaged && devServerUrl) {
@@ -37,8 +43,8 @@ export function createWindow(page: Page, options: BrowserWindowConstructorOption
 }
 
 /** Opens external links in the user's browser instead of inside the app. */
-export function openLinksInBrowser(win: BrowserWindow): void {
-  win.webContents.setWindowOpenHandler(({ url }) => {
+export function openLinksInBrowser(contents: WebContents): void {
+  contents.setWindowOpenHandler(({ url }) => {
     // Other kinds of address could start programs, and games run code the editor did not write.
     if (/^https?:/i.test(url)) void shell.openExternal(url);
     return { action: 'deny' };

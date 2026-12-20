@@ -28,7 +28,8 @@ export function startEditor(root: HTMLElement): void {
   const controller = bridge && new ProjectController(editor, documents, bridge, notify, settings);
   const hierarchy = new HierarchyPanel(editor);
   const project = new ProjectPanel(editor, controller);
-  const toolbar = new Toolbar(editor, () => void game.play());
+  const play = (): void => void game.play(toolbar.playInstances);
+  const toolbar = new Toolbar(editor, play);
   const game = new PlayController(
     editor,
     bridge,
@@ -85,7 +86,7 @@ export function startEditor(root: HTMLElement): void {
       layout.show('project');
       return project.renameSelected();
     },
-    play: () => void game.play(),
+    play,
     resetLayout: () => layout.reset(),
     toggleFullscreen: () => {
       const isToggled = layout.toggleFullscreen();
