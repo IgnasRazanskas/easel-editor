@@ -553,10 +553,10 @@ describe('dropping objects in the Project panel', () => {
 });
 
 describe('prefabs in the Project panel', () => {
-  it('adds an instance on double-click and creates variants from the menu', () => {
+  it('does not add an instance on double-click, and creates variants from the menu', () => {
     drop(createObject('Enemy'), folder('enemies'));
     tile('Enemy').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    expect(editor.scene.roots.map((o) => o.name)).toEqual(['Enemy', 'Enemy (1)']);
+    expect(editor.scene.roots.map((o) => o.name)).toEqual(['Enemy']);
 
     tile('Enemy').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
     choose('Create Variant');

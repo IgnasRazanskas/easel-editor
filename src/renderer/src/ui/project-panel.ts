@@ -578,7 +578,7 @@ export class ProjectPanel {
         const { path, base } = entry.prefab;
         const name = base === null ? undefined : this.editor.library.prefabs.find(base)?.name;
         const kind = base === null ? '' : ` — variant of ${name ?? 'a missing prefab'}`;
-        return `${path}${kind} — drag into the scene, or double-click to add`;
+        return `${path}${kind} — drag into the scene to add`;
       }
       case 'script': {
         const path = entry.scripts[0]?.path ?? '';
@@ -606,7 +606,7 @@ export class ProjectPanel {
         }
         break;
       case 'prefab':
-        editor.prefabs.instantiate(entry.prefab);
+        // Prefabs are placed in the scene by dragging them, not by double-clicking.
         break;
       case 'mesh':
         editor.createMesh(entry.mesh.ref);
