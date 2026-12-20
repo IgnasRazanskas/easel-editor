@@ -5,6 +5,7 @@ import { assetField } from './asset-field';
 import {
   checkboxField,
   colorField,
+  groupField,
   numberField,
   selectField,
   visibleIf,
@@ -17,6 +18,7 @@ type NumericKey = {
 
 export function lightFields(editor: Editor, lights: LightComponent[]): Field[] {
   const { history } = editor;
+  const textures = { paths: editor.library.pathsOfType('texture') };
   const fields: Field[] = [];
   const add = (property: keyof LightSettings, field: Field, show?: () => boolean): void => {
     fields.push({ ...(show ? visibleIf(show, field) : field), property });
@@ -112,7 +114,7 @@ export function lightFields(editor: Editor, lights: LightComponent[]): Field[] {
     'cookie',
     assetField(
       'Cookie',
-      { paths: editor.library.pathsOfType('texture') },
+      textures,
       editor,
       lights,
       (l) => l.getProperty('cookie'),
@@ -120,7 +122,24 @@ export function lightFields(editor: Editor, lights: LightComponent[]): Field[] {
     ),
     spot,
   );
-  scalar('cookieIntensity', 'Cookie Intensity', spot, 0, 1);
+  const faces = ['+X', '-X', '+Y', '-Y', '+Z', '-Z'].map((name, i) =>
+    assetField(
+      name,
+      textures,
+      editor,
+      lights,
+      (l) => l.getProperty('cookieFaces')[i] ?? null,
+      (l, path) => {
+        const cookieFaces = [...l.getProperty('cookieFaces')];
+        cookieFaces[i] = path;
+        l.setProperties({ cookieFaces });
+      },
+    ),
+  );
+  add('cookieFaces', groupField('Cookie', faces), () =>
+    lights.every((l) => l.getProperty('lightType') === 'point'),
+  );
+  scalar('cookieIntensity', 'Cookie Intensity', local, 0, 1);
   add(
     'castShadows',
     checkboxField(

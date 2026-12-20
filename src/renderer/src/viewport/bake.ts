@@ -77,9 +77,7 @@ export async function bakeLightmaps(
       const entity = copy.entityFor(object)!;
       const source = object.getComponent(LightComponent);
       if (source?.enabled && source.getProperty('bake') && entity.light) {
-        const cookie = source.getProperty('cookie');
-        if (cookie && source.getProperty('lightType') === 'spot')
-          entity.light.cookie = await assets.texture(cookie);
+        await copy.loadCookie(object);
         lights.push({ source, light: entity.light });
       }
       const mesh = object.getComponent(MeshRendererComponent);

@@ -17,6 +17,7 @@ import {
 } from 'playcanvas';
 import {
   lightOptions,
+  applyCookie,
   applyLightmap,
   type LightmapFile,
 } from '../../../main/projects/template/src/easel/lighting.js';
@@ -81,7 +82,7 @@ export class SceneSync {
       }),
       assets.events.on('images-changed', () => {
         for (const [object, entity] of this.entities) {
-          if (entity.light) this.applyCookie(object, entity);
+          if (entity.light) void this.loadCookie(object, true);
         }
       }),
       assets.events.on('materials-changed', () => {
@@ -334,22 +335,16 @@ export class SceneSync {
     if (!entity.light) entity.addComponent('light', options);
     else Object.assign(entity.light, options);
     entity.light!.enabled = light.enabled && !this.isHidden(object);
-    this.applyCookie(object, entity);
+    void this.loadCookie(object);
   }
 
-  private applyCookie(object: GameObject, entity: Entity): void {
-    const light = object.getComponent(LightComponent);
-    const path = light?.getProperty('cookie');
-    const target = entity.light;
-    if (!target || !path || light?.getProperty('lightType') !== 'spot') return;
-    void this.assets?.texture(path).then((texture) => {
-      if (
-        entity.light === target &&
-        light.getProperty('cookie') === path &&
-        light.getProperty('lightType') === 'spot'
-      )
-        target.cookie = texture;
-    });
+  /** A bake can await any images the scene view is already loading. */
+  loadCookie(object: GameObject, refresh = false): Promise<void> {
+    const { assets } = this;
+    const target = this.entities.get(object)?.light;
+    const source = object.getComponent(LightComponent);
+    if (!target || !source || !assets) return Promise.resolve();
+    return applyCookie(target, source.allProperties(), (path) => assets.texture(path), refresh);
   }
 
   /** Whether the object's mesh is drawn: its Mesh Renderer is on and the user did not hide it. */

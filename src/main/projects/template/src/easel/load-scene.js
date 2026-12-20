@@ -15,6 +15,7 @@ import {
 } from 'playcanvas';
 import {
   lightOptions,
+  applyCookie,
   applyEnvironment,
   cameraSettings,
   applyLightmap,
@@ -139,12 +140,23 @@ async function createEntities(app, { objects, scripts: schemas = {}, settings },
 
   const root = new Entity(name, app);
   const entities = new Map();
+  const cookies = [];
   for (const object of objects) {
-    const entity = createEntity(app, object, files);
+    const entity = createEntity(app, object);
+    const light = object.components.find((component) => component.type === 'light');
+    if (entity.light && light)
+      cookies.push(
+        applyCookie(
+          entity.light,
+          light,
+          async (path) => (await projectAssets(app).loadAll([path])).get(path)?.resource,
+        ),
+      );
     entities.set(object.id, entity);
     (entities.get(object.parent) ?? root).addChild(entity);
   }
 
+  await Promise.all(cookies);
   root.enabled = false;
   app.root.addChild(root);
   // These refer to other entities, so all of them have to be there.
@@ -177,7 +189,6 @@ async function loadFiles(app, objects, lightmap) {
   const anims = components.filter(({ type }) => type === 'anim');
   const files = await assets.loadAll([
     lightmap,
-    ...components.filter((c) => c.type === 'light' && c.lightType === 'spot').map((c) => c.cookie),
     ...renderers.map(({ mesh }) => (mesh in MESHES ? null : mesh)),
     ...renderers.flatMap(({ materials = [] }) => materials),
     ...anims.map(({ clip, graph }) => graph ?? clip),
@@ -193,7 +204,7 @@ function layerIds(app, component) {
   return [...names].flatMap((name) => app.scene.layers.getLayerByName(name)?.id ?? []);
 }
 
-function createEntity(app, object, files) {
+function createEntity(app, object) {
   const entity = new Entity(object.name, app);
   entity.guid = object.id; // attributes refer to entities by this id
   entity.enabled = object.enabled !== false; // its children are off with it
@@ -208,7 +219,7 @@ function createEntity(app, object, files) {
         break;
       case 'light':
         entity.addComponent('light', {
-          ...lightOptions(component, files.get(component.cookie)?.resource),
+          ...lightOptions(component),
           layers: layerIds(app, component),
           enabled,
         });

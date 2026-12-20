@@ -1,4 +1,4 @@
-import type { AppBase, Color, RenderComponent, Texture } from 'playcanvas';
+import type { AppBase, Color, LightComponent, RenderComponent, Texture } from 'playcanvas';
 
 export type LightSettings = {
   lightType: 'directional' | 'point' | 'spot';
@@ -10,6 +10,7 @@ export type LightSettings = {
   outerConeAngle: number;
   shape: 'punctual' | 'rect' | 'disk' | 'sphere';
   cookie: string | null;
+  cookieFaces: (string | null)[];
   cookieIntensity: number;
   bake: boolean;
   castShadows: boolean;
@@ -22,10 +23,13 @@ export type LightSettings = {
   cascadeDistribution: number;
 };
 export function lightSettings(data?: object): LightSettings;
-export function lightOptions(
+export function applyCookie(
+  light: LightComponent,
   data: object,
-  texture?: Texture,
-): { type: string; color: Color; castShadows: boolean };
+  loadTexture: (path: string) => Promise<Texture | null>,
+  refresh?: boolean,
+): Promise<void>;
+export function lightOptions(data: object): { type: string; color: Color; castShadows: boolean };
 
 export type SceneSettings = {
   lightmap: string | null;

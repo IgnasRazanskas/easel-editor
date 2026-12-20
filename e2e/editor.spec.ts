@@ -530,10 +530,11 @@ test('builds a skybox from scene settings and draws a spot light in Play', async
           scene.skyboxIntensity,
           scene.exposure,
           (root.findComponent('light') as { outerConeAngle: number } | null)?.outerConeAngle,
+          (root.findComponent('light') as { cookie?: { width: number } } | null)?.cookie?.width,
         ];
       }),
     )
-    .toEqual([true, 4, 2, 1.5, 26]);
+    .toEqual([true, 4, 2, 1.5, 26, 4]);
 });
 
 test('bakes static lighting and occlusion once and restores the texture in Play', async () => {

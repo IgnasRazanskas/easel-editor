@@ -26,6 +26,13 @@ function rgb(value, fallback) {
     : fallback;
 }
 
+function cubeFaces(paths) {
+  return Array.from({ length: 6 }, (_, i) => {
+    const path = Array.isArray(paths) && paths[i];
+    return typeof path === 'string' && path ? path : null;
+  });
+}
+
 /** One set of defaults and limits for the Inspector, scene view, Play and standalone games. */
 export function lightSettings(data = {}) {
   const outerConeAngle = number(data.outerConeAngle, 45, 0, 90);
@@ -39,6 +46,7 @@ export function lightSettings(data = {}) {
     outerConeAngle,
     shape: choice(data.shape, Object.keys(shapes), 'punctual'),
     cookie: typeof data.cookie === 'string' && data.cookie ? data.cookie : null,
+    cookieFaces: cubeFaces(data.cookieFaces),
     cookieIntensity: number(data.cookieIntensity, 1, 0, 1),
     bake: data.bake === true,
     castShadows: data.castShadows === true,
@@ -52,8 +60,10 @@ export function lightSettings(data = {}) {
   };
 }
 
-export function lightOptions(data, texture) {
-  const { lightType, color, falloff, shape, cookie, shadowType, ...settings } = lightSettings(data);
+export function lightOptions(data) {
+  const { lightType, color, falloff, shape, shadowType, ...settings } = lightSettings(data);
+  delete settings.cookie;
+  delete settings.cookieFaces;
   return {
     ...settings,
     type: lightType,
@@ -62,7 +72,6 @@ export function lightOptions(data, texture) {
     shape: shapes[shape],
     falloffMode: falloff === 'linear' ? pc.LIGHTFALLOFF_LINEAR : pc.LIGHTFALLOFF_INVERSESQUARED,
     shadowType: shadowTypes[shadowType],
-    cookie: lightType === 'spot' && cookie ? (texture ?? null) : null,
     cookieChannel: 'rgb',
   };
 }
@@ -110,10 +119,7 @@ export function sceneSettings(input) {
       2048,
     ),
     shadowType: choice(d.shadowType, Object.keys(shadowTypes), 'pcf3'),
-    skybox: Array.from({ length: 6 }, (_, i) => {
-      const path = Array.isArray(d.skybox) && d.skybox[i];
-      return typeof path === 'string' && path ? path : null;
-    }),
+    skybox: cubeFaces(d.skybox),
     skyboxIntensity: number(d.skyboxIntensity, 1),
     skyboxRotation: number(d.skyboxRotation, 0, -Infinity),
   };
@@ -163,13 +169,18 @@ export async function applyEnvironment(app, data, loadTexture) {
   const textures = await Promise.all(settings.skybox.map(loadTexture));
   // A different scene may have opened while the faces were loading.
   if (environments.get(app) !== current) return;
+  current.cube = createCubemap(app, 'Skybox', textures);
+  scene.skybox = current.cube;
+}
+
+function createCubemap(app, name, textures) {
   const size = textures[0]?.width;
   if (!size || textures.some((t) => t?.width !== size || t.height !== size || !t.getSource())) {
-    console.warn('Skybox needs six square images of the same size');
-    return;
+    console.warn(name + ' needs six square images of the same size');
+    return null;
   }
   const cube = new pc.Texture(app.graphicsDevice, {
-    name: 'Skybox',
+    name,
     cubemap: true,
     width: size,
     height: size,
@@ -177,8 +188,42 @@ export async function applyEnvironment(app, data, loadTexture) {
     mipmaps: true,
   });
   cube.setSource(textures.map((t) => t.getSource()));
-  current.cube = cube;
-  scene.skybox = cube;
+  return cube;
+}
+
+// A spot borrows an image asset, while a point light owns its assembled cubemap.
+const cookies = new WeakMap();
+
+export function applyCookie(light, data, loadTexture, refresh = false) {
+  const { lightType, cookie, cookieFaces } = lightSettings(data);
+  const paths =
+    lightType === 'point' && cookieFaces.every(Boolean)
+      ? cookieFaces
+      : lightType === 'spot' && cookie
+        ? [cookie]
+        : [];
+  const key = JSON.stringify(paths);
+  const old = cookies.get(light);
+  if (!old && !paths.length) return Promise.resolve();
+  if (!refresh && old?.key === key) return old.ready;
+  if (!old)
+    light.once('beforeremove', () => {
+      cookies.get(light)?.cube?.destroy();
+      cookies.delete(light);
+    });
+  light.cookie = null;
+  old?.cube?.destroy();
+  const state = { key };
+  cookies.set(light, state);
+  state.ready = Promise.all(paths.map(loadTexture)).then((textures) => {
+    if (!textures.length || cookies.get(light) !== state) return;
+    if (textures.length === 1) light.cookie = textures[0] ?? null;
+    else {
+      state.cube = createCubemap(light.system.app, 'Point cookie', textures);
+      light.cookie = state.cube;
+    }
+  });
+  return state.ready;
 }
 
 /** Restore a PlayCanvas BAKE_COLOR result without asking the engine to bake on first draw. */
