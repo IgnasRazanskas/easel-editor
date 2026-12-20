@@ -48,6 +48,7 @@ export class SceneSync {
   private unsubscribe: (() => void) | null = null;
   private renderStyle: number = RENDERSTYLE_SOLID;
   private shadows = false;
+  private plainMaterials = false;
   private maps: LightmapFile | null = null;
   private lightmapRequest = 0;
   private materialPreview: (MaterialSlot & { path: string }) | null = null;
@@ -155,6 +156,13 @@ export class SceneSync {
     this.unsubscribe?.();
     this.unsubscribe = null;
     for (const dispose of this.disposers) dispose();
+  }
+
+  /** Draws every mesh with the engine's plain grey material instead of its own, also later ones. */
+  setPlainMaterials(plain: boolean): void {
+    if (this.plainMaterials === plain) return;
+    this.plainMaterials = plain;
+    for (const [, entity, mesh] of this.meshes()) this.applyMaterials(entity, mesh);
   }
 
   /** Draws the meshes of the scene as their edges only, also those added later. */
@@ -428,7 +436,9 @@ export class SceneSync {
         preview?.mesh === mesh && preview.slot === slot
           ? this.assets?.material(preview.path)
           : null;
-      const material = override ?? this.assets?.material(mesh.materialAt(slot)) ?? defaultMaterial;
+      const material = this.plainMaterials
+        ? defaultMaterial
+        : (override ?? this.assets?.material(mesh.materialAt(slot)) ?? defaultMaterial);
       if (instance.material !== material) instance.material = material;
     }
   }

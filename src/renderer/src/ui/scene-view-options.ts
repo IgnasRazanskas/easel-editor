@@ -5,11 +5,33 @@ import {
   type ViewOptions,
 } from '../viewport/view-options';
 import { h } from './dom';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
 
-const DRAW_MODES: { mode: DrawMode; label: string; title: string }[] = [
-  { mode: 'shaded', label: 'Shaded', title: 'Draw meshes with lit surfaces' },
-  { mode: 'wireframe', label: 'Wireframe', title: 'Draw only the edges of meshes' },
+const DRAW_MODES: { mode: DrawMode; label: string; title: string; icon: IconName }[] = [
+  {
+    mode: 'wireframe',
+    label: 'Wireframe',
+    title: 'Wireframe: draw only the edges of meshes',
+    icon: 'wireframeMode',
+  },
+  {
+    mode: 'solid',
+    label: 'Solid',
+    title: 'Solid: draw meshes lit, in plain grey',
+    icon: 'solidMode',
+  },
+  {
+    mode: 'material',
+    label: 'Material Preview',
+    title: 'Material Preview: draw meshes lit, with their materials',
+    icon: 'materialMode',
+  },
+  {
+    mode: 'rendered',
+    label: 'Rendered',
+    title: 'Rendered: draw meshes with their materials and shadows',
+    icon: 'renderedMode',
+  },
 ];
 
 const GIZMO_KINDS: { kind: GizmoKind; label: string }[] = [
@@ -24,36 +46,49 @@ export class SceneViewOptions {
   readonly element: HTMLElement;
   private options: ViewOptions = { ...DEFAULT_VIEW_OPTIONS };
   private readonly modeButtons: { button: HTMLButtonElement; mode: DrawMode }[];
-  private readonly shadowsButton: HTMLButtonElement;
+  private readonly shadowsInput: HTMLInputElement;
   private readonly gridButton: HTMLButtonElement;
   private readonly gizmosButton: HTMLButtonElement;
   private readonly gizmoInputs: { input: HTMLInputElement; kind: GizmoKind }[];
 
   constructor(private readonly onChange: (options: ViewOptions) => void) {
     const modes = h('div', {
-      class: 'view-option-group',
+      class: 'split-button',
       attrs: { role: 'radiogroup', 'aria-label': 'Draw mode' },
     });
-    this.modeButtons = DRAW_MODES.map(({ mode, label, title }) => {
-      const button = h('button', {
-        class: 'view-option',
-        text: label,
-        title,
-        attrs: { type: 'button', role: 'radio' },
-      });
+    this.modeButtons = DRAW_MODES.map(({ mode, label, title, icon: name }) => {
+      const button = h(
+        'button',
+        {
+          class: 'split-main',
+          title,
+          attrs: { type: 'button', role: 'radio', 'aria-label': label },
+        },
+        icon(name),
+      );
       button.addEventListener('click', () => this.change({ drawMode: mode }));
       modes.appendChild(button);
       return { button, mode };
     });
 
-    this.shadowsButton = h('button', {
-      class: 'view-option',
-      text: 'Shadows',
-      attrs: { type: 'button' },
-    });
-    this.shadowsButton.addEventListener('click', () =>
-      this.change({ shadows: !this.options.shadows }),
+    this.shadowsInput = h('input', { attrs: { type: 'checkbox' } });
+    this.shadowsInput.addEventListener('change', () =>
+      this.change({ shadows: this.shadowsInput.checked }),
     );
+    const modeOptions = h(
+      'div',
+      {
+        class: 'view-popover',
+        attrs: { popover: 'auto', role: 'group', 'aria-label': 'Draw mode options' },
+      },
+      h(
+        'label',
+        { title: 'Meshes cast shadows on each other in Rendered mode' },
+        this.shadowsInput,
+        'Shadows',
+      ),
+    );
+    modes.appendChild(this.popoverArrow(modeOptions, 'Draw mode options'));
 
     this.gridButton = h('button', {
       class: 'view-option',
@@ -71,7 +106,7 @@ export class SceneViewOptions {
       this.change({ gizmos: !this.options.gizmos }),
     );
     const gizmoOptions = h('div', {
-      class: 'gizmo-options',
+      class: 'view-popover gizmo-options',
       attrs: { popover: 'auto', role: 'group', 'aria-label': 'Gizmo options' },
     });
     this.gizmoInputs = GIZMO_KINDS.map(({ kind, label }) => {
@@ -80,32 +115,39 @@ export class SceneViewOptions {
       gizmoOptions.append(h('label', {}, input, label));
       return { input, kind };
     });
-    const gizmoOptionsButton = h(
-      'button',
-      {
-        class: 'split-arrow',
-        title: 'Choose which gizmos are shown',
-        attrs: { type: 'button', 'aria-label': 'Gizmo options' },
-      },
-      icon('caretDown'),
+    const gizmos = h(
+      'div',
+      { class: 'split-button' },
+      this.gizmosButton,
+      this.popoverArrow(gizmoOptions, 'Gizmo options', 'Choose which gizmos are shown'),
     );
-    gizmoOptionsButton.popoverTargetElement = gizmoOptions;
-    const gizmos = h('div', { class: 'split-button' }, this.gizmosButton, gizmoOptionsButton);
 
     this.element = h(
       'div',
       { class: 'view-options' },
       modes,
-      this.shadowsButton,
+      modeOptions,
       this.gridButton,
       gizmos,
       gizmoOptions,
     );
     this.element.addEventListener('keydown', (event) => {
       // Let the browser dismiss the popover before the editor clears the selection.
-      if (event.key === 'Escape' && gizmoOptions.matches(':popover-open')) event.stopPropagation();
+      if (event.key === 'Escape' && this.element.querySelector(':popover-open'))
+        event.stopPropagation();
     });
     this.update();
+  }
+
+  /** The arrow of a split button, which opens `popover` below it. */
+  private popoverArrow(popover: HTMLElement, label: string, title = label): HTMLButtonElement {
+    const button = h(
+      'button',
+      { class: 'split-arrow', title, attrs: { type: 'button', 'aria-label': label } },
+      icon('caretDown'),
+    );
+    button.popoverTargetElement = popover;
+    return button;
   }
 
   change(changes: Partial<ViewOptions>): void {
@@ -120,15 +162,7 @@ export class SceneViewOptions {
       button.classList.toggle('active', active);
       button.setAttribute('aria-checked', String(active));
     }
-    // Lines cast no useful shadows, so the choice waits until the view is shaded again.
-    const wireframe = this.options.drawMode === 'wireframe';
-    const { shadows } = this.options;
-    this.shadowsButton.disabled = wireframe;
-    this.shadowsButton.classList.toggle('active', shadows);
-    this.shadowsButton.setAttribute('aria-pressed', String(shadows));
-    this.shadowsButton.title = wireframe
-      ? 'Shadows are not drawn in wireframe'
-      : `${shadows ? 'Hide' : 'Show'} shadows in the scene view`;
+    this.shadowsInput.checked = this.options.shadows;
 
     const { grid, gizmos } = this.options;
     this.gridButton.classList.toggle('active', grid);

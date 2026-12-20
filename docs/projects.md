@@ -190,8 +190,8 @@ are:
 ```json
 {
   "sceneView": {
-    "drawMode": "shaded",
-    "shadows": false,
+    "drawMode": "material",
+    "shadows": true,
     "grid": true,
     "gizmos": true,
     "transformGizmos": true,
@@ -202,7 +202,10 @@ are:
 }
 ```
 
-`drawMode` accepts `"shaded"` or `"wireframe"`. The other fields are booleans. Missing or invalid
+`drawMode` accepts `"wireframe"`, `"solid"`, `"material"` (Material Preview) or `"rendered"`; see
+[Draw modes](editor.md#draw-modes). `shadows` only matters in `"rendered"`. Older files with
+`"shaded"` read as `"rendered"` if `shadows` is `true` and as `"material"` otherwise. The other
+fields are booleans. Missing or invalid
 values use their defaults. Set `grid` to `false` to hide the ground grid and its colored axis
 lines. Set `gizmos` to `false` to hide all four kinds of gizmos and keep their individual
 choices for when it is turned back on. Set an individual field such as `cameraIcons` to `false`

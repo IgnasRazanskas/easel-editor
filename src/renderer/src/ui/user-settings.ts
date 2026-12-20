@@ -53,7 +53,16 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
 
 const TOOLS: readonly ToolMode[] = ['translate', 'rotate', 'scale'];
 const SPACES: readonly TransformSpace[] = ['world', 'local'];
-const DRAW_MODES: readonly DrawMode[] = ['shaded', 'wireframe'];
+const DRAW_MODES: readonly DrawMode[] = ['wireframe', 'solid', 'material', 'rendered'];
+
+/**
+ * Older files have `"shaded"`, which was lit materials, with shadows if `shadows` was on. Older
+ * files without `shadows` had them off.
+ */
+function parseDrawMode(value: unknown, shadows: boolean, fallback: DrawMode): DrawMode {
+  if (value === 'shaded') return shadows ? 'rendered' : 'material';
+  return oneOf(DRAW_MODES, value, fallback);
+}
 
 /** Holds the settings of the user for the open project, and saves them when they change. */
 export class UserSettingsStore {
@@ -121,13 +130,14 @@ export function parseUserSettings(value: unknown): UserSettings {
   } = asRecord(sceneView);
   const { zoom, openFolder, collapsed, folderWidth } = asRecord(projectPanel);
   const defaults = DEFAULT_USER_SETTINGS;
+  const shadowsOn = booleanOr(shadows, defaults.sceneView.shadows);
   return {
     tool: oneOf(TOOLS, tool, defaults.tool),
     space: oneOf(SPACES, space, defaults.space),
     snap: parseSnapSettings(snap),
     sceneView: {
-      drawMode: oneOf(DRAW_MODES, drawMode, defaults.sceneView.drawMode),
-      shadows: booleanOr(shadows, defaults.sceneView.shadows),
+      drawMode: parseDrawMode(drawMode, shadows === true, defaults.sceneView.drawMode),
+      shadows: shadowsOn,
       grid: booleanOr(grid, defaults.sceneView.grid),
       gizmos: booleanOr(gizmos, defaults.sceneView.gizmos),
       transformGizmos: booleanOr(transformGizmos, defaults.sceneView.transformGizmos),

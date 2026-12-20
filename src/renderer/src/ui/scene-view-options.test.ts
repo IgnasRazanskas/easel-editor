@@ -17,38 +17,63 @@ const button = (label: string): HTMLButtonElement =>
     (b) => (b.getAttribute('aria-label') ?? b.textContent) === label,
   )!;
 
-it('starts shaded, without reporting a change', () => {
-  expect(button('Shaded').getAttribute('aria-checked')).toBe('true');
+const shadows = (): HTMLInputElement =>
+  [...element.querySelectorAll('label')]
+    .find((label) => label.textContent === 'Shadows')!
+    .querySelector('input')!;
+
+it('starts in material preview, without reporting a change', () => {
+  expect(button('Material Preview').getAttribute('aria-checked')).toBe('true');
   expect(button('Wireframe').getAttribute('aria-checked')).toBe('false');
   expect(changes).toEqual([]);
+});
+
+it('has an icon button for each draw mode, joined with the arrow of its options', () => {
+  const modes = element.querySelector('[role="radiogroup"]')!;
+  const radios = [...modes.querySelectorAll('[role="radio"]')];
+  expect(radios.map((radio) => radio.getAttribute('aria-label'))).toEqual([
+    'Wireframe',
+    'Solid',
+    'Material Preview',
+    'Rendered',
+  ]);
+  for (const radio of radios) {
+    expect(radio.textContent).toBe('');
+    expect(radio.querySelector('svg')).not.toBeNull();
+  }
+  expect(modes.lastElementChild).toBe(button('Draw mode options'));
 });
 
 it('switches between the draw modes', () => {
   button('Wireframe').click();
   expect(button('Wireframe').getAttribute('aria-checked')).toBe('true');
-  expect(button('Shaded').getAttribute('aria-checked')).toBe('false');
-  button('Shaded').click();
-  expect(changes).toEqual([
-    { ...DEFAULT_VIEW_OPTIONS, drawMode: 'wireframe' },
-    DEFAULT_VIEW_OPTIONS,
+  expect(button('Material Preview').getAttribute('aria-checked')).toBe('false');
+  button('Solid').click();
+  button('Rendered').click();
+  button('Material Preview').click();
+  expect(changes.map((options) => options.drawMode)).toEqual([
+    'wireframe',
+    'solid',
+    'rendered',
+    'material',
   ]);
+  expect(changes.at(-1)).toEqual(DEFAULT_VIEW_OPTIONS);
 });
 
-it('toggles shadows', () => {
-  button('Shadows').click();
-  expect(button('Shadows').getAttribute('aria-pressed')).toBe('true');
-  button('Shadows').click();
-  expect(button('Shadows').getAttribute('aria-pressed')).toBe('false');
-  expect(changes.map((options) => options.shadows)).toEqual([true, false]);
+it('turns shadows on and off in the menu of the draw modes', () => {
+  expect(shadows().checked).toBe(true);
+  shadows().click();
+  expect(shadows().checked).toBe(false);
+  shadows().click();
+  expect(changes.map((options) => options.shadows)).toEqual([false, true]);
 });
 
-it('keeps the shadows choice while the view is a wireframe', () => {
-  button('Shadows').click();
+it('keeps the shadows choice when the draw mode changes', () => {
+  shadows().click();
   button('Wireframe').click();
-  expect(button('Shadows').disabled).toBe(true);
-  button('Shaded').click();
-  expect(button('Shadows').disabled).toBe(false);
-  expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, shadows: true });
+  button('Rendered').click();
+  expect(shadows().checked).toBe(false);
+  expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, drawMode: 'rendered', shadows: false });
 });
 
 it('toggles the grid in wireframe independently of gizmos', () => {

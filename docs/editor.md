@@ -30,7 +30,7 @@ folder is gone is marked as missing.
 │ File  Edit  GameObject  View                                         │
 │ [Move][Rotate][Scale] [Global] [Snap|▾]   [▶][1 instance ▾]          │
 ├───────────────┬──────────────────────────────────────┬───────────────┤
-│ Hierarchy  [+]│ Scene         [Shaded|Wireframe] [Shadows] │ Inspector │
+│ Hierarchy  [+]│ Scene   [▦|●|◐|◉|▾] [Grid] [Gizmos|▾]  │ Inspector │
 │  Camera       │                                      │               │
 │  Ground       │        3D view of the scene          │  Name         │
 │  Cube         │                                      │  Transform    │
@@ -172,7 +172,7 @@ is seen through the scene's cameras.
 - **Selected object outlines** draw an orange line around the projected silhouettes of selected
   meshes. Overlapping silhouettes share one outline with no line between them. Meshes that are
   apart in the view each have their own outline. Select a mesh in the Scene view or select its
-  GameObject in the Hierarchy. An outline follows the mesh in **Shaded** and **Wireframe**, even
+  GameObject in the Hierarchy. An outline follows the mesh in every draw mode, even
   behind other objects. Hidden and disabled meshes have no outline. The outline is drawn by the
   Scene view independently of **Gizmos** and has no field in the project files.
 - Gizmo drags can snap to fixed steps, see [Snapping](#snapping), and objects can be put vertex to
@@ -190,8 +190,8 @@ is seen through the scene's cameras.
 - Drag a built-in mesh, a `.mesh.glb` file or a prefab from **Project** into **Scene**. The object
   and its children appear as soon as the pointer enters the view and follow it until release.
   For a built-in mesh or a `.mesh.glb` file, a white ring marks the pivot even while the mesh loads.
-- A prefab's root pivot follows the nearest visible mesh surface under the pointer in **Shaded**
-  and **Wireframe**. The prefab keeps its rotation and scale from the file. For example, dropping
+- A prefab's root pivot follows the nearest visible mesh surface under the pointer in every
+  draw mode. The prefab keeps its rotation and scale from the file. For example, dropping
   on the top of a cube that reaches `Y = 2.5` sets the prefab root's `position[1]` to about `2.5`.
 - Drag a **Hierarchy** row into **Scene** to move that GameObject with its children. Dragging a
   selected row moves the selection together, keeping the spacing and parents.
@@ -206,26 +206,45 @@ is seen through the scene's cameras.
 - Drag a material from **Project** over a mesh to preview it on the part under the pointer.
   Move away to restore the previous material or release to set that
   [Mesh Renderer slot](scene-format.md#mesh-renderer) in one undo step.
-- Above the view: **Shaded** or **Wireframe**, **Shadows**, **Grid**, and **Gizmos**. These change
-  only the Scene view.
+- Above the view: the draw modes with their menu arrow, **Grid**, and **Gizmos** with its arrow.
+  These change only the Scene view. See [Draw modes](#draw-modes).
 - **Grid** toggles the ground grid and its colored axis lines. The button starts on and is blue
-  while the grid is visible. It works in both draw modes, independently of **Gizmos** and
+  while the grid is visible. It works in every draw mode, independently of **Gizmos** and
   [snapping](#snapping). Easel remembers the choice across scenes in the project in
   [`.easel/user.json`](projects.md#scene-view-settings).
 - In the top right corner of the view, the **view gizmo** (a cube with an arm along each axis)
   shows which way the editor camera looks; click its arms for a fixed angle and its cube to switch
   between perspective and orthographic, see [View gizmo](#view-gizmo).
-- The Scene view uses scene lights. Enable **Shadows** to preview shadows in Shaded
-  mode. All game layers are shown together for editing. Use Play to see
+- The Scene view uses scene lights. Shadows are drawn only in **Rendered** mode, see
+  [Draw modes](#draw-modes). All game layers are shown together for editing. Use Play to see
   [layer order and lighting](game-settings.md#render-layers).
 - Meshes are drawn with their [materials and images](assets.md), as in the game, and with the engine's
   grey material where a Mesh Renderer names none, or one that is missing. Changes to these files are
   seen at once, also those made by other programs. A mesh whose file is missing is not drawn.
-- [GSplat](scene-format.md#gsplat) objects draw their scan in both **Shaded** and **Wireframe**.
+- [GSplat](scene-format.md#gsplat) objects draw their scan in every draw mode.
   Click the splat to select its object. Framing uses the scan's bounds after its file loads.
 - Skinned meshes follow their bones, which are ordinary objects: select and rotate one to pose the
   model. Animations play only in the game. Bones have no shape of their own in the view, so they are
   selected in the Hierarchy.
+
+### Draw modes
+
+Four icon buttons, joined as one element with an arrow (**▾**) at its end, set how the Scene view
+draws meshes, as in Blender. Only one is on (blue); hover a button to see its name. They have no
+text. The default is **Material Preview**.
+
+| Button           | Draws                                                                      |
+| ---------------- | -------------------------------------------------------------------------- |
+| Wireframe        | Only the edges of meshes. Clicking a face still selects the object.        |
+| Solid            | Lit surfaces in the engine's plain grey material, without shadows.         |
+| Material Preview | Lit surfaces with their [materials and images](assets.md), without shadows. |
+| Rendered         | Like Material Preview, with shadows from lights that cast them.            |
+
+The arrow opens a menu with one checkbox, **Shadows** (on by default). It turns shadows off or on
+for **Rendered**; the other modes never draw shadows, and the choice is kept while you use them.
+Lights and meshes need **Cast Shadows** / **Receive Shadows** in their components for shadows to
+appear. The mode and the **Shadows** checkbox are remembered in
+[`.easel/user.json`](projects.md#scene-view-settings).
 
 ### Gizmo visibility
 
@@ -355,7 +374,7 @@ corner of the other plane and let go.
   undo step, **Vertex Snap**. Only the position changes, never the rotation or scale, and it is
   written to the objects' Transform like a move with the gizmo.
 - Only meshes that are drawn count: not those of objects hidden with their eye, disabled objects or
-  disabled Mesh Renderers. In **Wireframe** the faces count as in **Shaded**. Cameras have no
+  disabled Mesh Renderers. In **Wireframe** the faces count as in the other draw modes. Cameras have no
   vertices, and neither do skinned meshes that follow their bones. `V` does nothing while typing in a
   field, or together with `Ctrl` (`Ctrl+V` pastes). Snapping onto the middle of an edge or a face, or
   onto the grid, is not possible.

@@ -78,6 +78,13 @@ describe('parseUserSettings', () => {
     });
   });
 
+  it('reads the older "shaded" draw mode as materials, or rendered with shadows', () => {
+    const mode = (sceneView: unknown): unknown => parseUserSettings({ sceneView }).sceneView.drawMode;
+    expect(mode({ drawMode: 'shaded', shadows: false })).toBe('material');
+    expect(mode({ drawMode: 'shaded', shadows: true })).toBe('rendered');
+    expect(mode({ drawMode: 'unknown' })).toBe('material');
+  });
+
   it('keeps the grid and gizmos visible for older Scene view settings', () => {
     const { sceneView } = parseUserSettings({
       sceneView: { drawMode: 'wireframe', shadows: true },

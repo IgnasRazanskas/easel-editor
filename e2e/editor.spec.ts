@@ -2128,7 +2128,7 @@ test('draws the scene as a wireframe, where clicking a face still selects', asyn
   await expect(hierarchyRows().first()).toHaveClass(/selected/);
 
   await page.mouse.click(center.x - 250, center.y - 150);
-  await page.getByRole('radio', { name: 'Shaded' }).click();
+  await page.getByRole('radio', { name: 'Material Preview' }).click();
   await expect.poll(async () => shaded.equals(await canvas.screenshot())).toBe(true);
 });
 
@@ -2334,10 +2334,11 @@ test('turns shadows on and off in the scene view', async () => {
   const canvas = page.locator('.viewport-canvas');
   const unshadowed = await canvas.screenshot();
 
-  const shadows = page.getByRole('button', { name: 'Shadows' });
-  await shadows.click();
+  // Shadows are drawn in Rendered mode, and the menu of the draw modes can turn them off.
+  await page.getByRole('radio', { name: 'Rendered' }).click();
   await expect.poll(async () => unshadowed.equals(await canvas.screenshot())).toBe(false);
-  await shadows.click();
+  await page.getByRole('button', { name: 'Draw mode options' }).click();
+  await page.getByRole('checkbox', { name: 'Shadows' }).click();
   await expect.poll(async () => unshadowed.equals(await canvas.screenshot())).toBe(true);
 });
 
