@@ -4,6 +4,9 @@ import {
   Asset,
   Entity,
   NullGraphicsDevice,
+  MeshInstance,
+  MASK_AFFECT_DYNAMIC,
+  MASK_AFFECT_LIGHTMAPPED,
   type AppBase,
   type StandardMaterial,
 } from 'playcanvas';
@@ -93,6 +96,43 @@ afterEach(() => {
 });
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+
+it('previews valid lightmaps, falls back on invalid ones and clears them with undo', async () => {
+  const object = editor.createMesh('builtin:cube');
+  object.getComponent(MeshRendererComponent)!.setProperties({ lightmapped: true });
+  const instance = sync.entityFor(object)!.render!.meshInstances[0]!;
+  const sampler = MeshInstance.lightmapParamNames[0]!;
+  const part = { size: 1, data: '/////w==' };
+  vi.spyOn(assets, 'lightmaps').mockImplementation((path) =>
+    Promise.resolve({
+      format: 'easel-lightmaps',
+      version: 1,
+      maps: {
+        [object.id]: {
+          mesh: 'builtin:cube',
+          ambient: true,
+          parts: path === 'valid.lightmap.json' ? [part] : [],
+        },
+      },
+    }),
+  );
+  editor.history.transact('Bake', () =>
+    editor.scene.setSettings({ lightmap: 'valid.lightmap.json' }),
+  );
+  await settle();
+  expect(instance.mask).toBe(MASK_AFFECT_LIGHTMAPPED);
+  expect(instance.getParameter(sampler)).toBeDefined();
+  editor.undo();
+  expect(instance.mask).toBe(MASK_AFFECT_DYNAMIC);
+  expect(instance.getParameter(sampler)).toBeUndefined();
+  editor.redo();
+  await settle();
+  expect(instance.mask).toBe(MASK_AFFECT_LIGHTMAPPED);
+  editor.scene.setSettings({ lightmap: 'incomplete.lightmap.json' });
+  await settle();
+  expect(instance.mask).toBe(MASK_AFFECT_DYNAMIC);
+  expect(instance.getParameter(sampler)).toBeUndefined();
+});
 
 async function placeRobot(): Promise<GameObject> {
   const robot = editor.prefabs.instantiate(editor.library.prefabs.all[0]!);

@@ -18,7 +18,7 @@ const SHOWN_SCRIPTS_FOLDER = basename(SCRIPTS_FOLDER);
 
 /** Keeps compound extensions such as `.mesh.glb` together when adding a suffix to a file name. */
 export const ASSET_FILE_EXTENSION =
-  /(?:\.(?:scene|prefab|material|animgraph)\.json|\.(?:mesh|anim)\.glb|\.[^.]+)$/i;
+  /(?:\.(?:scene|prefab|material|animgraph|lightmap)\.json|\.(?:mesh|anim)\.glb|\.[^.]+)$/i;
 
 export async function createFolder(root: string, path: string): Promise<void> {
   const folder = inside(root, path);

@@ -1,4 +1,9 @@
-import { applyEnvironment } from '../../../main/projects/template/src/easel/lighting.js';
+import { bakeLightmaps } from './bake';
+import {
+  applyEnvironment,
+  type LightmapFile,
+  type SceneSettings,
+} from '../../../main/projects/template/src/easel/lighting.js';
 import {
   Application,
   BoundingBox,
@@ -408,6 +413,10 @@ export class Viewport {
       options,
     );
     this.container.addEventListener('drop', (e) => this.onDrop(e), options);
+  }
+
+  bake(settings: SceneSettings): Promise<LightmapFile> {
+    return bakeLightmaps(this.app, this.editor.scene, settings, this.assets, this.sceneRoot);
   }
 
   private applyEnvironment(scene: Scene): void {

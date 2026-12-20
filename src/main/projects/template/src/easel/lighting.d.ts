@@ -1,4 +1,4 @@
-import type { AppBase, Color, Texture } from 'playcanvas';
+import type { AppBase, Color, RenderComponent, Texture } from 'playcanvas';
 
 export type LightSettings = {
   lightType: 'directional' | 'point' | 'spot';
@@ -11,6 +11,7 @@ export type LightSettings = {
   shape: 'punctual' | 'rect' | 'disk' | 'sphere';
   cookie: string | null;
   cookieIntensity: number;
+  bake: boolean;
   castShadows: boolean;
   shadowType: 'pcf1' | 'pcf3' | 'pcf5';
   shadowResolution: number;
@@ -27,6 +28,10 @@ export function lightOptions(
 ): { type: string; color: Color; castShadows: boolean };
 
 export type SceneSettings = {
+  lightmap: string | null;
+  lightmapSizeMultiplier: number;
+  lightmapMaxResolution: number;
+  ambientBakeNumSamples: number;
   ambientLight: number[];
   exposure: number;
   toneMapping: 'linear' | 'filmic' | 'hejl' | 'aces' | 'aces2' | 'neutral' | 'none';
@@ -53,3 +58,19 @@ export function applyEnvironment(
   loadTexture: (path: string) => Promise<Texture | null>,
 ): Promise<void>;
 export function cameraSettings(app: AppBase): { toneMapping: number; gammaCorrection: number };
+
+export interface LightmapPart {
+  size: number;
+  data: string;
+}
+export interface LightmapFile {
+  format: 'easel-lightmaps';
+  version: 1;
+  maps: Record<string, { mesh: string; ambient: boolean; parts: LightmapPart[] }>;
+}
+export function applyLightmap(
+  render: RenderComponent,
+  file: LightmapFile | null,
+  id: string,
+  mesh: string,
+): boolean;

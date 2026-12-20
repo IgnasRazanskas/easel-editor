@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import {
   Application,
+  MeshInstance,
+  LIGHTSHAPE_DISK,
+  LIGHTFALLOFF_INVERSESQUARED,
+  MASK_AFFECT_DYNAMIC,
   NullGraphicsDevice,
   Script,
   SORTMODE_FRONT2BACK,
@@ -126,6 +130,7 @@ it('loads spot, shadow and mesh options before drawing', async () => {
     shadowBias: 0.1,
   });
   expect(thing.light!.color.g).toBeCloseTo(0.2);
+  expect(thing.light!.shape).toBe(LIGHTSHAPE_DISK);
   expect(thing.render).toMatchObject({ castShadows: false, receiveShadows: false });
 });
 
@@ -154,6 +159,24 @@ it('applies scene settings to the world and its cameras, resetting them for a ne
   await loader!.addScene(app, { name: 'Next', objects: [] });
   expect(app.scene.exposure).toBe(1);
   expect(app.scene.fog.type).toBe('none');
+});
+
+it('keeps unbaked meshes dynamic and lets other lights illuminate baked surfaces', async () => {
+  const thing = await start(
+    sceneWith(
+      camera,
+      { type: 'light', lightType: 'point', falloff: 'inverseSquared' },
+      { type: 'mesh-renderer', mesh: 'builtin:cube', lightmapped: true },
+    ),
+  );
+  expect(thing.light).toMatchObject({
+    type: 'point',
+    falloffMode: LIGHTFALLOFF_INVERSESQUARED,
+    affectLightmapped: true,
+  });
+  const mesh = thing.render!.meshInstances[0]!;
+  expect(mesh.getParameter(MeshInstance.lightmapParamNames[0]!)).toBeUndefined();
+  expect(mesh.mask).toBe(MASK_AFFECT_DYNAMIC);
 });
 
 it('says so while no camera is rendering', async () => {

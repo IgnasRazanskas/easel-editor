@@ -41,7 +41,18 @@ export function startEditor(root: HTMLElement): void {
     });
     button.addEventListener('click', () => openGameSettings(editor.library, bridge));
     const sceneButton = h('button', { class: 'space-button', text: 'Scene Settings' });
-    sceneButton.addEventListener('click', () => openSceneSettings(editor));
+    sceneButton.addEventListener('click', () =>
+      openSceneSettings(editor, async (settings) => {
+        if (!viewport) throw new Error('Baking needs a working Scene view.');
+        const file = await viewport.bake(settings);
+        const path = 'lightmaps/' + crypto.randomUUID() + '.lightmap.json';
+        await bridge.writeProjectFile({
+          path: 'public/' + path,
+          contents: JSON.stringify(file) + '\n',
+        });
+        return path;
+      }),
+    );
     toolbar.element.append(button, sceneButton);
   }
   const game = new PlayController(

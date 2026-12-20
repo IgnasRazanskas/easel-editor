@@ -159,8 +159,11 @@ export class Editor {
   followFiles(moved: ReadonlyMap<string, string>): void {
     if (moved.size === 0) return;
     this.history.transact('Move Files', () => {
-      const { skybox } = this._scene.settings;
-      this._scene.setSettings({ skybox: skybox.map((path) => path && (moved.get(path) ?? path)) });
+      const { skybox, lightmap } = this._scene.settings;
+      this._scene.setSettings({
+        lightmap: lightmap && (moved.get(lightmap) ?? lightmap),
+        skybox: skybox.map((path) => path && (moved.get(path) ?? path)),
+      });
       for (const object of this._scene.objects()) {
         for (const component of object.components) component.remapReferences(moved);
       }

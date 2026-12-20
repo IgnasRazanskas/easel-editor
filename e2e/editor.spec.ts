@@ -536,6 +536,64 @@ test('builds a skybox from scene settings and draws a spot light in Play', async
     .toEqual([true, 4, 2, 1.5, 26]);
 });
 
+test('bakes static lighting and occlusion once and restores the texture in Play', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await inspector().getByLabel('Lightmapped').check();
+  await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row', { hasText: 'Light' }).click();
+  await inspector().getByLabel('Bake', { exact: true }).check();
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  await page.getByText('Scene Settings', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Scene Settings' });
+  await dialog.getByRole('button', { name: 'Baking' }).click();
+  await dialog.getByLabel('AO Samples').fill('4');
+  await dialog.getByText('Bake Lightmaps', { exact: true }).click();
+  await expect(dialog).toHaveCount(0, { timeout: 15000 });
+  const file = join(temp, 'Test Game', 'public', 'Lit.scene.json');
+  await answerDialogs(file);
+  await clickMenu('file.save-as');
+  await expect(page.locator('.scene-row')).toHaveText('Lit');
+  const saved = JSON.parse(readFileSync(file, 'utf8')) as {
+    settings: { lightmap: string };
+    objects: { id: string }[];
+  };
+  const maps = JSON.parse(readFileSync(join(dirname(file), saved.settings.lightmap), 'utf8')) as {
+    maps: Record<string, { parts: { size: number; data: string }[] }>;
+  };
+  const part = maps.maps[saved.objects[0]!.id]!.parts[0]!;
+  const bytes = Buffer.from(part.data, 'base64');
+  expect(bytes.length).toBe(part.size ** 2 * 4);
+  expect(bytes.some((b, i) => i % 4 !== 3 && b > 0)).toBe(true);
+  await clickMenu('file.new');
+  await clickMenu('file.open');
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Camera']);
+  const game = await playSingle();
+  await expect(game.locator('#message')).toHaveText('');
+  await expect
+    .poll(() =>
+      game.evaluate(() => {
+        const { pc } = window as unknown as {
+          pc: { app: AppBase; MeshInstance: { lightmapParamNames: string[] } };
+        };
+        const render = pc.app.root.findComponent('render') as RenderComponent;
+        const parameter = render.meshInstances[0]!.getParameter(
+          pc.MeshInstance.lightmapParamNames[0]!,
+        ) as { data: { width: number } } | undefined;
+        return [parameter?.data.width, render.lightmapped, pc.app.lightmapper?.stats.lightmapCount];
+      }),
+    )
+    .toEqual([part.size, false, 0]);
+  await game.close();
+  await page.getByText('Scene Settings', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Baking' }).click();
+  await dialog.getByText('Clear Lightmaps').click();
+  await dialog.getByText('Apply', { exact: true }).click();
+  await clickMenu('file.save');
+  await expect.poll(() => readFileSync(file, 'utf8')).toContain('"lightmap": null');
+  expect(existsSync(join(dirname(file), saved.settings.lightmap))).toBe(true);
+});
+
 test('loads plain code in order with mapped imports from source and public modules', async () => {
   writeProjectFile('src/scripts/setup.ts', "import { value } from 'math'; window.order = [value];");
   writeProjectFile('public/lib/math.mjs', 'export const value = 42;');

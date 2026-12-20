@@ -49,7 +49,8 @@ button (**Global** or **Local**, `X`), the **Snap** button with its steps
 ([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`) and the [instance count](#play).
 
 Use [**Game Settings**](game-settings.md) for startup and render layers and
-[**Scene Settings**](scene-format.md#scene-settings) for lighting, fog and the skybox.
+[**Scene Settings**](scene-format.md#scene-settings) for lighting, fog, the skybox
+and [baking lightmaps](scene-format.md#baking-static-lighting).
 
 ### Arranging the panels
 

@@ -322,6 +322,33 @@ describe('changing files of a ProjectSession', () => {
     expect(existsSync(join(root, 'src/scripts'))).toBe(false);
   });
 
+  it('follows renamed lightmaps, mesh paths and skybox faces on disk', async () => {
+    const project = session();
+    write('public/Wall.mesh.glb');
+    write('public/East.png');
+    const lightmap = 'Room.lightmap.json';
+    const contents = JSON.stringify({
+      format: 'easel-lightmaps',
+      version: 1,
+      maps: { wall: { mesh: 'Wall.mesh.glb', ambient: true, parts: [] } },
+    });
+    await project.write({ path: 'public/' + lightmap, contents });
+    const scene = write(
+      'public/Room.scene.json',
+      JSON.stringify({ settings: { skybox: ['East.png'], lightmap }, objects: [] }),
+    );
+    await project.refresh();
+    await project.move(
+      [lightmap, 'Wall.mesh.glb', 'East.png'].map((from) => ({ from, to: 'level/' + from })),
+    );
+    expect(JSON.parse(readFileSync(scene, 'utf8'))).toMatchObject({
+      settings: { skybox: ['level/East.png'], lightmap: 'level/' + lightmap },
+    });
+    expect(readFileSync(join(root, 'public', 'level', lightmap), 'utf8')).toContain(
+      'level/Wall.mesh.glb',
+    );
+  });
+
   it('updates the paths of moved assets in materials, graphs and all components', async () => {
     write('public/wood.png');
     write('public/Idle.anim.glb');

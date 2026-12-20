@@ -1,3 +1,4 @@
+import type { LightmapFile } from '../../../main/projects/template/src/easel/lighting.js';
 import { StandardMaterial, type AppBase, type Asset, type Mesh, type Texture } from 'playcanvas';
 import {
   applyMaterial,
@@ -14,6 +15,7 @@ export interface SceneAssetsEvents {
   /** Materials were added or removed, so objects may need another one. */
   'materials-changed': void;
   'images-changed': void;
+  'lightmap-changed': string;
 }
 
 /** A file that was loaded, or is being loaded. */
@@ -42,6 +44,8 @@ export class SceneAssets {
   private readonly missingMeshes = new Set<string>();
   /** The images that materials use, with the version of their file that is loaded. */
   private readonly images = new Map<string, number>();
+  private readonly missingImages = new Set<string>();
+  private readonly lightmapVersions = new Map<string, number | undefined>();
   private readonly materials = new Map<string, StandardMaterial>();
   private readonly disposers: (() => void)[];
 
@@ -66,9 +70,20 @@ export class SceneAssets {
     ];
   }
 
+  async lightmaps(path: string): Promise<LightmapFile | null> {
+    const version = this.library.modifiedAt(path);
+    this.lightmapVersions.set(path, version);
+    const response = await fetch(assetUrl(path, version ?? 0));
+    if (!response.ok) throw new Error('Cannot open ' + path);
+    return (await response.json()) as LightmapFile;
+  }
+
   async texture(path: string): Promise<Texture | null> {
     const version = this.library.modifiedAt(path);
-    if (version === undefined) return null;
+    if (version === undefined) {
+      this.missingImages.add(path);
+      return null;
+    }
     this.images.set(path, version);
     const asset = (await this.assets.loadAll([path])).get(path);
     return (asset?.resource as Texture) ?? null;
@@ -202,7 +217,17 @@ export class SceneAssets {
     if (isImageChanged) for (const path of this.materials.keys()) this.updateMaterial(path);
     // An image that was missing may be there now.
     else this.updateIncomplete();
-    this.events.emit('images-changed', undefined);
+    for (const path of this.missingImages) {
+      if (this.library.modifiedAt(path) === undefined) continue;
+      this.missingImages.delete(path);
+      isImageChanged = true;
+    }
+    if (isImageChanged) this.events.emit('images-changed', undefined);
+    for (const [path, version] of this.lightmapVersions) {
+      if (this.library.modifiedAt(path) === version) continue;
+      this.lightmapVersions.delete(path);
+      this.events.emit('lightmap-changed', path);
+    }
   }
 
   private updateIncomplete(): void {

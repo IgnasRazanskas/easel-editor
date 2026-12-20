@@ -109,7 +109,22 @@ export function meshRendererFields(
       history,
     ),
   );
-  const fields = [mesh, materialsField(editor, meshes), skin, bounds, batchGroup, ...shadows];
+  const lightmapped = checkboxField(
+    'Lightmapped',
+    meshes,
+    (m) => m.getProperty('lightmapped'),
+    (m, lightmapped) => m.setProperties({ lightmapped }),
+    history,
+  );
+  const fields = [
+    mesh,
+    materialsField(editor, meshes),
+    skin,
+    bounds,
+    batchGroup,
+    ...shadows,
+    lightmapped,
+  ];
   return withProperties(fields, [
     'mesh',
     'materials',
@@ -118,6 +133,7 @@ export function meshRendererFields(
     'batchGroup',
     'castShadows',
     'receiveShadows',
+    'lightmapped',
   ]);
 }
 

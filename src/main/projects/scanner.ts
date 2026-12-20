@@ -134,12 +134,15 @@ export class ProjectScanner {
 
   /**
    * All files of the project that name other files: scenes, prefabs, materials and animation
-   * graphs, with paths relative to the project.
+   * graphs and, for moved meshes, lightmaps. Paths are relative to the project.
    */
-  async readReferringFiles(): Promise<ProjectFile[]> {
+  async readReferringFiles(includeLightmaps = false): Promise<ProjectFile[]> {
     const { files } = await listFiles(this.root);
     const isReferring = (path: string): boolean =>
-      path.endsWith(SCENE_SUFFIX) || isPrefabPath(path) || isDocumentPath(path);
+      path.endsWith(SCENE_SUFFIX) ||
+      isPrefabPath(path) ||
+      isDocumentPath(path) ||
+      (includeLightmaps && path.endsWith('.lightmap.json'));
     return this.readFiles(files.filter(isReferring));
   }
 

@@ -309,6 +309,8 @@ comments to the editor: it does not complete them, and does not complain about t
 loads `scenes/Main.scene.json` and starts the app. To start with another
 scene, change that line. New projects have an editable directional **Sun** in Main,
 rotated by `(45, 30, 0)`. Delete it to use ambient light alone.
+When a scene uses [baked lighting](scene-format.md#baking-static-lighting), include its
+`public/lightmaps/*.lightmap.json` file with the scene.
 
 `src/easel/load-scene.js` exports:
 

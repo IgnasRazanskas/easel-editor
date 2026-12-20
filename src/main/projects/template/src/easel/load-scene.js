@@ -13,7 +13,13 @@ import {
   Vec3,
   Vec4,
 } from 'playcanvas';
-import { lightOptions, applyEnvironment, cameraSettings } from './lighting.js';
+import {
+  lightOptions,
+  applyEnvironment,
+  cameraSettings,
+  applyLightmap,
+  sceneSettings,
+} from './lighting.js';
 import { findSkeleton, projectAssets } from './load-assets.js';
 
 /**
@@ -123,9 +129,11 @@ function withNewIds(objects) {
  * Creates the entities of a scene or prefab below a new entity. That one is disabled, so scripts
  * only start when everything is complete and they can use each other's entities.
  */
-async function createEntities(app, { objects, scripts: schemas = {} }, name) {
+async function createEntities(app, { objects, scripts: schemas = {}, settings }, name) {
   await projectAssets(app).prepare();
-  const files = await loadFiles(app, objects);
+  const { lightmap } = sceneSettings(settings);
+  const files = await loadFiles(app, objects, lightmap);
+  const maps = files.get(lightmap)?.resource;
   // The schemas tell the engine how to convert attribute values, e.g. [0, 1, 0] to a Vec3.
   for (const [script, schema] of Object.entries(schemas)) app.scripts.addSchema(script, schema);
 
@@ -143,7 +151,11 @@ async function createEntities(app, { objects, scripts: schemas = {} }, name) {
   for (const object of objects) {
     const entity = entities.get(object.id);
     for (const component of object.components) {
-      if (component.type === 'mesh-renderer') addRender(app, entity, component, files, entities);
+      if (component.type === 'mesh-renderer') {
+        addRender(app, entity, component, files, entities);
+        if (entity.render && component.lightmapped === true && maps)
+          applyLightmap(entity.render, maps, object.id, component.mesh);
+      }
       if (component.type === 'anim') addAnim(entity, component, files);
       if (!component.type.startsWith(SCRIPT_PREFIX)) continue;
       const script = component.type.slice(SCRIPT_PREFIX.length);
@@ -158,12 +170,13 @@ async function createEntities(app, { objects, scripts: schemas = {} }, name) {
  * Loads the meshes, materials and animations of objects. Returns the assets by their path, without
  * those that could not be loaded.
  */
-async function loadFiles(app, objects) {
+async function loadFiles(app, objects, lightmap) {
   const assets = projectAssets(app);
   const components = objects.flatMap((object) => object.components);
   const renderers = components.filter(({ type }) => type === 'mesh-renderer');
   const anims = components.filter(({ type }) => type === 'anim');
   const files = await assets.loadAll([
+    lightmap,
     ...components.filter((c) => c.type === 'light' && c.lightType === 'spot').map((c) => c.cookie),
     ...renderers.map(({ mesh }) => (mesh in MESHES ? null : mesh)),
     ...renderers.flatMap(({ materials = [] }) => materials),
@@ -242,7 +255,8 @@ function addRender(app, entity, component, files, entities) {
     layers,
     castShadows: component.castShadows !== false,
     receiveShadows: component.receiveShadows !== false,
-    batchGroupId: batchGroupId(app, component.batchGroup, layers),
+    batchGroupId:
+      component.lightmapped === true ? -1 : batchGroupId(app, component.batchGroup, layers),
     ...(asset ? { asset } : { type: MESHES[mesh] }),
     materialAssets: materials.map((path) => files.get(path) ?? null),
     enabled,

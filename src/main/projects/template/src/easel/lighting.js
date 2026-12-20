@@ -40,6 +40,7 @@ export function lightSettings(data = {}) {
     shape: choice(data.shape, Object.keys(shapes), 'punctual'),
     cookie: typeof data.cookie === 'string' && data.cookie ? data.cookie : null,
     cookieIntensity: number(data.cookieIntensity, 1, 0, 1),
+    bake: data.bake === true,
     castShadows: data.castShadows === true,
     shadowType: choice(data.shadowType, Object.keys(shadowTypes), 'pcf3'),
     shadowResolution: choice(data.shadowResolution, [128, 256, 512, 1024, 2048, 4096], 1024),
@@ -56,6 +57,7 @@ export function lightOptions(data, texture) {
   return {
     ...settings,
     type: lightType,
+    affectLightmapped: !settings.bake,
     color: new pc.Color(...color),
     shape: shapes[shape],
     falloffMode: falloff === 'linear' ? pc.LIGHTFALLOFF_LINEAR : pc.LIGHTFALLOFF_INVERSESQUARED,
@@ -80,6 +82,11 @@ export function sceneSettings(input) {
   const d = input ?? {};
   const fogStart = number(d.fogStart, 1);
   return {
+    lightmap:
+      typeof d.lightmap === 'string' && d.lightmap.endsWith('.lightmap.json') ? d.lightmap : null,
+    lightmapSizeMultiplier: number(d.lightmapSizeMultiplier, 16, 1, 128),
+    lightmapMaxResolution: choice(d.lightmapMaxResolution, [64, 128, 256, 512, 1024], 512),
+    ambientBakeNumSamples: Math.floor(number(d.ambientBakeNumSamples, 8, 2, 64)),
     ambientLight: rgb(d.ambientLight, [0.3, 0.3, 0.3]),
     exposure: number(d.exposure, 1),
     toneMapping: choice(d.toneMapping, Object.keys(toneMaps), 'linear'),
@@ -172,4 +179,63 @@ export async function applyEnvironment(app, data, loadTexture) {
   cube.setSource(textures.map((t) => t.getSource()));
   current.cube = cube;
   scene.skybox = cube;
+}
+
+/** Restore a PlayCanvas BAKE_COLOR result without asking the engine to bake on first draw. */
+export function applyLightmap(render, file, id, mesh) {
+  const instances = render.meshInstances;
+  const entry = file?.format === 'easel-lightmaps' && file.version === 1 && file.maps?.[id];
+  for (const instance of instances) instance.setLightmapped(false);
+  if (
+    !entry ||
+    entry.mesh !== mesh ||
+    !Array.isArray(entry.parts) ||
+    entry.parts.length !== instances.length
+  )
+    return false;
+  try {
+    const pixels = entry.parts.map(({ size, data }, i) => {
+      if (
+        !Number.isInteger(size) ||
+        size < 1 ||
+        size > 1024 ||
+        typeof data !== 'string' ||
+        data.length !== Math.ceil((size * size * 4) / 3) * 4 ||
+        !instances[i].mesh.vertexBuffer.format.hasUv(1)
+      )
+        throw new Error('Invalid size or missing UV1');
+      const raw = atob(data);
+      if (raw.length !== size * size * 4) throw new Error('Invalid pixel count');
+      const bytes = new Uint8Array(raw.length);
+      for (let j = 0; j < bytes.length; j++) bytes[j] = raw.charCodeAt(j);
+      return bytes;
+    });
+    instances.forEach((instance, i) => {
+      const { size } = entry.parts[i];
+      const texture = new pc.Texture(render.system.app.graphicsDevice, {
+        name: 'Lightmap ' + id,
+        width: size,
+        height: size,
+        format: pc.PIXELFORMAT_RGBA8,
+        type: pc.TEXTURETYPE_RGBM,
+        mipmaps: false,
+        minFilter: pc.FILTER_LINEAR,
+        magFilter: pc.FILTER_LINEAR,
+        addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+        addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+        levels: [pixels[i]],
+      });
+      // Match Lightmapper.setLightmapping. The engine exposes the mask and sampler separately
+      // from the shader flags that select the lightmap and suppress a second ambient term.
+      instance.setLightmapped(true);
+      instance._shaderDefs |= pc.SHADERDEF_LM | (entry.ambient ? pc.SHADERDEF_LMAMBIENT : 0);
+      instance.setRealtimeLightmap(pc.MeshInstance.lightmapParamNames[0], texture);
+      instance.clearShaders();
+    });
+    return true;
+  } catch (error) {
+    for (const instance of instances) instance.setLightmapped(false);
+    console.warn('Cannot use lightmap for ' + id, error);
+    return false;
+  }
 }

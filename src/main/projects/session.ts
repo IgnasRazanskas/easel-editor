@@ -9,6 +9,7 @@ import {
   type AssetTags,
 } from '../../shared/asset-tags';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
+import { isMeshPath } from '../../shared/models/model-files';
 import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
 import { GAME_SETTINGS_PATH } from '../../shared/game-settings';
 import {
@@ -50,6 +51,7 @@ import { ProjectSettings } from './settings';
 
 /** The only files the editor writes, apart from {@link WRITABLE_SETTINGS}. */
 const WRITABLE = [
+  'lightmap.json',
   PREFAB_FILE_EXTENSION,
   SCENE_FILE_EXTENSION,
   MATERIAL_FILE_EXTENSION,
@@ -277,7 +279,8 @@ export class ProjectSession {
     if (Object.keys(textures).some(isMoved)) {
       await this.writeTextureSettings(moveTextureSettings(textures, files));
     }
-    for (const { path, contents } of await this.scanner.readReferringFiles()) {
+    const includeLightmaps = [...files.keys()].some(isMeshPath);
+    for (const { path, contents } of await this.scanner.readReferringFiles(includeLightmaps)) {
       const updated = updateReferences(contents, files);
       if (updated !== null) await writeFile(join(this.project.path, path), updated, 'utf8');
     }
