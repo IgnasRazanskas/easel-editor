@@ -158,6 +158,7 @@ is seen through the scene's cameras.
 | Box select          | Left-drag on empty space (`Ctrl` or `Shift` to add)                      |
 | Look around         | Hold the right mouse button and drag                                     |
 | Fly                 | Hold the right mouse button + `W` `A` `S` `D` `Q` `E`; `Shift` is faster |
+| Object menu         | Right-click, without moving the mouse, with objects selected             |
 | Orbit               | `Alt` + left drag                                                        |
 | Pan                 | Middle drag (`Shift` triples the speed while held)                       |
 | Adjust fly speed    | Mouse wheel up to go faster, down to go slower                           |
@@ -176,7 +177,22 @@ is seen through the scene's cameras.
   0.5 seconds after the last speed scroll and lets mouse input pass through. The indicator is
   transient editor UI with no field in the project files.
 - The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale. The
-  [gizmo space](#gizmo-space) says which way the move arrows and rotate rings point.
+  [gizmo space](#gizmo-space) says which way the move arrows and rotate rings point. Gizmo handles
+  only react to the left and middle buttons: the right button never grabs a handle, so holding it
+  over a handle still looks around and flies.
+- **Right-clicking** the view (pressing and releasing the right button within 4 pixels) with
+  objects selected opens a menu at the pointer: **Copy** (`Ctrl+C`), **Paste** (`Ctrl+V`, greyed
+  out until something was copied; pastes next to the active object), **Duplicate** (`Ctrl+D`) and
+  **Duplicate Linked**. It acts on the whole selection, wherever in the view you click; the click
+  does not change the selection. With nothing selected, a right-click opens no menu. Moving the
+  mouse while holding the button flies the camera as before and opens no menu.
+  **Duplicate Linked** first saves each selected top-level object that is not a prefab instance
+  as a new prefab, `public/prefabs/<Name>.prefab.json` (`<Name> 1`, `<Name> 2`, … if the name is
+  taken), turning the object into an instance of it, and then duplicates it, so the copy is an
+  instance of the same prefab, placed next to the original and selected. Instance roots are only
+  duplicated. It is one undo step; undoing it leaves the prefab file in the project. An object
+  inside a prefab instance (not its root) cannot be duplicated linked: a notification asks for
+  the root or to unpack it. See [Prefabs](scene-format.md#prefabs) for what linked instances share.
 - **Selected object outlines** draw an orange line around the projected silhouettes of selected
   meshes. Overlapping silhouettes share one outline with no line between them. Meshes that are
   apart in the view each have their own outline. Select a mesh in the Scene view or select its
