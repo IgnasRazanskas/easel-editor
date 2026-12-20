@@ -415,7 +415,8 @@ folder, as tiles or a list.
   is in the tooltip.
 - The arrow of a folder shows or hides the folders in it. The border between the tree and the files
   can be dragged; double-clicking it resets it.
-- The slider zooms the tiles; all the way to the left is a list.
+- The slider zooms the tiles; all the way to the left is a list. Hold `Ctrl` and scroll over the
+  Project panel to move one zoom level per wheel step.
 - **Search** finds names with all the words typed, in all folders and the built-in meshes. `Esc` or
   opening a folder ends it.
 - Clicking selects, with `Ctrl`, `Shift`, boxes and `Ctrl+A` as in the Hierarchy. The Inspector
