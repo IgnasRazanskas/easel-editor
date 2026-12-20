@@ -1046,6 +1046,15 @@ test('edits an inspector color and dismisses its picker without clearing the sel
 
   await alpha.fill('0.5');
   await swatch.click();
+  const swatchBox = (await swatch.boundingBox())!;
+  const pickerBox = (await picker.boundingBox())!;
+  expect(pickerBox.x + pickerBox.width).toBeCloseTo(swatchBox.x + swatchBox.width, 0);
+  expect(
+    Math.min(
+      Math.abs(pickerBox.y - swatchBox.y - swatchBox.height),
+      Math.abs(swatchBox.y - pickerBox.y - pickerBox.height),
+    ),
+  ).toBeCloseTo(4, 0);
   await expect(hex).toHaveValue('#bfbfbf');
   await hex.fill('#12');
   await hex.fill('#123456');
@@ -1075,6 +1084,38 @@ test('edits an inspector color and dismisses its picker without clearing the sel
   await swatch.click();
   await swatch.click();
   await expect(picker).toBeHidden();
+});
+
+test('selects a color visually and undoes a drag in one step', async () => {
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  const swatch = inspector().getByRole('button', { name: 'Background', exact: true });
+  const picker = page.getByRole('dialog', { name: 'Background color picker' });
+  const hex = picker.getByRole('textbox', { name: 'Hex' });
+  const hue = picker.getByRole('slider', { name: 'Hue' });
+  const plane = picker.getByRole('group', { name: 'Saturation and value' });
+
+  await swatch.click();
+  await picker.getByRole('button', { name: 'Blue' }).click();
+  await expect(hue).toHaveValue('240');
+  const bounds = (await plane.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await expect(hex).not.toHaveValue('#0000ff');
+  await page.mouse.move(bounds.x + bounds.width + 2, bounds.y + bounds.height + 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(hex).toHaveValue('#000000');
+  await expect(hue).toHaveValue('240');
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+
+  await page.keyboard.press('Control+Z');
+  await swatch.click();
+  await expect(hex).toHaveValue('#0000ff');
+  await hue.press('Home');
+  await expect(hex).toHaveValue('#ff0000');
+  await plane.press('ArrowLeft');
+  await expect(hex).toHaveValue('#ff0303');
 });
 
 test('dismisses the material color picker on any outside mouse press and allows flying', async () => {
@@ -1401,11 +1442,16 @@ test('hides Scene view gizmos individually and remembers the choices', async () 
   const canvas = page.locator('.viewport-canvas');
   const master = () => page.getByRole('button', { name: 'Gizmos', exact: true });
   const options = () => page.getByRole('button', { name: 'Gizmo options' });
+  const menu = page.getByRole('group', { name: 'Gizmo options' });
   const hideGizmo = async (name: string): Promise<void> => {
     await options().click();
+    const arrow = (await options().boundingBox())!;
+    const popup = (await menu.boundingBox())!;
+    expect(popup.y).toBeCloseTo(arrow.y + arrow.height + 4, 0);
+    expect(popup.x + popup.width).toBeCloseTo(arrow.x + arrow.width, 0);
     await page.getByRole('checkbox', { name }).uncheck();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('group', { name: 'Gizmo options' })).toBeHidden();
+    await expect(menu).toBeHidden();
   };
   const center = await canvasCenter();
   await expect(marker).toBeVisible();
