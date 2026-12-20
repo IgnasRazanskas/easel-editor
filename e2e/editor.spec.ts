@@ -395,6 +395,77 @@ test('creates a project with a starter scene', async () => {
   expect(manifest).toMatchObject({ name: 'new-game', scripts: { dev: 'vite' } });
 });
 
+test('runs a built project with the same settings, helpers and imported engine as Play', async () => {
+  const root = join(temp, 'New Game');
+  await answerDialogs(root);
+  await switchWindow(() => clickMenu('file.new-project'));
+  await expect(page.locator('.scene-row')).toHaveText('Main');
+  mkdirSync(join(root, 'public/scripts'));
+  writeFileSync(join(root, 'public/number.json'), '{"value":20}');
+  writeFileSync(join(root, 'public/math.mjs'), 'export const twice = x => 2 * x;');
+  writeFileSync(join(root, 'public/vendor.js'), 'window.total += 2;');
+  writeFileSync(
+    join(root, 'src/scripts/init.ts'),
+    `
+    import { twice } from 'math';
+    window.total = twice(window.pc.app.assets.find('number.json').resource.value);
+  `,
+  );
+  writeFileSync(
+    join(root, 'public/scripts/check.mjs'),
+    `
+    import { Script } from 'playcanvas';
+    window.shared = Script === window.pc.Script;
+  `,
+  );
+  const settings = {
+    resolution: 'fixed',
+    width: 720,
+    maxPixelRatio: 1,
+    importMap: { imports: { math: '/math.mjs' } },
+    preload: ['number.json'],
+    scriptOrder: ['src/scripts/init.ts'],
+  };
+  writeFileSync(join(root, 'public/game-settings.json'), JSON.stringify(settings));
+
+  // Use the installed engine without fetching dependencies for the temporary project.
+  const vite = await import('vite');
+  const playcanvas = join(process.cwd(), 'node_modules/playcanvas/build/playcanvas.mjs');
+  await vite.build({ root, resolve: { alias: { playcanvas } }, logLevel: 'error' });
+  const server = await vite.preview({
+    root,
+    preview: { host: '127.0.0.1', port: 0 },
+    logLevel: 'error',
+  });
+  try {
+    const url = server.resolvedUrls!.local[0]!;
+    const scriptOrder = [...settings.scriptOrder, new URL('vendor.js', url).href];
+    const config = JSON.stringify({ ...settings, scriptOrder });
+    writeFileSync(join(root, 'dist/game-settings.json'), config);
+    writeFileSync(join(root, 'public/game-settings.json'), config);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+    await page.locator('.project-folders .tree-row', { hasText: 'Assets' }).click();
+    await expect(page.locator('.asset-tile', { hasText: 'number.json' })).toBeVisible();
+    const game = await playSingle();
+    const result = () =>
+      game.evaluate(() => {
+        const { total, shared, pc } = window as unknown as {
+          total: number;
+          shared: boolean;
+          pc?: { app: AppBase };
+        };
+        return [total, shared, pc?.app.root.findByName('Cube')?.name];
+      });
+    await expect(game.locator('#message')).toHaveText('');
+    await expect.poll(result).toEqual([42, true, 'Cube']);
+    await game.goto(url);
+    await expect(game.locator('#app')).toHaveAttribute('width', '720');
+    await expect.poll(result).toEqual([42, true, 'Cube']);
+  } finally {
+    await server.close();
+  }
+});
+
 test('saves game settings and uses them in Play', async () => {
   const settings = page.getByRole('button', { name: 'Game Settings' });
   await settings.click();
