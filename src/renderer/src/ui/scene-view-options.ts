@@ -62,11 +62,11 @@ export class SceneViewOptions {
     });
     this.gridButton.addEventListener('click', () => this.change({ grid: !this.options.grid }));
 
-    this.gizmosButton = h('button', {
-      class: 'split-main',
-      text: 'Gizmos',
-      attrs: { type: 'button' },
-    });
+    this.gizmosButton = h(
+      'button',
+      { class: 'split-main', attrs: { type: 'button', 'aria-label': 'Gizmos' } },
+      icon('gizmos'),
+    );
     this.gizmosButton.addEventListener('click', () =>
       this.change({ gizmos: !this.options.gizmos }),
     );
@@ -84,7 +84,7 @@ export class SceneViewOptions {
       'button',
       {
         class: 'split-arrow',
-        title: 'Gizmo options',
+        title: 'Choose which gizmos are shown',
         attrs: { type: 'button', 'aria-label': 'Gizmo options' },
       },
       icon('caretDown'),

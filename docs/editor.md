@@ -229,9 +229,11 @@ is seen through the scene's cameras.
 
 ### Gizmo visibility
 
-Click **Gizmos** to hide all four kinds of gizmos at once. Click it again to show the kinds you
-enabled. The button is blue while on. The arrow next to it opens a menu below the arrow. You can
-change its checkboxes while the master switch is off.
+The **Gizmos** button has no text: it shows an eye with a cursor arrow, like Blender's gizmo
+switch, and its tooltip says **Hide all gizmos** or **Show enabled gizmos**. Click it to hide all
+four kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
+while on. The arrow (**▾**) joined to it opens a menu below the arrow, with a checkbox for each
+kind. You can change its checkboxes while the master switch is off.
 
 - **Transform Handles** shows the Move, Rotate and Scale handles on selected objects. Hidden
   handles cannot be dragged. You can still edit transforms in the Inspector or use vertex snapping.
