@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { AppBase, RenderComponent } from 'playcanvas';
+import type { AppBase, Entity, RenderComponent, SoundInstance3d } from 'playcanvas';
 
 let app: ElectronApplication;
 /** The launcher at first, then the editor. */
@@ -38,7 +38,7 @@ export class Spin extends Script {
 }
 `;
 
-function writeProjectFile(path: string, contents: string): void {
+function writeProjectFile(path: string, contents: string | Buffer): void {
   const file = join(temp, 'Test Game', path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, contents);
@@ -489,6 +489,99 @@ test('saves game settings and uses them in Play', async () => {
       }),
     )
     .toBe(true);
+});
+
+test('edits named sounds and plays spatial audio from the camera listener', async () => {
+  // A second of silent mono PCM at 8 kHz, so the real decoder can load a small fixture.
+  const wav = Buffer.alloc(8044, 128);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(8036, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(8000, 40);
+  writeProjectFile('public/motor.wav', wav);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await page.locator('.project-folders .tree-row', { hasText: 'Assets' }).click();
+  await expect(page.locator('.asset-tile', { hasText: 'motor.wav' })).toBeVisible();
+  await hierarchyRows().getByText('Cube', { exact: true }).click();
+  await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row').getByText('Sound', { exact: true }).click();
+  await inspector().getByLabel('3D Sound').check();
+  await inspector().getByRole('button', { name: 'Add Slot' }).click();
+  await inspector().getByRole('button', { name: 'Rename Slot' }).click();
+  const rename = inspector().locator('.inline-rename');
+  await rename.fill('Motor');
+  await rename.press('Enter');
+  await inspector().getByLabel('Audio', { exact: true }).selectOption('motor.wav');
+  await inspector().getByLabel('Volume', { exact: true }).fill('0.4');
+  await inspector().getByLabel('Pitch', { exact: true }).fill('1.5');
+  await inspector().getByLabel('Loop', { exact: true }).check();
+  await inspector().getByLabel('Autoplay', { exact: true }).check();
+  await inspector().getByLabel('Reference Distance').fill('2');
+  await inspector().getByLabel('Max Distance').fill('18');
+  await inspector().getByLabel('Rolloff Factor').fill('0.7');
+  await inspector().getByRole('button', { name: 'Add Slot' }).click();
+  await inspector().getByRole('button', { name: 'Remove slot Slot', exact: true }).click();
+
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  await positionX().fill('4');
+  await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row').getByText('Audio Listener', { exact: true }).click();
+  const file = join(temp, 'Test Game', 'public', 'Sounds.scene.json');
+  await answerDialogs(file);
+  await clickMenu('file.save-as');
+  await expect(page.locator('.scene-row')).toHaveText('Sounds');
+  await clickMenu('file.new');
+  await clickMenu('file.open');
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Camera']);
+
+  const game = await playSingle();
+  await expect(game.locator('#message')).toHaveText('');
+  await game.locator('#game').click();
+  await expect
+    .poll(() =>
+      game.evaluate(() => {
+        const { pc } = window as unknown as { pc: { app: AppBase } };
+        const cube = pc.app.root.findByName('Cube') as Entity;
+        const camera = pc.app.root.findByName('Camera') as Entity;
+        const sound = cube?.sound;
+        const slot = sound?.slot('Motor');
+        const voice = slot?.instances[0] as SoundInstance3d | undefined;
+        return {
+          slots: Object.keys(sound?.slots ?? {}),
+          playing: slot?.isPlaying,
+          volume: voice?.volume,
+          pitch: voice?.pitch,
+          loop: voice?.loop,
+          refDistance: voice?.refDistance,
+          maxDistance: voice?.maxDistance,
+          rollOffFactor: voice?.rollOffFactor,
+          listening: camera?.audiolistener?.enabled,
+          listenerX: pc.app.soundManager.listener.getPosition().x,
+        };
+      }),
+    )
+    .toEqual({
+      slots: ['Motor'],
+      playing: true,
+      volume: 0.4,
+      pitch: 1.5,
+      loop: true,
+      refDistance: 2,
+      maxDistance: 18,
+      rollOffFactor: 0.7,
+      listening: true,
+      listenerX: 4,
+    });
 });
 
 test('builds a skybox from scene settings and draws a spot light in Play', async () => {

@@ -7,6 +7,7 @@ import { lightFields } from './light-fields';
 import { LightComponent } from '../core/components/light';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
 import { ScriptComponent, scriptType } from '../core/components/script';
+import { SoundComponent } from '../core/components/sound';
 import { TransformComponent } from '../core/components/transform';
 import type { ComponentPlace, Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
@@ -37,6 +38,7 @@ import { showNotification } from './notifications';
 import { overrideEntries, overridesMenu } from './prefab-menus';
 import type { ProjectPanel } from './project-panel';
 import { finishEditing, scriptFields } from './script-fields';
+import { soundFields } from './sound-fields';
 import { tagEditor } from './tag-editor';
 
 /** An element that shows if the selected objects override something of their prefab. */
@@ -616,6 +618,9 @@ export class InspectorPanel {
     if (anims.length === components.length && anims.length > 0) {
       return animFields(this.editor, anims);
     }
+    const sounds = components.filter((c) => c instanceof SoundComponent);
+    if (sounds.length && sounds.length === components.length)
+      return soundFields(this.editor, sounds);
     const cameras = components.filter((c) => c instanceof CameraComponent);
     if (cameras.length === components.length && cameras.length > 0) {
       const fields = [

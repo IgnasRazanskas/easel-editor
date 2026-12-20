@@ -10,6 +10,7 @@ import {
   LAYERID_UI,
   PROJECTION_ORTHOGRAPHIC,
   PROJECTION_PERSPECTIVE,
+  SoundInstance3d,
   Vec3,
   Vec4,
 } from 'playcanvas';
@@ -169,6 +170,10 @@ async function createEntities(app, { objects, scripts: schemas = {}, settings },
           applyLightmap(entity.render, maps, object.id, component.mesh);
       }
       if (component.type === 'anim') addAnim(entity, component, files);
+      if (component.type === 'sound') addSound(entity, component, files);
+      if (component.type === 'audio-listener') {
+        entity.addComponent('audiolistener', { enabled: component.enabled !== false });
+      }
       if (!component.type.startsWith(SCRIPT_PREFIX)) continue;
       const script = component.type.slice(SCRIPT_PREFIX.length);
       const fields = Object.entries(schemas[script]?.attributes ?? {});
@@ -179,7 +184,7 @@ async function createEntities(app, { objects, scripts: schemas = {}, settings },
 }
 
 /**
- * Loads the meshes, materials and animations of objects. Returns the assets by their path, without
+ * Loads the meshes, materials, animations and sounds of objects. Returns the assets by their path, without
  * those that could not be loaded.
  */
 async function loadFiles(app, objects, lightmap) {
@@ -187,11 +192,13 @@ async function loadFiles(app, objects, lightmap) {
   const components = objects.flatMap((object) => object.components);
   const renderers = components.filter(({ type }) => type === 'mesh-renderer');
   const anims = components.filter(({ type }) => type === 'anim');
+  const sounds = components.filter(({ type }) => type === 'sound');
   const files = await assets.loadAll([
     lightmap,
     ...renderers.map(({ mesh }) => (mesh in MESHES ? null : mesh)),
     ...renderers.flatMap(({ materials = [] }) => materials),
     ...anims.map(({ clip, graph }) => graph ?? clip),
+    ...sounds.flatMap(({ slots = {} }) => Object.values(slots).map(({ audio }) => audio)),
   ]);
   const graphs = anims.flatMap(({ graph }) => files.get(graph)?.resource ?? []);
   const states = graphs.flatMap((graph) => graph.states);
@@ -296,6 +303,37 @@ function addAnim(entity, component, files) {
   } else if (files.has(clip)) {
     const name = clip.split('/').pop().replace('.anim.glb', '').replaceAll('.', ' ');
     entity.anim.assignAnimation(name, files.get(clip).resource, undefined, 1, loop);
+  }
+}
+
+function addSound(entity, { enabled = true, positional = false, slots = {} }, files) {
+  entity.addComponent('sound', { enabled, positional });
+  for (const [name, settings] of Object.entries(slots)) {
+    const {
+      audio,
+      volume,
+      pitch,
+      loop,
+      autoplay: autoPlay,
+      refDistance = 1,
+      maxDistance = 10_000,
+      rollOffFactor = 1,
+    } = settings;
+    const asset = files.get(audio);
+    const slot = entity.sound.addSlot(name, {
+      asset: asset?.type === 'audio' ? asset : null,
+      volume,
+      pitch,
+      loop,
+      autoPlay,
+    });
+    // PlayCanvas sets distances on the component. Apply each slot's settings to its own voice.
+    slot?.on('play', (instance) => {
+      if (!(instance instanceof SoundInstance3d)) return;
+      instance.refDistance = refDistance;
+      instance.maxDistance = maxDistance;
+      instance.rollOffFactor = rollOffFactor;
+    });
   }
 }
 

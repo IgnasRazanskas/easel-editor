@@ -5,6 +5,7 @@ import { CameraComponent } from './camera';
 import { LightComponent } from './light';
 import { MeshRendererComponent } from './mesh-renderer';
 import { ScriptComponent, scriptNameFromType } from './script';
+import { AudioListenerComponent, SoundComponent } from './sound';
 import { TransformComponent } from './transform';
 
 export interface ComponentDefinition {
@@ -58,6 +59,22 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new AnimComponent(),
     fromJSON: (data) => AnimComponent.fromJSON(data),
+  },
+  {
+    type: SoundComponent.type,
+    displayName: 'Sound',
+    removable: true,
+    addable: true,
+    create: () => new SoundComponent(),
+    fromJSON: (data) => SoundComponent.fromJSON(data),
+  },
+  {
+    type: AudioListenerComponent.type,
+    displayName: 'Audio Listener',
+    removable: true,
+    addable: true,
+    create: () => new AudioListenerComponent(),
+    fromJSON: (data) => AudioListenerComponent.fromJSON(data),
   },
 ];
 

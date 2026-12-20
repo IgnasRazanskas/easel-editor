@@ -61,6 +61,31 @@ export interface EaselAnim {
   autoplay?: boolean;
 }
 
+export interface EaselSoundSlot {
+  /** Path of an audio file below `public`. */
+  audio?: string | null;
+  volume?: number;
+  pitch?: number;
+  loop?: boolean;
+  autoplay?: boolean;
+  refDistance?: number;
+  maxDistance?: number;
+  rollOffFactor?: number;
+}
+
+export interface EaselSound {
+  type: 'sound';
+  enabled?: boolean;
+  /** Enables 3D positioning for all slots. */
+  positional?: boolean;
+  slots?: Record<string, EaselSoundSlot>;
+}
+
+export interface EaselAudioListener {
+  type: 'audio-listener';
+  enabled?: boolean;
+}
+
 export interface EaselCamera {
   layers?: string[];
   type: 'camera';
@@ -100,7 +125,14 @@ export interface EaselLight extends Partial<LightSettings> {
 }
 
 export type EaselComponent =
-  EaselTransform | EaselMeshRenderer | EaselAnim | EaselCamera | EaselLight | EaselScript;
+  | EaselTransform
+  | EaselMeshRenderer
+  | EaselAnim
+  | EaselCamera
+  | EaselLight
+  | EaselSound
+  | EaselAudioListener
+  | EaselScript;
 
 export interface EaselObject {
   /** Unique in the file. The game uses it as `entity.guid`; entity attributes refer to it. */
