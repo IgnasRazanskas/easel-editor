@@ -375,6 +375,20 @@ svg {
   touch-action: none;
 }
 
+.camera-speed-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 80%);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
 /* ---------- Trees (Hierarchy, Project folders) ---------- */
 
 .hierarchy {

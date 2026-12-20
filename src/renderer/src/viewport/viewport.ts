@@ -49,6 +49,7 @@ export interface ViewportOptions {
 
 const CLICK_TOLERANCE_PX = 4;
 const MAX_DROP_DISTANCE = 500;
+const CAMERA_SPEED_DISPLAY_MS = 500;
 const FRUSTUM_COLOR = new Color(0.8, 0.82, 0.88);
 
 /** The scene view: renders the open scene with PlayCanvas and handles picking and gizmos. */
@@ -67,6 +68,8 @@ export class Viewport {
   private readonly dropMarker = document.createElement('div');
   private readonly selectionOutlines: SelectionOutlines;
   private readonly editorCamera: EditorCamera;
+  private readonly cameraSpeedOverlay = document.createElement('div');
+  private cameraSpeedTimer: number | undefined;
   private readonly light: LightComponent;
   private readonly worldLayer: Layer;
   private readonly picker: Picker;
@@ -109,6 +112,9 @@ export class Viewport {
     this.marquee = document.createElement('div');
     this.marquee.className = 'marquee';
     container.appendChild(this.marquee);
+    this.cameraSpeedOverlay.className = 'camera-speed-overlay';
+    this.cameraSpeedOverlay.hidden = true;
+    container.appendChild(this.cameraSpeedOverlay);
 
     const app = new Application(this.canvas, {
       graphicsDeviceOptions: { antialias: true, alpha: false },
@@ -154,6 +160,7 @@ export class Viewport {
       container,
       () => this.updateAltSuppression(),
       () => this.events.emit('camera-moved', undefined),
+      (multiplier) => this.showCameraSpeed(multiplier),
     );
     const editorCamera = this.editorCamera;
     this.viewGizmo = new ViewGizmo(container, {
@@ -295,6 +302,17 @@ export class Viewport {
     this.viewGizmo.dispose();
     this.canvas.remove();
     this.marquee.remove();
+    window.clearTimeout(this.cameraSpeedTimer);
+    this.cameraSpeedOverlay.remove();
+  }
+
+  private showCameraSpeed(multiplier: number): void {
+    this.cameraSpeedOverlay.textContent = `${multiplier.toFixed(2)}x`;
+    this.cameraSpeedOverlay.hidden = false;
+    window.clearTimeout(this.cameraSpeedTimer);
+    this.cameraSpeedTimer = window.setTimeout(() => {
+      this.cameraSpeedOverlay.hidden = true;
+    }, CAMERA_SPEED_DISPLAY_MS);
   }
 
   private listen(): void {

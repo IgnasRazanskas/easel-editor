@@ -134,6 +134,39 @@ test('shows the Unity-style layout', async () => {
   await expect(inspector()).toContainText('Nothing selected');
 });
 
+test('shows camera speed at the scene center until 500 ms after the last speed scroll', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  const canvas = page.locator('.viewport-canvas');
+  const overlay = page.locator('.camera-speed-overlay');
+  const center = await canvasCenter();
+  const start = new Date('2025-01-01T00:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 1000));
+
+  await expect(overlay).toBeHidden();
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.wheel(0, -100);
+  await expect(overlay).toBeVisible();
+  await expect(overlay).toHaveText('1.15x');
+  const box = (await overlay.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - center.x)).toBeLessThan(1);
+  expect(Math.abs(box.y + box.height / 2 - center.y)).toBeLessThan(1);
+
+  await page.clock.runFor(250);
+  // The wheel still reaches the scene directly under the visible indicator.
+  await expect(overlay).toHaveCSS('pointer-events', 'none');
+  await page.mouse.wheel(0, 100);
+  await expect(overlay).toHaveText('1.00x');
+  await page.clock.runFor(499);
+  await expect(overlay).toBeVisible();
+  await page.clock.runFor(1);
+  await expect(overlay).toBeHidden();
+
+  await canvas.press('f');
+  await canvas.dispatchEvent('wheel', { deltaY: -100 });
+  await expect(overlay).toBeHidden();
+});
+
 test('adds a built-in cube with a Transform and a Mesh Renderer', async () => {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await expect(hierarchyRows()).toHaveText(['Cube']);
