@@ -1,23 +1,9 @@
-import {
-  Application,
-  Color,
-  Entity,
-  FILLMODE_FILL_WINDOW,
-  Keyboard,
-  Mouse,
-  RESOLUTION_AUTO,
-  Script,
-} from 'playcanvas';
+import { Color, Entity, Script } from 'playcanvas';
 import { loadScene } from './easel/load-scene.js';
+import { readGameSettings, createApplication } from './easel/startup.js';
 
-const canvas = document.getElementById('app');
-const app = new Application(canvas, {
-  keyboard: new Keyboard(window),
-  mouse: new Mouse(canvas),
-});
-app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
-app.setCanvasResolution(RESOLUTION_AUTO);
-window.addEventListener('resize', () => app.resizeCanvas());
+const settings = await readGameSettings();
+const app = await createApplication(document.getElementById('app'), settings);
 
 // Register every script in src/scripts, so scenes can use them by name.
 const modules = import.meta.glob('./scripts/**/*.{js,mjs,ts}', { eager: true });

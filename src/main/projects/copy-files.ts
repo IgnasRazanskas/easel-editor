@@ -11,6 +11,7 @@ import {
 } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { GAME_SETTINGS_PATH } from '../../shared/game-settings';
 import {
   ASSET_TAGS_PATH,
   isInScripts,
@@ -41,7 +42,7 @@ export async function copyFiles(
 ): Promise<void> {
   const publicFolder = resolve(root);
   const scripts = resolve(root, SCRIPTS_FOLDER);
-  const settings = [ASSET_TAGS_PATH, TEXTURE_SETTINGS_PATH].map((path) =>
+  const settings = [ASSET_TAGS_PATH, TEXTURE_SETTINGS_PATH, GAME_SETTINGS_PATH].map((path) =>
     resolve(root, path.slice(PUBLIC_FOLDER.length)),
   );
   for (const from of paths) {

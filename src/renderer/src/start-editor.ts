@@ -5,6 +5,9 @@ import { DocumentController } from './ui/document-controller';
 import { ignoreStrayFiles } from './ui/drag-types';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
+import { h } from './ui/dom';
+import { openGameSettings } from './ui/game-settings';
+import './ui/game-settings.css';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
 import { showNotification } from './ui/notifications';
@@ -30,6 +33,14 @@ export function startEditor(root: HTMLElement): void {
   const project = new ProjectPanel(editor, controller);
   const play = (): void => void game.play(toolbar.playInstances);
   const toolbar = new Toolbar(editor, play);
+  if (bridge) {
+    const button = h('button', {
+      class: 'space-button game-settings-button',
+      text: 'Game Settings',
+    });
+    button.addEventListener('click', () => openGameSettings(editor.library, bridge));
+    toolbar.element.append(button);
+  }
   const game = new PlayController(
     editor,
     bridge,
@@ -99,6 +110,7 @@ export function startEditor(root: HTMLElement): void {
   ignoreStrayFiles(window);
   const graphEditor = new AnimGraphEditor(editor, layout, focus);
   bridge?.onMenuCommand((command) => {
+    if (document.querySelector('.game-settings[open]')) return;
     if (!graphEditor.runCommand(command)) runCommand(ctx, command);
   });
   void controller?.load();
@@ -114,6 +126,7 @@ export function startEditor(root: HTMLElement): void {
     { capture: true },
   );
   window.addEventListener('keydown', (e) => {
+    if (document.querySelector('.game-settings[open]')) return;
     if (graphEditor.handleShortcut(e)) return;
     const hierarchyHandled =
       focus.area === 'hierarchy' && layout.isActive('hierarchy') && hierarchy.handleNavigation(e);

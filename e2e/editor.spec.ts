@@ -389,6 +389,31 @@ test('creates a project with a starter scene', async () => {
   expect(manifest).toMatchObject({ name: 'new-game', scripts: { dev: 'vite' } });
 });
 
+test('saves game settings and uses them in Play', async () => {
+  const settings = page.getByRole('button', { name: 'Game Settings' });
+  await settings.click();
+  const dialog = page.getByRole('dialog', { name: 'Game Settings' });
+  await dialog.getByLabel('Resolution').selectOption('fixed');
+  await dialog.getByLabel('Width').fill('640');
+  await dialog.getByLabel('Max pixel ratio').fill('1');
+  await dialog.getByLabel('Keyboard').uncheck();
+  await dialog.getByText('Save').click();
+  await expect(dialog).toHaveCount(0);
+  await settings.click();
+  await expect(dialog.getByLabel('Width')).toHaveValue('640');
+  await dialog.getByText('Cancel').click();
+  const game = await playSingle();
+  await expect(game.locator('#game')).toHaveAttribute('width', '640', { timeout: 30000 });
+  await expect
+    .poll(() =>
+      game.evaluate(() => {
+        const { pc } = window as unknown as { pc?: { app: { keyboard: unknown } } };
+        return !!pc && !pc.app.keyboard;
+      }),
+    )
+    .toBe(true);
+});
+
 async function playSingle(): Promise<Page> {
   const opened = app.waitForEvent('window');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
