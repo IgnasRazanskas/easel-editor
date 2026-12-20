@@ -351,6 +351,18 @@ it, save scenes below `public/`, and register the scripts with `app.scripts.add(
 Every click opens another window, so several players can be tested at once. The windows keep
 running while you edit and close with the project.
 
+Easel gives each player the lowest free number in the project, starting at **1**. Closing player
+1 while player 2 runs frees 1 for the next launch. Each number has its own browser profile for
+all scenes of that project. Persistent cookies, local storage, IndexedDB and console filters
+survive closing Easel. Session cookies still follow browser rules. Moving the project to a new
+path gives it new profiles.
+
+Profiles live in Easel's user data under `Partitions/play-<id>-<number>/`, outside the project.
+`<id>` is the first 16 hex digits of SHA-256 of the absolute project path (lowercase on Windows).
+Play uses `127.0.0.1` and a stable port from 20000 to 39999 (20000 plus the first eight hex
+digits as a number modulo 20000). If that port is busy, free it and press Play again. Changing
+ports would change the storage origin.
+
 A play window is not the game's own page:
 
 - `index.html` and `src/main.js` do not run, so nothing they set up is there.

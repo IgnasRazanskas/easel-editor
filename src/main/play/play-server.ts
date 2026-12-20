@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, realpath } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type * as Vite from 'vite';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
@@ -15,9 +15,6 @@ const PAGE_PATH = '/__easel/play/';
 const MODULE_PREFIX = 'virtual:easel/';
 const GAME_PREFIX = 'game/';
 const PUBLIC_FOLDER = 'public/';
-
-/** Not Vite's usual port, so the project's own `npm run dev` can have that one. */
-const FIRST_PORT = 5280;
 
 const { resolve: resolvePackage } = createRequire(__filename);
 
@@ -32,6 +29,8 @@ export interface Game {
 
 export interface ServedGame {
   url: string;
+  /** Persistent Electron session for this player, independent of the scene and URL. */
+  partition: string;
   /** Call this when nobody plays the game anymore. */
   remove: () => void;
 }
@@ -44,18 +43,22 @@ export interface ServedGame {
  * The server starts with the first game.
  */
 export class PlayServer {
-  private readonly games = new Map<string, Game>();
+  private readonly projectId: string;
+  private readonly games = new Map<string, Game & { player: number }>();
   private server: Promise<Vite.ViteDevServer> | null = null;
 
   /**
    * @param project Folder of the project.
-   * @param cacheFolder Where Vite keeps the packages it prepared. Not in the project, where it
-   *   would get in the way of the project's own server.
+   * @param cacheFolder Parent of the per-project Vite caches, separate from the project's own.
    */
   constructor(
     private readonly project: string,
     private readonly cacheFolder: string,
-  ) {}
+  ) {
+    const path = resolve(project);
+    const key = process.platform === 'win32' ? path.toLowerCase() : path;
+    this.projectId = createHash('sha256').update(key).digest('hex').slice(0, 16);
+  }
 
   async add(game: Game): Promise<ServedGame> {
     this.server ??= this.start(game.scripts);
@@ -69,8 +72,16 @@ export class PlayServer {
     const origin = server.resolvedUrls?.local[0];
     if (!origin) throw new Error('The server of the game has no address');
     const id = randomUUID();
-    this.games.set(id, game);
-    return { url: new URL(PAGE_PATH + id, origin).href, remove: () => this.games.delete(id) };
+    // Reuse the lowest free number without changing any player that is still running.
+    const busy = new Set([...this.games.values()].map((game) => game.player));
+    let player = 1;
+    while (busy.has(player)) player++;
+    this.games.set(id, { ...game, player });
+    return {
+      url: new URL(PAGE_PATH + id, origin).href,
+      partition: `persist:play-${this.projectId}-${player}`,
+      remove: () => this.games.delete(id),
+    };
   }
 
   async close(): Promise<void> {
@@ -83,8 +94,9 @@ export class PlayServer {
   private async start(scripts: readonly string[]): Promise<Vite.ViteDevServer> {
     // Vite does not serve files from paths with links or short Windows names (`RUNNER~1`) in them.
     const root = await realpath(this.project);
-    await mkdir(this.cacheFolder, { recursive: true });
-    const cacheDir = await realpath(this.cacheFolder);
+    const cache = join(this.cacheFolder, this.projectId);
+    await mkdir(cache, { recursive: true });
+    const cacheDir = await realpath(cache);
 
     const vite = await loadVite(root);
     const engine = findUp(root, 'node_modules/playcanvas/package.json') ? null : bundledEngine();
@@ -105,8 +117,10 @@ export class PlayServer {
       },
       server: {
         host: '127.0.0.1',
-        port: FIRST_PORT,
-        strictPort: false,
+        // A different port would silently give every player fresh localStorage and IndexedDB.
+        // Spread projects across loopback ports so they rarely contend for the same one.
+        port: 20000 + (parseInt(this.projectId.slice(0, 8), 16) % 20000),
+        strictPort: true,
         open: false,
         fs: {
           allow: [vite.searchForWorkspaceRoot(root), cacheDir, ...(engine ? [engine.folder] : [])],

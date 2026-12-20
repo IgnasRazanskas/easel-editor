@@ -115,6 +115,30 @@ it('serves several games at once, until they are removed', async () => {
   await read(second.url);
 });
 
+it('gives concurrent players separate profiles and reuses holes in order', async () => {
+  const [first, second] = await Promise.all([add(), add()]);
+  expect(first.partition).toMatch(/^persist:play-\w+-1$/);
+  expect(second.partition).toMatch(/-2$/);
+  first.remove();
+  expect((await add()).partition).toBe(first.partition);
+  first.remove(); // A second cleanup cannot release the new occupant.
+  expect((await add()).partition).toMatch(/-3$/);
+});
+
+it('keeps the profile and storage origin across restarts, scoped by project folder', async () => {
+  const first = await add();
+  await server.close();
+  server = new PlayServer(join(root, 'game'), join(root, 'cache'));
+  const reopened = await add();
+  expect(reopened.partition).toBe(first.partition);
+  expect(new URL(reopened.url).origin).toBe(new URL(first.url).origin);
+
+  await server.close();
+  mkdirSync(join(root, 'other'));
+  server = new PlayServer(join(root, 'other'), join(root, 'cache'));
+  expect((await add()).partition).not.toBe(first.partition);
+});
+
 it('reports a broken Vite config, and works once that is fixed', async () => {
   write('vite.config.mjs', `throw new Error('broken config');`);
   await expect(add()).rejects.toThrow('broken config');

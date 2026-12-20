@@ -1,5 +1,4 @@
 import { app, dialog, type BrowserWindow } from 'electron';
-import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
 import { IpcChannel } from '../shared/ipc';
 import { isBareAltKey } from './alt-key';
@@ -20,7 +19,7 @@ export class EditorWindow {
 
   constructor(readonly session: ProjectSession) {
     const { path } = session.project;
-    this.playServer = new PlayServer(path, join(app.getPath('userData'), 'play-cache', hash(path)));
+    this.playServer = new PlayServer(path, join(app.getPath('userData'), 'play-cache'));
 
     const size = { width: 1440, height: 900, minWidth: 900, minHeight: 600 };
     const win = createWindow('editor', size);
@@ -67,8 +66,17 @@ export class EditorWindow {
       scene,
       scripts: [...new Set(scripts.map((script) => script.path))],
     });
-    if (this.window.isDestroyed()) return;
-    const win = createGameWindow(game.url, [...this.games].at(-1));
+    if (this.window.isDestroyed()) {
+      game.remove();
+      return;
+    }
+    let win: BrowserWindow;
+    try {
+      win = createGameWindow(game.url, game.partition, [...this.games].at(-1));
+    } catch (error) {
+      game.remove();
+      throw error;
+    }
     this.games.add(win);
     win.on('closed', () => {
       this.games.delete(win);
@@ -117,9 +125,4 @@ export class EditorWindow {
     if (!contents || this.window.isDestroyed()) return;
     this.window.webContents.send(IpcChannel.ProjectChanged, contents);
   }
-}
-
-/** A folder name for something that belongs to a path. */
-function hash(path: string): string {
-  return createHash('sha256').update(path).digest('hex').slice(0, 16);
 }
