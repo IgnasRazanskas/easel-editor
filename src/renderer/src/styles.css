@@ -225,9 +225,6 @@ svg {
 .icon-button:hover {
   background: var(--bg-hover);
 }
-.caret-down {
-  font-size: 9px;
-}
 
 .empty-state {
   padding: 12px;
@@ -278,6 +275,56 @@ svg {
   height: 16px;
 }
 
+/*
+ * A button with its arrow joined to it, as one element: Snap, Play and the scene view options.
+ * The arrow opens a menu and is the same everywhere.
+ */
+.split-button {
+  --split-height: 22px;
+  --split-radius: 5px;
+  position: relative;
+  display: flex;
+}
+.split-main,
+.split-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--split-height);
+  border: 1px solid var(--border-input);
+  background: var(--bg-button);
+  cursor: pointer;
+}
+.split-main {
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: var(--split-radius) 0 0 var(--split-radius);
+}
+.split-arrow {
+  position: relative;
+  width: 18px;
+  padding: 0;
+  border-left: 0;
+  border-radius: 0 var(--split-radius) var(--split-radius) 0;
+}
+.split-main:hover:not(:disabled),
+.split-arrow:hover:not(:disabled) {
+  background: var(--bg-button-hover);
+}
+.split-main.active,
+.split-main.active:hover:not(:disabled) {
+  background: var(--bg-active);
+  color: #fff;
+}
+.split-arrow.active {
+  background: var(--bg-hover);
+}
+.split-main:disabled,
+.split-arrow:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ---------- Scene view ---------- */
 
 /* Without options, for example when the scene view could not start. */
@@ -295,6 +342,10 @@ svg {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+.view-options .split-button {
+  --split-height: 18px;
+  --split-radius: 4px;
 }
 .view-option-group {
   display: flex;
@@ -319,11 +370,6 @@ svg {
 .view-option:disabled {
   opacity: 0.5;
   cursor: default;
-}
-.gizmo-options-button {
-  display: grid;
-  place-items: center;
-  padding-inline: 3px;
 }
 .gizmo-options,
 .color-picker {
@@ -1921,42 +1967,9 @@ svg {
   background: var(--bg-button-hover);
 }
 
-/* The Snap toggle with the arrow that opens its steps, joined like the tool buttons. */
+/* The Snap toggle with the arrow that opens its steps, a split button. */
 .snap-controls {
-  position: relative;
-  display: flex;
   margin-left: 6px;
-}
-.snap-button,
-.snap-steps-button {
-  display: flex;
-  align-items: center;
-  height: 22px;
-  border: 1px solid var(--border-input);
-  background: var(--bg-button);
-  cursor: pointer;
-}
-.snap-button {
-  gap: 4px;
-  padding: 0 8px;
-  border-radius: 5px 0 0 5px;
-}
-.snap-steps-button {
-  padding: 0 3px;
-  border-left: 0;
-  border-radius: 0 5px 5px 0;
-}
-.snap-button:hover,
-.snap-steps-button:hover {
-  background: var(--bg-button-hover);
-}
-.snap-button.active,
-.snap-button.active:hover {
-  background: var(--bg-active);
-  color: #fff;
-}
-.snap-steps-button.active {
-  background: var(--bg-hover);
 }
 .snap-popover {
   position: absolute;
@@ -1993,31 +2006,31 @@ svg {
 .play-controls {
   position: absolute;
   left: 50%;
-  display: flex;
   transform: translateX(-50%);
 }
-.play-button,
+.play-button {
+  width: 36px;
+  padding: 0;
+}
+/* The select is the arrow: it covers it, shows nothing itself, and opens its list when clicked. */
 .play-instances {
-  height: 22px;
-  border: 1px solid var(--border-input);
-  background: var(--bg-button);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  color: transparent;
   cursor: pointer;
 }
-.play-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  border-radius: 5px 0 0 5px;
+.play-instances option {
+  background: var(--bg-panel);
+  color: var(--text);
 }
-.play-instances {
-  border-left: 0;
-  border-radius: 0 5px 5px 0;
-  padding: 0 4px;
-}
-.play-button:hover,
-.play-instances:hover {
-  background: var(--bg-button-hover);
+.split-arrow svg {
+  pointer-events: none;
 }
 .play-button[aria-busy='true'] {
   background: var(--bg-active);

@@ -315,8 +315,8 @@ started, not from the grid:
   1.2… times what it was.
 
 An object at x = 0.3 moved with a step of 1 goes to 1.3, 2.3…; to put it on whole units, type the
-position in the Inspector first. The arrow (**▾**) next to **Snap** opens **Snap steps**, with a
-field for each step. A value applies on `Enter` or when the field loses focus; `Esc` closes it. The
+position in the Inspector first. The arrow (**▾**) joined to **Snap**, as one element with it,
+opens **Snap steps**, with a field for each step. A value applies on `Enter` or when the field loses focus; `Esc` closes it. The
 limits are 0.001 to 1000 units for Move, 0.1 to 180° for Rotate and 0.001 to 100 for Scale; a value
 outside them is set to the nearest limit, and something that is not a number above 0 is ignored. A
 comma works as the decimal separator.
@@ -714,7 +714,8 @@ corner for about nine seconds. They stay while the mouse is over them, and a cli
 
 ## Play
 
-Choose **1 instance** (the default) or **2 instances** in the dropdown next to **Play**.
+Choose **1 instance** (the default) or **2 instances** with the arrow (**▾**) joined to **Play**
+as one element. The arrow shows no text; hover it to see the choice.
 Click **Play**, press `Ctrl+P` or choose **Edit ▸ Play in New Window**. Each launch opens one
 window. With two instances, independent copies of the current scene start side by side at equal
 widths. Drag the 6-pixel vertical divider to give either game between 10% and 90% of the space

@@ -52,7 +52,7 @@ export class HierarchyPanel {
       title: 'Create',
       attrs: { type: 'button' },
     });
-    addButton.append(icon('plus'), h('span', { class: 'caret-down', text: '▾' }));
+    addButton.append(icon('plus'), icon('caretDown'));
     addButton.addEventListener('click', () => {
       const rect = addButton.getBoundingClientRect();
       showContextMenu(rect.left, rect.bottom + 2, createMenuEntries(editor, null));
