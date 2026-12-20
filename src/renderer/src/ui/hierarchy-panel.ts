@@ -12,9 +12,9 @@ import {
   PREFAB_DRAG_TYPE,
 } from './drag-types';
 import { attachBoxSelect } from './box-select';
-import { showContextMenu, type MenuEntry } from './context-menu';
+import { isMenuOpen, showContextMenu, type MenuEntry } from './context-menu';
 import { createMenuEntries } from './create-menu';
-import { h } from './dom';
+import { h, isTyping } from './dom';
 import { icon } from './icons';
 import { renameInPlace } from './inline-rename';
 import { prefabEntries } from './prefab-menus';
@@ -106,6 +106,40 @@ export class HierarchyPanel {
     if (active) this.startRename(active);
   }
 
+  /** Moves through the displayed tree when the Hierarchy is the active panel. */
+  handleNavigation(e: KeyboardEvent): boolean {
+    if (e.defaultPrevented || isTyping(e.target) || isMenuOpen()) return false;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+
+    const active = this.editor.activeObject;
+    switch (e.key) {
+      case 'ArrowUp':
+      case 'ArrowDown': {
+        const visible = [...this.rows.keys()];
+        const at = active ? visible.indexOf(active) : -1;
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        const from = at < 0 && step < 0 ? visible.length : at;
+        const next = visible[from + step];
+        if (next) this.editor.select(next);
+        return true;
+      }
+      case 'ArrowLeft':
+      case 'ArrowRight': {
+        if (!active || !this.rows.has(active)) return true;
+        const collapse = e.key === 'ArrowLeft';
+        const canToggle = active.children.length > 0 && this.words.length === 0;
+        if (canToggle && this.collapsed.has(active.id) !== collapse) {
+          this.toggleCollapsed(active);
+        } else if (collapse && active.parent && this.rows.has(active.parent)) {
+          this.editor.select(active.parent);
+        }
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+
   /** Ids of the objects whose children are hidden. A scene that is opened starts with none. */
   get collapsedObjects(): string[] {
     return [...this.collapsed].filter((id) => this.editor.scene.findById(id));
@@ -122,6 +156,11 @@ export class HierarchyPanel {
     if (isCollapsed) this.collapsed.add(object.id);
     else this.collapsed.delete(object.id);
     this.events.emit('collapsed-changed', undefined);
+  }
+
+  private toggleCollapsed(object: GameObject): void {
+    this.setCollapsed(object, !this.collapsed.has(object.id));
+    this.render();
   }
 
   private watch(scene: Scene): void {
@@ -349,9 +388,7 @@ export class HierarchyPanel {
       }
       if ((e.target as Element).closest('.tree-caret:not(.empty)')) {
         const object = this.objectAt(e.target);
-        if (!object) return;
-        this.setCollapsed(object, !this.collapsed.has(object.id));
-        this.render();
+        if (object) this.toggleCollapsed(object);
         return;
       }
       this.clickRow(this.objectAt(e.target), e);

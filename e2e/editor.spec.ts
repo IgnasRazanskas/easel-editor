@@ -815,6 +815,47 @@ test('Ctrl+click and Shift+click select several rows in the Hierarchy', async ()
   await expect(hierarchyRows()).toHaveText(['Sphere']);
 });
 
+test('navigates and folds the Hierarchy with the arrow keys', async () => {
+  for (const name of ['Cube', 'Capsule']) {
+    await page.locator('.asset-tile', { hasText: name }).dblclick();
+  }
+  const cube = hierarchyRows().filter({ hasText: 'Cube' });
+  await cube.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Create Empty', exact: true }).click();
+  const child = hierarchyRows().filter({ hasText: 'GameObject' });
+  await expect(child).toHaveAttribute('aria-level', '2');
+
+  await page.locator('.hierarchy .scene-row').click();
+  await panelTab('Hierarchy').click();
+  await page.keyboard.press('ArrowDown');
+  await expect(selectedNames()).toHaveText(['Cube']);
+  await page.keyboard.press('ArrowLeft');
+  await expect(cube).toHaveAttribute('aria-expanded', 'false');
+  await expect(child).toHaveCount(0);
+
+  await page.keyboard.press('ArrowDown');
+  await expect(selectedNames()).toHaveText(['Capsule']);
+  await page.keyboard.press('ArrowUp');
+  await expect(selectedNames()).toHaveText(['Cube']);
+  await page.keyboard.press('ArrowRight');
+  await expect(cube).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(selectedNames()).toHaveText(['GameObject']);
+  await page.keyboard.press('ArrowLeft');
+  await expect(selectedNames()).toHaveText(['Cube']);
+
+  const search = page.getByRole('searchbox', { name: 'Search Hierarchy' });
+  await search.fill('gameobject');
+  await page.keyboard.press('ArrowDown');
+  await expect(selectedNames()).toHaveText(['Cube']);
+  await cube.click();
+  await page.keyboard.press('ArrowDown');
+  await expect(selectedNames()).toHaveText(['GameObject']);
+  await page.locator('.viewport-canvas').focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(selectedNames()).toHaveText(['GameObject']);
+});
+
 test('undoes and redoes edits, including inspector values', async () => {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await positionX().fill('4');

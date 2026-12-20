@@ -89,6 +89,11 @@ objects added to an instance and objects that something was removed from.
 
 - Click selects, `Ctrl`+click adds or removes, `Shift`+click selects a range, and dragging from
   next to the names or below the rows draws a selection box. `Ctrl+A` selects all.
+- With the Hierarchy active and no text field focused, `↑` and `↓` select the previous or next
+  visible object. With no visible selection, `↑` starts at the last row and `↓` at the first.
+  `←` collapses the selected object's children or selects its parent if the row is already
+  collapsed or has no children. `→` expands its children. The collapse state is saved per scene
+  in `.easel/user.json` under `scenes`, in that scene's `collapsed` list of object IDs.
 - Double-clicking an object frames it in the Scene view. Double-clicking its name, or `F2`,
   renames it.
 - Dragging a row onto another makes it a child of that one; above or below it, it moves there. A
@@ -108,8 +113,10 @@ renderer`) or the name of one of its scripts (`playerController` or `player cont
   any case; a word may match something different from the others. Matching objects are listed
   with the objects they are inside, which are dimmed, and everything is expanded whatever was
   collapsed. Without a match it says "No objects match". `Esc` in the field clears it. Selecting,
-  renaming and the context menu work on the filtered rows as usual; the filter stays when objects
-  change and when another scene is opened. It is not remembered when the project is closed.
+  renaming and the context menu work on the filtered rows as usual. Arrow keys move among those
+  rows while the tree is in use, and search keeps the matching branches expanded. The filter stays
+  when objects change and when another scene is opened. It is not remembered when the project is
+  closed.
 - Every row ends with an **eye**: it shows when the pointer is over the row or the row is
   selected, and always once the object is hidden. Clicking it hides the object in the
   [Scene view](#scene-view): its meshes and those of all its children are not drawn, and the
