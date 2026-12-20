@@ -1,3 +1,8 @@
+import {
+  sceneSettings,
+  type SceneSettings,
+} from '../../../main/projects/template/src/easel/lighting.js';
+import { valuesEqual } from './values';
 import type { Component, PropertyChange } from './component';
 import { Emitter } from './events';
 import type { GameObject, PrefabLink } from './game-object';
@@ -8,6 +13,7 @@ import { worldMatrix, worldToLocal } from './world-transform';
  * exactly (old values and positions), which is how undo works.
  */
 export type SceneChange =
+  | { kind: 'settings-changed'; oldValue: SceneSettings; newValue: SceneSettings }
   | { kind: 'object-added'; object: GameObject; parent: GameObject | null; index: number }
   | { kind: 'object-removed'; object: GameObject; parent: GameObject | null; index: number }
   | {
@@ -63,7 +69,25 @@ export class Scene {
   private readonly _roots: GameObject[] = [];
   private readonly byId = new Map<string, GameObject>();
 
-  constructor(public name = 'Untitled') {}
+  private environment: SceneSettings;
+  constructor(
+    public name = 'Untitled',
+    settings?: unknown,
+  ) {
+    this.environment = sceneSettings(settings);
+  }
+
+  get settings(): SceneSettings {
+    return structuredClone(this.environment);
+  }
+
+  setSettings(settings: Partial<SceneSettings>): void {
+    const oldValue = this.environment;
+    const newValue = sceneSettings({ ...oldValue, ...settings });
+    if (valuesEqual(oldValue, newValue)) return;
+    this.environment = newValue;
+    this.notify({ kind: 'settings-changed', oldValue, newValue });
+  }
 
   get roots(): readonly GameObject[] {
     return this._roots;

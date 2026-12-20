@@ -5,7 +5,7 @@
  * See docs/scene-format.md and docs/assets.md of Easel for what every field means.
  */
 
-import type { LightSettings } from './lighting.js';
+import type { LightSettings, SceneSettings } from './lighting.js';
 
 type Vec3Array = [number, number, number];
 type ColorArray = [number, number, number, number];
@@ -143,6 +143,7 @@ export interface EaselScriptSchema {
 export type EaselScriptSchemas = Record<string, EaselScriptSchema>;
 
 export interface EaselScene {
+  settings?: Partial<SceneSettings>;
   format: 'easel-scene';
   version: 1;
   name: string;

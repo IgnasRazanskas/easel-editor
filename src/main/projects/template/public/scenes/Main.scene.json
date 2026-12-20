@@ -2,6 +2,7 @@
   "format": "easel-scene",
   "version": 1,
   "name": "Main",
+  "settings": { "ambientLight": [0.3, 0.3, 0.3] },
   "scripts": {
     "rotate": {
       "attributes": {

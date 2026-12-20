@@ -106,6 +106,7 @@ export class InspectorPanel {
   private watch(scene: Scene): void {
     this.unsubscribeScene();
     this.unsubscribeScene = scene.events.on('change', (change) => {
+      if (change.kind === 'settings-changed') return;
       const selected = this.editor.isSelected(change.object);
       this.queue('refresh-prefab'); // the change can be anywhere in the instance
       switch (change.kind) {

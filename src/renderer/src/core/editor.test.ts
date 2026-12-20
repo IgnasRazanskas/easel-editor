@@ -6,6 +6,29 @@ import { GameObject } from './game-object';
 import { worldPosition } from './world-transform';
 
 describe('Editor', () => {
+  it('saves, undoes and follows the images in scene settings', () => {
+    const editor = new Editor();
+    editor.history.transact('Environment', () =>
+      editor.scene.setSettings({
+        skybox: Array<string>(6).fill('day.png'),
+        fog: 'linear',
+        cells: [10, 0, 45],
+      }),
+    );
+    expect(editor.document.dirty).toBe(true);
+    editor.undo();
+    expect(editor.scene.settings.fog).toBe('none');
+    editor.redo();
+    editor.followFiles(new Map([['day.png', 'sky/day.png']]));
+    editor.openScene(editor.serialize(), null);
+    expect(editor.scene.settings).toMatchObject({
+      fog: 'linear',
+      cells: [10, 1, 32],
+      skybox: Array<string>(6).fill('sky/day.png'),
+    });
+    editor.newScene();
+    expect(editor.scene.settings.skybox.every((face) => !face)).toBe(true);
+  });
   it('creates a primitive with a Mesh Renderer, names it, and selects it', () => {
     const editor = new Editor();
     const cube = editor.createMesh('builtin:cube');

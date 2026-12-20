@@ -64,3 +64,112 @@ export function lightOptions(data, texture) {
     cookieChannel: 'rgb',
   };
 }
+
+const toneMaps = {
+  linear: pc.TONEMAP_LINEAR,
+  filmic: pc.TONEMAP_FILMIC,
+  hejl: pc.TONEMAP_HEJL,
+  aces: pc.TONEMAP_ACES,
+  aces2: pc.TONEMAP_ACES2,
+  neutral: pc.TONEMAP_NEUTRAL,
+  none: pc.TONEMAP_NONE,
+};
+const environments = new WeakMap();
+
+export function sceneSettings(input) {
+  const d = input ?? {};
+  const fogStart = number(d.fogStart, 1);
+  return {
+    ambientLight: rgb(d.ambientLight, [0.3, 0.3, 0.3]),
+    exposure: number(d.exposure, 1),
+    toneMapping: choice(d.toneMapping, Object.keys(toneMaps), 'linear'),
+    gamma: choice(d.gamma, ['none', 'srgb'], 'srgb'),
+    fog: choice(d.fog, ['none', 'linear', 'exp', 'exp2'], 'none'),
+    fogColor: rgb(d.fogColor, [0, 0, 0]),
+    fogStart,
+    fogEnd: Math.max(fogStart + 0.01, number(d.fogEnd, 1000)),
+    fogDensity: number(d.fogDensity, 0.01),
+    cells: [10, 3, 10].map((n, i) => Math.floor(number(d.cells?.[i], n, 1, 32))),
+    maxLights: Math.floor(number(d.maxLights, 255, 1, 65535)),
+    maxLightsPerCell: Math.floor(number(d.maxLightsPerCell, 255, 1, 255)),
+    shadowAtlasResolution: choice(
+      d.shadowAtlasResolution,
+      [256, 512, 1024, 2048, 4096, 8192],
+      2048,
+    ),
+    cookieAtlasResolution: choice(
+      d.cookieAtlasResolution,
+      [256, 512, 1024, 2048, 4096, 8192],
+      2048,
+    ),
+    shadowType: choice(d.shadowType, Object.keys(shadowTypes), 'pcf3'),
+    skybox: Array.from({ length: 6 }, (_, i) => {
+      const path = Array.isArray(d.skybox) && d.skybox[i];
+      return typeof path === 'string' && path ? path : null;
+    }),
+    skyboxIntensity: number(d.skyboxIntensity, 1),
+    skyboxRotation: number(d.skyboxRotation, 0, -Infinity),
+  };
+}
+
+export function cameraSettings(app) {
+  const s = environments.get(app)?.settings ?? sceneSettings();
+  return {
+    toneMapping: toneMaps[s.toneMapping],
+    gammaCorrection: s.gamma === 'srgb' ? pc.GAMMA_SRGB : pc.GAMMA_NONE,
+  };
+}
+
+/** The latest scene owns the environment, including cameras added by prefabs. */
+export async function applyEnvironment(app, data, loadTexture) {
+  const settings = sceneSettings(data);
+  const { scene } = app;
+  const previous = environments.get(app);
+  const current = { settings };
+  environments.set(app, current);
+  scene.ambientLight = new pc.Color(...settings.ambientLight);
+  scene.exposure = settings.exposure;
+  Object.assign(scene.fog, {
+    type: settings.fog,
+    color: new pc.Color(...settings.fogColor),
+    start: settings.fogStart,
+    end: settings.fogEnd,
+    density: settings.fogDensity,
+  });
+  Object.assign(scene.lighting, {
+    cookiesEnabled: true,
+    areaLightsEnabled: true,
+    cells: new pc.Vec3(...settings.cells),
+    maxLights: settings.maxLights,
+    maxLightsPerCell: settings.maxLightsPerCell,
+    shadowAtlasResolution: settings.shadowAtlasResolution,
+    cookieAtlasResolution: settings.cookieAtlasResolution,
+    shadowType: shadowTypes[settings.shadowType],
+  });
+  scene.skyboxIntensity = settings.skyboxIntensity;
+  scene.skyboxRotation = new pc.Quat().setFromEulerAngles(0, settings.skyboxRotation, 0);
+  for (const camera of app.root.findComponents('camera'))
+    Object.assign(camera, cameraSettings(app));
+  scene.skybox = null;
+  previous?.cube?.destroy();
+  if (!settings.skybox.every(Boolean)) return;
+  const textures = await Promise.all(settings.skybox.map(loadTexture));
+  // A different scene may have opened while the faces were loading.
+  if (environments.get(app) !== current) return;
+  const size = textures[0]?.width;
+  if (!size || textures.some((t) => t?.width !== size || t.height !== size || !t.getSource())) {
+    console.warn('Skybox needs six square images of the same size');
+    return;
+  }
+  const cube = new pc.Texture(app.graphicsDevice, {
+    name: 'Skybox',
+    cubemap: true,
+    width: size,
+    height: size,
+    format: pc.PIXELFORMAT_SRGBA8,
+    mipmaps: true,
+  });
+  cube.setSource(textures.map((t) => t.getSource()));
+  current.cube = cube;
+  scene.skybox = cube;
+}

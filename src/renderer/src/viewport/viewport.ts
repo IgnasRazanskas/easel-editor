@@ -1,3 +1,4 @@
+import { applyEnvironment } from '../../../main/projects/template/src/easel/lighting.js';
 import {
   Application,
   BoundingBox,
@@ -121,7 +122,6 @@ export class Viewport {
     app.setCanvasFillMode(FILLMODE_NONE);
     app.setCanvasResolution(RESOLUTION_AUTO);
     app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio, 2);
-    app.scene.ambientLight = new Color(0.35, 0.36, 0.4);
 
     const worldLayer = app.scene.layers.getLayerByName('World');
     if (!worldLayer) throw new Error('PlayCanvas World layer is missing');
@@ -134,9 +134,6 @@ export class Viewport {
       fov: 60,
     });
     app.root.addChild(camera);
-
-    app.scene.lighting.cookiesEnabled = true;
-    app.scene.lighting.areaLightsEnabled = true;
 
     this.sceneRoot = new Entity('Scene');
     app.root.addChild(this.sceneRoot);
@@ -310,6 +307,9 @@ export class Viewport {
     this.disposers.push(
       this.events.on('camera-moved', invalidatePick),
       this.assets.events.on('mesh-changed', invalidatePick),
+      this.assets.events.on('images-changed', () => {
+        if (editor.scene.settings.skybox.every(Boolean)) this.applyEnvironment(editor.scene);
+      }),
       this.assets.events.on('materials-changed', invalidatePick),
       editor.events.on('scene-replaced', (scene) => {
         this.endDrag();
@@ -410,10 +410,16 @@ export class Viewport {
     this.container.addEventListener('drop', (e) => this.onDrop(e), options);
   }
 
+  private applyEnvironment(scene: Scene): void {
+    void applyEnvironment(this.app, scene.settings, (path) => this.assets.texture(path));
+  }
+
   /** Undo can remove and re-add selected objects, which rebuilds their entities. */
   private watchScene(scene: Scene): void {
     this.unwatchScene();
+    this.applyEnvironment(scene);
     this.unwatchScene = scene.events.on('change', (change) => {
+      if (change.kind === 'settings-changed') this.applyEnvironment(scene);
       this.dragPickReady = false;
       if (change.kind !== 'object-added') return;
       if (this.editor.selection.some((o) => change.object.contains(o))) this.updateGizmo();

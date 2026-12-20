@@ -6,6 +6,7 @@ import { ignoreStrayFiles } from './ui/drag-types';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { h } from './ui/dom';
+import { openSceneSettings } from './ui/scene-settings';
 import { openGameSettings } from './ui/game-settings';
 import './ui/game-settings.css';
 import { InspectorPanel } from './ui/inspector-panel';
@@ -39,7 +40,9 @@ export function startEditor(root: HTMLElement): void {
       text: 'Game Settings',
     });
     button.addEventListener('click', () => openGameSettings(editor.library, bridge));
-    toolbar.element.append(button);
+    const sceneButton = h('button', { class: 'space-button', text: 'Scene Settings' });
+    sceneButton.addEventListener('click', () => openSceneSettings(editor));
+    toolbar.element.append(button, sceneButton);
   }
   const game = new PlayController(
     editor,

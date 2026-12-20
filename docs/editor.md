@@ -48,6 +48,9 @@ The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), th
 button (**Global** or **Local**, `X`), the **Snap** button with its steps
 ([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`) and the [instance count](#play).
 
+Use [**Game Settings**](game-settings.md) for startup and render layers and
+[**Scene Settings**](scene-format.md#scene-settings) for lighting, fog and the skybox.
+
 ### Arranging the panels
 
 The four default panels are **Hierarchy**, **Scene**, **Inspector** and **Project**. At first

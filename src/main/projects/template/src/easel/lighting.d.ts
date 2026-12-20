@@ -1,4 +1,4 @@
-import type { Color, Texture } from 'playcanvas';
+import type { AppBase, Color, Texture } from 'playcanvas';
 
 export type LightSettings = {
   lightType: 'directional' | 'point' | 'spot';
@@ -25,3 +25,31 @@ export function lightOptions(
   data: object,
   texture?: Texture,
 ): { type: string; color: Color; castShadows: boolean };
+
+export type SceneSettings = {
+  ambientLight: number[];
+  exposure: number;
+  toneMapping: 'linear' | 'filmic' | 'hejl' | 'aces' | 'aces2' | 'neutral' | 'none';
+  gamma: 'none' | 'srgb';
+  fog: 'none' | 'linear' | 'exp' | 'exp2';
+  fogColor: number[];
+  fogStart: number;
+  fogEnd: number;
+  fogDensity: number;
+  cells: number[];
+  maxLights: number;
+  maxLightsPerCell: number;
+  shadowAtlasResolution: number;
+  cookieAtlasResolution: number;
+  shadowType: LightSettings['shadowType'];
+  skybox: (string | null)[];
+  skyboxIntensity: number;
+  skyboxRotation: number;
+};
+export function sceneSettings(input?: unknown): SceneSettings;
+export function applyEnvironment(
+  app: AppBase,
+  data: Partial<SceneSettings>,
+  loadTexture: (path: string) => Promise<Texture | null>,
+): Promise<void>;
+export function cameraSettings(app: AppBase): { toneMapping: number; gammaCorrection: number };

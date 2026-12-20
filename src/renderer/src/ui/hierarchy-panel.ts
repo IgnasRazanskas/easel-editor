@@ -167,6 +167,7 @@ export class HierarchyPanel {
     this.unsubscribeScene();
     this.collapsed.clear();
     this.unsubscribeScene = scene.events.on('change', (change) => {
+      if (change.kind === 'settings-changed') return;
       if (change.kind === 'component-changed') {
         // Values don't change the tree, only which names are bold.
         if (instanceRoot(change.object)) this.markOverriddenSoon();

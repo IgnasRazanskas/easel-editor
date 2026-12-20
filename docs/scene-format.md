@@ -61,13 +61,64 @@ files with `src/easel/load-scene.js` ([Projects](projects.md#the-game)).
 }
 ```
 
-| Key       | What it is                                                                                                                         |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `format`  | Always `"easel-scene"`                                                                                                             |
-| `version` | `1`, the only version so far                                                                                                       |
-| `name`    | The scene's name. When a file is opened, the editor names the scene after the file instead                                         |
-| `scripts` | The attribute types of every script the scene uses, for the game ([below](#the-scripts-key)). Left out when no object has a script |
-| `objects` | Every object of the scene, parents before their children                                                                           |
+| Key        | What it is                                                                                                                         |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `format`   | Always `"easel-scene"`                                                                                                             |
+| `version`  | `1`, the only version so far                                                                                                       |
+| `name`     | The scene's name. When a file is opened, the editor names the scene after the file instead                                         |
+| `settings` | Optional [scene settings](#scene-settings), stored separately in each scene file                                                   |
+| `scripts`  | The attribute types of every script the scene uses, for the game ([below](#the-scripts-key)). Left out when no object has a script |
+| `objects`  | Every object of the scene, parents before their children                                                                           |
+
+## Scene settings
+
+Open **Scene Settings** on the toolbar. **Apply** updates the Scene view and Play as one
+undoable change. Save the scene with `Ctrl+S`. **Cancel** or Escape discards the draft.
+Each `*.scene.json` has its own top-level `settings`. The last scene loaded sets the environment
+for the whole app. Prefabs use it too. Old scenes and omitted fields take these defaults.
+
+```json
+{
+  "settings": {
+    "ambientLight": [0.3, 0.3, 0.3],
+    "exposure": 1,
+    "toneMapping": "linear",
+    "gamma": "srgb",
+    "fog": "none",
+    "fogColor": [0, 0, 0],
+    "fogStart": 1,
+    "fogEnd": 1000,
+    "fogDensity": 0.01,
+    "cells": [10, 3, 10],
+    "maxLights": 255,
+    "maxLightsPerCell": 255,
+    "shadowType": "pcf3",
+    "shadowAtlasResolution": 2048,
+    "cookieAtlasResolution": 2048,
+    "skybox": [null, null, null, null, null, null],
+    "skyboxIntensity": 1,
+    "skyboxRotation": 0
+  }
+}
+```
+
+- **Lighting** sets **Ambient Light** and **Fog Color** as RGB triples in 0–1.
+  **Exposure** is a nonnegative multiplier. The cameras use **Tone Mapping** (`linear`,
+  `filmic`, `hejl`, `aces`, `aces2`, `neutral`, `none`) and **Gamma** (`srgb` or `none`).
+  **Fog** can be off (`none`), linear (`linear`) from **Linear Start** to **Linear End**
+  in world units, or exponential (`exp`, `exp2` for squared) using **Density**.
+  Start and density are nonnegative. End is at least 0.01 beyond start.
+- **Clustered Lighting** divides the volume containing local lights into **Cells X**, **Y**,
+  **Z** (1–32 each). **Max Lights** (1–65535) and **Lights per Cell** (1–255) limit how
+  many local lights can contribute. Lower limits can leave lights out. **Shadow Atlas**
+  and **Cookie Atlas** are square textures shared by point and spot lights, sized in pixels
+  (powers of two from 256 to 8192). The GPU may cap these sizes and the light count.
+  The shared **Shadow Type** is `pcf1`, `pcf3` or `pcf5`.
+- **Skybox** assembles six equal-size square images into a cubemap. In order, use
+  **+X**, **-X**, **+Y**, **-Y**, **+Z**, **-Z**, for example
+  `"skybox": ["sky/px.png","sky/nx.png","sky/py.png","sky/ny.png","sky/pz.png","sky/nz.png"]`.
+  Paths are relative to `public/`. Any missing face or mismatched size leaves the skybox off.
+  **Intensity** is nonnegative. **Rotation** is in degrees around Y.
 
 ## Objects
 

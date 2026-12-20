@@ -9,7 +9,7 @@ import {
 import type { EaselBridge } from '../../../shared/ipc';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
-import { reasonOf } from './reason-of';
+import { settingsDialog, field, check, choice, button } from './settings-dialog';
 
 /** A draft belongs to this dialog only. Save writes once, independently of scene undo. */
 export function openGameSettings(
@@ -17,98 +17,24 @@ export function openGameSettings(
   bridge: Pick<EaselBridge, 'writeProjectFile'>,
 ): void {
   const draft = structuredClone(library.game);
-  const title = h('h2', { text: 'Game Settings' });
-  const nav = h('nav');
-  const pages = h('div', { class: 'game-pages' });
-  function page(name: string, ...children: HTMLElement[]): void {
-    const section = h('section', {}, h('h3', { text: name }), ...children);
-    const tab = button(name, () => {
-      for (const child of pages.children) child.toggleAttribute('hidden', child !== section);
-      for (const child of nav.children) child.setAttribute('aria-pressed', String(child === tab));
-    });
-    nav.append(tab);
-    pages.append(section);
-  }
-  page('Display & Input', ...displayFields(draft));
-  page('Scripts', ...scriptFields(draft, library.startupScripts));
-  page('Loading', ...loadingFields(draft, library));
-  page('Render Layers', ...layerFields(draft));
-  page('Batch Groups', ...batchFields(draft));
-  nav.querySelector('button')?.click();
-
-  const issue = h('span', { attrs: { role: 'alert' } });
-  const save = h('button', { text: 'Save', attrs: { type: 'submit' } });
-  const cancel = button('Cancel', () => dialog.close());
-  const form = h('form', {}, title, nav, pages, h('footer', {}, issue, cancel, save));
-  const dialog = h(
-    'dialog',
-    { class: 'game-settings', attrs: { 'aria-label': 'Game Settings' } },
-    form,
-  );
-  form.addEventListener(
-    'invalid',
-    (e) => {
-      if (!(e.target instanceof Element)) return;
-      const index = [...pages.children].findIndex((section) => section.contains(e.target as Node));
-      nav.querySelectorAll('button')[index]?.click();
+  settingsDialog(
+    'Game Settings',
+    {
+      'Display & Input': displayFields(draft),
+      Scripts: scriptFields(draft, library.startupScripts),
+      Loading: loadingFields(draft, library),
+      'Render Layers': layerFields(draft),
+      'Batch Groups': batchFields(draft),
     },
-    true,
-  );
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    form.inert = true;
-    void bridge
-      .writeProjectFile({
+    'Save',
+    async () => {
+      await bridge.writeProjectFile({
         path: GAME_SETTINGS_PATH,
         contents: JSON.stringify(draft, null, 2) + '\n',
-      })
-      .then(
-        () => {
-          library.setGame(draft);
-          dialog.close();
-        },
-        (error: unknown) => {
-          form.inert = false;
-          issue.textContent = reasonOf(error);
-        },
-      );
-  });
-  dialog.addEventListener('cancel', (e) => {
-    if (form.inert) e.preventDefault();
-  });
-  dialog.addEventListener('close', () => dialog.remove());
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
-function button(text: string, action: () => void): HTMLButtonElement {
-  const control = h('button', { text, attrs: { type: 'button' } });
-  control.addEventListener('click', action);
-  return control;
-}
-
-function field(name: string, control: HTMLElement): HTMLElement {
-  return h('label', {}, h('span', { text: name }), control);
-}
-
-function check(name: string, value: boolean, update: (value: boolean) => void): HTMLElement {
-  const input = h('input', { attrs: { type: 'checkbox' } });
-  input.checked = value;
-  input.addEventListener('change', () => update(input.checked));
-  return field(name, input);
-}
-
-function choice<T extends string>(
-  name: string,
-  value: T,
-  options: Record<T, string>,
-  update: (value: T) => void,
-): HTMLElement {
-  const select = h('select');
-  for (const key of Object.keys(options) as T[]) select.add(new Option(options[key], key));
-  select.value = value;
-  select.addEventListener('change', () => update(select.value as T));
-  return field(name, select);
+      });
+      library.setGame(draft);
+    },
+  );
 }
 
 function displayFields(draft: GameSettings): HTMLElement[] {
