@@ -15,7 +15,11 @@ import {
   type RenderComponent,
   type RenderComponentSystem,
 } from 'playcanvas';
-import { lightOptions } from '../../../main/projects/template/src/easel/lighting.js';
+import {
+  lightOptions,
+  applyLightmap,
+  type LightmapFile,
+} from '../../../main/projects/template/src/easel/lighting.js';
 import { LightComponent } from '../core/components/light';
 import { findSkeleton } from '../../../main/projects/template/src/easel/load-assets.js';
 import { findBuiltinMesh, type BuiltinPrimitive } from '../../../shared/builtin-assets';
@@ -42,6 +46,8 @@ export class SceneSync {
   private unsubscribe: (() => void) | null = null;
   private renderStyle: number = RENDERSTYLE_SOLID;
   private shadows = false;
+  private maps: LightmapFile | null = null;
+  private lightmapRequest = 0;
   private materialPreview: (MaterialSlot & { path: string }) | null = null;
   /** What the render component of an entity was made for, see {@link shapeOf}. */
   private readonly shapes = new WeakMap<Entity, BuiltinPrimitive | Asset>();
@@ -69,6 +75,9 @@ export class SceneSync {
         for (const [object, entity, mesh] of this.meshes()) {
           if (mesh.mesh === path) this.applyMesh(object, entity, mesh);
         }
+      }),
+      assets.events.on('lightmap-changed', (path) => {
+        if (this.scene?.settings.lightmap === path) this.loadLightmaps(path);
       }),
       assets.events.on('images-changed', () => {
         for (const [object, entity] of this.entities) {
@@ -100,7 +109,9 @@ export class SceneSync {
     }
   }
 
-  setScene(scene: Scene): void {
+  setScene(scene: Scene, loadBaked = true): void {
+    this.maps = null;
+    this.lightmapRequest++;
     this.materialPreview = null;
     this.unsubscribe?.();
     for (const child of [...this.root.children]) (child as Entity).destroy();
@@ -109,10 +120,26 @@ export class SceneSync {
 
     this.scene = scene;
     for (const object of scene.roots) this.build(object, this.root);
+    if (loadBaked) this.loadLightmaps(scene.settings.lightmap);
     this.unsubscribe = scene.events.on('change', (change) => this.apply(change));
   }
 
+  private loadLightmaps(path: string | null): void {
+    const request = ++this.lightmapRequest;
+    const show = (file: LightmapFile | null): void => {
+      if (request !== this.lightmapRequest) return;
+      this.maps = file;
+      for (const [object, entity, mesh] of this.meshes()) {
+        if (entity.render && mesh.getProperty('lightmapped'))
+          applyLightmap(entity.render, file, object.id, mesh.mesh);
+      }
+    };
+    if (this.maps) show(null);
+    if (path) void this.assets?.lightmaps(path).then(show, (error: unknown) => console.warn(error));
+  }
+
   dispose(): void {
+    this.lightmapRequest++;
     this.unsubscribe?.();
     this.unsubscribe = null;
     for (const dispose of this.disposers) dispose();
@@ -220,6 +247,10 @@ export class SceneSync {
     // Bones are found by name in the hierarchy, so any of these can be about one.
     if (change.kind.startsWith('object-')) this.areSkinsOutdated = true;
     switch (change.kind) {
+      case 'settings-changed':
+        if (change.oldValue.lightmap !== change.newValue.lightmap)
+          this.loadLightmaps(change.newValue.lightmap);
+        break;
       case 'object-added': {
         const parent = change.object.parent ? this.entities.get(change.object.parent) : this.root;
         if (parent) this.build(change.object, parent, this.scene?.siblingIndex(change.object));
@@ -341,6 +372,13 @@ export class SceneSync {
     const render = entity.render!;
     render.castShadows = mesh.getProperty('castShadows');
     render.receiveShadows = mesh.getProperty('receiveShadows');
+    if (this.maps)
+      applyLightmap(
+        render,
+        mesh.getProperty('lightmapped') ? this.maps : null,
+        object.id,
+        mesh.mesh,
+      );
     render.renderStyle = this.renderStyle;
     this.applyMaterials(entity, mesh);
     const { bounds } = mesh;

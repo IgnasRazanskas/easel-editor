@@ -97,7 +97,11 @@ for the whole app. Prefabs use it too. Old scenes and omitted fields take these 
     "cookieAtlasResolution": 2048,
     "skybox": [null, null, null, null, null, null],
     "skyboxIntensity": 1,
-    "skyboxRotation": 0
+    "skyboxRotation": 0,
+    "lightmap": null,
+    "lightmapSizeMultiplier": 16,
+    "lightmapMaxResolution": 512,
+    "ambientBakeNumSamples": 8
   }
 }
 ```
@@ -119,6 +123,64 @@ for the whole app. Prefabs use it too. Old scenes and omitted fields take these 
   `"skybox": ["sky/px.png","sky/nx.png","sky/py.png","sky/ny.png","sky/pz.png","sky/nz.png"]`.
   Paths are relative to `public/`. Any missing face or mismatched size leaves the skybox off.
   **Intensity** is nonnegative. **Rotation** is in degrees around Y.
+
+### Baking static lighting
+
+1. On lights that stay still check **Bake** (`"bake": true`, default false). Check
+   **Cast Shadows** on a light for its shadows to appear in the bake. A light without
+   **Bake** still lights both moving and baked meshes in real time.
+2. On each stationary **Mesh Renderer** check **Lightmapped** (`"lightmapped": true`,
+   default false). Use a static mesh with a second, non-overlapping UV set (UV1) for
+   every part. The built-in cube and plane work. Skinned meshes cannot be baked.
+   Lightmapped renderers stay out of batch groups. For example, put these components
+   on a sun and a floor respectively.
+
+   ```json
+   [
+     { "type": "light", "bake": true, "castShadows": true },
+     { "type": "mesh-renderer", "mesh": "builtin:plane", "lightmapped": true }
+   ]
+   ```
+
+3. Open **Scene Settings ▸ Baking**. **Texels per Unit** (`lightmapSizeMultiplier`, 1–128,
+   default 16) controls the density. PlayCanvas estimates each texture size from surface
+   area, rounded up to a power of two and capped at **Max Resolution**
+   (`lightmapMaxResolution`, 64, 128, 256, 512 by default, or 1024). **AO Samples**
+   (`ambientBakeNumSamples`, 2–64, default 8) trades bake time for smoother ambient occlusion.
+   Click **Bake Lightmaps** to apply the draft and bake. Save the scene with `Ctrl+S`.
+4. The bake includes enabled, lightmapped meshes and lights on matching layers, independent
+   of the Hierarchy eye and Scene view shadow switch. **Cast Shadows** and **Receive Shadows**
+   on the meshes control which surfaces occlude and receive light. Ambient occlusion darkens
+   the scene's ambient color where nearby surfaces block the sky. No scripts run during baking.
+   The game samples the resulting textures. A baked light still illuminates dynamic meshes.
+5. Bake again after moving objects, changing geometry, layers, ambient color or baked lights.
+   **Clear Lightmaps** then **Apply** returns to real-time lighting. Undo restores the previous
+   file reference. Each bake writes a new file, so clearing or replacing a bake leaves the old
+   file available for undo and other scenes. Remove unused files in the Project panel.
+
+The scene stores `settings.lightmap` as a path below `public/` or `null` for no bake. For example,
+`"lightmap": "lightmaps/6f1c9a52-0d3e-4f0a-9a43-3c2b1e7d5a01.lightmap.json"`.
+The corresponding `public/lightmaps/<uuid>.lightmap.json` contains an entry per scene object
+ID, with one texture per mesh part in material-slot order. Each square texture has `size` pixels
+per side. Its `data` holds base64-encoded RGBA8 bytes in PlayCanvas RGBM format, four bytes per
+pixel. `ambient` means the texture already includes ambient lighting. A one-pixel example follows.
+
+```json
+{
+  "format": "easel-lightmaps",
+  "version": 1,
+  "maps": {
+    "floor-id": {
+      "mesh": "builtin:plane",
+      "ambient": true,
+      "parts": [{ "size": 1, "data": "/////w==" }]
+    }
+  }
+}
+```
+
+Objects with missing textures or a changed mesh path or part count use real-time light.
+New instances made by scripts have new IDs and therefore no baked textures.
 
 ## Objects
 

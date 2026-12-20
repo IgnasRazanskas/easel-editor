@@ -1,7 +1,8 @@
+import type { SceneSettings } from '../../../main/projects/template/src/easel/lighting.js';
 import type { Editor } from '../core/editor';
 import { h } from './dom';
 import { parseHexColor, toHexColor } from './fields';
-import { settingsDialog, field, choice } from './settings-dialog';
+import { settingsDialog, field, choice, button } from './settings-dialog';
 
 function number(
   label: string,
@@ -24,7 +25,10 @@ function color(label: string, value: number[], set: (rgb: number[]) => void): HT
   return field(label, input);
 }
 
-export function openSceneSettings(editor: Editor): void {
+export function openSceneSettings(
+  editor: Editor,
+  bake: (settings: SceneSettings) => Promise<string>,
+): void {
   const { scene } = editor;
   const draft = scene.settings;
   const paths = editor.library.pathsOfType('texture');
@@ -40,6 +44,14 @@ export function openSceneSettings(editor: Editor): void {
   const resolutions = Object.fromEntries(
     [256, 512, 1024, 2048, 4096, 8192].map((n) => [n, String(n)]),
   );
+  const mapPath = h('p', { text: draft.lightmap ?? 'No lightmaps applied.' });
+  mapPath.style.overflowWrap = 'anywhere';
+  const clear = button('Clear Lightmaps', () => {
+    draft.lightmap = null;
+    mapPath.textContent = 'Apply to remove lightmaps from this scene.';
+    clear.disabled = true;
+  });
+  clear.disabled = !draft.lightmap;
   settingsDialog(
     'Scene Settings',
     {
@@ -81,6 +93,41 @@ export function openSceneSettings(editor: Editor): void {
         number('Intensity', draft.skyboxIntensity, (v) => (draft.skyboxIntensity = v)),
         number('Rotation (° Y)', draft.skyboxRotation, (v) => (draft.skyboxRotation = v), null),
       ],
+      Baking: [
+        h('p', {
+          text: 'Mark static lights with Bake and static meshes with Lightmapped. Bake saves light and ambient occlusion, then applies these scene settings.',
+        }),
+        number(
+          'Texels per Unit',
+          draft.lightmapSizeMultiplier,
+          (v) => (draft.lightmapSizeMultiplier = v),
+          1,
+          128,
+        ),
+        choice(
+          'Max Resolution',
+          String(draft.lightmapMaxResolution),
+          Object.fromEntries([64, 128, 256, 512, 1024].map((n) => [n, String(n)])),
+          (v) => (draft.lightmapMaxResolution = Number(v)),
+        ),
+        number(
+          'AO Samples',
+          draft.ambientBakeNumSamples,
+          (v) => (draft.ambientBakeNumSamples = v),
+          2,
+          64,
+        ),
+        mapPath,
+        h(
+          'div',
+          { class: 'game-row' },
+          h('button', {
+            text: 'Bake Lightmaps',
+            attrs: { type: 'submit', value: 'bake', 'data-busy': 'Baking lightmaps…' },
+          }),
+          clear,
+        ),
+      ],
       'Clustered Lighting': [
         ...['X', 'Y', 'Z'].map((axis, i) =>
           number('Cells ' + axis, draft.cells[i]!, (v) => (draft.cells[i] = v), 1, 32),
@@ -114,10 +161,14 @@ export function openSceneSettings(editor: Editor): void {
       ],
     },
     'Apply',
-    () => {
+    async (action) => {
       if (scene !== editor.scene)
         throw new Error('The active scene changed. Reopen Scene Settings.');
-      editor.history.transact('Scene Settings', () => scene.setSettings(draft));
+      if (action === 'bake') draft.lightmap = await bake(draft);
+      if (scene === editor.scene)
+        editor.history.transact(action === 'bake' ? 'Bake Lightmaps' : 'Scene Settings', () =>
+          scene.setSettings(draft),
+        );
     },
   );
 }

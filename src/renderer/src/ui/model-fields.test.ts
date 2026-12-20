@@ -101,6 +101,7 @@ describe('a Mesh Renderer in the Inspector', () => {
       'Batch Group',
       'Cast Shadows',
       'Receive Shadows',
+      'Lightmapped',
       'Layers',
       'World',
     ]);

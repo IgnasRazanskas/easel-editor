@@ -5,7 +5,7 @@ export function settingsDialog(
   name: string,
   tabs: Record<string, HTMLElement[]>,
   submitText: string,
-  submit: () => void | Promise<void>,
+  submit: (action: string) => void | Promise<void>,
 ): void {
   const title = h('h2', { text: name });
   const nav = h('nav');
@@ -36,11 +36,21 @@ export function settingsDialog(
     },
     true,
   );
+  // Enter in an input always uses the footer action, even with other actions inside tabs.
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement && !e.defaultPrevented) {
+      e.preventDefault();
+      form.requestSubmit(save);
+    }
+  });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     form.inert = true;
+    const button = e.submitter;
+    const action = button?.getAttribute('value') ?? '';
+    issue.textContent = button?.getAttribute('data-busy') ?? '';
     void Promise.resolve()
-      .then(submit)
+      .then(() => submit(action))
       .then(
         () => {
           dialog.close();

@@ -151,8 +151,9 @@ also sets that to 1, and a first emissive map while the emissive color is black 
 the maps would not be seen otherwise. Materials are saved as soon as they are changed, without
 `Ctrl+S`; `Ctrl+Z` undoes a change in the file too. The Scene view shows it at once.
 
-Not possible yet: shaders of your own, clear coat, sheen, transmission, detail maps, height maps,
-lightmaps and cube maps. A script can change a loaded material, which is an ordinary
+The [scene settings](scene-format.md#scene-settings) hold the skybox and baked lightmaps.
+Material files do not take individual lightmaps or cube maps. Custom shaders, clear coat,
+sheen, transmission, detail maps and height maps are unavailable. A script can change a loaded material, which is an ordinary
 `StandardMaterial`; all objects that use the file change with it:
 
 ```js

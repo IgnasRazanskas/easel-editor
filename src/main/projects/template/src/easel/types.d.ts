@@ -36,6 +36,7 @@ export interface EaselMeshRenderer {
   type: 'mesh-renderer';
   castShadows?: boolean;
   receiveShadows?: boolean;
+  lightmapped?: boolean;
   enabled?: boolean;
   mesh: EaselMesh;
   /** Path of the `.material.json` for each slot of the mesh. Null is the default material. */

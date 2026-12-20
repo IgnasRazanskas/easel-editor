@@ -88,6 +88,16 @@ export function lightFields(editor: Editor, lights: LightComponent[]): Field[] {
     ),
   );
   scalar('intensity', 'Intensity');
+  add(
+    'bake',
+    checkboxField(
+      'Bake',
+      lights,
+      (l) => l.getProperty('bake'),
+      (l, bake) => l.setProperties({ bake }),
+      history,
+    ),
+  );
   choice('shape', 'Shape', {
     punctual: 'Punctual',
     rect: 'Rectangle',

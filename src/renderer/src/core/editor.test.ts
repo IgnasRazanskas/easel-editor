@@ -10,6 +10,7 @@ describe('Editor', () => {
     const editor = new Editor();
     editor.history.transact('Environment', () =>
       editor.scene.setSettings({
+        lightmap: 'baked.lightmap.json',
         skybox: Array<string>(6).fill('day.png'),
         fog: 'linear',
         cells: [10, 0, 45],
@@ -19,11 +20,17 @@ describe('Editor', () => {
     editor.undo();
     expect(editor.scene.settings.fog).toBe('none');
     editor.redo();
-    editor.followFiles(new Map([['day.png', 'sky/day.png']]));
+    editor.followFiles(
+      new Map([
+        ['day.png', 'sky/day.png'],
+        ['baked.lightmap.json', 'maps/room.lightmap.json'],
+      ]),
+    );
     editor.openScene(editor.serialize(), null);
     expect(editor.scene.settings).toMatchObject({
       fog: 'linear',
       cells: [10, 1, 32],
+      lightmap: 'maps/room.lightmap.json',
       skybox: Array<string>(6).fill('sky/day.png'),
     });
     editor.newScene();
