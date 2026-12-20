@@ -28,7 +28,7 @@ folder is gone is marked as missing.
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ File  Edit  GameObject  View                                         │
-│ [Move][Rotate][Scale] [Global] [Snap|▾]   [▶][1 instance ▾]          │
+│ [Move][Rotate][Scale] [Global ▾] [Snap|▾]   [▶][1 instance ▾]        │
 ├───────────────┬──────────────────────────────────────┬───────────────┤
 │ Hierarchy  [+]│ Scene   [▦|●|◐|◉|▾] [Grid] [Gizmos|▾]  │ Inspector │
 │  Camera       │                                      │               │
@@ -44,8 +44,9 @@ folder is gone is marked as missing.
 └──────────────────┴───────────────────────────────────┴───────────────┘
 ```
 
-The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the gizmo space
-button (**Global** or **Local**, `X`), the **Snap** button with its steps
+The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the
+[gizmo space](#gizmo-space) button (**Global**, **Local**, **Normal**, **View** or **Parent**,
+`X`), the **Snap** button with its steps
 ([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`) and the [instance count](#play).
 
 Use [**Game Settings**](game-settings.md) for startup and render layers and
@@ -167,8 +168,8 @@ is seen through the scene's cameras.
   of the Scene view with the current multiplier to two decimal places, such as `0.72x`. It hides
   0.5 seconds after the last speed scroll and lets mouse input pass through. The indicator is
   transient editor UI with no field in the project files.
-- The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale, along
-  the world axes (**Global**) or the object's own (**Local**).
+- The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale. The
+  [gizmo space](#gizmo-space) says which way the move arrows and rotate rings point.
 - **Selected object outlines** draw an orange line around the projected silhouettes of selected
   meshes. Overlapping silhouettes share one outline with no line between them. Meshes that are
   apart in the view each have their own outline. Select a mesh in the Scene view or select its
@@ -322,6 +323,34 @@ move, but the projection is not: it is perspective each time the editor starts. 
 projection. Not possible yet: a menu of the sides (Unity's right-click menu), locking the angle,
 and moving or hiding the gizmo.
 
+### Gizmo space
+
+The gizmo space button in the toolbar, next to the tools, shows the space's icon and name and an
+arrow (**▾**). Clicking it opens a menu of the five spaces, like Blender's transform orientations;
+the current one is highlighted, and clicking one chooses it. `Up`, `Down`, `Home` and `End` move
+through the menu and `Esc` closes it. The space says which way the arrows of the **Move** gizmo
+and the rings of the **Rotate** gizmo point, and so along which axes they move and turn the
+selection. The active object is the one selected last.
+
+- **Global** (the default): the world's X, Y and Z. The gizmo is in the middle of the selection,
+  and all selected objects move together and turn together around that middle.
+- **Local**: the active object's own axes. The gizmo is on the active object, and each selected
+  object moves along its own axes and turns about its own axes, around its own position.
+- **Normal**: the active object's own axes, used for all selected objects. The gizmo is in the
+  middle of the selection, and all move and turn together, as in Global.
+- **View**: the Scene view camera's axes: X points right on the screen, Y up and Z toward you.
+  The gizmo turns as the camera moves; otherwise it works as Global.
+- **Parent**: the axes of the active object's parent, or the world's if it has no parent. Otherwise
+  it works as Global.
+
+With one object selected, **Local** and **Normal** are the same. The **Scale** gizmo always uses
+the objects' own axes, whatever the space. Easel has no surface-normal orientation: **Normal**
+follows the object, not a face under it, and custom orientations cannot be made yet.
+
+`X` switches between **Global** and the space other than Global chosen last (**Local** until
+another is chosen), as does **Edit ▸ Toggle Global Space**. The space is kept per user in
+[`.easel/user.json`](projects.md) as `space`.
+
 ### Snapping
 
 The **Snap** button (a magnet) in the toolbar makes gizmo drags go in fixed steps; it is blue while
@@ -329,8 +358,8 @@ it is on. Holding `Ctrl` while dragging a gizmo snaps that drag while the button
 of `Ctrl` stops snapping from the next mouse move on. The steps are counted from where the drag
 started, not from the grid:
 
-- **Move**, step `1` unit by default: how far the selection moved along each axis of the gizmo
-  (Global or Local).
+- **Move**, step `1` unit by default: how far the selection moved along each axis of the gizmo,
+  which turns with the [gizmo space](#gizmo-space).
 - **Rotate**, step `15`° by default: the angle turned around the ring.
 - **Scale**, step `0.1` by default: how much the scale factor changed, so the scale becomes 1, 1.1,
   1.2… times what it was.
@@ -646,7 +675,7 @@ and dragging clips into the graph are unsupported.
 | Menu       | Items                                                                                                                                                      |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Settings… (`Ctrl+,`) |
-| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global/Local, Frame Selected, Play in New Window                                       |
+| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                       |
 | GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                 |
 | View       | Reset Layout                                                                                                                                               |
 
@@ -658,7 +687,7 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Action                       | Keys                                                  |
 | ---------------------------- | ----------------------------------------------------- |
 | Move / Rotate / Scale tool   | `W` / `E` / `R`                                       |
-| Global / Local gizmos        | `X`                                                   |
+| Global / last other space    | `X`                                                   |
 | Snap a gizmo drag            | Hold `Ctrl` while dragging                            |
 | Vertex snapping              | Hold `V`, drag from a vertex onto another             |
 | Frame selection              | `F`, or double-click in the Hierarchy                 |

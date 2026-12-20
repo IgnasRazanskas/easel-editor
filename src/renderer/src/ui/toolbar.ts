@@ -3,6 +3,7 @@ import type { Editor, ToolMode } from '../core/editor';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
 import { SnapControls } from './snap-controls';
+import { SpaceMenu } from './space-menu';
 
 const TOOLS: { mode: ToolMode; label: string; key: string; icon: IconName }[] = [
   { mode: 'translate', label: 'Move', key: 'W', icon: 'move' },
@@ -10,7 +11,7 @@ const TOOLS: { mode: ToolMode; label: string; key: string; icon: IconName }[] = 
   { mode: 'scale', label: 'Scale', key: 'R', icon: 'scale' },
 ];
 
-/** The strip above the panels: transform tools, the Global/Local gizmo space, snapping and Play. */
+/** The strip above the panels: transform tools, the gizmo space, snapping and Play. */
 export class Toolbar {
   readonly element: HTMLElement;
   private readonly playButton: HTMLButtonElement;
@@ -43,21 +44,7 @@ export class Toolbar {
     editor.events.on('tool-changed', update);
     update();
 
-    // Unity's handle-rotation toggle: gizmos follow the world axes or the active object.
-    const space = h('button', {
-      class: 'space-button',
-      attrs: { type: 'button', 'aria-label': 'Gizmo space' },
-    });
-    space.addEventListener('click', () => editor.toggleSpace());
-    const updateSpace = (): void => {
-      const local = editor.space === 'local';
-      space.replaceChildren(icon(local ? 'localSpace' : 'globalSpace'), local ? 'Local' : 'Global');
-      space.title = local
-        ? "Gizmos follow the selected object's rotation. Click or press X for Global."
-        : 'Gizmos follow the world axes. Click or press X for Local.';
-    };
-    editor.events.on('space-changed', updateSpace);
-    updateSpace();
+    const space = new SpaceMenu(editor);
 
     this.playButton = h('button', {
       class: 'split-main play-button',
@@ -89,7 +76,7 @@ export class Toolbar {
 
     const snap = new SnapControls(editor);
 
-    this.element = h('div', { class: 'toolbar' }, group, space, snap.element, play);
+    this.element = h('div', { class: 'toolbar' }, group, space.element, snap.element, play);
   }
 
   get playInstances(): PlayInstances {

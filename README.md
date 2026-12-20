@@ -37,7 +37,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   same size. Click it, or drag a box over it, to select the camera.
 - **Field of view**: a selected camera shows lines around what it sees in a 16:9 game window, up to
   5 units away.
-- **Gizmos** to move, rotate and scale the selection, in Global or Local space.
+- **Gizmos** to move, rotate and scale the selection, in Global, Local, Normal, View or Parent
+  space, chosen from a menu in the toolbar.
 - **Scene view options**, above the view: draw the scene **Shaded** or as a **Wireframe**, and
   turn **Shadows** on. They change only what you see in the editor.
 - **Picks up where you left off**: each project [remembers](#what-easel-remembers-about-a-project) the
@@ -58,7 +59,7 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 | Select a range              | `Shift` + click in Hierarchy                                  |
 | Box select                  | Left-drag on empty space (`Ctrl`/`Shift` to add)              |
 | Move / Rotate / Scale       | `W` / `E` / `R`                                               |
-| Global / Local gizmos       | `X`, or the toolbar button                                    |
+| Gizmo space                 | Toolbar menu; `X` toggles Global                              |
 | Look around                 | Hold right mouse and drag (the cursor hides and stays put)    |
 | Fly                         | Hold right mouse + `W` `A` `S` `D` `Q` `E` (`Shift` = faster) |
 | Orbit                       | `Alt` + left drag                                             |
@@ -136,7 +137,7 @@ Easel adds `.easel/.gitignore`, which keeps `user.json` out of Git; commit that 
 version control system, ignore `.easel/user.json` yourself.
 
 - **Yours** are, for each scene, where the view was and which objects were collapsed in the Hierarchy;
-  and for the project the draw mode and shadows, the tool, Global or Local gizmos, and the zoom and
+  and for the project the draw mode and shadows, the tool, the gizmo space, and the zoom and
   folders of the Project panel. They are saved by themselves. To start afresh, delete the file while the project is closed.
 - **Shared** is for now only `startScene`, the scene that opens for someone who has not had a scene of
   the project open before, such as `"public/scenes/Main.scene.json"`. New projects have it. There is

@@ -126,7 +126,7 @@ export function buildMenu(actions: MenuActions): Menu {
         },
         { type: 'separator' },
         {
-          label: 'Toggle Global/Local',
+          label: 'Toggle Global Space',
           accelerator: 'X',
           registerAccelerator: false,
           click: send({ kind: 'toggle-space' }),
