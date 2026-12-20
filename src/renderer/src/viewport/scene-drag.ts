@@ -22,11 +22,12 @@ interface ObjectMove {
   objects: GameObject[];
 }
 
-type Placement =
-  | { type: typeof MATERIAL_DRAG_TYPE; path: string }
+type AssetPlacement =
   | { type: typeof ASSET_DRAG_TYPE; mesh: string }
-  | { type: typeof PREFAB_DRAG_TYPE; prefab: Prefab }
-  | ObjectMove;
+  | { type: typeof PREFAB_DRAG_TYPE; prefab: Prefab };
+
+type Placement = { type: typeof MATERIAL_DRAG_TYPE; path: string } | AssetPlacement | ObjectMove;
+export type DragTarget = Vec3 | Promise<Vec3> | MaterialSlot | null;
 
 function readPlacement(editor: Editor, data: DataTransfer): Placement | null {
   const path = data.getData(MATERIAL_DRAG_TYPE);
@@ -56,11 +57,13 @@ export class SceneDrag {
   private readonly preview = new Scene();
   private drag: Placement | null = null;
   private showing = false;
+  private previewRequest = 0;
 
   constructor(
     private readonly editor: Editor,
     private readonly sync: SceneSync,
     previewSync: SceneSync,
+    private readonly signal: AbortSignal,
   ) {
     previewSync.setScene(this.preview);
   }
@@ -79,9 +82,24 @@ export class SceneDrag {
     return this.drag?.type === ASSET_DRAG_TYPE;
   }
 
-  show(data: DataTransfer, target: Vec3 | MaterialSlot | null): boolean {
+  get isPrefab(): boolean {
+    return this.drag?.type === PREFAB_DRAG_TYPE;
+  }
+
+  show(data: DataTransfer, target: DragTarget): boolean {
     const drag = this.drag;
     if (!drag || !data.types.includes(drag.type)) return false;
+    if (drag.type === PREFAB_DRAG_TYPE) {
+      if (!(target instanceof Promise)) return false;
+      data.dropEffect = 'copy';
+      const request = ++this.previewRequest;
+      // Older pixels can arrive after the pointer has moved or left the view.
+      void target.then((point) => {
+        if (request === this.previewRequest) this.showAsset(drag, point);
+      });
+      return true;
+    }
+    if (target instanceof Promise) return false;
     if (drag.type === MATERIAL_DRAG_TYPE) {
       const preview =
         target && !Array.isArray(target) && this.editor.library.materials.get(drag.path)
@@ -92,16 +110,20 @@ export class SceneDrag {
       return preview !== null;
     }
     if (!Array.isArray(target)) return false;
-    const point = target;
     data.dropEffect = drag.type === OBJECT_DRAG_TYPE ? 'move' : 'copy';
-    this.showing = true;
     if (drag.type === OBJECT_DRAG_TYPE) {
-      for (const { object, position } of positions(drag, point)) {
+      this.showing = true;
+      for (const { object, position } of positions(drag, target)) {
         this.sync.entityFor(object)?.setLocalPosition(...position);
       }
-      return true;
+    } else {
+      this.showAsset(drag, target);
     }
+    return true;
+  }
 
+  private showAsset(drag: AssetPlacement, point: Vec3): void {
+    this.showing = true;
     let root = this.preview.roots[0];
     if (!root) {
       if (drag.type === PREFAB_DRAG_TYPE) root = createInstance(drag.prefab);
@@ -112,11 +134,11 @@ export class SceneDrag {
       this.preview.add(root);
     }
     root.transform.setPosition(point);
-    return true;
   }
 
   /** Leaving the view clears the preview but keeps the payload for re-entry. */
   leave(): void {
+    this.previewRequest++;
     if (this.isMaterial) this.sync.previewMaterial(null);
     if (!this.showing) return;
     this.showing = false;
@@ -134,10 +156,21 @@ export class SceneDrag {
     this.drag = null;
   }
 
-  drop(data: DataTransfer, target: Vec3 | MaterialSlot | null): boolean {
+  drop(data: DataTransfer, target: DragTarget): boolean {
     const drag = this.drag;
     this.end();
     if (!drag) return false;
+    if (drag.type === PREFAB_DRAG_TYPE) {
+      const prefab = droppedPrefab(this.editor, data);
+      if (prefab?.id !== drag.prefab.id || !(target instanceof Promise)) return false;
+      const scene = this.editor.scene;
+      void target.then((point) => {
+        if (this.signal.aborted || this.editor.scene !== scene) return;
+        this.editor.prefabs.instantiate(prefab, { worldPosition: point });
+      });
+      return true;
+    }
+    if (target instanceof Promise) return false;
     if (drag.type === MATERIAL_DRAG_TYPE) {
       if (
         !target ||
@@ -167,10 +200,6 @@ export class SceneDrag {
         }
         this.editor.setSelection(drag.objects);
       });
-    } else if (drag.type === PREFAB_DRAG_TYPE) {
-      const prefab = droppedPrefab(this.editor, data);
-      if (prefab?.id !== drag.prefab.id) return false;
-      this.editor.prefabs.instantiate(prefab, { worldPosition: point });
     } else {
       if (data.getData(ASSET_DRAG_TYPE) !== drag.mesh) return false;
       this.editor.createMesh(drag.mesh, { worldPosition: point });

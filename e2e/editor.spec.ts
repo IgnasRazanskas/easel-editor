@@ -549,7 +549,7 @@ test('previews a mesh while dragging and only adds it on drop', async () => {
   await expect.poll(async () => empty.equals(await image())).toBe(true);
 });
 
-test('previews a prefab without the placement ring until drop', async () => {
+test('previews and drops a prefab on the ground or on the mesh under the cursor', async () => {
   writeProjectFile(
     'public/Crate.prefab.json',
     JSON.stringify({
@@ -580,6 +580,35 @@ test('previews a prefab without the placement ring until drop', async () => {
   await expect(hierarchyRows()).toHaveCount(0);
   await page.mouse.up();
   await expect(hierarchyRows()).toHaveText(['Crate']);
+  const positionY = page.getByRole('textbox', { name: 'Position Y' });
+  await expect(positionY).toHaveValue('0');
+  await page.keyboard.press('Control+Z');
+  await expect(hierarchyRows()).toHaveCount(0);
+
+  await page.locator('.project-folders .tree-row').filter({ hasText: 'Built-in' }).click();
+  const cube = page.locator('.asset-tile', { hasText: 'Cube' });
+  await cube.dblclick();
+  await cube.dblclick();
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Cube (1)']);
+  await positionY.fill('2');
+  await positionY.press('Enter');
+  await page.locator('.view-gizmo [data-part="top"] text').click();
+  await page.locator('.project-folders .tree-row').filter({ hasText: 'Assets' }).click();
+  await expect(prefab).toBeVisible();
+  const surface = await canvas.screenshot();
+  await dragOver(prefab, canvas);
+  await expect.poll(async () => surface.equals(await canvas.screenshot())).toBe(false);
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Cube (1)']);
+  await page.mouse.up();
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Cube (1)', 'Crate']);
+  await expect.poll(async () => Number(await positionY.inputValue())).toBeCloseTo(2.5);
+
+  await page.keyboard.press('Control+Z');
+  await page.locator('.view-gizmo-label').click();
+  await page.getByRole('radio', { name: 'Wireframe' }).click();
+  await dragAndDrop(prefab, canvas);
+  await expect(hierarchyRows()).toHaveText(['Cube', 'Cube (1)', 'Crate']);
+  await expect.poll(async () => Number(await positionY.inputValue())).toBeCloseTo(2.5);
 });
 
 test('previews a material only over a mesh and drops it into the Inspector slot', async () => {
