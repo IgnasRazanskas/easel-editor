@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type * as Vite from 'vite';
+import { gameScripts } from '../projects/template/vite.config.js';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
 import settingsSource from '../projects/template/src/easel/game-settings.js?raw';
@@ -110,7 +111,7 @@ export class PlayServer {
       cacheDir,
       clearScreen: false,
       logLevel: 'warn',
-      plugins: [this.createPlugin()],
+      plugins: [this.createPlugin(), gameScripts()],
       resolve: { alias: engine?.alias ?? [] },
       optimizeDeps: {
         // Prepare the packages that scripts use before the first game asks for them.
@@ -194,7 +195,8 @@ function gameModule({ project, scene, scripts }: Game): string {
   // The console comes first, to show what the engine and the scripts print while they load.
   return `import { installConsole } from '${MODULE_PREFIX}console';
 import { addScene } from '${MODULE_PREFIX}load-scene';
-import { loadPublicScript, play } from '${MODULE_PREFIX}play';
+import { play } from '${MODULE_PREFIX}play';
+import { loadPublicScript } from '${MODULE_PREFIX}startup';
 play({
   console: installConsole(),
   addScene,

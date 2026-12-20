@@ -1,6 +1,7 @@
 import { app, dialog, type BaseWindow, type BrowserWindow } from 'electron';
 import { basename, join } from 'node:path';
 import { IpcChannel, type PlayInstances } from '../shared/ipc';
+import { scriptPaths } from '../shared/game-settings';
 import { isBareAltKey } from './alt-key';
 import { createGameWindow } from './play/game-window';
 import { PlayServer } from './play/play-server';
@@ -59,12 +60,15 @@ export class EditorWindow {
    * @param scene Contents of the scene file, which may not be saved yet.
    */
   async play(scene: string, instances: PlayInstances): Promise<void> {
-    const { scripts } = await this.session.contents();
+    const { scripts, files } = await this.session.contents();
     if (this.window.isDestroyed()) return;
     const snapshot = {
       project: this.session.project.name,
       scene,
-      scripts: [...new Set(scripts.map((script) => script.path))],
+      scripts: scriptPaths(
+        files.map((file) => file.path),
+        scripts.map((script) => script.path),
+      ),
     };
     const players = await Promise.all(
       Array.from({ length: instances }, () => this.playServer.add(snapshot)),

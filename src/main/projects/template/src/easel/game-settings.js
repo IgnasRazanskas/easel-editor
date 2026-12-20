@@ -1,8 +1,33 @@
+/** Keep only real paths and URLs, in the order of their first occurrence. */
+export function paths(value) {
+  return Array.isArray(value)
+    ? [...new Set(value.filter((path) => typeof path === 'string' && path))]
+    : [];
+}
+
+export function validImports(value) {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([name, url]) =>
+        name &&
+        name !== 'playcanvas' &&
+        typeof url === 'string' &&
+        (/^\/(?!\/)/.test(url) || (/^https?:\/\//.test(url) && URL.canParse(url))) &&
+        (!name.endsWith('/') || url.endsWith('/')),
+    )
+  );
+}
+
 /** Shared by the editor and game so old projects and incomplete files get the same defaults. */
 export function gameSettings(file) {
   const size = (n, fallback) => (Number.isInteger(n) && n >= 1 && n <= 16384 ? n : fallback);
   const input = file?.input;
   return {
+    scriptOrder: paths(file?.scriptOrder),
+    importMap: { imports: validImports(file?.importMap?.imports) ? file.importMap.imports : {} },
     width: size(file?.width, 1280),
     height: size(file?.height, 720),
     resolution: file?.resolution === 'fixed' ? 'fixed' : 'auto',

@@ -1,23 +1,21 @@
-import { Color, Entity, Script } from 'playcanvas';
+import publicScripts from 'virtual:public-scripts';
 import { loadScene } from './easel/load-scene.js';
-import { readGameSettings, createApplication } from './easel/startup.js';
+import {
+  readGameSettings,
+  createApplication,
+  start,
+  loadPublicScript,
+  publicUrl,
+} from './easel/startup.js';
 
+const modules = import.meta.glob([
+  '/src/scripts/**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+  '!**/*.d.{ts,mts,cts}',
+]);
+const scripts = [
+  ...Object.entries(modules).map(([path, load]) => ({ path: path.slice(1), load })),
+  ...publicScripts.map((path) => ({ path, load: () => loadPublicScript(publicUrl(path)) })),
+];
 const settings = await readGameSettings();
 const app = await createApplication(document.getElementById('app'), settings);
-
-// Register every script in src/scripts, so scenes can use them by name.
-const modules = import.meta.glob('./scripts/**/*.{js,mjs,ts}', { eager: true });
-for (const module of Object.values(modules)) {
-  for (const value of Object.values(module)) {
-    if (value?.prototype instanceof Script) app.scripts.add(value);
-  }
-}
-
-app.scene.ambientLight = new Color(0.3, 0.3, 0.3);
-const sun = new Entity('Sun');
-sun.addComponent('light', { type: 'directional' });
-sun.setEulerAngles(45, 30, 0);
-app.root.addChild(sun);
-
-app.start();
-loadScene(app, 'scenes/Main.scene.json').catch(console.error);
+await start(app, settings, scripts, () => loadScene(app, 'scenes/Main.scene.json'));

@@ -1,4 +1,6 @@
 export interface GameSettings {
+  scriptOrder: string[];
+  importMap: { imports: Record<string, string> };
   width: number;
   height: number;
   resolution: 'auto' | 'fixed';
@@ -16,3 +18,5 @@ export interface GameSettings {
 }
 
 export function gameSettings(file?: unknown): GameSettings;
+export function validImports(value: unknown): value is Record<string, string>;
+export function paths(value: unknown): string[];

@@ -2,6 +2,8 @@
 import { Application, NullGraphicsDevice, Script, type AppBase, type Entity } from 'playcanvas';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { gameSettings, type GameSettings } from '../../../shared/game-settings';
+
 interface ScriptFile {
   path: string;
   load: () => Promise<object>;
@@ -12,7 +14,7 @@ type AddScene = (app: AppBase, scene: object) => Promise<Entity>;
 interface Runtime {
   startGame: (
     app: AppBase,
-    game: { addScene: AddScene; scene: object; scripts: ScriptFile[] },
+    game: { addScene: AddScene; scene: object; scripts: ScriptFile[]; settings: GameSettings },
     message: HTMLElement,
   ) => Promise<void>;
 }
@@ -62,8 +64,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function start(scene: object, scripts: ScriptFile[] = []): Promise<Entity> {
-  await runtime!.startGame(app, { addScene: loader!.addScene, scene, scripts }, message);
+async function start(
+  scene: object,
+  scripts: ScriptFile[] = [],
+  settings = gameSettings(),
+): Promise<Entity> {
+  await runtime!.startGame(app, { addScene: loader!.addScene, scene, scripts, settings }, message);
   return app.root.findByName('Thing') as Entity;
 }
 
@@ -83,6 +89,21 @@ it('says so while no camera is rendering', async () => {
   thing.addComponent('camera');
   app.fire('update', 0);
   expect(message.textContent).toBe('');
+});
+
+it('waits for helpers, honors explicit order and loads each file only once', async () => {
+  const calls: string[] = [];
+  const scripts = ['a', 'b', 'c'].map((path) => ({
+    path,
+    load: async () => {
+      calls.push(path);
+      await Promise.resolve();
+      calls.push(path + ' done');
+      return {};
+    },
+  }));
+  await start(sceneWith(camera), scripts, gameSettings({ scriptOrder: ['c', 'a', 'c'] }));
+  expect(calls).toEqual(['c', 'c done', 'a', 'a done', 'b', 'b done']);
 });
 
 it('keeps going when a script cannot be loaded', async () => {

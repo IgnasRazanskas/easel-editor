@@ -47,3 +47,80 @@ export async function createApplication(canvas, settings) {
   app.once('destroy', () => window.removeEventListener('resize', resize));
   return app;
 }
+
+/** All code runs in order, even a helper that exports nothing. */
+export async function start(app, settings = gameSettings(), scripts, loadScene, gameConsole) {
+  window.pc = { ...pc, app };
+  const map = document.createElement('script');
+  map.type = 'importmap';
+  const imports = { ...settings.importMap.imports };
+  // Standalone public modules must see the same classes as the bundled app.
+  if (!document.querySelector('script[type="importmap"]')) {
+    const source = `export const { ${Object.keys(pc).join(',')} } = window.pc;`;
+    imports.playcanvas = 'data:text/javascript,' + encodeURIComponent(source);
+  }
+  map.textContent = JSON.stringify({ imports });
+  document.head.append(map);
+
+  const local = new Map(scripts.map(({ path, load }) => [path, load]));
+  const order = new Set([...settings.scriptOrder, ...[...local.keys()].sort()]);
+  for (const path of order) {
+    try {
+      const load = local.get(path);
+      let module;
+      if (load) module = await load();
+      else if (/^https?:\/\//.test(path)) module = await loadPublicScript(path);
+      else if (/^public\/.+\.m?js$/.test(path)) module = await loadPublicScript(publicUrl(path));
+      else throw new Error('Script file not found');
+      const types = [...new Set(Object.values(module).filter(isScriptType))];
+      for (const type of types) {
+        if (!app.scripts.has(type)) app.scripts.add(type);
+      }
+      gameConsole?.addScriptFile(path, types);
+    } catch (error) {
+      console.error(`Could not load ${path}:`, error);
+    }
+  }
+  addLights(app);
+  app.start();
+  await loadScene();
+}
+
+export function publicUrl(path) {
+  return (
+    import.meta.env.BASE_URL +
+    path.slice('public/'.length).split('/').map(encodeURIComponent).join('/')
+  );
+}
+
+function isScriptType(value) {
+  return value?.prototype instanceof pc.Script;
+}
+
+/** Scenes have no lights of their own yet, so use the ones new projects start with. */
+function addLights(app) {
+  app.scene.ambientLight = new pc.Color(0.3, 0.3, 0.3);
+  const sun = new pc.Entity('Sun', app);
+  sun.addComponent('light', { type: 'directional' });
+  sun.setEulerAngles(45, 30, 0);
+  app.root.addChild(sun);
+}
+
+/**
+ * Loads a script from the `public` folder, which Vite serves as it is. Like in the PlayCanvas
+ * editor, `.mjs` files are modules and all others are classic scripts.
+ * @param {string} url
+ */
+export async function loadPublicScript(url) {
+  // With a complete address, Vite leaves the import alone.
+  if (new URL(url, location.href).pathname.endsWith('.mjs'))
+    return import(/* @vite-ignore */ new URL(url, location.href).href);
+  await new Promise((resolve, reject) => {
+    const element = document.createElement('script');
+    element.src = url;
+    element.onload = resolve;
+    element.onerror = () => reject(new Error(`${url} could not be loaded`));
+    document.head.append(element);
+  });
+  return {}; // it registered its scripts itself
+}

@@ -414,6 +414,37 @@ test('saves game settings and uses them in Play', async () => {
     .toBe(true);
 });
 
+test('loads plain code in order with mapped imports from source and public modules', async () => {
+  writeProjectFile('src/scripts/setup.ts', "import { value } from 'math'; window.order = [value];");
+  writeProjectFile('public/lib/math.mjs', 'export const value = 42;');
+  writeProjectFile(
+    'public/scripts/check.mjs',
+    "import { value } from 'math'; window.order.push(value + 1);",
+  );
+  writeProjectFile('public/scripts/global.js', 'window.order.push(44);');
+  writeProjectFile(
+    'public/game-settings.json',
+    JSON.stringify({
+      scriptOrder: ['src/scripts/setup.ts'],
+      importMap: { imports: { math: '/lib/math.mjs' } },
+    }),
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await expect
+    .poll(async () => {
+      await page.getByText('Game Settings').click();
+      await page.getByRole('button', { name: 'Scripts', exact: true }).click();
+      const text = await page.getByLabel('Import map').inputValue();
+      await page.getByText('Cancel', { exact: true }).click();
+      return text;
+    })
+    .toContain('math');
+  const game = await playSingle();
+  await expect
+    .poll(() => game.evaluate(() => (window as unknown as { order: number[] }).order))
+    .toEqual([42, 43, 44]);
+});
+
 async function playSingle(): Promise<Page> {
   const opened = app.waitForEvent('window');
   await page.getByRole('button', { name: 'Play', exact: true }).click();

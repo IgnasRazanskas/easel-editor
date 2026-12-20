@@ -107,3 +107,23 @@
   line-height: 1.5;
   margin: 8px 0 16px;
 }
+
+.game-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.game-row span,
+.game-row input {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.game-row button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.game-pages textarea {
+  width: 100%;
+  resize: vertical;
+}
