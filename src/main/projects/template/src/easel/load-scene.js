@@ -170,6 +170,17 @@ async function createEntities(app, { objects, scripts: schemas = {}, settings },
           applyLightmap(entity.render, maps, object.id, component.mesh);
       }
       if (component.type === 'anim') addAnim(entity, component, files);
+      if (component.type === 'gsplat') {
+        const asset = files.get(component.asset);
+        if (asset?.type === 'gsplat' && asset.resource) {
+          entity.addComponent('gsplat', {
+            asset,
+            layers: layerIds(app, component),
+            castShadows: component.castShadows === true,
+            enabled: component.enabled !== false,
+          });
+        }
+      }
       if (component.type === 'sound') addSound(entity, component, files);
       if (component.type === 'audio-listener') {
         entity.addComponent('audiolistener', { enabled: component.enabled !== false });
@@ -184,8 +195,7 @@ async function createEntities(app, { objects, scripts: schemas = {}, settings },
 }
 
 /**
- * Loads the meshes, materials, animations and sounds of objects. Returns the assets by their path, without
- * those that could not be loaded.
+ * Loads the assets used by objects. Returns them by path, without those that could not be loaded.
  */
 async function loadFiles(app, objects, lightmap) {
   const assets = projectAssets(app);
@@ -198,6 +208,7 @@ async function loadFiles(app, objects, lightmap) {
     ...renderers.map(({ mesh }) => (mesh in MESHES ? null : mesh)),
     ...renderers.flatMap(({ materials = [] }) => materials),
     ...anims.map(({ clip, graph }) => graph ?? clip),
+    ...components.filter(({ type }) => type === 'gsplat').map(({ asset }) => asset),
     ...sounds.flatMap(({ slots = {} }) => Object.values(slots).map(({ audio }) => audio)),
   ]);
   const graphs = anims.flatMap(({ graph }) => files.get(graph)?.resource ?? []);

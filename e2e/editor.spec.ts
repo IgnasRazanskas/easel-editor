@@ -584,6 +584,119 @@ test('edits named sounds and plays spatial audio from the camera listener', asyn
     });
 });
 
+test('displays and picks PLY and SOG splats and applies scene quality settings in Play', async () => {
+  // Each fixture contains one large point at the origin.
+  const ply = 'point.ply';
+  const sog = 'point.sog';
+  for (const file of [ply, sog]) {
+    writeProjectFile('public/' + file, readFileSync(join('e2e', 'fixtures', file)));
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.project-folders .tree-row', { hasText: 'Assets' }).click();
+  await expect(page.locator('.asset-tile', { hasText: sog })).toBeVisible();
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Create Empty' }).click();
+  await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row').getByText('GSplat', { exact: true }).click();
+
+  const canvas = page.locator('.viewport-canvas');
+  const selected = page.locator('.hierarchy [role="treeitem"].selected');
+  const selectAtCenter = async (): Promise<void> => {
+    const center = await canvasCenter();
+    await canvas.click({ position: { x: 5, y: 5 } });
+    await expect(selected).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        await page.mouse.click(center.x, center.y);
+        return selected.allTextContents();
+      })
+      .toEqual(['GameObject']);
+  };
+  await inspector().getByLabel('Splat', { exact: true }).selectOption(ply);
+  await selectAtCenter();
+  await inspector().getByLabel('Splat', { exact: true }).selectOption('');
+  const center = await canvasCenter();
+  await canvas.click({ position: { x: 5, y: 5 } });
+  await page.mouse.click(center.x, center.y);
+  await expect(selected).toHaveCount(0);
+  await hierarchyRows().getByText('GameObject', { exact: true }).click();
+  await inspector().getByLabel('Splat', { exact: true }).selectOption(sog);
+  await selectAtCenter();
+  await page.locator('.asset-tile', { hasText: sog }).click();
+  await page.keyboard.press('F2');
+  await page.keyboard.type('scan');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.asset-tile', { hasText: 'scan.sog' })).toBeVisible();
+  await hierarchyRows().getByText('GameObject', { exact: true }).click();
+  await expect(inspector().getByLabel('Splat', { exact: true })).toHaveValue('scan.sog');
+  await inspector().getByLabel('Cast Shadows', { exact: true }).check();
+
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  const cameraZ = page.getByRole('textbox', { name: 'Position Z' });
+  await cameraZ.fill('5');
+  await cameraZ.press('Enter');
+  await page.getByRole('button', { name: 'Scene Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Scene Settings' });
+  await settings.getByRole('button', { name: 'GSplat', exact: true }).click();
+  await settings.getByLabel('Splat Sorting').selectOption('cpu');
+  await settings.getByLabel('Min Pixel Size').fill('3.5');
+  await settings.getByLabel('Min Contribution (GPU)').fill('4');
+  await settings.getByLabel('Opacity Cutoff').fill('0.12');
+  await settings.getByText('Apply', { exact: true }).click();
+  await expect(settings).toHaveCount(0);
+
+  const file = join(temp, 'Test Game', 'public', 'Splats.scene.json');
+  await answerDialogs(file);
+  await clickMenu('file.save-as');
+  await expect(page.locator('.scene-row')).toHaveText('Splats');
+  await clickMenu('file.new');
+  await clickMenu('file.open');
+  await expect(hierarchyRows()).toHaveText(['GameObject', 'Camera']);
+
+  const game = await playSingle();
+  await expect(game.locator('#message')).toHaveText('');
+  expect(
+    await game.evaluate(() => {
+      const { pc } = window as unknown as {
+        pc: { app: AppBase; GSPLAT_RENDERER_RASTER_CPU_SORT: number };
+      };
+      const scan = pc.app.root.findByName('GameObject') as Entity;
+      const { gsplat } = pc.app.scene;
+      return {
+        splats: scan.gsplat?.resource?.numSplats,
+        shadows: scan.gsplat?.castShadows,
+        cpuSort: gsplat.renderer === pc.GSPLAT_RENDERER_RASTER_CPU_SORT,
+        minPixelSize: gsplat.minPixelSize,
+        minContribution: gsplat.minContribution,
+        alphaClipForward: gsplat.alphaClipForward,
+      };
+    }),
+  ).toEqual({
+    splats: 1,
+    shadows: true,
+    cpuSort: true,
+    minPixelSize: 3.5,
+    minContribution: 4,
+    alphaClipForward: 0.12,
+  });
+  await expect
+    .poll(async () => {
+      const bytes = await game.locator('#game').screenshot();
+      return game.evaluate(async (png) => {
+        const image = await createImageBitmap(
+          await (await fetch('data:image/png;base64,' + png)).blob(),
+        );
+        const canvas = new OffscreenCanvas(1, 1);
+        const context = canvas.getContext('2d')!;
+        context.drawImage(image, image.width >> 1, image.height >> 1, 1, 1, 0, 0, 1, 1);
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+        return g! > r! + 40 && g! > b! + 40;
+      }, bytes.toString('base64'));
+    })
+    .toBe(true);
+});
+
 test('builds a skybox from scene settings and draws a spot light in Play', async () => {
   const png = await page.evaluate(() => {
     const canvas = document.createElement('canvas');

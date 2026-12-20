@@ -10,8 +10,8 @@ import { Emitter } from '../core/events';
 import type { ProjectLibrary } from '../core/project-library';
 
 export interface SceneAssetsEvents {
-  /** A mesh was loaded, or its file changed. The payload is its path. */
-  'mesh-changed': string;
+  /** A mesh or splat was loaded, or its file changed. The payload is its path. */
+  'geometry-changed': string;
   /** Materials were added or removed, so objects may need another one. */
   'materials-changed': void;
   'images-changed': void;
@@ -33,15 +33,15 @@ export function bonesOf(mesh: Asset): string[] {
 }
 
 /**
- * The meshes, materials and images of the project for the scene view, loaded with the same code as
+ * The meshes, splats, materials and images of the project for the scene view, loaded with the same code as
  * in games. They follow the files on disk and what is edited in the Inspector.
  */
 export class SceneAssets {
   readonly events = new Emitter<SceneAssetsEvents>();
   private readonly assets: ProjectAssets;
-  private readonly meshes = new Map<string, LoadedFile>();
-  /** Meshes that objects use but that the project does not have. */
-  private readonly missingMeshes = new Set<string>();
+  private readonly geometry = new Map<string, LoadedFile>();
+  /** Meshes and splats that objects use but that the project does not have. */
+  private readonly missingGeometry = new Set<string>();
   /** The images that materials use, with the version of their file that is loaded. */
   private readonly images = new Map<string, number>();
   private readonly missingImages = new Set<string>();
@@ -91,20 +91,20 @@ export class SceneAssets {
 
   dispose(): void {
     for (const dispose of this.disposers) dispose();
-    this.meshes.clear();
+    this.geometry.clear();
     this.materials.clear();
   }
 
   /**
-   * A loaded mesh of the project, as an asset for render components. Null while it is loading,
-   * which `mesh-changed` tells the end of, and if it is missing or broken.
+   * A loaded mesh or splat. Null while it is loading and if it is missing or broken.
+   * Listeners can retry when `geometry-changed` fires.
    */
-  mesh(path: string): Asset | null {
-    const known = this.meshes.get(path);
+  geometryAsset(path: string): Asset | null {
+    const known = this.geometry.get(path);
     if (known) return known.asset;
     const version = this.library.modifiedAt(path);
-    if (version === undefined) this.missingMeshes.add(path);
-    else void this.loadMesh(path, version);
+    if (version === undefined) this.missingGeometry.add(path);
+    else void this.loadGeometry(path, version);
     return null;
   }
 
@@ -120,13 +120,18 @@ export class SceneAssets {
     return material;
   }
 
-  private async loadMesh(path: string, version: number): Promise<void> {
+  private async loadGeometry(path: string, version: number): Promise<void> {
     const file: LoadedFile = { version, asset: null };
-    this.meshes.set(path, file);
+    this.geometry.set(path, file);
     const asset = (await this.assets.loadAll([path])).get(path);
-    if (!asset || this.meshes.get(path) !== file) return; // broken, or changed meanwhile
+    if (!asset?.resource) return;
+    if (this.geometry.get(path) !== file) {
+      // The registry can finish a load after the file changed or was removed.
+      asset.unload();
+      return;
+    }
     file.asset = asset;
-    this.events.emit('mesh-changed', path);
+    this.events.emit('geometry-changed', path);
   }
 
   // --- Materials -------------------------------------------------------------------------
@@ -194,16 +199,16 @@ export class SceneAssets {
 
   /** Loads the files that changed on disk again. */
   private reloadChanged(): void {
-    for (const [path, { version }] of [...this.meshes]) {
+    for (const [path, { version }] of [...this.geometry]) {
       if (this.library.modifiedAt(path) === version) continue;
-      this.meshes.delete(path);
+      this.geometry.delete(path);
       this.forget(path);
-      this.events.emit('mesh-changed', path); // which asks for it again
+      this.events.emit('geometry-changed', path); // which asks for it again
     }
-    for (const path of [...this.missingMeshes]) {
+    for (const path of [...this.missingGeometry]) {
       if (this.library.modifiedAt(path) === undefined) continue;
-      this.missingMeshes.delete(path);
-      this.events.emit('mesh-changed', path);
+      this.missingGeometry.delete(path);
+      this.events.emit('geometry-changed', path);
     }
     let isImageChanged = false;
     for (const [path, version] of [...this.images]) {

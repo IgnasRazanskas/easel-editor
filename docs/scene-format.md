@@ -101,7 +101,11 @@ for the whole app. Prefabs use it too. Old scenes and omitted fields take these 
     "lightmap": null,
     "lightmapSizeMultiplier": 16,
     "lightmapMaxResolution": 512,
-    "ambientBakeNumSamples": 8
+    "ambientBakeNumSamples": 8,
+    "gsplatRenderer": "auto",
+    "gsplatMinPixelSize": 2,
+    "gsplatMinContribution": 2,
+    "gsplatAlphaClipForward": 0.00392156862745098
   }
 }
 ```
@@ -123,6 +127,16 @@ for the whole app. Prefabs use it too. Old scenes and omitted fields take these 
   `"skybox": ["sky/px.png","sky/nx.png","sky/py.png","sky/ny.png","sky/pz.png","sky/nz.png"]`.
   Paths are relative to `public/`. Any missing face or mismatched size leaves the skybox off.
   **Intensity** is nonnegative. **Rotation** is in degrees around Y.
+- **GSplat** sets quality and performance for every [GSplat](#gsplat) in the scene, including
+  splats from prefabs. **Splat Sorting** (`gsplatRenderer`) offers **Auto** (`"auto"`, the
+  default), **CPU** (`"cpu"`), and **GPU (WebGPU)** (`"gpu"`). Auto chooses GPU sorting on
+  WebGPU and CPU sorting on WebGL. WebGL, including the Scene view, uses CPU sorting even when
+  GPU is selected. **Min Pixel Size** (`gsplatMinPixelSize`, default 2) discards splats smaller
+  than that many pixels. **Min Contribution (GPU)** (`gsplatMinContribution`, default 2)
+  discards splats whose projected area multiplied by opacity falls below the threshold when
+  GPU sorting is active. Both limits are nonnegative. Raising them can improve performance at
+  the cost of detail. **Opacity Cutoff** (`gsplatAlphaClipForward`, default 1/255, range 0–1)
+  discards visible fragments below that opacity.
 
 ### Baking static lighting
 
@@ -213,7 +227,7 @@ A component that is not enabled stays in the file and in the Inspector but does 
 Renderer is not drawn, a Camera does not render, a script does not run. The `transform` is
 switched off with its object (see `enabled` of [objects](#objects)).
 
-Camera, Mesh Renderer and Light have a **Layers** group of checkboxes in the Inspector.
+Camera, Mesh Renderer, Light and GSplat have a **Layers** group of checkboxes in the Inspector.
 Their `layers` key is an array of non-empty [render layer names](game-settings.md#render-layers).
 For example, set `"layers": ["World", "Effects"]` on a camera and `"layers": ["Effects"]`
 on a mesh to draw it in the Effects pass. The default `["World"]` is omitted. An empty list
@@ -466,6 +480,37 @@ disable the old listener and enable the new one. The component header checkbox c
 The game exposes it as `entity.audiolistener`. A disabled listener can be saved as
 `{ "type": "audio-listener", "enabled": false }`.
 
+### `gsplat`
+
+A **GSplat** draws a Gaussian splat scan at the object's Transform. Put a Gaussian splat
+`.ply` or bundled `.sog` below `public/`. Select an object, choose **Add Component ▸ GSplat**,
+and choose the file in **Splat** or drag it from the Project panel onto that field. Use the
+checkbox in the header to control `enabled`.
+
+```json
+{
+  "type": "gsplat",
+  "asset": "scans/Room.sog",
+  "castShadows": true,
+  "layers": ["World", "Reflections"]
+}
+```
+
+- `asset` is the path below `public/`, or `null` for **None**. The default is `null`.
+  An empty or missing asset leaves the object without a visible scan. Easel follows asset renames
+  and moves made in the Project panel.
+- **Cast Shadows** sets the boolean `castShadows` (default `false`). A splat can cast shadows
+  from lights that cast shadows. In the Scene view, turn on **Shadows** in **Shaded** mode to
+  preview them.
+- **Layers** sets `layers`, which defaults to `["World"]` and works like the other
+  [render layers](game-settings.md#render-layers). The Scene view shows splats from all layers.
+- `enabled` defaults to `true`. Easel omits the default values of all four fields.
+
+The same component works in scenes and prefabs. In the game it is available as
+`entity.gsplat` when the asset loads. Set sorting and quality under **Scene Settings ▸ GSplat**.
+Easel displays single-file splats and has no controls for authoring splats or streaming levels
+of detail.
+
 ### `camera`
 
 ```json
@@ -702,7 +747,7 @@ Opening a file fails with a message if any of these is broken:
   `components`, if it has `enabled` a boolean, if it has `tags` a list of strings, and if it has
   `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
 - Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera`, `light`,
-  `sound`, `audio-listener` or starts
+  `sound`, `audio-listener`, `gsplat` or starts
   with `script:`. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string,
   `materials` a list of strings and nulls, `rootBone` a string or null, and `bounds` null or an
@@ -713,7 +758,9 @@ Opening a file fails with a message if any of these is broken:
   `rect` four numbers inside the window, `priority` an integer, and the clear and culling flags
   booleans. Sound `positional` is a boolean and `slots` is an object of named slot objects.
   Slot `audio` is a non-empty path or null, `loop` and `autoplay` are booleans, and the numeric
-  settings are finite and follow the limits above. Component `enabled` is a boolean and a
+  settings are finite and follow the limits above. GSplat `asset` is a path ending in `.ply` or
+  `.sog` or null, `castShadows` a boolean, and `layers` a list of non-empty names.
+  Component `enabled` is a boolean and a
   script's `attributes` is an object.
 - A prefab has exactly one object with a null `parent`, and it is the first.
 

@@ -186,7 +186,7 @@ describe('adding components in the Inspector', () => {
     openList();
     expect(document.activeElement).toBe(document.querySelector('.add-search'));
     // What the object has already is left out.
-    expect(rows()).toEqual(['Scripts', 'Anim', 'Audio Listener', 'Light', 'Sound']);
+    expect(rows()).toEqual(['Scripts', 'Anim', 'Audio Listener', 'GSplat', 'Light', 'Sound']);
     click('Scripts');
     expect(rows()).toEqual(['moves', 'Spinner']);
     click('moves');

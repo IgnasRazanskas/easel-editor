@@ -2,6 +2,7 @@ import type { Component, ComponentData } from '../component';
 import { labelFromName } from '../naming';
 import { AnimComponent } from './anim';
 import { CameraComponent } from './camera';
+import { GSplatComponent } from './gsplat';
 import { LightComponent } from './light';
 import { MeshRendererComponent } from './mesh-renderer';
 import { ScriptComponent, scriptNameFromType } from './script';
@@ -75,6 +76,14 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new AudioListenerComponent(),
     fromJSON: (data) => AudioListenerComponent.fromJSON(data),
+  },
+  {
+    type: GSplatComponent.type,
+    displayName: 'GSplat',
+    removable: true,
+    addable: true,
+    create: () => new GSplatComponent(),
+    fromJSON: (data) => GSplatComponent.fromJSON(data),
   },
 ];
 
