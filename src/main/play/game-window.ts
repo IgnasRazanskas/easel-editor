@@ -9,7 +9,11 @@ const CASCADE_OFFSET = 32;
  * Creates a window that plays a game. Its code comes from the project, so unlike the editor's own
  * windows it has no preload script, which could write files.
  */
-export function createGameWindow(url: string, previous: BrowserWindow | undefined): BrowserWindow {
+export function createGameWindow(
+  url: string,
+  partition: string,
+  previous: BrowserWindow | undefined,
+): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 720,
@@ -19,6 +23,7 @@ export function createGameWindow(url: string, previous: BrowserWindow | undefine
     icon: APP_ICON,
     backgroundColor: '#000000',
     webPreferences: {
+      partition,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

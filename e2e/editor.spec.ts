@@ -356,6 +356,37 @@ test('creates a project with a starter scene', async () => {
   expect(manifest).toMatchObject({ name: 'new-game', scripts: { dev: 'vite' } });
 });
 
+async function playSingle(): Promise<Page> {
+  const opened = app.waitForEvent('window');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const game = await opened;
+  await expect(game.locator('#game')).toBeVisible({ timeout: 30_000 });
+  return game;
+}
+
+test('keeps Play cookies and storage per player across restarts', async () => {
+  const first = await playSingle();
+  await first.evaluate(() => {
+    document.cookie = 'player=one; Max-Age=3600; Path=/';
+    localStorage.setItem('save', 'first');
+  });
+  const saved = (game: Page) =>
+    game.evaluate(() => [document.cookie, localStorage.getItem('save')]);
+  const second = await playSingle();
+  expect(await saved(second)).toEqual(['', null]);
+  await second.evaluate(() => {
+    document.cookie = 'player=two; Max-Age=3600; Path=/';
+    localStorage.setItem('save', 'second');
+  });
+  expect(await saved(first)).toEqual(['player=one', 'first']);
+
+  await app.close();
+  await launch();
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  expect(await saved(await playSingle())).toEqual(['player=one', 'first']);
+  expect(await saved(await playSingle())).toEqual(['player=two', 'second']);
+});
+
 test('plays the unsaved scene in windows of their own, as often as you like', async () => {
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
   await page.locator('.menu-item', { hasText: 'Camera' }).click();
@@ -366,9 +397,7 @@ test('plays the unsaved scene in windows of their own, as often as you like', as
 
   /** Clicks Play and waits until the script runs in the new window. */
   const play = async (): Promise<Page> => {
-    const opened = app.waitForEvent('window');
-    await page.getByRole('button', { name: 'Play', exact: true }).click();
-    const game = await opened;
+    const game = await playSingle();
     await expect(game.locator('#message')).toHaveText('', { timeout: 30_000 });
     const speed = await game.evaluate(() => {
       interface GameEntity {
