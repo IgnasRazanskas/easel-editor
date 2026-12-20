@@ -689,9 +689,13 @@ corner for about nine seconds. They stay while the mouse is over them, and a cli
 
 Choose **1 instance** (the default) or **2 instances** in the dropdown next to **Play**.
 Click **Play**, press `Ctrl+P` or choose **Edit ▸ Play in New Window**. Each launch opens one
-window. With two instances the window splits down the middle, with an independent copy of the
-current scene on each side. The dropdown affects future launches and resets to 1 when the editor
-reopens. It writes nothing to the project.
+window. With two instances, independent copies of the current scene start side by side at equal
+widths. Drag the 6-pixel vertical divider to give either game between 10% and 90% of the space
+left after the divider. The window keeps that proportion when you resize it or toggle full screen
+with `F11`. Each new window starts with an even split.
+
+The dropdown affects future launches and resets to 1 when the editor reopens. Neither the
+instance count nor the split is saved in the project.
 
 Click either game before pressing `F12` to inspect just that instance, or right-click inside it
 and choose **Inspect**. For player profiles, keys and consoles see
