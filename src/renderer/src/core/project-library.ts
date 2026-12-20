@@ -215,6 +215,12 @@ export class ProjectLibrary {
     return this.filesByPath.get(toProjectPath(path))?.modified;
   }
 
+  /** Version for cached previews, including changes on filesystems with coarse timestamps. */
+  fileVersion(path: string): string | undefined {
+    const file = this.filesByPath.get(toProjectPath(path));
+    return file && `${file.modified}-${file.size}`;
+  }
+
   /** Looks up a file of a script. Unlike {@link files}, by its path relative to the project. */
   findScriptFile(path: string): FileInfo | undefined {
     return this.filesByPath.get(path);

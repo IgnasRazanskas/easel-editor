@@ -1199,6 +1199,66 @@ test('previews and drops a prefab on the ground or on the mesh under the cursor'
   await expect.poll(async () => Number(await positionY.inputValue())).toBeCloseTo(2.5);
 });
 
+async function solidImage(color: string): Promise<Buffer> {
+  const data = await page.evaluate((fill) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 8;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, 8, 8);
+    return canvas.toDataURL();
+  }, color);
+  return Buffer.from(data.split(',')[1]!, 'base64');
+}
+
+test('updates a texture and the cubemaps that use it when the image changes', async () => {
+  const faces = Array<string>(6).fill('face.png');
+  writeProjectFile(
+    'public/Sky.scene.json',
+    JSON.stringify({
+      format: 'easel-scene',
+      version: 1,
+      name: 'Sky',
+      settings: { skybox: faces },
+      objects: [],
+    }),
+  );
+  writeProjectFile(
+    'public/Lamp.prefab.json',
+    JSON.stringify({
+      format: 'easel-prefab',
+      version: 1,
+      objects: [
+        {
+          id: 'lamp',
+          name: 'Lamp',
+          parent: null,
+          components: [{ type: 'light', lightType: 'point', cookieFaces: faces }],
+        },
+      ],
+    }),
+  );
+  const replace = async (color: string) => {
+    writeProjectFile('public/face.png', await solidImage(color));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  };
+  await replace('red');
+  await page.locator('.project-folders .tree-row').filter({ hasText: 'Assets' }).click();
+  const images = page.locator('.asset-thumb img');
+  await expect(images).toHaveCount(3);
+  const before = await images.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('src')));
+  expect(new Set(before).size).toBe(2);
+  await replace('blue');
+  await expect
+    .poll(() =>
+      images.evaluateAll(
+        (nodes, old) => nodes.filter((node) => !old.includes(node.getAttribute('src'))).length,
+        before,
+      ),
+    )
+    .toBe(3);
+});
+
 test('previews a material only over a mesh and drops it into the Inspector slot', async () => {
   writeProjectFile(
     'public/Red.material.json',

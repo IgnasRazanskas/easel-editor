@@ -307,7 +307,9 @@ function registerEditorIpc(): void {
       throw new TypeError('saveScene expects a path and contents');
     }
     await writeFile(path, contents, 'utf8');
-    rememberScene(senderOf(event), path);
+    const sender = senderOf(event);
+    rememberScene(sender, path);
+    void sender?.reloadProject().catch(console.error);
   });
 
   ipcMain.handle(
@@ -325,6 +327,7 @@ function registerEditorIpc(): void {
       if (!path) return null;
       await writeFile(path, contents, 'utf8');
       rememberScene(sender, path);
+      void sender?.reloadProject().catch(console.error);
       return path;
     },
   );

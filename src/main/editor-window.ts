@@ -128,7 +128,7 @@ export class EditorWindow {
     return response === 0;
   }
 
-  private async reloadProject(): Promise<void> {
+  async reloadProject(): Promise<void> {
     const contents = await this.session.refresh();
     if (!contents || this.window.isDestroyed()) return;
     this.window.webContents.send(IpcChannel.ProjectChanged, contents);
