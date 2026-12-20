@@ -2,49 +2,78 @@ import {
   lightSettings,
   sceneSettings,
 } from '../../../main/projects/template/src/easel/lighting.js';
+import { isMaterialPath } from '../../../shared/materials';
+import { isMeshPath, isModelPath } from '../../../shared/models/model-files';
+import { isImagePath } from '../../../shared/texture-settings';
 import type { ProjectLibrary } from '../core/project-library';
 import type { GameObjectData, SceneData } from '../core/serialization';
 import { h } from './dom';
+import { entryIcon } from './project-details';
 import { easelFile, type ProjectEntry } from './project-entries';
 import { ThumbnailCache, type ThumbnailSource } from './thumbnail-cache';
+import { ThumbnailRenderer } from './thumbnail-renderer';
 
 const SIZE = 192;
 const PHOTO = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 
 /** Only visible tiles compete for decoding time. Rebuilding the grid drops queued work. */
 export class AssetThumbnails {
+  private readonly renderer?: ThumbnailRenderer;
   private readonly cache: ThumbnailCache;
   private readonly tiles = new Map<Element, ProjectEntry>();
+  private readonly visible = new Set<Element>();
   private readonly pending = new Set<Element>();
   private busy = false;
   private readonly observer = new IntersectionObserver((changes) => {
     for (const { target, isIntersecting } of changes) {
       if (!this.tiles.has(target)) continue;
-      if (isIntersecting) this.pending.add(target);
-      else this.pending.delete(target);
+      if (isIntersecting) {
+        this.visible.add(target);
+        this.pending.add(target);
+      } else {
+        this.visible.delete(target);
+        this.pending.delete(target);
+      }
     }
     void this.process();
   });
 
   constructor(library: ProjectLibrary) {
     this.cache = new ThumbnailCache(library);
+    try {
+      this.renderer = new ThumbnailRenderer(SIZE);
+    } catch (error) {
+      console.warn('3D previews unavailable', error);
+    }
+    // Inspector edits do not rebuild the grid. Recheck visible tiles without disturbing focus.
+    const refresh = (): void => {
+      for (const tile of this.visible) this.pending.add(tile);
+      void this.process();
+    };
+    library.materials.events.on('changed', refresh);
+    library.events.on('texture-settings-changed', refresh);
   }
 
   clear(): void {
     this.observer.disconnect();
     this.tiles.clear();
+    this.visible.clear();
     this.pending.clear();
   }
 
   watch(tile: HTMLElement, entry: ProjectEntry): void {
-    if (
-      entry.kind !== 'prefab' &&
-      !(
-        entry.kind === 'file' &&
-        (PHOTO.test(entry.path) || easelFile(entry.path)?.type === 'Scene')
+    if (entry.kind === 'file') {
+      const { path } = entry;
+      if (
+        !PHOTO.test(path) &&
+        !isImagePath(path) &&
+        !isMaterialPath(path) &&
+        !isMeshPath(path) &&
+        !isModelPath(path) &&
+        easelFile(path)?.type !== 'Scene'
       )
-    )
-      return;
+        return;
+    } else if (entry.kind !== 'prefab' && entry.kind !== 'mesh') return;
     this.tiles.set(tile, entry);
     this.observer.observe(tile);
   }
@@ -56,12 +85,17 @@ export class AssetThumbnails {
       for (const tile of this.pending) {
         this.pending.delete(tile);
         const entry = this.tiles.get(tile)!;
-        if (this.cache.get(entry.key) === undefined) {
-          await this.cache.generate(entry.key, (source) => draw(entry, source));
+        let src = this.cache.get(entry.key);
+        if (src === undefined) {
+          await new Promise(requestAnimationFrame);
+          if (!this.visible.has(tile)) continue;
+          await this.cache.generate(entry.key, (source) => draw(entry, source, this.renderer));
           if (!this.tiles.has(tile)) continue;
+          src = this.cache.get(entry.key);
         }
-        const src = this.cache.get(entry.key);
-        if (src) tile.replaceChildren(h('img', { attrs: { src, alt: '', draggable: 'false' } }));
+        if (src && tile.querySelector('img')?.src !== src)
+          tile.replaceChildren(h('img', { attrs: { src, alt: '', draggable: 'false' } }));
+        else if (src === null && tile.querySelector('img')) tile.replaceChildren(entryIcon(entry));
       }
     } finally {
       this.busy = false;
@@ -69,15 +103,22 @@ export class AssetThumbnails {
   }
 }
 
-async function draw(entry: ProjectEntry, source: ThumbnailSource): Promise<string | null> {
+async function draw(
+  entry: ProjectEntry,
+  source: ThumbnailSource,
+  renderer?: ThumbnailRenderer,
+): Promise<string | null> {
   if (entry.kind === 'prefab') {
     const prefab = source.track(() => source.library.prefabs.find(entry.prefab.id));
-    return prefab ? cubemap(source, prefab.objects) : null;
+    if (!prefab) return null;
+    return (
+      (await renderer?.draw(source, entry.path, prefab.objects)) ?? cubemap(source, prefab.objects)
+    );
   }
+  if (entry.kind === 'mesh') return renderer?.draw(source, entry.mesh.ref) ?? null;
   if (entry.kind !== 'file') return null;
-  const url = source.url(entry.path);
   if (PHOTO.test(entry.path)) {
-    const image = await decode(url);
+    const image = await decode(source.url(entry.path));
     const scale = SIZE / Math.max(image.naturalWidth, image.naturalHeight);
     const width = image.naturalWidth * scale;
     const height = image.naturalHeight * scale;
@@ -85,7 +126,8 @@ async function draw(entry: ProjectEntry, source: ThumbnailSource): Promise<strin
     ctx.drawImage(image, (SIZE - width) / 2, (SIZE - height) / 2, width, height);
     return ctx.canvas.toDataURL();
   }
-  const scene = (await (await fetch(url)).json()) as SceneData;
+  if (easelFile(entry.path)?.type !== 'Scene') return renderer?.draw(source, entry.path) ?? null;
+  const scene = (await (await fetch(source.url(entry.path))).json()) as SceneData;
   return cubemap(source, scene.objects, sceneSettings(scene.settings).skybox);
 }
 

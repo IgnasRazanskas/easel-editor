@@ -43,3 +43,12 @@ test('discards a late decode after a replacement', async () => {
   await old;
   expect(cache.get('face')).toBeUndefined();
 });
+
+test('bounds memory and keeps recently viewed entries', async () => {
+  const { cache } = project();
+  for (let i = 0; i < 256; i++) await cache.generate(String(i), decode);
+  expect(cache.get('0')).toBeDefined();
+  await cache.generate('256', decode);
+  expect(cache.get('1')).toBeUndefined();
+  expect(cache.get('0')).toBeDefined();
+});

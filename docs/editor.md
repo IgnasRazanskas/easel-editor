@@ -434,14 +434,22 @@ folder, as tiles or a list.
   of their file name (`.scene.json`, `.prefab.json`, `.material.json`, `.mesh.glb`, `.anim.glb`,
   `.animgraph.json`). Renaming them keeps the extension. The tooltip shows the full path.
 - Tiles and list rows preview images (`.png`, `.jpg`, `.jpeg`, `.avif`, `.webp`, `.gif`, `.svg`).
-  A scene with a [skybox](scene-format.md#scene-settings) shows its six faces unfolded as a
+  Other textures (`.hdr`, `.dds`, `.ktx`, `.ktx2`, `.basis`) depend on PlayCanvas and device
+  support. A texture containing a cubemap appears on a reflective sphere.
+- Materials appear on spheres. Built-in meshes, `.mesh.glb` files, whole `.glb` and `.gltf`
+  models and prefabs show a fixed three-quarter view under preview lights. A prefab shows its
+  enabled Mesh Renderers with their transforms and material slots. Previews are static and
+  run no project scripts or animations. A prefab without meshes keeps its icon unless it
+  contains a point-light cubemap.
+- A scene with a [skybox](scene-format.md#scene-settings) shows its six faces unfolded as a
   cross. Read the middle row as −X, +Z, +X, −Z with +Y above +Z and −Y below it. Without a
-  complete `settings.skybox`, a scene or prefab shows the first point light with six
+  complete `settings.skybox`, a scene or meshless prefab shows the first point light with six
   `cookieFaces`. All six must be square images of the same size. There is no separate cubemap file.
-- Easel makes previews as tiles come into view. It keeps up to 256 previews in memory per window
-  and writes no files. After saving a scene or returning to Easel from another app, a rescan
-  checks file times and sizes, including those of the images in a cubemap. Missing, broken or
-  unsupported files keep their icons.
+- Easel makes 192 × 192 previews as tiles come into view. It keeps up to 256 in memory per window
+  and writes no preview files. Editing a material, prefab or texture setting refreshes affected
+  previews. After saving a scene or returning to Easel from another app, a rescan checks file
+  times and sizes, including referenced files such as texture maps and cubemap faces. Files that
+  cannot be previewed keep their icons. PlayCanvas asset loads time out after 10 seconds each.
 - The arrow of a folder shows or hides the folders in it. The border between the tree and the files
   can be dragged; double-clicking it resets it.
 - The slider zooms the tiles; all the way to the left is a list. Hold `Ctrl` and scroll over the
