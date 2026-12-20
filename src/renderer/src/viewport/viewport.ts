@@ -710,8 +710,8 @@ export class Viewport {
     const point = this.dragTarget(x, y);
     if (!this.sceneDrag.show(e.dataTransfer, point)) return;
     e.preventDefault();
-    if (!Array.isArray(point)) return;
-    // Keep the pivot visible even for empty objects and meshes that are still loading.
+    if (!this.sceneDrag.isMesh || !Array.isArray(point)) return;
+    // Keep the pivot visible while the mesh is loading.
     const pivot = this.editorCamera.camera.worldToScreen(new PcVec3(...point));
     this.dropMarker.style.transform = `translate(${pivot.x}px, ${pivot.y}px)`;
     if (!this.dropMarker.isConnected) this.container.appendChild(this.dropMarker);

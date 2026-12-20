@@ -75,6 +75,10 @@ export class SceneDrag {
     return this.drag?.type === MATERIAL_DRAG_TYPE;
   }
 
+  get isMesh(): boolean {
+    return this.drag?.type === ASSET_DRAG_TYPE;
+  }
+
   show(data: DataTransfer, target: Vec3 | MaterialSlot | null): boolean {
     const drag = this.drag;
     if (!drag || !data.types.includes(drag.type)) return false;

@@ -181,10 +181,9 @@ is seen through the scene's cameras.
   picked or boxed in the view, and their cameras have no icon or lines.
 - Drag a built-in mesh, a `.mesh.glb` file or a prefab from **Project** into **Scene**. The object
   and its children appear as soon as the pointer enters the view and follow it until release.
-  A white ring marks the pivot, even for empty objects or while a mesh loads.
+  For a built-in mesh or a `.mesh.glb` file, a white ring marks the pivot even while the mesh loads.
 - Drag a **Hierarchy** row into **Scene** to move that GameObject with its children. Dragging a
-  selected row moves the selection together, keeping the spacing and parents. The ring marks the
-  pivot of the row you grabbed.
+  selected row moves the selection together, keeping the spacing and parents.
 - Placement uses the ground plane (`Y = 0`). If the viewing ray misses it or reaches it 500 units
   or more from the near plane, placement uses the Scene camera's orbit pivot. Leaving the view
   clears the preview. Returning resumes it, and `Esc` cancels the drag.
