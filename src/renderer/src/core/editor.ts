@@ -15,10 +15,11 @@ import type { Vec3 } from './math';
 import { uniqueName } from './naming';
 import { copyObjects, detach, readScene, writeScene } from './prefabs/instances';
 import { describeLinks } from './prefabs/overrides';
+import { PrefabError, type Prefab } from './prefabs/prefab';
 import { PrefabActions } from './prefabs/prefab-actions';
 import { ProjectLibrary } from './project-library';
 import { Scene } from './scene';
-import { serializeSubtree, type GameObjectData } from './serialization';
+import { instantiate, serializeSubtree, type GameObjectData } from './serialization';
 import { clampSnapStep, DEFAULT_SNAP, isStep, SNAP_STEPS, type SnapSettings } from './snapping';
 import { valuesEqual } from './values';
 import { worldPointToLocal } from './world-transform';
@@ -67,8 +68,51 @@ export interface DocumentState {
   dirty: boolean;
 }
 
+/**
+ * A prefab that is open in prefab mode, see {@link Editor.openPrefab}. The editor shows and edits
+ * its objects in place of the scene's, with an undo history of their own, until it is left.
+ */
+export interface PrefabFocus {
+  /** Id of the prefab. */
+  readonly prefab: string;
+  /** The root of the prefab's objects. It stays the only object at the top. */
+  readonly root: GameObject;
+  /** The instance in the scene it was opened from, or null if it was opened on its own. */
+  readonly instance: GameObject | null;
+  /** Whether the rest of the scene is shown around it, greyed out. Only with an instance. */
+  readonly showsScene: boolean;
+  /** True if it has changes that were not saved. */
+  readonly dirty: boolean;
+}
+
+/** The scene of the open file and what belongs to it, kept aside while a prefab is open. */
+interface ParkedScene {
+  scene: Scene;
+  selection: GameObject[];
+  hiddenIds: Set<string>;
+}
+
+interface FocusState {
+  prefab: string;
+  root: GameObject;
+  instance: GameObject | null;
+  showsScene: boolean;
+  history: History;
+  savedMarker: number;
+  lastDirty: boolean;
+  unsubscribe: () => void;
+  parked: ParkedScene;
+}
+
 export interface EditorEvents {
   'scene-replaced': Scene;
+  /**
+   * Prefab mode was entered or left, or another prefab was opened in it, so {@link Editor.scene}
+   * and {@link Editor.history} are other ones. Null when the scene is shown again.
+   */
+  'prefab-mode-changed': PrefabFocus | null;
+  /** The open prefab was changed or saved, or the rest of the scene was shown or hidden. */
+  'prefab-focus-changed': PrefabFocus;
   /** The selected objects, in the order they were selected; the last one is active. */
   'selection-changed': readonly GameObject[];
   'inspected-changed': Inspected;
@@ -87,15 +131,23 @@ export interface EditorEvents {
  * Editor state that does not depend on rendering: the open scene, its undo history, the
  * selection, the active tool and whether there are unsaved changes. UI panels and the viewport
  * observe it. Every edit made through it is one undo step.
+ *
+ * In prefab mode, {@link scene}, {@link history} and the selection are those of the open prefab,
+ * so every edit goes to the prefab. The scene waits as it was, with its own history.
  */
 export class Editor {
   readonly events = new Emitter<EditorEvents>();
-  readonly history: History;
   /** Scripts and assets of the open project. */
   readonly library = new ProjectLibrary();
   /** Creating prefabs and editing their instances. */
   readonly prefabs = new PrefabActions(this);
 
+  /** The history of the open scene, also while a prefab is open in prefab mode. */
+  private readonly sceneHistory: History;
+  private focusState: FocusState | null = null;
+  /** Whether a prefab opened from an instance shows the scene around it, as chosen last. */
+  private showsSceneAroundPrefab = true;
+  /** The scene shown and edited: the open scene, or the scene of the open prefab. */
   private _scene: Scene;
   private _selection: GameObject[] = [];
   private _inspected: Inspected = 'objects';
@@ -115,17 +167,34 @@ export class Editor {
 
   constructor(scene = new Scene()) {
     this._scene = scene;
-    this.history = new History({
-      get: () => this._selection,
-      set: (objects) => this.setSelection(objects),
-    });
-    this.history.attach(scene);
-    this.history.events.on('changed', () => this.updateDirty());
+    this.sceneHistory = this.createHistory();
+    this.sceneHistory.attach(scene);
     this.unsubscribeScene = this.watchScene(scene);
   }
 
+  /** The scene that is shown and edited: in prefab mode, the one with the prefab's objects. */
   get scene(): Scene {
     return this._scene;
+  }
+
+  /** Undo and redo for {@link scene}. */
+  get history(): History {
+    return this.focusState?.history ?? this.sceneHistory;
+  }
+
+  /** The scene of the open file. It is {@link scene} too, unless a prefab is open. */
+  get documentScene(): Scene {
+    return this.focusState?.parked.scene ?? this._scene;
+  }
+
+  /**
+   * @internal The open scene with its history, and the scene of the open prefab with its own.
+   * For changes from elsewhere, such as files that moved, which reach both.
+   */
+  openScenes(): [Scene, History][] {
+    const scenes: [Scene, History][] = [[this.documentScene, this.sceneHistory]];
+    if (this.focusState) scenes.push([this._scene, this.focusState.history]);
+    return scenes;
   }
   get tool(): ToolMode {
     return this._tool;
@@ -137,8 +206,9 @@ export class Editor {
   get snap(): Readonly<SnapSettings> {
     return this._snap;
   }
+  /** The open scene's file. In prefab mode too: the prefab is described by {@link focus}. */
   get document(): DocumentState {
-    return { name: this._scene.name, path: this._path, dirty: this.isDirty() };
+    return { name: this.documentScene.name, path: this._path, dirty: this.isDirty() };
   }
 
   // --- Documents -------------------------------------------------------------------------
@@ -154,18 +224,19 @@ export class Editor {
     this.replaceScene(scene, path);
   }
 
-  /** Scene file contents for the current scene. */
+  /** Scene file contents for the open scene. In prefab mode too, without the prefab's changes. */
   serialize(): string {
-    const scripts = this.library.schemasFor(this._scene);
-    return writeScene(this._scene, scripts, this.library.prefabs.find);
+    const scene = this.documentScene;
+    const scripts = this.library.schemasFor(scene);
+    return writeScene(scene, scripts, this.library.prefabs.find);
   }
 
   /** Call after the scene was written to `path`. */
   markSaved(path: string): void {
-    this.history.flush();
+    this.sceneHistory.flush();
     this._path = path;
-    this._scene.name = sceneNameFromPath(path);
-    this.savedMarker = this.history.marker;
+    this.documentScene.name = sceneNameFromPath(path);
+    this.savedMarker = this.sceneHistory.marker;
     this.lastDirty = false;
     this.emitDocument();
   }
@@ -173,25 +244,149 @@ export class Editor {
   /** Call after the file of the open scene was moved, or with null after it was deleted. */
   setFile(path: string | null): void {
     this._path = path;
-    if (path) this._scene.name = sceneNameFromPath(path);
+    if (path) this.documentScene.name = sceneNameFromPath(path);
     else this.savedMarker = NOT_SAVED;
     this.lastDirty = this.isDirty();
     this.emitDocument();
   }
 
-  /** Points the components of the open scene to files that were moved, by their old path. */
+  /**
+   * Points the components of the open scene, and of the open prefab, to files that were moved, by
+   * their old path.
+   */
   followFiles(moved: ReadonlyMap<string, string>): void {
     if (moved.size === 0) return;
-    this.history.transact('Move Files', () => {
-      const { skybox, lightmap } = this._scene.settings;
-      this._scene.setSettings({
-        lightmap: lightmap && (moved.get(lightmap) ?? lightmap),
-        skybox: skybox.map((path) => path && (moved.get(path) ?? path)),
+    for (const [scene, history] of this.openScenes()) {
+      history.transact('Move Files', () => {
+        const { skybox, lightmap } = scene.settings;
+        scene.setSettings({
+          lightmap: lightmap && (moved.get(lightmap) ?? lightmap),
+          skybox: skybox.map((path) => path && (moved.get(path) ?? path)),
+        });
+        for (const object of scene.objects()) {
+          for (const component of object.components) component.remapReferences(moved);
+        }
       });
-      for (const object of this._scene.objects()) {
-        for (const component of object.components) component.remapReferences(moved);
-      }
-    });
+    }
+  }
+
+  /**
+   * @internal Changes the open scene in a way that undo leaves alone, such as bringing its prefab
+   * instances up to date with a prefab saved in prefab mode. The scene counts as changed then.
+   */
+  changeSceneUntracked(change: (scene: Scene) => void): void {
+    const scene = this.documentScene;
+    let isChanged = false;
+    const unsubscribe = scene.events.on('change', () => (isChanged = true));
+    try {
+      this.sceneHistory.untracked(() => change(scene));
+    } finally {
+      unsubscribe();
+    }
+    if (!isChanged) return;
+    this.savedMarker = NOT_SAVED;
+    this.updateDirty();
+  }
+
+  // --- Prefab mode -----------------------------------------------------------------------
+
+  /** The prefab open in prefab mode, or null while the scene is shown. */
+  get focus(): PrefabFocus | null {
+    const focus = this.focusState;
+    if (!focus) return null;
+    const { prefab, root, instance, showsScene } = focus;
+    return { prefab, root, instance, showsScene, dirty: this.isPrefabDirty(focus) };
+  }
+
+  /**
+   * Opens a prefab in prefab mode, in place of the prefab that is open, which is left without
+   * saving. The prefab's objects, with the values of the prefab itself, take the place of the
+   * scene's until {@link closePrefab}. Its root is selected.
+   * @param instance The instance in the scene it was opened from, to show the scene around it.
+   */
+  openPrefab(prefab: Prefab, instance: GameObject | null = null): void {
+    const parked: ParkedScene = this.focusState?.parked ?? {
+      scene: this._scene,
+      selection: this._selection,
+      hiddenIds: this.hiddenIds,
+    };
+    const fromScene = instance?.scene === parked.scene ? instance : null;
+    const [root, ...others] = instantiate(prefab.objects);
+    if (!root || others.length > 0) throw new PrefabError(`${prefab.name} cannot be opened.`);
+    // The root has the prefab's name, which follows its file.
+    root.setName(prefab.name);
+    const scene = new Scene(prefab.name);
+    scene.add(root);
+
+    this.dropFocus();
+    const history = this.createHistory();
+    const focus: FocusState = {
+      prefab: prefab.id,
+      root,
+      instance: fromScene,
+      showsScene: fromScene !== null && this.showsSceneAroundPrefab,
+      history,
+      savedMarker: 0,
+      lastDirty: false,
+      unsubscribe: () => undefined,
+      parked,
+    };
+    this.focusState = focus;
+    history.attach(scene);
+    focus.savedMarker = history.marker;
+    this._scene = scene;
+    this._selection = [];
+    this.hiddenIds = new Set();
+    focus.unsubscribe = this.watchScene(scene);
+    this.events.emit('prefab-mode-changed', this.focus);
+    this.setSelection([root]);
+  }
+
+  /**
+   * Leaves prefab mode without saving: what was changed since the last save is dropped. The scene
+   * comes back as it was left, with its selection and its undo history.
+   */
+  closePrefab(): void {
+    const focus = this.focusState;
+    if (!focus) return;
+    this.dropFocus();
+    const { scene, selection, hiddenIds } = focus.parked;
+    this._scene = scene;
+    this._selection = selection.filter((object) => object.scene === scene);
+    this.hiddenIds = hiddenIds;
+    this.events.emit('prefab-mode-changed', null);
+    this.events.emit('selection-changed', this._selection);
+  }
+
+  /** Shows or hides the rest of the scene around a prefab that was opened from an instance. */
+  setShowsScene(shows: boolean): void {
+    const focus = this.focusState;
+    if (!focus?.instance || focus.showsScene === shows) return;
+    focus.showsScene = shows;
+    this.showsSceneAroundPrefab = shows;
+    this.events.emit('prefab-focus-changed', this.focus!);
+  }
+
+  /** @internal Call after the open prefab was saved. */
+  markPrefabSaved(): void {
+    const focus = this.focusState;
+    if (!focus) return;
+    focus.history.flush();
+    focus.savedMarker = focus.history.marker;
+    this.updateDirty();
+  }
+
+  /** True for the root of the prefab open in prefab mode, which cannot be moved or removed. */
+  isPrefabRoot(object: GameObject): boolean {
+    return object === this.focusState?.root;
+  }
+
+  /**
+   * @internal Where an object goes that is put at the top: below the root of the open prefab in
+   * prefab mode, because a prefab has a single root.
+   */
+  parentFor(parent: GameObject | null): GameObject | null {
+    return parent ?? this.focusState?.root ?? null;
   }
 
   // --- Visibility in the scene view ------------------------------------------------------
@@ -202,15 +397,22 @@ export class Editor {
    * leaves the game alone.
    */
   isHidden(object: GameObject): boolean {
-    return this.hiddenIds.has(object.id);
+    return this.hiddenIdsOf(object).has(object.id);
   }
 
   /** True if the object or something it is inside was hidden: then the scene view skips it. */
   isHiddenInView(object: GameObject): boolean {
+    const ids = this.hiddenIdsOf(object);
     for (let node: GameObject | null = object; node; node = node.parent) {
-      if (this.hiddenIds.has(node.id)) return true;
+      if (ids.has(node.id)) return true;
     }
     return false;
+  }
+
+  /** What was hidden in the scene of the object: the scene keeps its own in prefab mode. */
+  private hiddenIdsOf(object: GameObject): ReadonlySet<string> {
+    const parked = this.focusState?.parked;
+    return parked && object.scene === parked.scene ? parked.hiddenIds : this.hiddenIds;
   }
 
   setHidden(objects: readonly GameObject[], hidden: boolean): void {
@@ -385,7 +587,7 @@ export class Editor {
     return this.history.transact(`Create ${name}`, () => {
       const object = new GameObject(name);
       object.addComponent(new MeshRendererComponent(meshRef));
-      const parent = options.parent ?? null;
+      const parent = this.parentFor(options.parent ?? null);
       if (options.worldPosition) {
         object.transform.setPosition(worldPointToLocal(options.worldPosition, parent));
       }
@@ -427,7 +629,7 @@ export class Editor {
     return this.history.transact(`Create ${name}`, () => {
       const object = new GameObject(name);
       object.addComponent(component);
-      const parent = options.parent ?? null;
+      const parent = this.parentFor(options.parent ?? null);
       if (options.worldPosition) {
         object.transform.setPosition(worldPointToLocal(options.worldPosition, parent));
       }
@@ -435,9 +637,9 @@ export class Editor {
     });
   }
 
-  /** Deletes objects and their children. */
+  /** Deletes objects and their children. The root of the open prefab stays. */
   delete(objects: readonly GameObject[]): void {
-    const targets = objects.filter((o) => o.scene === this._scene);
+    const targets = objects.filter((o) => o.scene === this._scene && !this.isPrefabRoot(o));
     if (targets.length === 0) return;
     this.history.transact('Delete', () => {
       this.setSelection(this._selection.filter((s) => !targets.some((t) => t.contains(s))));
@@ -449,9 +651,12 @@ export class Editor {
     this.delete(this.topLevelSelection());
   }
 
-  /** Copies objects (with children) next to the originals and selects the copies. */
+  /**
+   * Copies objects (with children) next to the originals and selects the copies. The root of the
+   * open prefab has no place for a copy next to it.
+   */
   duplicate(objects: readonly GameObject[]): GameObject[] {
-    const targets = objects.filter((o) => o.scene === this._scene);
+    const targets = objects.filter((o) => o.scene === this._scene && !this.isPrefabRoot(o));
     if (targets.length === 0) return [];
     return this.history.transact('Duplicate', () => {
       const copies = targets.flatMap((object) => {
@@ -516,7 +721,7 @@ export class Editor {
    */
   pasteObjects(parent: GameObject | null, after?: GameObject): GameObject[] {
     if (this.copiedObjects.length === 0) return [];
-    const target = parent?.scene === this._scene ? parent : null;
+    const target = this.parentFor(parent?.scene === this._scene ? parent : null);
     return this.history.transact('Paste', () => {
       const copies = copyObjects(this.copiedObjects, this.library.prefabs.find);
       let index =
@@ -575,9 +780,10 @@ export class Editor {
     });
   }
 
+  /** The root of the open prefab keeps the name of the prefab's file. */
   rename(object: GameObject, name: string): void {
     const trimmed = name.trim();
-    if (trimmed && trimmed !== object.name) {
+    if (trimmed && trimmed !== object.name && !this.isPrefabRoot(object)) {
       this.history.transact('Rename', () => object.setName(trimmed));
     }
   }
@@ -610,7 +816,8 @@ export class Editor {
   }
 
   /**
-   * Moves objects under `parent` (null for the root), keeping their world transforms.
+   * Moves objects under `parent` (null for the root), keeping their world transforms. In prefab
+   * mode, the top is below the prefab's root, which itself stays where it is.
    * @param anchor Place them just before or after this sibling instead of at the end.
    */
   reparent(
@@ -618,26 +825,30 @@ export class Editor {
     parent: GameObject | null,
     anchor?: { object: GameObject; place: 'before' | 'after' },
   ): void {
+    const target = this.parentFor(parent);
+    // Next to the prefab's root is not in the prefab, so they go last below it instead.
+    const next = target === parent ? anchor : undefined;
     const movable = objects.filter(
       (o) =>
         o.scene === this._scene &&
-        o !== anchor?.object &&
-        !(parent && o.contains(parent)) &&
-        !(anchor && o.contains(anchor.object)),
+        !this.isPrefabRoot(o) &&
+        o !== next?.object &&
+        !(target && o.contains(target)) &&
+        !(next && o.contains(next.object)),
     );
     if (movable.length === 0) return;
     this.history.transact('Reparent', () => {
-      let current = anchor;
+      let current = next;
       for (const object of movable) {
         // Moved elsewhere, it cannot stay part of its prefab instance, which then lacks it.
-        if (object.parent !== parent) detach(object, this.library.prefabs.find);
+        if (object.parent !== target) detach(object, this.library.prefabs.find);
         if (!current) {
-          this._scene.setParent(object, parent);
+          this._scene.setParent(object, target);
           continue;
         }
         const index =
           this._scene.siblingIndex(current.object) + (current.place === 'after' ? 1 : 0);
-        this._scene.setParent(object, parent, { index });
+        this._scene.setParent(object, target, { index });
         // Keep the moved objects in order: each following one goes after the previous.
         if (current.place === 'after') current = { object, place: 'after' };
       }
@@ -691,34 +902,63 @@ export class Editor {
     return serializeSubtree(object, describeLinks(object.walk(), this.library.prefabs.find));
   }
 
-  /** @internal Puts a new object into the scene, with a name its siblings do not have. */
+  /**
+   * @internal Puts a new object into the scene, with a name its siblings do not have. At the top,
+   * it goes below the root of the open prefab in prefab mode.
+   */
   addNew(
     object: GameObject,
     parent: GameObject | null,
     index: number | undefined,
     select = true,
   ): GameObject {
-    const siblings = parent ? parent.children : this._scene.roots;
+    const target = this.parentFor(parent);
+    const siblings = target ? target.children : this._scene.roots;
     object.setName(
       uniqueName(
         object.name,
         siblings.map((s) => s.name),
       ),
     );
-    this._scene.add(object, parent, index);
+    this._scene.add(object, target, target === parent ? index : undefined);
     if (select) this.select(object);
     return object;
   }
 
+  /** A history whose steps remember the selection in the scene it records. */
+  private createHistory(): History {
+    const history: History = new History({
+      get: () =>
+        history === this.history ? this._selection : (this.focusState?.parked.selection ?? []),
+      set: (objects) => {
+        if (history === this.history) this.setSelection(objects);
+        else if (this.focusState) this.focusState.parked.selection = [...objects];
+      },
+    });
+    history.events.on('changed', () => this.updateDirty());
+    return history;
+  }
+
+  /** Forgets the open prefab, leaving what is shown as it is. */
+  private dropFocus(): void {
+    const focus = this.focusState;
+    if (!focus) return;
+    focus.unsubscribe();
+    focus.history.dispose();
+    this.focusState = null;
+  }
+
   private replaceScene(scene: Scene, path: string | null): void {
+    // Another scene has no place for the prefab that was opened from this one.
+    this.closePrefab();
     this.unsubscribeScene();
     this.setSelection([]);
     // Every scene starts out showing all of its objects, until its remembered view is applied.
     this.hiddenIds = new Set();
     this._scene = scene;
     this._path = path;
-    this.history.attach(scene);
-    this.savedMarker = this.history.marker;
+    this.sceneHistory.attach(scene);
+    this.savedMarker = this.sceneHistory.marker;
     this.lastDirty = false;
     this.unsubscribeScene = this.watchScene(scene);
     this.events.emit('scene-replaced', scene);
@@ -728,18 +968,39 @@ export class Editor {
   private watchScene(scene: Scene): () => void {
     return scene.events.on('change', (change) => {
       if (change.kind === 'object-removed') {
-        const remaining = this._selection.filter((o) => o.scene === scene);
-        if (remaining.length !== this._selection.length) this.setSelection(remaining);
+        const parked = this.focusState?.parked;
+        if (scene === this._scene) {
+          const remaining = this._selection.filter((o) => o.scene === scene);
+          if (remaining.length !== this._selection.length) this.setSelection(remaining);
+        } else if (parked?.scene === scene) {
+          parked.selection = parked.selection.filter((o) => o.scene === scene);
+        }
       }
       this.updateDirty();
     });
   }
 
+  /** Whether the open scene differs from its file. */
   private isDirty(): boolean {
-    return this.history.hasPendingSceneChanges || this.history.marker !== this.savedMarker;
+    const history = this.sceneHistory;
+    return history.hasPendingSceneChanges || history.marker !== this.savedMarker;
+  }
+
+  /** Whether the open prefab differs from its file. */
+  private isPrefabDirty(focus: FocusState): boolean {
+    const { history } = focus;
+    return history.hasPendingSceneChanges || history.marker !== focus.savedMarker;
   }
 
   private updateDirty(): void {
+    const focus = this.focusState;
+    if (focus) {
+      const isPrefabDirty = this.isPrefabDirty(focus);
+      if (isPrefabDirty !== focus.lastDirty) {
+        focus.lastDirty = isPrefabDirty;
+        this.events.emit('prefab-focus-changed', this.focus!);
+      }
+    }
     const dirty = this.isDirty();
     if (dirty === this.lastDirty) return;
     this.lastDirty = dirty;
