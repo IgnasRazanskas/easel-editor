@@ -34,6 +34,7 @@ import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
+import { listenForRightClick } from './right-click';
 import { OrientedRotateGizmo, OrientedTranslateGizmo } from './oriented-gizmos';
 import { SceneAssets } from './scene-assets';
 import { SceneDrag, type DragTarget } from './scene-drag';
@@ -49,6 +50,12 @@ export interface ViewportOptions {
    * can stop Alt from activating the window menu bar meanwhile.
    */
   onAltSuppressionChange?(suppressed: boolean): void;
+  /**
+   * Called when the scene view is right-clicked, without moving the mouse, while objects are
+   * selected. Holding the button and moving flies the camera instead.
+   * @param x Where the menu goes, in window coordinates.
+   */
+  onObjectMenu?(x: number, y: number): void;
 }
 
 const CLICK_TOLERANCE_PX = 4;
@@ -192,6 +199,8 @@ export class Viewport {
     this.applySpace();
     this.applySnap();
     for (const [mode, gizmo] of Object.entries(this.gizmos) as [ToolMode, TransformGizmo][]) {
+      // The right button flies the camera or opens the menu, also over a handle.
+      gizmo.mouseButtons[2] = false;
       // A whole drag is one undo step.
       gizmo.on(TransformGizmo.EVENT_TRANSFORMSTART, () => editor.history.begin(labels[mode]));
       gizmo.on(TransformGizmo.EVENT_TRANSFORMMOVE, () => this.writeBack(this.gizmoTargets()));
@@ -342,6 +351,11 @@ export class Viewport {
       }),
     );
 
+    this.disposers.push(
+      listenForRightClick(this.canvas, (x, y) => {
+        if (editor.selection.length > 0) this.options.onObjectMenu?.(x, y);
+      }),
+    );
     const options = { signal: this.abort.signal };
     // Gizmos stop propagation of events that hit a handle, so these only see clicks elsewhere.
     this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e), options);
