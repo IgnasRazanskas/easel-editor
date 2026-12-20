@@ -556,7 +556,7 @@ svg {
 
 .tree-caret {
   display: inline-flex;
-  width: 12px;
+  width: 10px;
   margin-left: -14px;
   color: var(--text-dim);
 }

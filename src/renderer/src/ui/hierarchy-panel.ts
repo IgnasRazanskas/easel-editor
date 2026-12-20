@@ -20,6 +20,8 @@ import { renameInPlace } from './inline-rename';
 import { prefabEntries } from './prefab-menus';
 
 const INDENT_PX = 14;
+/** Space left of the arrows, equal to the gap between an arrow and the icon after it. */
+const ROW_INSET_PX = 4;
 
 type DropPosition = 'before' | 'inside' | 'after';
 
@@ -279,7 +281,7 @@ export class HierarchyPanel {
       h('span', { class: 'tree-label', text: object.name }),
       this.eyeButton(object),
     );
-    row.style.paddingLeft = `${depth * INDENT_PX}px`;
+    row.style.paddingLeft = `${ROW_INSET_PX + depth * INDENT_PX}px`;
     // Switched off, or inside something that is.
     if (!object.enabledInHierarchy) row.classList.add('off');
     if (instanceRoot(object)) {
