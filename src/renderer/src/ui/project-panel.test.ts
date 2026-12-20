@@ -936,7 +936,7 @@ describe('scripts in the Project panel', () => {
     expect(disk.deleted).toEqual([]);
   });
 
-  it('open in the code editor on double-click, and do not change the selected objects', () => {
+  it('open in the code editor on double-click without adding a component', () => {
     const object = createObject('Zombie');
     folder('scripts').click();
     open(tile('walk.mjs'));
@@ -951,19 +951,22 @@ describe('scripts in the Project panel', () => {
     expect(object.components.map((c) => c.type)).toEqual(['transform']);
   });
 
-  it('are added to the selected objects from the menu', () => {
+  it('are added to the objects selected when the menu opened', () => {
+    folder('scripts').click();
     const object = createObject('Zombie');
     const added = (): string[] => object.components.slice(1).map((c) => c.type);
-    folder('scripts').click();
-    tile('walk.mjs').click();
-    expect(texts('.inspector .details-title')).toEqual(['walk.mjs']);
     rightClick(tile('walk.mjs'));
+    expect(texts('.inspector .details-title')).toEqual(['walk.mjs']);
+    expect(editor.selection).toEqual([]);
     choose('Add to Selected Objects');
     expect(added()).toEqual(['script:walk']);
+    expect(editor.selection).toEqual([object]);
+    expect(panel.selection).toEqual([]);
     expect(texts('.inspector .component-title')).toEqual(['Transform', 'Walk']);
 
     // A file with several scripts does not tell which one is meant.
     folder('ai').click();
+    editor.select(object);
     rightClick(tile('zombie.mjs'));
     expect(menu().slice(0, 2)).toEqual([
       'Add Bite to Selected Objects',
@@ -1348,8 +1351,7 @@ describe('details of the Project panel in the Inspector', () => {
     expect(shown()).toBeUndefined();
     expect(panel.element.querySelector('.project-details')).toBeNull();
 
-    // The object is still selected, and selecting it again shows it.
-    expect(editor.selection).toEqual([enemy]);
+    expect(editor.selection).toEqual([]);
     editor.select(enemy);
     expect(shown()).toBe('Enemy');
 

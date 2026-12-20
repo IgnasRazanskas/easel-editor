@@ -101,7 +101,7 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
       else selectAll(ctx);
       break;
     case 'duplicate':
-      editor.duplicateSelection();
+      if (isObjectArea(ctx.focusArea())) editor.duplicateSelection();
       break;
     case 'delete':
       if (ctx.focusArea() !== 'project' || !ctx.deleteAssets()) editor.deleteSelection();

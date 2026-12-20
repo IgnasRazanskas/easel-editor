@@ -130,6 +130,19 @@ describe('Ctrl+C, Ctrl+X and Ctrl+V', () => {
   });
 });
 
+describe('Ctrl+D', () => {
+  it('duplicates objects only outside the Project panel', () => {
+    editor.createEmpty();
+    area = 'project';
+    expect(press('KeyD')).toBe(true);
+    expect(editor.scene.size).toBe(1);
+
+    area = 'hierarchy';
+    expect(press('KeyD')).toBe(true);
+    expect(editor.scene.size).toBe(2);
+  });
+});
+
 describe('Delete and F2', () => {
   const pressBoth = (): void => {
     press('Delete', { key: 'Delete', ctrlKey: false });

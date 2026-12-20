@@ -49,7 +49,8 @@ describe('documents of the project', () => {
     editor.inspect('project');
     editor.undo();
     expect(editor.inspected).toBe('project'); // where the user sees the material go back
-    expect(editor.selection).toEqual([cube]);
+    expect(editor.selection).toEqual([]);
+    expect(editor.scene.roots).toEqual([cube]);
     expect(editor.document.dirty).toBe(true);
     editor.undo();
     expect(editor.document.dirty).toBe(false);

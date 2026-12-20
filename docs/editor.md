@@ -412,9 +412,10 @@ folder, as tiles or a list.
 - **Search** finds names with all the words typed, in all folders and the built-in meshes. `Esc` or
   opening a folder ends it.
 - Clicking selects, with `Ctrl`, `Shift`, boxes and `Ctrl+A` as in the Hierarchy. The Inspector
-  shows the selected file while keeping the current object selection. Clicking an object in the
-  Scene view or Hierarchy, or clicking empty space in the Scene view, clears the Project tile
-  selection and its highlight. The Project panel stays in the open folder.
+  shows the selected file or folder and clears the object selection in the Hierarchy and Scene
+  view. Clicking an object in the Scene view or Hierarchy, or clicking empty space in the Scene
+  view, clears the Project tile selection and its highlight. The Project panel stays in the open
+  folder.
 - Keys, while the panel is the one last clicked and no text field has the focus: `Enter` does what
   double-clicking the selected file or folder does; `←` `→` `↑` `↓` select the neighbouring tile
   (`↑` `↓` go to the tile above or below in the same column; `Shift` adds to the selection; with
@@ -427,9 +428,9 @@ folder, as tiles or a list.
   [its panel](#animation-graph-panel), and a mesh or a prefab adds it to the scene. A script, and
   any other file of code, markup, style, shader or data (`.vue`, `.json`, `.html`, `.css`, `.frag`…),
   opens in the [code editor](projects.md#code-editor): the whole project with that file shown, like
-  **Open in Code Editor**. Materials do not: selecting one shows it in the Inspector. Double-clicking
-  a script does not add it to the selected objects: use **Add to Selected Objects** in its right-click
-  menu, or drag it to the Inspector.
+  **Open in Code Editor**. Selecting a material shows it in the Inspector. To add a script, open its
+  folder first, select the objects, then right-click the script and choose **Add to Selected
+  Objects**, or drag the script tile straight to the objects' Inspector.
 - Right-click: **New Folder**, **New Script**, **New Scene**, **New Material** and **New Animation
   Graph** on a folder, a file or empty space (in the scripts folder, which only holds code, just the
   first two, and none of them for **Built-in**); **Rename** (`F2`), **Delete** (`Delete`) and **Show
@@ -587,10 +588,11 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Fill the window with a panel | `Shift+Space`                                         |
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
 
-Copy, Cut, Paste, Duplicate, Delete, Rename and Select All act on the Project panel when it was
-clicked last. The [Animation Graph panel](#animation-graph-panel) has its own shortcuts. Otherwise
-these commands act on objects. Every edit can be undone, component values, materials and animation
-graphs included. Opening another scene clears what can be undone.
+In the Project panel, Delete, Rename and Select All act on files and folders. Copy, Cut, Paste and
+Duplicate are unavailable there. The [Animation Graph panel](#animation-graph-panel) has its own
+shortcuts. In the Hierarchy and Scene view these commands act on objects. Every edit can be undone,
+component values, materials and animation graphs included. Opening another scene clears what can
+be undone.
 
 ## Settings
 
