@@ -109,7 +109,9 @@ objects added to an instance and objects that something was removed from.
   **Light** ▸ Directional Light, Point Light, Spot Light (an object named like that, with a Light
   component of that `lightType`), **Audio** ▸ Sound, Audio Listener (an object with a Sound or
   Audio Listener component), and **3D Object** ▸ Cube, Sphere, Capsule, Cylinder, Cone, Plane,
-  Torus. Right-clicking an object makes the new one its child.
+  Torus. Each entry has a small icon before its name, the one its object gets in the tree (the
+  meshes show their shape; **3D Object** a mesh). Right-clicking an object makes the new one its
+  child. The other entries of the right-click menu have no icons.
 - The icon of a row shows what the object has: a camera for a Camera component, a light bulb for
   a Light, a speaker for a Sound, headphones for an Audio Listener (in that order if there are
   several), and a cube otherwise. Prefab instance roots keep their prefab icon.

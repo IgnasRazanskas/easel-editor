@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
+import { closeContextMenu, showContextMenu } from './context-menu';
 import { createMenuEntries } from './create-menu';
 import { HierarchyPanel } from './hierarchy-panel';
 import { icon, type IconName } from './icons';
@@ -50,5 +51,15 @@ describe('create menu', () => {
     expect(editor.activeObject?.name).toBe('Spot Light');
     expect(editor.activeObject?.parent).toBe(parent);
     expect(submenu('Audio')).toHaveLength(2);
+  });
+
+  it('shows an icon before each entry and keeps the other entries aligned', () => {
+    const paste = { label: 'Paste', action: () => undefined };
+    showContextMenu(0, 0, [...createMenuEntries(editor, null), paste]);
+    const items = [...document.querySelectorAll('.menu-item')];
+    expect(items.every((item) => item.querySelector('.menu-icon'))).toBe(true);
+    expect(items[1]?.querySelector('.menu-icon svg')).not.toBeNull();
+    expect(items.at(-1)?.querySelector('.menu-icon svg')).toBeNull();
+    closeContextMenu();
   });
 });

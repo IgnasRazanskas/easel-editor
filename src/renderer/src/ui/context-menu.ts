@@ -1,8 +1,15 @@
 import { h } from './dom';
 
+/** `icon` makes a fresh picture shown before the label. */
 export type MenuEntry =
-  | { label: string; action: () => void; disabled?: boolean; shortcut?: string }
-  | { label: string; submenu: MenuEntry[] }
+  | {
+      label: string;
+      action: () => void;
+      disabled?: boolean;
+      shortcut?: string;
+      icon?: () => SVGSVGElement;
+    }
+  | { label: string; submenu: MenuEntry[]; icon?: () => SVGSVGElement }
   | { separator: true };
 
 let open: { root: HTMLElement; abort: AbortController } | null = null;
@@ -70,6 +77,8 @@ function openMenu(
 ): () => void {
   const menu = h('div', { class: 'menu', attrs: { role: 'menu' } });
   let closeSubmenu: (() => void) | null = null;
+  // Labels line up when only some entries have an icon.
+  const hasIcons = entries.some((entry) => 'icon' in entry && entry.icon);
 
   for (const entry of entries) {
     if ('separator' in entry) {
@@ -79,6 +88,7 @@ function openMenu(
     const item = h(
       'div',
       { class: 'menu-item', attrs: { role: 'menuitem' } },
+      hasIcons ? h('span', { class: 'menu-icon' }, 'icon' in entry ? entry.icon?.() : null) : null,
       h('span', { class: 'menu-label', text: entry.label }),
       'shortcut' in entry && entry.shortcut
         ? h('span', { class: 'menu-shortcut', text: entry.shortcut })
