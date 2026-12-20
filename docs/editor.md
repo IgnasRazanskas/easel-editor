@@ -554,8 +554,12 @@ is called **Missing** in red. An arrow is a transition.
 - Moving the view: drag the empty space, or anything with the middle mouse button. The mouse wheel
   zooms, from 25% to 200%. **Show All** (`F`) shows the whole graph.
 
-In a wide dock, **Parameters** is on the left and **Selection** on the right. Below 760 pixels
-wide the canvas sits above both lists. Below 460 pixels wide the lists stack vertically.
+**Parameters** stays to the left of the graph and **Selection** stays to the right, even in a
+narrow dock. Drag the divider next to either panel to change its width. **Parameters** starts at
+28% of the dock width, up to 280 pixels, and **Selection** starts at 30%, up to 320 pixels. Each
+panel is limited to 40% of the dock width, with a minimum of 96 pixels or 25% of the dock width,
+whichever is smaller. Scroll within a panel when its fields do not fit. The widths last for the
+editor session and are kept in memory.
 
 Scripts set **Parameters**. Each has a name, a type (Boolean, Number, Integer or Trigger) and
 the value it starts with. **Add Parameter** asks for the type, then the name. Conditions follow

@@ -1344,7 +1344,6 @@ svg {
   color: var(--text-dim);
 }
 .graph-editor {
-  container-type: inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -1373,35 +1372,21 @@ svg {
 .graph-body {
   display: grid;
   flex: 1;
-  grid-template-columns: min(28%, 280px) minmax(0, 1fr) min(30%, 320px);
+  grid-template-columns:
+    clamp(min(96px, 25%), var(--graph-parameters-width, min(28%, 280px)), 40%)
+    min(6px, 2%) minmax(0, 1fr)
+    min(6px, 2%) clamp(min(96px, 25%), var(--graph-selection-width, min(30%, 320px)), 40%);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
 
-/* In a narrow dock, keep the full width for the canvas and put both lists below it. */
-@container (width < 760px) {
-  .graph-body {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 60% 40%;
-  }
-  .graph-canvas {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-}
-@container (width < 460px) {
-  .graph-body {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 50% 20% 30%;
-  }
+.graph-resizer {
+  touch-action: none;
 }
 
 .graph-side {
+  min-width: 0;
   overflow: auto;
-  border-right: 1px solid var(--border);
-}
-.graph-canvas + .graph-side {
-  border-right: 0;
-  border-left: 1px solid var(--border);
 }
 .graph-heading {
   padding: 5px 8px;
