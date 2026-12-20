@@ -8,7 +8,7 @@ import { isModelPath } from '../../shared/models/model-files';
 import { splitModel } from '../../shared/models/split-model';
 import { isInScripts, SCRIPTS_FOLDER } from '../../shared/project';
 import type { TextureSettingsByPath } from '../../shared/texture-settings';
-import { identify, inside, isInside, isTakenByScripts } from './file-changes';
+import { ASSET_FILE_EXTENSION, identify, inside, isInside, isTakenByScripts } from './file-changes';
 
 /** What importing files did. Paths are relative to the `public` folder. */
 export interface Imported {
@@ -37,9 +37,6 @@ const OTHER_MODELS = /\.(?:3ds|blend|dae|fbx|max|obj|stl|usd[acz]?)$/i;
 
 /** Files that the system puts into folders. */
 const SYSTEM_FILES: ReadonlySet<string> = new Set(['thumbs.db', 'desktop.ini', 'node_modules']);
-
-/** Everything from the first dot of an extension that has two, such as `.mesh.glb`. */
-const EXTENSION = /(?:\.(?:scene|prefab|material|animgraph)\.json|\.(?:mesh|anim)\.glb|\.[^.]+)$/i;
 
 /**
  * Copies files and folders from anywhere on the computer into the project. Models are split into
@@ -119,7 +116,7 @@ class Importer {
       this.result.problems.push(problem);
       return;
     }
-    const [extension = ''] = EXTENSION.exec(name) ?? [];
+    const [extension = ''] = ASSET_FILE_EXTENSION.exec(name) ?? [];
     const base = name.slice(0, name.length - extension.length);
     const target = await this.freePath(folder, toFileName(base), extension);
     try {
@@ -148,7 +145,7 @@ class Importer {
       this.result.problems.push(`${file} cannot be in the scripts folder, which is only for code.`);
       return;
     }
-    const name = toFileName(file.replace(EXTENSION, ''));
+    const name = toFileName(file.replace(ASSET_FILE_EXTENSION, ''));
     try {
       const model = await readModel(await readFile(path), (part) => this.readPart(path, part));
       const target = await this.freePath(folder, name, '');

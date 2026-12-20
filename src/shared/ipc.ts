@@ -4,6 +4,7 @@
  */
 
 import type {
+  CopyResult,
   FileChange,
   FileMove,
   ImportResult,
@@ -132,6 +133,8 @@ export interface EaselBridge {
    * `public` like the others. Models are split into meshes, materials, images, clips and a prefab.
    */
   importFiles(files: readonly DroppedFile[], folder: string): Promise<ImportResult>;
+  /** Copies entries to a folder, or next to each original when the folder is null. */
+  copyFiles(paths: readonly string[], folder: string | null): Promise<CopyResult>;
   /** Splits a model that is in the project already, like {@link importFiles} does. */
   splitModel(path: string): Promise<ImportResult>;
   /** Moves or renames files and folders. */
@@ -193,6 +196,7 @@ export const IpcChannel = {
   CreateScript: 'easel:create-script',
   CreateFile: 'easel:create-file',
   ImportFiles: 'easel:import-files',
+  CopyFiles: 'easel:copy-files',
   SplitModel: 'easel:split-model',
   MoveFiles: 'easel:move-files',
   DeleteFiles: 'easel:delete-files',

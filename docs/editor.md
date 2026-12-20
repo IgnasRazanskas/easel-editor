@@ -444,6 +444,21 @@ folder, as tiles or a list.
   in Explorer** on a file or folder; **Open** (folders, scenes and animation graphs), **Add to
   Scene**, **Add to Selected Objects** or **Create Variant**, depending on the file. Deleted files go
   to the Recycle Bin or Trash.
+- **Copy** (`Ctrl+C`) remembers the selected files and folders within the open project. Open the
+  destination folder and use `Ctrl+V`, or choose **Paste** from the right-click menu on a folder
+  or on empty space in the open folder. In search results, right-click a folder to paste into it.
+  **Duplicate** (`Ctrl+D`) writes a copy beside each selected entry. You can also find these
+  commands in **Edit**. Use `Cmd` for these shortcuts on macOS.
+- Copies keep the contents of folders and any asset tags or texture settings in
+  `public/asset-tags.json` and `public/texture-settings.json`, with entries for the new paths.
+  Names that are already taken get a number before the full extension, for example
+  `public/models/Robot 1.mesh.glb`. A copy of `public/prefabs/Robot.prefab.json` gets its own
+  prefab ID in `objects[0].id`, with child `parent` fields and component references to that
+  root updated. References to other assets keep pointing to their original targets.
+- Files stay within `public/` or within `src/scripts/`. A copied script keeps its code, so give
+  it a unique registered script name before using it as a new script. **Assets**, the top-level
+  **scripts** folder, and **Built-in** are fixed. The Project clipboard is scoped to the open
+  project. To bring in files from the desktop, drag them in.
 - **Open in Code Editor** on a file of code, markup, a style, a shader or data (scripts, `.vue`,
   `.json` including scenes and prefabs, `.html`, `.css`, `.glsl`, `.frag`…) opens it, with the
   project as the workspace, in Visual Studio Code or the editor the user chose
@@ -595,11 +610,10 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Fill the window with a panel | `Shift+Space`                                         |
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
 
-In the Project panel, Delete, Rename and Select All act on files and folders. Copy, Cut, Paste and
-Duplicate are unavailable there. The [Animation Graph panel](#animation-graph-panel) has its own
-shortcuts. In the Hierarchy and Scene view these commands act on objects. Every edit can be undone,
-component values, materials and animation graphs included. Opening another scene clears what can
-be undone.
+In the Project panel, Copy, Paste, Duplicate, Delete, Rename and Select All act on files and folders.
+Cut is available in the Hierarchy and Scene view, where these commands act on objects. The
+[Animation Graph panel](#animation-graph-panel) has its own shortcuts. Undo and Redo cover scene
+edits, component values, materials and animation graphs. Opening another scene clears that history.
 
 ## Settings
 

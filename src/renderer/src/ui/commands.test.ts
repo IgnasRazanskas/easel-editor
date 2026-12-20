@@ -8,6 +8,9 @@ import { FocusTracker, type FocusArea } from './focus-area';
 let editor: Editor;
 let area: FocusArea | null;
 let selectAllAssets: ReturnType<typeof vi.fn<() => void>>;
+let copyAssets: ReturnType<typeof vi.fn<() => void>>;
+let pasteAssets: ReturnType<typeof vi.fn<() => void>>;
+let duplicateAssets: ReturnType<typeof vi.fn<() => void>>;
 let deleteAssets: ReturnType<typeof vi.fn<() => boolean>>;
 let renameAsset: ReturnType<typeof vi.fn<() => boolean>>;
 let renameSelected: ReturnType<typeof vi.fn<() => void>>;
@@ -19,6 +22,9 @@ beforeEach(() => {
   editor = new Editor();
   area = null;
   selectAllAssets = vi.fn<() => void>();
+  copyAssets = vi.fn<() => void>();
+  pasteAssets = vi.fn<() => void>();
+  duplicateAssets = vi.fn<() => void>();
   deleteAssets = vi.fn<() => boolean>(() => true);
   renameAsset = vi.fn<() => boolean>(() => true);
   renameSelected = vi.fn<() => void>();
@@ -30,6 +36,9 @@ beforeEach(() => {
     isNavigating: () => false,
     focusArea: () => area,
     selectAllAssets,
+    copyAssets,
+    pasteAssets,
+    duplicateAssets,
     deleteAssets,
     renameAsset,
     play: () => undefined,
@@ -111,11 +120,14 @@ describe('Ctrl+C, Ctrl+X and Ctrl+V', () => {
     expect(editor.scene.size).toBe(1);
   });
 
-  it('leave the keys alone in the project panel', () => {
+  it('copies and pastes files in Project and leaves Cut unhandled', () => {
     area = 'project';
     editor.createEmpty();
-    expect(press('KeyC')).toBe(false);
-    expect(press('KeyV')).toBe(false);
+    expect(press('KeyC')).toBe(true);
+    expect(press('KeyV')).toBe(true);
+    expect(press('KeyX')).toBe(false);
+    expect(copyAssets).toHaveBeenCalledOnce();
+    expect(pasteAssets).toHaveBeenCalledOnce();
     expect(editor.scene.size).toBe(1);
   });
 
@@ -131,10 +143,11 @@ describe('Ctrl+C, Ctrl+X and Ctrl+V', () => {
 });
 
 describe('Ctrl+D', () => {
-  it('duplicates objects only outside the Project panel', () => {
+  it('duplicates files in Project and objects in Hierarchy', () => {
     editor.createEmpty();
     area = 'project';
     expect(press('KeyD')).toBe(true);
+    expect(duplicateAssets).toHaveBeenCalledOnce();
     expect(editor.scene.size).toBe(1);
 
     area = 'hierarchy';

@@ -44,7 +44,7 @@ export function startEditor(root: HTMLElement): void {
   });
   editor.library.prefabs.events.on('reveal-requested', () => layout.show('project'));
   const focus = new FocusTracker();
-  /** While the Inspector shows something of the project, Delete and F2 there must not mean objects. */
+  /** File shortcuts also work while the Inspector shows the Project selection. */
   const focusArea = (): FocusArea | null =>
     focus.area === 'inspector' && editor.inspected === 'project' ? 'project' : focus.area;
 
@@ -77,6 +77,9 @@ export function startEditor(root: HTMLElement): void {
     isNavigating: () => viewport?.isNavigating ?? false,
     focusArea,
     selectAllAssets: () => project.selectAll(),
+    copyAssets: () => project.copySelected(),
+    pasteAssets: () => project.paste(),
+    duplicateAssets: () => project.duplicateSelected(),
     deleteAssets: () => project.deleteSelected(),
     renameAsset: () => {
       layout.show('project');

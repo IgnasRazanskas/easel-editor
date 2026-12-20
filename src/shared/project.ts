@@ -128,6 +128,11 @@ export interface ImportResult extends FileChange {
   warnings: string[];
 }
 
+/** The result of copying entries within the project, with paths like those of assets. */
+export interface CopyResult extends FileChange {
+  added: string[];
+}
+
 /** Where a path is after some moves, which can be of a folder it is in. */
 export function movedPath(path: string, moves: readonly FileMove[]): string {
   for (const { from, to } of moves) {
