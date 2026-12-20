@@ -156,7 +156,9 @@ export class ProjectPanel {
   private collapsed = new Set<string>();
   /** Keys of the selected entries. */
   private selected = new Set<string>();
-  /** True after using the folder tree: Delete and F2 then act on the open folder itself. */
+  /** Source paths for subsequent Project paste commands. */
+  private clipboard: string[] = [];
+  /** True after using the folder tree: file commands then act on the open folder itself. */
   private isTreeActive = false;
   private isRenaming = false;
   /** Files and folders being dragged. A drag only tells what it carries when it is dropped. */
@@ -253,6 +255,18 @@ export class ProjectPanel {
   /** Opens the folder a prefab is in and selects it. */
   reveal(prefab: Prefab): void {
     this.show(parentOf(prefab.path) ?? '', [prefab.path]);
+  }
+
+  copySelected(): void {
+    if (this.canChangeFiles) this.copyPaths(this.targetPaths());
+  }
+
+  paste(folder = this.isSearching ? null : this.openedFolder.path): void {
+    if (folder !== null && this.clipboard.length > 0) void this.copyTo(this.clipboard, folder);
+  }
+
+  duplicateSelected(): void {
+    if (this.canChangeFiles) void this.copyTo(this.targetPaths(), null);
   }
 
   /**
@@ -794,8 +808,8 @@ export class ProjectPanel {
       ...this.explorerEntries(toProjectPath(path)),
       { separator: true },
       ...(isFixedFolder(path)
-        ? this.changeEntries([], null)
-        : this.changeEntries([path], () => this.startRenameFolder(path))),
+        ? this.changeEntries([], null, path)
+        : this.changeEntries([path], () => this.startRenameFolder(path), path)),
     ];
   }
 
@@ -814,7 +828,9 @@ export class ProjectPanel {
     if (!entry) {
       if (folder === null) return create;
       const where = toProjectPath(folder);
-      return [...create, ...this.codeEntries(null), ...this.explorerEntries(where)];
+      const entries = [...create, ...this.codeEntries(null), ...this.explorerEntries(where)];
+      if (this.files) entries.push({ separator: true }, this.pasteEntry(folder));
+      return entries;
     }
 
     const use = this.selected.size === 1 ? this.useEntries(entry, objects) : [];
@@ -836,7 +852,11 @@ export class ProjectPanel {
       ...entries,
       ...separator,
       ...(create.length > 0 ? [...create, { separator: true } as const] : []),
-      ...this.changeEntries(this.selectedPaths(), canRename ? () => this.startRename(entry) : null),
+      ...this.changeEntries(
+        this.selectedPaths(),
+        canRename ? () => this.startRename(entry) : null,
+        entry.kind === 'folder' ? entry.path : folder,
+      ),
     ];
   }
 
@@ -922,11 +942,29 @@ export class ProjectPanel {
   }
 
   /**
-   * @param paths What to delete.
+   * @param paths What to copy, duplicate or delete.
    * @param rename Null if there is not a single file or folder that can be renamed.
+   * @param folder Where Paste goes, if there is a destination.
    */
-  private changeEntries(paths: string[], rename: (() => void) | null): MenuEntry[] {
+  private changeEntries(
+    paths: string[],
+    rename: (() => void) | null,
+    folder: string | null,
+  ): MenuEntry[] {
     return [
+      {
+        label: 'Copy',
+        shortcut: 'Ctrl+C',
+        disabled: paths.length === 0,
+        action: () => this.copyPaths(paths),
+      },
+      this.pasteEntry(folder),
+      {
+        label: 'Duplicate',
+        shortcut: 'Ctrl+D',
+        disabled: paths.length === 0,
+        action: () => void this.copyTo(paths, null),
+      },
       {
         label: 'Rename',
         shortcut: 'F2',
@@ -942,7 +980,46 @@ export class ProjectPanel {
     ];
   }
 
+  private pasteEntry(folder: string | null): MenuEntry {
+    return {
+      label: 'Paste',
+      shortcut: 'Ctrl+V',
+      disabled: folder === null || this.clipboard.length === 0,
+      action: () => this.paste(folder),
+    };
+  }
+
   // --- Changing files --------------------------------------------------------------------
+
+  private copyPaths(paths: string[]): void {
+    if (paths.length > 0) this.clipboard = paths;
+  }
+
+  private async copyTo(paths: readonly string[], folder: string | null): Promise<void> {
+    if (!this.files || paths.length === 0) return;
+    const { open, isTreeActive, isSearching } = this;
+    const search = this.searchField.value;
+    const selected = [...this.selected];
+    const { inspected } = this.editor;
+    const added = await this.files.copy(paths, folder);
+    // Keep the user's newer selection or navigation if the disk operation took a while.
+    if (
+      added.length === 0 ||
+      this.editor.inspected !== inspected ||
+      this.open !== open ||
+      this.isTreeActive !== isTreeActive ||
+      this.searchField.value !== search ||
+      this.selected.size !== selected.length ||
+      selected.some((key) => !this.selected.has(key))
+    )
+      return;
+    const parent = folder ?? parentOf(added[0]!);
+    if (parent !== null && (folder !== null || !isSearching)) this.show(parent, added);
+    else
+      this.pick(
+        this.entries.filter((entry) => added.includes(entry.key)).map((entry) => entry.key),
+      );
+  }
 
   /** Creates a folder, then lets the user name it. */
   private async createFolder(parent: string): Promise<void> {
@@ -1088,6 +1165,7 @@ export class ProjectPanel {
     const collapsed = [...this.collapsed].map((key) => key.slice(folderKey('').length));
     this.collapsed = new Set(collapsed.map((p) => folderKey(movedPath(p, moves))));
     this.selected = new Set(selected.map((key) => movedPath(key, moves)));
+    this.clipboard = this.clipboard.map((path) => movedPath(path, moves));
     this.render();
   }
 

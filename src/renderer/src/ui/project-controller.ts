@@ -6,6 +6,7 @@ import {
   ASSET_TAGS_PATH,
   movedFiles,
   toProjectPath,
+  type CopyResult,
   type FileChange,
   type FileMove,
   type ImportResult,
@@ -40,6 +41,8 @@ export interface FileActions {
    * Resolves to the files and folders that were added, not to what is in those folders.
    */
   importFiles(files: readonly DroppedFile[], folder: string): Promise<readonly string[]>;
+  /** Copies entries and returns the paths added. Null puts each copy beside its original. */
+  copy(paths: readonly string[], folder: string | null): Promise<readonly string[]>;
   /** Splits a model of the project into a folder next to it. Resolves to that folder. */
   splitModel(path: string): Promise<readonly string[]>;
   move(moves: FileMove[]): Promise<boolean>;
@@ -122,6 +125,10 @@ export class ProjectController implements FileActions {
     return this.add(() => this.bridge.importFiles(files, folder));
   }
 
+  copy(paths: readonly string[], folder: string | null): Promise<readonly string[]> {
+    return this.add(() => this.bridge.copyFiles(paths, folder));
+  }
+
   splitModel(path: string): Promise<readonly string[]> {
     return this.add(() => this.bridge.splitModel(path));
   }
@@ -177,11 +184,11 @@ export class ProjectController implements FileActions {
   }
 
   /** A change that adds files. Some may have been added also if there was a problem with others. */
-  private async add(request: () => Promise<ImportResult>): Promise<readonly string[]> {
-    let result: ImportResult | undefined;
+  private async add(request: () => Promise<ImportResult | CopyResult>): Promise<readonly string[]> {
+    let result: ImportResult | CopyResult | undefined;
     await this.change(async () => (result = await request()));
     if (!result) return [];
-    if (result.warnings.length > 0) this.notify(summarize(result.warnings));
+    if ('warnings' in result && result.warnings.length > 0) this.notify(summarize(result.warnings));
     return result.added;
   }
 

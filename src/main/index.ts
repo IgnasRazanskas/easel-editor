@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { IpcChannel, SCENE_FILE_EXTENSION, type OpenedFile, type OpenProject } from '../shared/ipc';
 import {
   movedPath,
+  type CopyResult,
   type FileChange,
   type FileMove,
   type ImportResult,
@@ -374,6 +375,16 @@ function registerEditorIpc(): void {
     if (typeof path !== 'string') throw new TypeError('splitModel expects a path');
     return requireSender(event).session.splitModel(path);
   });
+
+  ipcMain.handle(
+    IpcChannel.CopyFiles,
+    (event, paths: unknown, folder: unknown): Promise<CopyResult> => {
+      if (!isTextList(paths) || (folder !== null && typeof folder !== 'string')) {
+        throw new TypeError('copyFiles expects a list of paths and an optional destination folder');
+      }
+      return requireSender(event).session.copy(paths, folder);
+    },
+  );
 
   ipcMain.handle(IpcChannel.MoveFiles, async (event, moves: unknown): Promise<FileChange> => {
     if (!Array.isArray(moves) || !moves.every(isFileMove)) {

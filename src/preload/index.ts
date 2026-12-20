@@ -7,7 +7,13 @@ import {
   type ProjectsBridge,
   type SettingsBridge,
 } from '../shared/ipc';
-import type { FileChange, ImportResult, ProjectFile, RecentProject } from '../shared/project';
+import type {
+  CopyResult,
+  FileChange,
+  ImportResult,
+  ProjectFile,
+  RecentProject,
+} from '../shared/project';
 import type { SettingsState } from '../shared/settings';
 
 /** Listens to a channel. Returns a function that stops listening. */
@@ -60,6 +66,8 @@ const bridge: EaselBridge = {
     const onDisk = paths.filter((path) => path !== ''); // an image dragged from a page has none
     return ipcRenderer.invoke(IpcChannel.ImportFiles, onDisk, folder) as Promise<ImportResult>;
   },
+  copyFiles: (paths, folder) =>
+    ipcRenderer.invoke(IpcChannel.CopyFiles, paths, folder) as Promise<CopyResult>,
   splitModel: (path) => ipcRenderer.invoke(IpcChannel.SplitModel, path) as Promise<ImportResult>,
   moveFiles: (moves) => ipcRenderer.invoke(IpcChannel.MoveFiles, moves) as Promise<FileChange>,
   deleteFiles: (paths) =>

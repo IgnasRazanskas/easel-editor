@@ -15,6 +15,9 @@ export interface CommandContext {
   focusArea(): FocusArea | null;
   /** Selects every entry of the folder open in the Project panel. */
   selectAllAssets(): void;
+  copyAssets(): void;
+  pasteAssets(): void;
+  duplicateAssets(): void;
   /**
    * Asks to delete, or renames, what is selected in the Project panel. Returns false if its open
    * folder has no files that can be changed; then the selected objects are meant.
@@ -30,11 +33,6 @@ export interface CommandContext {
    * there is no panel under the mouse.
    */
   toggleFullscreen(): boolean;
-}
-
-/** Panels whose selection is made of scene objects, so copy and paste apply to them. */
-function isObjectArea(area: FocusArea | null): boolean {
-  return area !== 'project';
 }
 
 /** Runs a text editing command on the focused field, like the native Edit menu items. */
@@ -86,22 +84,25 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
     // The menu also sends these while a text field has the focus; they edit its text then.
     case 'cut':
       if (isTyping(document.activeElement)) editText('cut');
-      else if (isObjectArea(ctx.focusArea())) editor.cutSelection();
+      else if (ctx.focusArea() !== 'project') editor.cutSelection();
       break;
     case 'copy':
       if (isTyping(document.activeElement)) editText('copy');
-      else if (isObjectArea(ctx.focusArea())) editor.copySelection();
+      else if (ctx.focusArea() === 'project') ctx.copyAssets();
+      else editor.copySelection();
       break;
     case 'paste':
       if (isTyping(document.activeElement)) editText('paste');
-      else if (isObjectArea(ctx.focusArea())) editor.pasteSelection();
+      else if (ctx.focusArea() === 'project') ctx.pasteAssets();
+      else editor.pasteSelection();
       break;
     case 'select-all':
       if (isTyping(document.activeElement)) editText('selectAll');
       else selectAll(ctx);
       break;
     case 'duplicate':
-      if (isObjectArea(ctx.focusArea())) editor.duplicateSelection();
+      if (ctx.focusArea() === 'project') ctx.duplicateAssets();
+      else editor.duplicateSelection();
       break;
     case 'delete':
       if (ctx.focusArea() !== 'project' || !ctx.deleteAssets()) editor.deleteSelection();
@@ -146,8 +147,7 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
     if (!e.shiftKey) {
       const command = { KeyX: 'cut', KeyC: 'copy', KeyV: 'paste', KeyA: 'select-all' }[e.code];
       if (command === 'cut' || command === 'copy' || command === 'paste') {
-        // In the Project panel there is nothing to copy; leave the key alone.
-        if (!isObjectArea(ctx.focusArea())) return false;
+        if (command === 'cut' && ctx.focusArea() === 'project') return false;
         runCommand(ctx, { kind: command });
         return true;
       }

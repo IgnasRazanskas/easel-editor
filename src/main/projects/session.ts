@@ -17,6 +17,7 @@ import {
   PUBLIC_FOLDER,
   TEXTURE_SETTINGS_PATH,
   toAssetPath,
+  type CopyResult,
   type FileChange,
   type FileMove,
   type ImportResult,
@@ -39,6 +40,7 @@ import {
   trashFiles,
   updateReferences,
 } from './file-changes';
+import { copyFiles } from './copy-files';
 import { importFiles } from './import-files';
 import { resolveInside } from './paths';
 import { ProjectScanner } from './scanner';
@@ -166,6 +168,40 @@ export class ProjectSession {
   /** @param trash Moves something, given as an absolute path, to the system's trash. */
   delete(paths: readonly string[], trash: (path: string) => Promise<void>): Promise<FileChange> {
     return this.change(() => trashFiles(this.publicFolder, paths, trash));
+  }
+
+  /** Copies entries to a folder, or alongside each original. */
+  async copy(paths: readonly string[], folder: string | null): Promise<CopyResult> {
+    const copied: FileMove[] = [];
+    const change = await this.change(async () => {
+      // Pending prefab and settings writes are settled, but may be newer than the last scan.
+      const before = await this.scan();
+      const files = assetFiles(before);
+      const entries = new Set([...files, ...before.folders]);
+      const unique = [...new Set(paths)];
+      const missing = unique.find((path) => !entries.has(path));
+      if (missing !== undefined) throw new Error(`${missing} does not exist anymore.`);
+      if (folder !== null && folder !== '' && !before.folders.includes(folder)) {
+        throw new Error(`${folder} does not exist anymore.`);
+      }
+      const outermost = unique.filter((path) => !unique.some((p) => path.startsWith(`${p}/`)));
+      try {
+        await copyFiles(this.publicFolder, outermost, folder, copied);
+      } finally {
+        const copies = movedFiles(files, copied);
+        const { assetTags = {}, textureSettings = {} } = before;
+        if (Object.keys(assetTags).some((path) => copies.has(path))) {
+          await this.writeAssetTags({ ...assetTags, ...moveAssetTags(assetTags, copies) });
+        }
+        if (Object.keys(textureSettings).some((path) => copies.has(path))) {
+          await this.writeTextureSettings({
+            ...textureSettings,
+            ...moveTextureSettings(textureSettings, copies),
+          });
+        }
+      }
+    });
+    return { ...change, added: copied.map(({ to }) => to) };
   }
 
   /**

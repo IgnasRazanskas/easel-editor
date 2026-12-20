@@ -54,6 +54,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     createScript: unused,
     createFile: unused,
     importFiles: unused,
+    copyFiles: unused,
     splitModel: unused,
     moveFiles: unused,
     deleteFiles: unused,

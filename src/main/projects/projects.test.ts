@@ -298,6 +298,96 @@ describe('changing files of a ProjectSession', () => {
     expect(contents.textureSettings).toEqual({ 'crate/wood.png': { mipmaps: false } });
   });
 
+  it('copies selected files and folders once, keeping extensions and asset settings', async () => {
+    write('public/source/Robot.mesh.glb', 'mesh bytes');
+    write('public/source/skin.png', 'image bytes');
+    write('public/target/Robot.mesh.glb', 'existing');
+    const project = session();
+    await project.write({
+      path: 'public/asset-tags.json',
+      contents: '{"tags":{"source/skin.png":["robot"]}}',
+    });
+    await project.write({
+      path: 'public/texture-settings.json',
+      contents: '{"textures":{"source/skin.png":{"mipmaps":false}}}',
+    });
+
+    const pasted = await project.copy(['source/Robot.mesh.glb', 'source/skin.png'], 'target');
+    expect(pasted.problem).toBeNull();
+    expect(pasted.added).toEqual(['target/Robot 1.mesh.glb', 'target/skin.png']);
+    expect(pasted.moved).toEqual([]);
+    expect(readFileSync(join(root, 'public/target/Robot.mesh.glb'), 'utf8')).toBe('existing');
+    expect(readFileSync(join(root, 'public/target/Robot 1.mesh.glb'), 'utf8')).toBe('mesh bytes');
+    expect(pasted.contents.assetTags).toEqual({
+      'source/skin.png': ['robot'],
+      'target/skin.png': ['robot'],
+    });
+    expect(pasted.contents.textureSettings?.['target/skin.png']?.mipmaps).toBe(false);
+
+    const [first, second] = await Promise.all([
+      project.copy(['source', 'source/skin.png'], null),
+      project.copy(['source'], null),
+    ]);
+    expect(first.problem).toBeNull();
+    expect(second.problem).toBeNull();
+    expect(first.added).toEqual(['source 1']);
+    expect(second.added).toEqual(['source 2']);
+    expect(listPublic()).toContain('source 2/Robot.mesh.glb');
+    expect(second.contents.assetTags?.['source 1/skin.png']).toEqual(['robot']);
+    expect(second.contents.textureSettings?.['source 2/skin.png']?.mipmaps).toBe(false);
+  });
+
+  it('gives a copied prefab its own id and keeps references to its root working', async () => {
+    const prefab = {
+      format: 'easel-prefab',
+      version: 1,
+      objects: [
+        { id: 'root', name: 'Root', parent: null, components: [] },
+        {
+          id: 'child',
+          name: 'Child',
+          parent: 'root',
+          components: [{ type: 'script:look', attributes: { target: 'root' } }],
+        },
+      ],
+    };
+    const original = JSON.stringify(prefab);
+    const path = write('public/Robot.prefab.json', original);
+    const result = await session().copy(['Robot.prefab.json'], null);
+    expect(result.problem).toBeNull();
+    expect(result.added).toEqual(['Robot 1.prefab.json']);
+    const { objects } = JSON.parse(
+      readFileSync(join(root, 'public/Robot 1.prefab.json'), 'utf8'),
+    ) as typeof prefab;
+    expect(objects[0]!.id).not.toBe('root');
+    expect(objects[1]!.parent).toBe(objects[0]!.id);
+    expect(objects[1]!.components[0]!.attributes.target).toBe(objects[0]!.id);
+    expect(readFileSync(path, 'utf8')).toBe(original);
+  });
+
+  it('rejects recursive copies, copies across asset roots, and undisplayed paths', async () => {
+    write('public/source/inner/notes.txt', 'notes');
+    write('src/scripts/logic.mjs', 'export const value = 42;');
+    const project = session();
+    expect((await project.copy(['source'], 'source/inner')).problem).toContain('into itself');
+    expect((await project.copy(['../src/scripts/logic.mjs'], '')).problem).toContain('between');
+    expect((await project.copy(['../package.json'], '')).problem).toContain('does not exist');
+    const scripts = await project.copy(['../src/scripts/logic.mjs'], null);
+    expect(scripts.problem).toBeNull();
+    expect(scripts.added).toEqual(['../src/scripts/logic 1.mjs']);
+  });
+
+  it('reserves the project settings names when pasting assets into the root', async () => {
+    write('public/source/asset-tags.json', '{}');
+    write('public/source/texture-settings.json', '{}');
+    const result = await session().copy(
+      ['source/asset-tags.json', 'source/texture-settings.json'],
+      '',
+    );
+    expect(result.problem).toBeNull();
+    expect(result.added).toEqual(['asset-tags 1.json', 'texture-settings 1.json']);
+  });
+
   it('forgets the settings of deleted images', async () => {
     write('public/a.png');
     write('public/b.png');

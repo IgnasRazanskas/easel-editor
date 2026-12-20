@@ -81,9 +81,9 @@ export function buildMenu(actions: MenuActions): Menu {
           click: send({ kind: 'redo' }),
         },
         { type: 'separator' },
-        // These act on objects, or on text while a field has the focus. On Windows and Linux the
-        // editor handles the keys itself, so text fields keep their native editing. On macOS the
-        // menu takes the keys and the editor edits the field's text.
+        // These act on objects, Project files, or focused text. On Windows and Linux the editor
+        // handles the keys, so text fields keep their native editing. On macOS the menu takes
+        // the keys and the editor edits the field's text.
         {
           label: 'Cut',
           accelerator: 'CmdOrCtrl+X',

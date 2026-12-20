@@ -98,6 +98,10 @@ class FakeDisk implements FileActions {
     return [folder];
   }
 
+  copy(): Promise<string[]> {
+    return Promise.resolve([]);
+  }
+
   move(moves: FileMove[]): Promise<boolean> {
     const { folders, files, scripts } = editor.library;
     return this.show(
@@ -403,7 +407,7 @@ describe('search in the Project panel', () => {
   it('renames and deletes what it finds, also if the open folder is built in', async () => {
     type('skin');
     rightClick(tile('skin.png'));
-    expect(menu()).toEqual(['Show in Explorer', 'Rename', 'Delete']);
+    expect(menu()).toEqual(['Show in Explorer', 'Copy', 'Paste', 'Duplicate', 'Rename', 'Delete']);
     expect(document.querySelectorAll('.menu-separator')).toHaveLength(1);
     choose('Rename');
     await typeName('skin2.png');
@@ -561,6 +565,7 @@ describe('changing files in the Project panel', () => {
       'New Animation Graph',
       'Open Project in Code Editor',
       'Show in Explorer',
+      'Paste',
     ]);
     choose('New Folder');
     await settle();
@@ -620,10 +625,19 @@ describe('changing files in the Project panel', () => {
       'New Animation Graph',
       'Open Project in Code Editor',
       'Show in Explorer',
+      'Copy',
+      'Paste',
+      'Duplicate',
       'Rename',
       'Delete',
     ]);
-    expect(texts('.menu-item.disabled .menu-label')).toEqual(['Rename', 'Delete']);
+    expect(texts('.menu-item.disabled .menu-label')).toEqual([
+      'Copy',
+      'Paste',
+      'Duplicate',
+      'Rename',
+      'Delete',
+    ]);
   });
 
   it('deletes the selection, or the open folder after using the tree', async () => {
@@ -900,6 +914,9 @@ describe('scripts in the Project panel', () => {
       'Show in Explorer',
       'New Folder',
       'New Script',
+      'Copy',
+      'Paste',
+      'Duplicate',
       'Rename',
       'Delete',
     ]);
@@ -917,10 +934,19 @@ describe('scripts in the Project panel', () => {
       'New Script',
       'Open Project in Code Editor',
       'Show in Explorer',
+      'Copy',
+      'Paste',
+      'Duplicate',
       'Rename',
       'Delete',
     ]);
-    expect(texts('.menu-item.disabled .menu-label')).toEqual(['Rename', 'Delete']);
+    expect(texts('.menu-item.disabled .menu-label')).toEqual([
+      'Copy',
+      'Paste',
+      'Duplicate',
+      'Rename',
+      'Delete',
+    ]);
     expect(folder('scripts').draggable).toBe(false);
     panel.deleteSelected();
     expect(await drag(folder('scripts'), folder('enemies'))).toBe(false);

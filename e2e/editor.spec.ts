@@ -759,7 +759,7 @@ test('clears the Project file selection when clicking an empty Scene view', asyn
   await expect(script).toHaveAttribute('aria-selected', 'false');
 });
 
-test('selecting a Project file clears the Hierarchy selection and prevents object duplication', async () => {
+test('duplicates in the focused panel and clears the previous selection', async () => {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await page.locator('.project-folders .tree-row', { hasText: 'scripts' }).click();
   const cube = hierarchyRows().first();
@@ -775,12 +775,14 @@ test('selecting a Project file clears the Hierarchy selection and prevents objec
   await expect(hierarchyRows()).toHaveText(['Cube']);
   await expect(cube).toHaveAttribute('aria-selected', 'false');
   await expect(cube).not.toHaveClass(/\bselected\b/);
-  await expect(script).toHaveAttribute('aria-selected', 'true');
+  const copy = page.locator('.asset-tile', { hasText: 'spin 1.mjs' });
+  await expect(copy).toHaveAttribute('aria-selected', 'true');
+  await expect(script).toHaveAttribute('aria-selected', 'false');
 
   // The Inspector's shortcuts follow the selected file.
   await inspector().locator('.details-title').click();
   await page.keyboard.press('F2');
-  await expect(page.locator('.project .inline-rename')).toHaveValue('spin.mjs');
+  await expect(page.locator('.project .inline-rename')).toHaveValue('spin 1.mjs');
   await page.keyboard.press('Escape');
   await cube.click();
   await expect(positionX()).toBeVisible();
@@ -795,6 +797,42 @@ test('selecting a Project file clears the Hierarchy selection and prevents objec
   await expect(folders).toHaveText(['Assets', 'Built-in']);
   await folders.first().locator('.tree-caret').click();
   await expect(folders).toHaveText(['Assets', 'scripts', 'Built-in']);
+});
+
+test('copies Project files between folders using menus and shortcuts', async () => {
+  writeProjectFile('public/source/notes.txt', 'notes');
+  writeProjectFile('public/source/other.txt', 'other');
+  writeProjectFile('public/target/notes.txt', 'keep');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  const folder = (name: string) => page.locator('.project-folders .tree-row', { hasText: name });
+  const tile = (name: string) => page.locator('.asset-tile').filter({ hasText: name });
+  const menu = (name: string) =>
+    page.locator('.menu-item', { has: page.getByText(name, { exact: true }) });
+  const file = (path: string) => readFileSync(join(temp, 'Test Game', 'public', path), 'utf8');
+
+  await folder('source').click();
+  await tile('notes.txt').click();
+  await tile('other.txt').click({ modifiers: ['Control'] });
+  await tile('notes.txt').click({ button: 'right' });
+  await menu('Copy').click();
+  await folder('target').click();
+  await page.keyboard.press('Control+V');
+  await expect(page.locator('.asset-tile.selected')).toHaveText(['notes 1.txt', 'other.txt']);
+  expect(file('target/notes.txt')).toBe('keep');
+  expect(file('target/notes 1.txt')).toBe('notes');
+  expect(file('target/other.txt')).toBe('other');
+
+  await tile('notes 1.txt').click();
+  await page.keyboard.press('Control+C');
+  await folder('source').click({ button: 'right' });
+  await menu('Paste').click();
+  await expect(tile('notes 1.txt')).toHaveClass(/\bselected\b/);
+  expect(file('source/notes 1.txt')).toBe('notes');
+
+  await tile('other.txt').click({ button: 'right' });
+  await menu('Duplicate').click();
+  await expect(tile('other 1.txt')).toHaveClass(/\bselected\b/);
+  expect(file('source/other 1.txt')).toBe('other');
 });
 
 test('Ctrl+click and Shift+click select several rows in the Hierarchy', async () => {
