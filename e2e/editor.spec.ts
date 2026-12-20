@@ -445,6 +445,36 @@ test('loads plain code in order with mapped imports from source and public modul
     .toEqual([42, 43, 44]);
 });
 
+test('preloads an unused asset before helper code and shows progress until the scene is ready', async () => {
+  writeProjectFile('public/data.json', '{"score":17}');
+  writeProjectFile(
+    'src/scripts/read.js',
+    `
+    window.startScore = window.pc.app.assets.find('data.json').resource.score;
+    await new Promise(resolve => window.continueLoading = resolve);
+  `,
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.project-folders .tree-row', { hasText: 'Assets' }).click();
+  await expect(page.locator('.asset-tile', { hasText: 'data.json' })).toBeVisible();
+  await page.getByText('Game Settings').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText('Loading', { exact: true }).first().click();
+  await dialog.getByLabel('Title').fill('Preparing');
+  await dialog.getByLabel('data.json').check();
+  await dialog.getByText('Save').click();
+  await expect(dialog).toHaveCount(0);
+  const game = await playSingle();
+  await expect(game.locator('#loading-screen')).toContainText('Preparing 25%');
+  await expect
+    .poll(() => game.evaluate(() => (window as unknown as { startScore: number }).startScore))
+    .toBe(17);
+  await game.evaluate(() =>
+    (window as unknown as { continueLoading: () => void }).continueLoading(),
+  );
+  await expect(game.locator('#loading-screen')).toHaveCount(0);
+});
+
 async function playSingle(): Promise<Page> {
   const opened = app.waitForEvent('window');
   await page.getByRole('button', { name: 'Play', exact: true }).click();

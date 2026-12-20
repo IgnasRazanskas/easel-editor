@@ -62,6 +62,32 @@ describe('readProjectInfo', () => {
 });
 
 describe('ProjectScanner', () => {
+  it('updates loading paths on moves and deletion without losing external URLs', async () => {
+    write('public/a/logo.png');
+    write('public/a/helpers.js');
+    write(
+      'public/game-settings.json',
+      JSON.stringify({
+        preload: ['a/logo.png'],
+        loadingScreen: { image: 'a/logo.png' },
+        scriptOrder: ['https://example.org/init.js', 'public/a/helpers.js'],
+      }),
+    );
+    const session = new ProjectSession({ path: root, name: 'Test' });
+    const moved = await session.move([{ from: 'a', to: 'b' }]);
+    expect(moved.contents.gameSettings).toMatchObject({
+      preload: ['b/logo.png'],
+      loadingScreen: { image: 'b/logo.png' },
+      scriptOrder: ['https://example.org/init.js', 'public/b/helpers.js'],
+    });
+    await session.delete(['b'], (path) => rm(path, { recursive: true }));
+    expect((await new ProjectScanner(root).scan()).gameSettings).toMatchObject({
+      preload: [],
+      loadingScreen: { image: '' },
+      scriptOrder: ['https://example.org/init.js'],
+    });
+  });
+
   it('lets the editor save game settings and hides them from assets', async () => {
     const session = new ProjectSession({ path: root, name: 'Test' });
     await session.write({

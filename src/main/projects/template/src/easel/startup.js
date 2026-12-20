@@ -1,5 +1,6 @@
 import * as pc from 'playcanvas';
 import { gameSettings } from './game-settings.js';
+import { projectAssets } from './load-assets.js';
 
 export async function readGameSettings() {
   const response = await fetch(import.meta.env.BASE_URL + 'game-settings.json', {
@@ -64,6 +65,28 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
 
   const local = new Map(scripts.map(({ path, load }) => [path, load]));
   const order = new Set([...settings.scriptOrder, ...[...local.keys()].sort()]);
+  const screen = loadingScreen(settings.loadingScreen, settings.preload.length + order.size + 1);
+  try {
+    const assets = projectAssets(app);
+    await assets.prepare();
+    await Promise.all(
+      settings.preload.map(async (path) => {
+        const asset = await assets.load(path);
+        asset.preload = true;
+        screen.advance();
+      }),
+    );
+    await registerScripts(app, gameConsole, order, local, screen);
+    addLights(app);
+    app.start();
+    await loadScene();
+    screen.advance();
+  } finally {
+    screen.close();
+  }
+}
+
+async function registerScripts(app, gameConsole, order, local, screen) {
   for (const path of order) {
     try {
       const load = local.get(path);
@@ -80,10 +103,55 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
     } catch (error) {
       console.error(`Could not load ${path}:`, error);
     }
+    screen.advance();
   }
-  addLights(app);
-  app.start();
-  await loadScene();
+}
+
+function loadingScreen({ title, background, accent, image }, total) {
+  const panel = document.createElement('div');
+  panel.id = 'loading-screen';
+  Object.assign(panel.style, {
+    position: 'fixed',
+    inset: '0',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+    alignItems: 'center',
+    justifyContent: 'center',
+    background,
+    color: 'white',
+    font: '16px system-ui',
+    textAlign: 'center',
+  });
+  if (image) {
+    const logo = document.createElement('img');
+    logo.src = publicUrl('public/' + image);
+    logo.alt = '';
+    logo.style.maxWidth = '80%';
+    logo.style.maxHeight = '50%';
+    panel.append(logo);
+  }
+  const label = document.createElement('span');
+  const progress = document.createElement('progress');
+  progress.max = total;
+  progress.value = 0;
+  progress.style.accentColor = accent;
+  progress.style.width = 'min(320px, 80%)';
+  progress.setAttribute('aria-label', title || 'Loading');
+  const update = () =>
+    (label.textContent = `${title} ${Math.round((progress.value / total) * 100)}%`);
+  update();
+  panel.append(label, progress);
+  document.body.append(panel);
+  return {
+    advance() {
+      progress.value++;
+      update();
+    },
+    close() {
+      panel.remove();
+    },
+  };
 }
 
 export function publicUrl(path) {

@@ -74,3 +74,33 @@ object inside `imports`. For example, add these fields to `public/game-settings.
   `playcanvas` is reserved for the running engine. Only the global imports table is supported.
   The template's `vite.config.js` handles imports in source modules and lists public scripts
   for the game. Keep this configuration when customizing Vite.
+
+## Loading
+
+Select one or more recognized assets in Project and check **Preload** in the Inspector.
+This saves immediately. Or use **Game Settings ▸ Loading**, filter the assets, check files
+and click **Save**. Scenes, code, folders and built-in meshes have no checkbox.
+
+```json
+{
+  "preload": ["menu/theme.ogg", "items.json"],
+  "loadingScreen": {
+    "title": "Loading…",
+    "image": "menu/logo.png",
+    "background": "#111214",
+    "accent": "#3b82f6"
+  }
+}
+```
+
+All paths are relative to `public/`. The preload list defaults to empty. The **Image**
+defaults to `""` (None). Choose a PNG, JPEG, WebP or AVIF logo. **Title**, **Background**
+and **Progress color** (`accent`) default to the example values. Colors are six-digit hex.
+
+The loading screen covers the game during startup. The percentage counts one step per
+marked file, one per script and one for the scene. The shared asset loader reads texture
+settings and tags, then loads all marked assets in parallel before executing project scripts
+or starting the app. A helper can immediately read `pc.app.assets.find('items.json').resource`.
+A failed preload stops startup with an error. Fix the file or clear its flag.
+Moves and deletions in Project update these paths and the script order. Check import URLs
+and code yourself after moving files.

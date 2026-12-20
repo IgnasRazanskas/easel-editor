@@ -1,4 +1,6 @@
 export interface GameSettings {
+  preload: string[];
+  loadingScreen: { title: string; image: string; background: string; accent: string };
   scriptOrder: string[];
   importMap: { imports: Record<string, string> };
   width: number;

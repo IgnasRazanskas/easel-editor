@@ -24,6 +24,7 @@ export function openGameSettings(
   }
   page('Display & Input', ...displayFields(draft));
   page('Scripts', ...scriptFields(draft, library.startupScripts));
+  page('Loading', ...loadingFields(draft, library));
   nav.querySelector('button')?.click();
 
   const issue = h('span', { attrs: { role: 'alert' } });
@@ -241,5 +242,55 @@ function scriptFields(draft: GameSettings, scripts: string[]): HTMLElement[] {
     h('h3', { text: 'Import map' }),
     h('p', { text: 'Map module names to URLs, for example {"math": "/lib/math.mjs"}.' }),
     map,
+  ];
+}
+
+function loadingFields(draft: GameSettings, library: ProjectLibrary): HTMLElement[] {
+  const screen = draft.loadingScreen;
+  const text = (name: string, key: 'title' | 'background' | 'accent'): HTMLElement => {
+    const input = h('input', { attrs: { type: key === 'title' ? 'text' : 'color' } });
+    input.value = screen[key];
+    input.addEventListener('input', () => (screen[key] = input.value));
+    return field(name, input);
+  };
+  const images = library
+    .pathsOfType('texture')
+    .filter((path) => /\.(avif|png|jpe?g|webp)$/i.test(path));
+  const options = Object.fromEntries(images.map((path) => [path, path]));
+  const paths = [
+    ...new Set([...draft.preload, ...library.assets.map((asset) => asset.path)]),
+  ].sort();
+  const preload = new Set(draft.preload);
+  const search = h('input', {
+    attrs: { type: 'search', placeholder: 'Filter assets', 'aria-label': 'Filter assets' },
+  });
+  const list = h('div', { class: 'preload-assets' });
+  for (const path of paths) {
+    list.append(
+      check(path, preload.has(path), (value) => {
+        if (value) preload.add(path);
+        else preload.delete(path);
+        draft.preload = [...preload];
+      }),
+    );
+  }
+  search.addEventListener('input', () => {
+    for (const child of list.children)
+      child.toggleAttribute(
+        'hidden',
+        !child.textContent.toLowerCase().includes(search.value.toLowerCase()),
+      );
+  });
+  return [
+    text('Title', 'title'),
+    choice('Image', screen.image, { '': 'None', ...options }, (value) => (screen.image = value)),
+    text('Background', 'background'),
+    text('Progress color', 'accent'),
+    h('h3', { text: 'Preload' }),
+    h('p', {
+      text: 'Load checked assets before scripts run. You can also set Preload in the Inspector.',
+    }),
+    search,
+    list,
   ];
 }

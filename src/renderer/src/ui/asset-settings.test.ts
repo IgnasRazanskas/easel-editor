@@ -66,7 +66,7 @@ const glass = () => editor.library.materials.get(GLASS)!;
 describe('a material in the Inspector', () => {
   it('is edited as one undo step for each field', () => {
     select('Metal');
-    expect(field('Color').value).toBe('#ff0000');
+    expect(field('Hex').value).toBe('#ff0000');
     field('Metalness').focus();
     type('Metalness', '0.2');
     type('Metalness', '0.25');
@@ -134,6 +134,16 @@ describe('a material in the Inspector', () => {
 });
 
 describe('an image in the Inspector', () => {
+  it('marks a selection for startup independently of the scene', () => {
+    select('sky.png');
+    field('Preload').click();
+    expect(editor.library.game.preload).toEqual(['sky.png']);
+    select('sky.png', 'wood.png');
+    expect(field('Preload').indeterminate).toBe(true);
+    field('Preload').click();
+    expect(editor.library.game.preload).toEqual(['sky.png', 'wood.png']);
+    expect(editor.document.dirty).toBe(false);
+  });
   it('has settings, which can be undone', () => {
     select('sky.png');
     const image = inspector.querySelector<HTMLImageElement>('.details-preview');

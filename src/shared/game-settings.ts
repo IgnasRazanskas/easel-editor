@@ -4,7 +4,8 @@ export {
   type GameSettings,
 } from '../main/projects/template/src/easel/game-settings.js';
 
-export const GAME_SETTINGS_PATH = 'public/game-settings.json';
+export const GAME_SETTINGS_FILE = 'game-settings.json';
+export const GAME_SETTINGS_PATH = 'public/' + GAME_SETTINGS_FILE;
 
 /** Source modules and public scripts, including helpers without component definitions. */
 export function scriptPaths(files: readonly string[], components: readonly string[]): string[] {
