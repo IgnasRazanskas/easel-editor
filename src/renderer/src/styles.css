@@ -551,7 +551,6 @@ svg {
 .inspector {
   height: 100%;
   overflow: auto;
-  user-select: text;
 }
 
 .inspector-header {
