@@ -1,4 +1,5 @@
 import { ASSET_TAGS_FILE, type AssetTags } from './asset-tags';
+import type { GameSettings } from './game-settings';
 import type { MeshInfo } from './models/mesh-info';
 import type { ScriptInfo } from './scripts';
 import { TEXTURE_SETTINGS_FILE, type TextureSettingsByPath } from './texture-settings';
@@ -79,6 +80,7 @@ export function toAssetPath(projectPath: string): string | null {
 
 /** What the editor found in a project's folder. */
 export interface ProjectContents {
+  gameSettings?: GameSettings;
   scripts: ScriptInfo[];
   assets: ProjectAsset[];
   /** Folders below `public` and the one for scripts, as paths like those of assets. */

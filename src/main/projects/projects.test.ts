@@ -62,6 +62,29 @@ describe('readProjectInfo', () => {
 });
 
 describe('ProjectScanner', () => {
+  it('lets the editor save game settings and hides them from assets', async () => {
+    const session = new ProjectSession({ path: root, name: 'Test' });
+    await session.write({
+      path: 'public/game-settings.json',
+      contents: JSON.stringify({
+        width: 0,
+        height: 900,
+        graphics: 'webgpu',
+        input: { mouse: false },
+      }),
+    });
+    expect(await session.refresh()).toMatchObject({
+      gameSettings: {
+        width: 1280,
+        height: 900,
+        graphics: 'webgpu',
+        input: { mouse: false, touch: true },
+      },
+      files: [],
+      assets: [],
+    });
+  });
+
   it('finds scripts and public assets, but not dependencies or build output', async () => {
     write('src/scripts/move.mjs', script('move'));
     write('src/build/wall.ts', script('wall'));

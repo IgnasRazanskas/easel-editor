@@ -22,6 +22,8 @@ MyGame/
     scenes/Main.scene.json  A Camera, a Ground plane and a Cube with the Rotate script
   src/
     main.js                 Starts the app, registers the scripts, adds lights, loads Main
+    easel/startup.js        Configures the app from public/game-settings.json
+    easel/game-settings.js  Shared defaults, with game-settings.d.ts for types
     style.css
     easel/load-scene.js     Turns scene and prefab files into entities
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
@@ -121,7 +123,8 @@ project and animation, until the files in `src/easel/` are replaced by those in
 ## What Easel writes
 
 Easel only writes the scenes you save, prefabs, scenes that contain a prefab that was changed,
-materials and animation graphs, `public/asset-tags.json`, `public/texture-settings.json`, what you
+materials and animation graphs, `public/asset-tags.json`, `public/texture-settings.json`,
+[`public/game-settings.json`](game-settings.md), what you
 change in the Project panel (new and imported files and folders, moves, renames, deletes), and
 `.easel/`. It runs code of the project (its scripts and Vite config) only for Play. When an asset is
 moved or renamed in the Project panel, Easel updates its path in all scenes, prefabs, materials and
@@ -299,7 +302,7 @@ comments to the editor: it does not complete them, and does not complain about t
 
 ## The game
 
-`src/main.js` creates a full-window `Application` with keyboard and mouse, registers every class
+`src/main.js` creates an `Application` using [Game Settings](game-settings.md), registers every class
 that extends `Script` exported from `src/scripts/**/*.{js,mjs,ts}`, sets the ambient light to
 `(0.3, 0.3, 0.3)`, adds a directional light **Sun** at Euler angles `(45, 30, 0)`, starts the app
 and loads `scenes/Main.scene.json`. To start with another scene, change that line.
@@ -375,7 +378,7 @@ A play window is not the game's own page:
 - `index.html` and `src/main.js` do not run, so nothing they set up is there.
 - Easel adds the same lights as `src/main.js`: ambient `(0.3, 0.3, 0.3)` and a directional light at
   `(45, 30, 0)`.
-- The app has keyboard, mouse, touch, gamepads and element input. `window.pc` is the engine, with
+- [Game Settings](game-settings.md) controls display and input. `window.pc` is the engine, with
   `pc.app` the running app, for classic scripts.
 - Every script file of the project is loaded through a Vite server like `npm run dev`, so
   TypeScript, packages and the project's Vite config work. A file that fails to load is reported

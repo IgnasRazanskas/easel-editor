@@ -12,6 +12,7 @@ import {
   type MeshInfo,
 } from '../../shared/models/mesh-info';
 import { isClipPath, isMeshPath } from '../../shared/models/model-files';
+import { GAME_SETTINGS_PATH, gameSettings } from '../../shared/game-settings';
 import {
   ASSET_TAGS_PATH,
   PREFAB_FILE_EXTENSION,
@@ -35,7 +36,11 @@ const OUTPUT_FOLDERS = new Set(['dist', 'build', 'out', 'coverage']);
 const MAX_SCRIPT_BYTES = 1_000_000;
 
 /** Files that hold settings of other files, which the Project panel does not list. */
-const SETTINGS_PATHS: ReadonlySet<string> = new Set([ASSET_TAGS_PATH, TEXTURE_SETTINGS_PATH]);
+const SETTINGS_PATHS: ReadonlySet<string> = new Set([
+  ASSET_TAGS_PATH,
+  TEXTURE_SETTINGS_PATH,
+  GAME_SETTINGS_PATH,
+]);
 
 /** PlayCanvas asset types by file extension. */
 const ASSET_TYPES: ReadonlyMap<string, string> = new Map([
@@ -94,10 +99,20 @@ export class ProjectScanner {
     );
     const assetTags = await this.readAssetTags(files);
     const textureSettings = await this.readTextureSettings(files);
+    const settings = await this.readSettings(GAME_SETTINGS_PATH, files);
+    let game;
+    if (settings !== null) {
+      try {
+        game = gameSettings(JSON.parse(settings));
+      } catch {
+        problems.push(`${GAME_SETTINGS_PATH} is not valid JSON.`);
+      }
+    }
     const documents = await this.readFiles(files.filter(isDocumentPath));
     const meshes = await this.readMeshes(files);
     return {
       scripts,
+      ...(game ? { gameSettings: game } : {}),
       assets: files.flatMap(toAsset),
       folders: folders.flatMap((path) => toAssetPath(path) ?? []),
       prefabs: prefabs.map(withAssetPath),

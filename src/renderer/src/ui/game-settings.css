@@ -1,0 +1,109 @@
+.toolbar .game-settings-button {
+  margin-left: auto;
+}
+.game-settings {
+  width: min(720px, 94vw);
+  padding: 0;
+  color: var(--text);
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  box-shadow: 0 16px 48px #0008;
+}
+.game-settings::backdrop {
+  background: #0007;
+}
+.game-settings form {
+  height: min(590px, 88vh);
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / 155px minmax(0, 1fr);
+}
+.game-settings h2,
+.game-settings footer {
+  grid-column: 1 / -1;
+  background: var(--bg-header);
+  margin: 0;
+  padding: 12px 16px;
+}
+.game-settings h2 {
+  font-size: 15px;
+}
+.game-settings h3 {
+  margin: 18px 0 10px;
+  font-size: 13px;
+}
+.game-settings h3:first-child {
+  margin-top: 0;
+}
+.game-settings footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.game-settings [role='alert'] {
+  color: var(--missing);
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.game-settings nav {
+  padding: 12px 8px;
+  background: var(--bg-tabs);
+}
+.game-settings button {
+  padding: 6px 12px;
+  background: var(--bg-button);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.game-settings nav button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  margin-bottom: 4px;
+}
+.game-settings button:hover {
+  background: var(--bg-button-hover);
+}
+.game-settings [aria-pressed='true'],
+.game-settings [type='submit'] {
+  background: var(--bg-active);
+}
+.game-settings button[type='submit']:hover {
+  background: var(--accent);
+}
+.game-pages {
+  display: flex;
+  min-height: 0;
+}
+.game-pages section {
+  width: 100%;
+  overflow: auto;
+  padding: 18px 22px;
+}
+.game-pages label {
+  display: grid;
+  grid-template-columns: 35% 1fr;
+  align-items: center;
+  min-height: 30px;
+  gap: 6px;
+}
+.game-pages input,
+.game-pages select,
+.game-pages textarea {
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-input);
+}
+.game-pages input[type='checkbox'] {
+  margin: 0;
+  justify-self: start;
+  accent-color: var(--accent);
+}
+.game-pages p {
+  color: var(--text-dim);
+  line-height: 1.5;
+  margin: 8px 0 16px;
+}

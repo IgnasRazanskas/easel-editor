@@ -1,4 +1,5 @@
 import * as pc from 'playcanvas';
+import { readGameSettings, createApplication } from '../../projects/template/src/easel/startup.js';
 
 /**
  * Runs a game in a play window. Vite serves this file to the window, see `play-server.ts`.
@@ -19,17 +20,8 @@ export async function play(game) {
   const canvas = document.getElementById('game');
   const message = document.getElementById('message');
   try {
-    const app = new pc.Application(canvas, {
-      keyboard: new pc.Keyboard(window),
-      mouse: new pc.Mouse(canvas),
-      touch: pc.platform.touch ? new pc.TouchDevice(canvas) : undefined,
-      gamepads: new pc.GamePads(),
-      elementInput: new pc.ElementInput(canvas),
-    });
-    app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
-    app.setCanvasResolution(pc.RESOLUTION_AUTO);
-    app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio, 2);
-    window.addEventListener('resize', () => app.resizeCanvas());
+    const settings = await readGameSettings();
+    const app = await createApplication(canvas, settings);
     await startGame(app, game, message);
     canvas.focus();
   } catch (error) {
@@ -44,11 +36,7 @@ export async function play(game) {
  * @param {Game} game
  * @param {HTMLElement} message - Shows what keeps the game from being visible.
  */
-export async function startGame(
-  app,
-  { addScene, scene, scripts, console: gameConsole },
-  message,
-) {
+export async function startGame(app, { addScene, scene, scripts, console: gameConsole }, message) {
   // Classic scripts expect the engine and the running app here.
   window.pc = { ...pc, app };
   await registerScripts(app, scripts, gameConsole);

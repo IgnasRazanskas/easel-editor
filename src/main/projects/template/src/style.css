@@ -5,5 +5,8 @@ body {
 }
 
 canvas {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   display: block;
 }

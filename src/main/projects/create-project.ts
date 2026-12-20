@@ -1,6 +1,7 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import manifest from '../../../package.json';
+import { GAME_SETTINGS_PATH, gameSettings } from '../../shared/game-settings';
 import type { ProjectInfo } from '../../shared/project';
 import { ProjectError, readProjectInfo, toPackageName } from './project-info';
 import { PROJECT_SETTINGS_FILE, type SharedSettings } from './settings';
@@ -47,6 +48,7 @@ function projectFiles(name: string): Map<string, string> {
     // Stored without the dot, so it does not affect the editor's own repository.
     files.set(target === 'gitignore' ? '.gitignore' : target, text);
   }
+  files.set(GAME_SETTINGS_PATH, toJson(gameSettings()));
   files.set('package.json', toJson(packageJson(name)));
   const settings: SharedSettings = { startScene: STARTER_SCENE };
   files.set(PROJECT_SETTINGS_FILE, toJson(settings));

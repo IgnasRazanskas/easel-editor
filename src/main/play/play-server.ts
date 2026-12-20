@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import type * as Vite from 'vite';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
+import settingsSource from '../projects/template/src/easel/game-settings.js?raw';
+import startupSource from '../projects/template/src/easel/startup.js?raw';
 import consoleSource from './runtime/console.js?raw';
 import pageSource from './runtime/play.html?raw';
 import playSource from './runtime/play.js?raw';
@@ -141,9 +143,13 @@ export class PlayServer {
       enforce: 'pre',
       resolveId: (id, importer) => {
         if (id.startsWith(MODULE_PREFIX)) return id;
-        // The scene loader is one of these modules, but imports the file next to it in a project.
-        const isNext = importer?.startsWith(MODULE_PREFIX) && id === './load-assets.js';
-        return isNext ? `${MODULE_PREFIX}load-assets` : null;
+        if (importer?.startsWith(MODULE_PREFIX)) {
+          if (id === '../../projects/template/src/easel/startup.js')
+            return MODULE_PREFIX + 'startup';
+          if (id === './game-settings.js') return MODULE_PREFIX + 'game-settings';
+          if (id === './load-assets.js') return MODULE_PREFIX + 'load-assets';
+        }
+        return null;
       },
       load: (id) => this.load(id),
       configureServer: (server) => {
@@ -165,6 +171,8 @@ export class PlayServer {
   private load(id: string): string | null {
     if (!id.startsWith(MODULE_PREFIX)) return null;
     const name = id.slice(MODULE_PREFIX.length);
+    if (name === 'startup') return startupSource;
+    if (name === 'game-settings') return settingsSource;
     if (name === 'play') return playSource;
     if (name === 'console') return consoleSource;
     if (name === 'load-scene') return loadSceneSource;

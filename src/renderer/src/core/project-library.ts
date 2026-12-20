@@ -4,6 +4,7 @@ import {
   parseAnimGraph,
   type AnimGraph,
 } from '../../../shared/anim-graph';
+import { gameSettings, type GameSettings } from '../../../shared/game-settings';
 import type { AssetTags } from '../../../shared/asset-tags';
 import {
   isMaterialPath,
@@ -73,6 +74,17 @@ export class ProjectLibrary {
     parse: parseAnimGraph,
     toJson: animGraphToJson,
   });
+  private _game = gameSettings();
+
+  get game(): GameSettings {
+    return this._game;
+  }
+
+  setGame(settings: GameSettings): void {
+    this._game = settings;
+    this.events.emit('changed', undefined);
+  }
+
   private _scripts: readonly ScriptInfo[] = [];
   private _assets: readonly ProjectAsset[] = [];
   private _folders: readonly string[] = [];
@@ -196,6 +208,7 @@ export class ProjectLibrary {
    * to them.
    */
   setContents({
+    gameSettings: game = gameSettings(),
     scripts,
     assets,
     folders = [],
@@ -205,6 +218,7 @@ export class ProjectLibrary {
     textureSettings = {},
     meshes = [],
   }: Pick<ProjectContents, 'scripts' | 'assets'> & Partial<ProjectContents>): string[] {
+    this._game = game;
     this._scripts = scripts;
     this._assets = assets;
     this._folders = folders;

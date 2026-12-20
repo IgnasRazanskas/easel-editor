@@ -1,0 +1,154 @@
+import { GAME_SETTINGS_PATH, type GameSettings } from '../../../shared/game-settings';
+import type { EaselBridge } from '../../../shared/ipc';
+import type { ProjectLibrary } from '../core/project-library';
+import { h } from './dom';
+import { reasonOf } from './reason-of';
+
+/** A draft belongs to this dialog only. Save writes once, independently of scene undo. */
+export function openGameSettings(
+  library: ProjectLibrary,
+  bridge: Pick<EaselBridge, 'writeProjectFile'>,
+): void {
+  const draft = structuredClone(library.game);
+  const title = h('h2', { text: 'Game Settings' });
+  const nav = h('nav');
+  const pages = h('div', { class: 'game-pages' });
+  function page(name: string, ...children: HTMLElement[]): void {
+    const section = h('section', {}, h('h3', { text: name }), ...children);
+    const tab = button(name, () => {
+      for (const child of pages.children) child.toggleAttribute('hidden', child !== section);
+      for (const child of nav.children) child.setAttribute('aria-pressed', String(child === tab));
+    });
+    nav.append(tab);
+    pages.append(section);
+  }
+  page('Display & Input', ...displayFields(draft));
+  nav.querySelector('button')?.click();
+
+  const issue = h('span', { attrs: { role: 'alert' } });
+  const save = h('button', { text: 'Save', attrs: { type: 'submit' } });
+  const cancel = button('Cancel', () => dialog.close());
+  const form = h('form', {}, title, nav, pages, h('footer', {}, issue, cancel, save));
+  const dialog = h(
+    'dialog',
+    { class: 'game-settings', attrs: { 'aria-label': 'Game Settings' } },
+    form,
+  );
+  form.addEventListener(
+    'invalid',
+    (e) => {
+      if (!(e.target instanceof Element)) return;
+      const index = [...pages.children].findIndex((section) => section.contains(e.target as Node));
+      nav.querySelectorAll('button')[index]?.click();
+    },
+    true,
+  );
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    form.inert = true;
+    void bridge
+      .writeProjectFile({
+        path: GAME_SETTINGS_PATH,
+        contents: JSON.stringify(draft, null, 2) + '\n',
+      })
+      .then(
+        () => {
+          library.setGame(draft);
+          dialog.close();
+        },
+        (error: unknown) => {
+          form.inert = false;
+          issue.textContent = reasonOf(error);
+        },
+      );
+  });
+  dialog.addEventListener('cancel', (e) => {
+    if (form.inert) e.preventDefault();
+  });
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function button(text: string, action: () => void): HTMLButtonElement {
+  const control = h('button', { text, attrs: { type: 'button' } });
+  control.addEventListener('click', action);
+  return control;
+}
+
+function field(name: string, control: HTMLElement): HTMLElement {
+  return h('label', {}, h('span', { text: name }), control);
+}
+
+function check(name: string, value: boolean, update: (value: boolean) => void): HTMLElement {
+  const input = h('input', { attrs: { type: 'checkbox' } });
+  input.checked = value;
+  input.addEventListener('change', () => update(input.checked));
+  return field(name, input);
+}
+
+function choice<T extends string>(
+  name: string,
+  value: T,
+  options: Record<T, string>,
+  update: (value: T) => void,
+): HTMLElement {
+  const select = h('select');
+  for (const key of Object.keys(options) as T[]) select.add(new Option(options[key], key));
+  select.value = value;
+  select.addEventListener('change', () => update(select.value as T));
+  return field(name, select);
+}
+
+function displayFields(draft: GameSettings): HTMLElement[] {
+  function number(name: string, key: 'width' | 'height' | 'maxPixelRatio'): HTMLElement {
+    const limits =
+      key === 'maxPixelRatio'
+        ? { min: '0.1', max: '8', step: 'any' }
+        : { min: '1', max: '16384', step: '1' };
+    const input = h('input', { attrs: { type: 'number', required: '', ...limits } });
+    input.value = String(draft[key]);
+    input.addEventListener('input', () => {
+      draft[key] = input.valueAsNumber;
+    });
+    return field(name, input);
+  }
+  const devices = {
+    keyboard: 'Keyboard',
+    mouse: 'Mouse',
+    touch: 'Touch',
+    gamepads: 'Gamepads',
+    elementInput: 'Element input',
+  };
+  return [
+    choice(
+      'Resolution',
+      draft.resolution,
+      { auto: 'Auto', fixed: 'Fixed' },
+      (v) => (draft.resolution = v),
+    ),
+    number('Width', 'width'),
+    number('Height', 'height'),
+    choice(
+      'Fill mode',
+      draft.fillMode,
+      { 'fill-window': 'Fill window', 'keep-aspect': 'Keep aspect', none: 'None' },
+      (v) => (draft.fillMode = v),
+    ),
+    h('p', {
+      text: 'Auto matches the displayed canvas. Width and height set the fixed resolution, aspect ratio or unscaled size.',
+    }),
+    choice(
+      'Graphics',
+      draft.graphics,
+      { webgl2: 'WebGL2', webgpu: 'WebGPU (WebGL2 fallback)' },
+      (v) => (draft.graphics = v),
+    ),
+    check('Anti-aliasing', draft.antialias, (v) => (draft.antialias = v)),
+    number('Max pixel ratio', 'maxPixelRatio'),
+    h('h3', { text: 'Input devices' }),
+    ...(Object.keys(devices) as (keyof typeof devices)[]).map((key) =>
+      check(devices[key], draft.input[key], (v) => (draft.input[key] = v)),
+    ),
+  ];
+}

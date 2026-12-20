@@ -10,6 +10,7 @@ import {
 } from '../../shared/asset-tags';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
+import { GAME_SETTINGS_PATH } from '../../shared/game-settings';
 import {
   ASSET_TAGS_PATH,
   movedFiles,
@@ -53,7 +54,7 @@ const WRITABLE = [
   MATERIAL_FILE_EXTENSION,
   ANIM_GRAPH_FILE_EXTENSION,
 ];
-const WRITABLE_SETTINGS = [ASSET_TAGS_PATH, TEXTURE_SETTINGS_PATH];
+const WRITABLE_SETTINGS = [ASSET_TAGS_PATH, TEXTURE_SETTINGS_PATH, GAME_SETTINGS_PATH];
 
 /** The project that is open in the editor, and what was last found in its folder. */
 export class ProjectSession {
