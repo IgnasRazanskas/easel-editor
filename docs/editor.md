@@ -182,11 +182,15 @@ is seen through the scene's cameras.
 - Drag a built-in mesh, a `.mesh.glb` file or a prefab from **Project** into **Scene**. The object
   and its children appear as soon as the pointer enters the view and follow it until release.
   For a built-in mesh or a `.mesh.glb` file, a white ring marks the pivot even while the mesh loads.
+- A prefab's root pivot follows the nearest visible mesh surface under the pointer in **Shaded**
+  and **Wireframe**. The prefab keeps its rotation and scale from the file. For example, dropping
+  on the top of a cube that reaches `Y = 2.5` sets the prefab root's `position[1]` to about `2.5`.
 - Drag a **Hierarchy** row into **Scene** to move that GameObject with its children. Dragging a
   selected row moves the selection together, keeping the spacing and parents.
-- Placement uses the ground plane (`Y = 0`). If the viewing ray misses it or reaches it 500 units
-  or more from the near plane, placement uses the Scene camera's orbit pivot. Leaving the view
-  clears the preview. Returning resumes it, and `Esc` cancels the drag.
+- Mesh assets, Hierarchy rows and prefabs with no mesh under the pointer use the ground plane
+  (`Y = 0`). If the viewing ray misses it or reaches it 500 units or more from the near plane,
+  placement uses the Scene camera's orbit pivot. Leaving the view clears the preview. Returning
+  resumes it, and `Esc` cancels the drag.
 - Releasing in **Scene** adds or moves the objects in one undo step. Only the drop changes the
   scene. Saving writes the usual [scene objects](scene-format.md#a-scene) in
   `public/*.scene.json`, with the Transform's `position` relative to the parent. For example, a

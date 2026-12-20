@@ -32,8 +32,8 @@ import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { SceneAssets } from './scene-assets';
-import { SceneDrag } from './scene-drag';
-import { SceneSync, type MaterialSlot } from './scene-sync';
+import { SceneDrag, type DragTarget } from './scene-drag';
+import { SceneSync } from './scene-sync';
 import { SelectionOutlines } from './selection-outlines';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
@@ -61,6 +61,7 @@ export class Viewport {
   /** The meshes and materials of the project, as the scene draws them. */
   private readonly assets: SceneAssets;
   private readonly sync: SceneSync;
+  private readonly previewRoot: Entity;
   private readonly previewSync: SceneSync;
   private readonly sceneDrag: SceneDrag;
   private readonly dropMarker = document.createElement('div');
@@ -69,7 +70,8 @@ export class Viewport {
   private readonly light: LightComponent;
   private readonly worldLayer: Layer;
   private readonly picker: Picker;
-  private materialPickReady = false;
+  private readonly surfacePicker: Picker;
+  private dragPickReady = false;
   private readonly gizmoLayer: Layer;
   private readonly gizmos: Record<ToolMode, TransformGizmo>;
   private readonly grid: Grid;
@@ -164,12 +166,13 @@ export class Viewport {
     this.assets = new SceneAssets(app, editor.library);
     const isHidden = (object: GameObject): boolean => editor.isHiddenInView(object);
     this.sync = new SceneSync(this.sceneRoot, this, isHidden, this.assets);
-    const previewRoot = new Entity('Placement Preview');
-    app.root.addChild(previewRoot);
-    this.previewSync = new SceneSync(previewRoot, this, undefined, this.assets);
-    this.sceneDrag = new SceneDrag(editor, this.sync, this.previewSync);
+    this.previewRoot = new Entity('Placement Preview');
+    app.root.addChild(this.previewRoot);
+    this.previewSync = new SceneSync(this.previewRoot, this, undefined, this.assets);
+    this.sceneDrag = new SceneDrag(editor, this.sync, this.previewSync, this.abort.signal);
     this.dropMarker.className = 'drop-marker';
     this.picker = new Picker(app, 1, 1);
+    this.surfacePicker = new Picker(app, 1, 1, true);
     const { grid, layer } = createGrid(app, camera);
     this.grid = grid;
     this.gridLayer = layer;
@@ -285,6 +288,7 @@ export class Viewport {
     this.assets.dispose();
     for (const gizmo of Object.values(this.gizmos)) gizmo.destroy();
     this.grid.destroy();
+    this.surfacePicker.destroy();
     this.app.destroy();
     this.cameraIcons.dispose();
     this.vertexSnap.dispose();
@@ -296,11 +300,12 @@ export class Viewport {
   private listen(): void {
     const { editor } = this;
     const invalidatePick = (): void => {
-      this.materialPickReady = false;
+      this.dragPickReady = false;
     };
     this.disposers.push(
       this.events.on('camera-moved', invalidatePick),
       this.assets.events.on('mesh-changed', invalidatePick),
+      this.assets.events.on('materials-changed', invalidatePick),
       editor.events.on('scene-replaced', (scene) => {
         this.endDrag();
         this.detachGizmos();
@@ -370,7 +375,7 @@ export class Viewport {
     window.addEventListener(
       'dragstart',
       (e) => {
-        this.materialPickReady = false;
+        this.dragPickReady = false;
         this.dropMarker.remove();
         this.sceneDrag.start(e.defaultPrevented ? null : e.dataTransfer);
       },
@@ -391,7 +396,7 @@ export class Viewport {
       'dragleave',
       (e) => {
         if (this.container.contains(e.relatedTarget as Node | null)) return;
-        this.materialPickReady = false;
+        this.dragPickReady = false;
         this.sceneDrag.leave();
         this.dropMarker.remove();
       },
@@ -404,7 +409,7 @@ export class Viewport {
   private watchScene(scene: Scene): void {
     this.unwatchScene();
     this.unwatchScene = scene.events.on('change', (change) => {
-      this.materialPickReady = false;
+      this.dragPickReady = false;
       if (change.kind !== 'object-added') return;
       if (this.editor.selection.some((o) => change.object.contains(o))) this.updateGizmo();
     });
@@ -432,7 +437,7 @@ export class Viewport {
   }
 
   private resize(): void {
-    this.materialPickReady = false;
+    this.dragPickReady = false;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     this.app.resizeCanvas(width, height);
@@ -571,18 +576,19 @@ export class Viewport {
     }
   }
 
-  private preparePicker(): void {
+  private preparePicker(picker = this.picker): void {
     const ratio = this.app.graphicsDevice.maxPixelRatio;
     const width = Math.max(1, Math.floor(this.canvas.clientWidth * ratio));
     const height = Math.max(1, Math.floor(this.canvas.clientHeight * ratio));
-    this.picker.resize(width, height);
+    picker.resize(width, height);
     this.sync.drawFilled(() =>
-      this.picker.prepare(this.editorCamera.camera, this.app.scene, [this.worldLayer]),
+      picker.prepare(this.editorCamera.camera, this.app.scene, [this.worldLayer]),
     );
   }
 
   /** The GameObjects whose meshes are visible in a rectangle. */
   private async pickMeshes(rect: Rect): Promise<GameObject[]> {
+    this.dragPickReady = false;
     this.preparePicker();
     const area = toDevicePixels(rect, this.app.graphicsDevice.maxPixelRatio);
     const hits = await this.picker.getSelectionAsync(area.x, area.y, area.width, area.height);
@@ -685,23 +691,54 @@ export class Viewport {
   // --- Placing Project assets and Hierarchy objects ---------------------------------------
 
   private endDrag(): void {
-    this.materialPickReady = false;
+    this.dragPickReady = false;
     this.sceneDrag.end();
     this.dropMarker.remove();
   }
 
   /** Reuse the pre-preview image so a transparent material cannot change its own drop target. */
-  private dragTarget(x: number, y: number): Vec3 | MaterialSlot | null {
+  private dragTarget(x: number, y: number): DragTarget {
+    if (this.sceneDrag.isPrefab) return this.prefabPointAt(x, y);
     if (!this.sceneDrag.isMaterial) return this.groundPointAt(x, y);
-    if (!this.materialPickReady) {
+    if (!this.dragPickReady) {
       this.sceneDrag.leave();
       this.preparePicker();
-      this.materialPickReady = true;
+      this.dragPickReady = true;
     }
     // Read one pixel synchronously so even a quick release uses the actual drop coordinates.
     const ratio = this.app.graphicsDevice.maxPixelRatio;
     const [hit] = this.picker.getSelection(x * ratio, y * ratio);
     return hit instanceof MeshInstance ? this.sync.materialSlot(hit) : null;
+  }
+
+  private prepareSurfacePicker(): void {
+    // Exclude the preview, and make transparent surfaces compete for the closest depth too.
+    this.previewRoot.enabled = false;
+    const transparent = new Set(
+      this.worldLayer.meshInstances.flatMap(({ material }) =>
+        material && !material.depthWrite ? [material] : [],
+      ),
+    );
+    for (const material of transparent) material.depthWrite = true;
+    try {
+      this.preparePicker(this.surfacePicker);
+      this.dragPickReady = true;
+    } finally {
+      for (const material of transparent) material.depthWrite = false;
+      this.previewRoot.enabled = true;
+    }
+  }
+
+  private async prefabPointAt(x: number, y: number): Promise<Vec3> {
+    const ground = this.groundPointAt(x, y);
+    try {
+      if (!this.dragPickReady) this.prepareSurfacePicker();
+      const ratio = this.app.graphicsDevice.maxPixelRatio;
+      const hit = await this.surfacePicker.getWorldPointAsync(x * ratio, y * ratio);
+      return hit ? [hit.x, hit.y, hit.z] : ground;
+    } catch {
+      return ground;
+    }
   }
 
   private onDragOver(e: DragEvent): void {
