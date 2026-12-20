@@ -154,6 +154,8 @@ removed.
 
 - `mesh` is one of the built-in meshes below, or the path of a
   [`.mesh.glb` file](assets.md#meshes) below `public/`.
+- **Batch Group** sets `batchGroup` to a non-empty [group name](game-settings.md#batch-groups)
+  such as `"Trees"`. The default **None** (`null`) keeps the mesh separate.
 - `materials` (default `[]`) has the path of a [material](assets.md#materials) for each slot of the
   mesh, in the order of the mesh's parts. `null`, or a list that ends before the slot, is the
   engine's default material: grey, not shiny. Built-in meshes have one slot.

@@ -29,6 +29,7 @@ export type EaselMesh =
   | 'builtin:torus';
 
 export interface EaselMeshRenderer {
+  batchGroup?: string | null;
   layers?: string[];
   type: 'mesh-renderer';
   enabled?: boolean;

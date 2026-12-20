@@ -31,7 +31,11 @@ describe('scene serialization', () => {
       { type: 'camera', fov: 60, near: 0.1, far: 1000, layers: [] },
     );
     components[1]!['layers'] = ['World', 'Sky'];
+    components[1]!['batchGroup'] = 'Trees';
     expect(serializeScene(deserializeScene(data))).toEqual(data);
+    components[1]!['batchGroup'] = 1;
+    expect(() => deserializeScene(data)).toThrow(/batchGroup/);
+    components[1]!['batchGroup'] = null;
     components[1]!['layers'] = [1];
     expect(() => deserializeScene(data)).toThrow(/layers/);
   });

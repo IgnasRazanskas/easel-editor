@@ -11,6 +11,7 @@ import {
   groupField,
   numberField,
   sharedValue,
+  selectField,
   vec3Field,
   visibleIf,
   withProperties,
@@ -88,8 +89,19 @@ export function meshRendererFields(
   bounds.element.title = 'The box that decides whether the mesh is in view of a camera.';
 
   const skin = visibleIf(() => meshes.some(isSkinned), rootBone);
-  const fields = [mesh, materialsField(editor, meshes), skin, bounds];
-  return withProperties(fields, ['mesh', 'materials', 'rootBone', 'bounds']);
+  const batchGroup = selectField(
+    'Batch Group',
+    [
+      { value: '', label: 'None' },
+      ...library.game.batchGroups.map(({ name }) => ({ value: name, label: name })),
+    ],
+    meshes,
+    (m) => m.getProperty('batchGroup') ?? '',
+    (m, v) => m.setProperties({ batchGroup: v || null }),
+    history,
+  );
+  const fields = [mesh, materialsField(editor, meshes), skin, bounds, batchGroup];
+  return withProperties(fields, ['mesh', 'materials', 'rootBone', 'bounds', 'batchGroup']);
 }
 
 const UNIT_HALF: Vec3 = [0.5, 0.5, 0.5];

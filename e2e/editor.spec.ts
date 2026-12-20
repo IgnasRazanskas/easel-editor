@@ -504,6 +504,35 @@ test('creates a render layer and assigns it to a mesh in Play', async () => {
   ).toEqual(['Effects']);
 });
 
+test('combines two cubes in one batch on the first frame', async () => {
+  await page.getByText('Game Settings').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Batch Groups' }).click();
+  await dialog.getByLabel('Batch group name').fill('Blocks');
+  await dialog.getByLabel('Batch group name').press('Enter');
+  await dialog.getByText('Save').click();
+  await expect(dialog).toHaveCount(0);
+  for (let i = 0; i < 2; i++) {
+    await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+    await inspector().getByLabel('Batch Group').selectOption('Blocks');
+  }
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  const game = await playSingle();
+  await expect(game.locator('#message')).toHaveText('');
+  await expect
+    .poll(() =>
+      game.evaluate(() => {
+        const { pc } = window as unknown as { pc: { app: AppBase } };
+        return [
+          pc.app.root.findComponents('render').length,
+          pc.app.scene.layers.getLayerByName('World')?.meshInstances.length,
+        ];
+      }),
+    )
+    .toEqual([2, 1]);
+});
+
 async function playSingle(): Promise<Page> {
   const opened = app.waitForEvent('window');
   await page.getByRole('button', { name: 'Play', exact: true }).click();

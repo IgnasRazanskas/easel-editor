@@ -9,6 +9,7 @@ export interface MeshBounds {
 }
 
 export interface MeshRendererProps {
+  batchGroup: string | null;
   layers: string[];
   [key: string]: unknown;
   /** `builtin:cube`, or the path of a mesh of the project below `public`. */
@@ -33,6 +34,7 @@ export interface MeshRendererData extends ComponentData, Partial<MeshRendererPro
 
 /** The fields that files leave out while they have these values. */
 const OPTIONAL_FIELDS = {
+  batchGroup: null,
   layers: ['World'],
   materials: [],
   rootBone: null,
@@ -88,6 +90,10 @@ export class MeshRendererComponent extends Component<MeshRendererProps> {
   }
 
   static fromJSON(data: ComponentData): MeshRendererComponent {
+    const { batchGroup = null } = data;
+    if (batchGroup !== null && (typeof batchGroup !== 'string' || !batchGroup.trim())) {
+      throw new TypeError('mesh-renderer.batchGroup must be a non-empty name or null');
+    }
     const { mesh, materials = [], rootBone = null, bounds = null } = data;
     if (typeof mesh !== 'string' || mesh.length === 0) {
       throw new TypeError('mesh-renderer.mesh must be a non-empty string');
@@ -102,6 +108,7 @@ export class MeshRendererComponent extends Component<MeshRendererProps> {
       throw new TypeError('mesh-renderer.bounds must have a center and halfExtents, or be null');
     }
     return new MeshRendererComponent(mesh, {
+      batchGroup,
       layers: readLayers(data),
       materials,
       rootBone,

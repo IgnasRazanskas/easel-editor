@@ -132,3 +132,29 @@ before World and particles afterward.
   A mesh draws once in each matching camera layer. Removing a layer leaves its assignments
   marked **(missing)**. Recreate it by name or uncheck it. The editor camera and editor light
   stay independent so you can select objects on any game layer.
+
+## Batch Groups
+
+In **Batch Groups**, enter a unique name, click **Add** and save. On each Mesh Renderer choose
+the same **Batch Group**. For example, put this in `public/game-settings.json` and use
+`"batchGroup": "Trees"` on the meshes.
+
+```json
+{
+  "batchGroups": [
+    { "name": "Trees", "dynamic": false, "maxAabbSize": 100 },
+    { "name": "Moving platforms", "dynamic": true, "maxAabbSize": 30 }
+  ]
+}
+```
+
+- The default list is empty. Names are trimmed, non-empty and case sensitive. **Remove**
+  leaves affected components marked Missing. They draw individually until reassigned.
+- **Dynamic** defaults to off. A static batch bakes transforms, so keep its objects still.
+  Enable Dynamic for moving objects. **Max size** (`maxAabbSize`, positive number, default 100) limits the combined box along each axis in scene units. Smaller batches can be culled
+  separately.
+- Play and the game use PlayCanvas batching to merge compatible meshes into fewer draw
+  calls. They must share a material, layer selection and compatible vertex formats and render
+  state. The engine skips skinned and morph meshes. Transparent meshes in one batch cannot
+  sort independently. Leave them on **None** if they need separate sorting. Scene and prefab
+  files keep individual objects, and the Scene view still lets you select each one.

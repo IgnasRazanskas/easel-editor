@@ -149,6 +149,7 @@ export class PlayServer {
             return MODULE_PREFIX + 'startup';
           if (id === './game-settings.js') return MODULE_PREFIX + 'game-settings';
           if (id === './load-assets.js') return MODULE_PREFIX + 'load-assets';
+          if (id === './load-scene.js') return MODULE_PREFIX + 'load-scene';
         }
         return null;
       },

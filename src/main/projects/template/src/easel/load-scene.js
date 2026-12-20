@@ -21,6 +21,24 @@ import { findSkeleton, projectAssets } from './load-assets.js';
  */
 
 const SCRIPT_PREFIX = 'script:';
+const groupsByApp = new WeakMap();
+
+/** Scenes and dynamically added prefabs share the app's batch groups. */
+export function configureBatches(app, groups) {
+  groupsByApp.set(app, new Map(groups.map((group) => [group.name, { ...group, ids: new Map() }])));
+}
+
+function batchGroupId(app, name, layers) {
+  const group = groupsByApp.get(app)?.get(name);
+  if (!group || !app.batcher || layers.length === 0) return -1;
+  // One engine batch draws in a single set of layers. Never leak a mesh to other cameras.
+  const key = [...layers].sort((a, b) => a - b).join(',');
+  if (!group.ids.has(key)) {
+    const batch = app.batcher.addGroup(name, group.dynamic, group.maxAabbSize, undefined, layers);
+    group.ids.set(key, batch.id);
+  }
+  return group.ids.get(key);
+}
 
 const MESHES = {
   'builtin:cube': 'box',
@@ -209,8 +227,10 @@ function addRender(app, entity, component, files, entities) {
   const { mesh, materials = [], rootBone, bounds, enabled = true } = component;
   const asset = files.get(mesh);
   if (!(mesh in MESHES) && !asset) return; // loading it has told what is wrong
+  const layers = layerIds(app, component);
   entity.addComponent('render', {
-    layers: layerIds(app, component),
+    layers,
+    batchGroupId: batchGroupId(app, component.batchGroup, layers),
     ...(asset ? { asset } : { type: MESHES[mesh] }),
     materialAssets: materials.map((path) => files.get(path) ?? null),
     enabled,
