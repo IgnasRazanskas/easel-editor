@@ -10,6 +10,7 @@ import {
   Vec3,
   Vec4,
   type GraphNode,
+  type Material,
   type Mesh,
   type MeshInstance,
   type RenderComponent,
@@ -49,6 +50,8 @@ export class SceneSync {
   private renderStyle: number = RENDERSTYLE_SOLID;
   private shadows = false;
   private plainMaterials = false;
+  /** Draws every mesh with this, whatever its own materials are. */
+  private materialOverride: Material | null = null;
   private maps: LightmapFile | null = null;
   private lightmapRequest = 0;
   private materialPreview: (MaterialSlot & { path: string }) | null = null;
@@ -162,6 +165,13 @@ export class SceneSync {
   setPlainMaterials(plain: boolean): void {
     if (this.plainMaterials === plain) return;
     this.plainMaterials = plain;
+    for (const [, entity, mesh] of this.meshes()) this.applyMaterials(entity, mesh);
+  }
+
+  /** Draws every mesh with one material instead of its own, also later ones. Null to stop. */
+  setMaterialOverride(material: Material | null): void {
+    if (this.materialOverride === material) return;
+    this.materialOverride = material;
     for (const [, entity, mesh] of this.meshes()) this.applyMaterials(entity, mesh);
   }
 
@@ -436,9 +446,11 @@ export class SceneSync {
         preview?.mesh === mesh && preview.slot === slot
           ? this.assets?.material(preview.path)
           : null;
-      const material = this.plainMaterials
-        ? defaultMaterial
-        : (override ?? this.assets?.material(mesh.materialAt(slot)) ?? defaultMaterial);
+      const material =
+        this.materialOverride ??
+        (this.plainMaterials
+          ? defaultMaterial
+          : (override ?? this.assets?.material(mesh.materialAt(slot)) ?? defaultMaterial));
       if (instance.material !== material) instance.material = material;
     }
   }

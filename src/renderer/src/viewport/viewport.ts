@@ -6,6 +6,7 @@ import {
 } from '../../../main/projects/template/src/easel/lighting.js';
 import {
   Application,
+  BLEND_NORMAL,
   BoundingBox,
   Color,
   Entity,
@@ -20,20 +21,22 @@ import {
   Ray,
   RESOLUTION_AUTO,
   ScaleGizmo,
+  StandardMaterial,
   TransformGizmo,
   Vec2,
   Vec3 as PcVec3,
 } from 'playcanvas';
-import type { Editor, ToolMode } from '../core/editor';
+import type { Editor, PrefabFocus, ToolMode } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { Emitter } from '../core/events';
-import type { Scene } from '../core/scene';
+import { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
 import { frustumLines, GAME_ASPECT } from './camera-frustum';
 import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
+import { placementAround } from './prefab-context';
 import { listenForRightClick } from './right-click';
 import { OrientedRotateGizmo, OrientedTranslateGizmo } from './oriented-gizmos';
 import { SceneAssets } from './scene-assets';
@@ -63,7 +66,11 @@ const MAX_DROP_DISTANCE = 500;
 const CAMERA_SPEED_DISPLAY_MS = 500;
 const FRUSTUM_COLOR = new Color(0.8, 0.82, 0.88);
 
-/** The scene view: renders the open scene with PlayCanvas and handles picking and gizmos. */
+/**
+ * The scene view: renders the open scene with PlayCanvas and handles picking and gizmos. In prefab
+ * mode, it renders the open prefab instead, with the scene greyed out around it if the prefab was
+ * opened from an instance.
+ */
 export class Viewport {
   readonly canvas: HTMLCanvasElement;
   /** Tells when the user moved the camera. */
@@ -72,7 +79,16 @@ export class Viewport {
   private readonly sceneRoot: Entity;
   /** The meshes and materials of the project, as the scene draws them. */
   private readonly assets: SceneAssets;
+  /** The objects that are edited: those of the scene, or of the prefab open in prefab mode. */
   private readonly sync: SceneSync;
+  /** The open scene around a prefab opened from an instance. It cannot be picked. */
+  private readonly contextRoot: Entity;
+  private readonly contextSync: SceneSync;
+  private readonly noScene = new Scene();
+  /** Lights a prefab that is shown without the scene around it. */
+  private readonly prefabLight: Entity;
+  /** Where the camera was in the scene before a prefab was opened, to go back there. */
+  private sceneView: OrbitState | null = null;
   private readonly previewRoot: Entity;
   private readonly previewSync: SceneSync;
   private readonly sceneDrag: SceneDrag;
@@ -153,6 +169,10 @@ export class Viewport {
 
     this.sceneRoot = new Entity('Scene');
     app.root.addChild(this.sceneRoot);
+    this.contextRoot = new Entity('Scene Around Prefab');
+    app.root.addChild(this.contextRoot);
+    this.prefabLight = createPrefabLight();
+    app.root.addChild(this.prefabLight);
 
     this.editorCamera = new EditorCamera(
       camera,
@@ -172,6 +192,9 @@ export class Viewport {
     this.assets = new SceneAssets(app, editor.library);
     const isHidden = (object: GameObject): boolean => editor.isHiddenInView(object);
     this.sync = new SceneSync(this.sceneRoot, this, isHidden, this.assets);
+    const isHiddenAround = (object: GameObject): boolean => this.isHiddenAround(object);
+    this.contextSync = new SceneSync(this.contextRoot, this, isHiddenAround, this.assets);
+    this.contextSync.setMaterialOverride(createGreyedOutMaterial());
     this.previewRoot = new Entity('Placement Preview');
     app.root.addChild(this.previewRoot);
     this.previewSync = new SceneSync(this.previewRoot, this, undefined, this.assets);
@@ -262,12 +285,14 @@ export class Viewport {
     const wireframe = options.drawMode === 'wireframe';
     this.sync.setWireframe(wireframe);
     this.previewSync.setWireframe(wireframe);
+    this.contextSync.setWireframe(wireframe);
     const plain = options.drawMode === 'solid';
     this.sync.setPlainMaterials(plain);
     this.previewSync.setPlainMaterials(plain);
     const shadows = options.shadows && options.drawMode === 'rendered';
     this.sync.setShadows(shadows);
     this.previewSync.setShadows(shadows);
+    this.contextSync.setShadows(shadows);
   }
 
   private showsGizmo(kind: GizmoKind): boolean {
@@ -297,6 +322,7 @@ export class Viewport {
     this.selectionOutlines.dispose();
     this.endDrag();
     this.previewSync.dispose();
+    this.contextSync.dispose();
     this.sync.dispose();
     this.assets.dispose();
     for (const gizmo of Object.values(this.gizmos)) gizmo.destroy();
@@ -330,7 +356,8 @@ export class Viewport {
       this.events.on('camera-moved', invalidatePick),
       this.assets.events.on('geometry-changed', invalidatePick),
       this.assets.events.on('images-changed', () => {
-        if (editor.scene.settings.skybox.every(Boolean)) this.applyEnvironment(editor.scene);
+        const scene = this.environmentScene();
+        if (scene.settings.skybox.every(Boolean)) this.applyEnvironment(scene);
       }),
       this.assets.events.on('materials-changed', invalidatePick),
       editor.events.on('scene-replaced', (scene) => {
@@ -340,6 +367,8 @@ export class Viewport {
         this.watchScene(scene);
         this.editorCamera.reset();
       }),
+      editor.events.on('prefab-mode-changed', (focus) => this.showPrefabMode(focus)),
+      editor.events.on('prefab-focus-changed', () => this.showSceneAround()),
       editor.events.on('selection-changed', () => this.updateGizmo()),
       editor.events.on('tool-changed', () => this.updateGizmo()),
       editor.events.on('space-changed', () => this.applySpace()),
@@ -348,6 +377,7 @@ export class Viewport {
       editor.events.on('visibility-changed', () => {
         invalidatePick();
         this.sync.refreshVisibility();
+        this.contextSync.refreshVisibility();
       }),
     );
 
@@ -448,13 +478,67 @@ export class Viewport {
   /** Undo can remove and re-add selected objects, which rebuilds their entities. */
   private watchScene(scene: Scene): void {
     this.unwatchScene();
-    this.applyEnvironment(scene);
+    this.applyEnvironment(this.environmentScene());
     this.unwatchScene = scene.events.on('change', (change) => {
-      if (change.kind === 'settings-changed') this.applyEnvironment(scene);
+      if (change.kind === 'settings-changed') this.applyEnvironment(this.environmentScene());
       this.dragPickReady = false;
       if (change.kind !== 'object-added') return;
       if (this.editor.selection.some((o) => change.object.contains(o))) this.updateGizmo();
     });
+  }
+
+  // --- Prefab mode -----------------------------------------------------------------------
+
+  /**
+   * Draws the prefab that was opened, or the scene again. The camera frames the prefab, and goes
+   * back to where it was in the scene when prefab mode is left.
+   */
+  private showPrefabMode(focus: PrefabFocus | null): void {
+    const { editor } = this;
+    this.endDrag();
+    this.detachGizmos();
+    this.sync.setScene(editor.scene);
+    const instance = focus?.instance ?? null;
+    this.contextSync.setScene(instance ? editor.documentScene : this.noScene, false);
+    if (focus && instance) {
+      const { position, rotation, scale } = placementAround(instance, focus.root);
+      this.contextRoot.setLocalPosition(...position);
+      this.contextRoot.setLocalEulerAngles(...rotation);
+      this.contextRoot.setLocalScale(...scale);
+    }
+    this.watchScene(editor.scene);
+    this.showSceneAround();
+    this.container.classList.toggle('prefab-mode', focus !== null);
+    if (focus) {
+      this.sceneView ??= this.editorCamera.view;
+      this.frame([focus.root]);
+    } else if (this.sceneView) {
+      this.editorCamera.show(this.sceneView);
+      this.sceneView = null;
+    }
+    this.updateGizmo();
+  }
+
+  /** Shows or hides the scene around the open prefab. A prefab on its own gets a light. */
+  private showSceneAround(): void {
+    const focus = this.editor.focus;
+    const showsScene = focus?.showsScene ?? false;
+    this.contextRoot.enabled = showsScene;
+    this.prefabLight.enabled = focus !== null && !showsScene;
+    this.dragPickReady = false;
+    this.applyEnvironment(this.environmentScene());
+  }
+
+  /** The scene whose ambient light, fog and sky are shown: the prefab's own has the defaults. */
+  private environmentScene(): Scene {
+    const { editor } = this;
+    return editor.focus?.showsScene ? editor.documentScene : editor.scene;
+  }
+
+  /** In the scene around the open prefab, its instance is left out: the prefab is drawn there. */
+  private isHiddenAround(object: GameObject): boolean {
+    const instance = this.editor.focus?.instance;
+    return this.editor.isHiddenInView(object) || (instance?.contains(object) ?? false);
   }
 
   /**
@@ -623,9 +707,16 @@ export class Viewport {
     const width = Math.max(1, Math.floor(this.canvas.clientWidth * ratio));
     const height = Math.max(1, Math.floor(this.canvas.clientHeight * ratio));
     picker.resize(width, height);
-    this.sync.drawFilled(() =>
-      picker.prepare(this.editorCamera.camera, this.app.scene, [this.worldLayer]),
-    );
+    // Only what is edited can be picked, not the scene around an open prefab.
+    const showsContext = this.contextRoot.enabled;
+    this.contextRoot.enabled = false;
+    try {
+      this.sync.drawFilled(() =>
+        picker.prepare(this.editorCamera.camera, this.app.scene, [this.worldLayer]),
+      );
+    } finally {
+      this.contextRoot.enabled = showsContext;
+    }
   }
 
   /** The GameObjects whose meshes or splats are visible in a rectangle. */
@@ -824,6 +915,27 @@ export class Viewport {
     }
     return this.editorCamera.pivot;
   }
+}
+
+/** How the scene looks around an open prefab: grey and see-through, so the prefab stands out. */
+function createGreyedOutMaterial(): StandardMaterial {
+  const material = new StandardMaterial();
+  material.name = 'Scene Around Prefab';
+  material.diffuse = new Color(0.5, 0.52, 0.56);
+  material.opacity = 0.3;
+  material.blendType = BLEND_NORMAL;
+  material.depthWrite = false;
+  material.update();
+  return material;
+}
+
+/** A light from above, for a prefab that is shown without the scene's lights around it. */
+function createPrefabLight(): Entity {
+  const entity = new Entity('Prefab Mode Light');
+  entity.addComponent('light', { type: 'directional', intensity: 1, castShadows: false });
+  entity.setEulerAngles(45, 30, 0);
+  entity.enabled = false;
+  return entity;
 }
 
 /**
