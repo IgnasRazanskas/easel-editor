@@ -15,6 +15,8 @@ import {
   type RenderComponent,
   type RenderComponentSystem,
 } from 'playcanvas';
+import { lightOptions } from '../../../main/projects/template/src/easel/lighting.js';
+import { LightComponent } from '../core/components/light';
 import { findSkeleton } from '../../../main/projects/template/src/easel/load-assets.js';
 import { findBuiltinMesh, type BuiltinPrimitive } from '../../../shared/builtin-assets';
 import { CameraComponent } from '../core/components/camera';
@@ -39,6 +41,7 @@ export class SceneSync {
   private scene: Scene | null = null;
   private unsubscribe: (() => void) | null = null;
   private renderStyle: number = RENDERSTYLE_SOLID;
+  private shadows = false;
   private materialPreview: (MaterialSlot & { path: string }) | null = null;
   /** What the render component of an entity was made for, see {@link shapeOf}. */
   private readonly shapes = new WeakMap<Entity, BuiltinPrimitive | Asset>();
@@ -67,16 +70,33 @@ export class SceneSync {
           if (mesh.mesh === path) this.applyMesh(object, entity, mesh);
         }
       }),
+      assets.events.on('images-changed', () => {
+        for (const [object, entity] of this.entities) {
+          if (entity.light) this.applyCookie(object, entity);
+        }
+      }),
       assets.events.on('materials-changed', () => {
         for (const [, entity, mesh] of this.meshes()) this.applyMaterials(entity, mesh);
       }),
     );
   }
 
+  setShadows(enabled: boolean): void {
+    this.shadows = enabled;
+    for (const [object, entity] of this.entities) {
+      if (entity.light)
+        entity.light.castShadows =
+          enabled && !!object.getComponent(LightComponent)?.getProperty('castShadows');
+    }
+  }
+
   /** Draws the meshes again after objects were hidden or shown. */
   refreshVisibility(): void {
     for (const [object, entity] of this.entities) {
       if (entity.render) entity.render.enabled = this.isDrawn(object);
+      if (entity.light)
+        entity.light.enabled =
+          !!object.getComponent(LightComponent)?.enabled && !this.isHidden(object);
     }
   }
 
@@ -248,6 +268,8 @@ export class SceneSync {
             entity,
             change.kind === 'component-removed' ? null : change.component,
           );
+        } else if (change.component instanceof LightComponent) {
+          this.applyLight(change.object, entity);
         } else if (change.component instanceof CameraComponent) {
           applyCamera(entity, change.kind === 'component-removed' ? null : change.component);
         }
@@ -263,10 +285,40 @@ export class SceneSync {
     entity.enabled = object.enabled;
     applyTransform(entity, object.transform);
     this.applyMesh(object, entity, object.getComponent(MeshRendererComponent) ?? null);
+    this.applyLight(object, entity);
     applyCamera(entity, object.getComponent(CameraComponent) ?? null);
     if (index !== undefined && index >= 0) parent.insertChild(entity, index);
     else parent.addChild(entity);
     for (const child of object.children) this.build(child, entity);
+  }
+
+  private applyLight(object: GameObject, entity: Entity): void {
+    const light = object.getComponent(LightComponent);
+    if (!light) {
+      if (entity.light) entity.removeComponent('light');
+      return;
+    }
+    const options = lightOptions(light.allProperties());
+    options.castShadows &&= this.shadows;
+    if (!entity.light) entity.addComponent('light', options);
+    else Object.assign(entity.light, options);
+    entity.light!.enabled = light.enabled && !this.isHidden(object);
+    this.applyCookie(object, entity);
+  }
+
+  private applyCookie(object: GameObject, entity: Entity): void {
+    const light = object.getComponent(LightComponent);
+    const path = light?.getProperty('cookie');
+    const target = entity.light;
+    if (!target || !path || light?.getProperty('lightType') !== 'spot') return;
+    void this.assets?.texture(path).then((texture) => {
+      if (
+        entity.light === target &&
+        light.getProperty('cookie') === path &&
+        light.getProperty('lightType') === 'spot'
+      )
+        target.cookie = texture;
+    });
   }
 
   /** Whether the object's mesh is drawn: its Mesh Renderer is on and the user did not hide it. */
@@ -287,6 +339,8 @@ export class SceneSync {
       this.shapes.set(entity, shape);
     }
     const render = entity.render!;
+    render.castShadows = mesh.getProperty('castShadows');
+    render.receiveShadows = mesh.getProperty('receiveShadows');
     render.renderStyle = this.renderStyle;
     this.applyMaterials(entity, mesh);
     const { bounds } = mesh;

@@ -100,8 +100,25 @@ export function meshRendererFields(
     (m, v) => m.setProperties({ batchGroup: v || null }),
     history,
   );
-  const fields = [mesh, materialsField(editor, meshes), skin, bounds, batchGroup];
-  return withProperties(fields, ['mesh', 'materials', 'rootBone', 'bounds', 'batchGroup']);
+  const shadows = (['castShadows', 'receiveShadows'] as const).map((key) =>
+    checkboxField(
+      key === 'castShadows' ? 'Cast Shadows' : 'Receive Shadows',
+      meshes,
+      (m) => m.getProperty(key),
+      (m, v) => m.setProperties({ [key]: v }),
+      history,
+    ),
+  );
+  const fields = [mesh, materialsField(editor, meshes), skin, bounds, batchGroup, ...shadows];
+  return withProperties(fields, [
+    'mesh',
+    'materials',
+    'rootBone',
+    'bounds',
+    'batchGroup',
+    'castShadows',
+    'receiveShadows',
+  ]);
 }
 
 const UNIT_HALF: Vec3 = [0.5, 0.5, 0.5];

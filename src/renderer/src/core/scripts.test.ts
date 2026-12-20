@@ -205,7 +205,7 @@ describe('the scene loader of new projects', () => {
     });
     const editor = new Editor();
     editor.openScene(scenes[`${template}/public/scenes/Main.scene.json`]!, null);
-    expect(editor.scene.roots.map((o) => o.name)).toEqual(['Camera', 'Ground', 'Cube']);
+    expect(editor.scene.roots.map((o) => o.name)).toEqual(['Camera', 'Ground', 'Cube', 'Sun']);
     expect(scriptOf(editor.scene.roots[2]!).attributes).toEqual({ speed: 45, axis: [0, 1, 0] });
   });
 });

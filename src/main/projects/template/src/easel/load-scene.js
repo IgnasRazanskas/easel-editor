@@ -13,11 +13,12 @@ import {
   Vec3,
   Vec4,
 } from 'playcanvas';
+import { lightOptions } from './lighting.js';
 import { findSkeleton, projectAssets } from './load-assets.js';
 
 /**
  * Loads scenes and prefabs made in the Easel editor. To use them in another project, copy this
- * file and `load-assets.js`.
+ * file, `lighting.js` and `load-assets.js`.
  */
 
 const SCRIPT_PREFIX = 'script:';
@@ -67,6 +68,8 @@ export async function loadScene(app, path) {
  * @returns {Promise<Entity>} The scene's root. Destroy it to unload the scene.
  */
 export async function addScene(app, scene) {
+  app.scene.lighting.cookiesEnabled = true;
+  app.scene.lighting.areaLightsEnabled = true;
   const root = await createEntities(app, scene, scene.name);
   root.enabled = true;
   return root;
@@ -124,7 +127,7 @@ async function createEntities(app, { objects, scripts: schemas = {} }, name) {
   const root = new Entity(name, app);
   const entities = new Map();
   for (const object of objects) {
-    const entity = createEntity(app, object);
+    const entity = createEntity(app, object, files);
     entities.set(object.id, entity);
     (entities.get(object.parent) ?? root).addChild(entity);
   }
@@ -156,6 +159,7 @@ async function loadFiles(app, objects) {
   const renderers = components.filter(({ type }) => type === 'mesh-renderer');
   const anims = components.filter(({ type }) => type === 'anim');
   const files = await assets.loadAll([
+    ...components.filter((c) => c.type === 'light' && c.lightType === 'spot').map((c) => c.cookie),
     ...renderers.map(({ mesh }) => (mesh in MESHES ? null : mesh)),
     ...renderers.flatMap(({ materials = [] }) => materials),
     ...anims.map(({ clip, graph }) => graph ?? clip),
@@ -171,7 +175,7 @@ function layerIds(app, component) {
   return [...names].flatMap((name) => app.scene.layers.getLayerByName(name)?.id ?? []);
 }
 
-function createEntity(app, object) {
+function createEntity(app, object, files) {
   const entity = new Entity(object.name, app);
   entity.guid = object.id; // attributes refer to entities by this id
   entity.enabled = object.enabled !== false; // its children are off with it
@@ -186,7 +190,7 @@ function createEntity(app, object) {
         break;
       case 'light':
         entity.addComponent('light', {
-          type: 'directional',
+          ...lightOptions(component, files.get(component.cookie)?.resource),
           layers: layerIds(app, component),
           enabled,
         });
@@ -230,6 +234,8 @@ function addRender(app, entity, component, files, entities) {
   const layers = layerIds(app, component);
   entity.addComponent('render', {
     layers,
+    castShadows: component.castShadows !== false,
+    receiveShadows: component.receiveShadows !== false,
     batchGroupId: batchGroupId(app, component.batchGroup, layers),
     ...(asset ? { asset } : { type: MESHES[mesh] }),
     materialAssets: materials.map((path) => files.get(path) ?? null),

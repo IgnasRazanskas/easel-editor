@@ -99,6 +99,8 @@ describe('a Mesh Renderer in the Inspector', () => {
       'Bounds',
       'Custom Bounds',
       'Batch Group',
+      'Cast Shadows',
+      'Receive Shadows',
       'Layers',
       'World',
     ]);

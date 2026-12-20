@@ -88,8 +88,43 @@ it('registers the scripts and starts the scene', async () => {
   const thing = await start(sceneWith(camera, spin), [{ path: 'src/spin.ts', load }]);
   expect(thing.script?.get('spin')).toMatchObject({ speed: 4, started: true });
   expect(app.scripts.list()).toEqual([Spin]);
+  expect(app.root.findComponent('light')).toBeNull();
   expect(message.textContent).toBe('');
   expect((window as unknown as { pc: { app: AppBase } }).pc.app).toBe(app);
+});
+
+it('loads spot, shadow and mesh options before drawing', async () => {
+  const thing = await start(
+    sceneWith(
+      camera,
+      {
+        type: 'light',
+        lightType: 'spot',
+        color: [1, 0.2, 0.1],
+        intensity: 3,
+        shape: 'disk',
+        range: 8,
+        innerConeAngle: 12,
+        outerConeAngle: 26,
+        castShadows: true,
+        shadowResolution: 512,
+        shadowBias: 0.1,
+      },
+      { type: 'mesh-renderer', mesh: 'builtin:cube', castShadows: false, receiveShadows: false },
+    ),
+  );
+  expect(thing.light).toMatchObject({
+    type: 'spot',
+    intensity: 3,
+    range: 8,
+    innerConeAngle: 12,
+    outerConeAngle: 26,
+    castShadows: true,
+    shadowResolution: 512,
+    shadowBias: 0.1,
+  });
+  expect(thing.light!.color.g).toBeCloseTo(0.2);
+  expect(thing.render).toMatchObject({ castShadows: false, receiveShadows: false });
 });
 
 it('says so while no camera is rendering', async () => {

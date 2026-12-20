@@ -82,7 +82,6 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
     await registerScripts(app, gameConsole, order, local, screen);
     app.scene.ambientLight = new pc.Color(0.3, 0.3, 0.3);
     await loadScene();
-    if (!app.root.findComponent('light')) addSun(app, settings.layers);
     app.start();
     screen.advance();
   } finally {
@@ -186,16 +185,6 @@ function configureLayers(app, layers) {
     if (layer !== world) composition.insert(layer, index);
     index = composition.getTransparentIndex(layer) + 1;
   }
-}
-
-function addSun(app, layers) {
-  const sun = new pc.Entity('Sun', app);
-  sun.addComponent('light', {
-    type: 'directional',
-    layers: layers.map(({ name }) => app.scene.layers.getLayerByName(name).id),
-  });
-  sun.setEulerAngles(45, 30, 0);
-  app.root.addChild(sun);
 }
 
 /**

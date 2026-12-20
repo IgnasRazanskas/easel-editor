@@ -13,6 +13,7 @@ export interface SceneAssetsEvents {
   'mesh-changed': string;
   /** Materials were added or removed, so objects may need another one. */
   'materials-changed': void;
+  'images-changed': void;
 }
 
 /** A file that was loaded, or is being loaded. */
@@ -63,6 +64,14 @@ export class SceneAssets {
       library.events.on('texture-settings-changed', () => this.applyTextureSettings()),
       library.materials.events.on('changed', (paths) => this.updateMaterials(paths)),
     ];
+  }
+
+  async texture(path: string): Promise<Texture | null> {
+    const version = this.library.modifiedAt(path);
+    if (version === undefined) return null;
+    this.images.set(path, version);
+    const asset = (await this.assets.loadAll([path])).get(path);
+    return (asset?.resource as Texture) ?? null;
   }
 
   dispose(): void {
@@ -193,6 +202,7 @@ export class SceneAssets {
     if (isImageChanged) for (const path of this.materials.keys()) this.updateMaterial(path);
     // An image that was missing may be there now.
     else this.updateIncomplete();
+    this.events.emit('images-changed', undefined);
   }
 
   private updateIncomplete(): void {
