@@ -57,12 +57,14 @@ export class EditorCamera {
   /**
    * @param onDragChange Called when a camera drag (look, pan or orbit) starts or ends.
    * @param onMove Called when the user moves the camera, not when {@link show} does.
+   * @param onSpeedScroll Reports the current movement multiplier when scrolling to adjust it.
    */
   constructor(
     private readonly entity: Entity,
     private readonly element: HTMLElement,
     private readonly onDragChange: () => void = () => undefined,
     private readonly onMove: () => void = () => undefined,
+    private readonly onSpeedScroll: (multiplier: number) => void = () => undefined,
   ) {
     const options = { signal: this.abort.signal };
     element.addEventListener('pointerdown', (e) => this.onPointerDown(e), options);
@@ -244,11 +246,12 @@ export class EditorCamera {
     const factor = Math.pow(SCROLL_STEP_FACTOR, steps);
     if (this.orbitFramedSelection) {
       this.move(zoom(this.state, factor));
-    } else {
+    } else if (steps !== 0) {
       this.speedMultiplier = Math.min(
         MAX_SPEED_MULTIPLIER,
         Math.max(MIN_SPEED_MULTIPLIER, this.speedMultiplier / factor),
       );
+      this.onSpeedScroll(this.speedMultiplier);
     }
   }
 

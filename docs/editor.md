@@ -159,7 +159,10 @@ is seen through the scene's cameras.
 - Wheel speed starts at `1×` and ranges from `0.1×` to `10×`. A wheel step up multiplies the
   speed by `1.15` and a step down divides by `1.15`. This sets the rate for keyboard movement,
   including `W` and `S` zoom in **Iso**. `Shift` triples that rate while held. The speed resets
-  to `1×` when you close the editor window.
+  to `1×` when you close the editor window. Scrolling to adjust speed shows a box in the center
+  of the Scene view with the current multiplier to two decimal places, such as `0.72x`. It hides
+  0.5 seconds after the last speed scroll and lets mouse input pass through. The indicator is
+  transient editor UI with no field in the project files.
 - The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale, along
   the world axes (**Global**) or the object's own (**Local**).
 - **Selected object outlines** draw an orange line around the projected silhouettes of selected
