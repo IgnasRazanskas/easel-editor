@@ -80,7 +80,6 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
       }),
     );
     await registerScripts(app, gameConsole, order, local, screen);
-    app.scene.ambientLight = new pc.Color(0.3, 0.3, 0.3);
     await loadScene();
     app.start();
     screen.advance();

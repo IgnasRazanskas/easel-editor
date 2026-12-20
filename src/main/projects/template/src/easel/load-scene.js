@@ -13,7 +13,7 @@ import {
   Vec3,
   Vec4,
 } from 'playcanvas';
-import { lightOptions } from './lighting.js';
+import { lightOptions, applyEnvironment, cameraSettings } from './lighting.js';
 import { findSkeleton, projectAssets } from './load-assets.js';
 
 /**
@@ -68,8 +68,13 @@ export async function loadScene(app, path) {
  * @returns {Promise<Entity>} The scene's root. Destroy it to unload the scene.
  */
 export async function addScene(app, scene) {
-  app.scene.lighting.cookiesEnabled = true;
-  app.scene.lighting.areaLightsEnabled = true;
+  const assets = projectAssets(app);
+  await assets.prepare();
+  await applyEnvironment(
+    app,
+    scene.settings,
+    async (path) => (await assets.loadAll([path])).get(path)?.resource,
+  );
   const root = await createEntities(app, scene, scene.name);
   root.enabled = true;
   return root;
@@ -197,6 +202,7 @@ function createEntity(app, object, files) {
         break;
       case 'camera':
         entity.addComponent('camera', {
+          ...cameraSettings(app),
           layers: [
             ...layerIds(app, component),
             LAYERID_DEPTH,

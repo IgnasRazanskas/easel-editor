@@ -491,6 +491,51 @@ test('saves game settings and uses them in Play', async () => {
     .toBe(true);
 });
 
+test('builds a skybox from scene settings and draws a spot light in Play', async () => {
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 4;
+    return canvas.toDataURL().split(',')[1]!;
+  });
+  mkdirSync(join(temp, 'Test Game', 'public'), { recursive: true });
+  writeFileSync(join(temp, 'Test Game', 'public', 'face.png'), Buffer.from(png, 'base64'));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.project-folders .tree-row', { hasText: 'Assets' }).click();
+  await expect(page.locator('.asset-tile', { hasText: 'face.png' })).toBeVisible();
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row', { hasText: 'Light' }).click();
+  await inspector().getByLabel('Type', { exact: true }).selectOption('spot');
+  await inspector().getByLabel('Outer Cone').fill('26');
+  await inspector().getByLabel('Cookie', { exact: true }).selectOption('face.png');
+  await page.getByText('Scene Settings', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Scene Settings' });
+  await dialog.getByLabel('Exposure').fill('1.5');
+  await dialog.getByRole('button', { name: 'Skybox' }).click();
+  for (const face of ['+X', '-X', '+Y', '-Y', '+Z', '-Z'])
+    await dialog.getByRole('combobox', { name: face, exact: true }).selectOption('face.png');
+  await dialog.getByLabel('Intensity').fill('2');
+  await dialog.getByText('Apply').click();
+  const game = await playSingle();
+  await expect(game.locator('#message')).toHaveText('');
+  await expect
+    .poll(() =>
+      game.evaluate(() => {
+        const { pc } = window as unknown as { pc: { app: AppBase } };
+        const { scene, root } = pc.app;
+        return [
+          scene.skybox?.cubemap,
+          scene.skybox?.width,
+          scene.skyboxIntensity,
+          scene.exposure,
+          (root.findComponent('light') as { outerConeAngle: number } | null)?.outerConeAngle,
+        ];
+      }),
+    )
+    .toEqual([true, 4, 2, 1.5, 26]);
+});
+
 test('loads plain code in order with mapped imports from source and public modules', async () => {
   writeProjectFile('src/scripts/setup.ts', "import { value } from 'math'; window.order = [value];");
   writeProjectFile('public/lib/math.mjs', 'export const value = 42;');

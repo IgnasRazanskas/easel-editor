@@ -256,6 +256,9 @@ function revert(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'external':
       change.undo();
       break;
+    case 'settings-changed':
+      scene.setSettings(change.oldValue);
+      break;
     case 'prefab-link-changed':
       change.object.setPrefabLink(change.oldLink);
       break;
@@ -298,6 +301,9 @@ function reapply(change: SceneChange | ExternalChange, scene: Scene): void {
   switch (change.kind) {
     case 'external':
       change.redo();
+      break;
+    case 'settings-changed':
+      scene.setSettings(change.newValue);
       break;
     case 'prefab-link-changed':
       change.object.setPrefabLink(change.newLink);
@@ -342,6 +348,8 @@ function describe(change: SceneChange | ExternalChange): string {
     case 'external':
     case 'prefab-link-changed':
       return 'Edit Prefab';
+    case 'settings-changed':
+      return 'Scene Settings';
     case 'object-added':
       return `Create ${change.object.name}`;
     case 'object-removed':

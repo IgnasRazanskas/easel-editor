@@ -5,6 +5,8 @@ import {
   Script,
   SORTMODE_FRONT2BACK,
   SORTMODE_NONE,
+  TONEMAP_ACES,
+  GAMMA_NONE,
   StandardMaterial,
   type AppBase,
   type Entity,
@@ -125,6 +127,33 @@ it('loads spot, shadow and mesh options before drawing', async () => {
   });
   expect(thing.light!.color.g).toBeCloseTo(0.2);
   expect(thing.render).toMatchObject({ castShadows: false, receiveShadows: false });
+});
+
+it('applies scene settings to the world and its cameras, resetting them for a new scene', async () => {
+  const thing = await start({
+    ...sceneWith(camera),
+    settings: {
+      ambientLight: [0.1, 0.2, 0.4],
+      exposure: 2,
+      toneMapping: 'aces',
+      gamma: 'none',
+      fog: 'exp2',
+      fogDensity: 0.23,
+      cells: [8, 4, 8],
+      maxLightsPerCell: 22,
+      skyboxIntensity: 0.7,
+    },
+  });
+  expect(thing.camera).toMatchObject({ toneMapping: TONEMAP_ACES, gammaCorrection: GAMMA_NONE });
+  expect(app.scene.ambientLight.b).toBeCloseTo(0.4);
+  expect(app.scene.fog).toMatchObject({ type: 'exp2', density: 0.23 });
+  expect(app.scene.lighting.cells.x).toBe(8);
+  expect(app.scene.lighting.maxLightsPerCell).toBe(22);
+  expect(app.scene.exposure).toBe(2);
+  expect(app.scene.skyboxIntensity).toBe(0.7);
+  await loader!.addScene(app, { name: 'Next', objects: [] });
+  expect(app.scene.exposure).toBe(1);
+  expect(app.scene.fog.type).toBe('none');
 });
 
 it('says so while no camera is rendering', async () => {

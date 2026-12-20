@@ -27,6 +27,7 @@ export interface GameObjectData {
 }
 
 export interface SceneData {
+  settings?: Scene['settings'];
   format: typeof SCENE_FORMAT;
   version: number;
   name: string;
@@ -75,6 +76,7 @@ export function serializeScene(
     format: SCENE_FORMAT,
     version: SCENE_FORMAT_VERSION,
     name: scene.name,
+    settings: scene.settings,
     ...(Object.keys(scripts).length > 0 ? { scripts } : {}),
     objects: [...scene.objects()].map((object) => serializeGameObject(object, links)),
   };
@@ -208,7 +210,7 @@ export function deserializeScene(input: unknown, links?: Map<GameObject, PrefabL
   }
   const name = typeof data['name'] === 'string' ? data['name'] : 'Untitled';
 
-  const scene = new Scene(name);
+  const scene = new Scene(name, data['settings']);
   for (const root of instantiate(data['objects'], { links })) scene.add(root);
   return scene;
 }

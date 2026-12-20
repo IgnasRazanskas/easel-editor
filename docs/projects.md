@@ -25,6 +25,7 @@ MyGame/
     easel/startup.js        Configures the app from public/game-settings.json
     easel/game-settings.js  Shared defaults, with game-settings.d.ts for types
     style.css
+    easel/lighting.js       Scene settings and lights, with lighting.d.ts for types
     easel/load-scene.js     Turns scene and prefab files into entities
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
     easel/load-assets.d.ts  Types for code editors
@@ -304,8 +305,8 @@ comments to the editor: it does not complete them, and does not complain about t
 ## The game
 
 `src/main.js` creates an `Application` using [Game Settings](game-settings.md), loads
-[scripts and helpers in order](game-settings.md#scripts), sets the ambient light to
-`(0.3, 0.3, 0.3)`, loads `scenes/Main.scene.json` and starts the app. To start with another
+[scripts and helpers in order](game-settings.md#scripts), applies the [scene settings](scene-format.md#scene-settings),
+loads `scenes/Main.scene.json` and starts the app. To start with another
 scene, change that line. New projects have an editable directional **Sun** in Main,
 rotated by `(45, 30, 0)`. Delete it to use ambient light alone.
 
@@ -346,7 +347,7 @@ How the loader builds a scene:
 - `addPrefab` gives every entity a new guid, so the same prefab can be added many times. Entity
   attributes inside the prefab point to the new copies.
 
-To use Easel scenes in a project that was not made by Easel, copy `load-scene.js` and
+To use Easel scenes in a project that was not made by Easel, copy `load-scene.js`, `lighting.js` and
 `load-assets.js` from `src/main/projects/template/src/easel/` of this repository into one folder of
 it, save scenes below `public/`, and register the scripts with `app.scripts.add(MyScript)` before loading a scene.
 

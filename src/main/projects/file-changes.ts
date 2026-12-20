@@ -179,7 +179,7 @@ export function updateReferences(
 ): string | null {
   // Most files do not use the one that moved, so do not parse them.
   if (![...files.keys()].some((path) => contents.includes(JSON.stringify(path)))) return null;
-  let data: { objects?: { components?: { type?: unknown }[] }[] };
+  let data: { settings?: object; objects?: { components?: { type?: unknown }[] }[] };
   let isChanged = false;
   const follow = (text: string): string => {
     const next = files.get(text);
@@ -189,7 +189,8 @@ export function updateReferences(
   try {
     data = JSON.parse(contents) as typeof data;
     if (data.objects) {
-      // Only in components: the name of an object can look like a path too.
+      // Object names can look like paths too. Only follow settings and components.
+      if (data.settings) data.settings = mapTexts(data.settings, follow);
       for (const { components = [] } of data.objects) {
         for (const component of components) {
           Object.assign(component, mapTexts(component, follow), { type: component.type });
