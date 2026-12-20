@@ -1,6 +1,7 @@
 import * as pc from 'playcanvas';
 import { gameSettings } from './game-settings.js';
 import { projectAssets } from './load-assets.js';
+import { configureBatches } from './load-scene.js';
 
 export async function readGameSettings() {
   const response = await fetch(import.meta.env.BASE_URL + 'game-settings.json', {
@@ -53,6 +54,7 @@ export async function createApplication(canvas, settings) {
 export async function start(app, settings = gameSettings(), scripts, loadScene, gameConsole) {
   window.pc = { ...pc, app };
   configureLayers(app, settings.layers);
+  configureBatches(app, settings.batchGroups);
   const map = document.createElement('script');
   map.type = 'importmap';
   const imports = { ...settings.importMap.imports };

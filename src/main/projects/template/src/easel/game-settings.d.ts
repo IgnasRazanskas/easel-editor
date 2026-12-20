@@ -3,6 +3,7 @@ export const TRANSPARENT_SORTS: readonly ['back-to-front', 'front-to-back', 'man
 export type TransparentSort = (typeof TRANSPARENT_SORTS)[number];
 
 export interface GameSettings {
+  batchGroups: { name: string; dynamic: boolean; maxAabbSize: number }[];
   layers: { name: string; transparentSort: TransparentSort }[];
   preload: string[];
   loadingScreen: { title: string; image: string; background: string; accent: string };

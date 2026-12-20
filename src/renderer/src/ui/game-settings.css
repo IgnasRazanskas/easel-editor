@@ -140,3 +140,18 @@
   padding: 1px;
   width: 100%;
 }
+
+.game-pages fieldset {
+  min-width: 0;
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  margin: 14px 0;
+  padding: 10px 12px;
+}
+.game-pages legend {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.game-pages fieldset button {
+  margin-top: 8px;
+}

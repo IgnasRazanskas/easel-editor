@@ -5,6 +5,7 @@ import {
   Script,
   SORTMODE_FRONT2BACK,
   SORTMODE_NONE,
+  StandardMaterial,
   type AppBase,
   type Entity,
 } from 'playcanvas';
@@ -129,6 +130,40 @@ it('orders layers around World and assigns cameras, lights and renderers by name
   expect(thing.light?.layers).toEqual([rear.id]);
   expect(thing.render?.layers).toEqual([effects.id]);
   expect(app.root.findByName('Sun')).toBeNull();
+});
+
+it('merges compatible meshes and keeps different materials and layers separate', async () => {
+  const settings = gameSettings({
+    layers: [{ name: 'Backdrop' }],
+    batchGroups: [{ name: 'Terrain' }],
+  });
+  const objects = ['Thing', 'Second', 'Other', 'Behind'].map((name) => ({
+    id: name,
+    name,
+    parent: null,
+    components: [
+      transform,
+      {
+        type: 'mesh-renderer',
+        mesh: 'builtin:cube',
+        batchGroup: 'Terrain',
+        layers: name === 'Behind' ? ['Backdrop'] : ['World'],
+      },
+    ],
+  }));
+  const first = await start({ name: 'Map', objects }, [], settings);
+  const other = app.root.findByName('Other') as Entity;
+  const behind = app.root.findByName('Behind') as Entity;
+  const material = new StandardMaterial();
+  other.render!.material = material;
+  expect(first.render!.batchGroupId).toBeGreaterThanOrEqual(0);
+  expect(behind.render!.batchGroupId).not.toBe(first.render!.batchGroupId);
+  const world = app.scene.layers.getLayerByName('World')!;
+  expect(world.meshInstances).toHaveLength(3);
+  app.batcher.generate();
+  expect(world.meshInstances).toHaveLength(2);
+  expect(world.meshInstances.map((instance) => instance.material)).toContain(material);
+  expect(app.scene.layers.getLayerByName('Backdrop')!.meshInstances).toHaveLength(1);
 });
 
 it('waits for helpers, honors explicit order and loads each file only once', async () => {

@@ -79,6 +79,18 @@ function drop(label: string, data: Record<string, string>): void {
 }
 
 describe('a Mesh Renderer in the Inspector', () => {
+  it('chooses a batch group and keeps missing references visible', () => {
+    editor.library.setGame({
+      ...editor.library.game,
+      batchGroups: [{ name: 'Trees', dynamic: false, maxAabbSize: 50 }],
+    });
+    choose('Batch Group', 'Trees');
+    expect(mesh().toJSON()).toMatchObject({ batchGroup: 'Trees' });
+    editor.library.setGame({ ...editor.library.game, batchGroups: [] });
+    expect(choices('Batch Group')).toEqual(['None', 'Missing (Trees)']);
+    editor.undo();
+    expect(mesh().toJSON()).not.toHaveProperty('batchGroup');
+  });
   it('offers the meshes of the project, and a material for each slot of them', () => {
     expect(labels()).toEqual([
       'Mesh',
@@ -86,6 +98,7 @@ describe('a Mesh Renderer in the Inspector', () => {
       'Material',
       'Bounds',
       'Custom Bounds',
+      'Batch Group',
       'Layers',
       'World',
     ]);

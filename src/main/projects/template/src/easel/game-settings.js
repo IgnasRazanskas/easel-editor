@@ -17,6 +17,21 @@ function renderLayers(entries) {
   return layers;
 }
 
+function batchGroups(entries) {
+  const groups = new Map();
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const name = typeof entry?.name === 'string' ? entry.name.trim() : '';
+    if (!name || groups.has(name)) continue;
+    const size = entry.maxAabbSize;
+    groups.set(name, {
+      name,
+      dynamic: entry.dynamic === true,
+      maxAabbSize: Number.isFinite(size) && size > 0 ? size : 100,
+    });
+  }
+  return [...groups.values()];
+}
+
 /** Keep only real paths and URLs, in the order of their first occurrence. */
 export function paths(value) {
   return Array.isArray(value)
@@ -49,6 +64,7 @@ export function gameSettings(file) {
     typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
     layers: renderLayers(file?.layers),
+    batchGroups: batchGroups(file?.batchGroups),
     preload: paths(file?.preload),
     loadingScreen: {
       title: typeof screen?.title === 'string' ? screen.title : 'Loading…',

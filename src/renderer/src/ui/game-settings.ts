@@ -33,6 +33,7 @@ export function openGameSettings(
   page('Scripts', ...scriptFields(draft, library.startupScripts));
   page('Loading', ...loadingFields(draft, library));
   page('Render Layers', ...layerFields(draft));
+  page('Batch Groups', ...batchFields(draft));
   nav.querySelector('button')?.click();
 
   const issue = h('span', { attrs: { role: 'alert' } });
@@ -385,5 +386,49 @@ function layerFields({ layers }: GameSettings): HTMLElement[] {
     h('p', {
       text: 'Use Layers in the Camera, Light and Mesh Renderer components to assign objects. Removing a layer leaves its assignments marked as missing.',
     }),
+  ];
+}
+
+function batchFields({ batchGroups }: GameSettings): HTMLElement[] {
+  const list = h('div');
+  const draw = (): void => {
+    list.replaceChildren(
+      ...batchGroups.map((group, i) => {
+        const size = h('input', { attrs: { type: 'number', step: 'any', required: '' } });
+        size.value = String(group.maxAabbSize);
+        size.addEventListener('input', () => {
+          group.maxAabbSize = size.valueAsNumber;
+          size.setCustomValidity(group.maxAabbSize > 0 ? '' : 'Enter a positive size.');
+        });
+        const remove = button('Remove', () => {
+          batchGroups.splice(i, 1);
+          draw();
+        });
+        return h(
+          'fieldset',
+          {},
+          h('legend', { text: group.name }),
+          check('Dynamic', group.dynamic, (value) => (group.dynamic = value)),
+          field('Max size', size),
+          remove,
+        );
+      }),
+    );
+  };
+  draw();
+  const add = addName(
+    'Batch group name',
+    (name) => batchGroups.some((g) => g.name === name),
+    (name) => {
+      batchGroups.push({ name, dynamic: false, maxAabbSize: 100 });
+      draw();
+    },
+  );
+  return [
+    h('p', {
+      text: 'Assign a group in Mesh Renderer to combine compatible meshes with the same material and layers. Enable Dynamic for moving objects. Max size limits the combined bounds in scene units.',
+    }),
+    add,
+    list,
   ];
 }
