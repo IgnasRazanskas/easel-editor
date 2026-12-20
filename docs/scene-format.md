@@ -252,6 +252,11 @@ checkbox to switch it off. A scene can have any number of lights, including zero
   inner at most outer. The light fades between the two. **Cookie** projects an RGB image
   (`cookie`, path below `public`, default `null`) from a spot. **Cookie Intensity**
   (`cookieIntensity`, 0–1, default 1) controls the strength of the pattern.
+- A point light's **Cookie** uses six square images of the same size, with **Cookie Intensity**
+  as for spots. `cookieFaces` has the same face order and path rules as the skybox. For
+  example, set `"lightType": "point"` and
+  `"cookieFaces": ["px.png","nx.png","py.png","ny.png","pz.png","nz.png"]`.
+  It defaults to six nulls. Leaving a face empty turns off the cookie.
 - Check **Cast Shadows** (`castShadows`, default false) to reveal **Shadow Type**
   (`shadowType`, `"pcf1"`, `"pcf3"` by default, or `"pcf5"` for softer edges),
   **Resolution** (`shadowResolution`, powers of two from 128 to 4096, default 1024),

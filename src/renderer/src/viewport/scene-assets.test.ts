@@ -17,6 +17,7 @@ import { readModel } from '../../../shared/models/gltf';
 import { splitModel } from '../../../shared/models/split-model';
 import { robotGlb } from '../../../shared/models/test-model';
 import type { TextureSettingsByPath } from '../../../shared/texture-settings';
+import { LightComponent } from '../core/components/light';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
@@ -96,6 +97,31 @@ afterEach(() => {
 });
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+
+it('assembles point cookies from six images and releases just the cube on a type change or removal', async () => {
+  const object = editor.createEmpty();
+  const source = new LightComponent({
+    lightType: 'point',
+    cookieFaces: Array<string>(6).fill(SKIN),
+    cookie: SKIN,
+  });
+  editor.addComponent(object, source);
+  const entity = sync.entityFor(object)!;
+  await sync.loadCookie(object);
+  const cube = entity.light!.cookie!;
+  expect(cube.cubemap).toBe(true);
+  const destroy = vi.spyOn(cube, 'destroy');
+  source.setProperties({ lightType: 'spot' });
+  await sync.loadCookie(object);
+  expect(destroy).toHaveBeenCalledOnce();
+  expect(entity.light!.cookie?.cubemap).toBe(false);
+  source.setProperties({ lightType: 'point' });
+  await sync.loadCookie(object);
+  const cleanup = vi.spyOn(entity.light!.cookie!, 'destroy');
+  object.removeComponent(source);
+  expect(cleanup).toHaveBeenCalledOnce();
+  expect(await assets.texture(SKIN)).toBeTruthy();
+});
 
 it('previews valid lightmaps, falls back on invalid ones and clears them with undo', async () => {
   const object = editor.createMesh('builtin:cube');
