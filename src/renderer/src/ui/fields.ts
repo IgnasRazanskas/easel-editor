@@ -331,6 +331,78 @@ export function colorField<T>(
     for (const target of targets) set(target, [...rgb, ...get(target).slice(3)]);
     refresh();
   };
+  const marker = h('span', { class: 'color-plane-marker', attrs: { 'aria-hidden': 'true' } });
+  const plane = h(
+    'div',
+    {
+      class: 'color-plane',
+      attrs: {
+        role: 'group',
+        tabindex: '0',
+        'aria-label': 'Saturation and value',
+        'aria-description': 'Use Left and Right for saturation, and Up and Down for value.',
+      },
+    },
+    marker,
+  );
+  const hueSlider = h('input', {
+    class: 'color-channel color-hue',
+    attrs: { type: 'range', min: '0', max: '360', 'aria-label': 'Hue' },
+  });
+  let hue = 0;
+  let saturation = 0;
+  let value = 0;
+  let visualHex: string | undefined;
+  const applyVisualColor = (): void => {
+    edit.start();
+    visualHex = toHexColor(rgbFromHsv(hue, saturation, value));
+    apply(visualHex);
+  };
+  plane.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    plane.focus();
+    const select = ({ clientX, clientY }: PointerEvent): void => {
+      if (!popup.matches(':popover-open')) return;
+      const bounds = plane.getBoundingClientRect();
+      saturation = clampColorChannel((clientX - bounds.left) / bounds.width);
+      value = clampColorChannel((bounds.bottom - clientY) / bounds.height);
+      applyVisualColor();
+    };
+    select(event);
+    startPointerDrag(plane, event, {
+      move: (_dx, _dy, moveEvent) => select(moveEvent),
+      end: edit.stop,
+    });
+  });
+  plane.addEventListener('keydown', (event) => {
+    switch (event.key) {
+      case 'ArrowLeft':
+        saturation = clampColorChannel(saturation - 0.01);
+        break;
+      case 'ArrowRight':
+        saturation = clampColorChannel(saturation + 0.01);
+        break;
+      case 'ArrowDown':
+        value = clampColorChannel(value - 0.01);
+        break;
+      case 'ArrowUp':
+        value = clampColorChannel(value + 0.01);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    applyVisualColor();
+    edit.stop();
+  });
+  hueSlider.addEventListener('input', () => {
+    hue = Number(hueSlider.value);
+    applyVisualColor();
+  });
+  for (const event of ['change', 'pointerup', 'pointercancel', 'blur']) {
+    hueSlider.addEventListener(event, edit.stop);
+  }
   const palette = h('div', { class: 'color-presets' });
   for (const [name, value] of COLOR_PRESETS) {
     const button = h('button', {
@@ -377,6 +449,8 @@ export function colorField<T>(
       class: 'color-picker',
       attrs: { popover: 'auto', role: 'dialog', 'aria-label': `${label} color picker` },
     },
+    plane,
+    h('label', { class: 'color-picker-row' }, 'Hue', hueSlider),
     palette,
     ...channels.map(({ row }) => row),
     h('label', { class: 'color-picker-row' }, 'Hex', hex),
@@ -413,6 +487,25 @@ export function colorField<T>(
     if (document.activeElement !== hex) hex.value = color ?? '';
     hex.placeholder = color ?? MIXED;
     const rgb = parseHexColor(preview);
+    if (preview !== visualHex) {
+      visualHex = preview;
+      const [red, green, blue] = rgb;
+      value = Math.max(red, green, blue);
+      const chroma = value - Math.min(red, green, blue);
+      // Black has no saturation, and greys have no hue. Keep the last meaningful setting.
+      if (value > 0) saturation = chroma / value;
+      if (chroma > 0) {
+        if (value === red) hue = (60 * (green - blue)) / chroma;
+        else if (value === green) hue = 120 + (60 * (blue - red)) / chroma;
+        else hue = 240 + (60 * (red - green)) / chroma;
+        hue = (hue + 360) % 360;
+      }
+    }
+    hueSlider.value = String(Math.round(hue));
+    plane.style.setProperty('--plane-hue', `hsl(${hue} 100% 50%)`);
+    marker.style.left = `${saturation * 100}%`;
+    marker.style.top = `${(1 - value) * 100}%`;
+    marker.style.background = preview;
     channels.forEach(({ input }, index) => {
       input.value = String(Math.round(rgb[index]! * 255));
       input.style.setProperty('--channel-min', toHexColor(rgb.with(index, 0)));
@@ -422,6 +515,25 @@ export function colorField<T>(
   };
   refresh();
   return { element: fieldRow(label, content), refresh };
+}
+
+function clampColorChannel(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function rgbFromHsv(hue: number, saturation: number, value: number): number[] {
+  const chroma = value * saturation;
+  const sector = (hue % 360) / 60;
+  const secondary = chroma * (1 - Math.abs((sector % 2) - 1));
+  const sectors = [
+    [chroma, secondary, 0],
+    [secondary, chroma, 0],
+    [0, chroma, secondary],
+    [0, secondary, chroma],
+    [secondary, 0, chroma],
+    [chroma, 0, secondary],
+  ];
+  return sectors[Math.floor(sector)]!.map((channel) => channel + value - chroma);
 }
 
 const COLOR_PRESETS = [
@@ -506,7 +618,8 @@ export function toHexColor(color: readonly number[]): string {
 }
 
 /** `#ff8000` → [1, 0.502, 0] */
-export function parseHexColor(hex: string): number[] {
-  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  return channels.map((c) => Number(c.toFixed(3)));
+export function parseHexColor(hex: string): [number, number, number] {
+  const channel = (i: number): number =>
+    Number((parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3));
+  return [channel(1), channel(3), channel(5)];
 }
