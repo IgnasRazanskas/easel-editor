@@ -90,11 +90,15 @@ export function projectDetails(
       ? severalDetails(library, selected)
       : [title(first.name, entryIcon(first)), ...entryDetails(library, first)];
   const fields = files ? editableFields(editor, selected) : [];
+  const metadata = selected.length === 1 && first.kind === 'file'
+    ? metadataRows(library, first.path)
+    : [];
   const elements = [...(heading ? [heading] : []), ...tags, ...rest];
   if (fields.length > 0) {
     const attrs = { role: 'group', 'aria-label': 'Settings' };
     elements.push(h('div', { class: 'details-fields', attrs }, ...fields.map((f) => f.element)));
   }
+  if (metadata.length > 0) elements.push(rows(metadata));
   return { elements, fields };
 }
 
@@ -146,7 +150,7 @@ function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement
       return pathDetails(library, entry.path);
     case 'file': {
       const type = fileType(library, entry.path);
-      const list: Row[] = [['Type', type], ...aboutAsset(library, entry.path)];
+      const list: Row[] = [['Type', type]];
       const mesh = library.findMesh(entry.path);
       const graph = library.animGraphs.get(entry.path);
       if (mesh) list.push(...aboutMesh(mesh));
@@ -272,6 +276,10 @@ function fileType(library: ProjectLibrary, path: string): string {
 function aboutAsset(library: ProjectLibrary, path: string): Row[] {
   const file = library.files.find((f) => f.path === path);
   return about(file, toProjectPath(path));
+}
+
+function metadataRows(library: ProjectLibrary, path: string): Row[] {
+  return aboutAsset(library, path);
 }
 
 /** The image itself, for the kinds that browsers can show. */
