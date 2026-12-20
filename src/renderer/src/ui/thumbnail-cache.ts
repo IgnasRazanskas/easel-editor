@@ -1,4 +1,5 @@
 import { assetUrl } from '../../../shared/asset-url';
+import { isImagePath } from '../../../shared/texture-settings';
 import type { ProjectLibrary } from '../core/project-library';
 
 /** Record every input, including a missing file which may appear on the next scan. */
@@ -15,6 +16,7 @@ export class ThumbnailSource {
 
   url = (path: string): string => {
     const version = this.track(() => this.library.fileVersion(path));
+    if (isImagePath(path)) this.track(() => JSON.stringify(this.library.textureSettings[path]));
     if (!version) throw new Error('Missing asset ' + path);
     return assetUrl(path, version);
   };

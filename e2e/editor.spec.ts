@@ -11,6 +11,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { AppBase, Entity, RenderComponent, SoundInstance3d } from 'playcanvas';
+import { TestBuffer } from '../src/shared/models/test-model';
+import { parseGlb } from '../src/shared/models/gltf';
 
 let app: ElectronApplication;
 /** The launcher at first, then the editor. */
@@ -1259,6 +1261,81 @@ test('updates a texture and the cubemaps that use it when the image changes', as
     .toBe(3);
 });
 
+test('renders materials, models, meshes and prefabs and follows their texture dependencies', async () => {
+  const data = new TestBuffer();
+  const POSITION = data.floats('VEC3', [-1, -1, 0, 1, -1, 0, 0, 1, 0], {
+    min: [-1, -1, 0],
+    max: [1, 1, 0],
+  });
+  const triangle = data.glb({
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION } }] }],
+  });
+  writeProjectFile('public/Triangle.glb', Buffer.from(triangle));
+  writeProjectFile('public/Part.mesh.glb', Buffer.from(triangle));
+  writeProjectFile('public/Broken.glb', 'bad');
+  const { json, binary } = parseGlb(triangle);
+  json.buffers![0]!.uri = 'positions.bin';
+  writeProjectFile('public/Linked.gltf', JSON.stringify(json));
+  writeProjectFile('public/positions.bin', Buffer.from(binary!));
+  writeProjectFile(
+    'public/Paint.material.json',
+    JSON.stringify({
+      format: 'easel-material',
+      version: 1,
+      unlit: true,
+      colorMap: 'paint.png',
+    }),
+  );
+  writeProjectFile(
+    'public/Box.prefab.json',
+    JSON.stringify({
+      format: 'easel-prefab',
+      version: 1,
+      objects: [
+        { id: 'root', name: 'Root', parent: null, components: [] },
+        {
+          id: 'box',
+          name: 'Box',
+          parent: 'root',
+          components: [
+            { type: 'transform', position: [100, 0, 0] },
+            { type: 'mesh-renderer', mesh: 'builtin:cube', materials: ['Paint.material.json'] },
+          ],
+        },
+      ],
+    }),
+  );
+  const replace = async (color: string) => {
+    writeProjectFile('public/paint.png', await solidImage(color));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  };
+  await replace('red');
+  await page.locator('.project-folders .tree-row').filter({ hasText: 'Assets' }).click();
+  const pixel = (path: string) =>
+    page.locator(`.asset-tile[data-key="${path}"] img`).evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.drawImage(img, 0, 0, 100, 100);
+      return [...ctx.getImageData(50, 50, 1, 1).data];
+    });
+  await expect(page.locator('.asset-thumb img')).toHaveCount(6);
+  await expect(page.locator('.asset-tile[data-key="Broken.glb"] svg')).toBeVisible();
+  for (const path of ['Triangle.glb', 'Part.mesh.glb', 'Linked.gltf'])
+    expect((await pixel(path))[3]).toBe(255);
+  for (const path of ['Box.prefab.json', 'Paint.material.json'])
+    expect(await pixel(path)).toEqual([255, 0, 0, 255]);
+  await replace('blue');
+  for (const path of ['Box.prefab.json', 'Paint.material.json'])
+    await expect.poll(() => pixel(path)).toEqual([0, 0, 255, 255]);
+  await page.locator('.asset-tile[data-key="Paint.material.json"]').click();
+  await inspector().getByRole('combobox', { name: 'Color Map', exact: true }).selectOption('');
+  for (const path of ['Box.prefab.json', 'Paint.material.json'])
+    await expect.poll(() => pixel(path)).toEqual([255, 255, 255, 255]);
+});
+
 test('previews a material only over a mesh and drops it into the Inspector slot', async () => {
   writeProjectFile(
     'public/Red.material.json',
@@ -1467,6 +1544,7 @@ test('zooms and searches the files of the Project panel', async () => {
     widths.push(first.width);
   }
   expect(widths).toEqual([60, 76, 112]);
+  await expect(cube.locator('.asset-thumb img')).toHaveCSS('width', '92px');
 
   // All the way to the left, each entry has a row of its own.
   await zoom.fill('0');
@@ -1475,10 +1553,13 @@ test('zooms and searches the files of the Project panel', async () => {
   expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
   expect(first.height).toBe(20);
 
-  await page.getByRole('searchbox', { name: 'Search' }).fill('sp');
+  await expect(cube.locator('.asset-thumb img')).toHaveCSS('width', '16px');
+  const search = page.getByRole('searchbox', { name: 'Search', exact: true });
+  await search.fill('sp');
   await expect(page.locator('.asset-tile')).toHaveText(['Sphere', 'spin.mjs']);
-  await page.getByRole('searchbox', { name: 'Search' }).press('Escape');
-  await expect(cube).toBeVisible();
+  await expect(page.locator('.asset-tile', { hasText: 'Sphere' }).locator('img')).toBeVisible();
+  await search.press('Escape');
+  await expect(cube.locator('img')).toBeVisible();
 });
 
 /** Adds two cubes: "Cube" at the origin and "Cube (1)" at x = 3. */
