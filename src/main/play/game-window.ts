@@ -1,20 +1,36 @@
-import { BrowserWindow, type Input } from 'electron';
+import {
+  BaseWindow,
+  BrowserWindow,
+  Menu,
+  WebContentsView,
+  type Input,
+  type WebContents,
+  type WebPreferences,
+} from 'electron';
 import { APP_ICON, openLinksInBrowser } from '../window';
+import type { ServedGame } from './play-server';
 import { gameShortcut } from './shortcuts';
 
 /** How far a window is from the one opened before it, so it does not hide it. */
 const CASCADE_OFFSET = 32;
 
-/**
- * Creates a window that plays a game. Its code comes from the project, so unlike the editor's own
- * windows it has no preload script, which could write files.
- */
+/** Game code comes from the project. Never give it the editor's preload or access to Node. */
+function preferences(player: ServedGame): WebPreferences {
+  return {
+    partition: player.partition,
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+    // Every instance keeps running while another window covers it, like players in one match.
+    backgroundThrottling: false,
+  };
+}
+
 export function createGameWindow(
-  url: string,
-  partition: string,
-  previous: BrowserWindow | undefined,
-): BrowserWindow {
-  const win = new BrowserWindow({
+  players: readonly ServedGame[],
+  previous: BaseWindow | undefined,
+): BaseWindow {
+  const options = {
     width: 1280,
     height: 720,
     useContentSize: true,
@@ -22,54 +38,108 @@ export function createGameWindow(
     title: 'Easel',
     icon: APP_ICON,
     backgroundColor: '#000000',
-    webPreferences: {
-      partition,
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      // Every instance keeps running while another window covers it, like players in one match.
-      backgroundThrottling: false,
-    },
-  });
-  win.removeMenu(); // its commands are for the editor, and their shortcuts belong to the game
-  openLinksInBrowser(win);
-  win.webContents.on('before-input-event', (event, input) => {
-    if (runShortcut(win, input)) event.preventDefault();
-  });
-  // The page has a console of its own, which hides while the developer tools show theirs.
-  win.webContents.on('devtools-opened', () => markDevTools(win, true));
-  win.webContents.on('devtools-closed', () => markDevTools(win, false));
-  win.webContents.on('dom-ready', () => markDevTools(win, win.webContents.isDevToolsOpened()));
-  // Close the window even if the game would ask in a browser whether to leave the page.
-  win.webContents.on('will-prevent-unload', (event) => event.preventDefault());
-  win.loadURL(url).catch((error: unknown) => {
-    if (!win.isDestroyed()) console.error('Could not load the game:', error);
-  });
-  return win;
+  };
+  if (players.length === 1) {
+    const player = players[0]!;
+    const win = new BrowserWindow({ ...options, webPreferences: preferences(player) });
+    win.removeMenu();
+    loadPlayer(win, win.webContents, player.url);
+    return win;
+  }
+
+  // Each half owns a complete browser page, with its own focus, storage and developer tools.
+  const win = new BaseWindow(options);
+  win.removeMenu();
+  try {
+    const views = players.map((player) => {
+      const view = new WebContentsView({ webPreferences: preferences(player) });
+      const { webContents } = view;
+      // BaseWindow does not dispose its child WebContents.
+      win.once('closed', () => {
+        if (!webContents.isDestroyed()) webContents.close();
+      });
+      win.contentView.addChildView(view);
+      webContents.on('input-event', (_event, input) => {
+        if (input.type === 'mouseDown' || input.type === 'touchStart') webContents.focus();
+      });
+      loadPlayer(win, webContents, player.url);
+      return view;
+    });
+    win.contentView.setLayout({
+      calculateProposedLayout: (size) => {
+        const middle = Math.floor(size.width / 2);
+        return {
+          size,
+          layouts: views.map((view, i) => ({
+            view,
+            visible: true,
+            bounds: {
+              x: i === 0 ? 0 : middle,
+              y: 0,
+              width: i === 0 ? middle : size.width - middle,
+              height: size.height,
+            },
+          })),
+        };
+      },
+    });
+    const first = views[0]!.webContents;
+    first.on('page-title-updated', (_event, title) => win.setTitle(title));
+    first.focus();
+    return win;
+  } catch (error) {
+    win.destroy();
+    throw error;
+  }
 }
 
-function nextTo(previous: BrowserWindow): { x: number; y: number } {
+function nextTo(previous: BaseWindow): { x: number; y: number } {
   const { x, y } = previous.getBounds();
   return { x: x + CASCADE_OFFSET, y: y + CASCADE_OFFSET };
 }
 
-/** Tells the page whether the developer tools are open; `console.js` hides its console then. */
-function markDevTools(win: BrowserWindow, isOpen: boolean): void {
-  if (win.isDestroyed()) return;
-  const script = `document.documentElement.toggleAttribute('data-devtools', ${isOpen})`;
-  win.webContents.executeJavaScript(script).catch(() => undefined); // the page may be loading
+function loadPlayer(win: BaseWindow, contents: WebContents, url: string): void {
+  openLinksInBrowser(contents);
+  contents.on('before-input-event', (event, input) => {
+    if (runShortcut(win, contents, input)) event.preventDefault();
+  });
+  contents.on('context-menu', (_event, { x, y }) => {
+    Menu.buildFromTemplate([
+      {
+        label: 'Inspect',
+        click: () => {
+          if (!contents.isDestroyed()) contents.inspectElement(x, y);
+        },
+      },
+    ]).popup({ window: win });
+  });
+  // The page has a console of its own, which hides while the developer tools show theirs.
+  contents.on('devtools-opened', () => markDevTools(contents, true));
+  contents.on('devtools-closed', () => markDevTools(contents, false));
+  contents.on('dom-ready', () => markDevTools(contents, contents.isDevToolsOpened()));
+  contents.on('will-prevent-unload', (event) => event.preventDefault());
+  contents.loadURL(url).catch((error: unknown) => {
+    if (!contents.isDestroyed()) console.error('Could not load the game:', error);
+  });
 }
 
-function runShortcut(win: BrowserWindow, input: Input): boolean {
+/** Tells the page whether the developer tools are open so it can hide its console. */
+function markDevTools(contents: WebContents, isOpen: boolean): void {
+  if (contents.isDestroyed()) return;
+  const script = `document.documentElement.toggleAttribute('data-devtools', ${isOpen})`;
+  contents.executeJavaScript(script).catch(() => undefined); // the page may be loading
+}
+
+function runShortcut(win: BaseWindow, contents: WebContents, input: Input): boolean {
   switch (gameShortcut(input, process.platform)) {
     case 'reload':
-      win.webContents.reload();
+      contents.reload();
       return true;
     case 'fullScreen':
       win.setFullScreen(!win.isFullScreen());
       return true;
     case 'devTools':
-      win.webContents.toggleDevTools();
+      contents.toggleDevTools();
       return true;
     default:
       return false;

@@ -28,7 +28,7 @@ folder is gone is marked as missing.
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ File  Edit  GameObject  View                                         │
-│ [Move][Rotate][Scale] [Global] [Snap|▾]   [▶ Play]                    │
+│ [Move][Rotate][Scale] [Global] [Snap|▾]   [▶][1 instance ▾]          │
 ├───────────────┬──────────────────────────────────────┬───────────────┤
 │ Hierarchy  [+]│ Scene         [Shaded|Wireframe] [Shadows] │ Inspector │
 │  Camera       │                                      │               │
@@ -46,7 +46,7 @@ folder is gone is marked as missing.
 
 The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the gizmo space
 button (**Global** or **Local**, `X`), the **Snap** button with its steps
-([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`).
+([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`) and the [instance count](#play).
 
 ### Arranging the panels
 
@@ -673,5 +673,12 @@ corner for about nine seconds. They stay while the mouse is over them, and a cli
 
 ## Play
 
-**Play** opens the scene in a game window. What runs there, its keys and its console are in
-[Projects](projects.md#play-in-the-editor).
+Choose **1 instance** (the default) or **2 instances** in the dropdown next to **Play**.
+Click **Play**, press `Ctrl+P` or choose **Edit ▸ Play in New Window**. Each launch opens one
+window. With two instances the window splits down the middle, with an independent copy of the
+current scene on each side. The dropdown affects future launches and resets to 1 when the editor
+reopens. It writes nothing to the project.
+
+Click either game before pressing `F12` to inspect just that instance, or right-click inside it
+and choose **Inspect**. For player profiles, keys and consoles see
+[Play in the editor](projects.md#play-in-the-editor).

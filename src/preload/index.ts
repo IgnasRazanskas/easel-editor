@@ -76,7 +76,8 @@ const bridge: EaselBridge = {
   openInCodeEditor: (path) =>
     ipcRenderer.invoke(IpcChannel.OpenInCodeEditor, path) as Promise<void>,
   saveUserSettings: (settings) => ipcRenderer.send(IpcChannel.SaveUserSettings, settings),
-  play: (scene) => ipcRenderer.invoke(IpcChannel.Play, scene) as Promise<void>,
+  play: (scene, instances) =>
+    ipcRenderer.invoke(IpcChannel.Play, scene, instances) as Promise<void>,
   setDocumentState: (state) => ipcRenderer.send(IpcChannel.SetDocumentState, state),
   setAltMenuSuppressed: (suppressed) =>
     ipcRenderer.send(IpcChannel.SetAltMenuSuppressed, suppressed === true),

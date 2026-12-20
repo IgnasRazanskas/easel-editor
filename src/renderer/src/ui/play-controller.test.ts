@@ -12,19 +12,17 @@ beforeEach(() => {
 });
 
 it('plays the scene with its unsaved changes, every time again', async () => {
-  const scenes: string[] = [];
-  const play = (scene: string): Promise<void> => {
-    scenes.push(scene);
-    return Promise.resolve();
-  };
+  const play = vi.fn<EaselBridge['play']>().mockResolvedValue(undefined);
   const starting: boolean[] = [];
-  const bridge = { play } as EaselBridge;
-  const controller = new PlayController(editor, bridge, notify, (is) => starting.push(is));
+  const controller = new PlayController(editor, { play }, notify, (is) => starting.push(is));
 
   editor.createCamera();
-  await Promise.all([controller.play(), controller.play()]);
-  expect(scenes).toEqual([editor.serialize(), editor.serialize()]);
-  expect(scenes[0]).toContain('"camera"');
+  await Promise.all([controller.play(), controller.play(2)]);
+  expect(play.mock.calls).toEqual([
+    [editor.serialize(), 1],
+    [editor.serialize(), 2],
+  ]);
+  expect(editor.serialize()).toContain('"camera"');
   expect(editor.document.dirty).toBe(true);
   expect(starting).toEqual([true, false]);
   expect(notify).not.toHaveBeenCalled();
@@ -32,6 +30,6 @@ it('plays the scene with its unsaved changes, every time again', async () => {
 
 it('says why a game could not start', async () => {
   const play = (): Promise<void> => Promise.reject(new Error('broken config'));
-  await new PlayController(editor, { play } as unknown as EaselBridge, notify).play();
+  await new PlayController(editor, { play }, notify).play();
   expect(notify).toHaveBeenCalledWith(expect.stringContaining('broken config'));
 });

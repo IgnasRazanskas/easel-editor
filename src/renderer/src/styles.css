@@ -1946,21 +1946,33 @@ svg {
 }
 
 /* In the middle of the window, like in Unity. */
-.play-button {
+.play-controls {
   position: absolute;
   left: 50%;
+  display: flex;
+  transform: translateX(-50%);
+}
+.play-button,
+.play-instances {
+  height: 22px;
+  border: 1px solid var(--border-input);
+  background: var(--bg-button);
+  cursor: pointer;
+}
+.play-button {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 36px;
-  height: 22px;
-  border: 1px solid var(--border-input);
-  border-radius: 5px;
-  background: var(--bg-button);
-  cursor: pointer;
-  transform: translateX(-50%);
+  border-radius: 5px 0 0 5px;
 }
-.play-button:hover {
+.play-instances {
+  border-left: 0;
+  border-radius: 0 5px 5px 0;
+  padding: 0 4px;
+}
+.play-button:hover,
+.play-instances:hover {
   background: var(--bg-button-hover);
 }
 .play-button[aria-busy='true'] {

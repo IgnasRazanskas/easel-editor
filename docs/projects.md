@@ -347,15 +347,20 @@ it, save scenes below `public/`, and register the scripts with `app.scripts.add(
 
 ## Play in the editor
 
-**Play** opens the open scene in a window of its own, with the changes that are not saved yet.
-Every click opens another window, so several players can be tested at once. The windows keep
-running while you edit and close with the project.
+[**Play**](editor.md#play) opens the current scene with unsaved changes in a new window.
+Choose **1 instance** (default) or **2 instances** beside Play. Two games run side by side
+in equal halves of the same window and resize with it. Each has its own page, input and console.
+Every click opens another window. All players keep running while you edit and close with the project.
 
 Easel gives each player the lowest free number in the project, starting at **1**. Closing player
 1 while player 2 runs frees 1 for the next launch. Each number has its own browser profile for
 all scenes of that project. Persistent cookies, local storage, IndexedDB and console filters
 survive closing Easel. Session cookies still follow browser rules. Moving the project to a new
 path gives it new profiles.
+
+For example, launch twice with **1 instance** to sign in as players 1 and 2. Close both windows,
+choose **2 instances** and launch once. The left game uses profile 1 and the right uses profile 2.
+If both are still open, another pair gets 3 and 4.
 
 Profiles live in Easel's user data under `Partitions/play-<id>-<number>/`, outside the project.
 `<id>` is the first 16 hex digits of SHA-256 of the absolute project path (lowercase on Windows).
@@ -379,12 +384,14 @@ A play window is not the game's own page:
 - Editing a script reloads running games.
 - Without an enabled camera the window says "No camera is rendering. Add a Camera to the scene."
 
-Keys in a play window: `F5` starts over, `F11` full screen, `F12` or `Ctrl+Shift+I`
-(`Cmd+Option+I` on macOS) the developer tools; `Ctrl+Shift+J` and `Ctrl+Shift+C` open them too.
+Click a game to focus it. `F5` starts just that game over. `F12` or `Ctrl+Shift+I`
+(`Cmd+Option+I` on macOS) toggles its developer tools. The same shortcuts with `J` or `C`
+also work. Right-click a game and choose **Inspect** to inspect the element under the pointer.
+`F11` toggles full screen for the whole window.
 
-The **Console** along the bottom of a play window counts what the game printed: grey logs, blue
+The **Console** along the bottom of each game counts what the game printed: grey logs, blue
 info, yellow warnings, red errors. Clicking it shows the messages. Each kind can be shown or
 hidden, text can be searched, and scripts can be chosen to show only (**Only**) or hide
 (**Hide**). Clicking the script name next to a message shows only that script; `Alt`+click hides
 it. Messages of the engine come from **engine**. The filters stay when the game starts over. The
-console hides while the developer tools are open.
+console hides while that game's developer tools are open. The other game's console stays visible.

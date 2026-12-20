@@ -1,6 +1,6 @@
-import { app, dialog, type BrowserWindow } from 'electron';
+import { app, dialog, type BaseWindow, type BrowserWindow } from 'electron';
 import { basename, join } from 'node:path';
-import { IpcChannel } from '../shared/ipc';
+import { IpcChannel, type PlayInstances } from '../shared/ipc';
 import { isBareAltKey } from './alt-key';
 import { createGameWindow } from './play/game-window';
 import { PlayServer } from './play/play-server';
@@ -15,7 +15,7 @@ export class EditorWindow {
   private documentDirty = false;
   private readonly playServer: PlayServer;
   /** Windows that play the game, in the order they were opened. */
-  private readonly games = new Set<BrowserWindow>();
+  private readonly games = new Set<BaseWindow>();
 
   constructor(readonly session: ProjectSession) {
     const { path } = session.project;
@@ -58,29 +58,33 @@ export class EditorWindow {
    * Plays a scene in a window of its own, next to the ones that are open already.
    * @param scene Contents of the scene file, which may not be saved yet.
    */
-  async play(scene: string): Promise<void> {
+  async play(scene: string, instances: PlayInstances): Promise<void> {
     const { scripts } = await this.session.contents();
     if (this.window.isDestroyed()) return;
-    const game = await this.playServer.add({
+    const snapshot = {
       project: this.session.project.name,
       scene,
       scripts: [...new Set(scripts.map((script) => script.path))],
-    });
+    };
+    const players = await Promise.all(
+      Array.from({ length: instances }, () => this.playServer.add(snapshot)),
+    );
+    const remove = (): void => players.forEach((player) => player.remove());
     if (this.window.isDestroyed()) {
-      game.remove();
+      remove();
       return;
     }
-    let win: BrowserWindow;
+    let win: BaseWindow;
     try {
-      win = createGameWindow(game.url, game.partition, [...this.games].at(-1));
+      win = createGameWindow(players, [...this.games].at(-1));
     } catch (error) {
-      game.remove();
+      remove();
       throw error;
     }
     this.games.add(win);
     win.on('closed', () => {
       this.games.delete(win);
-      game.remove();
+      remove();
     });
   }
 

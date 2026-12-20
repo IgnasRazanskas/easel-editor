@@ -364,7 +364,33 @@ async function playSingle(): Promise<Page> {
   return game;
 }
 
-test('keeps Play cookies and storage per player across restarts', async () => {
+async function playPair(start: () => Promise<void>): Promise<[Page, Page]> {
+  const instances = page.getByRole('combobox', { name: 'Play instances' });
+  await expect(instances).toHaveValue('1');
+  await instances.selectOption('2');
+  await start();
+  // Playwright lists pages, including both halves. Check the actual OS windows in Electron.
+  await expect
+    .poll(() => app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length))
+    .toBe(2);
+  await expect
+    .poll(() => app.windows().filter((game) => game.url().includes('/__easel/play/')).length)
+    .toBe(2);
+  const urls = await app.evaluate(({ BaseWindow }) => {
+    const win = BaseWindow.getAllWindows().find((win) => win.contentView.children.length === 2)!;
+    return win.contentView.children.map((view) =>
+      (view as Electron.WebContentsView).webContents.getURL(),
+    );
+  });
+  const panes = urls.map((url) => app.windows().find((game) => game.url() === url)!);
+  for (const game of panes) {
+    await expect(game.getByRole('button', { name: /Console/ })).toBeVisible({ timeout: 30_000 });
+    expect(await game.evaluate(() => 'easel' in window)).toBe(false);
+  }
+  return [panes[0]!, panes[1]!];
+}
+
+test('keeps Play cookies and storage per player across restarts and layouts', async () => {
   const first = await playSingle();
   await first.evaluate(() => {
     document.cookie = 'player=one; Max-Age=3600; Path=/';
@@ -383,8 +409,76 @@ test('keeps Play cookies and storage per player across restarts', async () => {
   await app.close();
   await launch();
   await switchWindow(() => page.locator('.project-row .project-open').click());
+  const [left, right] = await playPair(() => clickMenu('edit.play'));
+  expect(await saved(left)).toEqual(['player=one', 'first']);
+  expect(await saved(right)).toEqual(['player=two', 'second']);
+
+  // A concurrent window uses player 3. Closing the pair frees both original players.
+  await page.getByRole('combobox', { name: 'Play instances' }).selectOption('1');
+  const third = await playSingle();
+  expect(await saved(third)).toEqual(['', null]);
+  await app.evaluate(({ BaseWindow }) => {
+    BaseWindow.getAllWindows()
+      .find((win) => win.contentView.children.length === 2)!
+      .close();
+  });
+  await expect.poll(() => left.isClosed() && right.isClosed()).toBe(true);
   expect(await saved(await playSingle())).toEqual(['player=one', 'first']);
   expect(await saved(await playSingle())).toEqual(['player=two', 'second']);
+});
+
+test('plays side by side with independent developer tools and reload', async () => {
+  const [left, right] = await playPair(() =>
+    page.getByRole('button', { name: 'Play', exact: true }).click(),
+  );
+  await app.evaluate(({ BaseWindow }) => {
+    const win = BaseWindow.getAllWindows().find((win) => win.contentView.children.length === 2)!;
+    win.setContentSize(1001, 600);
+  });
+  const size = (game: Page) => game.evaluate(() => [innerWidth, innerHeight]);
+  await expect.poll(() => size(left)).toEqual([500, 600]);
+  await expect.poll(() => size(right)).toEqual([501, 600]);
+
+  const press = async (game: Page, key: string): Promise<void> => {
+    await game.locator('#game').click();
+    await expect
+      .poll(() => app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL()))
+      .toBe(game.url());
+    await app.evaluate(({ webContents }, keyCode) => {
+      const focused = webContents.getFocusedWebContents()!;
+      focused.sendInputEvent({ type: 'keyDown', keyCode });
+      focused.sendInputEvent({ type: 'keyUp', keyCode });
+    }, key);
+  };
+  await press(right, 'F12');
+  await expect(right.getByRole('button', { name: /Console/ })).toBeHidden();
+  await expect(left.getByRole('button', { name: /Console/ })).toBeVisible();
+  await app.evaluate(({ webContents }) => {
+    for (const contents of webContents.getAllWebContents()) {
+      if (contents.isDevToolsOpened()) contents.closeDevTools();
+    }
+  });
+  await expect(right.getByRole('button', { name: /Console/ })).toBeVisible();
+
+  await right.evaluate(() => document.body.setAttribute('data-alive', 'yes'));
+  await left.evaluate(() => document.body.setAttribute('data-alive', 'yes'));
+  await press(left, 'F5');
+  await expect(left.locator('body')).not.toHaveAttribute('data-alive', 'yes');
+  await expect(left.getByRole('button', { name: /Console/ })).toBeVisible();
+  await expect(right.locator('body')).toHaveAttribute('data-alive', 'yes');
+
+  // Choose Inspect from the native context menu, which Playwright cannot click itself.
+  await app.evaluate(({ Menu }) => {
+    Menu.prototype.popup = function () {
+      const inspect = this.items.find((item) => item.label === 'Inspect')!;
+      (inspect.click as () => void)();
+    };
+  });
+  await left.locator('#game').click({ button: 'right' });
+  await expect(left.getByRole('button', { name: /Console/ })).toBeHidden();
+  await expect(right.getByRole('button', { name: /Console/ })).toBeVisible();
+  await switchWindow(() => clickMenu('file.projects'));
+  await expect.poll(() => left.isClosed() && right.isClosed()).toBe(true);
 });
 
 test('plays the unsaved scene in windows of their own, as often as you like', async () => {

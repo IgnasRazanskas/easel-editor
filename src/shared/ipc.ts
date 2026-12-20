@@ -15,6 +15,9 @@ import type {
 } from './project';
 import type { SettingsChange, SettingsState } from './settings';
 
+/** Number of independent players in one Play window. */
+export type PlayInstances = 1 | 2;
+
 /** Commands the native application menu sends to the editor. */
 export type MenuCommand =
   | { kind: 'new-scene' }
@@ -158,7 +161,7 @@ export interface EaselBridge {
    */
   saveUserSettings(settings: object): void;
   /** Plays a scene in a new window, with the scripts of the project. */
-  play(scene: string): Promise<void>;
+  play(scene: string, instances: PlayInstances): Promise<void>;
   /** Tells the main process the window title and whether there are unsaved changes. */
   setDocumentState(state: { title: string; dirty: boolean }): void;
   /**
