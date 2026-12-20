@@ -1,5 +1,11 @@
-/** How the scene view draws meshes. */
-export type DrawMode = 'shaded' | 'wireframe';
+/**
+ * How the scene view draws meshes, like the viewport shading of Blender:
+ * - `wireframe`: only the edges of meshes.
+ * - `solid`: lit surfaces in the engine's plain grey material, without shadows.
+ * - `material`: lit surfaces with their materials, without shadows.
+ * - `rendered`: lit surfaces with their materials and, with {@link ViewOptions.shadows}, shadows.
+ */
+export type DrawMode = 'wireframe' | 'solid' | 'material' | 'rendered';
 
 export type GizmoKind = 'transformGizmos' | 'cameraIcons' | 'cameraFrustums' | 'viewGizmo';
 
@@ -9,7 +15,7 @@ export type GizmoKind = 'transformGizmos' | 'cameraIcons' | 'cameraFrustums' | '
  */
 export interface ViewOptions extends Record<GizmoKind, boolean> {
   drawMode: DrawMode;
-  /** Meshes cast shadows on each other. Only in the shaded draw mode. */
+  /** Meshes cast shadows on each other. Only in the `rendered` draw mode. */
   shadows: boolean;
   grid: boolean;
   /** Master switch. Each kind keeps its own setting while this is off. */
@@ -17,8 +23,8 @@ export interface ViewOptions extends Record<GizmoKind, boolean> {
 }
 
 export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = {
-  drawMode: 'shaded',
-  shadows: false,
+  drawMode: 'material',
+  shadows: true,
   grid: true,
   gizmos: true,
   transformGizmos: true,

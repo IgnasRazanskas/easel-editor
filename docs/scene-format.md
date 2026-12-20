@@ -163,7 +163,7 @@ for the whole app. Prefabs use it too. Old scenes and omitted fields take these 
    (`ambientBakeNumSamples`, 2–64, default 8) trades bake time for smoother ambient occlusion.
    Click **Bake Lightmaps** to apply the draft and bake. Save the scene with `Ctrl+S`.
 4. The bake includes enabled, lightmapped meshes and lights on matching layers, independent
-   of the Hierarchy eye and Scene view shadow switch. **Cast Shadows** and **Receive Shadows**
+   of the Hierarchy eye and Scene view draw mode and its **Shadows** checkbox. **Cast Shadows** and **Receive Shadows**
    on the meshes control which surfaces occlude and receive light. Ambient occlusion darkens
    the scene's ambient color where nearby surfaces block the sky. No scripts run during baking.
    The game samples the resulting textures. A baked light still illuminates dynamic meshes.
@@ -500,8 +500,8 @@ checkbox in the header to control `enabled`.
   An empty or missing asset leaves the object without a visible scan. Easel follows asset renames
   and moves made in the Project panel.
 - **Cast Shadows** sets the boolean `castShadows` (default `false`). A splat can cast shadows
-  from lights that cast shadows. In the Scene view, turn on **Shadows** in **Shaded** mode to
-  preview them.
+  from lights that cast shadows. In the Scene view, use **Rendered** mode with **Shadows**
+  on to preview them.
 - **Layers** sets `layers`, which defaults to `["World"]` and works like the other
   [render layers](game-settings.md#render-layers). The Scene view shows splats from all layers.
 - `enabled` defaults to `true`. Easel omits the default values of all four fields.

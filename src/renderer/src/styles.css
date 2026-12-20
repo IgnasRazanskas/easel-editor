@@ -347,9 +347,13 @@ svg {
   --split-height: 18px;
   --split-radius: 4px;
 }
-.view-option-group {
-  display: flex;
-  gap: 1px;
+.view-options .split-main {
+  padding: 0 6px;
+}
+/* Buttons of one group, such as the draw modes, touch each other and share their borders. */
+.split-main + .split-main {
+  border-left: 0;
+  border-radius: 0;
 }
 .view-option {
   height: 18px;
@@ -371,7 +375,7 @@ svg {
   opacity: 0.5;
   cursor: default;
 }
-.gizmo-options,
+.view-popover,
 .color-picker {
   position-anchor: auto;
   inset: auto;
@@ -386,7 +390,7 @@ svg {
   color: var(--text);
   box-shadow: 0 8px 20px rgb(0 0 0 / 45%);
 }
-.gizmo-options label {
+.view-popover label {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -394,10 +398,10 @@ svg {
   border-radius: 4px;
   cursor: pointer;
 }
-.gizmo-options label:hover {
+.view-popover label:hover {
   background: var(--bg-hover);
 }
-.gizmo-options input {
+.view-popover input {
   margin: 0;
   accent-color: var(--accent);
 }

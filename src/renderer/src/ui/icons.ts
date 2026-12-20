@@ -34,6 +34,10 @@ const markup = {
   close: `<svg ${attrs}><path d="M4 4l8 8M12 4l-8 8"/></svg>`,
   eye: `<svg ${attrs}><path d="M1.2 8S3.6 3.6 8 3.6 14.8 8 14.8 8 12.4 12.4 8 12.4 1.2 8 1.2 8z"/><circle cx="8" cy="8" r="2.1"/></svg>`,
   gizmos: `<svg ${attrs}><path d="M1 6.6S3.2 2.6 7.2 2.6 13.4 6.6 13.4 6.6 11.2 10.6 7.2 10.6 1 6.6 1 6.6z"/><circle cx="7.2" cy="6.6" r="1.7"/><path d="M9 8.4l5.4 2.4-2.4.8 1.5 2.6-1.2.7-1.5-2.6-1.8 1.8z" fill="currentColor"/></svg>`,
+  wireframeMode: `<svg ${attrs}><circle cx="8" cy="8" r="6"/><ellipse cx="8" cy="8" rx="6" ry="2.2"/><ellipse cx="8" cy="8" rx="2.6" ry="6"/></svg>`,
+  solidMode: `<svg ${attrs}><circle cx="8" cy="8" r="6" fill="currentColor"/></svg>`,
+  materialMode: `<svg ${attrs}><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/><path d="M4.8 6.4A3.6 3.6 0 0 1 7 4.4"/></svg>`,
+  renderedMode: `<svg ${attrs}><circle cx="7" cy="6.2" r="4.2" fill="currentColor" fill-opacity=".35"/><path d="M4.6 5A2.8 2.8 0 0 1 6.3 3.6"/><path d="M3 12.2c1.2.9 3 1.4 5.2 1.4 3 0 5.2-.9 5.2-1.9 0-.6-.7-1.1-1.8-1.4" fill="currentColor" fill-opacity=".5"/></svg>`,
   eyeOff: `<svg ${attrs}><path d="M1.2 8S3.6 3.6 8 3.6 14.8 8 14.8 8 12.4 12.4 8 12.4 1.2 8 1.2 8z"/><circle cx="8" cy="8" r="2.1"/><path d="M2.5 13.5 13.5 2.5"/></svg>`,
   script: `<svg ${attrs}><path d="M3 1.8h6.5L13 5.3v8.9H3z"/><path d="M9.5 1.8v3.5H13M6.6 8 5 9.6l1.6 1.6M9.4 8 11 9.6l-1.6 1.6"/></svg>`,
 } as const;

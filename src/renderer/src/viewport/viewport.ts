@@ -250,8 +250,12 @@ export class Viewport {
     const wireframe = options.drawMode === 'wireframe';
     this.sync.setWireframe(wireframe);
     this.previewSync.setWireframe(wireframe);
-    this.sync.setShadows(options.shadows && !wireframe);
-    this.previewSync.setShadows(options.shadows && !wireframe);
+    const plain = options.drawMode === 'solid';
+    this.sync.setPlainMaterials(plain);
+    this.previewSync.setPlainMaterials(plain);
+    const shadows = options.shadows && options.drawMode === 'rendered';
+    this.sync.setShadows(shadows);
+    this.previewSync.setShadows(shadows);
   }
 
   private showsGizmo(kind: GizmoKind): boolean {
