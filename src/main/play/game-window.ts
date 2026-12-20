@@ -13,6 +13,12 @@ import { gameShortcut } from './shortcuts';
 
 /** How far a window is from the one opened before it, so it does not hide it. */
 const CASCADE_OFFSET = 32;
+const DIVIDER_WIDTH = 6;
+
+const dividerPage = `<!doctype html><style>
+  html { height: 100%; overflow: hidden; background: #2a2d32; cursor: col-resize; user-select: none }
+  html:hover, html:active { background: #3b82f6 }
+</style>`;
 
 /** Game code comes from the project. Never give it the editor's preload or access to Node. */
 function preferences(player: ServedGame): WebPreferences {
@@ -47,42 +53,20 @@ export function createGameWindow(
     return win;
   }
 
-  // Each half owns a complete browser page, with its own focus, storage and developer tools.
+  // Each player owns a complete browser page, with its own focus, storage and developer tools.
   const win = new BaseWindow(options);
   win.removeMenu();
   try {
     const views = players.map((player) => {
-      const view = new WebContentsView({ webPreferences: preferences(player) });
+      const view = addView(win, preferences(player));
       const { webContents } = view;
-      // BaseWindow does not dispose its child WebContents.
-      win.once('closed', () => {
-        if (!webContents.isDestroyed()) webContents.close();
-      });
-      win.contentView.addChildView(view);
       webContents.on('input-event', (_event, input) => {
         if (input.type === 'mouseDown' || input.type === 'touchStart') webContents.focus();
       });
       loadPlayer(win, webContents, player.url);
       return view;
     });
-    win.contentView.setLayout({
-      calculateProposedLayout: (size) => {
-        const middle = Math.floor(size.width / 2);
-        return {
-          size,
-          layouts: views.map((view, i) => ({
-            view,
-            visible: true,
-            bounds: {
-              x: i === 0 ? 0 : middle,
-              y: 0,
-              width: i === 0 ? middle : size.width - middle,
-              height: size.height,
-            },
-          })),
-        };
-      },
-    });
+    splitPlayers(win, views[0]!, views[1]!);
     const first = views[0]!.webContents;
     first.on('page-title-updated', (_event, title) => win.setTitle(title));
     first.focus();
@@ -91,6 +75,64 @@ export function createGameWindow(
     win.destroy();
     throw error;
   }
+}
+
+function addView(win: BaseWindow, webPreferences: WebPreferences): WebContentsView {
+  const view = new WebContentsView({ webPreferences });
+  // BaseWindow does not dispose its child WebContents.
+  win.once('closed', () => {
+    if (!view.webContents.isDestroyed()) view.webContents.close();
+  });
+  win.contentView.addChildView(view);
+  return view;
+}
+
+function splitPlayers(win: BaseWindow, left: WebContentsView, right: WebContentsView): void {
+  // A separate view keeps the resize cursor and drag events out of both games.
+  const divider = addView(win, { sandbox: true });
+  const contents = divider.webContents;
+  contents.loadURL(`data:text/html,${encodeURIComponent(dividerPage)}`).catch((error: unknown) => {
+    if (!contents.isDestroyed()) console.error('Could not load the Play divider:', error);
+  });
+
+  let ratio = 0.5;
+  const layout = (): void => {
+    const { width, height } = win.contentView.getBounds();
+    const available = Math.max(0, width - DIVIDER_WIDTH);
+    const split = Math.round(available * ratio);
+    left.setBounds({ x: 0, y: 0, width: split, height });
+    divider.setBounds({ x: split, y: 0, width: DIVIDER_WIDTH, height });
+    right.setBounds({ x: split + DIVIDER_WIDTH, y: 0, width: available - split, height });
+  };
+  win.contentView.on('bounds-changed', layout);
+  layout();
+
+  // Return keyboard shortcuts to the last focused game after dragging.
+  let active = left.webContents;
+  for (const player of [left, right]) {
+    player.webContents.on('focus', () => {
+      active = player.webContents;
+    });
+  }
+  let grabOffset: number | undefined;
+  win.on('blur', () => {
+    grabOffset = undefined;
+  });
+  contents.on('before-mouse-event', (_event, mouse) => {
+    if (mouse.type === 'mouseDown' && mouse.button === 'left') {
+      grabOffset = mouse.x;
+    } else if (mouse.type === 'mouseMove' && grabOffset !== undefined && mouse.x !== grabOffset) {
+      const available = win.contentView.getBounds().width - DIVIDER_WIDTH;
+      if (available <= 0) return;
+      // Mouse coordinates are relative to the moving divider.
+      const x = divider.getBounds().x + mouse.x - grabOffset;
+      ratio = Math.max(0.1, Math.min(0.9, x / available));
+      layout();
+    } else if (mouse.type === 'mouseUp' && mouse.button === 'left' && grabOffset !== undefined) {
+      grabOffset = undefined;
+      active.focus();
+    }
+  });
 }
 
 function nextTo(previous: BaseWindow): { x: number; y: number } {

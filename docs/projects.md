@@ -349,7 +349,9 @@ it, save scenes below `public/`, and register the scripts with `app.scripts.add(
 
 [**Play**](editor.md#play) opens the current scene with unsaved changes in a new window.
 Choose **1 instance** (default) or **2 instances** beside Play. Two games run side by side
-in equal halves of the same window and resize with it. Each has its own page, input and console.
+in the same window. Drag the center divider to adjust the initial 50/50 split. Both games keep
+their share of the available width as the window resizes, including in full screen. Each has its
+own page, input and console.
 Every click opens another window. All players keep running while you edit and close with the project.
 
 Easel gives each player the lowest free number in the project, starting at **1**. Closing player

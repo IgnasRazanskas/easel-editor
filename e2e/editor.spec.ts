@@ -397,30 +397,32 @@ async function playSingle(): Promise<Page> {
   return game;
 }
 
-async function playPair(start: () => Promise<void>): Promise<[Page, Page]> {
+async function playPair(start: () => Promise<void>) {
   const instances = page.getByRole('combobox', { name: 'Play instances' });
   await expect(instances).toHaveValue('1');
   await instances.selectOption('2');
   await start();
-  // Playwright lists pages, including both halves. Check the actual OS windows in Electron.
+  // Playwright lists pages, including both games and the divider. Find their native window.
   await expect
     .poll(() => app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length))
     .toBe(2);
   await expect
     .poll(() => app.windows().filter((game) => game.url().includes('/__easel/play/')).length)
     .toBe(2);
-  const urls = await app.evaluate(({ BaseWindow }) => {
-    const win = BaseWindow.getAllWindows().find((win) => win.contentView.children.length === 2)!;
-    return win.contentView.children.map((view) =>
-      (view as Electron.WebContentsView).webContents.getURL(),
-    );
-  });
+  const win = await app.evaluateHandle(({ BaseWindow }) =>
+    BaseWindow.getAllWindows().find((win) => win.contentView.children.length === 3)!,
+  );
+  const urls = await win.evaluate((win) =>
+    win.contentView.children
+      .slice(0, 2)
+      .map((view) => (view as Electron.WebContentsView).webContents.getURL()),
+  );
   const panes = urls.map((url) => app.windows().find((game) => game.url() === url)!);
   for (const game of panes) {
     await expect(game.getByRole('button', { name: /Console/ })).toBeVisible({ timeout: 30_000 });
     expect(await game.evaluate(() => 'easel' in window)).toBe(false);
   }
-  return [panes[0]!, panes[1]!];
+  return { win, left: panes[0]!, right: panes[1]! };
 }
 
 test('keeps Play cookies and storage per player across restarts and layouts', async () => {
@@ -442,7 +444,7 @@ test('keeps Play cookies and storage per player across restarts and layouts', as
   await app.close();
   await launch();
   await switchWindow(() => page.locator('.project-row .project-open').click());
-  const [left, right] = await playPair(() => clickMenu('edit.play'));
+  const { win, left, right } = await playPair(() => clickMenu('edit.play'));
   expect(await saved(left)).toEqual(['player=one', 'first']);
   expect(await saved(right)).toEqual(['player=two', 'second']);
 
@@ -450,27 +452,55 @@ test('keeps Play cookies and storage per player across restarts and layouts', as
   await page.getByRole('combobox', { name: 'Play instances' }).selectOption('1');
   const third = await playSingle();
   expect(await saved(third)).toEqual(['', null]);
-  await app.evaluate(({ BaseWindow }) => {
-    BaseWindow.getAllWindows()
-      .find((win) => win.contentView.children.length === 2)!
-      .close();
-  });
+  await win.evaluate((win) => win.close());
   await expect.poll(() => left.isClosed() && right.isClosed()).toBe(true);
   expect(await saved(await playSingle())).toEqual(['player=one', 'first']);
   expect(await saved(await playSingle())).toEqual(['player=two', 'second']);
 });
 
+test('keeps the dragged Play split proportional when the window resizes', async () => {
+  const { win, left, right } = await playPair(() => clickMenu('edit.play'));
+  const widths = () => Promise.all([left, right].map((game) => game.evaluate(() => innerWidth)));
+  await win.evaluate((win) => win.setContentSize(1006, 600));
+  await expect.poll(widths).toEqual([500, 500]);
+  await right.locator('#game').click();
+  const drag = (dx: number) =>
+    win.evaluate((win, dx) => {
+      const divider = win.contentView.children[2] as Electron.WebContentsView;
+      const contents = divider.webContents;
+      contents.focus();
+      const press = { button: 'left', x: 2, y: 100, clickCount: 1 } as const;
+      contents.sendInputEvent({ type: 'mouseDown', ...press });
+      contents.sendInputEvent({
+        type: 'mouseMove',
+        modifiers: ['leftbuttondown'],
+        x: 2 + dx,
+        y: 100,
+      });
+      contents.sendInputEvent({ type: 'mouseUp', ...press });
+    }, dx);
+  await drag(-200);
+  await expect.poll(widths).toEqual([300, 700]);
+  await win.evaluate((win) => win.setContentSize(806, 600));
+  await expect.poll(widths).toEqual([240, 560]);
+  await expect
+    .poll(() => app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL()))
+    .toBe(right.url());
+
+  await drag(600);
+  await expect.poll(widths).toEqual([720, 80]);
+  await drag(-800);
+  await expect.poll(widths).toEqual([80, 720]);
+});
+
 test('plays side by side with independent developer tools and reload', async () => {
-  const [left, right] = await playPair(() =>
+  const { win, left, right } = await playPair(() =>
     page.getByRole('button', { name: 'Play', exact: true }).click(),
   );
-  await app.evaluate(({ BaseWindow }) => {
-    const win = BaseWindow.getAllWindows().find((win) => win.contentView.children.length === 2)!;
-    win.setContentSize(1001, 600);
-  });
+  await win.evaluate((win) => win.setContentSize(1001, 600));
   const size = (game: Page) => game.evaluate(() => [innerWidth, innerHeight]);
-  await expect.poll(() => size(left)).toEqual([500, 600]);
-  await expect.poll(() => size(right)).toEqual([501, 600]);
+  await expect.poll(() => size(left)).toEqual([498, 600]);
+  await expect.poll(() => size(right)).toEqual([497, 600]);
 
   const press = async (game: Page, key: string): Promise<void> => {
     await game.locator('#game').click();
