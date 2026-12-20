@@ -22,6 +22,34 @@ function tryPrefab(action: () => void): void {
   }
 }
 
+/** Where new prefabs go when no folder was picked, below `public`. */
+export const PREFAB_FOLDER = 'prefabs';
+
+/**
+ * Duplicates the selected objects as instances of a prefab. Objects that are not instances yet
+ * are saved as new prefabs in {@link PREFAB_FOLDER} first, so the copy and the original stay
+ * connected: a change applied to the prefab reaches both.
+ */
+export function duplicateLinked(editor: Editor): void {
+  const { prefabs, history } = editor;
+  const objects = editor.topLevelSelection();
+  const inside = objects.find((o) => o.prefabLink !== null && !isInstanceRoot(o));
+  if (inside) {
+    showNotification(
+      `${inside.name} is part of a prefab instance. Select the root of the instance or unpack it.`,
+    );
+    return;
+  }
+  tryPrefab(() =>
+    history.transact('Duplicate Linked', () => {
+      for (const object of objects) {
+        if (!prefabs.prefabOf(object)) prefabs.create(object, PREFAB_FOLDER);
+      }
+      editor.duplicate(objects);
+    }),
+  );
+}
+
 // --- Dropping objects in the Project panel -----------------------------------------------------
 
 export interface PrefabDrop {

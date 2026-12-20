@@ -34,7 +34,7 @@ import {
 import { icon } from './icons';
 import { renameInPlace } from './inline-rename';
 import { showNotification } from './notifications';
-import { dropObjects } from './prefab-menus';
+import { dropObjects, PREFAB_FOLDER } from './prefab-menus';
 import type { FileActions } from './project-controller';
 import { entryIcon, projectDetails, type ProjectDetails } from './project-details';
 import {
@@ -53,9 +53,6 @@ import {
   type ProjectEntry,
   type ProjectFolder,
 } from './project-entries';
-
-/** Where prefabs are saved when no folder is open that can hold them. */
-const PREFAB_FOLDER = 'prefabs';
 
 /** What a new script is called until the user names it. */
 const NEW_SCRIPT_NAME = 'NewScript';
