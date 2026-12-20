@@ -1647,6 +1647,18 @@ svg {
 .menu-item.disabled {
   color: var(--text-dim);
 }
+.menu-icon {
+  display: inline-flex;
+  flex: none;
+  margin-right: -8px; /* 8px to the label instead of the 16px gap of the row */
+  width: 14px;
+  height: 14px;
+  color: var(--text-dim);
+}
+.menu-icon svg {
+  width: 14px;
+  height: 14px;
+}
 .menu-label {
   flex: 1;
 }
