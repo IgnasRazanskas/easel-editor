@@ -527,6 +527,7 @@ test('previews a mesh while dragging and only adds it on drop', async () => {
   const image = () => canvas.screenshot({ style: '.drop-marker { visibility: hidden }' });
   const empty = await image();
   await dragOver(source, canvas);
+  await expect(page.locator('.drop-marker')).toBeVisible();
   await expect.poll(async () => empty.equals(await image())).toBe(false);
   const first = await image();
   await page.mouse.move(center.x + 90, center.y, { steps: 5 });
@@ -546,6 +547,39 @@ test('previews a mesh while dragging and only adds it on drop', async () => {
   await page.keyboard.press('Control+Z');
   await expect(hierarchyRows()).toHaveCount(0);
   await expect.poll(async () => empty.equals(await image())).toBe(true);
+});
+
+test('previews a prefab without the placement ring until drop', async () => {
+  writeProjectFile(
+    'public/Crate.prefab.json',
+    JSON.stringify({
+      format: 'easel-prefab',
+      version: 1,
+      objects: [
+        {
+          id: 'a3d0c1e2-5b6f-4a7c-8d9e-0f1a2b3c4d01',
+          name: 'Crate',
+          parent: null,
+          components: [
+            { type: 'transform', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+            { type: 'mesh-renderer', mesh: 'builtin:cube' },
+          ],
+        },
+      ],
+    }),
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.project-folders .tree-row').filter({ hasText: 'Assets' }).click();
+  const prefab = page.locator('.asset-tile.prefab', { hasText: 'Crate' });
+  const canvas = page.locator('.viewport-canvas');
+  await expect(prefab).toBeVisible();
+  const empty = await canvas.screenshot();
+  await dragOver(prefab, canvas);
+  await expect.poll(async () => empty.equals(await canvas.screenshot())).toBe(false);
+  await expect(page.locator('.drop-marker')).toHaveCount(0);
+  await expect(hierarchyRows()).toHaveCount(0);
+  await page.mouse.up();
+  await expect(hierarchyRows()).toHaveText(['Crate']);
 });
 
 test('previews a material only over a mesh and drops it into the Inspector slot', async () => {
@@ -594,13 +628,16 @@ test('previews a Hierarchy move without changing the object until release', asyn
   const center = await canvasCenter();
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   const row = hierarchyRows().first();
+  await expect(positionX()).toHaveValue('0');
+  const original = await canvas.screenshot();
   await dragOver(row, canvas);
   await page.mouse.move(center.x + 90, center.y, { steps: 5 });
-  await expect(page.locator('.drop-marker')).toBeVisible();
+  await expect.poll(async () => original.equals(await canvas.screenshot())).toBe(false);
+  await expect(page.locator('.drop-marker')).toHaveCount(0);
   await expect(positionX()).toHaveValue('0');
   await page.keyboard.press('Escape');
   await page.mouse.up();
-  await expect(page.locator('.drop-marker')).toHaveCount(0);
+  await expect.poll(async () => original.equals(await canvas.screenshot())).toBe(true);
   await expect(positionX()).toHaveValue('0');
 
   await dragOver(row, canvas);
