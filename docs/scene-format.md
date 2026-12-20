@@ -208,7 +208,7 @@ objects at the top, come in the order they appear in the list.
 Every object has exactly one `transform`. The other components can each be on an object once.
 
 Every component but the `transform` has a boolean `enabled`. It is `true` when left out, and the
-editor leaves it out of `mesh-renderer`, `anim`, `light` and `camera` when it is `true` (a script always has it).
+editor leaves it out of built-in components when it is `true` (a script always has it).
 A component that is not enabled stays in the file and in the Inspector but does nothing: a Mesh
 Renderer is not drawn, a Camera does not render, a script does not run. The `transform` is
 switched off with its object (see `enabled` of [objects](#objects)).
@@ -394,6 +394,77 @@ Inspector: **Anim** with a checkbox for `enabled`, **Graph** and **Clip** (lists
 files, which can also be dragged there from the Project panel), **Speed** (0 or more), **Loop** and
 **Autoplay**. While a graph is chosen, **Clip** and **Loop** are hidden, and **Edit Graph** opens
 [the Animation Graph tab](editor.md#animation-graph-panel). Animations play only in the game.
+
+### `sound`
+
+In the Inspector, choose **Add Component ▸ Sound** on the object that emits the sound. Use
+**Slots ▸ Add Slot** to create a silent slot named `Slot`, `Slot (1)`, and so on. Open a slot,
+use **Rename Slot** to name it, and choose an **Audio** file from the dropdown or drag one from
+the Project panel. The minus button removes the slot. With multiple objects selected, the
+Inspector shows the slots whose names they share. **Add Slot** adds the same new name to each.
+
+```json
+{
+  "type": "sound",
+  "positional": true,
+  "slots": {
+    "Motor": {
+      "audio": "sounds/motor.ogg",
+      "volume": 0.6,
+      "pitch": 0.9,
+      "loop": true,
+      "autoplay": true,
+      "refDistance": 2,
+      "maxDistance": 30
+    },
+    "Start": { "audio": "sounds/start.wav" }
+  }
+}
+```
+
+The same format works in scenes and prefabs. An empty `slots` object is the default.
+Each key is a case-sensitive name without leading or trailing whitespace. Use a unique non-empty
+name and avoid names inherited from JavaScript's `Object.prototype`, such as `constructor`,
+`toString`, and `__proto__`. The Inspector trims typed names.
+
+| Inspector              | JSON            | Default | Meaning                                                                                                                           |
+| ---------------------- | --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Audio**              | `audio`         | `null`  | File path below `public/` with extension `.aac`, `.m4a`, `.mp3`, `.ogg`, or `.wav`. Empty or missing files leave the slot silent. |
+| **Volume**             | `volume`        | `1`     | Gain from 0 to 1.                                                                                                                 |
+| **Pitch**              | `pitch`         | `1`     | Playback rate, at least 0.01.                                                                                                     |
+| **Loop**               | `loop`          | `false` | Repeats the file.                                                                                                                 |
+| **Autoplay**           | `autoplay`      | `false` | Starts automatically when enabled.                                                                                                |
+| **Reference Distance** | `refDistance`   | `1`     | Distance in metres where attenuation begins, at least 0.01.                                                                       |
+| **Max Distance**       | `maxDistance`   | `10000` | Distance in metres beyond which attenuation no longer changes, at least the reference distance.                                   |
+| **Rolloff Factor**     | `rollOffFactor` | `1`     | Strength of linear attenuation from 0 to 1.                                                                                       |
+
+**3D Sound** sets `positional`, which defaults to `false`. When checked, each slot pans and
+attenuates based on the object's position relative to the Audio Listener. Its distance settings
+appear under **Distance**. To mix 2D and 3D audio, use separate objects. The editor omits default
+values. Sound plays in Play and in the built game. The browser may wait for a click or tap in
+the game before making audio audible.
+
+Scripts use PlayCanvas's Sound component and the exact slot name:
+
+```js
+this.entity.sound.play('Start');
+this.entity.sound.stop('Motor');
+```
+
+### `audio-listener`
+
+Select the player camera and choose **Add Component ▸ Audio Listener**. The object's world
+position and orientation determine where the player hears 3D Sound from. A listener can also
+go on any other object. Keep one listener enabled at a time. When switching listener objects,
+disable the old listener and enable the new one. The component header checkbox controls
+`enabled`, which defaults to `true`. There are no additional fields.
+
+```json
+{ "type": "audio-listener" }
+```
+
+The game exposes it as `entity.audiolistener`. A disabled listener can be saved as
+`{ "type": "audio-listener", "enabled": false }`.
 
 ### `camera`
 
@@ -630,7 +701,8 @@ Opening a file fails with a message if any of these is broken:
   `name`, a `parent` that is null or the id of an object earlier in the list, a list of
   `components`, if it has `enabled` a boolean, if it has `tags` a list of strings, and if it has
   `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
-- Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera`, `light` or starts
+- Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera`, `light`,
+  `sound`, `audio-listener` or starts
   with `script:`. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string,
   `materials` a list of strings and nulls, `rootBone` a string or null, and `bounds` null or an
@@ -639,8 +711,10 @@ Opening a file fails with a message if any of these is broken:
   Camera `fov`, `near`, `far` and `orthoHeight` are positive numbers and `fov` is below 180;
   `projection` is `"perspective"` or `"orthographic"`, `clearColor` four numbers from 0 to 1,
   `rect` four numbers inside the window, `priority` an integer, and the clear and culling flags
-  booleans. The `enabled` of a mesh renderer, anim,
-  camera, light or script is a boolean, and a script's `attributes` an object.
+  booleans. Sound `positional` is a boolean and `slots` is an object of named slot objects.
+  Slot `audio` is a non-empty path or null, `loop` and `autoplay` are booleans, and the numeric
+  settings are finite and follow the limits above. Component `enabled` is a boolean and a
+  script's `attributes` is an object.
 - A prefab has exactly one object with a null `parent`, and it is the first.
 
 Attribute values are not checked when a file is read: a value that does not fit the attribute's

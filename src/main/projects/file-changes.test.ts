@@ -19,7 +19,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   };
 });
 
-const { renameOrCopy } = await import('./file-changes');
+const { renameOrCopy, updateReferences } = await import('./file-changes');
 
 let root: string;
 
@@ -59,4 +59,18 @@ describe('renameOrCopy', () => {
       /in use by another program/,
     );
   });
+});
+
+it('updates saved sound asset paths and keeps slot names', () => {
+  const before = 'old/sound.wav';
+  const after = 'new/sound.wav';
+  const file = (audio: string): string =>
+    JSON.stringify(
+      {
+        objects: [{ components: [{ type: 'sound', slots: { [before]: { audio } } }] }],
+      },
+      null,
+      2,
+    ) + '\n';
+  expect(updateReferences(file(before), new Map([[before, after]]))).toBe(file(after));
 });

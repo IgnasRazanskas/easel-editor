@@ -395,7 +395,8 @@ Camera, Light](scene-format.md#components), [scripts](scripts.md#in-the-inspecto
   `"color": [1, 0.502, 0]` in a [material](assets.md#materials) or
   `"clearColor": [1, 0.502, 0, 1]` on a [camera](scene-format.md#camera).
 - **Add Component** opens a list with a search field that has the focus: **Mesh Renderer**,
-  **Camera**, **Light**, **Anim**, and a **Scripts** folder with the project's scripts in their folders. Typing
+  **Camera**, **Light**, **Anim**, [**Sound** and **Audio Listener**](scene-format.md#sound),
+  and a **Scripts** folder with the project's scripts in their folders. Typing
   searches all folders. A component is offered while at least one selected object does not have it.
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste
   Component Values** (onto a component of the same kind), **Paste Component As New**, **Move Up**,
