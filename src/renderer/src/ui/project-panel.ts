@@ -195,6 +195,16 @@ export class ProjectPanel {
       this.applyZoom();
       this.events.emit('view-changed', undefined);
     });
+    this.element.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey || e.deltaY === 0) return;
+      e.preventDefault();
+      const step = e.deltaY < 0 ? -1 : 1;
+      const next = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, Number(this.zoomSlider.value) + step));
+      if (next === Number(this.zoomSlider.value)) return;
+      this.zoomSlider.value = String(next);
+      this.applyZoom();
+      this.events.emit('view-changed', undefined);
+    }, { passive: false });
     this.setZoom(DEFAULT_PANEL_VIEW.zoom);
     this.searchField.addEventListener('input', () => this.search());
     this.searchField.addEventListener('keydown', (e) => {

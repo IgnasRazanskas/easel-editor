@@ -355,6 +355,21 @@ describe('zoom of the Project panel', () => {
     expect(tiles()).toEqual(['bosses', 'skin.png']);
   });
 
+  it('zooms one level per Ctrl+wheel step and clamps at each end', () => {
+    const wheel = (deltaY: number): void =>
+      document.querySelector<HTMLElement>('.project')!.dispatchEvent(
+        new WheelEvent('wheel', { deltaY, ctrlKey: true, cancelable: true, bubbles: true }),
+      );
+    slide(2);
+    wheel(-100);
+    expect(zoom()).toBe('large');
+    wheel(100);
+    expect(zoom()).toBe('medium');
+    slide(0);
+    wheel(100);
+    expect(zoom()).toBe('list');
+  });
+
   it('does not change what Delete acts on', async () => {
     folder('bosses').click();
     slider().dispatchEvent(new Event('pointerdown', { bubbles: true }));
