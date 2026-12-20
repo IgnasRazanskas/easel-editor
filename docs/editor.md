@@ -368,16 +368,17 @@ Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At
 - With several objects selected, a field edits all of them. Components that not all of them have
   are not shown, and values that differ show "—".
 - Numbers can be typed, or changed by dragging their label (`Shift` is finer).
-- Click a color swatch to open the dark color picker below it, or above it when space is limited.
-  Set **Hue** from 0 to 360 degrees, then click or drag in the color area. Saturation increases to
-  the right and brightness increases toward the top. With the color area focused, use Left and Right
-  for saturation or Up and Down for brightness. You can also choose a preset, adjust the **Red**,
-  **Green** and **Blue** sliders from 0 to 255, or type six hexadecimal digits in **Hex** (for example
-  `#ff8000`). Valid colors apply immediately. Click the swatch again, press any mouse button outside
-  the picker, or press `Enter` in **Hex** or `Esc` to close it. This lets you start navigating the
-  Scene view with the same mouse press. With several selected values, the swatch shows a dash when
-  the colors differ and an edit applies to all of them. The separate **A** field edits alpha from 0
-  to 1 where available. Colors are stored as arrays of numbers from 0 to 1, for example
+- Click a color swatch to open the dark color picker below it. In a short window it can open above
+  or beside the swatch. Set **Hue** from 0 to 360 degrees, then click or drag in the large color
+  square. Saturation increases to the right and brightness increases toward the top. With the square
+  focused, use Left and Right for saturation or Up and Down for brightness. You can also choose a
+  preset, adjust the **Red**, **Green** and **Blue** sliders from 0 to 255, or type six hexadecimal
+  digits in **Hex** (for example `#ff8000`). Valid colors apply immediately. Click the swatch again,
+  press any mouse button outside the picker, or press `Enter` in **Hex** or `Esc` to close it. This
+  lets you start navigating the Scene view with the same mouse press. With several selected values,
+  the swatch shows a dash when the colors differ and an edit applies to all of them. The separate
+  **A** field edits alpha from 0 to 1 where available. Colors are stored as arrays of numbers from 0
+  to 1, for example
   `"color": [1, 0.502, 0]` in a [material](assets.md#materials) or
   `"clearColor": [1, 0.502, 0, 1]` on a [camera](scene-format.md#camera).
 - **Add Component** opens a list with a search field that has the focus: **Mesh Renderer**,

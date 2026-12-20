@@ -1099,6 +1099,7 @@ test('selects a color visually and undoes a drag in one step', async () => {
   await picker.getByRole('button', { name: 'Blue' }).click();
   await expect(hue).toHaveValue('240');
   const bounds = (await plane.boundingBox())!;
+  expect(bounds.height).toBeCloseTo(bounds.width, 0);
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await page.mouse.down();
   await expect(hex).not.toHaveValue('#0000ff');
@@ -1116,6 +1117,29 @@ test('selects a color visually and undoes a drag in one step', async () => {
   await expect(hex).toHaveValue('#ff0000');
   await plane.press('ArrowLeft');
   await expect(hex).toHaveValue('#ff0303');
+});
+
+test('keeps the color picker beside its swatch in a short window', async () => {
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 600),
+  );
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  const swatch = inspector().getByRole('button', { name: 'Background', exact: true });
+  const picker = page.getByRole('dialog', { name: 'Background color picker' });
+
+  await swatch.click();
+  const anchor = (await swatch.boundingBox())!;
+  const popup = (await picker.boundingBox())!;
+  expect(popup.x + popup.width + 4).toBeCloseTo(anchor.x, 0);
+  expect(popup.y + popup.height / 2).toBeCloseTo(anchor.y + anchor.height / 2, 0);
+  await expect(picker).toBeInViewport({ ratio: 1 });
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Space');
+  await expect(page.locator('.toolbar')).toBeHidden();
+  await swatch.click();
+  await expect(picker).toBeInViewport({ ratio: 1 });
 });
 
 test('dismisses the material color picker on any outside mouse press and allows flying', async () => {

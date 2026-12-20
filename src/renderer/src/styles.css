@@ -902,10 +902,22 @@ svg {
 .color-picker {
   width: 224px;
   padding: 10px;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline,
+    --color-picker-aside,
+    --color-picker-aside flip-inline;
+}
+@position-try --color-picker-aside {
+  inset: auto;
+  position-area: left;
+  align-self: anchor-center;
+  margin: 4px;
 }
 .color-plane {
   position: relative;
-  height: 110px;
+  aspect-ratio: 1;
   border-radius: 4px;
   background:
     linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--plane-hue));
