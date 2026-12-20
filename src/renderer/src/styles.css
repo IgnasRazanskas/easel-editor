@@ -411,6 +411,15 @@ svg {
   inset: 0;
   background: #26282b;
 }
+/* A prefab is open in prefab mode: what the view shows is the prefab, not the scene. */
+.scene-view.prefab-mode::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid var(--prefab);
+  pointer-events: none;
+}
 
 .scene-view-error {
   padding: 16px;
