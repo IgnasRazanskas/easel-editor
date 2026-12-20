@@ -31,6 +31,7 @@ import type { FocusTracker } from './focus-area';
 import { icon } from './icons';
 import type { Layout } from './layout';
 import { showNotification } from './notifications';
+import { startPointerDrag } from './pointer-drag';
 import { nameOf } from './project-entries';
 import { finishEditing } from './script-fields';
 
@@ -81,17 +82,19 @@ export class AnimGraphEditor implements GraphEditing {
       icon('close'),
     );
     close.addEventListener('click', () => this.close());
+    const body = h('div', { class: 'graph-body' });
+    body.append(
+      this.parameters.element,
+      sideResizer(body, this.parameters.element, 'Parameters', 1, '--graph-parameters-width'),
+      this.canvas.element,
+      sideResizer(body, this.details.element, 'Selection', -1, '--graph-selection-width'),
+      this.details.element,
+    );
     this.element = h(
       'div',
       { class: 'graph-editor', attrs: { tabindex: '-1' } },
       h('div', { class: 'graph-header' }, icon('animGraph'), this.title, add, showAll, close),
-      h(
-        'div',
-        { class: 'graph-body' },
-        this.parameters.element,
-        this.canvas.element,
-        this.details.element,
-      ),
+      body,
     );
 
     this.showEmpty();
@@ -297,6 +300,42 @@ export class AnimGraphEditor implements GraphEditing {
     e.preventDefault();
     return true;
   }
+}
+
+function sideResizer(
+  body: HTMLElement,
+  panel: HTMLElement,
+  label: string,
+  direction: 1 | -1,
+  widthProperty: string,
+): HTMLElement {
+  const handle = h('div', {
+    class: 'graph-resizer splitter splitter-x',
+    attrs: { role: 'separator', 'aria-orientation': 'vertical', 'aria-label': label },
+  });
+  handle.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.preventDefault();
+    const startWidth = panel.getBoundingClientRect().width;
+    const startX = event.clientX;
+    let resized = false;
+    handle.classList.add('dragging');
+    startPointerDrag(handle, event, {
+      move(_dx, _dy, pointer) {
+        const width = startWidth + direction * (pointer.clientX - startX);
+        body.style.setProperty(widthProperty, `${width}px`);
+        resized = true;
+      },
+      end() {
+        handle.classList.remove('dragging');
+        if (resized) {
+          // Keep the width allowed by the grid, even if the pointer went past its limits.
+          body.style.setProperty(widthProperty, `${panel.getBoundingClientRect().width}px`);
+        }
+      },
+    });
+  });
+  return handle;
 }
 
 /** One of the panels next to the graph. Its fields are only made again when there are other ones. */

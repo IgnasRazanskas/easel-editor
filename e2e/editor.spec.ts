@@ -1660,7 +1660,7 @@ async function dragTab(name: string, target: Locator, x: number, y: number): Pro
   await expect(page.locator('.dock-preview')).toHaveCount(0);
 }
 
-test('opens Animation Graph with Scene and remembers where its tab is moved', async () => {
+test('moves the Animation Graph tab and resizes its side panels in a narrow dock', async () => {
   writeProjectFile(
     'public/Robot.animgraph.json',
     JSON.stringify({ format: 'easel-anim-graph', version: 1, states: [{ name: 'Idle' }] }),
@@ -1683,6 +1683,37 @@ test('opens Animation Graph with Scene and remembers where its tab is moved', as
 
   await dragTab('Animation Graph', panel('Inspector'), 0.5, 0.5);
   await expect(panel('Scene')).toBeVisible();
+  const graphPanel = panel('Animation Graph');
+  const parameters = graphPanel.getByRole('region', { name: 'Parameters' });
+  const canvas = graphPanel.locator('.graph-canvas');
+  const selection = graphPanel.getByRole('region', { name: 'Selection' });
+  expect((await graphPanel.boundingBox())!.width).toBeLessThan(460);
+  const [leftBefore, centerBefore, rightBefore] = await Promise.all([
+    parameters.boundingBox(),
+    canvas.boundingBox(),
+    selection.boundingBox(),
+  ]);
+  expect(leftBefore!.x).toBeLessThan(centerBefore!.x);
+  expect(centerBefore!.x).toBeLessThan(rightBefore!.x);
+  expect(leftBefore!.y).toBe(centerBefore!.y);
+  expect(rightBefore!.y).toBe(centerBefore!.y);
+
+  for (const [name, dx] of [
+    ['Parameters', 16],
+    ['Selection', -16],
+  ] as const) {
+    const handle = (await graphPanel.getByRole('separator', { name }).boundingBox())!;
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y);
+    await page.mouse.up();
+  }
+  expect((await parameters.boundingBox())!.width).toBeCloseTo(leftBefore!.width + 16, 0);
+  expect((await selection.boundingBox())!.width).toBeCloseTo(rightBefore!.width + 16, 0);
+  expect((await canvas.boundingBox())!.width).toBeCloseTo(centerBefore!.width - 32, 0);
+
   await idle().click();
   await panelTab('Inspector').click();
   await openGraph();

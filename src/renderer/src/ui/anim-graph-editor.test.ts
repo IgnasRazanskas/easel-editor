@@ -290,9 +290,9 @@ describe('transitions in the graph panel', () => {
       { from: 'Idle', to: 'Walk', duration: 0.2, exitTime: null, conditions: [] },
     ]);
     expect(document.querySelector('.graph-line')?.classList).toContain('selected');
-    expect(document.querySelector('.graph-canvas + .graph-side .graph-heading')?.textContent).toBe(
-      'Idle → Walk',
-    );
+    expect(
+      document.querySelector('.graph-side[aria-label="Selection"] .graph-heading')?.textContent,
+    ).toBe('Idle → Walk');
   });
 
   it('have a duration, an exit time and conditions on parameters', () => {
