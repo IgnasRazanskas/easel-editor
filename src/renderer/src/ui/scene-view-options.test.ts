@@ -13,7 +13,9 @@ beforeEach(() => {
 });
 
 const button = (label: string): HTMLButtonElement =>
-  [...element.querySelectorAll('button')].find((b) => b.textContent === label)!;
+  [...element.querySelectorAll('button')].find(
+    (b) => (b.getAttribute('aria-label') ?? b.textContent) === label,
+  )!;
 
 it('starts shaded, without reporting a change', () => {
   expect(button('Shaded').getAttribute('aria-checked')).toBe('true');
