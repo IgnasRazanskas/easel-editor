@@ -5,7 +5,7 @@ import {
   type FileMove,
   type ProjectInfo,
 } from '../../../shared/project';
-import type { ToolMode, TransformSpace } from '../core/editor';
+import { TRANSFORM_SPACES, type ToolMode, type TransformSpace } from '../core/editor';
 import { Emitter } from '../core/events';
 import { DEFAULT_SNAP, parseSnapSettings, type SnapSettings } from '../core/snapping';
 import { valuesEqual } from '../core/values';
@@ -52,7 +52,6 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
 };
 
 const TOOLS: readonly ToolMode[] = ['translate', 'rotate', 'scale'];
-const SPACES: readonly TransformSpace[] = ['world', 'local'];
 const DRAW_MODES: readonly DrawMode[] = ['wireframe', 'solid', 'material', 'rendered'];
 
 /**
@@ -133,7 +132,7 @@ export function parseUserSettings(value: unknown): UserSettings {
   const shadowsOn = booleanOr(shadows, defaults.sceneView.shadows);
   return {
     tool: oneOf(TOOLS, tool, defaults.tool),
-    space: oneOf(SPACES, space, defaults.space),
+    space: oneOf(TRANSFORM_SPACES, space, defaults.space),
     snap: parseSnapSettings(snap),
     sceneView: {
       drawMode: parseDrawMode(drawMode, shadows === true, defaults.sceneView.drawMode),

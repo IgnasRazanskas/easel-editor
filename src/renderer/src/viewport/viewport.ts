@@ -19,10 +19,8 @@ import {
   PROJECTION_ORTHOGRAPHIC,
   Ray,
   RESOLUTION_AUTO,
-  RotateGizmo,
   ScaleGizmo,
   TransformGizmo,
-  TranslateGizmo,
   Vec2,
   Vec3 as PcVec3,
 } from 'playcanvas';
@@ -36,6 +34,7 @@ import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
+import { OrientedRotateGizmo, OrientedTranslateGizmo } from './oriented-gizmos';
 import { SceneAssets } from './scene-assets';
 import { SceneDrag, type DragTarget } from './scene-drag';
 import { SceneSync } from './scene-sync';
@@ -80,7 +79,11 @@ export class Viewport {
   private readonly surfacePicker: Picker;
   private dragPickReady = false;
   private readonly gizmoLayer: Layer;
-  private readonly gizmos: Record<ToolMode, TransformGizmo>;
+  private readonly gizmos: {
+    translate: OrientedTranslateGizmo;
+    rotate: OrientedRotateGizmo;
+    scale: ScaleGizmo;
+  };
   private readonly grid: Grid;
   private readonly gridLayer: Layer;
   private readonly resizeObserver: ResizeObserver;
@@ -177,8 +180,8 @@ export class Viewport {
     this.selectionOutlines = new SelectionOutlines(app, this.sync, this.gizmoLayer);
     const cameraComponent = this.editorCamera.camera;
     this.gizmos = {
-      translate: new TranslateGizmo(cameraComponent, this.gizmoLayer),
-      rotate: new RotateGizmo(cameraComponent, this.gizmoLayer),
+      translate: new OrientedTranslateGizmo(cameraComponent, this.gizmoLayer),
+      rotate: new OrientedRotateGizmo(cameraComponent, this.gizmoLayer),
       scale: new ScaleGizmo(cameraComponent, this.gizmoLayer),
     };
     const labels: Record<ToolMode, string> = {
@@ -639,10 +642,10 @@ export class Viewport {
     if (entities.length > 0) this.gizmos[this.editor.tool].attach(entities);
   }
 
-  /** Global aligns move/rotate gizmos with the world; Local with the active object. Scale is always local. */
+  /** Turns the Move and Rotate gizmos as the gizmo space says. Scale is always local. */
   private applySpace(): void {
-    this.gizmos.translate.coordSpace = this.editor.space;
-    this.gizmos.rotate.coordSpace = this.editor.space;
+    this.gizmos.translate.setSpace(this.editor.space);
+    this.gizmos.rotate.setSpace(this.editor.space);
   }
 
   /**

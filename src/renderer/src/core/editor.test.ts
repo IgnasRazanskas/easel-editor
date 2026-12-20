@@ -181,6 +181,19 @@ describe('Editor', () => {
     expect(listener).toHaveBeenCalledWith('local');
   });
 
+  it('toggles between Global and the other gizmo space chosen last', () => {
+    const editor = new Editor();
+    editor.setSpace('view');
+    editor.toggleSpace();
+    expect(editor.space).toBe('world');
+    editor.toggleSpace();
+    expect(editor.space).toBe('view');
+    editor.setSpace('parent');
+    editor.setSpace('world');
+    editor.toggleSpace();
+    expect(editor.space).toBe('parent');
+  });
+
   it('switches snapping and keeps its steps within their limits', () => {
     const editor = new Editor();
     const listener = vi.fn();

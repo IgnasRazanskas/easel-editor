@@ -154,7 +154,8 @@ the Project panel, and keeps other keys in the file. Choosing **Default** in Set
 `startScene` out of the file.
 
 `user.json` is written by Easel about a second after something changes. It holds the move, rotate
-or scale tool (`tool`: `translate`, `rotate`, `scale`), the gizmo space (`space`: `world`, `local`),
+or scale tool (`tool`: `translate`, `rotate`, `scale`), the [gizmo space](editor.md#gizmo-space)
+(`space`: `world` for Global, `local`, `normal`, `view`, `parent`; another value loads as `world`),
 [snapping](editor.md#snapping) (`snap`: `{ "enabled": false, "move": 1, "rotate": 15, "scale": 0.1 }`
 are the defaults), the [Scene view options](#scene-view-settings), the zoom and folder width of the
 Project panel, and for each scene (by its path in the project) where the view camera was, which
