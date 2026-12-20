@@ -3,6 +3,7 @@ import type { Component } from '../core/component';
 import { AnimComponent } from '../core/components/anim';
 import { CameraComponent, type CameraProjection } from '../core/components/camera';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
+import { LightComponent } from '../core/components/light';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
 import { ScriptComponent, scriptType } from '../core/components/script';
 import { TransformComponent } from '../core/components/transform';
@@ -20,6 +21,7 @@ import {
   checkboxField,
   colorField,
   fieldRow,
+  groupField,
   MIXED,
   numberField,
   selectField,
@@ -603,8 +605,11 @@ export class InspectorPanel {
     }
     const meshes = components.filter((c) => c instanceof MeshRendererComponent);
     if (meshes.length === components.length && meshes.length > 0) {
-      return meshRendererFields(this.editor, meshes);
+      return [...meshRendererFields(this.editor, meshes), layerField(this.editor, meshes)];
     }
+    const lights = components.filter((c) => c instanceof LightComponent);
+    if (lights.length && lights.length === components.length)
+      return [layerField(this.editor, lights)];
     const anims = components.filter((c) => c instanceof AnimComponent);
     if (anims.length === components.length && anims.length > 0) {
       return animFields(this.editor, anims);
@@ -707,6 +712,7 @@ export class InspectorPanel {
           history,
         ),
       ];
+      fields.push(layerField(this.editor, cameras));
       return withProperties(fields, [
         'fov',
         'near',
@@ -720,6 +726,7 @@ export class InspectorPanel {
         'rect',
         'priority',
         'frustumCulling',
+        'layers',
       ]);
     }
     const scripts = components.filter((c) => c instanceof ScriptComponent);
@@ -755,29 +762,25 @@ export class InspectorPanel {
 
     const builtIn = listComponentDefinitions()
       .filter((d) => d.addable && isMissing(d.type))
-      .map(
-        (d): AddItem => ({
-          label: d.displayName,
-          folders: [],
-          kind: 'component',
-          action: () =>
-            editor.history.transact('Add Component', () => {
-              for (const t of targets) {
-                if (!t.hasComponent(d.type)) editor.addComponent(t, d.create());
-              }
-            }),
-        }),
-      );
+      .map((d): AddItem => ({
+        label: d.displayName,
+        folders: [],
+        kind: 'component',
+        action: () =>
+          editor.history.transact('Add Component', () => {
+            for (const t of targets) {
+              if (!t.hasComponent(d.type)) editor.addComponent(t, d.create());
+            }
+          }),
+      }));
     const scripts = editor.library.scripts
       .filter((s) => isMissing(scriptType(s.name)))
-      .map(
-        (s): AddItem => ({
-          label: labelFromName(s.name),
-          folders: scriptFolders(s.path),
-          kind: 'script',
-          action: () => editor.addScript(targets, s.name),
-        }),
-      );
+      .map((s): AddItem => ({
+        label: labelFromName(s.name),
+        folders: scriptFolders(s.path),
+        kind: 'script',
+        action: () => editor.addScript(targets, s.name),
+      }));
     return [...builtIn, ...scripts];
   }
 }
@@ -804,4 +807,27 @@ function componentIcon(type: string, isScript: boolean): SVGSVGElement {
 function missingScriptNote(name: string): HTMLElement {
   const text = `The project has no script named "${name}". Its attribute values are kept.`;
   return h('div', { class: 'component-note', text });
+}
+
+function layerField(editor: Editor, targets: Component<{ layers: string[] }>[]): Field {
+  const available = editor.library.game.layers.map((layer) => layer.name);
+  const names = new Set([
+    ...available,
+    ...targets.flatMap((target) => target.getProperty('layers')),
+  ]);
+  const checks = [...names].map((name) =>
+    checkboxField(
+      available.includes(name) ? name : name + ' (missing)',
+      targets,
+      (target) => target.getProperty('layers').includes(name),
+      (target, checked) => {
+        const current = new Set(target.getProperty('layers'));
+        if (checked) current.add(name);
+        else current.delete(name);
+        target.setProperties({ layers: [...current] });
+      },
+      editor.history,
+    ),
+  );
+  return { ...groupField('Layers', checks), property: 'layers' };
 }

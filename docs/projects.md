@@ -305,8 +305,9 @@ comments to the editor: it does not complete them, and does not complain about t
 
 `src/main.js` creates an `Application` using [Game Settings](game-settings.md), loads
 [scripts and helpers in order](game-settings.md#scripts), sets the ambient light to
-`(0.3, 0.3, 0.3)`, adds a directional light **Sun** at Euler angles `(45, 30, 0)`, starts the app
-and loads `scenes/Main.scene.json`. To start with another scene, change that line.
+`(0.3, 0.3, 0.3)`, loads `scenes/Main.scene.json` and starts the app. To start with another
+scene, change that line. When there is no Light, startup supplies a directional **Sun** at
+Euler angles `(45, 30, 0)` on all [render layers](game-settings.md#render-layers).
 
 `src/easel/load-scene.js` exports:
 
@@ -377,8 +378,7 @@ ports would change the storage origin.
 A play window is not the game's own page:
 
 - `index.html` and `src/main.js` do not run, so nothing they set up is there.
-- Easel adds the same lights as `src/main.js`: ambient `(0.3, 0.3, 0.3)` and a directional light at
-  `(45, 30, 0)`.
+- Play uses the same render layers, ambient light and fallback Sun as `src/main.js`.
 - [Game Settings](game-settings.md) controls display and input. `window.pc` is the engine, with
   `pc.app` the running app, for classic scripts.
 - Every script file of the project is loaded through a Vite server like `npm run dev`, so

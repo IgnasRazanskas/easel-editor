@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import type { AppBase, RenderComponent } from 'playcanvas';
 
 let app: ElectronApplication;
 /** The launcher at first, then the editor. */
@@ -183,7 +184,12 @@ test('adds a built-in cube with a Transform and a Mesh Renderer', async () => {
   // Only what the cube does not have yet. Scripts are in folders, and the search is ready to type.
   await page.getByRole('button', { name: 'Add Component' }).click();
   await expect(page.locator('.add-search')).toBeFocused();
-  await expect(page.locator('.add-row .add-label')).toHaveText(['Scripts', 'Camera']);
+  await expect(page.locator('.add-row .add-label')).toHaveText([
+    'Scripts',
+    'Anim',
+    'Camera',
+    'Light',
+  ]);
   await page.locator('.add-row', { hasText: 'Scripts' }).click();
   await expect(page.locator('.add-row .add-label')).toHaveText(['Spin']);
 });
@@ -473,6 +479,29 @@ test('preloads an unused asset before helper code and shows progress until the s
     (window as unknown as { continueLoading: () => void }).continueLoading(),
   );
   await expect(game.locator('#loading-screen')).toHaveCount(0);
+});
+
+test('creates a render layer and assigns it to a mesh in Play', async () => {
+  await page.getByText('Game Settings').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Render Layers' }).click();
+  await dialog.getByLabel('Layer name').fill('Effects');
+  await dialog.getByLabel('Layer name').press('Enter');
+  await dialog.getByLabel('Effects transparent sort').selectOption('none');
+  await dialog.getByText('Save').click();
+  await expect(dialog).toHaveCount(0);
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await inspector().getByLabel('World').uncheck();
+  await inspector().getByLabel('Effects').check();
+  const game = await playSingle();
+  await expect(game.locator('#message')).toContainText('No camera');
+  expect(
+    await game.evaluate(() => {
+      const { pc } = window as unknown as { pc: { app: AppBase } };
+      const mesh = pc.app.root.findComponent('render') as RenderComponent;
+      return mesh.layers.map((id) => pc.app.scene.layers.getLayerById(id)?.name);
+    }),
+  ).toEqual(['Effects']);
 });
 
 async function playSingle(): Promise<Page> {

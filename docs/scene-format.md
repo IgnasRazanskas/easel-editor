@@ -95,10 +95,26 @@ objects at the top, come in the order they appear in the list.
 Every object has exactly one `transform`. The other components can each be on an object once.
 
 Every component but the `transform` has a boolean `enabled`. It is `true` when left out, and the
-editor leaves it out of `mesh-renderer`, `anim` and `camera` when it is `true` (a script always has it).
+editor leaves it out of `mesh-renderer`, `anim`, `light` and `camera` when it is `true` (a script always has it).
 A component that is not enabled stays in the file and in the Inspector but does nothing: a Mesh
 Renderer is not drawn, a Camera does not render, a script does not run. The `transform` is
 switched off with its object (see `enabled` of [objects](#objects)).
+
+Camera, Mesh Renderer and Light have a **Layers** group of checkboxes in the Inspector.
+Their `layers` key is an array of non-empty [render layer names](game-settings.md#render-layers).
+For example, set `"layers": ["World", "Effects"]` on a camera and `"layers": ["Effects"]`
+on a mesh to draw it in the Effects pass. The default `["World"]` is omitted. An empty list
+selects no game layers. A missing layer stays in the file but is skipped during rendering.
+
+### `light`
+
+```json
+{ "type": "light", "layers": ["Effects"] }
+```
+
+**Add Component ▸ Light** creates a white directional light. Rotate the object to aim it.
+Its **Layers** choose which meshes receive its light. Use the component checkbox to switch it
+off. Startup supplies a Sun only when there are no Light components, even disabled ones.
 
 ### `transform`
 
@@ -228,21 +244,21 @@ files, which can also be dragged there from the Project panel), **Speed** (0 or 
 { "type": "camera", "fov": 60, "near": 0.1, "far": 1000 }
 ```
 
-| Field                | Default                | What it is                                                                | Limits                                       |
-| -------------------- | ---------------------- | ------------------------------------------------------------------------- | -------------------------------------------- |
-| `fov`                | `60`                   | Vertical field of view, in degrees (perspective only)                     | above 0 and below 180                        |
-| `near`               | `0.1`                  | Nearest distance that is drawn                                            | above 0                                      |
-| `far`                | `1000`                 | Farthest distance that is drawn                                           | above 0                                      |
-| `projection`         | `"perspective"`        | How depth is drawn                                                        | `"perspective"` or `"orthographic"`          |
-| `orthoHeight`        | `5`                    | Half of the height seen, in units (orthographic only; the width follows the window) | above 0                            |
-| `clearColor`         | `[0.75, 0.75, 0.75, 1]` | Background color `[r, g, b, a]`                                          | each from 0 to 1                             |
-| `clearColorBuffer`   | `true`                 | Whether the color is cleared to `clearColor` before drawing               | `true` or `false`                            |
-| `clearDepthBuffer`   | `true`                 | Whether the depth is cleared before drawing                               | `true` or `false`                            |
-| `clearStencilBuffer` | `true`                 | Whether the stencil is cleared before drawing                             | `true` or `false`                            |
-| `rect`               | `[0, 0, 1, 1]`         | `[x, y, width, height]` of the part of the window the camera draws in; `[0, 0]` is the bottom left | `x`, `y` at least 0; `width`, `height` above 0; `x + width` and `y + height` at most 1 |
-| `priority`           | `0`                    | Cameras draw in order of priority, the lowest first, so a higher one is drawn over a lower one | an integer             |
-| `frustumCulling`     | `true`                 | Whether objects outside of what the camera sees are skipped; `false` draws them all | `true` or `false`                  |
-| `enabled`            | `true`                 | Whether the camera renders                                                | `true` or `false`                            |
+| Field                | Default                 | What it is                                                                                         | Limits                                                                                 |
+| -------------------- | ----------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `fov`                | `60`                    | Vertical field of view, in degrees (perspective only)                                              | above 0 and below 180                                                                  |
+| `near`               | `0.1`                   | Nearest distance that is drawn                                                                     | above 0                                                                                |
+| `far`                | `1000`                  | Farthest distance that is drawn                                                                    | above 0                                                                                |
+| `projection`         | `"perspective"`         | How depth is drawn                                                                                 | `"perspective"` or `"orthographic"`                                                    |
+| `orthoHeight`        | `5`                     | Half of the height seen, in units (orthographic only; the width follows the window)                | above 0                                                                                |
+| `clearColor`         | `[0.75, 0.75, 0.75, 1]` | Background color `[r, g, b, a]`                                                                    | each from 0 to 1                                                                       |
+| `clearColorBuffer`   | `true`                  | Whether the color is cleared to `clearColor` before drawing                                        | `true` or `false`                                                                      |
+| `clearDepthBuffer`   | `true`                  | Whether the depth is cleared before drawing                                                        | `true` or `false`                                                                      |
+| `clearStencilBuffer` | `true`                  | Whether the stencil is cleared before drawing                                                      | `true` or `false`                                                                      |
+| `rect`               | `[0, 0, 1, 1]`          | `[x, y, width, height]` of the part of the window the camera draws in; `[0, 0]` is the bottom left | `x`, `y` at least 0; `width`, `height` above 0; `x + width` and `y + height` at most 1 |
+| `priority`           | `0`                     | Cameras draw in order of priority, the lowest first, so a higher one is drawn over a lower one     | an integer                                                                             |
+| `frustumCulling`     | `true`                  | Whether objects outside of what the camera sees are skipped; `false` draws them all                | `true` or `false`                                                                      |
+| `enabled`            | `true`                  | Whether the camera renders                                                                         | `true` or `false`                                                                      |
 
 The editor leaves a field out of the file while it has its default (and `enabled` while it is
 `true`), so the example above stays short. A split screen or minimap is a second camera with a
@@ -250,11 +266,18 @@ The editor leaves a field out of the file while it has its default (and `enabled
 should be drawn over the first one:
 
 ```json
-{ "type": "camera", "priority": 1, "rect": [0.7, 0.7, 0.3, 0.3], "projection": "orthographic", "orthoHeight": 20, "clearDepthBuffer": true }
+{
+  "type": "camera",
+  "priority": 1,
+  "rect": [0.7, 0.7, 0.3, 0.3],
+  "projection": "orthographic",
+  "orthoHeight": 20,
+  "clearDepthBuffer": true
+}
 ```
 
 The game is seen through every enabled camera of an enabled object in the scene. Without one,
-nothing is drawn. Layers, render targets and per-camera culling by layer are not possible yet.
+nothing is drawn. Choose which layers a camera sees in **Layers**. Render targets are unavailable.
 
 Inspector: **Camera** with a checkbox for `enabled`, **Field of View** (1 to 179), **Near**,
 **Far**, **Projection** (Perspective or Orthographic), **Ortho Height**, **Background** (a color
@@ -262,7 +285,7 @@ picker and alpha), the checkboxes **Clear Color**, **Clear Depth** and **Clear S
 **Viewport Rect** (four numbers X, Y, Z, W for x, y, width and height; they are kept inside the
 window), **Priority** (a whole number from -1000 to 1000) and **Frustum Culling**. In the Scene view,
 a selected camera draws its outline as a box when it is orthographic, and with the shape of its
-`rect` (the 16:9 window times width over height).
+`rect` (the game aspect times rect width over height, assuming 16:9 for Auto with Fill window).
 
 ### Scripts: `script:<name>`
 
@@ -450,7 +473,7 @@ Opening a file fails with a message if any of these is broken:
   `name`, a `parent` that is null or the id of an object earlier in the list, a list of
   `components`, if it has `enabled` a boolean, if it has `tags` a list of strings, and if it has
   `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
-- Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera` or starts
+- Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera`, `light` or starts
   with `script:`. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string,
   `materials` a list of strings and nulls, `rootBone` a string or null, and `bounds` null or an
@@ -460,7 +483,7 @@ Opening a file fails with a message if any of these is broken:
   `projection` is `"perspective"` or `"orthographic"`, `clearColor` four numbers from 0 to 1,
   `rect` four numbers inside the window, `priority` an integer, and the clear and culling flags
   booleans. The `enabled` of a mesh renderer, anim,
-  camera or script is a boolean, and a script's `attributes` an object.
+  camera, light or script is a boolean, and a script's `attributes` an object.
 - A prefab has exactly one object with a null `parent`, and it is the first.
 
 Attribute values are not checked when a file is read: a value that does not fit the attribute's

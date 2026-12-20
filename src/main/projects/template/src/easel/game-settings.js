@@ -1,3 +1,22 @@
+export const RESERVED_LAYERS = ['Depth', 'Skybox', 'Immediate', 'UI'];
+export const TRANSPARENT_SORTS = ['back-to-front', 'front-to-back', 'manual', 'none'];
+
+function renderLayers(entries) {
+  const layers = [];
+  const used = new Set(RESERVED_LAYERS);
+  for (const layer of Array.isArray(entries) ? entries : []) {
+    const name = typeof layer?.name === 'string' ? layer.name.trim() : '';
+    if (!name || used.has(name)) continue;
+    used.add(name);
+    const transparentSort = TRANSPARENT_SORTS.includes(layer.transparentSort)
+      ? layer.transparentSort
+      : 'back-to-front';
+    layers.push({ name, transparentSort });
+  }
+  if (!used.has('World')) layers.unshift({ name: 'World', transparentSort: 'back-to-front' });
+  return layers;
+}
+
 /** Keep only real paths and URLs, in the order of their first occurrence. */
 export function paths(value) {
   return Array.isArray(value)
@@ -29,6 +48,7 @@ export function gameSettings(file) {
   const color = (value, fallback) =>
     typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
+    layers: renderLayers(file?.layers),
     preload: paths(file?.preload),
     loadingScreen: {
       title: typeof screen?.title === 'string' ? screen.title : 'Loading…',

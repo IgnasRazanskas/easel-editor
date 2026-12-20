@@ -1,4 +1,4 @@
-import { Component, omitDefaults, readEnabled, type ComponentData } from '../component';
+import { Component, omitDefaults, readEnabled, readLayers, type ComponentData } from '../component';
 import { isVec3, type Vec3 } from '../math';
 
 /** A box that decides whether a mesh is in view, in the space of the object. */
@@ -9,6 +9,7 @@ export interface MeshBounds {
 }
 
 export interface MeshRendererProps {
+  layers: string[];
   [key: string]: unknown;
   /** `builtin:cube`, or the path of a mesh of the project below `public`. */
   mesh: string;
@@ -31,7 +32,13 @@ export interface MeshRendererData extends ComponentData, Partial<MeshRendererPro
 }
 
 /** The fields that files leave out while they have these values. */
-const OPTIONAL_FIELDS = { materials: [], rootBone: null, bounds: null, enabled: true };
+const OPTIONAL_FIELDS = {
+  layers: ['World'],
+  materials: [],
+  rootBone: null,
+  bounds: null,
+  enabled: true,
+};
 
 /**
  * Draws a mesh at the GameObject's transform. Its shape is also what you click to select
@@ -42,7 +49,7 @@ export class MeshRendererComponent extends Component<MeshRendererProps> {
   readonly type = MeshRendererComponent.type;
 
   constructor(mesh = 'builtin:cube', props: Partial<MeshRendererProps> = {}) {
-    super({ mesh, materials: [], rootBone: null, bounds: null, enabled: true, ...props });
+    super({ mesh, ...OPTIONAL_FIELDS, ...props });
   }
 
   get mesh(): string {
@@ -95,6 +102,7 @@ export class MeshRendererComponent extends Component<MeshRendererProps> {
       throw new TypeError('mesh-renderer.bounds must have a center and halfExtents, or be null');
     }
     return new MeshRendererComponent(mesh, {
+      layers: readLayers(data),
       materials,
       rootBone,
       bounds: bounds && { center: bounds.center, halfExtents: bounds.halfExtents },

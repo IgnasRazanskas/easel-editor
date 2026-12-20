@@ -1,4 +1,4 @@
-import { Component, readEnabled, type ComponentData } from '../component';
+import { Component, readEnabled, readLayers, type ComponentData } from '../component';
 import { valuesEqual } from '../values';
 
 export type CameraProjection = 'perspective' | 'orthographic';
@@ -6,6 +6,7 @@ export type CameraProjection = 'perspective' | 'orthographic';
 export const CAMERA_PROJECTIONS: readonly CameraProjection[] = ['perspective', 'orthographic'];
 
 export interface CameraProps {
+  layers: string[];
   [key: string]: unknown;
   /** Vertical field of view in degrees. Used by the perspective projection. */
   fov: number;
@@ -38,6 +39,7 @@ export interface CameraData extends ComponentData, Partial<CameraProps> {
 }
 
 export const DEFAULT_CAMERA: Readonly<CameraProps> = {
+  layers: ['World'],
   fov: 60,
   near: 0.1,
   far: 1000,
@@ -55,6 +57,7 @@ export const DEFAULT_CAMERA: Readonly<CameraProps> = {
 
 /** The fields that are left out of a saved camera while they have their default. */
 const OPTIONAL_FIELDS = [
+  'layers',
   'projection',
   'orthoHeight',
   'clearColor',
@@ -118,7 +121,7 @@ export class CameraComponent extends Component<CameraProps> {
   }
 
   static fromJSON(data: ComponentData): CameraComponent {
-    const props: Partial<CameraProps> = { enabled: readEnabled(data) };
+    const props: Partial<CameraProps> = { enabled: readEnabled(data), layers: readLayers(data) };
     for (const key of POSITIVE_NUMBERS) {
       const value = data[key];
       if (value === undefined) continue;

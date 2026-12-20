@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CameraComponent } from '../core/components/camera';
+import { LightComponent } from '../core/components/light';
+import { gameSettings } from '../../../shared/game-settings';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
@@ -184,7 +186,7 @@ describe('adding components in the Inspector', () => {
     openList();
     expect(document.activeElement).toBe(document.querySelector('.add-search'));
     // What the object has already is left out.
-    expect(rows()).toEqual(['Scripts', 'Anim']);
+    expect(rows()).toEqual(['Scripts', 'Anim', 'Light']);
     click('Scripts');
     expect(rows()).toEqual(['moves', 'Spinner']);
     click('moves');
@@ -346,6 +348,20 @@ describe('tags', () => {
 });
 
 describe('editing several objects', () => {
+  it('edits layer membership independently on lights, renderers and cameras', () => {
+    editor.addComponent(object, new LightComponent());
+    editor.library.setGame(gameSettings({ layers: [{ name: 'Glow' }] }));
+    for (const title of ['Light', 'Camera', 'Mesh Renderer']) {
+      section(title).querySelector<HTMLInputElement>('[aria-label="Glow"]')!.click();
+    }
+    for (const type of ['light', 'camera', 'mesh-renderer']) {
+      expect(object.components.find((c) => c.type === type)?.toJSON()).toMatchObject({
+        layers: ['World', 'Glow'],
+      });
+    }
+    editor.undo();
+    expect(object.getComponent(MeshRendererComponent)?.toJSON()).not.toHaveProperty('layers');
+  });
   it('gives all of them the same choice, also where one had it already', () => {
     const others = [editor.createEmpty(), editor.createEmpty()];
     for (const other of others) editor.addComponent(other, new CameraComponent());

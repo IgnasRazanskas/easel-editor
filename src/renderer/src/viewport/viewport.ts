@@ -485,8 +485,10 @@ export class Viewport {
       if (!camera || !this.editor.isSelected(object)) continue;
       // Scale does not change what a camera sees.
       transform.setTRS(entity.getPosition(), entity.getRotation(), PcVec3.ONE);
-      // The game window is 16:9 and the camera draws in a part of it.
-      const aspect = (GAME_ASPECT * camera.rect.z) / camera.rect.w;
+      const { width, height, resolution, fillMode } = this.editor.library.game;
+      const aspectRatio =
+        resolution === 'auto' && fillMode === 'fill-window' ? GAME_ASPECT : width / height;
+      const aspect = (aspectRatio * camera.rect.z) / camera.rect.w;
       const ortho = camera.projection === PROJECTION_ORTHOGRAPHIC ? camera.orthoHeight : undefined;
       const lines = frustumLines(camera.fov, camera.nearClip, camera.farClip, aspect, ortho);
       const points = lines.map((p) => transform.transformPoint(new PcVec3(...p)));

@@ -1,4 +1,9 @@
+export const RESERVED_LAYERS: readonly string[];
+export const TRANSPARENT_SORTS: readonly ['back-to-front', 'front-to-back', 'manual', 'none'];
+export type TransparentSort = (typeof TRANSPARENT_SORTS)[number];
+
 export interface GameSettings {
+  layers: { name: string; transparentSort: TransparentSort }[];
   preload: string[];
   loadingScreen: { title: string; image: string; background: string; accent: string };
   scriptOrder: string[];

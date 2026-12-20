@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { Application, NullGraphicsDevice, Script, type AppBase, type Entity } from 'playcanvas';
+import {
+  Application,
+  NullGraphicsDevice,
+  Script,
+  SORTMODE_FRONT2BACK,
+  SORTMODE_NONE,
+  type AppBase,
+  type Entity,
+} from 'playcanvas';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { gameSettings, type GameSettings } from '../../../shared/game-settings';
@@ -89,6 +97,38 @@ it('says so while no camera is rendering', async () => {
   thing.addComponent('camera');
   app.fire('update', 0);
   expect(message.textContent).toBe('');
+});
+
+it('orders layers around World and assigns cameras, lights and renderers by name', async () => {
+  const settings = gameSettings({
+    layers: [
+      { name: 'Rear' },
+      { name: 'World', transparentSort: 'none' },
+      { name: 'Effects', transparentSort: 'front-to-back' },
+    ],
+  });
+  const thing = await start(
+    sceneWith(
+      { ...camera, layers: ['Rear', 'Effects'] },
+      { type: 'light', layers: ['Rear'] },
+      { type: 'mesh-renderer', mesh: 'builtin:cube', layers: ['Effects'] },
+    ),
+    [],
+    settings,
+  );
+  const composition = app.scene.layers;
+  const rear = composition.getLayerByName('Rear')!;
+  const world = composition.getLayerByName('World')!;
+  const effects = composition.getLayerByName('Effects')!;
+  expect(composition.getTransparentIndex(rear)).toBeLessThan(composition.getOpaqueIndex(world));
+  expect(composition.getTransparentIndex(world)).toBeLessThan(composition.getOpaqueIndex(effects));
+  expect(world.transparentSortMode).toBe(SORTMODE_NONE);
+  expect(effects.transparentSortMode).toBe(SORTMODE_FRONT2BACK);
+  expect(thing.camera?.layers).toEqual(expect.arrayContaining([rear.id, effects.id]));
+  expect(thing.camera?.layers).not.toContain(world.id);
+  expect(thing.light?.layers).toEqual([rear.id]);
+  expect(thing.render?.layers).toEqual([effects.id]);
+  expect(app.root.findByName('Sun')).toBeNull();
 });
 
 it('waits for helpers, honors explicit order and loads each file only once', async () => {

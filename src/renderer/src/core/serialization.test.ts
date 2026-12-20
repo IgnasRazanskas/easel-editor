@@ -23,6 +23,18 @@ function sampleScene(): Scene {
 }
 
 describe('scene serialization', () => {
+  it('preserves explicit layer selections and rejects malformed layer lists', () => {
+    const data = serializeScene(sampleScene());
+    const components = data.objects[1]!.components;
+    components.push(
+      { type: 'light', layers: ['Sky'], enabled: false },
+      { type: 'camera', fov: 60, near: 0.1, far: 1000, layers: [] },
+    );
+    components[1]!['layers'] = ['World', 'Sky'];
+    expect(serializeScene(deserializeScene(data))).toEqual(data);
+    components[1]!['layers'] = [1];
+    expect(() => deserializeScene(data)).toThrow(/layers/);
+  });
   it('writes objects parents-first with their components', () => {
     const data = serializeScene(sampleScene());
     expect(data.format).toBe('easel-scene');
