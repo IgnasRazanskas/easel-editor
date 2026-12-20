@@ -110,6 +110,9 @@ export function startEditor(root: HTMLElement): void {
     { capture: true },
   );
   window.addEventListener('keydown', (e) => {
-    if (!graphEditor.handleShortcut(e) && handleShortcut(ctx, e)) e.preventDefault();
+    if (graphEditor.handleShortcut(e)) return;
+    const hierarchyHandled =
+      focus.area === 'hierarchy' && layout.isActive('hierarchy') && hierarchy.handleNavigation(e);
+    if (hierarchyHandled || handleShortcut(ctx, e)) e.preventDefault();
   });
 }
