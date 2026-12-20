@@ -1,6 +1,17 @@
 export {
   gameSettings,
+  validImports,
   type GameSettings,
 } from '../main/projects/template/src/easel/game-settings.js';
 
 export const GAME_SETTINGS_PATH = 'public/game-settings.json';
+
+/** Source modules and public scripts, including helpers without component definitions. */
+export function scriptPaths(files: readonly string[], components: readonly string[]): string[] {
+  const helpers = files.filter(
+    (path) =>
+      (/^src\/scripts\/.+\.(?:[cm]?[jt]s|[jt]sx)$/.test(path) && !/\.d\.[cm]?ts$/.test(path)) ||
+      /^public\/scripts\/.+\.m?js$/.test(path),
+  );
+  return [...new Set([...components, ...helpers])].sort();
+}

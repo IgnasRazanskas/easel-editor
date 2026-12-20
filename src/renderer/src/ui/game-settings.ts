@@ -1,4 +1,4 @@
-import { GAME_SETTINGS_PATH, type GameSettings } from '../../../shared/game-settings';
+import { GAME_SETTINGS_PATH, validImports, type GameSettings } from '../../../shared/game-settings';
 import type { EaselBridge } from '../../../shared/ipc';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
@@ -23,6 +23,7 @@ export function openGameSettings(
     pages.append(section);
   }
   page('Display & Input', ...displayFields(draft));
+  page('Scripts', ...scriptFields(draft, library.startupScripts));
   nav.querySelector('button')?.click();
 
   const issue = h('span', { attrs: { role: 'alert' } });
@@ -150,5 +151,95 @@ function displayFields(draft: GameSettings): HTMLElement[] {
     ...(Object.keys(devices) as (keyof typeof devices)[]).map((key) =>
       check(devices[key], draft.input[key], (v) => (draft.input[key] = v)),
     ),
+  ];
+}
+
+function scriptFields(draft: GameSettings, scripts: string[]): HTMLElement[] {
+  const list = h('div');
+  const paths = [...new Set([...draft.scriptOrder, ...scripts])];
+  const draw = (): void => {
+    list.replaceChildren(
+      ...paths.map((path, i) => {
+        const move = (offset: number): void => {
+          paths.splice(i, 1);
+          if (offset) paths.splice(i + offset, 0, path);
+          draft.scriptOrder = paths;
+          draw();
+        };
+        const up = button('↑', () => move(-1));
+        const down = button('↓', () => move(1));
+        up.disabled = i === 0;
+        down.disabled = i === paths.length - 1;
+        up.title = 'Move up';
+        down.title = 'Move down';
+        return h(
+          'div',
+          { class: 'game-row' },
+          h('span', { text: path }),
+          up,
+          down,
+          !scripts.includes(path) && button('Remove', () => move(0)),
+        );
+      }),
+    );
+  };
+  draw();
+  const url = h('input', {
+    attrs: {
+      'aria-label': 'External script URL',
+      placeholder: 'https://… or public/vendor/file.js',
+    },
+  });
+  const add = button('Add', () => {
+    const path = url.value.trim();
+    url.setCustomValidity('');
+    if (!(/^https?:\/\//.test(path) && URL.canParse(path)) && !/^public\/.+\.m?js$/.test(path)) {
+      url.setCustomValidity('Enter an HTTP(S) URL or a public JavaScript path.');
+      url.reportValidity();
+      return;
+    }
+    if (!paths.includes(path)) paths.push(path);
+    draft.scriptOrder = paths;
+    url.value = '';
+    draw();
+  });
+  url.addEventListener('input', () =>
+    url.setCustomValidity(url.value ? 'Click Add to include this script.' : ''),
+  );
+  url.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      add.click();
+    }
+  });
+
+  const map = h('textarea', {
+    attrs: { 'aria-label': 'Import map', rows: '6', spellcheck: 'false' },
+  });
+  map.value = JSON.stringify(draft.importMap.imports, null, 2);
+  map.addEventListener('input', () => {
+    map.setCustomValidity(
+      'Enter a JSON object mapping names to HTTP(S) or root-relative URLs. The name playcanvas is reserved.',
+    );
+    try {
+      const value: unknown = JSON.parse(map.value);
+      if (validImports(value)) {
+        draft.importMap.imports = value;
+        map.setCustomValidity('');
+      }
+    } catch {
+      /* still editing */
+    }
+  });
+  return [
+    h('p', {
+      text: 'Scripts load from top to bottom. Helpers in src/scripts and public/scripts run automatically.',
+    }),
+    list,
+    h('h3', { text: 'External script URL' }),
+    h('div', { class: 'game-row' }, url, add),
+    h('h3', { text: 'Import map' }),
+    h('p', { text: 'Map module names to URLs, for example {"math": "/lib/math.mjs"}.' }),
+    map,
   ];
 }

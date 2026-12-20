@@ -302,8 +302,8 @@ comments to the editor: it does not complete them, and does not complain about t
 
 ## The game
 
-`src/main.js` creates an `Application` using [Game Settings](game-settings.md), registers every class
-that extends `Script` exported from `src/scripts/**/*.{js,mjs,ts}`, sets the ambient light to
+`src/main.js` creates an `Application` using [Game Settings](game-settings.md), loads
+[scripts and helpers in order](game-settings.md#scripts), sets the ambient light to
 `(0.3, 0.3, 0.3)`, adds a directional light **Sun** at Euler angles `(45, 30, 0)`, starts the app
 and loads `scenes/Main.scene.json`. To start with another scene, change that line.
 

@@ -4,7 +4,7 @@ import {
   parseAnimGraph,
   type AnimGraph,
 } from '../../../shared/anim-graph';
-import { gameSettings, type GameSettings } from '../../../shared/game-settings';
+import { gameSettings, scriptPaths, type GameSettings } from '../../../shared/game-settings';
 import type { AssetTags } from '../../../shared/asset-tags';
 import {
   isMaterialPath,
@@ -78,6 +78,13 @@ export class ProjectLibrary {
 
   get game(): GameSettings {
     return this._game;
+  }
+
+  get startupScripts(): string[] {
+    return scriptPaths(
+      [...this.filesByPath.keys()],
+      this.scripts.map((script) => script.path),
+    );
   }
 
   setGame(settings: GameSettings): void {

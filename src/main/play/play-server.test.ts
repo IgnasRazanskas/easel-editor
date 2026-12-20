@@ -64,7 +64,7 @@ it('serves scripts that use the same engine as the game, without installed packa
   expect(spin).not.toContain(': number');
   const engine = engineIn(spin);
   expect(engine).toContain('playcanvas.dbg.mjs');
-  expect(engineIn(await read('/@id/virtual:easel/play', game.url))).toBe(engine);
+  expect(engineIn(await read('/@id/virtual:easel/startup', game.url))).toBe(engine);
   const loader = await read('/@id/virtual:easel/load-scene', game.url);
   expect(engineIn(loader)).toBe(engine);
   expect(loader).toContain('"/@id/virtual:easel/load-assets"');

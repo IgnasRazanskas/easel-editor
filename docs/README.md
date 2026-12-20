@@ -12,7 +12,7 @@ reads its scripts.
 | Page                                  | What is in it                                                                  |
 | ------------------------------------- | ------------------------------------------------------------------------------ |
 | [Projects](projects.md)               | The folders and files of a project, settings in `.easel/`, how the game runs   |
-| [Game settings](game-settings.md)     | Display, graphics and input for the whole project                              |
+| [Game settings](game-settings.md)     | Display, graphics, input and script loading for the whole project              |
 | [Scenes and prefabs](scene-format.md) | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
 | [Assets](assets.md)                   | Meshes, materials, texture settings, animation clips and animation graphs      |
 | [Scripts](scripts.md)                 | Writing scripts, the attribute types and JSDoc tags, how values are stored     |

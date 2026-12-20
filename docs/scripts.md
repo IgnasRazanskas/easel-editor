@@ -7,6 +7,8 @@ scripts without running it, so a script only has to parse; it runs only in the g
 Put scripts in `src/scripts/` (any folder inside it). New projects register every class exported
 from there that extends `Script` (see `src/main.js`). Scripts elsewhere in the project can be added
 to objects too, but the Project panel shows them as read-only, and the game has to register them.
+For plain code files, external URLs, import maps and load order, see
+[Game Settings ▸ Scripts](game-settings.md#scripts).
 
 ## Creating a script
 
