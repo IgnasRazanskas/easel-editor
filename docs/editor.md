@@ -543,7 +543,8 @@ folder, as tiles or a list.
   opens the one above, `→` expands it, and `Backspace` opens the one above.
 - Double-clicking a folder opens it, a scene file (`*.scene.json`) opens it in the editor (after
   asking, if the open scene has unsaved changes), an animation graph (`*.animgraph.json`) opens
-  [its panel](#animation-graph-panel), and a mesh or a prefab adds it to the scene. A script, and
+  [its panel](#animation-graph-panel), and a mesh adds it to the scene. A prefab is not placed by
+  double-clicking: drag it into the scene. A script, and
   any other file of code, markup, style, shader or data (`.vue`, `.json`, `.html`, `.css`, `.frag`…),
   opens in the [code editor](projects.md#code-editor): the whole project with that file shown, like
   **Open in Code Editor**. Selecting a material shows it in the Inspector. To add a script, open its
