@@ -80,7 +80,15 @@ function drop(label: string, data: Record<string, string>): void {
 
 describe('a Mesh Renderer in the Inspector', () => {
   it('offers the meshes of the project, and a material for each slot of them', () => {
-    expect(labels()).toEqual(['Mesh', 'Materials', 'Material', 'Bounds', 'Custom Bounds']);
+    expect(labels()).toEqual([
+      'Mesh',
+      'Materials',
+      'Material',
+      'Bounds',
+      'Custom Bounds',
+      'Layers',
+      'World',
+    ]);
     expect(choices('Mesh')).toContain('Torus');
     choose('Mesh', BODY);
     expect(mesh().mesh).toBe(BODY);

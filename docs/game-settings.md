@@ -104,3 +104,31 @@ or starting the app. A helper can immediately read `pc.app.assets.find('items.js
 A failed preload stops startup with an error. Fix the file or clear its flag.
 Moves and deletions in Project update these paths and the script order. Check import URLs
 and code yourself after moving files.
+
+## Render Layers
+
+Use **Render Layers** to add names, move layers with ↑ and ↓ and choose a transparent sort
+mode per layer. For example, put this in `public/game-settings.json` to draw distant scenery
+before World and particles afterward.
+
+```json
+{
+  "layers": [
+    { "name": "Scenery", "transparentSort": "none" },
+    { "name": "World", "transparentSort": "back-to-front" },
+    { "name": "Effects", "transparentSort": "back-to-front" }
+  ]
+}
+```
+
+- The default is just World. World is required and is inserted first if absent. Names are
+  trimmed, non-empty, unique and case sensitive. Depth, Skybox, Immediate and UI are reserved
+  PlayCanvas passes. Cameras keep those passes automatically.
+- Each layer draws its opaque pass then its transparent pass. World keeps Depth and Skybox
+  between them. Depth testing still applies across layers. Transparent sort can be
+  `back-to-front` (default), `front-to-back`, `manual` (set `meshInstance.drawOrder` in code)
+  or `none`.
+- Check [Layers](scene-format.md#components) on each Camera, Light and Mesh Renderer.
+  A mesh draws once in each matching camera layer. Removing a layer leaves its assignments
+  marked **(missing)**. Recreate it by name or uncheck it. The editor camera and editor light
+  stay independent so you can select objects on any game layer.

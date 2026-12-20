@@ -1,6 +1,9 @@
 export {
   gameSettings,
   validImports,
+  RESERVED_LAYERS,
+  TRANSPARENT_SORTS,
+  type TransparentSort,
   type GameSettings,
 } from '../main/projects/template/src/easel/game-settings.js';
 

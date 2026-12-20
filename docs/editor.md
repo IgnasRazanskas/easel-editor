@@ -174,7 +174,8 @@ is seen through the scene's cameras.
 - Gizmo drags can snap to fixed steps, see [Snapping](#snapping), and objects can be put vertex to
   vertex, see [Vertex snapping](#vertex-snapping).
 - Every camera has an icon, always the same size and drawn over everything. Clicking it or boxing
-  it selects the camera. A selected camera shows lines around what it sees in a 16:9 window (narrowed by
+  it selects the camera. A selected camera shows lines around what it sees at the game aspect
+  ratio (16:9 for automatic resolution filling the window, otherwise Width / Height, narrowed by
   the camera's viewport rect), up to 5 units away; an orthographic camera shows a box. The scene
   view ignores the camera's background, priority and viewport: it is always drawn by the editor camera.
 - Disabled objects, and objects inside them, are not drawn, and neither are meshes whose Mesh
@@ -210,7 +211,8 @@ is seen through the scene's cameras.
 - In the top right corner of the view, the **view gizmo** (a cube with an arm along each axis)
   shows which way the editor camera looks; click its arms for a fixed angle and its cube to switch
   between perspective and orthographic, see [View gizmo](#view-gizmo).
-- The Scene view has light of its own so meshes can be seen; scenes have no lights.
+- The Scene view uses its own light and shows all game layers for editing. Use Play to see
+  [layer order and lighting](game-settings.md#render-layers).
 - Meshes are drawn with their [materials and images](assets.md), as in the game, and with the engine's
   grey material where a Mesh Renderer names none, or one that is missing. Changes to these files are
   seen at once, also those made by other programs. A mesh whose file is missing is not drawn.
@@ -356,7 +358,7 @@ Shows what is selected: objects, or a file of the Project panel.
 For objects it has a header with a checkbox (**Enabled**) and the **Name** field, then a block for
 each component with a header (an arrow to collapse it, a checkbox that enables the component, its
 name, and a **⋮** button for the component menu) and its fields ([Transform, Mesh Renderer, Anim,
-Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At the bottom is
+Camera, Light](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At the bottom is
 **Add Component**.
 
 - The checkbox of an object switches it off together with all of its children, which keep their
@@ -388,7 +390,7 @@ Camera](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At
   `"color": [1, 0.502, 0]` in a [material](assets.md#materials) or
   `"clearColor": [1, 0.502, 0, 1]` on a [camera](scene-format.md#camera).
 - **Add Component** opens a list with a search field that has the focus: **Mesh Renderer**,
-  **Camera**, **Anim**, and a **Scripts** folder with the project's scripts in their folders. Typing
+  **Camera**, **Light**, **Anim**, and a **Scripts** folder with the project's scripts in their folders. Typing
   searches all folders. A component is offered while at least one selected object does not have it.
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste
   Component Values** (onto a component of the same kind), **Paste Component As New**, **Move Up**,

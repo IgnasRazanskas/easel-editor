@@ -2,6 +2,7 @@ import type { Component, ComponentData } from '../component';
 import { labelFromName } from '../naming';
 import { AnimComponent } from './anim';
 import { CameraComponent } from './camera';
+import { LightComponent } from './light';
 import { MeshRendererComponent } from './mesh-renderer';
 import { ScriptComponent, scriptNameFromType } from './script';
 import { TransformComponent } from './transform';
@@ -41,6 +42,14 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new CameraComponent(),
     fromJSON: (data) => CameraComponent.fromJSON(data),
+  },
+  {
+    type: LightComponent.type,
+    displayName: 'Light',
+    removable: true,
+    addable: true,
+    create: () => new LightComponent(),
+    fromJSON: (data) => LightComponent.fromJSON(data),
   },
   {
     type: AnimComponent.type,

@@ -17,6 +17,17 @@ export interface PropertyChange {
 
 export type ComponentProps = Record<string, unknown>;
 
+/** Missing project layers keep their names so a prefab can travel between projects. */
+export function readLayers({ type, layers = ['World'] }: ComponentData): string[] {
+  if (
+    !Array.isArray(layers) ||
+    !layers.every((name: unknown) => typeof name === 'string' && name.trim())
+  ) {
+    throw new TypeError(`${type}.layers must be a list of non-empty names`);
+  }
+  return [...new Set<string>(layers)];
+}
+
 /**
  * Reads the `enabled` field of a saved component, which is on when it is left out.
  * @throws TypeError if it is not a boolean.

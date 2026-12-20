@@ -37,8 +37,7 @@ next time someone saves them.
 
 Plan around these; they are not in the files either.
 
-- Scenes have no lights, physics, sound or UI components. The only components are Transform, Mesh
-  Renderer, Anim, Camera and scripts. Anything else is done in scripts.
+- Scenes have no physics, sound or UI components. Use scripts for these.
 - Textures and meshes cannot be compressed with Basis or Draco
   ([details](assets.md#compression)).
 - Curve attributes cannot be edited; the game uses the curve written in the script.

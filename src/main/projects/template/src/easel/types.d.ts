@@ -29,6 +29,7 @@ export type EaselMesh =
   | 'builtin:torus';
 
 export interface EaselMeshRenderer {
+  layers?: string[];
   type: 'mesh-renderer';
   enabled?: boolean;
   mesh: EaselMesh;
@@ -55,6 +56,7 @@ export interface EaselAnim {
 }
 
 export interface EaselCamera {
+  layers?: string[];
   type: 'camera';
   enabled?: boolean;
   /** Vertical field of view in degrees, for perspective cameras. */
@@ -85,8 +87,14 @@ export interface EaselScript {
   attributes?: Record<string, unknown>;
 }
 
+export interface EaselLight {
+  type: 'light';
+  layers?: string[];
+  enabled?: boolean;
+}
+
 export type EaselComponent =
-  EaselTransform | EaselMeshRenderer | EaselAnim | EaselCamera | EaselScript;
+  EaselTransform | EaselMeshRenderer | EaselAnim | EaselCamera | EaselLight | EaselScript;
 
 export interface EaselObject {
   /** Unique in the file. The game uses it as `entity.guid`; entity attributes refer to it. */

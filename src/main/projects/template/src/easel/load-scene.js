@@ -4,6 +4,10 @@ import {
   Color,
   Entity,
   guid,
+  LAYERID_DEPTH,
+  LAYERID_SKYBOX,
+  LAYERID_IMMEDIATE,
+  LAYERID_UI,
   PROJECTION_ORTHOGRAPHIC,
   PROJECTION_PERSPECTIVE,
   Vec3,
@@ -113,7 +117,7 @@ async function createEntities(app, { objects, scripts: schemas = {} }, name) {
   for (const object of objects) {
     const entity = entities.get(object.id);
     for (const component of object.components) {
-      if (component.type === 'mesh-renderer') addRender(entity, component, files, entities);
+      if (component.type === 'mesh-renderer') addRender(app, entity, component, files, entities);
       if (component.type === 'anim') addAnim(entity, component, files);
       if (!component.type.startsWith(SCRIPT_PREFIX)) continue;
       const script = component.type.slice(SCRIPT_PREFIX.length);
@@ -144,6 +148,11 @@ async function loadFiles(app, objects) {
   return new Map([...files, ...clips]);
 }
 
+function layerIds(app, component) {
+  const names = new Set(component.layers ?? ['World']);
+  return [...names].flatMap((name) => app.scene.layers.getLayerByName(name)?.id ?? []);
+}
+
 function createEntity(app, object) {
   const entity = new Entity(object.name, app);
   entity.guid = object.id; // attributes refer to entities by this id
@@ -157,8 +166,22 @@ function createEntity(app, object) {
         entity.setLocalEulerAngles(...component.rotation);
         entity.setLocalScale(...component.scale);
         break;
+      case 'light':
+        entity.addComponent('light', {
+          type: 'directional',
+          layers: layerIds(app, component),
+          enabled,
+        });
+        break;
       case 'camera':
         entity.addComponent('camera', {
+          layers: [
+            ...layerIds(app, component),
+            LAYERID_DEPTH,
+            LAYERID_SKYBOX,
+            LAYERID_IMMEDIATE,
+            LAYERID_UI,
+          ],
           fov: component.fov,
           nearClip: component.near,
           farClip: component.far,
@@ -182,11 +205,12 @@ function createEntity(app, object) {
   return entity;
 }
 
-function addRender(entity, component, files, entities) {
+function addRender(app, entity, component, files, entities) {
   const { mesh, materials = [], rootBone, bounds, enabled = true } = component;
   const asset = files.get(mesh);
   if (!(mesh in MESHES) && !asset) return; // loading it has told what is wrong
   entity.addComponent('render', {
+    layers: layerIds(app, component),
     ...(asset ? { asset } : { type: MESHES[mesh] }),
     materialAssets: materials.map((path) => files.get(path) ?? null),
     enabled,

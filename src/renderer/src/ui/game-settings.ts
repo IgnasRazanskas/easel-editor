@@ -1,4 +1,11 @@
-import { GAME_SETTINGS_PATH, validImports, type GameSettings } from '../../../shared/game-settings';
+import {
+  GAME_SETTINGS_PATH,
+  RESERVED_LAYERS,
+  TRANSPARENT_SORTS,
+  validImports,
+  type GameSettings,
+  type TransparentSort,
+} from '../../../shared/game-settings';
 import type { EaselBridge } from '../../../shared/ipc';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
@@ -25,6 +32,7 @@ export function openGameSettings(
   page('Display & Input', ...displayFields(draft));
   page('Scripts', ...scriptFields(draft, library.startupScripts));
   page('Loading', ...loadingFields(draft, library));
+  page('Render Layers', ...layerFields(draft));
   nav.querySelector('button')?.click();
 
   const issue = h('span', { attrs: { role: 'alert' } });
@@ -292,5 +300,90 @@ function loadingFields(draft: GameSettings, library: ProjectLibrary): HTMLElemen
     }),
     search,
     list,
+  ];
+}
+
+function addName(
+  label: string,
+  taken: (name: string) => boolean,
+  add: (name: string) => void,
+): HTMLElement {
+  const input = h('input', { attrs: { 'aria-label': label, placeholder: label } });
+  const create = button('Add', () => {
+    const name = input.value.trim();
+    if (!name || taken(name)) {
+      input.setCustomValidity('Choose a unique, non-empty name.');
+      input.reportValidity();
+      return;
+    }
+    input.setCustomValidity('');
+    input.value = '';
+    add(name);
+  });
+  input.addEventListener('input', () =>
+    input.setCustomValidity(input.value ? 'Click Add to include this name.' : ''),
+  );
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      create.click();
+    }
+  });
+  return h('div', { class: 'game-row' }, input, create);
+}
+
+function layerFields({ layers }: GameSettings): HTMLElement[] {
+  const list = h('div');
+  const draw = (): void => {
+    list.replaceChildren(
+      ...layers.map((layer, i) => {
+        const move = (offset: number): void => {
+          layers.splice(i, 1);
+          if (offset) layers.splice(i + offset, 0, layer);
+          draw();
+        };
+        const up = button('↑', () => move(-1));
+        const down = button('↓', () => move(1));
+        up.disabled = i === 0;
+        down.disabled = i === layers.length - 1;
+        up.title = 'Move up';
+        down.title = 'Move down';
+        const sort = h('select', { attrs: { 'aria-label': layer.name + ' transparent sort' } });
+        for (const mode of TRANSPARENT_SORTS) sort.add(new Option(mode, mode));
+        sort.value = layer.transparentSort;
+        sort.addEventListener(
+          'change',
+          () => (layer.transparentSort = sort.value as TransparentSort),
+        );
+        return h(
+          'div',
+          { class: 'game-row' },
+          h('span', { text: layer.name }),
+          sort,
+          up,
+          down,
+          layer.name !== 'World' && button('Remove', () => move(0)),
+        );
+      }),
+    );
+  };
+  draw();
+  const add = addName(
+    'Layer name',
+    (name) => RESERVED_LAYERS.includes(name) || layers.some((l) => l.name === name),
+    (name) => {
+      layers.push({ name, transparentSort: 'back-to-front' });
+      draw();
+    },
+  );
+  return [
+    h('p', {
+      text: 'Layers draw from top to bottom. Choose how transparent meshes sort within each layer.',
+    }),
+    list,
+    add,
+    h('p', {
+      text: 'Use Layers in the Camera, Light and Mesh Renderer components to assign objects. Removing a layer leaves its assignments marked as missing.',
+    }),
   ];
 }

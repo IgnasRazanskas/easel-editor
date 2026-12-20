@@ -52,6 +52,7 @@ export async function createApplication(canvas, settings) {
 /** All code runs in order, even a helper that exports nothing. */
 export async function start(app, settings = gameSettings(), scripts, loadScene, gameConsole) {
   window.pc = { ...pc, app };
+  configureLayers(app, settings.layers);
   const map = document.createElement('script');
   map.type = 'importmap';
   const imports = { ...settings.importMap.imports };
@@ -77,9 +78,10 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
       }),
     );
     await registerScripts(app, gameConsole, order, local, screen);
-    addLights(app);
-    app.start();
+    app.scene.ambientLight = new pc.Color(0.3, 0.3, 0.3);
     await loadScene();
+    if (!app.root.findComponent('light')) addSun(app, settings.layers);
+    app.start();
     screen.advance();
   } finally {
     screen.close();
@@ -165,11 +167,31 @@ function isScriptType(value) {
   return value?.prototype instanceof pc.Script;
 }
 
-/** Scenes have no lights of their own yet, so use the ones new projects start with. */
-function addLights(app) {
-  app.scene.ambientLight = new pc.Color(0.3, 0.3, 0.3);
+/** Keep the engine's depth and skybox passes inside World, and UI and gizmos last. */
+function configureLayers(app, layers) {
+  const modes = {
+    'back-to-front': pc.SORTMODE_BACK2FRONT,
+    'front-to-back': pc.SORTMODE_FRONT2BACK,
+    manual: pc.SORTMODE_MANUAL,
+    none: pc.SORTMODE_NONE,
+  };
+  const composition = app.scene.layers;
+  const world = composition.getLayerById(pc.LAYERID_WORLD);
+  let index = composition.getOpaqueIndex(world);
+  for (const { name, transparentSort } of layers) {
+    const layer = name === 'World' ? world : new pc.Layer({ name });
+    layer.transparentSortMode = modes[transparentSort];
+    if (layer !== world) composition.insert(layer, index);
+    index = composition.getTransparentIndex(layer) + 1;
+  }
+}
+
+function addSun(app, layers) {
   const sun = new pc.Entity('Sun', app);
-  sun.addComponent('light', { type: 'directional' });
+  sun.addComponent('light', {
+    type: 'directional',
+    layers: layers.map(({ name }) => app.scene.layers.getLayerByName(name).id),
+  });
   sun.setEulerAngles(45, 30, 0);
   app.root.addChild(sun);
 }
