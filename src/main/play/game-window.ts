@@ -14,6 +14,7 @@ import { gameShortcut } from './shortcuts';
 /** How far a window is from the one opened before it, so it does not hide it. */
 const CASCADE_OFFSET = 32;
 const DIVIDER_WIDTH = 6;
+const CENTER_SNAP_DISTANCE = 12;
 
 const dividerPage = `<!doctype html><style>
   html { height: 100%; overflow: hidden; background: #2a2d32; cursor: col-resize; user-select: none }
@@ -126,7 +127,9 @@ function splitPlayers(win: BaseWindow, left: WebContentsView, right: WebContents
       if (available <= 0) return;
       // Mouse coordinates are relative to the moving divider.
       const x = divider.getBounds().x + mouse.x - grabOffset;
-      ratio = Math.max(0.1, Math.min(0.9, x / available));
+      ratio = Math.abs(x - available / 2) <= CENTER_SNAP_DISTANCE
+        ? 0.5
+        : Math.max(0.1, Math.min(0.9, x / available));
       layout();
     } else if (mouse.type === 'mouseUp' && mouse.button === 'left' && grabOffset !== undefined) {
       grabOffset = undefined;
