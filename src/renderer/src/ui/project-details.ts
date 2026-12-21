@@ -1,4 +1,5 @@
 import { isAnimGraphPath, type AnimGraph } from '../../../shared/anim-graph';
+import { isSpritePath } from '../../../shared/sprites';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { updateAssetTags } from '../../../shared/asset-tags';
 import { assetUrl } from '../../../shared/asset-url';
@@ -170,9 +171,12 @@ function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement
       const list: Row[] = [['Type', type]];
       const mesh = library.findMesh(entry.path);
       const graph = library.animGraphs.get(entry.path);
+      const sprite = library.sprites.get(entry.path);
+      if (sprite) list.push(['Texture', sprite.texture], ['Frames', String(sprite.frames.length)]);
       if (mesh) list.push(...aboutMesh(mesh));
       if (graph) list.push(...aboutAnimGraph(graph));
       const isBroken =
+        (isSpritePath(entry.path) && !sprite) ||
         (isMaterialPath(entry.path) && !library.materials.get(entry.path)) ||
         (isAnimGraphPath(entry.path) && !graph);
       const problem = `This file is not a valid ${type.toLowerCase()}, so it is not used.`;

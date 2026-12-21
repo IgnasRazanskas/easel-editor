@@ -324,6 +324,25 @@ describe('changing files of a ProjectSession', () => {
     expect(readFileSync(join(root, 'public/levels/Arena.scene.json'), 'utf8')).toBe('{"a":1}');
   });
 
+  it('indexes sprite documents and follows a moved texture without renaming frames', async () => {
+    write('public/icons.png');
+    const project = session();
+    const path = 'icons.sprite.json';
+    const data = { format: 'easel-sprite', texture: 'icons.png', frames: [{ name: 'icons.png' }] };
+    const created = await project.createFile(path, JSON.stringify(data));
+    expect(created.contents.assets).toContainEqual({ path, type: 'sprite' });
+    await project.write({
+      path: 'public/' + path,
+      contents: JSON.stringify({ ...data, mode: 'sliced' }),
+    });
+    const result = await project.move([{ from: 'icons.png', to: 'ui/icons.png' }]);
+    expect(JSON.parse(result.contents.documents![0]!.contents)).toEqual({
+      ...data,
+      mode: 'sliced',
+      texture: 'ui/icons.png',
+    });
+  });
+
   it.each([
     ['Arena.json', /is named like/],
     ['../src/scripts/Arena.scene.json', /only for code/],

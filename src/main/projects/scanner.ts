@@ -1,6 +1,7 @@
 import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isAnimGraphPath } from '../../shared/anim-graph';
+import { isSpritePath } from '../../shared/sprites';
 import { parseAssetTags, type AssetTags } from '../../shared/asset-tags';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { isMaterialPath } from '../../shared/materials';
@@ -283,9 +284,9 @@ function isPrefabPath(path: string): boolean {
   return isPublic(path) && path.endsWith(`.${PREFAB_FILE_EXTENSION}`);
 }
 
-/** True for files that are edited in the editor like documents: materials and animation graphs. */
+/** True for files edited as documents in the editor. */
 function isDocumentPath(path: string): boolean {
-  return isPublic(path) && (isMaterialPath(path) || isAnimGraphPath(path));
+  return isPublic(path) && (isMaterialPath(path) || isAnimGraphPath(path) || isSpritePath(path));
 }
 
 function toAsset(path: string): ProjectAsset[] {
@@ -297,6 +298,7 @@ function toAsset(path: string): ProjectAsset[] {
 /** The files that only Easel has come first, since they are also JSON and glTF files. */
 function assetTypeOf(path: string): string | undefined {
   if (isMaterialPath(path)) return 'material';
+  if (isSpritePath(path)) return 'sprite';
   if (isAnimGraphPath(path)) return 'animstategraph';
   if (isMeshPath(path)) return 'render';
   if (isClipPath(path)) return 'animation';

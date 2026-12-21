@@ -6,6 +6,7 @@ import {
 } from '../../../shared/anim-graph';
 import { gameSettings, scriptPaths, type GameSettings } from '../../../shared/game-settings';
 import type { AssetTags } from '../../../shared/asset-tags';
+import { isSpritePath, parseSprite, spriteToJson, type SpriteData } from '../../../shared/sprites';
 import {
   isMaterialPath,
   materialToJson,
@@ -65,6 +66,11 @@ export interface ProjectLibraryEvents {
 export class ProjectLibrary {
   readonly events = new Emitter<ProjectLibraryEvents>();
   readonly prefabs = new PrefabLibrary();
+  readonly sprites = new DocumentStore<SpriteData>({
+    isPath: isSpritePath,
+    parse: parseSprite,
+    toJson: spriteToJson,
+  });
   readonly materials = new DocumentStore<MaterialData>({
     isPath: isMaterialPath,
     parse: parseMaterial,
@@ -250,7 +256,11 @@ export class ProjectLibrary {
     this._meshes = meshes;
     this.filesByPath = new Map(files.map((file) => [file.path, file]));
     this.setTextureSettings(textureSettings);
-    const problems = [...this.materials.load(documents), ...this.animGraphs.load(documents)];
+    const problems = [
+      ...this.materials.load(documents),
+      ...this.animGraphs.load(documents),
+      ...this.sprites.load(documents),
+    ];
     this.events.emit('changed', undefined);
     return problems;
   }
@@ -259,6 +269,7 @@ export class ProjectLibrary {
   followFiles(moved: ReadonlyMap<string, string>): void {
     this.materials.move(moved);
     this.animGraphs.move(moved);
+    this.sprites.move(moved);
   }
 
   findScript(name: string): ScriptInfo | undefined {

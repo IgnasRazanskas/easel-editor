@@ -1,4 +1,5 @@
 import { ANIM_GRAPH_FILE_EXTENSION } from '../../../shared/anim-graph';
+import { SPRITE_FILE_EXTENSION } from '../../../shared/sprites';
 import { BUILTIN_MESHES, type BuiltinMesh } from '../../../shared/builtin-assets';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
@@ -235,6 +236,7 @@ export function outermost(paths: readonly string[]): string[] {
 
 /** The kinds of files that only Easel has, or that it uses in its own way. */
 const EASEL_FILES = [
+  { extension: SPRITE_FILE_EXTENSION, type: 'Sprite', icon: 'image' },
   { extension: PREFAB_FILE_EXTENSION, type: 'Prefab', icon: 'prefab' },
   { extension: SCENE_FILE_EXTENSION, type: 'Scene', icon: 'scene' },
   { extension: MATERIAL_FILE_EXTENSION, type: 'Material', icon: 'material' },

@@ -1,4 +1,7 @@
-import type { AppBase, Asset, Entity, StandardMaterial, Texture } from 'playcanvas';
+import type { AppBase, Asset, Entity, Sprite, StandardMaterial, Texture } from 'playcanvas';
+import type { SpriteData } from './sprites.js';
+
+export function createSprite(app: AppBase, data: SpriteData, texture: Texture): Sprite;
 
 /** Settings of images by their path below `public`, as in `texture-settings.json`. */
 type TextureSettingsByPath = Readonly<Record<string, object>>;

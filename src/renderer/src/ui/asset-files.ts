@@ -25,6 +25,7 @@ export class AssetFiles {
   ) {
     this.watch(library.materials);
     this.watch(library.animGraphs);
+    this.watch(library.sprites);
     library.events.on('game-settings-edited', () =>
       this.save(GAME_SETTINGS_FILE, () => JSON.stringify(library.game, null, 2) + '\n'),
     );

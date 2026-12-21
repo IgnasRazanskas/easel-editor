@@ -27,6 +27,7 @@ MyGame/
     style.css
     easel/lighting.js       Scene settings and lights, with lighting.d.ts for types
     easel/particles.js      Particle defaults and engine options, with particles.d.ts for types
+    easel/sprites.js        Sprite file reader, with sprites.d.ts for types
     easel/physics.js        Rapier simulation and queries, with physics.d.ts for types
     easel/physics-settings.js Physics defaults and limits, with physics-settings.d.ts
     easel/physics-shapes.js Collider construction, with physics-shapes.d.ts
@@ -77,6 +78,7 @@ attributes accept them:
 | ---------------- | ------------------------------------------------------ |
 | `material`       | material.json                                          |
 | `animstategraph` | animgraph.json                                         |
+| `sprite`         | sprite.json                                            |
 | `render`         | mesh.glb                                               |
 | `animation`      | anim.glb                                               |
 | `texture`        | avif, basis, dds, hdr, jpeg, jpg, ktx, ktx2, png, webp |
