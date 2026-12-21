@@ -177,7 +177,7 @@ describe('adding components in the Inspector', () => {
     // What the object has already is left out.
     expect(rows()).toEqual(['Animation', 'Audio', 'Physics', 'Rendering', 'Scripts']);
     click('Rendering');
-    expect(rows()).toEqual(['GSplat', 'Light', 'Particle System']);
+    expect(rows()).toEqual(['GSplat', 'Light', 'Particle System', 'Sprite']);
     document.querySelector<HTMLElement>('.add-back')!.click();
     click('Scripts');
     expect(rows()).toEqual(['moves', 'Spinner']);

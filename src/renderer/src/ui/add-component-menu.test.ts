@@ -127,6 +127,7 @@ describe('the Add Component menu', () => {
       'Light',
       'Mesh Renderer',
       'Particle System',
+      'Sprite',
     ]);
   });
 

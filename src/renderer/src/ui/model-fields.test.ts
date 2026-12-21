@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { animGraphToJson, EMPTY_ANIM_GRAPH } from '../../../shared/anim-graph';
 import { materialToJson } from '../../../shared/materials';
 import { AnimComponent } from '../core/components/anim';
+import { SpriteComponent } from '../core/components/sprite';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
@@ -77,6 +78,35 @@ function drop(label: string, data: Record<string, string>): void {
     input(label).dispatchEvent(Object.assign(event, { dataTransfer }));
   }
 }
+
+it('chooses a sprite and switches between a frame and playback with undo', () => {
+  const path = 'icons.sprite.json';
+  const contents = JSON.stringify({
+    format: 'easel-sprite',
+    version: 1,
+    texture: 'icons.png',
+    mode: 'sliced',
+    frames: [
+      { name: 'up', rect: [0, 0, 4, 4] },
+      { name: 'down', rect: [4, 0, 4, 4] },
+    ],
+  });
+  editor.library.setContents({ scripts: [], assets: [], documents: [{ path, contents }] });
+  const sprite = new SpriteComponent();
+  editor.addComponent(object, sprite);
+  choose('Sprite', path);
+  expect(choices('Frame')).toEqual(['0 · up', '1 · down']);
+  choose('Frame', '1');
+  expect(sprite.toJSON()).toEqual({ type: 'sprite', asset: path, frame: 1 });
+  input<HTMLInputElement>('Animated').click();
+  expect(labels()).toEqual(
+    expect.arrayContaining(['Loop', 'Autoplay', 'Frames per Second', 'Width', 'Height']),
+  );
+  expect(labels()).not.toContain('Frame');
+  editor.undo();
+  expect(labels()).toContain('Frame');
+  expect(labels()).not.toContain('Loop');
+});
 
 describe('a Mesh Renderer in the Inspector', () => {
   it('chooses a batch group and keeps missing references visible', () => {

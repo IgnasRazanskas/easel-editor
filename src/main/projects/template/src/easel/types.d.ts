@@ -1,12 +1,13 @@
 /**
  * The types of the files that the Easel editor writes: `*.scene.json`, `*.prefab.json`,
- * `*.material.json`, `*.animgraph.json` and `texture-settings.json`. They let a code editor
+ * `*.material.json`, `*.animgraph.json`, `*.sprite.json` and `texture-settings.json`. They let a code editor
  * complete and check what `load-scene.js` and your own code do with them.
  * See docs/scene-format.md and docs/assets.md of Easel for what every field means.
  */
 
 import type { LightSettings, SceneSettings } from './lighting.js';
 import type { ParticleSettings } from './particles.js';
+import type { SpriteSettings } from './sprites.js';
 import type {
   CharacterSettings,
   ColliderSettings,
@@ -99,6 +100,12 @@ export interface EaselParticleSystem extends Partial<ParticleSettings> {
   layers?: string[];
 }
 
+export interface EaselSprite extends Partial<SpriteSettings> {
+  type: 'sprite';
+  enabled?: boolean;
+  layers?: string[];
+}
+
 export interface EaselGSplat {
   type: 'gsplat';
   /** Path of a Gaussian splat file below `public`. */
@@ -159,6 +166,7 @@ export type EaselComponent =
   | EaselSound
   | EaselAudioListener
   | EaselParticleSystem
+  | EaselSprite
   | EaselGSplat
   | EaselScript;
 

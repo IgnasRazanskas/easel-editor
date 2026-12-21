@@ -145,6 +145,43 @@ describe('the loader of games, with an imported model', () => {
     expect(copy.particlesystem?.velocityGraph?.value(0)).toEqual([0, 1, 0]);
   });
 
+  it('displays a sprite frame and plays the native animation in scenes and prefabs', async () => {
+    files.set('sheet.png', new Uint8Array(1));
+    const asset = 'sheet.sprite.json';
+    files.set(
+      asset,
+      JSON.stringify({
+        format: 'easel-sprite',
+        version: 1,
+        texture: 'sheet.png',
+        frames: [
+          { name: 'idle', rect: [0, 0, 2, 4] },
+          { name: 'run', rect: [2, 0, 2, 4] },
+        ],
+      }),
+    );
+    const still = await addPrefab(
+      app,
+      scene({ type: 'sprite', asset, frame: 5, color: [1, 0, 0, 0.4], flipX: true, layers: [] }),
+    );
+    expect(still.sprite).toMatchObject({ frame: 1, opacity: 0.4, flipX: true, layers: [] });
+    const animation = { type: 'sprite', asset, animated: true, fps: 4, loop: false };
+    const root = await addScene(app, scene(animation));
+    const playing = (root.findByName('Thing') as Entity).sprite!;
+    const waiting = (await addPrefab(app, scene({ ...animation, autoplay: false }))).sprite!;
+    expect(playing.sprite).toBe(still.sprite?.sprite);
+    expect(playing.currentClip.isPlaying).toBe(true);
+    app.systems.fire('update', 0.3);
+    expect(playing.frame).toBe(1);
+    expect(waiting.frame).toBe(0);
+    waiting.play('default');
+    app.systems.fire('update', 0.3);
+    expect(waiting.frame).toBe(1);
+    expect(playing.currentClip.isPlaying).toBe(false);
+    const missing = await addPrefab(app, scene({ type: 'sprite' }));
+    expect(missing.sprite).toBeUndefined();
+  });
+
   it('builds its meshes with their materials and images', async () => {
     const robot = await addPrefab(app, prefab());
     const { meshInstances } = render(robot, 'Body');

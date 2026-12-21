@@ -247,7 +247,7 @@ A component that is not enabled stays in the file and in the Inspector but does 
 Renderer is not drawn, a Camera does not render, a script does not run. The `transform` is
 switched off with its object (see `enabled` of [objects](#objects)).
 
-Camera, Mesh Renderer, Light, Particle System and GSplat have a **Layers** group in the Inspector.
+Camera, Mesh Renderer, Light, Particle System, Sprite and GSplat have a **Layers** group in the Inspector.
 Their `layers` key is an array of non-empty [render layer names](game-settings.md#render-layers).
 For example, set `"layers": ["World", "Effects"]` on a camera and `"layers": ["Effects"]`
 on a mesh to draw it in the Effects pass. The default `["World"]` is omitted. An empty list
@@ -591,6 +591,56 @@ The Smoke preset saves these differences from Fire.
 }
 ```
 
+### `sprite`
+
+A **Sprite** displays a frame from a [sprite atlas](assets.md#sprites-and-texture-atlases)
+or plays the frames in order. It lies in the object's local XY plane. Right-click a sprite
+in **Project** and choose **Add to Scene** (**Add to Prefab** in prefab mode) to create
+an object at the origin. On an existing object use **Add Component ▸ Rendering ▸ Sprite**.
+Choose or drop the file in **Sprite**. **Edit Sprite** opens the shared asset for editing.
+
+These are two examples for different objects, one holding a single frame and one playing a loop.
+
+```json
+{ "type": "sprite", "asset": "ui/buttons.sprite.json", "frame": 1, "width": 3, "height": 0.6 }
+```
+
+```json
+{
+  "type": "sprite",
+  "asset": "hero/run.sprite.json",
+  "animated": true,
+  "fps": 8,
+  "flipX": true,
+  "color": [1, 0.8, 0.8, 1]
+}
+```
+
+Only `type` is required. Easel leaves out values equal to these defaults.
+
+- **Sprite** (`asset`) is a `.sprite.json` path below `public/` or `null` (default).
+  An unassigned, missing or broken sprite or texture draws nothing.
+- **Animated** (`animated`, false) switches between a still and a single animation.
+  For a still, choose **Frame** (`frame`, nonnegative integer, default 0) by index and name.
+  Changing the asset resets the frame. If the file loses frames, an index past the end
+  displays the last frame.
+- Animation starts at frame 0, ignoring `frame`. **Frames per Second** (`fps`) defaults
+  to 12. **Loop** (`loop`) and **Autoplay** (`autoplay`) both default to true. Turn off
+  Loop to hold the last frame at the end. With Autoplay off the first frame shows until
+  a script calls `this.entity.sprite.play('default')`. The native PlayCanvas component
+  also supports `pause()`, `resume()` and `stop()`.
+- For 9-sliced and 9-tiled sprites, **Width** and **Height** (`width`, `height`) each
+  default to 1 local unit. Change these dimensions to preserve corners. Scaling the
+  Transform also scales the corners. Simple sprites use the frame size divided by the
+  asset's pixels per unit. Width, height and fps must be positive finite numbers
+  (Inspector minimum 0.001).
+- **Tint** (`color`) multiplies the image by RGBA, four numbers from 0 to 1, default
+  `[1, 1, 1, 1]`. **Flip X** and **Flip Y** (`flipX`, `flipY`) mirror the sprite
+  horizontally or vertically. Both default to false.
+- `enabled` defaults to true. `layers` defaults to `["World"]` for game cameras.
+  Scene view previews the sprite and its autoplay settings on World.
+  Changing a Sprite field restarts its preview.
+
 ### `gsplat`
 
 A **GSplat** draws a Gaussian splat scan at the object's Transform. Put a Gaussian splat
@@ -859,7 +909,7 @@ Opening a file fails with a message if any of these is broken:
   `components`, if it has `enabled` a boolean, if it has `tags` a list of strings, and if it has
   `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
 - Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera`, `light`,
-  `sound`, `audio-listener`, `particle-system`, `gsplat`, `collider`, `rigidbody`, `joint`,
+  `sound`, `audio-listener`, `particle-system`, `sprite`, `gsplat`, `collider`, `rigidbody`, `joint`,
   `character-controller` or starts
   with `script:`. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string,
@@ -874,6 +924,7 @@ Opening a file fails with a message if any of these is broken:
   settings are finite and follow the limits above. GSplat `asset` is a path ending in `.ply` or
   `.sog` or null, `castShadows` a boolean, and `layers` a list of non-empty names.
   Physics components follow the [physics limits](physics.md), with finite numbers.
+  Sprite fields follow the [limits above](#sprite).
   Particle settings follow the [limits above](#particle-system). Graph values must be finite,
   with strictly increasing times in 0–1. Component `enabled` is a boolean and a
   script's `attributes` is an object.

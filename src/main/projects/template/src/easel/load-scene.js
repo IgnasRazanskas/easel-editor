@@ -24,6 +24,7 @@ import {
 } from './lighting.js';
 import { findSkeleton, projectAssets } from './load-assets.js';
 import { particleOptions } from './particles.js';
+import { spriteOptions } from './sprites.js';
 import { initPhysics } from './physics.js';
 
 /**
@@ -188,6 +189,14 @@ async function createEntities(
           applyLightmap(entity.render, maps, object.id, component.mesh);
       }
       if (component.type === 'anim') addAnim(entity, component, files);
+      if (component.type === 'sprite') {
+        const asset = files.get(component.asset);
+        if (asset?.type === 'sprite' && asset.resource)
+          entity.addComponent('sprite', {
+            ...spriteOptions(component, asset),
+            layers: layerIds(app, component),
+          });
+      }
       if (component.type === 'particle-system') {
         const map = files.get(component.colorMap);
         entity.addComponent('particlesystem', {
@@ -235,7 +244,9 @@ async function loadFiles(app, objects, lightmap) {
     ...renderers.flatMap(({ materials = [] }) => materials),
     ...anims.map(({ clip, graph }) => graph ?? clip),
     ...components.filter(({ type }) => type === 'particle-system').map(({ colorMap }) => colorMap),
-    ...components.filter(({ type }) => type === 'gsplat').map(({ asset }) => asset),
+    ...components
+      .filter(({ type }) => type === 'gsplat' || type === 'sprite')
+      .map(({ asset }) => asset),
     ...sounds.flatMap(({ slots = {} }) => Object.values(slots).map(({ audio }) => audio)),
   ]);
   const graphs = anims.flatMap(({ graph }) => files.get(graph)?.resource ?? []);
