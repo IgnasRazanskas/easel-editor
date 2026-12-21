@@ -10,7 +10,7 @@ import type { EaselBridge } from '../../../shared/ipc';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
 import { scriptList } from './script-order';
-import { changeTracker, markChanged, movedItems, showRemoved } from './settings-changes';
+import { changeTracker, isSame, markChanged, movedItems, showRemoved } from './settings-changes';
 import {
   savedTabsDialog,
   field,
@@ -82,8 +82,6 @@ export function openGameSettings(
     'Batch Groups': tab(['batchGroups'], batchFields),
   });
 }
-
-const isSame = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 function displayFields(draft: GameSettings, saved: GameSettings): TabContent {
   const tracker = changeTracker();

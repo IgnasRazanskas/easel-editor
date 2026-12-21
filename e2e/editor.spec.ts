@@ -453,7 +453,8 @@ test('previews Rapier colliders and drops a cube in Play, Vite dev and a build',
   const settings = page.getByRole('dialog', { name: 'Scene Settings' });
   await settings.getByRole('button', { name: 'Physics', exact: true }).click();
   await settings.getByLabel('Gravity Y').fill('-6.25');
-  await settings.getByText('Apply', { exact: true }).click();
+  await settings.getByRole('button', { name: 'Save 1 change' }).click();
+  await settings.getByRole('button', { name: 'Close' }).click();
   await expect(settings).toHaveCount(0);
   await clickMenu('file.save');
   await expect(page.locator('.scene-row')).toHaveText('Main');
@@ -812,7 +813,8 @@ test('displays and picks PLY and SOG splats and applies scene quality settings i
   await settings.getByLabel('Min Pixel Size').fill('3.5');
   await settings.getByLabel('Min Contribution (GPU)').fill('4');
   await settings.getByLabel('Opacity Cutoff').fill('0.12');
-  await settings.getByText('Apply', { exact: true }).click();
+  await settings.getByRole('button', { name: 'Save 4 changes' }).click();
+  await settings.getByRole('button', { name: 'Close' }).click();
   await expect(settings).toHaveCount(0);
 
   const file = join(temp, 'Test Game', 'public', 'Splats.scene.json');
@@ -888,11 +890,13 @@ test('builds a skybox from scene settings and draws a spot light in Play', async
   await page.getByText('Scene Settings', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Scene Settings' });
   await dialog.getByLabel('Exposure').fill('1.5');
+  await dialog.getByRole('button', { name: 'Save 1 change' }).click();
   await dialog.getByRole('button', { name: 'Skybox' }).click();
   for (const face of ['+X', '-X', '+Y', '-Y', '+Z', '-Z'])
     await dialog.getByRole('combobox', { name: face, exact: true }).selectOption('face.png');
   await dialog.getByLabel('Intensity').fill('2');
-  await dialog.getByText('Apply').click();
+  await dialog.getByRole('button', { name: 'Save 7 changes' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
   const game = await playSingle();
   await expect(game.locator('#message')).toHaveText('');
   await expect
@@ -927,7 +931,10 @@ test('bakes static lighting and occlusion once and restores the texture in Play'
   await dialog.getByRole('button', { name: 'Baking' }).click();
   await dialog.getByLabel('AO Samples').fill('4');
   await dialog.getByText('Bake Lightmaps', { exact: true }).click();
-  await expect(dialog).toHaveCount(0, { timeout: 15000 });
+  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled({
+    timeout: 15000,
+  });
+  await dialog.getByRole('button', { name: 'Close' }).click();
   const file = join(temp, 'Test Game', 'public', 'Lit.scene.json');
   await answerDialogs(file);
   await clickMenu('file.save-as');
@@ -966,7 +973,8 @@ test('bakes static lighting and occlusion once and restores the texture in Play'
   await page.getByText('Scene Settings', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Baking' }).click();
   await dialog.getByText('Clear Lightmaps').click();
-  await dialog.getByText('Apply', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save 1 change' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
   await clickMenu('file.save');
   await expect.poll(() => readFileSync(file, 'utf8')).toContain('"lightmap": null');
   expect(existsSync(join(dirname(file), saved.settings.lightmap))).toBe(true);

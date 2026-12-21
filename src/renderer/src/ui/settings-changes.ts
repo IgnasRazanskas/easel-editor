@@ -1,5 +1,8 @@
 /** Finding and showing what differs from what is saved, in the settings dialogs. */
 
+/** Whether two settings would be written the same way. */
+export const isSame = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
 /** Sets an element in bold with a `*` if its value is changed. Returns how many changes that is. */
 export function markChanged(element: Element | null | undefined, isChanged: boolean): number {
   element?.classList.toggle('changed', isChanged);

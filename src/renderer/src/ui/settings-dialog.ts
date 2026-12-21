@@ -2,12 +2,12 @@ import { h } from './dom';
 import { reasonOf } from './reason-of';
 
 /** The parts that all settings dialogs have. Nothing is shown until it is opened. */
-function frame(name: string, submitText: string, cancelText: string, cancel: () => void) {
+function frame(name: string, close: () => void) {
   const nav = h('nav');
   const pages = h('div', { class: 'game-pages' });
   const issue = h('span', { attrs: { role: 'alert' } });
-  const save = h('button', { text: submitText, attrs: { type: 'submit' } });
-  const footer = h('footer', {}, issue, button(cancelText, cancel), save);
+  const save = h('button', { text: 'Save', attrs: { type: 'submit' } });
+  const footer = h('footer', {}, issue, button('Close', close), save);
   const form = h('form', {}, h('h2', { text: name }), nav, pages, footer);
   const dialog = h('dialog', { class: 'game-settings', attrs: { 'aria-label': name } }, form);
   dialog.addEventListener('close', () => dialog.remove());
@@ -36,65 +36,16 @@ function showPage({ nav, pages }: { nav: HTMLElement; pages: HTMLElement }, inde
   [...nav.children].forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === index)));
 }
 
-/** A dialog where one action takes over all tabs at once, and Cancel drops all of them. */
-export function settingsDialog(
-  name: string,
-  tabs: Record<string, HTMLElement[]>,
-  submitText: string,
-  submit: (action: string) => void | Promise<void>,
-): void {
-  const parts = frame(name, submitText, 'Cancel', () => dialog.close());
-  const { dialog, form, nav, pages, issue, save } = parts;
-  Object.entries(tabs).forEach(([label, fields], i) =>
-    addPage(parts, label, fields, () => showPage(parts, i)),
-  );
-  showPage(parts, 0);
-  form.addEventListener(
-    'invalid',
-    (e) => {
-      if (!(e.target instanceof Element)) return;
-      const index = [...pages.children].findIndex((section) => section.contains(e.target as Node));
-      nav.querySelectorAll('button')[index]?.click();
-    },
-    true,
-  );
-  // Enter in an input always uses the footer action, even with other actions inside tabs.
-  form.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target instanceof HTMLInputElement && !e.defaultPrevented) {
-      e.preventDefault();
-      form.requestSubmit(save);
-    }
-  });
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    form.inert = true;
-    const button = e.submitter;
-    const action = button?.getAttribute('value') ?? '';
-    issue.textContent = button?.getAttribute('data-busy') ?? '';
-    void Promise.resolve()
-      .then(() => submit(action))
-      .then(
-        () => {
-          dialog.close();
-        },
-        (error: unknown) => {
-          form.inert = false;
-          issue.textContent = reasonOf(error);
-        },
-      );
-  });
-  dialog.addEventListener('cancel', (e) => {
-    if (form.inert) e.preventDefault();
-  });
-  parts.open();
-}
-
 /** A tab that is saved on its own. */
 export interface SettingsTab {
   fields: HTMLElement[];
   /** Marks what differs from what is saved, and says how many changes that is. */
   changes(): number;
-  save(): Promise<void>;
+  /**
+   * @param action The `value` of the submit button in the tab that asked for more than saving,
+   * or empty. Such a button can say in `data-busy` what to show while it works.
+   */
+  save(action: string): Promise<void>;
   /** Whether what is saved changed since the tab was built. */
   isOutdated(): boolean;
 }
@@ -107,7 +58,7 @@ const changeCount = (count: number): string => (count === 1 ? '1 change' : `${co
  * @param tabs Build the tabs from what is saved, at first and again to discard changes.
  */
 export function savedTabsDialog(name: string, tabs: Record<string, () => SettingsTab>): void {
-  const parts = frame(name, 'Save', 'Close', () => void leave(close));
+  const parts = frame(name, () => void leave(close));
   const { dialog, form, nav, issue, save } = parts;
   // Only the tab that is shown gets validated, when it is saved.
   form.noValidate = true;
@@ -141,7 +92,7 @@ export function savedTabsDialog(name: string, tabs: Record<string, () => Setting
   };
 
   /** Saves the tab that is shown. False if that did not work. */
-  const saveShown = async (): Promise<boolean> => {
+  const saveShown = async (action = '', busy = ''): Promise<boolean> => {
     const controls = shown().section.querySelectorAll<HTMLInputElement>('input, select, textarea');
     const invalid = [...controls].find((control) => !control.checkValidity());
     if (invalid) {
@@ -149,9 +100,10 @@ export function savedTabsDialog(name: string, tabs: Record<string, () => Setting
       return false;
     }
     form.inert = true;
-    issue.textContent = '';
+    issue.textContent = busy;
     try {
-      await shown().view.save();
+      await shown().view.save(action);
+      issue.textContent = '';
       rebuild();
       return true;
     } catch (error) {
@@ -188,7 +140,11 @@ export function savedTabsDialog(name: string, tabs: Record<string, () => Setting
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    void saveShown();
+    const { submitter } = e;
+    void saveShown(
+      submitter?.getAttribute('value') ?? '',
+      submitter?.getAttribute('data-busy') ?? '',
+    );
   });
   // Escape is taken as a key press, because a browser does not let it be refused twice in a row.
   const escape = (e: KeyboardEvent): void => {
