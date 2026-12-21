@@ -7,7 +7,7 @@ Loading another scene changes gravity for the whole world. Prefabs share that wo
 
 ## Collider
 
-Select an object, choose **Add Component ▸ Collider** and pick **Shape**. The Inspector
+Select an object, choose **Add Component ▸ Physics ▸ Collider** and pick **Shape**. The Inspector
 shows only the applicable dimensions. **Collision Groups** and **Collision Mask** take
 decimal integers. Check **Trigger** for a detection volume.
 
@@ -54,7 +54,7 @@ Physics does not follow later scale changes, skinning or mesh animation.
 
 ## Rigidbody
 
-Choose **Add Component ▸ Rigidbody** and set **Body Type**. **Dynamic** shows **Mass (kg)**,
+Choose **Add Component ▸ Physics ▸ Rigidbody** and set **Body Type**. **Dynamic** shows **Mass (kg)**,
 both damping fields, **Gravity Scale**, the X/Y/Z checkboxes in **Lock Position** and
 **Lock Rotation**, and **Continuous Detection (CCD)**.
 
@@ -83,7 +83,7 @@ the two latest fixed steps for rendering, including under a transformed parent.
 
 ## Joint
 
-On one of two bodies, choose **Add Component ▸ Joint**, set **Joint Type** and drag the
+On one of two bodies, choose **Add Component ▸ Physics ▸ Joint**, set **Joint Type** and drag the
 other object from the Hierarchy onto **Connected Body** or click to pick it. Both need
 an enabled Rigidbody or Collider. Joints resolve after all bodies in the file exist.
 Use the other object's `id` in `connectedBody` (default null). An empty, missing or
@@ -118,7 +118,7 @@ or either body was destroyed.
 
 ## Character Controller
 
-Choose **Add Component ▸ Character Controller** on a player. With no Collider this
+Choose **Add Component ▸ Physics ▸ Character Controller** on a player. With no Collider this
 creates a Y-axis capsule of radius 0.5 m and height 2 m. Start its center a little over
 1 m above the floor. To customize the shape, add a solid convex Collider. A disabled
 Collider, trigger, missing mesh or triangle mesh prevents the controller from running.

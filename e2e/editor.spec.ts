@@ -202,10 +202,11 @@ test('adds a built-in cube with a Transform and a Mesh Renderer', async () => {
   await page.getByRole('button', { name: 'Add Component' }).click();
   await expect(page.locator('.add-search')).toBeFocused();
   await expect(page.locator('.add-row .add-label')).toHaveText([
+    'Animation',
+    'Audio',
+    'Physics',
+    'Rendering',
     'Scripts',
-    'Anim',
-    'Camera',
-    'Light',
   ]);
   await page.locator('.add-row', { hasText: 'Scripts' }).click();
   await expect(page.locator('.add-row .add-label')).toHaveText(['Spin']);
@@ -428,6 +429,7 @@ test('previews Rapier colliders and drops a cube in Play, Vite dev and a build',
   await expect(page.locator('.scene-row')).toHaveText('Main');
   const add = async (label: string): Promise<void> => {
     await inspector().getByRole('button', { name: 'Add Component' }).click();
+    await page.locator('.add-row').getByText('Physics', { exact: true }).click();
     await page.locator('.add-row').getByText(label, { exact: true }).click();
   };
   await hierarchyRows().getByText('Ground', { exact: true }).click();
@@ -677,6 +679,7 @@ test('edits named sounds and plays spatial audio from the camera listener', asyn
   await expect(page.locator('.asset-tile', { hasText: 'motor.wav' })).toBeVisible();
   await hierarchyRows().getByText('Cube', { exact: true }).click();
   await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row').getByText('Audio', { exact: true }).click();
   await page.locator('.add-row').getByText('Sound', { exact: true }).click();
   await inspector().getByLabel('3D Sound').check();
   await inspector().getByRole('button', { name: 'Add Slot' }).click();
@@ -699,6 +702,7 @@ test('edits named sounds and plays spatial audio from the camera listener', asyn
   await page.locator('.menu-item', { hasText: 'Camera' }).click();
   await positionX().fill('4');
   await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row').getByText('Audio', { exact: true }).click();
   await page.locator('.add-row').getByText('Audio Listener', { exact: true }).click();
   const file = join(temp, 'Test Game', 'public', 'Sounds.scene.json');
   await answerDialogs(file);
@@ -761,6 +765,7 @@ test('displays and picks PLY and SOG splats and applies scene quality settings i
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
   await page.locator('.menu-item', { hasText: 'Create Empty' }).click();
   await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row').getByText('Rendering', { exact: true }).click();
   await page.locator('.add-row').getByText('GSplat', { exact: true }).click();
 
   const canvas = page.locator('.viewport-canvas');
@@ -875,6 +880,7 @@ test('builds a skybox from scene settings and draws a spot light in Play', async
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
   await page.locator('.menu-item', { hasText: 'Camera' }).click();
   await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row', { hasText: 'Rendering' }).click();
   await page.locator('.add-row', { hasText: 'Light' }).click();
   await inspector().getByLabel('Type', { exact: true }).selectOption('spot');
   await inspector().getByLabel('Outer Cone').fill('26');
@@ -911,6 +917,7 @@ test('bakes static lighting and occlusion once and restores the texture in Play'
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await inspector().getByLabel('Lightmapped').check();
   await page.getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row', { hasText: 'Rendering' }).click();
   await page.locator('.add-row', { hasText: 'Light' }).click();
   await inspector().getByLabel('Bake', { exact: true }).check();
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();

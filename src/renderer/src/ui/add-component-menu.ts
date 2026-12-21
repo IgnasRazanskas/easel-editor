@@ -1,7 +1,7 @@
 import { SCRIPTS_FOLDER, toProjectPath } from '../../../shared/project';
 import { closeContextMenu, showInLayer } from './context-menu';
 import { h } from './dom';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
 
 /** Something the Add Component menu can add. */
 export interface AddItem {
@@ -31,6 +31,36 @@ export function scriptFolders(path: string): string[] {
   const prefix = `${toProjectPath(SCRIPTS_FOLDER)}/`;
   const inside = path.startsWith(prefix) ? path.slice(prefix.length).split('/').slice(0, -1) : [];
   return [SCRIPTS_MENU_FOLDER, ...inside];
+}
+
+/**
+ * The folder of each built-in component, by its name, and its icon. The icons are those the
+ * Hierarchy shows for an object with the component.
+ */
+const BUILT_INS = new Map<string, { folder: string; icon?: IconName }>([
+  ['Anim', { folder: 'Animation' }],
+  ['Audio Listener', { folder: 'Audio', icon: 'audioListener' }],
+  ['Sound', { folder: 'Audio', icon: 'sound' }],
+  ['Character Controller', { folder: 'Physics' }],
+  ['Collider', { folder: 'Physics' }],
+  ['Joint', { folder: 'Physics' }],
+  ['Rigidbody', { folder: 'Physics' }],
+  ['Camera', { folder: 'Rendering', icon: 'camera' }],
+  ['GSplat', { folder: 'Rendering' }],
+  ['Light', { folder: 'Rendering', icon: 'light' }],
+  ['Mesh Renderer', { folder: 'Rendering' }],
+  ['Particle System', { folder: 'Rendering', icon: 'particles' }],
+]);
+
+/** Puts a built-in component that is in no folder into the folder of its group. */
+function inGroup(item: AddItem): AddItem {
+  const group = item.kind === 'component' ? BUILT_INS.get(item.label)?.folder : undefined;
+  return group && item.folders.length === 0 ? { ...item, folders: [group] } : item;
+}
+
+function itemIcon({ kind, label }: AddItem): IconName {
+  if (kind === 'script') return 'script';
+  return BUILT_INS.get(label)?.icon ?? 'gameObject';
 }
 
 const byName = (a: string, b: string): number => a.localeCompare(b);
@@ -70,7 +100,7 @@ interface Row {
 /**
  * Shows what can be added to an object, below a point on the screen. The search field has the
  * focus, and finds items in every folder. Without a search, it lists one folder at a time,
- * starting with the one that has the built-in components and the folder for scripts.
+ * starting with the one that has the groups of built-in components and the folder for scripts.
  */
 export function showAddComponentMenu(x: number, y: number, items: readonly AddItem[]): void {
   showInLayer((layer) => {
@@ -87,6 +117,7 @@ export function showAddComponentMenu(x: number, y: number, items: readonly AddIt
     popup.append(search, back, list);
     layer.appendChild(popup);
 
+    const grouped = items.map(inGroup);
     let path: string[] = [];
     let rows: Row[] = [];
     let active = 0;
@@ -117,14 +148,15 @@ export function showAddComponentMenu(x: number, y: number, items: readonly AddIt
       else if (bottom > list.scrollTop) list.scrollTop = bottom;
     };
 
-    const rowFor = (label: string, kind: 'folder' | 'script' | 'component', detail = ''): Row => {
+    /** The row of an item, or without one, of a folder. */
+    const rowFor = (label: string, item?: AddItem, detail = ''): Row => {
       const element = h(
         'div',
-        { class: `add-row ${kind === 'folder' ? 'add-folder' : 'add-item'}` },
-        icon(kind === 'folder' ? 'folder' : kind === 'script' ? 'script' : 'gameObject'),
+        { class: `add-row ${item ? 'add-item' : 'add-folder'}` },
+        icon(item ? itemIcon(item) : 'folder'),
         h('span', { class: 'add-label', text: label }),
         detail ? h('span', { class: 'add-detail', text: detail }) : null,
-        kind === 'folder' ? h('span', { class: 'add-arrow', text: '▸' }) : null,
+        item ? null : h('span', { class: 'add-arrow', text: '▸' }),
       );
       element.setAttribute('role', 'option');
       return { element };
@@ -136,15 +168,15 @@ export function showAddComponentMenu(x: number, y: number, items: readonly AddIt
       back.textContent = `‹ ${path.join(' / ')}`;
       back.title = 'Back';
       if (isSearching) {
-        rows = searchItems(items, search.value).map((item) => ({
-          ...rowFor(item.label, item.kind, item.folders.join(' / ')),
+        rows = searchItems(grouped, search.value).map((item) => ({
+          ...rowFor(item.label, item, item.folders.join(' / ')),
           item,
         }));
       } else {
-        const level = listLevel(items, path);
+        const level = listLevel(grouped, path);
         rows = [
-          ...level.folders.map((name) => ({ ...rowFor(name, 'folder'), open: name })),
-          ...level.items.map((item) => ({ ...rowFor(item.label, item.kind), item })),
+          ...level.folders.map((name) => ({ ...rowFor(name), open: name })),
+          ...level.items.map((item) => ({ ...rowFor(item.label, item), item })),
         ];
       }
       const empty = h('div', {

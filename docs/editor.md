@@ -496,13 +496,20 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   editor. Drag a point or select one and edit the fields below the graph. Outside text inputs,
   `Delete` removes the selected key or stop while the editor is open. Press `Esc` or click
   outside to close it. Changes apply immediately.
-- **Add Component** opens a list with a search field that has the focus: **Mesh Renderer**,
-  **Camera**, **Light**, **Anim**, [**GSplat**](scene-format.md#gsplat),
-  [**Sound** and **Audio Listener**](scene-format.md#sound),
-  [**Particle System**](scene-format.md#particle-system),
-  [**Collider**, **Rigidbody**, **Joint** and **Character Controller**](physics.md),
-  and a **Scripts** folder with the project's scripts in their folders. Typing
-  searches all folders. A component is offered while at least one selected object does not have it.
+- **Add Component** opens a list with a search field that has the focus. The built-in components
+  are in group folders:
+  - **Animation**: **Anim**
+  - **Audio**: [**Audio Listener** and **Sound**](scene-format.md#sound)
+  - **Physics**: [**Character Controller**, **Collider**, **Joint** and **Rigidbody**](physics.md)
+  - **Rendering**: **Camera**, [**GSplat**](scene-format.md#gsplat), **Light**, **Mesh Renderer**
+    and [**Particle System**](scene-format.md#particle-system)
+
+  A **Scripts** folder has the project's scripts in their folders. **Camera**, **Light**,
+  **Sound**, **Audio Listener** and **Particle System** have the icons the
+  [Hierarchy](#hierarchy) shows for objects with them, and the other built-in components have the
+  cube icon. Typing searches all folders, by the names of components and folders. A component is
+  offered while at least one selected object does not have it, and a group only while it has a
+  component to offer.
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste
   Component Values** (onto a component of the same kind), **Paste Component As New**, **Move Up**,
   **Move Down** and **Remove Component**. The Transform stays first and cannot be removed.
