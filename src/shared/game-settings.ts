@@ -14,6 +14,7 @@ export const GAME_SETTINGS_PATH = 'public/' + GAME_SETTINGS_FILE;
 export function scriptPaths(files: readonly string[], components: readonly string[]): string[] {
   const helpers = files.filter(
     (path) =>
+      /^public\/__packages\/[^/]+\/(?:scripts\/.+|index)\.(?:[cm]?[jt]s|[jt]sx)$/.test(path) ||
       (/^src\/scripts\/.+\.(?:[cm]?[jt]s|[jt]sx)$/.test(path) && !/\.d\.[cm]?ts$/.test(path)) ||
       /^public\/scripts\/.+\.m?js$/.test(path),
   );

@@ -490,7 +490,7 @@ void app.whenReady().then(() => {
   registerLauncherIpc();
   registerEditorIpc();
   registerSettingsIpc();
-  serveAssets(() => editor?.session.publicFolder ?? null);
+  serveAssets(() => editor?.session ?? null);
   Menu.setApplicationMenu(
     buildMenu({
       getWindow: () => editor?.window ?? null,

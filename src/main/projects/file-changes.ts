@@ -4,7 +4,13 @@ import { ANIM_GRAPH_FILE_EXTENSION } from '../../shared/anim-graph';
 import { isSpritePath, parseSprite, SPRITE_FILE_EXTENSION } from '../../shared/sprites';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
-import { fileNameProblem, isInScripts, SCRIPTS_FOLDER, type FileMove } from '../../shared/project';
+import {
+  fileNameProblem,
+  isInScripts,
+  PACKAGES_FOLDER,
+  SCRIPTS_FOLDER,
+  type FileMove,
+} from '../../shared/project';
 import { scriptTemplate } from '../../shared/script-template';
 import { mapComponentReferences, mapTexts } from '../../shared/scripts';
 
@@ -243,6 +249,10 @@ export function updateReferences(
 /** The absolute path of an asset or script. Throws if the Project panel does not show it. */
 export function inside(root: string, path: string): string {
   const full = resolve(root, path);
+  const packages = resolve(root, PACKAGES_FOLDER);
+  if (full === packages || isInside(packages, full)) {
+    throw new Error('Manage linked files in the package folder.');
+  }
   if (!isInside(root, full) && !isInside(resolve(root, SCRIPTS_FOLDER), full)) {
     throw new Error(`"${path}" is not in the assets of this project.`);
   }
@@ -251,7 +261,9 @@ export function inside(root: string, path: string): string {
 
 /** True if the Project panel shows the folder for scripts at this path. */
 export function isTakenByScripts(root: string, path: string): boolean {
-  return relative(resolve(root, SHOWN_SCRIPTS_FOLDER), path) === '';
+  return [SHOWN_SCRIPTS_FOLDER, PACKAGES_FOLDER].some(
+    (folder) => relative(resolve(root, folder), path) === '',
+  );
 }
 
 /** A path the way the Project panel shows it. */

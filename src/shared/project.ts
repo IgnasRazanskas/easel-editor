@@ -48,6 +48,24 @@ export const PREFAB_FILE_EXTENSION = 'prefab.json';
 /** The folder the game can load files from. It is the `Assets` folder of the Project panel. */
 export const PUBLIC_FOLDER = 'public/';
 
+/** Virtual subtree shared by the Project panel and game URLs. */
+export const PACKAGES_FOLDER = '__packages';
+
+export function isInPackages(path: string): boolean {
+  return path === PACKAGES_FOLDER || path.startsWith(PACKAGES_FOLDER + '/');
+}
+
+export function isPackageAsset(path: string): boolean {
+  return isInPackages(path) && path.split('/')[2] === 'assets';
+}
+
+export interface LocalPackage {
+  name: string;
+  folder: string | null;
+  linked: boolean;
+  available: boolean;
+}
+
 /** The file with the tags of assets, relative to the project. The Project panel does not list it. */
 export const ASSET_TAGS_PATH = PUBLIC_FOLDER + ASSET_TAGS_FILE;
 
@@ -80,6 +98,7 @@ export function toAssetPath(projectPath: string): string | null {
 
 /** What the editor found in a project's folder. */
 export interface ProjectContents {
+  packages?: LocalPackage[];
   gameSettings?: GameSettings;
   scripts: ScriptInfo[];
   assets: ProjectAsset[];

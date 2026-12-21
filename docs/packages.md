@@ -79,6 +79,27 @@ references inside a package, including texture paths in materials. Keep the proj
 to `dist/__packages/<name>/assets/`, including files loaded by path at runtime. The built
 game runs without the registry or original folders.
 
+## In the editor
+
+The Project panel shows available links under **Packages** beside **Assets**. Expand
+the package name to see its index, **scripts** and **assets**. Search includes these
+files. Double-click code to edit the original, or right-click and choose **Show in
+Explorer**. Use **Add Component** or drag a script onto the Inspector as for project
+scripts. Keep script names and prefab IDs unique across the game and its packages.
+The [script discovery limits](projects.md#where-things-go) apply here too.
+
+Drag a prefab into a scene or select a linked asset in a component field.
+Double-click a prefab to edit it or drag a Hierarchy object into an existing package
+**assets** folder to create one. Saving a prefab or editing a material, sprite or
+animation graph writes to the original package. Tags and texture settings stay in the
+project. Use the original folder outside Easel to organize, rename or delete package
+files. Fix references in every game after renaming. Scenes belong in the project.
+
+Returning to the editor rescans linked files. As with other prefabs, scenes store
+instances in full. Open and save a scene after its linked prefab changes elsewhere
+to update the embedded instances for standalone play. Code and assets loaded by
+path use the linked files directly.
+
 ### Older and custom projects
 
 New projects have the Vite plugin in `easel-packages.mjs`. Adding a link installs this

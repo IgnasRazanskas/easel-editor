@@ -11,6 +11,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { linkPackage, registerPackage } from './packages';
+import { ProjectSession } from './session';
+import { readAsset } from './read-asset';
+import { assetUrl } from '../../shared/asset-url';
 import {
   packageFiles,
   packageList,
@@ -122,4 +125,68 @@ it('upgrades earlier Easel scripts once and leaves custom Vite configs intact', 
   writeFileSync(config, custom);
   expect(linkPackage(game, 'tween', true)).toContain('vite.config.js');
   expect(readFileSync(config, 'utf8')).toBe(custom);
+});
+
+it('indexes and edits real files, including inherited attributes and assets with spaced names', async () => {
+  registerPackage(game, 'tween', folder, 'create');
+  linkPackage(game, 'tween', true);
+  const index = join(folder, 'index.js');
+  writeFileSync(
+    index,
+    `import { Script } from 'playcanvas';
+    export class Motion extends Script {
+      static scriptName = 'motion';
+      /** @attribute */
+      speed = 5;
+    }`,
+  );
+  writeFileSync(
+    join(game, 'custom.js'),
+    `import { Motion } from 'tween';
+    export class Slide extends Motion { static scriptName = 'slide'; }`,
+  );
+  const prefix = '__packages/tween/';
+  const prefab = 'public/' + prefix + 'assets/Box.prefab.json';
+  writeFileSync(join(folder, 'assets', 'Box.prefab.json'), 'first');
+  writeFileSync(join(folder, 'assets', 'Box.material.json'), '{}');
+  writeFileSync(join(folder, 'assets', 'Box image.png'), 'pixels');
+  const session = new ProjectSession({ path: game, name: 'game' });
+  const contents = await session.contents();
+  expect(contents.problems).toEqual([]);
+  expect(contents.folders).toContain(prefix + 'scripts');
+  expect(contents.scripts.map((s) => s.name).sort()).toEqual(['motion', 'slide']);
+  expect(contents.scripts.find((s) => s.name === 'slide')?.attributes[0]).toMatchObject({
+    name: 'speed',
+    default: 5,
+  });
+  expect(contents.documents).toEqual([
+    { path: prefix + 'assets/Box.material.json', contents: '{}' },
+  ]);
+  expect(contents.prefabs).toEqual([
+    { path: prefix + 'assets/Box.prefab.json', contents: 'first' },
+  ]);
+  expect(session.locate('public/' + prefix + 'index.js')).toBe(index);
+  const read = (path: string) =>
+    readAsset(assetUrl(prefix + path, 1), session.publicFolder, session.packageFiles);
+  expect(await (await read('assets/Box image.png')).text()).toBe('pixels');
+  expect((await read('assets/../index.js')).ok).toBe(false);
+  expect((await read('index.js')).ok).toBe(false);
+  expect(() => session.locate('public/' + prefix + '../custom.js')).toThrow();
+  await expect(
+    session.write({ path: prefab.replace('assets/', 'scripts/'), contents: 'bad' }),
+  ).rejects.toThrow();
+  await session.write({ path: prefab, contents: 'updated' });
+  expect(readFileSync(join(folder, 'assets/Box.prefab.json'), 'utf8')).toBe('updated');
+  await session.write({ path: prefab.replace('Box', 'Cube'), contents: 'new' });
+  expect(readFileSync(join(folder, 'assets/Cube.prefab.json'), 'utf8')).toBe('new');
+  expect(existsSync(join(game, 'public/__packages'))).toBe(false);
+  writeFileSync(index, 'export {};');
+  expect((await session.refresh())?.scripts).toHaveLength(0);
+  renameSync(folder, join(root, 'moved'));
+  expect(await session.refresh()).toMatchObject({
+    packages: [{ name: 'tween', available: false }],
+    prefabs: [],
+  });
+  await expect(session.write({ path: prefab, contents: 'stale' })).rejects.toThrow();
+  expect(existsSync(folder)).toBe(false);
 });

@@ -170,6 +170,33 @@ const folder = (name: string): HTMLElement => find('.project-folders .tree-row',
 const tile = (name: string): HTMLElement => find('.asset-tile', name);
 const choose = (label: string): void => find('.menu-item .menu-label', label).click();
 
+it('browses linked files in Packages and keeps file operations away from the links', async () => {
+  const folderPath = '__packages/tween/scripts';
+  const path = folderPath + '/slide.ts';
+  editor.library.setContents({
+    scripts: [{ name: 'slide', path: toProjectPath(path), attributes: [] }],
+    assets: [],
+    folders: ['__packages/tween', folderPath, '__packages/tween/assets'],
+    files: [file(path)],
+  });
+  expect(editor.library.startupScripts).toContain(toProjectPath(path));
+  folder('Assets').click();
+  expect(tiles()).not.toContain('__packages');
+  folder('Packages').click();
+  expect(tiles()).toEqual(['tween']);
+  document.querySelector<HTMLElement>('[data-key="folder:__packages/tween/scripts"]')!.click();
+  expect(breadcrumb()).toBe('Packages › tween › scripts');
+  rightClick(tile('slide.ts'));
+  expect(menu()).toContain('Add to Selected Objects');
+  expect(menu()).not.toContain('Delete');
+  choose('Open in Code Editor');
+  await settle();
+  expect(disk.opened).toEqual([toProjectPath(path)]);
+  panel.deleteSelected();
+  expect(disk.deleted).toEqual([]);
+  expect(await drag(tile('slide.ts'), folder('Assets'))).toBe(false);
+});
+
 function rightClick(element: Element): void {
   closeContextMenu();
   element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));

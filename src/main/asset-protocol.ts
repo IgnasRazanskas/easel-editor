@@ -1,6 +1,7 @@
 import { protocol } from 'electron';
 import { ASSET_SCHEME } from '../shared/asset-url';
 import { readAsset } from './projects/read-asset';
+import type { ProjectSession } from './projects/session';
 
 /** Lets pages load addresses of assets like those of the web. Call it before the app is ready. */
 export function registerAssetScheme(): void {
@@ -8,7 +9,9 @@ export function registerAssetScheme(): void {
   protocol.registerSchemesAsPrivileged([{ scheme: ASSET_SCHEME, privileges }]);
 }
 
-/** @param getFolder The `public` folder of the open project, or null if none is open. */
-export function serveAssets(getFolder: () => string | null): void {
-  protocol.handle(ASSET_SCHEME, (request) => readAsset(request.url, getFolder()));
+export function serveAssets(getSession: () => ProjectSession | null): void {
+  protocol.handle(ASSET_SCHEME, (request) => {
+    const session = getSession();
+    return readAsset(request.url, session?.publicFolder ?? null, session?.packageFiles);
+  });
 }

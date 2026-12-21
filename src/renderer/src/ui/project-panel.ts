@@ -1,6 +1,9 @@
 import {
   fileNameProblem,
   isInScripts,
+  isInPackages,
+  isPackageAsset,
+  PACKAGES_FOLDER,
   movedPath,
   SCRIPTS_FOLDER,
   toProjectPath,
@@ -205,16 +208,23 @@ export class ProjectPanel {
       this.applyZoom();
       this.events.emit('view-changed', undefined);
     });
-    this.element.addEventListener('wheel', (e) => {
-      if (!e.ctrlKey || e.deltaY === 0) return;
-      e.preventDefault();
-      const step = e.deltaY < 0 ? 1 : -1;
-      const next = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, Number(this.zoomSlider.value) + step));
-      if (next === Number(this.zoomSlider.value)) return;
-      this.zoomSlider.value = String(next);
-      this.applyZoom();
-      this.events.emit('view-changed', undefined);
-    }, { passive: false });
+    this.element.addEventListener(
+      'wheel',
+      (e) => {
+        if (!e.ctrlKey || e.deltaY === 0) return;
+        e.preventDefault();
+        const step = e.deltaY < 0 ? 1 : -1;
+        const next = Math.max(
+          0,
+          Math.min(ZOOM_LEVELS.length - 1, Number(this.zoomSlider.value) + step),
+        );
+        if (next === Number(this.zoomSlider.value)) return;
+        this.zoomSlider.value = String(next);
+        this.applyZoom();
+        this.events.emit('view-changed', undefined);
+      },
+      { passive: false },
+    );
     this.setZoom(DEFAULT_PANEL_VIEW.zoom);
     this.searchField.addEventListener('input', () => this.search());
     this.searchField.addEventListener('keydown', (e) => {
@@ -283,7 +293,8 @@ export class ProjectPanel {
   }
 
   paste(folder = this.isSearching ? null : this.openedFolder.path): void {
-    if (folder !== null && this.clipboard.length > 0) void this.copyTo(this.clipboard, folder);
+    if (folder !== null && !isInPackages(folder) && this.clipboard.length > 0)
+      void this.copyTo(this.clipboard, folder);
   }
 
   duplicateSelected(): void {
@@ -512,6 +523,7 @@ export class ProjectPanel {
 
   /** The names of the folders that lead to a folder, and of that one itself. */
   private pathNames(path: string): string[] {
+    if (path === PACKAGES_FOLDER) return ['Packages'];
     const parent = parentOf(path);
     return parent === null ? ['Assets'] : [...this.pathNames(parent), nameOf(path)];
   }
@@ -565,7 +577,9 @@ export class ProjectPanel {
     const isPlaceable =
       ['prefab', 'script'].includes(entry.kind) ||
       meshRef(entry) !== null ||
-      (entry.kind === 'file' && this.editor.library.materials.get(entry.path) !== undefined);
+      (entry.kind === 'file' &&
+        (isPackageAsset(entry.path) ||
+          this.editor.library.materials.get(entry.path) !== undefined));
     tile.draggable = isPlaceable || (isChangeable(entry) && this.files !== undefined);
     tile.addEventListener('dblclick', () => this.activate(entry));
     return tile;
@@ -582,7 +596,8 @@ export class ProjectPanel {
           return `${path} — drag into the scene, or double-click to edit`;
         if (this.editor.library.materials.get(entry.path))
           return `${path} — drag onto a mesh in the scene to apply`;
-        if (this.files && isScene(entry.path)) return `${path} — double-click to open the scene`;
+        if (this.files && isScene(entry.path) && !isInPackages(entry.path))
+          return `${path} — double-click to open the scene`;
         if (this.files && (isAnimGraphPath(entry.path) || isSpritePath(entry.path)))
           return `${path} — double-click to edit`;
         if (!this.opensInCodeEditor(entry.path)) return path;
@@ -615,7 +630,8 @@ export class ProjectPanel {
         break;
       case 'file':
         if (isMeshPath(entry.path)) editor.createMesh(entry.path);
-        else if (isScene(entry.path)) void this.files?.openScene(toProjectPath(entry.path));
+        else if (isScene(entry.path) && !isInPackages(entry.path))
+          void this.files?.openScene(toProjectPath(entry.path));
         else if (this.files && isSpritePath(entry.path)) editSprite(editor, entry.path);
         else if (this.files && isAnimGraphPath(entry.path)) {
           editor.library.events.emit('graph-requested', entry.path);
@@ -647,7 +663,10 @@ export class ProjectPanel {
    */
   private opensInCodeEditor(path: string): boolean {
     const isForEasel =
-      isScene(path) || isMaterialPath(path) || isAnimGraphPath(path) || isSpritePath(path);
+      (isScene(path) && !isInPackages(path)) ||
+      isMaterialPath(path) ||
+      isAnimGraphPath(path) ||
+      isSpritePath(path);
     return this.files !== undefined && isCodeFile(path) && !isForEasel;
   }
 
@@ -835,6 +854,7 @@ export class ProjectPanel {
     if (folder?.isBuiltIn) return [lockedEntry()];
     const path = folder ? folder.path : '';
     if (path === null || !this.files) return [];
+    if (isInPackages(path)) return this.packageEntries(path);
     return [
       ...this.createEntries(path),
       { separator: true },
@@ -858,9 +878,11 @@ export class ProjectPanel {
 
     // Search results are in no particular folder to create one in.
     const folder = this.isSearching ? null : this.openedFolder.path;
-    const create = this.files && folder !== null ? this.createEntries(folder) : [];
+    const create =
+      this.files && folder !== null && !isInPackages(folder) ? this.createEntries(folder) : [];
     if (!entry) {
       if (folder === null) return create;
+      if (isInPackages(folder)) return this.packageEntries(folder);
       const where = toProjectPath(folder);
       const entries = [...this.codeEntries(null), ...this.explorerEntries(where)];
       if (this.files) entries.push({ separator: true }, this.pasteEntry(folder));
@@ -868,8 +890,16 @@ export class ProjectPanel {
     }
 
     const use = this.selected.size === 1 ? this.useEntries(entry, objects) : [];
+    if ('path' in entry && isInPackages(entry.path)) {
+      return [...use, ...this.packageEntries(entry.path, entry.kind !== 'folder')];
+    }
     const images = this.selectedEntries.flatMap((item) =>
-      item.kind === 'file' && spriteSource(item.path) && !isInScripts(item.path) ? [item.path] : [],
+      item.kind === 'file' &&
+      spriteSource(item.path) &&
+      !isInScripts(item.path) &&
+      !isInPackages(item.path)
+        ? [item.path]
+        : [],
     );
     if (this.files && entry.kind === 'file' && images.length === this.selected.size) {
       use.push({
@@ -902,6 +932,16 @@ export class ProjectPanel {
     ]);
   }
 
+  private packageEntries(path: string, file = false): MenuEntry[] {
+    if (path === PACKAGES_FOLDER) return [];
+    const key = toProjectPath(path);
+    return [
+      ...(file ? this.codeEntries(key) : []),
+      ...this.explorerEntries(key),
+      lockedEntry('Linked • edits affect every project'),
+    ];
+  }
+
   /** What can be done with a single entry without changing its file. */
   private useEntries(entry: ProjectEntry, objects: readonly GameObject[]): MenuEntry[] {
     const action = (): void => this.activate(entry);
@@ -920,11 +960,13 @@ export class ProjectPanel {
         }
         if (
           this.files &&
-          (isScene(entry.path) || isAnimGraphPath(entry.path) || isSpritePath(entry.path))
+          ((isScene(entry.path) && !isInPackages(entry.path)) ||
+            isAnimGraphPath(entry.path) ||
+            isSpritePath(entry.path))
         ) {
           return [{ label: 'Open', action }];
         }
-        if (!this.files || !isModelPath(entry.path)) return [];
+        if (!this.files || !isModelPath(entry.path) || isInPackages(entry.path)) return [];
         return [{ label: 'Split Into Assets', action: () => void this.splitModel(entry.path) }];
       case 'mesh':
         return [{ label: add, action }];
@@ -993,14 +1035,22 @@ export class ProjectPanel {
         icon: () => icon('folder'),
         action: () => void this.createFolder(folder),
       },
-      { label: 'New Script', icon: () => icon('script'), action: () => this.startNewScript(folder) },
+      {
+        label: 'New Script',
+        icon: () => icon('script'),
+        action: () => this.startNewScript(folder),
+      },
       // The game loads the others as they are, which the scripts folder does not allow.
       ...(isInScripts(folder)
         ? []
         : [
             { label: 'New Scene', icon: () => icon('scene'), action: createScene },
             { label: 'New Material', icon: () => icon('material'), action: createMaterial },
-            { label: 'New Animation Graph', icon: () => icon('animGraph'), action: createAnimGraph },
+            {
+              label: 'New Animation Graph',
+              icon: () => icon('animGraph'),
+              action: createAnimGraph,
+            },
           ]),
     ];
   }
@@ -1327,6 +1377,11 @@ export class ProjectPanel {
     }
 
     const path = entry ? 'path' in entry && entry.path : this.folderAt(e.target)?.path;
+    if (path && isPackageAsset(path)) {
+      this.draggedPaths = [];
+      data.setData(FILE_DRAG_TYPE, JSON.stringify([path]));
+      return;
+    }
     if (!path || isFixedFolder(path) || !this.files) return;
     const isSelected = entry !== undefined && this.selected.has(entry.key);
     this.draggedPaths = isSelected ? this.selectedPaths() : [path];
@@ -1350,7 +1405,13 @@ export class ProjectPanel {
   private folderDropTarget(e: DragEvent): { element: Element; folder: string } | null {
     const target = this.dropTarget(e);
     const isInContent = this.content.contains(target?.element ?? null);
-    if (!this.files || !target || (isInContent && !this.canChangeFiles)) return null;
+    if (
+      !this.files ||
+      !target ||
+      isInPackages(target.folder) ||
+      (isInContent && !this.canChangeFiles)
+    )
+      return null;
     // Search results are from all folders, so only a folder among them says where to go.
     if (isInContent && this.isSearching && this.entryAt(e.target)?.kind !== 'folder') return null;
     return { element: target.prefab ? this.content : target.element, folder: target.folder };
@@ -1370,6 +1431,7 @@ export class ProjectPanel {
   /** Where objects can be saved as prefabs. The game could not load those next to its scripts. */
   private prefabDropTarget(e: DragEvent): ReturnType<ProjectPanel['dropTarget']> {
     const target = this.dropTarget(e);
+    if (target && isInPackages(target.folder) && !isPackageAsset(target.folder)) return null;
     if (!target || !isInScripts(target.folder)) return target;
     return target.element === this.content ? { ...target, folder: PREFAB_FOLDER } : null;
   }

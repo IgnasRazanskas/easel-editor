@@ -15,6 +15,7 @@ import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
 import { GAME_SETTINGS_PATH } from '../../shared/game-settings';
 import {
   ASSET_TAGS_PATH,
+  isInPackages,
   movedFiles,
   PREFAB_FILE_EXTENSION,
   PUBLIC_FOLDER,
@@ -100,6 +101,11 @@ export class ProjectSession {
    * @param path Relative to the project. Nothing outside of it can be asked for.
    */
   locate(path: string): string {
+    if (isInPackages(toAssetPath(path) ?? '')) {
+      const file = this.scanner.packages.locate(path);
+      if (!file) throw new Error(`${path} is not in a linked package`);
+      return file;
+    }
     const root = resolve(this.project.path);
     let full = resolveInside(root, path);
     if (full === null) throw new Error(`${path} is not in this project`);
@@ -128,6 +134,13 @@ export class ProjectSession {
     // to the editor before this is done, which tells the editor that its result is out of date.
     const previous = this.latest;
     const written = previous.then(async () => {
+      if (isInPackages(toAssetPath(path) ?? '')) {
+        const target = this.scanner.packages.writable(path);
+        const flag = this.scanner.packages.files.has(path) && existsSync(target) ? 'w' : 'wx';
+        await writeFile(target, contents, { flag });
+        this.scanner.packages.files.set(path, target);
+        return;
+      }
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, contents, 'utf8');
     });
@@ -248,6 +261,10 @@ export class ProjectSession {
     return join(this.project.path, PUBLIC_FOLDER);
   }
 
+  get packageFiles(): ReadonlyMap<string, string> {
+    return this.scanner.packages.files;
+  }
+
   /** Changes files in turn with scans, like {@link write}, and then scans the folder again. */
   private async change(
     action: (moved: FileMove[], before: ProjectContents) => Promise<void>,
@@ -298,7 +315,7 @@ export class ProjectSession {
     if (!game) return;
     const old = assetFiles(before);
     const moved = movedFiles(old, moves);
-    const deleted = new Set(old);
+    const deleted = new Set(old.filter((path) => !isInPackages(path)));
     for (const path of assetFiles(after)) deleted.delete(path);
     const follow = (path: string): string => moved.get(path) ?? (deleted.has(path) ? '' : path);
     /** A script by its path in the project, or an address, which stays as it is. */
@@ -342,7 +359,7 @@ export class ProjectSession {
   private async forgetDeleted(contents: ProjectContents): Promise<ProjectContents> {
     const { assetTags = {}, textureSettings = {} } = contents;
     const existing = new Set(assetFiles(contents));
-    const exists = (path: string): boolean => existing.has(path);
+    const exists = (path: string): boolean => existing.has(path) || isInPackages(path);
     const tags = pruneAssetTags(assetTags, exists);
     const settings = pruneTextureSettings(textureSettings, exists);
     const count = (record: object): number => Object.keys(record).length;

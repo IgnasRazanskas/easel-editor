@@ -10,6 +10,8 @@ import {
 } from '../../../shared/models/model-files';
 import {
   isInScripts,
+  isInPackages,
+  PACKAGES_FOLDER,
   PREFAB_FILE_EXTENSION,
   SCRIPTS_FOLDER,
   toAssetPath,
@@ -63,14 +65,16 @@ export function listFolders(library: ProjectLibrary): ProjectFolder[] {
     inside.sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
     const folder: ProjectFolder = {
       key: folderKey(path),
-      name: path === '' ? 'Assets' : nameOf(path),
+      name: path === '' ? 'Assets' : path === PACKAGES_FOLDER ? 'Packages' : nameOf(path),
       depth,
       hasFolders: inside.length > 0,
       path,
       isBuiltIn: false,
-      emptyText: isInScripts(path)
-        ? 'No scripts in this folder yet'
-        : 'Drag models, images and other files here, or an object to make a prefab of it',
+      emptyText: isInPackages(path)
+        ? 'No linked files in this folder'
+        : isInScripts(path)
+          ? 'No scripts in this folder yet'
+          : 'Drag models, images and other files here, or an object to make a prefab of it',
       entries: () => entriesIn(library, path, paths),
     };
     return [folder, ...inside.flatMap((p) => tree(p, depth + 1))];
@@ -85,7 +89,8 @@ export function listFolders(library: ProjectLibrary): ProjectFolder[] {
     emptyText: '',
     entries: meshEntries,
   };
-  return [...tree('', 0), builtIn];
+  const packages = paths.includes(PACKAGES_FOLDER) ? tree(PACKAGES_FOLDER, 0) : [];
+  return [...tree('', 0), ...packages, builtIn];
 }
 
 /**
@@ -177,6 +182,7 @@ function scriptsByFile(library: ProjectLibrary): Map<string, ScriptInfo[]> {
 /** Every folder in `Assets`, and `''` for that one itself. */
 function folderPaths(library: ProjectLibrary): string[] {
   const paths = new Set(['', SCRIPTS_FOLDER, ...library.folders]);
+  if (library.folders.some(isInPackages)) paths.add(PACKAGES_FOLDER);
   // A prefab can be in a folder that was only just created for it.
   for (const { path } of library.files) {
     for (let p = parentOf(path); p; p = parentOf(p)) paths.add(p);
@@ -206,12 +212,12 @@ export function folderKey(path: string): string {
 
 /** True for the folders that projects need where they are: they cannot be moved or deleted. */
 export function isFixedFolder(path: string): boolean {
-  return path === '' || path === SCRIPTS_FOLDER;
+  return path === '' || path === SCRIPTS_FOLDER || isInPackages(path);
 }
 
 /** The folder a file or folder is in: `''` at the top, and null for the top itself. */
 export function parentOf(path: string): string | null {
-  if (path === '') return null;
+  if (path === '' || path === PACKAGES_FOLDER) return null;
   if (path === SCRIPTS_FOLDER) return ''; // where the panel shows it
   return path.slice(0, Math.max(0, path.lastIndexOf('/')));
 }

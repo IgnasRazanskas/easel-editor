@@ -295,7 +295,7 @@ const CONDITION_OPERATORS: ReadonlyMap<ts.SyntaxKind, BinaryOperator> = new Map(
   [ts.SyntaxKind.GreaterThanEqualsToken, '>='],
 ]);
 
-const MODULE_EXTENSIONS = ['', '.ts', '.js', '.mjs', '.mts', '.tsx', '.jsx'];
+const MODULE_EXTENSIONS = ['', '.ts', '.js', '.mjs', '.mts', '.tsx', '.jsx', '.cjs', '.cts'];
 
 /** Stops runaway lookups in code that refers to itself. */
 const MAX_DEPTH = 20;
@@ -385,6 +385,7 @@ class Linker {
     if (specifier.startsWith('.')) base = posix.join(posix.dirname(importer), specifier);
     else if (specifier.startsWith('@/')) base = `src/${specifier.slice(2)}`;
     else if (specifier.startsWith('/')) base = specifier.slice(1);
+    else if (/^[a-z][a-z0-9_-]*$/.test(specifier)) base = `public/__packages/${specifier}/index`;
     else return undefined;
     // TypeScript files are often imported with a .js extension.
     const withoutExtension = base.replace(/\.m?js$/, '');

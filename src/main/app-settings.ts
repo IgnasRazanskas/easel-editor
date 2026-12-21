@@ -1,6 +1,11 @@
 import { relative, sep } from 'node:path';
 import { SCENE_FILE_EXTENSION } from '../shared/ipc';
-import type { ProjectContents, ProjectInfo } from '../shared/project';
+import {
+  isInPackages,
+  toAssetPath,
+  type ProjectContents,
+  type ProjectInfo,
+} from '../shared/project';
 import {
   DEFAULT_LOOK_SENSITIVITY,
   parseLookSensitivity,
@@ -41,7 +46,9 @@ async function readProjectSettings(open: SettingsProject): Promise<ProjectSettin
   const { files } = await open.contents();
   const scenes = files
     .map((file) => file.path)
-    .filter((path) => path.endsWith(`.${SCENE_FILE_EXTENSION}`))
+    .filter(
+      (path) => path.endsWith(`.${SCENE_FILE_EXTENSION}`) && !isInPackages(toAssetPath(path) ?? ''),
+    )
     .sort((a, b) => a.localeCompare(b));
   return {
     name: project.name,

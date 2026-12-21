@@ -16,6 +16,7 @@ import { isClipPath, isMeshPath } from '../../shared/models/model-files';
 import { GAME_SETTINGS_PATH, gameSettings } from '../../shared/game-settings';
 import {
   ASSET_TAGS_PATH,
+  isPackageAsset,
   PREFAB_FILE_EXTENSION,
   PUBLIC_FOLDER,
   TEXTURE_SETTINGS_PATH,
@@ -27,6 +28,7 @@ import {
 } from '../../shared/project';
 import { parseTextureSettings, type TextureSettingsByPath } from '../../shared/texture-settings';
 import { collectScripts, indexScriptFile, type ScriptFile } from './script-parser';
+import { PackageIndex } from './package-index';
 
 const SCENE_SUFFIX = `.${SCENE_FILE_EXTENSION}`;
 
@@ -80,6 +82,7 @@ const ASSET_TYPES: ReadonlyMap<string, string> = new Map([
  * it is cheap enough to do every time the editor gets focus.
  */
 export class ProjectScanner {
+  packages = new PackageIndex();
   private cache = new Map<string, { stamp: string; file: ScriptFile }>();
   private meshCache = new Map<string, { stamp: string; info: MeshInfo }>();
 
@@ -87,13 +90,20 @@ export class ProjectScanner {
 
   async scan(): Promise<ProjectContents> {
     const { files, folders } = await listFiles(this.root);
+    const packages = new PackageIndex();
+    await packages.scan(this.root);
+    this.packages = packages;
+    files.push(...packages.files.keys());
+    folders.push(...packages.folders.keys());
     const cache: typeof this.cache = new Map();
     for (const path of files.filter(isScriptPath)) {
+      if (isPublic(path) && isPackageAsset(belowPublic(path))) continue;
       const entry = await this.readScript(path);
       if (entry) cache.set(path, entry);
     }
     this.cache = cache;
     const { scripts, problems } = collectScripts([...cache.values()].map((entry) => entry.file));
+    problems.push(...packages.problems);
     const prefabs = await this.readFiles(files.filter(isPrefabPath));
     const scriptPaths = new Set(scripts.map((script) => script.path));
     const shown = files.filter(
@@ -114,6 +124,7 @@ export class ProjectScanner {
     const meshes = await this.readMeshes(files);
     return {
       scripts,
+      ...(packages.packages.length ? { packages: packages.packages } : {}),
       ...(game ? { gameSettings: game } : {}),
       assets: files.flatMap(toAsset),
       folders: folders.flatMap((path) => toAssetPath(path) ?? []),
@@ -167,6 +178,10 @@ export class ProjectScanner {
     return file?.contents ?? null;
   }
 
+  private fullPath(path: string): string {
+    return this.packages.files.get(path) ?? join(this.root, path);
+  }
+
   private async readMeshes(files: readonly string[]): Promise<MeshInfo[]> {
     const cache: typeof this.meshCache = new Map();
     for (const path of files.filter((file) => isPublic(file) && isMeshPath(file))) {
@@ -179,10 +194,10 @@ export class ProjectScanner {
 
   /** Describes a mesh. Null if its file is damaged; using it in a scene tells what is wrong. */
   private async readMesh(path: string): Promise<{ stamp: string; info: MeshInfo } | null> {
-    const fullPath = join(this.root, path);
+    const fullPath = this.fullPath(path);
     try {
       const { mtimeMs, size } = await stat(fullPath);
-      const stamp = `${mtimeMs}:${size}`;
+      const stamp = `${fullPath}:${mtimeMs}:${size}`;
       const cached = this.meshCache.get(path);
       if (cached?.stamp === stamp) return cached;
       const file = await open(fullPath);
@@ -204,7 +219,7 @@ export class ProjectScanner {
   private async describeFiles(paths: readonly string[]): Promise<FileInfo[]> {
     const describe = async (path: string): Promise<FileInfo[]> => {
       try {
-        const { size, mtimeMs } = await stat(join(this.root, path));
+        const { size, mtimeMs } = await stat(this.fullPath(path));
         return [{ path, size, modified: mtimeMs }];
       } catch {
         return []; // deleted since it was listed
@@ -217,7 +232,7 @@ export class ProjectScanner {
     const files: ProjectFile[] = [];
     for (const path of paths) {
       try {
-        files.push({ path, contents: await readFile(join(this.root, path), 'utf8') });
+        files.push({ path, contents: await readFile(this.fullPath(path), 'utf8') });
       } catch {
         // Deleted or locked since it was listed.
       }
@@ -226,11 +241,11 @@ export class ProjectScanner {
   }
 
   private async readScript(path: string): Promise<{ stamp: string; file: ScriptFile } | null> {
-    const fullPath = join(this.root, path);
+    const fullPath = this.fullPath(path);
     try {
       const { mtimeMs, size } = await stat(fullPath);
       if (size > MAX_SCRIPT_BYTES) return null;
-      const stamp = `${mtimeMs}:${size}`;
+      const stamp = `${fullPath}:${mtimeMs}:${size}`;
       const cached = this.cache.get(path);
       if (cached?.stamp === stamp) return cached;
       return { stamp, file: indexScriptFile(path, await readFile(fullPath, 'utf8')) };
