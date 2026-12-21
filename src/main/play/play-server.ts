@@ -9,6 +9,7 @@ import { gameScripts } from '../projects/template/vite.config.js';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
 import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
+import particlesSource from '../projects/template/src/easel/particles.js?raw';
 import settingsSource from '../projects/template/src/easel/game-settings.js?raw';
 import startupSource from '../projects/template/src/easel/startup.js?raw';
 import consoleSource from './runtime/console.js?raw';
@@ -149,6 +150,7 @@ export class PlayServer {
           if (id === '../../projects/template/src/easel/startup.js')
             return MODULE_PREFIX + 'startup';
           if (id === './lighting.js') return MODULE_PREFIX + 'lighting';
+          if (id === './particles.js') return MODULE_PREFIX + 'particles';
           if (id === './game-settings.js') return MODULE_PREFIX + 'game-settings';
           if (id === './load-assets.js') return MODULE_PREFIX + 'load-assets';
           if (id === './load-scene.js') return MODULE_PREFIX + 'load-scene';
@@ -180,6 +182,7 @@ export class PlayServer {
     if (name === 'play') return playSource;
     if (name === 'console') return consoleSource;
     if (name === 'lighting') return lightingSource;
+    if (name === 'particles') return particlesSource;
     if (name === 'load-scene') return loadSceneSource;
     if (name === 'load-assets') return loadAssetsSource;
     if (name === 'playcanvas') return `export * from 'playcanvas';`;

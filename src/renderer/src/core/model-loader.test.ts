@@ -83,6 +83,29 @@ const scene = (...components: object[]): unknown => ({
 const render = (entity: Entity, name = entity.name) => (entity.findByName(name) as Entity).render!;
 
 describe('the loader of games, with an imported model', () => {
+  it('loads textured particles and converts their graphs for the game and prefabs', async () => {
+    files.set('puff.png', new Uint8Array(1));
+    const data = scene({
+      type: 'particle-system',
+      colorMap: 'puff.png',
+      autoplay: false,
+      blend: 'alpha',
+      layers: [],
+      scaleGraph: { type: 0, keys: [0, 1, 1, 3] },
+    });
+    const root = await addScene(app, data);
+    const first = (root.findByName('Thing') as Entity).particlesystem!;
+    expect(first.colorMap?.width).toBe(4);
+    expect(first.autoPlay).toBe(false);
+    expect(first.layers).toEqual([]);
+    expect(first.blendType).toBe(BLEND_NORMAL);
+    expect(first.scaleGraph?.value(0.5)).toBe(2);
+    expect(first.colorGraph?.value(0)).toEqual([1, 0.8, 0.2]);
+    const copy = await addPrefab(app, data);
+    expect(copy.particlesystem?.scaleGraph).not.toBe(first.scaleGraph);
+    expect(copy.particlesystem?.velocityGraph?.value(0)).toEqual([0, 1, 0]);
+  });
+
   it('builds its meshes with their materials and images', async () => {
     const robot = await addPrefab(app, prefab());
     const { meshInstances } = render(robot, 'Body');
