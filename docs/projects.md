@@ -483,6 +483,21 @@ hidden, text can be searched, and scripts can be chosen to show only (**Only**) 
 it. Messages of the engine come from **engine**. The filters stay when the game starts over. The
 console hides while that game's developer tools are open. The other game's console stays visible.
 
+The tilde key (`` ` `` / `~`, left of `1` on a US keyboard) cycles what the game window shows:
+
+1. A game starts with the **Console** button only.
+2. The first press adds the frame rate next to it, such as `FPS min 52 · avg 60 · max 61`. It
+   covers the last 5 seconds and updates twice a second. **avg** is frames divided by time; **min**
+   and **max** come from the slowest and fastest single frame.
+3. The second press hides both, closing the console if it is open. New messages are still
+   collected.
+4. The third press brings back the **Console** button, and the cycle repeats.
+
+It works per game window, and starts over when the game does. While the console is open, the frame
+rate sits above it. The key does nothing while a text field, `select` or other input has the focus,
+or with `Ctrl`, `Alt` or `Cmd` held. It cannot be turned off or changed. The game still receives
+the key, so avoid using it as a game control.
+
 ### Testing on a phone
 
 The [phone button](editor.md#test-on-a-phone) next to Play serves the same page as a play window,

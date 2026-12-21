@@ -196,6 +196,8 @@ the project. In a game window, `F5` starts over, `F11` is full screen, and `F12`
   (**Hide**); click the script name next to a message to show only that script, or Alt+click it to
   hide it. Messages the engine prints come from **engine**. The filters stay when the game starts
   over. The console hides while the developer tools are open, which have a console of their own.
+- The tilde key (`` ` `` / `~`) adds the frame rate (min, average and max) next to the Console,
+  press it again to hide both, and once more to bring the Console back.
 - The game is shown by the cameras in the scene, so add a **Camera** first.
 - All scripts of the project are loaded, through a Vite server like the one of `npm run dev`:
   TypeScript, packages and your Vite config work, and running games reload when you edit a script.

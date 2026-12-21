@@ -2,7 +2,8 @@
  * The console of a play window. Collapsed, it is a bar at the bottom that counts what the game
  * printed; expanded, it lists the messages, which can be filtered by kind and text, and by the
  * script that printed them. It hides while the developer tools are open, which have a console of
- * their own, see `game-window.ts`. Vite serves this file to the window, see `play-server.ts`.
+ * their own, see `game-window.ts`. The tilde key adds the frame rate next to the bar, then hides
+ * both, then brings back the bar. Vite serves this file to the window, see `play-server.ts`.
  */
 
 /** The kinds of message, in the order the console shows them. */
@@ -27,6 +28,11 @@ const STORAGE_KEY = 'easel.console';
 const ROOT_ID = 'easel-console';
 const MIN_HEIGHT = 80;
 const DEFAULT_HEIGHT = 240;
+/** What the tilde key goes through: the console, then with the frame rate, then neither. */
+const MODES = ['console', 'fps', 'hidden'];
+/** How far back the frame rate looks, and how often it is shown, in milliseconds. */
+const FPS_WINDOW = 5000;
+const FPS_REFRESH = 500;
 /** Set on the page while the developer tools are open. */
 export const DEV_TOOLS_ATTRIBUTE = 'data-devtools';
 
@@ -80,6 +86,8 @@ export function installConsole({ target = console, win = window, storage } = {})
 
   const ui = createUi(doc, settings);
   doc.body.append(ui.root);
+  const fpsMeter = createFpsMeter(win, ui.fps);
+  let mode = MODES[0];
 
   const filter = () => ({ ...settings, search });
   const save = () => {
@@ -257,6 +265,15 @@ export function installConsole({ target = console, win = window, storage } = {})
     }
   }
 
+  function toggle() {
+    mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+    if (mode === 'hidden') setExpanded(false);
+    ui.root.hidden = mode === 'hidden';
+    ui.fps.hidden = mode !== 'fps';
+    if (mode === 'fps') fpsMeter.start();
+    else fpsMeter.stop();
+  }
+
   function clear() {
     entries = [];
     added = [];
@@ -305,6 +322,17 @@ export function installConsole({ target = console, win = window, storage } = {})
     if (event.target.closest?.('button')) event.preventDefault();
   });
   makeResizable(ui, win, settings, save);
+  // Before the game, which may stop the event. It gets the key too.
+  win.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.code !== 'Backquote' || event.repeat) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isTypingIn(event.composedPath()[0])) return;
+      toggle();
+    },
+    true,
+  );
 
   // What the game prints
   for (const [method, type] of Object.entries(METHODS)) {
@@ -365,6 +393,86 @@ export function installConsole({ target = console, win = window, storage } = {})
   };
   Object.defineProperty(target, INSTALLED, { value: controller, configurable: true });
   return controller;
+}
+
+/** True for a field in which the key writes a character. */
+function isTypingIn(target) {
+  return Boolean(
+    target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'),
+  );
+}
+
+/**
+ * The lowest, average and highest frames per second of these frames, or `null` without any. The
+ * average is the number of frames over the time they took, not the mean of their rates, which
+ * would count short frames as much as long ones.
+ * @param {number[]} durations - How long each frame took, in milliseconds.
+ */
+export function fpsStats(durations) {
+  if (durations.length === 0) return null;
+  let total = 0;
+  let shortest = Infinity;
+  let longest = 0;
+  for (const duration of durations) {
+    total += duration;
+    shortest = Math.min(shortest, duration);
+    longest = Math.max(longest, duration);
+  }
+  return {
+    min: 1000 / longest,
+    avg: (durations.length * 1000) / total,
+    max: 1000 / shortest,
+  };
+}
+
+/** Writes the frame rate of the last seconds into `label`, from `start` to `stop`. */
+function createFpsMeter(win, label) {
+  let run = 0;
+  let durations = [];
+  let total = 0;
+  let last = null;
+  let shownAt = null;
+  // Frames stop while the page is not visible, which is not a slow frame.
+  win.document.addEventListener('visibilitychange', () => {
+    last = null;
+  });
+
+  function frame(id, time) {
+    if (id !== run) return; // stopped
+    if (last !== null && time > last) {
+      durations.push(time - last);
+      total += time - last;
+      while (durations.length > 1 && total > FPS_WINDOW) total -= durations.shift();
+    }
+    last = time;
+    shownAt ??= time;
+    const stats = time - shownAt >= FPS_REFRESH ? fpsStats(durations) : null;
+    if (stats) {
+      const [min, avg, max] = [stats.min, stats.avg, stats.max].map(Math.round);
+      label.textContent = `FPS min ${min} · avg ${avg} · max ${max}`;
+      shownAt = time;
+    }
+    next(id);
+  }
+
+  function next(id) {
+    win.requestAnimationFrame((time) => frame(id, time));
+  }
+
+  return {
+    start() {
+      run += 1;
+      durations = [];
+      total = 0;
+      last = null;
+      shownAt = null;
+      label.textContent = 'FPS …';
+      next(run);
+    },
+    stop() {
+      run += 1;
+    },
+  };
 }
 
 /** Replaces a method of `console` with one that also calls `listener`. */
@@ -603,6 +711,13 @@ function createUi(doc, settings) {
   const bar = element(doc, 'button', { className: 'bar', title: 'Show the console' });
   const badges = element(doc, 'span', { className: 'badges' });
   bar.append(element(doc, 'span', { textContent: 'Console' }), badges);
+  const fps = element(doc, 'span', {
+    className: 'fps',
+    title: `Frames per second of the last ${FPS_WINDOW / 1000} seconds`,
+    hidden: true,
+  });
+  const dock = element(doc, 'div', { className: 'dock' });
+  dock.append(bar, fps);
 
   const panel = element(doc, 'div', { className: 'panel' });
   const resizer = element(doc, 'div', { className: 'resizer', title: 'Drag to resize' });
@@ -642,8 +757,22 @@ function createUi(doc, settings) {
   toolbar.append(kindGroup, search, only.group, hide.group, spacer, clear, collapse);
   const list = element(doc, 'div', { className: 'list' });
   panel.append(resizer, toolbar, list);
-  root.append(bar, panel);
-  return { root, bar, badges, panel, resizer, kinds, search, only, hide, clear, collapse, list };
+  root.append(dock, panel);
+  return {
+    root,
+    bar,
+    fps,
+    badges,
+    panel,
+    resizer,
+    kinds,
+    search,
+    only,
+    hide,
+    clear,
+    collapse,
+    list,
+  };
 }
 
 function makeResizable(ui, win, settings, save) {
@@ -675,7 +804,7 @@ const STYLE = `
   font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
   pointer-events: none;
 }
-:root[${DEV_TOOLS_ATTRIBUTE}] #${ROOT_ID} { display: none !important; }
+#${ROOT_ID}[hidden], :root[${DEV_TOOLS_ATTRIBUTE}] #${ROOT_ID} { display: none !important; }
 #${ROOT_ID} > * { pointer-events: auto; }
 #${ROOT_ID} button, #${ROOT_ID} input, #${ROOT_ID} select {
   font: inherit;
@@ -687,10 +816,15 @@ const STYLE = `
 }
 #${ROOT_ID} button { cursor: pointer; }
 #${ROOT_ID} button:hover { background: #3a3a3a; }
-#${ROOT_ID} .bar {
+#${ROOT_ID} .dock {
   position: absolute;
   left: 8px;
   bottom: 8px;
+  display: flex;
+  gap: 6px;
+}
+#${ROOT_ID}.expanded .dock { bottom: calc(100% + 8px); }
+#${ROOT_ID} .bar, #${ROOT_ID} .fps {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -698,6 +832,8 @@ const STYLE = `
   border-radius: 14px;
   background: rgba(30, 30, 30, 0.85);
 }
+#${ROOT_ID} .fps { border: 1px solid #444; white-space: pre; }
+#${ROOT_ID} .fps[hidden] { display: none; }
 #${ROOT_ID} .badges { display: flex; gap: 4px; }
 #${ROOT_ID} .badges:empty { display: none; }
 #${ROOT_ID} .badge, #${ROOT_ID} .count {

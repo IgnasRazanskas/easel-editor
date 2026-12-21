@@ -33,11 +33,12 @@ interface ConsoleModule {
   sourceOf: (stack: string, files: Map<string, ScriptFile>) => string | null;
   formatArgs: (args: unknown[], origin?: string) => string;
   isShown: (entry: Entry, filter: Filter) => boolean;
+  fpsStats: (durations: number[]) => { min: number; avg: number; max: number } | null;
 }
 
 // Plain JavaScript without types, as Vite serves it to play windows.
 const [runtime] = Object.values(import.meta.glob<ConsoleModule>('./console.js', { eager: true }));
-const { installConsole, sourceOf, formatArgs, isShown } = runtime!;
+const { installConsole, sourceOf, formatArgs, isShown, fpsStats } = runtime!;
 
 const METHODS = ['log', 'debug', 'info', 'warn', 'error', 'assert', 'clear', 'trace', 'dir'];
 
@@ -222,6 +223,58 @@ it('filters from its toolbar, and remembers the filters', () => {
   next.expand();
   expect(next.element.querySelector('.chip')?.textContent).toBe('rotate ×');
   expect(find<HTMLInputElement>(next, '.search').value).toBe('');
+});
+
+it('averages the frame rate over time, not over frames', () => {
+  expect(fpsStats([])).toBeNull();
+  // Three frames in 80 ms are 37.5 per second; the mean of their rates would be 56.7.
+  expect(fpsStats([10, 20, 50])).toEqual({ min: 20, avg: 37.5, max: 100 });
+});
+
+it('goes from the console to the frame rate to nothing with the tilde key', () => {
+  let frames: FrameRequestCallback[] = [];
+  const spy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
+    frames.push(run);
+    return frames.length;
+  });
+  const frame = (time: number) => {
+    const due = frames;
+    frames = [];
+    for (const run of due) run(time);
+  };
+  const press = (target: EventTarget = document.body, init: KeyboardEventInit = {}) =>
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'Backquote', bubbles: true, ...init }),
+    );
+  // Consoles of earlier tests still listen to the window, but they are not on the page.
+  const { game } = install();
+  const fps = find<HTMLElement>(game, '.fps');
+  expect([game.element.hidden, fps.hidden]).toEqual([false, true]);
+
+  press();
+  expect([game.element.hidden, fps.hidden]).toEqual([false, false]);
+  for (let time = 0; time <= 600; time += 20) frame(time);
+  expect(fps.textContent).toBe('FPS min 50 · avg 50 · max 50');
+
+  game.expand();
+  press(find(game, '.search'));
+  press(document.body, { repeat: true });
+  press(document.body, { ctrlKey: true });
+  expect([game.element.hidden, fps.hidden]).toEqual([false, false]);
+
+  press();
+  expect(game.element.hidden).toBe(true);
+  expect(game.element.classList.contains('expanded')).toBe(false);
+  frame(620);
+  frame(640);
+  expect(frames).toHaveLength(0);
+
+  press(document.body, { shiftKey: true });
+  expect([game.element.hidden, fps.hidden]).toEqual([false, true]);
+  press();
+  expect(fps.hidden).toBe(false);
+  expect(fps.textContent).toBe('FPS …');
+  spy.mockRestore();
 });
 
 it('does not pass what is typed in the search to the game', () => {
