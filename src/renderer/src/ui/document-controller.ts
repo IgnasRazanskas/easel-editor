@@ -1,13 +1,19 @@
-import type { EaselBridge, OpenedFile } from '../../../shared/ipc';
+import type { EaselBridge, OpenedFile, PrefabChangesChoice } from '../../../shared/ipc';
 import type { Editor } from '../core/editor';
+import type { GameObject } from '../core/game-object';
+import type { Prefab } from '../core/prefabs/prefab';
 import { SceneFormatError } from '../core/serialization';
+import { prefabName, prefabTitle, type PrefabMode } from './prefab-mode';
 import { reasonOf } from './reason-of';
 
 /**
  * New / Open / Save for scenes, using the Electron bridge for file dialogs. Keeps the window
  * title and the "unsaved changes" flag in the main process up to date.
+ *
+ * In prefab mode, Save saves the open prefab, and the scene stays as it is. Leaving prefab mode,
+ * also to open another scene, first asks what to do with the prefab's unsaved changes.
  */
-export class DocumentController {
+export class DocumentController implements PrefabMode {
   private projectName: string | null = null;
 
   constructor(
@@ -16,17 +22,20 @@ export class DocumentController {
     private readonly notify: (message: string) => void,
   ) {
     editor.events.on('document-changed', () => this.syncDocumentState());
+    editor.events.on('prefab-mode-changed', () => this.syncDocumentState());
+    editor.events.on('prefab-focus-changed', () => this.syncDocumentState());
+    editor.library.prefabs.events.on('changed', () => this.syncDocumentState());
     this.syncDocumentState();
   }
 
   async newScene(): Promise<void> {
-    if (!(await this.confirmDiscard())) return;
+    if (!(await this.closePrefab()) || !(await this.confirmDiscard())) return;
     this.editor.newScene();
   }
 
   async openScene(): Promise<void> {
     const bridge = this.requireBridge();
-    if (!bridge || !(await this.confirmDiscard())) return;
+    if (!bridge || !(await this.closePrefab()) || !(await this.confirmDiscard())) return;
     const file = await bridge.openScene();
     if (file) this.openFile(file);
   }
@@ -37,7 +46,7 @@ export class DocumentController {
    */
   async openSceneFile(path: string): Promise<void> {
     const bridge = this.requireBridge();
-    if (!bridge || !(await this.confirmDiscard())) return;
+    if (!bridge || !(await this.closePrefab()) || !(await this.confirmDiscard())) return;
     try {
       this.openFile(await bridge.openSceneFile(path));
     } catch (error) {
@@ -49,7 +58,7 @@ export class DocumentController {
   openProject(name: string, scene: OpenedFile | null): void {
     this.projectName = name;
     const { path, dirty } = this.editor.document;
-    if (scene && path === null && !dirty) this.openFile(scene);
+    if (scene && path === null && !dirty && !this.editor.focus) this.openFile(scene);
     else this.syncDocumentState();
   }
 
@@ -62,8 +71,12 @@ export class DocumentController {
     }
   }
 
-  /** Saves to the current file, or asks where to save if the scene is new. */
+  /**
+   * Saves to the current file, or asks where to save if the scene is new. In prefab mode, it saves
+   * the open prefab instead.
+   */
   async save(): Promise<boolean> {
+    if (this.editor.focus) return this.savePrefab();
     const path = this.editor.document.path;
     if (!path) return this.saveAs();
     const bridge = this.requireBridge();
@@ -79,6 +92,10 @@ export class DocumentController {
   }
 
   async saveAs(): Promise<boolean> {
+    if (this.editor.focus) {
+      this.notify('Leave prefab mode to save the scene under another name.');
+      return false;
+    }
     const bridge = this.requireBridge();
     if (!bridge) return false;
     try {
@@ -92,6 +109,52 @@ export class DocumentController {
     }
   }
 
+  // --- Prefab mode -----------------------------------------------------------------------
+
+  async openPrefab(prefab: Prefab, instance: GameObject | null = null): Promise<void> {
+    // It is open already, maybe with changes that would be lost.
+    if (this.editor.focus?.prefab === prefab.id) return;
+    if (!(await this.confirmLeavePrefab())) return;
+    try {
+      this.editor.openPrefab(prefab, instance);
+    } catch (error) {
+      this.notify(`Could not open ${prefab.name}: ${reasonOf(error)}`);
+    }
+  }
+
+  savePrefab(): boolean {
+    try {
+      this.editor.prefabs.saveOpen();
+      return true;
+    } catch (error) {
+      this.notify(`Could not save the prefab: ${reasonOf(error)}`);
+      return false;
+    }
+  }
+
+  async closePrefab(): Promise<boolean> {
+    if (!this.editor.focus) return true;
+    if (!(await this.confirmLeavePrefab())) return false;
+    this.editor.closePrefab();
+    return true;
+  }
+
+  /** Asks what to do with the unsaved changes of the open prefab. False if the user stays. */
+  private async confirmLeavePrefab(): Promise<boolean> {
+    const { focus } = this.editor;
+    if (!focus?.dirty) return true;
+    const choice = await this.askAboutPrefab(prefabName(this.editor));
+    if (choice === 'cancel') return false;
+    return choice === 'discard' || this.savePrefab();
+  }
+
+  private askAboutPrefab(name: string): Promise<PrefabChangesChoice> {
+    if (this.bridge) return this.bridge.confirmPrefabChanges(name);
+    return Promise.resolve(window.confirm(`Save the changes to ${name}?`) ? 'save' : 'discard');
+  }
+
+  // --- Internals -------------------------------------------------------------------------
+
   private async confirmDiscard(): Promise<boolean> {
     if (!this.editor.document.dirty) return true;
     if (this.bridge) return this.bridge.confirmDiscard();
@@ -103,11 +166,17 @@ export class DocumentController {
     return this.bridge;
   }
 
+  /**
+   * In prefab mode, the title starts with the prefab, and the window has unsaved changes if the
+   * prefab or the scene has.
+   */
   private syncDocumentState(): void {
     const doc = this.editor.document;
     const scene = `${doc.name}${doc.dirty ? '*' : ''}`;
-    const title = [scene, this.projectName, 'Easel'].filter(Boolean).join(' - ');
+    const prefab = prefabTitle(this.editor);
+    const title = [prefab, scene, this.projectName, 'Easel'].filter(Boolean).join(' - ');
     document.title = title;
-    this.bridge?.setDocumentState({ title, dirty: doc.dirty });
+    const dirty = doc.dirty || (this.editor.focus?.dirty ?? false);
+    this.bridge?.setDocumentState({ title, dirty });
   }
 }

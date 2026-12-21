@@ -13,6 +13,7 @@ import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
 import { showNotification } from './ui/notifications';
 import { PlayController } from './ui/play-controller';
+import { PrefabModeBar } from './ui/prefab-mode';
 import { ProjectController } from './ui/project-controller';
 import { ProjectPanel } from './ui/project-panel';
 import { rememberView } from './ui/remember-view';
@@ -31,8 +32,8 @@ export function startEditor(root: HTMLElement): void {
   const documents = new DocumentController(editor, bridge, notify);
   const settings = new UserSettingsStore((changed) => bridge?.saveUserSettings(changed));
   const controller = bridge && new ProjectController(editor, documents, bridge, notify, settings);
-  const hierarchy = new HierarchyPanel(editor);
-  const project = new ProjectPanel(editor, controller);
+  const hierarchy = new HierarchyPanel(editor, documents);
+  const project = new ProjectPanel(editor, controller, documents);
   const play = (): void => void game.play(toolbar.playInstances);
   const toolbar = new Toolbar(editor, play);
   if (bridge) {
@@ -54,6 +55,12 @@ export function startEditor(root: HTMLElement): void {
         return path;
       }),
     );
+    // A prefab has no scene settings of its own.
+    const updateSceneButton = (): void => {
+      sceneButton.disabled = editor.focus !== null;
+      sceneButton.title = editor.focus ? 'Leave prefab mode to change the scene settings' : '';
+    };
+    editor.events.on('prefab-mode-changed', updateSceneButton);
     toolbar.element.append(button, sceneButton);
   }
   const game = new PlayController(
@@ -87,7 +94,7 @@ export function startEditor(root: HTMLElement): void {
       settings.update({ sceneView: options });
     });
     settings.events.on('loaded', ({ sceneView }) => viewOptions.change(sceneView));
-    layout.sceneToolbar.append(viewOptions.element);
+    layout.sceneToolbar.append(new PrefabModeBar(editor, documents).element, viewOptions.element);
   } catch (error) {
     console.error(error);
     layout.sceneView.append(`The scene view could not start: ${String(error)}`);

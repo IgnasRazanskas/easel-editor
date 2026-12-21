@@ -4,6 +4,7 @@ import {
   type EaselBridge,
   type OpenedFile,
   type OpenProject,
+  type PrefabChangesChoice,
   type ProjectsBridge,
   type SettingsBridge,
 } from '../shared/ipc';
@@ -82,6 +83,8 @@ const bridge: EaselBridge = {
   setAltMenuSuppressed: (suppressed) =>
     ipcRenderer.send(IpcChannel.SetAltMenuSuppressed, suppressed === true),
   confirmDiscard: () => ipcRenderer.invoke(IpcChannel.ConfirmDiscard) as Promise<boolean>,
+  confirmPrefabChanges: (name) =>
+    ipcRenderer.invoke(IpcChannel.ConfirmPrefabChanges, name) as Promise<PrefabChangesChoice>,
   onMenuCommand: (listener) => subscribe(IpcChannel.MenuCommand, listener),
 };
 

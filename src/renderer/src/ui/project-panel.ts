@@ -34,7 +34,8 @@ import {
 import { icon } from './icons';
 import { renameInPlace } from './inline-rename';
 import { showNotification } from './notifications';
-import { dropObjects, PREFAB_FOLDER } from './prefab-menus';
+import { dropObjects, PREFAB_FOLDER, tryPrefab } from './prefab-menus';
+import { prefabModeOf, type PrefabMode } from './prefab-mode';
 import type { FileActions } from './project-controller';
 import { entryIcon, projectDetails, type ProjectDetails } from './project-details';
 import {
@@ -89,8 +90,9 @@ export const DEFAULT_PANEL_VIEW: Readonly<ProjectPanelView> = {
 
 /**
  * The files of the project, with its scripts, and the built-in meshes that every project can use.
- * Drag a mesh or prefab into the Scene view or the Hierarchy, or double-click to add it.
- * Double-clicking a scene opens it, and a script or other code file opens in the code editor.
+ * Drag a mesh or prefab into the Scene view or the Hierarchy, or double-click a mesh to add it.
+ * Double-clicking a prefab opens it in prefab mode, a scene opens it, and a script or other code
+ * file opens in the code editor.
  * Materials and images are edited in the Inspector, and animation graphs in a window of their own.
  *
  * Files and folders can be created, renamed, moved and deleted. What is selected is described in the
@@ -163,10 +165,14 @@ export class ProjectPanel {
   /** Files and folders being dragged. A drag only tells what it carries when it is dropped. */
   private draggedPaths: string[] = [];
 
-  /** @param files Left out if the files of the project cannot be changed. */
+  /**
+   * @param files Left out if the files of the project cannot be changed.
+   * @param prefabMode Opens prefabs in prefab mode, asking about unsaved changes of another one.
+   */
   constructor(
     private readonly editor: Editor,
     private readonly files?: FileActions,
+    private readonly prefabMode: PrefabMode = prefabModeOf(editor),
   ) {
     // Focusable itself, so that clicking empty space or a folder in the tree keeps the keys here.
     this.element = h(
@@ -578,7 +584,7 @@ export class ProjectPanel {
         const { path, base } = entry.prefab;
         const name = base === null ? undefined : this.editor.library.prefabs.find(base)?.name;
         const kind = base === null ? '' : ` — variant of ${name ?? 'a missing prefab'}`;
-        return `${path}${kind} — drag into the scene to add`;
+        return `${path}${kind} — double-click to open, drag into the scene to add`;
       }
       case 'script': {
         const path = entry.scripts[0]?.path ?? '';
@@ -589,7 +595,10 @@ export class ProjectPanel {
     }
   }
 
-  /** What double-clicking an entry does: open the folder, or use the asset in the scene. */
+  /**
+   * What double-clicking an entry does: open the folder or the prefab, or use the asset in the
+   * scene.
+   */
   private activate(entry: ProjectEntry): void {
     const { editor } = this;
     switch (entry.kind) {
@@ -606,7 +615,8 @@ export class ProjectPanel {
         }
         break;
       case 'prefab':
-        // Prefabs are placed in the scene by dragging them, not by double-clicking.
+        // Prefabs are placed by dragging them; double-clicking edits them on their own.
+        void this.prefabMode.openPrefab(entry.prefab);
         break;
       case 'mesh':
         editor.createMesh(entry.mesh.ref);
@@ -876,18 +886,20 @@ export class ProjectPanel {
   /** What can be done with a single entry without changing its file. */
   private useEntries(entry: ProjectEntry, objects: readonly GameObject[]): MenuEntry[] {
     const action = (): void => this.activate(entry);
+    // In prefab mode, what is added goes into the open prefab.
+    const add = this.editor.focus ? 'Add to Prefab' : 'Add to Scene';
     switch (entry.kind) {
       case 'folder':
         return [{ label: 'Open', action }];
       case 'file':
-        if (isMeshPath(entry.path)) return [{ label: 'Add to Scene', action }];
+        if (isMeshPath(entry.path)) return [{ label: add, action }];
         if (this.files && (isScene(entry.path) || isAnimGraphPath(entry.path))) {
           return [{ label: 'Open', action }];
         }
         if (!this.files || !isModelPath(entry.path)) return [];
         return [{ label: 'Split Into Assets', action: () => void this.splitModel(entry.path) }];
       case 'mesh':
-        return [{ label: 'Add to Scene', action }];
+        return [{ label: add, action }];
       case 'script':
         return entry.scripts.map((script) => ({
           label:
@@ -901,8 +913,15 @@ export class ProjectPanel {
         const folder = parentOf(entry.path) ?? '';
         const createVariant = (): void =>
           this.reveal(prefabs.createVariantOf(entry.prefab, folder));
+        const isOpen = this.editor.focus?.prefab === entry.prefab.id;
         return [
-          { label: 'Add to Scene', action },
+          { label: 'Open', disabled: isOpen, action },
+          {
+            label: add,
+            // A prefab cannot be put inside itself.
+            disabled: isOpen,
+            action: () => tryPrefab(() => prefabs.instantiate(entry.prefab)),
+          },
           { label: 'Create Variant', action: createVariant },
         ];
       }

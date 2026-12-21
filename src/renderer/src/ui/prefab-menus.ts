@@ -13,7 +13,7 @@ import { showContextMenu, type MenuEntry } from './context-menu';
 import { showNotification } from './notifications';
 
 /** Runs something with prefabs, and tells the user if it is not possible. */
-function tryPrefab(action: () => void): void {
+export function tryPrefab(action: () => void): void {
   try {
     action();
   } catch (error) {
@@ -212,17 +212,29 @@ function componentName(type: string): string {
 
 // --- Instances ---------------------------------------------------------------------------------
 
-/** The "Prefab" submenu for an object that is part of an instance. Empty for other objects. */
-export function prefabEntries(editor: Editor, object: GameObject): MenuEntry[] {
+/**
+ * The "Prefab" submenu for an object that is part of an instance. Empty for other objects.
+ * @param open Opens the prefab of the instance in prefab mode. Without it, the menu has no "Open
+ *   Prefab".
+ */
+export function prefabEntries(
+  editor: Editor,
+  object: GameObject,
+  open?: (prefab: Prefab, instance: GameObject) => void,
+): MenuEntry[] {
   const root = instanceRoot(object);
   if (!root) return [];
   const { prefabs, library } = editor;
   const prefab = prefabs.prefabOf(root);
+  const opening: MenuEntry[] = open
+    ? [{ label: 'Open Prefab', disabled: !prefab, action: () => prefab && open(prefab, root) }]
+    : [];
   return [
     { separator: true },
     {
       label: 'Prefab',
       submenu: [
+        ...opening,
         {
           label: 'Show in Project',
           disabled: !prefab,

@@ -28,6 +28,9 @@ export function rememberView(
   let scene = settings.sceneKey(null);
 
   const saveScene = (): void => {
+    // In prefab mode, the camera and the Hierarchy show the prefab. The scene's view comes back
+    // when prefab mode is left.
+    if (editor.focus) return;
     const { scenes } = settings.current;
     const view = {
       camera: camera?.cameraView ?? scenes[scene]?.camera ?? null,

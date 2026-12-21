@@ -93,6 +93,8 @@ export class InspectorPanel {
     editor.library.materials.events.on('changed', refreshFiles);
     editor.library.events.on('texture-settings-changed', refreshFiles);
     editor.events.on('scene-replaced', (scene) => this.watch(scene));
+    // In prefab mode, the objects are the prefab's.
+    editor.events.on('prefab-mode-changed', () => this.watch(editor.scene));
     // Scripts may have gained or lost attributes.
     editor.library.events.on('changed', () => {
       finishEditing(this.element);

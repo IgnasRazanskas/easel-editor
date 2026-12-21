@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import type { EaselBridge, PrefabChangesChoice } from '../../../shared/ipc';
+import { Editor } from '../core/editor';
+import { DocumentController } from './document-controller';
+
+const SCENE_PATH = 'C:/games/rocket/public/Level.scene.json';
+
+/** A saved scene with an instance of the prefab `Lamp`, and the answer to "save the prefab?". */
+function start(choice: PrefabChangesChoice = 'cancel') {
+  const editor = new Editor();
+  const lamp = editor.createEmpty();
+  editor.rename(lamp, 'Lamp');
+  const prefab = editor.prefabs.create(lamp, 'prefabs');
+  editor.history.flush();
+  editor.markSaved(SCENE_PATH);
+  const bridge = {
+    saveScene: vi.fn(() => Promise.resolve()),
+    setDocumentState: vi.fn(),
+    confirmDiscard: vi.fn(() => Promise.resolve(true)),
+    confirmPrefabChanges: vi.fn(() => Promise.resolve(choice)),
+  };
+  const notify = vi.fn();
+  const documents = new DocumentController(editor, bridge as unknown as EaselBridge, notify);
+  const edited = vi.fn();
+  editor.library.prefabs.events.on('edited', edited);
+  /** Adds an object to the open prefab. */
+  const change = (): void => {
+    editor.createEmpty();
+    editor.history.flush();
+  };
+  return { editor, lamp, prefab, bridge, documents, notify, edited, change };
+}
+
+describe('saving in prefab mode', () => {
+  it('saves only the prefab, and leaves the scene to be saved on its own', async () => {
+    const { editor, lamp, prefab, bridge, documents, edited, change } = start();
+    editor.openPrefab(prefab, lamp);
+    change();
+    expect(document.title).toBe('Lamp* - Level - Easel');
+
+    expect(await documents.save()).toBe(true);
+    expect(bridge.saveScene).not.toHaveBeenCalled();
+    expect(edited).toHaveBeenCalledTimes(1);
+    expect(editor.focus?.dirty).toBe(false);
+    // The instance in the scene was brought up to date, so the scene file is out of date.
+    expect(lamp.children).toHaveLength(1);
+    expect(document.title).toBe('Lamp - Level* - Easel');
+
+    editor.closePrefab();
+    expect(await documents.save()).toBe(true);
+    expect(bridge.saveScene).toHaveBeenCalledWith(SCENE_PATH, editor.serialize());
+  });
+
+  it('does not save the scene under another name', async () => {
+    const { editor, prefab, documents, notify } = start();
+    editor.openPrefab(prefab);
+    expect(await documents.saveAs()).toBe(false);
+    expect(notify).toHaveBeenCalledWith('Leave prefab mode to save the scene under another name.');
+  });
+});
+
+describe('leaving prefab mode', () => {
+  it('leaves at once without changes', async () => {
+    const { editor, prefab, bridge, documents } = start();
+    editor.openPrefab(prefab);
+    expect(await documents.closePrefab()).toBe(true);
+    expect(editor.focus).toBeNull();
+    expect(bridge.confirmPrefabChanges).not.toHaveBeenCalled();
+  });
+
+  it('stays when asking about the changes is cancelled', async () => {
+    const { editor, prefab, bridge, documents, edited, change } = start('cancel');
+    editor.openPrefab(prefab);
+    change();
+    expect(await documents.closePrefab()).toBe(false);
+    expect(bridge.confirmPrefabChanges).toHaveBeenCalledWith('Lamp');
+    expect(editor.focus?.dirty).toBe(true);
+    expect(edited).not.toHaveBeenCalled();
+  });
+
+  it('drops the changes, or saves them first', async () => {
+    const discarding = start('discard');
+    discarding.editor.openPrefab(discarding.prefab);
+    discarding.change();
+    expect(await discarding.documents.closePrefab()).toBe(true);
+    expect(discarding.edited).not.toHaveBeenCalled();
+    expect(discarding.lamp.children).toHaveLength(0);
+
+    const saving = start('save');
+    saving.editor.openPrefab(saving.prefab);
+    saving.change();
+    expect(await saving.documents.closePrefab()).toBe(true);
+    expect(saving.edited).toHaveBeenCalledTimes(1);
+    expect(saving.lamp.children).toHaveLength(1);
+  });
+
+  it('asks before opening another prefab or a new scene', async () => {
+    const { editor, lamp, prefab, bridge, documents, change } = start('cancel');
+    const other = editor.prefabs.create(editor.createEmpty(), 'prefabs');
+    editor.openPrefab(prefab, lamp);
+    change();
+
+    await documents.openPrefab(other);
+    await documents.newScene();
+    expect(bridge.confirmPrefabChanges).toHaveBeenCalledTimes(2);
+    expect(editor.focus?.prefab).toBe(prefab.id);
+    expect(editor.documentScene.roots.map((o) => o.name)).toEqual(['Lamp', 'GameObject']);
+  });
+});

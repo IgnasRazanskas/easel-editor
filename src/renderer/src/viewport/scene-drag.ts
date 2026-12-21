@@ -14,6 +14,7 @@ import {
   OBJECT_DRAG_TYPE,
   PREFAB_DRAG_TYPE,
 } from '../ui/drag-types';
+import { tryPrefab } from '../ui/prefab-menus';
 import type { MaterialSlot, SceneSync } from './scene-sync';
 
 interface ObjectMove {
@@ -166,7 +167,8 @@ export class SceneDrag {
       const scene = this.editor.scene;
       void target.then((point) => {
         if (this.signal.aborted || this.editor.scene !== scene) return;
-        this.editor.prefabs.instantiate(prefab, { worldPosition: point });
+        // In prefab mode, a prefab cannot go inside itself.
+        tryPrefab(() => this.editor.prefabs.instantiate(prefab, { worldPosition: point }));
       });
       return true;
     }

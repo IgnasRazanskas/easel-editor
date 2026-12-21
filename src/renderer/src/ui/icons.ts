@@ -24,6 +24,7 @@ const markup = {
   audioListener: `<svg ${attrs}><path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2"/><rect x="2" y="9.5" width="3" height="4.5" rx="1"/><rect x="11" y="9.5" width="3" height="4.5" rx="1"/></svg>`,
   lock: `<svg ${attrs}><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`,
   caret: `<svg ${attrs}><path d="M6 4l4 4-4 4" /></svg>`,
+  back: `<svg ${attrs}><path d="M13 8H3.5M7.5 4 3.5 8l4 4"/></svg>`,
   more: `<svg ${attrs}><circle cx="8" cy="3.5" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="8" cy="12.5" r=".6"/></svg>`,
   globalSpace: `<svg ${attrs}><circle cx="8" cy="8" r="6"/><ellipse cx="8" cy="8" rx="2.6" ry="6"/><path d="M2 8h12"/></svg>`,
   localSpace: `<svg ${attrs}><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M8 8.2 13.5 5M8 8.2v6M8 8.2 2.5 5" stroke-dasharray="1.5 1.5"/></svg>`,

@@ -44,6 +44,9 @@ export interface OpenedFile {
   contents: string;
 }
 
+/** What to do with the unsaved changes of a prefab when leaving prefab mode. */
+export type PrefabChangesChoice = 'save' | 'discard' | 'cancel';
+
 /** What the editor needs to show a project. */
 export interface OpenProject {
   project: ProjectInfo;
@@ -172,6 +175,11 @@ export interface EaselBridge {
   setAltMenuSuppressed(suppressed: boolean): void;
   /** Asks the user whether to discard unsaved changes. */
   confirmDiscard(): Promise<boolean>;
+  /**
+   * Asks the user whether to save the changes of the prefab open in prefab mode before leaving it,
+   * to discard them, or to stay.
+   */
+  confirmPrefabChanges(name: string): Promise<PrefabChangesChoice>;
   /** Subscribes to native menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void;
 }
@@ -209,6 +217,7 @@ export const IpcChannel = {
   Play: 'easel:play',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',
+  ConfirmPrefabChanges: 'easel:confirm-prefab-changes',
   SetAltMenuSuppressed: 'easel:set-alt-menu-suppressed',
   MenuCommand: 'easel:menu-command',
 } as const;
