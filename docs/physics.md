@@ -189,7 +189,9 @@ this.on('destroy', () => enter.off());
 
 Both entities receive `collisionstart` and `collisionend` with the other entity as the
 argument. If either collider is a trigger they receive `triggerstart` and `triggerend`
-instead. An overlap also ends when an entity is destroyed.
+instead. Disabling an entity ends its contacts on the next step. Destroying it ends
+them immediately. If a start handler destroys its own entity, the other entity still
+receives the start event before the end event.
 
 Easel calls `world.step()` at 60 Hz after script updates, with up to eight steps per
 frame. It drops excess time after a stall. Listen for `this.app.on('physics:step', callback)`
