@@ -2,7 +2,7 @@ import { Editor } from './core/editor';
 import { AnimGraphEditor } from './ui/anim-graph-editor';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
 import { DocumentController } from './ui/document-controller';
-import { ignoreStrayFiles } from './ui/drag-types';
+import { hideDragImages, ignoreStrayFiles } from './ui/drag-types';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { h } from './ui/dom';
@@ -132,6 +132,7 @@ export function startEditor(root: HTMLElement): void {
   };
 
   ignoreStrayFiles(window);
+  hideDragImages(window);
   const graphEditor = new AnimGraphEditor(editor, layout, focus);
   bridge?.onMenuCommand((command) => {
     if (document.querySelector('.game-settings[open]')) return;

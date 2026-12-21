@@ -53,6 +53,10 @@ Use [**Game Settings**](game-settings.md) for startup and render layers and
 [**Scene Settings**](scene-format.md#scene-settings) for gravity, lighting, fog, the skybox
 and [baking lightmaps](scene-format.md#baking-static-lighting).
 
+Dragging a Hierarchy row, a Project file or folder, or any other row in the editor draws no faded
+copy of it under the pointer. Only the pointer moves; where it would drop is highlighted, or
+previewed in the Scene view.
+
 ### Arranging the panels
 
 The four default panels are **Hierarchy**, **Scene**, **Inspector** and **Project**. At first
