@@ -28,7 +28,7 @@ folder is gone is marked as missing.
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ File  Edit  GameObject  View                                         │
-│ [Move][Rotate][Scale] [Global ▾] [Snap|▾]   [▶][1 instance ▾]        │
+│ [Move][Rotate][Scale] [Global ▾] [Snap|▾]   [▶|▾]                    │
 ├───────────────┬──────────────────────────────────────┬───────────────┤
 │ Hierarchy  [+]│ Scene   [▦|●|◐|◉|▾] [Grid] [Gizmos|▾]  │ Inspector │
 │  Camera       │                                      │               │
@@ -900,14 +900,16 @@ corner for about nine seconds. They stay while the mouse is over them, and a cli
 ## Play
 
 Choose **1 instance** (the default) or **2 instances** with the arrow (**▾**) joined to **Play**
-as one element. The arrow shows no text; hover it to see the choice.
+as one element. The arrow opens a menu below it with both choices, the current one highlighted;
+`Up`, `Down`, `Home` and `End` move in the menu and `Escape` closes it. The arrow shows no text;
+hover it to see the choice.
 Click **Play**, press `Ctrl+P` or choose **Edit ▸ Play in New Window**. Each launch opens one
 window. With two instances, independent copies of the current scene start side by side at equal
 widths. Drag the 6-pixel vertical divider to give either game between 10% and 90% of the space
 left after the divider. The window keeps that proportion when you resize it or toggle full screen
 with `F11`. Each new window starts with an even split.
 
-The dropdown affects future launches. The count is remembered for you and the project, as
+The choice affects future launches. The count is remembered for you and the project, as
 `playInstances` (`1` or `2`, default `1`) in [`.easel/user.json`](projects.md#settings-in-easel),
 so reopening the project chooses the one you used last. The split is not saved.
 

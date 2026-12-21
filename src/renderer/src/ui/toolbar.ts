@@ -2,6 +2,7 @@ import type { PlayInstances } from '../../../shared/ipc';
 import type { Editor, ToolMode } from '../core/editor';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
+import { PlayMenu } from './play-menu';
 import { SnapControls } from './snap-controls';
 import { SpaceMenu } from './space-menu';
 
@@ -15,9 +16,7 @@ const TOOLS: { mode: ToolMode; label: string; key: string; icon: IconName }[] = 
 export class Toolbar {
   readonly element: HTMLElement;
   private readonly playButton: HTMLButtonElement;
-  private readonly instances: HTMLSelectElement;
-
-  private readonly describeInstances: () => void;
+  private readonly instances: PlayMenu;
 
   constructor(
     editor: Editor,
@@ -59,29 +58,14 @@ export class Toolbar {
     });
     this.playButton.appendChild(icon('play'));
     this.playButton.addEventListener('click', onPlay);
-    this.instances = h(
-      'select',
-      {
-        class: 'play-instances',
-        title: 'Instances per Play window. Two run side by side.',
-        attrs: { 'aria-label': 'Play instances' },
-      },
-      h('option', { attrs: { value: '1' }, text: '1 instance' }),
-      h('option', { attrs: { value: '2' }, text: '2 instances' }),
+    this.instances = new PlayMenu(onInstancesChange);
+    const play = h(
+      'div',
+      { class: 'split-button play-controls' },
+      this.playButton,
+      this.instances.button,
+      this.instances.menu,
     );
-    // The arrow shows no text, so the tooltip says which one is chosen.
-    this.describeInstances = (): void => {
-      const count = this.playInstances;
-      this.instances.title = `Instances per Play window: ${count}. Two run side by side.`;
-    };
-    this.instances.addEventListener('change', () => {
-      this.describeInstances();
-      onInstancesChange(this.playInstances);
-    });
-    this.describeInstances();
-    // The select covers the arrow, so the arrow is the same as the other split buttons.
-    const arrow = h('span', { class: 'split-arrow' }, this.instances, icon('caretDown'));
-    const play = h('div', { class: 'split-button play-controls' }, this.playButton, arrow);
 
     const snap = new SnapControls(editor);
 
@@ -89,12 +73,11 @@ export class Toolbar {
   }
 
   get playInstances(): PlayInstances {
-    return this.instances.value === '2' ? 2 : 1;
+    return this.instances.instances;
   }
 
   set playInstances(instances: PlayInstances) {
-    this.instances.value = String(instances);
-    this.describeInstances();
+    this.instances.instances = instances;
   }
 
   /** Shows that a game is starting. The button still works, to start another one. */
