@@ -17,9 +17,10 @@ import { instanceRoot, overrideKey, propertyKey } from '../core/prefabs/override
 import type { Scene } from '../core/scene';
 import { scriptFolders, showAddComponentMenu, type AddItem } from './add-component-menu';
 import { assetField } from './asset-field';
+import { acceptComponentDrops, startComponentDrag, watchCopyKey } from './component-drag';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
-import { COMPONENT_DRAG_TYPE, droppedScripts, SCRIPT_DRAG_TYPE } from './drag-types';
+import { droppedScripts, SCRIPT_DRAG_TYPE } from './drag-types';
 import {
   checkbox,
   checkboxField,
@@ -380,17 +381,13 @@ export class InspectorPanel {
     });
 
     // The Transform and other mandatory components stay where they are.
-    header.draggable = components.every((c) => c.gameObject?.canMove(c) ?? false);
-    header.addEventListener('dragstart', (e) => {
-      if (!e.dataTransfer) return;
-      e.dataTransfer.setData(COMPONENT_DRAG_TYPE, type);
-      e.dataTransfer.effectAllowed = 'move';
-      section.classList.add('dragging');
-    });
-    header.addEventListener('dragend', () => {
-      section.classList.remove('dragging');
-      this.markDrop(null);
-    });
+    if (components.every((c) => c.gameObject?.canMove(c) ?? false)) {
+      header.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || (e.target as Element).closest('.icon-button, .checkbox')) return;
+        const dragged = { type, sources: [...this.targets] };
+        startComponentDrag(e, { component: dragged, title, section });
+      });
+    }
 
     const [script] = scripts;
     if (script) {
@@ -421,29 +418,39 @@ export class InspectorPanel {
 
   // --- Dragging --------------------------------------------------------------------------
 
-  /** Components are dragged by their headers, to put them in another order. */
+  /**
+   * Components are dragged by their headers, to put them in another order or onto another object.
+   * Scripts are dragged in from the Project panel.
+   */
   private attachDragEvents(): void {
+    watchCopyKey();
+    acceptComponentDrops(this.element, ({ type }, under, y) => {
+      const drop = this.dropPlaceAt(under, y);
+      if (!drop) return null;
+      return {
+        mark: drop.element,
+        markClass: `drop-${drop.place.place}`,
+        drop: () => this.editor.moveComponent(this.targets, type, drop.place),
+      };
+    });
     this.element.addEventListener('dragover', (e) => {
-      const types = e.dataTransfer?.types ?? [];
-      const isScript = types.includes(SCRIPT_DRAG_TYPE);
-      const drop = isScript || types.includes(COMPONENT_DRAG_TYPE) ? this.dropPlaceAt(e) : null;
+      const isScript = e.dataTransfer?.types.includes(SCRIPT_DRAG_TYPE);
+      const drop = isScript ? this.dropPlaceAt(e.target as Element, e.clientY) : null;
       this.markDrop(drop?.element ?? null, drop?.place.place);
       if (!drop || !e.dataTransfer) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = isScript ? 'copy' : 'move';
+      e.dataTransfer.dropEffect = 'copy';
     });
     this.element.addEventListener('dragleave', (e) => {
       if (!this.element.contains(e.relatedTarget as Node | null)) this.markDrop(null);
     });
     this.element.addEventListener('drop', (e) => {
       this.markDrop(null);
-      const type = e.dataTransfer?.getData(COMPONENT_DRAG_TYPE);
       const scripts = droppedScripts(e.dataTransfer);
-      const drop = type || scripts.length > 0 ? this.dropPlaceAt(e) : null;
+      const drop = scripts.length > 0 ? this.dropPlaceAt(e.target as Element, e.clientY) : null;
       if (!drop) return;
       e.preventDefault();
-      if (type) this.editor.moveComponent(this.targets, type, drop.place);
-      else this.addScripts(scripts, drop.place);
+      this.addScripts(scripts, drop.place);
     });
   }
 
@@ -472,13 +479,16 @@ export class InspectorPanel {
    * Where a dragged component or script would go: before or after the component the mouse is over,
    * depending on which half of it that is. Below the last one, it goes last.
    */
-  private dropPlaceAt(e: DragEvent): { place: ComponentPlace; element: HTMLElement } | null {
+  private dropPlaceAt(
+    under: Element,
+    y: number,
+  ): { place: ComponentPlace; element: HTMLElement } | null {
     const last = this.sections.at(-1);
     if (!last) return null;
-    const over = (e.target as Element).closest('.component');
+    const over = under.closest('.component');
     const section = this.sections.find((s) => s.element === over) ?? last;
     const rect = section.element.getBoundingClientRect();
-    const isBefore = over !== null && e.clientY < rect.top + rect.height / 2;
+    const isBefore = over !== null && y < rect.top + rect.height / 2;
     // Nothing can go before the Transform, so that is the same as going after it.
     const place = isBefore && this.canPlace(section.type, 'before') ? 'before' : 'after';
     return { place: { type: section.type, place }, element: section.element };
