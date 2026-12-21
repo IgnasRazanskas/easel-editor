@@ -128,6 +128,7 @@ describe('ProjectScanner', () => {
     write('src/build/wall.ts', script('wall'));
     write('public/scripts/classic.js', `pc.createScript('classic');`);
     write('public/models/zombie.glb');
+    write('public/fonts/Title.TTF');
     write('public/textures/Grass.PNG');
     write('public/scenes/Main.scene.json', '{}');
     write('public/notes.xyz');
@@ -145,6 +146,7 @@ describe('ProjectScanner', () => {
       ['wall', 'src/build/wall.ts'],
     ]);
     expect(assets).toEqual([
+      { path: 'fonts/Title.TTF', type: 'font' },
       { path: 'models/zombie.glb', type: 'container' },
       { path: 'textures/Grass.PNG', type: 'texture' },
     ]);

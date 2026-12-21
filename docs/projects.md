@@ -83,6 +83,7 @@ attributes accept them:
 | `material`       | material.json                                          |
 | `animstategraph` | animgraph.json                                         |
 | `sprite`         | sprite.json                                            |
+| `font`           | ttf                                                    |
 | `render`         | mesh.glb                                               |
 | `animation`      | anim.glb                                               |
 | `texture`        | avif, basis, dds, hdr, jpeg, jpg, ktx, ktx2, png, webp |

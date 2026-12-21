@@ -451,6 +451,35 @@ test('plays the Vue menu and HUD with live edits and separate game input', async
   await expect(host.getByRole('button', { name: 'Start game' })).toBeVisible();
 });
 
+function systemFont(): Buffer {
+  const path = [
+    join(process.env['WINDIR'] ?? 'C:/Windows', 'Fonts/arial.ttf'),
+    '/System/Library/Fonts/Supplemental/Arial.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf',
+  ].find((candidate) => existsSync(candidate));
+  test.skip(!path, 'No system TrueType font available');
+  return readFileSync(path!);
+}
+
+test('preloads a generated PlayCanvas font from a TrueType file', async () => {
+  writeProjectFile('public/fonts/Title.ttf', systemFont());
+  writeProjectFile('public/game-settings.json', JSON.stringify({ preload: ['fonts/Title.ttf'] }));
+  const game = await playSingle();
+  await expect(game.locator('#loading-screen')).toHaveCount(0);
+  await expect
+    .poll(() =>
+      game.evaluate(() => {
+        const { pc } = window as unknown as { pc?: { app: AppBase } };
+        const asset = pc?.app.assets.find('fonts/Title.ttf');
+        const font = asset?.resource as
+          { textures: unknown[]; data: { chars: Record<string, unknown> } } | undefined;
+        return [asset?.type, font?.textures.length, !!font?.data.chars['A']];
+      }),
+    )
+    .toEqual(['font', 1, true]);
+});
+
 test('shares live translations between Vue and PlayCanvas text Elements', async () => {
   const root = join(temp, 'New Game');
   await answerDialogs(root);

@@ -6,6 +6,7 @@ These files are below `public/`, in any folder. Scenes and other files name them
 - `Name.mesh.glb`: one mesh, drawn by a [Mesh Renderer](scene-format.md#mesh-renderer)
 - `Name.material.json`: how a surface looks ([Materials](#materials))
 - `Name.sprite.json` marks frames in one texture ([Sprites and texture atlases](#sprites-and-texture-atlases))
+- `.ttf` files generate [font assets](#fonts) for PlayCanvas text.
 - `.png`, `.jpg`, `.webp`, `.avif` and other images: the textures of materials. How they are drawn is
   in `public/texture-settings.json` ([Texture settings](#texture-settings))
 - `Name.anim.glb`: one animation clip, played by an [Anim](scene-format.md#anim) component
@@ -77,6 +78,26 @@ files. A splat PLY contains Gaussian properties such as opacity, scale, and rota
 Export ordinary point-cloud PLY files as Gaussian splats before using them here. A bundled SOG
 contains its metadata and textures in a single file. The editor keeps these files as imported.
 Assign one in the **Splat** field of a [GSplat](scene-format.md#gsplat) component.
+
+## Fonts
+
+Import a TrueType file into the Project panel or put it under `public/`, for example
+`public/fonts/Title.ttf`. Select it in a **font** asset field or add `fonts/Title.ttf`
+to **Game Settings** preloads. On first load, Easel generates a PlayCanvas `font` asset
+whose resource is a `CanvasFont`. Each application shares one resource per file.
+Keep the TTF in the project. Its glyph atlas is generated in memory and needs no sidecar.
+
+The bitmap uses a 48 px face, 2 px padding and 1024 × 1024 texture pages. It starts with
+printable ASCII, including space. In scripts, add new characters before displaying them.
+Use a face that covers the languages you need.
+
+```js
+import { projectAssets } from './easel/load-assets.js';
+const font = await projectAssets(app).load('fonts/Title.ttf');
+font.resource.updateTextures('¡Hola!');
+entity.element.fontAsset = font.id;
+entity.element.text = '¡Hola!';
+```
 
 ## Sprites and texture atlases
 

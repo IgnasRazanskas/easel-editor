@@ -55,6 +55,7 @@ const ASSET_TYPES: ReadonlyMap<string, string> = new Map([
   ['ktx2', 'texture'],
   ['png', 'texture'],
   ['webp', 'texture'],
+  ['ttf', 'font'],
   ['glb', 'container'],
   ['gltf', 'container'],
   ['aac', 'audio'],
