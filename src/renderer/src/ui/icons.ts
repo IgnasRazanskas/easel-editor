@@ -37,6 +37,8 @@ const markup = {
   caretDown: `<svg ${attrs}><path d="M4 6l4 4 4-4"/></svg>`,
   caretUp: `<svg ${attrs}><path d="M4 10l4-4 4 4"/></svg>`,
   play: `<svg ${attrs}><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>`,
+  phone: `<svg ${attrs}><rect x="4" y="1.5" width="8" height="13" rx="1.5"/><path d="M7 12.3h2"/></svg>`,
+  qrCode: `<svg ${attrs}><path d="M2.2 2.2h4v4h-4zM9.8 2.2h4v4h-4zM2.2 9.8h4v4h-4z"/><path d="M9.8 9.8h1.4v1.4M13.8 9.8v1.4M9.8 13.8h1.4M13.8 13.8h-.2"/></svg>`,
   plus: `<svg ${attrs}><path d="M8 3v10M3 8h10"/></svg>`,
   reveal: `<svg ${attrs}><path d="M7 3.5H2.8v9.7h9.7V9"/><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/></svg>`,
   minus: `<svg ${attrs}><path d="M3 8h10"/></svg>`,

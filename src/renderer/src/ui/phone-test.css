@@ -1,0 +1,50 @@
+.phone-controls .split-main {
+  width: 28px;
+  padding: 0;
+}
+.phone-controls .split-main:last-child {
+  border-radius: 0 var(--split-radius) var(--split-radius) 0;
+}
+.phone-controls [aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.phone-dialog {
+  width: min(360px, 94vw);
+}
+.phone-page {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 18px;
+  line-height: 1.5;
+}
+.phone-page p {
+  margin: 0;
+  color: var(--text-dim);
+}
+.phone-page a {
+  color: var(--accent);
+  font-size: 14px;
+  user-select: text;
+}
+.phone-page label {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.phone-page select {
+  padding: 4px 6px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-input);
+}
+.phone-code svg {
+  display: block;
+  width: 240px;
+  height: 240px;
+  border-radius: 6px;
+}
+.phone-dialog footer {
+  justify-content: flex-end;
+}

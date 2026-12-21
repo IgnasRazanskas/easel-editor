@@ -47,7 +47,8 @@ folder is gone is marked as missing.
 The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the
 [gizmo space](#gizmo-space) button (**Global**, **Local**, **Normal**, **View** or **Parent**,
 `X`), the **Snap** button with its steps
-([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`) and the [instance count](#play).
+([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`), the [instance count](#play), and
+the phone and QR code buttons to [test on a phone](#test-on-a-phone).
 
 Use [**Game Settings**](game-settings.md) for startup and render layers and
 [**Scene Settings**](scene-format.md#scene-settings) for gravity, lighting, fog, the skybox
@@ -1016,3 +1017,27 @@ so reopening the project chooses the one you used last. The split is not saved.
 Click either game before pressing `F12` to inspect just that instance, or right-click inside it
 and choose **Inspect**. For player profiles, keys and consoles see
 [Play in the editor](projects.md#play-in-the-editor).
+
+### Test on a phone
+
+Right of Play are two joined buttons, a phone and a QR code:
+
+- The **phone** starts a server with the open scene, unsaved changes included, and opens the
+  **Test on Phone** window. The button is blue while the server is on. Click it again to stop the
+  server.
+- The **QR code** opens that window again if you closed it. It works only while the server is on.
+
+The window shows a QR code and the address in it, such as `http://192.168.1.5:12345/`. Scan the
+code with the camera of a phone on the same Wi-Fi as the computer, and the game opens in the
+phone's browser. If the computer has several IPv4 addresses, the window also has a list of them;
+choose another one if the page does not open. The firewall of the computer has to allow Easel to
+use the network; Windows asks the first time. **Close** (or `Escape`) closes the window and leaves
+the server on. **Stop Server** stops it.
+
+The phone gets the scene as it was when the window opened. After changing the scene, open the window
+again with the QR code button and reload the page on the phone; the address stays the same. Edited
+scripts reload the game by themselves.
+
+The server stops when you click the phone button again, open another project, reload the editor or
+close Easel. It never starts by itself. There is no shortcut or menu command for it. See
+[Testing on a phone](projects.md#testing-on-a-phone) for what differs from Play.

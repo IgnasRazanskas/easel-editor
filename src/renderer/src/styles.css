@@ -2375,6 +2375,8 @@ body[data-component-drag='none'] * {
 .play-controls {
   position: absolute;
   left: 50%;
+  display: flex;
+  gap: 6px;
   transform: translateX(-50%);
 }
 .play-button {

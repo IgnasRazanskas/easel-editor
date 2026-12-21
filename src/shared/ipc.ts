@@ -177,6 +177,14 @@ export interface EaselBridge {
   readSceneViewControls(): Promise<SceneViewControls>;
   /** Plays a scene in a new window, with the scripts of the project. */
   play(scene: string, instances: PlayInstances): Promise<void>;
+  /**
+   * Serves a scene to phones on the same network, or replaces the scene that is served already.
+   * Resolves to the addresses of the game, one for each network of this computer, the one that most
+   * likely works first. The server stops with {@link stopPhoneTest} or when the editor closes.
+   */
+  startPhoneTest(scene: string): Promise<string[]>;
+  /** Stops the server for phones, if it runs. */
+  stopPhoneTest(): Promise<void>;
   /** Tells the main process the window title and whether there are unsaved changes. */
   setDocumentState(state: { title: string; dirty: boolean }): void;
   /**
@@ -230,6 +238,8 @@ export const IpcChannel = {
   SaveUserSettings: 'easel:save-user-settings',
   ReadSceneViewControls: 'easel:read-scene-view-controls',
   Play: 'easel:play',
+  StartPhoneTest: 'easel:start-phone-test',
+  StopPhoneTest: 'easel:stop-phone-test',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',
   ConfirmPrefabChanges: 'easel:confirm-prefab-changes',

@@ -12,6 +12,8 @@ import './ui/game-settings.css';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
 import { showNotification } from './ui/notifications';
+import { PhoneTest } from './ui/phone-test';
+import './ui/phone-test.css';
 import { PlayController } from './ui/play-controller';
 import { PackageManager } from './ui/package-manager';
 import './ui/package-manager.css';
@@ -54,7 +56,18 @@ export function startEditor(root: HTMLElement): void {
   const project = new ProjectPanel(editor, controller, documents);
   if (packages) project.toolbar.append(packages.button);
   const play = (): void => void game.play(toolbar.playInstances);
-  const toolbar = new Toolbar(editor, play, (playInstances) => settings.update({ playInstances }));
+  const settled = (): Promise<void> => controller?.settled() ?? Promise.resolve();
+  const readScene = async (): Promise<string> => {
+    const scene = editor.serialize();
+    await settled();
+    return scene;
+  };
+  const toolbar = new Toolbar(
+    editor,
+    play,
+    (playInstances) => settings.update({ playInstances }),
+    new PhoneTest(bridge, readScene, notify).element,
+  );
   settings.events.on('loaded', ({ playInstances }) => (toolbar.playInstances = playInstances));
   if (bridge) {
     const button = h('button', {
@@ -83,13 +96,7 @@ export function startEditor(root: HTMLElement): void {
     editor.events.on('prefab-mode-changed', updateSceneButton);
     toolbar.element.append(button, sceneButton);
   }
-  const game = new PlayController(
-    editor,
-    bridge,
-    notify,
-    (is) => toolbar.setStarting(is),
-    () => controller?.settled() ?? Promise.resolve(),
-  );
+  const game = new PlayController(editor, bridge, notify, (is) => toolbar.setStarting(is), settled);
   layout.mount({
     toolbar: toolbar.element,
     hierarchy: hierarchy.element,

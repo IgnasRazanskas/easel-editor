@@ -90,6 +90,9 @@ const bridge: EaselBridge = {
     ipcRenderer.invoke(IpcChannel.ReadSceneViewControls) as Promise<SceneViewControls>,
   play: (scene, instances) =>
     ipcRenderer.invoke(IpcChannel.Play, scene, instances) as Promise<void>,
+  startPhoneTest: (scene) =>
+    ipcRenderer.invoke(IpcChannel.StartPhoneTest, scene) as Promise<string[]>,
+  stopPhoneTest: () => ipcRenderer.invoke(IpcChannel.StopPhoneTest) as Promise<void>,
   setDocumentState: (state) => ipcRenderer.send(IpcChannel.SetDocumentState, state),
   setAltMenuSuppressed: (suppressed) =>
     ipcRenderer.send(IpcChannel.SetAltMenuSuppressed, suppressed === true),

@@ -64,6 +64,8 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     saveUserSettings: () => undefined,
     readSceneViewControls: () => Promise.resolve({ lookSensitivity: 1 }),
     play: unused,
+    startPhoneTest: unused,
+    stopPhoneTest: unused,
     setDocumentState: () => undefined,
     setAltMenuSuppressed: () => undefined,
     confirmDiscard: unused,

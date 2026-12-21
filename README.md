@@ -29,7 +29,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   one for each slot of a mesh. Every image has settings for filtering, wrapping, mipmaps and sRGB.
 - **Animation**: an Anim component plays clips, or an
   [animation graph](#animating-a-model) with states, timed transitions and conditions.
-- **Play** the open scene in its own window, as many at once as you like.
+- **Play** the open scene in its own window, as many at once as you like, or
+  [on your phone](#playing-on-a-phone) by scanning a QR code.
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
@@ -115,7 +116,7 @@ Easel starts with a list of your projects, the one you opened last at the top.
 - **Open Project…** opens a project you already have. The only files Easel writes are the scenes
   you save, your prefabs, scenes that contain a prefab you changed, what you change in the
   Project panel, and [its own settings](#what-easel-remembers-about-a-project) in `.easel/`. It runs
-  code of the project (its scripts and Vite config) only when you press Play.
+  code of the project (its scripts and Vite config) only when you press Play or test on a phone.
 - Click a project in the list to open it with the scene you left it with. The buttons next to it
   show its folder in Explorer, or take it off the list without touching its files.
 
@@ -202,6 +203,15 @@ the project. In a game window, `F5` starts over, `F11` is full screen, and `F12`
   need them installed.
 - Your own page and `src/main.js` do not run. What they set up, such as lights, physics or HTML
   for menus, is missing here; Easel adds the lights new projects have.
+
+### Playing on a phone
+
+The **phone** button next to Play starts a server with the open scene and shows a QR code. Scan it
+with a phone on the same Wi-Fi to play there. The **QR code** button shows the code again, with the
+scene as it is by then. Click the phone button once more to stop the server; closing Easel stops it
+too. If the page does not open, allow Easel through the firewall of your computer. While the server
+is on, others on the network can open the game and the project's source files as well. See
+[the docs](docs/editor.md#test-on-a-phone) for more.
 
 ### Scripts as components
 

@@ -142,7 +142,7 @@ Easel only writes the scenes you save, prefabs, scenes that contain a prefab tha
 materials and animation graphs, `public/asset-tags.json`, `public/texture-settings.json`,
 [`public/game-settings.json`](game-settings.md), what you
 change in the Project panel (new and imported files and folders, moves, renames, deletes), and
-`.easel/`. It runs code of the project (its scripts and Vite config) only for Play. When an asset is
+`.easel/`. It runs code of the project (its scripts and Vite config) only for Play and [phones](#testing-on-a-phone). When an asset is
 moved or renamed in the Project panel, Easel updates its path in all scenes, prefabs, materials and
 animation graphs that use it, in its tags and in its texture settings, but not in code.
 
@@ -482,3 +482,26 @@ hidden, text can be searched, and scripts can be chosen to show only (**Only**) 
 (**Hide**). Clicking the script name next to a message shows only that script; `Alt`+click hides
 it. Messages of the engine come from **engine**. The filters stay when the game starts over. The
 console hides while that game's developer tools are open. The other game's console stays visible.
+
+### Testing on a phone
+
+The [phone button](editor.md#test-on-a-phone) next to Play serves the same page as a play window,
+with the same loader, settings, scripts and Console, to browsers on the local network. The
+differences:
+
+- The game is at `/` of `http://<IPv4 address of the computer>:<port>/`. The port is from 10000 to
+  19999 (10000 plus the number that gives Play its port, modulo 10000), or the next free one if it
+  is busy. The project always gets the same port otherwise, so the phone keeps the game's local
+  storage.
+- Any number of phones can open the address. Each has the storage of its own browser; there are no
+  numbered profiles.
+- The address is `http`, not `https`, and not `localhost`, so browsers turn off what needs a
+  [secure context](https://developer.mozilla.org/docs/Web/Security/Secure_Contexts): WebGPU (the
+  game uses WebGL 2 instead), `crypto.randomUUID()`, `navigator.clipboard`, service workers, the
+  camera and microphone, and on many phones the motion sensors.
+- Touch works through `app.touch` and Elements when **Touch** is on in
+  [Game Settings](game-settings.md).
+
+While the server is on, everyone on the same network can open the game and read the source files of
+the project, as with `vite --host`. Use it on networks you trust. Mobile data and most guest
+Wi-Fi cannot reach it.

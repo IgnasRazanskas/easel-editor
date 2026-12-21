@@ -486,6 +486,13 @@ function registerEditorIpc(): void {
     await senderOf(event)?.play(scene, instances);
   });
 
+  ipcMain.handle(IpcChannel.StartPhoneTest, (event, scene: unknown): Promise<string[]> => {
+    if (typeof scene !== 'string') throw new TypeError('startPhoneTest expects a scene');
+    return requireSender(event).startPhoneTest(scene);
+  });
+
+  ipcMain.handle(IpcChannel.StopPhoneTest, (event) => senderOf(event)?.stopPhoneTest());
+
   ipcMain.on(IpcChannel.SetDocumentState, (event, state: unknown) => {
     if (typeof state !== 'object' || state === null) return;
     const { title, dirty } = state as { title?: unknown; dirty?: unknown };

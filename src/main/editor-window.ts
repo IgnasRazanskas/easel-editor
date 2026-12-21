@@ -4,7 +4,8 @@ import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../sha
 import { scriptPaths } from '../shared/game-settings';
 import { isBareAltKey } from './alt-key';
 import { createGameWindow } from './play/game-window';
-import { PlayServer } from './play/play-server';
+import { PhoneServer } from './play/phone-server';
+import { PlayServer, type Game } from './play/play-server';
 import type { ProjectSession } from './projects/session';
 import { createWindow } from './window';
 
@@ -15,12 +16,15 @@ export class EditorWindow {
   altMenuSuppressed = false;
   private documentDirty = false;
   private readonly playServer: PlayServer;
+  private readonly phoneServer: PhoneServer;
   /** Windows that play the game, in the order they were opened. */
   private readonly games = new Set<BaseWindow>();
 
   constructor(readonly session: ProjectSession) {
     const { path } = session.project;
-    this.playServer = new PlayServer(path, join(app.getPath('userData'), 'play-cache'));
+    const playCache = join(app.getPath('userData'), 'play-cache');
+    this.playServer = new PlayServer(path, playCache);
+    this.phoneServer = new PhoneServer(path, playCache);
 
     const size = { width: 1440, height: 900, minWidth: 900, minHeight: 600 };
     const win = createWindow('editor', size);
@@ -53,7 +57,13 @@ export class EditorWindow {
       session.settings.flush();
       for (const game of [...this.games]) game.destroy();
       this.playServer.close().catch(console.error);
+      this.stopPhoneTest().catch(console.error);
     });
+
+    // An editor that starts over does not know about the server, so nobody could stop it anymore.
+    const stopPhoneTest = (): void => void this.stopPhoneTest().catch(console.error);
+    win.webContents.on('did-navigate', stopPhoneTest);
+    win.webContents.on('render-process-gone', stopPhoneTest);
   }
 
   /**
@@ -61,16 +71,8 @@ export class EditorWindow {
    * @param scene Contents of the scene file, which may not be saved yet.
    */
   async play(scene: string, instances: PlayInstances): Promise<void> {
-    const { scripts, files } = await this.session.contents();
+    const snapshot = await this.snapshot(scene);
     if (this.window.isDestroyed()) return;
-    const snapshot = {
-      project: this.session.project.name,
-      scene,
-      scripts: scriptPaths(
-        files.map((file) => file.path),
-        scripts.map((script) => script.path),
-      ),
-    };
     const players = await Promise.all(
       Array.from({ length: instances }, () => this.playServer.add(snapshot)),
     );
@@ -91,6 +93,32 @@ export class EditorWindow {
       this.games.delete(win);
       remove();
     });
+  }
+
+  /**
+   * Serves a scene to phones on the same network until {@link stopPhoneTest}, or until the editor
+   * closes. While it does already, phones get this scene from now on.
+   * @returns The addresses of the game, the one that most likely works first.
+   */
+  startPhoneTest(scene: string): Promise<string[]> {
+    return this.phoneServer.start(() => this.snapshot(scene));
+  }
+
+  stopPhoneTest(): Promise<void> {
+    return this.phoneServer.stop();
+  }
+
+  /** What a server needs to play a scene with the scripts the project has now. */
+  private async snapshot(scene: string): Promise<Game> {
+    const { scripts, files } = await this.session.contents();
+    return {
+      project: this.session.project.name,
+      scene,
+      scripts: scriptPaths(
+        files.map((file) => file.path),
+        scripts.map((script) => script.path),
+      ),
+    };
   }
 
   setDocumentState(title: string, dirty: boolean): void {
