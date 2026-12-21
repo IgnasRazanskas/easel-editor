@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { WorldUiComponent } from '../core/components/world-ui';
+import { Editor } from '../core/editor';
+import type { GameObject } from '../core/game-object';
+import { InspectorPanel } from './inspector-panel';
+
+let editor: Editor;
+let inspector: HTMLElement;
+let object: GameObject;
+
+beforeEach(() => {
+  editor = new Editor();
+  inspector = new InspectorPanel(editor).element;
+  document.body.replaceChildren(inspector);
+  object = editor.createUi('panel');
+  object.transform.setPosition([30, -20, 2]);
+});
+
+const element = () => object.getComponentByType('element') as WorldUiComponent;
+
+const preset = (name: string) =>
+  inspector.querySelector<HTMLButtonElement>(`.anchor-preset[aria-label="${name}"]`)!;
+
+describe('anchor presets', () => {
+  it('puts the Element in a corner of its parent', () => {
+    preset('Top Left').click();
+    expect(element().getProperty('anchor')).toEqual([0, 1, 0, 1]);
+    expect(element().getProperty('pivot')).toEqual([0, 1]);
+    expect(object.transform.position).toEqual([0, 0, 2]);
+    expect(preset('Top Left').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('stretches the width or both axes without a margin', () => {
+    element().setProperty('margin', [1, 2, 3, 4]);
+    preset('Top, Stretch Width').click();
+    expect(element().getProperty('anchor')).toEqual([0, 1, 1, 1]);
+    expect(element().getProperty('pivot')).toEqual([0.5, 1]);
+    expect(element().getProperty('margin')).toEqual([0, 0, 0, 0]);
+    preset('Stretch All').click();
+    expect(element().getProperty('anchor')).toEqual([0, 0, 1, 1]);
+    expect(preset('Top, Stretch Width').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('is one undo step', () => {
+    const before = element().getProperty('anchor');
+    preset('Bottom Right').click();
+    editor.history.undo();
+    expect(element().getProperty('anchor')).toEqual(before);
+    expect(object.transform.position).toEqual([30, -20, 2]);
+  });
+});

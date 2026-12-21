@@ -8,9 +8,11 @@ import { objectField } from './object-field';
 import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
 import { assetField } from './asset-field';
+import { h } from './dom';
 import {
   checkboxField,
   colorField,
+  fieldRow,
   numberField,
   selectField,
   textField,
@@ -37,6 +39,81 @@ function applicable(component: WorldUiComponent, key: string): boolean {
   if (key === 'width') return left === right;
   if (key === 'height') return bottom === top;
   return true;
+}
+
+/** Where a preset puts an axis: the two anchors and the pivot, from the left or the bottom. */
+type AnchorSpan = readonly [name: string, low: number, high: number, pivot: number];
+
+const COLUMNS: readonly AnchorSpan[] = [
+  ['Left', 0, 0, 0],
+  ['Center', 0.5, 0.5, 0.5],
+  ['Right', 1, 1, 1],
+  ['Stretch', 0, 1, 0.5],
+];
+const ROWS: readonly AnchorSpan[] = [
+  ['Top', 1, 1, 1],
+  ['Middle', 0.5, 0.5, 0.5],
+  ['Bottom', 0, 0, 0],
+  ['Stretch', 0, 1, 0.5],
+];
+
+function presetName(column: AnchorSpan, row: AnchorSpan): string {
+  if (column[0] === 'Stretch' && row[0] === 'Stretch') return 'Stretch All';
+  if (column[0] === 'Stretch') return `${row[0]}, Stretch Width`;
+  if (row[0] === 'Stretch') return `${column[0]}, Stretch Height`;
+  return `${row[0]} ${column[0]}`;
+}
+
+/** A small picture of the parent with the part of it the Element takes. */
+function presetIcon([, left, right]: AnchorSpan, [, bottom, top]: AnchorSpan): HTMLElement {
+  const place = (low: number, high: number) => {
+    const size = low === high ? 0.4 : 1;
+    return { start: `${low === high ? low * (1 - size) * 100 : 0}%`, size: `${size * 100}%` };
+  };
+  const x = place(left, right);
+  const y = place(bottom, top);
+  const mark = h('span', { class: 'anchor-preset-mark' });
+  Object.assign(mark.style, { left: x.start, width: x.size, bottom: y.start, height: y.size });
+  return h('span', { class: 'anchor-preset-icon' }, mark);
+}
+
+/**
+ * Buttons that put an Element in a corner, on an edge or in the middle of its parent, or stretch
+ * it over the parent. They set the anchor and pivot, clear the margin and move it to the anchor.
+ */
+function anchorPresetField(editor: Editor, targets: readonly WorldUiComponent[]): Field {
+  const buttons = ROWS.flatMap((row) =>
+    COLUMNS.map((column) => {
+      const name = presetName(column, row);
+      const anchor = [column[1], row[1], column[2], row[2]];
+      const button = h(
+        'button',
+        { class: 'anchor-preset', attrs: { type: 'button', title: name, 'aria-label': name } },
+        presetIcon(column, row),
+      );
+      button.addEventListener('click', () => {
+        editor.history.transact('Anchor Preset', () => {
+          for (const target of targets) {
+            target.setProperties({ anchor, pivot: [column[3], row[3]], margin: [0, 0, 0, 0] });
+            const transform = target.gameObject?.transform;
+            if (transform) transform.setPosition([0, 0, transform.position[2]]);
+          }
+        });
+      });
+      return { button, anchor };
+    }),
+  );
+  const refresh = (): void => {
+    for (const { button, anchor } of buttons) {
+      const active = targets.every((target) =>
+        (target.getProperty('anchor') as number[]).every((value, i) => value === anchor[i]),
+      );
+      button.setAttribute('aria-pressed', String(active));
+    }
+  };
+  refresh();
+  const grid = h('div', { class: 'anchor-presets' }, ...buttons.map(({ button }) => button));
+  return { element: fieldRow('Anchor Preset', grid), refresh };
 }
 
 export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent[]): Field[] {
@@ -109,10 +186,11 @@ export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent
   };
   return targets[0]!.propertyNames
     .filter((key) => key !== 'enabled')
-    .map((property) =>
-      visibleIf(() => targets.some((c) => applicable(c, property)), {
+    .flatMap((property) => {
+      const field = visibleIf(() => targets.some((c) => applicable(c, property)), {
         ...fieldFor(property),
         property,
-      }),
-    );
+      });
+      return property === 'anchor' ? [anchorPresetField(editor, targets), field] : [field];
+    });
 }

@@ -1333,6 +1333,38 @@ body[data-component-drag='none'] * {
   padding-left: 12px;
 }
 
+.anchor-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 26px);
+  gap: 2px;
+}
+.anchor-preset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--bg-input);
+}
+.anchor-preset:hover {
+  background: var(--bg-hover);
+}
+.anchor-preset[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.anchor-preset-icon {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  outline: 1px solid var(--text-dim);
+}
+.anchor-preset-mark {
+  position: absolute;
+  background: var(--accent);
+}
+
 .list-item {
   display: flex;
   align-items: flex-start;

@@ -133,6 +133,39 @@ default. The following fields control all three kinds.
 - **Color** (`color`, images and text) defaults to `[1, 1, 1, 1]` for white. The four
   channels are red, green, blue and opacity from 0 to 1.
 
+### Anchor presets
+
+The **Anchor Preset** row in the Inspector, above **Anchor**, is a grid of 16 buttons that place
+an Element in its parent Element or Screen in one click. The four columns are left, center, right
+and stretch width; the four rows are top, middle, bottom and stretch height. Hover a button to see
+its name, such as **Top Left**, **Top, Stretch Width** (the whole width at the top), **Left,
+Stretch Height** or **Stretch All** (fill the parent).
+
+A click writes these values, and is one undo step, named **Anchor Preset**:
+
+| Axis choice      | Anchor on that axis (low, high) | Pivot on that axis |
+| ---------------- | ------------------------------- | ------------------ |
+| Left or bottom   | 0, 0                            | 0                  |
+| Center or middle | 0.5, 0.5                        | 0.5                |
+| Right or top     | 1, 1                            | 1                  |
+| Stretch          | 0, 1                            | 0.5                |
+
+It also sets **Margin** to `[0, 0, 0, 0]` and the Transform's position X and Y to 0 (Z is kept), so
+the Element sits flush against the chosen corner or edge. **Width** and **Height** are not changed;
+a stretched axis ignores its size. Change the position or margin afterwards to add an inset. The
+buttons whose anchor matches the current one are outlined. With several Elements selected, a click
+applies to all of them. There is no preset field in files; write the values yourself:
+
+```json
+[
+  { "type": "transform", "position": [0, 0, 0] },
+  { "type": "element", "anchor": [0, 1, 1, 1], "pivot": [0.5, 1], "height": 48 }
+]
+```
+
+This is **Top, Stretch Width**: a bar 48 units high across the top of the parent. **Top Left** is
+`"anchor": [0, 1, 0, 1], "pivot": [0, 1]`, and **Stretch All** is `"anchor": [0, 0, 1, 1]`.
+
 ### Rect gizmo
 
 Select exactly one object with an Element and choose the **Move** (`W`) or **Scale** (`R`) tool.
@@ -167,8 +200,8 @@ default Element 40 units to the right gives:
 ```
 
 The rect gizmo does not keep the aspect ratio, resize from the middle or change the anchors or
-the pivot; edit those in the Inspector. Children of a Layout Group can be resized, but the layout
-places them again.
+the pivot; edit those in the Inspector, or use an [anchor preset](#anchor-presets). Children of a
+Layout Group can be resized, but the layout places them again.
 
 ### Image
 
