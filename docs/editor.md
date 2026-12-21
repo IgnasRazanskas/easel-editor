@@ -108,7 +108,7 @@ objects added to an instance and objects that something was removed from.
 - Dragging a row onto another makes it a child of that one; above or below it, it moves there. A
   row that is not selected is taken by its name or icon. Dragging a row into a folder of the
   Project panel makes a prefab ([Prefabs](#prefabs)).
-- Dragging a mesh or a prefab from the Project panel into the Hierarchy adds it.
+- Dragging a mesh, sprite or prefab from the Project panel into the Hierarchy adds it.
 - Dragging a component header from the [Inspector](#inspector) onto a row moves that component to
   the row's object. Holding `C` when the mouse is released copies it instead, so the object it
   came from keeps it; the name next to the mouse then reads **Copy** …. `C` can be pressed before
@@ -232,16 +232,16 @@ is seen through the scene's cameras.
   the Hierarchy.
 - Objects hidden with their eye in the Hierarchy, and objects inside them, are not drawn, cannot be
   picked or boxed in the view, and have no icons or camera lines.
-- Drag a built-in mesh, a `.mesh.glb` file or a prefab from **Project** into **Scene**. The object
+- Drag a built-in mesh, a `.mesh.glb` file, a sprite or a prefab from **Project** into **Scene**. The object
   and its children appear as soon as the pointer enters the view and follow it until release.
-  For a built-in mesh or a `.mesh.glb` file, a white ring marks the pivot even while the mesh loads.
+  For a mesh or sprite, a white ring marks the pivot even while the asset loads.
 - A prefab's root pivot follows the nearest visible mesh surface under the pointer in every
   draw mode, moving with each pointer move without waiting for the GPU. The prefab keeps its
   rotation and scale from the file. For example, dropping on the top of a cube that reaches
   `Y = 2.5` sets the prefab root's `position[1]` to about `2.5`.
 - Drag a **Hierarchy** row into **Scene** to move that GameObject with its children. Dragging a
   selected row moves the selection together, keeping the spacing and parents.
-- Mesh assets, Hierarchy rows and prefabs with no mesh under the pointer use the ground plane
+- Meshes, sprites, Hierarchy rows and prefabs with no mesh under the pointer use the ground plane
   (`Y = 0`). If the viewing ray misses it or reaches it 500 units or more from the near plane,
   placement uses the Scene camera's orbit pivot. Leaving the view clears the preview. Returning
   resumes it, and `Esc` cancels the drag.
@@ -626,7 +626,7 @@ folder, as tiles or a list.
   Graph** on a folder, a file or empty space (in the scripts folder, which only holds code, just the
   first two, and none of them for **Built-in**); **Rename** (`F2`), **Delete** (`Delete`) and **Show
   in Explorer** on a file or folder; **Open** (folders, scenes, animation graphs and prefabs), **Add
-  to Scene** (meshes and prefabs; **Add to Prefab** in prefab mode, which puts it inside the open
+  to Scene** (meshes, sprites and prefabs, **Add to Prefab** in prefab mode, which puts it inside the open
   prefab), **Add to Selected Objects** or **Create Variant**, depending on the file. On the prefab
   that is open in prefab mode, **Open** and **Add to Prefab** are greyed out. Deleted files go to
   the Recycle Bin or Trash.
@@ -730,7 +730,7 @@ What prefab mode shows and does:
   for the next prefab opened from an instance until the editor is closed. The camera frames the
   prefab when prefab mode opens and goes back to where it was in the scene when it is left.
 - Everything is edited as in a scene: create, delete, duplicate, paste, move, add components, drag
-  in meshes and prefabs. The prefab keeps one root: new, pasted and dropped objects at the top go
+  in meshes, sprites and prefabs. The prefab keeps one root: new, pasted and dropped objects at the top go
   inside the root, and the root cannot be deleted, duplicated, moved under something or renamed (it
   is named after the file). Its position is written as `[0, 0, 0]` and its **Enabled** is not
   written: those belong to each instance. Rotation and scale of the root are saved.
