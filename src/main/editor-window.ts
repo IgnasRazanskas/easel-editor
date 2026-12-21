@@ -122,7 +122,7 @@ export class EditorWindow {
       defaultId: 0,
       cancelId: 2,
       message: `${name} has unsaved changes.`,
-      detail: 'Save them to the prefab before leaving prefab mode?',
+      detail: 'Save them to the prefab before leaving it?',
     });
     return choices[response] ?? 'cancel';
   }

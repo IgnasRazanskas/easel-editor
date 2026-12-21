@@ -25,7 +25,13 @@ import { h, isTyping } from './dom';
 import { icon, type IconName } from './icons';
 import { renameInPlace } from './inline-rename';
 import { prefabEntries, tryPrefab } from './prefab-menus';
-import { prefabModeOf, prefabTitle, type PrefabMode } from './prefab-mode';
+import {
+  backTargetName,
+  backTitle,
+  prefabModeOf,
+  prefabTitle,
+  type PrefabMode,
+} from './prefab-mode';
 
 const INDENT_PX = 14;
 /** Space left of the arrows, equal to the gap between an arrow and the icon after it. */
@@ -215,7 +221,7 @@ export class HierarchyPanel {
     this.render();
   }
 
-  /** In prefab mode, the top row names the prefab, with a button back to the scene. */
+  /** In prefab mode, the top row names the prefab, with a button to go back. */
   private updateSceneLabel(): void {
     const { editor } = this;
     const doc = editor.document;
@@ -228,8 +234,8 @@ export class HierarchyPanel {
     }
     const back = h('button', {
       class: 'tree-back',
-      title: `Leave prefab mode and go back to ${scene}`,
-      attrs: { type: 'button', 'aria-label': `Back to ${doc.name}` },
+      title: backTitle(editor),
+      attrs: { type: 'button', 'aria-label': `Back to ${backTargetName(editor)}` },
     });
     back.appendChild(icon('back'));
     back.addEventListener('click', () => void this.prefabMode.closePrefab());

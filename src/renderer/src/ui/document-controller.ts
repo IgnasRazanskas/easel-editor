@@ -29,13 +29,13 @@ export class DocumentController implements PrefabMode {
   }
 
   async newScene(): Promise<void> {
-    if (!(await this.closePrefab()) || !(await this.confirmDiscard())) return;
+    if (!(await this.leavePrefabMode()) || !(await this.confirmDiscard())) return;
     this.editor.newScene();
   }
 
   async openScene(): Promise<void> {
     const bridge = this.requireBridge();
-    if (!bridge || !(await this.closePrefab()) || !(await this.confirmDiscard())) return;
+    if (!bridge || !(await this.leavePrefabMode()) || !(await this.confirmDiscard())) return;
     const file = await bridge.openScene();
     if (file) this.openFile(file);
   }
@@ -46,7 +46,7 @@ export class DocumentController implements PrefabMode {
    */
   async openSceneFile(path: string): Promise<void> {
     const bridge = this.requireBridge();
-    if (!bridge || !(await this.closePrefab()) || !(await this.confirmDiscard())) return;
+    if (!bridge || !(await this.leavePrefabMode()) || !(await this.confirmDiscard())) return;
     try {
       this.openFile(await bridge.openSceneFile(path));
     } catch (error) {
@@ -136,6 +136,13 @@ export class DocumentController implements PrefabMode {
     if (!this.editor.focus) return true;
     if (!(await this.confirmLeavePrefab())) return false;
     this.editor.closePrefab();
+    return true;
+  }
+
+  /** Like {@link closePrefab}, but all the way back to the scene. */
+  private async leavePrefabMode(): Promise<boolean> {
+    if (!(await this.confirmLeavePrefab())) return false;
+    this.editor.leavePrefabMode();
     return true;
   }
 

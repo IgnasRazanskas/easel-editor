@@ -69,7 +69,7 @@ export class PrefabActions {
 
   /**
    * Takes over the project's prefab files, and updates the open scene to them, and the prefab open
-   * in prefab mode. If that prefab is gone, prefab mode is left without saving.
+   * in prefab mode. If that prefab is gone, it is left without saving, as by going back.
    */
   load(files: readonly ProjectFile[]): string[] {
     const { changes, problems } = this.library.load(files);

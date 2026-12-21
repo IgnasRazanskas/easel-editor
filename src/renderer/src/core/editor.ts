@@ -84,6 +84,14 @@ export interface PrefabFocus {
   readonly showsScene: boolean;
   /** True if it has changes that were not saved. */
   readonly dirty: boolean;
+  /** Id of the prefab that {@link Editor.closePrefab} goes back to, or null for the scene. */
+  readonly previous: string | null;
+}
+
+/** A prefab that was open before the current one, and the instance it had been opened from. */
+interface PrefabStep {
+  prefab: string;
+  instance: GameObject | null;
 }
 
 /** The scene of the open file and what belongs to it, kept aside while a prefab is open. */
@@ -102,6 +110,8 @@ interface FocusState {
   savedMarker: number;
   lastDirty: boolean;
   unsubscribe: () => void;
+  /** The way here: the prefabs that were open before this one, the latest last. */
+  trail: readonly PrefabStep[];
   parked: ParkedScene;
 }
 
@@ -297,16 +307,31 @@ export class Editor {
     const focus = this.focusState;
     if (!focus) return null;
     const { prefab, root, instance, showsScene } = focus;
-    return { prefab, root, instance, showsScene, dirty: this.isPrefabDirty(focus) };
+    const dirty = this.isPrefabDirty(focus);
+    const previous = focus.trail[this.previousStep(focus)]?.prefab ?? null;
+    return { prefab, root, instance, showsScene, dirty, previous };
   }
 
   /**
    * Opens a prefab in prefab mode, in place of the prefab that is open, which is left without
    * saving. The prefab's objects, with the values of the prefab itself, take the place of the
-   * scene's until {@link closePrefab}. Its root is selected.
+   * scene's. Its root is selected. {@link closePrefab} comes back to the prefab that was open.
    * @param instance The instance in the scene it was opened from, to show the scene around it.
    */
   openPrefab(prefab: Prefab, instance: GameObject | null = null): void {
+    const open = this.focusState;
+    let trail = open?.trail ?? [];
+    if (open && open.prefab !== prefab.id) {
+      trail = [...trail, { prefab: open.prefab, instance: open.instance }];
+    }
+    this.showPrefab(prefab, instance, trail);
+  }
+
+  private showPrefab(
+    prefab: Prefab,
+    instance: GameObject | null,
+    trail: readonly PrefabStep[],
+  ): void {
     const parked: ParkedScene = this.focusState?.parked ?? {
       scene: this._scene,
       selection: this._selection,
@@ -331,6 +356,7 @@ export class Editor {
       savedMarker: 0,
       lastDirty: false,
       unsubscribe: () => undefined,
+      trail,
       parked,
     };
     this.focusState = focus;
@@ -345,10 +371,25 @@ export class Editor {
   }
 
   /**
-   * Leaves prefab mode without saving: what was changed since the last save is dropped. The scene
-   * comes back as it was left, with its selection and its undo history.
+   * Goes back the way the open prefab was entered, without saving: what was changed since the last
+   * save is dropped. That opens the prefab that was open before it, as it was saved, or else leaves
+   * prefab mode.
    */
   closePrefab(): void {
+    const focus = this.focusState;
+    if (!focus) return;
+    const index = this.previousStep(focus);
+    const step = focus.trail[index];
+    const prefab = step && this.library.prefabs.find(step.prefab);
+    if (prefab) this.showPrefab(prefab, step.instance, focus.trail.slice(0, index));
+    else this.leavePrefabMode();
+  }
+
+  /**
+   * Leaves prefab mode without saving, however many prefabs deep. The scene comes back as it was
+   * left, with its selection and its undo history.
+   */
+  leavePrefabMode(): void {
     const focus = this.focusState;
     if (!focus) return;
     this.dropFocus();
@@ -358,6 +399,15 @@ export class Editor {
     this.hiddenIds = hiddenIds;
     this.events.emit('prefab-mode-changed', null);
     this.events.emit('selection-changed', this._selection);
+  }
+
+  /** Where in the trail going back leads, skipping prefabs that were deleted; -1 for the scene. */
+  private previousStep(focus: FocusState): number {
+    for (let index = focus.trail.length - 1; index >= 0; index--) {
+      const { prefab } = focus.trail[index]!;
+      if (prefab !== focus.prefab && this.library.prefabs.find(prefab)) return index;
+    }
+    return -1;
   }
 
   /** Shows or hides the rest of the scene around a prefab that was opened from an instance. */
@@ -982,7 +1032,7 @@ export class Editor {
 
   private replaceScene(scene: Scene, path: string | null): void {
     // Another scene has no place for the prefab that was opened from this one.
-    this.closePrefab();
+    this.leavePrefabMode();
     this.unsubscribeScene();
     this.setSelection([]);
     // Every scene starts out showing all of its objects, until its remembered view is applied.

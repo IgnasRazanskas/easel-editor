@@ -735,11 +735,19 @@ What prefab mode shows and does:
   prefab mode, and it is not about the scene. After leaving prefab mode, `Ctrl+Z` goes on with the
   scene's edits from before; saving the prefab cannot be undone there. For example: move an
   instance in the scene, open its prefab, change it and save, go back, and `Ctrl+Z` moves the
-  instance back while the prefab keeps its change. The history of prefab mode is dropped when it is
-  left.
-- Leave by clicking the back arrow in the Hierarchy or in the bar. If the prefab has unsaved
+  instance back while the prefab keeps its change. The history of a prefab is dropped when it is left,
+  also for another prefab.
+- Prefabs can be opened one from another: with an instance's **›** arrow inside the open prefab
+  (the root of a variant has one for its base), or from the Project panel. The back arrow in the
+  Hierarchy and the button in the bar go back one step, the way you came in: after opening variant
+  `C`, then from it variant `B`, then prefab `A`, back goes to `B`, then to `C`, then to the scene.
+  The button in the bar shows the name of where it goes. A prefab you go back to is opened afresh
+  from its file: its root is selected and its undo history is empty. One that was opened from an
+  instance has the grey scene around it again. A prefab that was deleted meanwhile is skipped.
+  **New Scene** and opening a scene leave all of them at once.
+- Go back by clicking the back arrow in the Hierarchy or in the bar. If the prefab has unsaved
   changes, a dialog says "_Name_ has unsaved changes." with **Save**, **Discard Changes** and
-  **Cancel** (**Cancel** stays in prefab mode). The same dialog comes first when another prefab is
+  **Cancel** (**Cancel** stays in the prefab). The same dialog comes first when another prefab is
   opened, and for **New Scene**, **Open Scene…** and opening a scene from the Project panel; those
   then ask about the scene's own unsaved changes as usual. Opening the prefab that is open already
   does nothing.
@@ -757,11 +765,10 @@ Not possible in prefab mode:
   Making the open root into a new prefab or variant says "_Name_ is the prefab that is open. Select
   an object inside it." A prefab cannot be put inside itself, also not through a prefab that
   contains it: a notification says so.
-- Only one prefab is open at a time. Opening a prefab inside it (its **›** arrow) leaves the one
-  that is open, after asking about its changes, and opens the other on its own; the back arrow then
-  goes to the scene, not to the first prefab.
-- If the file of the open prefab is deleted, prefab mode closes and its unsaved changes are lost, with
-  a notification. If it is renamed or moved, it stays open under the new name.
+- Only one prefab is open at a time. Opening another one from it leaves the one that is open,
+  after asking about its changes, and shows the other on its own, without a grey scene.
+- If the file of the open prefab is deleted, it closes as by going back, and its unsaved changes are
+  lost, with a notification. If it is renamed or moved, it stays open under the new name.
 - Prefab mode is not remembered: the camera and the collapsed rows of the scene are restored when it
   is left, and the project always opens with the scene.
 
