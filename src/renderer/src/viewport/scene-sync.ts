@@ -297,6 +297,13 @@ export class SceneSync {
     }
   }
 
+  /** The objects whose UI Elements are drawn in the scene view, with their entities. */
+  *elements(): Generator<[GameObject, Entity]> {
+    for (const [object, entity] of this.entities) {
+      if (entity.element?.enabled && object.enabledInHierarchy) yield [object, entity];
+    }
+  }
+
   /** The GameObject a picked node belongs to, walking up from mesh nodes if needed. */
   objectFor(node: GraphNode | null): GameObject | undefined {
     for (let n: GraphNode | null = node; n; n = n.parent) {

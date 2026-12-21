@@ -197,7 +197,7 @@ is seen through the scene's cameras.
 
 | Do                  | How                                                                      |
 | ------------------- | ------------------------------------------------------------------------ |
-| Select              | Left-click a mesh; `Ctrl`+click to add or remove                         |
+| Select              | Left-click a mesh or [UI](#clicking-ui); `Ctrl`+click to add or remove   |
 | Box select          | Left-drag on empty space (`Ctrl` or `Shift` to add)                      |
 | Look around         | Hold the right mouse button and drag                                     |
 | Fly                 | Hold the right mouse button + `W` `A` `S` `D` `Q` `E`; `Shift` is faster |
@@ -208,6 +208,27 @@ is seen through the scene's cameras.
 | Zoom while framed   | Mouse wheel after framing the selection                                  |
 | Frame the selection | `F`                                                                      |
 | Vertex snap         | Hold `V`, drag from a vertex onto another ([how](#vertex-snapping))      |
+
+### Clicking UI
+
+A click also selects the object of a [UI Element](world-ui.md#element) that shows something where
+you click:
+
+- An **image** Element anywhere in its rectangle, with or without an **Image**, also where the
+  picture itself is see-through. One whose **Color** has an opacity of 0 cannot be clicked.
+- A **text** Element on the block of its text (as wide as its longest line and as high as its lines,
+  placed by **Alignment**), not on the empty rest of its rectangle. So a click on the word of a
+  Button's label selects the `Label`, and a click beside the word selects the `Button`. Text without
+  a **Font** draws nothing and cannot be clicked.
+- A **group** Element draws nothing and cannot be clicked, and neither can a Screen. Select them in
+  the Hierarchy.
+- Where Elements overlap, the one drawn on top is selected (higher Screen **Priority**, then lower
+  in the Hierarchy). The part of an Element that a **Mask** cuts off cannot be clicked.
+- A mesh in front of the UI takes the click; UI in front of a mesh, or lying on it, takes it from
+  the mesh.
+- Disabled and hidden Elements cannot be clicked. Box select does not take UI Elements.
+
+### Moving the view and other controls
 
 - Panning follows the fly speed: a drag of 1000 pixels goes as far as one second of flying, so
   the wheel speed sets the rate of both, and both are faster far from the orbit point. Close to

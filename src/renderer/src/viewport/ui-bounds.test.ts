@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import {
+  Application,
+  Entity,
+  NullGraphicsDevice,
+  Ray,
+  Vec3 as PcVec3,
+  type AppBase,
+} from 'playcanvas';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { WorldUiComponent } from '../core/components/world-ui';
+import { Editor } from '../core/editor';
+import type { GameObject } from '../core/game-object';
+import { SceneSync } from './scene-sync';
+import { elementCorners, graphicCorners, pickElement, type Corners } from './ui-bounds';
+
+let app: AppBase;
+let editor: Editor;
+let sync: SceneSync;
+
+beforeEach(() => {
+  const canvas = document.createElement('canvas');
+  app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
+  editor = new Editor();
+  const root = new Entity('Scene');
+  app.root.addChild(root);
+  sync = new SceneSync(root, null, (object) => editor.isHiddenInView(object));
+  sync.setScene(editor.scene);
+});
+
+afterEach(() => {
+  sync.dispose();
+  app.destroy();
+});
+
+/** A screen of 320 by 180 units, which is 3.2 by 1.8 world units around the origin. */
+function screen(): GameObject {
+  const object = editor.createEmpty();
+  object.transform.setScale([0.01, 0.01, 0.01]);
+  editor.addComponent(object, new WorldUiComponent('screen'));
+  return object;
+}
+
+function element(parent: GameObject, properties: Record<string, unknown> = {}): GameObject {
+  const object = editor.createEmpty({ parent });
+  const source = new WorldUiComponent('element');
+  source.setProperties(properties);
+  editor.addComponent(object, source);
+  return object;
+}
+
+/** Looks straight at the screen, at the given world units from its middle. */
+const rayAt = (x: number, y: number): Ray => new Ray(new PcVec3(x, y, 10), new PcVec3(0, 0, -1));
+
+/** What a click there would select, with the draw order the engine gave the Elements. */
+function pickAt(x: number, y: number): GameObject | null {
+  // The engine orders the Elements of a screen before it draws.
+  app.fire('prerender');
+  return pickElement(rayAt(x, y), sync.elements())?.object ?? null;
+}
+
+const rounded = (corners: Corners | null): number[][] =>
+  (corners ?? []).map((c) => [c.x, c.y].map((v) => Math.round(v * 1000) / 1000 || 0));
+
+describe('elementCorners', () => {
+  it('follows the anchor, pivot, position and the scale of the screen', () => {
+    const image = element(screen(), {
+      width: 100,
+      height: 50,
+      anchor: [0, 0, 0, 0],
+      pivot: [0, 0],
+    });
+    image.transform.setPosition([10, 20, 0]);
+    expect(rounded(elementCorners(sync.entityFor(image)!))).toEqual([
+      [-1.5, -0.7],
+      [-0.5, -0.7],
+      [-0.5, -0.2],
+      [-1.5, -0.2],
+    ]);
+  });
+});
+
+describe('pickElement', () => {
+  it('takes the Element that is drawn last where several overlap', () => {
+    const sign = screen();
+    const panel = element(sign, { width: 200, height: 120 });
+    const image = element(panel, { width: 40, height: 40 });
+    expect(pickAt(0, 0)).toBe(image);
+    expect(pickAt(0.5, 0)).toBe(panel);
+    expect(pickAt(1.2, 0)).toBeNull();
+  });
+
+  it('passes through groups, transparent and switched off Elements', () => {
+    const sign = screen();
+    const panel = element(sign);
+    element(sign, { kind: 'group' });
+    element(sign, { color: [1, 1, 1, 0] });
+    const off = element(sign);
+    editor.setEnabled([off], false);
+    const hidden = element(sign);
+    editor.setHidden([hidden], true);
+    sync.refreshVisibility();
+    expect(pickAt(0, 0)).toBe(panel);
+  });
+
+  it('leaves out what a mask cuts off', () => {
+    const mask = element(screen(), { width: 100, height: 100, mask: true });
+    const content = element(mask, { width: 100, height: 300 });
+    expect(pickAt(0, 0)).toBe(content);
+    expect(pickAt(0, 1)).toBeNull();
+  });
+
+  it('does not hit what is behind the start of the ray', () => {
+    element(screen());
+    const away = new Ray(new PcVec3(0, 0, 10), new PcVec3(0, 0, 1));
+    expect(pickElement(away, sync.elements())).toBeNull();
+  });
+
+  it('gives how far along the ray the Element is', () => {
+    element(screen());
+    expect(pickElement(rayAt(0, 0), sync.elements())?.distance).toBeCloseTo(10);
+  });
+});
+
+describe('graphicCorners', () => {
+  it('is the block of the text, placed by the alignment, and null without any', () => {
+    const text = element(screen(), { kind: 'text', width: 100, height: 40, alignment: [0, 1] });
+    const entity = sync.entityFor(text)!;
+    expect(graphicCorners(entity)).toBeNull();
+    // Without a font the engine measures nothing, so stand in for the size of the block.
+    Object.defineProperties(entity.element!, {
+      textWidth: { value: 60 },
+      textHeight: { value: 20 },
+    });
+    expect(rounded(graphicCorners(entity))).toEqual([
+      [-0.5, 0],
+      [0.1, 0],
+      [0.1, 0.2],
+      [-0.5, 0.2],
+    ]);
+  });
+});

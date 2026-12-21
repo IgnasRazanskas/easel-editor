@@ -56,6 +56,7 @@ import { SceneDrag, type DragTarget } from './scene-drag';
 import { SceneSync } from './scene-sync';
 import { SelectionOutlines } from './selection-outlines';
 import { snapToGrid, snapToSteps } from './snap-math';
+import { pickElement } from './ui-bounds';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
 import { DEFAULT_VIEW_OPTIONS, type GizmoKind, type ViewOptions } from './view-options';
@@ -76,6 +77,8 @@ export interface ViewportOptions {
 }
 
 const CLICK_TOLERANCE_PX = 4;
+/** How much nearer than a UI Element a mesh is to hide it from a click, as a share of depth. */
+const SURFACE_TOLERANCE = 1e-3;
 const MAX_DROP_DISTANCE = 500;
 const CAMERA_SPEED_DISPLAY_MS = 500;
 const FRUSTUM_COLOR = new Color(0.8, 0.82, 0.88);
@@ -127,6 +130,8 @@ export class Viewport {
   };
   private readonly grid: Grid;
   private readonly gridLayer: Layer;
+  /** Goes between points of the world and of the view. */
+  private readonly view: ViewProjection;
   private readonly resizeObserver: ResizeObserver;
   private readonly abort = new AbortController();
   private readonly disposers: (() => void)[] = [];
@@ -262,6 +267,7 @@ export class Viewport {
 
     const meshes = new DrawnMeshes(this.sync);
     const view = new ViewProjection(cameraComponent);
+    this.view = view;
     this.moveSnap = new MoveSnap({
       sync: this.sync,
       meshes,
@@ -294,7 +300,7 @@ export class Viewport {
       container,
       source: this,
       snaps: () => this.snaps,
-      // UI Elements cannot be picked, so a click on nothing else keeps the Element selected.
+      // A group or text without any draws nothing to click, so a click on nothing keeps it.
       click: (e) => {
         const { x, y } = this.localPoint(e);
         const rect = { x, y, width: 0, height: 0 };
@@ -790,7 +796,8 @@ export class Viewport {
 
   /**
    * Selects the GameObjects whose meshes are visible in a rectangle (a click is a 0×0 one), and
-   * those whose component icons it touches. A click on an icon takes it over the meshes behind.
+   * those whose component icons it touches. A click on an icon takes it over the meshes behind,
+   * and a click on a UI Element takes it unless a mesh is in front of it.
    * @param additive Add them to the selection (Ctrl/Shift + drag).
    * @param toggle Ctrl+click: add or remove the clicked object, keeping the rest selected.
    * @param keepOnMiss Leave the selection as it is if nothing is found.
@@ -809,8 +816,10 @@ export class Viewport {
       clicked ? [clicked] : iconsIn(icons, rect).map((i) => i.target),
     );
     if (!clicked) {
-      for (const object of await this.pickMeshes(rect)) found.add(object);
+      const meshes = await this.pickMeshes(rect);
       if (token !== this.pickToken) return; // a newer pick won
+      const element = isClick ? this.elementAt(rect.x, rect.y, meshes.length > 0) : null;
+      for (const object of element ? [element] : meshes) found.add(object);
     }
     // Keep hierarchy order so the result does not depend on draw order.
     const objects = [...this.editor.scene.objects()].filter((o) => found.has(o));
@@ -823,6 +832,27 @@ export class Viewport {
     } else {
       this.editor.setSelection(objects);
     }
+  }
+
+  /**
+   * The object whose UI Element is clicked at a point of the view, unless a mesh there is nearer:
+   * UI is part of the world, so what stands before it hides it.
+   * @param overMesh A mesh was picked there too, whose depth has to be compared.
+   */
+  private elementAt(x: number, y: number, overMesh: boolean): GameObject | null {
+    const ray = this.view.ray(x, y);
+    const hit = pickElement(ray, this.sync.elements());
+    if (!hit || !overMesh) return hit?.object ?? null;
+    this.prepareSurfacePicker();
+    // The other picker was not prepared, so a drag has to prepare the one it reads.
+    this.dragPickReady = false;
+    const ratio = this.app.graphicsDevice.maxPixelRatio;
+    const camera = this.editorCamera.camera;
+    const point = pickWorldPoint(this.surfacePicker, camera, x * ratio, y * ratio);
+    if (!point) return hit.object;
+    const depth = new PcVec3(...point).sub(ray.origin).dot(ray.direction);
+    // UI that lies on a surface, such as a sign on a wall, is on top of it.
+    return depth < hit.distance * (1 - SURFACE_TOLERANCE) ? null : hit.object;
   }
 
   private preparePicker(picker = this.picker): void {

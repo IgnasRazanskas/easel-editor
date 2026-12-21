@@ -116,8 +116,8 @@ handles.
   edge stays where it is, whatever the pivot; the Transform's position moves to keep it there.
   The size stops at 0.
 - Drag inside the rectangle to move the Element in its own plane. A click inside that does not
-  move selects what is under the pointer as any click does, and keeps the Element selected if
-  nothing else is there.
+  move selects what is under the pointer [as any click does](editor.md#clicking-ui), such as a
+  child Element, and keeps the Element selected if nothing is there.
 - On a stretched axis (different anchors, see above) a drag changes **Margin** instead of the size
   and position: the left edge changes the first value, the right edge the third, bottom the
   second and top the fourth. Moving changes both margins of the axis.
