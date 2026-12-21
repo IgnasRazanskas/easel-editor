@@ -1,4 +1,5 @@
 import { Script, Vec3 } from 'playcanvas';
+import { game } from '../ui/game.js';
 
 /** Keeps turning the object it is on. Change its attributes in the Inspector. */
 export class Rotate extends Script {
@@ -21,7 +22,9 @@ export class Rotate extends Script {
   axis = new Vec3(0, 1, 0);
 
   update(dt) {
+    if (!game.playing) return;
     const angle = this.speed * dt;
     this.entity.rotateLocal(this.axis.x * angle, this.axis.y * angle, this.axis.z * angle);
+    game.turns += Math.abs(angle) / 360;
   }
 }

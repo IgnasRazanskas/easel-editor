@@ -68,9 +68,13 @@ function packageJson(name: string): object {
     // The versions the editor itself is built with and tested against.
     dependencies: {
       playcanvas: manifest.dependencies.playcanvas,
+      vue: manifest.dependencies.vue,
       '@dimforge/rapier3d-compat': manifest.dependencies['@dimforge/rapier3d-compat'],
     },
-    devDependencies: { vite: manifest.dependencies.vite },
+    devDependencies: {
+      vite: manifest.dependencies.vite,
+      '@vitejs/plugin-vue': manifest.dependencies['@vitejs/plugin-vue'],
+    },
   };
 }
 

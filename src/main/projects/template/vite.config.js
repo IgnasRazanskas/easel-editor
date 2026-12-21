@@ -67,4 +67,13 @@ export function gameScripts() {
   };
 }
 
-export default { plugins: [gameScripts()] };
+export default async function () {
+  const plugins = [gameScripts()];
+  // Play supplies the Vue plugin until the project's packages are installed.
+  const plugin = '@vitejs/plugin-vue';
+  if (existsSync(new URL(`./node_modules/${plugin}/package.json`, import.meta.url))) {
+    const { default: vue } = await import(plugin);
+    plugins.push(vue());
+  }
+  return { plugins };
+}

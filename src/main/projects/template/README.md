@@ -9,6 +9,8 @@ npm run dev
 ```
 
 - `public/scenes/` holds the scenes. `src/main.js` loads `Main.scene.json`.
+- [`src/ui/`](src/ui/README.md) holds the Vue menu and HUD. **Start game** makes the cube
+  turn. Edit `App.vue` or a screen and save to see it change in Play.
 - **Game Settings** saves display, input, script order, import maps, preloads and loading screen
   options in `public/game-settings.json` for Play and the browser. It also defines render layers
   for cameras, lights and meshes, and batch groups for compatible meshes.

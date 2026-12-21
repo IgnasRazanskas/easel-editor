@@ -64,7 +64,8 @@ A missing file or omitted fields use these defaults.
   **Graphics** selects `webgl2` or `webgpu`. PlayCanvas falls back to WebGL2 if WebGPU fails.
 - Clear individual checkboxes to omit devices from the PlayCanvas Application. Touch also
   requires device support. Element input routes events to PlayCanvas UI elements and respects
-  the mouse and touch switches.
+  the mouse and touch switches. [Vue controls](ui.md#input) take browser input independently
+  of these switches. Keep decorative overlays transparent to clicks so the game still receives them.
 
 ## Scripts
 

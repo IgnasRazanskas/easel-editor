@@ -25,6 +25,12 @@ describe('createProject', () => {
     const manifest = JSON.parse(read('package.json')) as Record<string, unknown>;
     expect(manifest['name']).toBe('cats-dogs');
     expect(manifest['dependencies']).toHaveProperty('playcanvas');
+    expect(manifest['dependencies']).toHaveProperty('vue');
+    expect(manifest['devDependencies']).toHaveProperty('@vitejs/plugin-vue');
+    expect(read('src/main.js')).toContain('mountUi(app)');
+    expect(read('src/ui/README.md')).toContain('game.js');
+    expect(read('src/ui/App.vue')).toContain('./screens/MainMenu.vue');
+    expect(read('src/ui/stores/game.js')).toContain('reactive');
     expect(manifest['dependencies']).toHaveProperty('@dimforge/rapier3d-compat');
     expect(read('src/easel/physics.js')).toContain('@dimforge/rapier3d-compat');
     expect(read('index.html')).toContain('<title>Cats &amp; Dogs</title>');
