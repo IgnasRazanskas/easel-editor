@@ -4,6 +4,8 @@ import { AnimComponent } from '../core/components/anim';
 import { CameraComponent, type CameraProjection } from '../core/components/camera';
 import { GSplatComponent } from '../core/components/gsplat';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
+import { ParticleSystemComponent } from '../core/components/particle-system';
+import { particleFields } from './particle-fields';
 import { lightFields } from './light-fields';
 import { LightComponent } from '../core/components/light';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
@@ -651,6 +653,9 @@ export class InspectorPanel {
         layerField(this.editor, splats),
       ];
     }
+    const particles = components.filter((c) => c instanceof ParticleSystemComponent);
+    if (particles.length && particles.length === components.length)
+      return [...particleFields(this.editor, particles), layerField(this.editor, particles)];
     const lights = components.filter((c) => c instanceof LightComponent);
     if (lights.length && lights.length === components.length)
       return [...lightFields(this.editor, lights), layerField(this.editor, lights)];
@@ -848,6 +853,7 @@ function componentIcon(type: string, isScript: boolean): SVGSVGElement {
   if (type === MeshRendererComponent.type) return meshIcon('box');
   if (type === TransformComponent.type) return icon('move');
   if (type === AnimComponent.type) return icon('clip');
+  if (type === ParticleSystemComponent.type) return icon('particles');
   return icon(isScript ? 'script' : 'gameObject');
 }
 

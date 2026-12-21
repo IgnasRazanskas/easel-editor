@@ -4,10 +4,7 @@ import type { GameObject } from '../core/game-object';
 import type { MenuEntry } from './context-menu';
 import { icon, meshIcon } from './icons';
 
-/**
- * "Create Empty", "Camera", "Light ▸", "Audio ▸" and "3D Object ▸" entries, shared by the
- * Hierarchy's + button and its menu.
- */
+/** Object creation entries shared by the Hierarchy's + button and its menu. */
 export function createMenuEntries(editor: Editor, parent: GameObject | null): MenuEntry[] {
   return [
     {
@@ -36,6 +33,11 @@ export function createMenuEntries(editor: Editor, parent: GameObject | null): Me
           action: () => editor.createLight('spot', { parent }),
         },
       ],
+    },
+    {
+      label: 'Particle System',
+      icon: () => icon('particles'),
+      action: () => editor.createParticleSystem({ parent }),
     },
     {
       label: 'Audio',

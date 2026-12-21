@@ -115,14 +115,16 @@ objects added to an instance and objects that something was removed from.
   another (a message says so), and the Transform cannot be dragged. `Esc` cancels.
 - The **+** button, and right-clicking, open the create menu: **Create Empty**, **Camera**,
   **Light** ▸ Directional Light, Point Light, Spot Light (an object named like that, with a Light
-  component of that `lightType`), **Audio** ▸ Sound, Audio Listener (an object with a Sound or
+  component of that `lightType`), **Particle System** (a flame that plays in the Scene view),
+  **Audio** ▸ Sound, Audio Listener (an object with a Sound or
   Audio Listener component), and **3D Object** ▸ Cube, Sphere, Capsule, Cylinder, Cone, Plane,
   Torus. Each entry has a small icon before its name, the one its object gets in the tree (the
   meshes show their shape; **3D Object** a mesh). Right-clicking an object makes the new one its
   child. The other entries of the right-click menu have no icons.
 - The icon of a row shows what the object has: a camera for a Camera component, a light bulb for
-  a Light, a speaker for a Sound, headphones for an Audio Listener (in that order if there are
-  several), and a cube otherwise. Prefab instance roots keep their prefab icon.
+  a Light, a speaker for a Sound, headphones for an Audio Listener, sparks for a Particle System
+  (in that order if there are several), and a cube otherwise. Prefab instance roots keep
+  their prefab icon.
 - Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
   **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**, **Delete**, and
   for prefab instances the **Prefab** menu. Right-clicking empty space has **Paste**.
@@ -270,12 +272,12 @@ Four icon buttons, joined as one element with an arrow (**▾**) at its end, set
 draws meshes, as in Blender. Only one is on (blue); hover a button to see its name. They have no
 text. The default is **Material Preview**.
 
-| Button           | Draws                                                                      |
-| ---------------- | -------------------------------------------------------------------------- |
-| Wireframe        | Only the edges of meshes. Clicking a face still selects the object.        |
-| Solid            | Lit surfaces in the engine's plain grey material, without shadows.         |
+| Button           | Draws                                                                       |
+| ---------------- | --------------------------------------------------------------------------- |
+| Wireframe        | Only the edges of meshes. Clicking a face still selects the object.         |
+| Solid            | Lit surfaces in the engine's plain grey material, without shadows.          |
 | Material Preview | Lit surfaces with their [materials and images](assets.md), without shadows. |
-| Rendered         | Like Material Preview, with shadows from lights that cast them.            |
+| Rendered         | Like Material Preview, with shadows from lights that cast them.             |
 
 The arrow opens a menu with one checkbox, **Shadows** (on by default). It turns shadows off or on
 for **Rendered**; the other modes never draw shadows, and the choice is kept while you use them.
@@ -450,8 +452,8 @@ Shows what is selected: objects, or a file of the Project panel.
 
 For objects it has a header with a checkbox (**Enabled**) and the **Name** field, then a block for
 each component with a header (an arrow to collapse it, a checkbox that enables the component, its
-name, and a **⋮** button for the component menu) and its fields ([Transform, Mesh Renderer, Anim,
-Camera, Light](scene-format.md#components), [scripts](scripts.md#in-the-inspector)). At the bottom is
+name, and a **⋮** button for the component menu) and its fields ([components](scene-format.md#components),
+[scripts](scripts.md#in-the-inspector)). At the bottom is
 **Add Component**.
 
 - The checkbox of an object switches it off together with all of its children, which keep their
@@ -482,9 +484,14 @@ Camera, Light](scene-format.md#components), [scripts](scripts.md#in-the-inspecto
   to 1, for example
   `"color": [1, 0.502, 0]` in a [material](assets.md#materials) or
   `"clearColor": [1, 0.502, 0, 1]` on a [camera](scene-format.md#camera).
+- Click a [curve](scripts.md#curves) or [gradient](scene-format.md#particle-system) to open its
+  editor. Drag a point or select one and edit the fields below the graph. Outside text inputs,
+  `Delete` removes the selected key or stop while the editor is open. Press `Esc` or click
+  outside to close it. Changes apply immediately.
 - **Add Component** opens a list with a search field that has the focus: **Mesh Renderer**,
   **Camera**, **Light**, **Anim**, [**GSplat**](scene-format.md#gsplat),
   [**Sound** and **Audio Listener**](scene-format.md#sound),
+  [**Particle System**](scene-format.md#particle-system),
   and a **Scripts** folder with the project's scripts in their folders. Typing
   searches all folders. A component is offered while at least one selected object does not have it.
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste

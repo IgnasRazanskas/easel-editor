@@ -86,7 +86,7 @@ export class SceneAssets {
     }
     this.images.set(path, version);
     const asset = (await this.assets.loadAll([path])).get(path);
-    return (asset?.resource as Texture) ?? null;
+    return asset?.type === 'texture' ? ((asset.resource as Texture) ?? null) : null;
   }
 
   dispose(): void {

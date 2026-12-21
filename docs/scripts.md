@@ -252,4 +252,5 @@ For a set, use nested arrays or separate arrays in `new CurveSet`, or a channel 
 from 1 to 64 to start with empty curves. The editor keeps the number of channels fixed.
 If Easel cannot read a single attribute's initializer, it leaves the value out until edited,
 so the script's initializer still runs. Editing starts from a Smoothstep from 0 to 1
-(one channel for a declared `CurveSet`).
+(one channel for a declared `CurveSet`). **Add Element** uses that same starting curve
+for an empty list and copies the last curve for later entries.

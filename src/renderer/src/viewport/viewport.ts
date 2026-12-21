@@ -386,6 +386,7 @@ export class Viewport {
       editor.events.on('space-changed', () => this.applySpace()),
       editor.events.on('snap-changed', () => this.applySnap()),
       editor.events.on('frame-requested', (objects) => this.frame(objects)),
+      editor.events.on('restart-particles', (objects) => this.sync.restartParticles(objects)),
       editor.events.on('visibility-changed', () => {
         invalidatePick();
         this.sync.refreshVisibility();

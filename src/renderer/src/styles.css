@@ -1142,6 +1142,22 @@ body[data-component-drag='none'] * {
   grid-template-columns: 44% 1fr;
   min-height: 26px;
 }
+.curve-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.curve-heading strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.curve-heading span {
+  flex: none;
+  color: var(--text-dim);
+}
 .curve-plot {
   position: relative;
   margin: 14px 8px;
@@ -1186,10 +1202,15 @@ body[data-component-drag='none'] * {
   z-index: 1;
   box-shadow: 0 0 0 2px white;
 }
+.particle-actions,
 .curve-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+.particle-actions button:last-child {
+  margin-left: auto;
 }
 .curve-tools span {
   flex: 1;

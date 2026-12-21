@@ -24,10 +24,12 @@ import {
 } from '../../../main/projects/template/src/easel/lighting.js';
 import { LightComponent } from '../core/components/light';
 import { findSkeleton } from '../../../main/projects/template/src/easel/load-assets.js';
+import { particleOptions } from '../../../main/projects/template/src/easel/particles.js';
 import { findBuiltinMesh, type BuiltinPrimitive } from '../../../shared/builtin-assets';
 import { CameraComponent } from '../core/components/camera';
 import { GSplatComponent } from '../core/components/gsplat';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
+import { ParticleSystemComponent } from '../core/components/particle-system';
 import { TransformComponent } from '../core/components/transform';
 import type { GameObject } from '../core/game-object';
 import type { Scene, SceneChange } from '../core/scene';
@@ -92,6 +94,8 @@ export class SceneSync {
       assets.events.on('images-changed', () => {
         for (const [object, entity] of this.entities) {
           if (entity.light) void this.loadCookie(object, true);
+          if (object.getComponent(ParticleSystemComponent)?.getProperty('colorMap'))
+            this.applyParticles(object, entity);
         }
       }),
       assets.events.on('materials-changed', () => {
@@ -112,10 +116,13 @@ export class SceneSync {
     }
   }
 
-  /** Draws the meshes again after objects were hidden or shown. */
+  /** Update drawables when objects or their ancestors were hidden or shown. */
   refreshVisibility(): void {
     for (const [object, entity] of this.entities) {
       if (entity.render) entity.render.enabled = this.isDrawn(object);
+      if (entity.particlesystem)
+        entity.particlesystem.enabled =
+          !!object.getComponent(ParticleSystemComponent)?.enabled && !this.isHidden(object);
       if (entity.gsplat)
         entity.gsplat.enabled =
           !!object.getComponent(GSplatComponent)?.enabled && !this.isHidden(object);
@@ -156,6 +163,9 @@ export class SceneSync {
 
   dispose(): void {
     this.lightmapRequest++;
+    for (const entity of this.entities.values()) {
+      if (entity.particlesystem) entity.removeComponent('particlesystem');
+    }
     this.unsubscribe?.();
     this.unsubscribe = null;
     for (const dispose of this.disposers) dispose();
@@ -302,6 +312,7 @@ export class SceneSync {
         if (!entity || !parent) break;
         entity.reparent(parent, this.scene?.siblingIndex(change.object) ?? -1);
         applyTransform(entity, change.object.transform);
+        if (change.oldParent !== change.newParent) this.refreshVisibility();
         break;
       }
       case 'object-renamed': {
@@ -331,6 +342,8 @@ export class SceneSync {
           );
         } else if (change.component instanceof LightComponent) {
           this.applyLight(change.object, entity);
+        } else if (change.component instanceof ParticleSystemComponent) {
+          this.applyParticles(change.object, entity);
         } else if (change.component instanceof GSplatComponent) {
           this.applySplat(change.object, entity, change.object.getComponent(GSplatComponent));
         } else if (change.component instanceof CameraComponent) {
@@ -353,7 +366,42 @@ export class SceneSync {
     applyCamera(entity, object.getComponent(CameraComponent) ?? null);
     if (index !== undefined && index >= 0) parent.insertChild(entity, index);
     else parent.addChild(entity);
+    this.applyParticles(object, entity);
     for (const child of object.children) this.build(child, entity);
+  }
+
+  restartParticles(objects: readonly GameObject[]): void {
+    for (const object of objects) {
+      const system = this.entities.get(object)?.particlesystem;
+      if (system?.enabled && system.entity.enabled) {
+        system.reset();
+        system.play();
+      }
+    }
+  }
+
+  /** Recreate only the edited emitter. This releases its old GPU buffers and paired graphs.
+   * Ordinary transform changes leave the simulation running, including world-space trails. */
+  private applyParticles(object: GameObject, entity: Entity): void {
+    if (entity.particlesystem) entity.removeComponent('particlesystem');
+    const source = object.getComponent(ParticleSystemComponent);
+    if (!source) return;
+    entity.addComponent('particlesystem', {
+      ...particleOptions(source.allProperties()),
+      enabled: source.enabled && !this.isHidden(object),
+      autoPlay: true,
+    });
+    const system = entity.particlesystem;
+    const path = source.getProperty('colorMap');
+    if (system && path && this.assets) {
+      void this.assets.texture(path).then(
+        (texture) => {
+          // A late texture must never change a replacement emitter or a closed scene.
+          if (texture && entity.particlesystem === system) system.colorMap = texture;
+        },
+        (error: unknown) => console.warn(error),
+      );
+    }
   }
 
   private applyLight(object: GameObject, entity: Entity): void {

@@ -5,10 +5,10 @@ import { valuesEqual } from '../core/values';
 import { formatNumber, h, svg } from './dom';
 import {
   colorField,
+  dropdown,
   fieldRow,
   MIXED,
-  numberField,
-  selectField,
+  numberInput,
   toHexColor,
   type Field,
   type NumberRange,
@@ -56,14 +56,21 @@ export function curveField<T>(
   get: (target: T) => CurveData,
   set: (target: T, value: CurveData) => void,
   history: History,
-  { gradient = false, min, max }: NumberRange & { gradient?: boolean } = {},
+  {
+    gradient = false,
+    min,
+    max,
+    channels: names,
+  }: NumberRange & { gradient?: boolean; channels?: string[] } = {},
 ): Field {
   const name = gradient ? 'stop' : 'key';
   let channel = 0;
   let index = 0;
   const read = (): CurveData => get(targets.at(-1)!);
+  // The Inspector refreshes synchronously after each write. Set the active curve first
+  // so a new key stays selected even if the other objects have shorter curves.
   const write = (value: CurveData): void => {
-    for (const target of targets) set(target, value);
+    for (let i = targets.length - 1; i >= 0; i--) set(targets[i]!, value);
   };
   const tracks = (): number[][] => {
     const all = channels(read());
@@ -116,35 +123,35 @@ export function curveField<T>(
     index = 0;
     redraw();
   });
-  const mode = selectField(
+  const mode = dropdown(
     label + ' Interpolation',
     interpolation,
     [read],
-    () => String(read().type),
-    (_, type) => write({ ...read(), type: Number(type) }),
+    (curve) => String(curve().type),
+    (curve, type) => write({ ...curve(), type: Number(type) }),
     history,
   );
-  const time = numberField(
+  const time = numberInput(
     label + ' Time',
-    [read],
-    () => selected().time,
-    (_, time) => place({ ...selected(), time }),
+    [selected],
+    (point) => point().time,
+    (point, time) => place({ ...point(), time }),
     history,
     { min: 0, max: 1 },
   );
   const value = gradient
     ? colorField(
-        label + ' Color',
-        [read],
-        () => selected().values,
-        (_, values) => place({ ...selected(), values }),
+        'Stop Color',
+        [selected],
+        (point) => point().values,
+        (point, values) => place({ ...point(), values }),
         history,
       )
-    : numberField(
+    : numberInput(
         label + ' Value',
-        [read],
-        () => selected().values[0]!,
-        (_, value) => place({ ...selected(), values: [value] }),
+        [selected],
+        (point) => point().values[0]!,
+        (point, value) => place({ ...point(), values: [value] }),
         history,
         { min, max },
       );
@@ -154,22 +161,22 @@ export function curveField<T>(
     attrs: { type: 'button', 'aria-label': 'Add ' + label + ' ' + name },
   });
   const remove = h('button', {
-    class: 'list-add',
+    class: 'list-add curve-remove',
     text: 'Remove',
     attrs: { type: 'button', 'aria-label': 'Remove ' + label + ' ' + name },
   });
-  for (const field of [mode, time, value]) {
-    const text = field.element.querySelector('.field-label')!;
-    text.textContent = text.textContent.slice(label.length + 1);
-  }
+  const timeRow = fieldRow('Time', time.input);
+  const valueRow = 'element' in value ? value.element : fieldRow('Value', value.input);
+  const range = h('span');
   const caption = h('span');
   popup.append(
+    h('div', { class: 'curve-heading' }, h('strong', { text: label }), range),
     selectRow,
-    mode.element,
+    fieldRow('Interpolation', mode.input),
     plot,
     h('div', { class: 'curve-tools' }, caption, add, remove),
-    time.element,
-    value.element,
+    timeRow,
+    valueRow,
   );
   const edit = (fn: () => void): void => history.transact('Edit ' + label, fn);
   const sample = (): ((t: number) => number[]) => {
@@ -178,20 +185,13 @@ export function curveField<T>(
       curve.type = read().type;
       return curve;
     });
-    return (t) => curves.map((c) => c.value(t));
+    return (t) =>
+      curves.map((c) => Math.max(min ?? -Infinity, Math.min(max ?? Infinity, c.value(t))));
   };
   add.addEventListener('click', () =>
     edit(() => {
       const time = midpoint(current());
-      place(
-        {
-          time,
-          values: sample()(time).map((v) =>
-            Math.max(min ?? -Infinity, Math.min(max ?? Infinity, v)),
-          ),
-        },
-        true,
-      );
+      place({ time, values: sample()(time) }, true);
     }),
   );
   remove.addEventListener('click', () =>
@@ -262,7 +262,7 @@ export function curveField<T>(
     if (selector.length !== count)
       selector.replaceChildren(
         ...Array.from({ length: count }, (_, i) =>
-          h('option', { text: String(i + 1), attrs: { value: String(i) } }),
+          h('option', { text: names?.[i] ?? String(i + 1), attrs: { value: String(i) } }),
         ),
       );
     selector.value = String(channel);
@@ -271,6 +271,7 @@ export function curveField<T>(
     if (!dragging && !gradient) {
       bottom = min ?? Math.min(0, ...list.map((p) => p.values[0]!));
       top = max ?? Math.max(1, ...list.map((p) => p.values[0]!));
+      range.textContent = 'Value ' + formatNumber(bottom) + ' to ' + formatNumber(top);
     }
     const at = sample();
     const samples = Array.from({ length: 129 }, (_, i) => at(i / 128));
@@ -297,7 +298,7 @@ export function curveField<T>(
     plot.append(...list.map(handle));
     caption.textContent = list.length ? index + 1 + ' / ' + list.length : 'Empty';
     remove.disabled = list.length <= 1;
-    time.element.hidden = value.element.hidden = !list.length;
+    timeRow.hidden = valueRow.hidden = !list.length;
     mode.refresh();
     time.refresh();
     value.refresh();

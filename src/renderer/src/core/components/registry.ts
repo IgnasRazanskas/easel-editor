@@ -5,6 +5,7 @@ import { CameraComponent } from './camera';
 import { GSplatComponent } from './gsplat';
 import { LightComponent } from './light';
 import { MeshRendererComponent } from './mesh-renderer';
+import { ParticleSystemComponent } from './particle-system';
 import { ScriptComponent, scriptNameFromType } from './script';
 import { AudioListenerComponent, SoundComponent } from './sound';
 import { TransformComponent } from './transform';
@@ -60,6 +61,14 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new AnimComponent(),
     fromJSON: (data) => AnimComponent.fromJSON(data),
+  },
+  {
+    type: ParticleSystemComponent.type,
+    displayName: 'Particle System',
+    removable: true,
+    addable: true,
+    create: () => new ParticleSystemComponent(),
+    fromJSON: (data) => ParticleSystemComponent.fromJSON(data),
   },
   {
     type: SoundComponent.type,

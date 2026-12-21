@@ -47,9 +47,11 @@ function type(label: string, text: string): void {
   element.blur();
 }
 
-const marked = (): (string | null | undefined)[] =>
+const marked = (): (string | null)[] =>
   [...inspector.querySelectorAll('.overridden')].map(
-    (e) => e.querySelector('.field-label, .component-title')?.textContent,
+    (e) =>
+      e.querySelector('.field-label, .component-title')?.textContent ??
+      e.getAttribute('aria-label'),
   );
 const menu = (): (string | null)[] =>
   [...document.querySelectorAll('.menu-item .menu-label')].map((e) => e.textContent);
@@ -91,12 +93,43 @@ describe('prefab instances in the Inspector', () => {
     type('Speed', '5');
     input('Mover enabled').click();
     await update();
-    expect(marked()).toEqual(['Transform', 'Scale', 'Mover', 'Speed']);
+    expect(marked()).toEqual(['Transform', 'Scale', 'Mover', 'Mover enabled', 'Speed']);
 
     editor.undo();
     editor.undo();
     await update();
     expect(marked()).toEqual(['Transform', 'Scale']);
+  });
+
+  it('reverts a particle gradient separately from enabled and script curve overrides', async () => {
+    const easing: ScriptAttribute = { name: 'easing', type: 'curve', array: false, default: null };
+    editor.library.setContents({
+      scripts: [{ name: 'mover', path: 'src/scripts/mover.mjs', attributes: [easing] }],
+      assets: [],
+    });
+    const flame = editor.createParticleSystem();
+    editor.addScript([flame], 'mover');
+    editor.prefabs.create(flame, 'prefabs');
+    await update();
+    input('Particle System enabled').click();
+    input('Add Color stop').click();
+    input('Add Easing key').click();
+    await update();
+    expect(marked()).toEqual([
+      'Particle System',
+      'Particle System enabled',
+      'Color',
+      'Mover',
+      'Easing',
+    ]);
+    rightClick(input('Color'));
+    choose('Revert to Prefab');
+    await update();
+    expect(marked()).toEqual(['Particle System', 'Particle System enabled', 'Mover', 'Easing']);
+    rightClick(input('Easing'));
+    choose('Revert to Prefab');
+    await update();
+    expect(marked()).toEqual(['Particle System', 'Particle System enabled']);
   });
 
   it('applies and reverts one value from its menu', async () => {

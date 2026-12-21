@@ -26,6 +26,7 @@ describe('object icons', () => {
       [editor.createEmpty(), 'gameObject'],
       [editor.createCamera(), 'camera'],
       [editor.createLight('point'), 'light'],
+      [editor.createParticleSystem(), 'particles'],
       [editor.createSound(), 'sound'],
       [editor.createAudioListener(), 'audioListener'],
     ];

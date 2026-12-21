@@ -109,6 +109,18 @@ describe('script attributes in the Inspector', () => {
     expect(script.attributes).toEqual({});
   });
 
+  it('starts a list of curve sets with a usable single channel and edits only one entry', () => {
+    const script = addMover(attribute('paths', 'curve', [], { array: true, curveSet: true }));
+    find('Add to Paths').click();
+    find('Add to Paths').click();
+    find('Element 1 editor').removeAttribute('popover');
+    type('Element 1 Value', '4');
+    expect(script.attributes['paths']).toEqual([
+      { type: 1, keys: [[0, 0, 1, 1]] },
+      { type: 1, keys: [[0, 4, 1, 1]] },
+    ]);
+  });
+
   it('shows the values the script declares and saves edits as undo steps', () => {
     const script = addMover(
       attribute('moveSpeed', 'number', 5, { min: 0, max: 10 }),
