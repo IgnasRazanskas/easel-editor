@@ -435,6 +435,7 @@ svg {
   margin-left: 4px;
 }
 .view-popover,
+.curve-editor,
 .color-picker {
   position-anchor: auto;
   inset: auto;
@@ -1104,6 +1105,7 @@ body[data-component-drag='none'] * {
   outline: 1px solid var(--accent);
   outline-offset: 1px;
 }
+.curve-editor,
 .color-picker {
   width: 224px;
   padding: 10px;
@@ -1113,6 +1115,85 @@ body[data-component-drag='none'] * {
     flip-block flip-inline,
     --color-picker-aside,
     --color-picker-aside flip-inline;
+}
+.curve-control {
+  min-width: 0;
+}
+.curve-swatch {
+  display: block;
+  width: 100%;
+  height: 22px;
+  padding: 3px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-input);
+  cursor: pointer;
+}
+.curve-swatch:hover,
+.curve-control:has(.curve-editor:popover-open) .curve-swatch {
+  border-color: var(--accent);
+}
+.curve-editor {
+  width: min(320px, 94vw);
+  padding: 12px;
+  font-weight: normal;
+}
+.curve-editor .field-row {
+  grid-template-columns: 44% 1fr;
+  min-height: 26px;
+}
+.curve-plot {
+  position: relative;
+  margin: 14px 8px;
+  height: 128px;
+  background:
+    linear-gradient(var(--border-input) 1px, transparent 1px) 0 0 / 100% 25%,
+    linear-gradient(90deg, var(--border-input) 1px, transparent 1px) 0 0 / 10% 100%,
+    var(--bg-input);
+  box-shadow: 0 0 0 1px var(--border-input);
+  cursor: crosshair;
+  outline: none;
+}
+.curve-plot.gradient {
+  height: 36px;
+}
+.curve-control svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: #78baff;
+  pointer-events: none;
+}
+.curve-point {
+  position: absolute;
+  bottom: 0;
+  transform: translate(-50%, 50%);
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--bg-input);
+  background: #78baff;
+  cursor: grab;
+}
+.gradient .curve-point {
+  width: 15px;
+  height: 17px;
+  border-radius: 3px;
+}
+.curve-point[aria-pressed='true'],
+.curve-point:hover {
+  z-index: 1;
+  box-shadow: 0 0 0 2px white;
+}
+.curve-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.curve-tools span {
+  flex: 1;
+  color: var(--text-dim);
 }
 @position-try --color-picker-aside {
   inset: auto;

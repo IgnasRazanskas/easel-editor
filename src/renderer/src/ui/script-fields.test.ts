@@ -62,6 +62,53 @@ function choose(label: string, value: string): void {
 }
 
 describe('script attributes in the Inspector', () => {
+  it('edits sorted curve keys, switches channels, and undoes a removal', () => {
+    const script = addMover(
+      attribute('wind', 'curve', {
+        type: 0,
+        keys: [
+          [0, 1],
+          [0, 2, 1, 6],
+        ],
+      }),
+    );
+    // jsdom cannot open native popovers. Make their inputs focusable for typing.
+    find('Wind editor').removeAttribute('popover');
+    choose('Wind Channel', '1');
+    find('Add Wind key').click();
+    expect((find('Wind Value') as HTMLInputElement).value).toBe('4');
+    type('Wind Value', '-3');
+    type('Wind Time', '0.75');
+    choose('Wind Interpolation', '5');
+    const edited = {
+      type: 5,
+      keys: [
+        [0, 1],
+        [0, 2, 0.75, -3, 1, 6],
+      ],
+    };
+    expect(script.attributes['wind']).toEqual(edited);
+    find('Remove Wind key').click();
+    expect(script.attributes['wind']).toEqual({
+      type: 5,
+      keys: [
+        [0, 1],
+        [0, 2, 1, 6],
+      ],
+    });
+    editor.undo();
+    expect(script.attributes['wind']).toEqual(edited);
+  });
+
+  it('creates a curve on the first edit and restores the omitted value on undo', () => {
+    const script = addMover(attribute('size', 'curve', null));
+    find('Size editor').removeAttribute('popover');
+    type('Size Value', '2');
+    expect(script.attributes['size']).toEqual({ type: 1, keys: [0, 2, 1, 1] });
+    editor.undo();
+    expect(script.attributes).toEqual({});
+  });
+
   it('shows the values the script declares and saves edits as undo steps', () => {
     const script = addMover(
       attribute('moveSpeed', 'number', 5, { min: 0, max: 10 }),

@@ -7,6 +7,8 @@
  * stored as a path below the project's `public` folder.
  */
 
+import { readCurve } from './curves';
+
 export type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
 
 export interface JsonObject {
@@ -56,6 +58,8 @@ export interface ScriptAttribute {
   step?: number;
   /** PlayCanvas asset type an `asset` attribute accepts, e.g. `texture`. */
   assetType?: string;
+  /** Keep a CurveSet distinct from a single Curve even without a readable initial value. */
+  curveSet?: boolean;
   /** Fixed choices, for enums. */
   options?: AttributeOption[];
   /** Fields of a `json` attribute. */
@@ -163,6 +167,8 @@ export function resolveItem(attribute: AttributeShape, value: unknown): JsonValu
     case 'entity':
     case 'asset':
       return value === null || typeof value === 'string' ? value : undefined;
+    case 'curve':
+      return readCurve(value);
     case 'json': {
       if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
       const fields = value as Record<string, unknown>;

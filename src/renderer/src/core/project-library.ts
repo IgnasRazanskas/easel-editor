@@ -269,8 +269,9 @@ export class ProjectLibrary {
   createScript(name: string): ScriptComponent {
     const attributes: Record<string, unknown> = {};
     for (const attribute of this.findScript(name)?.attributes ?? []) {
-      // Curves cannot be edited yet; left out, the game keeps the one written in the script.
-      if (attribute.type !== 'curve') attributes[attribute.name] = attribute.default;
+      // Leave dynamic curve initializers alone until the user supplies a value.
+      if (attribute.type === 'curve' && attribute.default === null) continue;
+      attributes[attribute.name] = attribute.default;
     }
     return new ScriptComponent(name, { attributes });
   }

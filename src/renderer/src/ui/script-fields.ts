@@ -1,3 +1,4 @@
+import { readCurve } from '../../../shared/curves';
 import {
   isConditionMet,
   resolveAttributeValue,
@@ -12,12 +13,12 @@ import type { ScriptComponent } from '../core/components/script';
 import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
 import { attributeProperty } from '../core/prefabs/overrides';
+import { curveField } from './curve-field';
 import { h } from './dom';
 import {
   checkboxField,
   colorField,
   fieldGroup,
-  fieldRow,
   groupField,
   numberField,
   selectField,
@@ -152,7 +153,17 @@ function valueField(
     case 'asset':
       return assetField(context, label, attribute, { get, set });
     case 'curve':
-      return noteField(label, 'Set in the script');
+      return curveField(
+        label,
+        targets,
+        (s) =>
+          readCurve(get(s)) ?? {
+            type: 1,
+            keys: attribute.curveSet ? [[0, 0, 1, 1]] : [0, 0, 1, 1],
+          },
+        set,
+        history,
+      );
     case 'json':
       return jsonField(context, label, attribute, { get, set });
   }
@@ -253,11 +264,6 @@ function listField(context: Context, label: string, attribute: ScriptAttribute, 
   };
   refresh();
   return { element: fieldGroup(label, items, add), refresh };
-}
-
-function noteField(label: string, text: string): Field {
-  const note = h('span', { class: 'field-note', text });
-  return { element: fieldRow(label, note), refresh: () => undefined };
 }
 
 function refreshAll(fields: readonly Field[]): void {

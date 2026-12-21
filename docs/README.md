@@ -40,7 +40,6 @@ Plan around these; they are not in the files either.
 - Scenes have no physics, sound or UI components. Use scripts for these.
 - Textures and meshes cannot be compressed with Basis or Draco
   ([details](assets.md#compression)).
-- Curve attributes cannot be edited; the game uses the curve written in the script.
 - Easel has no code editor of its own. Scripts, Vue files, JSON, shaders, HTML and CSS open in
   Visual Studio Code, or the editor chosen in File ▸ Settings… ([details](projects.md#code-editor)).
 - The Settings window has only the code editor and the start scene of the project
