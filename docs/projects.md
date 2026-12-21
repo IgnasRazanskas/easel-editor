@@ -260,6 +260,25 @@ happens. A program that keeps running for 3 seconds counts as started. On macOS,
 command-line program of an editor (such as `/usr/local/bin/code`), not its `.app`, which cannot be
 started this way.
 
+### Bringing the editor to the front
+
+On Windows, opening a file or the project also brings the code editor in front of Easel and gives it
+the keyboard focus, also when the editor was already open behind Easel or minimized. There is
+nothing to set up. Easel picks the window as follows:
+
+- It looks for the windows of the editor's process: the name of the command or program without
+  `.exe` or `.cmd` (`code` → `Code.exe`, `cursor` → `Cursor.exe`), and `Code - Insiders`,
+  `VSCodium`, `sublime_text` and `webstorm64` for those editors.
+- The window whose title has the name of the project's folder is chosen, preferably one that also
+  names the file. If no title names the folder within 8 seconds, the editor's window used last is
+  brought forward.
+- Nothing happens if another program than Easel or the editor is in front by then.
+
+A custom command whose window belongs to a process with another name (a script that starts some
+other program) is not brought forward, and neither is an editor that runs in a terminal, or one that
+runs as administrator while Easel does not. On macOS and Linux Easel leaves it to the editor and the
+system whether its window comes to the front.
+
 ### Autocomplete
 
 `playcanvas` ships its own types, so an editor completes the whole API (`Entity`, `Vec3`,

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   codeEditorArguments,
   codeEditorCommand,
@@ -10,6 +10,7 @@ import {
   startProgram,
   windowsCommandLine,
 } from './code-editor';
+import { editorProcessNames, focusEnvironment } from './code-editor-focus';
 
 describe('codeEditorCommand', () => {
   it('is Visual Studio Code unless something else is chosen', () => {
@@ -98,10 +99,42 @@ describe('startProgram', () => {
   });
 });
 
+describe('editorProcessNames', () => {
+  it('is the name of the command or program', () => {
+    expect(editorProcessNames('code')).toEqual(['code']);
+    expect(editorProcessNames('C:\\Tools\\My Editor\\edit.EXE')).toEqual(['edit']);
+    expect(editorProcessNames('cursor.cmd')).toEqual(['cursor']);
+    expect(editorProcessNames('constructor')).toEqual(['constructor']);
+  });
+
+  it('knows the editors whose process is named otherwise', () => {
+    expect(editorProcessNames('code-insiders')).toEqual(['Code - Insiders']);
+    expect(editorProcessNames('codium')).toEqual(['VSCodium']);
+    expect(editorProcessNames('subl')).toEqual(['sublime_text']);
+    expect(editorProcessNames('webstorm')).toContain('webstorm64');
+  });
+});
+
+describe('focusEnvironment', () => {
+  it('names the windows to look for by the folder and the file', () => {
+    expect(focusEnvironment('code', 'C:\\Games\\Space', 'C:\\Games\\Space\\a.js')).toMatchObject({
+      EASEL_PID: String(process.pid),
+      EASEL_EDITOR_PROCESSES: 'code',
+      EASEL_EDITOR_FOLDER: 'Space',
+      EASEL_EDITOR_FILE: 'a.js',
+    });
+    expect(focusEnvironment('code', 'C:\\Games\\Space')['EASEL_EDITOR_FILE']).toBe('');
+  });
+});
+
 describe('openInCodeEditor', () => {
   let folder: string;
+  // No test brings a window of the system to the front.
+  const stop = vi.fn();
+  const bringToFront = vi.fn(() => stop);
 
   beforeEach(() => {
+    vi.clearAllMocks();
     folder = mkdtempSync(join(tmpdir(), 'easel-editor-open-'));
   });
 
@@ -115,16 +148,23 @@ describe('openInCodeEditor', () => {
     writeFileSync(join(folder, 'index.js'), 'process.exit(0);');
     const preferences = join(folder, 'preferences.json');
     writeFileSync(preferences, JSON.stringify({ codeEditor: process.execPath }));
-    await expect(openInCodeEditor(preferences, folder)).resolves.toBeUndefined();
+    await expect(
+      openInCodeEditor(preferences, folder, undefined, bringToFront),
+    ).resolves.toBeUndefined();
+    expect(bringToFront).toHaveBeenCalledWith(process.execPath, folder, undefined);
+    expect(stop).not.toHaveBeenCalled();
 
     rmSync(join(folder, 'index.js'));
-    await expect(openInCodeEditor(preferences, folder)).rejects.toThrow(/Could not start/);
+    await expect(openInCodeEditor(preferences, folder, undefined, bringToFront)).rejects.toThrow(
+      /Could not start/,
+    );
+    expect(stop).toHaveBeenCalledOnce();
   });
 
   it('tells which setting to change when the editor cannot be started', async () => {
     const preferences = join(folder, 'preferences.json');
     writeFileSync(preferences, JSON.stringify({ codeEditor: 'easel-no-such-editor' }));
-    const result = openInCodeEditor(preferences, folder);
+    const result = openInCodeEditor(preferences, folder, undefined, bringToFront);
     await expect(result).rejects.toThrow(/easel-no-such-editor/);
     await expect(result).rejects.toThrow(/File ▸ Settings…/);
     await expect(result).rejects.toThrow(/"codeEditor" in .*preferences\.json/);
