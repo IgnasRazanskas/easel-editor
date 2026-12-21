@@ -203,7 +203,7 @@ export class ProjectPanel {
     this.element.addEventListener('wheel', (e) => {
       if (!e.ctrlKey || e.deltaY === 0) return;
       e.preventDefault();
-      const step = e.deltaY < 0 ? -1 : 1;
+      const step = e.deltaY < 0 ? 1 : -1;
       const next = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, Number(this.zoomSlider.value) + step));
       if (next === Number(this.zoomSlider.value)) return;
       this.zoomSlider.value = String(next);
