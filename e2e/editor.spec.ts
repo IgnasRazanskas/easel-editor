@@ -405,6 +405,7 @@ test('chooses the code editor and the start scene in the Settings window', async
     .poll(readFile(join(temp, 'user-data', 'preferences.json')))
     .toEqual({ codeEditor: 'cursor' });
 
+  await settings.getByRole('tab', { name: 'Project' }).click();
   await settings.getByLabel('Start scene').selectOption('public/levels/Lobby.scene.json');
   await expect
     .poll(readFile(join(temp, 'Test Game', '.easel', 'project.json')))

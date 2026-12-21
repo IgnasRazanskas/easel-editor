@@ -24,7 +24,7 @@ export class SettingsWindowHolder {
     const win = createWindow('settings', {
       width: 640,
       height: 480,
-      minWidth: 460,
+      minWidth: 520,
       minHeight: 320,
       title: 'Settings',
       minimizable: false,

@@ -45,6 +45,15 @@ const programInput = () => page.element.querySelector<HTMLInputElement>('#settin
 const programRow = () => programInput().closest<HTMLElement>('.settings-row')!;
 const status = () => page.element.querySelector('.settings-status')!.textContent;
 const flush = () => new Promise((resolve) => setTimeout(resolve));
+const tab = (id: string) => page.element.querySelector<HTMLButtonElement>(`#settings-tab-${id}`)!;
+const shownPanels = () =>
+  [...page.element.querySelectorAll<HTMLElement>('[role="tabpanel"]')]
+    .filter((panel) => !panel.hidden)
+    .map((panel) => panel.id.replace('settings-panel-', ''));
+
+function press(key: string): void {
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+}
 
 function choose(element: HTMLSelectElement | HTMLInputElement, value: string): void {
   element.value = value;
@@ -121,10 +130,29 @@ it('keeps a start scene that is gone, marked as not found', async () => {
   expect(scenes.selectedOptions[0]?.text).toBe('public/Old.scene.json (not found)');
 });
 
-it('hides the project in the launcher, where none is open', async () => {
+it('shows one tab at a time, chosen by its button or with the arrow keys', () => {
+  expect(shownPanels()).toEqual(['code-editor']);
+  expect(tab('code-editor').getAttribute('aria-selected')).toBe('true');
+  tab('project').click();
+  expect(shownPanels()).toEqual(['project']);
+  expect(tab('code-editor').getAttribute('aria-selected')).toBe('false');
+
+  tab('project').focus();
+  press('Home');
+  expect(shownPanels()).toEqual(['code-editor']);
+  expect(document.activeElement).toBe(tab('code-editor'));
+  press('ArrowUp');
+  expect(shownPanels()).toEqual(['project']);
+  press('ArrowDown');
+  expect(shownPanels()).toEqual(['code-editor']);
+});
+
+it('has no project tab in the launcher, where none is open', async () => {
+  tab('project').click();
   state = { ...state, project: null };
   await page.refresh();
-  expect(select('settings-start-scene').closest('section')!.hidden).toBe(true);
+  expect(tab('project').hidden).toBe(true);
+  expect(shownPanels()).toEqual(['code-editor']);
 });
 
 it('shows why a change was not saved', async () => {

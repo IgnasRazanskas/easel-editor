@@ -900,21 +900,20 @@ no OK or Cancel button: close the window, or press `Esc`. It reads the files aga
 gets the focus, and closes when another project is opened or the editor goes back to the list of
 projects.
 
+The settings are in tabs, listed on the left, and one tab is shown at a time. Click a tab, or with
+a tab focused use the up and down arrow keys, `Home` and `End`. The window opens on **Code Editor**.
+
 ```
-┌ Settings ─────────────────────────────────────────────────┐
-│ Code Editor                                               │
-│ Opens scripts and other code files of every project.      │
-│ Editor       [Visual Studio Code                       ▾] │
-│              ✓ Starts code: C:\…\VS Code\bin\code.cmd     │
-├───────────────────────────────────────────────────────────┤
-│ Project: My Game                                          │
-│ Shared with everyone who works on the project, in         │
-│ .easel/project.json.                                      │
-│ Start scene  [Default (public/scenes/Main.scene.json)  ▾] │
-└───────────────────────────────────────────────────────────┘
+┌ Settings ─────────────────────────────────────────────────────┐
+│ Code Editor │ Code Editor                                     │
+│ Project     │ Opens scripts and other code files of every     │
+│             │ project. Saved for you only.                    │
+│             │ Editor  [Visual Studio Code                  ▾] │
+│             │         ✓ Starts code: C:\…\bin\code.cmd        │
+└───────────────────────────────────────────────────────────────┘
 ```
 
-**Code Editor**, for all projects and only for this user (saved in `preferences.json`, see
+**Code Editor** tab, for all projects and only for this user (saved in `preferences.json`, see
 [Code editor](projects.md#code-editor)):
 
 - **Editor** lists Visual Studio Code, Visual Studio Code Insiders, VSCodium, Cursor, Windsurf, Zed,
@@ -927,8 +926,9 @@ projects.
   or in red that the command was not found or the path does not exist. Easel still saves the
   choice; it only fails when a file is opened.
 
-**Project: _name_**, only when a project is open (saved in `.easel/project.json`, shared with
-everyone on the project, see [Settings in `.easel/`](projects.md#settings-in-easel)):
+**Project** tab, only there when a project is open. Its heading is **Project: _name_**, and its
+settings are saved in `.easel/project.json`, shared with everyone on the project (see
+[Settings in `.easel/`](projects.md#settings-in-easel)):
 
 - **Start scene** lists **Default (public/scenes/Main.scene.json)** and every `*.scene.json` of the
   project by its path in the project. It is the scene that opens for someone who has not opened the
