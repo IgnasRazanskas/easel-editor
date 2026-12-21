@@ -72,8 +72,24 @@ files with `src/easel/load-scene.js` ([Projects](projects.md#the-game)).
 
 ## Scene settings
 
-Open **Scene Settings** on the toolbar. **Apply** updates the Scene view and Play as one
-undoable change. Save the scene with `Ctrl+S`. **Cancel** or Escape discards the draft.
+Open **Scene Settings** on the toolbar. Its tabs (**Lighting**, **Physics**, **Skybox**,
+**Baking**, **Clustered Lighting** and **GSplat**) are each saved on their own, as in
+[Game Settings](game-settings.md#saving):
+
+- A setting that differs from the scene's has its name in bold with a `*` after it, such as
+  **Exposure\***. Changing it back removes the mark.
+- The button at the bottom says how much it saves, such as **Save 3 changes**, and is disabled
+  as **Save** without changes. It applies the shown tab to the scene and leaves the dialog open.
+  Enter in a field does the same. Each changed field counts as one change.
+- Switching to another tab, **Close** or Escape with unsaved changes asks what to do with them:
+  **Save 3 changes**, **Discard**, or **Keep editing** to stay. Without changes there is no
+  question.
+- An invalid value, such as 0 for **Cells X**, is pointed out and nothing is saved until it is
+  fixed.
+
+Saving updates the Scene view and Play as one undoable change (`Ctrl+Z`). Save the scene file
+with `Ctrl+S`.
+
 Each `*.scene.json` has its own top-level `settings`. The last scene loaded sets the environment
 for the whole app. Prefabs use it too. Old scenes and omitted fields take these defaults.
 
@@ -164,14 +180,15 @@ for the whole app. Prefabs use it too. Old scenes and omitted fields take these 
    area, rounded up to a power of two and capped at **Max Resolution**
    (`lightmapMaxResolution`, 64, 128, 256, 512 by default, or 1024). **AO Samples**
    (`ambientBakeNumSamples`, 2–64, default 8) trades bake time for smoother ambient occlusion.
-   Click **Bake Lightmaps** to apply the draft and bake. Save the scene with `Ctrl+S`.
+   Click **Bake Lightmaps** to bake with what the tab shows. It also saves the tab's changes,
+   and the dialog stays open. Save the scene with `Ctrl+S`.
 4. The bake includes enabled, lightmapped meshes and lights on matching layers, independent
    of the Hierarchy eye and Scene view draw mode and its **Shadows** checkbox. **Cast Shadows** and **Receive Shadows**
    on the meshes control which surfaces occlude and receive light. Ambient occlusion darkens
    the scene's ambient color where nearby surfaces block the sky. No scripts run during baking.
    The game samples the resulting textures. A baked light still illuminates dynamic meshes.
 5. Bake again after moving objects, changing geometry, layers, ambient color or baked lights.
-   **Clear Lightmaps** then **Apply** returns to real-time lighting. Undo restores the previous
+   **Clear Lightmaps** then **Save 1 change** returns to real-time lighting. Undo restores the previous
    file reference. Each bake writes a new file, so clearing or replacing a bake leaves the old
    file available for undo and other scenes. Remove unused files in the Project panel.
 
