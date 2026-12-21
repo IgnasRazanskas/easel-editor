@@ -8,6 +8,8 @@ export interface GameSettings {
   preload: string[];
   loadingScreen: { title: string; image: string; background: string; accent: string };
   scriptOrder: string[];
+  /** Named groups of scripts, shown by the editor. `before` places a group with no scripts. */
+  scriptGroups: { name: string; scripts: string[]; before?: string }[];
   importMap: { imports: Record<string, string> };
   width: number;
   height: number;

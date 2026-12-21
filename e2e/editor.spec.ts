@@ -840,6 +840,52 @@ test('loads plain code in order with mapped imports from source and public modul
     .toEqual([42, 43, 44]);
 });
 
+test('groups scripts and drags them into the load order', async () => {
+  writeProjectFile('public/scripts/first.js', '(window.order ??= []).push(1);');
+  writeProjectFile('public/scripts/second.js', '(window.order ??= []).push(2);');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  const dialog = page.getByRole('dialog', { name: 'Game Settings' });
+  // The new files are listed once the folder has been read again.
+  await expect
+    .poll(async () => {
+      await page.getByText('Game Settings').click();
+      await dialog.getByRole('button', { name: 'Scripts', exact: true }).click();
+      const count = await dialog.locator('.script-row', { hasText: 'public/scripts/' }).count();
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      return count;
+    })
+    .toBe(2);
+  await page.getByText('Game Settings').click();
+  await dialog.getByRole('button', { name: 'Scripts', exact: true }).click();
+  const second = dialog.locator('.script-row', { hasText: 'public/scripts/second.js' });
+  const first = dialog.locator('.script-row', { hasText: 'public/scripts/first.js' });
+  await second.dragTo(first, { targetPosition: { x: 40, y: 2 } });
+  await dialog.getByLabel('Group name').fill('Setup');
+  await dialog.getByLabel('Group name').press('Enter');
+  await first.dragTo(dialog.locator('.script-group-header'));
+  await expect(dialog.locator('.script-group .script-path')).toHaveText(['public/scripts/first.js']);
+  await dialog.getByRole('button', { name: 'Rename' }).click();
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Boot');
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).press('Enter');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const saved = JSON.parse(
+    readFileSync(join(temp, 'Test Game', 'public/game-settings.json'), 'utf8'),
+  ) as { scriptOrder: string[]; scriptGroups: unknown };
+  expect(saved.scriptGroups).toEqual([{ name: 'Boot', scripts: ['public/scripts/first.js'] }]);
+  expect(saved.scriptOrder.slice(0, 2)).toEqual([
+    'public/scripts/first.js',
+    'public/scripts/second.js',
+  ]);
+
+  await page.getByText('Game Settings').click();
+  await dialog.getByRole('button', { name: 'Scripts', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Boot' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+});
+
 test('preloads an unused asset before helper code and shows progress until the scene is ready', async () => {
   writeProjectFile('public/data.json', '{"score":17}');
   writeProjectFile(

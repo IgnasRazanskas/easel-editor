@@ -71,6 +71,10 @@ describe('ProjectScanner', () => {
         preload: ['a/logo.png'],
         loadingScreen: { image: 'a/logo.png' },
         scriptOrder: ['https://example.org/init.js', 'public/a/helpers.js'],
+        scriptGroups: [
+          { name: 'Helpers', scripts: ['public/a/helpers.js'] },
+          { name: 'Later', scripts: [], before: 'public/a/helpers.js' },
+        ],
       }),
     );
     const session = new ProjectSession({ path: root, name: 'Test' });
@@ -79,12 +83,20 @@ describe('ProjectScanner', () => {
       preload: ['b/logo.png'],
       loadingScreen: { image: 'b/logo.png' },
       scriptOrder: ['https://example.org/init.js', 'public/b/helpers.js'],
+      scriptGroups: [
+        { name: 'Helpers', scripts: ['public/b/helpers.js'] },
+        { name: 'Later', scripts: [], before: 'public/b/helpers.js' },
+      ],
     });
     await session.delete(['b'], (path) => rm(path, { recursive: true }));
     expect((await new ProjectScanner(root).scan()).gameSettings).toMatchObject({
       preload: [],
       loadingScreen: { image: '' },
       scriptOrder: ['https://example.org/init.js'],
+      scriptGroups: [
+        { name: 'Helpers', scripts: [] },
+        { name: 'Later', scripts: [] },
+      ],
     });
   });
 

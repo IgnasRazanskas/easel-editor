@@ -39,6 +39,22 @@ export function paths(value) {
     : [];
 }
 
+/** Labels for runs of scripts in the editor. The order to load them in is `scriptOrder` alone. */
+function scriptGroups(entries) {
+  const groups = new Map();
+  const grouped = new Set();
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const name = typeof entry?.name === 'string' ? entry.name.trim() : '';
+    if (!name || groups.has(name)) continue;
+    const scripts = paths(entry.scripts).filter((path) => !grouped.has(path));
+    for (const path of scripts) grouped.add(path);
+    // Only an empty group needs to say where it is.
+    const before = !scripts.length && typeof entry.before === 'string' && entry.before;
+    groups.set(name, { name, scripts, ...(before ? { before } : {}) });
+  }
+  return [...groups.values()];
+}
+
 export function validImports(value) {
   return (
     value !== null &&
@@ -73,6 +89,7 @@ export function gameSettings(file) {
       accent: color(screen?.accent, '#3b82f6'),
     },
     scriptOrder: paths(file?.scriptOrder),
+    scriptGroups: scriptGroups(file?.scriptGroups),
     importMap: { imports: validImports(file?.importMap?.imports) ? file.importMap.imports : {} },
     width: size(file?.width, 1280),
     height: size(file?.height, 720),

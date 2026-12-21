@@ -9,7 +9,8 @@ import {
 import type { EaselBridge } from '../../../shared/ipc';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
-import { settingsDialog, field, check, choice, button } from './settings-dialog';
+import { scriptList } from './script-order';
+import { settingsDialog, field, check, choice, button, addName } from './settings-dialog';
 
 /** A draft belongs to this dialog only. Save writes once, independently of scene undo. */
 export function openGameSettings(
@@ -91,35 +92,7 @@ function displayFields(draft: GameSettings): HTMLElement[] {
 }
 
 function scriptFields(draft: GameSettings, scripts: string[]): HTMLElement[] {
-  const list = h('div');
-  const paths = [...new Set([...draft.scriptOrder, ...scripts])];
-  const draw = (): void => {
-    list.replaceChildren(
-      ...paths.map((path, i) => {
-        const move = (offset: number): void => {
-          paths.splice(i, 1);
-          if (offset) paths.splice(i + offset, 0, path);
-          draft.scriptOrder = paths;
-          draw();
-        };
-        const up = button('↑', () => move(-1));
-        const down = button('↓', () => move(1));
-        up.disabled = i === 0;
-        down.disabled = i === paths.length - 1;
-        up.title = 'Move up';
-        down.title = 'Move down';
-        return h(
-          'div',
-          { class: 'game-row' },
-          h('span', { text: path }),
-          up,
-          down,
-          !scripts.includes(path) && button('Remove', () => move(0)),
-        );
-      }),
-    );
-  };
-  draw();
+  const list = scriptList(draft, scripts, new Set());
   const url = h('input', {
     attrs: {
       'aria-label': 'External script URL',
@@ -134,10 +107,8 @@ function scriptFields(draft: GameSettings, scripts: string[]): HTMLElement[] {
       url.reportValidity();
       return;
     }
-    if (!paths.includes(path)) paths.push(path);
-    draft.scriptOrder = paths;
     url.value = '';
-    draw();
+    list.add(path);
   });
   url.addEventListener('input', () =>
     url.setCustomValidity(url.value ? 'Click Add to include this script.' : ''),
@@ -169,9 +140,9 @@ function scriptFields(draft: GameSettings, scripts: string[]): HTMLElement[] {
   });
   return [
     h('p', {
-      text: 'Scripts load from top to bottom. Helpers in src/scripts and public/scripts run automatically.',
+      text: 'Scripts load from top to bottom. Drag them to change the order or to put them into a group. Helpers in src/scripts and public/scripts run automatically.',
     }),
-    list,
+    list.element,
     h('h3', { text: 'External script URL' }),
     h('div', { class: 'game-row' }, url, add),
     h('h3', { text: 'Import map' }),
@@ -228,35 +199,6 @@ function loadingFields(draft: GameSettings, library: ProjectLibrary): HTMLElemen
     search,
     list,
   ];
-}
-
-function addName(
-  label: string,
-  taken: (name: string) => boolean,
-  add: (name: string) => void,
-): HTMLElement {
-  const input = h('input', { attrs: { 'aria-label': label, placeholder: label } });
-  const create = button('Add', () => {
-    const name = input.value.trim();
-    if (!name || taken(name)) {
-      input.setCustomValidity('Choose a unique, non-empty name.');
-      input.reportValidity();
-      return;
-    }
-    input.setCustomValidity('');
-    input.value = '';
-    add(name);
-  });
-  input.addEventListener('input', () =>
-    input.setCustomValidity(input.value ? 'Click Add to include this name.' : ''),
-  );
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      create.click();
-    }
-  });
-  return h('div', { class: 'game-row' }, input, create);
 }
 
 function layerFields({ layers }: GameSettings): HTMLElement[] {
