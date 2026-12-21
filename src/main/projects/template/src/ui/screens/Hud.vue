@@ -1,14 +1,24 @@
 <script setup>
+import { computed } from 'vue';
 import GameButton from '../components/GameButton.vue';
-import { backToMenu, state } from '../game.js';
+import { backToMenu, locale, state, t } from '../game.js';
+
+const number = computed(
+  () =>
+    new Intl.NumberFormat(locale.value, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }),
+);
 </script>
 
 <template>
   <div class="panel">
-    <span
-      >Turns <strong>{{ state.turns.toFixed(1) }}</strong></span
-    >
-    <GameButton @click="backToMenu">Menu</GameButton>
+    <div>
+      {{ t('turns') }}
+      <strong>{{ number.format(state.turns) }}</strong>
+    </div>
+    <GameButton @click="backToMenu">{{ t('menu') }}</GameButton>
   </div>
 </template>
 

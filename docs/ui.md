@@ -22,6 +22,7 @@ Vue app and state. No package install is needed for Play.
 | `components/GameButton.vue`               | A reusable control. Put other shared parts such as health bars here                                      |
 | `stores/game.js`                          | Shared reactive data. Defaults to `{ playing: false, turns: 0 }`                                         |
 | `game.js`                                 | The one module that scripts and screens import to communicate                                            |
+| `locales/*.json`, `locales.js`            | One file per language and the loader that registers them with PlayCanvas                                 |
 
 Both Play and `src/main.js` call `mountUi(app)` once before loading scripts and the scene.
 The same UI appears for every scene, including unsaved scenes in Play. For the browser,
@@ -61,6 +62,44 @@ import { state, startGame } from '../game.js';
 <template>
   <button v-if="!state.playing" @click="startGame">Start game</button>
 </template>
+```
+
+## Translations
+
+The menu's **Language** selector switches all screens and PlayCanvas text Elements in
+that game. New projects include English (`en-US`, the default) and Spanish (`es-ES`).
+The choice lasts until the game reloads. Save a translation file to update running games.
+
+To add a language, create a UTF-8 JSON file directly in `src/ui/locales/`. Use the
+language and region as the filename, for example `src/ui/locales/fr-FR.json`. Use a
+flat object with case-sensitive keys and string values. `languageName` is the option
+label in that language. Each missing key falls back to `en-US.json`, then to the key
+itself. Keep `en-US.json` as the base.
+
+```json
+{
+  "languageName": "Français",
+  "language": "Langue",
+  "title": "Orbite",
+  "startGame": "Jouer",
+  "turns": "Tours",
+  "menu": "Menu"
+}
+```
+
+In a screen, import `t`, `locale`, `languages` and `setLocale` from `../game.js` as
+needed. Use `{{ t('startGame') }}` for a label and `setLocale('fr-FR')` to switch.
+`locale.value` is the active locale and `languages.value` lists `{ code, name }` pairs.
+Vue unwraps both refs in templates. The HUD uses `Intl.NumberFormat` with that locale.
+
+`src/ui/locales.js` collects the files at build time. `game.js` loads them into
+`app.i18n` before scripts start. A script can use the same text in a PlayCanvas text
+Element with a font, or switch the locale for both interfaces.
+
+```js
+this.entity.element.key = 'startGame';
+this.app.i18n.locale = 'es-ES';
+// this.app.i18n.getText('startGame') and the Vue button now say "Empezar".
 ```
 
 ## Input

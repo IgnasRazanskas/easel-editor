@@ -31,6 +31,10 @@ describe('createProject', () => {
     expect(read('src/ui/README.md')).toContain('game.js');
     expect(read('src/ui/App.vue')).toContain('./screens/MainMenu.vue');
     expect(read('src/ui/stores/game.js')).toContain('reactive');
+    expect(JSON.parse(read('src/ui/locales/en-US.json'))).toMatchObject({
+      startGame: 'Start game',
+    });
+    expect(JSON.parse(read('src/ui/locales/es-ES.json'))).toMatchObject({ startGame: 'Empezar' });
     expect(manifest['dependencies']).toHaveProperty('@dimforge/rapier3d-compat');
     expect(read('src/easel/physics.js')).toContain('@dimforge/rapier3d-compat');
     expect(read('index.html')).toContain('<title>Cats &amp; Dogs</title>');
