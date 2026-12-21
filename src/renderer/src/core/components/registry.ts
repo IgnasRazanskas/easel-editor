@@ -6,7 +6,12 @@ import { GSplatComponent } from './gsplat';
 import { LightComponent } from './light';
 import { MeshRendererComponent } from './mesh-renderer';
 import { ParticleSystemComponent } from './particle-system';
-import { ColliderComponent, JointComponent, RigidbodyComponent } from './physics';
+import {
+  CharacterControllerComponent,
+  ColliderComponent,
+  JointComponent,
+  RigidbodyComponent,
+} from './physics';
 import { ScriptComponent, scriptNameFromType } from './script';
 import { AudioListenerComponent, SoundComponent } from './sound';
 import { TransformComponent } from './transform';
@@ -86,6 +91,14 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new JointComponent(),
     fromJSON: (data) => JointComponent.fromJSON(data),
+  },
+  {
+    type: CharacterControllerComponent.type,
+    displayName: 'Character Controller',
+    removable: true,
+    addable: true,
+    create: () => new CharacterControllerComponent(),
+    fromJSON: (data) => CharacterControllerComponent.fromJSON(data),
   },
   {
     type: ParticleSystemComponent.type,

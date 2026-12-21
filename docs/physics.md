@@ -107,6 +107,54 @@ Connected** (`collide`, false) allows contacts between the connected bodies.
 `entity.physics.joint` on the owner gives the Rapier impulse joint, or null if absent
 or either body was destroyed.
 
+## Character Controller
+
+Choose **Add Component ▸ Character Controller** on a player. With no Collider this
+creates a Y-axis capsule of radius 0.5 m and height 2 m. Start its center a little over
+1 m above the floor. To customize the shape, add a solid convex Collider. A disabled
+Collider, trigger, missing mesh or triangle mesh prevents the controller from running.
+The controller drives a kinematic body even if a Rigidbody specifies a different type.
+
+```json
+[
+  { "type": "character-controller", "stepHeight": 0.25, "maxSlope": 40 },
+  { "type": "collider", "shape": "capsule", "radius": 0.4, "height": 1.8 }
+]
+```
+
+| Control and field               | Default | Meaning                                                     |
+| ------------------------------- | ------- | ----------------------------------------------------------- |
+| Skin Width (`skinWidth`)        | 0.01    | Gap from obstacles in metres, at least 0.001                |
+| Slide (`slide`)                 | true    | Continue along walls when blocked                           |
+| Max Slope (`maxSlope`)          | 45      | Steepest climb in degrees, 0–90                             |
+| Slide Slope (`slideSlope`)      | 45      | Start sliding downhill at this angle in degrees, 0–90       |
+| Step Height (`stepHeight`)      | 0.3     | Maximum automatic step up in metres. Zero disables stepping |
+| Step Width (`stepWidth`)        | 0.2     | Minimum room to land in metres, at least 0.001              |
+| Snap to Ground (`snapToGround`) | 0.2     | Maximum downward snap in metres. Zero disables snapping     |
+| Gravity Scale (`gravityScale`)  | 1       | Nonnegative multiplier of scene gravity                     |
+
+Step height and ground snap cannot be negative. The direction opposite scene gravity
+is up (positive Y in zero gravity). Movement ignores triggers, respects collision masks
+and steps over static obstacles. Control it in a script. `move` accumulates world-space
+**displacement** in metres until the next fixed step. `grounded` reports contact with
+the ground. `jump(speed)` takes metres per second and only works while grounded.
+Use `controller` for Rapier's underlying character controller.
+
+```js
+// src/scripts/walk.mjs, with keyboard input enabled
+import { Script, KEY_W, KEY_SPACE } from 'playcanvas';
+
+export class Walk extends Script {
+  static scriptName = 'walk';
+
+  update(dt) {
+    const player = this.entity.physics.character;
+    if (this.app.keyboard.isPressed(KEY_W)) player.move({ x: 0, y: 0, z: -4 * dt });
+    if (this.app.keyboard.wasPressed(KEY_SPACE)) player.jump(5);
+  }
+}
+```
+
 ## Scripts
 
 Play, `npm run dev` and builds initialize `@dimforge/rapier3d-compat` before loading scripts.

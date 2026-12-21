@@ -41,3 +41,16 @@ export type JointSettings = {
   collide: boolean;
 };
 export function jointSettings(data?: object): JointSettings;
+
+export const characterCollider: { shape: 'capsule' };
+export type CharacterSettings = {
+  skinWidth: number;
+  slide: boolean;
+  maxSlope: number;
+  slideSlope: number;
+  stepHeight: number;
+  stepWidth: number;
+  snapToGround: number;
+  gravityScale: number;
+};
+export function characterSettings(data?: object): CharacterSettings;

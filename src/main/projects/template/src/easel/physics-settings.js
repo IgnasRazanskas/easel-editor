@@ -58,3 +58,19 @@ export function jointSettings(data = {}) {
     collide: [false, boolean],
   });
 }
+
+export const characterCollider = { shape: 'capsule' };
+
+export function characterSettings(data = {}) {
+  const angle = (n) => nonnegative(n) && n <= 90;
+  return read('character-controller', data, {
+    skinWidth: [0.01, positive],
+    slide: [true, boolean],
+    maxSlope: [45, angle],
+    slideSlope: [45, angle],
+    stepHeight: [0.3, nonnegative],
+    stepWidth: [0.2, positive],
+    snapToGround: [0.2, nonnegative],
+    gravityScale: [1, nonnegative],
+  });
+}

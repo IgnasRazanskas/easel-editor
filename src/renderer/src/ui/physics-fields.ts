@@ -1,5 +1,6 @@
 import type { Component, ComponentProps } from '../core/component';
 import type {
+  CharacterControllerComponent,
   ColliderComponent,
   JointComponent,
   RigidbodyComponent,
@@ -189,5 +190,27 @@ export function jointFields(editor: Editor, joints: JointComponent[]): Field[] {
     visibleIf(spring, scalar('stiffness', 'Stiffness')),
     visibleIf(spring, scalar('damping', 'Damping')),
     toggle('collide', 'Collide Connected'),
+  ];
+}
+
+export function characterFields(
+  editor: Editor,
+  characters: CharacterControllerComponent[],
+): Field[] {
+  const { toggle, scalar } = controls(editor, characters);
+  const angle = { min: 0, max: 90 };
+  return [
+    note('Drives a kinematic capsule. Add a solid convex Collider to change the shape.'),
+    scalar('skinWidth', 'Skin Width', { min: 0.001 }),
+    toggle('slide', 'Slide'),
+    scalar('maxSlope', 'Max Slope (°)', angle),
+    scalar('slideSlope', 'Slide Slope (°)', angle),
+    scalar('stepHeight', 'Step Height'),
+    visibleIf(
+      () => characters.every((c) => c.getProperty('stepHeight') > 0),
+      scalar('stepWidth', 'Step Width', { min: 0.001 }),
+    ),
+    scalar('snapToGround', 'Snap to Ground'),
+    scalar('gravityScale', 'Gravity Scale'),
   ];
 }

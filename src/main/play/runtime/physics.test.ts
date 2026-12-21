@@ -254,6 +254,67 @@ it.each([
   },
 );
 
+async function player(...obstacles: EaselObject[]): Promise<Entity> {
+  const root = await loader!.addScene(app, {
+    name: 'Course',
+    objects: [
+      object('Ground', { type: 'collider', size: [20, 1, 20], offset: [0, -0.5, 0] }),
+      ...obstacles,
+      object(
+        'Player',
+        { type: 'transform', position: [0, 1.1, 0] },
+        { type: 'character-controller' },
+      ),
+    ],
+  });
+  tick(30);
+  return root.findByName('Player') as Entity;
+}
+
+it('slides the player along a wall, ignores triggers, jumps and releases the controller', async () => {
+  const entity = await player(
+    object('Wall', { type: 'collider', size: [0.2, 6, 10], offset: [2, 2, 0] }),
+    object('Area', { type: 'collider', trigger: true, offset: [0.5, 1, 0.5] }),
+  );
+  const { body, character } = entity.physics!;
+  expect(body.isKinematic()).toBe(true);
+  expect(character!.grounded).toBe(true);
+  for (let i = 0; i < 60; i++) {
+    character!.move({ x: 0.04, y: 0, z: 0.04 });
+    tick();
+  }
+  expect(entity.getPosition().x).toBeCloseTo(1.39, 1);
+  expect(entity.getPosition().z).toBeGreaterThan(2.2);
+  character!.jump(5);
+  tick(15);
+  expect(character!.grounded).toBe(false);
+  expect(entity.getPosition().y).toBeGreaterThan(1.7);
+  tick(60);
+  expect(character!.grounded).toBe(true);
+  entity.destroy();
+  expect(app.physics.world.characterControllers.size).toBe(0);
+});
+
+it('steps onto a low platform and climbs a shallow ramp', async () => {
+  const entity = await player(
+    object('Step', { type: 'collider', size: [2, 0.2, 4], offset: [2, 0.1, 0] }),
+    object(
+      'Ramp',
+      { type: 'transform', position: [4, 0.42, 0], rotation: [0, 0, 18] },
+      { type: 'collider', size: [2.4, 0.2, 4] },
+    ),
+  );
+  const character = entity.physics!.character!;
+  expect(character.controller.maxSlopeClimbAngle()).toBeCloseTo(Math.PI / 4);
+  expect(character.controller.autostepMaxHeight()).toBeCloseTo(0.3);
+  app.on('physics:step', () => character.move({ x: 0.03, y: 0, z: 0 }));
+  tick(60);
+  expect(entity.getPosition().y).toBeCloseTo(1.21, 1);
+  tick(90);
+  expect(entity.getPosition().x).toBeGreaterThan(3.8);
+  expect(entity.getPosition().y).toBeGreaterThan(1.45);
+});
+
 it('follows a kinematic entity through a static sensor and ends the overlap on removal', async () => {
   await scene(
     object('Area', { type: 'collider', trigger: true }),

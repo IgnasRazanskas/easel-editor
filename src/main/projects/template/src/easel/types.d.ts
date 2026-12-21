@@ -7,7 +7,12 @@
 
 import type { LightSettings, SceneSettings } from './lighting.js';
 import type { ParticleSettings } from './particles.js';
-import type { ColliderSettings, JointSettings, RigidbodySettings } from './physics-settings.js';
+import type {
+  CharacterSettings,
+  ColliderSettings,
+  JointSettings,
+  RigidbodySettings,
+} from './physics-settings.js';
 
 type Vec3Array = [number, number, number];
 type ColorArray = [number, number, number, number];
@@ -145,6 +150,7 @@ export type EaselComponent =
   | ({ type: 'collider'; enabled?: boolean } & Partial<ColliderSettings>)
   | ({ type: 'rigidbody'; enabled?: boolean } & Partial<RigidbodySettings>)
   | ({ type: 'joint'; enabled?: boolean } & Partial<JointSettings>)
+  | ({ type: 'character-controller'; enabled?: boolean } & Partial<CharacterSettings>)
   | EaselTransform
   | EaselMeshRenderer
   | EaselAnim

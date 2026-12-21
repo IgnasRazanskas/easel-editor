@@ -34,6 +34,9 @@ it('keeps joint references inside a duplicated subtree', () => {
 });
 
 it.each([
+  { type: 'character-controller', maxSlope: 91 },
+  { type: 'character-controller', stepWidth: 0 },
+  { type: 'character-controller', slide: 'yes' },
   { type: 'joint', connectedBody: 5 },
   { type: 'joint', axis: [1, 0] },
   { type: 'joint', stiffness: -1 },
