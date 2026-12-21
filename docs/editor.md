@@ -289,7 +289,7 @@ appear. The mode and the **Shadows** checkbox are remembered in
 
 The **Gizmos** button has no text: it shows an eye with a cursor arrow, like Blender's gizmo
 switch, and its tooltip says **Hide all gizmos** or **Show enabled gizmos**. Click it to hide all
-four kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
+five kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
 while on. The arrow (**▾**) joined to it opens a menu below the arrow, with a checkbox for each
 kind. You can change its checkboxes while the master switch is off.
 
@@ -298,9 +298,11 @@ kind. You can change its checkboxes while the master switch is off.
 - **Camera Icons** shows a camera marker you can click or box-select. With the icon hidden, select
   the camera in the Hierarchy or in the view by its mesh if the object has one.
 - **Camera Frustums** shows the outline of a selected camera's view.
+- **Colliders** draws [physics shapes](physics.md) over the scene, green for solid objects
+  and amber for triggers. It includes the default capsule of a Character Controller.
 - **View Gizmo** shows the orientation cube and projection control in the top right.
 
-All four kinds and the master switch start on. The **Grid** button controls the grid separately.
+All five kinds and the master switch start on. The **Grid** button controls the grid separately.
 Vertex snapping markers still appear while using that tool. Choices apply across scenes in the
 open project and are remembered in [`.easel/user.json`](projects.md#scene-view-settings).
 
