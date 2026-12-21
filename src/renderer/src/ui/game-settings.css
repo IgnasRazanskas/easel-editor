@@ -66,11 +66,44 @@
   background: var(--bg-button-hover);
 }
 .game-settings [aria-pressed='true'],
-.game-settings [type='submit'] {
+.game-settings [type='submit'],
+.game-settings .primary {
   background: var(--bg-active);
 }
-.game-settings button[type='submit']:hover {
+.game-settings button[type='submit']:hover,
+.game-settings button.primary:hover {
   background: var(--accent);
+}
+.game-settings button[type='submit']:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: var(--bg-active);
+}
+/* A setting that differs from what is saved. */
+.game-settings .changed {
+  font-weight: 700;
+}
+.game-settings .changed::after {
+  content: '*';
+}
+.settings-confirm {
+  width: min(380px, 90vw);
+  padding: 0;
+  color: var(--text);
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  box-shadow: 0 16px 48px #0008;
+}
+.settings-confirm::backdrop {
+  background: #0007;
+}
+.settings-confirm p {
+  margin: 16px;
+  line-height: 1.5;
+}
+.settings-confirm footer {
+  justify-content: flex-end;
 }
 .game-pages {
   display: flex;

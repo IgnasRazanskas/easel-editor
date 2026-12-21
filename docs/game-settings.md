@@ -1,11 +1,34 @@
 # Game settings
 
-Use **Game Settings** at the right of the editor toolbar. **Save** writes
-`public/game-settings.json` for the whole project. **Cancel** or Escape discards the draft.
+Use **Game Settings** at the right of the editor toolbar. It writes
+`public/game-settings.json` for the whole project.
 The file is versioned with the game and hidden in Assets. Launch Play again to use changes.
 New projects also read it from `src/easel/startup.js` in the browser. Easel leaves existing
 project code alone. To adopt these settings outside Play, port the startup code and supporting
 files from a new project. The editor's own start scene stays in `.easel/project.json`.
+
+## Saving
+
+Each tab (**Display & Input**, **Scripts**, **Loading**, **Render Layers** and **Batch
+Groups**) is saved on its own.
+
+- A setting that differs from what is saved has its name in bold with a `*` after it, such as
+  **Width\***. Changing it back removes the mark. A removed script, group, layer or batch group
+  is listed below its list as **Removed: …\***. A collapsed script group is marked when
+  something in it changed.
+- The button at the bottom says how much it saves, such as **Save 3 changes**, and is disabled
+  as **Save** without changes. It writes the settings of the shown tab and leaves the dialog
+  open. Enter in a field does the same.
+- Each changed field, checkbox, added or removed item, rename and move counts as one change.
+  Moving one row past several others is one change. A changed import map is one change.
+  **Ungroup** is one change, not one for each script.
+- Switching to another tab, **Close** or Escape with unsaved changes asks what to do with them:
+  **Save 3 changes**, **Discard**, or **Keep editing** to stay. Without changes there is no
+  question.
+- An invalid value, such as a width of 0, is pointed out and nothing is saved until it is
+  fixed.
+- Saving is not part of undo (`Ctrl+Z`). Closing the editor window with the dialog open drops
+  unsaved changes without asking.
 
 ## Display & Input
 
@@ -117,7 +140,7 @@ not change how the game loads. `scriptOrder` alone is the load order.
 
 Select one or more recognized assets in Project and check **Preload** in the Inspector.
 This saves immediately. Or use **Game Settings ▸ Loading**, filter the assets, check files
-and click **Save**. Scenes, code, folders and built-in meshes have no checkbox.
+and save the tab. Scenes, code, folders and built-in meshes have no checkbox.
 
 ```json
 {
@@ -140,8 +163,8 @@ marked file, one per script and one for the scene. The shared asset loader reads
 settings and tags, then loads all marked assets in parallel before executing project scripts
 or starting the app. A helper can immediately read `pc.app.assets.find('items.json').resource`.
 A failed preload stops startup with an error. Fix the file or clear its flag.
-Moves and deletions in Project update these paths, the script order and the script groups. Check import URLs
-and code yourself after moving files.
+Moves and deletions in Project update these paths, the script order and the script groups.
+Check import URLs and code yourself after moving files.
 
 ## Render Layers
 

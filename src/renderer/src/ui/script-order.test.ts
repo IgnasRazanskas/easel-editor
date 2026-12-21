@@ -59,7 +59,7 @@ describe('the script list', () => {
       scriptOrder: ['b.js'],
       scriptGroups: [{ name: 'Game', scripts: ['b.js'] }],
     });
-    const list = scriptList(draft, scripts, open);
+    const list = scriptList(draft, structuredClone(draft), scripts, open);
     document.body.replaceChildren(list.element);
     return { draft, list };
   }
@@ -112,6 +112,43 @@ describe('the script list', () => {
     const { draft } = setup();
     drag(find('.script-group-header'), row('a.js'), 0.8);
     expect(draft.scriptOrder).toEqual(['a.js', 'b.js', 'c.js']);
+  });
+
+  const marked = (): (string | null)[] =>
+    [...document.querySelectorAll('.changed')].map((element) => element.textContent);
+
+  it('counts and marks what was dragged, not what it passed', () => {
+    const { list } = setup();
+    expect(list.changes()).toBe(0);
+    drag(row('c.js'), row('a.js'), 0.2);
+    expect(list.changes()).toBe(1);
+    expect(marked()).toEqual(['c.js']);
+    drag(row('c.js'), row('a.js'), 0.8);
+    expect(list.changes()).toBe(0);
+    expect(marked()).toEqual([]);
+  });
+
+  it('counts a new group, what moves into it, renames and removals', () => {
+    const { list } = setup(new Set(['Game']));
+    const button = (text: string): HTMLButtonElement =>
+      [...find('.script-group-header').querySelectorAll('button')].find(
+        (b) => b.textContent === text,
+      )!;
+    drag(row('a.js'), find('.script-group-header'), 0.5);
+    expect(list.changes()).toBe(1);
+    // The group shows that something in it changed, which matters while it is collapsed.
+    expect(marked()).toEqual(['Game', 'a.js']);
+
+    button('Rename').click();
+    const rename = find('.inline-rename') as HTMLInputElement;
+    rename.value = 'Play';
+    rename.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(list.changes()).toBe(2);
+
+    button('Ungroup').click();
+    // The group is gone and a.js was not in it before; b.js only lost its group.
+    expect(list.changes()).toBe(1);
+    expect(find('.removed-changes').textContent).toBe('Removed: group Game');
   });
 
   it('adds, renames and removes groups without removing scripts', () => {
