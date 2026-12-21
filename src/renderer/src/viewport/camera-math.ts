@@ -119,24 +119,21 @@ export function look(
 }
 
 /**
- * Slides the camera so the point under the cursor follows it (middle drag).
+ * Slides the camera against the pointer movement, parallel to the view (middle drag).
  * @param dx Pointer movement in CSS pixels.
- * @param viewportHeight Viewport height in CSS pixels.
- * @param fov Vertical field of view in degrees.
+ * @param unitsPerPixel How far the camera slides for each of those pixels.
  */
-export function pan(
-  s: OrbitState,
-  dx: number,
-  dy: number,
-  viewportHeight: number,
-  fov: number,
-): OrbitState {
-  const unitsPerPixel = (2 * s.distance * Math.tan((fov * DEG) / 2)) / Math.max(1, viewportHeight);
+export function pan(s: OrbitState, dx: number, dy: number, unitsPerPixel: number): OrbitState {
   const offset = add(
     scale(right(s.yaw), -dx * unitsPerPixel),
     scale(up(s.yaw, s.pitch), dy * unitsPerPixel),
   );
   return { ...s, pivot: add(s.pivot, offset) };
+}
+
+/** How much of the scene at the pivot one CSS pixel of the viewport covers. */
+export function unitsPerPixel(distance: number, viewportHeight: number, fov: number): number {
+  return (2 * distance * Math.tan((fov * DEG) / 2)) / Math.max(1, viewportHeight);
 }
 
 /** Moves towards (factor < 1) or away from (factor > 1) the pivot. */

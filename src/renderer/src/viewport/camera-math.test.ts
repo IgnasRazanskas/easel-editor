@@ -61,7 +61,7 @@ describe('camera math', () => {
 
   it('pans parallel to the view and keeps the distance', () => {
     const s = { pivot: [0, 0, 0] as Vec3, yaw: 0, pitch: 0, distance: 10 };
-    const panned = pan(s, 100, 0, 500, 60);
+    const panned = pan(s, 100, 0, 0.02);
     expect(panned.pivot[0]).toBeLessThan(0);
     expect(panned.pivot[1]).toBeCloseTo(0);
     expect(panned.pivot[2]).toBeCloseTo(0);

@@ -16,6 +16,7 @@ import {
   look,
   orbit,
   pan,
+  unitsPerPixel,
   zoom,
   type OrbitState,
   type ViewAngle,
@@ -28,6 +29,8 @@ type Direction = Pick<OrbitState, 'yaw' | 'pitch'>;
 const ROTATE_SPEED = 0.3; // degrees per pixel
 const TURN_SECONDS = 0.25; // how long a turn to a fixed angle takes
 const FLY_SPEED = 6; // units per second, scaled by distance
+// Dragging this many pixels pans as far as the keys fly in one second.
+const PAN_PIXELS_PER_FLY_SECOND = 1000;
 const SHIFT_SPEED_MULTIPLIER = 3;
 const SCROLL_STEP_FACTOR = 1.15;
 const KEYBOARD_ZOOM_STEPS_PER_SECOND = 8;
@@ -36,7 +39,7 @@ const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
 /**
  * Unity-style scene-view navigation:
  * - Right drag: look around, or orbit after framing. Use W/A/S/D/Q/E to fly (Shift for faster).
- * - Middle drag: pan (Shift for faster). Alt + left drag: orbit.
+ * - Middle drag: pan at the keyboard movement speed (Shift for faster). Alt + left drag: orbit.
  * - Wheel: adjust keyboard movement speed, or zoom after framing.
  */
 export class EditorCamera {
@@ -181,6 +184,19 @@ export class EditorCamera {
     return ROTATE_SPEED * this.lookSensitivity;
   }
 
+  /** Units per second the keys fly at the normal rate, faster when far from the pivot. */
+  private get flySpeed(): number {
+    return FLY_SPEED * Math.max(1, this.state.distance / 10);
+  }
+
+  /** Units the view slides for each pixel of a middle drag. */
+  private get panRate(): number {
+    const { distance } = this.state;
+    // Close to the pivot the fly speed is large for what is in view, so follow the cursor there.
+    const follow = unitsPerPixel(distance, this.element.clientHeight, this.camera.fov);
+    return Math.min(this.flySpeed / PAN_PIXELS_PER_FLY_SECOND, follow) * this.speedMultiplier;
+  }
+
   /** Call once per frame. */
   update(dt: number): void {
     this.updateTurn(dt);
@@ -189,7 +205,7 @@ export class EditorCamera {
       (this.keys.has(plus) ? 1 : 0) - (this.keys.has(minus) ? 1 : 0);
     const boost = this.shift ? SHIFT_SPEED_MULTIPLIER : 1;
     const rate = this.speedMultiplier * boost;
-    const speed = FLY_SPEED * Math.max(1, this.state.distance / 10) * rate * dt;
+    const speed = this.flySpeed * rate * dt;
     const forward = axis('KeyW', 'KeyS');
     const movement = {
       forward: this.orthographic ? 0 : forward * speed,
@@ -247,9 +263,7 @@ export class EditorCamera {
       case 'pan': {
         if (dx || dy) this.orbitFramedSelection = false;
         const boost = shift ? SHIFT_SPEED_MULTIPLIER : 1;
-        this.move(
-          pan(this.state, dx * boost, dy * boost, this.element.clientHeight, this.camera.fov),
-        );
+        this.move(pan(this.state, dx, dy, this.panRate * boost));
         break;
       }
     }

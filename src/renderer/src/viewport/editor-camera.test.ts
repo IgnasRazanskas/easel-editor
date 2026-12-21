@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Application, Entity, NullGraphicsDevice, Vec3 } from 'playcanvas';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { look, orbit, pan } from './camera-math';
+import { look, orbit, pan, unitsPerPixel } from './camera-math';
 import { EditorCamera } from './editor-camera';
 
 const height = 480;
@@ -29,17 +29,30 @@ afterEach(() => {
 
 it('triples middle-drag panning while Shift is held', () => {
   const start = camera.view;
-  const fov = camera.camera.fov;
+  const rate = (6 * 1.2) / 1000; // the fly speed at distance 12, over 1000 pixels
 
   canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 1, shiftKey: true }));
   document.dispatchEvent(
     new PointerEvent('pointermove', { clientX: 12, clientY: 8, shiftKey: true }),
   );
-  expect(camera.view).toEqual(pan(start, 36, 24, height, fov));
+  expect(camera.view).toEqual(pan(start, 12, 8, 3 * rate));
 
   const boosted = camera.view;
   document.dispatchEvent(new PointerEvent('pointermove', { clientX: 24, clientY: 16 }));
-  expect(camera.view).toEqual(pan(boosted, 12, 8, height, fov));
+  expect(camera.view).toEqual(pan(boosted, 12, 8, rate));
+});
+
+it.each([
+  ['the fly speed', 10, 1, 0.006],
+  ['the wheel speed', 10, 0.5, 0.003],
+  ['the distance', 100, 1, 0.06],
+  ['the cursor when close', 1, 1, unitsPerPixel(1, height, 45)],
+])('pans by %s', (_, distance, speed, rate) => {
+  camera.show({ pivot: [0, 0, 0], yaw: 0, pitch: 0, distance });
+  camera.speed = speed;
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 1 }));
+  document.dispatchEvent(new PointerEvent('pointermove', { clientX: 100 }));
+  expect(camera.pivot[0]).toBeCloseTo(-100 * rate);
 });
 
 it('orbits the framed center until flying, then looks in place during the same right drag', () => {

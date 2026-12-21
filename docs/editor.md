@@ -209,6 +209,10 @@ is seen through the scene's cameras.
 | Frame the selection | `F`                                                                      |
 | Vertex snap         | Hold `V`, drag from a vertex onto another ([how](#vertex-snapping))      |
 
+- Panning follows the fly speed: a drag of 1000 pixels goes as far as one second of flying, so
+  the wheel speed sets the rate of both, and both are faster far from the orbit point. Close to
+  the orbit point, where that would be too fast, a drag at `1×` instead moves what is there along
+  with the mouse.
 - **Look sensitivity** in the [Settings window](#settings) sets how fast the mouse turns the
   camera when looking around and orbiting.
 - Framing the selection centers it at a distance based on its size. Right-drag then orbits that
