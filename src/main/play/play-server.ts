@@ -11,6 +11,8 @@ import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
 import particlesSource from '../projects/template/src/easel/particles.js?raw';
 import physicsSource from '../projects/template/src/easel/physics.js?raw';
+import physicsSettingsSource from '../projects/template/src/easel/physics-settings.js?raw';
+import physicsShapesSource from '../projects/template/src/easel/physics-shapes.js?raw';
 import settingsSource from '../projects/template/src/easel/game-settings.js?raw';
 import startupSource from '../projects/template/src/easel/startup.js?raw';
 import consoleSource from './runtime/console.js?raw';
@@ -166,6 +168,8 @@ export class PlayServer {
           if (id === './lighting.js') return MODULE_PREFIX + 'lighting';
           if (id === './particles.js') return MODULE_PREFIX + 'particles';
           if (id === './physics.js') return MODULE_PREFIX + 'physics';
+          if (id === './physics-settings.js') return MODULE_PREFIX + 'physics-settings';
+          if (id === './physics-shapes.js') return MODULE_PREFIX + 'physics-shapes';
           if (id === './game-settings.js') return MODULE_PREFIX + 'game-settings';
           if (id === './load-assets.js') return MODULE_PREFIX + 'load-assets';
           if (id === './load-scene.js') return MODULE_PREFIX + 'load-scene';
@@ -199,6 +203,8 @@ export class PlayServer {
     if (name === 'lighting') return lightingSource;
     if (name === 'particles') return particlesSource;
     if (name === 'physics') return physicsSource;
+    if (name === 'physics-settings') return physicsSettingsSource;
+    if (name === 'physics-shapes') return physicsShapesSource;
     if (name === 'load-scene') return loadSceneSource;
     if (name === 'load-assets') return loadAssetsSource;
     if (name === 'playcanvas') return `export * from 'playcanvas';`;

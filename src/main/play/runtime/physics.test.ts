@@ -1,0 +1,228 @@
+// @vitest-environment jsdom
+import { Application, Entity, NullGraphicsDevice, Vec3 } from 'playcanvas';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { EaselComponent, EaselObject } from '../../projects/template/src/easel/types';
+import type { PhysicsBody } from '../../projects/template/src/easel/physics.js';
+
+interface Loader {
+  addScene(app: Application, scene: object): Promise<Entity>;
+  addPrefab(
+    app: Application,
+    prefab: object,
+    options?: { parent: Entity; position: Vec3 },
+  ): Promise<Entity>;
+}
+const [loader] = Object.values(
+  import.meta.glob<Loader>('../../projects/template/src/easel/load-scene.js', { eager: true }),
+);
+
+let app: Application;
+beforeEach(() => {
+  const canvas = document.createElement('canvas');
+  app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
+});
+afterEach(() => app.destroy());
+
+function object(id: string, ...components: EaselComponent[]): EaselObject {
+  return { id, name: id, parent: null, components };
+}
+
+function scene(...objects: EaselObject[]): Promise<Entity> {
+  return loader!.addScene(app, { name: 'Test', objects, settings: { gravity: [0, 0, 0] } });
+}
+
+function physics(name: string): PhysicsBody {
+  return (app.root.findByName(name) as Entity).physics!;
+}
+
+const tick = (steps = 1): void => {
+  for (let i = 0; i < steps; i++) app.fire('update', 1 / 60);
+};
+
+it('simulates in world space, interpolates position and rotation and removes prefab bodies', async () => {
+  const parent = new Entity('Parent', app);
+  app.root.addChild(parent);
+  parent.setPosition(5, 1, 0);
+  parent.setLocalScale(2, 2, 2);
+  const ball = object(
+    'Ball',
+    { type: 'collider', shape: 'sphere', density: 4 },
+    {
+      type: 'rigidbody',
+      mass: 2,
+      gravityScale: 0,
+      ccd: true,
+      lockPosition: [false, true, false],
+      lockRotation: [false, true, true],
+    },
+  );
+  const entity = await loader!.addPrefab(
+    app,
+    { objects: [ball] },
+    { parent, position: new Vec3(1, 0, 0) },
+  );
+  const { body, collider } = entity.physics!;
+  expect(body.translation().x).toBe(7);
+  expect(body.mass()).toBeCloseTo(2);
+  expect(collider!.radius()).toBe(1);
+  expect(body.isCcdEnabled()).toBe(true);
+  expect(body.gravityScale()).toBe(0);
+  entity.physics!.applyImpulse({ x: 120, y: 120, z: 0 });
+  body.applyTorqueImpulse({ x: 6, y: 6, z: 0 }, true);
+  app.fire('update', 1.5 / 60);
+  expect(body.translation().x).toBeCloseTo(8);
+  expect(entity.getPosition().x).toBeCloseTo(7.5);
+  expect(entity.getPosition().y).toBeCloseTo(1);
+  expect(entity.getRotation().x).toBeCloseTo(body.rotation().x / 2);
+  expect(entity.getRotation().y).toBeCloseTo(0);
+  parent.enabled = false;
+  tick(2);
+  expect(body.isEnabled()).toBe(false);
+  parent.enabled = true;
+  tick();
+  expect(body.isEnabled()).toBe(true);
+  entity.destroy();
+  expect(app.physics.world.bodies.len()).toBe(0);
+  expect(app.physics.world.colliders.len()).toBe(0);
+});
+
+it('drops a dynamic box under scene gravity and stops it on the scaled floor', async () => {
+  await loader!.addScene(app, {
+    name: 'Drop',
+    objects: [
+      object('Ground', { type: 'transform', scale: [10, 1, 10] }, { type: 'collider' }),
+      object(
+        'Box',
+        { type: 'transform', position: [0, 4, 0] },
+        { type: 'collider' },
+        { type: 'rigidbody' },
+      ),
+    ],
+  });
+  tick(120);
+  expect(app.root.findByName('Box')!.getPosition().y).toBeCloseTo(1, 1);
+});
+
+it('creates every shape from the scaled object and all collider settings', async () => {
+  const shapes = [
+    'box',
+    'sphere',
+    'capsule',
+    'cylinder',
+    'cone',
+    'convex-hull',
+    'triangle-mesh',
+  ] as const;
+  const root = await scene(
+    ...shapes.map((shape) =>
+      object(
+        shape,
+        {
+          type: 'collider',
+          shape,
+          offset: [1, 2, 3],
+          friction: 0.7,
+          bounciness: 0.3,
+          groups: 2,
+          mask: 4,
+        },
+        { type: 'mesh-renderer', mesh: 'builtin:cube', enabled: false },
+        { type: 'transform', position: [1, 1, 1], rotation: [0, 0, 0], scale: [2, 3, 4] },
+      ),
+    ),
+  );
+  const types = app.physics.rapier.ShapeType;
+  expect(shapes.map((name) => physics(name).collider?.shapeType())).toEqual([
+    types.Cuboid,
+    types.Ball,
+    types.Capsule,
+    types.Cylinder,
+    types.Cone,
+    types.ConvexPolyhedron,
+    types.TriMesh,
+  ]);
+  const box = physics('box');
+  expect(box.body.isFixed()).toBe(true);
+  expect(box.collider!.translation()).toMatchObject({ x: 3, y: 7, z: 13 });
+  expect(box.collider!.halfExtents()).toMatchObject({ x: 1, y: 1.5, z: 2 });
+  expect(box.collider!.friction()).toBeCloseTo(0.7);
+  expect(box.collider!.restitution()).toBeCloseTo(0.3);
+  expect(box.collider!.collisionGroups()).toBe(0x20004);
+  expect(physics('triangle-mesh').collider!.indices()).toHaveLength(36);
+  expect(physics('capsule').collider!.halfHeight()).toBe(1);
+  expect(physics('sphere').collider!.radius()).toBe(2);
+  root.destroy();
+  expect(app.physics.world.bodies.len()).toBe(0);
+});
+
+it('uses density, damping and script forces and ignores switched-off components', async () => {
+  await scene(
+    object(
+      'Box',
+      { type: 'rigidbody', linearDamping: 1, angularDamping: 2 },
+      { type: 'collider', density: 3 },
+    ),
+    object('Fixed', { type: 'rigidbody', enabled: false }, { type: 'collider', mask: 0 }),
+    object('Off', { type: 'collider', enabled: false }),
+  );
+  expect(physics('Fixed').body.isFixed()).toBe(true);
+  expect(physics('Off')).toBeUndefined();
+  const box = physics('Box');
+  expect(box.body.mass()).toBe(3);
+  expect(box.body.linearDamping()).toBe(1);
+  expect(box.body.angularDamping()).toBe(2);
+  box.applyForce({ x: 3, y: 0, z: 0 });
+  tick(10);
+  expect(box.body.linvel().x).toBeGreaterThan(0.1);
+  expect(box.body.linvel().x).toBeLessThan(10 / 60);
+});
+
+it.each([true, false])(
+  'delivers both ends of a contact to both objects (trigger %s)',
+  async (trigger) => {
+    await scene(
+      object('Box', { type: 'collider', trigger }),
+      object('Other', { type: 'rigidbody' }, { type: 'collider' }),
+      object('Filtered', { type: 'collider', mask: 0 }),
+    );
+    const box = app.root.findByName('Box') as Entity;
+    const other = app.root.findByName('Other') as Entity;
+    const events: string[] = [];
+    for (const entity of [box, other]) {
+      for (const event of ['triggerstart', 'triggerend', 'collisionstart', 'collisionend']) {
+        entity.on(event, (withEntity: Entity) => events.push(event + ' ' + withEntity.name));
+      }
+    }
+    tick(2);
+    const kind = trigger ? 'trigger' : 'collision';
+    expect(events.sort()).toEqual([kind + 'start Box', kind + 'start Other']);
+    if (trigger) expect(physics('Other').body.translation()).toMatchObject({ x: 0, y: 0, z: 0 });
+    physics('Other').body.setTranslation({ x: 10, y: 0, z: 0 }, true);
+    tick(2);
+    expect(events.slice(2).sort()).toEqual([kind + 'end Box', kind + 'end Other']);
+    expect(app.physics.raycast(new Vec3(10, 4, 0), Vec3.DOWN)?.entity).toBe(other);
+    expect(app.physics.raycast(new Vec3(10, 4, 0), Vec3.DOWN, 10, other)).toBeNull();
+  },
+);
+
+it('follows a kinematic entity through a static sensor and ends the overlap on removal', async () => {
+  await scene(
+    object('Area', { type: 'collider', trigger: true }),
+    object('Mover', { type: 'collider' }, { type: 'rigidbody', bodyType: 'kinematic' }),
+  );
+  const mover = app.root.findByName('Mover') as Entity;
+  const enter = vi.fn();
+  const leave = vi.fn();
+  mover.on('triggerstart', enter);
+  mover.on('triggerend', leave);
+  tick(2);
+  expect(enter).toHaveBeenCalledOnce();
+  mover.setPosition(5, 0, 0);
+  tick(2);
+  expect(physics('Mover').body.translation().x).toBe(5);
+  expect(leave).toHaveBeenCalledOnce();
+  mover.setPosition(0, 0, 0);
+  tick(2);
+  (app.root.findByName('Area') as Entity).destroy();
+  expect(leave).toHaveBeenCalledTimes(2);
+});
