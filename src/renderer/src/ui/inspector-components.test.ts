@@ -179,15 +179,50 @@ describe('adding components in the Inspector', () => {
       'Scripts',
       'Anim',
       'Audio Listener',
+      'Collider',
       'GSplat',
       'Light',
       'Particle System',
+      'Rigidbody',
       'Sound',
     ]);
     click('Scripts');
     expect(rows()).toEqual(['moves', 'Spinner']);
     click('moves');
     expect(rows()).toEqual(['Jumper']);
+  });
+
+  it('switches collider dimensions and saves axis locks on multiple bodies', () => {
+    const second = editor.createEmpty();
+    editor.setSelection([object, second]);
+    openList();
+    click('Collider');
+    openList();
+    click('Rigidbody');
+    const field = (name: string) =>
+      inspector.querySelector<HTMLInputElement>(`[aria-label="${name}"]`)!;
+    const shape = section('Collider').querySelector('select')!;
+    expect(field('Radius').closest<HTMLElement>('.field-row')!.hidden).toBe(true);
+    shape.value = 'capsule';
+    shape.dispatchEvent(new Event('change'));
+    expect(field('Radius').closest<HTMLElement>('.field-row')!.hidden).toBe(false);
+    expect(field('Size X').closest<HTMLElement>('.field-row')!.hidden).toBe(true);
+    field('Trigger').click();
+    field('Lock Rotation Y').click();
+    for (const target of [object, second]) {
+      expect(target.getComponentByType('collider')!.toJSON()).toEqual({
+        type: 'collider',
+        shape: 'capsule',
+        trigger: true,
+      });
+      expect(target.getComponentByType('rigidbody')!.toJSON()).toEqual({
+        type: 'rigidbody',
+        lockRotation: [false, true, false],
+      });
+    }
+    editor.undo();
+    expect(object.getComponentByType('rigidbody')!.toJSON()).toEqual({ type: 'rigidbody' });
+    expect(second.getComponentByType('rigidbody')!.toJSON()).toEqual({ type: 'rigidbody' });
   });
 
   it('edits aligned RGB stops across particle systems and undoes the changes together', () => {

@@ -6,6 +6,8 @@ import { GSplatComponent } from '../core/components/gsplat';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { ParticleSystemComponent } from '../core/components/particle-system';
 import { particleFields } from './particle-fields';
+import { ColliderComponent, RigidbodyComponent } from '../core/components/physics';
+import { colliderFields, rigidbodyFields } from './physics-fields';
 import { lightFields } from './light-fields';
 import { LightComponent } from '../core/components/light';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
@@ -653,6 +655,10 @@ export class InspectorPanel {
         layerField(this.editor, splats),
       ];
     }
+    if (components.every((c) => c instanceof ColliderComponent))
+      return colliderFields(this.editor, components);
+    if (components.every((c) => c instanceof RigidbodyComponent))
+      return rigidbodyFields(this.editor, components);
     const particles = components.filter((c) => c instanceof ParticleSystemComponent);
     if (particles.length && particles.length === components.length)
       return [...particleFields(this.editor, particles), layerField(this.editor, particles)];

@@ -6,6 +6,7 @@ import { GSplatComponent } from './gsplat';
 import { LightComponent } from './light';
 import { MeshRendererComponent } from './mesh-renderer';
 import { ParticleSystemComponent } from './particle-system';
+import { ColliderComponent, RigidbodyComponent } from './physics';
 import { ScriptComponent, scriptNameFromType } from './script';
 import { AudioListenerComponent, SoundComponent } from './sound';
 import { TransformComponent } from './transform';
@@ -61,6 +62,22 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new AnimComponent(),
     fromJSON: (data) => AnimComponent.fromJSON(data),
+  },
+  {
+    type: ColliderComponent.type,
+    displayName: 'Collider',
+    removable: true,
+    addable: true,
+    create: () => new ColliderComponent(),
+    fromJSON: (data) => ColliderComponent.fromJSON(data),
+  },
+  {
+    type: RigidbodyComponent.type,
+    displayName: 'Rigidbody',
+    removable: true,
+    addable: true,
+    create: () => new RigidbodyComponent(),
+    fromJSON: (data) => RigidbodyComponent.fromJSON(data),
   },
   {
     type: ParticleSystemComponent.type,
