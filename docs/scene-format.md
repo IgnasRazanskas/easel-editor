@@ -894,6 +894,8 @@ is not an override is taken from the prefab, objects added to the prefab appear,
 in `removed` stay away. If `overrides` is left out, everything counts as an override and the object
 is kept as it is. When a prefab changes in the editor, Easel updates every scene and prefab of the
 project that has instances of it, and writes those files right away.
+For [linked packages](packages.md), Vite also refreshes instances in the game it
+serves or builds, so changes from other projects reach previously saved scenes.
 
 To place a prefab by hand, copy its objects into the scene with new ids, give each a `prefab` key
 with `id`, its `object` id and `"overrides": []`, change the root's `parent` to where it goes and

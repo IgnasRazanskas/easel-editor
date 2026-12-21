@@ -1,7 +1,8 @@
 import { defineConfig } from 'electron-vite';
+import { prefabBundle } from './src/main/projects/prefab-bundle';
 
 export default defineConfig({
-  main: {},
+  main: { plugins: [prefabBundle()] },
   preload: {},
   renderer: {
     build: {

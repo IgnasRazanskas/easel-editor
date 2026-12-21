@@ -137,7 +137,7 @@ export class PlayServer {
       logLevel: 'warn',
       plugins: [
         this.createPlugin(),
-        linkedPackages(true),
+        linkedPackages(() => import('virtual:easel-prefab-sync')),
         gameScripts(),
         hasUi && fallbackVuePlugin(),
       ],

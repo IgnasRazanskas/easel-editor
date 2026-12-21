@@ -112,14 +112,18 @@ project. Use the original folder outside Easel to organize, rename or delete pac
 files. Fix references in every game after renaming. Scenes belong in the project.
 
 Returning to the editor rescans linked files. As with other prefabs, scenes store
-instances in full. Open and save a scene after its linked prefab changes elsewhere
-to update the embedded instances for standalone play. Code and assets loaded by
-path use the linked files directly.
+instances in full. For example, a game might have saved an instance of a package's
+`Badge.prefab.json` before another project changed its scale. The editor updates
+that instance on opening the scene. The Vite plugin also updates instances, including
+those inside variants, in the JSON it serves or builds. It uses the same
+[override rules](scene-format.md#prefab-instances) and leaves the original files
+unchanged. No need to reopen each game to save those changes.
 
 ### Older and custom projects
 
-New projects have the Vite plugin in `easel-packages.mjs`. Adding a link installs this
-helper if absent, creates a minimal `vite.config.mjs` when there is no config, and updates
+New projects have the Vite plugin in `easel-packages.mjs` and the prefab reader in
+`.easel/refresh-prefabs.mjs`. Adding a link installs these helpers if absent,
+creates a minimal `vite.config.mjs` when there is no config, and updates
 the previous Easel template's `vite.config.js` and `src/main.js` when it recognizes their
 script setup. Commit those changes. Play supplies the plugin itself. For a custom Vite
 config, import `linkedPackages` from `./easel-packages.mjs` and put `linkedPackages()`

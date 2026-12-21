@@ -12,6 +12,44 @@ let root: string;
 let game: string;
 let folder: string;
 const file = '__packages/tween/assets/Button 1.prefab.json';
+const transform = { type: 'transform', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] };
+const prefab = JSON.stringify({
+  format: 'easel-prefab',
+  version: 1,
+  objects: [
+    {
+      id: 'button',
+      name: 'Button',
+      parent: null,
+      components: [{ ...transform, scale: [2, 2, 2] }],
+    },
+    { id: 'label', name: 'Updated label', parent: 'button', components: [transform] },
+  ],
+});
+const scene = JSON.stringify({
+  format: 'easel-scene',
+  version: 1,
+  name: 'Menu',
+  objects: [
+    {
+      id: 'placed',
+      parent: null,
+      name: 'Start',
+      components: [{ ...transform, position: [4, 0, 0] }],
+      prefab: { id: 'button', object: 'button', overrides: [] },
+    },
+  ],
+});
+
+function expectUpdated(contents: string): void {
+  expect(JSON.parse(contents)).toMatchObject({
+    objects: [
+      { id: 'placed', name: 'Start', components: [{ position: [4, 0, 0], scale: [2, 2, 2] }] },
+      { parent: 'placed', name: 'Updated label' },
+    ],
+  });
+  expect(readFileSync(join(game, 'public/Menu.scene.json'), 'utf8')).toBe(scene);
+}
 
 function write(root: string, path: string, content: string): void {
   mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -36,7 +74,8 @@ beforeEach(async () => {
     'scripts/Slide.ts',
     "import { tween } from 'tween'; export const slide: string = tween();",
   );
-  write(folder, 'assets/Button 1.prefab.json', '{"name":"Button"}');
+  write(folder, 'assets/Button 1.prefab.json', prefab);
+  write(game, 'public/Menu.scene.json', scene);
   write(folder, 'private.txt', 'private');
   write(
     game,
@@ -55,7 +94,9 @@ beforeEach(async () => {
     write(
       dir,
       'node_modules/playcanvas/index.js',
-      'export const engine = { name: "' + value + '" };',
+      'export class Mat4 {} export class Quat {} export class Vec3 {} export const engine = { name: "' +
+        value +
+        '" };',
     );
   }
 });
@@ -82,7 +123,8 @@ async function checkServer(origin: string): Promise<void> {
   const slide = /import\("([^"]*Slide.ts[^"]*)"\)/.exec(startup)?.[1];
   expect(slide, startup).toBeDefined();
   expect(await read(slide!)).toContain(index);
-  expect(await read('/' + file)).toBe('{"name":"Button"}');
+  expect(await read('/' + file)).toBe(prefab);
+  expectUpdated(await read('/Menu.scene.json'));
   expect((await fetch(new URL('/__packages/tween/private.txt', origin))).status).toBe(404);
 }
 
@@ -101,15 +143,20 @@ it('serves linked modules and raw assets through the generated Vite config', asy
   }
 });
 
-it('loads the same linked package in Play alongside the project config', async () => {
-  const server = new PlayServer(game, join(root, 'cache'));
-  try {
-    const { url } = await server.add({ project: 'game', scene: '{}', scripts: ['src/test.js'] });
-    await checkServer(url);
-  } finally {
-    await server.close();
-  }
-});
+// A cold Play server also loads the editor's prefab library and PlayCanvas.
+it(
+  'loads the same linked package in Play alongside the project config',
+  { timeout: 20_000 },
+  async () => {
+    const server = new PlayServer(game, join(root, 'cache'));
+    try {
+      const { url } = await server.add({ project: 'game', scene: '{}', scripts: ['src/test.js'] });
+      await checkServer(url);
+    } finally {
+      await server.close();
+    }
+  },
+);
 
 it('builds a standalone graph using the project engine and includes only runtime files', async () => {
   write(
@@ -139,7 +186,8 @@ it('builds a standalone graph using the project engine and includes only runtime
     },
   });
   const dist = join(game, 'dist');
-  expect(readFileSync(join(dist, file), 'utf8')).toBe('{"name":"Button"}');
+  expect(readFileSync(join(dist, file), 'utf8')).toBe(prefab);
+  expectUpdated(readFileSync(join(dist, 'Menu.scene.json'), 'utf8'));
   expect(existsSync(join(dist, '__packages/tween/private.txt'))).toBe(false);
   expect(existsSync(join(dist, '__packages/tween/index.js'))).toBe(true);
   rmSync(folder, { recursive: true });

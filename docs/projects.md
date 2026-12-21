@@ -20,6 +20,7 @@ MyGame/
   .vscode/extensions.json   Suggests the Vue and shader extensions of Visual Studio Code
   .easel/
     project.json            { "startScene": "public/scenes/Main.scene.json" }
+    refresh-prefabs.mjs     Vite helper for instances of linked prefabs
   public/
     scenes/Main.scene.json  A Camera, a Ground plane and a Cube with the Rotate script
   src/
@@ -147,12 +148,13 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 
 ## Settings in `.easel/`
 
-| File                   | Whose                                                                    | In version control |
-| ---------------------- | ------------------------------------------------------------------------ | ------------------ |
-| `.easel/project.json`  | Shared by everyone on the project                                        | Yes                |
-| `.easel/packages.json` | [Linked packages](packages.md) for the project, optional                 | Yes                |
-| `.easel/user.json`     | How one user left the editor                                             | No                 |
-| `.easel/.gitignore`    | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |
+| File                         | Whose                                                                    | In version control |
+| ---------------------------- | ------------------------------------------------------------------------ | ------------------ |
+| `.easel/project.json`        | Shared by everyone on the project                                        | Yes                |
+| `.easel/packages.json`       | [Linked packages](packages.md) for the project, optional                 | Yes                |
+| `.easel/refresh-prefabs.mjs` | Generated helper for Vite when packages contain prefabs                  | Yes                |
+| `.easel/user.json`           | How one user left the editor                                             | No                 |
+| `.easel/.gitignore`          | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |
 
 `project.json` has one setting so far:
 

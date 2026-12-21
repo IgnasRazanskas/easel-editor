@@ -2,7 +2,11 @@ import type { Plugin } from 'vite';
 
 export const packageManifest: string;
 export const packageMount: '__packages';
-export function linkedPackages(play?: boolean): Plugin;
+export function linkedPackages(
+  play?: () => Promise<{
+    packageDocuments(files: { path: string; contents: string }[]): Map<string, string>;
+  }>,
+): Plugin;
 export function registryFile(): string;
 export function checkPackageName(name: string): void;
 export function checkPackageFolder(root: string, folder: string): void;

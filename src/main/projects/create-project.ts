@@ -1,6 +1,7 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import manifest from '../../../package.json';
+import prefabSupport from 'virtual:easel-prefab-bundle';
 import { GAME_SETTINGS_PATH, gameSettings } from '../../shared/game-settings';
 import type { ProjectInfo } from '../../shared/project';
 import { ProjectError, readProjectInfo, toPackageName } from './project-info';
@@ -52,6 +53,7 @@ function projectFiles(name: string): Map<string, string> {
   files.set('package.json', toJson(packageJson(name)));
   const settings: SharedSettings = { startScene: STARTER_SCENE };
   files.set(PROJECT_SETTINGS_FILE, toJson(settings));
+  files.set('.easel/refresh-prefabs.mjs', prefabSupport);
   // For the code editor, which completes the PlayCanvas API with them.
   files.set(TSCONFIG_FILE, toJson(TSCONFIG));
   files.set(RECOMMENDED_EXTENSIONS_FILE, toJson(RECOMMENDED_EXTENSIONS));

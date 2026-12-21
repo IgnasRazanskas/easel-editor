@@ -719,6 +719,22 @@ test('links a package, locates it after a move and shares the engine in Play, de
   await expect(manager.getByRole('button', { name: 'Add' })).toBeVisible();
   writeFileSync(join(folder, 'index.js'), 'export const tween = (n) => n * 2;');
   writeFileSync(join(folder, 'assets/number.json'), '21');
+  const badge = (scale: number) =>
+    JSON.stringify({
+      format: 'easel-prefab',
+      version: 1,
+      objects: [
+        {
+          id: 'badge',
+          name: 'Badge',
+          parent: null,
+          components: [
+            { type: 'transform', position: [0, 0, 0], rotation: [0, 0, 0], scale: [scale, 1, 1] },
+          ],
+        },
+      ],
+    });
+  writeFileSync(join(folder, 'assets/Badge.prefab.json'), badge(1));
   writeFileSync(
     join(folder, 'scripts/slide.ts'),
     `
@@ -746,7 +762,7 @@ test('links a package, locates it after a move and shares the engine in Play, de
   await click('Close');
   const linked = page.locator('.project-folders [data-key="folder:__packages/tween/assets"]');
   await linked.click();
-  await expect(page.locator('.asset-tile')).toHaveText('number.json');
+  await expect(page.locator('.asset-tile')).toHaveText(['Badge', 'number.json']);
   const moved = join(temp, 'Moved library');
   renameSync(folder, moved);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
@@ -755,6 +771,10 @@ test('links a package, locates it after a move and shares the engine in Play, de
   await click('Locate…');
   await expect(manager).not.toContainText('Missing folder');
   await click('Close');
+  await linked.click();
+  await page.locator('.asset-tile', { hasText: 'Badge' }).click({ button: 'right' });
+  await page.locator('.menu-label').getByText('Add to Scene', { exact: true }).click();
+  await expect(hierarchyRows().getByText('Badge', { exact: true })).toBeVisible();
   await hierarchyRows().getByText('Cube', { exact: true }).click();
   await inspector().getByRole('button', { name: 'Add Component' }).click();
   await page.keyboard.type('slide');
@@ -763,12 +783,23 @@ test('links a package, locates it after a move and shares the engine in Play, de
   await expect
     .poll(() => readFileSync(join(root, 'public/scenes/Main.scene.json'), 'utf8'))
     .toContain('script:slide');
+  // Another project edits this prefab. The saved instance in Main still has scale 1.
+  writeFileSync(join(moved, 'assets/Badge.prefab.json'), badge(2));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await hierarchyRows().getByText('Badge', { exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Scale X' })).toHaveValue('2');
   const game = await playSingle();
   const verify = async () => {
     await expect(game.locator('body')).toHaveAttribute('data-result', 'Cube,42,true', {
       timeout: 15000,
     });
     await expect(game.locator('body')).toHaveAttribute('data-api', '10');
+    expect(
+      await game.evaluate(() => {
+        const { pc } = window as unknown as { pc: { app: AppBase } };
+        return pc.app.root.findByName('Badge')?.getLocalScale().x;
+      }),
+    ).toBe(2);
   };
   await verify();
   const vite = await import('vite');

@@ -2,6 +2,7 @@ import { createReadStream, existsSync, readFileSync, realpathSync, statSync } fr
 import { readFile, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // Shared by the editor and Vite. Project files never choose filesystem locations.
 export const packageManifest = '.easel/packages.json';
@@ -139,8 +140,33 @@ const mime = {
 const normalize = (path) => path.replaceAll('\\', '/');
 const fsUrl = (file) => '@fs/' + encodeURI(file).replaceAll('#', '%23').replaceAll('?', '%3F');
 
+const isDocument = (path) => /\.(?:prefab|scene)\.json$/.test(path);
+
+// Scenes store full instances. Apply the same rules as opening the project in
+// Easel, in memory, so a change elsewhere never requires resaving every game.
+async function refreshPrefabs(root, assets, play) {
+  if (![...assets.keys()].some((path) => path.endsWith('.prefab.json'))) return new Map();
+  const helper = pathToFileURL(join(root, '.easel/refresh-prefabs.mjs')).href;
+  const { packageDocuments } = await (play ? play() : import(helper));
+  const files = [];
+  for (const [path, file] of assets) {
+    if (isDocument(path)) files.push({ path, contents: await readFile(file, 'utf8') });
+  }
+  const folder = join(root, 'public');
+  if (existsSync(folder)) {
+    for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !isDocument(entry.name)) continue;
+      const file = join(entry.parentPath, entry.name);
+      const path = normalize(relative(folder, file));
+      if (path.split('/').some((name) => name.startsWith('.') || name === 'node_modules')) continue;
+      files.push({ path, contents: await readFile(file, 'utf8') });
+    }
+  }
+  return packageDocuments(files);
+}
+
 /** The same Vite plugin in Play, npm run dev and vite build. */
-export function linkedPackages(play = false) {
+export function linkedPackages(play) {
   const modules = new Map();
   const assets = new Map();
   const entries = new Map();
@@ -153,7 +179,7 @@ export function linkedPackages(play = false) {
     enforce: 'pre',
     // Play provides this plugin itself, including for games without a config.
     apply(config) {
-      return play || !config.plugins?.some((p) => p?.name === 'easel-play');
+      return !!play || !config.plugins?.some((p) => p?.name === 'easel-play');
     },
     async config(config, { command, isPreview }) {
       if (isPreview) return;
@@ -192,9 +218,11 @@ export function linkedPackages(play = false) {
     },
     configureServer(server) {
       const lists = [join(root, packageManifest), registryFile()].map(normalize);
+      let refreshed;
       server.watcher.add([...lists, ...folders]);
       server.watcher.on('all', (event, file) => {
         const path = normalize(file);
+        if (isDocument(path)) refreshed = undefined;
         if (
           lists.includes(path) ||
           (['add', 'unlink'].includes(event) &&
@@ -203,15 +231,32 @@ export function linkedPackages(play = false) {
           void server.restart();
         }
       });
-      server.middlewares.use((req, res, next) => {
+      server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split('?')[0];
-        if (!folders.length || !path?.startsWith(base + packageMount + '/')) return next();
-        let file;
+        if (!folders.length || !path?.startsWith(base)) return next();
+        let key;
         try {
-          file = assets.get(decodeURIComponent(path.slice(base.length)));
+          key = decodeURIComponent(path.slice(base.length));
         } catch {
-          // A malformed URL cannot name a package file.
+          res.statusCode = 400;
+          return res.end();
         }
+        if (isDocument(key)) {
+          let updates;
+          try {
+            refreshed ??= refreshPrefabs(root, assets, play);
+            updates = await refreshed;
+          } catch (error) {
+            return next(error);
+          }
+          if (updates.has(key)) {
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Cache-Control', 'no-store');
+            return res.end(updates.get(key));
+          }
+        }
+        if (!key.startsWith(packageMount + '/')) return next();
+        const file = assets.get(key);
         if (!file) {
           res.statusCode = 404;
           return res.end();
@@ -238,9 +283,14 @@ export function linkedPackages(play = false) {
     },
     async buildStart() {
       if (!building) return;
+      const refreshed = await refreshPrefabs(root, assets);
+      for (const [fileName, source] of refreshed) {
+        this.emitFile({ type: 'asset', fileName, source });
+      }
       for (const [fileName, file] of assets) {
         this.addWatchFile(file);
-        this.emitFile({ type: 'asset', fileName, source: await readFile(file) });
+        if (!refreshed.has(fileName))
+          this.emitFile({ type: 'asset', fileName, source: await readFile(file) });
       }
       // Public .mjs files bypass Vite. Give their import map an entry in the same graph.
       for (const [name, id] of entries) {

@@ -9,6 +9,7 @@ import {
 import { isAbsolute, join, relative } from 'node:path';
 import { writeJson } from './json-file';
 import packageSupport from './template/easel-packages.mjs?raw';
+import prefabSupport from 'virtual:easel-prefab-bundle';
 import {
   checkPackageFolder,
   checkPackageName,
@@ -79,6 +80,11 @@ export function linkPackage(root: string, name: string, linked: boolean): string
 function ensurePackageSupport(root: string): string | undefined {
   const helper = join(root, 'easel-packages.mjs');
   if (!existsSync(helper)) writeFileSync(helper, packageSupport, { flag: 'wx' });
+  const prefabs = join(root, '.easel/refresh-prefabs.mjs');
+  if (!existsSync(prefabs)) {
+    mkdirSync(join(root, '.easel'), { recursive: true });
+    writeFileSync(prefabs, prefabSupport, { flag: 'wx' });
+  }
   const vite = readdirSync(root).find((name) => /^vite\.config\.[cm]?[jt]s$/.test(name));
   const config = join(root, vite ?? 'vite.config.mjs');
   const plugin = "import { linkedPackages } from './easel-packages.mjs';\n";
