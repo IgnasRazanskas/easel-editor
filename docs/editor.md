@@ -135,8 +135,27 @@ objects added to an instance and objects that something was removed from.
   (in that order if there are several), and a cube otherwise. Prefab instance roots keep
   their prefab icon.
 - Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
-  **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**, **Delete**, and
-  for prefab instances the **Prefab** menu. Right-clicking empty space has **Paste**.
+  **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**,
+  **Replace With…**, **Delete**, and for prefab instances the **Prefab** menu. Right-clicking empty
+  space has **Paste**.
+- **Replace With…** swaps the selected objects for something from the project. It opens a window
+  titled **Replace _Name_ With** (**Replace Selected Objects With** for several) with the
+  [Project panel](#project-panel): the folder tree, tiles, zoom, **Search** and the **Type** list,
+  with nothing that changes files. Only what becomes a GameObject of its own is listed, besides
+  folders to look in: **Prefabs** (an instance), **Meshes** (built-in ones and `.mesh.glb` files,
+  an object with a Mesh Renderer) and **Sprites** (an object with a Sprite component). The list
+  of types holds only these three, and search only finds them; it starts in **Assets**. Select
+  one and use **Replace**, or double-click it, or press `Enter` on it, to choose it; **Cancel**
+  and `Esc` close the window and change nothing. Nothing in the window opens, drags, renames or
+  right-clicks, and the Inspector keeps showing the objects. Each selected object (not the ones
+  inside another selected object) is replaced by a new object with the same parent, the same
+  place among its siblings and the same local position, rotation and scale. The new object has
+  the name of what it was made from, with ` (1)` and so on only if a sibling has it already, and
+  is switched off if the old one was. The old object goes with its children, and its components
+  and scripts are not copied. The new objects are selected, and one undo brings the old ones
+  back. The root of the open prefab cannot be replaced (the entry is disabled if that is all that
+  is selected), and a prefab that would end up inside itself in prefab mode gets a message
+  and nothing changes.
 - The root of a prefab instance whose prefab file exists has a blue arrow (**›**) at the very end of
   its row, after the eye, always shown. Clicking it opens the prefab in
   [prefab mode](#prefab-mode) with the scene greyed out around it; it does not select the row.
@@ -614,6 +633,16 @@ folder, as tiles or a list.
   Project panel to move one zoom level per wheel step.
 - **Search** finds names with all the words typed, in all folders and the built-in meshes. `Esc` or
   opening a folder ends it.
+- The list next to Search (**Type**, `All types` at first) shows only one kind of file, from all
+  folders, also without a word to search for: **Prefabs**, **Meshes** (built-in ones and
+  `.mesh.glb`), **Sprites**, **Textures** (the images that the engine makes textures of), **Audio**
+  (`.aac`, `.flac`, `.m4a`, `.mp3`, `.ogg`, `.opus`, `.wav`), **Materials**, **Scripts**,
+  **Scenes**, **Animations** (`.anim.glb` clips and animation graphs), **Models** (`.glb` and
+  `.gltf` that are not meshes or clips), **Fonts** (`.otf`, `.ttf`, `.woff`, `.woff2`) and **Other
+  files**. Folders are not listed while a type is chosen. With words typed too, a result has to
+  match both. The breadcrumb reads `Search: N results`, and it says "Nothing of this type in the
+  project" when there is nothing. Opening a folder, or `Esc` in the Search field with a word in
+  it, sets the type back to `All types`. It is not remembered when the project is closed.
 - Clicking selects, with `Ctrl`, `Shift`, boxes and `Ctrl+A` as in the Hierarchy. The Inspector
   shows the selected file or folder and clears the object selection in the Hierarchy and Scene
   view. Clicking an object in the Scene view or Hierarchy, or clicking empty space in the Scene

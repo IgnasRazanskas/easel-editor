@@ -48,6 +48,8 @@ import type { FileActions } from './project-controller';
 import { entryIcon, projectDetails, type ProjectDetails } from './project-details';
 import {
   BUILT_IN_FOLDER,
+  ENTRY_TYPES,
+  entryType,
   folderKey,
   hiddenExtension,
   isBelow,
@@ -59,6 +61,7 @@ import {
   outermost,
   parentOf,
   searchEntries,
+  type EntryType,
   type ProjectEntry,
   type ProjectFolder,
 } from './project-entries';
@@ -97,6 +100,17 @@ export const DEFAULT_PANEL_VIEW: Readonly<ProjectPanelView> = {
 };
 
 /**
+ * Makes the panel a way to choose one thing of the project, in a window of its own, instead of a way
+ * to work on its files: nothing can be changed, dragged or opened, and the Inspector is left alone.
+ */
+export interface ProjectPicker {
+  /** The kinds of entries that can be chosen. Only they are listed, besides folders to look in. */
+  types: readonly EntryType[];
+  /** Gets an entry that was double-clicked, or that Enter was pressed on. */
+  choose: (entry: ProjectEntry) => void;
+}
+
+/**
  * The files of the project, with its scripts, and the built-in meshes that every project can use.
  * Drag a mesh or prefab into the Scene view or the Hierarchy, or double-click a mesh to add it.
  * Double-clicking a prefab opens it in prefab mode, a scene opens it, and a script or other code
@@ -105,7 +119,8 @@ export const DEFAULT_PANEL_VIEW: Readonly<ProjectPanelView> = {
  *
  * Files and folders can be created, renamed, moved and deleted. What is selected is described in the
  * Inspector. Dropping objects from the Hierarchy saves them as prefabs. While something is searched
- * for, what is found in all folders takes the place of the open folder's entries.
+ * for, what is found in all folders takes the place of the open folder's entries. The list next to
+ * the search field limits that to one kind of file, and it also works without a word to search.
  */
 export class ProjectPanel {
   private readonly thumbnails?: AssetThumbnails;
@@ -150,14 +165,22 @@ export class ProjectPanel {
     class: 'project-search',
     attrs: { type: 'search', placeholder: 'Search', spellcheck: 'false', 'aria-label': 'Search' },
   });
+  /** Limits what is listed to one kind of file. Its first option is for all of them. */
+  private readonly typeField = h('select', {
+    class: 'project-filter',
+    title: 'Show only one kind of file',
+    attrs: { 'aria-label': 'Type' },
+  });
   readonly toolbar = h(
     'div',
     { class: 'project-toolbar' },
     this.breadcrumb,
     this.searchField,
+    this.typeField,
     this.zoomSlider,
   );
   private readonly content = h('div', { class: 'project-content' }, this.toolbar, this.grid);
+  private readonly unsubscribe: (() => void)[] = [];
   private folders: ProjectFolder[] = [];
   /** What is shown: the entries of the open folder, or what a search found. */
   private entries: ProjectEntry[] = [];
@@ -178,12 +201,21 @@ export class ProjectPanel {
   /**
    * @param files Left out if the files of the project cannot be changed.
    * @param prefabMode Opens prefabs in prefab mode, asking about unsaved changes of another one.
+   * @param picker Given for a panel that only chooses something. Call {@link dispose} when it is
+   *   no longer shown.
    */
   constructor(
     private readonly editor: Editor,
     private readonly files?: FileActions,
     private readonly prefabMode: PrefabMode = prefabModeOf(editor),
+    private readonly picker?: ProjectPicker,
   ) {
+    const types = ENTRY_TYPES.filter(({ type }) => !picker || picker.types.includes(type));
+    this.typeField.append(
+      h('option', { text: 'All types', attrs: { value: '' } }),
+      ...types.map(({ type, label }) => h('option', { text: label, attrs: { value: type } })),
+    );
+    this.typeField.addEventListener('change', () => this.search());
     // Focusable itself, so that clicking empty space or a folder in the tree keeps the keys here.
     this.element = h(
       'div',
@@ -204,7 +236,9 @@ export class ProjectPanel {
     this.grid.addEventListener('click', (e) => this.clickGrid(e));
     this.content.addEventListener('pointerdown', (e) => {
       // Using a control of the toolbar does not change what Delete and F2 act on.
-      if (!(e.target instanceof HTMLInputElement)) this.isTreeActive = false;
+      if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) {
+        this.isTreeActive = false;
+      }
     });
     this.zoomSlider.addEventListener('input', () => {
       this.applyZoom();
@@ -236,19 +270,37 @@ export class ProjectPanel {
       this.search();
     });
     this.element.addEventListener('contextmenu', (e) => this.showMenu(e));
-    this.attachDragEvents();
     this.attachBoxSelect();
 
+    const { library } = editor;
+    this.unsubscribe.push(
+      library.events.on('changed', () => this.render()),
+      library.prefabs.events.on('changed', () => this.render()),
+    );
+    if (picker) {
+      // A window of its own does not touch the Inspector, the files or the panel behind it.
+      this.render();
+      return;
+    }
+    this.attachDragEvents();
     editor.events.on('inspected-changed', (inspected) => {
       if (inspected === 'objects' && this.selected.size > 0) this.select([]);
     });
-    const { library } = editor;
     if (typeof IntersectionObserver !== 'undefined') this.thumbnails = new AssetThumbnails(library);
-    library.events.on('changed', () => this.render());
-    library.prefabs.events.on('changed', () => this.render());
     library.prefabs.events.on('reveal-requested', (prefab) => this.reveal(prefab));
     library.events.on('reveal-requested', (path) => this.show(parentOf(path) ?? '', [path]));
     this.render();
+  }
+
+  /** Stops listening to the project, for a panel that is not used any more. */
+  dispose(): void {
+    for (const unsubscribe of this.unsubscribe.splice(0)) unsubscribe();
+  }
+
+  /** The entry that is selected, if it is only one and not a folder. */
+  get chosen(): ProjectEntry | undefined {
+    const [entry, ...others] = this.selectedEntries;
+    return entry && others.length === 0 && entry.kind !== 'folder' ? entry : undefined;
   }
 
   /** The zoom, and which folders are open. Set it after the contents of the project are loaded. */
@@ -339,8 +391,25 @@ export class ProjectPanel {
     return this.entries.filter((entry) => this.selected.has(entry.key));
   }
 
+  /** Whether what is shown is found in all folders, by a word or by the kind of file. */
   private get isSearching(): boolean {
-    return this.searchField.value.trim() !== '';
+    return this.searchField.value.trim() !== '' || this.typeField.value !== '';
+  }
+
+  /** The kinds of entries that searching lists. Undefined for all of them. */
+  private get searchTypes(): readonly EntryType[] | undefined {
+    const chosen = ENTRY_TYPES.find(({ type }) => type === this.typeField.value);
+    return chosen ? [chosen.type] : this.picker?.types;
+  }
+
+  /** Leaves out what a picker cannot choose, but not the folders it can look in. */
+  private choosable(entries: ProjectEntry[]): ProjectEntry[] {
+    const { picker } = this;
+    if (!picker) return entries;
+    return entries.filter((entry) => {
+      const type = entryType(entry);
+      return type === null || picker.types.includes(type);
+    });
   }
 
   /** Whether what is shown can be on disk. What a search finds is from all over the project. */
@@ -372,6 +441,12 @@ export class ProjectPanel {
 
   private clearSearch(): void {
     this.searchField.value = '';
+    this.typeField.value = '';
+  }
+
+  /** Shows the selected entries in the Inspector, unless this panel only chooses something. */
+  private inspectProject(): void {
+    if (!this.picker) this.editor.inspect('project');
   }
 
   private openFolder(key: string): void {
@@ -379,7 +454,7 @@ export class ProjectPanel {
     if (this.open !== key) this.selected.clear();
     this.open = key;
     this.render();
-    this.editor.inspect('project');
+    this.inspectProject();
   }
 
   /** Clicking a folder in the tree shows what it is, also when something in it was selected. */
@@ -412,7 +487,7 @@ export class ProjectPanel {
     this.open = folderKey(folder);
     this.selected = new Set(paths);
     this.render();
-    this.editor.inspect('project');
+    this.inspectProject();
     const tile = this.grid.querySelector('.asset-tile.selected');
     tile?.scrollIntoView({ block: 'nearest' });
   }
@@ -489,11 +564,20 @@ export class ProjectPanel {
     );
 
     const search = this.searchField.value.trim();
-    this.entries = search ? searchEntries(this.editor.library, search) : open.entries();
+    const { isSearching } = this;
+    this.entries = isSearching
+      ? searchEntries(this.editor.library, search, this.searchTypes)
+      : this.choosable(open.entries());
     const found = `${this.entries.length} ${this.entries.length === 1 ? 'result' : 'results'}`;
     const path = open.path === null ? open.name : this.pathNames(open.path).join(' › ');
-    this.breadcrumb.textContent = search ? `Search: ${found}` : path;
-    const emptyText = search ? `Nothing is named like “${search}”` : open.emptyText;
+    this.breadcrumb.textContent = isSearching ? `Search: ${found}` : path;
+    const emptyText = search
+      ? `Nothing is named like “${search}”`
+      : isSearching
+        ? 'Nothing of this type in the project'
+        : this.picker
+          ? 'Nothing to choose in this folder'
+          : open.emptyText;
     const empty = h('div', { class: 'asset-grid-empty', text: emptyText });
     this.thumbnails?.clear();
     const tiles = this.entries.map((entry) => this.tile(entry));
@@ -582,12 +666,14 @@ export class ProjectPanel {
       (entry.kind === 'file' &&
         (isPackageAsset(entry.path) ||
           this.editor.library.materials.get(entry.path) !== undefined));
-    tile.draggable = isPlaceable || (isChangeable(entry) && this.files !== undefined);
+    tile.draggable =
+      !this.picker && (isPlaceable || (isChangeable(entry) && this.files !== undefined));
     tile.addEventListener('dblclick', () => this.activate(entry));
     return tile;
   }
 
   private tipFor(entry: ProjectEntry): string {
+    if (this.picker) return 'path' in entry ? toProjectPath(entry.path) : entry.name;
     switch (entry.kind) {
       case 'folder':
         return toProjectPath(entry.path);
@@ -626,6 +712,10 @@ export class ProjectPanel {
    */
   private activate(entry: ProjectEntry): void {
     const { editor } = this;
+    if (this.picker && entry.kind !== 'folder') {
+      this.picker.choose(entry);
+      return;
+    }
     switch (entry.kind) {
       case 'folder':
         this.openFolder(folderKey(entry.path));
@@ -689,7 +779,7 @@ export class ProjectPanel {
   /** Selects entries because the user asked for it, so the Inspector shows them. */
   private pick(keys: Iterable<string>): void {
     this.select(keys);
-    this.editor.inspect('project');
+    this.inspectProject();
   }
 
   private select(keys: Iterable<string>): void {
@@ -726,7 +816,10 @@ export class ProjectPanel {
    */
   private onKey(e: KeyboardEvent): void {
     const target = e.target as Element;
-    const isField = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+    const isField =
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement;
     if (e.defaultPrevented || isField || this.resizer.contains(target)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const isHandled = this.isTreeActive ? this.keyInTree(e.key) : this.keyInGrid(e, target);
@@ -843,7 +936,7 @@ export class ProjectPanel {
   private showMenu(e: MouseEvent): void {
     const target = e.target as Element;
     e.preventDefault();
-    if (target instanceof HTMLInputElement) return;
+    if (target instanceof HTMLInputElement || this.picker) return;
     const entries = this.folderTree.contains(target)
       ? this.folderMenu(this.folderAt(target))
       : this.gridMenu(this.entryAt(target));

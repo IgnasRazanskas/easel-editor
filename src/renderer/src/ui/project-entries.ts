@@ -1,13 +1,16 @@
-import { ANIM_GRAPH_FILE_EXTENSION } from '../../../shared/anim-graph';
-import { SPRITE_FILE_EXTENSION } from '../../../shared/sprites';
+import { ANIM_GRAPH_FILE_EXTENSION, isAnimGraphPath } from '../../../shared/anim-graph';
+import { isSpritePath, SPRITE_FILE_EXTENSION } from '../../../shared/sprites';
 import { BUILTIN_MESHES, type BuiltinMesh } from '../../../shared/builtin-assets';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
-import { MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
+import { isMaterialPath, MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
 import {
   ANIM_FILE_EXTENSION,
+  isClipPath,
   isMeshPath,
+  isModelPath,
   MESH_FILE_EXTENSION,
 } from '../../../shared/models/model-files';
+import { isImagePath } from '../../../shared/texture-settings';
 import {
   isInScripts,
   isInPackages,
@@ -93,11 +96,80 @@ export function listFolders(library: ProjectLibrary): ProjectFolder[] {
   return [...tree('', 0), ...packages, builtIn];
 }
 
+/** The kinds of entries that a search can be limited to. */
+export type EntryType =
+  | 'prefab'
+  | 'mesh'
+  | 'sprite'
+  | 'texture'
+  | 'audio'
+  | 'material'
+  | 'script'
+  | 'scene'
+  | 'animation'
+  | 'model'
+  | 'font'
+  | 'other';
+
+/** The types in the order of the filter's list, with their names. */
+export const ENTRY_TYPES: readonly { type: EntryType; label: string }[] = [
+  { type: 'prefab', label: 'Prefabs' },
+  { type: 'mesh', label: 'Meshes' },
+  { type: 'sprite', label: 'Sprites' },
+  { type: 'texture', label: 'Textures' },
+  { type: 'audio', label: 'Audio' },
+  { type: 'material', label: 'Materials' },
+  { type: 'script', label: 'Scripts' },
+  { type: 'scene', label: 'Scenes' },
+  { type: 'animation', label: 'Animations' },
+  { type: 'model', label: 'Models' },
+  { type: 'font', label: 'Fonts' },
+  { type: 'other', label: 'Other files' },
+];
+
+const AUDIO = /\.(?:aac|flac|m4a|mp3|ogg|opus|wav)$/i;
+const FONT = /\.(?:otf|ttf|woff2?)$/i;
+
+/**
+ * What kind of thing an entry is. Null for folders, which are none of these. A mesh is a built-in
+ * one or a `.mesh.glb` file, and a model a `.glb` or `.gltf` file that can be split into assets.
+ */
+export function entryType(entry: ProjectEntry): EntryType | null {
+  switch (entry.kind) {
+    case 'folder':
+      return null;
+    case 'prefab':
+      return 'prefab';
+    case 'script':
+      return 'script';
+    case 'mesh':
+      return 'mesh';
+    case 'file': {
+      const { path } = entry;
+      if (isMeshPath(path)) return 'mesh';
+      if (isSpritePath(path)) return 'sprite';
+      if (isImagePath(path)) return 'texture';
+      if (AUDIO.test(path)) return 'audio';
+      if (isMaterialPath(path)) return 'material';
+      if (path.endsWith(`.${SCENE_FILE_EXTENSION}`)) return 'scene';
+      if (isClipPath(path) || isAnimGraphPath(path)) return 'animation';
+      if (isModelPath(path)) return 'model';
+      if (FONT.test(path)) return 'font';
+      return 'other';
+    }
+  }
+}
+
 /**
  * Everything in any folder, built-in ones too, whose name has all the words of a search in it,
  * whatever their case. Folders come first, and each part is sorted by name.
+ * @param types Leaves out everything that is not one of these, which includes the folders.
  */
-export function searchEntries(library: ProjectLibrary, search: string): ProjectEntry[] {
+export function searchEntries(
+  library: ProjectLibrary,
+  search: string,
+  types?: readonly EntryType[],
+): ProjectEntry[] {
   const words = search.toLowerCase().split(/\s+/);
   const folders = folderPaths(library);
   const listing = listFiles(library); // once for all folders
@@ -108,6 +180,10 @@ export function searchEntries(library: ProjectLibrary, search: string): ProjectE
   const isFolder = ({ kind }: ProjectEntry): number => Number(kind === 'folder');
   return all
     .filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
+    .filter((entry) => {
+      const type = entryType(entry);
+      return !types || (type !== null && types.includes(type));
+    })
     .sort((a, b) => isFolder(b) - isFolder(a) || a.name.localeCompare(b.name));
 }
 

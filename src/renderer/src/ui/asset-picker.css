@@ -1,0 +1,19 @@
+.asset-picker {
+  width: min(760px, 94vw);
+}
+.asset-picker[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: min(520px, 88vh);
+}
+.asset-picker-body {
+  min-height: 0;
+}
+.asset-picker footer span {
+  margin-right: auto;
+  color: var(--text-dim);
+}
+.asset-picker button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

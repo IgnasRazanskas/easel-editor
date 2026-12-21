@@ -1467,6 +1467,21 @@ body[data-component-drag='none'] * {
   color: var(--text-dim);
 }
 
+.project-filter {
+  flex: none;
+  max-width: 110px;
+  height: 18px;
+  padding: 0 2px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  color: inherit;
+  background: var(--bg-input);
+  outline: none;
+}
+.project-filter:focus {
+  border-color: var(--accent);
+}
+
 .project-zoom {
   flex: none;
   width: 72px;

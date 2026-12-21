@@ -15,6 +15,7 @@ import { showNotification } from './ui/notifications';
 import { PlayController } from './ui/play-controller';
 import { PackageManager } from './ui/package-manager';
 import './ui/package-manager.css';
+import './ui/asset-picker.css';
 import { PrefabModeBar } from './ui/prefab-mode';
 import { ProjectController } from './ui/project-controller';
 import { ProjectPanel } from './ui/project-panel';
