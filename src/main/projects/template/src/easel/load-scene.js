@@ -112,9 +112,14 @@ export function loadPrefab(path) {
  */
 export async function addPrefab(app, prefab, { parent = app.root, position = Vec3.ZERO } = {}) {
   await initPhysics(app);
-  const holder = await createEntities(app, { ...prefab, objects: withNewIds(prefab.objects) });
+  const holder = await createEntities(
+    app,
+    { ...prefab, objects: withNewIds(prefab.objects) },
+    undefined,
+    parent,
+    position,
+  );
   const [entity] = holder.children;
-  entity.setLocalPosition(position);
   entity.reparent(parent); // this starts its scripts
   holder.destroy();
   return entity;
@@ -136,7 +141,13 @@ function withNewIds(objects) {
  * Creates the entities of a scene or prefab below a new entity. That one is disabled, so scripts
  * only start when everything is complete and they can use each other's entities.
  */
-async function createEntities(app, { objects, scripts: schemas = {}, settings }, name) {
+async function createEntities(
+  app,
+  { objects, scripts: schemas = {}, settings },
+  name,
+  parent = app.root,
+  position,
+) {
   await projectAssets(app).prepare();
   const { lightmap } = sceneSettings(settings);
   const files = await loadFiles(app, objects, lightmap);
@@ -164,7 +175,9 @@ async function createEntities(app, { objects, scripts: schemas = {}, settings },
 
   await Promise.all(cookies);
   root.enabled = false;
-  app.root.addChild(root);
+  parent.addChild(root);
+  // Build prefab bodies at their final world poses before reparenting starts their scripts.
+  if (position) root.children[0].setLocalPosition(position);
   // These refer to other entities, so all of them have to be there.
   for (const object of objects) {
     const entity = entities.get(object.id);
@@ -203,6 +216,7 @@ async function createEntities(app, { objects, scripts: schemas = {}, settings },
       await addScript(app, entity, script, component, fields);
     }
   }
+  app.physics.addEntities(objects, entities);
   return root;
 }
 
@@ -244,9 +258,9 @@ function createEntity(app, object) {
     const enabled = component.enabled !== false;
     switch (component.type) {
       case 'transform':
-        entity.setLocalPosition(...component.position);
-        entity.setLocalEulerAngles(...component.rotation);
-        entity.setLocalScale(...component.scale);
+        if (component.position) entity.setLocalPosition(...component.position);
+        if (component.rotation) entity.setLocalEulerAngles(...component.rotation);
+        if (component.scale) entity.setLocalScale(...component.scale);
         break;
       case 'light':
         entity.addComponent('light', {

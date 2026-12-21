@@ -1,5 +1,12 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import type { AppBase, Vec3 } from 'playcanvas';
+import type { AppBase, Entity, Vec3 } from 'playcanvas';
+
+export interface PhysicsBody {
+  readonly body: RAPIER.RigidBody;
+  readonly collider: RAPIER.Collider | null;
+  applyForce(force: RAPIER.Vector): void;
+  applyImpulse(impulse: RAPIER.Vector): void;
+}
 
 export interface Physics {
   readonly rapier: typeof RAPIER;
@@ -8,7 +15,9 @@ export interface Physics {
     origin: RAPIER.Vector,
     direction: RAPIER.Vector,
     distance?: number,
+    exclude?: Entity,
   ): {
+    entity: Entity | null;
     collider: RAPIER.Collider;
     distance: number;
     point: Vec3;
@@ -19,6 +28,9 @@ export interface Physics {
 export function initPhysics(app: AppBase): Promise<Physics>;
 
 declare module 'playcanvas' {
+  interface Entity {
+    physics?: PhysicsBody;
+  }
   interface AppBase {
     physics: Physics;
   }

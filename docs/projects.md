@@ -28,6 +28,8 @@ MyGame/
     easel/lighting.js       Scene settings and lights, with lighting.d.ts for types
     easel/particles.js      Particle defaults and engine options, with particles.d.ts for types
     easel/physics.js        Rapier simulation and queries, with physics.d.ts for types
+    easel/physics-settings.js Physics defaults and limits, with physics-settings.d.ts
+    easel/physics-shapes.js Collider construction, with physics-shapes.d.ts
     easel/load-scene.js     Turns scene and prefab files into entities
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
     easel/load-assets.d.ts  Types for code editors
@@ -374,6 +376,8 @@ How the loader builds a scene:
   `audiolistener` components.
 - [`particle-system`](scene-format.md#particle-system) adds a PlayCanvas `particlesystem`
   with the chosen texture, curves, gradient and layers.
+- [Physics components](physics.md) create Rapier bodies on `entity.physics` before scripts
+  initialize. They do not use PlayCanvas's Ammo components.
 - [`gsplat`](scene-format.md#gsplat) adds a PlayCanvas GSplat component with the loaded asset and
   the configured layers and shadow setting.
 - It registers the attribute types in the file's `scripts` with `app.scripts.addSchema`, then adds
