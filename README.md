@@ -33,8 +33,9 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
-- **Camera icons**: every camera has an icon in the Scene view, drawn over everything and always the
-  same size. Click it, or drag a box over it, to select the camera.
+- **Component icons**: cameras, lights, particle systems, sounds and audio listeners have icons in
+  the Scene view, drawn over everything and always the same size. Click one, or drag a box over it,
+  to select its object. Each kind can be turned off in the Gizmos menu.
 - **Field of view**: a selected camera shows lines around what it sees in a 16:9 game window, up to
   5 units away.
 - **Gizmos** to move, rotate and scale the selection, in Global, Local, Normal, View or Parent

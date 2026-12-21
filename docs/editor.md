@@ -150,10 +150,10 @@ renderer`) or the name of one of its scripts (`playerController` or `player cont
   the pointer is over the row or the row is selected, and always once the object is hidden.
   Clicking it hides the object in the
   [Scene view](#scene-view): its meshes and those of all its children are not drawn, and the
-  cameras among them have no icon. A hidden object has a crossed-out eye, in the accent colour;
-  its children have a dimmed crossed-out eye, and can be hidden on their own as well, so they stay
-  hidden when the parent is shown again. Clicking the eye does not select the row. If the row is
-  selected, the eye hides or shows all selected objects. Hiding is only about the Scene view: the
+  none of them have [icons](#component-icons). A hidden object has a crossed-out eye, in the accent
+  colour; its children have a dimmed crossed-out eye, and can be hidden on their own as well, so
+  they stay hidden when the parent is shown again. Clicking the eye does not select the row. If the
+  row is selected, the eye hides or shows all selected objects. Hiding is only about the Scene view: the
   object stays enabled, is still in the Hierarchy, can still be selected there, and is in the game
   and in Play as usual. It is not part of the scene: it does not change the scene file, does not
   mark the scene as changed and cannot be undone. It is saved for you, the project and the scene
@@ -220,16 +220,17 @@ is seen through the scene's cameras.
   Scene view independently of **Gizmos** and has no field in the project files.
 - Gizmo drags can snap to fixed steps, see [Snapping](#snapping), and objects can be put vertex to
   vertex, see [Vertex snapping](#vertex-snapping).
-- Every camera has an icon, always the same size and drawn over everything. Clicking it or boxing
-  it selects the camera. A selected camera shows lines around what it sees at the game aspect
-  ratio (16:9 for automatic resolution filling the window, otherwise Width / Height, narrowed by
-  the camera's viewport rect), up to 5 units away; an orthographic camera shows a box. The scene
-  view ignores the camera's background, priority and viewport: it is always drawn by the editor camera.
+- Cameras, lights, particle systems, sounds and audio listeners have [icons](#component-icons),
+  which show where they are and select their object.
+- A selected camera shows lines around what it sees at the game aspect ratio (16:9 for automatic
+  resolution filling the window, otherwise Width / Height, narrowed by the camera's viewport
+  rect), up to 5 units away; an orthographic camera shows a box. The scene view ignores the
+  camera's background, priority and viewport: it is always drawn by the editor camera.
 - Disabled objects, and objects inside them, are not drawn, and neither are meshes whose Mesh
-  Renderer is disabled. Disabled cameras have no icon. Disabled objects can still be selected in
+  Renderer is disabled. Disabled objects have no icons. Disabled objects can still be selected in
   the Hierarchy.
 - Objects hidden with their eye in the Hierarchy, and objects inside them, are not drawn, cannot be
-  picked or boxed in the view, and their cameras have no icon or lines.
+  picked or boxed in the view, and have no icons or camera lines.
 - Drag a built-in mesh, a `.mesh.glb` file or a prefab from **Project** into **Scene**. The object
   and its children appear as soon as the pointer enters the view and follow it until release.
   For a built-in mesh or a `.mesh.glb` file, a white ring marks the pivot even while the mesh loads.
@@ -271,6 +272,31 @@ is seen through the scene's cameras.
   model. Animations play only in the game. Bones have no shape of their own in the view, so they are
   selected in the Hierarchy.
 
+### Component icons
+
+Objects with these components are marked in the Scene view with a round icon at their position:
+
+| Component       | Icon        | Checkbox in the Gizmos menu |
+| --------------- | ----------- | --------------------------- |
+| Camera          | Film camera | **Camera Icons**            |
+| Light           | Light bulb  | **Light Icons**             |
+| Particle System | Particles   | **Particle System Icons**   |
+| Sound           | Loudspeaker | **Sound Icons**             |
+| Audio Listener  | Headphones  | **Audio Listener Icons**    |
+
+- An icon is always 26 pixels wide, however far away its object is, and is drawn over everything.
+  There is none while the object is behind the view camera.
+- Clicking an icon selects its object, also when a mesh is behind it; `Ctrl`+click adds or removes
+  it. Box select takes the objects of the icons the box touches. The icons of the selection are
+  blue and see-through, so the transform handles show through them.
+- An object with several of these components has all their icons side by side, centred on its
+  position, in the order of the table. A player camera with an Audio Listener shows a camera and
+  headphones.
+- A component has no icon while it is disabled (its header checkbox), or while its object or a
+  parent is disabled or hidden with the eye in the Hierarchy.
+- The icons only belong to the editor: they add nothing to scene files and are not in the game.
+  Other components, and scripts, have no icon.
+
 ### Draw modes
 
 Four icon buttons, joined as one element with an arrow (**▾**) at its end, set how the Scene view
@@ -294,21 +320,23 @@ appear. The mode and the **Shadows** checkbox are remembered in
 
 The **Gizmos** button has no text: it shows an eye with a cursor arrow, like Blender's gizmo
 switch, and its tooltip says **Hide all gizmos** or **Show enabled gizmos**. Click it to hide all
-five kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
+nine kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
 while on. The arrow (**▾**) joined to it opens a menu below the arrow, with a checkbox for each
 kind. You can change its checkboxes while the master switch is off.
 
 - **Transform Handles** shows the Move, Rotate and Scale handles on selected objects. Hidden
   handles cannot be dragged. You can still edit transforms in the Inspector or use vertex snapping.
-- **Camera Icons** shows a camera marker you can click or box-select. With the icon hidden, select
-  the camera in the Hierarchy or in the view by its mesh if the object has one.
+- **Camera Icons**, **Light Icons**, **Particle System Icons**, **Sound Icons** and **Audio
+  Listener Icons** each show one kind of [component icon](#component-icons), which you can click or
+  box-select. With an icon hidden, select its object in the Hierarchy, or in the view by its mesh
+  if it has one.
 - **Camera Frustums** shows the outline of a selected camera's view.
 - **Colliders** draws the [physics shapes](physics.md) of selected objects over the scene, green
   for solid objects and amber for triggers. It includes the default capsule of a Character
   Controller. Objects that are not selected show no outline, even if their parent is selected.
 - **View Gizmo** shows the orientation cube and projection control in the top right.
 
-All five kinds and the master switch start on. The **Grid** button controls the grid separately.
+All nine kinds and the master switch start on. The **Grid** button controls the grid separately.
 Vertex snapping markers still appear while using that tool. Choices apply across scenes in the
 open project and are remembered in [`.easel/user.json`](projects.md#scene-view-settings).
 

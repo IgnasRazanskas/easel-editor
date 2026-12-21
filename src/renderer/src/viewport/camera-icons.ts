@@ -1,8 +1,48 @@
+import type { Component } from '../core/component';
+import { CameraComponent } from '../core/components/camera';
+import { LightComponent } from '../core/components/light';
+import { ParticleSystemComponent } from '../core/components/particle-system';
+import { AudioListenerComponent, SoundComponent } from '../core/components/sound';
+import type { GameObject } from '../core/game-object';
 import { icon, type IconName } from '../ui/icons';
 import type { Rect } from './marquee';
+import type { IconKind } from './view-options';
 
 /** Width and height of an icon in CSS pixels. It is the same however far away its object is. */
 export const ICON_SIZE = 26;
+/** Space between the icons of one object, which stand in a row. */
+const ICON_GAP = 2;
+
+/** The components that give their object an icon, in the order the icons stand in a row. */
+const COMPONENT_ICONS: readonly {
+  kind: IconKind;
+  icon: IconName;
+  component: abstract new (...args: never[]) => Component;
+}[] = [
+  { kind: 'cameraIcons', icon: 'camera', component: CameraComponent },
+  { kind: 'lightIcons', icon: 'light', component: LightComponent },
+  { kind: 'particleIcons', icon: 'particles', component: ParticleSystemComponent },
+  { kind: 'soundIcons', icon: 'sound', component: SoundComponent },
+  { kind: 'audioListenerIcons', icon: 'audioListener', component: AudioListenerComponent },
+];
+
+export const ICON_KINDS: readonly IconKind[] = COMPONENT_ICONS.map(({ kind }) => kind);
+
+/**
+ * The icons of an object: one for each component that is switched on and whose kind of icon is
+ * shown. It does not look at whether the object itself is enabled or hidden.
+ */
+export function iconsOf(object: GameObject, shows: (kind: IconKind) => boolean): IconName[] {
+  return COMPONENT_ICONS.filter(
+    ({ kind, component }) => shows(kind) && object.getComponent(component)?.enabled,
+  ).map(({ icon: name }) => name);
+}
+
+/** How far right of the point they mark the centres of a row of `count` icons are. */
+export function iconRow(count: number): number[] {
+  const step = ICON_SIZE + ICON_GAP;
+  return Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * step);
+}
 
 /** Where an icon of something is in the scene view. */
 export interface ScreenIcon<T> {
