@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Application, Entity, NullGraphicsDevice } from 'playcanvas';
+import { Application, Entity, Mesh, NullGraphicsDevice } from 'playcanvas';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { CharacterControllerComponent, ColliderComponent } from '../core/components/physics';
 import { Editor } from '../core/editor';
@@ -56,6 +56,23 @@ it('uses Rapier edges for every primitive and refreshes mesh shapes when geometr
     expect(points.every(Number.isFinite)).toBe(true);
   }
   expect(lines(entity)).toEqual(lines(entity, new ColliderComponent({ shape: 'capsule' })));
+});
+
+it('skips a collapsed hull but accepts a mesh with a single triangle', async () => {
+  const lines = await createColliderLines();
+  const collider = new ColliderComponent({ shape: 'convex-hull' });
+  function hull(positions: number[]): number[] {
+    const entity = new Entity('Shape', app);
+    app.root.addChild(entity);
+    entity.addComponent('render', { type: 'box' });
+    const mesh = new Mesh(app.graphicsDevice);
+    mesh.setPositions(positions);
+    mesh.update();
+    entity.render!.meshInstances[0]!.mesh = mesh;
+    return lines(entity, collider);
+  }
+  expect(hull([0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0])).toEqual([]);
+  expect(hull([0, 0, 0, 1, 0, 0, 0, 1, 0])).toHaveLength(18);
 });
 
 it('respects disabled and hidden objects and only draws one shape for a character', () => {
