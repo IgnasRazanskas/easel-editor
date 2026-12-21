@@ -962,11 +962,11 @@ describe('scripts in the Project panel', () => {
 
     rightClick(tile('walk.mjs'));
     expect(menu()).toEqual([
+      'New Folder',
+      'New Script',
       'Add to Selected Objects',
       'Open in Code Editor',
       'Show in Explorer',
-      'New Folder',
-      'New Script',
       'Copy',
       'Paste',
       'Duplicate',
@@ -1047,7 +1047,7 @@ describe('scripts in the Project panel', () => {
     folder('ai').click();
     editor.select(object);
     rightClick(tile('zombie.mjs'));
-    expect(menu().slice(0, 2)).toEqual([
+    expect(menu().slice(2, 4)).toEqual([
       'Add Bite to Selected Objects',
       'Add Moan to Selected Objects',
     ]);

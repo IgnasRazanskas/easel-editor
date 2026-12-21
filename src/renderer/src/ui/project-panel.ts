@@ -837,6 +837,7 @@ export class ProjectPanel {
     if (path === null || !this.files) return [];
     return [
       ...this.createEntries(path),
+      { separator: true },
       ...this.codeEntries(null),
       ...this.explorerEntries(toProjectPath(path)),
       { separator: true },
@@ -861,9 +862,9 @@ export class ProjectPanel {
     if (!entry) {
       if (folder === null) return create;
       const where = toProjectPath(folder);
-      const entries = [...create, ...this.codeEntries(null), ...this.explorerEntries(where)];
+      const entries = [...this.codeEntries(null), ...this.explorerEntries(where)];
       if (this.files) entries.push({ separator: true }, this.pasteEntry(folder));
-      return entries;
+      return withCreateEntries(create, entries);
     }
 
     const use = this.selected.size === 1 ? this.useEntries(entry, objects) : [];
@@ -890,16 +891,15 @@ export class ProjectPanel {
     }
     if (!this.canChangeFiles) return entries;
     const canRename = this.selected.size === 1 && isChangeable(entry);
-    return [
+    return withCreateEntries(create, [
       ...entries,
       ...separator,
-      ...(create.length > 0 ? [...create, { separator: true } as const] : []),
       ...this.changeEntries(
         this.selectedPaths(),
         canRename ? () => this.startRename(entry) : null,
         entry.kind === 'folder' ? entry.path : folder,
       ),
-    ];
+    ]);
   }
 
   /** What can be done with a single entry without changing its file. */
@@ -988,15 +988,19 @@ export class ProjectPanel {
         files?.createAnimGraph(path),
       );
     return [
-      { label: 'New Folder', action: () => void this.createFolder(folder) },
-      { label: 'New Script', action: () => this.startNewScript(folder) },
+      {
+        label: 'New Folder',
+        icon: () => icon('folder'),
+        action: () => void this.createFolder(folder),
+      },
+      { label: 'New Script', icon: () => icon('script'), action: () => this.startNewScript(folder) },
       // The game loads the others as they are, which the scripts folder does not allow.
       ...(isInScripts(folder)
         ? []
         : [
-            { label: 'New Scene', action: createScene },
-            { label: 'New Material', action: createMaterial },
-            { label: 'New Animation Graph', action: createAnimGraph },
+            { label: 'New Scene', icon: () => icon('scene'), action: createScene },
+            { label: 'New Material', icon: () => icon('material'), action: createMaterial },
+            { label: 'New Animation Graph', icon: () => icon('animGraph'), action: createAnimGraph },
           ]),
     ];
   }
@@ -1414,6 +1418,12 @@ function neighbour(tiles: readonly HTMLElement[], current: number, key: string):
 /** Sets what comes with the editor apart from the folders of the project. */
 function folderGap(): HTMLElement {
   return h('div', { class: 'folder-gap', attrs: { role: 'separator' } });
+}
+
+/** A menu with what makes new assets on top, set apart from what else it offers. */
+function withCreateEntries(create: MenuEntry[], others: MenuEntry[]): MenuEntry[] {
+  if (create.length === 0 || others.length === 0) return [...create, ...others];
+  return [...create, { separator: true }, ...others];
 }
 
 function lockedEntry(label = 'Built-in, cannot be changed'): MenuEntry {

@@ -630,7 +630,9 @@ folder, as tiles or a list.
   Objects**, or drag the script tile straight to the objects' Inspector.
 - Right-click: **New Folder**, **New Script**, **New Scene**, **New Material** and **New Animation
   Graph** on a folder, a file or empty space (in the scripts folder, which only holds code, just the
-  first two, and none of them for **Built-in**); **Rename** (`F2`), **Delete** (`Delete`) and **Show
+  first two, and none of them for **Built-in**). These **New** entries are at the top of the menu,
+  each with the icon of what it makes, and a separator sets them apart from the other entries,
+  which have no icons. The menu also has **Rename** (`F2`), **Delete** (`Delete`) and **Show
   in Explorer** on a file or folder; **Open** (folders, scenes, animation graphs and prefabs), **Add
   to Scene** (meshes, sprites and prefabs, **Add to Prefab** in prefab mode, which puts it inside the open
   prefab), **Add to Selected Objects** or **Create Variant**, depending on the file. On the prefab
