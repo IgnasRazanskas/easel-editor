@@ -52,8 +52,9 @@ export function lightSettings(data = {}) {
     castShadows: data.castShadows === true,
     shadowType: choice(data.shadowType, Object.keys(shadowTypes), 'pcf3'),
     shadowResolution: choice(data.shadowResolution, [128, 256, 512, 1024, 2048, 4096], 1024),
-    shadowBias: number(data.shadowBias, 0.05, 0, 1),
-    normalOffsetBias: number(data.normalOffsetBias, 0, 0, 1),
+    // The engine's own defaults (0.05 and 0) stripe sloped surfaces with shadow acne.
+    shadowBias: number(data.shadowBias, 0.2, 0, 1),
+    normalOffsetBias: number(data.normalOffsetBias, 0.05, 0, 1),
     shadowDistance: number(data.shadowDistance, 40, 0.01),
     numCascades: Math.floor(number(data.numCascades, 1, 1, 4)),
     cascadeDistribution: number(data.cascadeDistribution, 0.5, 0, 1),
