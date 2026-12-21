@@ -68,6 +68,11 @@ it('serves scripts that use the same engine as the game, without installed packa
   const loader = await read('/@id/virtual:easel/load-scene', game.url);
   expect(engineIn(loader)).toBe(engine);
   expect(loader).toContain('"/@id/virtual:easel/load-assets"');
+  expect(loader).toContain('"/@id/virtual:easel/physics"');
+  const physics = await read('/@id/virtual:easel/physics', game.url);
+  const [, rapier] = /from\s*"([^"]*rapier\.mjs[^"]*)"/.exec(physics) ?? [];
+  expect(rapier).toBeDefined();
+  expect((await read(rapier!, game.url)).includes('WebAssembly')).toBe(true);
   expect(engineIn(await read('/@id/virtual:easel/load-assets', game.url))).toBe(engine);
   expect(engineIn(await read('/@id/virtual:easel/playcanvas', game.url))).toBe(engine);
   expect((await read(engine, game.url)).includes('PlayCanvas Engine')).toBe(true);

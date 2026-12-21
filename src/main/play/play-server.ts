@@ -10,6 +10,7 @@ import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw'
 import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
 import particlesSource from '../projects/template/src/easel/particles.js?raw';
+import physicsSource from '../projects/template/src/easel/physics.js?raw';
 import settingsSource from '../projects/template/src/easel/game-settings.js?raw';
 import startupSource from '../projects/template/src/easel/startup.js?raw';
 import consoleSource from './runtime/console.js?raw';
@@ -20,6 +21,7 @@ const PAGE_PATH = '/__easel/play/';
 const MODULE_PREFIX = 'virtual:easel/';
 const GAME_PREFIX = 'game/';
 const PUBLIC_FOLDER = 'public/';
+const RAPIER = '@dimforge/rapier3d-compat';
 
 const { resolve: resolvePackage } = createRequire(__filename);
 
@@ -105,6 +107,12 @@ export class PlayServer {
 
     const vite = await loadVite(root);
     const engine = findUp(root, 'node_modules/playcanvas/package.json') ? null : bundledEngine();
+    // Older projects may have PlayCanvas installed but no physics package yet.
+    const rapier = findUp(root, `node_modules/${RAPIER}/package.json`)
+      ? null
+      : dirname(resolvePackage(RAPIER));
+    const alias = engine?.alias ?? [];
+    if (rapier) alias.push({ find: RAPIER, replacement: join(rapier, 'rapier.mjs') });
     const sources = scripts.filter((path) => !path.startsWith(PUBLIC_FOLDER));
     const server = await vite.createServer({
       root,
@@ -114,11 +122,12 @@ export class PlayServer {
       clearScreen: false,
       logLevel: 'warn',
       plugins: [this.createPlugin(), gameScripts()],
-      resolve: { alias: engine?.alias ?? [] },
+      resolve: { alias },
       optimizeDeps: {
         // Prepare the packages that scripts use before the first game asks for them.
         ...(sources.length > 0 ? { entries: sources } : {}),
-        ...(engine ? { exclude: ['playcanvas'] } : { include: ['playcanvas'] }),
+        include: [...(engine ? [] : ['playcanvas']), ...(rapier ? [] : [RAPIER])],
+        exclude: [...(engine ? ['playcanvas'] : []), ...(rapier ? [RAPIER] : [])],
       },
       server: {
         host: '127.0.0.1',
@@ -128,7 +137,12 @@ export class PlayServer {
         strictPort: true,
         open: false,
         fs: {
-          allow: [vite.searchForWorkspaceRoot(root), cacheDir, ...(engine ? [engine.folder] : [])],
+          allow: [
+            vite.searchForWorkspaceRoot(root),
+            cacheDir,
+            ...(engine ? [engine.folder] : []),
+            ...(rapier ? [rapier] : []),
+          ],
         },
       },
     });
@@ -151,6 +165,7 @@ export class PlayServer {
             return MODULE_PREFIX + 'startup';
           if (id === './lighting.js') return MODULE_PREFIX + 'lighting';
           if (id === './particles.js') return MODULE_PREFIX + 'particles';
+          if (id === './physics.js') return MODULE_PREFIX + 'physics';
           if (id === './game-settings.js') return MODULE_PREFIX + 'game-settings';
           if (id === './load-assets.js') return MODULE_PREFIX + 'load-assets';
           if (id === './load-scene.js') return MODULE_PREFIX + 'load-scene';
@@ -183,6 +198,7 @@ export class PlayServer {
     if (name === 'console') return consoleSource;
     if (name === 'lighting') return lightingSource;
     if (name === 'particles') return particlesSource;
+    if (name === 'physics') return physicsSource;
     if (name === 'load-scene') return loadSceneSource;
     if (name === 'load-assets') return loadAssetsSource;
     if (name === 'playcanvas') return `export * from 'playcanvas';`;

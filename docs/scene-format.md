@@ -80,6 +80,7 @@ for the whole app. Prefabs use it too. Old scenes and omitted fields take these 
 ```json
 {
   "settings": {
+    "gravity": [0, -9.81, 0],
     "ambientLight": [0.3, 0.3, 0.3],
     "exposure": 1,
     "toneMapping": "linear",
@@ -110,6 +111,8 @@ for the whole app. Prefabs use it too. Old scenes and omitted fields take these 
 }
 ```
 
+- **Physics** sets **Gravity X**, **Gravity Y** and **Gravity Z** in m/s². Any finite
+  values work. Use `[0, 0, 0]` for weightlessness. See [Physics](physics.md).
 - **Lighting** sets **Ambient Light** and **Fog Color** as RGB triples in 0–1.
   **Exposure** is a nonnegative multiplier. The cameras use **Tone Mapping** (`linear`,
   `filmic`, `hejl`, `aces`, `aces2`, `neutral`, `none`) and **Gamma** (`srgb` or `none`).

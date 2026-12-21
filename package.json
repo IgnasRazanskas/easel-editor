@@ -21,6 +21,7 @@
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "playcanvas": "^2.24.4",
     "typescript": "~6.0.3",
     "vite": "^8.4.3"

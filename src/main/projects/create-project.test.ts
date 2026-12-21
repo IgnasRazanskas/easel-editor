@@ -25,6 +25,8 @@ describe('createProject', () => {
     const manifest = JSON.parse(read('package.json')) as Record<string, unknown>;
     expect(manifest['name']).toBe('cats-dogs');
     expect(manifest['dependencies']).toHaveProperty('playcanvas');
+    expect(manifest['dependencies']).toHaveProperty('@dimforge/rapier3d-compat');
+    expect(read('src/easel/physics.js')).toContain('@dimforge/rapier3d-compat');
     expect(read('index.html')).toContain('<title>Cats &amp; Dogs</title>');
     expect(read('README.md')).toMatch(/^# Cats & Dogs\n/);
     expect(read('.gitignore')).toContain('node_modules');

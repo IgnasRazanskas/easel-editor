@@ -10,7 +10,7 @@ folder, names the project after it, and writes:
 
 ```
 MyGame/
-  package.json              Vite + playcanvas, scripts `dev`, `build`, `preview`
+  package.json              Vite, playcanvas, @dimforge/rapier3d-compat and dev/build/preview scripts
   tsconfig.json             For code editors: autocomplete for PlayCanvas ([below](#autocomplete))
   index.html                A full-window <canvas id="app"> and /src/main.js
   README.md
@@ -27,6 +27,7 @@ MyGame/
     style.css
     easel/lighting.js       Scene settings and lights, with lighting.d.ts for types
     easel/particles.js      Particle defaults and engine options, with particles.d.ts for types
+    easel/physics.js        Rapier simulation and queries, with physics.d.ts for types
     easel/load-scene.js     Turns scene and prefab files into entities
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
     easel/load-assets.d.ts  Types for code editors
@@ -331,7 +332,8 @@ comments to the editor: it does not complete them, and does not complain about t
 
 ## The game
 
-`src/main.js` creates an `Application` using [Game Settings](game-settings.md), loads
+`src/main.js` creates an `Application` using [Game Settings](game-settings.md), initializes
+[Rapier physics](physics.md), loads
 [scripts and helpers in order](game-settings.md#scripts), applies the [scene settings](scene-format.md#scene-settings),
 loads `scenes/Main.scene.json` and starts the app. To start with another
 scene, change that line. New projects have an editable directional **Sun** in Main,
@@ -382,9 +384,8 @@ How the loader builds a scene:
 - `addPrefab` gives every entity a new guid, so the same prefab can be added many times. Entity
   attributes inside the prefab point to the new copies.
 
-For a standalone game with an older loader or a project created outside Easel, copy
-`load-scene.js`, `lighting.js`, `particles.js` and `load-assets.js` together with
-`types.d.ts`, `lighting.d.ts`, `particles.d.ts` and `load-assets.d.ts` from
+For a standalone game with an older loader or a project created outside Easel, run
+`npm install @dimforge/rapier3d-compat@^0.21.0` and copy the contents of
 `src/main/projects/template/src/easel/` in this repository into the project's `src/easel/`.
 Merge any local changes to those files. Save scenes below `public/` and register the scripts
 with `app.scripts.add(MyScript)` before loading a scene. Play uses Easel's own loader.
@@ -424,7 +425,7 @@ A play window is not the game's own page:
   TypeScript, packages and the project's Vite config work. A file that fails to load is reported
   and the others still run. `.mjs` files in `public/` are loaded as modules, other scripts there as
   classic scripts.
-- Before `npm install` has been run, Easel uses its own Vite and PlayCanvas. Scripts that import
+- Before `npm install` has been run, Easel uses its own Vite, PlayCanvas and Rapier. Scripts that import
   other packages need them installed.
 - Editing a script reloads running games.
 - Without an enabled camera the window says "No camera is rendering. Add a Camera to the scene."
