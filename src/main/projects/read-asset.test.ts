@@ -35,6 +35,22 @@ describe('assets in the editor', () => {
     expect((await readAsset(assetUrl('gone.png', 1), folder)).status).toBe(404);
   });
 
+  it('can be read in parts, so that audio can be sought', async () => {
+    await writeFile(join(folder, 'hit.wav'), '0123456789');
+    const read = (range: string) => readAsset(assetUrl('hit.wav', 1), folder, undefined, range);
+
+    const middle = await read('bytes=2-4');
+    expect(middle.status).toBe(206);
+    expect(middle.headers.get('Content-Type')).toBe('audio/wav');
+    expect(middle.headers.get('Content-Range')).toBe('bytes 2-4/10');
+    expect(await middle.text()).toBe('234');
+    expect(await (await read('bytes=7-')).text()).toBe('789');
+    expect(await (await read('bytes=-2')).text()).toBe('89');
+    expect(await (await read('bytes=8-99')).text()).toBe('89');
+    expect((await read('bytes=10-')).status).toBe(416);
+    expect((await read('lines=1-2')).status).toBe(200);
+  });
+
   it('are not read from anywhere else', async () => {
     const outside = 'easel-asset://project/..%2Fsecret.json';
     expect((await readAsset(outside, folder)).status).toBe(403);

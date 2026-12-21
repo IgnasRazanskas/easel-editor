@@ -5,12 +5,19 @@ import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
 import { resolveInside } from './paths';
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
+  '.aac': 'audio/aac',
   '.avif': 'image/avif',
+  '.flac': 'audio/flac',
   '.glb': 'model/gltf-binary',
   '.jpeg': 'image/jpeg',
   '.jpg': 'image/jpeg',
   '.json': 'application/json',
+  '.m4a': 'audio/mp4',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.opus': 'audio/ogg',
   '.png': 'image/png',
+  '.wav': 'audio/wav',
   '.webp': 'image/webp',
 };
 
@@ -18,11 +25,13 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
  * Answers a request of the editor for an asset.
  * @param folder The `public` folder of the open project, or null if none is open. Nothing outside
  * of it can be asked for.
+ * @param range The `Range` header of the request. Audio players need it to seek.
  */
 export async function readAsset(
   url: string,
   folder: string | null,
   packages?: ReadonlyMap<string, string>,
+  range?: string | null,
 ): Promise<Response> {
   const path = assetPathOf(url);
   const file =
@@ -36,8 +45,36 @@ export async function readAsset(
   try {
     const contents = new Uint8Array(await readFile(file));
     const type = MIME_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream';
-    return new Response(contents, { headers: { ...headers, 'Content-Type': type } });
+    const full = { ...headers, 'Accept-Ranges': 'bytes', 'Content-Type': type };
+    return range ? partOf(contents, range, full) : new Response(contents, { headers: full });
   } catch {
     return new Response(null, { status: 404, headers });
   }
+}
+
+/** Answers a request for one stretch of bytes. Other forms of the header get the whole file. */
+function partOf(
+  contents: Uint8Array<ArrayBuffer>,
+  range: string,
+  headers: Record<string, string>,
+): Response {
+  const [, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/.exec(range.trim()) ?? [];
+  if (!from && !to) return new Response(contents, { headers });
+  const size = contents.length;
+  // Without a start, the number is how many bytes of the end are wanted.
+  const start = from ? Number(from) : Math.max(0, size - Number(to));
+  const end = from && to ? Math.min(Number(to), size - 1) : size - 1;
+  if (start > end) {
+    const unmet = { ...headers, 'Content-Range': `bytes */${size}` };
+    return new Response(null, { status: 416, headers: unmet });
+  }
+  const part = contents.subarray(start, end + 1);
+  return new Response(part, {
+    status: 206,
+    headers: {
+      ...headers,
+      'Content-Length': String(part.length),
+      'Content-Range': `bytes ${start}-${end}/${size}`,
+    },
+  });
 }
