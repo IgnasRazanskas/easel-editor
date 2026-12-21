@@ -71,6 +71,21 @@ export function validImports(value) {
   );
 }
 
+/**
+ * Reads `public/game-settings.json` in the game. Without the engine, so the loading screen can use
+ * the settings while the engine downloads.
+ */
+export async function readGameSettings() {
+  const response = await fetch(import.meta.env.BASE_URL + 'game-settings.json', {
+    cache: 'no-store',
+  });
+  if (response.status === 404 || response.headers.get('content-type')?.includes('text/html')) {
+    return gameSettings(); // older projects, including servers with an HTML fallback
+  }
+  if (!response.ok) throw new Error(`Could not read game-settings.json: ${response.status}`);
+  return gameSettings(await response.json());
+}
+
 /** Shared by the editor and game so old projects and incomplete files get the same defaults. */
 export function gameSettings(file) {
   const size = (n, fallback) => (Number.isInteger(n) && n >= 1 && n <= 16384 ? n : fallback);

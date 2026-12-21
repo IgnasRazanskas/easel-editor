@@ -28,5 +28,7 @@ export interface GameSettings {
 }
 
 export function gameSettings(file?: unknown): GameSettings;
+/** Reads `public/game-settings.json` in the game, with defaults for what is missing. */
+export function readGameSettings(): Promise<GameSettings>;
 export function validImports(value: unknown): value is Record<string, string>;
 export function paths(value: unknown): string[];

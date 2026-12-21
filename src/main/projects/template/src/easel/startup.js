@@ -4,16 +4,7 @@ import { projectAssets } from './load-assets.js';
 import { configureBatches } from './load-scene.js';
 import { initPhysics } from './physics.js';
 
-export async function readGameSettings() {
-  const response = await fetch(import.meta.env.BASE_URL + 'game-settings.json', {
-    cache: 'no-store',
-  });
-  if (response.status === 404 || response.headers.get('content-type')?.includes('text/html')) {
-    return gameSettings(); // older projects, including servers with an HTML fallback
-  }
-  if (!response.ok) throw new Error(`Could not read game-settings.json: ${response.status}`);
-  return gameSettings(await response.json());
-}
+export { readGameSettings } from './game-settings.js';
 
 /** @param {HTMLCanvasElement} canvas
  * @param {import('./game-settings.js').GameSettings} settings */
