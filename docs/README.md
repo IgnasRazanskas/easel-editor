@@ -44,6 +44,7 @@ Plan around these; they are not in the files either.
   ([details](assets.md#compression)).
 - Easel has no code editor of its own. Scripts, Vue files, JSON, shaders, HTML and CSS open in
   Visual Studio Code, or the editor chosen in File ▸ Settings… ([details](projects.md#code-editor)).
-- The Settings window has only the code editor and the start scene of the project
-  ([Settings](editor.md#settings)); everything else of `.easel/` is changed where it is used.
+- The Settings window has only the code editor, the look sensitivity of the Scene view and the
+  start scene of the project ([Settings](editor.md#settings)); everything else of `.easel/` is
+  changed where it is used.
 - Play does not run the project's own page or `src/main.js` ([details](projects.md#play-in-the-editor)).

@@ -11,6 +11,7 @@ let page: SettingsPage;
 beforeEach(async () => {
   state = {
     codeEditor: { value: '', command: 'code', found: 'C:\\VS Code\\bin\\code.cmd' },
+    sceneView: { lookSensitivity: 1 },
     project: {
       name: 'Rocket',
       path: 'F:\\games\\rocket',
@@ -25,6 +26,8 @@ beforeEach(async () => {
       const value = made.value.trim();
       const command = knownCodeEditor(value)?.command ?? value;
       state = { ...state, codeEditor: { value, command, found: null } };
+    } else if (made.kind === 'look-sensitivity') {
+      state = { ...state, sceneView: { lookSensitivity: made.value } };
     } else if (state.project) {
       state = { ...state, project: { ...state.project, startScene: made.path } };
     }
@@ -145,6 +148,25 @@ it('shows one tab at a time, chosen by its button or with the arrow keys', () =>
   expect(shownPanels()).toEqual(['project']);
   press('ArrowDown');
   expect(shownPanels()).toEqual(['code-editor']);
+  press('ArrowDown');
+  expect(shownPanels()).toEqual(['scene-view']);
+});
+
+it('shows the look sensitivity while it is dragged, and saves it when let go', async () => {
+  const slider = page.element.querySelector<HTMLInputElement>('#settings-look-sensitivity')!;
+  const value = () => page.element.querySelector('.settings-value')!.textContent;
+  expect(slider.value).toBe('1');
+  expect(value()).toBe('1.00×');
+
+  slider.value = '0.4';
+  slider.dispatchEvent(new Event('input'));
+  expect(value()).toBe('0.40×');
+  expect(change).not.toHaveBeenCalled();
+
+  slider.dispatchEvent(new Event('change'));
+  await flush();
+  expect(change).toHaveBeenCalledWith({ kind: 'look-sensitivity', value: 0.4 });
+  expect(slider.value).toBe('0.4');
 });
 
 it('has no project tab in the launcher, where none is open', async () => {

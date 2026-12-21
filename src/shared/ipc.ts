@@ -13,7 +13,7 @@ import type {
   ProjectInfo,
   RecentProject,
 } from './project';
-import type { SettingsChange, SettingsState } from './settings';
+import type { SceneViewControls, SettingsChange, SettingsState } from './settings';
 
 /** Number of independent players in one Play window. */
 export type PlayInstances = 1 | 2;
@@ -162,6 +162,8 @@ export interface EaselBridge {
    * user: it is kept in the project, but out of version control.
    */
   saveUserSettings(settings: object): void;
+  /** The controls of the Scene view the user chose in the Settings window, for all projects. */
+  readSceneViewControls(): Promise<SceneViewControls>;
   /** Plays a scene in a new window, with the scripts of the project. */
   play(scene: string, instances: PlayInstances): Promise<void>;
   /** Tells the main process the window title and whether there are unsaved changes. */
@@ -213,6 +215,7 @@ export const IpcChannel = {
   ShowInExplorer: 'easel:show-in-explorer',
   OpenInCodeEditor: 'easel:open-in-code-editor',
   SaveUserSettings: 'easel:save-user-settings',
+  ReadSceneViewControls: 'easel:read-scene-view-controls',
   Play: 'easel:play',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',

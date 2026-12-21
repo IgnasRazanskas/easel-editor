@@ -36,6 +36,22 @@ export function knownCodeEditor(codeEditor: string): KnownCodeEditor | null {
   return KNOWN_CODE_EDITORS.find((editor) => editor.name === name) ?? null;
 }
 
+/** How the user moves around the Scene view, from `preferences.json`. */
+export interface SceneViewControls {
+  /** How far the camera turns for a move of the mouse, as a multiple of the normal rate. */
+  lookSensitivity: number;
+}
+
+export const MIN_LOOK_SENSITIVITY = 0.1;
+export const MAX_LOOK_SENSITIVITY = 3;
+export const DEFAULT_LOOK_SENSITIVITY = 1;
+
+/** A look sensitivity in its range. What is not a number is the default. */
+export function parseLookSensitivity(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_LOOK_SENSITIVITY;
+  return Math.min(MAX_LOOK_SENSITIVITY, Math.max(MIN_LOOK_SENSITIVITY, value));
+}
+
 /** Everything the Settings window shows. */
 export interface SettingsState {
   /** Preferences of the user, for all projects, from `preferences.json`. */
@@ -47,6 +63,8 @@ export interface SettingsState {
     /** Where the command was found, or null if it was not found on the PATH or does not exist. */
     found: string | null;
   };
+  /** Also a preference of the user, for all projects. */
+  sceneView: SceneViewControls;
   /** Settings of the project that is open, from `.easel/project.json`. Null in the launcher. */
   project: ProjectSettingsState | null;
 }
@@ -65,5 +83,6 @@ export interface ProjectSettingsState {
 /** What the Settings window can change. Each one is saved right away. */
 export type SettingsChange =
   | { kind: 'code-editor'; value: string }
+  | { kind: 'look-sensitivity'; value: number }
   /** Null goes back to the default, by taking `startScene` out of the file. */
   | { kind: 'start-scene'; path: string | null };

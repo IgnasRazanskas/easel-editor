@@ -1,3 +1,4 @@
+import { parseLookSensitivity, type SceneViewControls } from '../shared/settings';
 import { readJson, writeJson } from './projects/json-file';
 
 /**
@@ -7,6 +8,8 @@ import { readJson, writeJson } from './projects/json-file';
 export interface Preferences {
   /** A name of a known code editor, or the command or path of a program. */
   codeEditor?: string;
+  /** How fast the mouse turns the Scene view camera, see {@link SceneViewControls}. */
+  lookSensitivity?: number;
 }
 
 /** What is in the file, whatever it is, as an object. Empty if it is missing or damaged. */
@@ -21,6 +24,11 @@ export function readPreferences(file: string): Record<string, unknown> {
 export function readCodeEditor(file: string): string {
   const { codeEditor } = readPreferences(file);
   return typeof codeEditor === 'string' ? codeEditor : '';
+}
+
+/** The controls of the Scene view in the file, or their defaults. */
+export function readSceneViewControls(file: string): SceneViewControls {
+  return { lookSensitivity: parseLookSensitivity(readPreferences(file)['lookSensitivity']) };
 }
 
 /**

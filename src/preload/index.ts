@@ -15,7 +15,7 @@ import type {
   ProjectFile,
   RecentProject,
 } from '../shared/project';
-import type { SettingsState } from '../shared/settings';
+import type { SceneViewControls, SettingsState } from '../shared/settings';
 
 /** Listens to a channel. Returns a function that stops listening. */
 function subscribe<T>(channel: string, listener: (message: T) => void): () => void {
@@ -77,6 +77,8 @@ const bridge: EaselBridge = {
   openInCodeEditor: (path) =>
     ipcRenderer.invoke(IpcChannel.OpenInCodeEditor, path) as Promise<void>,
   saveUserSettings: (settings) => ipcRenderer.send(IpcChannel.SaveUserSettings, settings),
+  readSceneViewControls: () =>
+    ipcRenderer.invoke(IpcChannel.ReadSceneViewControls) as Promise<SceneViewControls>,
   play: (scene, instances) =>
     ipcRenderer.invoke(IpcChannel.Play, scene, instances) as Promise<void>,
   setDocumentState: (state) => ipcRenderer.send(IpcChannel.SetDocumentState, state),

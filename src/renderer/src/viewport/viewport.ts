@@ -334,6 +334,11 @@ export class Viewport {
     this.editorCamera.speed = multiplier;
   }
 
+  /** How far the mouse turns the camera, as a multiple of the normal rate. */
+  set lookSensitivity(multiplier: number) {
+    this.editorCamera.lookSensitivity = multiplier;
+  }
+
   /** True while the camera is flying (right mouse held), so tool shortcuts should wait. */
   get isNavigating(): boolean {
     return this.editorCamera.isFlying;

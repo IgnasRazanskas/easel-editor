@@ -25,6 +25,7 @@ import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
 import { buildMenu } from './menu';
+import { readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
@@ -441,6 +442,8 @@ function registerEditorIpc(): void {
     if (typeof settings !== 'object' || settings === null) return;
     senderOf(event)?.session.settings.saveUser(settings);
   });
+
+  ipcMain.handle(IpcChannel.ReadSceneViewControls, () => readSceneViewControls(preferencesFile));
 
   ipcMain.handle(IpcChannel.Play, async (event, scene: unknown, instances: unknown = 1) => {
     if (typeof scene !== 'string') throw new TypeError('play expects the contents of a scene');

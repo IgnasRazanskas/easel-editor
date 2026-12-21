@@ -73,6 +73,21 @@ describe('applySettingsChange', () => {
     expect(readFile(preferences)).toEqual({ fromNewerEasel: 1 });
   });
 
+  it('saves the look sensitivity in its range, and nothing for the default', async () => {
+    const sensitivity = async () =>
+      (await readSettings(preferences, null)).sceneView.lookSensitivity;
+    expect(await sensitivity()).toBe(1);
+    applySettingsChange(preferences, null, { kind: 'look-sensitivity', value: 0.45 });
+    expect(readFile(preferences)).toEqual({ lookSensitivity: 0.45 });
+    expect(await sensitivity()).toBe(0.45);
+    applySettingsChange(preferences, null, { kind: 'look-sensitivity', value: 50 });
+    expect(await sensitivity()).toBe(3);
+    applySettingsChange(preferences, null, { kind: 'look-sensitivity', value: 1 });
+    expect(readFile(preferences)).toEqual({});
+    writeFileSync(preferences, JSON.stringify({ lookSensitivity: 'fast' }));
+    expect(await sensitivity()).toBe(1);
+  });
+
   it('sets the start scene relative to the project, and takes it out for the default', () => {
     mkdirSync(join(project, '.easel'));
     writeFileSync(projectFile(), JSON.stringify({ other: true }));
@@ -101,6 +116,9 @@ it('isSettingsChange accepts only the changes the window can make', () => {
   expect(isSettingsChange({ kind: 'start-scene', path: null })).toBe(true);
   expect(isSettingsChange({ kind: 'start-scene', path: 'public/A.scene.json' })).toBe(true);
   expect(isSettingsChange({ kind: 'code-editor', value: 3 })).toBe(false);
+  expect(isSettingsChange({ kind: 'look-sensitivity', value: 0.5 })).toBe(true);
+  expect(isSettingsChange({ kind: 'look-sensitivity', value: '0.5' })).toBe(false);
+  expect(isSettingsChange({ kind: 'look-sensitivity', value: NaN })).toBe(false);
   expect(isSettingsChange({ kind: 'start-scene' })).toBe(false);
   expect(isSettingsChange({ kind: 'other' })).toBe(false);
   expect(isSettingsChange(null)).toBe(false);

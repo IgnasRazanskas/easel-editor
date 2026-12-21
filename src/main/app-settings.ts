@@ -1,9 +1,15 @@
 import { relative, sep } from 'node:path';
 import { SCENE_FILE_EXTENSION } from '../shared/ipc';
 import type { ProjectContents, ProjectInfo } from '../shared/project';
-import type { ProjectSettingsState, SettingsChange, SettingsState } from '../shared/settings';
+import {
+  DEFAULT_LOOK_SENSITIVITY,
+  parseLookSensitivity,
+  type ProjectSettingsState,
+  type SettingsChange,
+  type SettingsState,
+} from '../shared/settings';
 import { codeEditorCommand, findProgram } from './code-editor';
-import { readCodeEditor, savePreferences } from './preferences';
+import { readCodeEditor, readSceneViewControls, savePreferences } from './preferences';
 import { STARTER_SCENE } from './projects/create-project';
 import { resolveInside } from './projects/paths';
 import type { ProjectSettings } from './projects/settings';
@@ -24,6 +30,7 @@ export async function readSettings(
   const command = codeEditorCommand({ codeEditor: value });
   return {
     codeEditor: { value, command, found: findProgram(command) },
+    sceneView: readSceneViewControls(preferencesFile),
     project: open && (await readProjectSettings(open)),
   };
 }
@@ -61,6 +68,13 @@ export function applySettingsChange(
       savePreferences(preferencesFile, { codeEditor: value === '' ? undefined : value });
       return;
     }
+    case 'look-sensitivity': {
+      const value = parseLookSensitivity(change.value);
+      savePreferences(preferencesFile, {
+        lookSensitivity: value === DEFAULT_LOOK_SENSITIVITY ? undefined : value,
+      });
+      return;
+    }
     case 'start-scene': {
       if (!open) throw new Error('No project is open.');
       if (change.path === null) {
@@ -81,6 +95,7 @@ export function applySettingsChange(
 export function isSettingsChange(value: unknown): value is SettingsChange {
   const change = (value ?? {}) as Partial<Record<string, unknown>>;
   if (change['kind'] === 'code-editor') return typeof change['value'] === 'string';
+  if (change['kind'] === 'look-sensitivity') return Number.isFinite(change['value']);
   if (change['kind'] === 'start-scene') {
     return change['path'] === null || typeof change['path'] === 'string';
   }

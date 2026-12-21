@@ -187,6 +187,8 @@ is seen through the scene's cameras.
 | Frame the selection | `F`                                                                      |
 | Vertex snap         | Hold `V`, drag from a vertex onto another ([how](#vertex-snapping))      |
 
+- **Look sensitivity** in the [Settings window](#settings) sets how fast the mouse turns the
+  camera when looking around and orbiting.
 - Framing the selection centers it at a distance based on its size. Right-drag then orbits that
   center, and the wheel zooms. Flying or middle-drag panning restores free look and wheel speed
   control. Reopening the scene also restores these controls.
@@ -906,8 +908,8 @@ a tab focused use the up and down arrow keys, `Home` and `End`. The window opens
 ```
 ┌ Settings ─────────────────────────────────────────────────────┐
 │ Code Editor │ Code Editor                                     │
-│ Project     │ Opens scripts and other code files of every     │
-│             │ project. Saved for you only.                    │
+│ Scene View  │ Opens scripts and other code files of every     │
+│ Project     │ project. Saved for you only.                    │
 │             │ Editor  [Visual Studio Code                  ▾] │
 │             │         ✓ Starts code: C:\…\bin\code.cmd        │
 └───────────────────────────────────────────────────────────────┘
@@ -925,6 +927,16 @@ a tab focused use the up and down arrow keys, `Home` and `End`. The window opens
 - The line below says what is started and where it was found on the `PATH` (with a green check),
   or in red that the command was not found or the path does not exist. Easel still saves the
   choice; it only fails when a file is opened.
+
+**Scene View** tab, for all projects and only for this user (saved in `preferences.json`, see
+[Scene view controls](projects.md#scene-view-controls)):
+
+- **Look sensitivity** is a slider from `0.10×` to `3.00×` in steps of `0.05`, default `1.00×`,
+  with its value beside it. It sets how far the Scene view camera turns for a move of the mouse,
+  when looking around or orbiting with the right button, with `Alt` + left drag, and by dragging
+  the [view gizmo](#view-gizmo). At `1×` the camera turns `0.3` degrees per pixel. It is saved when
+  the slider is let go, and the editor uses it as soon as its window has the focus again. It does
+  not change panning, the wheel, the fly speed or anything in the game.
 
 **Project** tab, only there when a project is open. Its heading is **Project: _name_**, and its
 settings are saved in `.easel/project.json`, shared with everyone on the project (see

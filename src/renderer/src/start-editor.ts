@@ -90,6 +90,14 @@ export function startEditor(root: HTMLElement): void {
       onObjectMenu: (x, y) => showSceneMenu(editor, x, y),
     });
     viewport = view;
+    if (bridge) {
+      const readControls = async (): Promise<void> => {
+        view.lookSensitivity = (await bridge.readSceneViewControls()).lookSensitivity;
+      };
+      // They change in the Settings window or in its file, so again when the editor is back.
+      window.addEventListener('focus', () => void readControls());
+      void readControls();
+    }
     const viewOptions = new SceneViewOptions((options) => {
       view.setViewOptions(options);
       settings.update({ sceneView: options });

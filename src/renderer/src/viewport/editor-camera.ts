@@ -40,6 +40,8 @@ const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
  * - Wheel: adjust keyboard movement speed, or zoom after framing.
  */
 export class EditorCamera {
+  /** How far a move of the mouse turns the camera, as a multiple of the normal rate. */
+  lookSensitivity = 1;
   private state: OrbitState = defaultOrbit();
   private orbitFramedSelection = false;
   private drag: DragMode | null = null;
@@ -171,7 +173,12 @@ export class EditorCamera {
   /** Orbits around the pivot by a drag of this many pixels, like `Alt` + left drag. */
   orbitBy(dx: number, dy: number): void {
     this.turn = null;
-    this.move(orbit(this.state, -dx * ROTATE_SPEED, -dy * ROTATE_SPEED));
+    this.move(orbit(this.state, -dx * this.rotateSpeed, -dy * this.rotateSpeed));
+  }
+
+  /** Degrees the camera turns for each pixel the mouse moves. */
+  private get rotateSpeed(): number {
+    return ROTATE_SPEED * this.lookSensitivity;
   }
 
   /** Call once per frame. */
@@ -227,8 +234,8 @@ export class EditorCamera {
     switch (mode) {
       case 'orbit':
       case 'look': {
-        const yaw = -dx * ROTATE_SPEED;
-        const pitch = -dy * ROTATE_SPEED;
+        const yaw = -dx * this.rotateSpeed;
+        const pitch = -dy * this.rotateSpeed;
         const orbits = mode === 'orbit' || this.orbitFramedSelection;
         this.move(
           orbits

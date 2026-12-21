@@ -66,6 +66,19 @@ it('orbits the framed center until flying, then looks in place during the same r
   expect(camera.view).toEqual(look(flown, -3, -3));
 });
 
+it('turns by the look sensitivity when looking around and orbiting', () => {
+  camera.lookSensitivity = 2;
+  const start = camera.view;
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }));
+  document.dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 5 }));
+  expect(camera.view).toEqual(look(start, -6, -3));
+  document.dispatchEvent(new PointerEvent('pointerup', { button: 2 }));
+
+  const looked = camera.view;
+  camera.orbitBy(10, 0);
+  expect(camera.view).toEqual(orbit(looked, -6, 0));
+});
+
 it('returns right drag to free look after panning a framed view', () => {
   camera.frame([4, 2, -3], 2);
   canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 1 }));

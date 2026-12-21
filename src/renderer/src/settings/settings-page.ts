@@ -2,6 +2,8 @@ import type { SettingsBridge } from '../../../shared/ipc';
 import {
   KNOWN_CODE_EDITORS,
   knownCodeEditor,
+  MAX_LOOK_SENSITIVITY,
+  MIN_LOOK_SENSITIVITY,
   type SettingsChange,
   type SettingsState,
 } from '../../../shared/settings';
@@ -48,6 +50,21 @@ export class SettingsPage {
   });
   private readonly editorStatus = h('p', { class: 'settings-status' });
 
+  private readonly lookInput = h('input', {
+    class: 'settings-slider',
+    attrs: {
+      id: 'settings-look-sensitivity',
+      type: 'range',
+      min: String(MIN_LOOK_SENSITIVITY),
+      max: String(MAX_LOOK_SENSITIVITY),
+      step: '0.05',
+    },
+  });
+  private readonly lookValue = h('output', {
+    class: 'settings-value',
+    attrs: { for: 'settings-look-sensitivity' },
+  });
+
   private readonly projectTitle = h('h2', { class: 'settings-heading' });
   private readonly projectPath = h('p', { class: 'settings-hint' });
   private readonly startSceneSelect = h('select', {
@@ -77,6 +94,12 @@ export class SettingsPage {
     });
     this.programRow = row('Program', 'settings-program', this.programInput, browse);
 
+    // The number follows the slider while it is dragged; it is saved when it is let go.
+    this.lookInput.addEventListener('input', () => this.showLookValue());
+    this.lookInput.addEventListener('change', () => {
+      void this.save({ kind: 'look-sensitivity', value: this.lookInput.valueAsNumber });
+    });
+
     this.startSceneSelect.addEventListener('change', () => {
       const path = this.startSceneSelect.value;
       void this.save({ kind: 'start-scene', path: path === '' ? null : path });
@@ -94,6 +117,20 @@ export class SettingsPage {
       this.programRow,
       this.editorStatus,
     );
+    const sceneViewTab = createTab(
+      'scene-view',
+      'Scene View',
+      h('h2', { class: 'settings-heading', text: 'Scene View' }),
+      h('p', {
+        class: 'settings-hint',
+        text: 'How you move around the Scene view of every project. Saved for you only.',
+      }),
+      row('Look sensitivity', 'settings-look-sensitivity', this.lookInput, this.lookValue),
+      h('p', {
+        class: 'settings-hint',
+        text: 'How fast the camera turns when you look around or orbit with the mouse.',
+      }),
+    );
     this.projectTab = createTab(
       'project',
       'Project',
@@ -107,7 +144,7 @@ export class SettingsPage {
           'the scene they had open last.',
       }),
     );
-    this.tabs = [codeEditorTab, this.projectTab];
+    this.tabs = [codeEditorTab, sceneViewTab, this.projectTab];
     this.selected = codeEditorTab;
     for (const tab of this.tabs) tab.button.addEventListener('click', () => this.select(tab));
 
@@ -200,7 +237,13 @@ export class SettingsPage {
     const state = this.state;
     if (!state) return;
     this.renderCodeEditor(state.codeEditor);
+    this.lookInput.value = String(state.sceneView.lookSensitivity);
+    this.showLookValue();
     this.renderProject(state.project);
+  }
+
+  private showLookValue(): void {
+    this.lookValue.textContent = `${this.lookInput.valueAsNumber.toFixed(2)}×`;
   }
 
   private renderTabs(): void {
