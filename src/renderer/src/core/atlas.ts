@@ -13,6 +13,28 @@ export function frame(name: string, rect: SpriteFrame['rect']): SpriteFrame {
 
 const LIMIT = 4096;
 
+/** Reading order on the image, expressed in bottom-left texture coordinates. */
+export function gridFrames(
+  width: number,
+  height: number,
+  columns: number,
+  rows: number,
+): SpriteFrame[] {
+  if (
+    ![columns, rows].every((n) => Number.isSafeInteger(n) && n > 0) ||
+    width % columns ||
+    height % rows
+  ) {
+    throw new Error('Choose whole columns and rows that divide the image evenly.');
+  }
+  if (columns * rows > 4096) throw new Error('A grid can have at most 4096 frames.');
+  const w = width / columns,
+    h = height / rows;
+  return Array.from({ length: columns * rows }, (_, i) =>
+    frame('Frame ' + i, [(i % columns) * w, height - (Math.floor(i / columns) + 1) * h, w, h]),
+  );
+}
+
 /** Pack tallest first in rows, leaving a pixel around each image for filtering.
  * The frame order stays independent of placement. */
 export function packAtlas(images: AtlasImage[]): {

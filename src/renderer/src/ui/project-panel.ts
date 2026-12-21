@@ -9,6 +9,7 @@ import {
 import { ANIM_GRAPH_FILE_EXTENSION, isAnimGraphPath } from '../../../shared/anim-graph';
 import { SPRITE_FILE_EXTENSION, isSpritePath } from '../../../shared/sprites';
 import { imageName, packSprite, spriteSource } from './pack-sprite';
+import { editSprite } from './sprite-editor';
 import { reasonOf } from './reason-of';
 import { isCodeFile } from '../../../shared/code-files';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
@@ -579,7 +580,8 @@ export class ProjectPanel {
         if (this.editor.library.materials.get(entry.path))
           return `${path} — drag onto a mesh in the scene to apply`;
         if (this.files && isScene(entry.path)) return `${path} — double-click to open the scene`;
-        if (this.files && isAnimGraphPath(entry.path)) return `${path} — double-click to edit`;
+        if (this.files && (isAnimGraphPath(entry.path) || isSpritePath(entry.path)))
+          return `${path} — double-click to edit`;
         if (!this.opensInCodeEditor(entry.path)) return path;
         return `${path} — double-click to open in the code editor`;
       }
@@ -611,6 +613,7 @@ export class ProjectPanel {
       case 'file':
         if (isMeshPath(entry.path)) editor.createMesh(entry.path);
         else if (isScene(entry.path)) void this.files?.openScene(toProjectPath(entry.path));
+        else if (this.files && isSpritePath(entry.path)) editSprite(editor, entry.path);
         else if (this.files && isAnimGraphPath(entry.path)) {
           editor.library.events.emit('graph-requested', entry.path);
         } else if (this.opensInCodeEditor(entry.path)) {
@@ -640,7 +643,8 @@ export class ProjectPanel {
    * @param path Like those of assets, so relative to `public`.
    */
   private opensInCodeEditor(path: string): boolean {
-    const isForEasel = isScene(path) || isMaterialPath(path) || isAnimGraphPath(path);
+    const isForEasel =
+      isScene(path) || isMaterialPath(path) || isAnimGraphPath(path) || isSpritePath(path);
     return this.files !== undefined && isCodeFile(path) && !isForEasel;
   }
 
@@ -905,7 +909,10 @@ export class ProjectPanel {
         return [{ label: 'Open', action }];
       case 'file':
         if (isMeshPath(entry.path)) return [{ label: add, action }];
-        if (this.files && (isScene(entry.path) || isAnimGraphPath(entry.path))) {
+        if (
+          this.files &&
+          (isScene(entry.path) || isAnimGraphPath(entry.path) || isSpritePath(entry.path))
+        ) {
           return [{ label: 'Open', action }];
         }
         if (!this.files || !isModelPath(entry.path)) return [];

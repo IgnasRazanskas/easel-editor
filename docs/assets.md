@@ -99,6 +99,22 @@ images remain unchanged. Packing is a snapshot, so repack after changing a sourc
 For pixel art or bleeding at small sizes, disable mipmaps in the atlas PNG's
 [texture settings](#texture-settings) and try nearest filtering.
 
+Double-click a sprite to open **Sprite Editor**. Use **Mode** (Simple, 9-sliced or 9-tiled)
+and **Pixels per unit** for the whole sprite. The picture shows frame outlines, a blue
+selection, a gold pivot and green dashed slice guides.
+
+- Set **Columns** and **Rows** (both start at 1) and click **Replace frames** to slice
+  an evenly divisible sheet into up to 4096 cells. This resets names, borders and pivots.
+  Cells run left to right from the top row down, starting at **Frame 0**.
+- Click a frame or choose it under **Animation order**. Drag across the image to redraw
+  that rectangle. Shift-drag adds a frame. Edit **Name**, **X**, **Y**, **Width** and
+  **Height** for precise placement. Alt-click inside the selection or set **Pivot X**
+  and **Pivot Y**. Set **Left**, **Bottom**, **Right**, **Top** for the slice borders.
+- Use **Earlier**, **Later** or **Remove** to edit the sequence. Reordering also changes
+  which frame a saved numeric index selects. Keep at least one frame.
+- **Apply** validates the frames and saves the JSON in one undo step. **Cancel** or Esc
+  discards the draft. These edits leave the texture pixels alone.
+
 For example, save this as `public/ui/buttons.sprite.json` with a 64 × 16 PNG.
 
 ```json

@@ -1,0 +1,106 @@
+.sprite-editor {
+  padding: 0;
+  color: var(--text);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  width: min(1024px, 95vw);
+  height: min(680px, 92vh);
+  box-shadow: 0 16px 48px #0008;
+}
+.sprite-editor[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 300px;
+}
+.sprite-editor::backdrop {
+  background: #0008;
+}
+.sprite-editor header,
+.sprite-editor footer {
+  grid-column: 1/-1;
+  background: var(--bg-header);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.sprite-editor header strong {
+  font-size: 15px;
+}
+.sprite-editor header span {
+  margin-left: auto;
+  color: var(--text-dim);
+}
+.sprite-editor main {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+  padding: 18px 18px 0;
+  text-align: center;
+}
+.sprite-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.sprite-stage canvas {
+  background: repeating-conic-gradient(#282b30 0 25%, #33373e 0 50%) 0 0/24px 24px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.sprite-editor aside {
+  overflow: auto;
+  padding: 16px;
+}
+.sprite-editor aside div {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  margin: 6px 0;
+}
+.sprite-editor label {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  color: var(--text-dim);
+}
+.sprite-editor h3 {
+  font-size: 13px;
+  margin: 16px 0 6px;
+}
+.sprite-editor input,
+.sprite-editor select,
+.sprite-editor button {
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  padding: 5px;
+}
+.sprite-editor input,
+.sprite-editor select {
+  width: 100%;
+  margin: 4px 0 0;
+}
+.sprite-editor button {
+  background: var(--bg-button);
+  cursor: pointer;
+  padding: 6px 10px;
+}
+.sprite-editor button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sprite-editor button:hover:enabled {
+  background: var(--bg-button-hover);
+}
+.sprite-editor footer button:last-child {
+  background: var(--bg-active);
+}
+.sprite-editor [role='alert'] {
+  color: var(--missing);
+  margin-right: auto;
+}

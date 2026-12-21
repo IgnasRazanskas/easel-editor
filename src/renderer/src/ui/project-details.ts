@@ -184,7 +184,7 @@ function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement
         ...preview(library, entry.path),
         rows(list),
         ...(isBroken ? [note(problem)] : []),
-        ...(graph ? [note('Double-click it in the Project panel to edit it.')] : []),
+        ...(graph || sprite ? [note('Double-click it in the Project panel to edit it.')] : []),
       ];
     }
     case 'prefab':

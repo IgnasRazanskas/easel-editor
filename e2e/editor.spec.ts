@@ -1480,6 +1480,32 @@ test('packs selected images and marks the correct pixels in a sprite', async () 
   await tile('run2.png').click({ button: 'right' });
   await page.getByText('Create Sprite', { exact: true }).click();
   await expect(tile('run2.sprite.json')).toBeVisible();
+  await tile('run2.sprite.json').dblclick();
+  const editor = page.getByRole('dialog', { name: 'Sprite Editor' });
+  await editor.getByLabel('Columns').fill('2');
+  await editor.getByText('Replace frames').click();
+  await editor.getByLabel('Mode').selectOption('sliced');
+  await editor.getByLabel('Left', { exact: true }).fill('4');
+  await editor.getByText('Apply').click();
+  await expect(editor.getByRole('alert')).toContainText('center pixel');
+  await editor.getByLabel('Left', { exact: true }).fill('1');
+  await editor.getByLabel('Pivot X').fill('0.25');
+  await editor.getByText('Later').click();
+  await editor.getByText('Apply').click();
+  await expect(editor).toHaveCount(0);
+  const sprite = join(temp, 'Test Game', 'public', 'run2.sprite.json');
+  const read = (): unknown => JSON.parse(readFileSync(sprite, 'utf8'));
+  await expect
+    .poll(read)
+    .toMatchObject({
+      mode: 'sliced',
+      frames: [
+        { rect: [4, 0, 4, 8] },
+        { rect: [0, 0, 4, 8], pivot: [0.25, 0.5], border: [1, 0, 0, 0] },
+      ],
+    });
+  await page.keyboard.press('Control+Z');
+  await expect.poll(read).toMatchObject({ mode: 'simple', frames: [{ rect: [0, 0, 8, 8] }] });
 });
 
 test('updates a texture and the cubemaps that use it when the image changes', async () => {
