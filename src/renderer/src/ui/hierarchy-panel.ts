@@ -4,6 +4,7 @@ import { CameraComponent } from '../core/components/camera';
 import { LightComponent } from '../core/components/light';
 import { ParticleSystemComponent } from '../core/components/particle-system';
 import { SpriteComponent } from '../core/components/sprite';
+import { WorldUiComponent } from '../core/components/world-ui';
 import { AudioListenerComponent, SoundComponent } from '../core/components/sound';
 import { getComponentDefinition } from '../core/components/registry';
 import type { GameObject } from '../core/game-object';
@@ -39,8 +40,10 @@ const INDENT_PX = 14;
 /** Space left of the arrows, equal to the gap between an arrow and the icon after it. */
 const ROW_INSET_PX = 4;
 
-/** Show a component icon on objects with a camera, light, audio, particles or a sprite. */
+/** Show a component icon on objects with UI, a camera, light, audio, particles or a sprite. */
 function componentIcon(object: GameObject): IconName {
+  // First, so that a button with a sound or a sprite still reads as UI.
+  if (object.components.some((c) => c instanceof WorldUiComponent)) return 'ui';
   if (object.getComponent(CameraComponent)) return 'camera';
   if (object.getComponent(LightComponent)) return 'light';
   if (object.getComponent(SoundComponent)) return 'sound';

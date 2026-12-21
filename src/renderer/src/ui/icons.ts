@@ -14,6 +14,7 @@ const markup = {
   clip: `<svg ${attrs}><circle cx="9.8" cy="2.9" r="1.2"/><path d="M4.5 6.5 7.8 5l2 1.4 2.2.8M7.8 5 7 9l2.5 2 .3 3.5M7 9l-1.2 2.3-3 .7"/></svg>`,
   animGraph: `<svg ${attrs}><rect x="1.8" y="2.5" width="5" height="3.5" rx="1"/><rect x="9.2" y="10" width="5" height="3.5" rx="1"/><path d="M6.8 4.2h4.9V10M11.7 10l-1.4-1.7M11.7 10l1.4-1.7"/></svg>`,
   image: `<svg ${attrs}><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1"/><circle cx="5.3" cy="6.2" r="1.1"/><path d="M2 12l3.8-3.4 2.2 2 3-3.1 3.1 3"/></svg>`,
+  ui: `<svg ${attrs}><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1"/><path d="M1.8 6h12.4M4.5 8.5h4"/><rect x="8.5" y="10" width="3.5" height="1.5" fill="currentColor"/></svg>`,
   move: `<svg ${attrs}><path d="M8 1.5v13M1.5 8h13M8 1.5 6.2 3.3M8 1.5l1.8 1.8M8 14.5l-1.8-1.8M8 14.5l1.8-1.8M1.5 8l1.8-1.8M1.5 8l1.8 1.8M14.5 8l-1.8-1.8M14.5 8l-1.8 1.8"/></svg>`,
   rotate: `<svg ${attrs}><path d="M13.2 8A5.2 5.2 0 1 1 11.6 4.2"/><path d="M11.8 1.6v2.8H9"/></svg>`,
   scale: `<svg ${attrs}><rect x="2" y="7" width="7" height="7"/><path d="M9 7l5-5M10.5 2H14v3.5"/></svg>`,

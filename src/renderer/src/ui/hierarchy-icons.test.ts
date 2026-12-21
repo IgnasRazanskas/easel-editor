@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
+import { uiTypes, WorldUiComponent } from '../core/components/world-ui';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { closeContextMenu, showContextMenu } from './context-menu';
@@ -31,6 +32,14 @@ describe('object icons', () => {
       [editor.createAudioListener(), 'audioListener'],
     ];
     for (const [object, name] of expected) expect(rowIcon(object)).toBe(icon(name).outerHTML);
+  });
+
+  it('mark objects with a UI component, also when they have other components', () => {
+    for (const type of uiTypes) {
+      const object = editor.createSound();
+      editor.addComponent(object, new WorldUiComponent(type));
+      expect(rowIcon(object)).toBe(icon('ui').outerHTML);
+    }
   });
 });
 

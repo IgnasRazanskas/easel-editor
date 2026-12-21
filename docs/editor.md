@@ -125,7 +125,9 @@ objects added to an instance and objects that something was removed from.
   Torus. Each entry has a small icon before its name, the one its object gets in the tree (the
   meshes show their shape; **3D Object** a mesh). Right-clicking an object makes the new one its
   child. The other entries of the right-click menu have no icons.
-- The icon of a row shows what the object has: a camera for a Camera component, a light bulb for
+- The icon of a row shows what the object has: a window with a button for any
+  [UI component](world-ui.md) (**Screen**, **Element**, **Button**, **Layout Group** or
+  **Scroll View**), a camera for a Camera component, a light bulb for
   a Light, a speaker for a Sound, headphones for an Audio Listener, sparks for a Particle System,
   a picture for a Sprite
   (in that order if there are several), and a cube otherwise. Prefab instance roots keep
@@ -540,9 +542,9 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   - **UI** includes [**Screen**, **Element**, **Button**, **Layout Group** and **Scroll View**](world-ui.md)
 
   A **Scripts** folder has the project's scripts in their folders. **Camera**, **Light**,
-  **Sound**, **Audio Listener**, **Particle System** and **Sprite** have the icons the
-  [Hierarchy](#hierarchy) shows for objects with them, and the other built-in components have the
-  cube icon. Typing searches all folders, by the names of components and folders. A component is
+  **Sound**, **Audio Listener**, **Particle System**, **Sprite** and the **UI** components have
+  the icons the [Hierarchy](#hierarchy) shows for objects with them, and the other built-in
+  components have the cube icon. Typing searches all folders, by the names of components and folders. A component is
   offered while at least one selected object does not have it, and a group only while it has a
   component to offer.
 
