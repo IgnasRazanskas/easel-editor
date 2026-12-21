@@ -274,6 +274,9 @@ function loadingFields(
       );
   });
   const fields = [
+    h('p', {
+      text: 'The loading screen covers the game while it starts. New projects draw it with these values in src/ui/screens/Loading.vue, which you can redesign.',
+    }),
     text('Title', 'title'),
     setting(
       'image',

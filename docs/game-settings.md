@@ -157,6 +157,10 @@ and save the tab. Scenes, code, folders and built-in meshes have no checkbox.
 }
 ```
 
+The tab starts with a note that new projects draw the loading screen in
+`src/ui/screens/Loading.vue`, followed by **Title**, **Image**, **Background**, **Progress
+color** and the **Preload** list.
+
 All paths are relative to `public/`. The preload list defaults to empty. The **Image**
 defaults to `""` (None). Choose a PNG, JPEG, WebP or AVIF logo. **Title**, **Background**
 and **Progress color** (`accent`) default to the example values. Colors are six-digit hex.
