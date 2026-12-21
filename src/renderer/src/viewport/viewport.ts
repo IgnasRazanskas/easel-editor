@@ -602,6 +602,8 @@ export class Viewport {
 
   private drawColliders(): void {
     for (const [entity, collider] of this.sync.colliders()) {
+      const object = this.sync.objectFor(entity);
+      if (!object || !this.editor.isSelected(object)) continue;
       if (this.colliderLines === undefined) {
         // Only load the WebAssembly module if there is actually a shape to draw.
         this.colliderLines = null;

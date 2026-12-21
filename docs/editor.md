@@ -303,8 +303,9 @@ kind. You can change its checkboxes while the master switch is off.
 - **Camera Icons** shows a camera marker you can click or box-select. With the icon hidden, select
   the camera in the Hierarchy or in the view by its mesh if the object has one.
 - **Camera Frustums** shows the outline of a selected camera's view.
-- **Colliders** draws [physics shapes](physics.md) over the scene, green for solid objects
-  and amber for triggers. It includes the default capsule of a Character Controller.
+- **Colliders** draws the [physics shapes](physics.md) of selected objects over the scene, green
+  for solid objects and amber for triggers. It includes the default capsule of a Character
+  Controller. Objects that are not selected show no outline, even if their parent is selected.
 - **View Gizmo** shows the orientation cube and projection control in the top right.
 
 All five kinds and the master switch start on. The **Grid** button controls the grid separately.
