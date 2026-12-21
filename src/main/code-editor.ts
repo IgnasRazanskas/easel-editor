@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { posix, win32 } from 'node:path';
 import { knownCodeEditor } from '../shared/settings';
+import { focusCodeEditor } from './code-editor-focus';
 import { readPreferences } from './preferences';
 
 /** How long the editor has to say that it did not start, before it counts as started. */
@@ -110,18 +111,26 @@ export function startProgram(
 }
 
 /**
- * Opens a project, and a file of it if one is given, in the user's code editor.
+ * Opens a project, and a file of it if one is given, in the user's code editor, and brings the
+ * editor to the front.
  * @param preferencesFile The JSON file with `codeEditor`. It need not exist.
  */
 export async function openInCodeEditor(
   preferencesFile: string,
   project: string,
   file?: string,
+  bringToFront: typeof focusCodeEditor = focusCodeEditor,
 ): Promise<void> {
   const command = codeEditorCommand(readPreferences(preferencesFile));
+  const args = codeEditorArguments(project, file);
+  const started = startProgram(command, args);
+  // Right away, while Easel is still in front: an editor that stays open is only known to have
+  // started after a while.
+  const stopFocusing = bringToFront(command, project, args[1]);
   try {
-    await startProgram(command, codeEditorArguments(project, file));
+    await started;
   } catch (error) {
+    stopFocusing();
     const how = 'Choose another code editor, or the path of its program, in File ▸ Settings…';
     const where = `(it is "codeEditor" in ${preferencesFile}).`;
     throw new Error(`${(error as Error).message}\n${how} ${where}`, { cause: error });
