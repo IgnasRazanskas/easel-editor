@@ -20,6 +20,9 @@ export const OBJECT_DRAG_TYPE = 'application/x-easel-gameobject';
 /** Data type for scripts dragged from the Project panel. Value: the names in a file, as JSON. */
 export const SCRIPT_DRAG_TYPE = 'application/x-easel-scripts';
 
+/** Data type for the scripts and groups dragged in the load order of Game Settings. */
+export const SCRIPT_ORDER_DRAG_TYPE = 'application/x-easel-script-order';
+
 /** What browsers call files and folders that are dragged in from the desktop. */
 export const DESKTOP_DRAG_TYPE = 'Files';
 

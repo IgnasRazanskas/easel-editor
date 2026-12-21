@@ -86,6 +86,37 @@ export function check(name: string, value: boolean, update: (value: boolean) => 
   return field(name, input);
 }
 
+/** A field and a button that adds something by the name typed into it. */
+export function addName(
+  label: string,
+  taken: (name: string) => boolean,
+  add: (name: string) => void,
+  text = 'Add',
+): HTMLElement {
+  const input = h('input', { attrs: { 'aria-label': label, placeholder: label } });
+  const create = button(text, () => {
+    const name = input.value.trim();
+    if (!name || taken(name)) {
+      input.setCustomValidity('Choose a unique, non-empty name.');
+      input.reportValidity();
+      return;
+    }
+    input.setCustomValidity('');
+    input.value = '';
+    add(name);
+  });
+  input.addEventListener('input', () =>
+    input.setCustomValidity(input.value ? `Click ${text} to include this name.` : ''),
+  );
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      create.click();
+    }
+  });
+  return h('div', { class: 'game-row' }, input, create);
+}
+
 export function choice<T extends string>(
   name: string,
   value: T,

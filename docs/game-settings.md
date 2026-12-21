@@ -45,10 +45,12 @@ A missing file or omitted fields use these defaults.
 
 ## Scripts
 
-On **Scripts**, use ↑ and ↓ to choose the load order. Type an HTTP(S) address or a project
-path like `public/vendor/math.js` in **External script URL**, click **Add** and move it into
-place. **Remove** forgets an added entry. Only add code you trust. **Import map** takes the JSON
-object inside `imports`. For example, add these fields to `public/game-settings.json`.
+On **Scripts**, scripts load from top to bottom. Drag a row by any part of it and drop it on
+the upper or lower half of another row to put it above or below; a line shows where it goes.
+↑ and ↓ move a row one step within the list or within its group. Type an HTTP(S) address or a
+project path like `public/vendor/math.js` in **External script URL**, click **Add** and move it
+into place. **Remove** forgets an added entry. Only add code you trust. **Import map** takes the
+JSON object inside `imports`. For example, add these fields to `public/game-settings.json`.
 
 ```json
 {
@@ -74,6 +76,42 @@ object inside `imports`. For example, add these fields to `public/game-settings.
   `playcanvas` is reserved for the running engine. Only the global imports table is supported.
   The template's `vite.config.js` handles imports in source modules and lists public scripts
   for the game. Keep this configuration when customizing Vite.
+
+### Script groups
+
+Groups keep a long list short. Type a name in **Group name** and click **Add Group**; the new
+group appears expanded at the top. A group shows as one row with its name, its number of
+scripts, ↑, ↓, **Rename** and **Ungroup**. Click the name to expand or collapse it. Every group
+starts collapsed when Game Settings opens.
+
+- Drag a script onto the middle of a group's row to add it at the end of the group, also while
+  it is collapsed. In an expanded group, drop it between the rows to choose its place. Drag it
+  onto a row outside the group to take it out.
+- Drag a group's row to move the whole group with its scripts. Groups cannot contain groups.
+- **Rename** edits the name in place; Enter accepts it and Escape keeps the old one.
+  **Ungroup** removes the group and leaves its scripts where they are.
+
+Groups are saved as `scriptGroups` next to `scriptOrder`. They only organize the list and do
+not change how the game loads. `scriptOrder` alone is the load order.
+
+```json
+{
+  "scriptOrder": ["public/scripts/globals.js", "src/scripts/start.ts", "src/scripts/enemy.ts"],
+  "scriptGroups": [
+    { "name": "Setup", "scripts": ["public/scripts/globals.js", "src/scripts/start.ts"] },
+    { "name": "Later", "scripts": [], "before": "src/scripts/enemy.ts" }
+  ]
+}
+```
+
+- The default is `[]`. Names are trimmed, non-empty, unique and case sensitive. A script
+  belongs to one group at most. A later duplicate name or membership is ignored.
+- List a group's scripts in `scriptOrder`, next to each other. If they are apart there, the
+  editor shows them together where the first one is, and writes that order the next time the
+  script list is changed and saved.
+- A group is where its first script is. An empty group is in front of the script named in
+  `before`, or at the end without one.
+- Moving or deleting scripts in Project updates `scriptGroups` too.
 
 ## Loading
 
@@ -102,7 +140,7 @@ marked file, one per script and one for the scene. The shared asset loader reads
 settings and tags, then loads all marked assets in parallel before executing project scripts
 or starting the app. A helper can immediately read `pc.app.assets.find('items.json').resource`.
 A failed preload stops startup with an error. Fix the file or clear its flag.
-Moves and deletions in Project update these paths and the script order. Check import URLs
+Moves and deletions in Project update these paths, the script order and the script groups. Check import URLs
 and code yourself after moving files.
 
 ## Render Layers

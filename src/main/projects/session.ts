@@ -299,18 +299,23 @@ export class ProjectSession {
     const deleted = new Set(old);
     for (const path of assetFiles(after)) deleted.delete(path);
     const follow = (path: string): string => moved.get(path) ?? (deleted.has(path) ? '' : path);
+    /** A script by its path in the project, or an address, which stays as it is. */
+    const followScript = (path: string): string => {
+      const file = toAssetPath(path);
+      if (file === null) return path;
+      const next = follow(file);
+      return next ? toProjectPath(next) : '';
+    };
     const updated = {
       ...game,
       preload: game.preload.map(follow).filter(Boolean),
       loadingScreen: { ...game.loadingScreen, image: follow(game.loadingScreen.image) },
-      scriptOrder: game.scriptOrder
-        .map((path) => {
-          const file = toAssetPath(path);
-          if (file === null) return path;
-          const next = follow(file);
-          return next ? toProjectPath(next) : '';
-        })
-        .filter(Boolean),
+      scriptOrder: game.scriptOrder.map(followScript).filter(Boolean),
+      scriptGroups: game.scriptGroups.map(({ before, ...group }) => {
+        const next = before && followScript(before);
+        const scripts = group.scripts.map(followScript).filter(Boolean);
+        return { ...group, scripts, ...(next ? { before: next } : {}) };
+      }),
     };
     if (JSON.stringify(game) === JSON.stringify(updated)) return;
     await this.writeSettings(GAME_SETTINGS_PATH, JSON.stringify(updated, null, 2) + '\n');
