@@ -428,7 +428,12 @@ ports would change the storage origin.
 
 A play window is not the game's own page:
 
-- `index.html` and `src/main.js` do not run, so nothing they set up is there.
+- Play skips `index.html` and `src/main.js` so it can load the scene open in the editor.
+  If the project has `src/ui/index.js`, Play imports it and calls its named export
+  `mountUi(app)` with the PlayCanvas Application before scripts and the scene load.
+  For example, use `export function mountUi(app) { createApp(App).mount(document.body.appendChild(document.createElement('div'))) }`
+  with `createApp` from `vue` and `App` from `./App.vue`. Save a Vue component to see
+  Vite update it in each window. Projects without that entry run as before.
 - Play uses the same render layers, ambient light and scene lights as `src/main.js`.
 - [Game Settings](game-settings.md) controls display and input. `window.pc` is the engine, with
   `pc.app` the running app, for classic scripts.
@@ -436,7 +441,7 @@ A play window is not the game's own page:
   TypeScript, packages and the project's Vite config work. A file that fails to load is reported
   and the others still run. `.mjs` files in `public/` are loaded as modules, other scripts there as
   classic scripts.
-- Before `npm install` has been run, Easel uses its own Vite, PlayCanvas and Rapier. Scripts that import
+- Before `npm install` has been run, Easel supplies Vite, PlayCanvas, Rapier, Vue 3 and the Vue plugin for Vite. Scripts that import
   other packages need them installed.
 - Editing a script reloads running games.
 - Without an enabled camera the window says "No camera is rendering. Add a Camera to the scene."

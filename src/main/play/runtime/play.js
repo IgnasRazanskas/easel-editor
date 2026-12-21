@@ -14,6 +14,7 @@ import {
  *   that new projects come with.
  * @property {string} project - Name of the project.
  * @property {object} scene - The parsed scene file.
+ * @property {() => Promise<{ mountUi: (app: Application) => void }>} [loadUi]
  * @property {{ path: string, load: () => Promise<object> }[]} scripts - Files with scripts in them.
  * @property {{ addScriptFile: (path: string, types: Function[]) => void }} [console] - The console
  *   of the window, see `console.js`, which tells by their scripts who printed what.
@@ -27,6 +28,14 @@ export async function play(game) {
   try {
     const settings = await readGameSettings();
     const app = await createApplication(canvas, settings);
+    if (game.loadUi) {
+      try {
+        const { mountUi } = await game.loadUi();
+        mountUi(app);
+      } catch (error) {
+        console.error('Could not start the game UI:', error);
+      }
+    }
     await startGame(app, { ...game, settings }, message);
     canvas.focus();
   } catch (error) {

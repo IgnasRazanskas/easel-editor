@@ -25,6 +25,7 @@ const MODULE_PREFIX = 'virtual:easel/';
 const GAME_PREFIX = 'game/';
 const PUBLIC_FOLDER = 'public/';
 const RAPIER = '@dimforge/rapier3d-compat';
+const UI_ENTRY = 'src/ui/index.js';
 
 const { resolve: resolvePackage } = createRequire(__filename);
 
@@ -117,6 +118,14 @@ export class PlayServer {
     const alias = engine?.alias ?? [];
     if (rapier) alias.push({ find: RAPIER, replacement: join(rapier, 'rapier.mjs') });
     const sources = scripts.filter((path) => !path.startsWith(PUBLIC_FOLDER));
+    const hasUi = existsSync(join(root, UI_ENTRY));
+    const vue =
+      hasUi && !findUp(root, 'node_modules/vue/package.json')
+        ? dirname(resolvePackage('vue/package.json'))
+        : null;
+    if (vue)
+      alias.push({ find: /^vue$/, replacement: join(vue, 'dist/vue.runtime.esm-browser.js') });
+    if (hasUi) sources.push(UI_ENTRY);
     const server = await vite.createServer({
       root,
       base: '/',
@@ -124,13 +133,17 @@ export class PlayServer {
       cacheDir,
       clearScreen: false,
       logLevel: 'warn',
-      plugins: [this.createPlugin(), gameScripts()],
+      plugins: [this.createPlugin(), gameScripts(), hasUi && fallbackVuePlugin()],
       resolve: { alias },
       optimizeDeps: {
         // Prepare the packages that scripts use before the first game asks for them.
         ...(sources.length > 0 ? { entries: sources } : {}),
         include: [...(engine ? [] : ['playcanvas']), ...(rapier ? [] : [RAPIER])],
-        exclude: [...(engine ? ['playcanvas'] : []), ...(rapier ? [RAPIER] : [])],
+        exclude: [
+          ...(engine ? ['playcanvas'] : []),
+          ...(rapier ? [RAPIER] : []),
+          ...(vue ? ['vue'] : []),
+        ],
       },
       server: {
         host: '127.0.0.1',
@@ -145,6 +158,7 @@ export class PlayServer {
             cacheDir,
             ...(engine ? [engine.folder] : []),
             ...(rapier ? [rapier] : []),
+            ...(vue ? [vue] : []),
           ],
         },
       },
@@ -212,12 +226,12 @@ export class PlayServer {
     if (name === 'load-assets') return loadAssetsSource;
     if (name === 'playcanvas') return `export * from 'playcanvas';`;
     const game = name.startsWith(GAME_PREFIX) && this.games.get(name.slice(GAME_PREFIX.length));
-    return game ? gameModule(game) : null;
+    return game ? gameModule(game, existsSync(join(this.project, UI_ENTRY))) : null;
   }
 }
 
 /** The module that starts a game. */
-function gameModule({ project, scene, scripts }: Game): string {
+function gameModule({ project, scene, scripts }: Game, hasUi: boolean): string {
   const entries = scripts.map((path) => {
     const load = path.startsWith(PUBLIC_FOLDER)
       ? `loadPublicScript(${JSON.stringify(publicUrl(path))})`
@@ -234,6 +248,7 @@ play({
   addScene,
   project: ${JSON.stringify(project)},
   scene: JSON.parse(${JSON.stringify(scene)}),
+  ${hasUi ? `loadUi: () => import('/${UI_ENTRY}'),` : ''}
   scripts: [${entries.join(', ')}],
 });
 `;
@@ -249,6 +264,17 @@ async function loadVite(root: string): Promise<typeof Vite> {
   const installed = findUp(root, 'node_modules/vite/dist/node/index.js');
   if (!installed) return import('vite');
   return (await import(/* @vite-ignore */ pathToFileURL(installed).href)) as typeof Vite;
+}
+
+/** Let an existing Vue plugin keep the project's own compiler options. */
+async function fallbackVuePlugin(): Promise<Vite.Plugin> {
+  const { default: vue } = await import('@vitejs/plugin-vue');
+  const plugin = vue();
+  plugin.apply = (config) =>
+    !config.plugins?.some(
+      (other) => other && other !== plugin && 'name' in other && other.name === plugin.name,
+    );
+  return plugin;
 }
 
 /** Easel's own engine, for projects whose packages are not installed yet. */
