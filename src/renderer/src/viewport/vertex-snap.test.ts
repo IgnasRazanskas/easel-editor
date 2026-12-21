@@ -31,14 +31,22 @@ describe('rayMesh', () => {
   const positions = [...quad(0), ...quad(1)];
   const indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
 
-  it('gives the nearest triangle the ray goes through', () => {
-    expect(rayMesh([0.7, 3, 0.2], [0, -1, 0], positions, indices)).toBeCloseTo(2);
-    expect(rayMesh([0.2, -1, 0.7], [0, 1, 0], positions, indices)).toBeCloseTo(1);
-    expect(rayMesh([2, 3, 2], [0, -1, 0], positions, indices)).toBeNull();
+  it('gives the triangles the ray goes through, nearest first', () => {
+    expect(rayMesh([0.7, 3, 0.2], [0, -1, 0], positions, indices)).toEqual([
+      { distance: 2, triangle: 2 },
+      { distance: 3, triangle: 0 },
+    ]);
+    expect(rayMesh([0.2, -1, 0.7], [0, 1, 0], positions, indices)).toEqual([
+      { distance: 1, triangle: 1 },
+      { distance: 2, triangle: 3 },
+    ]);
+    expect(rayMesh([2, 3, 2], [0, -1, 0], positions, indices)).toEqual([]);
   });
 
   it('takes every three vertices as a triangle without indices', () => {
-    expect(rayMesh([0.6, 3, 0.2], [0, -1, 0], [0, 0, 0, 1, 0, 0, 1, 0, 1], null)).toBeCloseTo(3);
+    expect(rayMesh([0.6, 3, 0.2], [0, -1, 0], [0, 0, 0, 1, 0, 0, 1, 0, 1], null)).toEqual([
+      { distance: 3, triangle: 0 },
+    ]);
   });
 });
 

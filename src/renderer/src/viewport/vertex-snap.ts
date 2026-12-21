@@ -52,8 +52,16 @@ export function rayTriangle(
   return t >= 0 ? t : null;
 }
 
+/** Where a ray goes through a mesh. */
+export interface RayHit {
+  /** Along the ray; in world units if its direction has unit length. */
+  distance: number;
+  /** The index of the triangle. */
+  triangle: number;
+}
+
 /**
- * Distance along a ray to the nearest triangle of a mesh, or null if it misses all of them.
+ * Every triangle of a mesh that a ray goes through, the nearest first.
  * @param positions World positions, three numbers for each vertex.
  * @param indices Three vertex indices for each triangle; null if every three vertices make one.
  */
@@ -62,18 +70,18 @@ export function rayMesh(
   dir: Readonly<Vec3>,
   positions: ArrayLike<number>,
   indices: ArrayLike<number> | null,
-): number | null {
+): RayHit[] {
   const count = indices ? indices.length : positions.length / 3;
   const vertex = (i: number): Vec3 => {
     const n = (indices ? indices[i]! : i) * 3;
     return [positions[n]!, positions[n + 1]!, positions[n + 2]!];
   };
-  let nearest: number | null = null;
+  const hits: RayHit[] = [];
   for (let i = 0; i + 2 < count; i += 3) {
-    const t = rayTriangle(origin, dir, vertex(i), vertex(i + 1), vertex(i + 2));
-    if (t !== null && (nearest === null || t < nearest)) nearest = t;
+    const distance = rayTriangle(origin, dir, vertex(i), vertex(i + 1), vertex(i + 2));
+    if (distance !== null) hits.push({ distance, triangle: i / 3 });
   }
-  return nearest;
+  return hits.sort((a, b) => a.distance - b.distance);
 }
 
 /**

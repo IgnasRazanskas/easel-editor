@@ -42,6 +42,7 @@ import {
 } from './camera-icons';
 import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
+import { DrawnMeshes } from './drawn-meshes';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { pickWorldPoint } from './picker-depth';
@@ -56,6 +57,7 @@ import { SelectionOutlines } from './selection-outlines';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
 import { DEFAULT_VIEW_OPTIONS, type GizmoKind, type ViewOptions } from './view-options';
+import { ViewProjection } from './view-projection';
 
 export interface ViewportOptions {
   /**
@@ -251,11 +253,14 @@ export class Viewport {
       });
     }
 
+    const meshes = new DrawnMeshes(this.sync);
+    const view = new ViewProjection(cameraComponent);
     // Listens before the gizmos and the selection do, so a drag from a vertex goes to it alone.
     this.vertexSnap = new VertexSnapTool({
       editor,
       sync: this.sync,
-      camera: cameraComponent,
+      meshes,
+      view,
       canvas: this.canvas,
       container,
       writeBack: (objects) => this.writeBack(objects),

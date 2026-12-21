@@ -1,32 +1,26 @@
-import {
-  Ray,
-  Vec3 as PcVec3,
-  type BoundingBox,
-  type CameraComponent,
-  type Entity,
-  type Mesh,
-} from 'playcanvas';
+import { Vec3 as PcVec3, type Entity } from 'playcanvas';
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import type { Vec3 } from '../core/math';
 import { isTyping } from '../ui/dom';
+import { pointAt, type DrawnMeshes } from './drawn-meshes';
 import type { SceneSync } from './scene-sync';
 import {
   distinctVertices,
   MAX_VERTEX_MARKERS,
   nearestOnScreen,
   rayMesh,
-  transformPositions,
   VERTEX_MARKER_RADIUS,
   VERTEX_PICK_RADIUS,
-  type ScreenPoint,
 } from './vertex-snap';
+import type { ViewProjection } from './view-projection';
 
 /** What the vertex snap tool needs of the scene view. */
 export interface VertexSnapHost {
   readonly editor: Editor;
   readonly sync: SceneSync;
-  readonly camera: CameraComponent;
+  readonly meshes: DrawnMeshes;
+  readonly view: ViewProjection;
   readonly canvas: HTMLCanvasElement;
   /** Where the markers are drawn, over the canvas. */
   readonly container: HTMLElement;
@@ -57,22 +51,6 @@ interface Drag {
   target: Vec3 | null;
 }
 
-/** What one mesh brings: its positions in its own space, and its triangles. */
-interface MeshData {
-  positions: number[];
-  indices: number[] | null;
-}
-
-/** A mesh as it is drawn now. */
-interface DrawnMesh {
-  object: GameObject;
-  /** In world space. */
-  bounds: BoundingBox;
-  /** In world space, three numbers for each vertex. */
-  positions: Float32Array;
-  indices: number[] | null;
-}
-
 /**
  * Vertex snapping, like Unity's: hold `V` and the vertices of the selected mesh under the pointer
  * get white squares, the nearest one larger. Dragging from there moves the object so that vertex lands
@@ -81,15 +59,12 @@ interface DrawnMesh {
 export class VertexSnapTool {
   private readonly layer: HTMLElement;
   private readonly abort = new AbortController();
-  private readonly meshData = new WeakMap<Mesh, MeshData>();
   private held = false;
   /** Where the pointer is over the view, in CSS pixels, or null when it is elsewhere. */
   private pointer: { x: number; y: number } | null = null;
   /** The vertex a drag would take, and the vertices around it to mark. */
   private hover: { vertex: Vertex; nearby: Vec3[] } | null = null;
   private drag: Drag | null = null;
-  private readonly world = new PcVec3();
-  private readonly screen = new PcVec3();
 
   constructor(private readonly host: VertexSnapHost) {
     this.layer = document.createElement('div');
@@ -121,7 +96,7 @@ export class VertexSnapTool {
     if (markers.length === 0 && !this.layer.hasChildNodes()) return;
     const elements: HTMLElement[] = [];
     for (const { position, kind } of markers) {
-      const point = this.project(position);
+      const point = this.host.view.project(position);
       if (point.depth <= 0) continue;
       const marker = document.createElement('div');
       marker.className = kind ? `vertex-marker ${kind}` : 'vertex-marker';
@@ -222,7 +197,7 @@ export class VertexSnapTool {
     let to: Vec3 | null = target?.position ?? null;
     if (!to) {
       // No vertex under the pointer: the vertex follows it, at the same distance from the camera.
-      const free = this.pointOnViewPlane(pointer.x, pointer.y, drag.source);
+      const free = this.host.view.pointOnViewPlane(pointer.x, pointer.y, drag.source);
       const step = this.host.moveStep();
       to = free && step ? snapToSteps(drag.source, free, step) : free;
     }
@@ -257,9 +232,9 @@ export class VertexSnapTool {
     }
     // Squares on the vertices of that object around the pointer, nearest first.
     const vertices = distinctVertices(
-      this.meshesOf([vertex.object]).flatMap(({ positions }) => [...positions]),
+      this.host.meshes.of((o) => o === vertex.object).flatMap((mesh) => [...mesh.vertices]),
     );
-    const points = vertices.map((v) => this.project(v));
+    const points = vertices.map((v) => this.host.view.project(v));
     const nearby: Vec3[] = [];
     const order = nearestOnScreen(points, pointer.x, pointer.y, VERTEX_MARKER_RADIUS);
     for (const i of order.slice(0, MAX_VERTEX_MARKERS)) {
@@ -280,34 +255,33 @@ export class VertexSnapTool {
     exclude: readonly GameObject[],
     only: readonly GameObject[] | null = null,
   ): Vertex | null {
-    const candidates: GameObject[] = [];
-    for (const [object] of this.host.sync.drawnMeshes()) {
-      if (exclude.some((o) => o.contains(object))) continue;
-      if (only && !only.some((o) => o.contains(object))) continue;
-      candidates.push(object);
-    }
-    const meshes = this.meshesOf(candidates);
+    const { meshes, view } = this.host;
+    const candidates = meshes.of((object) => {
+      if (exclude.some((o) => o.contains(object))) return false;
+      return !only || only.some((o) => o.contains(object));
+    });
 
-    const ray = this.ray(x, y);
+    const ray = view.ray(x, y);
     const origin: Vec3 = [ray.origin.x, ray.origin.y, ray.origin.z];
     const dir: Vec3 = [ray.direction.x, ray.direction.y, ray.direction.z];
     let hit: { object: GameObject; distance: number } | null = null;
-    for (const mesh of meshes) {
+    for (const mesh of candidates) {
       if (!mesh.bounds.intersectsRay(ray)) continue;
-      const distance = rayMesh(origin, dir, mesh.positions, mesh.indices);
-      if (distance !== null && (!hit || distance < hit.distance)) {
-        hit = { object: mesh.object, distance };
+      const [nearest] = rayMesh(origin, dir, mesh.positions, mesh.indices);
+      if (nearest && (!hit || nearest.distance < hit.distance)) {
+        hit = { object: mesh.object, distance: nearest.distance };
       }
     }
 
     const hitObject = hit?.object;
-    const pool = hitObject ? meshes.filter((m) => m.object === hitObject) : meshes;
+    const pool = hitObject ? candidates.filter((m) => m.object === hitObject) : candidates;
     let best: (Vertex & { distance: number }) | null = null;
     for (const mesh of pool) {
-      const { positions } = mesh;
-      for (let i = 0; i + 2 < positions.length; i += 3) {
-        const position: Vec3 = [positions[i]!, positions[i + 1]!, positions[i + 2]!];
-        const point = this.project(position);
+      if (!hit && !view.isNear(mesh.bounds, x, y, VERTEX_PICK_RADIUS)) continue;
+      const { vertices } = mesh;
+      for (let i = 0; i < vertices.length / 3; i++) {
+        const position = pointAt(vertices, i);
+        const point = view.project(position);
         if (point.depth <= 0) continue;
         const distance = Math.hypot(point.x - x, point.y - y);
         if (!hit && distance > VERTEX_PICK_RADIUS) continue;
@@ -315,74 +289,6 @@ export class VertexSnapTool {
       }
     }
     return best && { object: best.object, position: best.position };
-  }
-
-  /**
-   * The drawn meshes of these objects (not of their children), with world positions. Not those
-   * that bones deform: only the graphics card knows where their vertices are.
-   */
-  private meshesOf(objects: readonly GameObject[]): DrawnMesh[] {
-    const wanted = new Set(objects);
-    const meshes: DrawnMesh[] = [];
-    for (const [object, entity] of this.host.sync.drawnMeshes()) {
-      if (!wanted.has(object)) continue;
-      for (const instance of entity.render?.meshInstances ?? []) {
-        if (instance.skinInstance) continue;
-        const data = this.dataOf(instance.mesh);
-        if (!data) continue;
-        const matrix = instance.node.getWorldTransform().data;
-        const positions = transformPositions(data.positions, matrix);
-        meshes.push({ object, bounds: instance.aabb, positions, indices: data.indices });
-      }
-    }
-    return meshes;
-  }
-
-  /** The positions and triangles of a mesh, read once from what it keeps of its buffers. */
-  private dataOf(mesh: Mesh | null): MeshData | null {
-    if (!mesh) return null;
-    let data = this.meshData.get(mesh);
-    if (!data) {
-      const positions: number[] = [];
-      const indices: number[] = [];
-      mesh.getPositions(positions);
-      const count = mesh.getIndices(indices);
-      data = { positions, indices: count > 0 ? indices : null };
-      this.meshData.set(mesh, data);
-    }
-    return data;
-  }
-
-  // --- Camera ----------------------------------------------------------------------------
-
-  /** Where a point of the world is in the view. Runs for every vertex, so it reuses its vectors. */
-  private project(position: Readonly<Vec3>): ScreenPoint {
-    const camera = this.host.camera;
-    const world = this.world.set(position[0], position[1], position[2]);
-    const { x, y } = camera.worldToScreen(world, this.screen);
-    const depth = world.sub(camera.entity.getPosition()).dot(camera.entity.forward);
-    return { x, y, depth };
-  }
-
-  /** The ray from the camera through a point of the view. */
-  private ray(x: number, y: number): Ray {
-    const camera = this.host.camera;
-    const near = camera.screenToWorld(x, y, camera.nearClip);
-    const far = camera.screenToWorld(x, y, camera.farClip);
-    return new Ray(near, new PcVec3().sub2(far, near).normalize());
-  }
-
-  /** Where a point of the view is on the plane facing the camera through `through`. */
-  private pointOnViewPlane(x: number, y: number, through: Readonly<Vec3>): Vec3 | null {
-    const ray = this.ray(x, y);
-    const normal = this.host.camera.entity.forward;
-    const facing = ray.direction.dot(normal);
-    if (Math.abs(facing) < 1e-6) return null;
-    const point = new PcVec3(through[0], through[1], through[2]);
-    const t = new PcVec3().sub2(point, ray.origin).dot(normal) / facing;
-    if (t <= 0) return null;
-    const hit = ray.direction.clone().mulScalar(t).add(ray.origin);
-    return [hit.x, hit.y, hit.z];
   }
 }
 
