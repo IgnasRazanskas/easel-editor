@@ -80,8 +80,8 @@ Assign one in the **Splat** field of a [GSplat](scene-format.md#gsplat) componen
 
 ## Sprites and texture atlases
 
-A sprite describes an ordered set of frames in one image, the atlas. Several sprites can
-share the same image, for example to use different animations or slicing modes. The Project
+A [Sprite component](scene-format.md#sprite) shows or animates frames from one image, the atlas.
+Several sprites can share the same image to use different animations or slicing modes. The Project
 panel lists a **Sprite** with its extension hidden and shows the texture path and frame count
 in the Inspector. Moving the texture in the panel updates the reference.
 
@@ -155,8 +155,9 @@ entity.element.spriteAsset = buttons.id;
 entity.element.spriteFrame = 1;
 ```
 
-For older projects copy `src/easel/sprites.js`, `sprites.d.ts`, `load-assets.js` and
-`load-assets.d.ts` from a new project for standalone builds. Play uses Easel's bundled loader.
+For older projects update `src/easel/sprites.js`, `sprites.d.ts`, `load-assets.js`,
+`load-assets.d.ts`, `load-scene.js` and `types.d.ts` from a new project for standalone builds.
+Play uses Easel's bundled loader.
 
 ## Meshes
 

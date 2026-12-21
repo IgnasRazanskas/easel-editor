@@ -126,7 +126,8 @@ objects added to an instance and objects that something was removed from.
   meshes show their shape; **3D Object** a mesh). Right-clicking an object makes the new one its
   child. The other entries of the right-click menu have no icons.
 - The icon of a row shows what the object has: a camera for a Camera component, a light bulb for
-  a Light, a speaker for a Sound, headphones for an Audio Listener, sparks for a Particle System
+  a Light, a speaker for a Sound, headphones for an Audio Listener, sparks for a Particle System,
+  a picture for a Sprite
   (in that order if there are several), and a cube otherwise. Prefab instance roots keep
   their prefab icon.
 - Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
@@ -268,6 +269,8 @@ is seen through the scene's cameras.
   seen at once, also those made by other programs. A mesh whose file is missing is not drawn.
 - [GSplat](scene-format.md#gsplat) objects draw their scan in every draw mode.
   Click the splat to select its object. Framing uses the scan's bounds after its file loads.
+- [Sprites](scene-format.md#sprite) preview their frame or animation. Framing includes the
+  current frame's bounds.
 - Skinned meshes follow their bones, which are ordinary objects: select and rotate one to pose the
   model. Animations play only in the game. Bones have no shape of their own in the view, so they are
   selected in the Hierarchy.
@@ -532,11 +535,11 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   - **Animation**: **Anim**
   - **Audio**: [**Audio Listener** and **Sound**](scene-format.md#sound)
   - **Physics**: [**Character Controller**, **Collider**, **Joint** and **Rigidbody**](physics.md)
-  - **Rendering**: **Camera**, [**GSplat**](scene-format.md#gsplat), **Light**, **Mesh Renderer**
-    and [**Particle System**](scene-format.md#particle-system)
+  - **Rendering**: **Camera**, [**GSplat**](scene-format.md#gsplat), **Light**, **Mesh Renderer**,
+    [**Particle System**](scene-format.md#particle-system) and [**Sprite**](scene-format.md#sprite)
 
   A **Scripts** folder has the project's scripts in their folders. **Camera**, **Light**,
-  **Sound**, **Audio Listener** and **Particle System** have the icons the
+  **Sound**, **Audio Listener**, **Particle System** and **Sprite** have the icons the
   [Hierarchy](#hierarchy) shows for objects with them, and the other built-in components have the
   cube icon. Typing searches all folders, by the names of components and folders. A component is
   offered while at least one selected object does not have it, and a group only while it has a
@@ -571,7 +574,7 @@ folder, as tiles or a list.
 
 - **Assets** is the project's `public/` folder, and its **scripts** folder is `src/scripts/`.
   Below a gap is **Built-in**, with the seven meshes, which can be used but not changed.
-- Scenes, prefabs, materials, meshes, animation clips and animation graphs are listed without the end
+- Scenes, prefabs, materials, meshes, animation clips, animation graphs and sprites are listed without the end
   of their file name (`.scene.json`, `.prefab.json`, `.material.json`, `.mesh.glb`, `.anim.glb`,
   `.animgraph.json`, `.sprite.json`). Renaming them keeps the extension. The tooltip shows the full path.
 - Tiles and list rows preview images (`.png`, `.jpg`, `.jpeg`, `.avif`, `.webp`, `.gif`, `.svg`).
@@ -664,6 +667,7 @@ folder, as tiles or a list.
 - Right-click one PNG, JPEG, WebP or AVIF and choose **Create Sprite**. Select several and
   right-click one for **Pack Texture Atlas**. Double-click the resulting sprite to edit
   frames, pivots, 9-slicing and animation order in the [Sprite Editor](assets.md#sprites-and-texture-atlases).
+  Right-click a sprite for **Add to Scene** or **Add to Prefab**.
 - Dragging files and folders from the desktop onto a folder, or onto the files of the open one,
   copies them into the project and selects them. A `.glb` or `.gltf` becomes a folder with its
   meshes, materials, images, animation clips and a prefab ([how](assets.md#importing-files)).

@@ -909,6 +909,12 @@ export class ProjectPanel {
         return [{ label: 'Open', action }];
       case 'file':
         if (isMeshPath(entry.path)) return [{ label: add, action }];
+        if (this.editor.library.sprites.get(entry.path)) {
+          return [
+            { label: 'Open', action },
+            { label: add, action: () => this.editor.createSprite(entry.path) },
+          ];
+        }
         if (
           this.files &&
           (isScene(entry.path) || isAnimGraphPath(entry.path) || isSpritePath(entry.path))

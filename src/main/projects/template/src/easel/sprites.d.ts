@@ -1,3 +1,5 @@
+import type { Asset } from 'playcanvas';
+
 export interface SpriteFrame {
   name: string;
   /** Left, bottom, width and height in pixels. */
@@ -15,3 +17,20 @@ export interface SpriteData {
 }
 
 export function readSprite(data: unknown): SpriteData;
+
+export type SpriteSettings = {
+  asset: string | null;
+  animated: boolean;
+  frame: number;
+  fps: number;
+  loop: boolean;
+  autoplay: boolean;
+  width: number;
+  height: number;
+  color: [number, number, number, number];
+  flipX: boolean;
+  flipY: boolean;
+};
+
+export const spriteDefaults: SpriteSettings;
+export function spriteOptions(data: object, asset: Asset): Record<string, unknown>;

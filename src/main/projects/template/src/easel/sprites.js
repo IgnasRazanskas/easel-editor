@@ -1,3 +1,43 @@
+export const spriteDefaults = {
+  asset: null,
+  animated: false,
+  frame: 0,
+  fps: 12,
+  loop: true,
+  autoplay: true,
+  width: 1,
+  height: 1,
+  color: [1, 1, 1, 1],
+  flipX: false,
+  flipY: false,
+};
+
+/** Use the native clip so scripts can pause, resume or start it again. */
+export function spriteOptions(data, asset) {
+  const { animated, frame, fps, loop, autoplay, width, height, color, flipX, flipY } = {
+    ...spriteDefaults,
+    ...data,
+  };
+  return {
+    type: animated ? 'animated' : 'simple',
+    spriteAsset: asset.id,
+    frame: animated ? 0 : Math.min(frame, asset.resource.frameKeys.length - 1),
+    color,
+    opacity: color[3],
+    width,
+    height,
+    flipX,
+    flipY,
+    enabled: data.enabled !== false,
+    ...(animated
+      ? {
+          clips: [{ name: 'default', fps, loop, spriteAsset: asset.id }],
+          autoPlayClip: autoplay ? 'default' : null,
+        }
+      : {}),
+  };
+}
+
 /** Read the same frame definitions in the Sprite editor and in games. */
 export function readSprite(data) {
   if (data?.format !== 'easel-sprite' || data.version !== 1) {

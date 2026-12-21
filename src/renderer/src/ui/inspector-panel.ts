@@ -3,6 +3,8 @@ import type { Component } from '../core/component';
 import { AnimComponent } from '../core/components/anim';
 import { CameraComponent, type CameraProjection } from '../core/components/camera';
 import { GSplatComponent } from '../core/components/gsplat';
+import { SpriteComponent } from '../core/components/sprite';
+import { spriteFields } from './sprite-fields';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { ParticleSystemComponent } from '../core/components/particle-system';
 import { particleFields } from './particle-fields';
@@ -635,6 +637,8 @@ export class InspectorPanel {
     if (meshes.length === components.length && meshes.length > 0) {
       return [...meshRendererFields(this.editor, meshes), layerField(this.editor, meshes)];
     }
+    if (components.length && components.every((c) => c instanceof SpriteComponent))
+      return [...spriteFields(this.editor, components), layerField(this.editor, components)];
     const splats = components.filter((c) => c instanceof GSplatComponent);
     if (splats.length && splats.length === components.length) {
       return [
@@ -870,6 +874,7 @@ function componentIcon(type: string, isScript: boolean): SVGSVGElement {
   if (type === TransformComponent.type) return icon('move');
   if (type === AnimComponent.type) return icon('clip');
   if (type === ParticleSystemComponent.type) return icon('particles');
+  if (type === SpriteComponent.type) return icon('image');
   return icon(isScript ? 'script' : 'gameObject');
 }
 

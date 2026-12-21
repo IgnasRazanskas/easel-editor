@@ -3,6 +3,7 @@ import { partName } from '../../../shared/models/model-files';
 import { normalizeTags } from '../../../shared/tags';
 import type { Component, ComponentData } from './component';
 import { CameraComponent } from './components/camera';
+import { SpriteComponent } from './components/sprite';
 import { LightComponent } from './components/light';
 import { MeshRendererComponent } from './components/mesh-renderer';
 import { ParticleSystemComponent } from './components/particle-system';
@@ -665,6 +666,11 @@ export class Editor {
 
   createParticleSystem(options: CreateOptions = {}): GameObject {
     return this.createWithComponent('Particle System', new ParticleSystemComponent(), options);
+  }
+
+  createSprite(asset: string, options: CreateOptions = {}): GameObject {
+    const name = asset.slice(asset.lastIndexOf('/') + 1, -'.sprite.json'.length);
+    return this.createWithComponent(name, new SpriteComponent({ asset }), options);
   }
 
   /** Creates a GameObject with a Sound component, which plays audio from named slots. */

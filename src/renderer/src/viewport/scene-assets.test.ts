@@ -20,6 +20,7 @@ import type { TextureSettingsByPath } from '../../../shared/texture-settings';
 import { LightComponent } from '../core/components/light';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { ParticleSystemComponent } from '../core/components/particle-system';
+import { SpriteComponent } from '../core/components/sprite';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { worldPosition } from '../core/world-transform';
@@ -97,6 +98,55 @@ afterEach(() => {
 });
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+
+it('shares sprite previews, follows frame and texture edits, and ignores stale loads', async () => {
+  const path = 'run.sprite.json';
+  const sheet = {
+    format: 'easel-sprite',
+    version: 1,
+    texture: SKIN,
+    frames: [
+      { name: 'a', rect: [0, 0, 2, 4] },
+      { name: 'b', rect: [2, 0, 2, 4] },
+    ],
+  };
+  files.set(path, JSON.stringify(sheet));
+  readProject();
+  const object = editor.createSprite(path);
+  const source = object.getComponent(SpriteComponent)!;
+  const entity = sync.entityFor(object)!;
+  const second = sync.entityFor(editor.createSprite(path))!;
+  source.setProperties({ animated: true, fps: 4 });
+  await settle();
+  expect(entity.sprite?.sprite).toBe(second.sprite?.sprite);
+  app.systems.fire('update', 0.3);
+  expect(entity.sprite?.frame).toBe(1);
+  expect(second.sprite?.frame).toBe(0);
+  const first = entity.sprite!.sprite;
+  time++;
+  files.set(path, JSON.stringify({ ...sheet, mode: 'sliced' }));
+  readProject();
+  await settle();
+  expect(entity.sprite!.sprite).not.toBe(first);
+  expect(entity.sprite!.sprite.atlas.texture).not.toBe(first.atlas.texture);
+  source.setProperties({ width: 4, height: 3 });
+  expect(entity.sprite?.aabb.halfExtents.x).toBeCloseTo(2);
+  editor.setHidden([object], true);
+  sync.refreshVisibility();
+  expect(entity.sprite?.enabled).toBe(false);
+  files.delete(SKIN);
+  readProject();
+  expect(entity.sprite).toBeUndefined();
+  files.set(SKIN, new Uint8Array(1));
+  readProject();
+  source.setProperty('asset', null);
+  await settle();
+  expect(entity.sprite).toBeUndefined();
+  expect(second.sprite?.sprite).toBeTruthy();
+  files.delete(path);
+  readProject();
+  expect(second.sprite).toBeUndefined();
+});
 
 it('keeps particle previews alive on moves and follows edits, hiding, removal and undo', async () => {
   const object = editor.createParticleSystem();

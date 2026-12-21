@@ -1,7 +1,8 @@
 import type { LightmapFile } from '../../../main/projects/template/src/easel/lighting.js';
-import { StandardMaterial, type AppBase, type Asset, type Mesh, type Texture } from 'playcanvas';
+import { StandardMaterial, Asset, type AppBase, type Mesh, type Texture } from 'playcanvas';
 import {
   applyMaterial,
+  createSprite,
   ProjectAssets,
 } from '../../../main/projects/template/src/easel/load-assets.js';
 import { assetUrl } from '../../../shared/asset-url';
@@ -12,6 +13,7 @@ import type { ProjectLibrary } from '../core/project-library';
 export interface SceneAssetsEvents {
   /** A mesh or splat was loaded, or its file changed. The payload is its path. */
   'geometry-changed': string;
+  'sprite-changed': string;
   /** Materials were added or removed, so objects may need another one. */
   'materials-changed': void;
   'images-changed': void;
@@ -40,6 +42,10 @@ export class SceneAssets {
   readonly events = new Emitter<SceneAssetsEvents>();
   private readonly assets: ProjectAssets;
   private readonly geometry = new Map<string, LoadedFile>();
+  private readonly sprites = new Map<
+    string,
+    { texture: string; version: number | undefined; asset: Asset | null }
+  >();
   /** Meshes and splats that objects use but that the project does not have. */
   private readonly missingGeometry = new Set<string>();
   /** The images that materials use, with the version of their file that is loaded. */
@@ -67,6 +73,9 @@ export class SceneAssets {
       library.events.on('changed', () => this.reloadChanged()),
       library.events.on('texture-settings-changed', () => this.applyTextureSettings()),
       library.materials.events.on('changed', (paths) => this.updateMaterials(paths)),
+      library.sprites.events.on('changed', (paths) => {
+        for (const path of paths) this.refreshSprite(path);
+      }),
     ];
   }
 
@@ -92,6 +101,10 @@ export class SceneAssets {
   dispose(): void {
     for (const dispose of this.disposers) dispose();
     this.geometry.clear();
+    for (const { asset } of this.sprites.values()) {
+      if (asset) this.releaseSprite(asset);
+    }
+    this.sprites.clear();
     this.materials.clear();
   }
 
@@ -106,6 +119,47 @@ export class SceneAssets {
     if (version === undefined) this.missingGeometry.add(path);
     else void this.loadGeometry(path, version);
     return null;
+  }
+
+  /** One native sprite per edited document. The shared texture stays in the image cache. */
+  spriteAsset(path: string): Asset | null {
+    const known = this.sprites.get(path);
+    if (known) return known.asset;
+    const data = this.library.sprites.get(path);
+    if (!data) return null;
+    const { texture } = data;
+    // A scan can replace the sprite and PNG together. Keep the old image version until
+    // reloadChanged has evicted it, so we never bind the new rectangles to stale pixels.
+    const version = this.images.get(texture) ?? this.library.modifiedAt(texture);
+    const entry = { texture, version, asset: null as Asset | null };
+    this.sprites.set(path, entry);
+    if (version === undefined || version !== this.library.modifiedAt(texture)) return null;
+    this.assets.useImage(texture, true);
+    void this.texture(texture)
+      .then((image) => {
+        if (!image || this.sprites.get(path) !== entry) return;
+        const asset = new Asset(path, 'sprite');
+        asset.resource = createSprite(this.app, data, image);
+        asset.loaded = true;
+        this.app.assets.add(asset);
+        entry.asset = asset;
+        this.events.emit('sprite-changed', path);
+      })
+      .catch((error: unknown) => console.warn(path, error));
+    return null;
+  }
+
+  private refreshSprite(path: string): void {
+    const entry = this.sprites.get(path);
+    this.sprites.delete(path);
+    // Detach components before destroying the old meshes.
+    this.events.emit('sprite-changed', path);
+    if (entry?.asset) this.releaseSprite(entry.asset);
+  }
+
+  private releaseSprite(asset: Asset): void {
+    this.app.assets.remove(asset);
+    asset.unload();
   }
 
   /** A material of the project, the same one every time. Null if it is missing or broken. */
@@ -228,6 +282,10 @@ export class SceneAssets {
       isImageChanged = true;
     }
     if (isImageChanged) this.events.emit('images-changed', undefined);
+    for (const [path, { texture, version }] of [...this.sprites]) {
+      if (this.library.modifiedAt(texture) !== version || !this.library.sprites.get(path))
+        this.refreshSprite(path);
+    }
     for (const [path, version] of this.lightmapVersions) {
       if (this.library.modifiedAt(path) === version) continue;
       this.lightmapVersions.delete(path);

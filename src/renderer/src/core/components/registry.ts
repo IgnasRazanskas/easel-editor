@@ -15,6 +15,7 @@ import {
 import { ScriptComponent, scriptNameFromType } from './script';
 import { AudioListenerComponent, SoundComponent } from './sound';
 import { TransformComponent } from './transform';
+import { SpriteComponent } from './sprite';
 
 export interface ComponentDefinition {
   type: string;
@@ -123,6 +124,14 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new AudioListenerComponent(),
     fromJSON: (data) => AudioListenerComponent.fromJSON(data),
+  },
+  {
+    type: SpriteComponent.type,
+    displayName: 'Sprite',
+    removable: true,
+    addable: true,
+    create: () => new SpriteComponent(),
+    fromJSON: (data) => SpriteComponent.fromJSON(data),
   },
   {
     type: GSplatComponent.type,

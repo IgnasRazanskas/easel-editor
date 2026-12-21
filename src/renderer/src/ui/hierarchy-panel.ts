@@ -3,6 +3,7 @@ import { Emitter } from '../core/events';
 import { CameraComponent } from '../core/components/camera';
 import { LightComponent } from '../core/components/light';
 import { ParticleSystemComponent } from '../core/components/particle-system';
+import { SpriteComponent } from '../core/components/sprite';
 import { AudioListenerComponent, SoundComponent } from '../core/components/sound';
 import { getComponentDefinition } from '../core/components/registry';
 import type { GameObject } from '../core/game-object';
@@ -37,13 +38,14 @@ const INDENT_PX = 14;
 /** Space left of the arrows, equal to the gap between an arrow and the icon after it. */
 const ROW_INSET_PX = 4;
 
-/** Show a component icon on objects with a camera, light, audio or particles. */
+/** Show a component icon on objects with a camera, light, audio, particles or a sprite. */
 function componentIcon(object: GameObject): IconName {
   if (object.getComponent(CameraComponent)) return 'camera';
   if (object.getComponent(LightComponent)) return 'light';
   if (object.getComponent(SoundComponent)) return 'sound';
   if (object.getComponent(AudioListenerComponent)) return 'audioListener';
   if (object.getComponent(ParticleSystemComponent)) return 'particles';
+  if (object.getComponent(SpriteComponent)) return 'image';
   return 'gameObject';
 }
 

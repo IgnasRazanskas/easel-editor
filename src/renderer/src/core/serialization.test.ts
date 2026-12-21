@@ -23,6 +23,38 @@ function sampleScene(): Scene {
 }
 
 describe('scene serialization', () => {
+  it('round-trips sprite settings and rejects invalid animation and slicing fields', () => {
+    const data = serializeScene(sampleScene());
+    const component = {
+      type: 'sprite',
+      asset: 'ui/icons.sprite.json',
+      animated: true,
+      loop: false,
+      autoplay: false,
+      frame: 1,
+      fps: 24,
+      flipY: true,
+      width: 3,
+      height: 2,
+      color: [1, 0, 1, 0.5],
+      layers: [],
+      enabled: false,
+    };
+    const components = data.objects[1]!.components;
+    components.push(component);
+    expect(serializeScene(deserializeScene(data))).toEqual(data);
+    for (const change of [
+      { asset: 'icons.png' },
+      { animated: 0 },
+      { frame: 1.5 },
+      { fps: 0 },
+      { height: -2 },
+      { color: [0, 1, 2, 1] },
+    ]) {
+      components[components.length - 1] = { ...component, ...change };
+      expect(() => deserializeScene(data)).toThrow(/sprite\./);
+    }
+  });
   it('preserves explicit layer selections and rejects malformed layer lists', () => {
     const data = serializeScene(sampleScene());
     const components = data.objects[1]!.components;

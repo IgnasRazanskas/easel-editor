@@ -1495,17 +1495,52 @@ test('packs selected images and marks the correct pixels in a sprite', async () 
   await expect(editor).toHaveCount(0);
   const sprite = join(temp, 'Test Game', 'public', 'run2.sprite.json');
   const read = (): unknown => JSON.parse(readFileSync(sprite, 'utf8'));
-  await expect
-    .poll(read)
-    .toMatchObject({
-      mode: 'sliced',
-      frames: [
-        { rect: [4, 0, 4, 8] },
-        { rect: [0, 0, 4, 8], pivot: [0.25, 0.5], border: [1, 0, 0, 0] },
-      ],
-    });
+  await expect.poll(read).toMatchObject({
+    mode: 'sliced',
+    frames: [
+      { rect: [4, 0, 4, 8] },
+      { rect: [0, 0, 4, 8], pivot: [0.25, 0.5], border: [1, 0, 0, 0] },
+    ],
+  });
   await page.keyboard.press('Control+Z');
   await expect.poll(read).toMatchObject({ mode: 'simple', frames: [{ rect: [0, 0, 8, 8] }] });
+});
+
+test('shows a selected sprite in the scene and plays its frames in the game', async () => {
+  writeProjectFile('public/hero.png', await solidImage('#ff00ff'));
+  writeProjectFile(
+    'public/Hero.sprite.json',
+    JSON.stringify({
+      format: 'easel-sprite',
+      version: 1,
+      texture: 'hero.png',
+      pixelsPerUnit: 4,
+      frames: [
+        { name: 'idle', rect: [0, 0, 4, 8] },
+        { name: 'walk', rect: [4, 0, 4, 8] },
+      ],
+    }),
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.project-folders .tree-row').filter({ hasText: 'Assets' }).click();
+  await page.locator('.asset-tile[data-key="Hero.sprite.json"]').click({ button: 'right' });
+  await page.getByText('Add to Scene', { exact: true }).click();
+  await inspector().getByLabel('Frame', { exact: true }).selectOption('1');
+  await inspector().getByLabel('Animated', { exact: true }).check();
+  await inspector().getByLabel('Loop', { exact: true }).uncheck();
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  await inspector().getByLabel('Position Z').fill('5');
+  const game = await playSingle();
+  await expect
+    .poll(() =>
+      game.evaluate(() => {
+        const { pc } = window as unknown as { pc: { app: AppBase } };
+        const sprite = (pc?.app?.root.findByName('Hero') as Entity)?.sprite;
+        return [sprite?.sprite?.frameKeys, sprite?.frame, sprite?.currentClip?.isPlaying];
+      }),
+    )
+    .toEqual([['idle', 'walk'], 1, false]);
 });
 
 test('updates a texture and the cubemaps that use it when the image changes', async () => {

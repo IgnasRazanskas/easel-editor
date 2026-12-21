@@ -25,6 +25,8 @@ import {
 import { LightComponent } from '../core/components/light';
 import { findSkeleton } from '../../../main/projects/template/src/easel/load-assets.js';
 import { particleOptions } from '../../../main/projects/template/src/easel/particles.js';
+import { spriteOptions } from '../../../main/projects/template/src/easel/sprites.js';
+import { SpriteComponent } from '../core/components/sprite';
 import { findBuiltinMesh, type BuiltinPrimitive } from '../../../shared/builtin-assets';
 import { CameraComponent } from '../core/components/camera';
 import { GSplatComponent } from '../core/components/gsplat';
@@ -83,6 +85,12 @@ export class SceneSync {
   ) {
     if (!assets) return;
     this.disposers.push(
+      assets.events.on('sprite-changed', (path) => {
+        for (const [object, entity] of this.entities) {
+          if (object.getComponent(SpriteComponent)?.asset === path)
+            this.applySprite(object, entity);
+        }
+      }),
       assets.events.on('geometry-changed', (path) => {
         for (const [object, entity, mesh] of this.meshes()) {
           if (mesh.mesh === path) this.applyMesh(object, entity, mesh);
@@ -124,6 +132,9 @@ export class SceneSync {
   refreshVisibility(): void {
     for (const [object, entity] of this.entities) {
       if (entity.render) entity.render.enabled = this.isDrawn(object);
+      if (entity.sprite)
+        entity.sprite.enabled =
+          !!object.getComponent(SpriteComponent)?.enabled && !this.isHidden(object);
       if (entity.particlesystem)
         entity.particlesystem.enabled =
           !!object.getComponent(ParticleSystemComponent)?.enabled && !this.isHidden(object);
@@ -169,6 +180,7 @@ export class SceneSync {
     this.lightmapRequest++;
     for (const entity of this.entities.values()) {
       if (entity.particlesystem) entity.removeComponent('particlesystem');
+      if (entity.sprite) entity.removeComponent('sprite');
     }
     this.unsubscribe?.();
     this.unsubscribe = null;
@@ -369,6 +381,8 @@ export class SceneSync {
           this.applyLight(change.object, entity);
         } else if (change.component instanceof ParticleSystemComponent) {
           this.applyParticles(change.object, entity);
+        } else if (change.component instanceof SpriteComponent) {
+          this.applySprite(change.object, entity);
         } else if (change.component instanceof GSplatComponent) {
           this.applySplat(change.object, entity, change.object.getComponent(GSplatComponent));
         } else if (change.component instanceof CameraComponent) {
@@ -392,6 +406,7 @@ export class SceneSync {
     if (index !== undefined && index >= 0) parent.insertChild(entity, index);
     else parent.addChild(entity);
     this.applyParticles(object, entity);
+    this.applySprite(object, entity);
     for (const child of object.children) this.build(child, entity);
   }
 
@@ -427,6 +442,17 @@ export class SceneSync {
         (error: unknown) => console.warn(error),
       );
     }
+  }
+
+  private applySprite(object: GameObject, entity: Entity): void {
+    if (entity.sprite) entity.removeComponent('sprite');
+    const source = object.getComponent(SpriteComponent);
+    const asset = source?.asset && this.assets?.spriteAsset(source.asset);
+    if (!source || !asset) return;
+    entity.addComponent('sprite', {
+      ...spriteOptions(source.allProperties(), asset),
+      enabled: source.enabled && !this.isHidden(object),
+    });
   }
 
   private applyLight(object: GameObject, entity: Entity): void {
