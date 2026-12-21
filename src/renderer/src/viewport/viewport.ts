@@ -56,7 +56,7 @@ import { SceneDrag, type DragTarget } from './scene-drag';
 import { SceneSync } from './scene-sync';
 import { SelectionOutlines } from './selection-outlines';
 import { snapToGrid, snapToSteps } from './snap-math';
-import { pickElement, screenCorners, screensOf } from './ui-bounds';
+import { framedCorners, pickElement, screenCorners, screensOf } from './ui-bounds';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
 import { DEFAULT_VIEW_OPTIONS, type GizmoKind, type ViewOptions } from './view-options';
@@ -1032,12 +1032,11 @@ export class Viewport {
       hasBounds = true;
     };
     const nodes = objects.flatMap((o) => [...o.walk()]);
-    for (const node of nodes) {
-      const entity = this.sync.entityFor(node);
-      if (!entity) continue;
+    const entities = new Set(nodes.flatMap((node) => this.sync.entityFor(node) ?? []));
+    for (const corner of framedCorners(entities)) include(new BoundingBox(corner, new PcVec3()));
+    for (const entity of entities) {
       for (const mesh of entity.render?.meshInstances ?? []) include(mesh.aabb);
       if (entity.sprite?.aabb) include(entity.sprite.aabb);
-      if (entity.element?.aabb) include(entity.element.aabb);
       const splatBounds = entity.gsplat?.customAabb;
       if (splatBounds) {
         const worldBounds = new BoundingBox();

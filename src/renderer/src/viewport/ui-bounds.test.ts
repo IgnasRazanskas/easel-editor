@@ -14,6 +14,7 @@ import type { GameObject } from '../core/game-object';
 import { SceneSync } from './scene-sync';
 import {
   elementCorners,
+  framedCorners,
   graphicCorners,
   pickElement,
   screenCorners,
@@ -118,6 +119,44 @@ describe('screenCorners', () => {
 
   it('is null without a Screen', () => {
     expect(screenCorners(sync.entityFor(editor.createEmpty())!)).toBeNull();
+  });
+});
+
+describe('framedCorners', () => {
+  /** The middle and size of the box around what framing these objects takes in. */
+  const framed = (...objects: GameObject[]): number[] => {
+    const entities = objects.flatMap((o) => [...o.walk()]).map((o) => sync.entityFor(o)!);
+    const points = framedCorners(new Set(entities));
+    const range = (axis: 'x' | 'y'): [number, number] => {
+      const values = points.map((p) => p[axis]);
+      return [Math.min(...values), Math.max(...values)];
+    };
+    const [left, right] = range('x');
+    const [bottom, top] = range('y');
+    return [(left + right) / 2, (bottom + top) / 2, right - left, top - bottom].map(
+      (v) => Math.round(v * 1000) / 1000 || 0,
+    );
+  };
+
+  it('is centred on a text where it is now, also without a font', () => {
+    const text = element(screen(), { kind: 'text', width: 100, height: 40 });
+    expect(framed(text)).toEqual([0, 0, 1, 0.4]);
+    text.transform.setPosition([-60, 20, 0]);
+    expect(framed(text)).toEqual([-0.6, 0.2, 1, 0.4]);
+  });
+
+  it('takes in the whole Screen, not only what is on it', () => {
+    const sign = screen();
+    element(sign, { width: 40, height: 40, anchor: [1, 1, 1, 1], pivot: [1, 1] });
+    expect(framed(sign)).toEqual([0, 0, 3.2, 1.8]);
+  });
+
+  it('leaves out what a framed mask cuts off', () => {
+    const mask = element(screen(), { width: 100, height: 100, mask: true });
+    const content = element(mask, { width: 100, height: 300 });
+    expect(framed(mask)).toEqual([0, 0, 1, 1]);
+    // Framed on its own, the content is shown whole.
+    expect(framed(content)).toEqual([0, 0, 1, 3]);
   });
 });
 

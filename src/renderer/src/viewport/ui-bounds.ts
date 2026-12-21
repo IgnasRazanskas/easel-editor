@@ -34,6 +34,26 @@ export function screenCorners(entity: Entity): Corners | null {
 }
 
 /**
+ * The corners of the UI that framing these entities takes into the view: their Screens and their
+ * Elements. What is inside of a mask that is framed too adds nothing, as the mask cuts it off.
+ *
+ * The bounds the engine gives an Element are not used: those of a text stay where they were first
+ * asked for however it moves, and are at the origin without a font.
+ */
+export function framedCorners(entities: ReadonlySet<Entity>): PcVec3[] {
+  const isMasked = (entity: Entity): boolean => {
+    for (let node = entity.parent as Entity | null; node; node = node.parent as Entity | null) {
+      if (node.element?.mask && entities.has(node)) return true;
+    }
+    return false;
+  };
+  return [...entities].flatMap((entity) => [
+    ...(screenCorners(entity) ?? []),
+    ...((!isMasked(entity) && elementCorners(entity)) || []),
+  ]);
+}
+
+/**
  * The Screens whose bounds are shown for a selection: true for one that is selected, false for one
  * that is only around selected objects. Of nested Screens, the nearest counts.
  */

@@ -239,6 +239,10 @@ you click:
 - Framing the selection centers it at a distance based on its size. Right-drag then orbits that
   center, and the wheel zooms. Flying or middle-drag panning restores free look and wheel speed
   control. Reopening the scene also restores these controls.
+- The size of an object is that of what it and its children draw. For UI it is the whole rectangle
+  of each Element, whatever it shows, so `F` centers on the middle of the rectangle; a text is not
+  framed by its letters. A framed Screen counts its whole rectangle too. Below a framed **Mask**,
+  the parts it cuts off do not make the view wider.
 - Wheel speed starts at `1×` and ranges from `0.1×` to `10×`. A wheel step up multiplies the
   speed by `1.15` and a step down divides by `1.15`. This sets the rate for keyboard movement,
   including `W` and `S` zoom in **Iso**. `Shift` triples that rate while held. The speed is
