@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { Editor } from '../editor';
-import { ColliderComponent, RigidbodyComponent } from './physics';
+import { ColliderComponent, JointComponent, RigidbodyComponent } from './physics';
+import { instantiate, serializeSubtree } from '../serialization';
 import { getComponentDefinition } from './registry';
 
 it('round trips physics settings, including negative gravity and non-default masks', () => {
@@ -18,7 +19,24 @@ it('round trips physics settings, including negative gravity and non-default mas
   expect(loaded.getComponent(RigidbodyComponent)!.allProperties()).toEqual(body.allProperties());
 });
 
+it('keeps joint references inside a duplicated subtree', () => {
+  const editor = new Editor();
+  const base = editor.createEmpty();
+  const lid = editor.createEmpty({ parent: base });
+  editor.addComponent(base, new JointComponent({ jointType: 'hinge', connectedBody: lid.id }));
+  const [copy] = instantiate(serializeSubtree(base), { newIds: true });
+  expect(copy!.getComponent(JointComponent)!.toJSON()).toEqual({
+    type: 'joint',
+    jointType: 'hinge',
+    connectedBody: copy!.children[0]!.id,
+  });
+  expect(copy!.children[0]!.id).not.toBe(lid.id);
+});
+
 it.each([
+  { type: 'joint', connectedBody: 5 },
+  { type: 'joint', axis: [1, 0] },
+  { type: 'joint', stiffness: -1 },
   { type: 'collider', radius: 0 },
   { type: 'collider', shape: 'torus' },
   { type: 'collider', groups: -1 },

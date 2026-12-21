@@ -205,6 +205,55 @@ it.each([true, false])(
   },
 );
 
+it.each([
+  // Rapier reports both spherical and spring joints as generic. Check the actual constraints.
+  ['fixed', 1, false, false],
+  ['hinge', 1, false, true],
+  ['slider', 4, false, false],
+  ['ball', 1, true, true],
+  ['spring', 2, true, true],
+] as const)(
+  'builds a %s joint between the bodies of each prefab copy',
+  async (jointType, y, spinX, spinY) => {
+    await scene(); // isolate joint constraints from gravity
+    const parent = object(
+      'Base',
+      { type: 'collider' },
+      { type: 'joint', jointType, connectedBody: 'Child', anchor: [0, 1, 0] },
+    );
+    const child = object(
+      'Child',
+      { type: 'rigidbody' },
+      { type: 'collider' },
+      { type: 'transform', position: [0, 4, 0] },
+    );
+    child.parent = parent.id;
+    const prefab = { objects: [parent, child] };
+    const a = await loader!.addPrefab(app, prefab);
+    const b = await loader!.addPrefab(app, prefab, {
+      parent: app.root,
+      position: new Vec3(10, 0, 0),
+    });
+    for (const entity of [a, b])
+      entity.physics!.joint!.body2().setAngvel({ x: 1, y: 1, z: 0 }, true);
+    tick(180);
+    for (const entity of [a, b]) {
+      const joint = entity.physics!.joint!;
+      expect(joint.body2().translation().y).toBeCloseTo(y, 1);
+      expect(Math.abs(joint.body2().angvel().x) > 0.1).toBe(spinX);
+      expect(Math.abs(joint.body2().angvel().y) > 0.1).toBe(spinY);
+      expect(joint.contactsEnabled()).toBe(false);
+      expect(joint.anchor1().y).toBe(1);
+      expect(joint.body2()).toBe((entity.children[0] as Entity).physics!.body);
+    }
+    a.children[0]!.destroy();
+    expect(a.physics!.joint).toBeNull();
+    expect(b.physics!.joint).not.toBeNull();
+    b.destroy();
+    expect(app.physics.world.impulseJoints.len()).toBe(0);
+  },
+);
+
 it('follows a kinematic entity through a static sensor and ends the overlap on removal', async () => {
   await scene(
     object('Area', { type: 'collider', trigger: true }),

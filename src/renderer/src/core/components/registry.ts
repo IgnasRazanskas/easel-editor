@@ -6,7 +6,7 @@ import { GSplatComponent } from './gsplat';
 import { LightComponent } from './light';
 import { MeshRendererComponent } from './mesh-renderer';
 import { ParticleSystemComponent } from './particle-system';
-import { ColliderComponent, RigidbodyComponent } from './physics';
+import { ColliderComponent, JointComponent, RigidbodyComponent } from './physics';
 import { ScriptComponent, scriptNameFromType } from './script';
 import { AudioListenerComponent, SoundComponent } from './sound';
 import { TransformComponent } from './transform';
@@ -78,6 +78,14 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new RigidbodyComponent(),
     fromJSON: (data) => RigidbodyComponent.fromJSON(data),
+  },
+  {
+    type: JointComponent.type,
+    displayName: 'Joint',
+    removable: true,
+    addable: true,
+    create: () => new JointComponent(),
+    fromJSON: (data) => JointComponent.fromJSON(data),
   },
   {
     type: ParticleSystemComponent.type,

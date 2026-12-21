@@ -72,6 +72,41 @@ object or its parent suspends the body on the next step. Destroying the entity r
 it from the world. The engine interpolates dynamic positions and rotations between
 the two latest fixed steps for rendering, including under a transformed parent.
 
+## Joint
+
+On one of two bodies, choose **Add Component ▸ Joint**, set **Joint Type** and drag the
+other object from the Hierarchy onto **Connected Body** or click to pick it. Both need
+an enabled Rigidbody or Collider. Joints resolve after all bodies in the file exist.
+Use the other object's `id` in `connectedBody` (default null). An empty, missing or
+self reference creates no joint. References within a prefab follow each copy.
+
+```json
+{
+  "type": "joint",
+  "jointType": "hinge",
+  "connectedBody": "door-frame",
+  "anchor": [-0.5, 0, 0],
+  "axis": [0, 1, 0]
+}
+```
+
+**Anchor** (`anchor`) and **Connected Anchor** (`connectedAnchor`) are points in the
+respective objects' local coordinates before scale. Both default to `[0, 0, 0]`.
+Align them in the scene to avoid an initial jump, except for springs. **Collide
+Connected** (`collide`, false) allows contacts between the connected bodies.
+
+- **Fixed** (`fixed`, default) holds the anchors together and preserves relative rotation.
+- **Hinge** (`hinge`) allows rotation around **Axis**. **Slider** (`slider`) allows motion
+  along it. Set `axis` in both bodies' local coordinates. It is normalized and defaults
+  to `[0, 1, 0]`, also used for a zero vector.
+- **Ball** (`ball`) holds the anchors together and allows rotation in every direction.
+- **Spring** (`spring`) pulls or pushes the anchors toward **Rest Length** (`restLength`,
+  1 m). **Stiffness** (`stiffness`, 100) and **Damping** (`damping`, 5) tune the force.
+  All three numbers must be nonnegative.
+
+`entity.physics.joint` on the owner gives the Rapier impulse joint, or null if absent
+or either body was destroyed.
+
 ## Scripts
 
 Play, `npm run dev` and builds initialize `@dimforge/rapier3d-compat` before loading scripts.

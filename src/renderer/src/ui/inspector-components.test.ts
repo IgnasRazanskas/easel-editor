@@ -181,6 +181,7 @@ describe('adding components in the Inspector', () => {
       'Audio Listener',
       'Collider',
       'GSplat',
+      'Joint',
       'Light',
       'Particle System',
       'Rigidbody',
