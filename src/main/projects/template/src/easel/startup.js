@@ -25,15 +25,17 @@ export async function createApplication(canvas, settings) {
     antialias,
     alpha: false,
   });
+  // Both devices listen on window. Give Elements first chance at an input event.
+  const elementInput = input.elementInput
+    ? new pc.ElementInput(canvas, { useMouse: input.mouse, useTouch: input.touch })
+    : undefined;
   const app = new pc.Application(canvas, {
     graphicsDevice,
     keyboard: input.keyboard ? new pc.Keyboard(window) : undefined,
     mouse: input.mouse ? new pc.Mouse(canvas) : undefined,
     touch: input.touch && pc.platform.touch ? new pc.TouchDevice(canvas) : undefined,
     gamepads: input.gamepads ? new pc.GamePads() : undefined,
-    elementInput: input.elementInput
-      ? new pc.ElementInput(canvas, { useMouse: input.mouse, useTouch: input.touch })
-      : undefined,
+    elementInput,
   });
   graphicsDevice.maxPixelRatio = maxPixelRatio;
   // KEEP_ASPECT measures the drawing buffer. Seed it before sizing the canvas in CSS.
