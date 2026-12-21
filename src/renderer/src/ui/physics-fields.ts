@@ -1,0 +1,156 @@
+import type { Component, ComponentProps } from '../core/component';
+import type { ColliderComponent, RigidbodyComponent } from '../core/components/physics';
+import type { Editor } from '../core/editor';
+import { h } from './dom';
+import {
+  checkboxField,
+  groupField,
+  numberField,
+  selectField,
+  vectorField,
+  visibleIf,
+  type Field,
+  type NumberRange,
+} from './fields';
+
+type Keys<P, V> = { [K in keyof P]: P[K] extends V ? K : never }[keyof P] & string;
+
+function controls<P extends ComponentProps>({ history }: Editor, components: Component<P>[]) {
+  const targets: Component[] = components;
+  return {
+    choice: (property: Keys<P, string>, label: string, names: Record<string, string>): Field => {
+      const options = Object.entries(names).map(([value, label]) => ({ value, label }));
+      return {
+        property,
+        ...selectField(
+          label,
+          options,
+          targets,
+          (c) => c.getProperty(property) as string,
+          (c, value) => c.setProperty(property, value),
+          history,
+        ),
+      };
+    },
+    scalar: (property: Keys<P, number>, label: string, range: NumberRange = { min: 0 }): Field => {
+      return {
+        property,
+        ...numberField(
+          label,
+          targets,
+          (c) => Number(c.getProperty(property)),
+          (c, value) => c.setProperty(property, range.step === 1 ? Math.round(value) : value),
+          history,
+          range,
+        ),
+      };
+    },
+    vector: (property: Keys<P, number[]>, label: string, min = -Infinity): Field => {
+      return {
+        property,
+        ...vectorField(
+          label,
+          3,
+          targets,
+          (c) => c.getProperty(property) as number[],
+          (c, value) =>
+            c.setProperty(
+              property,
+              value.map((n) => Math.max(min, n)),
+            ),
+          history,
+        ),
+      };
+    },
+    toggle: (property: Keys<P, boolean>, label: string): Field => {
+      return {
+        property,
+        ...checkboxField(
+          label,
+          targets,
+          (c) => Boolean(c.getProperty(property)),
+          (c, value) => c.setProperty(property, value),
+          history,
+        ),
+      };
+    },
+  };
+}
+
+function note(text: string): Field {
+  return { element: h('div', { class: 'component-note', text }), refresh: () => undefined };
+}
+
+export function colliderFields(editor: Editor, colliders: ColliderComponent[]): Field[] {
+  const { choice, scalar, vector, toggle } = controls(editor, colliders);
+  const shapes =
+    (...names: string[]) =>
+    () =>
+      colliders.every((c) => names.includes(c.getProperty('shape')));
+  const bits = { min: 0, max: 65535, step: 1 };
+  return [
+    choice('shape', 'Shape', {
+      box: 'Box',
+      sphere: 'Sphere',
+      capsule: 'Capsule',
+      cylinder: 'Cylinder',
+      cone: 'Cone',
+      'convex-hull': 'Convex Hull',
+      'triangle-mesh': 'Triangle Mesh',
+    }),
+    visibleIf(shapes('box'), vector('size', 'Size', 0.001)),
+    visibleIf(
+      shapes('sphere', 'capsule', 'cylinder', 'cone'),
+      scalar('radius', 'Radius', { min: 0.001 }),
+    ),
+    visibleIf(shapes('capsule', 'cylinder', 'cone'), scalar('height', 'Height', { min: 0.001 })),
+    visibleIf(
+      shapes('convex-hull', 'triangle-mesh'),
+      note("Uses this object's Mesh Renderer, even when disabled."),
+    ),
+    vector('offset', 'Offset'),
+    scalar('friction', 'Friction'),
+    scalar('bounciness', 'Bounciness', { min: 0, max: 1, slider: true }),
+    scalar('density', 'Density'),
+    scalar('groups', 'Collision Groups', bits),
+    scalar('mask', 'Collision Mask', bits),
+    toggle('trigger', 'Trigger'),
+  ];
+}
+
+export function rigidbodyFields(editor: Editor, bodies: RigidbodyComponent[]): Field[] {
+  const { choice, scalar, toggle } = controls(editor, bodies);
+  const dynamic = () => bodies.every((b) => b.getProperty('bodyType') === 'dynamic');
+  const locks = (property: 'lockPosition' | 'lockRotation', label: string): Field => ({
+    property,
+    ...groupField(
+      label,
+      ['X', 'Y', 'Z'].map((axis, i) =>
+        checkboxField(
+          label + ' ' + axis,
+          bodies,
+          (b) => b.getProperty(property)[i]!,
+          (b, value) => b.setProperties({ [property]: b.getProperty(property).with(i, value) }),
+          editor.history,
+        ),
+      ),
+    ),
+  });
+  return [
+    choice('bodyType', 'Body Type', {
+      static: 'Static',
+      dynamic: 'Dynamic',
+      kinematic: 'Kinematic',
+    }),
+    ...[
+      scalar('mass', 'Mass (kg)'),
+      note('Set mass to 0 to use collider density.'),
+      scalar('linearDamping', 'Linear Damping'),
+      scalar('angularDamping', 'Angular Damping'),
+      scalar('gravityScale', 'Gravity Scale', {}),
+      locks('lockPosition', 'Lock Position'),
+      locks('lockRotation', 'Lock Rotation'),
+      toggle('ccd', 'Continuous Detection (CCD)'),
+    ].map((field) => visibleIf(dynamic, field)),
+  ];
+}

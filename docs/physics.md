@@ -7,6 +7,10 @@ Loading another scene changes gravity for the whole world. Prefabs share that wo
 
 ## Collider
 
+Select an object, choose **Add Component ▸ Collider** and pick **Shape**. The Inspector
+shows only the applicable dimensions. **Collision Groups** and **Collision Mask** take
+decimal integers. Check **Trigger** for a detection volume.
+
 In the `components` of an object in a scene or prefab, a `collider` gives it a solid
 shape. A collider alone makes a stationary obstacle. For example, put this floor at
 the origin to make its surface level with Y = 0.
@@ -40,6 +44,10 @@ concave fixed scenery. Missing geometry or zero scale skips the shape with a war
 Physics does not follow later scale changes, skinning or mesh animation.
 
 ## Rigidbody
+
+Choose **Add Component ▸ Rigidbody** and set **Body Type**. **Dynamic** shows **Mass (kg)**,
+both damping fields, **Gravity Scale**, the X/Y/Z checkboxes in **Lock Position** and
+**Lock Rotation**, and **Continuous Detection (CCD)**.
 
 Put these components on an object above the floor to drop a one-kilogram ball.
 
