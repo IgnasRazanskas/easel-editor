@@ -7,6 +7,7 @@ import {
   PROJECTION_PERSPECTIVE,
   RENDERSTYLE_SOLID,
   RENDERSTYLE_WIREFRAME,
+  Vec2,
   Vec3,
   Vec4,
   type GraphNode,
@@ -496,9 +497,20 @@ export class SceneSync {
   }
 
   private applyScreen(object: GameObject, entity: Entity): void {
-    if (entity.screen) entity.removeComponent('screen');
-    const screen = object.getComponentByType('screen');
-    if (screen) addScreen(entity, screen.allProperties());
+    const source = object.getComponentByType('screen');
+    if (!source) {
+      if (entity.screen) entity.removeComponent('screen');
+      return;
+    }
+    const data = source.allProperties();
+    if (!entity.screen) {
+      addScreen(entity, data);
+      return;
+    }
+    // Changed in place: a new Screen would rebuild all Elements below it, on each move of a drag.
+    entity.screen.enabled = source.enabled;
+    entity.screen.resolution = new Vec2(...(data['resolution'] as [number, number]));
+    entity.screen.priority = data['priority'] as number;
   }
 
   private applyElement(object: GameObject, entity: Entity): void {

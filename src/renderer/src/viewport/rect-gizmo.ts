@@ -95,6 +95,25 @@ export function dragRect(
 }
 
 /**
+ * A Screen after dragging one of its handles by `delta`, keeping the opposite side in place. A
+ * Screen is centred on its position, and its resolution is whole units of at least 1.
+ */
+export function resizeScreen(
+  size: { width: number; height: number },
+  handle: RectHandle,
+  delta: readonly [number, number],
+): RectEdit {
+  const whole = (side: RectHandle['x'], d: number, length: number): number =>
+    side * Math.max(side * Math.round(d), 1 - length);
+  const { width, height } = size;
+  return dragRect(
+    { width, height, anchor: [0.5, 0.5, 0.5, 0.5], pivot: [0.5, 0.5], margin: [0, 0, 0, 0] },
+    handle,
+    [whole(handle.x, delta[0], width), whole(handle.y, delta[1], height)],
+  );
+}
+
+/**
  * The CSS resize cursor for a handle whose direction from the middle of the rectangle is
  * `(dx, dy)` on the screen, with y pointing down.
  */

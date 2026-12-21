@@ -25,6 +25,28 @@ export function elementCorners(entity: Entity): Corners | null {
   return cornersIn(entity, -pivot.x * width, -pivot.y * height, width, height);
 }
 
+/** The rectangle of an entity's Screen, centred on it, or null if it has none. */
+export function screenCorners(entity: Entity): Corners | null {
+  const screen = entity.screen;
+  if (!screen) return null;
+  const { x: width, y: height } = screen.resolution;
+  return cornersIn(entity, -width / 2, -height / 2, width, height);
+}
+
+/**
+ * The Screens whose bounds are shown for a selection: true for one that is selected, false for one
+ * that is only around selected objects. Of nested Screens, the nearest counts.
+ */
+export function screensOf(selection: readonly GameObject[]): Map<GameObject, boolean> {
+  const screens = new Map<GameObject, boolean>();
+  for (const object of selection) {
+    let node: GameObject | null = object;
+    while (node && !node.hasComponent('screen')) node = node.parent;
+    if (node) screens.set(node, node === object || screens.get(node) === true);
+  }
+  return screens;
+}
+
 /**
  * The part of an Element that shows something and so can be clicked: the rectangle of an image, or
  * the block of its text, placed in the rectangle by the alignment. Null for a group, which draws

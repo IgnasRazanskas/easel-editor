@@ -79,6 +79,36 @@ Screen. **Resolution** holds positive integers for width and height in local uni
 to size the interface and rotate the parent to face the camera. It does not automatically
 follow the camera. Put Elements below the Screen on separate objects.
 
+### Screen bounds
+
+A Screen draws nothing itself, so the Scene view outlines its rectangle while it is in use. The
+rectangle is **Resolution** in the object's local units, centred on its position, turned and sized
+by its Transform and those of its parents.
+
+- With the Screen selected, the outline is blue. With the **Move** (`W`) or **Scale** (`R`) tool,
+  and only that object selected, a white square is on each corner and in the middle of each edge.
+  The arrows or scale handles of the tool stay, to move and scale the Screen.
+- With an object inside a Screen selected (an Element or any other child, at any depth), the outline
+  of that Screen is grey and has no squares: the Screen cannot be resized from there. Of nested
+  Screens, only the nearest is outlined.
+- Drag a square to change **Resolution**, in whole units, at least 1. The opposite side stays
+  where it is; the Transform's position moves to keep it there. Elements stay where their anchors
+  put them, and stretched ones follow the size. Each drag is one undo step, named **Resize**.
+- The **Gizmos** switch hides the outline, and
+  [**Transform Handles**](editor.md#gizmo-visibility) hides the squares.
+
+For example, dragging the right edge of a default Screen with a scale of `[0.01, 0.01, 0.01]` one
+world unit to the right gives:
+
+```json
+[
+  { "type": "transform", "position": [0.5, 0, 0], "scale": [0.01, 0.01, 0.01] },
+  { "type": "screen", "resolution": [420, 180] }
+]
+```
+
+A click inside the outline does not select the Screen; select it in the Hierarchy.
+
 ## Element
 
 **Kind** (`kind`) selects `image` (default), `text` or `group`. A group is an invisible

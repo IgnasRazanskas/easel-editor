@@ -56,7 +56,7 @@ import { SceneDrag, type DragTarget } from './scene-drag';
 import { SceneSync } from './scene-sync';
 import { SelectionOutlines } from './selection-outlines';
 import { snapToGrid, snapToSteps } from './snap-math';
-import { pickElement } from './ui-bounds';
+import { pickElement, screenCorners, screensOf } from './ui-bounds';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
 import { DEFAULT_VIEW_OPTIONS, type GizmoKind, type ViewOptions } from './view-options';
@@ -86,6 +86,9 @@ const COLLIDER_COLOR = new Color(0.25, 1, 0.47);
 const TRIGGER_COLOR = new Color(1, 0.68, 0.16);
 /** The edge that a move snaps to. */
 const SNAP_COLOR = new Color(0.23, 0.51, 0.96);
+/** The bounds of a selected Screen, and of the one around selected objects. */
+const SCREEN_COLOR = new Color(0.38, 0.65, 0.98);
+const SCREEN_AROUND_COLOR = new Color(0.5, 0.5, 0.53);
 
 /**
  * The scene view: renders the open scene with PlayCanvas and handles picking and gizmos. In prefab
@@ -149,7 +152,7 @@ export class Viewport {
   private readonly vertexSnap: VertexSnapTool;
   /** Snaps drags of the Move gizmo to the grid and to other meshes. */
   private readonly moveSnap: MoveSnap;
-  /** The rectangle of a single selected UI Element, for the Move and Scale tools. */
+  /** The rectangle of a single selected UI Element or Screen, for the Move and Scale tools. */
   private readonly rectGizmo: RectGizmoTool;
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
@@ -322,6 +325,7 @@ export class Viewport {
       this.componentIcons.show(this.projectIcons(), (o) => this.editor.isSelected(o));
       if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
       if (this.showsGizmo('colliders')) this.drawColliders();
+      if (this.viewOptions.gizmos) this.drawScreenBounds();
       this.vertexSnap.update();
       this.moveSnap.update();
       this.rectGizmo.update();
@@ -572,9 +576,10 @@ export class Viewport {
     this.unwatchScene = scene.events.on('change', (change) => {
       if (change.kind === 'settings-changed') this.applyEnvironment(this.environmentScene());
       this.dragPickReady = false;
-      // An Element added to or removed from the selected object changes which gizmo it has.
+      // UI added to or removed from the selected object changes which gizmo it has.
       if (change.kind === 'component-added' || change.kind === 'component-removed') {
-        if (change.component.type === 'element' && this.editor.isSelected(change.object))
+        const { type } = change.component;
+        if ((type === 'element' || type === 'screen') && this.editor.isSelected(change.object))
           this.updateGizmo();
         return;
       }
@@ -694,6 +699,21 @@ export class Viewport {
       const points = this.colliderLines(entity, collider);
       const color = collider?.getProperty('trigger') ? TRIGGER_COLOR : COLLIDER_COLOR;
       if (points.length) this.app.drawLineArrays(points, color, false, this.gizmoLayer);
+    }
+  }
+
+  /**
+   * Outlines the selected Screens, and in grey those around selected objects, for this frame only.
+   * Drawn over the scene.
+   */
+  private drawScreenBounds(): void {
+    for (const [object, isSelected] of screensOf(this.editor.selection)) {
+      const entity = this.sync.entityFor(object);
+      const corners = entity && screenCorners(entity);
+      if (!corners) continue;
+      const lines = corners.flatMap((corner, i) => [corner, corners[(i + 1) % 4]!]);
+      const color = isSelected ? SCREEN_COLOR : SCREEN_AROUND_COLOR;
+      this.app.drawLines(lines, color, false, this.gizmoLayer);
     }
   }
 
@@ -899,21 +919,23 @@ export class Viewport {
     const rectTarget = shows ? this.rectGizmoTarget() : null;
     // Left attached while it stays the target, so a drag under way goes on.
     this.rectGizmo.attach(rectTarget);
-    if (!shows || rectTarget) return;
+    // A Screen keeps its arrows and handles: the rect gizmo only changes its size.
+    if (!shows || rectTarget?.hasComponent('element')) return;
     const entities = this.gizmoTargets().flatMap((o) => this.sync.entityFor(o) ?? []);
     if (entities.length > 0) this.gizmos[this.editor.tool].attach(entities);
   }
 
   /**
-   * The object that gets the rect gizmo instead of the Move or Scale gizmo: the only selected
-   * object, if it has a UI Element. Rotate keeps its rings.
+   * The object that gets the rect gizmo with the Move or Scale tool: the only selected object, if
+   * it has a UI Element or Screen. Rotate keeps its rings only.
    */
   private rectGizmoTarget(): GameObject | null {
     const { selection, tool } = this.editor;
     const [object] = selection;
     if (selection.length !== 1 || !object || tool === 'rotate') return null;
-    if (!object.hasComponent('element') || !this.sync.entityFor(object)?.element) return null;
-    return object;
+    const entity = this.sync.entityFor(object);
+    if (object.hasComponent('element') && entity?.element) return object;
+    return object.hasComponent('screen') && entity?.screen ? object : null;
   }
 
   /** Turns the Move and Rotate gizmos as the gizmo space says. Scale is always local. */

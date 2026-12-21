@@ -13,10 +13,13 @@ import {
   isStretched,
   RECT_HANDLES,
   resizeCursor,
+  resizeScreen,
+  type RectEdit,
   type RectHandle,
   type RectState,
 } from './rect-gizmo';
 import type { SceneSync } from './scene-sync';
+import { elementCorners, screenCorners } from './ui-bounds';
 
 /** What the rect gizmo needs of the scene view. */
 export interface RectGizmoHost {
@@ -49,9 +52,9 @@ interface Drag {
   object: GameObject;
   entity: Entity;
   state: RectState;
-  /** Turns world points into the Element's own units, as it was at the start. */
+  /** Turns world points into the entity's own units, as it was at the start. */
   toLocal: Mat4;
-  /** The plane of the Element at the start. */
+  /** The plane of the rectangle at the start. */
   origin: PcVec3;
   normal: PcVec3;
   /** The local point the drag started at, on that plane. */
@@ -65,9 +68,12 @@ interface Drag {
 }
 
 /**
- * The gizmo of a single selected UI Element: its rectangle with a square on each corner and edge.
- * Dragging a square resizes the Element, keeping the opposite side in place; dragging inside the
- * rectangle moves it. On a stretched axis the margins change instead of the size and position.
+ * The gizmo of a single selected UI Element or Screen: its rectangle with a square on each corner
+ * and edge. Dragging a square resizes it, keeping the opposite side in place.
+ *
+ * Dragging inside an Element moves it. On a stretched axis the margins change instead of the size
+ * and position. A Screen only has the squares, which change its resolution: it moves with the usual
+ * gizmo, and what is inside its bounds stays free to click.
  */
 export class RectGizmoTool {
   private readonly layer: HTMLElement;
@@ -76,6 +82,8 @@ export class RectGizmoTool {
   private readonly handles: HTMLElement[];
   private readonly abort = new AbortController();
   private target: GameObject | null = null;
+  /** The target is a Screen rather than an Element. */
+  private isScreen = false;
   private drag: Drag | null = null;
   private readonly screen = new PcVec3();
 
@@ -120,39 +128,51 @@ export class RectGizmoTool {
     window.addEventListener('blur', () => this.endDrag(), options);
   }
 
-  /** The object whose Element the gizmo shows, or null to hide it. */
+  /** The object whose Element or Screen the gizmo shows, or null to hide it. */
   attach(object: GameObject | null): void {
-    if (object === this.target) return;
+    const isScreen = object !== null && !this.host.sync.entityFor(object)?.element;
+    if (object === this.target && isScreen === this.isScreen) return;
     this.endDrag();
     this.target = object;
+    this.isScreen = isScreen;
+    this.layer.classList.toggle('screen', isScreen);
     if (!object) this.layer.hidden = true;
   }
 
-  /** Places the gizmo where the Element is seen now. Call before each frame is drawn. */
+  /** Places the gizmo where its rectangle is seen now. Call before each frame is drawn. */
   update(): void {
-    const element = this.target && this.host.sync.entityFor(this.target)?.element;
-    const points = element ? element.worldCorners.map((c) => this.project(c)) : [];
-    if (points.length !== 4 || points.some((p) => p.depth <= 0)) {
+    const entity = this.target && this.host.sync.entityFor(this.target);
+    const corners = entity && (this.isScreen ? screenCorners(entity) : elementCorners(entity));
+    if (!entity || !corners) {
+      this.layer.hidden = true;
+      return;
+    }
+    const points = corners.map((c) => this.project(c));
+    // The outline of an Element cannot be drawn with a corner behind the camera. A Screen has its
+    // outline drawn in the scene, so the squares that are in front stay.
+    if (!this.isScreen && points.some((p) => p.depth <= 0)) {
       this.layer.hidden = true;
       return;
     }
     this.layer.hidden = false;
-    const [bl, br, tr, tl] = points as [Point, Point, Point, Point];
     this.outline.setAttribute('points', points.map((p) => `${p.x},${p.y}`).join(' '));
-    // Bilinear in the projected corners: close enough for the middles of edges and the pivot.
-    const at = (u: number, v: number): Point => ({
-      x: (1 - v) * ((1 - u) * bl.x + u * br.x) + v * ((1 - u) * tl.x + u * tr.x),
-      y: (1 - v) * ((1 - u) * bl.y + u * br.y) + v * ((1 - u) * tl.y + u * tr.y),
-      depth: 1,
-    });
+    const [bl, br, tr, tl] = corners;
+    // Between the corners in the world, so the middles stay right in perspective.
+    const at = (u: number, v: number): Point => {
+      const bottom = new PcVec3().lerp(bl, br, u);
+      return this.project(bottom.lerp(bottom, new PcVec3().lerp(tl, tr, u), v));
+    };
     const middle = at(0.5, 0.5);
     RECT_HANDLES.forEach((handle, i) => {
       const point = at((handle.x + 1) / 2, (handle.y + 1) / 2);
-      const style = this.handles[i]!.style;
-      style.transform = `translate(${point.x}px, ${point.y}px)`;
-      style.cursor = resizeCursor(point.x - middle.x, point.y - middle.y);
+      const square = this.handles[i]!;
+      square.hidden = point.depth <= 0;
+      square.style.transform = `translate(${point.x}px, ${point.y}px)`;
+      square.style.cursor = resizeCursor(point.x - middle.x, point.y - middle.y);
     });
-    const pivot = at(element!.pivot.x, element!.pivot.y);
+    const element = entity.element;
+    if (!element) return;
+    const pivot = at(element.pivot.x, element.pivot.y);
     this.pivot.style.transform = `translate(${pivot.x}px, ${pivot.y}px)`;
   }
 
@@ -168,9 +188,8 @@ export class RectGizmoTool {
     // Alt and the other buttons move the camera, as they do elsewhere in the view.
     if (this.drag || e.button !== 0 || e.altKey || !this.target) return;
     const entity = this.host.sync.entityFor(this.target);
-    const element = entity?.element;
-    const source = this.target.getComponentByType('element');
-    if (!entity || !element || !source) return;
+    const state = entity && this.stateOf(this.target, entity);
+    if (!entity || !state) return;
     e.preventDefault();
     e.stopPropagation();
     this.host.canvas.focus();
@@ -182,7 +201,6 @@ export class RectGizmoTool {
     const point = this.localPoint(e);
     const hit = this.hitPlane(point.x, point.y, origin, normal);
     if (!hit) return;
-    const data = source.allProperties() as Record<string, unknown>;
     this.drag = {
       pointerId: e.pointerId,
       handle,
@@ -191,13 +209,7 @@ export class RectGizmoTool {
       started: false,
       object: this.target,
       entity,
-      state: {
-        width: element.calculatedWidth,
-        height: element.calculatedHeight,
-        anchor: data['anchor'] as RectState['anchor'],
-        pivot: data['pivot'] as RectState['pivot'],
-        margin: data['margin'] as RectState['margin'],
-      },
+      state,
       toLocal,
       origin,
       normal,
@@ -209,6 +221,28 @@ export class RectGizmoTool {
     };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     if (handle.x !== 0 || handle.y !== 0) this.start();
+  }
+
+  /** The rectangle as it is when a drag starts, or null if the object no longer has one. */
+  private stateOf(object: GameObject, entity: Entity): RectState | null {
+    if (this.isScreen) {
+      if (!entity.screen) return null;
+      const { x: width, y: height } = entity.screen.resolution;
+      // A Screen is centred on its position.
+      const centre = [0.5, 0.5] as const;
+      return { width, height, anchor: [...centre, ...centre], pivot: centre, margin: [0, 0, 0, 0] };
+    }
+    const element = entity.element;
+    const source = object.getComponentByType('element');
+    if (!element || !source) return null;
+    const data = source.allProperties() as Record<string, unknown>;
+    return {
+      width: element.calculatedWidth,
+      height: element.calculatedHeight,
+      anchor: data['anchor'] as RectState['anchor'],
+      pivot: data['pivot'] as RectState['pivot'],
+      margin: data['margin'] as RectState['margin'],
+    };
   }
 
   private onPointerMove(e: PointerEvent): void {
@@ -256,41 +290,57 @@ export class RectGizmoTool {
     if (drag?.started) this.host.editor.history.end();
   }
 
-  /** Resizes or moves the Element for the pointer at (x, y), from where the drag started. */
+  /** Resizes or moves the rectangle for the pointer at (x, y), from where the drag started. */
   private apply(x: number, y: number): void {
     const drag = this.drag;
     if (!drag) return;
     const hit = this.hitPlane(x, y, drag.origin, drag.normal);
-    const source = drag.object.getComponentByType('element');
-    if (!hit || !source) return;
+    if (!hit) return;
     const local = drag.toLocal.transformPoint(hit, new PcVec3()).sub(drag.from);
-    const snap = (v: number): number => (this.host.snaps() ? Math.round(v) : v);
-    const edit = dragRect(drag.state, drag.handle, [snap(local.x), snap(local.y)]);
-    const stretchedX = isStretched(drag.state.anchor, 0);
-    const stretchedY = isStretched(drag.state.anchor, 1);
-    source.setProperties(
-      {
-        margin: edit.margin,
-        ...(stretchedX ? {} : { width: edit.width }),
-        ...(stretchedY ? {} : { height: edit.height }),
-      },
-      this.host.source,
-    );
+    const edit = this.isScreen
+      ? this.editScreen(drag, [local.x, local.y])
+      : this.editElement(drag, [local.x, local.y]);
+    if (!edit) return;
 
-    // The pivot moves along the Element's own axes, which its rotation and scale turn and size.
+    // The pivot moves along the entity's own axes, which its rotation and scale turn and size.
     const offset = new PcVec3(edit.shift[0] * drag.scale.x, edit.shift[1] * drag.scale.y, 0);
     drag.rotation.transformVector(offset, offset);
     const moved = new PcVec3().add2(drag.entityPosition, offset);
     // On a stretched axis the margins, just set, place the entity.
     const current = drag.entity.getLocalPosition();
-    if (stretchedX) moved.x = current.x;
-    if (stretchedY) moved.y = current.y;
+    if (isStretched(drag.state.anchor, 0)) moved.x = current.x;
+    if (isStretched(drag.state.anchor, 1)) moved.y = current.y;
     drag.entity.setLocalPosition(moved);
     const [px, py, pz] = drag.position;
     drag.object.transform.setPosition(
       [px + offset.x, py + offset.y, pz + offset.z],
       this.host.source,
     );
+  }
+
+  /** Sets the resolution of a Screen, which the scene view applies to the entity. */
+  private editScreen(drag: Drag, delta: [number, number]): RectEdit | null {
+    const source = drag.object.getComponentByType('screen');
+    if (!source) return null;
+    const edit = resizeScreen(drag.state, drag.handle, delta);
+    source.setProperties({ resolution: [edit.width, edit.height] });
+    return edit;
+  }
+
+  private editElement(drag: Drag, delta: [number, number]): RectEdit | null {
+    const source = drag.object.getComponentByType('element');
+    if (!source) return null;
+    const snap = (v: number): number => (this.host.snaps() ? Math.round(v) : v);
+    const edit = dragRect(drag.state, drag.handle, [snap(delta[0]), snap(delta[1])]);
+    source.setProperties(
+      {
+        margin: edit.margin,
+        ...(isStretched(drag.state.anchor, 0) ? {} : { width: edit.width }),
+        ...(isStretched(drag.state.anchor, 1) ? {} : { height: edit.height }),
+      },
+      this.host.source,
+    );
+    return edit;
   }
 
   /** Where the ray through (x, y) on the canvas meets a plane, or null if it runs along it. */

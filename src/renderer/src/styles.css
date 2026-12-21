@@ -2181,6 +2181,10 @@ body[data-component-drag='none'] * {
   pointer-events: all;
   cursor: move;
 }
+/* A Screen has only the squares: its outline is drawn in the scene, and it has no pivot. */
+.rect-gizmo.screen :is(.rect-gizmo-outline, .rect-gizmo-pivot) {
+  display: none;
+}
 .rect-gizmo-handle {
   position: absolute;
   top: -5px;

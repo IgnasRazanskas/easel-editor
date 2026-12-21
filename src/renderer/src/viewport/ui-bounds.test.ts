@@ -12,7 +12,14 @@ import { WorldUiComponent } from '../core/components/world-ui';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { SceneSync } from './scene-sync';
-import { elementCorners, graphicCorners, pickElement, type Corners } from './ui-bounds';
+import {
+  elementCorners,
+  graphicCorners,
+  pickElement,
+  screenCorners,
+  screensOf,
+  type Corners,
+} from './ui-bounds';
 
 let app: AppBase;
 let editor: Editor;
@@ -77,6 +84,56 @@ describe('elementCorners', () => {
       [-0.5, -0.2],
       [-1.5, -0.2],
     ]);
+  });
+});
+
+describe('screenCorners', () => {
+  it('is the rectangle an Element fills that is stretched over the Screen', () => {
+    const sign = screen();
+    sign.transform.setPosition([1, 2, 3]);
+    sign.transform.setRotation([10, 30, 0]);
+    const fill = element(sign, { anchor: [0, 0, 1, 1] });
+    expect(rounded(screenCorners(sync.entityFor(sign)!))).toEqual(
+      rounded(elementCorners(sync.entityFor(fill)!)),
+    );
+  });
+
+  it('follows the resolution without building the Screen anew', () => {
+    const sign = screen();
+    const fill = element(sign, { anchor: [0, 0, 1, 1] });
+    const entity = sync.entityFor(sign)!;
+    const component = entity.screen;
+    sign.getComponentByType('screen')!.setProperties({ resolution: [400, 100], priority: 3 });
+    expect(entity.screen).toBe(component);
+    expect(entity.screen?.priority).toBe(3);
+    const expected = [
+      [-2, -0.5],
+      [2, -0.5],
+      [2, 0.5],
+      [-2, 0.5],
+    ];
+    expect(rounded(screenCorners(entity))).toEqual(expected);
+    expect(rounded(elementCorners(sync.entityFor(fill)!))).toEqual(expected);
+  });
+
+  it('is null without a Screen', () => {
+    expect(screenCorners(sync.entityFor(editor.createEmpty())!)).toBeNull();
+  });
+});
+
+describe('screensOf', () => {
+  it('tells a selected Screen from the one around the selection', () => {
+    const sign = screen();
+    const panel = element(sign);
+    const holder = editor.createEmpty({ parent: panel });
+    const other = screen();
+    expect([...screensOf([holder, other])]).toEqual([
+      [sign, false],
+      [other, true],
+    ]);
+    expect(screensOf([holder, sign]).get(sign)).toBe(true);
+    expect(screensOf([sign, holder]).get(sign)).toBe(true);
+    expect(screensOf([editor.createEmpty()]).size).toBe(0);
   });
 });
 

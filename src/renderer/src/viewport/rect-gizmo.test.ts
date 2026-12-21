@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragRect, resizeCursor, type RectState } from './rect-gizmo';
+import { dragRect, resizeCursor, resizeScreen, type RectState } from './rect-gizmo';
 
 const centered: RectState = {
   width: 160,
@@ -72,6 +72,26 @@ describe('dragRect', () => {
       height: 48,
       margin: [15, 0, 5, 0],
       shift: [0, 2],
+    });
+  });
+});
+
+describe('resizeScreen', () => {
+  const screen = { width: 320, height: 180 };
+
+  it('goes in whole units and keeps the opposite side in place', () => {
+    const edit = resizeScreen(screen, { x: -1, y: 1 }, [-10.4, 20.6]);
+    expect([edit.width, edit.height]).toEqual([330, 201]);
+    expect(edit.shift).toEqual([-5, 10.5]);
+  });
+
+  it('keeps the axis the handle does not touch and stops at 1', () => {
+    const edit = resizeScreen(screen, { x: 1, y: 0 }, [-500, 99]);
+    expect([edit.width, edit.height]).toEqual([1, 180]);
+    expect(edit.shift).toEqual([-159.5, 0]);
+    expect(resizeScreen(screen, { x: -1, y: -1 }, [500, 500])).toMatchObject({
+      width: 1,
+      height: 1,
     });
   });
 });
