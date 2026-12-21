@@ -287,8 +287,10 @@ checkbox to switch it off. A scene can have any number of lights, including zero
 - Check **Cast Shadows** (`castShadows`, default false) to reveal **Shadow Type**
   (`shadowType`, `"pcf1"`, `"pcf3"` by default, or `"pcf5"` for softer edges),
   **Resolution** (`shadowResolution`, powers of two from 128 to 4096, default 1024),
-  **Bias** (`shadowBias`, default 0.05) and **Normal Bias** (`normalOffsetBias`, default 0).
-  Biases range from 0 to 1. Increase slightly if surfaces shadow themselves.
+  **Bias** (`shadowBias`, default 0.2) and **Normal Bias** (`normalOffsetBias`, default 0.05).
+  Biases range from 0 to 1. Raise them slightly if lit surfaces show stripes of their own
+  shadow (shadow acne), which is worst on surfaces steeply tilted to the light. Lower them if
+  shadows start away from the objects that cast them.
   Clustered point and spot shadows use a shared atlas and filter.
 - Directional shadows also have **Distance** (`shadowDistance`, at least 0.01, default 40),
   **Cascades** (`numCascades`, integer 1–4, default 1) and **Distribution**
