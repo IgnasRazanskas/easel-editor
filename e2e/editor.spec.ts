@@ -2523,6 +2523,48 @@ test('marks a camera with an icon in the scene view, which selects it', async ()
   await expect(marker).toHaveCount(1);
 });
 
+test('marks lights, particle systems, sounds and listeners, each with its own switch', async () => {
+  const add = async (...entries: string[]): Promise<void> => {
+    await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+    for (const entry of entries) {
+      await page
+        .locator('.menu-item')
+        .filter({ has: page.getByText(entry, { exact: true }) })
+        .click();
+    }
+  };
+  const marker = (name: string) => page.locator(`.component-icon[data-icon="${name}"]`);
+  const kinds = [
+    { entries: ['Light', 'Point Light'], icon: 'light', option: 'Light Icons' },
+    { entries: ['Particle System'], icon: 'particles', option: 'Particle System Icons' },
+    { entries: ['Audio', 'Sound'], icon: 'sound', option: 'Sound Icons' },
+    { entries: ['Audio', 'Audio Listener'], icon: 'audioListener', option: 'Audio Listener Icons' },
+  ];
+  for (const { entries, icon } of kinds) {
+    await add(...entries);
+    await expect(marker(icon)).toHaveClass(/selected/);
+    // Out of the way of the next one, which starts at the origin too.
+    await positionX().fill(String(kinds.findIndex((kind) => kind.icon === icon) * 2 - 3));
+    await positionX().press('Enter');
+  }
+
+  // Clicking an icon selects its object.
+  const center = await canvasCenter();
+  await page.mouse.click(center.x - 250, center.y - 150);
+  await expect(selectedNames()).toHaveCount(0);
+  const box = (await marker('light').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(marker('light')).toHaveClass(/selected/);
+  await expect(selectedNames()).toHaveCount(1);
+
+  for (const { icon, option } of kinds) {
+    await page.getByRole('button', { name: 'Gizmo options' }).click();
+    await page.getByRole('checkbox', { name: option }).uncheck();
+    await page.keyboard.press('Escape');
+    await expect(marker(icon)).toHaveCount(0);
+  }
+});
+
 test('hides Scene view gizmos individually and remembers the choices', async () => {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();

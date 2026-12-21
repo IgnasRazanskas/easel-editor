@@ -7,8 +7,11 @@
  */
 export type DrawMode = 'wireframe' | 'solid' | 'material' | 'rendered';
 
-export type GizmoKind =
-  'transformGizmos' | 'cameraIcons' | 'cameraFrustums' | 'colliders' | 'viewGizmo';
+/** The icons that mark objects with a component. */
+export type IconKind =
+  'cameraIcons' | 'lightIcons' | 'particleIcons' | 'soundIcons' | 'audioListenerIcons';
+
+export type GizmoKind = 'transformGizmos' | IconKind | 'cameraFrustums' | 'colliders' | 'viewGizmo';
 
 /**
  * How the scene view shows the scene. Only the view: it is remembered for the user, but not part of
@@ -30,6 +33,10 @@ export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = {
   gizmos: true,
   transformGizmos: true,
   cameraIcons: true,
+  lightIcons: true,
+  particleIcons: true,
+  soundIcons: true,
+  audioListenerIcons: true,
   cameraFrustums: true,
   colliders: true,
   viewGizmo: true,

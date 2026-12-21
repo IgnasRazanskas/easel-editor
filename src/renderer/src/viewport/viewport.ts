@@ -32,7 +32,14 @@ import { Emitter } from '../core/events';
 import { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
 import { frustumLines, GAME_ASPECT } from './camera-frustum';
-import { ComponentIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
+import {
+  ComponentIcons,
+  ICON_KINDS,
+  iconAt,
+  iconRow,
+  iconsIn,
+  type ScreenIcon,
+} from './camera-icons';
 import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
@@ -263,7 +270,7 @@ export class Viewport {
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
       this.selectionOutlines.update(camera, editor.selection);
-      this.componentIcons.show(this.projectCameras(), (o) => this.editor.isSelected(o));
+      this.componentIcons.show(this.projectIcons(), (o) => this.editor.isSelected(o));
       if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
       if (this.showsGizmo('colliders')) this.drawColliders();
       this.vertexSnap.update();
@@ -284,10 +291,11 @@ export class Viewport {
   /** Changes how the scene view shows the scene. The scene itself stays as it is. */
   setViewOptions(options: ViewOptions): void {
     const showedHandles = this.showsGizmo('transformGizmos');
-    const showedIcons = this.showsGizmo('cameraIcons');
+    const showedIcons = ICON_KINDS.map((kind) => this.showsGizmo(kind));
     this.viewOptions = options;
     if (showedHandles !== this.showsGizmo('transformGizmos')) this.updateGizmo();
-    if (showedIcons !== this.showsGizmo('cameraIcons')) this.pickToken++;
+    // A pick under way would still count the icons that were shown.
+    if (ICON_KINDS.some((kind, i) => showedIcons[i] !== this.showsGizmo(kind))) this.pickToken++;
     this.viewGizmo.element.hidden = !this.showsGizmo('viewGizmo');
     this.gridLayer.enabled = options.grid;
 
@@ -620,7 +628,7 @@ export class Viewport {
     }
   }
 
-  // --- Camera icons and fields of view ---------------------------------------------------
+  // --- Component icons and fields of view ------------------------------------------------
 
   /** Outlines what each selected camera sees, for this frame only. Drawn over the scene. */
   private drawFrustums(): void {
@@ -641,19 +649,25 @@ export class Viewport {
     }
   }
 
-  /** Where the icons of the scene's cameras are now, leaving out those behind the view. */
-  private projectCameras(): ScreenIcon<GameObject>[] {
-    if (!this.showsGizmo('cameraIcons')) return [];
+  /** Where the component icons of the scene are now, leaving out those behind the view. */
+  private projectIcons(): ScreenIcon<GameObject>[] {
     const view = this.editorCamera.camera;
     const eye = view.entity.getPosition();
     const forward = view.entity.forward;
+    const shows = (kind: GizmoKind): boolean => this.showsGizmo(kind);
     const icons: ScreenIcon<GameObject>[] = [];
-    for (const [object, entity] of [...this.sync.cameras(), ...this.previewSync.cameras()]) {
+    for (const [object, entity, names] of [
+      ...this.sync.icons(shows),
+      ...this.previewSync.icons(shows),
+    ]) {
       const position = entity.getPosition();
       const depth = new PcVec3().sub2(position, eye).dot(forward);
       if (depth <= view.nearClip) continue;
       const { x, y } = view.worldToScreen(position);
-      icons.push({ target: object, icon: 'camera', x, y, depth });
+      const offsets = iconRow(names.length);
+      names.forEach((name, i) => {
+        icons.push({ target: object, icon: name, x: x + offsets[i]!, y, depth });
+      });
     }
     return icons;
   }
@@ -713,13 +727,13 @@ export class Viewport {
 
   /**
    * Selects the GameObjects whose meshes are visible in a rectangle (a click is a 0×0 one), and
-   * those whose camera icons it touches. A click on an icon takes it over the meshes behind.
+   * those whose component icons it touches. A click on an icon takes it over the meshes behind.
    * @param additive Add them to the selection (Ctrl/Shift + drag).
    * @param toggle Ctrl+click: add or remove the clicked object, keeping the rest selected.
    */
   private async pickRect(rect: Rect, additive: boolean, toggle = false): Promise<void> {
     const token = ++this.pickToken;
-    const icons = this.projectCameras();
+    const icons = this.projectIcons();
     const isClick = rect.width === 0 && rect.height === 0;
     const clicked = isClick ? iconAt(icons, rect) : undefined;
     const found = new Set<GameObject>(

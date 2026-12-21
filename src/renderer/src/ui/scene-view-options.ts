@@ -37,6 +37,10 @@ const DRAW_MODES: { mode: DrawMode; label: string; title: string; icon: IconName
 const GIZMO_KINDS: { kind: GizmoKind; label: string }[] = [
   { kind: 'transformGizmos', label: 'Transform Handles' },
   { kind: 'cameraIcons', label: 'Camera Icons' },
+  { kind: 'lightIcons', label: 'Light Icons' },
+  { kind: 'particleIcons', label: 'Particle System Icons' },
+  { kind: 'soundIcons', label: 'Sound Icons' },
+  { kind: 'audioListenerIcons', label: 'Audio Listener Icons' },
   { kind: 'cameraFrustums', label: 'Camera Frustums' },
   { kind: 'colliders', label: 'Colliders' },
   { kind: 'viewGizmo', label: 'View Gizmo' },

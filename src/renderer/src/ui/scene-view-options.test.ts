@@ -91,6 +91,26 @@ it('toggles the grid in wireframe independently of gizmos', () => {
   expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, drawMode: 'wireframe', gizmos: false });
 });
 
+it('turns the icons of each kind of component off on their own', () => {
+  const checkbox = (name: string): HTMLInputElement =>
+    [...element.querySelectorAll('label')]
+      .find((label) => label.textContent === name)!
+      .querySelector('input')!;
+  const kinds = [
+    ['Light Icons', 'lightIcons'],
+    ['Particle System Icons', 'particleIcons'],
+    ['Sound Icons', 'soundIcons'],
+    ['Audio Listener Icons', 'audioListenerIcons'],
+  ] as const;
+  for (const [label, kind] of kinds) {
+    expect(checkbox(label).checked).toBe(true);
+    checkbox(label).click();
+    expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, [kind]: false });
+    checkbox(label).click();
+    expect(changes.at(-1)).toEqual(DEFAULT_VIEW_OPTIONS);
+  }
+});
+
 it('keeps individual gizmo choices when the master switch is toggled', () => {
   const master = button('Gizmos');
   const icon = [...element.querySelectorAll('label')]

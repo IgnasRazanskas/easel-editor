@@ -34,7 +34,10 @@ import { CharacterControllerComponent, ColliderComponent } from '../core/compone
 import { TransformComponent } from '../core/components/transform';
 import type { GameObject } from '../core/game-object';
 import type { Scene, SceneChange } from '../core/scene';
+import type { IconName } from '../ui/icons';
+import { iconsOf } from './camera-icons';
 import { bonesOf, type SceneAssets } from './scene-assets';
+import type { IconKind } from './view-options';
 
 export interface MaterialSlot {
   mesh: MeshRendererComponent;
@@ -237,6 +240,18 @@ export class SceneSync {
     for (const [object, entity] of this.entities) {
       const isOn = object.enabledInHierarchy && object.getComponent(CameraComponent)?.enabled;
       if (entity.camera && isOn && !this.isHidden(object)) yield [object, entity];
+    }
+  }
+
+  /**
+   * The objects that have icons in the view, are enabled and are not hidden, with their entities
+   * and the icons they have.
+   */
+  *icons(shows: (kind: IconKind) => boolean): Generator<[GameObject, Entity, IconName[]]> {
+    for (const [object, entity] of this.entities) {
+      const icons = iconsOf(object, shows);
+      if (icons.length === 0 || !object.enabledInHierarchy || this.isHidden(object)) continue;
+      yield [object, entity, icons];
     }
   }
 
