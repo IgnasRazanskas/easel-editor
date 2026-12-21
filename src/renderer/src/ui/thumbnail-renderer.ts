@@ -40,8 +40,34 @@ class PreviewAssets extends ProjectAssets {
   }
 }
 
-/** One offscreen app per panel. Construct before the viewport so the latter stays PlayCanvas'
- * default app. No update loop, project scripts, scene lights or editor entities. */
+/** Where something is looked at from, in degrees: around it, and above (positive) or below it. */
+export interface PreviewView {
+  yaw: number;
+  pitch: number;
+}
+
+/** The three-quarter view of thumbnails. */
+export const DEFAULT_VIEW: Readonly<PreviewView> = {
+  yaw: (Math.atan2(0.65, 1) * 180) / Math.PI,
+  pitch: (Math.atan2(0.5, Math.hypot(0.65, 1)) * 180) / Math.PI,
+};
+
+/** Something built in a renderer, which can be drawn again and again until it is closed. */
+export interface PreviewModel {
+  /** False for a flat picture, which has only one side. */
+  readonly turnable: boolean;
+  /**
+   * Draws it on the canvas of the renderer, which has to be read or copied at once.
+   * @param view Left out, it is framed as closely as for a thumbnail. With a view, it has the same
+   *   size from every side.
+   */
+  draw(view?: PreviewView): HTMLCanvasElement;
+  close(): void;
+}
+
+/** One offscreen app for each user, which shows one thing at a time. Construct before the viewport
+ * so the latter stays PlayCanvas' default app. No update loop, project scripts, scene lights or
+ * editor entities. */
 export class ThumbnailRenderer {
   private readonly canvas = document.createElement('canvas');
   private readonly app: Application;
@@ -50,8 +76,9 @@ export class ThumbnailRenderer {
   private readonly materials = new Map<string, StandardMaterial>();
   private source!: ThumbnailSource;
 
-  constructor(size: number) {
-    this.canvas.id = 'asset-previews';
+  /** @param id Tells the apps apart. */
+  constructor(size: number, id = 'asset-previews') {
+    this.canvas.id = id;
     const app = new Application(this.canvas, {
       graphicsDeviceOptions: { antialias: true, alpha: true },
     });
@@ -79,36 +106,62 @@ export class ThumbnailRenderer {
     }
   }
 
+  /** A picture of something, or null if there is nothing to see. */
   async draw(
     source: ThumbnailSource,
     path: string,
     objects?: readonly GameObjectData[],
   ): Promise<string | null> {
+    const model = await this.open(source, path, objects);
+    try {
+      return model?.draw().toDataURL() ?? null;
+    } finally {
+      model?.close();
+    }
+  }
+
+  /**
+   * Builds something to draw, or returns null if there is nothing to see. The one before has to be
+   * closed first.
+   * @param path The file, or for a prefab the objects in it are given instead.
+   */
+  async open(
+    source: ThumbnailSource,
+    path: string,
+    objects?: readonly GameObjectData[],
+  ): Promise<PreviewModel | null> {
     this.source = source;
     this.assets.textureSettings = source.library.textureSettings;
     const root = new Entity('Preview', this.app);
     this.app.root.addChild(root);
+    let model: PreviewModel | null = null;
     try {
       if (objects) await this.prefab(root, objects);
       else if (isMaterialPath(path)) {
         const material = await this.material(path);
-        if (!material) return null;
-        root.addComponent('render', { type: 'sphere', material });
+        if (material) root.addComponent('render', { type: 'sphere', material });
       } else if (isModelPath(path)) {
         await this.model(root, path);
       } else if (isImagePath(path)) {
-        return await this.texture(root, path);
+        model = await this.texture(root, path);
+        return model;
       } else await this.mesh(root, path, []);
-      return this.capture(root, isMaterialPath(path));
+      model = this.frame(root, isMaterialPath(path));
+      return model;
     } finally {
-      root.destroy();
-      for (const material of this.materials.values()) material.destroy();
-      this.materials.clear();
-      // Only the thumbnail is cached. Containers also remove their sub-assets on unload.
-      for (const asset of [...this.app.assets.list()]) {
-        asset.unload();
-        this.app.assets.remove(asset);
-      }
+      // Also when loading failed.
+      if (!model) this.release(root);
+    }
+  }
+
+  private release(root: Entity): void {
+    root.destroy();
+    for (const material of this.materials.values()) material.destroy();
+    this.materials.clear();
+    // Only pictures are kept. Containers also remove their sub-assets on unload.
+    for (const asset of [...this.app.assets.list()]) {
+      asset.unload();
+      this.app.assets.remove(asset);
     }
   }
 
@@ -196,7 +249,7 @@ export class ThumbnailRenderer {
   }
 
   /** GPU textures which a browser image element cannot decode. */
-  private async texture(root: Entity, path: string): Promise<string> {
+  private async texture(root: Entity, path: string): Promise<PreviewModel> {
     const texture = (await this.assets.load(path)).resource as Texture;
     const material = new StandardMaterial();
     this.materials.set(path, material);
@@ -213,10 +266,20 @@ export class ThumbnailRenderer {
       const size = Math.max(texture.width, texture.height);
       root.setLocalScale(texture.width / size, 1, texture.height / size);
     }
-    return this.render(Vec3.ZERO, 0.5, 1, new Vec3(0, 0, 1));
+    const turnable = texture.cubemap;
+    return {
+      turnable,
+      // From the front, unless it is being turned.
+      draw: (view) => {
+        const direction = view && turnable ? directionOf(view) : new Vec3(0, 0, 1);
+        return this.render(Vec3.ZERO, 0.5, 1, direction);
+      },
+      close: () => this.release(root),
+    };
   }
 
-  private capture(root: Entity, sphere: boolean): string | null {
+  /** A view of everything that is drawn below `root`, or null if that is nothing. */
+  private frame(root: Entity, sphere: boolean): PreviewModel | null {
     root.syncHierarchy();
     const renders = root.findComponents('render');
     let bounds: BoundingBox | undefined;
@@ -230,16 +293,27 @@ export class ThumbnailRenderer {
     const half = bounds.halfExtents;
     const radius = half.length();
     if (!(radius > 0 && Number.isFinite(radius))) return null;
-    const direction = new Vec3(0.65, 0.5, 1).normalize();
-    const right = new Vec3().cross(Vec3.UP, direction).normalize();
-    const up = new Vec3().cross(direction, right);
-    const extent = (v: Vec3): number =>
-      Math.abs(v.x) * half.x + Math.abs(v.y) * half.y + Math.abs(v.z) * half.z;
-    const height = sphere ? half.y : Math.max(extent(right), extent(up));
-    return this.render(bounds.center, height * 1.1, radius, direction);
+    const center = bounds.center.clone();
+    const fitted = (direction: Vec3): number => {
+      const right = new Vec3().cross(Vec3.UP, direction).normalize();
+      const up = new Vec3().cross(direction, right);
+      const extent = (v: Vec3): number =>
+        Math.abs(v.x) * half.x + Math.abs(v.y) * half.y + Math.abs(v.z) * half.z;
+      return Math.max(extent(right), extent(up));
+    };
+    return {
+      turnable: true,
+      draw: (view) => {
+        const direction = directionOf(view ?? DEFAULT_VIEW);
+        // While turning, the size must not change: leave room for the corners.
+        const height = sphere ? half.y * 1.1 : view ? radius * 1.05 : fitted(direction) * 1.1;
+        return this.render(center, height, radius, direction);
+      },
+      close: () => this.release(root),
+    };
   }
 
-  private render(center: Vec3, height: number, radius: number, direction: Vec3): string {
+  private render(center: Vec3, height: number, radius: number, direction: Vec3): HTMLCanvasElement {
     this.camera.setPosition(direction.mulScalar(radius * 3).add(center));
     this.camera.lookAt(center);
     const camera = this.camera.camera!;
@@ -247,6 +321,14 @@ export class ThumbnailRenderer {
     camera.nearClip = radius;
     camera.farClip = radius * 5;
     this.app.render();
-    return this.canvas.toDataURL();
+    return this.canvas;
   }
+}
+
+/** From the middle of what is looked at towards the camera. */
+function directionOf({ yaw, pitch }: PreviewView): Vec3 {
+  const around = (yaw * Math.PI) / 180;
+  const above = (pitch * Math.PI) / 180;
+  const flat = Math.cos(above);
+  return new Vec3(Math.sin(around) * flat, Math.sin(above), Math.cos(around) * flat);
 }

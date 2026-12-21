@@ -1,0 +1,183 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { materialToJson } from '../../../shared/materials';
+import { spriteToJson } from '../../../shared/sprites';
+import { Editor } from '../core/editor';
+import { AssetPreview, type PreviewRenderer } from './asset-preview';
+import { InspectorPanel } from './inspector-panel';
+import type { FileActions } from './project-controller';
+import type { ProjectEntry } from './project-entries';
+import { ProjectPanel } from './project-panel';
+import { DEFAULT_VIEW, type PreviewView } from './thumbnail-renderer';
+
+const METAL = 'Metal.material.json';
+
+let editor: Editor;
+
+function load(): void {
+  editor = new Editor();
+  const names = [METAL, 'hit.wav', 'run.png', 'run.sprite.json', 'sky.hdr', 'notes.txt'];
+  const frame = { name: 'a', rect: [2, 4, 16, 8], pivot: [0.5, 0.5], border: [0, 0, 0, 0] };
+  editor.library.setContents({
+    scripts: [],
+    assets: [{ path: 'hit.wav', type: 'audio' }],
+    files: names.map((name) => ({ path: `public/${name}`, size: 1, modified: 5 })),
+    documents: [
+      { path: METAL, contents: materialToJson({ color: [1, 0, 0] }) },
+      {
+        path: 'run.sprite.json',
+        contents: spriteToJson({
+          texture: 'run.png',
+          pixelsPerUnit: 100,
+          mode: 'simple',
+          frames: [frame as never],
+        }),
+      },
+    ],
+  });
+}
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn(); // jsdom has no layout
+  load();
+});
+
+describe('a preview above the type of a file', () => {
+  let inspector: HTMLElement;
+
+  beforeEach(() => {
+    const panel = new ProjectPanel(editor, {} as FileActions);
+    inspector = new InspectorPanel(editor, panel).element;
+    document.body.replaceChildren(panel.element, inspector);
+    document.querySelector<HTMLElement>('.project-folders .tree-row')!.click();
+  });
+
+  const select = (name: string): void => {
+    const tiles = [...document.querySelectorAll('.asset-tile')];
+    tiles.find((t) => t.textContent === name)!.dispatchEvent(new MouseEvent('click', clicked));
+  };
+  const clicked = { bubbles: true };
+  const isAboveType = (element: Element): boolean =>
+    (element.compareDocumentPosition(inspector.querySelector('.details-rows')!) &
+      Node.DOCUMENT_POSITION_FOLLOWING) !==
+    0;
+
+  it('plays a sound, and keeps the player while the sound stays selected', () => {
+    select('hit.wav');
+    const player = inspector.querySelector('audio')!;
+    expect(player.getAttribute('src')).toBe('easel-asset://project/hit.wav?v=5');
+    expect(player.hasAttribute('controls')).toBe(true);
+    expect(isAboveType(player)).toBe(true);
+
+    editor.library.events.emit('changed', undefined); // the files were read again
+    expect(inspector.querySelector('audio')).toBe(player);
+    select('notes.txt');
+    expect(inspector.querySelector('audio')).toBeNull();
+  });
+
+  it('shows the image of a sprite with its frames, counted from the bottom', () => {
+    select('run');
+    const atlas = inspector.querySelector<HTMLElement>('.details-atlas')!;
+    const picture = atlas.querySelector('img')!;
+    expect(picture.getAttribute('src')).toBe('easel-asset://project/run.png?v=5');
+    Object.defineProperties(picture, { naturalWidth: { value: 64 }, naturalHeight: { value: 32 } });
+    picture.dispatchEvent(new Event('load'));
+    const box = atlas.querySelector('svg rect')!;
+    expect(atlas.querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 64 32');
+    expect(['x', 'y', 'width', 'height'].map((a) => box.getAttribute(a))).toEqual([
+      '2',
+      '20',
+      '16',
+      '8',
+    ]);
+    expect(isAboveType(atlas)).toBe(true);
+  });
+});
+
+describe('a preview in 3D', () => {
+  const views: (PreviewView | undefined)[] = [];
+  const close = vi.fn();
+  const open = vi.fn<PreviewRenderer['open']>();
+  const material: ProjectEntry = { key: METAL, name: 'Metal', kind: 'file', path: METAL };
+  let preview: AssetPreview;
+
+  beforeEach(() => {
+    views.length = 0;
+    close.mockReset();
+    open.mockReset().mockImplementation((source, path) => {
+      source.track(() => source.library.materials.get(path));
+      return Promise.resolve({
+        turnable: true,
+        draw: (view) => {
+          views.push(view && { ...view });
+          return document.createElement('canvas');
+        },
+        close,
+      });
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    preview = new AssetPreview(editor.library, { open });
+  });
+
+  const drag = (canvas: Element, button: number, dx: number, dy: number): void => {
+    const at = { bubbles: true, button };
+    canvas.dispatchEvent(new MouseEvent('pointerdown', at));
+    canvas.dispatchEvent(new MouseEvent('pointermove', { ...at, clientX: dx, clientY: dy }));
+    canvas.dispatchEvent(new MouseEvent('pointerup', at));
+  };
+
+  async function shown(): Promise<HTMLCanvasElement> {
+    const element = preview.show(material)!;
+    document.body.replaceChildren(element);
+    await vi.waitFor(() => expect(views.length).toBeGreaterThan(0));
+    return element.querySelector('canvas')!;
+  }
+
+  it('is turned by dragging with the left button', async () => {
+    const canvas = await shown();
+    expect(views.at(-1)).toEqual(DEFAULT_VIEW);
+    drag(canvas, 2, 100, 0);
+    expect(views).toHaveLength(1);
+
+    drag(canvas, 0, 100, 20);
+    expect(views.at(-1)!.yaw).toBeCloseTo(DEFAULT_VIEW.yaw - 60);
+    expect(views.at(-1)!.pitch).toBeCloseTo(DEFAULT_VIEW.pitch + 12);
+    drag(canvas, 0, 0, 1000);
+    expect(views.at(-1)!.pitch).toBe(89);
+  });
+
+  it('is built again when the material changes, from the same angle', async () => {
+    const canvas = await shown();
+    drag(canvas, 0, 100, 0);
+    const turned = views.at(-1);
+
+    editor.library.materials.change(METAL, { color: [0, 1, 0] }, editor.history);
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(views).toHaveLength(3));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(views.at(-1)).toEqual(turned);
+
+    // Rendering the Inspector again keeps it.
+    expect(preview.show(material)!.querySelector('canvas')).toBe(canvas);
+    await Promise.resolve();
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('is closed when something else is selected', async () => {
+    await shown();
+    expect(preview.show(undefined)).toBeUndefined();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('is shown for textures that browsers cannot show, and prefabs', async () => {
+    const sky: ProjectEntry = { key: 'sky.hdr', name: 'sky.hdr', kind: 'file', path: 'sky.hdr' };
+    preview.show(sky);
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    expect(open.mock.lastCall![1]).toBe('sky.hdr');
+
+    const prefab = { id: 'gone', path: 'a.prefab.json' } as never;
+    const element = preview.show({ key: 'a', name: 'a', path: 'a', kind: 'prefab', prefab })!;
+    // The project has no such prefab any more.
+    await vi.waitFor(() => expect(element.textContent).toBe('Nothing to preview'));
+  });
+});

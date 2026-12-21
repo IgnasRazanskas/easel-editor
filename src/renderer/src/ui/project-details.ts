@@ -2,7 +2,6 @@ import { isAnimGraphPath, type AnimGraph } from '../../../shared/anim-graph';
 import { isSpritePath } from '../../../shared/sprites';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { updateAssetTags } from '../../../shared/asset-tags';
-import { assetUrl } from '../../../shared/asset-url';
 import { isMaterialPath } from '../../../shared/materials';
 import type { MeshInfo } from '../../../shared/models/mesh-info';
 import { isInScripts, toProjectPath, type FileInfo } from '../../../shared/project';
@@ -75,12 +74,14 @@ export interface ProjectDetails {
 /**
  * Describes what is selected in the Project panel, or the open folder if nothing is. Materials and
  * images can be edited there.
+ * @param preview What shows the one selected thing, above its type.
  */
 export function projectDetails(
   editor: Editor,
   open: ProjectFolder,
   selected: readonly ProjectEntry[],
   files?: Pick<FileActions, 'setAssetTags'>,
+  preview?: HTMLElement,
 ): ProjectDetails {
   const { library } = editor;
   const [first] = selected;
@@ -93,7 +94,7 @@ export function projectDetails(
   const fields = files ? editableFields(editor, selected) : [];
   const metadata =
     selected.length === 1 && first.kind === 'file' ? metadataRows(library, first.path) : [];
-  const elements = [...(heading ? [heading] : []), ...tags, ...rest];
+  const elements = [...(heading ? [heading] : []), ...tags, ...(preview ? [preview] : []), ...rest];
   if (files) {
     const assets = new Set(library.assets.map((asset) => asset.path));
     const paths = selected.flatMap((entry) => {
@@ -181,7 +182,6 @@ function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement
         (isAnimGraphPath(entry.path) && !graph);
       const problem = `This file is not a valid ${type.toLowerCase()}, so it is not used.`;
       return [
-        ...preview(library, entry.path),
         rows(list),
         ...(isBroken ? [note(problem)] : []),
         ...(graph || sprite ? [note('Double-click it in the Project panel to edit it.')] : []),
@@ -301,14 +301,6 @@ function aboutAsset(library: ProjectLibrary, path: string): Row[] {
 
 function metadataRows(library: ProjectLibrary, path: string): Row[] {
   return aboutAsset(library, path);
-}
-
-/** The image itself, for the kinds that browsers can show. */
-function preview(library: ProjectLibrary, path: string): HTMLElement[] {
-  const version = library.modifiedAt(path);
-  if (version === undefined || !/\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(path)) return [];
-  const src = assetUrl(path, version);
-  return [h('img', { class: 'details-preview', attrs: { src, alt: '', draggable: 'false' } })];
 }
 
 function aboutMesh({ slots, bones, bounds }: MeshInfo): Row[] {

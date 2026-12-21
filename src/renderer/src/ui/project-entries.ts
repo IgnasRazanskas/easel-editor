@@ -130,6 +130,10 @@ export const ENTRY_TYPES: readonly { type: EntryType; label: string }[] = [
 const AUDIO = /\.(?:aac|flac|m4a|mp3|ogg|opus|wav)$/i;
 const FONT = /\.(?:otf|ttf|woff2?)$/i;
 
+export function isAudioPath(path: string): boolean {
+  return AUDIO.test(path);
+}
+
 /**
  * What kind of thing an entry is. Null for folders, which are none of these. A mesh is a built-in
  * one or a `.mesh.glb` file, and a model a `.glb` or `.gltf` file that can be split into assets.
@@ -149,7 +153,7 @@ export function entryType(entry: ProjectEntry): EntryType | null {
       if (isMeshPath(path)) return 'mesh';
       if (isSpritePath(path)) return 'sprite';
       if (isImagePath(path)) return 'texture';
-      if (AUDIO.test(path)) return 'audio';
+      if (isAudioPath(path)) return 'audio';
       if (isMaterialPath(path)) return 'material';
       if (path.endsWith(`.${SCENE_FILE_EXTENSION}`)) return 'scene';
       if (isClipPath(path) || isAnimGraphPath(path)) return 'animation';

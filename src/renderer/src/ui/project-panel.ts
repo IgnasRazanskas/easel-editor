@@ -25,6 +25,7 @@ import type { GameObject } from '../core/game-object';
 import { labelFromName, uniqueName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
 import { attachBoxSelect } from './box-select';
+import { AssetPreview, createPreviewRenderer } from './asset-preview';
 import { AssetThumbnails } from './asset-thumbnails';
 import { showContextMenu, type MenuEntry } from './context-menu';
 import { h } from './dom';
@@ -124,6 +125,8 @@ export interface ProjectPicker {
  */
 export class ProjectPanel {
   private readonly thumbnails?: AssetThumbnails;
+  /** What the Inspector shows above the type of the selected file. */
+  private readonly preview?: AssetPreview;
   readonly element: HTMLElement;
   /**
    * `selection-changed` also tells when what is selected, or the open folder, may have changed
@@ -287,6 +290,7 @@ export class ProjectPanel {
       if (inspected === 'objects' && this.selected.size > 0) this.select([]);
     });
     if (typeof IntersectionObserver !== 'undefined') this.thumbnails = new AssetThumbnails(library);
+    this.preview = new AssetPreview(library, createPreviewRenderer());
     library.prefabs.events.on('reveal-requested', (prefab) => this.reveal(prefab));
     library.events.on('reveal-requested', (path) => this.show(parentOf(path) ?? '', [path]));
     this.render();
@@ -329,7 +333,9 @@ export class ProjectPanel {
 
   /** Describes what is selected, or the open folder if nothing is, for the Inspector. */
   describeSelection(): ProjectDetails {
-    return projectDetails(this.editor, this.openedFolder, this.selectedEntries, this.files);
+    const selected = this.selectedEntries;
+    const preview = this.preview?.show(selected.length === 1 ? selected[0] : undefined);
+    return projectDetails(this.editor, this.openedFolder, selected, this.files, preview);
   }
 
   /** Names of the selected entries. */

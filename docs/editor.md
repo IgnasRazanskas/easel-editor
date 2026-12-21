@@ -594,13 +594,42 @@ name, and a **⋮** button for the component menu) and its fields ([components](
 For a file it shows: for a folder, its size and number of files; for a file, its type, size and
 date; for a mesh, also its dimensions, the names of its material slots and the number of bones; for an
 animation graph, its states and parameters; for a prefab, its objects and components; for a script,
-its attributes. A [material](assets.md#materials) also has fields for how it looks, and an image shows
-itself and its [texture settings](assets.md#texture-settings); both are saved as soon as they are
+its attributes. A [material](assets.md#materials) also has fields for how it looks, and an image its
+[texture settings](assets.md#texture-settings); both are saved as soon as they are
 changed, and can be undone with `Ctrl+Z`. With several materials or several images selected, a field
 changes all of them. Files and prefabs (not scenes, scripts or folders) also have **Tags**, edited
 like those of objects and saved at once in `public/asset-tags.json`
 ([asset tags](projects.md#asset-tags)); with several selected, adding a tag adds it to all of them. A
 tag is how a script finds assets, with `app.assets.findByTag('ui')`.
+
+### Asset previews
+
+With one material, image, sprite, sound or prefab selected in the Project panel, the Inspector shows
+a preview of it above the **Type** row, below the name and **Tags**:
+
+| Selected                                                          | Preview                                        |
+| ----------------------------------------------------------------- | ---------------------------------------------- |
+| Material (`.material.json`)                                       | A sphere with the material, which turns        |
+| Prefab (`.prefab.json`)                                           | Its meshes, which turn                         |
+| Image (`.png`, `.jpg`, `.jpeg`, `.avif`, `.webp`, `.gif`, `.svg`) | The image, over grey squares where see-through |
+| Other texture (`.hdr`, `.dds`, `.ktx`, `.ktx2`, `.basis`)         | The image; a cubemap on a sphere that turns    |
+| Sprite or texture atlas (`.sprite.json`)                          | Its texture, with a blue box around each frame |
+| Sound (`.aac`, `.flac`, `.m4a`, `.mp3`, `.ogg`, `.opus`, `.wav`)  | A player                                       |
+
+- **Turning:** hold the left mouse button on a 3D preview and drag. Dragging right or left goes
+  around the object, up or down looks from below or above, up to 89°. The pointer is a hand over a
+  preview that turns. It starts from the three-quarter view of the tiles, and starts from there again
+  after something else was selected. The angle is written to no file.
+- **Playback:** the player is the browser's, with play and pause, the time, a bar to seek with and
+  the volume. It does not start by itself. It stops when something else is selected. A format that
+  the computer cannot decode does not play.
+- A prefab shows what its [tile](#project-panel) shows: its enabled Mesh Renderers with their
+  transforms and material slots, or else the cubemap of a point light. With neither, such as a prefab
+  of only sprites or UI, it says **Nothing to preview**, as does a file that cannot be loaded.
+- A preview follows changes to the material, the prefab, the texture settings and the files it uses.
+- Not possible: zooming or panning a preview. Meshes (`.mesh.glb` and built-in), models (`.glb`,
+  `.gltf`), scenes, animations, fonts and folders have no preview here, and neither does a selection
+  of several.
 
 ## Project panel
 

@@ -14,7 +14,8 @@ import { ThumbnailCache, type ThumbnailSource } from './thumbnail-cache';
 import { ThumbnailRenderer } from './thumbnail-renderer';
 
 const SIZE = 192;
-const PHOTO = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
+/** The images that a browser can show by itself. */
+export const PHOTO = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 
 /** Only visible tiles compete for decoding time. Rebuilding the grid drops queued work. */
 export class AssetThumbnails {
@@ -157,7 +158,7 @@ const FACE_POSITIONS = [
   [3, 1],
 ] as const;
 
-async function cubemap(
+export async function cubemap(
   source: ThumbnailSource,
   objects: readonly GameObjectData[],
   skybox?: (string | null)[],
