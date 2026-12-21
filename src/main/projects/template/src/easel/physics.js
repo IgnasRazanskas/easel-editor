@@ -206,25 +206,6 @@ class PhysicsBody {
   }
 }
 
-function contact(a, b, started) {
-  if (!a || !b || a.contacts.has(b) === started) return;
-  const kind = started
-    ? a.collider.isSensor() || b.collider.isSensor()
-      ? 'trigger'
-      : 'collision'
-    : a.contacts.get(b);
-  if (started) {
-    a.contacts.set(b, kind);
-    b.contacts.set(a, kind);
-  } else {
-    a.contacts.delete(b);
-    b.contacts.delete(a);
-  }
-  const event = kind + (started ? 'start' : 'end');
-  a.entity.fire(event, b.entity);
-  b.entity.fire(event, a.entity);
-}
-
 class Physics {
   rapier = RAPIER;
   world = new RAPIER.World(new Vec3(...sceneSettings().gravity));
@@ -232,6 +213,7 @@ class Physics {
   events = new RAPIER.EventQueue(true);
   bodies = new Set();
   byCollider = new Map();
+  notifications = [];
 
   constructor(app) {
     this.app = app;
@@ -269,7 +251,7 @@ class Physics {
         delete entity.physics;
         if (!this.bodies.delete(entry)) return; // the app is shutting down
         if (entry.collider) this.byCollider.delete(entry.collider.handle);
-        for (const other of entry.contacts.keys()) contact(entry, other, false);
+        for (const other of entry.contacts.keys()) this.contact(entry, other, false);
         if (entry.character) this.world.removeCharacterController(entry.character.controller);
         this.world.removeRigidBody(entry.body);
       });
@@ -298,6 +280,32 @@ class Physics {
     }
   }
 
+  contact(a, b, started) {
+    if (!a || !b || a.contacts.has(b) === started) return;
+    let kind = a.contacts.get(b);
+    if (started) {
+      kind = a.collider.isSensor() || b.collider.isSensor() ? 'trigger' : 'collision';
+      a.contacts.set(b, kind);
+      b.contacts.set(a, kind);
+    } else {
+      a.contacts.delete(b);
+      b.contacts.delete(a);
+    }
+
+    // A listener can destroy a body. Deliver the resulting end after both start callbacks.
+    const pending = this.notifications;
+    pending.push({ first: a.entity, second: b.entity, event: kind + (started ? 'start' : 'end') });
+    if (pending.length > 1) return;
+    try {
+      for (const { first, second, event } of pending) {
+        if (first.physics) first.fire(event, second);
+        if (second.physics) second.fire(event, first);
+      }
+    } finally {
+      pending.length = 0;
+    }
+  }
+
   step() {
     this.app.fire('physics:step', STEP);
     for (const entry of this.bodies) entry.beforeStep(this.world.gravity);
@@ -309,7 +317,7 @@ class Physics {
     const changes = [];
     this.events.drainCollisionEvents((a, b, started) => changes.push([a, b, started]));
     for (const [a, b, started] of changes) {
-      contact(this.byCollider.get(a), this.byCollider.get(b), started);
+      this.contact(this.byCollider.get(a), this.byCollider.get(b), started);
     }
   }
 

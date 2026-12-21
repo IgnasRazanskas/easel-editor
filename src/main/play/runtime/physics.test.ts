@@ -205,6 +205,44 @@ it.each([true, false])(
   },
 );
 
+it('finishes both triggerstart callbacks before ending a contact destroyed by the first', async () => {
+  const root = await scene(
+    object('Area', { type: 'collider', trigger: true }),
+    object('Player', { type: 'collider' }, { type: 'rigidbody' }),
+  );
+  const events: string[] = [];
+  for (const entity of root.children) {
+    entity.on('triggerstart', () => {
+      events.push('start');
+      if (events.length === 1) entity.destroy();
+    });
+    entity.on('triggerend', () => {
+      if (entity.parent) events.push('end');
+    });
+  }
+  tick(2);
+  expect(events).toEqual(['start', 'start', 'end']);
+  expect(app.physics.world.bodies.len()).toBe(1);
+});
+
+it('ends an overlap while the other entity is disabled and restarts it when enabled', async () => {
+  await scene(
+    object('Area', { type: 'collider', trigger: true }),
+    object('Player', { type: 'collider' }, { type: 'rigidbody' }),
+  );
+  const area = app.root.findByName('Area')!;
+  const player = app.root.findByName('Player')!;
+  const events: string[] = [];
+  area.on('triggerstart', () => events.push('start'));
+  area.on('triggerend', () => events.push('end'));
+  tick(2);
+  player.enabled = false;
+  tick(2);
+  player.enabled = true;
+  tick(2);
+  expect(events).toEqual(['start', 'end', 'start']);
+});
+
 it.each([
   // Rapier reports both spherical and spring joints as generic. Check the actual constraints.
   ['fixed', 1, false, false],
