@@ -18,7 +18,8 @@ npm run dev
   `@attribute` properties in the Inspector.
 - `public/` is also the place for prefabs, and for models, textures and sounds that scripts use as
   attributes. `addPrefab` in `src/easel/load-scene.js` adds a prefab while the game runs.
-- `.easel/` holds settings of the editor, which the game does not use. Commit it: how you left the
+- `.easel/` holds editor settings and optional local package links in `packages.json`.
+  Vite reads linked package names using `easel-packages.mjs`. Commit these files. How you left the
   editor yourself is in `user.json`, which Git ignores.
 - `tsconfig.json` is only for your code editor: after `npm install` it completes the PlayCanvas API
   in scripts (set `"checkJs": true` in it to also see type errors in JavaScript).

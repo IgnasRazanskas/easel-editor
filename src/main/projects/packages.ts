@@ -1,6 +1,14 @@
-import { mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { writeJson } from './json-file';
+import packageSupport from './template/easel-packages.mjs?raw';
 import {
   checkPackageFolder,
   checkPackageName,
@@ -47,16 +55,75 @@ export function registerPackage(
   writeJson(registryFile(), registry);
 }
 
-export function linkPackage(root: string, name: string, linked: boolean): void {
+export function linkPackage(root: string, name: string, linked: boolean): string | undefined {
   checkPackageName(name);
   const manifest = readLinks(root);
+  let warning;
   if (linked) {
     if (!packageList(root, true).some((item) => item.name === name && item.available)) {
       throw new Error(`Locate the folder of "${name}" before adding it.`);
     }
+    if (existsSync(join(root, 'public/__packages'))) {
+      throw new Error('Move public/__packages before using linked packages.');
+    }
+    warning = ensurePackageSupport(root);
     manifest.packages[name] ??= { source: 'local' };
   } else {
     delete manifest.packages[name];
   }
   writeJson(join(root, packageManifest), manifest);
+  return warning;
+}
+
+/** Upgrade the previous Easel template at its extension points. Leave custom configs alone. */
+function ensurePackageSupport(root: string): string | undefined {
+  const helper = join(root, 'easel-packages.mjs');
+  if (!existsSync(helper)) writeFileSync(helper, packageSupport, { flag: 'wx' });
+  const vite = readdirSync(root).find((name) => /^vite\.config\.[cm]?[jt]s$/.test(name));
+  const config = join(root, vite ?? 'vite.config.mjs');
+  const plugin = "import { linkedPackages } from './easel-packages.mjs';\n";
+  if (!vite) {
+    writeFileSync(config, plugin + 'export default { plugins: [linkedPackages()] };\n', {
+      flag: 'wx',
+    });
+    return;
+  }
+  const source = readFileSync(config, 'utf8');
+  if (!source.includes('linkedPackages(')) {
+    const marker = 'const plugins = [gameScripts()];';
+    if (!source.includes(marker) || !source.includes('virtual:public-scripts')) {
+      return (
+        'For npm run dev and builds, add linkedPackages() from ./easel-packages.mjs to the plugins in ' +
+        vite +
+        '. See docs/packages.md for script registration.'
+      );
+    }
+    writeFileSync(
+      config,
+      plugin + source.replace(marker, 'const plugins = [linkedPackages(), gameScripts()];'),
+    );
+  }
+  const main = join(root, 'src/main.js');
+  if (!existsSync(main)) return;
+  const code = readFileSync(main, 'utf8');
+  if (code.includes('virtual:easel-packages')) return;
+  const settings = 'const settings = await readGameSettings();';
+  const scripts = 'const scripts = [';
+  if (
+    !code.includes('virtual:public-scripts') ||
+    !code.includes(settings) ||
+    !code.includes(scripts)
+  ) {
+    return 'For automatic package script registration in your custom entry point, see docs/packages.md.';
+  }
+  writeFileSync(
+    main,
+    "import { packageImports, packageScripts } from 'virtual:easel-packages';\n" +
+      code
+        .replace(
+          settings,
+          settings + '\n  Object.assign(settings.importMap.imports, packageImports);',
+        )
+        .replace(scripts, scripts + '\n    ...packageScripts,'),
+  );
 }

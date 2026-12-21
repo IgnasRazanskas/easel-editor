@@ -1,0 +1,153 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build, createServer } from 'vite';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { PlayServer } from '../play/play-server';
+import { createProject } from './create-project';
+import { linkPackage, registerPackage } from './packages';
+
+let root: string;
+let game: string;
+let folder: string;
+const file = '__packages/tween/assets/Button 1.prefab.json';
+
+function write(root: string, path: string, content: string): void {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), content);
+}
+
+beforeEach(async () => {
+  root = mkdtempSync(join(tmpdir(), 'easel-vite-'));
+  vi.stubEnv('EASEL_USER_DATA_DIR', join(root, 'registry'));
+  game = join(root, 'game');
+  folder = join(root, 'my packages/tween');
+  await createProject(game);
+  registerPackage(game, 'tween', folder, 'create');
+  linkPackage(game, 'tween', true);
+  write(
+    folder,
+    'index.js',
+    "import { engine } from 'playcanvas'; export const tween = () => engine;",
+  );
+  write(
+    folder,
+    'scripts/Slide.ts',
+    "import { tween } from 'tween'; export const slide: string = tween();",
+  );
+  write(folder, 'assets/Button 1.prefab.json', '{"name":"Button"}');
+  write(folder, 'private.txt', 'private');
+  write(
+    game,
+    'src/test.js',
+    "import { tween } from 'tween'; import { engine } from 'playcanvas'; console.log(tween() === engine);",
+  );
+  for (const [dir, value] of [
+    [game, 'project'],
+    [folder, 'wrong'],
+  ] as const) {
+    write(
+      dir,
+      'node_modules/playcanvas/package.json',
+      '{"name":"playcanvas","main":"index.js","type":"module"}',
+    );
+    write(
+      dir,
+      'node_modules/playcanvas/index.js',
+      'export const engine = { name: "' + value + '" };',
+    );
+  }
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+});
+
+async function checkServer(origin: string): Promise<void> {
+  const read = async (path: string): Promise<string> => {
+    const response = await fetch(new URL(path, origin));
+    expect(response.status, path).toBe(200);
+    return response.text();
+  };
+  const entry = await read('/src/test.js');
+  const index = /from\s*"([^"]*tween\/index.js[^"]*)"/.exec(entry)?.[1];
+  expect(index, entry).toBeDefined();
+  const code = await read(index!);
+  const engine = /from\s*"([^"]*playcanvas[^"]*)"/.exec(entry)?.[1];
+  expect(engine, entry).toBeDefined();
+  expect(code).toContain(engine);
+  const startup = await read('/@id/virtual:easel-packages');
+  expect(startup).toContain('public/__packages/tween/scripts/Slide.ts');
+  const slide = /import\("([^"]*Slide.ts[^"]*)"\)/.exec(startup)?.[1];
+  expect(slide, startup).toBeDefined();
+  expect(await read(slide!)).toContain(index);
+  expect(await read('/' + file)).toBe('{"name":"Button"}');
+  expect((await fetch(new URL('/__packages/tween/private.txt', origin))).status).toBe(404);
+}
+
+it('serves linked modules and raw assets through the generated Vite config', async () => {
+  const server = await createServer({
+    root: game,
+    server: { port: 0 },
+    logLevel: 'error',
+    optimizeDeps: { entries: ['src/test.js'] },
+  });
+  try {
+    await server.listen();
+    await checkServer(server.resolvedUrls!.local[0]!);
+  } finally {
+    await server.close();
+  }
+});
+
+it('loads the same linked package in Play alongside the project config', async () => {
+  const server = new PlayServer(game, join(root, 'cache'));
+  try {
+    const { url } = await server.add({ project: 'game', scene: '{}', scripts: ['src/test.js'] });
+    await checkServer(url);
+  } finally {
+    await server.close();
+  }
+});
+
+it('builds a standalone graph using the project engine and includes only runtime files', async () => {
+  write(
+    game,
+    'src/main.js',
+    `
+    import { packageScripts, packageImports } from 'virtual:easel-packages';
+    import { tween } from 'tween';
+    import { engine } from 'playcanvas';
+    export async function check() {
+      const component = await packageScripts.find(s => s.path.endsWith('Slide.ts')).load();
+      return [tween() === engine, component.slide === engine, engine.name, packageImports.tween];
+    }
+  `,
+  );
+  await build({
+    root: game,
+    logLevel: 'error',
+    base: '/game/',
+    build: {
+      modulePreload: false,
+      rolldownOptions: {
+        input: join(game, 'src/main.js'),
+        preserveEntrySignatures: 'strict',
+        output: { entryFileNames: 'app.js' },
+      },
+    },
+  });
+  const dist = join(game, 'dist');
+  expect(readFileSync(join(dist, file), 'utf8')).toBe('{"name":"Button"}');
+  expect(existsSync(join(dist, '__packages/tween/private.txt'))).toBe(false);
+  expect(existsSync(join(dist, '__packages/tween/index.js'))).toBe(true);
+  rmSync(folder, { recursive: true });
+  const built = (await import(/* @vite-ignore */ pathToFileURL(join(dist, 'app.js')).href)) as {
+    check(): Promise<unknown[]>;
+  };
+  expect(await built.check()).toEqual([true, true, 'project', '/game/__packages/tween/index.js']);
+  await expect(build({ root: game, logLevel: 'silent' })).rejects.toThrow(
+    /Missing package "tween".*Locate/,
+  );
+});

@@ -39,3 +39,60 @@ number describes the file format. There is no remote download or package version
 ```json
 { "version": 1, "packages": { "tween": { "source": "local" } } }
 ```
+
+## Imports, Play and builds
+
+For example, write this in the package's `index.js`.
+
+```js
+export function tween(a, b, t) {
+  return a + (b - a) * t;
+}
+```
+
+Use the registered name in game code, including other linked packages.
+
+```js
+import { tween } from 'tween';
+import { Script } from 'playcanvas';
+
+export class Slide extends Script {
+  static scriptName = 'slide';
+  update() {
+    this.entity.setLocalPosition(tween(0, 10, 0.5), 0, 0);
+  }
+}
+```
+
+Play, `npm run dev` and `npm run build` resolve each name directly to its index and
+use the project's PlayCanvas, including when the package has its own installation.
+Play supplies its usual fallback before installation. Only link trusted code. The index
+and scripts run at startup like project scripts. In Game Settings the path for the example
+is `public/__packages/tween/scripts/Slide.ts`. Avoid giving a package the name of another
+dependency or import map entry. List every package the game uses, including imports from
+another package. There is no dependency installation step for local links.
+
+Asset paths start with `__packages/<name>/assets/`. For example, call
+`await loadPrefab('__packages/tween/assets/Slider.prefab.json')`. Use the same prefix for
+references inside a package, including texture paths in materials. Keep the project's
+`public/__packages` path free. Vite bundles code and writes every linked `assets/` tree
+to `dist/__packages/<name>/assets/`, including files loaded by path at runtime. The built
+game runs without the registry or original folders.
+
+### Older and custom projects
+
+New projects have the Vite plugin in `easel-packages.mjs`. Adding a link installs this
+helper if absent, creates a minimal `vite.config.mjs` when there is no config, and updates
+the previous Easel template's `vite.config.js` and `src/main.js` when it recognizes their
+script setup. Commit those changes. Play supplies the plugin itself. For a custom Vite
+config, import `linkedPackages` from `./easel-packages.mjs` and put `linkedPackages()`
+first in `plugins`. For a custom game entry, include these additions before calling
+`start` from `src/easel/startup.js`.
+
+```js
+import { packageImports, packageScripts } from 'virtual:easel-packages';
+
+// After reading Game Settings and assembling the project's scripts
+Object.assign(settings.importMap.imports, packageImports);
+scripts.push(...packageScripts);
+```

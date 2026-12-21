@@ -13,6 +13,7 @@ import {
  * @property {(app: Application, scene: object) => Promise<import('playcanvas').Entity>} addScene - The scene loader
  *   that new projects come with.
  * @property {string} project - Name of the project.
+ * @property {Record<string, string>} packageImports - Linked modules for public scripts.
  * @property {object} scene - The parsed scene file.
  * @property {() => Promise<GameUi>} [loadUi] - The project's `src/ui/index.js`.
  * @property {{ path: string, load: () => Promise<object> }[]} scripts - Files with scripts in them.
@@ -34,6 +35,7 @@ export async function play(game) {
     // The interface downloads with the settings, so its loading screen can show first.
     const loadingUi = loadUi(game);
     const settings = await readGameSettings();
+    Object.assign(settings.importMap.imports, game.packageImports);
     const ui = await loadingUi;
     runUi(() => ui?.showLoading?.(settings.loadingScreen));
     const app = await createApplication(canvas, settings);

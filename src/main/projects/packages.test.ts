@@ -100,3 +100,26 @@ it('rejects invalid names, overlapping folders and damaged lists without overwri
   writeFileSync(join(game, packageManifest), '{"version":2}');
   expect(() => linkPackage(game, 'tween', false)).toThrow(/unsupported/);
 });
+
+it('upgrades earlier Easel scripts once and leaves custom Vite configs intact', () => {
+  registerPackage(game, 'tween', folder, 'create');
+  const config = join(game, 'vite.config.js');
+  const main = join(game, 'src/main.js');
+  mkdirSync(join(game, 'src'));
+  writeFileSync(config, '// virtual:public-scripts\nconst plugins = [gameScripts()];');
+  writeFileSync(
+    main,
+    "import publicScripts from 'virtual:public-scripts';\nconst settings = await readGameSettings();\nconst scripts = [myScript];",
+  );
+  linkPackage(game, 'tween', true);
+  linkPackage(game, 'tween', true);
+  expect(readFileSync(config, 'utf8').match(/linkedPackages\(\)/g)).toHaveLength(1);
+  expect(readFileSync(main, 'utf8')).toContain('...packageScripts,myScript');
+  expect(readFileSync(join(game, 'easel-packages.mjs'), 'utf8')).toContain(
+    'function linkedPackages',
+  );
+  const custom = 'export default { plugins: [custom()] };';
+  writeFileSync(config, custom);
+  expect(linkPackage(game, 'tween', true)).toContain('vite.config.js');
+  expect(readFileSync(config, 'utf8')).toBe(custom);
+});

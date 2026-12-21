@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { linkedPackages } from './easel-packages.mjs';
 import { gameSettings } from './src/easel/game-settings.js';
 
 // The browser applies the import map to unbundled modules. Let the same names
@@ -68,7 +69,7 @@ export function gameScripts() {
 }
 
 export default async function () {
-  const plugins = [gameScripts()];
+  const plugins = [linkedPackages(), gameScripts()];
   // Play supplies the Vue plugin until the project's packages are installed.
   const plugin = '@vitejs/plugin-vue';
   if (existsSync(new URL(`./node_modules/${plugin}/package.json`, import.meta.url))) {

@@ -1,7 +1,7 @@
-import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { readdir } from 'node:fs/promises';
+import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { readFile, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute, join, relative } from 'node:path';
+import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 
 // Shared by the editor and Vite. Project files never choose filesystem locations.
 export const packageManifest = '.easel/packages.json';
@@ -32,7 +32,7 @@ function readPackages(file, valid) {
     data = JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
     if (error.code === 'ENOENT') return { version: 1, packages: {} };
-    throw new Error('Cannot read ' + file + '. ' + error.message);
+    throw new Error('Cannot read ' + file + '. ' + error.message, { cause: error });
   }
   if (data?.version !== 1 || !record(data.packages)) {
     throw new Error('Invalid or unsupported package list in ' + file);
@@ -117,4 +117,159 @@ export async function packageFiles(folder) {
   };
   await visit('');
   return { entry, scripts: scripts.sort(), assets: assets.sort(), folders: folders.sort() };
+}
+
+const virtual = 'virtual:easel-packages';
+const mime = {
+  '.json': 'application/json',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.ttf': 'font/ttf',
+  '.css': 'text/css',
+  '.txt': 'text/plain',
+};
+const normalize = (path) => path.replaceAll('\\', '/');
+const fsUrl = (file) => '@fs/' + encodeURI(file).replaceAll('#', '%23').replaceAll('?', '%3F');
+
+/** The same Vite plugin in Play, npm run dev and vite build. */
+export function linkedPackages(play = false) {
+  const modules = new Map();
+  const assets = new Map();
+  const entries = new Map();
+  const folders = [];
+  let root;
+  let base;
+  let building;
+  return {
+    name: 'easel-linked-packages',
+    enforce: 'pre',
+    // Play provides this plugin itself, including for games without a config.
+    apply(config) {
+      return play || !config.plugins?.some((p) => p?.name === 'easel-play');
+    },
+    async config(config, { command }) {
+      root = resolve(config.root || '.');
+      building = command === 'build';
+      modules.clear();
+      assets.clear();
+      entries.clear();
+      folders.length = 0;
+      const packages = packageList(root);
+      if (!packages.length) return;
+      if (existsSync(join(root, 'public', packageMount))) {
+        throw new Error('Move public/' + packageMount + ' before using linked packages.');
+      }
+      for (const { name, folder, available } of packages) {
+        if (!available) {
+          throw new Error('Missing package "' + name + '". Use Locate in Easel’s Package Manager.');
+        }
+        const path = normalize(realpathSync(folder));
+        folders.push(path);
+        const files = await packageFiles(path);
+        const prefix = packageMount + '/' + name + '/';
+        for (const file of files.scripts) modules.set(prefix + file, path + '/' + file);
+        for (const file of files.assets) assets.set(prefix + file, path + '/' + file);
+        if (files.entry) entries.set(name, path + '/' + files.entry);
+      }
+      return {
+        resolve: { dedupe: ['playcanvas'] },
+        optimizeDeps: { exclude: [...entries.keys()] },
+      };
+    },
+    configResolved(config) {
+      base = config.base;
+      // Grant access to individual files, never a common ancestor of different drives.
+      config.server.fs.allow.push(...modules.values());
+    },
+    configureServer(server) {
+      const lists = [join(root, packageManifest), registryFile()].map(normalize);
+      server.watcher.add([...lists, ...folders]);
+      server.watcher.on('all', (event, file) => {
+        const path = normalize(file);
+        if (
+          lists.includes(path) ||
+          (['add', 'unlink'].includes(event) &&
+            folders.some((folder) => path.startsWith(folder + '/')))
+        ) {
+          void server.restart();
+        }
+      });
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split('?')[0];
+        if (!folders.length || !path?.startsWith(base + packageMount + '/')) return next();
+        let file;
+        try {
+          file = assets.get(decodeURIComponent(path.slice(base.length)));
+        } catch {
+          // A malformed URL cannot name a package file.
+        }
+        if (!file) {
+          res.statusCode = 404;
+          return res.end();
+        }
+        // Vite's static /@fs/ middleware strips Windows drive letters. Stream
+        // only exact entries from the inventory, never paths supplied by a URL.
+        res.setHeader(
+          'Content-Type',
+          mime[extname(file).toLowerCase()] ?? 'application/octet-stream',
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        const stream = createReadStream(file);
+        stream.on('error', () => {
+          if (!res.headersSent) res.statusCode = 404;
+          res.end();
+        });
+        res.on('close', () => stream.destroy());
+        stream.pipe(res);
+      });
+    },
+    resolveId(id) {
+      if (id === virtual) return id;
+      return entries.get(id) ?? modules.get(id);
+    },
+    async buildStart() {
+      if (!building) return;
+      for (const [fileName, file] of assets) {
+        this.addWatchFile(file);
+        this.emitFile({ type: 'asset', fileName, source: await readFile(file) });
+      }
+      // Public .mjs files bypass Vite. Give their import map an entry in the same graph.
+      for (const [name, id] of entries) {
+        const fileName = packageMount + '/' + name + '/index.js';
+        this.emitFile({ type: 'chunk', id, fileName, preserveSignature: 'strict' });
+      }
+    },
+    load(id) {
+      if (id !== virtual) return;
+      const imports = Object.fromEntries(
+        [...entries].map(([name, file]) => [
+          name,
+          base + (building ? packageMount + '/' + name + '/index.js' : fsUrl(file)),
+        ]),
+      );
+      const scripts = [...modules.keys()].map(
+        (path) =>
+          '{ path: ' +
+          JSON.stringify('public/' + path) +
+          ', load: () => import(' +
+          JSON.stringify(path) +
+          ') }',
+      );
+      return (
+        'export const packageImports = ' +
+        JSON.stringify(imports) +
+        '; export const packageScripts = [' +
+        scripts.join(',') +
+        '];'
+      );
+    },
+  };
 }

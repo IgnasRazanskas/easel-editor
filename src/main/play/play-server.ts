@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type * as Vite from 'vite';
 import { gameScripts } from '../projects/template/vite.config.js';
+import { linkedPackages, packageMount } from '../projects/template/easel-packages.mjs';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
 import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
@@ -134,7 +135,12 @@ export class PlayServer {
       cacheDir,
       clearScreen: false,
       logLevel: 'warn',
-      plugins: [this.createPlugin(), gameScripts(), hasUi && fallbackVuePlugin()],
+      plugins: [
+        this.createPlugin(),
+        linkedPackages(true),
+        gameScripts(),
+        hasUi && fallbackVuePlugin(),
+      ],
       resolve: { alias },
       optimizeDeps: {
         // Prepare the packages that scripts use before the first game asks for them.
@@ -235,14 +241,17 @@ export class PlayServer {
 
 /** The module that starts a game. */
 function gameModule({ project, scene, scripts }: Game, hasUi: boolean): string {
-  const entries = scripts.map((path) => {
-    const load = path.startsWith(PUBLIC_FOLDER)
-      ? `loadPublicScript(${JSON.stringify(publicUrl(path))})`
-      : `import(${JSON.stringify(`/${path}`)})`;
-    return `{ path: ${JSON.stringify(path)}, load: () => ${load} }`;
-  });
+  const entries = scripts
+    .filter((path) => !path.startsWith(PUBLIC_FOLDER + packageMount + '/'))
+    .map((path) => {
+      const load = path.startsWith(PUBLIC_FOLDER)
+        ? `loadPublicScript(${JSON.stringify(publicUrl(path))})`
+        : `import(${JSON.stringify(`/${path}`)})`;
+      return `{ path: ${JSON.stringify(path)}, load: () => ${load} }`;
+    });
   // The console comes first, to show what the engine and the scripts print while they load.
   return `import { installConsole } from '${MODULE_PREFIX}console';
+import { packageScripts, packageImports } from 'virtual:easel-packages';
 import { addScene } from '${MODULE_PREFIX}load-scene';
 import { play } from '${MODULE_PREFIX}play';
 import { loadPublicScript } from '${MODULE_PREFIX}startup';
@@ -252,7 +261,8 @@ play({
   project: ${JSON.stringify(project)},
   scene: JSON.parse(${JSON.stringify(scene)}),
   ${hasUi ? `loadUi: () => import('/${UI_ENTRY}'),` : ''}
-  scripts: [${entries.join(', ')}],
+  packageImports,
+  scripts: [...packageScripts, ${entries.join(', ')}],
 });
 `;
 }

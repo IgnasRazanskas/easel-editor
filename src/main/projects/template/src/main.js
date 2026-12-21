@@ -1,4 +1,5 @@
 import publicScripts from 'virtual:public-scripts';
+import { packageImports, packageScripts } from 'virtual:easel-packages';
 import { readGameSettings } from './easel/game-settings.js';
 import { mountUi, showLoading } from './ui/index.js';
 
@@ -12,9 +13,11 @@ const engine = Promise.all([import('./easel/startup.js'), import('./easel/load-s
 engine.catch(() => {}); // reported below, if the settings could be read
 try {
   const settings = await readGameSettings();
+  Object.assign(settings.importMap.imports, packageImports);
   showLoading(settings.loadingScreen);
   const [{ createApplication, start, loadPublicScript, publicUrl }, { loadScene }] = await engine;
   const scripts = [
+    ...packageScripts,
     ...Object.entries(modules).map(([path, load]) => ({ path: path.slice(1), load })),
     ...publicScripts.map((path) => ({ path, load: () => loadPublicScript(publicUrl(path)) })),
   ];

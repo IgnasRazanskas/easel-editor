@@ -65,7 +65,7 @@ Click **Start game** in the [Vue menu](ui.md) to start turning and show the turn
 | `src/ui/`                    | [Game UI](ui.md), opened in the project's code editor                                                             |
 | `src/easel/load-scene.js`    | The scene loader the game uses                                                                                    |
 | `src/main.js`                | The game's entry point. Easel does not run it                                                                     |
-| `.easel/`                    | Settings of the editor. The game never uses them                                                                  |
+| `.easel/`                    | Editor settings and the optional list of [linked packages](packages.md) Vite reads                                |
 
 Paths in scene files are relative to `public/`: `scenes/Main.scene.json`, `textures/wood.png`.
 The scripts folder has the path `../src/scripts` in that form, which is how the editor tells it
