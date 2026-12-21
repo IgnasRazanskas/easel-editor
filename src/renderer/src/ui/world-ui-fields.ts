@@ -1,4 +1,10 @@
-import { uiChoices, uiRanges, type WorldUiComponent } from '../core/components/world-ui';
+import {
+  uiChoices,
+  uiRanges,
+  uiReferences,
+  type WorldUiComponent,
+} from '../core/components/world-ui';
+import { objectField } from './object-field';
 import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
 import { assetField } from './asset-field';
@@ -14,6 +20,8 @@ import {
 } from './fields';
 
 function applicable(component: WorldUiComponent, key: string): boolean {
+  if (key === 'bounceAmount') return component.getProperty('scrollMode') === 'bounce';
+  if (key === 'mouseWheelSensitivity') return !!component.getProperty('useMouseWheel');
   if (component.type !== 'element') return true;
   const kind = component.getProperty('kind');
   if (['font', 'fontSize', 'lineHeight', 'alignment', 'text', 'key', 'wrapLines'].includes(key))
@@ -44,6 +52,8 @@ export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent
         Math.max(range?.min ?? -Infinity, range?.integer ? Math.round(n) : n),
       );
     const set = (c: WorldUiComponent, value: unknown) => c.setProperty(key, value);
+    if (uiReferences.has(key))
+      return objectField(label, editor, targets, (c) => get(c) as string | null, set);
     if (key === 'font' || key === 'image') {
       const paths =
         key === 'font'
@@ -84,7 +94,8 @@ export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent
       );
     if (Array.isArray(initial)) {
       const values = (c: WorldUiComponent) => get(c) as number[];
-      if (key === 'color') return colorField(label, targets, values, set, history);
+      if (key === 'color' || key.endsWith('Tint'))
+        return colorField(label, targets, values, set, history);
       return vectorField(
         label,
         initial.length,

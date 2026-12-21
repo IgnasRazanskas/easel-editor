@@ -14,7 +14,7 @@ reads its scripts.
 | [Projects](projects.md)               | The folders and files of a project, settings in `.easel/`, how the game runs   |
 | [Game settings](game-settings.md)     | Display, input, scripts, loading, render layers and batch groups               |
 | [Game UI](ui.md)                      | Vue menus, HUDs, shared game state, actions, input and translations            |
-| [World UI](world-ui.md)               | PlayCanvas screens, images, text and groups in 3D                              |
+| [World UI](world-ui.md)               | PlayCanvas screens, elements, buttons, layout and scrolling in 3D              |
 | [Scenes and prefabs](scene-format.md) | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
 | [Assets](assets.md)                   | Meshes, materials, textures, sprites, animation clips and animation graphs     |
 | [Scripts](scripts.md)                 | Writing scripts, the attribute types and JSDoc tags, how values are stored     |

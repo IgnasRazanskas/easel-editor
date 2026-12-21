@@ -145,6 +145,61 @@ describe('the loader of games, with an imported model', () => {
     expect(copy.particlesystem?.velocityGraph?.value(0)).toEqual([0, 1, 0]);
   });
 
+  it('resolves control references within each prefab copy and lays out its buttons', async () => {
+    const data = {
+      objects: [
+        { id: 'root', name: 'Menu', components: [{ type: 'screen' }] },
+        {
+          id: 'view',
+          name: 'View',
+          parent: 'root',
+          components: [
+            { type: 'scroll-view', content: 'list', viewport: 'view' },
+            { type: 'element', mask: true, height: 50 },
+          ],
+        },
+        {
+          id: 'list',
+          name: 'List',
+          parent: 'view',
+          components: [
+            { type: 'element', kind: 'group', height: 200, anchor: [0, 1, 0, 1], pivot: [0, 1] },
+            { type: 'layout-group', orientation: 'vertical', spacing: [0, 8] },
+          ],
+        },
+        ...['A', 'B'].map((name) => ({
+          id: name,
+          name,
+          parent: 'list',
+          components: [
+            { type: 'button', imageEntity: name, active: name === 'A', hoverTint: [1, 0, 0, 1] },
+            { type: 'element', height: 50 },
+          ],
+        })),
+      ],
+    };
+    for (const root of [await addPrefab(app, data), await addPrefab(app, data)]) {
+      const get = (name: string) => root.findByName(name) as Entity;
+      app.systems.fire('postUpdate');
+      const scroll = get('View').scrollview!;
+      expect(scroll.viewportEntity).toBe(get('View'));
+      expect(scroll.contentEntity).toBe(get('List'));
+      expect(get('List').element?.useInput).toBe(true);
+      expect(get('A').getLocalPosition().y - get('B').getLocalPosition().y).toBe(58);
+      expect(get('A').button?.imageEntity).toBe(get('A'));
+      const click = vi.fn();
+      for (const name of ['A', 'B']) {
+        const button = get(name);
+        button.button!.on('click', click);
+        button.element!.fire('click', {});
+      }
+      expect(click).toHaveBeenCalledTimes(1);
+      get('View').element!.fire('mousewheel', { event: { deltaX: 0, deltaY: 50 } });
+      expect(scroll.scroll.y).toBe(0.25);
+      expect(get('List').getLocalPosition().y).toBe(37.5);
+    }
+  });
+
   it('anchors images and groups on world screens in scenes and prefabs', async () => {
     files.set('bar.png', new Uint8Array(1));
     const data = {

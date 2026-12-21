@@ -2,6 +2,7 @@ import type { Asset, ElementComponent, Entity } from 'playcanvas';
 
 type Pair = [number, number];
 type Quad = [number, number, number, number];
+type Fitting = 'none' | 'stretch' | 'shrink' | 'both';
 
 export interface UiSettings {
   screen: { enabled: boolean; resolution: Pair; priority: number };
@@ -26,9 +27,50 @@ export interface UiSettings {
     wrapLines: boolean;
     useInput: boolean;
   };
+  button: {
+    enabled: boolean;
+    active: boolean;
+    imageEntity: string | null;
+    hitPadding: Quad;
+    hoverTint: Quad;
+    pressedTint: Quad;
+    inactiveTint: Quad;
+    fadeDuration: number;
+  };
+  'layout-group': {
+    enabled: boolean;
+    orientation: 'horizontal' | 'vertical';
+    reverseX: boolean;
+    reverseY: boolean;
+    alignment: Pair;
+    padding: Quad;
+    spacing: Pair;
+    widthFitting: Fitting;
+    heightFitting: Fitting;
+    wrap: boolean;
+  };
+  'scroll-view': {
+    enabled: boolean;
+    viewport: string | null;
+    content: string | null;
+    horizontal: boolean;
+    vertical: boolean;
+    scrollMode: 'clamp' | 'bounce' | 'infinite';
+    bounceAmount: number;
+    friction: number;
+    dragThreshold: number;
+    useMouseWheel: boolean;
+    mouseWheelSensitivity: Pair;
+  };
 }
 
 export const uiDefaults: UiSettings;
+export function addLayoutGroup(entity: Entity, data: object): void;
+export function addControls(
+  entity: Entity,
+  components: object[],
+  entities: Map<string, Entity>,
+): void;
 export function addScreen(entity: Entity, data: object): void;
 export function addElement(entity: Entity, data: object): ElementComponent;
 export function elementFile(data: object): string | null | undefined;

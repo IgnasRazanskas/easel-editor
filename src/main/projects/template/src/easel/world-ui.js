@@ -1,3 +1,15 @@
+import {
+  FITTING_BOTH,
+  FITTING_NONE,
+  FITTING_SHRINK,
+  FITTING_STRETCH,
+  ORIENTATION_HORIZONTAL,
+  ORIENTATION_VERTICAL,
+  SCROLL_MODE_BOUNCE,
+  SCROLL_MODE_CLAMP,
+  SCROLL_MODE_INFINITE,
+} from 'playcanvas';
+
 export const uiDefaults = {
   screen: { enabled: true, resolution: [320, 180], priority: 0 },
   element: {
@@ -21,7 +33,97 @@ export const uiDefaults = {
     wrapLines: true,
     useInput: false,
   },
+  button: {
+    enabled: true,
+    active: true,
+    imageEntity: null,
+    hitPadding: [0, 0, 0, 0],
+    hoverTint: [0.75, 0.75, 0.75, 1],
+    pressedTint: [0.5, 0.5, 0.5, 1],
+    inactiveTint: [0.25, 0.25, 0.25, 1],
+    fadeDuration: 0,
+  },
+  'layout-group': {
+    enabled: true,
+    orientation: 'horizontal',
+    reverseX: false,
+    reverseY: true,
+    alignment: [0, 1],
+    padding: [0, 0, 0, 0],
+    spacing: [0, 0],
+    widthFitting: 'none',
+    heightFitting: 'none',
+    wrap: false,
+  },
+  'scroll-view': {
+    enabled: true,
+    viewport: null,
+    content: null,
+    horizontal: false,
+    vertical: true,
+    scrollMode: 'clamp',
+    bounceAmount: 0.1,
+    friction: 0.05,
+    dragThreshold: 10,
+    useMouseWheel: true,
+    mouseWheelSensitivity: [1, 1],
+  },
 };
+
+const fitting = {
+  none: FITTING_NONE,
+  stretch: FITTING_STRETCH,
+  shrink: FITTING_SHRINK,
+  both: FITTING_BOTH,
+};
+const scrollModes = {
+  clamp: SCROLL_MODE_CLAMP,
+  bounce: SCROLL_MODE_BOUNCE,
+  infinite: SCROLL_MODE_INFINITE,
+};
+
+export function addLayoutGroup(entity, data) {
+  const { orientation, widthFitting, heightFitting, ...settings } = {
+    ...uiDefaults['layout-group'],
+    ...data,
+  };
+  entity.addComponent('layoutgroup', {
+    ...settings,
+    orientation: orientation === 'horizontal' ? ORIENTATION_HORIZONTAL : ORIENTATION_VERTICAL,
+    widthFitting: fitting[widthFitting],
+    heightFitting: fitting[heightFitting],
+  });
+}
+
+/** Resolve references only after all of the Elements exist, including in prefab copies. */
+export function addControls(entity, components, entities) {
+  for (const { type, ...data } of components) {
+    if (type === 'layout-group') addLayoutGroup(entity, data);
+    if (type === 'button') {
+      const { imageEntity, ...settings } = { ...uiDefaults.button, ...data };
+      if (settings.enabled && entity.element) entity.element.useInput = true;
+      entity.addComponent('button', {
+        ...settings,
+        imageEntity: imageEntity ? entities.get(imageEntity) : entity,
+      });
+    }
+    if (type === 'scroll-view') {
+      const { viewport, content, scrollMode, ...settings } = { ...uiDefaults[type], ...data };
+      const viewportEntity = viewport ? entities.get(viewport) : entity;
+      const contentEntity = entities.get(content);
+      if (settings.enabled) {
+        if (entity.element) entity.element.useInput = true;
+        if (contentEntity?.element) contentEntity.element.useInput = true;
+      }
+      entity.addComponent('scrollview', {
+        ...settings,
+        viewportEntity,
+        contentEntity,
+        scrollMode: scrollModes[scrollMode],
+      });
+    }
+  }
+}
 
 export function addScreen(entity, data) {
   const { enabled, resolution, priority } = { ...uiDefaults.screen, ...data };

@@ -30,6 +30,7 @@ import { SpriteComponent } from '../core/components/sprite';
 import { WorldUiComponent } from '../core/components/world-ui';
 import {
   addScreen,
+  addLayoutGroup,
   addElement,
   elementFile,
   bindElementAsset,
@@ -362,6 +363,8 @@ export class SceneSync {
         if (!entity || !parent) break;
         entity.reparent(parent, this.scene?.siblingIndex(change.object) ?? -1);
         applyTransform(entity, change.object.transform);
+        if (entity.element && change.oldParent?.hasComponent('layout-group'))
+          this.applyElement(change.object, entity);
         if (change.oldParent !== change.newParent) this.refreshVisibility();
         break;
       }
@@ -399,6 +402,7 @@ export class SceneSync {
         } else if (change.component instanceof WorldUiComponent) {
           if (change.component.type === 'screen') this.applyScreen(change.object, entity);
           if (change.component.type === 'element') this.applyElement(change.object, entity);
+          if (change.component.type === 'layout-group') this.applyLayout(change.object, entity);
         } else if (change.component instanceof GSplatComponent) {
           this.applySplat(change.object, entity, change.object.getComponent(GSplatComponent));
         } else if (change.component instanceof CameraComponent) {
@@ -426,6 +430,7 @@ export class SceneSync {
     this.applyScreen(object, entity);
     this.applyElement(object, entity);
     for (const child of object.children) this.build(child, entity);
+    this.applyLayout(object, entity);
   }
 
   restartParticles(objects: readonly GameObject[]): void {
@@ -460,6 +465,21 @@ export class SceneSync {
         (error: unknown) => console.warn(error),
       );
     }
+  }
+
+  private applyLayout(object: GameObject, entity: Entity): void {
+    const layout = object.getComponentByType('layout-group');
+    if (entity.layoutgroup) {
+      entity.removeComponent('layoutgroup');
+      // Reflow overwrites child anchors, dimensions and positions on the preview entities.
+      if (!layout?.enabled) {
+        for (const child of object.children) {
+          const target = this.entities.get(child);
+          if (target?.element) this.applyElement(child, target);
+        }
+      }
+    }
+    if (layout?.enabled) addLayoutGroup(entity, layout.allProperties());
   }
 
   private applyScreen(object: GameObject, entity: Entity): void {

@@ -105,6 +105,24 @@ afterEach(() => {
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
 
+it('previews layout changes without writing computed positions into the scene', () => {
+  const parent = editor.createEmpty();
+  editor.addComponent(parent, new WorldUiComponent('element'));
+  const child = editor.createEmpty({ parent });
+  const element = new WorldUiComponent('element');
+  element.setProperty('width', 40);
+  editor.addComponent(child, element);
+  const target = sync.entityFor(child)!;
+  const layout = new WorldUiComponent('layout-group');
+  editor.addComponent(parent, layout);
+  app.systems.fire('postUpdate');
+  expect(target.getLocalPosition().x).toBe(20);
+  expect(child.transform.position).toEqual([0, 0, 0]);
+  layout.setProperty('enabled', false);
+  expect(target.getLocalPosition().x).toBe(0);
+  expect(target.element?.anchor.x).toBe(0.5);
+});
+
 it('previews world screens, updates anchors on resize and follows image edits and undo', async () => {
   const parent = editor.createEmpty();
   const screen = new WorldUiComponent('screen');

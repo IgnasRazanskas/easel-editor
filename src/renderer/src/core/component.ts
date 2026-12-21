@@ -1,4 +1,4 @@
-import { mapTexts } from '../../../shared/scripts';
+import { mapComponentReferences } from '../../../shared/scripts';
 import type { GameObject } from './game-object';
 import { cloneValue, valuesEqual } from './values';
 
@@ -50,7 +50,7 @@ export function omitDefaults<T extends ComponentData>(
 }
 
 /**
- * {@link mapTexts} for a saved component: points it to other objects, by their ids, or to other
+ * Points a saved component to other objects, by their ids, or to other
  * files, by their paths.
  */
 export function remapComponentIds(
@@ -58,7 +58,7 @@ export function remapComponentIds(
   remap: (text: string) => string | null,
 ): ComponentData {
   const { type, ...values } = data;
-  return { type, ...mapTexts(values, remap) };
+  return { type, ...mapComponentReferences(type, values, remap) };
 }
 
 /**
@@ -120,7 +120,7 @@ export abstract class Component<P extends ComponentProps = ComponentProps> {
 
   /** Points the component to something else: from the id of an object or the path of an asset. */
   remapReferences(next: ReadonlyMap<string, string>): void {
-    this.applyValues(mapTexts(this.props, (old) => next.get(old) ?? old));
+    this.applyValues(mapComponentReferences(this.type, this.props, (old) => next.get(old) ?? old));
   }
 
   /**

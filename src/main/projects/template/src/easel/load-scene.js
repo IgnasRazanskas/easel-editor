@@ -25,7 +25,7 @@ import {
 import { findSkeleton, projectAssets } from './load-assets.js';
 import { particleOptions } from './particles.js';
 import { spriteOptions } from './sprites.js';
-import { addScreen, addElement, elementFile, bindElementAsset } from './world-ui.js';
+import { addScreen, addElement, elementFile, bindElementAsset, addControls } from './world-ui.js';
 import { initPhysics } from './physics.js';
 
 /**
@@ -136,7 +136,24 @@ async function loadJson(path) {
 /** Every entity needs an id of its own, also when the same prefab is added many times. */
 function withNewIds(objects) {
   const ids = new Map(objects.map((object) => [object.id, guid.create()]));
-  return JSON.parse(JSON.stringify(objects), (_key, value) => ids.get(value) ?? value);
+  // A label, translation key or even a component type can equal a short object id.
+  return objects.map((object) => ({
+    ...object,
+    id: ids.get(object.id),
+    parent: ids.get(object.parent) ?? object.parent,
+    components: object.components.map(({ type, ...data }) => {
+      if (type === 'element' || type === 'layout-group') return { type, ...data };
+      if (type === 'scroll-view') {
+        data.viewport = ids.get(data.viewport) ?? data.viewport;
+        data.content = ids.get(data.content) ?? data.content;
+        return { type, ...data };
+      }
+      return {
+        type,
+        ...JSON.parse(JSON.stringify(data), (_key, value) => ids.get(value) ?? value),
+      };
+    }),
+  }));
 }
 
 /**
@@ -194,6 +211,7 @@ async function createEntities(
   // These refer to other entities, so all of them have to be there.
   for (const object of objects) {
     const entity = entities.get(object.id);
+    addControls(entity, object.components, entities);
     for (const component of object.components) {
       if (component.type === 'mesh-renderer') {
         addRender(app, entity, component, files, entities);

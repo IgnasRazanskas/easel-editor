@@ -119,7 +119,7 @@ describe('the Add Component menu', () => {
       return labels;
     };
     expect(inside('Animation')).toEqual(['Anim']);
-    expect(inside('UI')).toEqual(['Element', 'Screen']);
+    expect(inside('UI')).toEqual(['Button', 'Element', 'Layout Group', 'Screen', 'Scroll View']);
     expect(inside('Audio')).toEqual(['Audio Listener', 'Sound']);
     expect(inside('Physics')).toEqual(['Character Controller', 'Collider', 'Joint', 'Rigidbody']);
     expect(inside('Rendering')).toEqual([
