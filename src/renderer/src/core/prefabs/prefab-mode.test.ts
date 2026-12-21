@@ -111,16 +111,41 @@ describe('opening a prefab', () => {
     expect(editor.isHidden(lamp)).toBe(true);
   });
 
-  it('leaves the open prefab when another one is opened', () => {
-    const { prefab } = createLamp();
+  it('goes back one prefab at a time, the way it came', () => {
+    const { prefab, lamp } = createLamp();
     const crate = editor.createMesh('builtin:cube');
     const other = editor.prefabs.create(crate, 'prefabs');
     const scene = editor.scene;
+    editor.openPrefab(prefab, lamp);
+    editor.openPrefab(other);
+    expect(editor.focus).toMatchObject({ prefab: other.id, previous: prefab.id });
+    editor.closePrefab();
+    expect(editor.focus).toMatchObject({ prefab: prefab.id, instance: lamp, previous: null });
+    expect(editor.selection).toEqual([editor.focus!.root]);
+    editor.closePrefab();
+    expect(editor.focus).toBeNull();
+    expect(editor.scene).toBe(scene);
+  });
+
+  it('leaves all prefabs at once for another scene', () => {
+    const { prefab } = createLamp();
+    const other = editor.prefabs.create(editor.createEmpty(), 'prefabs');
     editor.openPrefab(prefab);
     editor.openPrefab(other);
-    expect(editor.focus?.prefab).toBe(other.id);
+    editor.newScene();
+    expect(editor.focus).toBeNull();
+  });
+
+  it('skips a deleted prefab on the way back', () => {
+    const { prefab } = createLamp();
+    const other = editor.prefabs.create(editor.createEmpty(), 'prefabs');
+    editor.openPrefab(prefab);
+    editor.openPrefab(other);
+    files.delete(prefab.path);
+    editor.prefabs.load(projectFiles());
+    expect(editor.focus).toMatchObject({ prefab: other.id, previous: null });
     editor.closePrefab();
-    expect(editor.scene).toBe(scene);
+    expect(editor.focus).toBeNull();
   });
 });
 

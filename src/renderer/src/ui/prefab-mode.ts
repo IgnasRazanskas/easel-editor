@@ -15,8 +15,8 @@ export interface PrefabMode {
   /** Saves the open prefab. Returns false if it could not be saved; the user was told why. */
   savePrefab(): boolean;
   /**
-   * Leaves prefab mode, asking first whether to save its unsaved changes. Resolves to false if that
-   * was cancelled, so prefab mode stays.
+   * Goes back from the open prefab to the one it was opened from, or to the scene, asking first
+   * whether to save its unsaved changes. Resolves to false if that was cancelled, so it stays.
    */
   closePrefab(): Promise<boolean>;
 }
@@ -50,8 +50,21 @@ export function prefabTitle(editor: Editor): string {
   return `${prefabName(editor)}${editor.focus?.dirty ? '*' : ''}`;
 }
 
+/** The name of what going back from the open prefab leads to: another prefab, or the scene. */
+export function backTargetName(editor: Editor): string {
+  const id = editor.focus?.previous;
+  return (id && editor.library.prefabs.find(id)?.name) || editor.document.name;
+}
+
+/** What the back buttons of prefab mode say they do. */
+export function backTitle(editor: Editor): string {
+  if (editor.focus?.previous) return `Go back to ${backTargetName(editor)}`;
+  const { name, dirty } = editor.document;
+  return `Leave prefab mode and go back to ${name}${dirty ? '*' : ''}`;
+}
+
 /**
- * The strip at the top of the scene view in prefab mode: the way back to the scene, which prefab
+ * The strip at the top of the scene view in prefab mode: the way back, which prefab
  * is open, whether the scene is shown around it, and Save. Hidden while the scene is shown.
  */
 export class PrefabModeBar {
@@ -62,8 +75,8 @@ export class PrefabModeBar {
       class: 'icon-button prefab-back',
       attrs: { type: 'button' },
     });
-    const sceneName = h('span', { class: 'prefab-crumb' });
-    back.append(icon('back'), sceneName);
+    const backName = h('span', { class: 'prefab-crumb' });
+    back.append(icon('back'), backName);
     back.addEventListener('click', () => void mode.closePrefab());
 
     const prefabIcon = h('span', { class: 'prefab-crumb-icon' });
@@ -106,9 +119,8 @@ export class PrefabModeBar {
       const { focus } = editor;
       this.element.hidden = !focus;
       if (!focus) return;
-      const scene = editor.document.name;
-      sceneName.textContent = scene;
-      back.title = `Leave prefab mode and go back to ${scene}`;
+      backName.textContent = backTargetName(editor);
+      back.title = backTitle(editor);
       const isVariant = (editor.prefabs.focused()?.base ?? null) !== null;
       prefabIcon.replaceChildren(icon(isVariant ? 'prefabVariant' : 'prefab'));
       prefabName.textContent = prefabTitle(editor);
