@@ -58,6 +58,7 @@ it('serves scripts that use the same engine as the game, without installed packa
   write('src/spin.ts', script);
   const game = await add(['src/spin.ts']);
   const entry = await read(await entryOf(game));
+  expect(entry).not.toContain('loadUi');
   expect(entry).toContain('import("/src/spin.ts")');
 
   const spin = await read('/src/spin.ts', game.url);
@@ -76,6 +77,19 @@ it('serves scripts that use the same engine as the game, without installed packa
   expect(engineIn(await read('/@id/virtual:easel/load-assets', game.url))).toBe(engine);
   expect(engineIn(await read('/@id/virtual:easel/playcanvas', game.url))).toBe(engine);
   expect((await read(engine, game.url)).includes('PlayCanvas Engine')).toBe(true);
+});
+
+it('serves a Vue interface with hot updates before npm install', async () => {
+  write('src/ui/index.js', "import App from './App.vue'; export function mountUi() {}");
+  write('src/ui/App.vue', '<template><button>Play</button></template>');
+  const game = await add();
+  expect(await read(await entryOf(game))).toContain('/src/ui/index.js');
+  expect(await read('/src/ui/index.js', game.url)).toContain('/src/ui/App.vue');
+  const component = await read('/src/ui/App.vue', game.url);
+  expect(component).toContain('import.meta.hot');
+  const [, vue] = /from\s*"([^"]*vue\.runtime\.esm-browser\.js[^"]*)"/.exec(component) ?? [];
+  expect(vue).toBeDefined();
+  expect((await read(vue!, game.url)).includes('createApp')).toBe(true);
 });
 
 it('starts the game with the console of the play window', async () => {
