@@ -48,7 +48,7 @@ export class SceneAssets {
   >();
   /** Meshes and splats that objects use but that the project does not have. */
   private readonly missingGeometry = new Set<string>();
-  /** The images that materials use, with the version of their file that is loaded. */
+  /** Images and generated font atlases, with the version of their source file. */
   private readonly images = new Map<string, number>();
   private readonly missingImages = new Set<string>();
   private readonly lightmapVersions = new Map<string, number | undefined>();
@@ -88,14 +88,24 @@ export class SceneAssets {
   }
 
   async texture(path: string): Promise<Texture | null> {
+    const asset = await this.imageAsset(path);
+    return asset?.type === 'texture' ? ((asset.resource as Texture) ?? null) : null;
+  }
+
+  async elementAsset(path: string): Promise<Asset | null> {
+    if (path.endsWith('.sprite.json')) return this.spriteAsset(path);
+    if (this.assets.find(path).type === 'texture') this.assets.useImage(path, true);
+    return this.imageAsset(path);
+  }
+
+  private async imageAsset(path: string): Promise<Asset | null> {
     const version = this.library.modifiedAt(path);
     if (version === undefined) {
       this.missingImages.add(path);
       return null;
     }
     this.images.set(path, version);
-    const asset = (await this.assets.loadAll([path])).get(path);
-    return asset?.type === 'texture' ? ((asset.resource as Texture) ?? null) : null;
+    return (await this.assets.loadAll([path])).get(path) ?? null;
   }
 
   dispose(): void {
@@ -323,6 +333,7 @@ export class SceneAssets {
     this.assets.textureSettings = this.library.textureSettings;
     for (const path of this.images.keys()) {
       const asset = this.assets.find(path);
+      if (asset.type !== 'texture') continue;
       const { srgb } = asset.data as { srgb?: boolean };
       // This changes the texture too, if it is loaded.
       asset.data = { ...this.assets.textureData(path), srgb };

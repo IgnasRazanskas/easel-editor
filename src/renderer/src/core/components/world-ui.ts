@@ -1,0 +1,78 @@
+import {
+  uiDefaults,
+  type UiSettings,
+} from '../../../../main/projects/template/src/easel/world-ui.js';
+import { Component, omitDefaults, type ComponentData } from '../component';
+
+type UiType = keyof UiSettings;
+export const uiTypes = Object.keys(uiDefaults) as UiType[];
+
+export const uiChoices: Record<string, string[]> = {
+  kind: ['image', 'text', 'group'],
+};
+
+export const uiRanges: Record<string, { min?: number; max?: number; integer?: boolean }> = {
+  priority: { min: 0, max: 127, integer: true },
+  resolution: { min: 1, integer: true },
+  anchor: { min: 0, max: 1 },
+  pivot: { min: 0, max: 1 },
+  alignment: { min: 0, max: 1 },
+  color: { min: 0, max: 1 },
+  width: { min: 0 },
+  height: { min: 0 },
+  spriteFrame: { min: 0, integer: true },
+  fontSize: { min: 1 },
+  lineHeight: { min: 1 },
+};
+
+const assets: Record<string, RegExp> = {
+  font: /\.ttf$/i,
+  image: /\.(sprite\.json|avif|basis|dds|hdr|jpe?g|ktx2?|png|webp)$/i,
+};
+
+function valid(key: string, value: unknown, initial: unknown): boolean {
+  const pattern = assets[key];
+  if (pattern) {
+    return (
+      value === null ||
+      (typeof value === 'string' &&
+        pattern.test(value) &&
+        !/[\\:]/.test(value) &&
+        value.split('/').every((part) => part && part !== '.' && part !== '..'))
+    );
+  }
+  if (uiChoices[key]) return typeof value === 'string' && uiChoices[key].includes(value);
+  const { min = -Infinity, max = Infinity, integer } = uiRanges[key] ?? {};
+  const numeric = (v: unknown) =>
+    typeof v === 'number' &&
+    Number.isFinite(v) &&
+    v >= min &&
+    v <= max &&
+    (!integer || Number.isSafeInteger(v));
+  if (Array.isArray(initial))
+    return Array.isArray(value) && value.length === initial.length && value.every(numeric);
+  return typeof initial === 'number' ? numeric(value) : typeof value === typeof initial;
+}
+
+/** All properties are flat. The same defaults drive the Inspector, scene files and engine. */
+export class WorldUiComponent extends Component {
+  constructor(
+    readonly type: UiType,
+    data?: ComponentData,
+  ) {
+    const props: Record<string, unknown> = { ...uiDefaults[type] };
+    if (data) {
+      for (const [key, initial] of Object.entries(props)) {
+        const value = data[key];
+        if (value === undefined) continue;
+        if (!valid(key, value, initial)) throw new TypeError('Invalid ' + type + '.' + key);
+        props[key] = value;
+      }
+    }
+    super(props);
+  }
+
+  override toJSON(): ComponentData {
+    return omitDefaults(this.allProperties(), uiDefaults[this.type]);
+  }
+}

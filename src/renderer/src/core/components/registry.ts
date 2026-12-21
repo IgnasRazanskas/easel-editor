@@ -16,6 +16,7 @@ import { ScriptComponent, scriptNameFromType } from './script';
 import { AudioListenerComponent, SoundComponent } from './sound';
 import { TransformComponent } from './transform';
 import { SpriteComponent } from './sprite';
+import { uiTypes, WorldUiComponent } from './world-ui';
 
 export interface ComponentDefinition {
   type: string;
@@ -133,6 +134,14 @@ const definitions: ComponentDefinition[] = [
     create: () => new SpriteComponent(),
     fromJSON: (data) => SpriteComponent.fromJSON(data),
   },
+  ...uiTypes.map((type): ComponentDefinition => ({
+    type,
+    displayName: labelFromName(type),
+    removable: true,
+    addable: true,
+    create: () => new WorldUiComponent(type),
+    fromJSON: (data) => new WorldUiComponent(type, data),
+  })),
   {
     type: GSplatComponent.type,
     displayName: 'GSplat',

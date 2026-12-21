@@ -88,7 +88,8 @@ whose resource is a `CanvasFont`. Each application shares one resource per file.
 Keep the TTF in the project. Its glyph atlas is generated in memory and needs no sidecar.
 
 The bitmap uses a 48 px face, 2 px padding and 1024 × 1024 texture pages. It starts with
-printable ASCII, including space. In scripts, add new characters before displaying them.
+printable ASCII, including space. [Text Elements](world-ui.md#element) add characters from
+their label and translations automatically. In scripts, add new characters before displaying them.
 Use a face that covers the languages you need.
 
 ```js

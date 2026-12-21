@@ -591,6 +591,11 @@ The Smoke preset saves these differences from Fire.
 }
 ```
 
+### `screen` and `element`
+
+Attach a world-space Screen to a parent and Elements to its children. See
+[World UI](world-ui.md) for all fields and examples in scenes and prefabs.
+
 ### `sprite`
 
 A **Sprite** displays a frame from a [sprite atlas](assets.md#sprites-and-texture-atlases)

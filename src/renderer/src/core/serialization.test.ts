@@ -23,6 +23,36 @@ function sampleScene(): Scene {
 }
 
 describe('scene serialization', () => {
+  it('round-trips world UI and checks the shape and limits of its fields', () => {
+    const data = serializeScene(sampleScene());
+    data.objects[0]!.components.push({ type: 'screen', resolution: [640, 480], priority: 2 });
+    const components = data.objects[1]!.components;
+    components.push({
+      type: 'element',
+      kind: 'text',
+      font: 'fonts/Label.ttf',
+      key: 'menu',
+      anchor: [0, 1, 1, 1],
+      margin: [4, 0, 4, 0],
+      alignment: [0, 0.5],
+      enabled: false,
+    });
+    expect(serializeScene(deserializeScene(data))).toEqual(data);
+    for (const change of [
+      { kind: 'label' },
+      { image: '../x.png' },
+      { font: 'x.png' },
+      { spriteFrame: -1 },
+      { width: -1 },
+      { anchor: [0, 0] },
+      { color: [1, 1, 2, 1] },
+      { useInput: 1 },
+    ]) {
+      components[components.length - 1] = { type: 'element', ...change };
+      expect(() => deserializeScene(data)).toThrow(/element\./);
+    }
+  });
+
   it('round-trips sprite settings and rejects invalid animation and slicing fields', () => {
     const data = serializeScene(sampleScene());
     const component = {

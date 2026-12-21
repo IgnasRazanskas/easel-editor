@@ -48,6 +48,8 @@ const BUILT_INS = new Map<string, { folder: string; icon?: IconName }>([
   ['Camera', { folder: 'Rendering', icon: 'camera' }],
   ['GSplat', { folder: 'Rendering' }],
   ['Sprite', { folder: 'Rendering', icon: 'image' }],
+  ['Screen', { folder: 'UI' }],
+  ['Element', { folder: 'UI' }],
   ['Light', { folder: 'Rendering', icon: 'light' }],
   ['Mesh Renderer', { folder: 'Rendering' }],
   ['Particle System', { folder: 'Rendering', icon: 'particles' }],

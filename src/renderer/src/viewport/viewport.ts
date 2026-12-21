@@ -859,6 +859,7 @@ export class Viewport {
       if (!entity) continue;
       for (const mesh of entity.render?.meshInstances ?? []) include(mesh.aabb);
       if (entity.sprite?.aabb) include(entity.sprite.aabb);
+      if (entity.element?.aabb) include(entity.element.aabb);
       const splatBounds = entity.gsplat?.customAabb;
       if (splatBounds) {
         const worldBounds = new BoundingBox();
