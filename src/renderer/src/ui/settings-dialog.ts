@@ -120,7 +120,11 @@ export function savedTabsDialog(name: string, tabs: Record<string, () => Setting
     if (form.inert || dialog.querySelector('.settings-confirm')) return;
     const count = shown().view.changes();
     if (count > 0) {
-      const answer = await askToSave(dialog, shown().label, count);
+      const answer = await askToSave(
+        dialog,
+        `Save the ${changeCount(count)} in ${shown().label}?`,
+        `Save ${changeCount(count)}`,
+      );
       if (answer === 'stay') return;
       if (answer === 'discard') rebuild();
       else if (!(await saveShown())) return;
@@ -167,10 +171,11 @@ export function savedTabsDialog(name: string, tabs: Record<string, () => Setting
   parts.open();
 }
 
-function askToSave(
+/** Asks over a dialog what to do with its unsaved changes. Escape keeps editing. */
+export function askToSave(
   parent: HTMLElement,
-  tab: string,
-  count: number,
+  message: string,
+  saveLabel: string,
 ): Promise<'save' | 'discard' | 'stay'> {
   return new Promise((resolve) => {
     const answer = (value: 'save' | 'discard' | 'stay'): void => {
@@ -178,14 +183,14 @@ function askToSave(
       question.remove();
       resolve(value);
     };
-    const save = button(`Save ${changeCount(count)}`, () => answer('save'));
+    const save = button(saveLabel, () => answer('save'));
     save.className = 'primary';
     save.autofocus = true;
     const question = h(
       'dialog',
       { class: 'settings-confirm', attrs: { 'aria-label': 'Unsaved changes' } },
       h('h2', { text: 'Unsaved changes' }),
-      h('p', { text: `Save the ${changeCount(count)} in ${tab}?` }),
+      h('p', { text: message }),
       h(
         'footer',
         {},
