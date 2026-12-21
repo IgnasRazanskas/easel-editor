@@ -634,6 +634,97 @@ test('edits a world screen label and renders translated glyphs in Play', async (
   expect(label[3]).toBeGreaterThan(0);
 });
 
+test('resizes and moves a UI Element with the rect gizmo', async () => {
+  const path = 'public/scenes/Rect.scene.json';
+  writeProjectFile(
+    path,
+    JSON.stringify({
+      format: 'easel-scene',
+      version: 1,
+      name: 'Rect',
+      scripts: {},
+      objects: [
+        {
+          id: 'sign',
+          name: 'Sign',
+          parent: null,
+          components: [{ type: 'transform', scale: [0.02, 0.02, 0.02] }, { type: 'screen' }],
+        },
+        {
+          id: 'box',
+          name: 'Box',
+          parent: 'sign',
+          components: [{ type: 'transform' }, { type: 'element' }],
+        },
+      ],
+    }),
+  );
+  await answerDialogs(join(temp, 'Test Game', path));
+  await clickMenu('file.open');
+  await expect(page.locator('.scene-row')).toHaveText('Rect');
+  await hierarchyRows().getByText('Box', { exact: true }).click();
+
+  const gizmo = page.locator('.rect-gizmo');
+  await expect(gizmo).toBeVisible();
+  const handles = gizmo.locator('.rect-gizmo-handle');
+  await expect(handles).toHaveCount(8);
+  const width = inspector().getByLabel('Width');
+  await expect(width).toHaveValue('160');
+  const middleOf = async (index: number) => {
+    const box = (await handles.nth(index).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const drag = async (from: { x: number; y: number }, dx: number) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + dx / 2, from.y, { steps: 4 });
+    await page.mouse.move(from.x + dx, from.y, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  // Handles go counterclockwise from the bottom left, so the top right corner is the fifth.
+  const bottomLeft = await middleOf(0);
+  const topRight = await middleOf(4);
+  await drag(topRight, (topRight.x - bottomLeft.x) / 4);
+  await expect.poll(async () => Number(await width.inputValue())).toBeGreaterThan(180);
+  await expect.poll(async () => Number(await positionX().inputValue())).toBeGreaterThan(5);
+  // The opposite corner stays where it was.
+  const stayed = await middleOf(0);
+  expect(Math.abs(stayed.x - bottomLeft.x)).toBeLessThan(2);
+  expect(Math.abs(stayed.y - bottomLeft.y)).toBeLessThan(2);
+
+  // Dragging inside moves the Element without resizing it.
+  const resized = await width.inputValue();
+  const movedX = Number(await positionX().inputValue());
+  const [bottom, top] = [await middleOf(1), await middleOf(5)];
+  // Halfway between the middle and the right edge, away from the pivot and the handles.
+  const right = await middleOf(3);
+  const center = { x: (bottom.x + top.x) / 2, y: (bottom.y + top.y) / 2 };
+  const inside = { x: (center.x + right.x) / 2, y: (center.y + right.y) / 2 };
+  await drag(inside, -60);
+  await expect.poll(async () => Number(await positionX().inputValue())).toBeLessThan(movedX - 5);
+  await expect(width).toHaveValue(resized);
+
+  // Each drag is one undo step.
+  await page.locator('.viewport-canvas').focus();
+  await page.keyboard.press('Control+Z');
+  await expect.poll(async () => Number(await positionX().inputValue())).toBeCloseTo(movedX, 3);
+  await page.keyboard.press('Control+Z');
+  await expect(width).toHaveValue('160');
+  await expect(positionX()).toHaveValue('0');
+
+  // A click inside with nothing else under it keeps the Element selected; one outside clears it.
+  const [leftEdge, rightEdge] = [await middleOf(7), await middleOf(3)];
+  await page.mouse.click((leftEdge.x * 3 + rightEdge.x) / 4, (leftEdge.y * 3 + rightEdge.y) / 4);
+  await expect(hierarchyRows().getByText('Box', { exact: true })).toBeVisible();
+  await expect(inspector()).not.toContainText('Nothing selected');
+  await expect(gizmo).toBeVisible();
+  const canvas = (await page.locator('.viewport-canvas').boundingBox())!;
+  await page.mouse.click(canvas.x + 10, canvas.y + canvas.height - 10);
+  await expect(inspector()).toContainText('Nothing selected');
+  await expect(gizmo).toBeHidden();
+});
+
 test('shares live translations between Vue and PlayCanvas text Elements', async () => {
   const root = join(temp, 'New Game');
   await answerDialogs(root);

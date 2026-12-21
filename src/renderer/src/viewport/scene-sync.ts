@@ -401,7 +401,13 @@ export class SceneSync {
           this.applySprite(change.object, entity);
         } else if (change.component instanceof WorldUiComponent) {
           if (change.component.type === 'screen') this.applyScreen(change.object, entity);
-          if (change.component.type === 'element') this.applyElement(change.object, entity);
+          if (change.component.type === 'element') {
+            // The rect gizmo already resized the entity's Element; rebuilding it would reload
+            // its image on every move of the pointer.
+            if (change.kind === 'component-changed' && change.source === this.ignoreSource)
+              resizeElement(entity, change.component.allProperties());
+            else this.applyElement(change.object, entity);
+          }
           if (change.component.type === 'layout-group') this.applyLayout(change.object, entity);
         } else if (change.component instanceof GSplatComponent) {
           this.applySplat(change.object, entity, change.object.getComponent(GSplatComponent));
@@ -654,6 +660,26 @@ function applyTransform(entity: Entity, t: TransformComponent): void {
   entity.setLocalPosition(t.position[0], t.position[1], t.position[2]);
   entity.setLocalEulerAngles(t.rotation[0], t.rotation[1], t.rotation[2]);
   entity.setLocalScale(t.scale[0], t.scale[1], t.scale[2]);
+}
+
+/** Sets the size of an existing Element: its margins on stretched axes, else its width and height. */
+function resizeElement(entity: Entity, data: Record<string, unknown>): void {
+  const element = entity.element;
+  if (!element) return;
+  const anchor = data['anchor'] as number[];
+  const [left, bottom, right, top] = data['margin'] as number[];
+  if (anchor[0] !== anchor[2]) {
+    element.left = left!;
+    element.right = right!;
+  } else {
+    element.width = data['width'] as number;
+  }
+  if (anchor[1] !== anchor[3]) {
+    element.bottom = bottom!;
+    element.top = top!;
+  } else {
+    element.height = data['height'] as number;
+  }
 }
 
 /**

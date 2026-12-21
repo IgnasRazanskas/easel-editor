@@ -48,6 +48,7 @@ import { pickWorldPoint } from './picker-depth';
 import { placementAround } from './prefab-context';
 import { listenForRightClick } from './right-click';
 import { OrientedRotateGizmo, OrientedTranslateGizmo } from './oriented-gizmos';
+import { RectGizmoTool } from './rect-gizmo-tool';
 import { SceneAssets } from './scene-assets';
 import { SceneDrag, type DragTarget } from './scene-drag';
 import { SceneSync } from './scene-sync';
@@ -133,6 +134,8 @@ export class Viewport {
   private readonly componentIcons: ComponentIcons<GameObject>;
   /** Hold `V` to move objects by their vertices onto those of others. */
   private readonly vertexSnap: VertexSnapTool;
+  /** The rectangle of a single selected UI Element, for the Move and Scale tools. */
+  private readonly rectGizmo: RectGizmoTool;
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
   /** The cube and axes in the corner that turn the view and switch its projection. */
@@ -258,6 +261,21 @@ export class Viewport {
       writeBack: (objects) => this.writeBack(objects),
       moveStep: () => (editor.snap.enabled || this.snapHeld ? editor.snap.move : null),
     });
+    this.rectGizmo = new RectGizmoTool({
+      editor,
+      sync: this.sync,
+      camera: cameraComponent,
+      canvas: this.canvas,
+      container,
+      source: this,
+      snaps: () => editor.snap.enabled || this.snapHeld,
+      // UI Elements cannot be picked, so a click on nothing else keeps the Element selected.
+      click: (e) => {
+        const { x, y } = this.localPoint(e);
+        const rect = { x, y, width: 0, height: 0 };
+        void this.pickRect(rect, false, e.ctrlKey || e.metaKey, true);
+      },
+    });
 
     app.on('update', (dt: number) => {
       // Behind another panel there is nothing to see, so leave the graphics card alone.
@@ -274,6 +292,7 @@ export class Viewport {
       if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
       if (this.showsGizmo('colliders')) this.drawColliders();
       this.vertexSnap.update();
+      this.rectGizmo.update();
       const { yaw, pitch } = this.editorCamera.view;
       this.viewGizmo.update(yaw, pitch, this.editorCamera.orthographic);
     });
@@ -362,6 +381,7 @@ export class Viewport {
     this.app.destroy();
     this.componentIcons.dispose();
     this.vertexSnap.dispose();
+    this.rectGizmo.dispose();
     this.viewGizmo.dispose();
     this.canvas.remove();
     this.marquee.remove();
@@ -514,6 +534,12 @@ export class Viewport {
     this.unwatchScene = scene.events.on('change', (change) => {
       if (change.kind === 'settings-changed') this.applyEnvironment(this.environmentScene());
       this.dragPickReady = false;
+      // An Element added to or removed from the selected object changes which gizmo it has.
+      if (change.kind === 'component-added' || change.kind === 'component-removed') {
+        if (change.component.type === 'element' && this.editor.isSelected(change.object))
+          this.updateGizmo();
+        return;
+      }
       if (change.kind !== 'object-added') return;
       if (this.editor.selection.some((o) => change.object.contains(o))) this.updateGizmo();
     });
@@ -735,8 +761,14 @@ export class Viewport {
    * those whose component icons it touches. A click on an icon takes it over the meshes behind.
    * @param additive Add them to the selection (Ctrl/Shift + drag).
    * @param toggle Ctrl+click: add or remove the clicked object, keeping the rest selected.
+   * @param keepOnMiss Leave the selection as it is if nothing is found.
    */
-  private async pickRect(rect: Rect, additive: boolean, toggle = false): Promise<void> {
+  private async pickRect(
+    rect: Rect,
+    additive: boolean,
+    toggle = false,
+    keepOnMiss = false,
+  ): Promise<void> {
     const token = ++this.pickToken;
     const icons = this.projectIcons();
     const isClick = rect.width === 0 && rect.height === 0;
@@ -751,6 +783,7 @@ export class Viewport {
     // Keep hierarchy order so the result does not depend on draw order.
     const objects = [...this.editor.scene.objects()].filter((o) => found.has(o));
 
+    if (keepOnMiss && objects.length === 0) return;
     if (toggle) {
       if (objects[0]) this.editor.toggleSelected(objects[0]);
     } else if (additive) {
@@ -799,10 +832,26 @@ export class Viewport {
   }
 
   private updateGizmo(): void {
-    this.detachGizmos();
-    if (!this.showsGizmo('transformGizmos')) return;
+    for (const gizmo of Object.values(this.gizmos)) gizmo.detach();
+    const shows = this.showsGizmo('transformGizmos');
+    const rectTarget = shows ? this.rectGizmoTarget() : null;
+    // Left attached while it stays the target, so a drag under way goes on.
+    this.rectGizmo.attach(rectTarget);
+    if (!shows || rectTarget) return;
     const entities = this.gizmoTargets().flatMap((o) => this.sync.entityFor(o) ?? []);
     if (entities.length > 0) this.gizmos[this.editor.tool].attach(entities);
+  }
+
+  /**
+   * The object that gets the rect gizmo instead of the Move or Scale gizmo: the only selected
+   * object, if it has a UI Element. Rotate keeps its rings.
+   */
+  private rectGizmoTarget(): GameObject | null {
+    const { selection, tool } = this.editor;
+    const [object] = selection;
+    if (selection.length !== 1 || !object || tool === 'rotate') return null;
+    if (!object.hasComponent('element') || !this.sync.entityFor(object)?.element) return null;
+    return object;
   }
 
   /** Turns the Move and Rotate gizmos as the gizmo space says. Scale is always local. */
@@ -831,6 +880,7 @@ export class Viewport {
 
   private detachGizmos(): void {
     for (const gizmo of Object.values(this.gizmos)) gizmo.detach();
+    this.rectGizmo.attach(null);
   }
 
   /** Copies the local transforms of entities a gizmo or vertex snapping moved into the scene. */

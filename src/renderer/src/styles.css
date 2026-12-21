@@ -2087,6 +2087,55 @@ body[data-component-drag='none'] * {
   display: block;
 }
 
+/* The rectangle of a selected UI Element; see viewport/rect-gizmo-tool.ts. Only the inside of the
+   rectangle and its squares take the pointer. */
+.rect-gizmo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rect-gizmo[hidden] {
+  display: none;
+}
+.rect-gizmo svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.rect-gizmo-outline {
+  fill: transparent;
+  stroke: rgb(96 165 250);
+  stroke-width: 1.5px;
+  pointer-events: all;
+  cursor: move;
+}
+.rect-gizmo-handle {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgb(59 130 246);
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  pointer-events: auto;
+  touch-action: none;
+}
+.rect-gizmo-pivot {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid rgb(59 130 246);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
 /* Squares on vertices while V is held; see viewport/vertex-snap-tool.ts. */
 .vertex-markers {
   position: absolute;

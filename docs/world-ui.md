@@ -78,6 +78,43 @@ default. The following fields control all three kinds.
 - **Color** (`color`, images and text) defaults to `[1, 1, 1, 1]` for white. The four
   channels are red, green, blue and opacity from 0 to 1.
 
+### Rect gizmo
+
+Select exactly one object with an Element and choose the **Move** (`W`) or **Scale** (`R`) tool.
+Instead of arrows or scale handles, the Scene view draws the Element's rectangle in blue, a white
+square on each corner and in the middle of each edge, and a ring on the **Pivot**. With several
+objects selected, or the **Rotate** tool, the usual gizmo shows.
+[**Transform Handles**](editor.md#gizmo-visibility) in the **Gizmos** menu hides it with the other
+handles.
+
+- Drag a corner square to resize both axes, an edge square to resize one. The opposite corner or
+  edge stays where it is, whatever the pivot; the Transform's position moves to keep it there.
+  The size stops at 0.
+- Drag inside the rectangle to move the Element in its own plane. A click inside that does not
+  move selects what is under the pointer as any click does, and keeps the Element selected if
+  nothing else is there.
+- On a stretched axis (different anchors, see above) a drag changes **Margin** instead of the size
+  and position: the left edge changes the first value, the right edge the third, bottom the
+  second and top the fourth. Moving changes both margins of the axis.
+- While [snapping](editor.md#snapping) is on, or `Ctrl` is held, the drag goes in whole local
+  units of the Element.
+- Each drag is one undo step, named **Resize** or **Move**. The pointer shows a resize cursor
+  that follows the direction of each square in the view.
+
+A drag writes the same fields as the Inspector. For example, dragging the right edge of the
+default Element 40 units to the right gives:
+
+```json
+[
+  { "type": "transform", "position": [20, 0, 0] },
+  { "type": "element", "width": 200 }
+]
+```
+
+The rect gizmo does not keep the aspect ratio, resize from the middle or change the anchors or
+the pivot; edit those in the Inspector. Children of a Layout Group can be resized, but the layout
+places them again.
+
 ### Image
 
 Choose or drop a texture or [sprite](assets.md#sprites-and-texture-atlases) in **Image**

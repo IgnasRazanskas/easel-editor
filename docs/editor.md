@@ -204,6 +204,9 @@ is seen through the scene's cameras.
   [gizmo space](#gizmo-space) says which way the move arrows and rotate rings point. Gizmo handles
   only react to the left and middle buttons: the right button never grabs a handle, so holding it
   over a handle still looks around and flies.
+- With exactly one object selected that has a UI [Element](world-ui.md#element), the **Move** and
+  **Scale** tools show the [rect gizmo](world-ui.md#rect-gizmo) instead of arrows and handles: the
+  Element's rectangle with a square on each corner and edge. **Rotate** keeps its rings.
 - **Right-clicking** the view (pressing and releasing the right button within 4 pixels) with
   objects selected opens a menu at the pointer: **Copy** (`Ctrl+C`), **Paste** (`Ctrl+V`, greyed
   out until something was copied; pastes next to the active object), **Duplicate** (`Ctrl+D`) and
@@ -331,8 +334,8 @@ nine kinds of gizmos at once. Click it again to show the kinds you enabled. The 
 while on. The arrow (**▾**) joined to it opens a menu below the arrow, with a checkbox for each
 kind. You can change its checkboxes while the master switch is off.
 
-- **Transform Handles** shows the Move, Rotate and Scale handles on selected objects. Hidden
-  handles cannot be dragged. You can still edit transforms in the Inspector or use vertex snapping.
+- **Transform Handles** shows the Move, Rotate and Scale handles on selected objects, and the
+  [rect gizmo](world-ui.md#rect-gizmo) of a UI Element. Hidden handles cannot be dragged. You can still edit transforms in the Inspector or use vertex snapping.
 - **Camera Icons**, **Light Icons**, **Particle System Icons**, **Sound Icons** and **Audio
   Listener Icons** each show one kind of [component icon](#component-icons), which you can click or
   box-select. With an icon hidden, select its object in the Hierarchy, or in the view by its mesh
