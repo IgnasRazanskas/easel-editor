@@ -63,10 +63,13 @@ export class PlayServer {
   /**
    * @param project Folder of the project.
    * @param cacheFolder Parent of the per-project Vite caches, separate from the project's own.
+   * @param isPublic Whether other devices on the network can play. The game that was added last is
+   *   then also at `/`, an address that stays the same.
    */
   constructor(
     private readonly project: string,
     private readonly cacheFolder: string,
+    private readonly isPublic = false,
   ) {
     const path = resolve(project);
     const key = process.platform === 'win32' ? path.toLowerCase() : path;
@@ -107,7 +110,8 @@ export class PlayServer {
   private async start(scripts: readonly string[]): Promise<Vite.ViteDevServer> {
     // Vite does not serve files from paths with links or short Windows names (`RUNNER~1`) in them.
     const root = await realpath(this.project);
-    const cache = join(this.cacheFolder, this.projectId);
+    // Two servers cannot share a cache: each replaces the packages the other one prepared.
+    const cache = join(this.cacheFolder, this.projectId + (this.isPublic ? '-phone' : ''));
     await mkdir(cache, { recursive: true });
     const cacheDir = await realpath(cache);
 
@@ -128,6 +132,7 @@ export class PlayServer {
     if (vue)
       alias.push({ find: /^vue$/, replacement: join(vue, 'dist/vue.runtime.esm-browser.js') });
     if (hasUi) sources.push(UI_ENTRY);
+    const number = parseInt(this.projectId.slice(0, 8), 16);
     const server = await vite.createServer({
       root,
       base: '/',
@@ -153,11 +158,12 @@ export class PlayServer {
         ],
       },
       server: {
-        host: '127.0.0.1',
+        host: this.isPublic ? '0.0.0.0' : '127.0.0.1',
         // A different port would silently give every player fresh localStorage and IndexedDB.
         // Spread projects across loopback ports so they rarely contend for the same one.
-        port: 20000 + (parseInt(this.projectId.slice(0, 8), 16) % 20000),
-        strictPort: true,
+        port: this.isPublic ? 10000 + (number % 10000) : 20000 + (number % 20000),
+        // A phone is told the port each time, so there another one is better than none.
+        strictPort: !this.isPublic,
         open: false,
         fs: {
           allow: [
@@ -204,8 +210,11 @@ export class PlayServer {
       configureServer: (server) => {
         server.middlewares.use((req, res, next) => {
           const path = req.url?.split('?')[0] ?? '';
-          if (!path.startsWith(PAGE_PATH)) return next();
-          const id = path.slice(PAGE_PATH.length);
+          const isLatest = this.isPublic && path === '/';
+          if (!isLatest && !path.startsWith(PAGE_PATH)) return next();
+          const id = isLatest
+            ? ([...this.games.keys()].at(-1) ?? '')
+            : path.slice(PAGE_PATH.length);
           const isKnown = this.games.has(id);
           res.statusCode = isKnown ? 200 : 404;
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
