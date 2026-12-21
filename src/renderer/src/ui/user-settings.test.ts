@@ -16,7 +16,16 @@ describe('parseUserSettings', () => {
     const settings = {
       tool: 'scale',
       space: 'local',
-      snap: { enabled: true, move: 0.25, rotate: 45, scale: 0.5 },
+      snap: {
+        enabled: true,
+        mode: 'edge-center',
+        base: 'active',
+        move: 0.25,
+        rotate: 45,
+        scale: 0.5,
+        grid: 2,
+        distance: 40,
+      },
       sceneView: {
         drawMode: 'wireframe',
         shadows: true,
@@ -45,6 +54,17 @@ describe('parseUserSettings', () => {
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
   });
 
+  it('snaps in steps with settings from before there were snap modes', () => {
+    const old = { enabled: true, move: 2, rotate: 5, scale: 1 };
+    expect(parseUserSettings({ snap: old }).snap).toEqual({
+      ...old,
+      mode: 'increment',
+      base: 'closest',
+      grid: 1,
+      distance: 24,
+    });
+  });
+
   it('reads every gizmo space', () => {
     for (const space of ['world', 'local', 'normal', 'view', 'parent']) {
       expect(parseUserSettings({ space }).space).toBe(space);
@@ -56,7 +76,7 @@ describe('parseUserSettings', () => {
     const settings = parseUserSettings({
       tool: 'hammer',
       space: 'local',
-      snap: { enabled: 'yes', move: -1, rotate: 500, scale: 0.5 },
+      snap: { enabled: 'yes', mode: 'corner', base: 'center', move: -1, rotate: 500, scale: 0.5 },
       sceneView: {
         drawMode: 'wireframe',
         shadows: 'yes',
@@ -75,7 +95,7 @@ describe('parseUserSettings', () => {
     expect(settings).toEqual({
       tool: 'translate',
       space: 'local',
-      snap: { enabled: false, move: 1, rotate: 180, scale: 0.5 },
+      snap: { ...DEFAULT_USER_SETTINGS.snap, base: 'center', rotate: 180, scale: 0.5 },
       sceneView: { ...DEFAULT_USER_SETTINGS.sceneView, drawMode: 'wireframe', viewGizmo: false },
       projectPanel: {
         zoom: 'medium',

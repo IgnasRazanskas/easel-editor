@@ -5,6 +5,7 @@ import { MeshRendererComponent } from './components/mesh-renderer';
 import { AudioListenerComponent, SoundComponent } from './components/sound';
 import { Editor, sceneNameFromPath } from './editor';
 import { GameObject } from './game-object';
+import { DEFAULT_SNAP } from './snapping';
 import { worldPosition } from './world-transform';
 
 describe('Editor', () => {
@@ -212,18 +213,28 @@ describe('Editor', () => {
     expect(editor.space).toBe('parent');
   });
 
-  it('switches snapping and keeps its steps within their limits', () => {
+  it('switches snapping and keeps its amounts within their limits', () => {
     const editor = new Editor();
     const listener = vi.fn();
     editor.events.on('snap-changed', listener);
-    expect(editor.snap).toEqual({ enabled: false, move: 1, rotate: 15, scale: 0.1 });
+    expect(editor.snap).toEqual(DEFAULT_SNAP);
     editor.toggleSnap();
     expect(editor.snap.enabled).toBe(true);
     editor.setSnap({ move: 0.25, rotate: 1000, scale: -2 });
-    expect(editor.snap).toEqual({ enabled: true, move: 0.25, rotate: 180, scale: 0.1 });
+    expect(editor.snap).toEqual({ ...DEFAULT_SNAP, enabled: true, move: 0.25, rotate: 180 });
     expect(listener).toHaveBeenCalledTimes(2);
     editor.setSnap({ move: 0.25, scale: Number.NaN });
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the snap mode, base and amounts while snapping is switched', () => {
+    const editor = new Editor();
+    const snap = { mode: 'face', base: 'median', grid: 0.5, distance: 500 } as const;
+    editor.setSnap({ ...snap, distance: 9999 });
+    expect(editor.snap).toMatchObject({ enabled: false, ...snap });
+    editor.toggleSnap();
+    editor.toggleSnap();
+    expect(editor.snap).toMatchObject({ enabled: false, ...snap });
   });
 
   it('tracks unsaved changes, including undoing back to the saved state', () => {

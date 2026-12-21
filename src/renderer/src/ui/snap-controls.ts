@@ -1,10 +1,10 @@
 import type { Editor } from '../core/editor';
-import { SNAP_LIMITS, type SnapSettings, type SnapStep } from '../core/snapping';
+import { SNAP_LIMITS, type SnapAmount, type SnapSettings } from '../core/snapping';
 import { formatNumber, h } from './dom';
 import { parseNumber } from './fields';
 import { icon } from './icons';
 
-const STEPS: { step: SnapStep; label: string; unit: string }[] = [
+const STEPS: { step: SnapAmount; label: string; unit: string }[] = [
   { step: 'move', label: 'Move', unit: 'units' },
   { step: 'rotate', label: 'Rotate', unit: '°' },
   { step: 'scale', label: 'Scale', unit: '×' },
@@ -18,7 +18,7 @@ export class SnapControls {
   readonly element: HTMLElement;
   private readonly popover: HTMLElement;
   private readonly stepsButton: HTMLButtonElement;
-  private readonly inputs: { step: SnapStep; input: HTMLInputElement }[];
+  private readonly inputs: { step: SnapAmount; input: HTMLInputElement }[];
 
   constructor(private readonly editor: Editor) {
     const toggle = h('button', {
@@ -77,7 +77,13 @@ export class SnapControls {
       return { step, input };
     });
 
-    this.element = h('div', { class: 'split-button snap-controls' }, toggle, this.stepsButton, this.popover);
+    this.element = h(
+      'div',
+      { class: 'split-button snap-controls' },
+      toggle,
+      this.stepsButton,
+      this.popover,
+    );
 
     // Clicking anywhere else closes the steps.
     document.addEventListener(

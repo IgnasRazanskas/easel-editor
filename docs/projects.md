@@ -172,8 +172,8 @@ the Project panel, and keeps other keys in the file. Choosing **Default** in Set
 `user.json` is written by Easel about a second after something changes. It holds the move, rotate
 or scale tool (`tool`: `translate`, `rotate`, `scale`), the [gizmo space](editor.md#gizmo-space)
 (`space`: `world` for Global, `local`, `normal`, `view`, `parent`; another value loads as `world`),
-[snapping](editor.md#snapping) (`snap`: `{ "enabled": false, "move": 1, "rotate": 15, "scale": 0.1 }`
-are the defaults), the [Scene view options](#scene-view-settings), the zoom and folder width of the
+[snapping](editor.md#snapping) (`snap`, see [below](#snap-settings)), the
+[Scene view options](#scene-view-settings), the zoom and folder width of the
 Project panel, the Scene view camera's [fly speed](editor.md#scene-view) (`cameraSpeed`: `0.1` to
 `10`), the Play [instance count](editor.md#play) (`playInstances`: `1` or `2`), and for each scene (by its path in the project) where the view camera was, which
 objects are collapsed in the Hierarchy and which objects are hidden in the Scene view with their
@@ -199,6 +199,40 @@ afresh.
 
 How the panels are arranged is the same for all projects and is kept by the editor itself, not in
 the project.
+
+### Snap settings
+
+The `snap` object in `.easel/user.json` holds how [snapping](editor.md#snapping) is set, for every
+scene of the project. Its defaults are:
+
+```json
+{
+  "snap": {
+    "enabled": false,
+    "mode": "increment",
+    "base": "closest",
+    "move": 1,
+    "rotate": 15,
+    "scale": 0.1,
+    "grid": 1,
+    "distance": 24
+  }
+}
+```
+
+| Field      | Values                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`  | Whether the **Snap** button is on                                                                                                                 |
+| `mode`     | `"increment"`, `"grid"`, `"vertex"`, `"edge"`, `"face"`, `"volume"`, `"edge-center"`, `"edge-perpendicular"` or `"face-center"`                   |
+| `base`     | `"closest"`, `"center"`, `"median"` or `"active"`                                                                                                 |
+| `move`     | Step of a move in units, for the mode `"increment"`: `0.001` to `1000`                                                                            |
+| `rotate`   | Step of a rotation in degrees, in every mode: `0.1` to `180`                                                                                      |
+| `scale`    | Step of the scale factor, in every mode: `0.001` to `100`                                                                                         |
+| `grid`     | Units between the points of the grid, for the mode `"grid"`: `0.001` to `1000`                                                                    |
+| `distance` | How near the pointer a vertex or an edge has to be, in pixels, for `"vertex"`, `"edge"`, `"edge-center"` and `"edge-perpendicular"`: `1` to `500` |
+
+A field that is missing or not valid gets its default, and a number outside its limits the nearest
+limit. Files from before there were snap modes have no `mode`, so they snap in steps as they did.
 
 ### Scene view settings
 

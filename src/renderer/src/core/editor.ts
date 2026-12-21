@@ -23,7 +23,13 @@ import { PrefabActions } from './prefabs/prefab-actions';
 import { ProjectLibrary } from './project-library';
 import { Scene } from './scene';
 import { instantiate, serializeSubtree, type GameObjectData } from './serialization';
-import { clampSnapStep, DEFAULT_SNAP, isStep, SNAP_STEPS, type SnapSettings } from './snapping';
+import {
+  clampSnapAmount,
+  DEFAULT_SNAP,
+  isSnapAmount,
+  SNAP_AMOUNTS,
+  type SnapSettings,
+} from './snapping';
 import { buildUiTemplate, UI_TEMPLATES, type UiNode, type UiTemplate } from './ui-templates';
 import { valuesEqual } from './values';
 import { worldPointToLocal } from './world-transform';
@@ -132,7 +138,7 @@ export interface EditorEvents {
   'inspected-changed': Inspected;
   'tool-changed': ToolMode;
   'space-changed': TransformSpace;
-  /** Snapping was switched on or off, or a step changed. */
+  /** Snapping was switched on or off, or how it works changed. */
   'snap-changed': Readonly<SnapSettings>;
   'document-changed': DocumentState;
   /** The scene view should move its camera to look at these objects. */
@@ -217,7 +223,7 @@ export class Editor {
   get space(): TransformSpace {
     return this._space;
   }
-  /** Whether gizmo drags snap, and the steps they snap to. */
+  /** Whether gizmo drags snap, and what they snap to. */
   get snap(): Readonly<SnapSettings> {
     return this._snap;
   }
@@ -601,13 +607,18 @@ export class Editor {
     this.setSpace(this._space === 'world' ? this._otherSpace : 'world');
   }
 
-  /** Changes snapping. Steps are kept within their limits; steps that are not numbers are ignored. */
+  /**
+   * Changes snapping. Amounts are kept within their limits; those that are not numbers above 0 are
+   * ignored.
+   */
   setSnap(changes: Partial<SnapSettings>): void {
     const next: SnapSettings = { ...this._snap };
     if (changes.enabled !== undefined) next.enabled = changes.enabled;
-    for (const step of SNAP_STEPS) {
-      const value = changes[step];
-      if (isStep(value)) next[step] = clampSnapStep(step, value);
+    if (changes.mode !== undefined) next.mode = changes.mode;
+    if (changes.base !== undefined) next.base = changes.base;
+    for (const amount of SNAP_AMOUNTS) {
+      const value = changes[amount];
+      if (isSnapAmount(value)) next[amount] = clampSnapAmount(amount, value);
     }
     if (valuesEqual(next, this._snap)) return;
     this._snap = next;
