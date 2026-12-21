@@ -7,7 +7,8 @@
  */
 export type DrawMode = 'wireframe' | 'solid' | 'material' | 'rendered';
 
-export type GizmoKind = 'transformGizmos' | 'cameraIcons' | 'cameraFrustums' | 'viewGizmo';
+export type GizmoKind =
+  'transformGizmos' | 'cameraIcons' | 'cameraFrustums' | 'colliders' | 'viewGizmo';
 
 /**
  * How the scene view shows the scene. Only the view: it is remembered for the user, but not part of
@@ -30,5 +31,6 @@ export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = {
   transformGizmos: true,
   cameraIcons: true,
   cameraFrustums: true,
+  colliders: true,
   viewGizmo: true,
 };

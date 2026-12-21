@@ -38,6 +38,7 @@ const GIZMO_KINDS: { kind: GizmoKind; label: string }[] = [
   { kind: 'transformGizmos', label: 'Transform Handles' },
   { kind: 'cameraIcons', label: 'Camera Icons' },
   { kind: 'cameraFrustums', label: 'Camera Frustums' },
+  { kind: 'colliders', label: 'Colliders' },
   { kind: 'viewGizmo', label: 'View Gizmo' },
 ];
 

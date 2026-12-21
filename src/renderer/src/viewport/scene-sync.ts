@@ -30,6 +30,7 @@ import { CameraComponent } from '../core/components/camera';
 import { GSplatComponent } from '../core/components/gsplat';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { ParticleSystemComponent } from '../core/components/particle-system';
+import { CharacterControllerComponent, ColliderComponent } from '../core/components/physics';
 import { TransformComponent } from '../core/components/transform';
 import type { GameObject } from '../core/game-object';
 import type { Scene, SceneChange } from '../core/scene';
@@ -236,6 +237,15 @@ export class SceneSync {
     for (const [object, entity] of this.entities) {
       const isOn = object.enabledInHierarchy && object.getComponent(CameraComponent)?.enabled;
       if (entity.camera && isOn && !this.isHidden(object)) yield [object, entity];
+    }
+  }
+
+  /** An undefined collider denotes the character's implicit capsule. */
+  *colliders(): Generator<[Entity, ColliderComponent | undefined]> {
+    for (const [object, entity] of this.entities) {
+      const collider = object.getComponent(ColliderComponent);
+      if (!(collider ?? object.getComponent(CharacterControllerComponent))?.enabled) continue;
+      if (object.enabledInHierarchy && !this.isHidden(object)) yield [entity, collider];
     }
   }
 

@@ -133,6 +133,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     transformGizmos,
     cameraIcons,
     cameraFrustums,
+    colliders,
     viewGizmo,
   } = asRecord(sceneView);
   const { zoom, openFolder, collapsed, folderWidth } = asRecord(projectPanel);
@@ -150,6 +151,7 @@ export function parseUserSettings(value: unknown): UserSettings {
       transformGizmos: booleanOr(transformGizmos, defaults.sceneView.transformGizmos),
       cameraIcons: booleanOr(cameraIcons, defaults.sceneView.cameraIcons),
       cameraFrustums: booleanOr(cameraFrustums, defaults.sceneView.cameraFrustums),
+      colliders: booleanOr(colliders, defaults.sceneView.colliders),
       viewGizmo: booleanOr(viewGizmo, defaults.sceneView.viewGizmo),
     },
     projectPanel: {

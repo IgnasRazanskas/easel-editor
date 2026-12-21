@@ -11,6 +11,12 @@ Select an object, choose **Add Component ▸ Collider** and pick **Shape**. The 
 shows only the applicable dimensions. **Collision Groups** and **Collision Mask** take
 decimal integers. Check **Trigger** for a detection volume.
 
+The Scene view outlines enabled colliders on visible objects in green (solid) or
+amber (trigger). Moving, rotating, scaling or editing the object updates the outline
+without running the simulation. Toggle **Gizmos ▸ Colliders** to hide these lines.
+The choice is `sceneView.colliders` in [`.easel/user.json`](projects.md#scene-view-settings)
+and starts on.
+
 In the `components` of an object in a scene or prefab, a `collider` gives it a solid
 shape. A collider alone makes a stationary obstacle. For example, put this floor at
 the origin to make its surface level with Y = 0.

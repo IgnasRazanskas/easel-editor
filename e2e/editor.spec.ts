@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { AppBase, Entity, RenderComponent, SoundInstance3d } from 'playcanvas';
+import type { Physics } from '../src/main/projects/template/src/easel/physics.js';
 import { TestBuffer } from '../src/shared/models/test-model';
 import { parseGlb } from '../src/shared/models/gltf';
 
@@ -411,6 +412,86 @@ test('creates a project with a starter scene', async () => {
   expect(manifest).toMatchObject({ name: 'new-game', scripts: { dev: 'vite' } });
 });
 
+// Use the installed packages without fetching dependencies for temporary games.
+const gamePackages = {
+  playcanvas: join(process.cwd(), 'node_modules/playcanvas/build/playcanvas.mjs'),
+  '@dimforge/rapier3d-compat': join(
+    process.cwd(),
+    'node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs',
+  ),
+};
+
+test('previews Rapier colliders and drops a cube in Play, Vite dev and a build', async () => {
+  const root = join(temp, 'New Game');
+  await answerDialogs(root);
+  await switchWindow(() => clickMenu('file.new-project'));
+  await expect(page.locator('.scene-row')).toHaveText('Main');
+  const add = async (label: string): Promise<void> => {
+    await inspector().getByRole('button', { name: 'Add Component' }).click();
+    await page.locator('.add-row').getByText(label, { exact: true }).click();
+  };
+  await hierarchyRows().getByText('Ground', { exact: true }).click();
+  await add('Collider');
+  const canvas = page.locator('.viewport-canvas');
+  const enabled = inspector().getByLabel('Collider enabled');
+  await enabled.uncheck();
+  const plain = await canvas.screenshot();
+  await enabled.check();
+  await expect.poll(async () => plain.equals(await canvas.screenshot())).toBe(false);
+  await page.getByRole('button', { name: 'Gizmo options' }).click();
+  await page.getByRole('checkbox', { name: 'Colliders' }).uncheck();
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => plain.equals(await canvas.screenshot())).toBe(true);
+
+  await hierarchyRows().getByText('Cube', { exact: true }).click();
+  await inspector().getByLabel('Position Y').fill('3');
+  await add('Collider');
+  await add('Rigidbody');
+  await page.getByRole('button', { name: 'Scene Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Scene Settings' });
+  await settings.getByRole('button', { name: 'Physics', exact: true }).click();
+  await settings.getByLabel('Gravity Y').fill('-6.25');
+  await settings.getByText('Apply', { exact: true }).click();
+  await expect(settings).toHaveCount(0);
+  await clickMenu('file.save');
+  await expect(page.locator('.scene-row')).toHaveText('Main');
+  const game = await playSingle();
+  const landed = () =>
+    game.evaluate(() => {
+      const { pc } = window as unknown as { pc?: { app: AppBase & { physics: Physics } } };
+      const cube = pc?.app.root.findByName('Cube');
+      return [pc?.app.physics?.world.gravity.y, cube && Math.round(cube.getPosition().y * 10)];
+    });
+  await expect.poll(landed, { timeout: 15000 }).toEqual([-6.25, 10]);
+
+  const vite = await import('vite');
+  const config = { root, resolve: { alias: gamePackages }, logLevel: 'error' as const };
+  const dev = await vite.createServer({
+    ...config,
+    server: { host: '127.0.0.1', port: 0, fs: { allow: [root, ...Object.values(gamePackages)] } },
+  });
+  try {
+    await dev.listen();
+    await game.goto(dev.resolvedUrls!.local[0]!);
+    await expect.poll(landed, { timeout: 15000 }).toEqual([-6.25, 10]);
+    await game.goto('about:blank');
+  } finally {
+    await dev.close();
+  }
+  await vite.build(config);
+  const preview = await vite.preview({
+    root,
+    preview: { host: '127.0.0.1', port: 0 },
+    logLevel: 'error',
+  });
+  try {
+    await game.goto(preview.resolvedUrls!.local[0]!);
+    await expect.poll(landed, { timeout: 15000 }).toEqual([-6.25, 10]);
+  } finally {
+    await preview.close();
+  }
+});
+
 test('runs a built project with the same settings, helpers and imported engine as Play', async () => {
   const root = join(temp, 'New Game');
   await answerDialogs(root);
@@ -444,10 +525,8 @@ test('runs a built project with the same settings, helpers and imported engine a
   };
   writeFileSync(join(root, 'public/game-settings.json'), JSON.stringify(settings));
 
-  // Use the installed engine without fetching dependencies for the temporary project.
   const vite = await import('vite');
-  const playcanvas = join(process.cwd(), 'node_modules/playcanvas/build/playcanvas.mjs');
-  await vite.build({ root, resolve: { alias: { playcanvas } }, logLevel: 'error' });
+  await vite.build({ root, resolve: { alias: gamePackages }, logLevel: 'error' });
   const server = await vite.preview({
     root,
     preview: { host: '127.0.0.1', port: 0 },

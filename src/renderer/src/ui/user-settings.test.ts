@@ -25,6 +25,7 @@ describe('parseUserSettings', () => {
         transformGizmos: false,
         cameraIcons: false,
         cameraFrustums: true,
+        colliders: false,
         viewGizmo: true,
       },
       projectPanel: {
@@ -92,7 +93,8 @@ describe('parseUserSettings', () => {
   });
 
   it('reads the older "shaded" draw mode as materials, or rendered with shadows', () => {
-    const mode = (sceneView: unknown): unknown => parseUserSettings({ sceneView }).sceneView.drawMode;
+    const mode = (sceneView: unknown): unknown =>
+      parseUserSettings({ sceneView }).sceneView.drawMode;
     expect(mode({ drawMode: 'shaded', shadows: false })).toBe('material');
     expect(mode({ drawMode: 'shaded', shadows: true })).toBe('rendered');
     expect(mode({ drawMode: 'unknown' })).toBe('material');
@@ -110,6 +112,7 @@ describe('parseUserSettings', () => {
       transformGizmos: true,
       cameraIcons: true,
       cameraFrustums: true,
+      colliders: true,
       viewGizmo: true,
     });
   });

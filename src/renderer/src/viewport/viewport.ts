@@ -33,6 +33,7 @@ import { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
 import { frustumLines, GAME_ASPECT } from './camera-frustum';
 import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
+import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
@@ -65,6 +66,8 @@ const CLICK_TOLERANCE_PX = 4;
 const MAX_DROP_DISTANCE = 500;
 const CAMERA_SPEED_DISPLAY_MS = 500;
 const FRUSTUM_COLOR = new Color(0.8, 0.82, 0.88);
+const COLLIDER_COLOR = new Color(0.25, 1, 0.47);
+const TRIGGER_COLOR = new Color(1, 0.68, 0.16);
 
 /**
  * The scene view: renders the open scene with PlayCanvas and handles picking and gizmos. In prefab
@@ -127,6 +130,7 @@ export class Viewport {
   /** The cube and axes in the corner that turn the view and switch its projection. */
   private readonly viewGizmo: ViewGizmo;
   private viewOptions: Readonly<ViewOptions> = DEFAULT_VIEW_OPTIONS;
+  private colliderLines?: ColliderLines | null;
   private unwatchScene: () => void = () => undefined;
 
   constructor(
@@ -260,6 +264,7 @@ export class Viewport {
       this.selectionOutlines.update(camera, editor.selection);
       this.cameraIcons.show(this.projectCameras(), (o) => this.editor.isSelected(o));
       if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
+      if (this.showsGizmo('colliders')) this.drawColliders();
       this.vertexSnap.update();
       const { yaw, pitch } = this.editorCamera.view;
       this.viewGizmo.update(yaw, pitch, this.editorCamera.orthographic);
@@ -592,6 +597,24 @@ export class Viewport {
       if (depth > camera.nearClip && depth < closest) closest = depth;
     }
     return closest < camera.farClip ? closest : undefined;
+  }
+
+  private drawColliders(): void {
+    for (const [entity, collider] of this.sync.colliders()) {
+      if (this.colliderLines === undefined) {
+        // Only load the WebAssembly module if there is actually a shape to draw.
+        this.colliderLines = null;
+        void import('./collider-lines')
+          .then(async ({ createColliderLines }) => {
+            this.colliderLines = await createColliderLines();
+          })
+          .catch((error: unknown) => console.error('Could not load collider outlines', error));
+      }
+      if (!this.colliderLines) return;
+      const points = this.colliderLines(entity, collider);
+      const color = collider?.getProperty('trigger') ? TRIGGER_COLOR : COLLIDER_COLOR;
+      if (points.length) this.app.drawLineArrays(points, color, false, this.gizmoLayer);
+    }
   }
 
   // --- Camera icons and fields of view ---------------------------------------------------
