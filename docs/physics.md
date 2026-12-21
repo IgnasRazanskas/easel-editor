@@ -55,8 +55,9 @@ Physics does not follow later scale changes, skinning or mesh animation.
 ## Rigidbody
 
 Choose **Add Component ▸ Physics ▸ Rigidbody** and set **Body Type**. **Dynamic** shows **Mass (kg)**,
-both damping fields, **Gravity Scale**, the X/Y/Z checkboxes in **Lock Position** and
-**Lock Rotation**, and **Continuous Detection (CCD)**.
+both damping fields, **Gravity Scale**, **Lock Position**, **Lock Rotation** and **Continuous
+Detection (CCD)**. **Lock Position** and **Lock Rotation** are foldable groups, open at first, each
+with one row of **X**, **Y** and **Z** checkboxes.
 
 Put these components on an object above the floor to drop a one-kilogram ball.
 

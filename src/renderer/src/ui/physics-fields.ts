@@ -9,8 +9,9 @@ import type { Editor } from '../core/editor';
 import { h } from './dom';
 import { objectField } from './object-field';
 import {
+  checkbox,
   checkboxField,
-  groupField,
+  fieldGroup,
   numberField,
   selectField,
   vectorField,
@@ -127,21 +128,27 @@ export function colliderFields(editor: Editor, colliders: ColliderComponent[]): 
 export function rigidbodyFields(editor: Editor, bodies: RigidbodyComponent[]): Field[] {
   const { choice, scalar, toggle } = controls(editor, bodies);
   const dynamic = () => bodies.every((b) => b.getProperty('bodyType') === 'dynamic');
-  const locks = (property: 'lockPosition' | 'lockRotation', label: string): Field => ({
-    property,
-    ...groupField(
-      label,
-      ['X', 'Y', 'Z'].map((axis, i) =>
-        checkboxField(
-          label + ' ' + axis,
-          bodies,
-          (b) => b.getProperty(property)[i]!,
-          (b, value) => b.setProperties({ [property]: b.getProperty(property).with(i, value) }),
-          editor.history,
-        ),
-      ),
-    ),
-  });
+  // One row in the group: each axis letter with its checkbox.
+  const locks = (property: 'lockPosition' | 'lockRotation', label: string): Field => {
+    const axes = ['X', 'Y', 'Z'].map((axis, i) => {
+      const { input, refresh } = checkbox(
+        label + ' ' + axis,
+        bodies,
+        (b) => b.getProperty(property)[i]!,
+        (b, value) => b.setProperties({ [property]: b.getProperty(property).with(i, value) }),
+        editor.history,
+      );
+      const letter = h('span', { class: `axis-${axis.toLowerCase()}`, text: axis });
+      return { element: h('label', { class: 'vector-axis' }, letter, input), refresh };
+    });
+    return {
+      property,
+      element: fieldGroup(label, h('div', { class: 'vector' }, ...axes.map((a) => a.element))),
+      refresh: () => {
+        for (const axis of axes) axis.refresh();
+      },
+    };
+  };
   return [
     choice('bodyType', 'Body Type', {
       static: 'Static',
