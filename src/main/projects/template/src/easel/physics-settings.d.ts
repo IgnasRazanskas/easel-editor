@@ -28,3 +28,16 @@ export type RigidbodySettings = {
 
 export function colliderSettings(data?: object): ColliderSettings;
 export function rigidbodySettings(data?: object): RigidbodySettings;
+
+export type JointSettings = {
+  jointType: 'fixed' | 'hinge' | 'slider' | 'ball' | 'spring';
+  connectedBody: string | null;
+  anchor: Triple;
+  connectedAnchor: Triple;
+  axis: Triple;
+  restLength: number;
+  stiffness: number;
+  damping: number;
+  collide: boolean;
+};
+export function jointSettings(data?: object): JointSettings;

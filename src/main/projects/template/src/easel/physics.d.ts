@@ -4,6 +4,7 @@ import type { AppBase, Entity, Vec3 } from 'playcanvas';
 export interface PhysicsBody {
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider | null;
+  readonly joint: RAPIER.ImpulseJoint | null;
   applyForce(force: RAPIER.Vector): void;
   applyImpulse(impulse: RAPIER.Vector): void;
 }

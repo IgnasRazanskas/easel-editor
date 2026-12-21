@@ -1,7 +1,12 @@
 import type { Component, ComponentProps } from '../core/component';
-import type { ColliderComponent, RigidbodyComponent } from '../core/components/physics';
+import type {
+  ColliderComponent,
+  JointComponent,
+  RigidbodyComponent,
+} from '../core/components/physics';
 import type { Editor } from '../core/editor';
 import { h } from './dom';
+import { objectField } from './object-field';
 import {
   checkboxField,
   groupField,
@@ -152,5 +157,37 @@ export function rigidbodyFields(editor: Editor, bodies: RigidbodyComponent[]): F
       locks('lockRotation', 'Lock Rotation'),
       toggle('ccd', 'Continuous Detection (CCD)'),
     ].map((field) => visibleIf(dynamic, field)),
+  ];
+}
+
+export function jointFields(editor: Editor, joints: JointComponent[]): Field[] {
+  const { choice, vector, scalar, toggle } = controls(editor, joints);
+  const spring = () => joints.every((j) => j.getProperty('jointType') === 'spring');
+  const axis = () => joints.every((j) => ['hinge', 'slider'].includes(j.getProperty('jointType')));
+  return [
+    choice('jointType', 'Joint Type', {
+      fixed: 'Fixed',
+      hinge: 'Hinge',
+      slider: 'Slider',
+      ball: 'Ball',
+      spring: 'Spring',
+    }),
+    {
+      property: 'connectedBody',
+      ...objectField(
+        'Connected Body',
+        editor,
+        joints,
+        (j) => j.getProperty('connectedBody'),
+        (j, id) => j.setProperty('connectedBody', id),
+      ),
+    },
+    vector('anchor', 'Anchor'),
+    vector('connectedAnchor', 'Connected Anchor'),
+    visibleIf(axis, vector('axis', 'Axis')),
+    visibleIf(spring, scalar('restLength', 'Rest Length')),
+    visibleIf(spring, scalar('stiffness', 'Stiffness')),
+    visibleIf(spring, scalar('damping', 'Damping')),
+    toggle('collide', 'Collide Connected'),
   ];
 }

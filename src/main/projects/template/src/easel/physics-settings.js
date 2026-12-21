@@ -44,3 +44,17 @@ export function rigidbodySettings(data = {}) {
     ccd: [false, boolean],
   });
 }
+
+export function jointSettings(data = {}) {
+  return read('joint', data, {
+    jointType: ['fixed', (v) => ['fixed', 'hinge', 'slider', 'ball', 'spring'].includes(v)],
+    connectedBody: [null, (v) => v === null || (typeof v === 'string' && v.length > 0)],
+    anchor: [[0, 0, 0], (v) => triple(v, Number.isFinite)],
+    connectedAnchor: [[0, 0, 0], (v) => triple(v, Number.isFinite)],
+    axis: [[0, 1, 0], (v) => triple(v, Number.isFinite)],
+    restLength: [1, nonnegative],
+    stiffness: [100, nonnegative],
+    damping: [5, nonnegative],
+    collide: [false, boolean],
+  });
+}

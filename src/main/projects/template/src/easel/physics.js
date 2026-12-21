@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quat, Vec3 } from 'playcanvas';
 import { sceneSettings } from './lighting.js';
-import { rigidbodySettings } from './physics-settings.js';
+import { jointSettings, rigidbodySettings } from './physics-settings.js';
 import { colliderDesc } from './physics-shapes.js';
 
 const STEP = 1 / 60;
@@ -48,6 +48,30 @@ function bodyDesc(entity, settings, shape) {
     .setCcdEnabled(ccd);
 }
 
+function jointData(a, b, settings) {
+  const { jointType, anchor, connectedAnchor, restLength, stiffness, damping } = settings;
+  const first = new Vec3(...anchor).mul(a.getScale());
+  const second = new Vec3(...connectedAnchor).mul(b.getScale());
+  const direction = new Vec3(...settings.axis);
+  const axis = direction.lengthSq() ? direction.normalize() : Vec3.UP;
+  const joint = RAPIER.JointData;
+  switch (jointType) {
+    case 'fixed': {
+      // Make the two frames agree at the current relative orientation.
+      const relative = b.getRotation().clone().invert().mul(a.getRotation());
+      return joint.fixed(first, Quat.IDENTITY, second, relative);
+    }
+    case 'hinge':
+      return joint.revolute(first, second, axis);
+    case 'slider':
+      return joint.prismatic(first, second, axis);
+    case 'ball':
+      return joint.spherical(first, second);
+    case 'spring':
+      return joint.spring(restLength, stiffness, damping, first, second);
+  }
+}
+
 class PhysicsBody {
   contacts = new Map();
   position = new Vec3();
@@ -67,6 +91,11 @@ class PhysicsBody {
     this.collider = shape ? world.createCollider(shape, this.body) : null;
     this.readPose();
     this.savePose();
+  }
+
+  get joint() {
+    // Rapier removes the joint automatically when either body leaves the world.
+    return this.connection?.isValid() ? this.connection : null;
   }
 
   applyForce(force) {
@@ -166,6 +195,28 @@ class Physics {
         for (const other of entry.contacts.keys()) contact(entry, other, false);
         this.world.removeRigidBody(entry.body);
       });
+    }
+
+    // A joint may point forward in the file or at another object of this prefab copy.
+    for (const { id, components } of objects) {
+      const data = components.find((c) => c.type === 'joint' && c.enabled !== false);
+      if (!data) continue;
+      const settings = jointSettings(data);
+      if (!settings.connectedBody) continue;
+      const a = entities.get(id);
+      const b = entities.get(settings.connectedBody);
+      if (!a.physics || !b?.physics || a === b) {
+        console.warn(`Joint on "${a.name}" needs two different physics bodies.`);
+        continue;
+      }
+      const joint = this.world.createImpulseJoint(
+        jointData(a, b, settings),
+        a.physics.body,
+        b.physics.body,
+        true,
+      );
+      joint.setContactsEnabled(settings.collide);
+      a.physics.connection = joint;
     }
   }
 

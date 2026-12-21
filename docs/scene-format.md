@@ -236,11 +236,12 @@ For example, set `"layers": ["World", "Effects"]` on a camera and `"layers": ["E
 on a mesh to draw it in the Effects pass. The default `["World"]` is omitted. An empty list
 selects no game layers. A missing layer stays in the file but is skipped during rendering.
 
-### `collider` and `rigidbody`
+### `collider`, `rigidbody` and `joint`
 
 Add a [Collider](physics.md#collider) for a stationary obstacle, then a
 [Rigidbody](physics.md#rigidbody) if it moves. The same components work in prefabs.
 For example, `[{ "type": "collider" }, { "type": "rigidbody" }]` makes a dynamic unit box.
+Use a [Joint](physics.md#joint) to attach two bodies by object id.
 See [Physics](physics.md) for all fields, defaults, limits and script controls.
 
 ### `light`
@@ -835,7 +836,7 @@ Opening a file fails with a message if any of these is broken:
   `components`, if it has `enabled` a boolean, if it has `tags` a list of strings, and if it has
   `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
 - Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera`, `light`,
-  `sound`, `audio-listener`, `particle-system`, `gsplat`, `collider`, `rigidbody` or starts
+  `sound`, `audio-listener`, `particle-system`, `gsplat`, `collider`, `rigidbody`, `joint` or starts
   with `script:`. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string,
   `materials` a list of strings and nulls, `rootBone` a string or null, and `bounds` null or an

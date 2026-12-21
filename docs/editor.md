@@ -492,7 +492,7 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   **Camera**, **Light**, **Anim**, [**GSplat**](scene-format.md#gsplat),
   [**Sound** and **Audio Listener**](scene-format.md#sound),
   [**Particle System**](scene-format.md#particle-system),
-  [**Collider** and **Rigidbody**](physics.md),
+  [**Collider**, **Rigidbody** and **Joint**](physics.md),
   and a **Scripts** folder with the project's scripts in their folders. Typing
   searches all folders. A component is offered while at least one selected object does not have it.
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste
