@@ -6,6 +6,7 @@
  */
 
 import type { LightSettings, SceneSettings } from './lighting.js';
+import type { ParticleSettings } from './particles.js';
 
 type Vec3Array = [number, number, number];
 type ColorArray = [number, number, number, number];
@@ -86,6 +87,12 @@ export interface EaselAudioListener {
   enabled?: boolean;
 }
 
+export interface EaselParticleSystem extends Partial<ParticleSettings> {
+  type: 'particle-system';
+  enabled?: boolean;
+  layers?: string[];
+}
+
 export interface EaselGSplat {
   type: 'gsplat';
   /** Path of a Gaussian splat file below `public`. */
@@ -141,6 +148,7 @@ export type EaselComponent =
   | EaselLight
   | EaselSound
   | EaselAudioListener
+  | EaselParticleSystem
   | EaselGSplat
   | EaselScript;
 

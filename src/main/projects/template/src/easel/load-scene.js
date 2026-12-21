@@ -23,10 +23,11 @@ import {
   sceneSettings,
 } from './lighting.js';
 import { findSkeleton, projectAssets } from './load-assets.js';
+import { particleOptions } from './particles.js';
 
 /**
  * Loads scenes and prefabs made in the Easel editor. To use them in another project, copy this
- * file, `lighting.js` and `load-assets.js`.
+ * file, `lighting.js`, `particles.js` and `load-assets.js`.
  */
 
 const SCRIPT_PREFIX = 'script:';
@@ -170,6 +171,13 @@ async function createEntities(app, { objects, scripts: schemas = {}, settings },
           applyLightmap(entity.render, maps, object.id, component.mesh);
       }
       if (component.type === 'anim') addAnim(entity, component, files);
+      if (component.type === 'particle-system') {
+        const map = files.get(component.colorMap);
+        entity.addComponent('particlesystem', {
+          ...particleOptions(component, map?.type === 'texture' ? map.resource : null),
+          layers: layerIds(app, component),
+        });
+      }
       if (component.type === 'gsplat') {
         const asset = files.get(component.asset);
         if (asset?.type === 'gsplat' && asset.resource) {
@@ -208,6 +216,7 @@ async function loadFiles(app, objects, lightmap) {
     ...renderers.map(({ mesh }) => (mesh in MESHES ? null : mesh)),
     ...renderers.flatMap(({ materials = [] }) => materials),
     ...anims.map(({ clip, graph }) => graph ?? clip),
+    ...components.filter(({ type }) => type === 'particle-system').map(({ colorMap }) => colorMap),
     ...components.filter(({ type }) => type === 'gsplat').map(({ asset }) => asset),
     ...sounds.flatMap(({ slots = {} }) => Object.values(slots).map(({ audio }) => audio)),
   ]);

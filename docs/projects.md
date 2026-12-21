@@ -26,6 +26,7 @@ MyGame/
     easel/game-settings.js  Shared defaults, with game-settings.d.ts for types
     style.css
     easel/lighting.js       Scene settings and lights, with lighting.d.ts for types
+    easel/particles.js      Particle defaults and engine options, with particles.d.ts for types
     easel/load-scene.js     Turns scene and prefab files into entities
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
     easel/load-assets.d.ts  Types for code editors
@@ -358,7 +359,7 @@ How the loader builds a scene:
 
 - It creates an entity named after the scene and adds every object below it as an entity, with
   `entity.guid` set to the object's `id`. Objects whose `parent` is null go directly below it.
-- It loads the meshes, materials, clips, graphs, slot audio and splats that the objects use before it creates them
+- It loads the meshes, materials, clips, graphs, slot audio, particle textures and splats that the objects use before it creates them
   ([how](assets.md#in-the-game)), so nothing pops in later.
 - `transform` sets the local position, Euler angles and scale. `mesh-renderer` adds a `render`
   component of the matching primitive type or with the mesh file as its `asset`, with
@@ -368,13 +369,11 @@ How the loader builds a scene:
   turns its children off too; a component with `"enabled": false` is added disabled. The object's
   `tags` are added with `entity.tags.add`, so `app.root.findByTag('enemy')` finds it.
 - [`sound` and `audio-listener`](scene-format.md#sound) add PlayCanvas `sound` and
-  `audiolistener` components. If a project has an older copy of the game loader, copy the updated
-  `load-scene.js` and `types.d.ts` from `src/main/projects/template/src/easel/` in this repository
-  into that project's `src/easel/` to use these components in its own build.
+  `audiolistener` components.
+- [`particle-system`](scene-format.md#particle-system) adds a PlayCanvas `particlesystem`
+  with the chosen texture, curves, gradient and layers.
 - [`gsplat`](scene-format.md#gsplat) adds a PlayCanvas GSplat component with the loaded asset and
-  the configured layers and shadow setting. For standalone projects with an older copy of the
-  loader, copy the updated `load-scene.js`, `lighting.js`, `lighting.d.ts`, and `types.d.ts`
-  from `src/main/projects/template/src/easel/` into the project's `src/easel/`.
+  the configured layers and shadow setting.
 - It registers the attribute types in the file's `scripts` with `app.scripts.addSchema`, then adds
   each script with `entity.script.create(name, { enabled, attributes })`. Asset attributes are
   loaded first and passed as `Asset`s. A script that is not registered is skipped with a warning.
@@ -383,9 +382,12 @@ How the loader builds a scene:
 - `addPrefab` gives every entity a new guid, so the same prefab can be added many times. Entity
   attributes inside the prefab point to the new copies.
 
-To use Easel scenes in a project that was not made by Easel, copy `load-scene.js`, `lighting.js` and
-`load-assets.js` from `src/main/projects/template/src/easel/` of this repository into one folder of
-it, save scenes below `public/`, and register the scripts with `app.scripts.add(MyScript)` before loading a scene.
+For a standalone game with an older loader or a project created outside Easel, copy
+`load-scene.js`, `lighting.js`, `particles.js` and `load-assets.js` together with
+`types.d.ts`, `lighting.d.ts`, `particles.d.ts` and `load-assets.d.ts` from
+`src/main/projects/template/src/easel/` in this repository into the project's `src/easel/`.
+Merge any local changes to those files. Save scenes below `public/` and register the scripts
+with `app.scripts.add(MyScript)` before loading a scene. Play uses Easel's own loader.
 
 ## Play in the editor
 
