@@ -573,7 +573,7 @@ folder, as tiles or a list.
   Below a gap is **Built-in**, with the seven meshes, which can be used but not changed.
 - Scenes, prefabs, materials, meshes, animation clips and animation graphs are listed without the end
   of their file name (`.scene.json`, `.prefab.json`, `.material.json`, `.mesh.glb`, `.anim.glb`,
-  `.animgraph.json`). Renaming them keeps the extension. The tooltip shows the full path.
+  `.animgraph.json`, `.sprite.json`). Renaming them keeps the extension. The tooltip shows the full path.
 - Tiles and list rows preview images (`.png`, `.jpg`, `.jpeg`, `.avif`, `.webp`, `.gif`, `.svg`).
   Other textures (`.hdr`, `.dds`, `.ktx`, `.ktx2`, `.basis`) depend on PlayCanvas and device
   support. A texture containing a cubemap appears on a reflective sphere.
@@ -661,6 +661,8 @@ folder, as tiles or a list.
   in the same way: its name is typed in place, and it is selected.
 - **New Animation Graph** writes an [animation graph](assets.md#animation-graphs) without states,
   `New Animation Graph.animgraph.json`, in the same way. Double-click it to edit it.
+- Right-click one PNG, JPEG, WebP or AVIF and choose **Create Sprite**. Select several and
+  right-click one for **Pack Texture Atlas**. See [Sprites and texture atlases](assets.md#sprites-and-texture-atlases).
 - Dragging files and folders from the desktop onto a folder, or onto the files of the open one,
   copies them into the project and selects them. A `.glb` or `.gltf` becomes a folder with its
   meshes, materials, images, animation clips and a prefab ([how](assets.md#importing-files)).

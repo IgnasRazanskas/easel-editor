@@ -1442,6 +1442,46 @@ async function solidImage(color: string): Promise<Buffer> {
   return Buffer.from(data.split(',')[1]!, 'base64');
 }
 
+test('packs selected images and marks the correct pixels in a sprite', async () => {
+  writeProjectFile('public/run10.png', await solidImage('#ff0000'));
+  writeProjectFile('public/run2.png', await solidImage('#00ff00'));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await page.locator('.project-folders .tree-row').filter({ hasText: 'Assets' }).click();
+  const tile = (key: string) => page.locator(`.asset-tile[data-key="${key}"]`);
+  await tile('run10.png').click();
+  await tile('run2.png').click({ modifiers: ['ControlOrMeta'] });
+  await tile('run2.png').click({ button: 'right' });
+  await page.getByText('Pack Texture Atlas', { exact: true }).click();
+  await expect(tile('Atlas.sprite.json')).toBeVisible();
+  const path = join(temp, 'Test Game', 'public', 'Atlas.sprite.json');
+  const data = JSON.parse(readFileSync(path, 'utf8')) as {
+    frames: { name: string; rect: number[] }[];
+  };
+  expect(data.frames.map((frame) => frame.name)).toEqual(['run2', 'run10']);
+  const png = readFileSync(join(temp, 'Test Game', 'public', 'Atlas.png')).toString('base64');
+  const colors = await page.evaluate(
+    async ({ png, frames }) => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + png;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      return frames.map(({ rect }) =>
+        Array.from(ctx.getImageData(rect[0]!, image.height - rect[1]! - 1, 1, 1).data),
+      );
+    },
+    { png, frames: data.frames },
+  );
+  expect(colors).toEqual([
+    [0, 255, 0, 255],
+    [255, 0, 0, 255],
+  ]);
+  await tile('run2.png').click({ button: 'right' });
+  await page.getByText('Create Sprite', { exact: true }).click();
+  await expect(tile('run2.sprite.json')).toBeVisible();
+});
+
 test('updates a texture and the cubemaps that use it when the image changes', async () => {
   const faces = Array<string>(6).fill('face.png');
   writeProjectFile(

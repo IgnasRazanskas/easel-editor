@@ -1,7 +1,7 @@
 import { cp, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { ANIM_GRAPH_FILE_EXTENSION } from '../../shared/anim-graph';
-import { SPRITE_FILE_EXTENSION } from '../../shared/sprites';
+import { isSpritePath, parseSprite, SPRITE_FILE_EXTENSION } from '../../shared/sprites';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
 import { fileNameProblem, isInScripts, SCRIPTS_FOLDER, type FileMove } from '../../shared/project';
@@ -59,7 +59,12 @@ const CREATED_EXTENSIONS = [
  * be in the scripts folder, which only holds code that is built.
  * @param contents What the file holds, which the editor makes.
  */
-export async function createFile(root: string, path: string, contents: string): Promise<void> {
+export async function createFile(
+  root: string,
+  path: string,
+  contents: string,
+  atlas?: Uint8Array,
+): Promise<void> {
   const file = inside(root, path);
   checkName(path);
   if (!CREATED_EXTENSIONS.some((extension) => path.endsWith(`.${extension}`))) {
@@ -71,7 +76,26 @@ export async function createFile(root: string, path: string, contents: string): 
   }
   if (await identify(file)) throw new Error(`There already is a ${shown(path)}.`);
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, contents, { encoding: 'utf8', flag: 'wx' });
+  let png: string | undefined;
+  if (atlas) {
+    const texture = path.slice(0, -SPRITE_FILE_EXTENSION.length) + 'png';
+    const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+    if (
+      !isSpritePath(path) ||
+      parseSprite(contents).texture !== texture ||
+      !signature.every((byte, i) => atlas[i] === byte)
+    ) {
+      throw new Error('Expected a matching sprite and PNG atlas.');
+    }
+    png = inside(root, texture);
+    await writeFile(png, atlas, { flag: 'wx' });
+  }
+  try {
+    await writeFile(file, contents, { encoding: 'utf8', flag: 'wx' });
+  } catch (error) {
+    if (png) await rm(png);
+    throw error;
+  }
 }
 
 /**

@@ -130,10 +130,9 @@ export interface EaselBridge {
    */
   createScript(path: string): Promise<FileChange>;
   /**
-   * Writes a new scene, material or animation graph, such as `Name.scene.json`, outside the scripts
-   * folder. Its path is relative to the `public` folder like the others.
+   * Writes a new document below public. A new sprite can include a matching PNG atlas.
    */
-  createFile(path: string, contents: string): Promise<FileChange>;
+  createFile(path: string, contents: string, atlas?: Uint8Array): Promise<FileChange>;
   /**
    * Copies files and folders that were dropped on the window into a folder, which is relative to
    * `public` like the others. Models are split into meshes, materials, images, clips and a prefab.

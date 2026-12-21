@@ -85,6 +85,20 @@ share the same image, for example to use different animations or slicing modes. 
 panel lists a **Sprite** with its extension hidden and shows the texture path and frame count
 in the Inspector. Moving the texture in the panel updates the reference.
 
+Right-click a PNG, JPEG, WebP or AVIF in **Project** and choose **Create Sprite** to use it
+directly. For `run.png` this creates `run.sprite.json` with one frame covering the image.
+To combine small images, select several with Ctrl or Shift and right-click one for
+**Pack Texture Atlas**. This creates `Atlas.png` and `Atlas.sprite.json` beside the clicked
+file and selects the sprite. A taken name gets a number like `Atlas (1)`.
+
+The packer places images in rows, tallest first, without scaling or rotation. It copies one
+pixel of edge color around each image to limit bleeding. The whole sheet including padding
+must fit in 4096 × 4096 pixels. Frames follow path order with numeric sorting (`run2` before
+`run10`), named after files without the extension, with numbered duplicates. The original
+images remain unchanged. Packing is a snapshot, so repack after changing a source image.
+For pixel art or bleeding at small sizes, disable mipmaps in the atlas PNG's
+[texture settings](#texture-settings) and try nearest filtering.
+
 For example, save this as `public/ui/buttons.sprite.json` with a 64 × 16 PNG.
 
 ```json

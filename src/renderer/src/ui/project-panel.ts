@@ -7,6 +7,9 @@ import {
   type FileMove,
 } from '../../../shared/project';
 import { ANIM_GRAPH_FILE_EXTENSION, isAnimGraphPath } from '../../../shared/anim-graph';
+import { SPRITE_FILE_EXTENSION, isSpritePath } from '../../../shared/sprites';
+import { imageName, packSprite, spriteSource } from './pack-sprite';
+import { reasonOf } from './reason-of';
 import { isCodeFile } from '../../../shared/code-files';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { isMaterialPath, MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
@@ -857,6 +860,15 @@ export class ProjectPanel {
     }
 
     const use = this.selected.size === 1 ? this.useEntries(entry, objects) : [];
+    const images = this.selectedEntries.flatMap((item) =>
+      item.kind === 'file' && spriteSource(item.path) && !isInScripts(item.path) ? [item.path] : [],
+    );
+    if (this.files && entry.kind === 'file' && images.length === this.selected.size) {
+      use.push({
+        label: images.length === 1 ? 'Create Sprite' : 'Pack Texture Atlas',
+        action: () => void this.makeSprite(parentOf(entry.path) ?? '', images),
+      });
+    }
     const path = pathInProject(entry);
     const code = entry.kind === 'folder' || path === null ? [] : this.codeEntries(path);
     const entries = [...use, ...code, ...this.explorerEntries(path)];
@@ -1134,6 +1146,28 @@ export class ProjectPanel {
   private async importFiles(files: readonly File[], folder: string): Promise<void> {
     const added = (await this.files?.importFiles(files, folder)) ?? [];
     if (added.length > 0) this.show(folder, added);
+  }
+
+  private async makeSprite(folder: string, images: string[]): Promise<void> {
+    const { library } = this.editor;
+    const packing = images.length > 1;
+    const taken = library.files
+      .filter(
+        (file) =>
+          parentOf(file.path) === folder &&
+          (isSpritePath(file.path) || (packing && /\.png$/i.test(file.path))),
+      )
+      .map((file) => nameOf(file.path).replace(/\.(sprite\.json|png)$/i, ''));
+    const name = uniqueName(packing ? 'Atlas' : imageName(images[0]!), taken);
+    const base = joinPath(folder, name);
+    const path = base + '.' + SPRITE_FILE_EXTENSION;
+    try {
+      images.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+      const { data, atlas } = await packSprite(library, images, base + '.png');
+      if (await this.files?.createSprite(path, data, atlas)) this.show(folder, [path]);
+    } catch (error) {
+      showNotification(reasonOf(error));
+    }
   }
 
   /** Splits a model into files in a folder next to it, and opens that folder. */
