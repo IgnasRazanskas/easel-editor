@@ -206,6 +206,50 @@ Labels are the `@title`, or the attribute's name as words (`fireRate` → **Fire
 | `asset`                | A list of the files below `public/` of the accepted type, and **None**                             |
 | `json`                 | A foldout with the group's fields                                                                  |
 | list                   | A foldout with **Element 0**, **Element 1**…, a button to remove each and one to add               |
-| `curve`                | "Set in the script"; it cannot be edited                                                           |
+| `curve`                | A graph that opens the [curve editor](#curves)                                                     |
 
 When several objects with the same script are selected, the fields edit all of them.
+
+## Curves
+
+Click the graph to edit a value over time. **Add Key** inserts a point halfway across the
+widest gap at the current curve value. Double-click the graph to insert at the pointer.
+Click a point to select it, drag it or type **Time** and **Value**. **Remove** deletes the
+selected key while at least one other remains. A drag counts as one undo step. **Channel**
+chooses a curve in a set. **Interpolation** applies to all channels. When selected objects
+differ, the graph button shows a dash. Editing applies the active object's edited curve
+or set to all of them.
+
+```js
+// Inside a Script class in src/scripts/pulse.mjs, with Curve and CurveSet imported from playcanvas
+/** @attribute */
+size = new Curve([0, 0, 0.5, 2, 1, 0]);
+/** @attribute */
+offset = new CurveSet([0, 1], [0, 0, 1, 2]);
+```
+
+In the script component's `attributes` in a scene or prefab, both have schema
+`{ "type": "curve" }`. PlayCanvas makes the first a `Curve` and the second a `CurveSet`.
+Use `this.size.value(0.5)` for a number or `this.offset.value(0.5)` for an array.
+
+```json
+{
+  "size": { "type": 1, "keys": [0, 0, 0.5, 2, 1, 0] },
+  "offset": {
+    "type": 1,
+    "keys": [
+      [0, 1],
+      [0, 0, 1, 2]
+    ]
+  }
+}
+```
+
+`keys` alternates time (0 to 1, strictly increasing) and finite value. A set has one such
+list per channel. Empty curves give zero. `type` is Linear (0), Smoothstep (1, the constructor
+default), Spline (4) or Step (5). Classic scripts can give this same object as `default`.
+For a set, use nested arrays or separate arrays in `new CurveSet`, or a channel count
+from 1 to 64 to start with empty curves. The editor keeps the number of channels fixed.
+If Easel cannot read a single attribute's initializer, it leaves the value out until edited,
+so the script's initializer still runs. Editing starts from a Smoothstep from 0 to 1
+(one channel for a declared `CurveSet`).

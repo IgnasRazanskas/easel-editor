@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Application, Color, NullGraphicsDevice, Script, Vec3 } from 'playcanvas';
+import { Application, Color, Curve, CurveSet, NullGraphicsDevice, Script, Vec3 } from 'playcanvas';
 import type { AppBase, Entity } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 import type { ScriptAttribute, ScriptInfo } from '../../../shared/scripts';
@@ -23,6 +23,13 @@ const follow: ScriptInfo = {
     attribute('tint', 'rgba', [1, 1, 1, 1]),
     attribute('distance', 'number', 5),
     attribute('easing', 'curve', null),
+    attribute('tracks', 'curve', {
+      type: 0,
+      keys: [
+        [0, 1, 1, 3],
+        [0, -1],
+      ],
+    }),
     {
       ...attribute('stops', 'json', []),
       array: true,
@@ -51,6 +58,13 @@ describe('script components', () => {
       offset: [0, 2, 0],
       tint: [1, 1, 1, 1],
       distance: 5,
+      tracks: {
+        type: 0,
+        keys: [
+          [0, 1, 1, 3],
+          [0, -1],
+        ],
+      },
       stops: [],
     });
   });
@@ -131,6 +145,8 @@ describe('the scene loader of new projects', () => {
     offset = new Vec3();
     tint = new Color();
     distance = 1;
+    easing = new Curve();
+    tracks = new CurveSet();
     stops: { at: Vec3; object: Entity }[] = [];
     targetAtStart: Entity | null = null;
     initialize(): void {
@@ -147,6 +163,7 @@ describe('the scene loader of new projects', () => {
     editor.addScript([camera], 'follow');
     scriptOf(camera).setAttribute('target', player.id);
     scriptOf(camera).setAttribute('tint', [1, 0, 0, 0.5]);
+    scriptOf(camera).setAttribute('easing', { type: 5, keys: [0, 3, 1, 0] });
     scriptOf(camera).setAttribute('stops', [{ at: [4, 5, 6], object: player.id }]);
 
     const app = createApp();
@@ -166,6 +183,10 @@ describe('the scene loader of new projects', () => {
     expect(script.tint).toBeInstanceOf(Color);
     expect(script.tint.a).toBe(0.5);
     expect(script.distance).toBe(5);
+    expect(script.easing).toBeInstanceOf(Curve);
+    expect(script.easing.value(0.75)).toBe(3);
+    expect(script.tracks).toBeInstanceOf(CurveSet);
+    expect(script.tracks.value(0.5)).toEqual([2, -1]);
     expect(script.stops[0]?.at.z).toBe(6);
     expect(script.stops[0]?.object).toBe(playerEntity);
     app.destroy();

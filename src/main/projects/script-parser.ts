@@ -214,6 +214,7 @@ export function collectScripts(files: readonly ScriptFile[]): ScriptCollection {
 
 interface TypeInfo {
   type: ScriptAttributeType;
+  curveSet?: boolean;
   array?: boolean;
   options?: AttributeOption[];
   schema?: ScriptAttribute[];
@@ -236,7 +237,6 @@ const ENGINE_TYPES: ReadonlyMap<string, ScriptAttributeType> = new Map([
   ['GraphNode', 'entity'],
   ['Asset', 'asset'],
   ['Curve', 'curve'],
-  ['CurveSet', 'curve'],
 ]);
 
 const CLASSIC_TYPES: ReadonlySet<string> = new Set<ScriptAttributeType>([
@@ -403,7 +403,9 @@ class Linker {
   }
 
   private engineType(file: ScriptFile, name: string): TypeInfo | undefined {
-    const type = ENGINE_TYPES.get(this.engineName(file, name));
+    const engine = this.engineName(file, name);
+    if (engine === 'CurveSet') return { type: 'curve', curveSet: true };
+    const type = ENGINE_TYPES.get(engine);
     return type && { type };
   }
 
@@ -664,8 +666,19 @@ class Linker {
     }
     if (ts.isNewExpression(node)) {
       const name = lastName(node.expression);
-      const type = name && this.engineType(file, name)?.type;
-      return type && vectorFrom(type, (node.arguments ?? []).map(next));
+      const info = name ? this.engineType(file, name) : undefined;
+      const args = (node.arguments ?? []).map(next);
+      if (info?.type === 'curve') {
+        let keys = args[0];
+        if (info.curveSet) {
+          if (args.length > 1) keys = args;
+          else if (!args.length) keys = [[]];
+          else if (typeof keys === 'number' && Number.isInteger(keys) && keys > 0 && keys <= 64)
+            keys = Array.from({ length: keys }, () => []);
+        } else if (!args.length) keys = [];
+        return { type: 1, keys };
+      }
+      return info && vectorFrom(info.type, args);
     }
     if (isCloneCall(node)) return next(node.expression.expression);
     if (ts.isIdentifier(node)) {

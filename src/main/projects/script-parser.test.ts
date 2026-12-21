@@ -17,6 +17,43 @@ function attributesOf(files: Record<string, string>): Map<string, ScriptAttribut
 }
 
 describe('script classes', () => {
+  it('distinguishes individual curves, sets and lists without running the script', () => {
+    const fields = attributesOf({
+      'src/scripts/fire.ts': `
+      import { Script, Curve, CurveSet as Tracks } from 'playcanvas';
+      class Fire extends Script {
+        /** @attribute */
+        size = new Curve([0, -2, 1, 4]);
+        /** @attribute */
+        wind = new Tracks([0, 0], [1, 2]);
+        /** @attribute */
+        scale = [new Curve([0, 1])];
+        /** @attribute */
+        other: Tracks = buildCurve();
+        /** @attribute */
+        broken = new Curve([0, 1, 2]);
+      }`,
+    });
+    expect(fields.get('size')?.default).toEqual({ type: 1, keys: [0, -2, 1, 4] });
+    expect(fields.get('wind')).toMatchObject({
+      type: 'curve',
+      curveSet: true,
+      default: {
+        type: 1,
+        keys: [
+          [0, 0],
+          [1, 2],
+        ],
+      },
+    });
+    expect(fields.get('scale')).toMatchObject({
+      array: true,
+      default: [{ type: 1, keys: [0, 1] }],
+    });
+    expect(fields.get('other')).toMatchObject({ curveSet: true, default: null });
+    expect(fields.get('broken')?.default).toBeNull();
+  });
+
   it('reads attributes from JSDoc tags and initial values', () => {
     const attributes = attributesOf({
       'src/scripts/player.mjs': `
