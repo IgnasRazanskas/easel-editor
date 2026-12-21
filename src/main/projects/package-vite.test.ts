@@ -1,6 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, parse } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build, createServer } from 'vite';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -9,6 +17,7 @@ import { createProject } from './create-project';
 import { linkPackage, registerPackage } from './packages';
 
 let root: string;
+let library: string;
 let game: string;
 let folder: string;
 const file = '__packages/tween/assets/Button 1.prefab.json';
@@ -57,10 +66,13 @@ function write(root: string, path: string, content: string): void {
 }
 
 beforeEach(async () => {
-  root = mkdtempSync(join(tmpdir(), 'easel-vite-'));
+  root = mkdtempSync(join(realpathSync(tmpdir()), 'easel-vite-'));
   vi.stubEnv('EASEL_USER_DATA_DIR', join(root, 'registry'));
   game = join(root, 'game');
-  folder = join(root, 'my packages/tween');
+  // Exercise different Windows drives when the checkout and temp directory allow it.
+  const drive = parse(root).root === parse(process.cwd()).root ? root : process.cwd();
+  library = mkdtempSync(join(drive, 'my packages-'));
+  folder = join(library, 'tween');
   await createProject(game);
   registerPackage(game, 'tween', folder, 'create');
   linkPackage(game, 'tween', true);
@@ -102,6 +114,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.unstubAllEnvs();
+  rmSync(library, { recursive: true, force: true, maxRetries: 5 });
   rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 

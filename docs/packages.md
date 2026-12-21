@@ -38,15 +38,16 @@ panel. The manager lists **In this project** first, then the remaining packages
 
 The registry shared by all projects is `~/.easel/packages.json` in the user's home folder
 (`%USERPROFILE%\.easel\packages.json` on Windows). If `EASEL_USER_DATA_DIR` is set, the
-registry is `packages.json` in that directory instead. Use absolute paths.
+registry is `packages.json` in that directory instead. Easel records the absolute path
+of each folder after resolving links. A folder can only be registered under one name.
 
 ```json
 { "version": 1, "packages": { "tween": "D:/Libraries/Tween library" } }
 ```
 
 Names are 1–64 lowercase ASCII letters, digits, hyphens or underscores with a letter
-first. `playcanvas`, `vue`, `vite` and `node_modules` are reserved. Each name identifies
-one folder. Moving a package only requires changing this registry.
+first. The only reserved names are `playcanvas`, `vue`, `vite` and `node_modules`.
+Moving a package only requires changing this registry.
 
 Commit the game's `.easel/packages.json` with the project. It selects packages by name.
 Missing files default to an empty list. Only the local source is supported. The version

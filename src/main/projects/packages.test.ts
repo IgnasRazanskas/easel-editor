@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -25,7 +26,7 @@ let root: string;
 let game: string;
 let folder: string;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'easel-packages-'));
+  root = mkdtempSync(join(realpathSync(tmpdir()), 'easel-packages-'));
   vi.stubEnv('EASEL_USER_DATA_DIR', join(root, 'registry'));
   game = join(root, 'project');
   folder = join(root, 'Tween library');
@@ -60,6 +61,12 @@ it('links two projects by name and repairs both with one location change', () =>
   expect(packageList(game)).toEqual([]);
   expect(existsSync(join(moved, 'index.js'))).toBe(true);
   expect(packageList(other)).toHaveLength(1);
+});
+
+it('treats a valid name inherited from Object like any other package', () => {
+  registerPackage(game, 'constructor', folder, 'create');
+  linkPackage(game, 'constructor', true);
+  expect(packageList(game)).toMatchObject([{ name: 'constructor', linked: true, available: true }]);
 });
 
 it('registers existing code and assets without writing to them or including private files', async () => {

@@ -68,7 +68,7 @@ export function linkPackage(root: string, name: string, linked: boolean): string
       throw new Error('Move public/__packages before using linked packages.');
     }
     warning = ensurePackageSupport(root);
-    manifest.packages[name] ??= { source: 'local' };
+    if (!Object.hasOwn(manifest.packages, name)) manifest.packages[name] = { source: 'local' };
   } else {
     delete manifest.packages[name];
   }
