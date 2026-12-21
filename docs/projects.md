@@ -12,6 +12,7 @@ folder, names the project after it, and writes:
 MyGame/
   package.json              playcanvas, @dimforge/rapier3d-compat, vue, vite and @vitejs/plugin-vue
   vite.config.js            Vue components, import maps and public scripts
+  easel-packages.mjs        Reads linked package names, folders and contents (with easel-packages.d.mts)
   tsconfig.json             For code editors: autocomplete for PlayCanvas ([below](#autocomplete))
   index.html                A full-window <canvas id="app"> and /src/main.js
   README.md
@@ -146,11 +147,12 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 
 ## Settings in `.easel/`
 
-| File                  | Whose                                                                    | In version control |
-| --------------------- | ------------------------------------------------------------------------ | ------------------ |
-| `.easel/project.json` | Shared by everyone on the project                                        | Yes                |
-| `.easel/user.json`    | How one user left the editor                                             | No                 |
-| `.easel/.gitignore`   | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |
+| File                   | Whose                                                                    | In version control |
+| ---------------------- | ------------------------------------------------------------------------ | ------------------ |
+| `.easel/project.json`  | Shared by everyone on the project                                        | Yes                |
+| `.easel/packages.json` | [Linked packages](packages.md) for the project, optional                 | Yes                |
+| `.easel/user.json`     | How one user left the editor                                             | No                 |
+| `.easel/.gitignore`    | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |
 
 `project.json` has one setting so far:
 

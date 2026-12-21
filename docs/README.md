@@ -12,6 +12,7 @@ reads its scripts.
 | Page                                  | What is in it                                                                  |
 | ------------------------------------- | ------------------------------------------------------------------------------ |
 | [Projects](projects.md)               | The folders and files of a project, settings in `.easel/`, how the game runs   |
+| [Linked packages](packages.md)        | Sharing code, prefabs and assets between projects by name                      |
 | [Game settings](game-settings.md)     | Display, input, scripts, loading, render layers and batch groups               |
 | [Game UI](ui.md)                      | Vue loading screen, menus, HUDs, game state, actions, input and translations   |
 | [World UI](world-ui.md)               | PlayCanvas screens, elements, buttons, layout and scrolling in 3D              |
