@@ -227,7 +227,7 @@ A component that is not enabled stays in the file and in the Inspector but does 
 Renderer is not drawn, a Camera does not render, a script does not run. The `transform` is
 switched off with its object (see `enabled` of [objects](#objects)).
 
-Camera, Mesh Renderer, Light and GSplat have a **Layers** group of checkboxes in the Inspector.
+Camera, Mesh Renderer, Light, Particle System and GSplat have a **Layers** group in the Inspector.
 Their `layers` key is an array of non-empty [render layer names](game-settings.md#render-layers).
 For example, set `"layers": ["World", "Effects"]` on a camera and `"layers": ["Effects"]`
 on a mesh to draw it in the Effects pass. The default `["World"]` is omitted. An empty list
@@ -479,6 +479,84 @@ disable the old listener and enable the new one. The component header checkbox c
 
 The game exposes it as `entity.audiolistener`. A disabled listener can be saved as
 `{ "type": "audio-listener", "enabled": false }`.
+
+### `particle-system`
+
+Choose **Particle System** from **+** in the Hierarchy, or **Add Component ▸ Particle System**
+on an existing object. A small flame starts at its Transform. The Scene view previews enabled
+systems even with **Autoplay** off or no camera. Hiding an object or its parent hides its
+effect. Changes to the component restart the preview. Moving the object keeps the simulation
+running. **Restart Preview** replays it without editing the file, useful with **Loop** off.
+
+**Fire** restores the defaults below. **Smoke** makes a larger, slower grey plume.
+Each button replaces the effect settings including the texture in one undo step, keeping
+**Layers**, the enabled checkbox and the Transform. These are presets, so no preset name or
+preview state is saved. In `*.scene.json` or `*.prefab.json`, `{ "type": "particle-system" }`
+is Fire. In Play and the [standalone loader](projects.md#the-game) use `entity.particlesystem`.
+
+| Inspector     | Field             | Default         | Meaning and limits                                                                                               |
+| ------------- | ----------------- | --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Max Particles | `numParticles`    | 64              | Count per cycle, integer 1–4096                                                                                  |
+| Lifetime (s)  | `lifetime`        | 1.2             | Seconds per particle, 0.05–60                                                                                    |
+| Interval (s)  | `rate`            | 0.02            | Seconds between births, 0–60. Zero emits the batch together                                                      |
+| Loop          | `loop`            | true            | Repeat the effect                                                                                                |
+| Autoplay      | `autoplay`        | true            | Start in the game. If false, call `entity.particlesystem.play()`                                                 |
+| Prewarm       | `preWarm`         | false           | Simulate a lifetime before drawing a looping effect                                                              |
+| Local Space   | `localSpace`      | false           | Emitted particles follow the object when on                                                                      |
+| Shape         | `emitterShape`    | `"sphere"`      | Sphere or Box (`"box"`)                                                                                          |
+| Radius        | `emitterRadius`   | 0.2             | Sphere radius, 0–1000                                                                                            |
+| Box Size      | `emitterExtents`  | `[0.4,0.1,0.4]` | Box widths along X, Y, Z, each 0–1000                                                                            |
+| Initial Speed | `initialVelocity` | 0.1             | From −1000 to 1000, outward from a sphere or along local −Z for a box                                            |
+| Blend         | `blend`           | `"additive"`    | Additive for light or Alpha (`"alpha"`) for smoke                                                                |
+| Intensity     | `intensity`       | 1               | Brightness multiplier, 0–100                                                                                     |
+| Texture       | `colorMap`        | `null`          | Choose or drag a texture below `public/`, e.g. `"effects/spark.png"`. None or missing uses the built-in soft dot |
+
+Click the following graphs to edit [curves](scripts.md#curves). Time 0 is birth and 1 is
+death. Each track needs at least one key. The defaults are shown in full here.
+
+| Inspector | Field                | Default                                                    | Value                                                                       |
+| --------- | -------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Velocity  | `velocityGraph`      | `{"type":0,"keys":[[0,0],[0,1,1,1.8],[0,0]]}`              | World velocity in units per second, **Channel** X, Y or Z                   |
+| Spin      | `rotationSpeedGraph` | `{"type":0,"keys":[0,0]}`                                  | Degrees per second                                                          |
+| Size      | `scaleGraph`         | `{"type":1,"keys":[0,0.18,0.2,0.35,1,0]}`                  | Nonnegative scale                                                           |
+| Color     | `colorGraph`         | `{"type":0,"keys":[[0,1,1,1],[0,0.8,1,0.05],[0,0.2,1,0]]}` | Gradient with red, green and blue tracks, each 0–1, all with the same times |
+| Opacity   | `alphaGraph`         | `{"type":1,"keys":[0,0,0.1,0.8,1,0]}`                      | 0 transparent to 1 opaque                                                   |
+
+Click **Color** to open the gradient. **Add Stop** samples the middle of the widest gap.
+Double-click the strip to add a stop there. Drag a stop horizontally or type **Time**.
+Click **Stop Color** for the [color picker](editor.md#inspector). **Remove** keeps at least
+one stop. **Interpolation** controls all three color tracks together. Opacity has its own
+curve and can fade independently.
+
+The Smoke preset saves these differences from Fire.
+
+```json
+{
+  "type": "particle-system",
+  "lifetime": 3,
+  "rate": 0.06,
+  "blend": "alpha",
+  "velocityGraph": {
+    "type": 0,
+    "keys": [
+      [0, 0, 1, 0.3],
+      [0, 1, 1, 0.5],
+      [0, 0]
+    ]
+  },
+  "rotationSpeedGraph": { "type": 0, "keys": [0, 30] },
+  "scaleGraph": { "type": 0, "keys": [0, 0.2, 1, 1] },
+  "colorGraph": {
+    "type": 0,
+    "keys": [
+      [0, 0.3, 1, 0.8],
+      [0, 0.3, 1, 0.8],
+      [0, 0.3, 1, 0.8]
+    ]
+  },
+  "alphaGraph": { "type": 1, "keys": [0, 0, 0.15, 0.35, 1, 0] }
+}
+```
 
 ### `gsplat`
 
@@ -747,7 +825,7 @@ Opening a file fails with a message if any of these is broken:
   `components`, if it has `enabled` a boolean, if it has `tags` a list of strings, and if it has
   `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
 - Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera`, `light`,
-  `sound`, `audio-listener`, `gsplat` or starts
+  `sound`, `audio-listener`, `particle-system`, `gsplat` or starts
   with `script:`. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string,
   `materials` a list of strings and nulls, `rootBone` a string or null, and `bounds` null or an
@@ -760,7 +838,8 @@ Opening a file fails with a message if any of these is broken:
   Slot `audio` is a non-empty path or null, `loop` and `autoplay` are booleans, and the numeric
   settings are finite and follow the limits above. GSplat `asset` is a path ending in `.ply` or
   `.sog` or null, `castShadows` a boolean, and `layers` a list of non-empty names.
-  Component `enabled` is a boolean and a
+  Particle settings follow the [limits above](#particle-system). Graph values must be finite,
+  with strictly increasing times in 0–1. Component `enabled` is a boolean and a
   script's `attributes` is an object.
 - A prefab has exactly one object with a null `parent`, and it is the first.
 

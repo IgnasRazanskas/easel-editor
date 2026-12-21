@@ -19,6 +19,7 @@ import { robotGlb } from '../../../shared/models/test-model';
 import type { TextureSettingsByPath } from '../../../shared/texture-settings';
 import { LightComponent } from '../core/components/light';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
+import { ParticleSystemComponent } from '../core/components/particle-system';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import type { Vec3 } from '../core/math';
@@ -85,7 +86,7 @@ beforeEach(async () => {
   const root = new Entity('Scene');
   app.root.addChild(root);
   assets = new SceneAssets(app, editor.library);
-  sync = new SceneSync(root, null, () => false, assets);
+  sync = new SceneSync(root, null, (object) => editor.isHiddenInView(object), assets);
   sync.setScene(editor.scene);
 });
 
@@ -97,6 +98,60 @@ afterEach(() => {
 });
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+
+it('keeps particle previews alive on moves and follows edits, hiding, removal and undo', async () => {
+  const object = editor.createParticleSystem();
+  const particles = object.getComponent(ParticleSystemComponent)!;
+  const entity = sync.entityFor(object)!;
+  const first = entity.particlesystem!;
+  expect(first.numParticles).toBe(64);
+  const hidden = editor.createEmpty();
+  editor.setHidden([hidden], true);
+  editor.reparent([object], hidden);
+  expect(first.enabled).toBe(false);
+  editor.reparent([object], null);
+  expect(first.enabled).toBe(true);
+  object.transform.setPosition([1, 2, 3]);
+  expect(entity.particlesystem).toBe(first);
+  particles.setProperties({
+    autoplay: false,
+    scaleGraph: { type: 0, keys: [0, 1, 1, 2] },
+    colorMap: SKIN,
+  });
+  await settle();
+  expect(entity.particlesystem?.scaleGraph?.value(0.5)).toBe(1.5);
+  expect(entity.particlesystem?.colorMap?.width).toBe(4);
+  expect(entity.particlesystem?.autoPlay).toBe(true);
+  editor.setHidden([object], true);
+  sync.refreshVisibility();
+  expect(entity.particlesystem?.enabled).toBe(false);
+  editor.setHidden([object], false);
+  sync.refreshVisibility();
+  expect(entity.particlesystem?.enabled).toBe(true);
+  const play = vi.spyOn(entity.particlesystem!, 'play');
+  sync.restartParticles([object]);
+  expect(play).toHaveBeenCalledOnce();
+  particles.setProperty('enabled', false);
+  expect(entity.particlesystem?.enabled).toBe(false);
+  editor.removeComponent(object, particles);
+  expect(entity.particlesystem).toBeUndefined();
+  editor.undo();
+  expect(entity.particlesystem?.enabled).toBe(false);
+  sync.setScene(editor.scene);
+  expect(entity.particlesystem).toBeUndefined();
+  expect(sync.entityFor(object)?.particlesystem?.enabled).toBe(false);
+});
+
+it('ignores a late particle texture when its component has been replaced', async () => {
+  const object = editor.createParticleSystem();
+  const particles = object.getComponent(ParticleSystemComponent)!;
+  const texture = await assets.texture(SKIN);
+  expect(texture).toBeTruthy();
+  particles.setProperty('colorMap', SKIN);
+  particles.setProperty('colorMap', null);
+  await settle();
+  expect(sync.entityFor(object)?.particlesystem?.colorMap).toBeNull();
+});
 
 it('assembles point cookies from six images and releases just the cube on a type change or removal', async () => {
   const object = editor.createEmpty();

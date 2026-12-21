@@ -512,6 +512,70 @@ test('saves game settings and uses them in Play', async () => {
     .toBe(true);
 });
 
+test('previews moving particles and sends edited curves and gradients to Play', async () => {
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Particle System' }).click();
+  const enabled = inspector().getByLabel('Particle System enabled');
+  await enabled.uncheck();
+  const canvas = page.locator('.viewport-canvas');
+  const empty = await canvas.screenshot();
+  await enabled.check();
+  await expect.poll(async () => empty.equals(await canvas.screenshot())).toBe(false);
+  const frame = await canvas.screenshot();
+  await expect.poll(async () => frame.equals(await canvas.screenshot())).toBe(false);
+  await enabled.uncheck();
+  await expect.poll(async () => empty.equals(await canvas.screenshot())).toBe(true);
+  await enabled.check();
+
+  const button = (name: string) => inspector().getByRole('button', { name, exact: true });
+  await button('Smoke').click();
+  await button('Size').click();
+  await button('Add Size key').click();
+  await page.keyboard.press('Delete');
+  await expect(button('Size key 3')).toHaveCount(0);
+  await button('Add Size key').click();
+  const graph = inspector().locator('.curve-editor:popover-open .curve-plot');
+  const box = (await graph.boundingBox())!;
+  await button('Size key 2').hover();
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.5, { steps: 4 });
+  await page.mouse.up();
+  const time = inspector().getByLabel('Size Time', { exact: true });
+  expect(Number(await time.inputValue())).toBeCloseTo(0.75, 2);
+  await page.keyboard.press('Control+Z');
+  await expect(time).toHaveValue('0.5');
+  await inspector().getByLabel('Size Value', { exact: true }).fill('2');
+  await inspector().getByLabel('Size Value', { exact: true }).press('Enter');
+  await page.keyboard.press('Escape');
+  await button('Color').click();
+  await button('Add Color stop').click();
+  await button('Stop Color').click();
+  await button('Green').click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await button('Restart Preview').click();
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  await inspector().getByLabel('Position Z').fill('5');
+  const game = await playSingle();
+  await expect(game.locator('#message')).toHaveText('');
+  await expect
+    .poll(() =>
+      game.evaluate(() => {
+        const { pc } = window as unknown as { pc: { app: AppBase } };
+        const object = pc?.app?.root.findByName('Particle System') as Entity;
+        const system = object?.particlesystem;
+        return {
+          lifetime: system?.lifetime,
+          size: system?.scaleGraph?.value(0.5),
+          color: system?.colorGraph?.value(0.5),
+          playing: system?.isPlaying(),
+        };
+      }),
+    )
+    .toEqual({ lifetime: 3, size: 2, color: [0, 1, 0], playing: true });
+});
+
 test('edits named sounds and plays spatial audio from the camera listener', async () => {
   // A second of silent mono PCM at 8 kHz, so the real decoder can load a small fixture.
   const wav = Buffer.alloc(8044, 128);

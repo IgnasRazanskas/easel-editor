@@ -189,7 +189,8 @@ before World and particles afterward.
   between them. Depth testing still applies across layers. Transparent sort can be
   `back-to-front` (default), `front-to-back`, `manual` (set `meshInstance.drawOrder` in code)
   or `none`.
-- Check [Layers](scene-format.md#components) on each Camera, Light and Mesh Renderer.
+- Check [Layers](scene-format.md#components) on each Camera, Light, Mesh Renderer, GSplat
+  and Particle System.
   A mesh draws once in each matching camera layer. Removing a layer leaves its assignments
   marked **(missing)**. Recreate it by name or uncheck it. The editor camera
   stays independent so you can select objects on any game layer.

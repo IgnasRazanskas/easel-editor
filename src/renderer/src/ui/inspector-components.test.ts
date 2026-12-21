@@ -4,6 +4,7 @@ import { CameraComponent } from '../core/components/camera';
 import { LightComponent } from '../core/components/light';
 import { gameSettings } from '../../../shared/game-settings';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
+import { ParticleSystemComponent } from '../core/components/particle-system';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { closeContextMenu } from './context-menu';
@@ -174,11 +175,47 @@ describe('adding components in the Inspector', () => {
     openList();
     expect(document.activeElement).toBe(document.querySelector('.add-search'));
     // What the object has already is left out.
-    expect(rows()).toEqual(['Scripts', 'Anim', 'Audio Listener', 'GSplat', 'Light', 'Sound']);
+    expect(rows()).toEqual([
+      'Scripts',
+      'Anim',
+      'Audio Listener',
+      'GSplat',
+      'Light',
+      'Particle System',
+      'Sound',
+    ]);
     click('Scripts');
     expect(rows()).toEqual(['moves', 'Spinner']);
     click('moves');
     expect(rows()).toEqual(['Jumper']);
+  });
+
+  it('edits aligned RGB stops across particle systems and undoes the changes together', () => {
+    openList();
+    click('Particle System');
+    const other = editor.createParticleSystem();
+    editor.setSelection([object, other]);
+    const first = object.getComponent(ParticleSystemComponent)!;
+    const second = other.getComponent(ParticleSystemComponent)!;
+    const field = (name: string) =>
+      section('Particle System').querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
+    field('Add Color stop').click();
+    field('Stop Color color picker')
+      .querySelector<HTMLButtonElement>('[aria-label="Blue"]')!
+      .click();
+    const graph = first.getProperty('colorGraph');
+    expect(graph.keys).toEqual([
+      [0, 1, 0.5, 0, 1, 1],
+      [0, 0.8, 0.5, 0, 1, 0.05],
+      [0, 0.2, 0.5, 1, 1, 0],
+    ]);
+    expect(second.getProperty('colorGraph')).toEqual(graph);
+    field('Remove Color stop').click();
+    expect(first.toJSON()).toEqual({ type: 'particle-system' });
+    editor.undo();
+    expect(first.getProperty('colorGraph')).toEqual(graph);
+    expect(second.getProperty('colorGraph')).toEqual(graph);
+    expect(ParticleSystemComponent.fromJSON(first.toJSON()).toJSON()).toEqual(first.toJSON());
   });
 
   it('adds the script that is chosen', () => {

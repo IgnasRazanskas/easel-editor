@@ -5,6 +5,7 @@ import type { Component, ComponentData } from './component';
 import { CameraComponent } from './components/camera';
 import { LightComponent } from './components/light';
 import { MeshRendererComponent } from './components/mesh-renderer';
+import { ParticleSystemComponent } from './components/particle-system';
 import { getComponentDefinition } from './components/registry';
 import { AudioListenerComponent, SoundComponent } from './components/sound';
 import { TransformComponent } from './components/transform';
@@ -123,6 +124,7 @@ export interface EditorEvents {
   'document-changed': DocumentState;
   /** The scene view should move its camera to look at these objects. */
   'frame-requested': readonly GameObject[];
+  'restart-particles': readonly GameObject[];
   /** Objects were hidden in the scene view or shown again, or the scene changed. */
   'visibility-changed': void;
 }
@@ -609,6 +611,10 @@ export class Editor {
       lightType
     ];
     return this.createWithComponent(name, new LightComponent({ lightType }), options);
+  }
+
+  createParticleSystem(options: CreateOptions = {}): GameObject {
+    return this.createWithComponent('Particle System', new ParticleSystemComponent(), options);
   }
 
   /** Creates a GameObject with a Sound component, which plays audio from named slots. */

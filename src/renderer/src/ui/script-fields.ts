@@ -1,4 +1,4 @@
-import { readCurve } from '../../../shared/curves';
+import { readCurve, type CurveData } from '../../../shared/curves';
 import {
   isConditionMet,
   resolveAttributeValue,
@@ -104,6 +104,10 @@ function withConditions(
   return { element: field.element, refresh };
 }
 
+function initialCurve(attribute: ScriptAttribute): CurveData {
+  return { type: 1, keys: attribute.curveSet ? [[0, 0, 1, 1]] : [0, 0, 1, 1] };
+}
+
 /** The field for a single value of an attribute's type. */
 function valueField(
   context: Context,
@@ -156,11 +160,7 @@ function valueField(
       return curveField(
         label,
         targets,
-        (s) =>
-          readCurve(get(s)) ?? {
-            type: 1,
-            keys: attribute.curveSet ? [[0, 0, 1, 1]] : [0, 0, 1, 1],
-          },
+        (s) => readCurve(get(s)) ?? initialCurve(attribute),
         set,
         history,
       );
@@ -242,9 +242,10 @@ function listField(context: Context, label: string, attribute: ScriptAttribute, 
     attrs: { type: 'button', 'aria-label': `Add to ${label}` },
   });
   // A new element starts as a copy of the last one, like in Unity.
-  add.addEventListener('click', () =>
-    edit((values) => [...values, values.at(-1) ?? zeroValue(attribute)]),
-  );
+  add.addEventListener('click', () => {
+    const empty = attribute.type === 'curve' ? initialCurve(attribute) : zeroValue(attribute);
+    edit((values) => [...values, values.at(-1) ?? empty]);
+  });
 
   let fields: Field[] = [];
   let shownLength: number | null = null;

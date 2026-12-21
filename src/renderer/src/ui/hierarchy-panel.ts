@@ -2,6 +2,7 @@ import type { Editor } from '../core/editor';
 import { Emitter } from '../core/events';
 import { CameraComponent } from '../core/components/camera';
 import { LightComponent } from '../core/components/light';
+import { ParticleSystemComponent } from '../core/components/particle-system';
 import { AudioListenerComponent, SoundComponent } from '../core/components/sound';
 import { getComponentDefinition } from '../core/components/registry';
 import type { GameObject } from '../core/game-object';
@@ -30,16 +31,17 @@ const INDENT_PX = 14;
 /** Space left of the arrows, equal to the gap between an arrow and the icon after it. */
 const ROW_INSET_PX = 4;
 
-/** An object with a camera, light or audio component shows that instead of the plain cube. */
+/** Show a component icon on objects with a camera, light, audio or particles. */
 function componentIcon(object: GameObject): IconName {
   if (object.getComponent(CameraComponent)) return 'camera';
   if (object.getComponent(LightComponent)) return 'light';
   if (object.getComponent(SoundComponent)) return 'sound';
   if (object.getComponent(AudioListenerComponent)) return 'audioListener';
+  if (object.getComponent(ParticleSystemComponent)) return 'particles';
   return 'gameObject';
 }
 
-type DropPosition ='before' | 'inside' | 'after';
+type DropPosition = 'before' | 'inside' | 'after';
 
 /**
  * Tree of the scene's GameObjects: select, rename, reorder and reparent them. The names of objects
