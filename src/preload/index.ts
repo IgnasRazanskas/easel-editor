@@ -60,8 +60,8 @@ const bridge: EaselBridge = {
     ipcRenderer.invoke(IpcChannel.WriteProjectFile, file) as Promise<void>,
   createFolder: (path) => ipcRenderer.invoke(IpcChannel.CreateFolder, path) as Promise<FileChange>,
   createScript: (path) => ipcRenderer.invoke(IpcChannel.CreateScript, path) as Promise<FileChange>,
-  createFile: (path, contents) =>
-    ipcRenderer.invoke(IpcChannel.CreateFile, path, contents) as Promise<FileChange>,
+  createFile: (path, contents, atlas) =>
+    ipcRenderer.invoke(IpcChannel.CreateFile, path, contents, atlas) as Promise<FileChange>,
   importFiles: (files, folder) => {
     const paths = files.map((file) => webUtils.getPathForFile(file as File));
     const onDisk = paths.filter((path) => path !== ''); // an image dragged from a page has none

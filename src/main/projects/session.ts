@@ -152,8 +152,8 @@ export class ProjectSession {
   }
 
   /** Creates a scene, material or animation graph with the contents the editor made. */
-  createFile(path: string, contents: string): Promise<FileChange> {
-    return this.change(() => createFile(this.publicFolder, path, contents));
+  createFile(path: string, contents: string, atlas?: Uint8Array): Promise<FileChange> {
+    return this.change(() => createFile(this.publicFolder, path, contents, atlas));
   }
 
   /**

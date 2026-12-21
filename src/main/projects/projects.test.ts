@@ -343,6 +343,27 @@ describe('changing files of a ProjectSession', () => {
     });
   });
 
+  it('only writes a matching new PNG with a packed sprite', async () => {
+    const project = session();
+    const path = 'ui/Atlas.sprite.json';
+    const texture = 'ui/Atlas.png';
+    const data = JSON.stringify({
+      format: 'easel-sprite',
+      version: 1,
+      texture,
+      frames: [{ name: 'a', rect: [0, 0, 1, 1] }],
+    });
+    const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+    expect((await project.createFile(path, data, new Uint8Array(5))).problem).toMatch(/PNG/);
+    expect((await project.createFile('ui/Other.sprite.json', data, png)).problem).toMatch(
+      /matching/,
+    );
+    const existing = write('public/' + texture, 'existing');
+    expect((await project.createFile(path, data, png)).problem).toBeTruthy();
+    expect(readFileSync(existing, 'utf8')).toBe('existing');
+    expect(existsSync(join(root, 'public', path))).toBe(false);
+  });
+
   it.each([
     ['Arena.json', /is named like/],
     ['../src/scripts/Arena.scene.json', /only for code/],

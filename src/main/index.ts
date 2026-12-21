@@ -362,11 +362,14 @@ function registerEditorIpc(): void {
 
   ipcMain.handle(
     IpcChannel.CreateFile,
-    (event, path: unknown, contents: unknown): Promise<FileChange> => {
+    (event, path: unknown, contents: unknown, atlas: unknown): Promise<FileChange> => {
+      if (atlas !== undefined && !(atlas instanceof Uint8Array)) {
+        throw new TypeError('Expected PNG bytes');
+      }
       if (typeof path !== 'string' || typeof contents !== 'string') {
         throw new TypeError('createFile expects a path and contents');
       }
-      return requireSender(event).session.createFile(path, contents);
+      return requireSender(event).session.createFile(path, contents, atlas);
     },
   );
 

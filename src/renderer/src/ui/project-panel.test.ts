@@ -73,6 +73,10 @@ class FakeDisk implements FileActions {
     return this.createMaterial(path);
   }
 
+  createSprite(path: string): Promise<boolean> {
+    return this.createMaterial(path);
+  }
+
   readonly createdScripts: string[] = [];
   createScript(path: string): Promise<boolean> {
     this.createdScripts.push(path);
@@ -425,7 +429,15 @@ describe('search in the Project panel', () => {
   it('renames and deletes what it finds, also if the open folder is built in', async () => {
     type('skin');
     rightClick(tile('skin.png'));
-    expect(menu()).toEqual(['Show in Explorer', 'Copy', 'Paste', 'Duplicate', 'Rename', 'Delete']);
+    expect(menu()).toEqual([
+      'Create Sprite',
+      'Show in Explorer',
+      'Copy',
+      'Paste',
+      'Duplicate',
+      'Rename',
+      'Delete',
+    ]);
     expect(document.querySelectorAll('.menu-separator')).toHaveLength(1);
     choose('Rename');
     await typeName('skin2.png');
