@@ -6,7 +6,7 @@ import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
 import { fileNameProblem, isInScripts, SCRIPTS_FOLDER, type FileMove } from '../../shared/project';
 import { scriptTemplate } from '../../shared/script-template';
-import { mapTexts } from '../../shared/scripts';
+import { mapComponentReferences, mapTexts } from '../../shared/scripts';
 
 /*
  * What the Project panel can do with files. All paths are relative to `root`, the `public` folder of
@@ -226,7 +226,9 @@ export function updateReferences(
       if (data.settings) data.settings = mapTexts(data.settings, follow);
       for (const { components = [] } of data.objects) {
         for (const component of components) {
-          Object.assign(component, mapTexts(component, follow), { type: component.type });
+          Object.assign(component, mapComponentReferences(component.type, component, follow), {
+            type: component.type,
+          });
         }
       }
     } else {

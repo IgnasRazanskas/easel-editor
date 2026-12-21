@@ -591,9 +591,10 @@ The Smoke preset saves these differences from Fire.
 }
 ```
 
-### `screen` and `element`
+### `screen`, `element`, `button`, `layout-group` and `scroll-view`
 
-Attach a world-space Screen to a parent and Elements to its children. See
+Attach a world-space Screen to a parent and Elements to its children. Add Button,
+Layout Group and Scroll View to objects with Elements. See
 [World UI](world-ui.md) for all fields and examples in scenes and prefabs.
 
 ### `sprite`

@@ -97,3 +97,112 @@ and browser builds follow `app.i18n.locale`. Missing translations use the key af
 **Font Size** (`fontSize`, 24) and **Line Height** (`lineHeight`, 28) have a minimum
 of 1. **Wrap Lines** (`wrapLines`) defaults to true. **Alignment** (`alignment`) is
 horizontal and vertical from 0 to 1, default `[0.5, 0.5]` for centered text.
+
+## Button
+
+On an object with an Element, choose **Add Component ▸ UI ▸ Button**. Use an image
+for the background and a child text Element for the label. An enabled Button turns
+on its Element's **Use Input** in the game. Keep decorative labels' input off.
+Test interaction in Play. Click **Image Entity** to choose a different object to tint
+or drop it from the Hierarchy. **None** uses the button itself.
+
+These are the defaults. **Active** controls whether the button responds to clicks.
+**Hit Padding** adds nonnegative local units on the left, bottom, right and top.
+The three tints are RGBA values from 0 to 1. **Fade Duration** is in milliseconds,
+zero for immediate changes. `imageEntity` stores the object ID or `null`.
+
+```json
+{
+  "type": "button",
+  "active": true,
+  "imageEntity": null,
+  "hitPadding": [0, 0, 0, 0],
+  "hoverTint": [0.75, 0.75, 0.75, 1],
+  "pressedTint": [0.5, 0.5, 0.5, 1],
+  "inactiveTint": [0.25, 0.25, 0.25, 1],
+  "fadeDuration": 0
+}
+```
+
+In a script under `src/scripts/`, listen to the native button's `click` event during
+`initialize()`. For example, use the [same game action](ui.md#state-and-actions) as Vue.
+
+```js
+import { startGame } from '../ui/game.js';
+
+// Inside initialize() on the button object
+this.entity.button.on('click', startGame);
+this.once('destroy', () => this.entity.button?.off('click', startGame));
+```
+
+## Layout Group
+
+Choose **Add Component ▸ UI ▸ Layout Group** on an Element to arrange its enabled direct
+child Elements. The Scene view previews layout without saving the computed child positions.
+The component controls the children's anchors and positions. Give each child a size.
+Scripts can access `entity.layoutgroup`.
+
+```json
+{
+  "type": "layout-group",
+  "orientation": "horizontal",
+  "reverseX": false,
+  "reverseY": true,
+  "alignment": [0, 1],
+  "padding": [0, 0, 0, 0],
+  "spacing": [0, 0],
+  "widthFitting": "none",
+  "heightFitting": "none",
+  "wrap": false
+}
+```
+
+- **Orientation** is `horizontal` (default) or `vertical`. **Reverse X** and **Reverse Y**
+  change the direction on each axis. The defaults run left to right and top to bottom.
+- **Alignment** ranges from 0 to 1 per axis, default top left. **Padding** is left,
+  bottom, right, top. **Spacing** is horizontal and vertical. Both default to zero in local units.
+- **Width Fitting** and **Height Fitting** accept `none` (default), `stretch`, `shrink`
+  or `both` to fit children to the space available. **Wrap** starts a new row or column
+  when the next child would overflow. It defaults to off.
+
+## Scroll View
+
+1. Below a Screen, create an Image Element and enable **Mask** to clip its children.
+   Add **UI ▸ Scroll View** on the same object. Leave **Viewport** at **None** to use
+   this Element, or choose a separate child mask by clicking or dragging from the Hierarchy.
+2. Under the mask, create a Group Element. Set its **Anchor** to `[0, 1, 0, 1]` and
+   **Pivot** to `[0, 1]`. Make its height larger than the mask for vertical scrolling.
+   Assign this object to **Content**. Put list items under it and add a vertical Layout
+   Group to Content. The Scroll View positions Content when the game runs.
+3. In Play, point at the list and scroll or drag. An enabled Scroll View enables input
+   on its Element and the Content Element. Scripts can set `entity.scrollview.scroll`
+   to a PlayCanvas `Vec2`. In clamp mode each axis ranges from 0 (start) to 1 (end).
+
+For example these components on the mask use a child with ID `list`. Both references
+are object IDs or `null`. **Content** defaults to **None**, which leaves nothing to move.
+Prefab copies resolve these references within their own hierarchy.
+
+```json
+[
+  { "type": "element", "mask": true, "height": 64 },
+  {
+    "type": "scroll-view",
+    "viewport": null,
+    "content": "list",
+    "horizontal": false,
+    "vertical": true,
+    "scrollMode": "clamp",
+    "bounceAmount": 0.1,
+    "friction": 0.05,
+    "dragThreshold": 10,
+    "useMouseWheel": true,
+    "mouseWheelSensitivity": [1, 1]
+  }
+]
+```
+
+The other values show the defaults. **Scroll Mode** accepts `clamp`, `bounce` or
+`infinite`. **Bounce Amount** appears in bounce mode. It and **Drag Threshold**
+(local units before a drag suppresses child input) must be nonnegative. **Friction**
+ranges from 0 to 1, higher to stop faster. **Use Mouse Wheel** reveals the two
+axis multipliers in **Mouse Wheel Sensitivity**. No scrollbar objects are generated.

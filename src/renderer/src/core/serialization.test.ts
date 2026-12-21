@@ -23,6 +23,37 @@ function sampleScene(): Scene {
 }
 
 describe('scene serialization', () => {
+  it('saves controls and rejects invalid UI references, choices and tints', () => {
+    const data = serializeScene(sampleScene());
+    const controls = data.objects[0]!.components;
+    data.objects[1]!.components.push({ type: 'element', kind: 'text', key: 'cube' });
+    controls.push(
+      { type: 'button', active: false, imageEntity: 'cube', pressedTint: [0, 1, 1, 1] },
+      { type: 'layout-group', orientation: 'vertical', spacing: [0, 5], widthFitting: 'stretch' },
+      {
+        type: 'scroll-view',
+        viewport: 'cube',
+        content: 'empty',
+        horizontal: true,
+        scrollMode: 'bounce',
+      },
+    );
+    expect(serializeScene(deserializeScene(data))).toEqual(data);
+    const [copy] = instantiate(data.objects, { newIds: true });
+    const child = copy!.children[0]!;
+    expect(copy!.getComponentByType('button')?.getProperty('imageEntity')).toBe(child.id);
+    expect(child.getComponentByType('element')?.getProperty('key')).toBe('cube');
+    for (const change of [
+      { type: 'button', pressedTint: [1, 1, 1, 2] },
+      { type: 'layout-group', spacing: [5] },
+      { type: 'scroll-view', content: 3 },
+      { type: 'scroll-view', scrollMode: 'slide' },
+    ]) {
+      controls[controls.length - 1] = change;
+      expect(() => deserializeScene(data)).toThrow(/Invalid/);
+    }
+  });
+
   it('round-trips world UI and checks the shape and limits of its fields', () => {
     const data = serializeScene(sampleScene());
     data.objects[0]!.components.push({ type: 'screen', resolution: [640, 480], priority: 2 });

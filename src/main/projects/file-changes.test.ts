@@ -61,6 +61,20 @@ describe('renameOrCopy', () => {
   });
 });
 
+it('moves UI assets without renaming literal text or translation keys', () => {
+  const file = (font: string) =>
+    JSON.stringify(
+      {
+        objects: [
+          { components: [{ type: 'element', kind: 'text', font, key: 'a.ttf', text: 'a.ttf' }] },
+        ],
+      },
+      null,
+      2,
+    ) + '\n';
+  expect(updateReferences(file('a.ttf'), new Map([['a.ttf', 'b.ttf']]))).toBe(file('b.ttf'));
+});
+
 it('updates saved sound asset paths and keeps slot names', () => {
   const before = 'old/sound.wav';
   const after = 'new/sound.wav';

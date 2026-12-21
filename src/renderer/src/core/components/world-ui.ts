@@ -6,9 +6,15 @@ import { Component, omitDefaults, type ComponentData } from '../component';
 
 type UiType = keyof UiSettings;
 export const uiTypes = Object.keys(uiDefaults) as UiType[];
+export const uiReferences = new Set(['imageEntity', 'viewport', 'content']);
+const fitting = ['none', 'stretch', 'shrink', 'both'];
 
 export const uiChoices: Record<string, string[]> = {
   kind: ['image', 'text', 'group'],
+  orientation: ['horizontal', 'vertical'],
+  widthFitting: fitting,
+  heightFitting: fitting,
+  scrollMode: ['clamp', 'bounce', 'infinite'],
 };
 
 export const uiRanges: Record<string, { min?: number; max?: number; integer?: boolean }> = {
@@ -23,6 +29,14 @@ export const uiRanges: Record<string, { min?: number; max?: number; integer?: bo
   spriteFrame: { min: 0, integer: true },
   fontSize: { min: 1 },
   lineHeight: { min: 1 },
+  hoverTint: { min: 0, max: 1 },
+  pressedTint: { min: 0, max: 1 },
+  inactiveTint: { min: 0, max: 1 },
+  hitPadding: { min: 0 },
+  fadeDuration: { min: 0 },
+  friction: { min: 0, max: 1 },
+  bounceAmount: { min: 0 },
+  dragThreshold: { min: 0 },
 };
 
 const assets: Record<string, RegExp> = {
@@ -31,6 +45,7 @@ const assets: Record<string, RegExp> = {
 };
 
 function valid(key: string, value: unknown, initial: unknown): boolean {
+  if (uiReferences.has(key)) return value === null || (typeof value === 'string' && !!value.trim());
   const pattern = assets[key];
   if (pattern) {
     return (

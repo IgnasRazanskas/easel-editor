@@ -480,6 +480,91 @@ test('preloads a generated PlayCanvas font from a TrueType file', async () => {
     .toEqual(['font', 1, true]);
 });
 
+test('clicks and scrolls world buttons through the Vue overlay', async () => {
+  const root = join(temp, 'New Game');
+  await answerDialogs(root);
+  await switchWindow(() => clickMenu('file.new-project'));
+  await expect(page.locator('.scene-row')).toHaveText('Main');
+  const file = join(root, 'public/scenes/Controls.scene.json');
+  writeFileSync(
+    file,
+    JSON.stringify({
+      format: 'easel-scene',
+      version: 1,
+      name: 'Controls',
+      scripts: {},
+      objects: [
+        {
+          id: 'camera',
+          name: 'Camera',
+          parent: null,
+          components: [{ type: 'transform', position: [0, 0, 5] }, { type: 'camera' }],
+        },
+        {
+          id: 'panel',
+          name: 'Panel',
+          parent: null,
+          components: [{ type: 'transform', scale: [0.01, 0.01, 0.01] }, { type: 'screen' }],
+        },
+        {
+          id: 'view',
+          name: 'View',
+          parent: 'panel',
+          components: [{ type: 'transform' }, { type: 'element', height: 64, mask: true }],
+        },
+        {
+          id: 'list',
+          name: 'List',
+          parent: 'view',
+          components: [
+            { type: 'transform' },
+            { type: 'element', kind: 'group', height: 128, anchor: [0, 1, 0, 1], pivot: [0, 1] },
+            { type: 'layout-group', orientation: 'vertical' },
+          ],
+        },
+        ...['First', 'Second'].map((name) => ({
+          id: name,
+          name,
+          parent: 'list',
+          components: [{ type: 'transform' }, { type: 'element', height: 64 }, { type: 'button' }],
+        })),
+      ],
+    }),
+  );
+  await answerDialogs(file);
+  await clickMenu('file.open');
+  await expect(page.locator('.scene-row')).toHaveText('Controls');
+  await hierarchyRows().getByText('View', { exact: true }).click();
+  await inspector().getByRole('button', { name: 'Add Component' }).click();
+  await page.locator('.add-row').getByText('UI', { exact: true }).click();
+  await page.locator('.add-row').getByText('Scroll View', { exact: true }).click();
+  await inspector().getByLabel('Content: None').click();
+  await page.locator('.menu-label').getByText('Panel / View / List', { exact: true }).click();
+  const game = await playSingle();
+  await expect(game.locator('#message')).toHaveText('');
+  await game.evaluate(() => {
+    const { pc } = window as unknown as { pc: { app: AppBase } };
+    for (const name of ['First', 'Second']) {
+      const target = pc.app.root.findByName(name) as Entity;
+      target.button!.on('click', () => (document.body.dataset.clicked = name));
+    }
+  });
+  const canvas = game.locator('#game');
+  await canvas.click();
+  await expect(game.locator('body')).toHaveAttribute('data-clicked', 'First');
+  await game.mouse.wheel(0, 160);
+  await expect
+    .poll(() =>
+      game.evaluate(() => {
+        const { pc } = window as unknown as { pc: { app: AppBase } };
+        return (pc.app.root.findByName('View') as Entity).scrollview!.scroll.y;
+      }),
+    )
+    .toBe(1);
+  await canvas.click();
+  await expect(game.locator('body')).toHaveAttribute('data-clicked', 'Second');
+});
+
 test('edits a world screen label and renders translated glyphs in Play', async () => {
   const root = join(temp, 'New Game');
   await answerDialogs(root);

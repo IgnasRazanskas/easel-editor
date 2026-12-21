@@ -92,6 +92,22 @@ export function mapTexts<T>(value: T, map: (text: string) => string | null): T {
   return visit(value) as T;
 }
 
+/** UI labels, translation keys and choice names can look like paths or short object ids. */
+export function mapComponentReferences(
+  type: unknown,
+  props: Record<string, unknown>,
+  map: (text: string) => string | null,
+): Record<string, unknown> {
+  if (type !== 'element' && type !== 'layout-group' && type !== 'scroll-view')
+    return mapTexts(props, map);
+  const result = { ...props };
+  for (const key of ['image', 'font', 'viewport', 'content']) {
+    const value = props[key];
+    if (typeof value === 'string') result[key] = map(value);
+  }
+  return result;
+}
+
 /** The parts of an attribute that decide which values it can hold. */
 type AttributeShape = Pick<ScriptAttribute, 'type' | 'options' | 'schema'>;
 
