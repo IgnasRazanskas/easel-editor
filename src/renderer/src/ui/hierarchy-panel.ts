@@ -17,6 +17,7 @@ import {
   droppedPrefab,
   OBJECT_DRAG_TYPE,
   PREFAB_DRAG_TYPE,
+  SPRITE_DRAG_TYPE,
 } from './drag-types';
 import { attachBoxSelect } from './box-select';
 import { acceptComponentDrops, type DraggedComponent } from './component-drag';
@@ -589,7 +590,9 @@ export class HierarchyPanel {
     scroll.addEventListener('dragover', (e) => {
       const types = e.dataTransfer?.types ?? [];
       const isObject = types.includes(OBJECT_DRAG_TYPE) && this.dragged.length > 0;
-      const isAsset = types.includes(ASSET_DRAG_TYPE) || types.includes(PREFAB_DRAG_TYPE);
+      const isAsset = [ASSET_DRAG_TYPE, PREFAB_DRAG_TYPE, SPRITE_DRAG_TYPE].some((type) =>
+        types.includes(type),
+      );
       if (!isObject && !isAsset) return;
       const target = this.objectAt(e.target);
       const position = isAsset ? 'inside' : this.dropPosition(e);
@@ -606,6 +609,11 @@ export class HierarchyPanel {
       this.clearDropMarkers();
       const target = this.objectAt(e.target);
       const asset = e.dataTransfer?.getData(ASSET_DRAG_TYPE);
+      const sprite = e.dataTransfer?.getData(SPRITE_DRAG_TYPE);
+      if (sprite && this.editor.library.sprites.get(sprite)) {
+        this.editor.createSprite(sprite, { parent: target });
+        return;
+      }
       if (asset) {
         this.editor.createMesh(asset, { parent: target });
         return;

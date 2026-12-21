@@ -34,6 +34,7 @@ import {
   OBJECT_DRAG_TYPE,
   PREFAB_DRAG_TYPE,
   SCRIPT_DRAG_TYPE,
+  SPRITE_DRAG_TYPE,
 } from './drag-types';
 import { icon } from './icons';
 import { renameInPlace } from './inline-rename';
@@ -577,6 +578,8 @@ export class ProjectPanel {
       case 'file': {
         const path = toProjectPath(entry.path);
         if (meshRef(entry)) return `${path} — drag into the scene, or double-click to add`;
+        if (this.editor.library.sprites.get(entry.path))
+          return `${path} — drag into the scene, or double-click to edit`;
         if (this.editor.library.materials.get(entry.path))
           return `${path} — drag onto a mesh in the scene to apply`;
         if (this.files && isScene(entry.path)) return `${path} — double-click to open the scene`;
@@ -1308,6 +1311,9 @@ export class ProjectPanel {
     data.effectAllowed = 'copyMove';
     const mesh = entry ? meshRef(entry) : null;
     if (mesh !== null) data.setData(ASSET_DRAG_TYPE, mesh);
+    if (entry?.kind === 'file' && this.editor.library.sprites.get(entry.path)) {
+      data.setData(SPRITE_DRAG_TYPE, entry.path);
+    }
     if (entry?.kind === 'file' && this.editor.library.materials.get(entry.path)) {
       data.setData(MATERIAL_DRAG_TYPE, entry.path);
     }

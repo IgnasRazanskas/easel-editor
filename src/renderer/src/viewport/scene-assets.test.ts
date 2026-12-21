@@ -24,7 +24,12 @@ import { SpriteComponent } from '../core/components/sprite';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { worldPosition } from '../core/world-transform';
-import { MATERIAL_DRAG_TYPE, OBJECT_DRAG_TYPE, PREFAB_DRAG_TYPE } from '../ui/drag-types';
+import {
+  MATERIAL_DRAG_TYPE,
+  OBJECT_DRAG_TYPE,
+  PREFAB_DRAG_TYPE,
+  SPRITE_DRAG_TYPE,
+} from '../ui/drag-types';
 import { SceneAssets } from './scene-assets';
 import { SceneDrag } from './scene-drag';
 import { SceneSync } from './scene-sync';
@@ -305,6 +310,34 @@ describe('placing objects in the scene view', () => {
     drag.start(data);
     return data;
   }
+
+  it('previews a sprite without touching the scene and places it in one step', async () => {
+    const path = 'run.sprite.json';
+    files.set(
+      path,
+      JSON.stringify({
+        format: 'easel-sprite',
+        version: 1,
+        texture: SKIN,
+        frames: [{ name: 'idle', rect: [0, 0, 4, 4] }],
+      }),
+    );
+    readProject();
+    const data = start(SPRITE_DRAG_TYPE, path);
+    expect(drag.show(data, [1, 0, 1])).toBe(true);
+    await settle();
+    expect(app.root.findComponents('sprite')).toHaveLength(1);
+    expect(editor.scene.roots).toHaveLength(0);
+    drag.leave();
+    expect(app.root.findComponents('sprite')).toHaveLength(0);
+    drag.show(data, [2, 0, 3]);
+    expect(drag.drop(data, [2, 0, 3])).toBe(true);
+    expect(app.root.findComponents('sprite')).toHaveLength(1);
+    expect(editor.activeObject?.transform.position).toEqual([2, 0, 3]);
+    expect(editor.activeObject?.getComponent(SpriteComponent)?.asset).toBe(path);
+    editor.undo();
+    expect(editor.scene.roots).toHaveLength(0);
+  });
 
   it('restores materials when changing targets, missing a mesh or cancelling, keeping redo', () => {
     const cube = editor.createMesh('builtin:cube');

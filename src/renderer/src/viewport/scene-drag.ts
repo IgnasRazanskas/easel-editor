@@ -1,4 +1,5 @@
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
+import { SpriteComponent } from '../core/components/sprite';
 import type { Editor } from '../core/editor';
 import { GameObject } from '../core/game-object';
 import type { Vec3 } from '../core/math';
@@ -13,6 +14,7 @@ import {
   MATERIAL_DRAG_TYPE,
   OBJECT_DRAG_TYPE,
   PREFAB_DRAG_TYPE,
+  SPRITE_DRAG_TYPE,
 } from '../ui/drag-types';
 import { tryPrefab } from '../ui/prefab-menus';
 import type { MaterialSlot, SceneSync } from './scene-sync';
@@ -24,6 +26,7 @@ interface ObjectMove {
 }
 
 type AssetPlacement =
+  | { type: typeof SPRITE_DRAG_TYPE; path: string }
   | { type: typeof ASSET_DRAG_TYPE; mesh: string }
   | { type: typeof PREFAB_DRAG_TYPE; prefab: Prefab };
 
@@ -35,6 +38,8 @@ function readPlacement(editor: Editor, data: DataTransfer): Placement | null {
   if (path && editor.library.materials.get(path)) return { type: MATERIAL_DRAG_TYPE, path };
   const prefab = droppedPrefab(editor, data);
   if (prefab) return { type: PREFAB_DRAG_TYPE, prefab };
+  const sprite = data.getData(SPRITE_DRAG_TYPE);
+  if (sprite && editor.library.sprites.get(sprite)) return { type: SPRITE_DRAG_TYPE, path: sprite };
   const mesh = data.getData(ASSET_DRAG_TYPE);
   if (mesh) return { type: ASSET_DRAG_TYPE, mesh };
   const anchor = editor.scene.findById(data.getData(OBJECT_DRAG_TYPE));
@@ -77,8 +82,8 @@ export class SceneDrag {
     return this.drag?.type === MATERIAL_DRAG_TYPE;
   }
 
-  get isMesh(): boolean {
-    return this.drag?.type === ASSET_DRAG_TYPE;
+  get showsPivot(): boolean {
+    return this.drag?.type === ASSET_DRAG_TYPE || this.drag?.type === SPRITE_DRAG_TYPE;
   }
 
   get isPrefab(): boolean {
@@ -117,7 +122,9 @@ export class SceneDrag {
       if (drag.type === PREFAB_DRAG_TYPE) root = createInstance(drag.prefab);
       else {
         root = new GameObject();
-        root.addComponent(new MeshRendererComponent(drag.mesh));
+        if (drag.type === SPRITE_DRAG_TYPE)
+          root.addComponent(new SpriteComponent({ asset: drag.path }));
+        else root.addComponent(new MeshRendererComponent(drag.mesh));
       }
       this.preview.add(root);
     }
@@ -176,6 +183,10 @@ export class SceneDrag {
         }
         this.editor.setSelection(drag.objects);
       });
+    } else if (drag.type === SPRITE_DRAG_TYPE) {
+      if (data.getData(drag.type) !== drag.path || !this.editor.library.sprites.get(drag.path))
+        return false;
+      this.editor.createSprite(drag.path, { worldPosition: point });
     } else if (drag.type === PREFAB_DRAG_TYPE) {
       const prefab = droppedPrefab(this.editor, data);
       if (prefab?.id !== drag.prefab.id) return false;

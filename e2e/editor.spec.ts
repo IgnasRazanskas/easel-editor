@@ -1523,7 +1523,12 @@ test('shows a selected sprite in the scene and plays its frames in the game', as
   );
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
   await page.locator('.project-folders .tree-row').filter({ hasText: 'Assets' }).click();
-  await page.locator('.asset-tile[data-key="Hero.sprite.json"]').click({ button: 'right' });
+  const hero = page.locator('.asset-tile[data-key="Hero.sprite.json"]');
+  await dragAndDrop(hero, page.locator('.viewport-canvas'));
+  await expect(inspector().getByLabel('Sprite', { exact: true })).toHaveValue('Hero.sprite.json');
+  await page.keyboard.press('Control+Z');
+  await expect(hierarchyRows()).toHaveCount(0);
+  await hero.click({ button: 'right' });
   await page.getByText('Add to Scene', { exact: true }).click();
   await inspector().getByLabel('Frame', { exact: true }).selectOption('1');
   await inspector().getByLabel('Animated', { exact: true }).check();
@@ -1541,6 +1546,22 @@ test('shows a selected sprite in the scene and plays its frames in the game', as
       }),
     )
     .toEqual([['idle', 'walk'], 1, false]);
+  // The unlit sprite should be visible without any scene lights.
+  await expect
+    .poll(async () => {
+      const bytes = await game.locator('#game').screenshot();
+      return game.evaluate(async (png) => {
+        const image = await createImageBitmap(
+          await (await fetch('data:image/png;base64,' + png)).blob(),
+        );
+        const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+        ctx.drawImage(image, image.width >> 1, image.height >> 1, 1, 1, 0, 0, 1, 1);
+        image.close();
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        return r! > g! + 100 && b! > g! + 100;
+      }, bytes.toString('base64'));
+    })
+    .toBe(true);
 });
 
 test('updates a texture and the cubemaps that use it when the image changes', async () => {
