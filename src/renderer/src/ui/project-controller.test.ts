@@ -65,6 +65,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     setDocumentState: () => undefined,
     setAltMenuSuppressed: () => undefined,
     confirmDiscard: unused,
+    confirmPrefabChanges: unused,
     onMenuCommand: () => () => undefined,
     ...changes,
   };

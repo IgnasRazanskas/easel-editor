@@ -2,7 +2,13 @@ import { app, BrowserWindow, ipcMain, Menu, shell, type IpcMainEvent } from 'ele
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { IpcChannel, SCENE_FILE_EXTENSION, type OpenedFile, type OpenProject } from '../shared/ipc';
+import {
+  IpcChannel,
+  SCENE_FILE_EXTENSION,
+  type OpenedFile,
+  type OpenProject,
+  type PrefabChangesChoice,
+} from '../shared/ipc';
 import {
   movedPath,
   type CopyResult,
@@ -453,6 +459,14 @@ function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.ConfirmDiscard, async (event): Promise<boolean> => {
     return (await senderOf(event)?.canDiscard()) ?? true;
   });
+
+  ipcMain.handle(
+    IpcChannel.ConfirmPrefabChanges,
+    async (event, name: unknown): Promise<PrefabChangesChoice> => {
+      if (typeof name !== 'string') throw new TypeError('confirmPrefabChanges expects a name');
+      return (await senderOf(event)?.askAboutPrefabChanges(name)) ?? 'cancel';
+    },
+  );
 }
 
 function isTextList(value: unknown): value is string[] {

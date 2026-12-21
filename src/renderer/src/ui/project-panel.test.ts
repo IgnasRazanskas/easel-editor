@@ -553,12 +553,28 @@ describe('dropping objects in the Project panel', () => {
 });
 
 describe('prefabs in the Project panel', () => {
-  it('does not add an instance on double-click, and creates variants from the menu', () => {
+  it('opens prefab mode on double-click, and adds instances and variants from the menu', () => {
     drop(createObject('Enemy'), folder('enemies'));
+    const enemy = editor.library.prefabs.all[0]!;
     tile('Enemy').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    expect(editor.scene.roots.map((o) => o.name)).toEqual(['Enemy']);
+    expect(editor.focus?.prefab).toBe(enemy.id);
+    expect(editor.focus?.instance).toBeNull();
+    expect(editor.documentScene.roots.map((o) => o.name)).toEqual(['Enemy']);
 
-    tile('Enemy').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+    // In prefab mode, what is added goes into the prefab: but not the prefab itself.
+    rightClick(tile('Enemy'));
+    expect(menu()).toContain('Add to Prefab');
+    choose('Add to Prefab');
+    expect(editor.scene.roots.map((o) => o.name)).toEqual(['Enemy']);
+    expect(editor.focus?.root.children).toHaveLength(0);
+    editor.closePrefab();
+
+    rightClick(tile('Enemy'));
+    choose('Add to Scene');
+    expect(editor.scene.roots).toHaveLength(2);
+    expect(editor.scene.roots[1]?.prefabLink?.prefab).toBe(enemy.id);
+
+    rightClick(tile('Enemy'));
     choose('Create Variant');
     expect(prefabPaths()).toContain('enemies/Enemy Variant.prefab.json');
     expect(tiles()).toEqual(['bosses', 'Enemy', 'Enemy Variant', 'skin.png']);

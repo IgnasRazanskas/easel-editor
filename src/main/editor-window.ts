@@ -1,6 +1,6 @@
 import { app, dialog, type BaseWindow, type BrowserWindow } from 'electron';
 import { basename, join } from 'node:path';
-import { IpcChannel, type PlayInstances } from '../shared/ipc';
+import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
 import { scriptPaths } from '../shared/game-settings';
 import { isBareAltKey } from './alt-key';
 import { createGameWindow } from './play/game-window';
@@ -42,7 +42,8 @@ export class EditorWindow {
         buttons: ['Discard Changes', 'Cancel'],
         defaultId: 1,
         cancelId: 1,
-        message: 'The scene has unsaved changes.',
+        // The scene, or the prefab open in prefab mode.
+        message: 'There are unsaved changes.',
         detail: 'Close the editor and discard them?',
       });
       if (choice !== 0) event.preventDefault();
@@ -105,10 +106,25 @@ export class EditorWindow {
       buttons: ['Discard Changes', 'Cancel'],
       defaultId: 1,
       cancelId: 1,
-      message: 'The scene has unsaved changes.',
+      // Opening another project in prefab mode can also drop the prefab's changes.
+      message: 'There are unsaved changes.',
       detail: 'Discard them?',
     });
     return response === 0;
+  }
+
+  /** Asks what to do with the unsaved changes of the prefab open in prefab mode. */
+  async askAboutPrefabChanges(name: string): Promise<PrefabChangesChoice> {
+    const choices = ['save', 'discard', 'cancel'] as const;
+    const { response } = await dialog.showMessageBox(this.window, {
+      type: 'warning',
+      buttons: ['Save', 'Discard Changes', 'Cancel'],
+      defaultId: 0,
+      cancelId: 2,
+      message: `${name} has unsaved changes.`,
+      detail: 'Save them to the prefab before leaving prefab mode?',
+    });
+    return choices[response] ?? 'cancel';
   }
 
   /** Asks whether to delete files and folders of the project. */

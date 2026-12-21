@@ -118,6 +118,9 @@ objects added to an instance and objects that something was removed from.
 - Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
   **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**, **Delete**, and
   for prefab instances the **Prefab** menu. Right-clicking empty space has **Paste**.
+- The root of a prefab instance whose prefab file exists has a blue arrow (**›**) at the very end of
+  its row, after the eye, always shown. Clicking it opens the prefab in
+  [prefab mode](#prefab-mode) with the scene greyed out around it; it does not select the row.
 - Objects that are disabled, and everything inside them, are drawn dimmed.
 - The **Search** field next to the **+** button filters the tree. Each word typed has to be part
   of the object's name, one of its tags, the name of one of its components (`camera`, `mesh
@@ -129,8 +132,9 @@ renderer`) or the name of one of its scripts (`playerController` or `player cont
   rows while the tree is in use, and search keeps the matching branches expanded. The filter stays
   when objects change and when another scene is opened. It is not remembered when the project is
   closed.
-- Every row ends with an **eye**: it shows when the pointer is over the row or the row is
-  selected, and always once the object is hidden. Clicking it hides the object in the
+- Every row ends with an **eye** (only the **›** of an instance root comes after it): it shows when
+  the pointer is over the row or the row is selected, and always once the object is hidden.
+  Clicking it hides the object in the
   [Scene view](#scene-view): its meshes and those of all its children are not drawn, and the
   cameras among them have no icon. A hidden object has a crossed-out eye, in the accent colour;
   its children have a dimmed crossed-out eye, and can be hidden on their own as well, so they stay
@@ -543,8 +547,9 @@ folder, as tiles or a list.
   opens the one above, `→` expands it, and `Backspace` opens the one above.
 - Double-clicking a folder opens it, a scene file (`*.scene.json`) opens it in the editor (after
   asking, if the open scene has unsaved changes), an animation graph (`*.animgraph.json`) opens
-  [its panel](#animation-graph-panel), and a mesh adds it to the scene. A prefab is not placed by
-  double-clicking: drag it into the scene. A script, and
+  [its panel](#animation-graph-panel), and a mesh adds it to the scene. A prefab opens in
+  [prefab mode](#prefab-mode) on its own, without the scene; it is not placed by double-clicking:
+  drag it into the scene, or use **Add to Scene**. A script, and
   any other file of code, markup, style, shader or data (`.vue`, `.json`, `.html`, `.css`, `.frag`…),
   opens in the [code editor](projects.md#code-editor): the whole project with that file shown, like
   **Open in Code Editor**. Selecting a material shows it in the Inspector. To add a script, open its
@@ -553,9 +558,11 @@ folder, as tiles or a list.
 - Right-click: **New Folder**, **New Script**, **New Scene**, **New Material** and **New Animation
   Graph** on a folder, a file or empty space (in the scripts folder, which only holds code, just the
   first two, and none of them for **Built-in**); **Rename** (`F2`), **Delete** (`Delete`) and **Show
-  in Explorer** on a file or folder; **Open** (folders, scenes and animation graphs), **Add to
-  Scene**, **Add to Selected Objects** or **Create Variant**, depending on the file. Deleted files go
-  to the Recycle Bin or Trash.
+  in Explorer** on a file or folder; **Open** (folders, scenes, animation graphs and prefabs), **Add
+  to Scene** (meshes and prefabs; **Add to Prefab** in prefab mode, which puts it inside the open
+  prefab), **Add to Selected Objects** or **Create Variant**, depending on the file. On the prefab
+  that is open in prefab mode, **Open** and **Add to Prefab** are greyed out. Deleted files go to
+  the Recycle Bin or Trash.
 - **Copy** (`Ctrl+C`) remembers the selected files and folders within the open project. Open the
   destination folder and use `Ctrl+V`, or choose **Paste** from the right-click menu on a folder
   or on empty space in the open folder. In search results, right-click a folder to paste into it.
@@ -615,15 +622,84 @@ using it, a message says so and the rest of the old folder has to be deleted by 
 - Dragging an instance into a folder again asks: **Replace** (write the instance's changes into its
   prefab), **Create Variant** or **Create New Prefab**. Dropping an object onto a prefab file
   offers to replace that prefab with it.
-- The **Prefab** menu of an instance in the Hierarchy: **Show in Project**, **Select Root**,
-  **Overrides** (each override, with **Apply** and **Revert**, and for all of them), **Unpack**
-  (disconnect one level, so an instance of a variant becomes one of its base) and **Unpack
-  Completely**.
-- Prefabs are saved at once, without `Ctrl+S`, and other scenes with instances of them are
-  updated. `Ctrl+Z` undoes a change to a prefab in its file too; undoing the creation of a prefab
-  disconnects the object but leaves the file.
+- The **Prefab** menu of an instance in the Hierarchy: **Open Prefab** (the same as the **›** arrow
+  of its row, see [Prefab mode](#prefab-mode)), **Show in Project**, **Select Root**, **Overrides**
+  (each override, with **Apply** and **Revert**, and for all of them), **Unpack** (disconnect one
+  level, so an instance of a variant becomes one of its base) and **Unpack Completely**.
+- Changes made to a prefab from the scene (creating, replacing, applying overrides) are saved at
+  once, without `Ctrl+S`, and other scenes with instances of them are updated. `Ctrl+Z` undoes such
+  a change in the prefab's file too; undoing the creation of a prefab disconnects the object but
+  leaves the file. Changes made in [prefab mode](#prefab-mode) are only saved with **Save**.
 
 How all this is written is in [Scenes and prefabs](scene-format.md#prefabs).
+
+### Prefab mode
+
+Prefab mode edits one prefab on its own, as if it were the only thing in the scene. Open it:
+
+- by double-clicking a prefab in the Project panel, or **Open** in its right-click menu. The Scene
+  view then shows only the prefab, lit by a light of the editor from above, with the ambient light,
+  fog and sky of a new scene;
+- by clicking the blue **›** at the end of an instance's row in the Hierarchy, or **Prefab ▸ Open
+  Prefab** in its right-click menu. The prefab is drawn where that instance is, and the rest of the
+  scene around it, see-through and grey. That scene cannot be clicked or selected; its lights and
+  sky still light the prefab, and the instance itself is not drawn.
+
+What prefab mode shows and does:
+
+- The objects are the prefab's own, with the values of its file: overrides of the instance it was
+  opened from are not shown (an instance with a `speed` of `5` over the prefab's `3` shows `3`).
+  The Hierarchy lists only the prefab's objects. Its top row is a back arrow, the prefab icon and
+  the prefab's name, with `*` while there are unsaved changes. The Inspector shows the prefab's
+  objects.
+- The Scene view has a 2-pixel blue frame. The bar above it starts with a back button with the
+  scene's name, `›`, the prefab's icon and name (`*` when changed), a **Show Scene** checkbox and
+  **Save** (greyed out without changes). **Show Scene** is only there when the prefab was opened
+  from an instance: unticking it hides the grey scene, ticking it shows it again. The choice is kept
+  for the next prefab opened from an instance until the editor is closed. The camera frames the
+  prefab when prefab mode opens and goes back to where it was in the scene when it is left.
+- Everything is edited as in a scene: create, delete, duplicate, paste, move, add components, drag
+  in meshes and prefabs. The prefab keeps one root: new, pasted and dropped objects at the top go
+  inside the root, and the root cannot be deleted, duplicated, moved under something or renamed (it
+  is named after the file). Its position is written as `[0, 0, 0]` and its **Enabled** is not
+  written: those belong to each instance. Rotation and scale of the root are saved.
+- **Save** in the bar, **File ▸ Save** or `Ctrl+S` saves only the prefab, to its `*.prefab.json`;
+  the scene is not saved. Instances in the open scene are brought up to date at once, keeping their
+  overrides, and the scene then counts as changed (`*`), because its file has copies of the prefab.
+  Other scenes and prefabs with instances are updated on disk, as for any prefab change.
+- Undo and redo have their own history in prefab mode. `Ctrl+Z` only takes back what was done in
+  prefab mode, and it is not about the scene. After leaving prefab mode, `Ctrl+Z` goes on with the
+  scene's edits from before; saving the prefab cannot be undone there. For example: move an
+  instance in the scene, open its prefab, change it and save, go back, and `Ctrl+Z` moves the
+  instance back while the prefab keeps its change. The history of prefab mode is dropped when it is
+  left.
+- Leave by clicking the back arrow in the Hierarchy or in the bar. If the prefab has unsaved
+  changes, a dialog says "_Name_ has unsaved changes." with **Save**, **Discard Changes** and
+  **Cancel** (**Cancel** stays in prefab mode). The same dialog comes first when another prefab is
+  opened, and for **New Scene**, **Open Scene…** and opening a scene from the Project panel; those
+  then ask about the scene's own unsaved changes as usual. Opening the prefab that is open already
+  does nothing.
+- The window title is `Prefab* - Scene - Project - Easel`. Closing the window, or opening another
+  project, with unsaved changes in the prefab or the scene asks "There are unsaved changes." with
+  **Discard Changes** and **Cancel**.
+- **Play** plays the open scene with the prefab as it was last saved.
+
+Not possible in prefab mode:
+
+- **File ▸ Save As…** (`Ctrl+Shift+S`) only shows "Leave prefab mode to save the scene under
+  another name." **Scene Settings** is greyed out: a prefab has no scene settings.
+- **Apply** of an override of an instance inside the prefab, and **Replace** of another prefab,
+  say "Changes cannot be applied to another prefab in prefab mode. Open that prefab to change it."
+  Making the open root into a new prefab or variant says "_Name_ is the prefab that is open. Select
+  an object inside it." A prefab cannot be put inside itself, also not through a prefab that
+  contains it: a notification says so.
+- Only one prefab is open at a time. Opening a prefab inside it (its **›** arrow) leaves the one
+  that is open, after asking about its changes, and opens the other on its own; the back arrow then
+  goes to the scene, not to the first prefab.
+- If the file of the open prefab is deleted, prefab mode closes and its unsaved changes are lost, with
+  a notification. If it is renamed or moved, it stays open under the new name.
+- Prefab mode is not remembered: the camera and the collapsed rows of the scene are restored when it
+  is left, and the project always opens with the scene.
 
 ## Animation Graph panel
 
@@ -730,6 +806,8 @@ In the Project panel, Copy, Paste, Duplicate, Delete, Rename and Select All act 
 Cut is available in the Hierarchy and Scene view, where these commands act on objects. The
 [Animation Graph panel](#animation-graph-panel) has its own shortcuts. Undo and Redo cover scene
 edits, component values, materials and animation graphs. Opening another scene clears that history.
+In [prefab mode](#prefab-mode), Undo and Redo use the prefab's own history and `Ctrl+S` saves only
+the prefab.
 
 ## Settings
 

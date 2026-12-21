@@ -80,3 +80,47 @@ describe('prefab instances in the Hierarchy', () => {
     expect(bold()).toEqual([]);
   });
 });
+
+describe('prefab mode in the Hierarchy', () => {
+  const labels = (): (string | null)[] =>
+    [...hierarchy.querySelectorAll('.tree .tree-label')].map((label) => label.textContent);
+  const header = (): string | null | undefined =>
+    hierarchy.querySelector('.scene-row .tree-label')?.textContent;
+  const click = (selector: string): void => hierarchy.querySelector<HTMLElement>(selector)!.click();
+
+  it('opens the prefab of an instance with the arrow at the end of its row', async () => {
+    editor.rename(child, 'Changed');
+    await update();
+    expect(hierarchy.querySelectorAll('.tree-open')).toHaveLength(1);
+    click('.tree-open');
+    await update();
+    expect(editor.focus?.instance).toBe(parent);
+    // The prefab's own values, not the instance's.
+    expect(labels()).toEqual(['Parent', 'Child']);
+    expect(header()).toBe('Parent');
+    expect(hierarchy.querySelectorAll('.tree-open')).toHaveLength(0);
+
+    editor.rename(editor.focus!.root.children[0]!, 'Edited');
+    await update();
+    expect(labels()).toEqual(['Parent', 'Edited']);
+    expect(header()).toBe('Parent*');
+
+    click('.tree-back');
+    await update();
+    expect(editor.focus).toBeNull();
+    expect(labels()).toEqual(['Parent', 'Changed']);
+    expect(hierarchy.querySelector('.tree-back')).toBeNull();
+  });
+
+  it('shows the scene as it was collapsed once prefab mode is left', async () => {
+    click('.tree-caret:not(.empty)');
+    expect(labels()).toEqual(['Parent']);
+    click('.tree-open');
+    await update();
+    expect(labels()).toEqual(['Parent', 'Child']);
+
+    editor.closePrefab();
+    await update();
+    expect(labels()).toEqual(['Parent']);
+  });
+});

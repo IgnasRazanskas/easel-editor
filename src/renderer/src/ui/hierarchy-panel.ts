@@ -6,6 +6,7 @@ import { AudioListenerComponent, SoundComponent } from '../core/components/sound
 import type { GameObject } from '../core/game-object';
 import { searchScene, searchWords } from '../core/object-search';
 import { instanceRoot, isInstanceRoot, overriddenObjects } from '../core/prefabs/overrides';
+import type { Prefab } from '../core/prefabs/prefab';
 import type { Scene } from '../core/scene';
 import {
   ASSET_DRAG_TYPE,
@@ -20,7 +21,8 @@ import { createMenuEntries } from './create-menu';
 import { h, isTyping } from './dom';
 import { icon, type IconName } from './icons';
 import { renameInPlace } from './inline-rename';
-import { prefabEntries } from './prefab-menus';
+import { prefabEntries, tryPrefab } from './prefab-menus';
+import { prefabModeOf, prefabTitle, type PrefabMode } from './prefab-mode';
 
 const INDENT_PX = 14;
 /** Space left of the arrows, equal to the gap between an arrow and the icon after it. */
@@ -39,18 +41,23 @@ type DropPosition ='before' | 'inside' | 'after';
 
 /**
  * Tree of the scene's GameObjects: select, rename, reorder and reparent them. The names of objects
- * that were changed on a prefab instance are bold.
+ * that were changed on a prefab instance are bold. The arrow at the end of an instance's row opens
+ * its prefab in prefab mode, where the tree shows the prefab's objects instead.
  */
 export class HierarchyPanel {
   readonly element: HTMLElement;
   /** Tells when the user showed or hid the children of an object. */
   readonly events = new Emitter<{ 'collapsed-changed': void }>();
   private readonly tree: HTMLElement;
+  /** The top row: the scene, or in prefab mode the prefab, with the way back to the scene. */
+  private readonly sceneRow: HTMLElement;
   private readonly sceneLabel: HTMLElement;
   private readonly searchField: HTMLInputElement;
   /** The words the search looks for. None shows all objects. */
   private words: string[] = [];
   private readonly collapsed = new Set<string>();
+  /** What was collapsed in the scene, while the tree shows a prefab in prefab mode. */
+  private sceneCollapsed: string[] | null = null;
   private readonly rows = new Map<GameObject, HTMLElement>();
   private unsubscribeScene: () => void = () => undefined;
   /** Objects being dragged within the tree: the selection if the row was selected. */
@@ -60,7 +67,11 @@ export class HierarchyPanel {
   private renderQueued = false;
   private markQueued = false;
 
-  constructor(private readonly editor: Editor) {
+  /** @param prefabMode Opens and leaves prefab mode, asking about unsaved changes. */
+  constructor(
+    private readonly editor: Editor,
+    private readonly prefabMode: PrefabMode = prefabModeOf(editor),
+  ) {
     const addButton = h('button', {
       class: 'icon-button',
       title: 'Create',
@@ -92,21 +103,26 @@ export class HierarchyPanel {
     });
 
     this.sceneLabel = h('span', { class: 'tree-label' });
+    this.sceneRow = h('div', { class: 'tree-row scene-row' });
     this.tree = h('div', { class: 'tree', attrs: { role: 'tree', 'aria-label': 'Hierarchy' } });
     this.element = h(
       'div',
       { class: 'hierarchy' },
       h('div', { class: 'panel-toolbar' }, addButton, this.searchField),
-      h(
-        'div',
-        { class: 'tree-scroll' },
-        h('div', { class: 'tree-row scene-row' }, icon('scene'), this.sceneLabel),
-        this.tree,
-      ),
+      h('div', { class: 'tree-scroll' }, this.sceneRow, this.tree),
     );
 
     this.attachTreeEvents();
     editor.events.on('scene-replaced', (scene) => this.watch(scene));
+    editor.events.on('prefab-mode-changed', (focus) => {
+      // The scene's rows come back as they were, also if another prefab was opened meanwhile.
+      const isEntering = focus !== null && this.sceneCollapsed === null;
+      const collapsed = focus ? [] : (this.sceneCollapsed ?? []);
+      if (isEntering) this.sceneCollapsed = [...this.collapsed];
+      if (!focus) this.sceneCollapsed = null;
+      this.watch(editor.scene, collapsed);
+    });
+    editor.events.on('prefab-focus-changed', () => this.updateSceneLabel());
     editor.events.on('selection-changed', () => this.updateSelection());
     editor.events.on('visibility-changed', () => this.render());
     editor.events.on('document-changed', () => this.updateSceneLabel());
@@ -177,9 +193,11 @@ export class HierarchyPanel {
     this.render();
   }
 
-  private watch(scene: Scene): void {
+  /** @param collapsed The objects whose children are hidden at first. */
+  private watch(scene: Scene, collapsed: readonly string[] = []): void {
     this.unsubscribeScene();
     this.collapsed.clear();
+    for (const id of collapsed) this.collapsed.add(id);
     this.unsubscribeScene = scene.events.on('change', (change) => {
       if (change.kind === 'settings-changed') return;
       if (change.kind === 'component-changed') {
@@ -193,9 +211,32 @@ export class HierarchyPanel {
     this.render();
   }
 
+  /** In prefab mode, the top row names the prefab, with a button back to the scene. */
   private updateSceneLabel(): void {
-    const doc = this.editor.document;
-    this.sceneLabel.textContent = `${doc.name}${doc.dirty ? '*' : ''}`;
+    const { editor } = this;
+    const doc = editor.document;
+    const scene = `${doc.name}${doc.dirty ? '*' : ''}`;
+    if (!editor.focus) {
+      this.sceneLabel.textContent = scene;
+      this.sceneRow.classList.remove('in-prefab');
+      this.sceneRow.replaceChildren(icon('scene'), this.sceneLabel);
+      return;
+    }
+    const back = h('button', {
+      class: 'tree-back',
+      title: `Leave prefab mode and go back to ${scene}`,
+      attrs: { type: 'button', 'aria-label': `Back to ${doc.name}` },
+    });
+    back.appendChild(icon('back'));
+    back.addEventListener('click', () => void this.prefabMode.closePrefab());
+    const isVariant = (editor.prefabs.focused()?.base ?? null) !== null;
+    this.sceneLabel.textContent = prefabTitle(editor);
+    this.sceneRow.classList.add('in-prefab');
+    this.sceneRow.replaceChildren(
+      back,
+      icon(isVariant ? 'prefabVariant' : 'prefab'),
+      this.sceneLabel,
+    );
   }
 
   /** Renders once for changes that come in large numbers, such as objects becoming a prefab. */
@@ -293,6 +334,8 @@ export class HierarchyPanel {
       h('span', { class: 'tree-label', text: object.name }),
       this.eyeButton(object),
     );
+    const prefab = isInstanceRoot(object) ? this.editor.prefabs.prefabOf(object) : undefined;
+    if (prefab) row.appendChild(this.openButton(prefab));
     row.style.paddingLeft = `${ROW_INSET_PX + depth * INDENT_PX}px`;
     // Switched off, or inside something that is.
     if (!object.enabledInHierarchy) row.classList.add('off');
@@ -330,6 +373,27 @@ export class HierarchyPanel {
     });
     button.appendChild(icon(isHidden || isInherited ? 'eyeOff' : 'eye'));
     return button;
+  }
+
+  /** The arrow at the end of an instance's row, that opens its prefab in prefab mode. */
+  private openButton(prefab: Prefab): HTMLElement {
+    const button = h('button', {
+      class: 'tree-open',
+      title: `Open ${prefab.name} in prefab mode`,
+      attrs: {
+        type: 'button',
+        draggable: 'false',
+        'aria-label': `Open ${prefab.name} in prefab mode`,
+      },
+    });
+    button.appendChild(icon('caret'));
+    return button;
+  }
+
+  /** Opens the prefab of an instance, with the scene around it greyed out. */
+  private openPrefab(instance: GameObject): void {
+    const prefab = this.editor.prefabs.prefabOf(instance);
+    if (prefab) void this.prefabMode.openPrefab(prefab, instance);
   }
 
   /** Hides or shows the object, and the rest of the selection if the object is part of it. */
@@ -376,7 +440,9 @@ export class HierarchyPanel {
       area,
       items: () => this.rows.values(),
       canStart: (target) => {
-        if (target.closest('.tree-caret, .tree-label, .tree-eye, svg, input')) return false;
+        if (target.closest('.tree-caret, .tree-label, .tree-eye, .tree-open, svg, input')) {
+          return false;
+        }
         const object = this.objectAt(target);
         return !object || !this.editor.isSelected(object);
       },
@@ -395,6 +461,11 @@ export class HierarchyPanel {
     this.attachBoxSelect(scroll);
 
     scroll.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('.tree-open')) {
+        const object = this.objectAt(e.target);
+        if (object) this.openPrefab(object);
+        return;
+      }
       // The eye only hides: it leaves the selection as it is.
       if ((e.target as Element).closest('.tree-eye')) {
         const object = this.objectAt(e.target);
@@ -412,7 +483,7 @@ export class HierarchyPanel {
     scroll.addEventListener('dblclick', (e) => {
       const object = this.objectAt(e.target);
       if (!object || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if ((e.target as Element).closest('.tree-eye')) return;
+      if ((e.target as Element).closest('.tree-eye, .tree-open')) return;
       if ((e.target as Element).closest('.tree-label')) this.startRename(object);
       else this.editor.frameSelected();
     });
@@ -466,7 +537,7 @@ export class HierarchyPanel {
             action: () => this.editor.duplicateSelection(),
           },
           { label: 'Delete', shortcut: 'Del', action: () => this.editor.deleteSelection() },
-          ...prefabEntries(this.editor, object),
+          ...prefabEntries(this.editor, object, (_, root) => this.openPrefab(root)),
         );
       }
       showContextMenu(e.clientX, e.clientY, entries);
@@ -511,7 +582,8 @@ export class HierarchyPanel {
       }
       const prefab = droppedPrefab(this.editor, e.dataTransfer);
       if (prefab) {
-        this.editor.prefabs.instantiate(prefab, { parent: target });
+        // In prefab mode, a prefab cannot go inside itself.
+        tryPrefab(() => this.editor.prefabs.instantiate(prefab, { parent: target }));
         return;
       }
       const dragged = this.dragged;
