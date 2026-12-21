@@ -480,6 +480,62 @@ test('preloads a generated PlayCanvas font from a TrueType file', async () => {
     .toEqual(['font', 1, true]);
 });
 
+test('edits a world screen label and renders translated glyphs in Play', async () => {
+  const root = join(temp, 'New Game');
+  await answerDialogs(root);
+  await switchWindow(() => clickMenu('file.new-project'));
+  await expect(page.locator('.scene-row')).toHaveText('Main');
+  const file = join(root, 'public/scenes/Sign.scene.json');
+  writeFileSync(join(root, 'public/Label.ttf'), systemFont());
+  writeFileSync(
+    file,
+    JSON.stringify({
+      format: 'easel-scene',
+      version: 1,
+      name: 'Sign',
+      scripts: {},
+      objects: [
+        {
+          id: 'camera',
+          name: 'Camera',
+          parent: null,
+          components: [{ type: 'transform', position: [0, 0, 5] }, { type: 'camera' }],
+        },
+        {
+          id: 'panel',
+          name: 'Panel',
+          parent: null,
+          components: [{ type: 'transform', scale: [0.02, 0.02, 0.02] }, { type: 'screen' }],
+        },
+        {
+          id: 'label',
+          name: 'Label',
+          parent: 'panel',
+          components: [{ type: 'transform' }, { type: 'element', kind: 'text', font: 'Label.ttf' }],
+        },
+      ],
+    }),
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await answerDialogs(file);
+  await clickMenu('file.open');
+  await expect(page.locator('.scene-row')).toHaveText('Sign');
+  await hierarchyRows().getByText('Label', { exact: true }).click();
+  await inspector().getByLabel('Translation Key').fill('title');
+  await inspector().getByLabel('Translation Key').press('Enter');
+  const game = await playSingle();
+  await expect(game.locator('#message')).toHaveText('');
+  await game.locator('#game-ui select').selectOption('es-ES');
+  const label = await game.evaluate(() => {
+    const { pc } = window as unknown as { pc: { app: AppBase } };
+    const element = (pc.app.root.findByName('Label') as Entity).element!;
+    const font = element.font as unknown as { data: { chars: Record<string, unknown> } };
+    return [element.screen?.name, element.text, !!font.data.chars['Ó'], element.textWidth];
+  });
+  expect(label.slice(0, 3)).toEqual(['Panel', 'Órbita', true]);
+  expect(label[3]).toBeGreaterThan(0);
+});
+
 test('shares live translations between Vue and PlayCanvas text Elements', async () => {
   const root = join(temp, 'New Game');
   await answerDialogs(root);

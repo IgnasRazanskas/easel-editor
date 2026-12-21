@@ -11,6 +11,7 @@ import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
 import particlesSource from '../projects/template/src/easel/particles.js?raw';
 import spritesSource from '../projects/template/src/easel/sprites.js?raw';
+import worldUiSource from '../projects/template/src/easel/world-ui.js?raw';
 import physicsSource from '../projects/template/src/easel/physics.js?raw';
 import physicsSettingsSource from '../projects/template/src/easel/physics-settings.js?raw';
 import physicsShapesSource from '../projects/template/src/easel/physics-shapes.js?raw';
@@ -183,6 +184,7 @@ export class PlayServer {
           if (id === './lighting.js') return MODULE_PREFIX + 'lighting';
           if (id === './particles.js') return MODULE_PREFIX + 'particles';
           if (id === './sprites.js') return MODULE_PREFIX + 'sprites';
+          if (id === './world-ui.js') return MODULE_PREFIX + 'world-ui';
           if (id === './physics.js') return MODULE_PREFIX + 'physics';
           if (id === './physics-settings.js') return MODULE_PREFIX + 'physics-settings';
           if (id === './physics-shapes.js') return MODULE_PREFIX + 'physics-shapes';
@@ -219,6 +221,7 @@ export class PlayServer {
     if (name === 'lighting') return lightingSource;
     if (name === 'particles') return particlesSource;
     if (name === 'sprites') return spritesSource;
+    if (name === 'world-ui') return worldUiSource;
     if (name === 'physics') return physicsSource;
     if (name === 'physics-settings') return physicsSettingsSource;
     if (name === 'physics-shapes') return physicsShapesSource;

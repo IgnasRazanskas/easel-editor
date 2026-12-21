@@ -145,6 +145,45 @@ describe('the loader of games, with an imported model', () => {
     expect(copy.particlesystem?.velocityGraph?.value(0)).toEqual([0, 1, 0]);
   });
 
+  it('anchors images and groups on world screens in scenes and prefabs', async () => {
+    files.set('bar.png', new Uint8Array(1));
+    const data = {
+      objects: [
+        { id: 'root', name: 'Panel', components: [{ type: 'screen', resolution: [400, 200] }] },
+        {
+          id: 'box',
+          name: 'Box',
+          parent: 'root',
+          components: [{ type: 'element', kind: 'group', width: 200 }],
+        },
+        {
+          id: 'bar',
+          name: 'Bar',
+          parent: 'box',
+          components: [
+            {
+              type: 'element',
+              image: 'bar.png',
+              anchor: [0, 0.5, 1, 0.5],
+              margin: [8, 0, 12, 0],
+              useInput: true,
+              color: [1, 0, 0, 0.4],
+            },
+          ],
+        },
+      ],
+    };
+    for (const root of [await addScene(app, data), await addPrefab(app, data)]) {
+      const bar = (root.findByName('Bar') as Entity).element!;
+      expect(bar.screen?.screen?.screenSpace).toBe(false);
+      expect(bar.screen?.screen?.resolution.x).toBe(400);
+      expect(bar.texture?.width).toBe(4);
+      expect(bar.useInput).toBe(true);
+      expect(bar.opacity).toBe(0.4);
+      expect(bar.calculatedWidth).toBe(180);
+    }
+  });
+
   it('displays a sprite frame and plays the native animation in scenes and prefabs', async () => {
     files.set('sheet.png', new Uint8Array(1));
     const asset = 'sheet.sprite.json';
@@ -165,6 +204,9 @@ describe('the loader of games, with an imported model', () => {
       scene({ type: 'sprite', asset, frame: 5, color: [1, 0, 0, 0.4], flipX: true, layers: [] }),
     );
     expect(still.sprite).toMatchObject({ frame: 1, opacity: 0.4, flipX: true, layers: [] });
+    const image = await addPrefab(app, scene({ type: 'element', image: asset, spriteFrame: 1 }));
+    expect(image.element?.sprite).toBe(still.sprite?.sprite);
+    expect(image.element?.spriteFrame).toBe(1);
     const animation = { type: 'sprite', asset, animated: true, fps: 4, loop: false };
     const root = await addScene(app, scene(animation));
     const playing = (root.findByName('Thing') as Entity).sprite!;

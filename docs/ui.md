@@ -1,5 +1,7 @@
 # Game UI
 
+For signs and menus attached to objects, see [PlayCanvas world UI](world-ui.md).
+
 **File ▸ New Project** includes a Vue 3 app above the game canvas. Press **Play** to see
 the **Orbit** menu in the upper left. **Start game** makes the starter cube turn and shows
 a HUD with the number of turns to one decimal place. **Menu** stops the cube and returns

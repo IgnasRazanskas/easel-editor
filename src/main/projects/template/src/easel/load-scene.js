@@ -25,6 +25,7 @@ import {
 import { findSkeleton, projectAssets } from './load-assets.js';
 import { particleOptions } from './particles.js';
 import { spriteOptions } from './sprites.js';
+import { addScreen, addElement, elementFile, bindElementAsset } from './world-ui.js';
 import { initPhysics } from './physics.js';
 
 /**
@@ -179,6 +180,17 @@ async function createEntities(
   parent.addChild(root);
   // Build prefab bodies at their final world poses before reparenting starts their scripts.
   if (position) root.children[0].setLocalPosition(position);
+  // Screens and parent rectangles must exist before children resolve their anchors.
+  for (const object of objects) {
+    const entity = entities.get(object.id);
+    const screen = object.components.find((c) => c.type === 'screen');
+    const element = object.components.find((c) => c.type === 'element');
+    if (screen) addScreen(entity, screen);
+    if (element) {
+      const target = addElement(entity, element);
+      bindElementAsset(target, element, files.get(elementFile(element)));
+    }
+  }
   // These refer to other entities, so all of them have to be there.
   for (const object of objects) {
     const entity = entities.get(object.id);
@@ -238,7 +250,12 @@ async function loadFiles(app, objects, lightmap) {
   const renderers = components.filter(({ type }) => type === 'mesh-renderer');
   const anims = components.filter(({ type }) => type === 'anim');
   const sounds = components.filter(({ type }) => type === 'sound');
+  const uiFiles = components.filter(({ type }) => type === 'element').map(elementFile);
+  for (const path of uiFiles) {
+    if (path && assets.find(path).type === 'texture') assets.useImage(path, true);
+  }
   const files = await assets.loadAll([
+    ...uiFiles,
     lightmap,
     ...renderers.map(({ mesh }) => (mesh in MESHES ? null : mesh)),
     ...renderers.flatMap(({ materials = [] }) => materials),

@@ -537,6 +537,7 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   - **Physics**: [**Character Controller**, **Collider**, **Joint** and **Rigidbody**](physics.md)
   - **Rendering**: **Camera**, [**GSplat**](scene-format.md#gsplat), **Light**, **Mesh Renderer**,
     [**Particle System**](scene-format.md#particle-system) and [**Sprite**](scene-format.md#sprite)
+  - **UI** includes [**Screen** and **Element**](world-ui.md)
 
   A **Scripts** folder has the project's scripts in their folders. **Camera**, **Light**,
   **Sound**, **Audio Listener**, **Particle System** and **Sprite** have the icons the
@@ -544,6 +545,7 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   cube icon. Typing searches all folders, by the names of components and folders. A component is
   offered while at least one selected object does not have it, and a group only while it has a
   component to offer.
+
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste
   Component Values** (onto a component of the same kind), **Paste Component As New**, **Move Up**,
   **Move Down** and **Remove Component**. The Transform stays first and cannot be removed.

@@ -5,6 +5,8 @@ import { CameraComponent, type CameraProjection } from '../core/components/camer
 import { GSplatComponent } from '../core/components/gsplat';
 import { SpriteComponent } from '../core/components/sprite';
 import { spriteFields } from './sprite-fields';
+import { WorldUiComponent } from '../core/components/world-ui';
+import { worldUiFields } from './world-ui-fields';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { ParticleSystemComponent } from '../core/components/particle-system';
 import { particleFields } from './particle-fields';
@@ -637,6 +639,8 @@ export class InspectorPanel {
     if (meshes.length === components.length && meshes.length > 0) {
       return [...meshRendererFields(this.editor, meshes), layerField(this.editor, meshes)];
     }
+    if (components.length && components.every((c) => c instanceof WorldUiComponent))
+      return worldUiFields(this.editor, components);
     if (components.length && components.every((c) => c instanceof SpriteComponent))
       return [...spriteFields(this.editor, components), layerField(this.editor, components)];
     const splats = components.filter((c) => c instanceof GSplatComponent);

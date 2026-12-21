@@ -21,6 +21,7 @@ import { LightComponent } from '../core/components/light';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { ParticleSystemComponent } from '../core/components/particle-system';
 import { SpriteComponent } from '../core/components/sprite';
+import { WorldUiComponent } from '../core/components/world-ui';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { worldPosition } from '../core/world-transform';
@@ -103,6 +104,30 @@ afterEach(() => {
 });
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+
+it('previews world screens, updates anchors on resize and follows image edits and undo', async () => {
+  const parent = editor.createEmpty();
+  const screen = new WorldUiComponent('screen');
+  editor.addComponent(parent, screen);
+  const child = editor.createEmpty({ parent });
+  const source = new WorldUiComponent('element');
+  source.setProperties({ image: SKIN, anchor: [0, 0.5, 1, 0.5] });
+  editor.addComponent(child, source);
+  await settle();
+  const entity = sync.entityFor(child)!;
+  expect(entity.element?.texture?.width).toBe(4);
+  expect(entity.element?.calculatedWidth).toBe(320);
+  screen.setProperty('resolution', [100, 80]);
+  expect(entity.element?.calculatedWidth).toBe(100);
+  source.setProperty('kind', 'group');
+  expect(entity.element?.type).toBe('group');
+  editor.undo();
+  await settle();
+  expect(entity.element?.texture?.width).toBe(4);
+  editor.setHidden([parent], true);
+  sync.refreshVisibility();
+  expect(entity.element?.enabled).toBe(false);
+});
 
 it('shares sprite previews, follows frame and texture edits, and ignores stale loads', async () => {
   const path = 'run.sprite.json';

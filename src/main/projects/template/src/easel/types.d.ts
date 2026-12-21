@@ -8,6 +8,7 @@
 import type { LightSettings, SceneSettings } from './lighting.js';
 import type { ParticleSettings } from './particles.js';
 import type { SpriteSettings } from './sprites.js';
+import type { UiSettings } from './world-ui.js';
 import type {
   CharacterSettings,
   ColliderSettings,
@@ -100,6 +101,10 @@ export interface EaselParticleSystem extends Partial<ParticleSettings> {
   layers?: string[];
 }
 
+export type EaselUi = {
+  [K in keyof UiSettings]: { type: K } & Partial<UiSettings[K]>;
+}[keyof UiSettings];
+
 export interface EaselSprite extends Partial<SpriteSettings> {
   type: 'sprite';
   enabled?: boolean;
@@ -167,6 +172,7 @@ export type EaselComponent =
   | EaselAudioListener
   | EaselParticleSystem
   | EaselSprite
+  | EaselUi
   | EaselGSplat
   | EaselScript;
 

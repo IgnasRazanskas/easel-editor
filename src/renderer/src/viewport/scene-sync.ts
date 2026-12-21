@@ -27,6 +27,13 @@ import { findSkeleton } from '../../../main/projects/template/src/easel/load-ass
 import { particleOptions } from '../../../main/projects/template/src/easel/particles.js';
 import { spriteOptions } from '../../../main/projects/template/src/easel/sprites.js';
 import { SpriteComponent } from '../core/components/sprite';
+import { WorldUiComponent } from '../core/components/world-ui';
+import {
+  addScreen,
+  addElement,
+  elementFile,
+  bindElementAsset,
+} from '../../../main/projects/template/src/easel/world-ui.js';
 import { findBuiltinMesh, type BuiltinPrimitive } from '../../../shared/builtin-assets';
 import { CameraComponent } from '../core/components/camera';
 import { GSplatComponent } from '../core/components/gsplat';
@@ -89,6 +96,8 @@ export class SceneSync {
         for (const [object, entity] of this.entities) {
           if (object.getComponent(SpriteComponent)?.asset === path)
             this.applySprite(object, entity);
+          if (object.getComponentByType('element')?.getProperty('image') === path)
+            this.applyElement(object, entity);
         }
       }),
       assets.events.on('geometry-changed', (path) => {
@@ -106,6 +115,7 @@ export class SceneSync {
       assets.events.on('images-changed', () => {
         for (const [object, entity] of this.entities) {
           if (entity.light) void this.loadCookie(object, true);
+          if (entity.element) this.applyElement(object, entity);
           if (object.getComponent(ParticleSystemComponent)?.getProperty('colorMap'))
             this.applyParticles(object, entity);
         }
@@ -132,6 +142,9 @@ export class SceneSync {
   refreshVisibility(): void {
     for (const [object, entity] of this.entities) {
       if (entity.render) entity.render.enabled = this.isDrawn(object);
+      if (entity.element)
+        entity.element.enabled =
+          !!object.getComponentByType('element')?.enabled && !this.isHidden(object);
       if (entity.sprite)
         entity.sprite.enabled =
           !!object.getComponent(SpriteComponent)?.enabled && !this.isHidden(object);
@@ -383,6 +396,9 @@ export class SceneSync {
           this.applyParticles(change.object, entity);
         } else if (change.component instanceof SpriteComponent) {
           this.applySprite(change.object, entity);
+        } else if (change.component instanceof WorldUiComponent) {
+          if (change.component.type === 'screen') this.applyScreen(change.object, entity);
+          if (change.component.type === 'element') this.applyElement(change.object, entity);
         } else if (change.component instanceof GSplatComponent) {
           this.applySplat(change.object, entity, change.object.getComponent(GSplatComponent));
         } else if (change.component instanceof CameraComponent) {
@@ -407,6 +423,8 @@ export class SceneSync {
     else parent.addChild(entity);
     this.applyParticles(object, entity);
     this.applySprite(object, entity);
+    this.applyScreen(object, entity);
+    this.applyElement(object, entity);
     for (const child of object.children) this.build(child, entity);
   }
 
@@ -442,6 +460,34 @@ export class SceneSync {
         (error: unknown) => console.warn(error),
       );
     }
+  }
+
+  private applyScreen(object: GameObject, entity: Entity): void {
+    if (entity.screen) entity.removeComponent('screen');
+    const screen = object.getComponentByType('screen');
+    if (screen) addScreen(entity, screen.allProperties());
+  }
+
+  private applyElement(object: GameObject, entity: Entity): void {
+    if (entity.element) {
+      entity.removeComponent('element');
+      applyTransform(entity, object.transform);
+    }
+    const source = object.getComponentByType('element');
+    if (!source) return;
+    const data = source.allProperties();
+    const element = addElement(entity, {
+      ...data,
+      enabled: source.enabled && !this.isHidden(object),
+    });
+    const path = elementFile(data);
+    if (!path || !this.assets) return;
+    void this.assets
+      .elementAsset(path)
+      .then((asset) => {
+        if (entity.element === element) bindElementAsset(element, data, asset);
+      })
+      .catch((error: unknown) => console.warn(path, error));
   }
 
   private applySprite(object: GameObject, entity: Entity): void {

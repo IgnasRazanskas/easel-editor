@@ -111,7 +111,7 @@ describe('the Add Component menu', () => {
       .map((d) => component(d.displayName));
     closeContextMenu();
     showAddComponentMenu(10, 10, all);
-    expect(rows()).toEqual(['Animation', 'Audio', 'Physics', 'Rendering']);
+    expect(rows()).toEqual(['Animation', 'Audio', 'Physics', 'Rendering', 'UI']);
     const inside = (group: string): (string | null)[] => {
       row(group).click();
       const labels = rows();
@@ -119,6 +119,7 @@ describe('the Add Component menu', () => {
       return labels;
     };
     expect(inside('Animation')).toEqual(['Anim']);
+    expect(inside('UI')).toEqual(['Element', 'Screen']);
     expect(inside('Audio')).toEqual(['Audio Listener', 'Sound']);
     expect(inside('Physics')).toEqual(['Character Controller', 'Collider', 'Joint', 'Rigidbody']);
     expect(inside('Rendering')).toEqual([
