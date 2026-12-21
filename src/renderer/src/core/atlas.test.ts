@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { packAtlas } from './atlas';
+import { gridFrames, packAtlas } from './atlas';
 
 describe('packing a texture atlas', () => {
+  it('marks a grid in reading order and rejects fractional or excessive cells', () => {
+    expect(gridFrames(32, 16, 2, 2).map((f) => f.rect)).toEqual([
+      [0, 8, 16, 8],
+      [16, 8, 16, 8],
+      [0, 0, 16, 8],
+      [16, 0, 16, 8],
+    ]);
+    expect(() => gridFrames(32, 16, 3, 1)).toThrow(/evenly/);
+    expect(() => gridFrames(256, 256, 256, 256)).toThrow(/4096/);
+  });
   it('keeps animation order even when packing by size, with a gutter on every side', () => {
     const images = Array.from({ length: 75 }, (_, i) => ({
       name: 'icon' + (i % 10),

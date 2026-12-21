@@ -135,7 +135,7 @@ export function startEditor(root: HTMLElement): void {
   hideDragImages(window);
   const graphEditor = new AnimGraphEditor(editor, layout, focus);
   bridge?.onMenuCommand((command) => {
-    if (document.querySelector('.game-settings[open]')) return;
+    if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
     if (!graphEditor.runCommand(command)) runCommand(ctx, command);
   });
   void controller?.load();
@@ -151,7 +151,7 @@ export function startEditor(root: HTMLElement): void {
     { capture: true },
   );
   window.addEventListener('keydown', (e) => {
-    if (document.querySelector('.game-settings[open]')) return;
+    if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
     if (graphEditor.handleShortcut(e)) return;
     const hierarchyHandled =
       focus.area === 'hierarchy' && layout.isActive('hierarchy') && hierarchy.handleNavigation(e);
