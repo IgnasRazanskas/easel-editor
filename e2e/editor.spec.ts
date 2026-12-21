@@ -548,6 +548,9 @@ test('clicks and scrolls world buttons through the Vue overlay', async () => {
       const target = pc.app.root.findByName(name) as Entity;
       target.button!.on('click', () => (document.body.dataset.clicked = name));
     }
+    for (const name of ['mousedown', 'mouseup', 'mousewheel']) {
+      pc.app.mouse!.on(name, () => (document.body.dataset.raw = name));
+    }
   });
   const canvas = game.locator('#game');
   await canvas.click();
@@ -563,6 +566,14 @@ test('clicks and scrolls world buttons through the Vue overlay', async () => {
     .toBe(1);
   await canvas.click();
   await expect(game.locator('body')).toHaveAttribute('data-clicked', 'Second');
+  await expect(game.locator('body')).not.toHaveAttribute('data-raw');
+  // Release a game press over a world control without stranding the mouse button.
+  await game.mouse.move(12, 12);
+  await game.mouse.down();
+  await expect(game.locator('body')).toHaveAttribute('data-raw', 'mousedown');
+  await canvas.hover();
+  await game.mouse.up();
+  await expect(game.locator('body')).toHaveAttribute('data-raw', 'mouseup');
 });
 
 test('edits a world screen label and renders translated glyphs in Play', async () => {

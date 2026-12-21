@@ -70,7 +70,11 @@ default. The following fields control all three kinds.
   with a four-unit inset.
 - **Use Input** (`useInput`, default `false`) enables Element input in Play. Enable
   **Element input** and the relevant devices in [Game Settings](game-settings.md).
-  [Vue controls](ui.md#input) above the canvas consume their own clicks.
+  [Vue controls](ui.md#input) above the canvas consume their own clicks. On the canvas,
+  interactive Elements get presses, releases, touches and wheel events before gameplay
+  devices. The events still bubble through parent Elements. A mouse press that began
+  in the game can finish over an Element. Use PlayCanvas input devices for gameplay,
+  since DOM capture handlers run before this routing.
 - **Color** (`color`, images and text) defaults to `[1, 1, 1, 1]` for white. The four
   channels are red, green, blue and opacity from 0 to 1.
 

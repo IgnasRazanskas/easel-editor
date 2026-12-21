@@ -162,7 +162,30 @@ export function addElement(entity, data) {
     });
   }
   entity.addComponent('element', options);
+  if (entity.element.system.app.elementInput) routeInput(entity.element);
   return entity.element;
+}
+
+/** Keep native bubbling to Button and Scroll View, but skip the raw gameplay devices. */
+function routeInput(element) {
+  const mouse = element.system.app.mouse;
+  const consume = (input) => {
+    const event = input?.event;
+    if (!event?.stopImmediatePropagation) return; // A script can fire an Element event too.
+    // A button pressed outside the UI must still be released in the game.
+    if (event.type === 'mouseup' && mouse?.isPressed(event.button)) return;
+    event.stopImmediatePropagation();
+  };
+  for (const name of [
+    'mousedown',
+    'mouseup',
+    'mousewheel',
+    'touchstart',
+    'touchmove',
+    'touchend',
+    'touchcancel',
+  ])
+    element.on(name, consume);
 }
 
 export function elementFile(data) {

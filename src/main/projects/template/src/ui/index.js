@@ -8,6 +8,13 @@ export function mountUi(app) {
   host.id = 'game-ui';
   document.body.append(host);
 
+  // Finish canvas drags (including world Scroll Views) even over a Vue control.
+  const canvas = app.graphicsDevice.canvas;
+  const capture = (event) => {
+    if (event.pointerType === 'mouse') canvas.setPointerCapture(event.pointerId);
+  };
+  canvas.addEventListener('pointerdown', capture);
+
   // Mouse, keyboard and ElementInput listen on window, even over the canvas.
   // Let a press that started in the game finish there if focus or the pointer moved.
   const keepInUi = (event) => {
@@ -41,6 +48,7 @@ export function mountUi(app) {
   const ui = createApp(App);
   ui.mount(host);
   app.once('destroy', () => {
+    canvas.removeEventListener('pointerdown', capture);
     ui.unmount();
     host.remove();
   });
