@@ -32,7 +32,7 @@ import { Emitter } from '../core/events';
 import { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
 import { frustumLines, GAME_ASPECT } from './camera-frustum';
-import { CameraIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
+import { ComponentIcons, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
@@ -123,7 +123,7 @@ export class Viewport {
   /** `Ctrl` is held, which snaps gizmo drags while snapping is off. */
   private snapHeld = false;
   private readonly gridFade = new Vec2();
-  private readonly cameraIcons: CameraIcons<GameObject>;
+  private readonly componentIcons: ComponentIcons<GameObject>;
   /** Hold `V` to move objects by their vertices onto those of others. */
   private readonly vertexSnap: VertexSnapTool;
   /** Rectangle shown while drag-selecting. */
@@ -143,7 +143,7 @@ export class Viewport {
     this.canvas.className = 'viewport-canvas';
     this.canvas.tabIndex = 0;
     container.appendChild(this.canvas);
-    this.cameraIcons = new CameraIcons(container);
+    this.componentIcons = new ComponentIcons(container);
     this.marquee = document.createElement('div');
     this.marquee.className = 'marquee';
     container.appendChild(this.marquee);
@@ -263,7 +263,7 @@ export class Viewport {
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
       this.selectionOutlines.update(camera, editor.selection);
-      this.cameraIcons.show(this.projectCameras(), (o) => this.editor.isSelected(o));
+      this.componentIcons.show(this.projectCameras(), (o) => this.editor.isSelected(o));
       if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
       if (this.showsGizmo('colliders')) this.drawColliders();
       this.vertexSnap.update();
@@ -347,7 +347,7 @@ export class Viewport {
     this.grid.destroy();
     this.surfacePicker.destroy();
     this.app.destroy();
-    this.cameraIcons.dispose();
+    this.componentIcons.dispose();
     this.vertexSnap.dispose();
     this.viewGizmo.dispose();
     this.canvas.remove();
@@ -653,7 +653,7 @@ export class Viewport {
       const depth = new PcVec3().sub2(position, eye).dot(forward);
       if (depth <= view.nearClip) continue;
       const { x, y } = view.worldToScreen(position);
-      icons.push({ target: object, x, y, depth });
+      icons.push({ target: object, icon: 'camera', x, y, depth });
     }
     return icons;
   }
