@@ -1,7 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quat, Vec3 } from 'playcanvas';
 import { sceneSettings } from './lighting.js';
-import { jointSettings, rigidbodySettings } from './physics-settings.js';
+import {
+  characterCollider,
+  characterSettings,
+  jointSettings,
+  rigidbodySettings,
+} from './physics-settings.js';
 import { colliderDesc } from './physics-shapes.js';
 
 const STEP = 1 / 60;
@@ -72,6 +77,64 @@ function jointData(a, b, settings) {
   }
 }
 
+class Character {
+  grounded = false;
+  verticalSpeed = 0;
+  delta = new Vec3();
+  up = new Vec3();
+  motion = new Vec3();
+
+  constructor(world, data) {
+    const settings = characterSettings(data);
+    this.gravityScale = settings.gravityScale;
+    const controller = world.createCharacterController(settings.skinWidth);
+    // Keep floor and wall contacts far enough apart for the next slide cast.
+    controller.setNormalNudgeFactor(Math.min(0.001, settings.skinWidth * 0.1));
+    controller.setSlideEnabled(settings.slide);
+    controller.setMaxSlopeClimbAngle((settings.maxSlope * Math.PI) / 180);
+    controller.setMinSlopeSlideAngle((settings.slideSlope * Math.PI) / 180);
+    if (settings.stepHeight > 0)
+      controller.enableAutostep(settings.stepHeight, settings.stepWidth, false);
+    if (settings.snapToGround > 0) controller.enableSnapToGround(settings.snapToGround);
+    this.controller = controller;
+  }
+
+  move(delta) {
+    this.delta.add(delta);
+  }
+
+  jump(speed) {
+    if (!this.grounded) return;
+    this.verticalSpeed = speed;
+    this.grounded = false;
+  }
+
+  step({ body, collider, position }, gravity) {
+    const { controller, delta, up, motion } = this;
+    const strength = up.copy(gravity).length();
+    if (strength) up.mulScalar(-1 / strength);
+    else up.copy(Vec3.UP);
+    controller.setUp(up);
+    this.verticalSpeed -= strength * this.gravityScale * STEP;
+    delta.addScaled(up, this.verticalSpeed * STEP);
+    controller.computeColliderMovement(
+      collider,
+      delta,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+      collider.collisionGroups(),
+    );
+    controller.computedMovement(motion);
+    this.grounded = controller.computedGrounded();
+    if (
+      (this.grounded && this.verticalSpeed < 0) ||
+      (this.verticalSpeed > 0 && motion.dot(up) < delta.dot(up) - 0.0001)
+    )
+      this.verticalSpeed = 0;
+    body.setNextKinematicTranslation(motion.add(position));
+    delta.set(0, 0, 0);
+  }
+}
+
 class PhysicsBody {
   contacts = new Map();
   position = new Vec3();
@@ -81,14 +144,20 @@ class PhysicsBody {
   renderPosition = new Vec3();
   renderRotation = new Quat();
 
-  constructor(world, entity, rigidbody, collider) {
+  constructor(world, entity, rigidbody, collider, character) {
     const shape = collider && colliderDesc(entity, collider);
     if (collider && !shape)
       console.warn(`Cannot build collider for "${entity.name}". Check its scale and mesh.`);
     const settings = rigidbodySettings(rigidbody ?? { bodyType: 'static' });
+    const playable = character && shape && !collider.trigger && collider.shape !== 'triangle-mesh';
+    if (character && !playable)
+      console.warn(`Character Controller on "${entity.name}" needs a solid convex collider.`);
+    if (playable) settings.bodyType = 'kinematic';
     this.entity = entity;
     this.body = world.createRigidBody(bodyDesc(entity, settings, shape));
     this.collider = shape ? world.createCollider(shape, this.body) : null;
+    this.character = playable ? new Character(world, character) : null;
+    this.simulated = !!this.character || this.body.isDynamic();
     this.readPose();
     this.savePose();
   }
@@ -116,19 +185,22 @@ class PhysicsBody {
     this.previousRotation.copy(this.rotation);
   }
 
-  beforeStep() {
+  beforeStep(gravity) {
     const { entity, body } = this;
     if (body.isEnabled() !== entity.enabled) body.setEnabled(entity.enabled);
     if (!entity.enabled) return;
+    if (this.simulated) this.savePose();
     if (body.isKinematic()) {
-      body.setNextKinematicTranslation(entity.getPosition());
+      if (this.character) this.character.step(this, gravity);
+      else body.setNextKinematicTranslation(entity.getPosition());
       body.setNextKinematicRotation(entity.getRotation());
-    } else if (body.isDynamic()) this.savePose();
+    }
   }
 
   interpolate(alpha) {
-    if (!this.entity.enabled || !this.body.isDynamic()) return;
+    if (!this.simulated || !this.entity.enabled) return;
     this.renderPosition.lerp(this.previousPosition, this.position, alpha);
+    if (this.character) return this.entity.setPosition(this.renderPosition);
     this.renderRotation.slerp(this.previousRotation, this.rotation, alpha);
     this.entity.setPositionAndRotation(this.renderPosition, this.renderRotation);
   }
@@ -181,10 +253,15 @@ class Physics {
   addEntities(objects, entities) {
     for (const { id, components } of objects) {
       const rigidbody = components.find((c) => c.type === 'rigidbody' && c.enabled !== false);
-      const collider = components.find((c) => c.type === 'collider' && c.enabled !== false);
-      if (!rigidbody && !collider) continue;
+      const character = components.find(
+        (c) => c.type === 'character-controller' && c.enabled !== false,
+      );
+      const collider =
+        components.find((c) => c.type === 'collider') ?? (character && characterCollider);
+      const shape = collider?.enabled === false ? null : collider;
+      if (!rigidbody && !shape) continue;
       const entity = entities.get(id);
-      const entry = new PhysicsBody(this.world, entity, rigidbody, collider);
+      const entry = new PhysicsBody(this.world, entity, rigidbody, shape, character);
       this.bodies.add(entry);
       if (entry.collider) this.byCollider.set(entry.collider.handle, entry);
       entity.physics = entry;
@@ -193,6 +270,7 @@ class Physics {
         if (!this.bodies.delete(entry)) return; // the app is shutting down
         if (entry.collider) this.byCollider.delete(entry.collider.handle);
         for (const other of entry.contacts.keys()) contact(entry, other, false);
+        if (entry.character) this.world.removeCharacterController(entry.character.controller);
         this.world.removeRigidBody(entry.body);
       });
     }
@@ -222,10 +300,10 @@ class Physics {
 
   step() {
     this.app.fire('physics:step', STEP);
-    for (const entry of this.bodies) entry.beforeStep();
+    for (const entry of this.bodies) entry.beforeStep(this.world.gravity);
     this.world.step(this.events);
     for (const entry of this.bodies) {
-      if (entry.entity.enabled && entry.body.isDynamic()) entry.readPose();
+      if (entry.simulated && entry.entity.enabled) entry.readPose();
     }
     // Run user callbacks outside the WASM queue drain. They can destroy either entity.
     const changes = [];

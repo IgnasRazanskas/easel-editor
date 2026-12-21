@@ -179,6 +179,7 @@ describe('adding components in the Inspector', () => {
       'Scripts',
       'Anim',
       'Audio Listener',
+      'Character Controller',
       'Collider',
       'GSplat',
       'Joint',

@@ -1,4 +1,5 @@
 import {
+  characterSettings,
   colliderSettings,
   jointSettings,
   rigidbodySettings,
@@ -8,6 +9,7 @@ import { Component, omitDefaults, readEnabled, type ComponentData } from '../com
 const colliderDefaults = { ...colliderSettings(), enabled: true };
 const rigidbodyDefaults = { ...rigidbodySettings(), enabled: true };
 const jointDefaults = { ...jointSettings(), enabled: true };
+const characterDefaults = { ...characterSettings(), enabled: true };
 
 export class ColliderComponent extends Component<typeof colliderDefaults> {
   static readonly type = 'collider';
@@ -57,5 +59,25 @@ export class JointComponent extends Component<typeof jointDefaults> {
 
   static fromJSON(data: ComponentData): JointComponent {
     return new JointComponent({ ...jointSettings(data), enabled: readEnabled(data) });
+  }
+}
+
+export class CharacterControllerComponent extends Component<typeof characterDefaults> {
+  static readonly type = 'character-controller';
+  readonly type = CharacterControllerComponent.type;
+
+  constructor(props: Partial<typeof characterDefaults> = {}) {
+    super({ ...characterDefaults, ...props });
+  }
+
+  override toJSON(): ComponentData {
+    return omitDefaults(this.allProperties(), characterDefaults);
+  }
+
+  static fromJSON(data: ComponentData): CharacterControllerComponent {
+    return new CharacterControllerComponent({
+      ...characterSettings(data),
+      enabled: readEnabled(data),
+    });
   }
 }

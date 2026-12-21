@@ -1,7 +1,17 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { AppBase, Entity, Vec3 } from 'playcanvas';
 
+export interface Character {
+  readonly controller: RAPIER.KinematicCharacterController;
+  readonly grounded: boolean;
+  /** Queue a world-space displacement, in metres, for the next fixed step. */
+  move(delta: RAPIER.Vector): void;
+  /** Jump if grounded, in metres per second. */
+  jump(speed: number): void;
+}
+
 export interface PhysicsBody {
+  readonly character: Character | null;
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider | null;
   readonly joint: RAPIER.ImpulseJoint | null;

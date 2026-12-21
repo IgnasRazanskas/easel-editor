@@ -16,7 +16,7 @@ reads its scripts.
 | [Scenes and prefabs](scene-format.md) | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
 | [Assets](assets.md)                   | Meshes, materials, texture settings, animation clips and animation graphs      |
 | [Scripts](scripts.md)                 | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
-| [Physics](physics.md)                 | Colliders, rigidbodies, gravity, events and Rapier queries                     |
+| [Physics](physics.md)                 | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
 | [The editor](editor.md)               | The window, every panel, menu, button and shortcut, and Play                   |
 
 ## Making a game without the editor
