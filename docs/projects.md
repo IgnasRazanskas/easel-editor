@@ -22,10 +22,10 @@ MyGame/
   public/
     scenes/Main.scene.json  A Camera, a Ground plane and a Cube with the Rotate script
   src/
-    main.js                 Starts the app and UI, registers the scripts, loads Main
+    main.js                 Shows the loading screen, then starts the app, scripts and Main
     ui/                     Vue screens, components, stores and a README (see Game UI)
     easel/startup.js        Configures the app from public/game-settings.json
-    easel/game-settings.js  Shared defaults, with game-settings.d.ts for types
+    easel/game-settings.js  Shared defaults and readGameSettings(), with game-settings.d.ts
     style.css
     easel/lighting.js       Scene settings and lights, with lighting.d.ts for types
     easel/particles.js      Particle defaults and engine options, with particles.d.ts for types
@@ -347,7 +347,8 @@ comments to the editor: it does not complete them, and does not complain about t
 
 ## The game
 
-`src/main.js` creates an `Application` using [Game Settings](game-settings.md), initializes
+`src/main.js` first shows the [Vue loading screen](ui.md#loading-screen) and downloads the
+engine meanwhile. It then creates an `Application` using [Game Settings](game-settings.md), initializes
 [Rapier physics](physics.md), loads
 [scripts and helpers in order](game-settings.md#scripts), applies the [scene settings](scene-format.md#scene-settings),
 loads `scenes/Main.scene.json` and starts the app. To start with another
@@ -435,8 +436,9 @@ ports would change the storage origin.
 A play window is not the game's own page:
 
 - Play skips `index.html` and `src/main.js` so it can load the scene open in the editor.
-  If the project has `src/ui/index.js`, Play imports it and calls its named export
-  `mountUi(app)` with the PlayCanvas Application before scripts and the scene load.
+  If the project has `src/ui/index.js`, Play imports it, calls its named export
+  `showLoading(screen)` if there is one, and calls `mountUi(app)` with the PlayCanvas
+  Application before scripts and the scene load ([Loading screen](ui.md#loading-screen)).
   Save a [Vue component](ui.md) to see Vite update it in each window.
   Projects without that entry run as before.
 - Play uses the same render layers, ambient light and scene lights as `src/main.js`.

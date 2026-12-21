@@ -2,7 +2,8 @@
 
 For signs and menus attached to objects, see [PlayCanvas world UI](world-ui.md).
 
-**File ▸ New Project** includes a Vue 3 app above the game canvas. Press **Play** to see
+**File ▸ New Project** includes a Vue 3 app above the game canvas. It first shows a
+[loading screen](#loading-screen) while the game loads. Press **Play** to see
 the **Orbit** menu in the upper left. **Start game** makes the starter cube turn and shows
 a HUD with the number of turns to one decimal place. **Menu** stops the cube and returns
 to the menu. Each start resets the counter. This example only controls the `rotate` script.
@@ -15,27 +16,33 @@ Save a Vue template or style to update every open Play window without restarting
 game. Changes to ordinary JavaScript modules may reload the game. Each window has its own
 Vue app and state. No package install is needed for Play.
 
-| File under `src/ui/`                      | Purpose                                                                                                  |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `README.md`                               | Short guide for contributors                                                                             |
-| `index.js`                                | Exports `mountUi(app)`, attaches `#game-ui` to the page and removes it when the application is destroyed |
-| `App.vue`                                 | Root component, screen selection and shared styles                                                       |
-| `screens/MainMenu.vue`, `screens/Hud.vue` | Top-level views. Add `screens/Inventory.vue` here and select it in `App.vue`                             |
-| `components/GameButton.vue`               | A reusable control. Put other shared parts such as health bars here                                      |
-| `stores/game.js`                          | Shared reactive data. Defaults to `{ playing: false, turns: 0 }`                                         |
-| `game.js`                                 | The one module that scripts and screens import to communicate                                            |
-| `locales/*.json`, `locales.js`            | One file per language and the loader that registers them with PlayCanvas                                 |
+| File under `src/ui/`                      | Purpose                                                                                                                    |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `README.md`                               | Short guide for contributors                                                                                               |
+| `index.js`                                | Exports `showLoading(screen)` and `mountUi(app)`, attaches `#game-ui` to the page and removes it when the app is destroyed |
+| `App.vue`                                 | Root component, screen selection and shared styles                                                                         |
+| `screens/Loading.vue`                     | The [loading screen](#loading-screen)                                                                                      |
+| `screens/MainMenu.vue`, `screens/Hud.vue` | Top-level views. Add `screens/Inventory.vue` here and select it in `App.vue`                                               |
+| `components/GameButton.vue`               | A reusable control. Put other shared parts such as health bars here                                                        |
+| `stores/game.js`                          | Shared reactive data. Defaults to `{ playing: false, turns: 0 }`                                                           |
+| `stores/loading.js`                       | How far the game has loaded, filled in by `index.js`                                                                       |
+| `game.js`                                 | The one module that scripts and screens import to communicate                                                              |
+| `locales/*.json`, `locales.js`            | One file per language and the loader that registers them with PlayCanvas                                                   |
 
-Both Play and `src/main.js` call `mountUi(app)` once before loading scripts and the scene.
-The same UI appears for every scene, including unsaved scenes in Play. For the browser,
-run `npm install` and `npm run dev` in the project. `npm run build` includes the UI.
-Keep the Vue plugin in `vite.config.js`. Older projects are unchanged. To adopt the UI,
-copy `src/ui/` from a new project, install `vue` and `@vitejs/plugin-vue`, add the plugin
-to the Vite config and add the following to the standalone entry point.
+`src/main.js` calls `showLoading(settings.loadingScreen)` before the engine has downloaded.
+Both it and Play call `mountUi(app)` once the PlayCanvas Application exists, before scripts
+and the scene load. The same UI appears for every scene, including unsaved scenes in Play.
+For the browser, run `npm install` and `npm run dev` in the project. `npm run build`
+includes the UI. Keep the Vue plugin in `vite.config.js`. Older projects are unchanged. To
+adopt the UI, copy `src/ui/` and `src/easel/` from a new project, install `vue` and
+`@vitejs/plugin-vue`, add the plugin to the Vite config and add the following to the
+standalone entry point. The `start` of an older `src/easel/startup.js` does not end the
+loading screen, which then covers the game. Copy `src/main.js` too for a loading screen that
+shows before the engine has downloaded.
 
 ```js
 import { mountUi } from './ui/index.js';
-// After creating the PlayCanvas Application and before starting it
+// After creating the PlayCanvas Application and before calling start()
 mountUi(app);
 ```
 
@@ -65,6 +72,88 @@ import { state, startGame } from '../game.js';
   <button v-if="!state.playing" @click="startGame">Start game</button>
 </template>
 ```
+
+## Loading screen
+
+`src/ui/screens/Loading.vue` covers the game from the moment the interface has loaded until
+the scene has loaded and the app has started. Then it fades out in 400 ms and `App.vue` shows
+the menu. It is last in `App.vue`, so it stays above the menu while it fades. New projects
+draw the **Title**, **Image**, **Background** and **Progress color** of
+[Game Settings ▸ Loading](game-settings.md#loading), the percentage and a bar. Before the
+engine has loaded nothing can be counted, so a short stripe slides along the bar instead.
+Edit the component to design any screen. Save it to update open Play windows.
+
+The screen reads `loading` from `../game.js`, a read-only reactive object:
+
+| Field        | Value                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `active`     | `true` until the app has started or startup failed                                       |
+| `stage`      | `"engine"` while the engine downloads, then `"assets"`, `"scripts"` and `"scene"`        |
+| `progress`   | Share done, from `0` to `1`. `0` during `"engine"`                                       |
+| `done`       | Steps finished                                                                           |
+| `total`      | One step per preloaded file, one per script and one for the scene. `0` during `"engine"` |
+| `file`       | The preloaded file or script that finished last, or `""`                                 |
+| `title`      | **Title**, default `"Loading…"`                                                          |
+| `image`      | URL of **Image**, such as `/menu/logo.png`, or `""` for None                             |
+| `background` | **Background**, six-digit hex, default `"#111214"`                                       |
+| `accent`     | **Progress color**, six-digit hex, default `"#3b82f6"`                                   |
+| `error`      | The message when startup failed after the app was created, or `""`                       |
+
+`stage`, `progress`, `done`, `total` and `file` come from the
+[loading events](game-settings.md#loading-events) of `start`. For example, this screen shows
+the logo, a line for the stage and a meter. Add `loadingScripts` to every `locales/*.json`.
+
+```vue
+<script setup>
+import { loading, t } from '../game.js';
+</script>
+
+<template>
+  <div class="loading" :style="{ background: loading.background }">
+    <img v-if="loading.image" :src="loading.image" alt="" />
+    <p v-if="loading.stage === 'scripts'">{{ t('loadingScripts') }}</p>
+    <meter :value="loading.progress" />
+  </div>
+</template>
+
+<style scoped>
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+}
+</style>
+```
+
+How the screen comes first:
+
+- `src/main.js` imports only Vue, `src/ui/` and `src/easel/game-settings.js`. It starts
+  `import('./easel/startup.js')` and `import('./easel/load-scene.js')`, reads
+  `public/game-settings.json` and calls `showLoading(settings.loadingScreen)` while PlayCanvas,
+  Rapier and the scene loader download. `npm run build` puts those in separate files, so a
+  new project's page needs about 120 KB before the screen shows, instead of about 8 MB.
+- `mountUi(app)` listens to the loading events of `start` and copies them into `loading`.
+  Because something listens, Easel does not draw [its own screen](game-settings.md#loading-events).
+- Play imports `src/ui/index.js` while it reads the game settings, then calls `showLoading` if
+  the module exports it, creates the app and calls `mountUi(app)`. Play loads the engine before
+  the interface, so `"engine"` only lasts while the graphics device is created.
+
+Keep in mind:
+
+- Keep `playcanvas`, and modules that import it, out of `src/ui/`, stores included. Otherwise
+  the engine is part of the first file, and the screen only shows once it has downloaded.
+  Scripts can still import `src/ui/game.js`.
+- `t`, `locale`, `languages` and `setLocale` work before the engine has loaded. A language
+  chosen then is passed to `app.i18n` when the app exists.
+- `active` turns `false` at `loading:end`. To keep a screen up longer, for example until a
+  key is pressed, change the `v-if` of `Loading` in `App.vue`.
+- The screen lets clicks through, like the rest of the overlay, until a control or `data-ui`
+  takes them.
+- If startup fails after the app was created, `error` is set and `App.vue` shows neither the
+  loading screen nor the menu, so the page's message is visible: `Could not start the game: …`.
+  If it fails before, for example without WebGL 2, the loading screen stays and the message
+  appears above it.
 
 ## Translations
 

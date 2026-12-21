@@ -161,7 +161,10 @@ All paths are relative to `public/`. The preload list defaults to empty. The **I
 defaults to `""` (None). Choose a PNG, JPEG, WebP or AVIF logo. **Title**, **Background**
 and **Progress color** (`accent`) default to the example values. Colors are six-digit hex.
 
-The loading screen covers the game during startup. The percentage counts one step per
+The loading screen covers the game during startup. In projects made by New Project, the Vue
+component `src/ui/screens/Loading.vue` draws it with these values
+([Loading screen](ui.md#loading-screen)). Without one, Easel draws its own
+([below](#loading-events)). The percentage counts one step per
 marked file, one per script and one for the scene. The shared asset loader reads texture
 settings and tags, then loads all marked assets in parallel before executing project scripts
 or starting the app. A helper can immediately read `pc.app.assets.find('items.json').resource`.
@@ -172,7 +175,8 @@ Check import URLs and code yourself after moving files.
 ### Loading events
 
 `start` in `src/easel/startup.js` reports its progress with events on the PlayCanvas
-Application. Listen to them before `start` runs.
+Application. Listen to them before `start` runs, as `mountUi(app)` of the
+[Vue interface](ui.md#loading-screen) does.
 
 | Event              | Arguments          | When                                                                       |
 | ------------------ | ------------------ | -------------------------------------------------------------------------- |

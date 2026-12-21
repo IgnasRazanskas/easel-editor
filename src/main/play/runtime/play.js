@@ -14,10 +14,15 @@ import {
  *   that new projects come with.
  * @property {string} project - Name of the project.
  * @property {object} scene - The parsed scene file.
- * @property {() => Promise<{ mountUi: (app: Application) => void }>} [loadUi]
+ * @property {() => Promise<GameUi>} [loadUi] - The project's `src/ui/index.js`.
  * @property {{ path: string, load: () => Promise<object> }[]} scripts - Files with scripts in them.
  * @property {{ addScriptFile: (path: string, types: Function[]) => void }} [console] - The console
  *   of the window, see `console.js`, which tells by their scripts who printed what.
+ *
+ * @typedef {object} GameUi
+ * @property {(app: Application) => void} mountUi
+ * @property {(screen: object) => void} [showLoading] - Shows the loading screen before the app
+ *   exists. Projects made before it only have `mountUi`.
  */
 
 /** @param {Game} game */
@@ -26,21 +31,36 @@ export async function play(game) {
   const canvas = document.getElementById('game');
   const message = document.getElementById('message');
   try {
+    // The interface downloads with the settings, so its loading screen can show first.
+    const loadingUi = loadUi(game);
     const settings = await readGameSettings();
+    const ui = await loadingUi;
+    runUi(() => ui?.showLoading?.(settings.loadingScreen));
     const app = await createApplication(canvas, settings);
-    if (game.loadUi) {
-      try {
-        const { mountUi } = await game.loadUi();
-        mountUi(app);
-      } catch (error) {
-        console.error('Could not start the game UI:', error);
-      }
-    }
+    if (ui) runUi(() => ui.mountUi(app));
     await startGame(app, { ...game, settings }, message);
     canvas.focus();
   } catch (error) {
     console.error(error);
     message.textContent = `Could not start the game: ${error.message}\nSee the console below.`;
+  }
+}
+
+/** The game runs without its interface if that is broken. */
+async function loadUi(game) {
+  try {
+    return (await game.loadUi?.()) ?? null;
+  } catch (error) {
+    console.error('Could not start the game UI:', error);
+    return null;
+  }
+}
+
+function runUi(action) {
+  try {
+    action();
+  } catch (error) {
+    console.error('Could not start the game UI:', error);
   }
 }
 

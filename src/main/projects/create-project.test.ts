@@ -28,8 +28,13 @@ describe('createProject', () => {
     expect(manifest['dependencies']).toHaveProperty('vue');
     expect(manifest['devDependencies']).toHaveProperty('@vitejs/plugin-vue');
     expect(read('src/main.js')).toContain('mountUi(app)');
+    // The interface shows its loading screen while the engine downloads.
+    expect(read('src/main.js')).toContain('showLoading(settings.loadingScreen)');
+    expect(read('src/main.js')).toContain("import('./easel/startup.js')");
+    expect(read('src/main.js')).not.toMatch(/^import .*easel\/(?:startup|load-scene)/m);
     expect(read('src/ui/README.md')).toContain('game.js');
     expect(read('src/ui/App.vue')).toContain('./screens/MainMenu.vue');
+    expect(read('src/ui/screens/Loading.vue')).toContain('loading.progress');
     expect(read('src/ui/stores/game.js')).toContain('reactive');
     expect(JSON.parse(read('src/ui/locales/en-US.json'))).toMatchObject({
       startGame: 'Start game',

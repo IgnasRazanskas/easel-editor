@@ -1,12 +1,20 @@
 <script setup>
-import { state } from './game.js';
+import { loading, state } from './game.js';
+import Loading from './screens/Loading.vue';
 import MainMenu from './screens/MainMenu.vue';
 import Hud from './screens/Hud.vue';
 </script>
 
 <template>
-  <Hud v-if="state.playing" />
-  <MainMenu v-else />
+  <!-- After an error the page shows the message instead. -->
+  <template v-if="!loading.active && !loading.error">
+    <Hud v-if="state.playing" />
+    <MainMenu v-else />
+  </template>
+  <!-- Last, so it covers the menu while it fades out. -->
+  <Transition name="fade">
+    <Loading v-if="loading.active" />
+  </Transition>
 </template>
 
 <style>
@@ -39,5 +47,19 @@ import Hud from './screens/Hud.vue';
   border-radius: 16px;
   background: #101927ed;
   box-shadow: 0 6px 20px #0003;
+}
+
+#game-ui .fade-leave-active {
+  transition: opacity 400ms ease;
+}
+
+#game-ui .fade-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #game-ui .fade-leave-active {
+    transition: none;
+  }
 }
 </style>

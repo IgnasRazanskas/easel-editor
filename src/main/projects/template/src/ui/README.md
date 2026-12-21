@@ -1,7 +1,11 @@
 # Game UI
 
-Both Play and the browser call `mountUi(app)` in `index.js`. Start in `App.vue`, the Vue root.
+Both Play and the browser call `showLoading(screen)` and `mountUi(app)` in `index.js`. Start in
+`App.vue`, the Vue root.
 
+- `screens/Loading.vue` covers the game while it loads. It reads `loading` from `game.js`:
+  `progress` (0 to 1), `stage`, `file`, and the title, image and colors of Game Settings.
+  It shows before the engine has loaded, so keep `playcanvas` imports out of this folder.
 - Put whole views like the main menu, HUD or inventory in `screens/`.
 - Put reusable controls like buttons and health bars in `components/`.
 - Keep shared reactive data in `stores/`.

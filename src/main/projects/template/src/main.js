@@ -1,24 +1,23 @@
 import publicScripts from 'virtual:public-scripts';
-import { mountUi } from './ui/index.js';
-import { loadScene } from './easel/load-scene.js';
-import {
-  readGameSettings,
-  createApplication,
-  start,
-  loadPublicScript,
-  publicUrl,
-} from './easel/startup.js';
+import { readGameSettings } from './easel/game-settings.js';
+import { mountUi, showLoading } from './ui/index.js';
 
 const modules = import.meta.glob([
   '/src/scripts/**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
   '!**/*.d.{ts,mts,cts}',
 ]);
-const scripts = [
-  ...Object.entries(modules).map(([path, load]) => ({ path: path.slice(1), load })),
-  ...publicScripts.map((path) => ({ path, load: () => loadPublicScript(publicUrl(path)) })),
-];
+// This file holds Vue and the interface, without the engine. PlayCanvas, physics and the
+// scene loader download as a separate file while the loading screen shows.
+const engine = Promise.all([import('./easel/startup.js'), import('./easel/load-scene.js')]);
+engine.catch(() => {}); // reported below, if the settings could be read
 try {
   const settings = await readGameSettings();
+  showLoading(settings.loadingScreen);
+  const [{ createApplication, start, loadPublicScript, publicUrl }, { loadScene }] = await engine;
+  const scripts = [
+    ...Object.entries(modules).map(([path, load]) => ({ path: path.slice(1), load })),
+    ...publicScripts.map((path) => ({ path, load: () => loadPublicScript(publicUrl(path)) })),
+  ];
   const app = await createApplication(document.getElementById('app'), settings);
   mountUi(app);
   await start(app, settings, scripts, () => loadScene(app, 'scenes/Main.scene.json'));
