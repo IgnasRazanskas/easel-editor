@@ -40,6 +40,26 @@ export function ignoreStrayFiles(target: Window): void {
   target.addEventListener('drop', ignore);
 }
 
+/** A 1×1 transparent GIF. */
+const EMPTY_IMAGE =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+/**
+ * Hides the faded copy of the dragged row or tile that browsers draw at the cursor. The highlight
+ * where it would drop shows what a drag does.
+ */
+export function hideDragImages(target: Window): void {
+  const image = new Image(1, 1);
+  image.src = EMPTY_IMAGE;
+  target.addEventListener(
+    'dragstart',
+    (e) => {
+      e.dataTransfer?.setDragImage(image, 0, 0);
+    },
+    { capture: true },
+  );
+}
+
 /** The names of the scripts in a drop, none if something else was dropped. */
 export function droppedScripts(data: DataTransfer | null): string[] {
   return parseList(data?.getData(SCRIPT_DRAG_TYPE));
