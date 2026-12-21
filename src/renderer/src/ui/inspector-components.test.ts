@@ -175,19 +175,10 @@ describe('adding components in the Inspector', () => {
     openList();
     expect(document.activeElement).toBe(document.querySelector('.add-search'));
     // What the object has already is left out.
-    expect(rows()).toEqual([
-      'Scripts',
-      'Anim',
-      'Audio Listener',
-      'Character Controller',
-      'Collider',
-      'GSplat',
-      'Joint',
-      'Light',
-      'Particle System',
-      'Rigidbody',
-      'Sound',
-    ]);
+    expect(rows()).toEqual(['Animation', 'Audio', 'Physics', 'Rendering', 'Scripts']);
+    click('Rendering');
+    expect(rows()).toEqual(['GSplat', 'Light', 'Particle System']);
+    document.querySelector<HTMLElement>('.add-back')!.click();
     click('Scripts');
     expect(rows()).toEqual(['moves', 'Spinner']);
     click('moves');
@@ -198,8 +189,10 @@ describe('adding components in the Inspector', () => {
     const second = editor.createEmpty();
     editor.setSelection([object, second]);
     openList();
+    click('Physics');
     click('Collider');
     openList();
+    click('Physics');
     click('Rigidbody');
     const field = (name: string) =>
       inspector.querySelector<HTMLInputElement>(`[aria-label="${name}"]`)!;
@@ -229,6 +222,7 @@ describe('adding components in the Inspector', () => {
 
   it('edits aligned RGB stops across particle systems and undoes the changes together', () => {
     openList();
+    click('Rendering');
     click('Particle System');
     const other = editor.createParticleSystem();
     editor.setSelection([object, other]);

@@ -263,7 +263,7 @@ See [Physics](physics.md) for all fields, defaults, limits and script controls.
 }
 ```
 
-**Add Component ▸ Light** creates a white directional light. Rotate the object to aim its
+**Add Component ▸ Rendering ▸ Light** creates a white directional light. Rotate the object to aim its
 local negative Y axis. Its **Layers** choose which meshes receive its light. Use the component
 checkbox to switch it off. A scene can have any number of lights, including zero.
 
@@ -424,7 +424,7 @@ files, which can also be dragged there from the Project panel), **Speed** (0 or 
 
 ### `sound`
 
-In the Inspector, choose **Add Component ▸ Sound** on the object that emits the sound. Use
+In the Inspector, choose **Add Component ▸ Audio ▸ Sound** on the object that emits the sound. Use
 **Slots ▸ Add Slot** to create a silent slot named `Slot`, `Slot (1)`, and so on. Open a slot,
 use **Rename Slot** to name it, and choose an **Audio** file from the dropdown or drag one from
 the Project panel. The minus button removes the slot. With multiple objects selected, the
@@ -480,7 +480,7 @@ this.entity.sound.stop('Motor');
 
 ### `audio-listener`
 
-Select the player camera and choose **Add Component ▸ Audio Listener**. The object's world
+Select the player camera and choose **Add Component ▸ Audio ▸ Audio Listener**. The object's world
 position and orientation determine where the player hears 3D Sound from. A listener can also
 go on any other object. Keep one listener enabled at a time. When switching listener objects,
 disable the old listener and enable the new one. The component header checkbox controls
@@ -495,8 +495,9 @@ The game exposes it as `entity.audiolistener`. A disabled listener can be saved 
 
 ### `particle-system`
 
-Choose **Particle System** from **+** in the Hierarchy, or **Add Component ▸ Particle System**
-on an existing object. A small flame starts at its Transform. The Scene view previews enabled
+Choose **Particle System** from **+** in the Hierarchy, or
+**Add Component ▸ Rendering ▸ Particle System** on an existing object. A small flame starts at its
+Transform. The Scene view previews enabled
 systems even with **Autoplay** off or no camera. Hiding an object or its parent hides its
 effect. Changes to the component restart the preview. Moving the object keeps the simulation
 running. **Restart Preview** replays it without editing the file, useful with **Loop** off.
@@ -574,8 +575,9 @@ The Smoke preset saves these differences from Fire.
 ### `gsplat`
 
 A **GSplat** draws a Gaussian splat scan at the object's Transform. Put a Gaussian splat
-`.ply` or bundled `.sog` below `public/`. Select an object, choose **Add Component ▸ GSplat**,
-and choose the file in **Splat** or drag it from the Project panel onto that field. Use the
+`.ply` or bundled `.sog` below `public/`. Select an object, choose
+**Add Component ▸ Rendering ▸ GSplat**, and choose the file in **Splat** or drag it from the
+Project panel onto that field. Use the
 checkbox in the header to control `enabled`.
 
 ```json

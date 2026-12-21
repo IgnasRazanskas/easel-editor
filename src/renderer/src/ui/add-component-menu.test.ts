@@ -8,6 +8,8 @@ import {
   type AddItem,
 } from './add-component-menu';
 import { closeContextMenu } from './context-menu';
+import { listComponentDefinitions } from '../core/components/registry';
+import { icon } from './icons';
 
 const action = vi.fn();
 const component = (label: string): AddItem => ({ label, folders: [], kind: 'component', action });
@@ -88,8 +90,44 @@ describe('the Add Component menu', () => {
   });
 
   it('does not list every script, but a folder for them', () => {
-    expect(rows()).toEqual(['Scripts', 'Camera', 'Mesh Renderer']);
+    expect(rows()).toEqual(['Rendering', 'Scripts']);
     expect(back().hidden).toBe(true);
+  });
+
+  it('has the built-in components in groups, with the icons of the Hierarchy', () => {
+    const iconOf = (label: string): string => row(label).querySelector('svg')!.outerHTML;
+    row('Rendering').click();
+    expect(rows()).toEqual(['Camera', 'Mesh Renderer']);
+    expect(iconOf('Camera')).toBe(icon('camera').outerHTML);
+    expect(iconOf('Mesh Renderer')).toBe(icon('gameObject').outerHTML);
+    type('rendering cam');
+    expect(rows()).toEqual(['Camera']);
+    expect(iconOf('Camera')).toBe(icon('camera').outerHTML);
+  });
+
+  it('puts every component that can be added in a group', () => {
+    const all = listComponentDefinitions()
+      .filter((d) => d.addable)
+      .map((d) => component(d.displayName));
+    closeContextMenu();
+    showAddComponentMenu(10, 10, all);
+    expect(rows()).toEqual(['Animation', 'Audio', 'Physics', 'Rendering']);
+    const inside = (group: string): (string | null)[] => {
+      row(group).click();
+      const labels = rows();
+      back().click();
+      return labels;
+    };
+    expect(inside('Animation')).toEqual(['Anim']);
+    expect(inside('Audio')).toEqual(['Audio Listener', 'Sound']);
+    expect(inside('Physics')).toEqual(['Character Controller', 'Collider', 'Joint', 'Rigidbody']);
+    expect(inside('Rendering')).toEqual([
+      'Camera',
+      'GSplat',
+      'Light',
+      'Mesh Renderer',
+      'Particle System',
+    ]);
   });
 
   it('opens folders, one inside the other, and goes back', () => {
@@ -103,7 +141,7 @@ describe('the Add Component menu', () => {
     back().click();
     expect(rows()).toEqual(['ai', 'level', 'Spin']);
     back().click();
-    expect(rows()).toEqual(['Scripts', 'Camera', 'Mesh Renderer']);
+    expect(rows()).toEqual(['Rendering', 'Scripts']);
   });
 
   it('adds what is clicked, and closes', () => {
@@ -121,15 +159,15 @@ describe('the Add Component menu', () => {
     type('zzz');
     expect(document.querySelector('.add-empty')?.textContent).toBe('Nothing found');
     type('');
-    expect(rows()).toEqual(['Scripts', 'Camera', 'Mesh Renderer']);
+    expect(rows()).toEqual(['Rendering', 'Scripts']);
   });
 
   it('can be used with the keyboard', () => {
-    press('ArrowRight'); // the first row is the folder
-    expect(rows()).toEqual(['ai', 'level', 'Spin']);
+    press('ArrowRight'); // the first row is a folder
+    expect(rows()).toEqual(['Camera', 'Mesh Renderer']);
     press('ArrowLeft');
-    expect(rows()).toEqual(['Scripts', 'Camera', 'Mesh Renderer']);
-    press('ArrowDown');
+    expect(rows()).toEqual(['Rendering', 'Scripts']);
+    press('ArrowRight');
     press('Enter');
     expect(action).toHaveBeenCalledTimes(1);
     expect(document.querySelector('.add-popup')).toBeNull();
