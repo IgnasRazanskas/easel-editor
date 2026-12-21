@@ -53,15 +53,15 @@ ready-made objects, so a menu does not have to be built component by component. 
 object creates the template as its child; each template is one undo step and is selected after.
 They are written to the `objects` of the scene like any others (see the example above).
 
-| Entry        | Creates                                                                                                                                           |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Screen       | `Screen`: a Screen component of 320 by 180 and a Transform scale of `[0.01, 0.01, 0.01]` (3.2 by 1.8 world units)                                  |
-| Panel        | `Panel`: an image Element of 200 by 120, color `[0.12, 0.15, 0.2, 1]`                                                                              |
-| Image        | `Image`: an image Element of 100 by 100, white, with no image yet                                                                                  |
-| Text         | `Text`: a text Element of 160 by 32 showing `Text`                                                                                                 |
-| Button       | `Button`: an image Element of 160 by 48, color `[0.25, 0.45, 0.85, 1]`, with a Button component, and a child `Label`, a text Element stretched over it, showing `Button` |
-| Group        | `Group`: an invisible group Element of 200 by 200                                                                                                  |
-| Layout Group | `Layout Group`: a group Element of 200 by 200 with a Layout Group component, `spacing` `[8, 8]`                                                    |
+| Entry        | Creates                                                                                                                                                                                                                                       |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Screen       | `Screen`: a Screen component of 320 by 180 and a Transform scale of `[0.01, 0.01, 0.01]` (3.2 by 1.8 world units)                                                                                                                             |
+| Panel        | `Panel`: an image Element of 200 by 120, color `[0.12, 0.15, 0.2, 1]`                                                                                                                                                                         |
+| Image        | `Image`: an image Element of 100 by 100, white, with no image yet                                                                                                                                                                             |
+| Text         | `Text`: a text Element of 160 by 32 showing `Text`                                                                                                                                                                                            |
+| Button       | `Button`: an image Element of 160 by 48, color `[0.25, 0.45, 0.85, 1]`, with a Button component, and a child `Label`, a text Element stretched over it, showing `Button`                                                                      |
+| Group        | `Group`: an invisible group Element of 200 by 200                                                                                                                                                                                             |
+| Layout Group | `Layout Group`: a group Element of 200 by 200 with a Layout Group component, `spacing` `[8, 8]`                                                                                                                                               |
 | Scroll View  | `Scroll View`: an image Element of 200 by 150 with **Mask** on and a Scroll View component whose **Content** is its child `Content`, a group Element of 200 by 300 anchored at the top left with a vertical Layout Group (`spacing` `[0, 8]`) |
 
 Everything but a Screen has to be inside of one. When the parent (or an object it is inside of)

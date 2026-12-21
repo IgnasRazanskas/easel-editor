@@ -5,14 +5,7 @@ import type { Vec3 } from './math';
 
 /** The ready-made world UI objects that the Hierarchy can create. */
 export type UiTemplate =
-  | 'screen'
-  | 'panel'
-  | 'image'
-  | 'text'
-  | 'button'
-  | 'group'
-  | 'layout-group'
-  | 'scroll-view';
+  'screen' | 'panel' | 'image' | 'text' | 'button' | 'group' | 'layout-group' | 'scroll-view';
 
 export const UI_TEMPLATES: readonly { template: UiTemplate; label: string }[] = [
   { template: 'screen', label: 'Screen' },
@@ -87,10 +80,7 @@ export function buildUiTemplate(template: UiTemplate, font: string | null): UiNo
     case 'button':
       return make(
         'Button',
-        [
-          element({ width: 160, height: 48, color: [0.25, 0.45, 0.85, 1] }),
-          ui('button'),
-        ],
+        [element({ width: 160, height: 48, color: [0.25, 0.45, 0.85, 1] }), ui('button')],
         [make('Label', [element({ kind: 'text', ...STRETCH, text: 'Button', font })])],
       );
     case 'scroll-view': {
