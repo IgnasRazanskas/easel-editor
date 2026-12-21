@@ -11,9 +11,11 @@ Select an object, choose **Add Component ▸ Collider** and pick **Shape**. The 
 shows only the applicable dimensions. **Collision Groups** and **Collision Mask** take
 decimal integers. Check **Trigger** for a detection volume.
 
-The Scene view outlines enabled colliders on visible objects in green (solid) or
-amber (trigger). Moving, rotating, scaling or editing the object updates the outline
-without running the simulation. Toggle **Gizmos ▸ Colliders** to hide these lines.
+The Scene view outlines the enabled colliders of selected, visible objects in green
+(solid) or amber (trigger). Select several objects to see all their outlines. Selecting a
+parent does not outline the colliders of its children. Moving, rotating, scaling or editing
+the object updates the outline without running the simulation. Toggle
+**Gizmos ▸ Colliders** to hide these lines.
 The choice is `sceneView.colliders` in [`.easel/user.json`](projects.md#scene-view-settings)
 and starts on.
 
