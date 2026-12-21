@@ -37,6 +37,7 @@ import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
+import { pickWorldPoint } from './picker-depth';
 import { placementAround } from './prefab-context';
 import { listenForRightClick } from './right-click';
 import { OrientedRotateGizmo, OrientedTranslateGizmo } from './oriented-gizmos';
@@ -205,7 +206,7 @@ export class Viewport {
     this.previewRoot = new Entity('Placement Preview');
     app.root.addChild(this.previewRoot);
     this.previewSync = new SceneSync(this.previewRoot, this, undefined, this.assets);
-    this.sceneDrag = new SceneDrag(editor, this.sync, this.previewSync, this.abort.signal);
+    this.sceneDrag = new SceneDrag(editor, this.sync, this.previewSync);
     this.dropMarker.className = 'drop-marker';
     this.picker = new Picker(app, 1, 1);
     this.surfacePicker = new Picker(app, 1, 1, true);
@@ -907,16 +908,13 @@ export class Viewport {
     }
   }
 
-  private async prefabPointAt(x: number, y: number): Promise<Vec3> {
-    const ground = this.groundPointAt(x, y);
-    try {
-      if (!this.dragPickReady) this.prepareSurfacePicker();
-      const ratio = this.app.graphicsDevice.maxPixelRatio;
-      const hit = await this.surfacePicker.getWorldPointAsync(x * ratio, y * ratio);
-      return hit ? [hit.x, hit.y, hit.z] : ground;
-    } catch {
-      return ground;
-    }
+  /** Read synchronously, so the prefab keeps up with the pointer and drops where it is shown. */
+  private prefabPointAt(x: number, y: number): Vec3 {
+    if (!this.dragPickReady) this.prepareSurfacePicker();
+    const ratio = this.app.graphicsDevice.maxPixelRatio;
+    const camera = this.editorCamera.camera;
+    const hit = pickWorldPoint(this.surfacePicker, camera, x * ratio, y * ratio);
+    return hit ?? this.groundPointAt(x, y);
   }
 
   private onDragOver(e: DragEvent): void {

@@ -22,7 +22,6 @@ import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { ParticleSystemComponent } from '../core/components/particle-system';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
-import type { Vec3 } from '../core/math';
 import { worldPosition } from '../core/world-transform';
 import { MATERIAL_DRAG_TYPE, OBJECT_DRAG_TYPE, PREFAB_DRAG_TYPE } from '../ui/drag-types';
 import { SceneAssets } from './scene-assets';
@@ -243,7 +242,7 @@ describe('placing objects in the scene view', () => {
     const root = new Entity('Preview');
     app.root.addChild(root);
     preview = new SceneSync(root, null, undefined, assets);
-    drag = new SceneDrag(editor, sync, preview, new AbortController().signal);
+    drag = new SceneDrag(editor, sync, preview);
   });
 
   afterEach(() => preview.dispose());
@@ -326,29 +325,28 @@ describe('placing objects in the scene view', () => {
     const prefab = editor.library.prefabs.all[0]!;
     const data = start(PREFAB_DRAG_TYPE, prefab.id);
     const marker = editor.history.marker;
-    const cancelled = Promise.resolve<Vec3>([0, 0, 0]);
-    drag.show(data, cancelled);
+    expect(drag.show(data, [0, 0, 0])).toBe(true);
     drag.leave();
-    await cancelled;
+    await settle();
     expect([...preview.drawnMeshes()]).toHaveLength(0);
 
-    drag.show(data, Promise.resolve([1, 0, 2]));
+    drag.show(data, [1, 0, 2]);
     await settle();
     preview.updateSkins();
     const body = [...preview.drawnMeshes()].find(([object]) => object.name === 'Body')![0];
     expect(preview.entityFor(body)?.render?.meshInstances).toHaveLength(2);
-    const moved = Promise.resolve<Vec3>([4, 0, 3]);
-    drag.show(data, moved);
-    await moved;
+    let root = body;
+    while (root.parent) root = root.parent;
+    // The preview follows the pointer on the same event, without waiting for the GPU.
+    drag.show(data, [4, 0, 3]);
+    expect(root.transform.position).toEqual([4, 0, 3]);
     expect(preview.entityFor(body)).toBeDefined();
     expect(editor.scene.size).toBe(0);
     expect(editor.selection).toEqual([]);
     expect(editor.history.marker).toBe(marker);
     expect(editor.history.hasPendingChanges).toBe(false);
 
-    const dropped = Promise.resolve<Vec3>([5, 0, 6]);
-    expect(drag.drop(data, dropped)).toBe(true);
-    await dropped;
+    expect(drag.drop(data, [5, 0, 6])).toBe(true);
     expect([...preview.drawnMeshes()]).toHaveLength(0);
     expect(editor.scene.roots).toHaveLength(1);
     expect(editor.activeObject?.prefabLink?.prefab).toBe(prefab.id);
