@@ -158,7 +158,8 @@ or scale tool (`tool`: `translate`, `rotate`, `scale`), the [gizmo space](editor
 (`space`: `world` for Global, `local`, `normal`, `view`, `parent`; another value loads as `world`),
 [snapping](editor.md#snapping) (`snap`: `{ "enabled": false, "move": 1, "rotate": 15, "scale": 0.1 }`
 are the defaults), the [Scene view options](#scene-view-settings), the zoom and folder width of the
-Project panel, the Play [instance count](editor.md#play) (`playInstances`: `1` or `2`), and for each scene (by its path in the project) where the view camera was, which
+Project panel, the Scene view camera's [fly speed](editor.md#scene-view) (`cameraSpeed`: `0.1` to
+`10`), the Play [instance count](editor.md#play) (`playInstances`: `1` or `2`), and for each scene (by its path in the project) where the view camera was, which
 objects are collapsed in the Hierarchy and which objects are hidden in the Scene view with their
 eye. Objects are listed by their `id` in the scene file. An entry of `scenes` looks like this:
 

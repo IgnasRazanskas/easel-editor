@@ -15,6 +15,12 @@ export interface OrbitState {
 export const MIN_DISTANCE = 0.05;
 export const MAX_DISTANCE = 5000;
 const MAX_PITCH = 89.9;
+const MIN_SPEED_MULTIPLIER = 0.1;
+const MAX_SPEED_MULTIPLIER = 10;
+
+/** Keeps a multiple of the normal fly speed within what the scene view allows. */
+export const clampSpeed = (multiplier: number): number =>
+  Math.max(MIN_SPEED_MULTIPLIER, Math.min(MAX_SPEED_MULTIPLIER, multiplier));
 const DEG = Math.PI / 180;
 
 export const defaultOrbit = (): OrbitState => ({

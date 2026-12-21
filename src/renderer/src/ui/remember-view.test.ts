@@ -14,8 +14,9 @@ const MOON = '/games/rocket/public/Moon.scene.json';
 
 /** Starts with the default view in every scene, like the real one. */
 class FakeCamera implements SceneCamera {
-  readonly events = new Emitter<{ 'camera-moved': void }>();
+  readonly events = new Emitter<{ 'camera-moved': void; 'speed-changed': number }>();
   cameraView: OrbitState = defaultOrbit();
+  cameraSpeed = 1;
 
   constructor(editor: Editor) {
     editor.events.on('scene-replaced', () => (this.cameraView = defaultOrbit()));
@@ -87,6 +88,11 @@ describe('rememberView', () => {
     expect(document.querySelector('.breadcrumb')?.textContent).toBe('Assets › levels');
     expect(document.querySelector<HTMLInputElement>('.project-zoom')?.value).toBe('0');
     expect(document.querySelector('[data-key="folder:levels/old"]')).toBeNull();
+  });
+
+  it('brings back the fly speed of the camera', () => {
+    start(PAD).camera.events.emit('speed-changed', 2.5);
+    expect(start(MOON).camera.cameraSpeed).toBe(2.5);
   });
 
   it('brings back the camera and the Hierarchy of each scene', () => {

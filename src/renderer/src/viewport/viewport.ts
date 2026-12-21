@@ -73,8 +73,8 @@ const FRUSTUM_COLOR = new Color(0.8, 0.82, 0.88);
  */
 export class Viewport {
   readonly canvas: HTMLCanvasElement;
-  /** Tells when the user moved the camera. */
-  readonly events = new Emitter<{ 'camera-moved': void }>();
+  /** Tells when the user moved the camera or changed its fly speed. */
+  readonly events = new Emitter<{ 'camera-moved': void; 'speed-changed': number }>();
   private readonly app: Application;
   private readonly sceneRoot: Entity;
   /** The meshes and materials of the project, as the scene draws them. */
@@ -179,7 +179,10 @@ export class Viewport {
       container,
       () => this.updateAltSuppression(),
       () => this.events.emit('camera-moved', undefined),
-      (multiplier) => this.showCameraSpeed(multiplier),
+      (multiplier) => {
+        this.showCameraSpeed(multiplier);
+        this.events.emit('speed-changed', multiplier);
+      },
     );
     const editorCamera = this.editorCamera;
     this.viewGizmo = new ViewGizmo(container, {
@@ -306,6 +309,15 @@ export class Viewport {
 
   set cameraView(view: OrbitState) {
     this.editorCamera.show(view);
+  }
+
+  /** How fast the keys fly the camera, as a multiple of the normal rate. */
+  get cameraSpeed(): number {
+    return this.editorCamera.speed;
+  }
+
+  set cameraSpeed(multiplier: number) {
+    this.editorCamera.speed = multiplier;
   }
 
   /** True while the camera is flying (right mouse held), so tool shortcuts should wait. */
