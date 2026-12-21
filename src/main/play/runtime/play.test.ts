@@ -12,12 +12,14 @@ import {
   TONEMAP_ACES,
   GAMMA_NONE,
   StandardMaterial,
+  Vec3,
   type AppBase,
   type Entity,
 } from 'playcanvas';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { gameSettings, type GameSettings } from '../../../shared/game-settings';
+import type { Physics } from '../../projects/template/src/easel/physics.js';
 
 interface ScriptFile {
   path: string;
@@ -97,6 +99,41 @@ it('registers the scripts and starts the scene', async () => {
   expect(app.root.findComponent('light')).toBeNull();
   expect(message.textContent).toBe('');
   expect((window as unknown as { pc: { app: AppBase } }).pc.app).toBe(app);
+});
+
+it('initializes one Rapier world before scripts, steps it at 60 Hz and uses the latest scene gravity', async () => {
+  let atLoad: Physics | undefined;
+  const load = () => {
+    atLoad = app.physics;
+    return Promise.resolve({});
+  };
+  await start({ ...sceneWith(camera), settings: { gravity: [0, -3, 0] } }, [
+    { path: 'init.js', load },
+  ]);
+  const { physics } = app;
+  expect(atLoad).toBe(physics);
+  expect(physics.world.gravity.y).toBe(-3);
+  const { world, rapier } = physics;
+  world.createCollider(rapier.ColliderDesc.ball(1));
+  const steps = vi.fn();
+  app.on('physics:step', steps);
+  app.fire('update', 1 / 120);
+  expect(steps).not.toHaveBeenCalled();
+  app.fire('update', 3 / 120);
+  expect(steps).toHaveBeenCalledTimes(2);
+  expect(steps.mock.calls[0]?.[0]).toBe(1 / 60);
+  const origin = new Vec3(0, 3, 0);
+  expect(physics.raycast(origin, Vec3.DOWN, 1)).toBeNull();
+  expect(physics.raycast(origin, new Vec3(0, -2, 0))).toMatchObject({
+    distance: 2,
+    point: new Vec3(0, 1, 0),
+    normal: new Vec3(0, 1, 0),
+  });
+  await loader!.addScene(app, sceneWith());
+  expect(app.physics).toBe(physics);
+  expect(world.gravity.y).toBe(-9.81);
+  app.fire('update', 5);
+  expect(steps).toHaveBeenCalledTimes(10);
 });
 
 it('loads spot, shadow and mesh options before drawing', async () => {

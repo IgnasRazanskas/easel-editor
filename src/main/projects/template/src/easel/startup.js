@@ -2,6 +2,7 @@ import * as pc from 'playcanvas';
 import { gameSettings } from './game-settings.js';
 import { projectAssets } from './load-assets.js';
 import { configureBatches } from './load-scene.js';
+import { initPhysics } from './physics.js';
 
 export async function readGameSettings() {
   const response = await fetch(import.meta.env.BASE_URL + 'game-settings.json', {
@@ -71,7 +72,7 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
   const screen = loadingScreen(settings.loadingScreen, settings.preload.length + order.size + 1);
   try {
     const assets = projectAssets(app);
-    await assets.prepare();
+    await Promise.all([assets.prepare(), initPhysics(app)]);
     await Promise.all(
       settings.preload.map(async (path) => {
         const asset = await assets.load(path);

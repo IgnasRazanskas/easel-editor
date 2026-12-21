@@ -96,6 +96,7 @@ export function sceneSettings(input) {
   const d = input ?? {};
   const fogStart = number(d.fogStart, 1);
   return {
+    gravity: [0, -9.81, 0].map((n, i) => number(d.gravity?.[i], n, -Infinity)),
     lightmap:
       typeof d.lightmap === 'string' && d.lightmap.endsWith('.lightmap.json') ? d.lightmap : null,
     lightmapSizeMultiplier: number(d.lightmapSizeMultiplier, 16, 1, 128),

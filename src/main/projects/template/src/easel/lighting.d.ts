@@ -32,6 +32,7 @@ export function applyCookie(
 export function lightOptions(data: object): { type: string; color: Color; castShadows: boolean };
 
 export type SceneSettings = {
+  gravity: number[];
   lightmap: string | null;
   lightmapSizeMultiplier: number;
   lightmapMaxResolution: number;

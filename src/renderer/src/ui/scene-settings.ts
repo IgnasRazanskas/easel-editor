@@ -86,6 +86,9 @@ export function openSceneSettings(
         number('Linear End', draft.fogEnd, (v) => (draft.fogEnd = v)),
         number('Density', draft.fogDensity, (v) => (draft.fogDensity = v)),
       ],
+      Physics: ['X', 'Y', 'Z'].map((axis, i) =>
+        number('Gravity ' + axis, draft.gravity[i]!, (v) => (draft.gravity[i] = v), null),
+      ),
       Skybox: [
         h('p', {
           text: 'Choose six square images of the same size. Leave any face empty to turn off the skybox.',

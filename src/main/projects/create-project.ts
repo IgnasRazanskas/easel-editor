@@ -66,7 +66,10 @@ function packageJson(name: string): object {
     type: 'module',
     scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' },
     // The versions the editor itself is built with and tested against.
-    dependencies: { playcanvas: manifest.dependencies.playcanvas },
+    dependencies: {
+      playcanvas: manifest.dependencies.playcanvas,
+      '@dimforge/rapier3d-compat': manifest.dependencies['@dimforge/rapier3d-compat'],
+    },
     devDependencies: { vite: manifest.dependencies.vite },
   };
 }

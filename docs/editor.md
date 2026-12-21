@@ -50,7 +50,7 @@ The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), th
 ([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`) and the [instance count](#play).
 
 Use [**Game Settings**](game-settings.md) for startup and render layers and
-[**Scene Settings**](scene-format.md#scene-settings) for lighting, fog, the skybox
+[**Scene Settings**](scene-format.md#scene-settings) for gravity, lighting, fog, the skybox
 and [baking lightmaps](scene-format.md#baking-static-lighting).
 
 ### Arranging the panels

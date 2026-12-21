@@ -24,10 +24,11 @@ import {
 } from './lighting.js';
 import { findSkeleton, projectAssets } from './load-assets.js';
 import { particleOptions } from './particles.js';
+import { initPhysics } from './physics.js';
 
 /**
- * Loads scenes and prefabs made in the Easel editor. To use them in another project, copy this
- * file, `lighting.js`, `particles.js` and `load-assets.js`.
+ * Loads scenes and prefabs made in the Easel editor. To use them in another project, copy
+ * the modules in `src/easel/` and install PlayCanvas and @dimforge/rapier3d-compat.
  */
 
 const SCRIPT_PREFIX = 'script:';
@@ -77,6 +78,8 @@ export async function loadScene(app, path) {
  * @returns {Promise<Entity>} The scene's root. Destroy it to unload the scene.
  */
 export async function addScene(app, scene) {
+  const physics = await initPhysics(app);
+  physics.world.gravity = new Vec3(...sceneSettings(scene.settings).gravity);
   const assets = projectAssets(app);
   await assets.prepare();
   await applyEnvironment(
@@ -108,6 +111,7 @@ export function loadPrefab(path) {
  * @returns {Promise<Entity>} Destroy it to remove it.
  */
 export async function addPrefab(app, prefab, { parent = app.root, position = Vec3.ZERO } = {}) {
+  await initPhysics(app);
   const holder = await createEntities(app, { ...prefab, objects: withNewIds(prefab.objects) });
   const [entity] = holder.children;
   entity.setLocalPosition(position);

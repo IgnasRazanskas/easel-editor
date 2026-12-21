@@ -16,6 +16,7 @@ reads its scripts.
 | [Scenes and prefabs](scene-format.md) | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
 | [Assets](assets.md)                   | Meshes, materials, texture settings, animation clips and animation graphs      |
 | [Scripts](scripts.md)                 | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
+| [Physics](physics.md)                 | Scene gravity, fixed updates and Rapier queries                                |
 | [The editor](editor.md)               | The window, every panel, menu, button and shortcut, and Play                   |
 
 ## Making a game without the editor
@@ -37,7 +38,7 @@ next time someone saves them.
 
 Plan around these; they are not in the files either.
 
-- Scenes have no physics, sound or UI components. Use scripts for these.
+- Scenes have no UI components. Use scripts for these.
 - Textures and meshes cannot be compressed with Basis or Draco
   ([details](assets.md#compression)).
 - Easel has no code editor of its own. Scripts, Vue files, JSON, shaders, HTML and CSS open in
