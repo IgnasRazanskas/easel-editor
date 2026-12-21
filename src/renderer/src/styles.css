@@ -874,6 +874,27 @@ svg {
   bottom: 0;
 }
 
+/* The name next to the mouse while a component is dragged by its header. */
+.component-drag-ghost {
+  position: fixed;
+  z-index: 1200;
+  padding: 3px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg-header);
+  white-space: nowrap;
+  pointer-events: none;
+}
+body[data-component-drag='move'] * {
+  cursor: grabbing !important;
+}
+body[data-component-drag='copy'] * {
+  cursor: copy !important;
+}
+body[data-component-drag='none'] * {
+  cursor: no-drop !important;
+}
+
 .component-header {
   display: flex;
   align-items: center;

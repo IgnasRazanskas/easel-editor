@@ -7,7 +7,7 @@ import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { closeContextMenu } from './context-menu';
-import { COMPONENT_DRAG_TYPE, SCRIPT_DRAG_TYPE } from './drag-types';
+import { SCRIPT_DRAG_TYPE } from './drag-types';
 import { InspectorPanel } from './inspector-panel';
 
 let editor: Editor;
@@ -64,28 +64,16 @@ const isDisabled = (label: string): boolean =>
 
 /** Drags a component header over a component, in its upper or lower half. */
 function dragComponent(from: string, over: string, half: 'upper' | 'lower'): boolean {
-  const data = new Map<string, string>();
-  const dataTransfer = {
-    types: [COMPONENT_DRAG_TYPE],
-    setData: (type: string, value: string) => data.set(type, value),
-    getData: (type: string) => data.get(type) ?? '',
-    dropEffect: 'none',
-    effectAllowed: 'none',
-  };
-  const target = section(over);
-  target.getBoundingClientRect = () => ({ top: 100, height: 100 }) as DOMRect;
-  const clientY = half === 'upper' ? 110 : 190;
-  const send = (type: string, element: Element): boolean => {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
-    return !element.dispatchEvent(Object.assign(event, { dataTransfer }));
-  };
-  send('dragstart', header(from));
-  const isOver = send('dragover', header(over));
-  const marked = [...inspector.querySelectorAll('.drop-before, .drop-after')].length;
-  const isDropped = isOver && send('drop', header(over));
-  send('dragend', header(from));
+  section(over).getBoundingClientRect = () => ({ top: 100, height: 100 }) as DOMRect;
+  document.elementFromPoint = () => header(over); // jsdom has no layout
+  const at = { button: 0, clientX: 10, clientY: half === 'upper' ? 110 : 190 };
+  header(from).dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }));
+  window.dispatchEvent(new PointerEvent('pointermove', at));
+  const marked = inspector.querySelectorAll('.drop-before, .drop-after').length;
+  window.dispatchEvent(new PointerEvent('pointerup', at));
+  window.dispatchEvent(new MouseEvent('click')); // as a browser does, which the drag swallows
   expect(inspector.querySelectorAll('.drop-before, .drop-after')).toHaveLength(0);
-  return isDropped && marked === 1;
+  return marked === 1;
 }
 
 /** Drags scripts from the Project panel over a component. False if they cannot be dropped there. */
@@ -275,8 +263,8 @@ describe('moving components in the Inspector', () => {
     openMenu('Transform');
     expect(menu()).not.toContain('Move Up');
     expect(menu()).not.toContain('Move Down');
-    expect(header('Transform').draggable).toBe(false);
-    expect(header('Camera').draggable).toBe(true);
+    expect(dragComponent('Transform', 'Camera', 'lower')).toBe(false);
+    expect(dragComponent('Camera', 'Mover', 'lower')).toBe(true);
   });
 
   it('moves a component by dragging it, and can undo that', () => {

@@ -184,7 +184,7 @@ function capturePointer(element: HTMLElement, pointerId: number): void {
 }
 
 /** Releasing the mouse after a drag counts as a click, which would change the selection again. */
-function skipClick(): void {
+export function skipClick(): void {
   const skip = (e: MouseEvent): void => e.stopPropagation();
   window.addEventListener('click', skip, { capture: true, once: true });
   setTimeout(() => window.removeEventListener('click', skip, { capture: true }));

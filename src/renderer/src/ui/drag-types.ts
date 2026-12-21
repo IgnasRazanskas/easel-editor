@@ -17,9 +17,6 @@ export const FILE_DRAG_TYPE = 'application/x-easel-files';
 /** Data type for GameObjects dragged from the Hierarchy. Value: the object's id. */
 export const OBJECT_DRAG_TYPE = 'application/x-easel-gameobject';
 
-/** Data type for components dragged in the Inspector to put them in another order. Value: the type. */
-export const COMPONENT_DRAG_TYPE = 'application/x-easel-component';
-
 /** Data type for scripts dragged from the Project panel. Value: the names in a file, as JSON. */
 export const SCRIPT_DRAG_TYPE = 'application/x-easel-scripts';
 
