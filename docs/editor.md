@@ -874,8 +874,9 @@ widths. Drag the 6-pixel vertical divider to give either game between 10% and 90
 left after the divider. The window keeps that proportion when you resize it or toggle full screen
 with `F11`. Each new window starts with an even split.
 
-The dropdown affects future launches and resets to 1 when the editor reopens. Neither the
-instance count nor the split is saved in the project.
+The dropdown affects future launches. The count is remembered for you and the project, as
+`playInstances` (`1` or `2`, default `1`) in [`.easel/user.json`](projects.md#settings-in-easel),
+so reopening the project chooses the one you used last. The split is not saved.
 
 Click either game before pressing `F12` to inspect just that instance, or right-click inside it
 and choose **Inspect**. For player profiles, keys and consoles see
