@@ -26,8 +26,8 @@ export interface VertexSnapHost {
   readonly container: HTMLElement;
   /** Copies the transforms of the moved objects' entities into the objects. */
   writeBack(objects: readonly GameObject[]): void;
-  /** The step moves snap to while no vertex is under the pointer, or null if they do not snap. */
-  moveStep(): number | null;
+  /** Where a vertex taken at `from` goes while there is no other vertex under the pointer. */
+  snapFree(from: Readonly<Vec3>, to: Readonly<Vec3>): Vec3;
 }
 
 /** A vertex of a mesh that is drawn. */
@@ -198,8 +198,7 @@ export class VertexSnapTool {
     if (!to) {
       // No vertex under the pointer: the vertex follows it, at the same distance from the camera.
       const free = this.host.view.pointOnViewPlane(pointer.x, pointer.y, drag.source);
-      const step = this.host.moveStep();
-      to = free && step ? snapToSteps(drag.source, free, step) : free;
+      to = free && this.host.snapFree(drag.source, free);
     }
     if (!to) return;
     const offset = new PcVec3(...to).sub(new PcVec3(...drag.source));
@@ -290,10 +289,4 @@ export class VertexSnapTool {
     }
     return best && { object: best.object, position: best.position };
   }
-}
-
-/** Where `to` goes when the move from `from` is rounded to whole steps along each world axis. */
-function snapToSteps(from: Readonly<Vec3>, to: Readonly<Vec3>, step: number): Vec3 {
-  const round = (i: 0 | 1 | 2): number => from[i] + Math.round((to[i] - from[i]) / step) * step;
-  return [round(0), round(1), round(2)];
 }

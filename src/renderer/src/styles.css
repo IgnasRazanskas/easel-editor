@@ -2240,6 +2240,35 @@ body[data-component-drag='none'] * {
   background: rgb(59 130 246 / 55%);
 }
 
+/*
+ * Where a drag of the Move gizmo snaps to; see viewport/move-snap.ts. A square is on a vertex, a
+ * diamond on an edge and a circle on a face or inside a volume.
+ */
+.snap-target {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+.snap-target::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fff;
+  background: rgb(59 130 246 / 55%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
+}
+.snap-target[data-mode^='edge']::before {
+  inset: 1px;
+  rotate: 45deg;
+}
+.snap-target:is([data-mode^='face'], [data-mode='volume'])::before {
+  border-radius: 50%;
+}
+
 /* The cube and axes in the corner of the scene view; see viewport/view-gizmo.ts. Only its shapes
    take the pointer, so the scene around them can still be clicked. */
 .view-gizmo {

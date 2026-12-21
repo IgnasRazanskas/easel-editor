@@ -138,14 +138,14 @@ export function nearestOnScreen(
   return found.sort((a, b) => a.distance - b.distance).map((f) => f.index);
 }
 
-function sub(a: Readonly<Vec3>, b: Readonly<Vec3>): Vec3 {
+export function sub(a: Readonly<Vec3>, b: Readonly<Vec3>): Vec3 {
   return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 }
 
-function dot(a: Readonly<Vec3>, b: Readonly<Vec3>): number {
+export function dot(a: Readonly<Vec3>, b: Readonly<Vec3>): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-function cross(a: Readonly<Vec3>, b: Readonly<Vec3>): Vec3 {
+export function cross(a: Readonly<Vec3>, b: Readonly<Vec3>): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }

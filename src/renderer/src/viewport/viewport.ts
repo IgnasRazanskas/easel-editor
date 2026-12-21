@@ -45,6 +45,7 @@ import { intersectGround, type OrbitState } from './camera-math';
 import { DrawnMeshes } from './drawn-meshes';
 import { EditorCamera } from './editor-camera';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
+import { MoveSnap } from './move-snap';
 import { pickWorldPoint } from './picker-depth';
 import { placementAround } from './prefab-context';
 import { listenForRightClick } from './right-click';
@@ -54,6 +55,7 @@ import { SceneAssets } from './scene-assets';
 import { SceneDrag, type DragTarget } from './scene-drag';
 import { SceneSync } from './scene-sync';
 import { SelectionOutlines } from './selection-outlines';
+import { snapToGrid, snapToSteps } from './snap-math';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
 import { DEFAULT_VIEW_OPTIONS, type GizmoKind, type ViewOptions } from './view-options';
@@ -79,6 +81,8 @@ const CAMERA_SPEED_DISPLAY_MS = 500;
 const FRUSTUM_COLOR = new Color(0.8, 0.82, 0.88);
 const COLLIDER_COLOR = new Color(0.25, 1, 0.47);
 const TRIGGER_COLOR = new Color(1, 0.68, 0.16);
+/** The edge that a move snaps to. */
+const SNAP_COLOR = new Color(0.23, 0.51, 0.96);
 
 /**
  * The scene view: renders the open scene with PlayCanvas and handles picking and gizmos. In prefab
@@ -132,10 +136,14 @@ export class Viewport {
   private altSuppressed = false;
   /** `Ctrl` is held, which snaps gizmo drags while snapping is off. */
   private snapHeld = false;
+  /** Where the pointer is over the view, in CSS pixels. */
+  private pointer = { x: 0, y: 0 };
   private readonly gridFade = new Vec2();
   private readonly componentIcons: ComponentIcons<GameObject>;
   /** Hold `V` to move objects by their vertices onto those of others. */
   private readonly vertexSnap: VertexSnapTool;
+  /** Snaps drags of the Move gizmo to the grid and to other meshes. */
+  private readonly moveSnap: MoveSnap;
   /** The rectangle of a single selected UI Element, for the Move and Scale tools. */
   private readonly rectGizmo: RectGizmoTool;
   /** Rectangle shown while drag-selecting. */
@@ -240,7 +248,6 @@ export class Viewport {
       scale: 'Scale',
     };
     this.applySpace();
-    this.applySnap();
     for (const [mode, gizmo] of Object.entries(this.gizmos) as [ToolMode, TransformGizmo][]) {
       // The right button flies the camera or opens the menu, also over a handle.
       gizmo.mouseButtons[2] = false;
@@ -255,6 +262,19 @@ export class Viewport {
 
     const meshes = new DrawnMeshes(this.sync);
     const view = new ViewProjection(cameraComponent);
+    this.moveSnap = new MoveSnap({
+      sync: this.sync,
+      meshes,
+      view,
+      container,
+      drawLine: (from, to) => {
+        const points = [new PcVec3(...from), new PcVec3(...to)];
+        app.drawLines(points, SNAP_COLOR, false, this.gizmoLayer);
+      },
+    });
+    this.gizmos.translate.on(TransformGizmo.EVENT_TRANSFORMSTART, () => this.startMoveSnap());
+    this.gizmos.translate.on(TransformGizmo.EVENT_TRANSFORMEND, () => this.moveSnap.end());
+    this.applySnap();
     // Listens before the gizmos and the selection do, so a drag from a vertex goes to it alone.
     this.vertexSnap = new VertexSnapTool({
       editor,
@@ -264,7 +284,7 @@ export class Viewport {
       canvas: this.canvas,
       container,
       writeBack: (objects) => this.writeBack(objects),
-      moveStep: () => (editor.snap.enabled || this.snapHeld ? editor.snap.move : null),
+      snapFree: (from, to) => this.snapFree(from, to),
     });
     this.rectGizmo = new RectGizmoTool({
       editor,
@@ -273,7 +293,7 @@ export class Viewport {
       canvas: this.canvas,
       container,
       source: this,
-      snaps: () => editor.snap.enabled || this.snapHeld,
+      snaps: () => this.snaps,
       // UI Elements cannot be picked, so a click on nothing else keeps the Element selected.
       click: (e) => {
         const { x, y } = this.localPoint(e);
@@ -297,6 +317,7 @@ export class Viewport {
       if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
       if (this.showsGizmo('colliders')) this.drawColliders();
       this.vertexSnap.update();
+      this.moveSnap.update();
       this.rectGizmo.update();
       const { yaw, pitch } = this.editorCamera.view;
       this.viewGizmo.update(yaw, pitch, this.editorCamera.orthographic);
@@ -386,6 +407,7 @@ export class Viewport {
     this.app.destroy();
     this.componentIcons.dispose();
     this.vertexSnap.dispose();
+    this.moveSnap.dispose();
     this.rectGizmo.dispose();
     this.viewGizmo.dispose();
     this.canvas.remove();
@@ -449,14 +471,19 @@ export class Viewport {
     // Gizmos stop events over their handles; listen on the window, before they do, so a
     // drag-select that ends over a handle still finishes.
     const capture = { ...options, capture: true };
-    // Before the gizmos see the pointer, so a drag snaps from the move on which Ctrl is held.
+    // Before the gizmos see the pointer, so a drag snaps from the move on which Ctrl is held, to
+    // what is under the pointer on that move.
     const followSnapKey = (e: KeyboardEvent | PointerEvent): void =>
       this.setSnapHeld(e.ctrlKey || e.metaKey);
+    const followPointer = (e: PointerEvent): void => {
+      this.pointer = this.localPoint(e);
+      followSnapKey(e);
+    };
     for (const type of ['keydown', 'keyup'] as const) {
       window.addEventListener(type, followSnapKey, capture);
     }
-    window.addEventListener('pointerdown', followSnapKey, capture);
-    window.addEventListener('pointermove', followSnapKey, capture);
+    window.addEventListener('pointerdown', followPointer, capture);
+    window.addEventListener('pointermove', followPointer, capture);
     window.addEventListener(
       'blur',
       () => {
@@ -865,16 +892,55 @@ export class Viewport {
     this.gizmos.rotate.setSpace(this.editor.space);
   }
 
+  /** Whether drags snap now: snapping is on or `Ctrl` is held. */
+  private get snaps(): boolean {
+    return this.editor.snap.enabled || this.snapHeld;
+  }
+
   /**
-   * Gizmo drags snap to the steps while snapping is on or `Ctrl` is held: moves by whole steps of
-   * units along each axis, rotations by whole steps of degrees, scale factors by whole steps.
+   * Gizmo drags snap while snapping is on or `Ctrl` is held: moves as the snap mode says, which can
+   * be by whole steps of units along each axis; rotations by whole steps of degrees and scale
+   * factors by whole steps in every mode.
    */
   private applySnap(): void {
-    const { enabled, move, rotate, scale } = this.editor.snap;
-    for (const gizmo of Object.values(this.gizmos)) gizmo.snap = enabled || this.snapHeld;
+    const { mode, move, rotate, scale } = this.editor.snap;
+    for (const gizmo of Object.values(this.gizmos)) gizmo.snap = this.snaps;
     this.gizmos.translate.snapIncrement = move;
+    this.gizmos.translate.snapper =
+      mode === 'increment'
+        ? null
+        : (offset, constraint) =>
+            this.moveSnap.snap(
+              this.editor.snap,
+              offset,
+              constraint,
+              this.pointer.x,
+              this.pointer.y,
+            );
     this.gizmos.rotate.snapAngleIncrement = rotate;
     this.gizmos.scale.snapIncrement = scale;
+    if (!this.snaps) this.moveSnap.release();
+  }
+
+  private startMoveSnap(): void {
+    const moving = this.gizmoTargets();
+    const last = moving.at(-1);
+    if (!last) return;
+    // In Local space each object moves along its own axes, and the gizmo is on the last one.
+    const isLocal = this.editor.space === 'local';
+    this.moveSnap.start({
+      moving,
+      together: isLocal ? [last] : moving,
+      active: isLocal ? last : (this.editor.activeObject ?? last),
+    });
+  }
+
+  /** Where a vertex goes that is dragged with `V`, away from other vertices. */
+  private snapFree(from: Readonly<Vec3>, to: Readonly<Vec3>): Vec3 {
+    const { mode, move, grid } = this.editor.snap;
+    if (this.snaps && mode === 'increment') return snapToSteps(from, to, move);
+    if (this.snaps && mode === 'grid') return snapToGrid(to, grid);
+    return [...to];
   }
 
   private setSnapHeld(held: boolean): void {

@@ -9,6 +9,8 @@ import {
   type Layer,
 } from 'playcanvas';
 import type { TransformSpace } from '../core/editor';
+import type { Vec3 as CoreVec3 } from '../core/math';
+import type { Constraint } from './snap-math';
 
 /** Spaces PlayCanvas does not know: the gizmo is turned by {@link spaceRotation}. */
 type OwnSpace = Exclude<TransformSpace, 'world' | 'local'>;
@@ -57,6 +59,12 @@ interface NodeRotations {
   _setNodeRotations(axis: string, angleAxis: Vec3, angleDelta: number): void;
 }
 
+/**
+ * Decides where a move goes that would be by `offset`, from where the drag started, along what the
+ * constraint of the dragged handle allows. All in world space.
+ */
+export type MoveSnapper = (offset: CoreVec3, constraint: Constraint) => CoreVec3;
+
 const rotation = new Quat();
 const turned = new Vec3();
 const UPDATE_EPSILON = 1e-6;
@@ -73,8 +81,13 @@ function updateOwnRotation(gizmo: Gizmo, space: OwnSpace): boolean {
   return true;
 }
 
-/** The Move gizmo, which also knows the Normal, View and Parent spaces. */
+/**
+ * The Move gizmo, which also knows the Normal, View and Parent spaces, and can snap to more than
+ * steps.
+ */
 export class OrientedTranslateGizmo extends TranslateGizmo {
+  /** Snaps moves while {@link snap} is on. Null for steps of {@link snapIncrement}. */
+  snapper: MoveSnapper | null = null;
   private space: TransformSpace = 'world';
 
   constructor(camera: CameraComponent, layer: Layer) {
@@ -95,6 +108,25 @@ export class OrientedTranslateGizmo extends TranslateGizmo {
     // Also called from the constructor of the base class, before `space` is set.
     if (!isOwnSpace(this.space)) return super._updateRotation();
     if (updateOwnRotation(this, this.space)) this._renderUpdate = true;
+  }
+
+  /** PlayCanvas calls this with each move of a drag, in the axes the gizmo had at the start. */
+  protected override _snapVector(move: Vec3, increment: number): Vec3 {
+    if (!this.snap || !this.snapper) return super._snapVector(move, increment);
+    const { x, y, z } = this._rootStartRot.transformVector(move, turned);
+    turned.set(...this.snapper([x, y, z], this.dragConstraint()));
+    return rotation.copy(this._rootStartRot).invert().transformVector(turned, move);
+  }
+
+  private dragConstraint(): Constraint {
+    const axis = this._selectedAxis;
+    if (axis !== 'x' && axis !== 'y' && axis !== 'z') return { kind: 'free' };
+    const { x, y, z } = this._rootStartRot.transformVector(
+      new Vec3(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0),
+    );
+    return this._selectedIsPlane
+      ? { kind: 'plane', normal: [x, y, z] }
+      : { kind: 'line', direction: [x, y, z] };
   }
 }
 

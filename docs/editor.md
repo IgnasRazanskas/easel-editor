@@ -252,8 +252,9 @@ is seen through the scene's cameras.
   GameObject in the Hierarchy. An outline follows the mesh in every draw mode, even
   behind other objects. Hidden and disabled meshes have no outline. The outline is drawn by the
   Scene view independently of **Gizmos** and has no field in the project files.
-- Gizmo drags can snap to fixed steps, see [Snapping](#snapping), and objects can be put vertex to
-  vertex, see [Vertex snapping](#vertex-snapping).
+- Gizmo drags can snap to fixed steps, the grid, or the vertices, edges and faces of other objects,
+  see [Snapping](#snapping), and objects can be put vertex to vertex, see
+  [Vertex snapping](#vertex-snapping).
 - Cameras, lights, particle systems, sounds and audio listeners have [icons](#component-icons),
   which show where they are and select their object.
 - A selected camera shows lines around what it sees at the game aspect ratio (16:9 for automatic
@@ -463,29 +464,80 @@ another is chosen), as does **Edit ▸ Toggle Global Space**. The space is kept 
 
 ### Snapping
 
-The **Snap** button (a magnet) in the toolbar makes gizmo drags go in fixed steps; it is blue while
-it is on. Holding `Ctrl` while dragging a gizmo snaps that drag while the button is off; letting go
-of `Ctrl` stops snapping from the next mouse move on. The steps are counted from where the drag
-started, not from the grid:
+The **Snap** button (a magnet) in the toolbar makes gizmo drags snap; it is blue while it is on.
+Holding `Ctrl` while dragging a gizmo snaps that drag while the button is off, in the same way as
+the button would; letting go of `Ctrl` stops snapping from the next mouse move on.
 
-- **Move**, step `1` unit by default: how far the selection moved along each axis of the gizmo,
-  which turns with the [gizmo space](#gizmo-space).
+The **Rotate** and **Scale** gizmos always snap in steps, counted from where the drag started:
+
 - **Rotate**, step `15`° by default: the angle turned around the ring.
 - **Scale**, step `0.1` by default: how much the scale factor changed, so the scale becomes 1, 1.1,
   1.2… times what it was.
 
-An object at x = 0.3 moved with a step of 1 goes to 1.3, 2.3…; to put it on whole units, type the
-position in the Inspector first. The arrow (**▾**) joined to **Snap**, as one element with it,
-opens **Snap steps**, with a field for each step. A value applies on `Enter` or when the field loses focus; `Esc` closes it. The
-limits are 0.001 to 1000 units for Move, 0.1 to 180° for Rotate and 0.001 to 100 for Scale; a value
-outside them is set to the nearest limit, and something that is not a number above 0 is ignored. A
-comma works as the decimal separator.
+What the **Move** gizmo snaps to is the snap mode, of which one is chosen at a time:
 
-Whether snapping is on and the steps are remembered for you and the project in
-[`.easel/user.json`](projects.md#settings-in-easel). Snapping changes only how gizmos drag:
-numbers typed or dragged in the Inspector are not snapped, and the grid does not change. Snapping
-to the grid lines or onto other objects' surfaces is not possible; to put an object exactly against
-another, use [vertex snapping](#vertex-snapping).
+| Mode                   | `mode` in the file   | Where a move goes                                                                                                                    |
+| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Increment**          | `increment`          | In whole steps from where the drag started (the default). Step **Move**, `1` unit by default                                         |
+| **Grid**               | `grid`               | Onto the points of a grid in world space, wherever the drag started: whole multiples of **Grid size**, `1` unit by default           |
+| **Vertex**             | `vertex`             | Onto the vertex nearest the pointer, within **Distance**                                                                             |
+| **Edge**               | `edge`               | Onto the edge nearest the pointer, within **Distance**, at the point nearest the pointer                                             |
+| **Face**               | `face`               | Onto the surface, at the point under the pointer                                                                                     |
+| **Volume**             | `volume`             | Halfway through the object under the pointer: between where the line of sight enters it and where it first leaves it                 |
+| **Edge Center**        | `edge-center`        | Onto the middle of the edge nearest the pointer, within **Distance**                                                                 |
+| **Edge Perpendicular** | `edge-perpendicular` | Straight across to an edge, meeting it at a right angle: the edge nearest the pointer, within **Distance**, that such a way leads to |
+| **Face Center**        | `face-center`        | Onto the middle of the face under the pointer                                                                                        |
+
+An object at x = 0.3 moved in **Increment** with a step of 1 goes to 1.3, 2.3…; in **Grid** it goes to
+1, 2….
+
+**Snap base** says which point of the selection lands there. It matters in every mode but
+**Increment**:
+
+- **Closest** (`closest`, the default): the vertex of the selected objects and their children that
+  was nearest to the target when the drag started. So a cube dragged from the left onto a corner of
+  another touches it with its own right side. In **Grid** it is, on each axis, the side of the
+  selection's bounds that is nearer to a grid line. Sprites and skinned meshes count with the corners
+  of their bounds, and objects without any of these with their position.
+- **Center** (`center`): the middle of the bounds of the selected objects and their children.
+- **Median** (`median`): the average of the positions of the selected objects.
+- **Active** (`active`): the position of the active object, the one selected last.
+
+How the modes that snap to other objects (all but **Increment** and **Grid**) work:
+
+- What counts is where the pointer is, not where the selection is: drag the gizmo until the pointer
+  is over the vertex, edge or face. While there is nothing to snap to, the selection follows the
+  pointer without snapping.
+- The target is marked in the Scene view: a blue square on a vertex, a diamond on an edge, which is
+  drawn as a blue line, and a circle on a face or in a volume.
+- **Distance** is in pixels on the screen, `24` by default. **Face**, **Volume** and **Face Center**
+  do not use it: the pointer has to be over the object.
+- The center handle of the Move gizmo puts the base exactly on the target. An arrow only moves along
+  its axis, so the base becomes level with the target on that axis; a square does so on its two
+  axes. In **Grid**, with an arrow that is turned (by the [gizmo space](#gizmo-space)), the world
+  axis that the arrow is nearest to goes on the grid.
+- Edges and faces are those that are seen, not the triangles a mesh is made of: a cube has 12 edges
+  and 6 faces, a plane 4 and 1. A round mesh has a face for each flat part.
+- Vertices and edges behind the surface under the pointer are left out. The moving objects and their
+  children are never snapped to, and neither are objects that are disabled or hidden, skinned
+  meshes, sprites, UI Elements, GSplats or the scene around an open prefab.
+- With several objects in **Local** space, each moves along its own axes, and the base is taken from
+  the active object alone.
+
+The limits are 0.001 to 1000 units for **Move** and **Grid size**, 0.1 to 180° for **Rotate**, 0.001
+to 100 for **Scale** and 1 to 500 pixels for **Distance**.
+
+The arrow (**▾**) joined to **Snap**, as one element with it, opens **Snap steps**, with a field for
+the steps **Move**, **Rotate** and **Scale**. A value applies on `Enter` or when the field loses
+focus; `Esc` closes it. A value outside the limits is set to the nearest limit, and something that is
+not a number above 0 is ignored. A comma works as the decimal separator.
+
+Whether and how to snap is remembered for you and the project in
+[`.easel/user.json`](projects.md#snap-settings). Snapping changes only how gizmos drag: numbers typed
+or dragged in the Inspector are not snapped, and the grid that is drawn does not change with **Grid
+size**. A move never turns the selection to fit a surface, rotations and scale do not snap to other
+objects, and only one mode can be on at a time. To take a certain vertex of an object and put it onto
+another without choosing a mode, use [vertex snapping](#vertex-snapping).
 
 ### Vertex snapping
 
@@ -508,15 +560,16 @@ corner of the other plane and let go.
   vertex jumps exactly onto that mesh's vertex nearest the pointer: its square turns blue. The
   moving objects themselves and their children are never snapped to.
 - With [snapping](#snapping) on, or `Ctrl` held, the free moves (not onto a vertex) go in whole
-  move steps along the world axes.
+  **Move** steps along the world axes in the mode **Increment**, and put the taken vertex on the grid
+  in **Grid**. The other modes do not change them.
 - The drag ends when the button is let go, even if `V` was let go before. The whole drag is one
   undo step, **Vertex Snap**. Only the position changes, never the rotation or scale, and it is
   written to the objects' Transform like a move with the gizmo.
 - Only meshes that are drawn count: not those of objects hidden with their eye, disabled objects or
   disabled Mesh Renderers. In **Wireframe** the faces count as in the other draw modes. Cameras have no
   vertices, and neither do skinned meshes that follow their bones. `V` does nothing while typing in a
-  field, or together with `Ctrl` (`Ctrl+V` pastes). Snapping onto the middle of an edge or a face, or
-  onto the grid, is not possible.
+  field, or together with `Ctrl` (`Ctrl+V` pastes). To snap onto edges, faces or their middles, drag
+  the Move gizmo in one of the [snap modes](#snapping).
 
 ## Inspector
 

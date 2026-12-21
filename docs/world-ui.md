@@ -122,7 +122,7 @@ handles.
   and position: the left edge changes the first value, the right edge the third, bottom the
   second and top the fourth. Moving changes both margins of the axis.
 - While [snapping](editor.md#snapping) is on, or `Ctrl` is held, the drag goes in whole local
-  units of the Element.
+  units of the Element, whatever the snap mode is.
 - Each drag is one undo step, named **Resize** or **Move**. The pointer shows a resize cursor
   that follows the direction of each square in the view.
 
