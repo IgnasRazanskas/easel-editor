@@ -134,7 +134,10 @@ describe('script attributes in the Inspector', () => {
     type('Move Speed', '25');
     type('Greeting', 'Hello');
     type('Offset Z', '-2');
-    find('Tint color picker').querySelector<HTMLButtonElement>('[aria-label="Green"]')!.click();
+    const hex = find('Tint color picker').querySelector<HTMLInputElement>('[aria-label="Hex"]')!;
+    hex.value = '#00ff00';
+    hex.dispatchEvent(new Event('input'));
+    hex.dispatchEvent(new Event('blur'));
     expect(script.attributes).toEqual({
       moveSpeed: 10, // the script's maximum
       title: 'Hello',

@@ -2088,7 +2088,7 @@ test('edits an inspector color and dismisses its picker without clearing the sel
   const alpha = inspector().getByRole('textbox', { name: 'Background Alpha' });
   const picker = page.getByRole('dialog', { name: 'Background color picker' });
   const hex = picker.getByRole('textbox', { name: 'Hex' });
-  const green = picker.getByRole('slider', { name: 'Green' });
+  const green = picker.getByRole('textbox', { name: 'Background Green' });
 
   await alpha.fill('0.5');
   await swatch.click();
@@ -2114,8 +2114,8 @@ test('edits an inspector color and dismisses its picker without clearing the sel
   await page.keyboard.press('Control+Z');
   await swatch.click();
   await expect(hex).toHaveValue('#bfbfbf');
-  await picker.getByRole('button', { name: 'Blue' }).click();
-  await green.press('End');
+  await hex.fill('#0000ff');
+  await green.fill('300');
   await expect(hex).toHaveValue('#00ffff');
   await inspector().getByText('Background', { exact: true }).click();
   await expect(picker).toBeHidden();
@@ -2126,6 +2126,13 @@ test('edits an inspector color and dismisses its picker without clearing the sel
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
   await expect(swatch).toBeVisible();
+
+  for (const key of ['Enter', 'Escape']) {
+    await swatch.click();
+    await green.press(key);
+    await expect(picker).toBeHidden();
+    await expect(swatch).toBeFocused();
+  }
 
   await swatch.click();
   await swatch.click();
@@ -2142,7 +2149,7 @@ test('selects a color visually and undoes a drag in one step', async () => {
   const plane = picker.getByRole('group', { name: 'Saturation and value' });
 
   await swatch.click();
-  await picker.getByRole('button', { name: 'Blue' }).click();
+  await hex.fill('#0000ff');
   await expect(hue).toHaveValue('240');
   const bounds = (await plane.boundingBox())!;
   expect(bounds.height).toBeCloseTo(bounds.width, 0);

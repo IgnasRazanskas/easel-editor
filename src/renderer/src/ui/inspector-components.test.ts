@@ -231,9 +231,12 @@ describe('adding components in the Inspector', () => {
     const field = (name: string) =>
       section('Particle System').querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
     field('Add Color stop').click();
-    field('Stop Color color picker')
-      .querySelector<HTMLButtonElement>('[aria-label="Blue"]')!
-      .click();
+    const hex = field('Stop Color color picker').querySelector<HTMLInputElement>(
+      '[aria-label="Hex"]',
+    )!;
+    hex.value = '#0000ff';
+    hex.dispatchEvent(new Event('input'));
+    hex.dispatchEvent(new Event('blur'));
     const graph = first.getProperty('colorGraph');
     expect(graph.keys).toEqual([
       [0, 1, 0.5, 0, 1, 1],

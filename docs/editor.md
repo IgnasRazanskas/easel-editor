@@ -480,14 +480,17 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   are not shown, and values that differ show "—".
 - Numbers can be typed, or changed by dragging their label (`Shift` is finer).
 - Click a color swatch to open the dark color picker below it. In a short window it can open above
-  or beside the swatch. Set **Hue** from 0 to 360 degrees, then click or drag in the large color
-  square. Saturation increases to the right and brightness increases toward the top. With the square
-  focused, use Left and Right for saturation or Up and Down for brightness. You can also choose a
-  preset, adjust the **Red**, **Green** and **Blue** sliders from 0 to 255, or type six hexadecimal
-  digits in **Hex** (for example `#ff8000`). Valid colors apply immediately. Click the swatch again,
-  press any mouse button outside the picker, or press `Enter` in **Hex** or `Esc` to close it. This
-  lets you start navigating the Scene view with the same mouse press. With several selected values,
-  the swatch shows a dash when the colors differ and an edit applies to all of them. The separate
+  or beside the swatch. The picker has a large color square, a hue slider below it, the **R**,
+  **G** and **B** number boxes in one row, and **Hex** in the next. It has no preset colors. Set the
+  hue with the slider (0 to 360 degrees), then click or drag in the color square. Saturation
+  increases to the right and brightness increases toward the top. With the square focused, use Left
+  and Right for saturation or Up and Down for brightness. You can also type whole numbers from 0 to
+  255 in **R**, **G** and **B**, or six hexadecimal digits in **Hex** (for example `#ff8000`). Valid
+  colors apply immediately. Click the swatch again, press any mouse button outside the picker, or
+  press `Enter` or `Esc` to close it. This lets you start navigating the Scene view with the same
+  mouse press. With several selected values, the swatch shows a dash when the colors differ, and so
+  does each of **R**, **G**, **B** and **Hex** that differs; typing in **R**, **G** or **B** changes
+  only that channel on each of them. The separate
   **A** field edits alpha from 0 to 1 where available. Colors are stored as arrays of numbers from 0
   to 1, for example
   `"color": [1, 0.502, 0]` in a [material](assets.md#materials) or

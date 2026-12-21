@@ -346,7 +346,7 @@ export function colorField<T>(
     marker,
   );
   const hueSlider = h('input', {
-    class: 'color-channel color-hue',
+    class: 'color-hue',
     attrs: { type: 'range', min: '0', max: '360', 'aria-label': 'Hue' },
   });
   let hue = 0;
@@ -403,31 +403,20 @@ export function colorField<T>(
   for (const event of ['change', 'pointerup', 'pointercancel', 'blur']) {
     hueSlider.addEventListener(event, edit.stop);
   }
-  const palette = h('div', { class: 'color-presets' });
-  for (const [name, value] of COLOR_PRESETS) {
-    const button = h('button', {
-      class: 'color-swatch',
-      title: name,
-      attrs: { type: 'button', 'aria-label': name },
-    });
-    button.style.setProperty('--swatch', value);
-    button.addEventListener('click', () => history.transact(`Edit ${label}`, () => apply(value)));
-    palette.append(button);
-  }
-  const channels = ['Red', 'Green', 'Blue'].map((name) => {
-    const input = h('input', {
-      class: 'color-channel',
-      attrs: { type: 'range', min: '0', max: '255', 'aria-label': name },
-    });
-    input.addEventListener('input', () => {
-      const rgb = channels.map((channel) => Number(channel.input.value) / 255);
-      edit.start();
-      apply(toHexColor(rgb));
-    });
-    for (const event of ['change', 'pointerup', 'pointercancel', 'blur']) {
-      input.addEventListener(event, edit.stop);
-    }
-    return { input, row: h('label', { class: 'color-picker-row' }, name, input) };
+  const channels = ['Red', 'Green', 'Blue'].map((name, index) => {
+    const channel = numberInput(
+      `${label} ${name}`,
+      targets,
+      (t) => Math.round((get(t)[index] ?? 0) * 255),
+      (t, value) => {
+        set(t, get(t).with(index, Number((Math.round(value) / 255).toFixed(3))));
+        refresh();
+      },
+      history,
+      { min: 0, max: 255 },
+    );
+    const letter = h('span', { text: name[0]!, attrs: { 'aria-hidden': 'true' } });
+    return { ...channel, row: h('label', { class: 'color-picker-row' }, letter, channel.input) };
   });
   hex.addEventListener('focus', () => hex.select());
   hex.addEventListener('input', () => {
@@ -450,11 +439,24 @@ export function colorField<T>(
       attrs: { popover: 'auto', role: 'dialog', 'aria-label': `${label} color picker` },
     },
     plane,
-    h('label', { class: 'color-picker-row' }, 'Hue', hueSlider),
-    palette,
-    ...channels.map(({ row }) => row),
+    hueSlider,
+    h('div', { class: 'color-rgb' }, ...channels.map(({ row }) => row)),
     h('label', { class: 'color-picker-row' }, 'Hex', hex),
   );
+  // Enter and Escape close the picker from its number boxes too. Closing it while one still has
+  // the focus gives the focus back to the swatch.
+  for (const { row } of channels) {
+    row.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key !== 'Enter' && event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        popup.hidePopover();
+      },
+      { capture: true },
+    );
+  }
   swatch.popoverTargetElement = popup;
   const content = h('div', { class: 'color' }, swatch, popup);
   popup.addEventListener('focusout', (event) => {
@@ -506,11 +508,7 @@ export function colorField<T>(
     marker.style.left = `${saturation * 100}%`;
     marker.style.top = `${(1 - value) * 100}%`;
     marker.style.background = preview;
-    channels.forEach(({ input }, index) => {
-      input.value = String(Math.round(rgb[index]! * 255));
-      input.style.setProperty('--channel-min', toHexColor(rgb.with(index, 0)));
-      input.style.setProperty('--channel-max', toHexColor(rgb.with(index, 1)));
-    });
+    for (const channel of channels) channel.refresh();
     alpha?.refresh();
   };
   refresh();
@@ -535,17 +533,6 @@ function rgbFromHsv(hue: number, saturation: number, value: number): number[] {
   ];
   return sectors[Math.floor(sector)]!.map((channel) => channel + value - chroma);
 }
-
-const COLOR_PRESETS = [
-  ['Black', '#000000'],
-  ['White', '#ffffff'],
-  ['Red', '#ff0000'],
-  ['Yellow', '#ffff00'],
-  ['Green', '#00ff00'],
-  ['Cyan', '#00ffff'],
-  ['Blue', '#0000ff'],
-  ['Magenta', '#ff00ff'],
-] as const;
 
 /** A dropdown of fixed options editing the same property on every target. */
 export function selectField<T>(
