@@ -46,7 +46,7 @@ folder is gone is marked as missing.
 
 The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the
 [gizmo space](#gizmo-space) button (**Global**, **Local**, **Normal**, **View** or **Parent**,
-`X`), the **Snap** button with its steps
+`X`), the **Snap** button with its mode, base and steps
 ([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`), the [instance count](#play), and
 the phone and QR code buttons to [test on a phone](#test-on-a-phone).
 
@@ -527,10 +527,22 @@ How the modes that snap to other objects (all but **Increment** and **Grid**) wo
 The limits are 0.001 to 1000 units for **Move** and **Grid size**, 0.1 to 180° for **Rotate**, 0.001
 to 100 for **Scale** and 1 to 500 pixels for **Distance**.
 
-The arrow (**▾**) joined to **Snap**, as one element with it, opens **Snap steps**, with a field for
-the steps **Move**, **Rotate** and **Scale**. A value applies on `Enter` or when the field loses
-focus; `Esc` closes it. A value outside the limits is set to the nearest limit, and something that is
-not a number above 0 is ignored. A comma works as the decimal separator.
+The arrow (**▾**) joined to **Snap**, as one element with it, opens the snap options. Opening them or
+changing something in them does not turn snapping on or off:
+
+- **Snap to**: a list of the nine modes, each with its icon. The icon of the chosen mode is also shown
+  on the **Snap** button, whose tooltip says what it does.
+- **Snap base**: **Closest**, **Center**, **Median** or **Active**. It is dimmed in **Increment**,
+  which does not use it.
+- **Properties**: the numbers of the chosen mode, which are **Move** in **Increment**, **Grid size**
+  in **Grid** and **Distance** in **Vertex**, **Edge**, **Edge Center** and **Edge Perpendicular**,
+  and in every mode the steps **Rotate** and **Scale**. Each mode keeps its number while another is
+  chosen; the four modes with a **Distance** share it.
+
+A mode or base applies when it is clicked, or chosen with the arrow keys. A number applies on `Enter`
+or when the field loses focus. A number outside the limits is set to the nearest limit, and something
+that is not a number above 0 is ignored. A comma works as the decimal separator. The options stay open
+until `Esc` or a click elsewhere.
 
 Whether and how to snap is remembered for you and the project in
 [`.easel/user.json`](projects.md#snap-settings). Snapping changes only how gizmos drag: numbers typed

@@ -2418,7 +2418,7 @@ body[data-component-drag='none'] * {
   color: #fff;
 }
 
-/* The Snap toggle with the arrow that opens its steps, a split button. */
+/* The Snap toggle with the arrow that opens its options, a split button. */
 .snap-controls {
   margin-left: 6px;
 }
@@ -2428,28 +2428,96 @@ body[data-component-drag='none'] * {
   left: 0;
   z-index: 50;
   display: grid;
-  gap: 6px;
-  min-width: 190px;
+  gap: 10px;
+  width: 232px;
+  /* Below the toolbar, in a window that is not high enough. */
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
   padding: 8px 10px 10px;
   border: 1px solid #2e3137;
   border-radius: 8px;
   background: #1b1d20;
   box-shadow: 0 10px 28px rgb(0 0 0 / 55%);
 }
-.snap-popover-title {
+.snap-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.snap-group:disabled {
+  opacity: 0.45;
+}
+.snap-group-title {
+  padding: 0;
+  margin-bottom: 4px;
   color: var(--text-dim);
   font-weight: 600;
 }
-.snap-step {
+.snap-modes {
   display: grid;
-  grid-template-columns: 52px 1fr 34px;
+  margin: 0 -4px;
+}
+.snap-bases {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1px solid var(--border-input);
+  border-radius: 5px;
+  overflow: hidden;
+}
+/* A radio button that looks like an entry of a menu. */
+.snap-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.snap-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.snap-option svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.snap-bases .snap-option {
+  justify-content: center;
+  padding: 3px 0;
+  border-radius: 0;
+  background: var(--bg-button);
+}
+.snap-option:hover {
+  background: var(--bg-hover);
+}
+.snap-option:has(:checked) {
+  background: var(--bg-active);
+  color: #fff;
+}
+.snap-option:has(:focus-visible) {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+/* The pointer reaches the group, whose tooltip says why it is disabled. */
+.snap-group:disabled .snap-option {
+  pointer-events: none;
+}
+.snap-amount {
+  display: grid;
+  grid-template-columns: 62px 1fr 34px;
   align-items: center;
   gap: 6px;
 }
-.snap-step .number-input {
+.snap-amount .number-input {
   width: 100%;
 }
-.snap-step-unit {
+.snap-amount-unit {
   color: var(--text-dim);
 }
 
