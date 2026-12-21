@@ -1,7 +1,9 @@
 import { createApp } from 'vue';
 import App from './App.vue';
+import { connectTranslations } from './game.js';
 
 export function mountUi(app) {
+  connectTranslations(app);
   const host = document.createElement('div');
   host.id = 'game-ui';
   document.body.append(host);

@@ -435,12 +435,12 @@ test('plays the Vue menu and HUD with live edits and separate game input', async
     pc.app.mouse!.on('mouseup', () => (document.body.dataset.up = 'yes'));
   });
   await host.getByRole('button', { name: 'Start game' }).click();
-  await expect(host.locator('strong')).not.toHaveText('0.0');
+  await expect(host.locator('strong')).toHaveText(/\d+\.[1-9]/);
   await expect(game.locator('body')).not.toHaveAttribute('data-down');
   await expect(game.locator('body')).not.toHaveAttribute('data-up');
 
   const hud = join(root, 'src/ui/screens/Hud.vue');
-  writeFileSync(hud, readFileSync(hud, 'utf8').replace('Turns ', 'Spins '));
+  writeFileSync(hud, readFileSync(hud, 'utf8').replace("{{ t('turns') }}", 'Spins'));
   await expect(host).toContainText('Spins');
   // The counter is decorative. Its pixels belong to the game.
   const counter = (await host.locator('strong').boundingBox())!;
@@ -449,6 +449,47 @@ test('plays the Vue menu and HUD with live edits and separate game input', async
   await expect(game.locator('body')).toHaveAttribute('data-up', 'yes');
   await host.getByRole('button', { name: 'Menu' }).click();
   await expect(host.getByRole('button', { name: 'Start game' })).toBeVisible();
+});
+
+test('shares live translations between Vue and PlayCanvas text Elements', async () => {
+  const root = join(temp, 'New Game');
+  await answerDialogs(root);
+  await switchWindow(() => clickMenu('file.new-project'));
+  await expect(page.locator('.scene-row')).toHaveText('Main');
+  const game = await playSingle();
+  await expect(game.locator('#message')).toHaveText('');
+  const host = game.locator('#game-ui');
+  const language = host.getByRole('combobox');
+  await expect(language).toHaveValue('en-US');
+  const elementText = (locale?: string) =>
+    game.evaluate((locale) => {
+      const { pc } = window as unknown as { pc: { app: AppBase } };
+      const cube = pc.app.root.findByName('Cube') as Entity;
+      if (!cube.element) {
+        cube.addComponent('element', { type: 'text' });
+        cube.element!.key = 'startGame';
+      }
+      if (locale) pc.app.i18n.locale = locale;
+      return cube.element!.text;
+    }, locale);
+  expect(await elementText()).toBe('Start game');
+  await language.selectOption('es-ES');
+  await expect(host.getByRole('button')).toHaveText('Empezar');
+  expect(await elementText()).toBe('Empezar');
+  const spanish = join(root, 'src/ui/locales/es-ES.json');
+  writeFileSync(spanish, readFileSync(spanish, 'utf8').replace('Empezar', 'Jugar'));
+  await expect(host.getByRole('button')).toHaveText('Jugar');
+  expect(await elementText()).toBe('Jugar');
+  // A new language appears automatically. Missing keys use the same fallback in both UIs.
+  writeFileSync(join(root, 'src/ui/locales/fr-FR.json'), '{"languageName":"Français"}');
+  await language.selectOption({ label: 'Français' });
+  await expect(host.getByRole('button')).toHaveText('Start game');
+  expect(await elementText()).toBe('Start game');
+  await language.selectOption('es-ES');
+  await host.getByRole('button').click();
+  await expect(host).toContainText('Vueltas');
+  expect(await elementText('en-US')).toBe('Start game');
+  await expect(host).toContainText('Turns');
 });
 
 // Let the generated Vite config load the same packages as after npm install.
@@ -599,8 +640,9 @@ test('runs a built project with the same settings, helpers and imported engine a
     await game.goto(url);
     await expect(game.locator('#app')).toHaveAttribute('width', '720');
     await expect.poll(result).toEqual([42, true, 'Cube']);
-    await game.getByRole('button', { name: 'Start game' }).click();
-    await expect(game.locator('#game-ui strong')).not.toHaveText('0.0');
+    await game.locator('#game-ui select').selectOption('es-ES');
+    await game.getByRole('button', { name: 'Empezar' }).click();
+    await expect(game.locator('#game-ui strong')).toHaveText(/\d+,[1-9]/);
   } finally {
     await server.close();
   }

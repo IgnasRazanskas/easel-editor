@@ -24,11 +24,14 @@ import Hud from './screens/Hud.vue';
   pointer-events: auto;
 }
 
-#game-ui .panel {
+:where(#game-ui) .panel {
   position: absolute;
   top: clamp(12px, 3vw, 32px);
   left: clamp(12px, 3vw, 32px);
   display: flex;
+  box-sizing: border-box;
+  max-width: calc(100% - 2 * clamp(12px, 3vw, 32px));
+  overflow: auto;
   align-items: center;
   gap: 20px;
   padding: 10px 10px 10px 18px;
