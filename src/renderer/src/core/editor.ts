@@ -895,6 +895,32 @@ export class Editor {
     this.history.transact('Remove Component', () => object.removeComponent(component));
   }
 
+  /**
+   * Gives `target` a component of this type, with the values the last of `sources` has. Unless it
+   * is a copy, all of `sources` lose theirs. Does nothing if `target` has one already, or for the
+   * Transform.
+   */
+  transferComponent(
+    sources: readonly GameObject[],
+    target: GameObject,
+    type: string,
+    { copy = false }: { copy?: boolean } = {},
+  ): void {
+    const objects = sources.filter((o) => o.scene === this._scene);
+    const component = objects.at(-1)?.getComponentByType(type);
+    const definition = getComponentDefinition(type);
+    if (!component || !definition?.removable) return;
+    if (target.scene !== this._scene || target.hasComponent(type)) return;
+    this.history.transact(copy ? 'Copy Component' : 'Move Component', () => {
+      target.addComponent(definition.fromJSON(component.allProperties()));
+      if (copy) return;
+      for (const object of objects) {
+        const own = object.getComponentByType(type);
+        if (own) object.removeComponent(own);
+      }
+    });
+  }
+
   // --- Internals -------------------------------------------------------------------------
 
   /** An object with its children, to make copies of. */

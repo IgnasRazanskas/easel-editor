@@ -1419,6 +1419,36 @@ test('reparents by dragging in the Hierarchy', async () => {
   await expect(cube).toHaveAttribute('aria-expanded', 'true');
 });
 
+test('moves a component to another object by dragging, and copies it while C is held', async () => {
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Create Empty' }).click();
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  const empty = hierarchyRows().filter({ hasText: 'GameObject' });
+  const cube = hierarchyRows().filter({ hasText: 'Cube' });
+  const header = page.locator('[data-type="mesh-renderer"] .component-header');
+  const titles = page.locator('.component-title');
+
+  // Pressed during the drag, so the browser has to report keys while dragging.
+  await dragOver(header, empty);
+  await page.keyboard.down('c');
+  await expect(empty).toHaveClass(/drop-inside/);
+  await expect(page.locator('.component-drag-ghost')).toHaveText('Copy Mesh Renderer');
+  await page.mouse.up();
+  await page.keyboard.up('c');
+  await expect(titles).toHaveText(['Transform', 'Mesh Renderer']);
+  await empty.click();
+  await expect(titles).toHaveText(['Transform', 'Mesh Renderer']);
+
+  await page.keyboard.press('Control+Z');
+  await expect(titles).toHaveText(['Transform']);
+  await cube.click();
+  await dragAndDrop(header, empty);
+  await expect(titles).toHaveText(['Transform']);
+  await expect(cube).toHaveClass(/selected/);
+  await empty.click();
+  await expect(titles).toHaveText(['Transform', 'Mesh Renderer']);
+});
+
 test('makes a prefab by dragging an object to a folder, and a variant of it', async () => {
   const folders = page.locator('.project-folders .tree-row');
   const prefabFile = (name: string) =>
