@@ -1137,10 +1137,18 @@ async function playSingle(): Promise<Page> {
   return game;
 }
 
+/** Picks how many instances each Play window runs from the menu of the arrow next to Play. */
+async function chooseInstances(label: '1 instance' | '2 instances'): Promise<void> {
+  await page.getByRole('button', { name: 'Play instances' }).click();
+  await page.getByRole('menuitemradio', { name: label }).click();
+}
+
 async function playPair(start: () => Promise<void>) {
-  const instances = page.getByRole('combobox', { name: 'Play instances' });
-  await expect(instances).toHaveValue('1');
-  await instances.selectOption('2');
+  await expect(page.getByRole('button', { name: 'Play instances' })).toHaveAttribute(
+    'title',
+    /: 1\./,
+  );
+  await chooseInstances('2 instances');
   await start();
   // Playwright lists pages, including both games and the divider. Find their native window.
   await expect
@@ -1189,7 +1197,7 @@ test('keeps Play cookies and storage per player across restarts and layouts', as
   expect(await saved(right)).toEqual(['player=two', 'second']);
 
   // A concurrent window uses player 3. Closing the pair frees both original players.
-  await page.getByRole('combobox', { name: 'Play instances' }).selectOption('1');
+  await chooseInstances('1 instance');
   const third = await playSingle();
   expect(await saved(third)).toEqual(['', null]);
   await win.evaluate((win) => win.close());
