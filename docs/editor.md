@@ -234,8 +234,9 @@ is seen through the scene's cameras.
   and its children appear as soon as the pointer enters the view and follow it until release.
   For a built-in mesh or a `.mesh.glb` file, a white ring marks the pivot even while the mesh loads.
 - A prefab's root pivot follows the nearest visible mesh surface under the pointer in every
-  draw mode. The prefab keeps its rotation and scale from the file. For example, dropping
-  on the top of a cube that reaches `Y = 2.5` sets the prefab root's `position[1]` to about `2.5`.
+  draw mode, moving with each pointer move without waiting for the GPU. The prefab keeps its
+  rotation and scale from the file. For example, dropping on the top of a cube that reaches
+  `Y = 2.5` sets the prefab root's `position[1]` to about `2.5`.
 - Drag a **Hierarchy** row into **Scene** to move that GameObject with its children. Dragging a
   selected row moves the selection together, keeping the spacing and parents.
 - Mesh assets, Hierarchy rows and prefabs with no mesh under the pointer use the ground plane
