@@ -45,8 +45,9 @@ group and accepts the first and third groups.
 Shapes take the object's world scale when loaded. Use positive scales. The radius uses
 the larger of X and Z, or the largest of all three axes for spheres. Both mesh shapes
 use all triangle parts of the same object's Mesh Renderer, even when the renderer is
-disabled. The convex hull wraps the mesh and fills holes. Use a triangle mesh for
-concave fixed scenery. Missing geometry or zero scale skips the shape with a warning.
+disabled. The convex hull wraps the mesh and fills holes. It needs at least three
+vertices that do not all lie on one line. Use a triangle mesh for concave fixed
+scenery. Missing geometry, a collapsed hull or zero scale skips the shape with a warning.
 Physics does not follow later scale changes, skinning or mesh animation.
 
 ## Rigidbody
