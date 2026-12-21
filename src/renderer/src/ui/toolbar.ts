@@ -17,7 +17,13 @@ export class Toolbar {
   private readonly playButton: HTMLButtonElement;
   private readonly instances: HTMLSelectElement;
 
-  constructor(editor: Editor, onPlay: () => void) {
+  private readonly describeInstances: () => void;
+
+  constructor(
+    editor: Editor,
+    onPlay: () => void,
+    onInstancesChange: (instances: PlayInstances) => void = () => undefined,
+  ) {
     const group = h('div', {
       class: 'tool-group',
       attrs: { role: 'radiogroup', 'aria-label': 'Tools' },
@@ -64,12 +70,15 @@ export class Toolbar {
       h('option', { attrs: { value: '2' }, text: '2 instances' }),
     );
     // The arrow shows no text, so the tooltip says which one is chosen.
-    const describeInstances = (): void => {
+    this.describeInstances = (): void => {
       const count = this.playInstances;
       this.instances.title = `Instances per Play window: ${count}. Two run side by side.`;
     };
-    this.instances.addEventListener('change', describeInstances);
-    describeInstances();
+    this.instances.addEventListener('change', () => {
+      this.describeInstances();
+      onInstancesChange(this.playInstances);
+    });
+    this.describeInstances();
     // The select covers the arrow, so the arrow is the same as the other split buttons.
     const arrow = h('span', { class: 'split-arrow' }, this.instances, icon('caretDown'));
     const play = h('div', { class: 'split-button play-controls' }, this.playButton, arrow);
@@ -81,6 +90,11 @@ export class Toolbar {
 
   get playInstances(): PlayInstances {
     return this.instances.value === '2' ? 2 : 1;
+  }
+
+  set playInstances(instances: PlayInstances) {
+    this.instances.value = String(instances);
+    this.describeInstances();
   }
 
   /** Shows that a game is starting. The button still works, to start another one. */

@@ -35,7 +35,8 @@ export function startEditor(root: HTMLElement): void {
   const hierarchy = new HierarchyPanel(editor, documents);
   const project = new ProjectPanel(editor, controller, documents);
   const play = (): void => void game.play(toolbar.playInstances);
-  const toolbar = new Toolbar(editor, play);
+  const toolbar = new Toolbar(editor, play, (playInstances) => settings.update({ playInstances }));
+  settings.events.on('loaded', ({ playInstances }) => (toolbar.playInstances = playInstances));
   if (bridge) {
     const button = h('button', {
       class: 'space-button game-settings-button',

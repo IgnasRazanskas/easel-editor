@@ -5,6 +5,7 @@ import {
   type FileMove,
   type ProjectInfo,
 } from '../../../shared/project';
+import type { PlayInstances } from '../../../shared/ipc';
 import { TRANSFORM_SPACES, type ToolMode, type TransformSpace } from '../core/editor';
 import { Emitter } from '../core/events';
 import { DEFAULT_SNAP, parseSnapSettings, type SnapSettings } from '../core/snapping';
@@ -38,6 +39,8 @@ export interface UserSettings {
   snap: SnapSettings;
   sceneView: ViewOptions;
   projectPanel: ProjectPanelView;
+  /** How many games each Play window starts. */
+  playInstances: PlayInstances;
   /** By the file of the scene, see {@link UserSettingsStore.sceneKey}. */
   scenes: Record<string, SceneView>;
 }
@@ -48,6 +51,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   snap: DEFAULT_SNAP,
   sceneView: DEFAULT_VIEW_OPTIONS,
   projectPanel: DEFAULT_PANEL_VIEW,
+  playInstances: 1,
   scenes: {},
 };
 
@@ -116,7 +120,7 @@ export class UserSettingsStore {
 
 /** Reads settings from a file. What is missing or not valid gets its default. */
 export function parseUserSettings(value: unknown): UserSettings {
-  const { tool, space, snap, sceneView, projectPanel, scenes } = asRecord(value);
+  const { tool, space, snap, sceneView, projectPanel, playInstances, scenes } = asRecord(value);
   const {
     drawMode,
     shadows,
@@ -153,6 +157,7 @@ export function parseUserSettings(value: unknown): UserSettings {
           ? clampFolderWidth(folderWidth)
           : defaults.projectPanel.folderWidth,
     },
+    playInstances: oneOf([1, 2] as const, playInstances, defaults.playInstances),
     scenes: Object.fromEntries(
       Object.entries(asRecord(scenes)).map(([key, view]) => {
         const { camera, collapsed, hidden } = asRecord(view);
