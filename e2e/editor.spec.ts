@@ -314,7 +314,7 @@ test('opens a project the way it was left, also after a restart', async () => {
   await positionX().press('Enter');
   await clickMenu('file.save-as');
   await expect(page.locator('.scene-row')).toHaveText('Arena');
-  const marker = () => page.locator('.camera-icon').boundingBox();
+  const marker = () => page.locator('.component-icon[data-icon="camera"]').boundingBox();
   const before = await marker();
 
   await page.getByRole('radio', { name: 'Wireframe' }).click();
@@ -2504,7 +2504,7 @@ test('outlines overlapping selected meshes together and separated meshes individ
 test('marks a camera with an icon in the scene view, which selects it', async () => {
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
   await page.locator('.menu-item', { hasText: 'Camera' }).click();
-  const marker = page.locator('.camera-icon');
+  const marker = page.locator('.component-icon[data-icon="camera"]');
   await expect(marker).toHaveClass(/selected/);
   const center = await canvasCenter();
 
@@ -2527,7 +2527,7 @@ test('hides Scene view gizmos individually and remembers the choices', async () 
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
   await page.locator('.menu-item', { hasText: 'Camera' }).click();
-  const marker = page.locator('.camera-icon');
+  const marker = page.locator('.component-icon[data-icon="camera"]');
   const viewGizmo = () => page.locator('.view-gizmo');
   const canvas = page.locator('.viewport-canvas');
   const master = () => page.getByRole('button', { name: 'Gizmos', exact: true });
