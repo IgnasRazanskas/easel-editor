@@ -13,6 +13,7 @@ reads its scripts.
 | ------------------------------------- | ------------------------------------------------------------------------------ |
 | [Projects](projects.md)               | The folders and files of a project, settings in `.easel/`, how the game runs   |
 | [Game settings](game-settings.md)     | Display, input, scripts, loading, render layers and batch groups               |
+| [Game UI](ui.md)                      | Vue menus, HUDs, shared game state, actions and input                          |
 | [Scenes and prefabs](scene-format.md) | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
 | [Assets](assets.md)                   | Meshes, materials, textures, sprites, animation clips and animation graphs     |
 | [Scripts](scripts.md)                 | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
@@ -38,7 +39,7 @@ next time someone saves them.
 
 Plan around these; they are not in the files either.
 
-- Scenes have no UI components. Use scripts for these.
+- Scene files have no UI components. Write menus and HUDs in [`src/ui/`](ui.md).
 - Textures and meshes cannot be compressed with Basis or Draco
   ([details](assets.md#compression)).
 - Easel has no code editor of its own. Scripts, Vue files, JSON, shaders, HTML and CSS open in

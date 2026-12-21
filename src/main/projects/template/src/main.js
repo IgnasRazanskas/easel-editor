@@ -1,4 +1,5 @@
 import publicScripts from 'virtual:public-scripts';
+import { mountUi } from './ui/index.js';
 import { loadScene } from './easel/load-scene.js';
 import {
   readGameSettings,
@@ -19,6 +20,7 @@ const scripts = [
 try {
   const settings = await readGameSettings();
   const app = await createApplication(document.getElementById('app'), settings);
+  mountUi(app);
   await start(app, settings, scripts, () => loadScene(app, 'scenes/Main.scene.json'));
 } catch (error) {
   console.error(error);

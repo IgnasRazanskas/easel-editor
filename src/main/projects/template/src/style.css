@@ -4,7 +4,7 @@ body {
   background: #000;
 }
 
-canvas {
+#app {
   position: fixed;
   inset: 0;
   margin: auto;

@@ -10,7 +10,8 @@ folder, names the project after it, and writes:
 
 ```
 MyGame/
-  package.json              Vite, playcanvas, @dimforge/rapier3d-compat and dev/build/preview scripts
+  package.json              playcanvas, @dimforge/rapier3d-compat, vue, vite and @vitejs/plugin-vue
+  vite.config.js            Vue components, import maps and public scripts
   tsconfig.json             For code editors: autocomplete for PlayCanvas ([below](#autocomplete))
   index.html                A full-window <canvas id="app"> and /src/main.js
   README.md
@@ -21,7 +22,8 @@ MyGame/
   public/
     scenes/Main.scene.json  A Camera, a Ground plane and a Cube with the Rotate script
   src/
-    main.js                 Starts the app, registers the scripts, loads Main
+    main.js                 Starts the app and UI, registers the scripts, loads Main
+    ui/                     Vue screens, components, stores and a README (see Game UI)
     easel/startup.js        Configures the app from public/game-settings.json
     easel/game-settings.js  Shared defaults, with game-settings.d.ts for types
     style.css
@@ -47,6 +49,7 @@ The starter scene:
 | Cube   | position `[0, 1, 0]`                         | Mesh Renderer `builtin:cube`, `rotate` |
 
 `rotate` has the attributes `speed` (number, degrees per second, 45) and `axis` (vec3, `[0, 1, 0]`).
+Click **Start game** in the [Vue menu](ui.md) to start turning and show the turn counter.
 
 ## Where things go
 
@@ -57,6 +60,7 @@ The starter scene:
 | `public/**/*.prefab.json`    | Prefabs, in any folder below `public/`                                                                            |
 | `public/asset-tags.json`     | The tags of assets ([below](#asset-tags)). The Project panel does not list it                                     |
 | `src/scripts/`               | The **scripts** folder in Assets. Code there is built by Vite                                                     |
+| `src/ui/`                    | [Game UI](ui.md), opened in the project's code editor                                                             |
 | `src/easel/load-scene.js`    | The scene loader the game uses                                                                                    |
 | `src/main.js`                | The game's entry point. Easel does not run it                                                                     |
 | `.easel/`                    | Settings of the editor. The game never uses them                                                                  |
@@ -431,9 +435,8 @@ A play window is not the game's own page:
 - Play skips `index.html` and `src/main.js` so it can load the scene open in the editor.
   If the project has `src/ui/index.js`, Play imports it and calls its named export
   `mountUi(app)` with the PlayCanvas Application before scripts and the scene load.
-  For example, use `export function mountUi(app) { createApp(App).mount(document.body.appendChild(document.createElement('div'))) }`
-  with `createApp` from `vue` and `App` from `./App.vue`. Save a Vue component to see
-  Vite update it in each window. Projects without that entry run as before.
+  Save a [Vue component](ui.md) to see Vite update it in each window.
+  Projects without that entry run as before.
 - Play uses the same render layers, ambient light and scene lights as `src/main.js`.
 - [Game Settings](game-settings.md) controls display and input. `window.pc` is the engine, with
   `pc.app` the running app, for classic scripts.

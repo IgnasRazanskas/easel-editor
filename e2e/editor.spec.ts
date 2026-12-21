@@ -7,7 +7,15 @@ import {
   type Page,
 } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { AppBase, Entity, RenderComponent, SoundInstance3d } from 'playcanvas';
@@ -413,14 +421,41 @@ test('creates a project with a starter scene', async () => {
   expect(manifest).toMatchObject({ name: 'new-game', scripts: { dev: 'vite' } });
 });
 
-// Use the installed packages without fetching dependencies for temporary games.
-const gamePackages = {
-  playcanvas: join(process.cwd(), 'node_modules/playcanvas/build/playcanvas.mjs'),
-  '@dimforge/rapier3d-compat': join(
-    process.cwd(),
-    'node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs',
-  ),
-};
+test('plays the Vue menu and HUD with live edits and separate game input', async () => {
+  const root = join(temp, 'New Game');
+  await answerDialogs(root);
+  await switchWindow(() => clickMenu('file.new-project'));
+  await expect(page.locator('.scene-row')).toHaveText('Main');
+  const game = await playSingle();
+  await expect(game.locator('#message')).toHaveText('');
+  const host = game.locator('#game-ui');
+  await game.evaluate(() => {
+    const { pc } = window as unknown as { pc: { app: AppBase } };
+    pc.app.mouse!.on('mousedown', () => (document.body.dataset.down = 'yes'));
+    pc.app.mouse!.on('mouseup', () => (document.body.dataset.up = 'yes'));
+  });
+  await host.getByRole('button', { name: 'Start game' }).click();
+  await expect(host.locator('strong')).not.toHaveText('0.0');
+  await expect(game.locator('body')).not.toHaveAttribute('data-down');
+  await expect(game.locator('body')).not.toHaveAttribute('data-up');
+
+  const hud = join(root, 'src/ui/screens/Hud.vue');
+  writeFileSync(hud, readFileSync(hud, 'utf8').replace('Turns ', 'Spins '));
+  await expect(host).toContainText('Spins');
+  // The counter is decorative. Its pixels belong to the game.
+  const counter = (await host.locator('strong').boundingBox())!;
+  await game.mouse.click(counter.x + 2, counter.y + 2);
+  await expect(game.locator('body')).toHaveAttribute('data-down', 'yes');
+  await expect(game.locator('body')).toHaveAttribute('data-up', 'yes');
+  await host.getByRole('button', { name: 'Menu' }).click();
+  await expect(host.getByRole('button', { name: 'Start game' })).toBeVisible();
+});
+
+// Let the generated Vite config load the same packages as after npm install.
+function gameConfig(root: string) {
+  symlinkSync(join(process.cwd(), 'node_modules'), join(root, 'node_modules'), 'junction');
+  return { root, logLevel: 'error' as const };
+}
 
 test('previews Rapier colliders and drops a cube in Play, Vite dev and a build', async () => {
   const root = join(temp, 'New Game');
@@ -468,10 +503,14 @@ test('previews Rapier colliders and drops a cube in Play, Vite dev and a build',
   await expect.poll(landed, { timeout: 15000 }).toEqual([-6.25, 10]);
 
   const vite = await import('vite');
-  const config = { root, resolve: { alias: gamePackages }, logLevel: 'error' as const };
+  const config = gameConfig(root);
   const dev = await vite.createServer({
     ...config,
-    server: { host: '127.0.0.1', port: 0, fs: { allow: [root, ...Object.values(gamePackages)] } },
+    server: {
+      host: '127.0.0.1',
+      port: 0,
+      fs: { allow: [root, join(process.cwd(), 'node_modules')] },
+    },
   });
   try {
     await dev.listen();
@@ -529,7 +568,7 @@ test('runs a built project with the same settings, helpers and imported engine a
   writeFileSync(join(root, 'public/game-settings.json'), JSON.stringify(settings));
 
   const vite = await import('vite');
-  await vite.build({ root, resolve: { alias: gamePackages }, logLevel: 'error' });
+  await vite.build(gameConfig(root));
   const server = await vite.preview({
     root,
     preview: { host: '127.0.0.1', port: 0 },
@@ -556,9 +595,12 @@ test('runs a built project with the same settings, helpers and imported engine a
       });
     await expect(game.locator('#message')).toHaveText('');
     await expect.poll(result).toEqual([42, true, 'Cube']);
+    await expect(game.getByRole('button', { name: 'Start game' })).toBeVisible();
     await game.goto(url);
     await expect(game.locator('#app')).toHaveAttribute('width', '720');
     await expect.poll(result).toEqual([42, true, 'Cube']);
+    await game.getByRole('button', { name: 'Start game' }).click();
+    await expect(game.locator('#game-ui strong')).not.toHaveText('0.0');
   } finally {
     await server.close();
   }
