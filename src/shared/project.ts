@@ -94,7 +94,7 @@ export interface ProjectContents {
   files: FileInfo[];
   /** Tags of assets, from `public/asset-tags.json`. Left out when no asset has tags. */
   assetTags?: AssetTags;
-  /** Materials and animation graphs, with paths like those of assets. Left out if there are none. */
+  /** Editable documents, with paths like those of assets. Left out if there are none. */
   documents?: ProjectFile[];
   /** Settings of images, from `public/texture-settings.json`. Left out when all have the defaults. */
   textureSettings?: TextureSettingsByPath;

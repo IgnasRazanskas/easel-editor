@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { ANIM_GRAPH_FILE_EXTENSION } from '../../shared/anim-graph';
+import { SPRITE_FILE_EXTENSION } from '../../shared/sprites';
 import {
   assetTagsToJson,
   moveAssetTags,
@@ -56,6 +57,7 @@ const WRITABLE = [
   SCENE_FILE_EXTENSION,
   MATERIAL_FILE_EXTENSION,
   ANIM_GRAPH_FILE_EXTENSION,
+  SPRITE_FILE_EXTENSION,
 ];
 const WRITABLE_SETTINGS = [ASSET_TAGS_PATH, TEXTURE_SETTINGS_PATH, GAME_SETTINGS_PATH];
 

@@ -7,6 +7,8 @@ import {
   FILTER_LINEAR_MIPMAP_LINEAR,
   FILTER_NEAREST,
   NullGraphicsDevice,
+  SPRITE_RENDERMODE_SLICED,
+  type Sprite,
   type AppBase,
   type Entity,
   type StandardMaterial,
@@ -18,6 +20,7 @@ import { readModel } from '../../../shared/models/gltf';
 import { splitModel } from '../../../shared/models/split-model';
 import { robotGlb } from '../../../shared/models/test-model';
 import { textureSettingsToJson } from '../../../shared/texture-settings';
+import { projectAssets } from '../../../main/projects/template/src/easel/load-assets.js';
 
 interface Loader {
   addScene: (app: AppBase, scene: unknown) => Promise<Entity>;
@@ -83,6 +86,42 @@ const scene = (...components: object[]): unknown => ({
 const render = (entity: Entity, name = entity.name) => (entity.findByName(name) as Entity).render!;
 
 describe('the loader of games, with an imported model', () => {
+  it('shares an atlas texture and exposes native sprite assets to image Elements', async () => {
+    files.set('buttons.png', new Uint8Array(1));
+    const data = {
+      format: 'easel-sprite',
+      version: 1,
+      texture: 'buttons.png',
+      frames: [
+        { name: 'b', rect: [0, 0, 4, 2], pivot: [1, 0], border: [1, 0, 1, 0] },
+        { name: 'a', rect: [0, 2, 4, 2] },
+      ],
+    };
+    files.set('buttons.sprite.json', JSON.stringify({ ...data, mode: 'sliced' }));
+    files.set('plain.sprite.json', JSON.stringify(data));
+    const assets = projectAssets(app);
+    const asset = await assets.load('buttons.sprite.json');
+    const sprite = asset.resource as Sprite;
+    expect(asset.type).toBe('sprite');
+    expect(sprite.frameKeys).toEqual(['b', 'a']);
+    expect(sprite.renderMode).toBe(SPRITE_RENDERMODE_SLICED);
+    expect(sprite.atlas.frames).toMatchObject({
+      b: { border: { x: 1, y: 0, z: 1, w: 0 }, pivot: { x: 1, y: 0 } },
+    });
+    const plain = (await assets.load('plain.sprite.json')).resource as Sprite;
+    expect(plain.atlas.texture).toBe(sprite.atlas.texture);
+    expect(plain.meshes[0]!.aabb.center.x).toBeCloseTo(-0.02);
+    const root = await addScene(app, scene());
+    root.addComponent('element', { type: 'image', spriteAsset: asset, spriteFrame: 1 });
+    expect(root.element?.sprite).toBe(sprite);
+    expect(root.element?.spriteFrame).toBe(1);
+    files.set(
+      'bad.sprite.json',
+      JSON.stringify({ ...data, frames: [{ name: 'x', rect: [1, 1, 4, 4] }] }),
+    );
+    await expect(assets.load('bad.sprite.json')).rejects.toThrow(/beyond the texture/);
+  });
+
   it('loads textured particles and converts their graphs for the game and prefabs', async () => {
     files.set('puff.png', new Uint8Array(1));
     const data = scene({

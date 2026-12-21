@@ -1,10 +1,11 @@
-# Models, textures, materials, animation and splats
+# Models, textures, sprites, materials, animation and splats
 
 These files are below `public/`, in any folder. Scenes and other files name them by their path below
 `public/`, such as `models/Robot/Metal.material.json`.
 
 - `Name.mesh.glb`: one mesh, drawn by a [Mesh Renderer](scene-format.md#mesh-renderer)
 - `Name.material.json`: how a surface looks ([Materials](#materials))
+- `Name.sprite.json` marks frames in one texture ([Sprites and texture atlases](#sprites-and-texture-atlases))
 - `.png`, `.jpg`, `.webp`, `.avif` and other images: the textures of materials. How they are drawn is
   in `public/texture-settings.json` ([Texture settings](#texture-settings))
 - `Name.anim.glb`: one animation clip, played by an [Anim](scene-format.md#anim) component
@@ -76,6 +77,56 @@ files. A splat PLY contains Gaussian properties such as opacity, scale, and rota
 Export ordinary point-cloud PLY files as Gaussian splats before using them here. A bundled SOG
 contains its metadata and textures in a single file. The editor keeps these files as imported.
 Assign one in the **Splat** field of a [GSplat](scene-format.md#gsplat) component.
+
+## Sprites and texture atlases
+
+A sprite describes an ordered set of frames in one image, the atlas. Several sprites can
+share the same image, for example to use different animations or slicing modes. The Project
+panel lists a **Sprite** with its extension hidden and shows the texture path and frame count
+in the Inspector. Moving the texture in the panel updates the reference.
+
+For example, save this as `public/ui/buttons.sprite.json` with a 64 × 16 PNG.
+
+```json
+{
+  "format": "easel-sprite",
+  "version": 1,
+  "texture": "ui/buttons.png",
+  "pixelsPerUnit": 100,
+  "mode": "sliced",
+  "frames": [
+    { "name": "up", "rect": [0, 0, 32, 16], "pivot": [0.5, 0.5], "border": [4, 3, 4, 3] },
+    { "name": "down", "rect": [32, 0, 32, 16], "border": [4, 3, 4, 3] }
+  ]
+}
+```
+
+- `format`, `version`, `texture` (PNG, JPEG, WebP or AVIF path below `public/`) and at least
+  one frame are required. Frame names are unique, nonblank strings. Frame indices start at 0.
+- `rect` gives left, bottom, width and height in whole pixels from the image's **bottom left**.
+  Keep the entire rectangle inside the texture with positive width and height.
+- `pivot` locates the object's origin within the frame, from `[0, 0]` at bottom left to
+  `[1, 1]` at top right. Defaults to the center `[0.5, 0.5]`.
+- `pixelsPerUnit` defaults to 100 and must be positive. In the default `"simple"` mode, a
+  32-pixel frame at 100 pixels per unit is 0.32 world units wide.
+- `border` gives left, bottom, right and top thicknesses in whole pixels, each at least 0.
+  Defaults to `[0, 0, 0, 0]`. Leave at least one pixel of center on each axis. Set `mode` to
+  `"sliced"` to stretch the edges and center while preserving the corners, or `"tiled"`
+  to repeat those areas. Keep the target large enough to hold both borders on each axis.
+
+The loader registers a PlayCanvas `sprite` asset with a `Sprite` resource. Its `atlas` is a
+`TextureAtlas`. A script with an image Element can use it directly, for example in a game module
+inside `src/`.
+
+```js
+import { projectAssets } from './easel/load-assets.js';
+const buttons = await projectAssets(app).load('ui/buttons.sprite.json');
+entity.element.spriteAsset = buttons.id;
+entity.element.spriteFrame = 1;
+```
+
+For older projects copy `src/easel/sprites.js`, `sprites.d.ts`, `load-assets.js` and
+`load-assets.d.ts` from a new project for standalone builds. Play uses Easel's bundled loader.
 
 ## Meshes
 
@@ -305,7 +356,7 @@ entity.render.meshInstances[0].material = gold.resource;
 ```
 
 Their asset types are `material` (a `StandardMaterial`), `render` for meshes (a `Render`), `animation`
-(an `AnimTrack`), `animstategraph` (an `AnimStateGraph`) and `gsplat` (a Gaussian splat resource),
+(an `AnimTrack`), `animstategraph` (an `AnimStateGraph`), `sprite` (a `Sprite`) and `gsplat` (a Gaussian splat resource),
 so asset attributes of scripts with these
 types accept them.
 

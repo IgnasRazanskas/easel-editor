@@ -1,6 +1,7 @@
 import { cp, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { ANIM_GRAPH_FILE_EXTENSION } from '../../shared/anim-graph';
+import { SPRITE_FILE_EXTENSION } from '../../shared/sprites';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
 import { fileNameProblem, isInScripts, SCRIPTS_FOLDER, type FileMove } from '../../shared/project';
@@ -18,7 +19,7 @@ const SHOWN_SCRIPTS_FOLDER = basename(SCRIPTS_FOLDER);
 
 /** Keeps compound extensions such as `.mesh.glb` together when adding a suffix to a file name. */
 export const ASSET_FILE_EXTENSION =
-  /(?:\.(?:scene|prefab|material|animgraph|lightmap)\.json|\.(?:mesh|anim)\.glb|\.[^.]+)$/i;
+  /(?:\.(?:scene|prefab|material|animgraph|sprite|lightmap)\.json|\.(?:mesh|anim)\.glb|\.[^.]+)$/i;
 
 export async function createFolder(root: string, path: string): Promise<void> {
   const folder = inside(root, path);
@@ -50,10 +51,11 @@ const CREATED_EXTENSIONS = [
   SCENE_FILE_EXTENSION,
   MATERIAL_FILE_EXTENSION,
   ANIM_GRAPH_FILE_EXTENSION,
+  SPRITE_FILE_EXTENSION,
 ] as const;
 
 /**
- * Writes a new scene, material or animation graph. The game loads them as they are, so they cannot
+ * Writes a new document. The game loads them as they are, so they cannot
  * be in the scripts folder, which only holds code that is built.
  * @param contents What the file holds, which the editor makes.
  */
@@ -179,7 +181,12 @@ export function updateReferences(
 ): string | null {
   // Most files do not use the one that moved, so do not parse them.
   if (![...files.keys()].some((path) => contents.includes(JSON.stringify(path)))) return null;
-  let data: { settings?: object; objects?: { components?: { type?: unknown }[] }[] };
+  let data: {
+    format?: string;
+    texture?: string;
+    settings?: object;
+    objects?: { components?: { type?: unknown }[] }[];
+  };
   let isChanged = false;
   const follow = (text: string): string => {
     const next = files.get(text);
@@ -188,7 +195,9 @@ export function updateReferences(
   };
   try {
     data = JSON.parse(contents) as typeof data;
-    if (data.objects) {
+    if (data.format === 'easel-sprite' && data.texture) {
+      data.texture = follow(data.texture);
+    } else if (data.objects) {
       // Object names can look like paths too. Only follow settings and components.
       if (data.settings) data.settings = mapTexts(data.settings, follow);
       for (const { components = [] } of data.objects) {

@@ -8,8 +8,16 @@ import {
   CULLFACE_BACK,
   CULLFACE_NONE,
   SPECOCC_AO,
+  Sprite,
+  SPRITE_RENDERMODE_SIMPLE,
+  SPRITE_RENDERMODE_SLICED,
+  SPRITE_RENDERMODE_TILED,
   StandardMaterial,
+  TextureAtlas,
+  Vec2,
+  Vec4,
 } from 'playcanvas';
+import { readSprite } from './sprites.js';
 
 /**
  * Loads the meshes, materials, images and animations of the Easel editor. `load-scene.js` needs
@@ -18,6 +26,7 @@ import {
 
 /** What the engine calls each kind of file. The first extension that fits counts. */
 const ASSET_TYPES = {
+  sprite: ['sprite.json'],
   material: ['material.json'],
   animstategraph: ['animgraph.json'],
   render: ['mesh.glb'],
@@ -108,6 +117,13 @@ export class ProjectAssets {
     this.textureSettings = textureSettings ?? {};
     this.prepared = textureSettings ? Promise.resolve() : null;
     this.dataImages = new Set();
+    this.extendHandler('sprite', async (url) => {
+      const [file] = await Promise.all([fetchJson(url), this.prepare()]);
+      const data = readSprite(file);
+      this.useImage(data.texture, true);
+      const image = await this.load(data.texture);
+      return createSprite(this.app, data, image.resource);
+    });
     this.extendHandler('material', (url) => this.createMaterial(url));
     this.extendHandler('animstategraph', async (url) => new AnimGraph(await fetchJson(url)));
     this.extendHandler('render', (url, asset) => this.loadPart('renders', url, asset));
@@ -276,6 +292,34 @@ export class ProjectAssets {
     if (!part) throw new Error(kind === 'renders' ? 'it has no mesh' : 'it has no animation');
     return part.resource;
   }
+}
+
+/** The texture belongs to the project and can serve several sprites and image Elements. */
+export function createSprite(app, { frames, pixelsPerUnit, mode }, texture) {
+  const atlas = new TextureAtlas();
+  atlas.texture = texture;
+  atlas.frames = Object.fromEntries(
+    frames.map(({ name, rect, pivot, border }) => {
+      if (rect[0] + rect[2] > texture.width || rect[1] + rect[3] > texture.height) {
+        throw new Error(`Frame "${name}" extends beyond the texture.`);
+      }
+      return [
+        name,
+        { rect: new Vec4(...rect), pivot: new Vec2(...pivot), border: new Vec4(...border) },
+      ];
+    }),
+  );
+  const modes = {
+    simple: SPRITE_RENDERMODE_SIMPLE,
+    sliced: SPRITE_RENDERMODE_SLICED,
+    tiled: SPRITE_RENDERMODE_TILED,
+  };
+  return new Sprite(app.graphicsDevice, {
+    atlas,
+    pixelsPerUnit,
+    renderMode: modes[mode],
+    frameKeys: frames.map((frame) => frame.name),
+  });
 }
 
 /** The state graph of the engine, with the clips that the states play. */
