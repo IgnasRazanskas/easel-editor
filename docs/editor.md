@@ -105,6 +105,14 @@ objects added to an instance and objects that something was removed from.
   row that is not selected is taken by its name or icon. Dragging a row into a folder of the
   Project panel makes a prefab ([Prefabs](#prefabs)).
 - Dragging a mesh or a prefab from the Project panel into the Hierarchy adds it.
+- Dragging a component header from the [Inspector](#inspector) onto a row moves that component to
+  the row's object. Holding `C` when the mouse is released copies it instead, so the object it
+  came from keeps it; the name next to the mouse then reads **Copy** …. `C` can be pressed before
+  or during the drag. The component keeps its values and whether it is enabled, and goes last on
+  the new object. The selection stays as it is, and one undo takes it back. With several objects
+  selected, the new object gets the values of the one selected last, and a move takes the
+  component from all of them. An object that has a component of that kind already does not take
+  another (a message says so), and the Transform cannot be dragged. `Esc` cancels.
 - The **+** button, and right-clicking, open the create menu: **Create Empty**, **Camera**,
   **Light** ▸ Directional Light, Point Light, Spot Light (an object named like that, with a Light
   component of that `lightType`), **Audio** ▸ Sound, Audio Listener (an object with a Sound or
@@ -482,8 +490,9 @@ Camera, Light](scene-format.md#components), [scripts](scripts.md#in-the-inspecto
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste
   Component Values** (onto a component of the same kind), **Paste Component As New**, **Move Up**,
   **Move Down** and **Remove Component**. The Transform stays first and cannot be removed.
-- Dragging a component header moves it among the others. Dragging a script from the Project panel
-  between two components adds it there.
+- Dragging a component header moves it among the others, or onto a row of the
+  [Hierarchy](#hierarchy) to move or copy it to another object. Dragging a script from the Project
+  panel between two components adds it there.
 - Collapsing a component collapses it for all objects.
 - On a prefab instance, a bar at the top names its prefab (clicking it shows the file in the
   Project panel) and has the **Overrides** button. Overrides are bold with a blue bar, and so are

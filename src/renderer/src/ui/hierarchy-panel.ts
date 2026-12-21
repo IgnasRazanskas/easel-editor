@@ -3,6 +3,7 @@ import { Emitter } from '../core/events';
 import { CameraComponent } from '../core/components/camera';
 import { LightComponent } from '../core/components/light';
 import { AudioListenerComponent, SoundComponent } from '../core/components/sound';
+import { getComponentDefinition } from '../core/components/registry';
 import type { GameObject } from '../core/game-object';
 import { searchScene, searchWords } from '../core/object-search';
 import { instanceRoot, isInstanceRoot, overriddenObjects } from '../core/prefabs/overrides';
@@ -16,6 +17,7 @@ import {
   PREFAB_DRAG_TYPE,
 } from './drag-types';
 import { attachBoxSelect } from './box-select';
+import { acceptComponentDrops, type DraggedComponent } from './component-drag';
 import { isMenuOpen, showContextMenu, type MenuEntry } from './context-menu';
 import { createMenuEntries } from './create-menu';
 import { h, isTyping } from './dom';
@@ -456,9 +458,27 @@ export class HierarchyPanel {
     });
   }
 
+  /** A component dragged from the Inspector goes to the object of the row it is dropped on. */
+  private componentDropSpot({ type, sources }: DraggedComponent, under: Element) {
+    const target = this.objectAt(under);
+    const row = target && this.rows.get(target);
+    if (!target || !row || sources.includes(target)) return null;
+    if (target.hasComponent(type)) {
+      const name = getComponentDefinition(type)?.displayName ?? type;
+      return { refusal: `${target.name} has a ${name} component already.` };
+    }
+    return {
+      mark: row,
+      markClass: 'drop-inside',
+      canCopy: true,
+      drop: (copy: boolean) => this.editor.transferComponent(sources, target, type, { copy }),
+    };
+  }
+
   private attachTreeEvents(): void {
     const scroll = this.tree.parentElement ?? this.tree;
     this.attachBoxSelect(scroll);
+    acceptComponentDrops(scroll, (component, under) => this.componentDropSpot(component, under));
 
     scroll.addEventListener('click', (e) => {
       if ((e.target as Element).closest('.tree-open')) {
