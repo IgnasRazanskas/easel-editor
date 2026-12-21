@@ -33,6 +33,7 @@ describe('parseUserSettings', () => {
         collapsed: ['folder:textures'],
         folderWidth: 240,
       },
+      cameraSpeed: 2.5,
       playInstances: 2,
       scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'], hidden: ['lamp'] } },
     };
@@ -59,6 +60,7 @@ describe('parseUserSettings', () => {
         viewGizmo: false,
       },
       projectPanel: { zoom: 'huge', collapsed: ['folder:a', 1], folderWidth: 5000 },
+      cameraSpeed: 50,
       playInstances: 3,
       scenes: {
         broken: { camera: { ...camera, pivot: [1, 2] } },
@@ -76,6 +78,7 @@ describe('parseUserSettings', () => {
         collapsed: ['folder:a'],
         folderWidth: 600,
       },
+      cameraSpeed: 10,
       playInstances: 1,
       scenes: {
         broken: { camera: null, collapsed: [], hidden: [] },

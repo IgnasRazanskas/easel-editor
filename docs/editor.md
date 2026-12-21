@@ -175,9 +175,10 @@ is seen through the scene's cameras.
   control. Reopening the scene also restores these controls.
 - Wheel speed starts at `1×` and ranges from `0.1×` to `10×`. A wheel step up multiplies the
   speed by `1.15` and a step down divides by `1.15`. This sets the rate for keyboard movement,
-  including `W` and `S` zoom in **Iso**. `Shift` triples that rate while held. The speed resets
-  to `1×` when you close the editor window. Scrolling to adjust speed shows a box in the center
-  of the Scene view with the current multiplier to two decimal places, such as `0.72x`. It hides
+  including `W` and `S` zoom in **Iso**. `Shift` triples that rate while held. The speed is
+  remembered for you and the project, for all its scenes, as `cameraSpeed` (`0.1` to `10`,
+  default `1`) in [`.easel/user.json`](projects.md#settings-in-easel).
+  Scrolling to adjust speed shows a box in the center of the Scene view with the current multiplier to two decimal places, such as `0.72x`. It hides
   0.5 seconds after the last speed scroll and lets mouse input pass through. The indicator is
   transient editor UI with no field in the project files.
 - The selection has a gizmo for the tool: arrows to move, rings to rotate, handles to scale. The

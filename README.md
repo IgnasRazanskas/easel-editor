@@ -138,7 +138,8 @@ version control system, ignore `.easel/user.json` yourself.
 
 - **Yours** are, for each scene, where the view was and which objects were collapsed in the Hierarchy;
   and for the project the draw mode and shadows, the tool, the gizmo space, and the zoom and
-  folders of the Project panel, and the number of Play instances. They are saved by themselves. To start afresh, delete the file while the project is closed.
+  folders of the Project panel, the fly speed of the camera and the number of Play instances. They are
+  saved by themselves. To start afresh, delete the file while the project is closed.
 - **Shared** is for now only `startScene`, the scene that opens for someone who has not had a scene of
   the project open before, such as `"public/scenes/Main.scene.json"`. New projects have it. There is
   no window for it yet, so edit the file to change it. Easel follows the scene if you move it in the

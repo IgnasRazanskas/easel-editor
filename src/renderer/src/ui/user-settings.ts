@@ -10,7 +10,7 @@ import { TRANSFORM_SPACES, type ToolMode, type TransformSpace } from '../core/ed
 import { Emitter } from '../core/events';
 import { DEFAULT_SNAP, parseSnapSettings, type SnapSettings } from '../core/snapping';
 import { valuesEqual } from '../core/values';
-import { parseOrbit, type OrbitState } from '../viewport/camera-math';
+import { clampSpeed, parseOrbit, type OrbitState } from '../viewport/camera-math';
 import { DEFAULT_VIEW_OPTIONS, type DrawMode, type ViewOptions } from '../viewport/view-options';
 import {
   clampFolderWidth,
@@ -39,6 +39,8 @@ export interface UserSettings {
   snap: SnapSettings;
   sceneView: ViewOptions;
   projectPanel: ProjectPanelView;
+  /** How fast the scene view camera flies, as a multiple of the normal rate. */
+  cameraSpeed: number;
   /** How many games each Play window starts. */
   playInstances: PlayInstances;
   /** By the file of the scene, see {@link UserSettingsStore.sceneKey}. */
@@ -51,6 +53,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   snap: DEFAULT_SNAP,
   sceneView: DEFAULT_VIEW_OPTIONS,
   projectPanel: DEFAULT_PANEL_VIEW,
+  cameraSpeed: 1,
   playInstances: 1,
   scenes: {},
 };
@@ -120,7 +123,8 @@ export class UserSettingsStore {
 
 /** Reads settings from a file. What is missing or not valid gets its default. */
 export function parseUserSettings(value: unknown): UserSettings {
-  const { tool, space, snap, sceneView, projectPanel, playInstances, scenes } = asRecord(value);
+  const { tool, space, snap, sceneView, projectPanel, cameraSpeed, playInstances, scenes } =
+    asRecord(value);
   const {
     drawMode,
     shadows,
@@ -157,6 +161,10 @@ export function parseUserSettings(value: unknown): UserSettings {
           ? clampFolderWidth(folderWidth)
           : defaults.projectPanel.folderWidth,
     },
+    cameraSpeed:
+      typeof cameraSpeed === 'number' && Number.isFinite(cameraSpeed)
+        ? clampSpeed(cameraSpeed)
+        : defaults.cameraSpeed,
     playInstances: oneOf([1, 2] as const, playInstances, defaults.playInstances),
     scenes: Object.fromEntries(
       Object.entries(asRecord(scenes)).map(([key, view]) => {

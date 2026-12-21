@@ -7,8 +7,9 @@ import type { UserSettingsStore } from './user-settings';
 
 /** What is remembered of the scene view. */
 export interface SceneCamera {
-  readonly events: Emitter<{ 'camera-moved': void }>;
+  readonly events: Emitter<{ 'camera-moved': void; 'speed-changed': number }>;
   cameraView: OrbitState;
+  cameraSpeed: number;
 }
 
 /**
@@ -47,7 +48,8 @@ export function rememberView(
     editor.setHiddenObjects(view.hidden);
   };
 
-  settings.events.on('loaded', ({ tool, space, snap, projectPanel }) => {
+  settings.events.on('loaded', ({ tool, space, snap, projectPanel, cameraSpeed }) => {
+    if (camera) camera.cameraSpeed = cameraSpeed;
     editor.setTool(tool);
     editor.setSpace(space);
     editor.setSnap(snap);
@@ -61,6 +63,7 @@ export function rememberView(
   editor.events.on('snap-changed', (snap) => settings.update({ snap: { ...snap } }));
   project.events.on('view-changed', () => settings.update({ projectPanel: project.view }));
   camera?.events.on('camera-moved', saveScene);
+  camera?.events.on('speed-changed', (cameraSpeed) => settings.update({ cameraSpeed }));
   hierarchy.events.on('collapsed-changed', saveScene);
   editor.events.on('visibility-changed', saveScene);
 

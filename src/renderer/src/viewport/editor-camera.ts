@@ -9,6 +9,7 @@ import { startPointerDrag } from '../ui/pointer-drag';
 import {
   alignTo,
   cameraPosition,
+  clampSpeed,
   defaultOrbit,
   fly,
   frame,
@@ -28,8 +29,6 @@ const ROTATE_SPEED = 0.3; // degrees per pixel
 const TURN_SECONDS = 0.25; // how long a turn to a fixed angle takes
 const FLY_SPEED = 6; // units per second, scaled by distance
 const SHIFT_SPEED_MULTIPLIER = 3;
-const MIN_SPEED_MULTIPLIER = 0.1;
-const MAX_SPEED_MULTIPLIER = 10;
 const SCROLL_STEP_FACTOR = 1.15;
 const KEYBOARD_ZOOM_STEPS_PER_SECOND = 8;
 const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
@@ -104,6 +103,15 @@ export class EditorCamera {
   /** What the camera looks at, and from where. */
   get view(): OrbitState {
     return this.state;
+  }
+
+  /** How fast the keys fly, as a multiple of the normal rate. The wheel changes it. */
+  get speed(): number {
+    return this.speedMultiplier;
+  }
+
+  set speed(multiplier: number) {
+    this.speedMultiplier = clampSpeed(multiplier);
   }
 
   show(view: OrbitState): void {
@@ -247,10 +255,7 @@ export class EditorCamera {
     if (this.orbitFramedSelection) {
       this.move(zoom(this.state, factor));
     } else if (steps !== 0) {
-      this.speedMultiplier = Math.min(
-        MAX_SPEED_MULTIPLIER,
-        Math.max(MIN_SPEED_MULTIPLIER, this.speedMultiplier / factor),
-      );
+      this.speed = this.speedMultiplier / factor;
       this.onSpeedScroll(this.speedMultiplier);
     }
   }
