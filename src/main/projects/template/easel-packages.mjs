@@ -155,7 +155,8 @@ export function linkedPackages(play = false) {
     apply(config) {
       return play || !config.plugins?.some((p) => p?.name === 'easel-play');
     },
-    async config(config, { command }) {
+    async config(config, { command, isPreview }) {
+      if (isPreview) return;
       root = resolve(config.root || '.');
       building = command === 'build';
       modules.clear();

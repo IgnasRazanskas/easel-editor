@@ -13,6 +13,8 @@ import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
 import { showNotification } from './ui/notifications';
 import { PlayController } from './ui/play-controller';
+import { PackageManager } from './ui/package-manager';
+import './ui/package-manager.css';
 import { PrefabModeBar } from './ui/prefab-mode';
 import { ProjectController } from './ui/project-controller';
 import { ProjectPanel } from './ui/project-panel';
@@ -31,9 +33,25 @@ export function startEditor(root: HTMLElement): void {
   const notify = (message: string): void => showNotification(message);
   const documents = new DocumentController(editor, bridge, notify);
   const settings = new UserSettingsStore((changed) => bridge?.saveUserSettings(changed));
-  const controller = bridge && new ProjectController(editor, documents, bridge, notify, settings);
+  const packages =
+    bridge &&
+    new PackageManager(bridge.packages, async (action, name) => {
+      if (
+        (action === 'remove' || action === 'locate') &&
+        editor.prefabs.focused()?.path.startsWith(`__packages/${name}/`)
+      ) {
+        throw new Error('Leave prefab mode before changing this link.');
+      }
+      await controller?.settled();
+    });
+  const controller =
+    bridge &&
+    new ProjectController(editor, documents, bridge, notify, settings, (links) =>
+      packages?.update(links),
+    );
   const hierarchy = new HierarchyPanel(editor, documents);
   const project = new ProjectPanel(editor, controller, documents);
+  if (packages) project.toolbar.append(packages.button);
   const play = (): void => void game.play(toolbar.playInstances);
   const toolbar = new Toolbar(editor, play, (playInstances) => settings.update({ playInstances }));
   settings.events.on('loaded', ({ playInstances }) => (toolbar.playInstances = playInstances));
@@ -144,6 +162,7 @@ export function startEditor(root: HTMLElement): void {
   const graphEditor = new AnimGraphEditor(editor, layout, focus);
   bridge?.onMenuCommand((command) => {
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
+    if (command.kind === 'packages') return packages?.open();
     if (!graphEditor.runCommand(command)) runCommand(ctx, command);
   });
   void controller?.load();

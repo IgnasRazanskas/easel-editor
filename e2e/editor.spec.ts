@@ -12,6 +12,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -679,6 +680,136 @@ function gameConfig(root: string) {
   symlinkSync(join(process.cwd(), 'node_modules'), join(root, 'node_modules'), 'junction');
   return { root, logLevel: 'error' as const };
 }
+
+test('links a package from an existing folder without changing its files', async () => {
+  const folder = join(temp, 'Effects');
+  mkdirSync(join(folder, 'scripts'), { recursive: true });
+  const path = join(folder, 'scripts/spin.ts');
+  writeFileSync(path, spinScript('amount').replace("'spin'", "'effect'"));
+  await answerDialogs(folder);
+  await clickMenu('file.packages');
+  const manager = page.getByRole('dialog', { name: 'Package Manager' });
+  const register = manager.getByRole('button', { name: 'Register Folder…' });
+  await manager.getByLabel('Package name').fill('playcanvas');
+  await register.click();
+  await expect(manager.getByRole('alert')).toContainText('reserved');
+  await manager.getByLabel('Package name').fill('effects');
+  await register.click();
+  await manager.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(manager.getByRole('status')).toContainText('Linked');
+  await manager.getByRole('button', { name: 'Close' }).click();
+  await page.locator('[data-key="folder:__packages/effects/scripts"]').click();
+  await expect(page.locator('.asset-tile')).toHaveText('spin.ts');
+  expect(existsSync(join(folder, 'index.js'))).toBe(false);
+  expect(readFileSync(path, 'utf8')).toContain("'effect'");
+});
+
+test('links a package, locates it after a move and shares the engine in Play, dev and builds', async () => {
+  const root = join(temp, 'New Game');
+  await answerDialogs(root);
+  await switchWindow(() => clickMenu('file.new-project'));
+  await expect(page.locator('.scene-row')).toHaveText('Main');
+  const folder = join(temp, 'Library Sources');
+  await answerDialogs(folder);
+  await page.getByRole('button', { name: 'Packages', exact: true }).click();
+  const manager = page.getByRole('dialog', { name: 'Package Manager' });
+  const click = (name: string) => manager.getByRole('button', { name, exact: true }).click();
+  await manager.getByLabel('Package name').fill('tween');
+  await click('Create Package…');
+  await expect(manager.getByRole('button', { name: 'Add' })).toBeVisible();
+  writeFileSync(join(folder, 'index.js'), 'export const tween = (n) => n * 2;');
+  writeFileSync(join(folder, 'assets/number.json'), '21');
+  writeFileSync(
+    join(folder, 'scripts/slide.ts'),
+    `
+    import { Script } from 'playcanvas';
+    import { tween } from 'tween';
+    export class Slide extends Script {
+      static scriptName = 'slide';
+      async initialize() {
+        const n: number = await (await fetch('/__packages/tween/assets/number.json')).json();
+        document.body.dataset.result = [this.entity.name, tween(n), Script === window.pc.Script].join(',');
+      }
+    }
+  `,
+  );
+  mkdirSync(join(root, 'public/scripts'));
+  writeFileSync(
+    join(root, 'public/scripts/api.mjs'),
+    `
+    import { tween } from 'tween';
+    document.body.dataset.api = tween(5);
+  `,
+  );
+  await click('Add');
+  await expect(manager.getByRole('button', { name: 'Remove' })).toBeVisible();
+  await click('Close');
+  const linked = page.locator('.project-folders [data-key="folder:__packages/tween/assets"]');
+  await linked.click();
+  await expect(page.locator('.asset-tile')).toHaveText('number.json');
+  const moved = join(temp, 'Moved library');
+  renameSync(folder, moved);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await expect(manager).toContainText('Missing folder');
+  await answerDialogs(moved);
+  await click('Locate…');
+  await expect(manager).not.toContainText('Missing folder');
+  await click('Close');
+  await hierarchyRows().getByText('Cube', { exact: true }).click();
+  await inspector().getByRole('button', { name: 'Add Component' }).click();
+  await page.keyboard.type('slide');
+  await page.locator('.add-item', { hasText: 'Slide' }).click();
+  await clickMenu('file.save');
+  await expect
+    .poll(() => readFileSync(join(root, 'public/scenes/Main.scene.json'), 'utf8'))
+    .toContain('script:slide');
+  const game = await playSingle();
+  const verify = async () => {
+    await expect(game.locator('body')).toHaveAttribute('data-result', 'Cube,42,true', {
+      timeout: 15000,
+    });
+    await expect(game.locator('body')).toHaveAttribute('data-api', '10');
+  };
+  await verify();
+  const vite = await import('vite');
+  const config = gameConfig(root);
+  const previous = process.env.EASEL_USER_DATA_DIR;
+  process.env.EASEL_USER_DATA_DIR = join(temp, 'user-data');
+  try {
+    const dev = await vite.createServer({
+      ...config,
+      server: {
+        host: '127.0.0.1',
+        port: 0,
+        fs: { allow: [root, join(process.cwd(), 'node_modules')] },
+      },
+    });
+    try {
+      await dev.listen();
+      await game.goto(dev.resolvedUrls!.local[0]!);
+      await verify();
+    } finally {
+      await dev.close();
+    }
+    await vite.build(config);
+  } finally {
+    if (previous === undefined) delete process.env.EASEL_USER_DATA_DIR;
+    else process.env.EASEL_USER_DATA_DIR = previous;
+  }
+  const preview = await vite.preview({ ...config, preview: { host: '127.0.0.1', port: 0 } });
+  try {
+    await game.goto(preview.resolvedUrls!.local[0]!);
+    await verify();
+  } finally {
+    await preview.close();
+  }
+  await game.close();
+  await clickMenu('file.packages');
+  await click('Remove');
+  await expect(linked).toHaveCount(0);
+  expect(readFileSync(join(moved, 'assets/number.json'), 'utf8')).toBe('21');
+  expect(existsSync(join(root, 'public/__packages'))).toBe(false);
+});
 
 test('previews Rapier colliders and drops a cube in Play, Vite dev and a build', async () => {
   const root = join(temp, 'New Game');

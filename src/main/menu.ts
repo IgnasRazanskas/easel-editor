@@ -53,6 +53,7 @@ export function buildMenu(actions: MenuActions): Menu {
         { id: 'file.new-project', label: 'New Project…', click: actions.newProject },
         { id: 'file.open-project', label: 'Open Project…', click: actions.openProject },
         { id: 'file.projects', label: 'All Projects…', click: actions.showProjects },
+        { id: 'file.packages', label: 'Package Manager…', click: send({ kind: 'packages' }) },
         { type: 'separator' },
         {
           id: 'file.settings',

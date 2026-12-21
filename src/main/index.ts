@@ -27,6 +27,8 @@ import { EditorWindow } from './editor-window';
 import { buildMenu } from './menu';
 import { readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
+import { linkPackage, registerPackage } from './projects/packages';
+import { checkPackageName, packageList } from './projects/template/easel-packages.mjs';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
 import { ProjectRegistry } from './projects/registry';
@@ -271,6 +273,39 @@ function requireSender(event: Pick<IpcMainEvent, 'sender'>): EditorWindow {
 }
 
 function registerEditorIpc(): void {
+  ipcMain.handle(IpcChannel.ListPackages, (event) =>
+    packageList(requireSender(event).session.project.path, true),
+  );
+  ipcMain.handle(IpcChannel.ChangePackage, async (event, action: unknown, name: unknown) => {
+    if (typeof name !== 'string') throw new TypeError('Expected a package name');
+    checkPackageName(name);
+    const sender = requireSender(event);
+    const root = sender.session.project.path;
+    let warning;
+    if (action === 'add' || action === 'remove') {
+      warning = linkPackage(root, name, action === 'add');
+    } else if (action === 'create' || action === 'register' || action === 'locate') {
+      const folder =
+        action === 'create'
+          ? await askToSave(sender.window, {
+              title: 'Create Package',
+              defaultPath: join(dirname(root), name),
+              buttonLabel: 'Create Package',
+              properties: ['createDirectory'],
+            })
+          : await askToOpen(sender.window, {
+              title:
+                action === 'locate' ? `Locate "${name}" for all projects` : `Register "${name}"`,
+              defaultPath: dirname(root),
+              properties: ['openDirectory'],
+            });
+      if (!folder || senderOf(event) !== sender) return null;
+      registerPackage(root, name, folder, action);
+    } else throw new TypeError('Unknown package action');
+    await sender.reloadProject();
+    return { warning };
+  });
+
   ipcMain.handle(IpcChannel.GetProject, async (event): Promise<OpenProject | null> => {
     const session = senderOf(event)?.session;
     if (!session) return null;

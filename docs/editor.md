@@ -579,6 +579,7 @@ The files of the project. On the left, a tree of folders; on the right, what is 
 folder, as tiles or a list.
 
 - **Assets** is the project's `public/` folder, and its **scripts** folder is `src/scripts/`.
+  Click **Packages** beside Search to open the [Package Manager](packages.md#registration-and-links).
   **Packages** lists the project's [linked packages](packages.md) by name. Changes to a
   shared file affect every project that uses the package.
   Below a gap is **Built-in**, with the seven meshes, which can be used but not changed.
@@ -860,12 +861,12 @@ and dragging clips into the graph are unsupported.
 
 ## Menus
 
-| Menu       | Items                                                                                                                                                      |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Settings… (`Ctrl+,`) |
-| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                       |
-| GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                 |
-| View       | Reset Layout                                                                                                                                               |
+| Menu       | Items                                                                                                                                                                        |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, Settings… (`Ctrl+,`) |
+| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                         |
+| GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                                   |
+| View       | Reset Layout                                                                                                                                                                 |
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
 project, or closing the window with unsaved changes asks whether to discard them.

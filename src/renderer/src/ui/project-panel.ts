@@ -150,12 +150,14 @@ export class ProjectPanel {
     class: 'project-search',
     attrs: { type: 'search', placeholder: 'Search', spellcheck: 'false', 'aria-label': 'Search' },
   });
-  private readonly content = h(
+  readonly toolbar = h(
     'div',
-    { class: 'project-content' },
-    h('div', { class: 'project-toolbar' }, this.breadcrumb, this.searchField, this.zoomSlider),
-    this.grid,
+    { class: 'project-toolbar' },
+    this.breadcrumb,
+    this.searchField,
+    this.zoomSlider,
   );
+  private readonly content = h('div', { class: 'project-content' }, this.toolbar, this.grid);
   private folders: ProjectFolder[] = [];
   /** What is shown: the entries of the open folder, or what a search found. */
   private entries: ProjectEntry[] = [];

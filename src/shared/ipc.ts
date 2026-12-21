@@ -8,6 +8,7 @@ import type {
   FileChange,
   FileMove,
   ImportResult,
+  LocalPackage,
   ProjectContents,
   ProjectFile,
   ProjectInfo,
@@ -37,6 +38,7 @@ export type MenuCommand =
   | { kind: 'frame-selected' }
   | { kind: 'toggle-space' }
   | { kind: 'play' }
+  | { kind: 'packages' }
   | { kind: 'reset-layout' };
 
 export interface OpenedFile {
@@ -96,8 +98,17 @@ export interface SettingsBridge {
   chooseProgram(): Promise<string | null>;
 }
 
+export type PackageAction = 'create' | 'register' | 'locate' | 'add' | 'remove';
+
+export interface PackagesBridge {
+  list(): Promise<LocalPackage[]>;
+  /** Folder selection stays in the main process. Null means cancelled. */
+  change(action: PackageAction, name: string): Promise<{ warning?: string } | null>;
+}
+
 /** API the preload script exposes on `window.easel`. */
 export interface EaselBridge {
+  readonly packages: PackagesBridge;
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
   /** The project this editor was opened for. Null if the window is no longer the open editor. */
@@ -197,6 +208,8 @@ export const IpcChannel = {
   ChangeSettings: 'easel:change-settings',
   ChooseCodeEditorProgram: 'easel:choose-code-editor-program',
   GetProject: 'easel:get-project',
+  ListPackages: 'easel:list-packages',
+  ChangePackage: 'easel:change-package',
   ProjectChanged: 'easel:project-changed',
   OpenScene: 'easel:open-scene',
   OpenSceneFile: 'easel:open-scene-file',

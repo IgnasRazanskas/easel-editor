@@ -1,0 +1,61 @@
+.package-manager {
+  width: min(630px, 94vw);
+}
+.package-manager[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  max-height: 88vh;
+}
+.package-manager p {
+  margin: 0;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+.package-manager .package-intro,
+.package-manager .package-list {
+  padding: 14px 18px;
+}
+.package-manager .package-intro {
+  background: var(--bg-tabs);
+}
+.package-manager .package-actions,
+.package-manager .package-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 0;
+}
+.package-actions input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-input);
+}
+.package-list {
+  overflow: auto;
+  min-height: 140px;
+}
+.package-row {
+  border-top: 1px solid var(--border-input);
+}
+.package-row > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.package-row strong {
+  margin-right: 10px;
+}
+.package-manager .missing,
+.project-toolbar .missing {
+  color: var(--missing);
+}
+.package-manager footer [role='status'] {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.package-manager footer [role='alert']:empty {
+  display: none;
+}

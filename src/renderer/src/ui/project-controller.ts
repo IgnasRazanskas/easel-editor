@@ -11,6 +11,7 @@ import {
   type FileChange,
   type FileMove,
   type ImportResult,
+  type LocalPackage,
   type ProjectContents,
 } from '../../../shared/project';
 import { sceneNameFromPath, type Editor } from '../core/editor';
@@ -77,6 +78,7 @@ export class ProjectController implements FileActions {
     private readonly bridge: EaselBridge,
     private readonly notify: (message: string) => void,
     private readonly settings: UserSettingsStore,
+    private readonly updatePackages?: (links: LocalPackage[]) => void,
   ) {
     this.prefabFiles = new PrefabFiles(editor, bridge, notify);
     this.assetFiles = new AssetFiles(editor.library, bridge, notify);
@@ -250,6 +252,7 @@ export class ProjectController implements FileActions {
     const invalid = this.editor.library.setContents(this.assetFiles.withUnsaved(contents));
     const prefabs = this.prefabFiles.withUnsaved(contents.prefabs);
     const all = [...contents.problems, ...invalid, ...this.editor.prefabs.load(prefabs)];
+    this.updatePackages?.(contents.packages ?? []);
     // Only tell about new problems, not again each time another file changes.
     const problems = all.filter((p) => !this.problems.includes(p));
     if (problems.length > 0) this.notify(summarize(problems));

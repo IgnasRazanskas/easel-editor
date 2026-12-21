@@ -20,6 +20,22 @@ Files outside those two folders other than the index are not discovered.
 
 ## Registration and links
 
+Open **File ▸ Package Manager…** or click **Packages** beside Search in the Project
+panel. The manager lists **In this project** first, then the remaining packages
+**On this computer**. Changes take effect immediately.
+
+1. Enter a **Package name** such as `tween`. Choose **Create Package…** to make a new
+   or empty folder with `index.js` (an empty module), `scripts/` and `assets/`. Or use
+   **Register Folder…** to select an existing package and leave its files untouched.
+2. Click **Add** beside the package to link it to the open project. Click **Remove**
+   to remove just this project's link. Its files and registration remain. Update code
+   and asset references before removing a package that is in use.
+3. If a folder moves, click **Locate…** and select its new location. This updates
+   every project. When a project has a missing link, the manager opens automatically
+   with **Missing folder** next to its name. The **Packages** button shows the number
+   still missing. On another computer use **Locate…** to register the same name there.
+   Leave prefab mode before moving or removing the package of the open prefab.
+
 The registry shared by all projects is `~/.easel/packages.json` in the user's home folder
 (`%USERPROFILE%\.easel\packages.json` on Windows). If `EASEL_USER_DATA_DIR` is set, the
 registry is `packages.json` in that directory instead. Use absolute paths.
