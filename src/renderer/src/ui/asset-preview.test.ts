@@ -66,13 +66,64 @@ describe('a preview above the type of a file', () => {
     select('hit.wav');
     const player = inspector.querySelector('audio')!;
     expect(player.getAttribute('src')).toBe('easel-asset://project/hit.wav?v=5');
-    expect(player.hasAttribute('controls')).toBe(true);
+    expect(player.hasAttribute('controls')).toBe(false); // the editor draws its own
     expect(isAboveType(player)).toBe(true);
 
     editor.library.events.emit('changed', undefined); // the files were read again
     expect(inspector.querySelector('audio')).toBe(player);
     select('notes.txt');
     expect(inspector.querySelector('audio')).toBeNull();
+  });
+
+  it('plays, seeks and mutes a sound with its own controls', () => {
+    select('hit.wav');
+    const audio = inspector.querySelector('audio')!;
+    const find = <T extends Element>(selector: string): T =>
+      inspector.querySelector<T & HTMLElement>(`.details-audio ${selector}`)!;
+    const button = (label: string): HTMLButtonElement => find(`[aria-label="${label}"]`);
+    const seek = find<HTMLInputElement>('[aria-label="Seek"]');
+    const time = find('.details-audio-time');
+    let paused = true;
+    Object.defineProperties(audio, {
+      paused: { get: () => paused },
+      duration: { value: 80 },
+      currentTime: { value: 0, writable: true },
+    });
+    const emit = (type: string): boolean => audio.dispatchEvent(new Event(type));
+    const start = vi.fn(() => {
+      paused = false;
+      emit('play');
+      return Promise.resolve();
+    });
+    const stop = vi.fn(() => {
+      paused = true;
+      emit('pause');
+    });
+    Object.assign(audio, { play: start, pause: stop });
+    emit('durationchange');
+    expect(time.textContent).toBe('0:00 / 1:20');
+
+    button('Play').click();
+    button('Pause').click();
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(button('Play')).not.toBeNull();
+
+    seek.value = '65';
+    seek.dispatchEvent(new Event('input'));
+    expect(audio.currentTime).toBe(65);
+    expect(time.textContent).toBe('1:05 / 1:20');
+
+    button('Mute').click();
+    emit('volumechange');
+    expect(audio.muted).toBe(true);
+    expect(find<HTMLInputElement>('[aria-label="Volume"]').value).toBe('0');
+    button('Unmute').click();
+    expect(audio.muted).toBe(false);
+
+    emit('error');
+    expect(time.textContent).toBe('Cannot play');
+    expect(seek.disabled).toBe(true);
   });
 
   it('shows the image of a sprite with its frames, counted from the bottom', () => {

@@ -5,6 +5,7 @@ import type { ProjectLibrary } from '../core/project-library';
 import type { GameObjectData } from '../core/serialization';
 import { cubemap, PHOTO } from './asset-thumbnails';
 import { h } from './dom';
+import { icon, type IconName } from './icons';
 import { startPointerDrag } from './pointer-drag';
 import { isAudioPath, type ProjectEntry } from './project-entries';
 import { ThumbnailSource } from './thumbnail-cache';
@@ -229,17 +230,98 @@ function image(src: string): HTMLElement {
   return h('img', { class: 'details-preview', attrs: { src, alt: '', draggable: 'false' } });
 }
 
+/** A player in the style of the editor, over an audio element that has no controls of its own. */
 function player(src: string, name: string): HTMLElement {
-  return h('audio', {
-    class: 'details-audio',
-    attrs: {
-      src,
-      controls: '',
-      controlslist: 'nodownload',
-      preload: 'metadata',
-      'aria-label': `Preview of ${name}`,
-    },
+  const audio = h('audio', { attrs: { src, preload: 'metadata' } });
+  const play = h('button', { class: 'icon-button', attrs: { type: 'button' } });
+  const mute = h('button', { class: 'icon-button', attrs: { type: 'button' } });
+  const seek = range('details-audio-seek', 'Seek');
+  const volume = range('details-audio-volume', 'Volume');
+  const time = h('span', { class: 'details-audio-time' });
+  let failed = false;
+  let frame = 0;
+
+  const showButton = (button: HTMLButtonElement, label: string, name: IconName): void => {
+    if (button.title === label) return;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.replaceChildren(icon(name));
+  };
+  const showPosition = (): void => {
+    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+    seek.disabled = failed || duration === 0;
+    seek.max = String(duration);
+    fill(seek, audio.currentTime);
+    const text = failed ? 'Cannot play' : `${clock(audio.currentTime)} / ${clock(duration)}`;
+    time.textContent = text;
+    seek.setAttribute('aria-valuetext', text);
+  };
+  const showVolume = (): void => {
+    const level = audio.muted ? 0 : audio.volume;
+    showButton(mute, level ? 'Mute' : 'Unmute', level ? 'sound' : 'soundOff');
+    fill(volume, level);
+  };
+  // The events of the element are too far apart to move the bar smoothly.
+  const follow = (): void => {
+    showPosition();
+    if (!audio.paused) frame = requestAnimationFrame(follow);
+  };
+  const showState = (): void => {
+    showButton(play, audio.paused ? 'Play' : 'Pause', audio.paused ? 'play' : 'pause');
+    cancelAnimationFrame(frame);
+    follow();
+  };
+
+  play.addEventListener('click', () => {
+    if (!audio.paused) audio.pause();
+    else audio.play().catch((error) => console.warn('Cannot play', error));
   });
+  mute.addEventListener('click', () => {
+    const silent = audio.muted || audio.volume === 0;
+    if (silent && audio.volume === 0) audio.volume = 1;
+    audio.muted = !silent;
+  });
+  seek.addEventListener('input', () => {
+    audio.currentTime = Number(seek.value);
+    showPosition();
+  });
+  volume.addEventListener('input', () => {
+    audio.volume = Number(volume.value);
+    audio.muted = false;
+  });
+  for (const type of ['play', 'pause', 'ended']) audio.addEventListener(type, showState);
+  for (const type of ['durationchange', 'timeupdate']) audio.addEventListener(type, showPosition);
+  audio.addEventListener('volumechange', showVolume);
+  audio.addEventListener('error', () => {
+    failed = true;
+    play.disabled = mute.disabled = volume.disabled = true;
+    showPosition();
+  });
+  showState();
+  showVolume();
+
+  const attrs = { role: 'group', 'aria-label': `Preview of ${name}` };
+  const bar = h('div', { class: 'details-audio-bar' }, play, time, mute, volume);
+  return h('div', { class: 'details-audio', attrs }, audio, seek, bar);
+}
+
+/** A slider from 0 to 1, until its `max` is set. */
+function range(className: string, label: string): HTMLInputElement {
+  const attrs = { type: 'range', min: '0', max: '1', step: 'any', 'aria-label': label };
+  return h('input', { class: className, attrs });
+}
+
+/** Moves a slider, and colors its track up to there. */
+function fill(slider: HTMLInputElement, value: number): void {
+  slider.value = String(value);
+  const part = Number(slider.value) / Number(slider.max) || 0;
+  slider.style.setProperty('--fill', `${part * 100}%`);
+}
+
+/** Seconds as minutes and seconds, such as `1:05`. */
+function clock(seconds: number): string {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
 /** The image of a sprite or texture atlas, with a box around each of its frames. */

@@ -1687,10 +1687,62 @@ body[data-component-drag='none'] * {
   padding-top: 8px;
 }
 .details-audio {
-  display: block;
-  width: calc(100% - 16px);
-  margin: 8px auto 0;
-  color-scheme: dark;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 8px 0;
+  padding: 6px 6px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-header);
+}
+.details-audio-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.details-audio-time {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.details-audio input {
+  appearance: none;
+  height: 12px;
+  margin: 0;
+  background: transparent;
+}
+.details-audio-seek {
+  width: 100%;
+}
+.details-audio-volume {
+  flex: 0 1 64px;
+  min-width: 32px;
+}
+.details-audio input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--bg-input) var(--fill));
+}
+.details-audio input::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.details-audio input:disabled {
+  opacity: 0.5;
+}
+.details-audio input:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 4px;
 }
 .details-atlas {
   margin-top: 8px;

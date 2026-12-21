@@ -23,6 +23,8 @@ const markup = {
   light: `<svg ${attrs}><path d="M5.5 11.5V10A4.3 4.3 0 1 1 10.5 10v1.5z"/><path d="M6 13.5h4M7 15h2"/></svg>`,
   particles: `<svg ${attrs}><circle cx="7" cy="12" r="2.5"/><circle cx="12" cy="7" r="2"/><circle cx="3" cy="5" r="1.5"/><path d="M8 1v4M6 3h4"/></svg>`,
   sound: `<svg ${attrs}><path d="M2 6h2.5L8 3v10L4.5 10H2z"/><path d="M10.3 5.8a3.2 3.2 0 0 1 0 4.4M12 4a5.7 5.7 0 0 1 0 8"/></svg>`,
+  soundOff: `<svg ${attrs}><path d="M2 6h2.5L8 3v10L4.5 10H2z"/><path d="M10.5 6l4 4M14.5 6l-4 4"/></svg>`,
+  pause: `<svg ${attrs}><path d="M4 3h2.5v10H4zM9.5 3H12v10H9.5z" fill="currentColor"/></svg>`,
   audioListener: `<svg ${attrs}><path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2"/><rect x="2" y="9.5" width="3" height="4.5" rx="1"/><rect x="11" y="9.5" width="3" height="4.5" rx="1"/></svg>`,
   lock: `<svg ${attrs}><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`,
   caret: `<svg ${attrs}><path d="M6 4l4 4-4 4" /></svg>`,

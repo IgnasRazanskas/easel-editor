@@ -716,9 +716,13 @@ a preview of it above the **Type** row, below the name and **Tags**:
   around the object, up or down looks from below or above, up to 89°. The pointer is a hand over a
   preview that turns. It starts from the three-quarter view of the tiles, and starts from there again
   after something else was selected. The angle is written to no file.
-- **Playback:** the player is the browser's, with play and pause, the time, a bar to seek with and
-  the volume. It does not start by itself. It stops when something else is selected. A format that
-  the computer cannot decode does not play.
+- **Playback:** the player is a box with a bar across it to seek with (click or drag, or the arrow
+  keys once it has focus). Below the bar are a **Play** / **Pause** button, the time as
+  `0:03 / 1:20` (played / length, in whole seconds), a **Mute** / **Unmute** button and a volume
+  slider. It does not start by itself and does not loop; **Play** after the end starts over. It
+  stops when something else is selected. The volume starts at full for each sound and is written to
+  no file. For a format that the computer cannot decode, it says **Cannot play** and its controls
+  are disabled.
 - A prefab shows what its [tile](#project-panel) shows: its enabled Mesh Renderers with their
   transforms and material slots, or else the cubemap of a point light. With neither, such as a prefab
   of only sprites or UI, it says **Nothing to preview**, as does a file that cannot be loaded.
