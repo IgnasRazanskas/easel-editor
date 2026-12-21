@@ -308,6 +308,67 @@ it('waits for helpers, honors explicit order and loads each file only once', asy
   expect(calls).toEqual(['c', 'c done', 'a', 'a done', 'b', 'b done']);
 });
 
+it('reports loading to listeners on the app instead of drawing its own screen', async () => {
+  const events: unknown[][] = [];
+  app.on('loading:start', (status, screen) => events.push(['start', status, screen]));
+  app.on('loading:progress', (status) => events.push(['progress', status]));
+  app.on('loading:end', (error) => events.push(['end', error]));
+  let screen: Element | null = null;
+  const load = () => {
+    screen = document.getElementById('loading-screen');
+    return Promise.resolve({ Spin });
+  };
+  const settings = gameSettings({ loadingScreen: { title: 'Wait', image: 'logo.png' } });
+  await start(sceneWith(camera, spin), [{ path: 'src/spin.ts', load }], settings);
+  expect(screen).toBeNull();
+  const at = (stage: string, done: number, file = 'src/spin.ts') => ({
+    stage,
+    progress: done / 2,
+    done,
+    total: 2,
+    file,
+  });
+  expect(events).toEqual([
+    ['start', at('assets', 0, ''), { ...settings.loadingScreen }],
+    ['progress', at('scripts', 0, '')],
+    ['progress', at('scripts', 1)],
+    ['progress', at('scene', 1)],
+    ['progress', at('scene', 2)],
+    ['end', undefined],
+  ]);
+});
+
+it('draws its own loading screen when nothing listens, until the scene is ready', async () => {
+  let shown: string | null | undefined;
+  const load = () => {
+    shown = document.getElementById('loading-screen')?.textContent;
+    return Promise.resolve({});
+  };
+  await start(
+    sceneWith(camera),
+    [{ path: 'a.js', load }],
+    gameSettings({ loadingScreen: { title: 'Wait' } }),
+  );
+  expect(shown).toBe('Wait 0%');
+  expect(document.getElementById('loading-screen')).toBeNull();
+});
+
+it('ends loading with the error that stopped the game', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const end = vi.fn();
+  app.on('loading:end', end);
+  const error = new Error('broken scene');
+  const game = {
+    addScene: () => Promise.reject(error),
+    scene: {},
+    scripts: [],
+    settings: gameSettings(),
+  };
+  await expect(runtime!.startGame(app, game, message)).rejects.toBe(error);
+  expect(end.mock.calls.map(([first]: unknown[]) => first)).toEqual([error]);
+  expect(document.getElementById('loading-screen')).toBeNull();
+});
+
 it('keeps going when a script cannot be loaded', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const thing = await start(sceneWith(spin), [
