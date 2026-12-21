@@ -100,6 +100,12 @@
 .sprite-editor footer button:last-child {
   background: var(--bg-active);
 }
+.sprite-editor .settings-confirm h2 {
+  font-size: 15px;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--bg-header);
+}
 .sprite-editor [role='alert'] {
   color: var(--missing);
   margin-right: auto;

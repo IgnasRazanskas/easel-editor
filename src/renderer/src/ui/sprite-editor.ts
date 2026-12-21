@@ -7,6 +7,7 @@ import { h } from './dom';
 import { showNotification } from './notifications';
 import { startPointerDrag } from './pointer-drag';
 import { reasonOf } from './reason-of';
+import { askToSave } from './settings-dialog';
 import './sprite-editor.css';
 
 function button(text: string, action: () => void): HTMLButtonElement {
@@ -32,6 +33,7 @@ export function editSprite(editor: Editor, path: string): void {
   if (!original)
     return showNotification('Cannot edit this sprite. Check the JSON in the code editor.');
   const data = structuredClone({ ...original });
+  const opened = JSON.stringify(data);
   const version = library.fileVersion(data.texture);
   const image = new Image();
   const canvas = h('canvas', { attrs: { 'aria-label': 'Atlas' } });
@@ -79,6 +81,15 @@ export function editSprite(editor: Editor, path: string): void {
     }
   });
   apply.disabled = true;
+  /** Closes, unless there are changes that the user neither saves nor discards. */
+  const leave = async (): Promise<void> => {
+    if (dialog.querySelector('.settings-confirm')) return;
+    if (JSON.stringify(data) === opened) return dialog.close();
+    const answer = await askToSave(dialog, `Save the changes to ${path}?`, 'Save changes');
+    if (answer === 'discard') dialog.close();
+    // Saving is the same as Apply, so a draft that cannot be saved stays open and says why.
+    else if (answer === 'save') apply.click();
+  };
   const dialog = h(
     'dialog',
     { class: 'sprite-editor', attrs: { 'aria-label': 'Sprite Editor' } },
@@ -130,7 +141,7 @@ export function editSprite(editor: Editor, path: string): void {
       'footer',
       {},
       issue,
-      button('Cancel', () => dialog.close()),
+      button('Cancel', () => void leave()),
       apply,
     ),
   );
@@ -294,7 +305,20 @@ export function editSprite(editor: Editor, path: string): void {
   image.src = assetUrl(data.texture, version ?? 0);
   const observer = new ResizeObserver(draw);
   observer.observe(stage);
+  // Escape is taken as a key press, because a browser does not let it be refused twice in a row.
+  const escape = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    e.preventDefault();
+    void leave();
+  };
+  window.addEventListener('keydown', escape);
+  dialog.addEventListener('cancel', (e) => {
+    if (e.target !== dialog) return;
+    e.preventDefault();
+    void leave();
+  });
   dialog.onclose = () => {
+    window.removeEventListener('keydown', escape);
     observer.disconnect();
     dialog.remove();
   };

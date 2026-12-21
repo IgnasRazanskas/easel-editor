@@ -135,7 +135,10 @@ selection, a gold pivot and green dashed slice guides.
 - Use **Earlier**, **Later** or **Remove** to edit the sequence. Reordering also changes
   which frame a saved numeric index selects. Keep at least one frame.
 - **Apply** validates the frames and saves the JSON in one undo step. **Cancel** or Esc
-  discards the draft. These edits leave the texture pixels alone.
+  closes the editor. If the draft has changes, it first asks **Save the changes to
+  _path_?**: **Save changes** does the same as **Apply** (the editor stays open and says why
+  if the draft is not valid), **Discard** drops the draft, and **Keep editing** or Esc goes
+  back. These edits leave the texture pixels alone.
 
 For example, save this as `public/ui/buttons.sprite.json` with a 64 × 16 PNG.
 
