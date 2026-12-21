@@ -6,6 +6,11 @@ export function labelFromName(name: string): string {
   return words.replace(/(^|\s)[a-z]/g, (start) => start.toUpperCase());
 }
 
+/** The name without the ` (n)` that {@link uniqueName} adds. */
+export function stemOf(name: string): string {
+  return SUFFIX.exec(name)?.[1] ?? name;
+}
+
 /**
  * Returns `base` if no sibling uses it, otherwise `base (1)`, `base (2)`, … like Unity.
  * A base that already ends in ` (n)` is treated as its stem.

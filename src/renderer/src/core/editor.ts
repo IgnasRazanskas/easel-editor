@@ -15,7 +15,7 @@ import { Emitter } from './events';
 import { GameObject } from './game-object';
 import { History } from './history';
 import type { Vec3 } from './math';
-import { uniqueName } from './naming';
+import { stemOf, uniqueName } from './naming';
 import { copyObjects, detach, readScene, writeScene } from './prefabs/instances';
 import { describeLinks } from './prefabs/overrides';
 import { PrefabError, type Prefab } from './prefabs/prefab';
@@ -779,6 +779,55 @@ export class Editor {
 
   duplicateSelection(): GameObject[] {
     return this.duplicate(this.topLevelSelection());
+  }
+
+  /**
+   * Puts a new object in the place of each of the objects: below the same parent, at the same place
+   * among its siblings, with the same local position, rotation and scale, and switched off if the
+   * old one was. The old objects go, with their children, and the new ones are selected. The
+   * root of the open prefab stays, and an object inside another one that is replaced goes along
+   * with that one.
+   * @param create Makes a new object below a parent, which is not selected. It may throw before it
+   *   changes anything, such as for a prefab that cannot be put inside itself.
+   * @returns The new objects.
+   */
+  replaceObjects(
+    objects: readonly GameObject[],
+    create: (parent: GameObject | null) => GameObject,
+  ): GameObject[] {
+    const candidates = new Set(
+      objects.filter((o) => o.scene === this._scene && !this.isPrefabRoot(o)),
+    );
+    const targets = [...candidates].filter((o) => {
+      for (let p = o.parent; p; p = p.parent) if (candidates.has(p)) return false;
+      return true;
+    });
+    if (targets.length === 0) return [];
+    return this.history.transact('Replace With', () => {
+      const made = targets.map((old) => ({ old, object: create(old.parent) }));
+      for (const { old, object } of made) {
+        const { parent, transform } = old;
+        const { position, rotation, scale } = transform;
+        this._scene.setParent(object, parent, {
+          index: this._scene.siblingIndex(old),
+          keepWorldTransform: false,
+        });
+        this._scene.remove(old);
+        // The name was made unique next to the old object, which is gone now.
+        const siblings = (parent ? parent.children : this._scene.roots).filter((s) => s !== object);
+        object.setName(
+          uniqueName(
+            stemOf(object.name),
+            siblings.map((s) => s.name),
+          ),
+        );
+        object.transform.set({ position, rotation, scale });
+        if (!old.enabled) object.setEnabled(false);
+      }
+      const replacements = made.map(({ object }) => object);
+      this.setSelection(replacements);
+      return replacements;
+    });
   }
 
   // --- Copy and paste --------------------------------------------------------------------

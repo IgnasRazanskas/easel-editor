@@ -28,6 +28,7 @@ import { h, isTyping } from './dom';
 import { icon, type IconName } from './icons';
 import { renameInPlace } from './inline-rename';
 import { prefabEntries, tryPrefab } from './prefab-menus';
+import { replaceableObjects, replaceSelection } from './replace-with';
 import {
   backTargetName,
   backTitle,
@@ -569,6 +570,11 @@ export class HierarchyPanel {
             label: 'Duplicate',
             shortcut: 'Ctrl+D',
             action: () => this.editor.duplicateSelection(),
+          },
+          {
+            label: 'Replace With…',
+            disabled: replaceableObjects(this.editor).length === 0,
+            action: () => void replaceSelection(this.editor),
           },
           { label: 'Delete', shortcut: 'Del', action: () => this.editor.deleteSelection() },
           ...prefabEntries(this.editor, object, (_, root) => this.openPrefab(root)),
