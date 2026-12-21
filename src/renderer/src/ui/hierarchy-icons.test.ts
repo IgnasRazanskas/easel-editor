@@ -63,6 +63,20 @@ describe('create menu', () => {
     expect(submenu('Audio')).toHaveLength(2);
   });
 
+  it('has a UI group of templates, with the icon of UI objects', () => {
+    const parent = editor.createEmpty();
+    const entries = createMenuEntries(editor, parent);
+    const group = entries.find((e) => 'label' in e && e.label === 'UI');
+    expect(group && 'icon' in group && group.icon?.().outerHTML).toBe(icon('ui').outerHTML);
+    const items = group && 'submenu' in group ? group.submenu : [];
+    expect(items.map((e) => ('label' in e ? e.label : ''))).toContain('Button');
+    const button = items.find((e) => 'label' in e && e.label === 'Button');
+    if (button && 'action' in button) button.action();
+    expect(editor.activeObject?.name).toBe('Button');
+    expect(editor.activeObject?.parent?.name).toBe('Screen');
+    expect(editor.activeObject?.parent?.parent).toBe(parent);
+  });
+
   it('shows an icon before each entry and keeps the other entries aligned', () => {
     const paste = { label: 'Paste', action: () => undefined };
     showContextMenu(0, 0, [...createMenuEntries(editor, null), paste]);

@@ -10,6 +10,7 @@ import { ParticleSystemComponent } from './components/particle-system';
 import { getComponentDefinition } from './components/registry';
 import { AudioListenerComponent, SoundComponent } from './components/sound';
 import { TransformComponent } from './components/transform';
+import { WorldUiComponent } from './components/world-ui';
 import { Emitter } from './events';
 import { GameObject } from './game-object';
 import { History } from './history';
@@ -23,6 +24,7 @@ import { ProjectLibrary } from './project-library';
 import { Scene } from './scene';
 import { instantiate, serializeSubtree, type GameObjectData } from './serialization';
 import { clampSnapStep, DEFAULT_SNAP, isStep, SNAP_STEPS, type SnapSettings } from './snapping';
+import { buildUiTemplate, UI_TEMPLATES, type UiNode, type UiTemplate } from './ui-templates';
 import { valuesEqual } from './values';
 import { worldPointToLocal } from './world-transform';
 
@@ -681,6 +683,49 @@ export class Editor {
   /** Creates a GameObject with an Audio Listener component, the ears of the scene. */
   createAudioListener(options: CreateOptions = {}): GameObject {
     return this.createWithComponent('Audio Listener', new AudioListenerComponent(), options);
+  }
+
+  /**
+   * Creates a ready-made world UI object, such as a Button with its label. Everything but a Screen
+   * has to be inside of one, so a Screen is made around it when the parent is not in one already.
+   * Text uses the first font of the project, if there is one.
+   */
+  createUi(template: UiTemplate, options: CreateOptions = {}): GameObject {
+    const label = UI_TEMPLATES.find((t) => t.template === template)?.label ?? template;
+    return this.history.transact(`Create ${label}`, () => {
+      let parent = this.parentFor(options.parent ?? null);
+      const isInScreen = (object: GameObject | null): boolean => {
+        for (let node = object; node; node = node.parent) {
+          if (node.components.some((c) => c instanceof WorldUiComponent && c.type === 'screen')) {
+            return true;
+          }
+        }
+        return false;
+      };
+      let outer: GameObject | null = null;
+      if (template !== 'screen' && !isInScreen(parent)) {
+        outer = this.addNew(buildUiTemplate('screen', null).object, parent, undefined, false);
+        parent = outer;
+      }
+      const font = this.library.files
+        .map((file) => file.path)
+        .filter((path) => /\.ttf$/i.test(path))
+        .sort((a, b) => a.localeCompare(b))[0];
+      const tree = buildUiTemplate(template, font ?? null);
+      const object = this.addNew(tree.object, parent, undefined, options.select);
+      const addChildren = ({ object: node, children }: UiNode): void => {
+        for (const child of children) {
+          this._scene.add(child.object, node);
+          addChildren(child);
+        }
+      };
+      addChildren(tree);
+      if (options.worldPosition) {
+        const top = outer ?? object;
+        top.transform.setPosition(worldPointToLocal(options.worldPosition, top.parent));
+      }
+      return object;
+    });
   }
 
   private createWithComponent(

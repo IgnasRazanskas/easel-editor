@@ -122,8 +122,10 @@ objects added to an instance and objects that something was removed from.
   component of that `lightType`), **Particle System** (a flame that plays in the Scene view),
   **Audio** ▸ Sound, Audio Listener (an object with a Sound or
   Audio Listener component), and **3D Object** ▸ Cube, Sphere, Capsule, Cylinder, Cone, Plane,
-  Torus. Each entry has a small icon before its name, the one its object gets in the tree (the
-  meshes show their shape; **3D Object** a mesh). Right-clicking an object makes the new one its
+  Torus, and **UI** ▸ Screen, Panel, Image, Text, Button, Group, Layout Group, Scroll View
+  ([templates](world-ui.md#ui-templates) of world UI). Each entry has a small icon before its
+  name, the one its object gets in the tree (the meshes show their shape; **3D Object** a mesh;
+  **UI** and its entries the UI window). Right-clicking an object makes the new one its
   child. The other entries of the right-click menu have no icons.
 - The icon of a row shows what the object has: a window with a button for any
   [UI component](world-ui.md) (**Screen**, **Element**, **Button**, **Layout Group** or

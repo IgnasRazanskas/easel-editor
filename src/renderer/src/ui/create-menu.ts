@@ -1,6 +1,7 @@
 import { BUILTIN_MESHES } from '../../../shared/builtin-assets';
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
+import { UI_TEMPLATES } from '../core/ui-templates';
 import type { MenuEntry } from './context-menu';
 import { icon, meshIcon } from './icons';
 
@@ -58,6 +59,15 @@ export function createMenuEntries(editor: Editor, parent: GameObject | null): Me
         label: mesh.name,
         icon: () => meshIcon(mesh.primitive),
         action: () => editor.createMesh(mesh.ref, { parent }),
+      })),
+    },
+    {
+      label: 'UI',
+      icon: () => icon('ui'),
+      submenu: UI_TEMPLATES.map(({ template, label }) => ({
+        label,
+        icon: () => icon('ui'),
+        action: () => editor.createUi(template, { parent }),
       })),
     },
   ];

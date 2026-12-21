@@ -46,6 +46,31 @@ the parent **object** to turn off its entire hierarchy. New projects and Play us
 `src/easel/world-ui.js`. For standalone games from older projects, copy the new
 `src/easel/` modules and [set up the UI entry point](ui.md#editing-the-interface) for translations.
 
+## UI templates
+
+The **+** button of the Hierarchy and its right-click menu have a **UI** group (with the UI icon) of
+ready-made objects, so a menu does not have to be built component by component. Right-clicking an
+object creates the template as its child; each template is one undo step and is selected after.
+They are written to the `objects` of the scene like any others (see the example above).
+
+| Entry        | Creates                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Screen       | `Screen`: a Screen component of 320 by 180 and a Transform scale of `[0.01, 0.01, 0.01]` (3.2 by 1.8 world units)                                  |
+| Panel        | `Panel`: an image Element of 200 by 120, color `[0.12, 0.15, 0.2, 1]`                                                                              |
+| Image        | `Image`: an image Element of 100 by 100, white, with no image yet                                                                                  |
+| Text         | `Text`: a text Element of 160 by 32 showing `Text`                                                                                                 |
+| Button       | `Button`: an image Element of 160 by 48, color `[0.25, 0.45, 0.85, 1]`, with a Button component, and a child `Label`, a text Element stretched over it, showing `Button` |
+| Group        | `Group`: an invisible group Element of 200 by 200                                                                                                  |
+| Layout Group | `Layout Group`: a group Element of 200 by 200 with a Layout Group component, `spacing` `[8, 8]`                                                    |
+| Scroll View  | `Scroll View`: an image Element of 200 by 150 with **Mask** on and a Scroll View component whose **Content** is its child `Content`, a group Element of 200 by 300 anchored at the top left with a vertical Layout Group (`spacing` `[0, 8]`) |
+
+Everything but a Screen has to be inside of one. When the parent (or an object it is inside of)
+is not a Screen, the editor creates a `Screen` there first and puts the template in it, in the same
+undo step. A template made inside a Screen or inside any of its Elements is not wrapped. Text and
+labels use the first TrueType font of the project (by path), or no font if there is none, in which
+case nothing is drawn until **Font** is set in the Inspector. The sizes, colors and spacing above
+are only starting values; edit them in the Inspector.
+
 ## Screen
 
 `{ "type": "screen", "resolution": [320, 180], "priority": 0 }` creates a world-space
