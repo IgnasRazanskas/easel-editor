@@ -46,6 +46,14 @@ function writeProjectFile(path: string, contents: string | Buffer): void {
   writeFileSync(file, contents);
 }
 
+/** Saves the shown tab of Game Settings, which stays open, and closes it. */
+async function saveGameSettings(dialog: Locator): Promise<void> {
+  await dialog.getByRole('button', { name: /^Save \d+ changes?$/ }).click();
+  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 /** Makes the next file dialogs return this path. */
 async function answerDialogs(path: string): Promise<void> {
   await app.evaluate(({ dialog }, chosen) => {
@@ -482,11 +490,16 @@ test('saves game settings and uses them in Play', async () => {
   await dialog.getByLabel('Width').fill('640');
   await dialog.getByLabel('Max pixel ratio').fill('1');
   await dialog.getByLabel('Keyboard').uncheck();
-  await dialog.getByText('Save').click();
+  await dialog.getByRole('button', { name: 'Save 4 changes' }).click();
+  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await dialog.getByLabel('Height').fill('480');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Discard' }).click();
   await expect(dialog).toHaveCount(0);
   await settings.click();
   await expect(dialog.getByLabel('Width')).toHaveValue('640');
-  await dialog.getByText('Cancel').click();
+  await expect(dialog.getByLabel('Height')).toHaveValue('720');
+  await dialog.getByRole('button', { name: 'Close' }).click();
   const game = await playSingle();
   await expect(game.locator('#game')).toHaveAttribute('width', '640', { timeout: 30000 });
   await expect
@@ -830,7 +843,7 @@ test('loads plain code in order with mapped imports from source and public modul
       await page.getByText('Game Settings').click();
       await page.getByRole('button', { name: 'Scripts', exact: true }).click();
       const text = await page.getByLabel('Import map').inputValue();
-      await page.getByText('Cancel', { exact: true }).click();
+      await page.getByText('Close', { exact: true }).click();
       return text;
     })
     .toContain('math');
@@ -851,7 +864,7 @@ test('groups scripts and drags them into the load order', async () => {
       await page.getByText('Game Settings').click();
       await dialog.getByRole('button', { name: 'Scripts', exact: true }).click();
       const count = await dialog.locator('.script-row', { hasText: 'public/scripts/' }).count();
-      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await dialog.getByRole('button', { name: 'Close' }).click();
       return count;
     })
     .toBe(2);
@@ -863,12 +876,13 @@ test('groups scripts and drags them into the load order', async () => {
   await dialog.getByLabel('Group name').fill('Setup');
   await dialog.getByLabel('Group name').press('Enter');
   await first.dragTo(dialog.locator('.script-group-header'));
-  await expect(dialog.locator('.script-group .script-path')).toHaveText(['public/scripts/first.js']);
+  await expect(dialog.locator('.script-group .script-path')).toHaveText([
+    'public/scripts/first.js',
+  ]);
   await dialog.getByRole('button', { name: 'Rename' }).click();
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Boot');
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).press('Enter');
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  await saveGameSettings(dialog);
   const saved = JSON.parse(
     readFileSync(join(temp, 'Test Game', 'public/game-settings.json'), 'utf8'),
   ) as { scriptOrder: string[]; scriptGroups: unknown };
@@ -903,8 +917,7 @@ test('preloads an unused asset before helper code and shows progress until the s
   await dialog.getByText('Loading', { exact: true }).first().click();
   await dialog.getByLabel('Title').fill('Preparing');
   await dialog.getByLabel('data.json').check();
-  await dialog.getByText('Save').click();
-  await expect(dialog).toHaveCount(0);
+  await saveGameSettings(dialog);
   const game = await playSingle();
   await expect(game.locator('#loading-screen')).toContainText('Preparing 25%');
   await expect
@@ -923,8 +936,7 @@ test('creates a render layer and assigns it to a mesh in Play', async () => {
   await dialog.getByLabel('Layer name').fill('Effects');
   await dialog.getByLabel('Layer name').press('Enter');
   await dialog.getByLabel('Effects transparent sort').selectOption('none');
-  await dialog.getByText('Save').click();
-  await expect(dialog).toHaveCount(0);
+  await saveGameSettings(dialog);
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await inspector().getByLabel('World').uncheck();
   await inspector().getByLabel('Effects').check();
@@ -945,8 +957,7 @@ test('combines two cubes in one batch on the first frame', async () => {
   await dialog.getByRole('button', { name: 'Batch Groups' }).click();
   await dialog.getByLabel('Batch group name').fill('Blocks');
   await dialog.getByLabel('Batch group name').press('Enter');
-  await dialog.getByText('Save').click();
-  await expect(dialog).toHaveCount(0);
+  await saveGameSettings(dialog);
   for (let i = 0; i < 2; i++) {
     await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
     await inspector().getByLabel('Batch Group').selectOption('Blocks');

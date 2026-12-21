@@ -10,35 +10,86 @@ import type { EaselBridge } from '../../../shared/ipc';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
 import { scriptList } from './script-order';
-import { settingsDialog, field, check, choice, button, addName } from './settings-dialog';
+import { changeTracker, markChanged, movedItems, showRemoved } from './settings-changes';
+import {
+  savedTabsDialog,
+  field,
+  check,
+  choice,
+  button,
+  addName,
+  type SettingsTab,
+} from './settings-dialog';
 
-/** A draft belongs to this dialog only. Save writes once, independently of scene undo. */
+/** The controls of a tab, and how many changes they hold. */
+type TabContent = Pick<SettingsTab, 'fields' | 'changes'>;
+
+/**
+ * Each tab is saved on its own, independently of scene undo. A tab works on its own draft, and
+ * saving writes only its part of the settings over what is saved.
+ */
 export function openGameSettings(
   library: ProjectLibrary,
   bridge: Pick<EaselBridge, 'writeProjectFile'>,
 ): void {
-  const draft = structuredClone(library.game);
-  settingsDialog(
-    'Game Settings',
-    {
-      'Display & Input': displayFields(draft),
-      Scripts: scriptFields(draft, library.startupScripts),
-      Loading: loadingFields(draft, library),
-      'Render Layers': layerFields(draft),
-      'Batch Groups': batchFields(draft),
-    },
-    'Save',
-    async () => {
-      await bridge.writeProjectFile({
-        path: GAME_SETTINGS_PATH,
-        contents: JSON.stringify(draft, null, 2) + '\n',
-      });
-      library.setGame(draft);
-    },
-  );
+  /** Which script groups are expanded, which stays when the tab is saved. */
+  const openGroups = new Set<string>();
+
+  const tab =
+    (
+      keys: readonly (keyof GameSettings)[],
+      build: (draft: GameSettings, saved: GameSettings) => TabContent,
+    ) =>
+    (): SettingsTab => {
+      const saved = structuredClone(library.game);
+      const draft = structuredClone(saved);
+      return {
+        ...build(draft, saved),
+        isOutdated: () => keys.some((key) => !isSame(library.game[key], saved[key])),
+        save: async () => {
+          const part = Object.fromEntries(keys.map((key) => [key, draft[key]]));
+          const game: GameSettings = { ...library.game, ...part };
+          await bridge.writeProjectFile({
+            path: GAME_SETTINGS_PATH,
+            contents: JSON.stringify(game, null, 2) + '\n',
+          });
+          library.setGame(game);
+        },
+      };
+    };
+
+  savedTabsDialog('Game Settings', {
+    'Display & Input': tab(
+      [
+        'width',
+        'height',
+        'resolution',
+        'fillMode',
+        'antialias',
+        'maxPixelRatio',
+        'graphics',
+        'input',
+      ],
+      displayFields,
+    ),
+    Scripts: tab(['scriptOrder', 'scriptGroups', 'importMap'], (draft, saved) =>
+      scriptFields(draft, saved, library.startupScripts, openGroups),
+    ),
+    Loading: tab(['preload', 'loadingScreen'], (draft, saved) =>
+      loadingFields(draft, saved, library),
+    ),
+    'Render Layers': tab(['layers'], layerFields),
+    'Batch Groups': tab(['batchGroups'], batchFields),
+  });
 }
 
-function displayFields(draft: GameSettings): HTMLElement[] {
+const isSame = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+function displayFields(draft: GameSettings, saved: GameSettings): TabContent {
+  const tracker = changeTracker();
+  /** A field that shows the setting of the same name. */
+  const setting = <K extends keyof GameSettings>(key: K, element: HTMLElement): HTMLElement =>
+    tracker.field(element, () => !Object.is(draft[key], saved[key]));
   function number(name: string, key: 'width' | 'height' | 'maxPixelRatio'): HTMLElement {
     const limits =
       key === 'maxPixelRatio'
@@ -49,7 +100,7 @@ function displayFields(draft: GameSettings): HTMLElement[] {
     input.addEventListener('input', () => {
       draft[key] = input.valueAsNumber;
     });
-    return field(name, input);
+    return setting(key, field(name, input));
   }
   const devices = {
     keyboard: 'Keyboard',
@@ -58,41 +109,59 @@ function displayFields(draft: GameSettings): HTMLElement[] {
     gamepads: 'Gamepads',
     elementInput: 'Element input',
   };
-  return [
-    choice(
-      'Resolution',
-      draft.resolution,
-      { auto: 'Auto', fixed: 'Fixed' },
-      (v) => (draft.resolution = v),
+  const fields = [
+    setting(
+      'resolution',
+      choice(
+        'Resolution',
+        draft.resolution,
+        { auto: 'Auto', fixed: 'Fixed' },
+        (v) => (draft.resolution = v),
+      ),
     ),
     number('Width', 'width'),
     number('Height', 'height'),
-    choice(
-      'Fill mode',
-      draft.fillMode,
-      { 'fill-window': 'Fill window', 'keep-aspect': 'Keep aspect', none: 'None' },
-      (v) => (draft.fillMode = v),
+    setting(
+      'fillMode',
+      choice(
+        'Fill mode',
+        draft.fillMode,
+        { 'fill-window': 'Fill window', 'keep-aspect': 'Keep aspect', none: 'None' },
+        (v) => (draft.fillMode = v),
+      ),
     ),
     h('p', {
       text: 'Auto matches the displayed canvas. Width and height set the fixed resolution, aspect ratio or unscaled size.',
     }),
-    choice(
-      'Graphics',
-      draft.graphics,
-      { webgl2: 'WebGL2', webgpu: 'WebGPU (WebGL2 fallback)' },
-      (v) => (draft.graphics = v),
+    setting(
+      'graphics',
+      choice(
+        'Graphics',
+        draft.graphics,
+        { webgl2: 'WebGL2', webgpu: 'WebGPU (WebGL2 fallback)' },
+        (v) => (draft.graphics = v),
+      ),
     ),
-    check('Anti-aliasing', draft.antialias, (v) => (draft.antialias = v)),
+    setting('antialias', check('Anti-aliasing', draft.antialias, (v) => (draft.antialias = v))),
     number('Max pixel ratio', 'maxPixelRatio'),
     h('h3', { text: 'Input devices' }),
     ...(Object.keys(devices) as (keyof typeof devices)[]).map((key) =>
-      check(devices[key], draft.input[key], (v) => (draft.input[key] = v)),
+      tracker.field(
+        check(devices[key], draft.input[key], (v) => (draft.input[key] = v)),
+        () => draft.input[key] !== saved.input[key],
+      ),
     ),
   ];
+  return { fields, changes: tracker.count };
 }
 
-function scriptFields(draft: GameSettings, scripts: string[]): HTMLElement[] {
-  const list = scriptList(draft, scripts, new Set());
+function scriptFields(
+  draft: GameSettings,
+  saved: GameSettings,
+  scripts: string[],
+  openGroups: Set<string>,
+): TabContent {
+  const list = scriptList(draft, saved, scripts, openGroups);
   const url = h('input', {
     attrs: {
       'aria-label': 'External script URL',
@@ -124,6 +193,7 @@ function scriptFields(draft: GameSettings, scripts: string[]): HTMLElement[] {
     attrs: { 'aria-label': 'Import map', rows: '6', spellcheck: 'false' },
   });
   map.value = JSON.stringify(draft.importMap.imports, null, 2);
+  const savedMap = map.value;
   map.addEventListener('input', () => {
     map.setCustomValidity(
       'Enter a JSON object mapping names to HTTP(S) or root-relative URLs. The name playcanvas is reserved.',
@@ -138,26 +208,44 @@ function scriptFields(draft: GameSettings, scripts: string[]): HTMLElement[] {
       /* still editing */
     }
   });
-  return [
+  /** What is typed counts even while it is not valid yet, so that it is not lost unasked. */
+  const isMapChanged = (): boolean => {
+    try {
+      return !isSame(JSON.parse(map.value), saved.importMap.imports);
+    } catch {
+      return map.value !== savedMap;
+    }
+  };
+  const mapHeading = h('h3', { text: 'Import map' });
+
+  const fields = [
     h('p', {
       text: 'Scripts load from top to bottom. Drag them to change the order or to put them into a group. Helpers in src/scripts and public/scripts run automatically.',
     }),
     list.element,
     h('h3', { text: 'External script URL' }),
     h('div', { class: 'game-row' }, url, add),
-    h('h3', { text: 'Import map' }),
+    mapHeading,
     h('p', { text: 'Map module names to URLs, for example {"math": "/lib/math.mjs"}.' }),
     map,
   ];
+  return { fields, changes: () => list.changes() + markChanged(mapHeading, isMapChanged()) };
 }
 
-function loadingFields(draft: GameSettings, library: ProjectLibrary): HTMLElement[] {
+function loadingFields(
+  draft: GameSettings,
+  saved: GameSettings,
+  library: ProjectLibrary,
+): TabContent {
+  const tracker = changeTracker();
   const screen = draft.loadingScreen;
+  const setting = (key: keyof typeof screen, element: HTMLElement): HTMLElement =>
+    tracker.field(element, () => screen[key] !== saved.loadingScreen[key]);
   const text = (name: string, key: 'title' | 'background' | 'accent'): HTMLElement => {
     const input = h('input', { attrs: { type: key === 'title' ? 'text' : 'color' } });
     input.value = screen[key];
     input.addEventListener('input', () => (screen[key] = input.value));
-    return field(name, input);
+    return setting(key, field(name, input));
   };
   const images = library
     .pathsOfType('texture')
@@ -167,18 +255,18 @@ function loadingFields(draft: GameSettings, library: ProjectLibrary): HTMLElemen
     ...new Set([...draft.preload, ...library.assets.map((asset) => asset.path)]),
   ].sort();
   const preload = new Set(draft.preload);
+  const savedPreload = new Set(saved.preload);
   const search = h('input', {
     attrs: { type: 'search', placeholder: 'Filter assets', 'aria-label': 'Filter assets' },
   });
   const list = h('div', { class: 'preload-assets' });
   for (const path of paths) {
-    list.append(
-      check(path, preload.has(path), (value) => {
-        if (value) preload.add(path);
-        else preload.delete(path);
-        draft.preload = [...preload];
-      }),
-    );
+    const row = check(path, preload.has(path), (value) => {
+      if (value) preload.add(path);
+      else preload.delete(path);
+      draft.preload = [...preload];
+    });
+    list.append(tracker.field(row, () => preload.has(path) !== savedPreload.has(path)));
   }
   search.addEventListener('input', () => {
     for (const child of list.children)
@@ -187,9 +275,12 @@ function loadingFields(draft: GameSettings, library: ProjectLibrary): HTMLElemen
         !child.textContent.toLowerCase().includes(search.value.toLowerCase()),
       );
   });
-  return [
+  const fields = [
     text('Title', 'title'),
-    choice('Image', screen.image, { '': 'None', ...options }, (value) => (screen.image = value)),
+    setting(
+      'image',
+      choice('Image', screen.image, { '': 'None', ...options }, (value) => (screen.image = value)),
+    ),
     text('Background', 'background'),
     text('Progress color', 'accent'),
     h('h3', { text: 'Preload' }),
@@ -199,16 +290,25 @@ function loadingFields(draft: GameSettings, library: ProjectLibrary): HTMLElemen
     search,
     list,
   ];
+  return { fields, changes: tracker.count };
 }
 
-function layerFields({ layers }: GameSettings): HTMLElement[] {
+function layerFields(draft: GameSettings, saved: GameSettings): TabContent {
+  const { layers } = draft;
+  const savedNames = saved.layers.map((layer) => layer.name);
+  /** What the user moved, to mark that rather than what it passed. */
+  const movedByUser = new Set<string>();
   const list = h('div');
+  const removed = h('p', { class: 'removed-changes' });
+  const labels = new Map<string, HTMLElement>();
   const draw = (): void => {
+    labels.clear();
     list.replaceChildren(
       ...layers.map((layer, i) => {
         const move = (offset: number): void => {
           layers.splice(i, 1);
           if (offset) layers.splice(i + offset, 0, layer);
+          movedByUser.add(layer.name);
           draw();
         };
         const up = button('↑', () => move(-1));
@@ -224,10 +324,12 @@ function layerFields({ layers }: GameSettings): HTMLElement[] {
           'change',
           () => (layer.transparentSort = sort.value as TransparentSort),
         );
+        const label = h('span', { text: layer.name });
+        labels.set(layer.name, label);
         return h(
           'div',
           { class: 'game-row' },
-          h('span', { text: layer.name }),
+          label,
           sort,
           up,
           down,
@@ -245,21 +347,44 @@ function layerFields({ layers }: GameSettings): HTMLElement[] {
       draw();
     },
   );
-  return [
+  const changes = (): number => {
+    const names = layers.map((layer) => layer.name);
+    const moved = movedItems(savedNames, names, movedByUser);
+    let count = 0;
+    for (const { name, transparentSort } of layers) {
+      const was = saved.layers.find((layer) => layer.name === name);
+      // A new layer is one change, one that was there can have moved and sort differently.
+      const own = was
+        ? Number(moved.has(name)) + Number(was.transparentSort !== transparentSort)
+        : 1;
+      markChanged(labels.get(name), own > 0);
+      count += own;
+    }
+    const gone = savedNames.filter((name) => !names.includes(name));
+    return count + showRemoved(removed, gone);
+  };
+  const fields = [
     h('p', {
       text: 'Layers draw from top to bottom. Choose how transparent meshes sort within each layer.',
     }),
     list,
+    removed,
     add,
     h('p', {
       text: 'Use Layers in the Camera, Light and Mesh Renderer components to assign objects. Removing a layer leaves its assignments marked as missing.',
     }),
   ];
+  return { fields, changes };
 }
 
-function batchFields({ batchGroups }: GameSettings): HTMLElement[] {
+function batchFields(draft: GameSettings, saved: GameSettings): TabContent {
+  const { batchGroups } = draft;
   const list = h('div');
+  const removed = h('p', { class: 'removed-changes' });
+  /** Marks and counts the changes of each group that is shown. */
+  let rows: (() => number)[] = [];
   const draw = (): void => {
+    rows = [];
     list.replaceChildren(
       ...batchGroups.map((group, i) => {
         const size = h('input', { attrs: { type: 'number', step: 'any', required: '' } });
@@ -272,14 +397,22 @@ function batchFields({ batchGroups }: GameSettings): HTMLElement[] {
           batchGroups.splice(i, 1);
           draw();
         });
-        return h(
-          'fieldset',
-          {},
-          h('legend', { text: group.name }),
-          check('Dynamic', group.dynamic, (value) => (group.dynamic = value)),
-          field('Max size', size),
-          remove,
-        );
+        const legend = h('legend', { text: group.name });
+        const dynamic = check('Dynamic', group.dynamic, (value) => (group.dynamic = value));
+        const maxSize = field('Max size', size);
+        rows.push(() => {
+          const was = saved.batchGroups.find((g) => g.name === group.name);
+          const isNew = markChanged(legend, !was);
+          return (
+            isNew +
+            markChanged(dynamic.firstElementChild, !!was && was.dynamic !== group.dynamic) +
+            markChanged(
+              maxSize.firstElementChild,
+              !!was && !Object.is(was.maxAabbSize, group.maxAabbSize),
+            )
+          );
+        });
+        return h('fieldset', {}, legend, dynamic, maxSize, remove);
       }),
     );
   };
@@ -292,11 +425,19 @@ function batchFields({ batchGroups }: GameSettings): HTMLElement[] {
       draw();
     },
   );
-  return [
+  const changes = (): number => {
+    const gone = saved.batchGroups
+      .map((group) => group.name)
+      .filter((name) => !batchGroups.some((group) => group.name === name));
+    return rows.reduce((sum, row) => sum + row(), 0) + showRemoved(removed, gone);
+  };
+  const fields = [
     h('p', {
       text: 'Assign a group in Mesh Renderer to combine compatible meshes with the same material and layers. Enable Dynamic for moving objects. Max size limits the combined bounds in scene units.',
     }),
     add,
     list,
+    removed,
   ];
+  return { fields, changes };
 }

@@ -3,6 +3,7 @@ import type { GameSettings } from '../../../shared/game-settings';
 import { h } from './dom';
 import { SCRIPT_ORDER_DRAG_TYPE } from './drag-types';
 import { renameInPlace } from './inline-rename';
+import { markChanged, movedItems, showRemoved } from './settings-changes';
 import { addName, button } from './settings-dialog';
 
 export interface ScriptGroup {
@@ -106,23 +107,101 @@ export interface ScriptList {
   element: HTMLElement;
   /** Adds an entry from outside the project at the end, unless it is listed already. */
   add(path: string): void;
+  /** Marks what differs from the saved list, and says how many changes that is. */
+  changes(): number;
 }
 
 /**
  * Edits the order and the groups of scripts in `draft`.
+ * @param saved What `draft` was copied from.
  * @param scripts The scripts of the project, which cannot be removed.
  * @param open The names of the groups that are expanded. All others start collapsed.
  */
 export function scriptList(
   draft: GameSettings,
+  saved: ScriptSettings,
   scripts: readonly string[],
   open: Set<string>,
 ): ScriptList {
   const entries = scriptEntries(draft, scripts);
+  const savedEntries = scriptEntries(saved, scripts);
+  /** The saved name of each group that was there already, to follow it when it is renamed. */
+  const savedNames = new Map(groupsOf(entries).map((group) => [group, group.name]));
+  /** What the user moved, to mark that rather than what it passed. */
+  const movedByUser = new Set<string>();
   const list = h('div', { class: 'script-list' });
+  const removed = h('p', { class: 'removed-changes' });
+  /** The name of each script and group that is shown. */
+  const labels = new Map<ScriptEntry, HTMLElement>();
   const targets = new WeakMap<Element, DropTarget>();
   let dragged: ScriptEntry | null = null;
   let marked: DropSpot | null = null;
+
+  /** Tells scripts and groups apart, and finds a renamed group again. */
+  const keyOf = (entry: ScriptEntry): string =>
+    typeof entry === 'string' ? entry : `\0${savedNames.get(entry) ?? entry.name}`;
+  /** The saved name of the group that each script is in, or null without a group. */
+  const homes = (
+    list: readonly ScriptEntry[],
+    nameOf: (group: ScriptGroup) => string | undefined,
+  ): Map<string, string | null | undefined> => {
+    const found = new Map<string, string | null | undefined>();
+    for (const entry of list) {
+      if (typeof entry === 'string') found.set(entry, null);
+      else for (const path of entry.scripts) found.set(path, nameOf(entry));
+    }
+    return found;
+  };
+
+  const changes = (): number => {
+    const groups = groupsOf(entries);
+    const kept = new Set(groups.map((group) => savedNames.get(group)));
+    const savedHomes = homes(savedEntries, (group) => group.name);
+    const currentHomes = homes(entries, (group) => savedNames.get(group));
+    const changed = new Set<ScriptEntry>();
+    let count = 0;
+    const change = (entry: ScriptEntry): void => {
+      changed.add(entry);
+      count++;
+    };
+
+    for (const [path, home] of currentHomes) {
+      const before = savedHomes.get(path);
+      // Ungrouping is one change, which the removal of the group stands for.
+      const isUngrouped = home === null && typeof before === 'string' && !kept.has(before);
+      if (!savedHomes.has(path) || (before !== home && !isUngrouped)) change(path);
+    }
+    for (const group of groups) {
+      if (savedNames.get(group) !== group.name) change(group);
+    }
+
+    /** Counts what changed its place among the entries that stayed in the same list. */
+    const reordered = (current: readonly ScriptEntry[], before: readonly ScriptEntry[]): void => {
+      const savedKeys = before.map((entry) =>
+        typeof entry === 'string' ? entry : `\0${entry.name}`,
+      );
+      const moved = movedItems(savedKeys, current.map(keyOf), movedByUser);
+      for (const entry of current) if (moved.has(keyOf(entry))) change(entry);
+    };
+    reordered(entries, savedEntries);
+    for (const group of groups) {
+      const before = groupsOf(savedEntries).find((g) => g.name === savedNames.get(group));
+      if (before) reordered(group.scripts, before.scripts);
+    }
+
+    for (const [entry, label] of labels) {
+      // A group also shows that something in it changed, which may be out of sight.
+      const inside = typeof entry !== 'string' && entry.scripts.some((path) => changed.has(path));
+      markChanged(label, changed.has(entry) || inside);
+    }
+    const gone = [
+      ...[...savedHomes.keys()].filter((path) => !currentHomes.has(path)),
+      ...groupsOf(savedEntries)
+        .filter((group) => !kept.has(group.name))
+        .map((group) => `group ${group.name}`),
+    ];
+    return count + showRemoved(removed, gone);
+  };
 
   const change = (): void => {
     Object.assign(draft, scriptSettings(entries));
@@ -134,6 +213,7 @@ export function scriptList(
     before: ScriptEntry | null,
   ): void => {
     moveScriptEntry(entries, entry, group, before);
+    movedByUser.add(keyOf(entry));
     change();
   };
 
@@ -167,10 +247,12 @@ export function scriptList(
       from.splice(from.indexOf(path), 1);
       change();
     });
+    const label = h('span', { class: 'script-path', text: path });
+    labels.set(path, label);
     const row = h(
       'div',
       { class: 'game-row script-row' },
-      h('span', { class: 'script-path', text: path }),
+      label,
       ...moveButtons(path, group),
       !scripts.includes(path) && remove,
     );
@@ -195,6 +277,7 @@ export function scriptList(
     );
     const arrow = h('span', { class: 'group-arrow', attrs: { 'aria-hidden': 'true' } });
     const name = h('span', { class: 'group-name', text: group.name });
+    labels.set(group, name);
     const toggle = h('button', { class: 'group-toggle', attrs: { type: 'button' } }, arrow, name);
     const showOpen = (): void => {
       const isOpen = open.has(group.name);
@@ -271,6 +354,7 @@ export function scriptList(
   };
 
   function draw(): void {
+    labels.clear();
     list.replaceChildren(
       ...entries.map((entry) =>
         typeof entry === 'string' ? scriptRow(entry, null) : groupBox(entry),
@@ -342,7 +426,8 @@ export function scriptList(
   );
 
   return {
-    element: h('div', {}, newGroup, list),
+    element: h('div', {}, newGroup, list, removed),
+    changes,
     add(path) {
       if (scriptSettings(entries).scriptOrder.includes(path)) return;
       entries.push(path);
