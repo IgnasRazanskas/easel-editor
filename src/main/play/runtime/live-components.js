@@ -185,8 +185,8 @@ const UPDATES = {
     const file = (data) => [elementFile(data), data.spriteFrame, data.text, data.key];
     const isRebound = !same(file(from), file(to));
     if (isRebound) {
-      if (element.type === 'image') Object.assign(element, { textureAsset: null, spriteAsset: null });
       if (element.type === 'text') element.fontAsset = null;
+      if (element.type === 'image') element.textureAsset = element.spriteAsset = null;
     }
     const options = (data) => {
       const { color, ...rest } = without(elementOptions(data), 'useInput', ...PLACE);

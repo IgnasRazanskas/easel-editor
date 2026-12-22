@@ -71,7 +71,7 @@ async function start(first: TestScene): Promise<void> {
   live = new runtime!.LiveScene(app, root, first);
 }
 
-const find = (id: string): Entity => app.getEntityFromIndex(id) as Entity;
+const find = (id: string): Entity => app.getEntityFromIndex(id);
 
 const tick = (steps = 1): void => {
   for (let i = 0; i < steps; i++) app.update(1 / 60);
@@ -198,7 +198,8 @@ it('changes attributes of scripts, tells them, and starts new scripts when all i
   const values = { speed: 2, direction: [0, 1, 0], target: 'b' };
   await start(scene([object('a', mover(values), old(1)), object('b')], { scripts }));
   const script = find('a').script!.get('mover') as Mover;
-  expect(script).toMatchObject({ speed: 2, target: find('b') });
+  expect(script.speed).toBe(2);
+  expect(script.target).toBe(find('b'));
 
   const next = { ...values, speed: 6, direction: [1, 0, 0] };
   await live.update(scene([object('a', old(4), mover(next)), object('b')], { scripts }));
@@ -266,7 +267,7 @@ it('puts UI elements where a new game would have them, and keeps their listeners
   await loader!.addScene(other, scene(after));
   other.update(1 / 60);
   for (const { id } of after) {
-    const [mine, fresh] = [find(id), other.getEntityFromIndex(id) as Entity];
+    const [mine, fresh] = [find(id), other.getEntityFromIndex(id)];
     const place = (entity: Entity): object => ({
       id,
       position: entity.getPosition().toArray(),
@@ -360,13 +361,14 @@ it('scales the bodies of children and makes their joints again', async () => {
 });
 
 it('applies the scene settings that changed', async () => {
-  await start(scene([object('a', { type: 'camera' })]));
+  const objects = [object('a', { type: 'camera' })];
+  await start(scene(objects));
   app.scene.exposure = 5; // by the game
-  await live.update(scene([object('a', { type: 'camera' })], { settings: { gravity: [0, -2, 0] } }));
+  await live.update(scene(objects, { settings: { gravity: [0, -2, 0] } }));
   expect(app.physics.world.gravity.y).toBe(-2);
   expect(app.scene.exposure).toBe(5);
   const settings = { gravity: [0, -2, 0], ambientLight: [1, 0, 0], exposure: 2 };
-  await live.update(scene([object('a', { type: 'camera' })], { settings }));
+  await live.update(scene(objects, { settings }));
   expect(app.scene.ambientLight.r).toBe(1);
   expect(app.scene.exposure).toBe(2);
 });
