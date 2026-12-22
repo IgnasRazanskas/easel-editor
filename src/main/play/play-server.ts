@@ -1,12 +1,17 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, realpath } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, resolve } from 'node:path';
 import type * as Vite from 'vite';
 import { gameScripts } from '../projects/template/vite.config.js';
 import { linkedPackages, packageMount } from '../projects/template/easel-packages.mjs';
+import {
+  fallbackVuePlugin,
+  findFallbacks,
+  loadVite,
+  RAPIER,
+  UI_ENTRY,
+} from '../projects/vite-setup';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
 import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
@@ -26,10 +31,6 @@ const PAGE_PATH = '/__easel/play/';
 const MODULE_PREFIX = 'virtual:easel/';
 const GAME_PREFIX = 'game/';
 const PUBLIC_FOLDER = 'public/';
-const RAPIER = '@dimforge/rapier3d-compat';
-const UI_ENTRY = 'src/ui/index.js';
-
-const { resolve: resolvePackage } = createRequire(__filename);
 
 export interface Game {
   /** Name of the project. */
@@ -116,21 +117,9 @@ export class PlayServer {
     const cacheDir = await realpath(cache);
 
     const vite = await loadVite(root);
-    const engine = findUp(root, 'node_modules/playcanvas/package.json') ? null : bundledEngine();
-    // Older projects may have PlayCanvas installed but no physics package yet.
-    const rapier = findUp(root, `node_modules/${RAPIER}/package.json`)
-      ? null
-      : dirname(resolvePackage(RAPIER));
-    const alias = engine?.alias ?? [];
-    if (rapier) alias.push({ find: RAPIER, replacement: join(rapier, 'rapier.mjs') });
+    const { engine, rapier, vue, alias } = findFallbacks(root, 'play');
     const sources = scripts.filter((path) => !path.startsWith(PUBLIC_FOLDER));
     const hasUi = existsSync(join(root, UI_ENTRY));
-    const vue =
-      hasUi && !findUp(root, 'node_modules/vue/package.json')
-        ? dirname(resolvePackage('vue/package.json'))
-        : null;
-    if (vue)
-      alias.push({ find: /^vue$/, replacement: join(vue, 'dist/vue.runtime.esm-browser.js') });
     if (hasUi) sources.push(UI_ENTRY);
     const number = parseInt(this.projectId.slice(0, 8), 16);
     const server = await vite.createServer({
@@ -169,7 +158,7 @@ export class PlayServer {
           allow: [
             vite.searchForWorkspaceRoot(root),
             cacheDir,
-            ...(engine ? [engine.folder] : []),
+            ...(engine ? [engine] : []),
             ...(rapier ? [rapier] : []),
             ...(vue ? [vue] : []),
           ],
@@ -279,43 +268,4 @@ play({
 function publicUrl(path: string): string {
   const parts = path.slice(PUBLIC_FOLDER.length).split('/');
   return `/${parts.map(encodeURIComponent).join('/')}`;
-}
-
-/** The project's own Vite, which its config was written for, or else the one Easel comes with. */
-async function loadVite(root: string): Promise<typeof Vite> {
-  const installed = findUp(root, 'node_modules/vite/dist/node/index.js');
-  if (!installed) return import('vite');
-  return (await import(/* @vite-ignore */ pathToFileURL(installed).href)) as typeof Vite;
-}
-
-/** Let an existing Vue plugin keep the project's own compiler options. */
-async function fallbackVuePlugin(): Promise<Vite.Plugin> {
-  const { default: vue } = await import('@vitejs/plugin-vue');
-  const plugin = vue();
-  plugin.apply = (config) =>
-    !config.plugins?.some(
-      (other) => other && other !== plugin && 'name' in other && other.name === plugin.name,
-    );
-  return plugin;
-}
-
-/** Easel's own engine, for projects whose packages are not installed yet. */
-function bundledEngine(): { folder: string; alias: Vite.Alias[] } {
-  const folder = dirname(dirname(resolvePackage('playcanvas')));
-  return {
-    folder,
-    alias: [
-      // One file instead of the hundreds of modules the package normally resolves to.
-      { find: /^playcanvas$/, replacement: join(folder, 'build', 'playcanvas.dbg.mjs') },
-      { find: /^playcanvas\/(?=scripts\/|build\/)/, replacement: `${folder}/` },
-    ],
-  };
-}
-
-/** Finds a path in a folder or the ones it is in, like Node looks for packages. */
-function findUp(folder: string, path: string): string | null {
-  const candidate = join(folder, path);
-  if (existsSync(candidate)) return candidate;
-  const parent = dirname(folder);
-  return parent === folder ? null : findUp(parent, path);
 }
