@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { BuildFormat } from '../../shared/build';
 import { movedPath, toAssetPath, toProjectPath, type FileMove } from '../../shared/project';
+import { isRecord } from '../../shared/records';
 import { readJson, writeJson } from './json-file';
 
 /** The folder in a project for what Easel itself remembers about it. The game never uses it. */
@@ -27,6 +29,15 @@ export interface SharedSettings {
   startScene?: string;
 }
 
+/** The choices of the last build of the game, also shared, under `build`. */
+export interface BuildSettings {
+  /** Scenes left out, relative to the project. New scenes are not, so they are built. */
+  excludedScenes: string[];
+  /** Scene the built game starts with, relative to the project. */
+  startScene?: string;
+  format: BuildFormat;
+}
+
 /** Reads and writes the settings in the folder of a project: the shared ones, and the user's. */
 export class ProjectSettings {
   private unsaved: object | null = null;
@@ -39,15 +50,47 @@ export class ProjectSettings {
     return typeof startScene === 'string' ? { startScene } : {};
   }
 
-  /** Follows the start scene when it is moved. Paths of moves are like those of assets. */
+  readBuild(): BuildSettings {
+    const { build } = this.readSharedFile();
+    const { excludedScenes, startScene, format } = isRecord(build) ? build : {};
+    return {
+      excludedScenes: Array.isArray(excludedScenes)
+        ? excludedScenes.filter((scene) => typeof scene === 'string')
+        : [],
+      ...(typeof startScene === 'string' ? { startScene } : {}),
+      format: format === 'zip' ? 'zip' : 'folder',
+    };
+  }
+
+  /** Remembers the choices of a build. A project that cannot be written to can do without. */
+  setBuild(build: BuildSettings): void {
+    const data = this.readSharedFile();
+    const previous = isRecord(data.build) ? data.build : {};
+    this.write(PROJECT_SETTINGS_FILE, { ...data, build: { ...previous, ...build } });
+  }
+
+  /**
+   * Follows the scenes named in the shared settings when they are moved. Paths of moves are like
+   * those of assets.
+   */
   followMoves(moves: readonly FileMove[]): void {
-    const { startScene } = this.readShared();
-    const path = startScene === undefined ? null : toAssetPath(startScene);
-    if (path === null) return;
-    const next = toProjectPath(movedPath(path, moves));
-    if (next === startScene) return;
+    const follow = (scene: unknown): unknown => {
+      const path = typeof scene === 'string' ? toAssetPath(scene) : null;
+      return path === null ? scene : toProjectPath(movedPath(path, moves));
+    };
+    const data = this.readSharedFile();
     // Keep what else is in there, which can be from a newer version of Easel.
-    this.write(PROJECT_SETTINGS_FILE, { ...this.readSharedFile(), startScene: next });
+    const next = { ...data };
+    if (next.startScene !== undefined) next.startScene = follow(next.startScene);
+    if (isRecord(next.build)) {
+      const build = { ...next.build };
+      if (build.startScene !== undefined) build.startScene = follow(build.startScene);
+      if (Array.isArray(build.excludedScenes)) {
+        build.excludedScenes = build.excludedScenes.map(follow);
+      }
+      next.build = build;
+    }
+    if (JSON.stringify(next) !== JSON.stringify(data)) this.write(PROJECT_SETTINGS_FILE, next);
   }
 
   /**

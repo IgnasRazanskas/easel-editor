@@ -1,0 +1,67 @@
+// What the Build Game dialog asks of the main process, apart from running the build itself.
+import { isAbsolute, relative, sep } from 'node:path';
+import type { BuildOptions, BuildState } from '../../shared/build';
+import { STARTER_SCENE } from '../projects/create-project';
+import { toPackageName } from '../projects/project-info';
+import type { ProjectSettings } from '../projects/settings';
+import type { ProjectInfo } from '../../shared/project';
+import { isRecord } from '../../shared/records';
+import { listScenes } from './build-game';
+
+export interface BuildProject {
+  readonly project: ProjectInfo;
+  readonly settings: ProjectSettings;
+}
+
+/** What the dialog starts with: the scenes there are, and the choices of the last build. */
+export async function readBuildState({ project, settings }: BuildProject): Promise<BuildState> {
+  const scenes = await listScenes(project.path);
+  const saved = settings.readBuild();
+  const included = scenes.filter((scene) => !saved.excludedScenes.includes(scene));
+  const preferred = [saved.startScene, settings.readShared().startScene, STARTER_SCENE];
+  return {
+    scenes,
+    excludedScenes: saved.excludedScenes,
+    startScene:
+      preferred.find((scene) => scene !== undefined && included.includes(scene)) ??
+      included[0] ??
+      null,
+    format: saved.format,
+    destinations: { folder: 'dist', zip: `build/${toPackageName(project.name)}.zip` },
+  };
+}
+
+/** Saves the choices of a build for the next one, for everyone on the project. */
+export async function rememberBuild(
+  { project, settings }: BuildProject,
+  options: BuildOptions,
+): Promise<void> {
+  const scenes = await listScenes(project.path);
+  settings.setBuild({
+    excludedScenes: scenes.filter((scene) => !options.scenes.includes(scene)),
+    ...(options.startScene === null ? {} : { startScene: options.startScene }),
+    format: options.format,
+  });
+}
+
+/** A path as the dialog shows it: relative to the project if it is inside of it. */
+export function shownPath(root: string, path: string): string {
+  const inside = relative(root, path);
+  const isOutside =
+    inside === '' || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside);
+  return isOutside ? path : inside.split(sep).join('/');
+}
+
+/** True if a message from the renderer says what to build. */
+export function isBuildOptions(value: unknown): value is BuildOptions {
+  if (!isRecord(value)) return false;
+  const { scenes, startScene, format, destination } = value;
+  return (
+    Array.isArray(scenes) &&
+    scenes.every((scene) => typeof scene === 'string') &&
+    (startScene === null || typeof startScene === 'string') &&
+    (format === 'folder' || format === 'zip') &&
+    typeof destination === 'string' &&
+    destination.trim() !== ''
+  );
+}

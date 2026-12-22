@@ -8,6 +8,7 @@ import {
   type ProjectsBridge,
   type SettingsBridge,
 } from '../shared/ipc';
+import type { BuildResult, BuildState } from '../shared/build';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type {
   CopyResult,
@@ -46,6 +47,15 @@ const settings: SettingsBridge = {
 const bridge: EaselBridge = {
   projects,
   settings,
+  build: {
+    read: () => ipcRenderer.invoke(IpcChannel.ReadBuild) as Promise<BuildState>,
+    chooseDestination: (format, current) =>
+      ipcRenderer.invoke(IpcChannel.ChooseBuildDestination, format, current) as Promise<
+        string | null
+      >,
+    run: (options) => ipcRenderer.invoke(IpcChannel.RunBuild, options) as Promise<BuildResult>,
+    show: () => ipcRenderer.invoke(IpcChannel.ShowBuild) as Promise<void>,
+  },
   packages: {
     list: () => ipcRenderer.invoke(IpcChannel.ListPackages) as Promise<CatalogPackage[]>,
     change: (change) =>

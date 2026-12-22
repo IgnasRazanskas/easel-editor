@@ -3,6 +3,7 @@
  * Both sides import these types, so a change here is type-checked end to end.
  */
 
+import type { BuildFormat, BuildOptions, BuildResult, BuildState } from './build';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
 import type {
   CopyResult,
@@ -38,6 +39,7 @@ export type MenuCommand =
   | { kind: 'frame-selected' }
   | { kind: 'toggle-space' }
   | { kind: 'play' }
+  | { kind: 'build' }
   | { kind: 'packages' }
   | { kind: 'reset-layout' };
 
@@ -104,8 +106,21 @@ export interface PackagesBridge {
   change(change: PackageChange): Promise<PackageChangeResult | null>;
 }
 
+/** Build Game: finished web builds of the open project. */
+export interface BuildBridge {
+  /** The scenes there are, and the choices of the last build. */
+  read(): Promise<BuildState>;
+  /** Asks for the folder or zip file to build. Resolves to null when cancelled. */
+  chooseDestination(format: BuildFormat, current: string): Promise<string | null>;
+  /** Builds the game from the saved files. Rejects with a message for the user. */
+  run(options: BuildOptions): Promise<BuildResult>;
+  /** Shows what was built last in the system's file manager. */
+  show(): Promise<void>;
+}
+
 /** API the preload script exposes on `window.easel`. */
 export interface EaselBridge {
+  readonly build: BuildBridge;
   readonly packages: PackagesBridge;
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
@@ -236,6 +251,10 @@ export const IpcChannel = {
   SaveUserSettings: 'easel:save-user-settings',
   ReadSceneViewControls: 'easel:read-scene-view-controls',
   Play: 'easel:play',
+  ReadBuild: 'easel:read-build',
+  ChooseBuildDestination: 'easel:choose-build-destination',
+  RunBuild: 'easel:run-build',
+  ShowBuild: 'easel:show-build',
   StartPhoneTest: 'easel:start-phone-test',
   StopPhoneTest: 'easel:stop-phone-test',
   SetDocumentState: 'easel:set-document-state',

@@ -22,6 +22,7 @@ import type { PackageChangeResult } from '../shared/packages';
 import type { SettingsState } from '../shared/settings';
 import { applySettingsChange, isSettingsChange, readSettings } from './app-settings';
 import { registerAssetScheme, serveAssets } from './asset-protocol';
+import { isBuildOptions, readBuildState, rememberBuild, shownPath } from './build/build-actions';
 import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
@@ -498,6 +499,54 @@ function registerEditorIpc(): void {
     if (typeof scene !== 'string') throw new TypeError('play expects the contents of a scene');
     if (instances !== 1 && instances !== 2) throw new TypeError('play expects 1 or 2 instances');
     await senderOf(event)?.play(scene, instances);
+  });
+
+  /** What was built last, which is all the editor can ask to see. */
+  let built: { window: EditorWindow; path: string; isZip: boolean } | null = null;
+
+  ipcMain.handle(IpcChannel.ReadBuild, (event) => readBuildState(requireSender(event).session));
+
+  ipcMain.handle(
+    IpcChannel.ChooseBuildDestination,
+    async (event, format: unknown, current: unknown): Promise<string | null> => {
+      if ((format !== 'folder' && format !== 'zip') || typeof current !== 'string') {
+        throw new TypeError('chooseDestination expects a format and a path');
+      }
+      const sender = requireSender(event);
+      const root = sender.session.project.path;
+      const defaultPath = resolve(root, current);
+      const path =
+        format === 'zip'
+          ? await askToSave(sender.window, {
+              title: 'Build Zip File',
+              buttonLabel: 'Choose',
+              defaultPath,
+              filters: [{ name: 'Zip File', extensions: ['zip'] }],
+            })
+          : await askToOpen(sender.window, {
+              title: 'Build Folder',
+              buttonLabel: 'Choose',
+              defaultPath,
+              properties: ['openDirectory', 'createDirectory'],
+            });
+      return path === null ? null : shownPath(root, path);
+    },
+  );
+
+  ipcMain.handle(IpcChannel.RunBuild, async (event, options: unknown) => {
+    if (!isBuildOptions(options)) throw new TypeError('run expects what to build');
+    const sender = requireSender(event);
+    await rememberBuild(sender.session, options);
+    const result = await sender.build(options);
+    built = { window: sender, path: result.path, isZip: options.format === 'zip' };
+    return result;
+  });
+
+  ipcMain.handle(IpcChannel.ShowBuild, async (event) => {
+    if (!built || built.window !== senderOf(event)) return;
+    if (built.isZip) return shell.showItemInFolder(built.path);
+    const problem = await shell.openPath(built.path);
+    if (problem) throw new Error(problem);
   });
 
   ipcMain.handle(IpcChannel.StartPhoneTest, (event, scene: unknown): Promise<string[]> => {

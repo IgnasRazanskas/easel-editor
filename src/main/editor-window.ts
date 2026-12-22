@@ -1,8 +1,10 @@
 import { app, dialog, type BaseWindow, type BrowserWindow } from 'electron';
 import { basename, join } from 'node:path';
+import type { BuildOptions, BuildResult } from '../shared/build';
 import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
 import { scriptPaths } from '../shared/game-settings';
 import { isBareAltKey } from './alt-key';
+import { runBuild } from './build/run-build';
 import { createGameWindow } from './play/game-window';
 import { PhoneServer } from './play/phone-server';
 import { PlayServer, type Game } from './play/play-server';
@@ -19,6 +21,8 @@ export class EditorWindow {
   private readonly phoneServer: PhoneServer;
   /** Windows that play the game, in the order they were opened. */
   private readonly games = new Set<BaseWindow>();
+  /** Stops the build that is running, if one is. */
+  private building: AbortController | null = null;
 
   constructor(readonly session: ProjectSession) {
     const { path } = session.project;
@@ -58,6 +62,7 @@ export class EditorWindow {
       for (const game of [...this.games]) game.destroy();
       this.playServer.close().catch(console.error);
       this.stopPhoneTest().catch(console.error);
+      this.building?.abort();
     });
 
     // An editor that starts over does not know about the server, so nobody could stop it anymore.
@@ -106,6 +111,20 @@ export class EditorWindow {
 
   stopPhoneTest(): Promise<void> {
     return this.phoneServer.stop();
+  }
+
+  /** Makes a finished build of the game, one at a time. */
+  async build(options: BuildOptions): Promise<BuildResult> {
+    if (this.building) throw new Error('The game is being built already.');
+    const building = new AbortController();
+    this.building = building;
+    try {
+      // Writes of the editor that are still going on come first.
+      await this.session.contents();
+      return await runBuild({ ...options, root: this.session.project.path }, building.signal);
+    } finally {
+      this.building = null;
+    }
   }
 
   /** What a server needs to play a scene with the scripts the project has now. */
