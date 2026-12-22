@@ -84,11 +84,7 @@ export async function addScene(app, scene) {
   physics.world.gravity = new Vec3(...sceneSettings(scene.settings).gravity);
   const assets = projectAssets(app);
   await assets.prepare();
-  await applyEnvironment(
-    app,
-    scene.settings,
-    async (path) => (await assets.loadAll([path])).get(path)?.resource,
-  );
+  await applyEnvironment(app, scene.settings, textureLoader(app));
   const root = await createEntities(app, scene, scene.name);
   root.enabled = true;
   return root;
@@ -127,6 +123,11 @@ export async function addPrefab(app, prefab, { parent = app.root, position = Vec
   return entity;
 }
 
+/** Loads images for the lights and the sky. One that cannot be loaded is reported. */
+export function textureLoader(app) {
+  return async (path) => (await projectAssets(app).loadAll([path])).get(path)?.resource;
+}
+
 async function loadJson(path) {
   const response = await fetch(import.meta.env.BASE_URL + path);
   if (!response.ok) throw new Error(`Could not load ${path}: ${response.status}`);
@@ -159,13 +160,16 @@ function withNewIds(objects) {
 /**
  * Creates the entities of a scene or prefab below a new entity. That one is disabled, so scripts
  * only start when everything is complete and they can use each other's entities.
+ * @param {Map<string, Entity>} [entities] - Entities that exist already, by the id that objects
+ *   have as their parent or refer to. The new ones are added to it.
  */
-async function createEntities(
+export async function createEntities(
   app,
   { objects, scripts: schemas = {}, settings },
   name,
   parent = app.root,
   position,
+  entities = new Map(),
 ) {
   await projectAssets(app).prepare();
   const { lightmap } = sceneSettings(settings);
@@ -175,19 +179,11 @@ async function createEntities(
   for (const [script, schema] of Object.entries(schemas)) app.scripts.addSchema(script, schema);
 
   const root = new Entity(name, app);
-  const entities = new Map();
   const cookies = [];
   for (const object of objects) {
     const entity = createEntity(app, object);
     const light = object.components.find((component) => component.type === 'light');
-    if (entity.light && light)
-      cookies.push(
-        applyCookie(
-          entity.light,
-          light,
-          async (path) => (await projectAssets(app).loadAll([path])).get(path)?.resource,
-        ),
-      );
+    if (entity.light && light) cookies.push(applyCookie(entity.light, light, textureLoader(app)));
     entities.set(object.id, entity);
     (entities.get(object.parent) ?? root).addChild(entity);
   }
@@ -213,42 +209,7 @@ async function createEntities(
     const entity = entities.get(object.id);
     addControls(entity, object.components, entities);
     for (const component of object.components) {
-      if (component.type === 'mesh-renderer') {
-        addRender(app, entity, component, files, entities);
-        if (entity.render && component.lightmapped === true && maps)
-          applyLightmap(entity.render, maps, object.id, component.mesh);
-      }
-      if (component.type === 'anim') addAnim(entity, component, files);
-      if (component.type === 'sprite') {
-        const asset = files.get(component.asset);
-        if (asset?.type === 'sprite' && asset.resource)
-          entity.addComponent('sprite', {
-            ...spriteOptions(component, asset),
-            layers: layerIds(app, component),
-          });
-      }
-      if (component.type === 'particle-system') {
-        const map = files.get(component.colorMap);
-        entity.addComponent('particlesystem', {
-          ...particleOptions(component, map?.type === 'texture' ? map.resource : null),
-          layers: layerIds(app, component),
-        });
-      }
-      if (component.type === 'gsplat') {
-        const asset = files.get(component.asset);
-        if (asset?.type === 'gsplat' && asset.resource) {
-          entity.addComponent('gsplat', {
-            asset,
-            layers: layerIds(app, component),
-            castShadows: component.castShadows === true,
-            enabled: component.enabled !== false,
-          });
-        }
-      }
-      if (component.type === 'sound') addSound(entity, component, files);
-      if (component.type === 'audio-listener') {
-        entity.addComponent('audiolistener', { enabled: component.enabled !== false });
-      }
+      addFileComponent(app, entity, component, files, entities, maps);
       if (!component.type.startsWith(SCRIPT_PREFIX)) continue;
       const script = component.type.slice(SCRIPT_PREFIX.length);
       const fields = Object.entries(schemas[script]?.attributes ?? {});
@@ -259,10 +220,50 @@ async function createEntities(
   return root;
 }
 
+/** Adds a component that draws or plays files. Does nothing for one of another type. */
+export function addFileComponent(app, entity, component, files, entities, maps) {
+  if (component.type === 'mesh-renderer') {
+    addRender(app, entity, component, files, entities);
+    if (entity.render && component.lightmapped === true && maps)
+      applyLightmap(entity.render, maps, entity.guid, component.mesh);
+  }
+  if (component.type === 'anim') addAnim(entity, component, files);
+  if (component.type === 'sprite') {
+    const asset = files.get(component.asset);
+    if (asset?.type === 'sprite' && asset.resource)
+      entity.addComponent('sprite', {
+        ...spriteOptions(component, asset),
+        layers: layerIds(app, component),
+      });
+  }
+  if (component.type === 'particle-system') {
+    const map = files.get(component.colorMap);
+    entity.addComponent('particlesystem', {
+      ...particleOptions(component, map?.type === 'texture' ? map.resource : null),
+      layers: layerIds(app, component),
+    });
+  }
+  if (component.type === 'gsplat') {
+    const asset = files.get(component.asset);
+    if (asset?.type === 'gsplat' && asset.resource) {
+      entity.addComponent('gsplat', {
+        asset,
+        layers: layerIds(app, component),
+        castShadows: component.castShadows === true,
+        enabled: component.enabled !== false,
+      });
+    }
+  }
+  if (component.type === 'sound') addSound(entity, component, files);
+  if (component.type === 'audio-listener') {
+    entity.addComponent('audiolistener', { enabled: component.enabled !== false });
+  }
+}
+
 /**
  * Loads the assets used by objects. Returns them by path, without those that could not be loaded.
  */
-async function loadFiles(app, objects, lightmap) {
+export async function loadFiles(app, objects, lightmap) {
   const assets = projectAssets(app);
   const components = objects.flatMap((object) => object.components);
   const renderers = components.filter(({ type }) => type === 'mesh-renderer');
@@ -301,7 +302,6 @@ function createEntity(app, object) {
   entity.enabled = object.enabled !== false; // its children are off with it
   if (object.tags?.length > 0) entity.tags.add(...object.tags); // for entity.findByTag
   for (const component of object.components) {
-    const enabled = component.enabled !== false;
     switch (component.type) {
       case 'transform':
         if (component.position) entity.setLocalPosition(...component.position);
@@ -309,43 +309,51 @@ function createEntity(app, object) {
         if (component.scale) entity.setLocalScale(...component.scale);
         break;
       case 'light':
-        entity.addComponent('light', {
-          ...lightOptions(component),
-          layers: layerIds(app, component),
-          enabled,
-        });
+        entity.addComponent('light', lightData(app, component));
         break;
       case 'camera':
-        entity.addComponent('camera', {
-          ...cameraSettings(app),
-          layers: [
-            ...layerIds(app, component),
-            LAYERID_DEPTH,
-            LAYERID_SKYBOX,
-            LAYERID_IMMEDIATE,
-            LAYERID_UI,
-          ],
-          fov: component.fov,
-          nearClip: component.near,
-          farClip: component.far,
-          projection:
-            component.projection === 'orthographic'
-              ? PROJECTION_ORTHOGRAPHIC
-              : PROJECTION_PERSPECTIVE,
-          orthoHeight: component.orthoHeight ?? 5,
-          clearColor: new Color(...(component.clearColor ?? [0.75, 0.75, 0.75, 1])),
-          clearColorBuffer: component.clearColorBuffer !== false,
-          clearDepthBuffer: component.clearDepthBuffer !== false,
-          clearStencilBuffer: component.clearStencilBuffer !== false,
-          rect: new Vec4(...(component.rect ?? [0, 0, 1, 1])),
-          priority: component.priority ?? 0,
-          frustumCulling: component.frustumCulling !== false,
-          enabled,
-        });
+        entity.addComponent('camera', cameraData(app, component));
         break;
     }
   }
   return entity;
+}
+
+/** What the engine calls the settings of a light, without its cookie. */
+export function lightData(app, component) {
+  return {
+    ...lightOptions(component),
+    layers: layerIds(app, component),
+    enabled: component.enabled !== false,
+  };
+}
+
+/** What the engine calls the settings of a camera. */
+export function cameraData(app, component) {
+  return {
+    ...cameraSettings(app),
+    layers: [
+      ...layerIds(app, component),
+      LAYERID_DEPTH,
+      LAYERID_SKYBOX,
+      LAYERID_IMMEDIATE,
+      LAYERID_UI,
+    ],
+    fov: component.fov,
+    nearClip: component.near,
+    farClip: component.far,
+    projection:
+      component.projection === 'orthographic' ? PROJECTION_ORTHOGRAPHIC : PROJECTION_PERSPECTIVE,
+    orthoHeight: component.orthoHeight ?? 5,
+    clearColor: new Color(...(component.clearColor ?? [0.75, 0.75, 0.75, 1])),
+    clearColorBuffer: component.clearColorBuffer !== false,
+    clearDepthBuffer: component.clearDepthBuffer !== false,
+    clearStencilBuffer: component.clearStencilBuffer !== false,
+    rect: new Vec4(...(component.rect ?? [0, 0, 1, 1])),
+    priority: component.priority ?? 0,
+    frustumCulling: component.frustumCulling !== false,
+    enabled: component.enabled !== false,
+  };
 }
 
 function addRender(app, entity, component, files, entities) {
@@ -421,7 +429,7 @@ function addSound(entity, { enabled = true, positional = false, slots = {} }, fi
   }
 }
 
-async function addScript(app, entity, name, { enabled = true, attributes }, fields) {
+export async function addScript(app, entity, name, { enabled = true, attributes }, fields) {
   if (!app.scripts.has(name)) {
     console.warn(`"${entity.name}" uses the script "${name}", which is not registered`);
     return;
@@ -432,7 +440,7 @@ async function addScript(app, entity, name, { enabled = true, attributes }, fiel
 }
 
 /** Replaces asset paths by loaded assets. The engine converts all other values. */
-async function loadAssets(app, fields, values) {
+export async function loadAssets(app, fields, values) {
   const loaded = { ...values };
   for (const [name, field] of fields) {
     const value = values[name];

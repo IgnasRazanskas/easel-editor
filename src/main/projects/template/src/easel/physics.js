@@ -233,6 +233,11 @@ class Physics {
   }
 
   addEntities(objects, entities) {
+    this.addBodies(objects, entities);
+    this.addJoints(objects, entities);
+  }
+
+  addBodies(objects, entities) {
     for (const { id, components } of objects) {
       const rigidbody = components.find((c) => c.type === 'rigidbody' && c.enabled !== false);
       const character = components.find(
@@ -247,17 +252,24 @@ class Physics {
       this.bodies.add(entry);
       if (entry.collider) this.byCollider.set(entry.collider.handle, entry);
       entity.physics = entry;
-      entity.once('destroy', () => {
-        delete entity.physics;
-        if (!this.bodies.delete(entry)) return; // the app is shutting down
-        if (entry.collider) this.byCollider.delete(entry.collider.handle);
-        for (const other of entry.contacts.keys()) this.contact(entry, other, false);
-        if (entry.character) this.world.removeCharacterController(entry.character.controller);
-        this.world.removeRigidBody(entry.body);
-      });
+      entry.remove = () => this.removeBody(entry);
+      entity.once('destroy', entry.remove);
     }
+  }
 
-    // A joint may point forward in the file or at another object of this prefab copy.
+  removeBody(entry) {
+    const { entity } = entry;
+    entity.off('destroy', entry.remove);
+    delete entity.physics;
+    if (!this.bodies.delete(entry)) return; // the app is shutting down
+    if (entry.collider) this.byCollider.delete(entry.collider.handle);
+    for (const other of entry.contacts.keys()) this.contact(entry, other, false);
+    if (entry.character) this.world.removeCharacterController(entry.character.controller);
+    this.world.removeRigidBody(entry.body);
+  }
+
+  /** A joint may point forward in the file or at another object of this prefab copy. */
+  addJoints(objects, entities) {
     for (const { id, components } of objects) {
       const data = components.find((c) => c.type === 'joint' && c.enabled !== false);
       if (!data) continue;

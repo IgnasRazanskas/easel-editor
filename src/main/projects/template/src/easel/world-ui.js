@@ -82,17 +82,36 @@ const scrollModes = {
   infinite: SCROLL_MODE_INFINITE,
 };
 
-export function addLayoutGroup(entity, data) {
+export function layoutGroupOptions(data) {
   const { orientation, widthFitting, heightFitting, ...settings } = {
     ...uiDefaults['layout-group'],
     ...data,
   };
-  entity.addComponent('layoutgroup', {
+  return {
     ...settings,
     orientation: orientation === 'horizontal' ? ORIENTATION_HORIZONTAL : ORIENTATION_VERTICAL,
     widthFitting: fitting[widthFitting],
     heightFitting: fitting[heightFitting],
-  });
+  };
+}
+
+export function addLayoutGroup(entity, data) {
+  entity.addComponent('layoutgroup', layoutGroupOptions(data));
+}
+
+export function buttonOptions(entity, data, entities) {
+  const { imageEntity, ...settings } = { ...uiDefaults.button, ...data };
+  return { ...settings, imageEntity: imageEntity ? entities.get(imageEntity) : entity };
+}
+
+export function scrollViewOptions(entity, data, entities) {
+  const { viewport, content, scrollMode, ...settings } = { ...uiDefaults['scroll-view'], ...data };
+  return {
+    ...settings,
+    viewportEntity: viewport ? entities.get(viewport) : entity,
+    contentEntity: entities.get(content),
+    scrollMode: scrollModes[scrollMode],
+  };
 }
 
 /** Resolve references only after all of the Elements exist, including in prefab copies. */
@@ -100,27 +119,17 @@ export function addControls(entity, components, entities) {
   for (const { type, ...data } of components) {
     if (type === 'layout-group') addLayoutGroup(entity, data);
     if (type === 'button') {
-      const { imageEntity, ...settings } = { ...uiDefaults.button, ...data };
-      if (settings.enabled && entity.element) entity.element.useInput = true;
-      entity.addComponent('button', {
-        ...settings,
-        imageEntity: imageEntity ? entities.get(imageEntity) : entity,
-      });
+      const options = buttonOptions(entity, data, entities);
+      if (options.enabled && entity.element) entity.element.useInput = true;
+      entity.addComponent('button', options);
     }
     if (type === 'scroll-view') {
-      const { viewport, content, scrollMode, ...settings } = { ...uiDefaults[type], ...data };
-      const viewportEntity = viewport ? entities.get(viewport) : entity;
-      const contentEntity = entities.get(content);
-      if (settings.enabled) {
+      const options = scrollViewOptions(entity, data, entities);
+      if (options.enabled) {
         if (entity.element) entity.element.useInput = true;
-        if (contentEntity?.element) contentEntity.element.useInput = true;
+        if (options.contentEntity?.element) options.contentEntity.element.useInput = true;
       }
-      entity.addComponent('scrollview', {
-        ...settings,
-        viewportEntity,
-        contentEntity,
-        scrollMode: scrollModes[scrollMode],
-      });
+      entity.addComponent('scrollview', options);
     }
   }
 }
@@ -131,7 +140,7 @@ export function addScreen(entity, data) {
 }
 
 /** A split anchor stretches just that axis. Preserve the Transform on the fixed axes. */
-export function addElement(entity, data) {
+export function elementOptions(data) {
   const settings = { ...uiDefaults.element, ...data };
   const { enabled, kind, anchor, pivot, width, height, color, useInput, margin } = settings;
   const [left, bottom, right, top] = margin;
@@ -161,7 +170,11 @@ export function addElement(entity, data) {
       wrapLines,
     });
   }
-  entity.addComponent('element', options);
+  return options;
+}
+
+export function addElement(entity, data) {
+  entity.addComponent('element', elementOptions(data));
   if (entity.element.system.app.elementInput) routeInput(entity.element);
   return entity.element;
 }
