@@ -11,7 +11,8 @@ export type DrawMode = 'wireframe' | 'solid' | 'material' | 'rendered';
 export type IconKind =
   'cameraIcons' | 'lightIcons' | 'particleIcons' | 'soundIcons' | 'audioListenerIcons';
 
-export type GizmoKind = 'transformGizmos' | IconKind | 'cameraFrustums' | 'colliders' | 'viewGizmo';
+export type GizmoKind =
+  'transformGizmos' | IconKind | 'cameraFrustums' | 'colliders' | 'particleShapes' | 'viewGizmo';
 
 /**
  * How the scene view shows the scene. Only the view: it is remembered for the user, but not part of
@@ -39,5 +40,6 @@ export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = {
   audioListenerIcons: true,
   cameraFrustums: true,
   colliders: true,
+  particleShapes: true,
   viewGizmo: true,
 };

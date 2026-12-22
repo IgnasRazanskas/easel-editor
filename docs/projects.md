@@ -256,6 +256,7 @@ are:
     "audioListenerIcons": true,
     "cameraFrustums": true,
     "colliders": true,
+    "particleShapes": true,
     "viewGizmo": true
   }
 }
@@ -266,7 +267,7 @@ are:
 `"shaded"` read as `"rendered"` if `shadows` is `true` and as `"material"` otherwise. The other
 fields are booleans. Missing or invalid
 values use their defaults. Set `grid` to `false` to hide the ground grid and its colored axis
-lines. Set `gizmos` to `false` to hide all nine kinds of gizmos and keep their individual
+lines. Set `gizmos` to `false` to hide all ten kinds of gizmos and keep their individual
 choices for when it is turned back on. Set an individual field such as `cameraIcons` to `false`
 to hide just that kind. See [Gizmo visibility](editor.md#gizmo-visibility) for the corresponding
 checkboxes. The settings file is personal to the editor and does not change scene files or gameplay.

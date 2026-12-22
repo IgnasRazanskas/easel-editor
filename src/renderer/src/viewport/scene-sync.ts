@@ -44,7 +44,9 @@ import { ParticleSystemComponent } from '../core/components/particle-system';
 import { CharacterControllerComponent, ColliderComponent } from '../core/components/physics';
 import { TransformComponent } from '../core/components/transform';
 import type { GameObject } from '../core/game-object';
+import type { Vec3 as Vec3Tuple } from '../core/math';
 import type { Scene, SceneChange } from '../core/scene';
+import type { EmitterShape } from './emitter-shape';
 import type { IconName } from '../ui/icons';
 import { iconsOf } from './camera-icons';
 import { bonesOf, type SceneAssets } from './scene-assets';
@@ -293,6 +295,25 @@ export class SceneSync {
     }
   }
 
+  /**
+   * The shape an object's particle system emits from, with its entity, or null if it has none
+   * that is enabled and shown.
+   */
+  emitterOf(
+    object: GameObject,
+  ): { entity: Entity; shape: EmitterShape; localSpace: boolean } | null {
+    const entity = this.entities.get(object);
+    const source = object.getComponent(ParticleSystemComponent);
+    if (!entity || !source?.enabled || !object.enabledInHierarchy || this.isHidden(object))
+      return null;
+    const shape: EmitterShape = {
+      shape: source.getProperty('emitterShape') === 'box' ? 'box' : 'sphere',
+      radius: source.getProperty('emitterRadius'),
+      extents: source.getProperty('emitterExtents'),
+    };
+    return { entity, shape, localSpace: source.getProperty('localSpace') };
+  }
+
   /** The objects whose meshes are drawn in the scene view, with their entities. */
   *drawnMeshes(): Generator<[GameObject, Entity]> {
     for (const [object, entity] of this.entities) {
@@ -406,7 +427,10 @@ export class SceneSync {
         } else if (change.component instanceof LightComponent) {
           this.applyLight(change.object, entity);
         } else if (change.component instanceof ParticleSystemComponent) {
-          this.applyParticles(change.object, entity);
+          // The shape's handles resize the running effect, which would restart on every move.
+          if (change.kind === 'component-changed' && change.source === this.ignoreSource)
+            resizeEmitterShape(entity, change.component);
+          else this.applyParticles(change.object, entity);
         } else if (change.component instanceof SpriteComponent) {
           this.applySprite(change.object, entity);
         } else if (change.component instanceof WorldUiComponent) {
@@ -698,6 +722,14 @@ function applyTransform(entity: Entity, t: TransformComponent): void {
   entity.setLocalPosition(t.position[0], t.position[1], t.position[2]);
   entity.setLocalEulerAngles(t.rotation[0], t.rotation[1], t.rotation[2]);
   entity.setLocalScale(t.scale[0], t.scale[1], t.scale[2]);
+}
+
+/** Sets the size of the shape of a running particle system. */
+function resizeEmitterShape(entity: Entity, source: ParticleSystemComponent): void {
+  const system = entity.particlesystem;
+  if (!system) return;
+  system.emitterRadius = source.getProperty('emitterRadius');
+  system.emitterExtents = new Vec3(...(source.getProperty('emitterExtents') as Vec3Tuple));
 }
 
 /** Sets the size of an existing Element: its margins on stretched axes, else its width and height. */

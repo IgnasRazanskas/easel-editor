@@ -2295,6 +2295,34 @@ body[data-component-drag='none'] * {
   pointer-events: none;
 }
 
+/* The handles on the shape of a selected particle system; see viewport/emitter-shape-tool.ts. */
+.emitter-gizmo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.emitter-gizmo[hidden],
+.emitter-handle[hidden] {
+  display: none;
+}
+.emitter-handle {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgb(0 0 0 / 55%);
+  background: rgb(115 217 255);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+}
+.emitter-handle:hover {
+  background: #fff;
+}
+
 /* Squares on vertices while V is held; see viewport/vertex-snap-tool.ts. */
 .vertex-markers {
   position: absolute;

@@ -43,6 +43,7 @@ const GIZMO_KINDS: { kind: GizmoKind; label: string }[] = [
   { kind: 'audioListenerIcons', label: 'Audio Listener Icons' },
   { kind: 'cameraFrustums', label: 'Camera Frustums' },
   { kind: 'colliders', label: 'Colliders' },
+  { kind: 'particleShapes', label: 'Particle Shapes' },
   { kind: 'viewGizmo', label: 'View Gizmo' },
 ];
 

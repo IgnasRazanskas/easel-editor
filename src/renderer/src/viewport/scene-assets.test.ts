@@ -9,6 +9,7 @@ import {
   MASK_AFFECT_LIGHTMAPPED,
   type AppBase,
   type StandardMaterial,
+  Vec3 as PcVec3,
 } from 'playcanvas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assetPathOf } from '../../../shared/asset-url';
@@ -256,6 +257,20 @@ it('simulates only the particle systems that are live, and leaves running ones a
   sync.setLiveParticles(new Set());
   expect(system(first)).toBeUndefined();
   expect(system(second)).toBeUndefined();
+});
+
+it('resizes a running effect in place for the shape handles, and restarts it otherwise', () => {
+  const object = editor.createParticleSystem();
+  const particles = object.getComponent(ParticleSystemComponent)!;
+  const entity = sync.entityFor(object)!;
+  const running = entity.particlesystem!;
+  // This sync was made with null as the source whose changes its entities already have.
+  particles.setProperties({ emitterRadius: 3, emitterExtents: [1, 2, 3] }, null);
+  expect(entity.particlesystem).toBe(running);
+  expect(running.emitterRadius).toBe(3);
+  expect(running.emitterExtents.equals(new PcVec3(1, 2, 3))).toBe(true);
+  particles.setProperty('emitterRadius', 1);
+  expect(entity.particlesystem).not.toBe(running);
 });
 
 it('ignores a late particle texture when its component has been replaced', async () => {

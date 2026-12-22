@@ -44,6 +44,8 @@ import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
 import { DrawnMeshes } from './drawn-meshes';
 import { EditorCamera } from './editor-camera';
+import { emitterLines, emitterMatrix } from './emitter-shape';
+import { EmitterShapeTool } from './emitter-shape-tool';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { MoveSnap } from './move-snap';
 import { pickWorldPoint } from './picker-depth';
@@ -84,6 +86,8 @@ const CAMERA_SPEED_DISPLAY_MS = 500;
 const FRUSTUM_COLOR = new Color(0.8, 0.82, 0.88);
 const COLLIDER_COLOR = new Color(0.25, 1, 0.47);
 const TRIGGER_COLOR = new Color(1, 0.68, 0.16);
+/** The shape that particles are emitted from. */
+const EMITTER_COLOR = new Color(0.45, 0.85, 1);
 /** The edge that a move snaps to. */
 const SNAP_COLOR = new Color(0.23, 0.51, 0.96);
 /** The bounds of a selected Screen, and of the one around selected objects. */
@@ -154,6 +158,8 @@ export class Viewport {
   private readonly moveSnap: MoveSnap;
   /** The rectangle of a single selected UI Element or Screen, for the Move and Scale tools. */
   private readonly rectGizmo: RectGizmoTool;
+  /** The handles on the shape of a single selected particle system. */
+  private readonly emitterGizmo: EmitterShapeTool;
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
   /** The cube and axes in the corner that turn the view and switch its projection. */
@@ -310,6 +316,15 @@ export class Viewport {
         void this.pickRect(rect, false, e.ctrlKey || e.metaKey, true);
       },
     });
+    this.emitterGizmo = new EmitterShapeTool({
+      editor,
+      sync: this.sync,
+      view,
+      canvas: this.canvas,
+      container,
+      source: this,
+      snaps: () => this.snaps,
+    });
 
     app.on('update', (dt: number) => {
       // Behind another panel there is nothing to see, so leave the graphics card alone.
@@ -326,9 +341,12 @@ export class Viewport {
       if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
       if (this.showsGizmo('colliders')) this.drawColliders();
       if (this.viewOptions.gizmos) this.drawScreenBounds();
+      if (this.showsGizmo('particleShapes')) this.drawEmitterShapes();
       this.vertexSnap.update();
       this.moveSnap.update();
       this.rectGizmo.update();
+      this.emitterGizmo.attach(this.emitterGizmoTarget());
+      this.emitterGizmo.update();
       const { yaw, pitch } = this.editorCamera.view;
       this.viewGizmo.update(yaw, pitch, this.editorCamera.orthographic);
     });
@@ -422,6 +440,7 @@ export class Viewport {
     this.vertexSnap.dispose();
     this.moveSnap.dispose();
     this.rectGizmo.dispose();
+    this.emitterGizmo.dispose();
     this.viewGizmo.dispose();
     this.canvas.remove();
     this.marquee.remove();
@@ -721,6 +740,25 @@ export class Viewport {
       const color = isSelected ? SCREEN_COLOR : SCREEN_AROUND_COLOR;
       this.app.drawLines(lines, color, false, this.gizmoLayer);
     }
+  }
+
+  /** Outlines where each selected particle system emits from, for this frame only. */
+  private drawEmitterShapes(): void {
+    for (const object of this.editor.selection) {
+      const emitter = this.sync.emitterOf(object);
+      if (!emitter) continue;
+      const { entity, shape, localSpace } = emitter;
+      const matrix = emitterMatrix(entity, shape.shape, localSpace);
+      const points = emitterLines(shape).map((p) => matrix.transformPoint(new PcVec3(...p)));
+      this.app.drawLines(points, EMITTER_COLOR, false, this.gizmoLayer);
+    }
+  }
+
+  /** The object whose emitter shape has handles: the only selected one. */
+  private emitterGizmoTarget(): GameObject | null {
+    const { selection } = this.editor;
+    const [object] = selection;
+    return this.showsGizmo('particleShapes') && selection.length === 1 ? (object ?? null) : null;
   }
 
   // --- Component icons and fields of view ------------------------------------------------

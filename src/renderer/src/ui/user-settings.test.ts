@@ -39,6 +39,7 @@ describe('parseUserSettings', () => {
         audioListenerIcons: false,
         cameraFrustums: true,
         colliders: false,
+        particleShapes: false,
         viewGizmo: true,
       },
       projectPanel: {
@@ -141,6 +142,7 @@ describe('parseUserSettings', () => {
       audioListenerIcons: true,
       cameraFrustums: true,
       colliders: true,
+      particleShapes: true,
       viewGizmo: true,
     });
   });

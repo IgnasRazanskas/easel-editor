@@ -388,7 +388,7 @@ appear. The mode and the **Shadows** checkbox are remembered in
 
 The **Gizmos** button has no text: it shows an eye with a cursor arrow, like Blender's gizmo
 switch, and its tooltip says **Hide all gizmos** or **Show enabled gizmos**. Click it to hide all
-nine kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
+ten kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
 while on. The arrow (**▾**) joined to it opens a menu below the arrow, with a checkbox for each
 kind. You can change its checkboxes while the master switch is off.
 
@@ -405,11 +405,39 @@ kind. You can change its checkboxes while the master switch is off.
 - **Colliders** draws the [physics shapes](physics.md) of selected objects over the scene, green
   for solid objects and amber for triggers. It includes the default capsule of a Character
   Controller. Objects that are not selected show no outline, even if their parent is selected.
+- **Particle Shapes** shows the [emitter shape](#particle-shape) of selected particle systems and
+  its handles.
 - **View Gizmo** shows the orientation cube and projection control in the top right.
 
-All nine kinds and the master switch start on. The **Grid** button controls the grid separately.
+All ten kinds and the master switch start on. The **Grid** button controls the grid separately.
 Vertex snapping markers still appear while using that tool. Choices apply across scenes in the
 open project and are remembered in [`.easel/user.json`](projects.md#scene-view-settings).
+
+### Particle shape
+
+A selected object with an enabled [Particle System](scene-format.md#particle-system) shows, in
+light blue lines drawn over everything, the shape its particles start from: three circles for a
+**Sphere**, the twelve edges for a **Box**. With several effects selected, each shows its own.
+
+With exactly one object selected, the shape also has a light blue square at both ends of its X, Y
+and Z axes. Drag a square away from the middle to grow the shape, towards it to shrink it:
+
+- On a sphere, every square sets **Radius** (`emitterRadius`, 0 to 1000).
+- On a box, the two squares of an axis set that width of **Box Size** (`emitterExtents`, 0 to 1000
+  each). The box stays centred on the object, so both sides move.
+- While [snapping](#snapping) is on, or `Ctrl` is held, the radius or width goes in whole steps of
+  the Move amount. Sizes are saved with at most three decimals.
+- The running effect takes the new size without restarting. A drag is one undo step, **Resize
+  Emitter**.
+- A square that would be within 8 pixels of the middle is not shown, such as one on an axis seen
+  end on, or all of them at a size of 0: set the size in the Inspector then.
+
+The handles work with every tool, next to the Move, Rotate or Scale gizmo, and do not change the
+Transform. The shape is drawn where the game spawns particles: without **Local Space**, a sphere
+ignores the object's rotation and scale, and a box follows the object's rotation and its own
+scale, but not the scale of its parents. With **Local Space**, the sphere is turned and scaled
+with the object, and a box gets its own rotation and scale applied a second time. A disabled or
+hidden effect has no shape. The shape's kind is chosen in the Inspector only.
 
 ### View gizmo
 

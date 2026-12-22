@@ -138,6 +138,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     audioListenerIcons,
     cameraFrustums,
     colliders,
+    particleShapes,
     viewGizmo,
   } = asRecord(sceneView);
   const { zoom, openFolder, collapsed, folderWidth } = asRecord(projectPanel);
@@ -160,6 +161,7 @@ export function parseUserSettings(value: unknown): UserSettings {
       audioListenerIcons: booleanOr(audioListenerIcons, defaults.sceneView.audioListenerIcons),
       cameraFrustums: booleanOr(cameraFrustums, defaults.sceneView.cameraFrustums),
       colliders: booleanOr(colliders, defaults.sceneView.colliders),
+      particleShapes: booleanOr(particleShapes, defaults.sceneView.particleShapes),
       viewGizmo: booleanOr(viewGizmo, defaults.sceneView.viewGizmo),
     },
     projectPanel: {
