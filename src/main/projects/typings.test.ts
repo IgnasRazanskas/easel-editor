@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from './create-project';
-import { ensurePackageTypings } from './package-typings';
+import { ensurePackageTypings, PACKAGES_DECLARATION_FILE } from './package-typings';
 import { linkPackage, registerPackage } from './packages';
 import { ProjectSession } from './session';
 import {
@@ -202,6 +202,62 @@ describe('ensurePackageTypings', () => {
     const entity = complete("import { Entity } from 'playcanvas';\nimport 'tween';\nnew Entity().");
     expect(entity).toEqual(expect.arrayContaining(['doMove', 'rotateLocal']));
     expect(existsSync(types('node_modules'))).toBe(false);
+  });
+
+  it('completes added methods and imports names, in a script without an import', () => {
+    write('index.js', 'export {};');
+    write(
+      'index.d.ts',
+      `export declare const Ease: { OutBack: number };
+      declare module 'playcanvas' { interface Entity { doMove(x: number): void } }`,
+    );
+    link();
+    const script = "import { Entity } from 'playcanvas';\n";
+    expect(complete(`${script}new Entity().`)).toContain('doMove');
+    const file = join(game, 'src/scripts/test.js').replaceAll('\\', '/');
+    writeFileSync(file, `${script}Eas`);
+    const preferences = { includeCompletionsForModuleExports: true };
+    const service = languageService(game);
+    const entry = service
+      .getCompletionsAtPosition(file, script.length + 3, preferences)
+      ?.entries.find(({ name }) => name === 'Ease');
+    expect(entry?.source).toBe('tween');
+  });
+
+  it('gives TypeScript no errors in a script that uses a package', () => {
+    write('index.d.ts', 'export interface Options { x: number }\nexport default class Slide {}');
+    link();
+    const script = join(game, 'src/scripts/test.ts').replaceAll('\\', '/');
+    writeFileSync(
+      script,
+      `import Slide, { type Options } from 'tween';
+      import * as all from 'tween';
+      export const options: Options = { x: 1 };
+      export const slides: Slide[] = [new Slide(), new all.default()];`,
+    );
+    const problems = languageService(game).getSemanticDiagnostics(script);
+    expect(problems.map(({ messageText }) => messageText)).toEqual([]);
+  });
+
+  it('lists the linked packages in one file, and deletes it with the last link', () => {
+    const list = join(game, PACKAGES_DECLARATION_FILE);
+    write('index.js', 'export {};');
+    expect(existsSync(list)).toBe(false);
+    link();
+    expect(readFileSync(list, 'utf8')).toContain("declare module 'tween'");
+    linkPackage(game, 'tween', false);
+    ensurePackageTypings(game);
+    expect(existsSync(list)).toBe(false);
+  });
+
+  it('leaves a file of the user in the place of that list', () => {
+    const list = join(game, PACKAGES_DECLARATION_FILE);
+    writeFileSync(list, '// mine');
+    write('index.js', 'export {};');
+    link();
+    linkPackage(game, 'tween', false);
+    ensurePackageTypings(game);
+    expect(readFileSync(list, 'utf8')).toBe('// mine');
   });
 
   it.each(['index.js', 'index.mjs', 'index.ts'])('completes the code of %s', (index) => {

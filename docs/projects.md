@@ -41,6 +41,7 @@ MyGame/
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
     easel/load-assets.d.ts  Types for code editors
     easel/types.d.ts        Types of scene and prefab files (`EaselScene`, `EaselPrefab`…)
+    easel/packages.d.ts     Linked packages, for code editors. Only while there are any
     scripts/rotate.mjs      The sample script
 ```
 
@@ -144,8 +145,8 @@ materials and animation graphs, `public/asset-tags.json`, `public/texture-settin
 [`public/game-settings.json`](game-settings.md), what you
 change in the Project panel (new and imported files and folders, moves, renames, deletes), and
 `.easel/`. For code editors it also writes `tsconfig.json` and, before `npm install`,
-`node_modules/@types/playcanvas/`, and a folder there for each linked package
-([Autocomplete](#autocomplete)). It runs code of the project (its scripts and Vite config) only for Play and [phones](#testing-on-a-phone). When an asset is
+`node_modules/@types/playcanvas/`, and for linked packages a folder there for each and
+`src/easel/packages.d.ts` ([Autocomplete](#autocomplete)). It runs code of the project (its scripts and Vite config) only for Play and [phones](#testing-on-a-phone). When an asset is
 moved or renamed in the Project panel, Easel updates its path in all scenes, prefabs, materials and
 animation graphs that use it, in its tags and in its texture settings, but not in code.
 
@@ -370,7 +371,8 @@ package's own types. If an editor that was already open still has no suggestions
 Visual Studio Code: **TypeScript: Restart TS Server** from the Command Palette).
 
 **`node_modules/@types/<name>/`** does the same for each
-[linked package](packages.md#autocomplete), also after `npm install`.
+[linked package](packages.md#autocomplete), also after `npm install`. `src/easel/packages.d.ts`
+makes them known in every script.
 
 Only PlayCanvas and linked packages are supplied this way. Until `npm install`, imports of other
 packages (`vue`, `@dimforge/rapier3d-compat`) have no types, `import.meta.glob` is unknown, and the
