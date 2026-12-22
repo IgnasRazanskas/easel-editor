@@ -40,10 +40,10 @@ export function startEditor(root: HTMLElement): void {
     bridge &&
     new PackageManager(bridge.packages, async (action, name) => {
       if (
-        (action === 'remove' || action === 'locate') &&
+        ['remove', 'locate', 'download'].includes(action) &&
         editor.prefabs.focused()?.path.startsWith(`__packages/${name}/`)
       ) {
-        throw new Error('Leave prefab mode before changing this link.');
+        throw new Error('Leave prefab mode before changing this package.');
       }
       await controller?.settled();
     });

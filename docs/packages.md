@@ -61,22 +61,64 @@ return to Easel to see it.
 ## Registration and links
 
 Open **File ▸ Package Manager…** or click **Packages** beside Search in the Project
-panel. The manager lists **In this project** first, then the remaining packages
-**On this computer**. Changes take effect immediately.
+panel. The list on the left has the packages **In this project** first, then the others
+**On this computer**, and then the online ones that are **Not downloaded**. Each has its
+image, title and version, or what needs attention: `Update to v1.3.0`, `Not downloaded` or
+`Missing folder`. The Search field above it looks in titles and names. Click a package to
+see it on the right. Changes take effect immediately.
 
-1. Enter a **Package name** such as `tween`. Choose **Create Package…** to make a new
-   or empty folder with `index.js` (an empty module), `scripts/`, `assets/` and a
-   `package.json` with a title made from the name, an empty description and version
-   `0.1.0`. Or use **Register Folder…** to select an existing package and leave its files
-   untouched.
-2. Click **Add** beside the package to link it to the open project. Click **Remove**
-   to remove just this project's link. Its files and registration remain. Update code
-   and asset references before removing a package that is in use.
-3. If a folder moves, click **Locate…** and select its new location. This updates
-   every project. When a project has a missing link, the manager opens automatically
-   with **Missing folder** next to its name. The **Packages** button shows the number
-   still missing. On another computer use **Locate…** to register the same name there.
-   Leave prefab mode before moving or removing the package of the open prefab.
+1. Get the package on the list with one of the buttons at the top. Each opens a form on the
+   right.
+   - **Add from Git…** takes the **Address** of a repository and an optional **Package
+     name**. **Add** looks the package up without downloading it. See
+     [Online packages](#online-packages).
+   - **Add from Folder…** takes an optional **Package name**. **Choose Folder…** selects an
+     existing package and leaves its files untouched. Without a name it gets the `name` in
+     its `package.json`, or else that of the folder.
+   - **New Package…** needs a **Package name** such as `tween`. **Create Package…** makes a
+     new or empty folder with `index.js` (an empty module), `scripts/`, `assets/` and a
+     `package.json` with a title made from the name, an empty description and version
+     `0.1.0`.
+2. For an online package, choose a version in the menu and click **Download**. The menu shows
+   the date of each version.
+3. Click **Import** to link the package to the open project. The button is there once the
+   package is on this computer. **Remove** takes away just this project's link. The files
+   of the package stay. Update code and asset references before removing a package that is
+   in use.
+
+The right side shows the image, title, author and description from
+[`package.json`](#describing-a-package), and these facts:
+
+| Fact                 | Meaning                                                                          |
+| -------------------- | -------------------------------------------------------------------------------- |
+| **Name in code**     | The name to import it by                                                         |
+| **In this project**  | Whether the open project links it                                                |
+| **Downloaded**       | `Yes`, `No`, `Uses a folder of your own` or `Missing folder`                     |
+| **Version**          | The downloaded version, or else the one in `package.json`                        |
+| **Last update**      | The date of the newest online version, or when a file in the folder last changed |
+| **Update available** | The newer version, or `No`. Only for downloads                                   |
+| **Last checked**     | When the versions were looked up. Only for online packages                       |
+| **Source**           | The address of the repository, which opens in the browser, or a folder           |
+| **Folder**           | Where it is on this computer                                                     |
+
+- **Update** replaces **Download** when the chosen version is newer than the downloaded one,
+  and **Download Again** when it is the same. All of them change the package for every
+  project on this computer. A game that was used with another version shows a notice with a
+  button such as **Use v1.3.0**, which notes the current version in that game. The package
+  works either way.
+- **Check for Updates** looks up new versions, at the top for all online packages and on the
+  right for one. Opening the manager does it too, for those not looked up in the last hour.
+  Updates are never downloaded by themselves.
+- **Locate…** selects the new location of a folder that moved, for every project. For an
+  online package that is not downloaded, it can select a clone of the repository instead.
+- **Unregister** takes a package that this project does not link off the list and keeps its
+  files. For an online package the button is **Delete**, which also moves the downloaded
+  files to the Recycle Bin or Trash. Other projects that link it then miss it.
+- When a project links a package that is not on this computer, the manager opens
+  automatically and shows it. The **Packages** button shows the number still missing. Use
+  **Download** if it is online and **Locate…** if not. A download gets the version that the
+  project was last used with, unless another one is chosen.
+- Leave prefab mode before downloading, moving or removing the package of the open prefab.
 
 The registry shared by all projects is `~/.easel/packages.json` in the user's home folder
 (`%USERPROFILE%\.easel\packages.json` on Windows). If `EASEL_USER_DATA_DIR` is set, the

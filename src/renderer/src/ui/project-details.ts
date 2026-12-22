@@ -38,7 +38,7 @@ import {
 } from './project-entries';
 
 /** A label with its value, and what to show when hovering them. */
-type Row = [label: string, value: string, tip?: string];
+export type Row = [label: string, value: string | HTMLElement, tip?: string];
 
 const BUILT_IN_NOTE = 'Comes with the editor. You can use it, but not change it.';
 
@@ -398,10 +398,10 @@ function note(text: string): HTMLElement {
   return h('div', { class: 'details-note', text });
 }
 
-function rows(list: readonly Row[]): HTMLElement {
+export function rows(list: readonly Row[]): HTMLElement {
   const cells = list.flatMap(([label, value, tip]) => [
     h('dt', { text: label, title: tip }),
-    h('dd', { text: value, title: tip }),
+    h('dd', { title: tip }, value),
   ]);
   return h('dl', { class: 'details-rows' }, ...cells);
 }

@@ -782,14 +782,16 @@ test('links a package from an existing folder without changing its files', async
   await answerDialogs(folder);
   await clickMenu('file.packages');
   const manager = page.getByRole('dialog', { name: 'Package Manager' });
-  const register = manager.getByRole('button', { name: 'Register Folder…' });
+  await manager.getByRole('button', { name: 'Add from Folder…' }).click();
+  const choose = manager.getByRole('button', { name: 'Choose Folder…' });
   await manager.getByLabel('Package name').fill('playcanvas');
-  await register.click();
+  await choose.click();
   await expect(manager.getByRole('alert')).toContainText('reserved');
-  await manager.getByLabel('Package name').fill('effects');
-  await register.click();
-  await manager.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(manager.getByRole('status')).toContainText('Linked');
+  // Without a name, the package gets that of its folder.
+  await manager.getByLabel('Package name').fill('');
+  await choose.click();
+  await manager.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(manager.getByRole('status')).toContainText('Imported "effects"');
   await manager.getByRole('button', { name: 'Close' }).click();
   await page.locator('[data-key="folder:__packages/effects/scripts"]').click();
   await expect(page.locator('.asset-tile')).toHaveText('spin.ts');
@@ -807,9 +809,11 @@ test('links a package, locates it after a move and shares the engine in Play, de
   await page.getByRole('button', { name: 'Packages', exact: true }).click();
   const manager = page.getByRole('dialog', { name: 'Package Manager' });
   const click = (name: string) => manager.getByRole('button', { name, exact: true }).click();
+  await click('New Package…');
   await manager.getByLabel('Package name').fill('tween');
   await click('Create Package…');
-  await expect(manager.getByRole('button', { name: 'Add' })).toBeVisible();
+  await expect(manager.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
+  await expect(manager.getByRole('heading', { name: 'Tween', exact: true })).toBeVisible();
   writeFileSync(join(folder, 'index.js'), 'export const tween = (n) => n * 2;');
   writeFileSync(join(folder, 'assets/number.json'), '21');
   const badge = (scale: number) =>
@@ -850,7 +854,7 @@ test('links a package, locates it after a move and shares the engine in Play, de
     document.body.dataset.api = tween(5);
   `,
   );
-  await click('Add');
+  await click('Import');
   await expect(manager.getByRole('button', { name: 'Remove' })).toBeVisible();
   await click('Close');
   const linked = page.locator('.project-folders [data-key="folder:__packages/tween/assets"]');
