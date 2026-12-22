@@ -1,5 +1,7 @@
 import { Editor } from './core/editor';
 import { AnimGraphEditor } from './ui/anim-graph-editor';
+import { BuildDialog } from './ui/build-dialog';
+import './ui/build-dialog.css';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
 import { DocumentController } from './ui/document-controller';
 import { hideDragImages, ignoreStrayFiles } from './ui/drag-types';
@@ -96,6 +98,29 @@ export function startEditor(root: HTMLElement): void {
     editor.events.on('prefab-mode-changed', updateSceneButton);
     toolbar.element.append(button, sceneButton);
   }
+  const builds =
+    bridge &&
+    new BuildDialog(
+      bridge.build,
+      {
+        isDirty: () => editor.document.dirty,
+        save: () => documents.save(),
+        settled,
+        destinations: () => settings.current.buildDestinations,
+        remember: (buildDestinations) => settings.update({ buildDestinations }),
+      },
+      notify,
+    );
+  if (builds) {
+    // A save in prefab mode leaves the scene as it is, so a build would miss its changes.
+    const { title } = builds.button;
+    const updateBuildButton = (): void => {
+      builds.button.disabled = editor.focus !== null;
+      builds.button.title = editor.focus ? 'Leave prefab mode to build the game' : title;
+    };
+    editor.events.on('prefab-mode-changed', updateBuildButton);
+    toolbar.element.append(builds.button);
+  }
   const game = new PlayController(editor, bridge, notify, (is) => toolbar.setStarting(is), settled);
   layout.mount({
     toolbar: toolbar.element,
@@ -171,6 +196,10 @@ export function startEditor(root: HTMLElement): void {
   bridge?.onMenuCommand((command) => {
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
     if (command.kind === 'packages') return packages?.open();
+    if (command.kind === 'build') {
+      if (editor.focus) return notify('Leave prefab mode to build the game.');
+      return void builds?.open();
+    }
     if (!graphEditor.runCommand(command)) runCommand(ctx, command);
   });
   void controller?.load();

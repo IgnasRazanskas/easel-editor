@@ -56,6 +56,13 @@ export function buildMenu(actions: MenuActions): Menu {
         { id: 'file.packages', label: 'Package Manager…', click: send({ kind: 'packages' }) },
         { type: 'separator' },
         {
+          id: 'file.build',
+          label: 'Build Game…',
+          accelerator: 'CmdOrCtrl+Shift+B',
+          click: send({ kind: 'build' }),
+        },
+        { type: 'separator' },
+        {
           id: 'file.settings',
           label: 'Settings…',
           accelerator: 'CmdOrCtrl+,',

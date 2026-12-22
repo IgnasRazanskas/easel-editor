@@ -78,7 +78,9 @@ Easel finds scripts in every `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`, `.cts`, `.jsx
 the project, except `.d.ts` and `.min.js` files and files over 1 MB. Scripts outside
 `src/scripts/` can be added to objects but are shown as read-only. When it looks through the
 folder, Easel skips `node_modules`, every folder whose name starts with a dot, and `dist`, `build`,
-`out` and `coverage` at the top of the project. It looks again each time its window gets the focus.
+`out` and `coverage` at the top of the project, and every folder with a
+[build](#building-the-game) in it (one with `easel-build.json`). It looks again each time its
+window gets the focus.
 
 Files below `public/` get a PlayCanvas asset type from their extension, which decides which asset
 attributes accept them:
@@ -146,7 +148,9 @@ materials and animation graphs, `public/asset-tags.json`, `public/texture-settin
 change in the Project panel (new and imported files and folders, moves, renames, deletes), and
 `.easel/`. For code editors it also writes `tsconfig.json` and, before `npm install`,
 `node_modules/@types/playcanvas/`, and for linked packages a folder there for each and
-`src/easel/packages.d.ts` ([Autocomplete](#autocomplete)). It runs code of the project (its scripts and Vite config) only for Play and [phones](#testing-on-a-phone). When an asset is
+`src/easel/packages.d.ts` ([Autocomplete](#autocomplete)). [Builds](#building-the-game) go where
+you choose. It runs code of the project (its scripts and Vite config) only for Play,
+[phones](#testing-on-a-phone) and builds. When an asset is
 moved or renamed in the Project panel, Easel updates its path in all scenes, prefabs, materials and
 animation graphs that use it, in its tags and in its texture settings, but not in code.
 
@@ -160,11 +164,23 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 | `.easel/user.json`           | How one user left the editor                                             | No                 |
 | `.easel/.gitignore`          | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |
 
-`project.json` has one setting so far:
+`project.json` has these settings:
 
 ```json
-{ "startScene": "public/scenes/Main.scene.json" }
+{
+  "startScene": "public/scenes/Main.scene.json",
+  "build": {
+    "excludedScenes": ["public/scenes/Test.scene.json"],
+    "startScene": "public/scenes/Menu.scene.json",
+    "format": "zip"
+  }
+}
 ```
+
+`build` holds the last choices of [Build Game](editor.md#build-game), written each time it builds:
+the scenes left out, the scene the built game starts with, and `"folder"` or `"zip"`. It is left
+out until the first build, and missing fields mean no scene is left out, the `startScene` of the
+project and a folder. Easel updates its paths when a scene is moved in the Project panel.
 
 `startScene` is relative to the project (not to `public/`) and is the scene that opens for someone
 who has not had a scene of the project open before. Without it, that is
@@ -179,7 +195,9 @@ or scale tool (`tool`: `translate`, `rotate`, `scale`), the [gizmo space](editor
 [snapping](editor.md#snapping) (`snap`, see [below](#snap-settings)), the
 [Scene view options](#scene-view-settings), the zoom and folder width of the
 Project panel, the Scene view camera's [fly speed](editor.md#scene-view) (`cameraSpeed`: `0.1` to
-`10`), the Play [instance count](editor.md#play) (`playInstances`: `1` or `2`), and for each scene (by its path in the project) where the view camera was, which
+`10`), the Play [instance count](editor.md#play) (`playInstances`: `1` or `2`), where
+[Build Game](editor.md#build-game) builds to (`buildDestinations`:
+`{ "folder": "", "zip": "" }`, relative to the project or full paths, empty for the default), and for each scene (by its path in the project) where the view camera was, which
 objects are collapsed in the Hierarchy and which objects are hidden in the Scene view with their
 eye. Objects are listed by their `id` in the scene file. An entry of `scenes` looks like this:
 
@@ -491,6 +509,51 @@ For a standalone game with an older loader or a project created outside Easel, r
 `src/main/projects/template/src/easel/` in this repository into the project's `src/easel/`.
 Merge any local changes to those files. Save scenes below `public/` and register the scripts
 with `app.scripts.add(MyScript)` before loading a scene. Play uses Easel's own loader.
+
+## Building the game
+
+[**Build Game**](editor.md#build-game) in the editor runs `vite build` with the project's
+`vite.config.js`, in production mode, into a folder or zip file:
+
+```
+index.html
+assets/               Code and styles, with a hash of their contents in the names
+game-settings.json    Everything in public/ as it is, at the same paths
+scenes/               Without the scenes that were left out
+__packages/<name>/    Linked packages: their assets and index.js
+easel-build.json      Only in a folder, so that Easel may build into it again
+```
+
+```json
+{
+  "format": "easel-build",
+  "version": 1,
+  "startScene": "scenes/Main.scene.json",
+  "scenes": ["scenes/Main.scene.json"]
+}
+```
+
+- **It needs a web server.** Upload the folder or zip file to any static host. A browser does not
+  run the game from `index.html` on disk. To try a folder, run `npx vite preview` in the project
+  for `dist`, or any static server for another folder.
+- **Addresses are relative** (`base: './'`), so the game works in any folder of a server. A `base`
+  in the project's Vite config, other than `/`, is used instead. In code, load files with
+  `import.meta.env.BASE_URL + 'textures/wood.png'`, not `'/textures/wood.png'`, which only works
+  at the top of a server. The same goes for addresses in import maps of
+  [Game Settings](game-settings.md).
+- **The start scene** reaches the game as `import.meta.env.VITE_EASEL_START_SCENE`, a path below
+  `public/` ([The game](#the-game)). A `src/main.js` (or `main.ts`) of an older project, with one
+  call like `loadScene(app, 'scenes/Main.scene.json')`, gets the start scene in its place while
+  building; the file does not change. Otherwise the build fails and says which line to add.
+- **Scenes that are left out** are removed from the build. Scripts that load one by path, for
+  example with `loadScene(app, 'scenes/Level2.scene.json')`, fail in the game, so include every
+  scene the game can reach. Assets and lightmaps used only by those scenes stay in the build.
+- `npm install` is not needed: as for Play, Easel supplies Vite, PlayCanvas, Rapier, Vue 3 and the
+  Vue plugin that are not installed. Other packages have to be installed.
+- The page and its title are the project's `index.html`.
+
+The choices are remembered in [`.easel/project.json`](#settings-in-easel). `npm run build` still
+makes a build of its own in `dist`, with all scenes and `base` `/`.
 
 ## Play in the editor
 

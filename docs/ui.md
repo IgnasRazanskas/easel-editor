@@ -32,8 +32,8 @@ Vue app and state. No package install is needed for Play.
 `src/main.js` calls `showLoading(settings.loadingScreen)` before the engine has downloaded.
 Both it and Play call `mountUi(app)` once the PlayCanvas Application exists, before scripts
 and the scene load. The same UI appears for every scene, including unsaved scenes in Play.
-For the browser, run `npm install` and `npm run dev` in the project. `npm run build`
-includes the UI. Keep the Vue plugin in `vite.config.js`. Older projects are unchanged. To
+For the browser, run `npm install` and `npm run dev` in the project. `npm run build` and
+[Build Game](editor.md#build-game) include the UI. Keep the Vue plugin in `vite.config.js`. Older projects are unchanged. To
 adopt the UI, copy `src/ui/` and `src/easel/` from a new project, install `vue` and
 `@vitejs/plugin-vue`, add the plugin to the Vite config and add the following to the
 standalone entry point. The `start` of an older `src/easel/startup.js` does not end the

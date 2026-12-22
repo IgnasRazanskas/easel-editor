@@ -31,6 +31,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   [animation graph](#animating-a-model) with states, timed transitions and conditions.
 - **Play** the open scene in its own window, as many at once as you like, or
   [on your phone](#playing-on-a-phone) by scanning a QR code.
+- **Build** a finished web version of the game into a folder or zip file, with the scenes and start
+  scene you choose ([the docs](docs/editor.md#build-game)).
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).

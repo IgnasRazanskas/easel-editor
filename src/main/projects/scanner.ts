@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { isAnimGraphPath } from '../../shared/anim-graph';
 import { isSpritePath } from '../../shared/sprites';
 import { parseAssetTags, type AssetTags } from '../../shared/asset-tags';
+import { BUILD_MARKER } from '../../shared/build';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { isMaterialPath } from '../../shared/materials';
 import { parseGlb } from '../../shared/models/gltf';
@@ -261,6 +262,8 @@ async function listFiles(root: string): Promise<{ files: string[]; folders: stri
   const folders: string[] = [];
   const visit = async (folder: string): Promise<void> => {
     const entries = await readdir(join(root, folder), { withFileTypes: true });
+    // A build of the game can be anywhere in the project, and has no scripts to edit.
+    if (folder !== '' && entries.some((entry) => entry.name === BUILD_MARKER)) return;
     for (const entry of entries) {
       const path = folder + entry.name;
       if (entry.isFile()) files.push(path);

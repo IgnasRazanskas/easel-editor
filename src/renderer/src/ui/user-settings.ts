@@ -1,3 +1,4 @@
+import type { BuildFormat } from '../../../shared/build';
 import {
   movedPath,
   toAssetPath,
@@ -45,6 +46,8 @@ export interface UserSettings {
   playInstances: PlayInstances;
   /** By the file of the scene, see {@link UserSettingsStore.sceneKey}. */
   scenes: Record<string, SceneView>;
+  /** Where Build Game puts its builds, relative to the project or absolute. Empty by default. */
+  buildDestinations: Record<BuildFormat, string>;
 }
 
 export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
@@ -56,6 +59,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   cameraSpeed: 1,
   playInstances: 1,
   scenes: {},
+  buildDestinations: { folder: '', zip: '' },
 };
 
 const TOOLS: readonly ToolMode[] = ['translate', 'rotate', 'scale'];
@@ -123,8 +127,18 @@ export class UserSettingsStore {
 
 /** Reads settings from a file. What is missing or not valid gets its default. */
 export function parseUserSettings(value: unknown): UserSettings {
-  const { tool, space, snap, sceneView, projectPanel, cameraSpeed, playInstances, scenes } =
-    asRecord(value);
+  const {
+    tool,
+    space,
+    snap,
+    sceneView,
+    projectPanel,
+    cameraSpeed,
+    playInstances,
+    scenes,
+    buildDestinations,
+  } = asRecord(value);
+  const { folder, zip } = asRecord(buildDestinations);
   const {
     drawMode,
     shadows,
@@ -189,6 +203,10 @@ export function parseUserSettings(value: unknown): UserSettings {
         return [key, parsed];
       }),
     ),
+    buildDestinations: {
+      folder: typeof folder === 'string' ? folder : defaults.buildDestinations.folder,
+      zip: typeof zip === 'string' ? zip : defaults.buildDestinations.zip,
+    },
   };
 }
 

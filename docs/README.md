@@ -20,7 +20,7 @@ reads its scripts.
 | [Assets](assets.md)                   | Meshes, materials, textures, sprites, animation clips and animation graphs     |
 | [Scripts](scripts.md)                 | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
 | [Physics](physics.md)                 | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
-| [The editor](editor.md)               | The window, every panel, menu, button and shortcut, and Play                   |
+| [The editor](editor.md)               | The window, every panel, menu, button and shortcut, Play and Build Game        |
 
 ## Making a game without the editor
 
@@ -32,6 +32,9 @@ Everything Easel saves is readable JSON, so a scene can be written by hand:
    ([Scenes and prefabs](scene-format.md)). Fill in `scripts` with the attribute types of the
    scripts used, or the game cannot convert vectors, colors, entities and assets.
 4. Run `npm install` and `npm run dev` in the project to play it in a browser.
+5. To publish it, have a person use [**Build Game**](editor.md#build-game) in the editor, or run
+   `npm run build`, which puts a web build in `dist/`
+   ([Building the game](projects.md#building-the-game)).
 
 The editor accepts such files as long as they follow the rules in
 [Scenes and prefabs](scene-format.md#rules-the-editor-checks). It rewrites them in its own form the

@@ -51,6 +51,7 @@ describe('parseUserSettings', () => {
       cameraSpeed: 2.5,
       playInstances: 2,
       scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'], hidden: ['lamp'] } },
+      buildDestinations: { folder: 'site', zip: '' },
     };
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
   });
@@ -88,6 +89,7 @@ describe('parseUserSettings', () => {
       projectPanel: { zoom: 'huge', collapsed: ['folder:a', 1], folderWidth: 5000 },
       cameraSpeed: 50,
       playInstances: 3,
+      buildDestinations: { folder: 5, zip: 'game.zip' },
       scenes: {
         broken: { camera: { ...camera, pivot: [1, 2] } },
         far: { camera: { ...camera, pitch: 400, distance: -1 }, hidden: ['lamp', 7] },
@@ -114,6 +116,7 @@ describe('parseUserSettings', () => {
           hidden: ['lamp'],
         },
       },
+      buildDestinations: { folder: '', zip: 'game.zip' },
     });
   });
 

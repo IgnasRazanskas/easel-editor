@@ -14,6 +14,7 @@ import { inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BuildOptions } from '../../shared/build';
 import { createProject } from '../projects/create-project';
+import { ProjectScanner } from '../projects/scanner';
 import { buildGame, listScenes } from './build-game';
 
 const MAIN = 'public/scenes/Main.scene.json';
@@ -132,6 +133,13 @@ it('says so when the game has no place for the start scene', SLOW, async () => {
   write('src/main.js', "console.log('a game of its own');");
   await expect(build()).rejects.toThrow(/VITE_EASEL_START_SCENE/);
   expect(existsSync(join(game, 'dist'))).toBe(false);
+});
+
+it('keeps a build in the project out of what the editor finds there', SLOW, async () => {
+  await build({ destination: 'web' });
+  const { files } = await new ProjectScanner(game).scan();
+  expect(files.filter(({ path }) => path.startsWith('web/'))).toEqual([]);
+  expect(files.map(({ path }) => path)).toContain('src/scripts/rotate.mjs');
 });
 
 it('makes a zip with the page at its top', SLOW, async () => {

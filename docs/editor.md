@@ -28,7 +28,7 @@ folder is gone is marked as missing.
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ File  Edit  GameObject  View                                         │
-│ [Move][Rotate][Scale] [Global ▾] [Snap|▾]   [▶|▾]                    │
+│ [Move][Rotate][Scale] [Global ▾] [Snap|▾]   [▶|▾]            [Build] │
 ├───────────────┬──────────────────────────────────────┬───────────────┤
 │ Hierarchy  [+]│ Scene   [▦|●|◐|◉|▾] [Grid] [Gizmos|▾]  │ Inspector │
 │  Camera       │                                      │               │
@@ -52,7 +52,8 @@ the phone and QR code buttons to [test on a phone](#test-on-a-phone).
 
 Use [**Game Settings**](game-settings.md) for startup and render layers and
 [**Scene Settings**](scene-format.md#scene-settings) for gravity, lighting, fog, the skybox
-and [baking lightmaps](scene-format.md#baking-static-lighting).
+and [baking lightmaps](scene-format.md#baking-static-lighting). **Build**, the last button on the
+right, [makes a finished web build](#build-game) of the game.
 
 Dragging a Hierarchy row, a Project file or folder, or any other row in the editor draws no faded
 copy of it under the pointer. Only the pointer moves; where it would drop is highlighted, or
@@ -1113,12 +1114,12 @@ and dragging clips into the graph are unsupported.
 
 ## Menus
 
-| Menu       | Items                                                                                                                                                                        |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, Settings… (`Ctrl+,`) |
-| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                         |
-| GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                                   |
-| View       | Reset Layout                                                                                                                                                                 |
+| Menu       | Items                                                                                                                                                                                                      |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`) |
+| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                       |
+| GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                                                                 |
+| View       | Reset Layout                                                                                                                                                                                               |
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
 project, or closing the window with unsaved changes asks whether to discard them.
@@ -1140,6 +1141,7 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Deselect                     | `Esc`; during a box selection it restores the old one |
 | New / Open / Save / Save As  | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`       |
 | Play in a new window         | `Ctrl+P`                                              |
+| Build Game                   | `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS)               |
 | Fill the window with a panel | `Shift+Space`                                         |
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
 
@@ -1258,3 +1260,48 @@ scripts reload the game by themselves.
 The server stops when you click the phone button again, open another project, reload the editor or
 close Easel. It never starts by itself. There is no shortcut or menu command for it. See
 [Testing on a phone](projects.md#testing-on-a-phone) for what differs from Play.
+
+## Build Game
+
+**Build** at the right end of the toolbar, or **File ▸ Build Game…** (`Ctrl+Shift+B`), opens the
+**Build Game** window, which makes a finished web build of the game. Both are unavailable in
+[prefab mode](#prefab-mode).
+
+```
+┌ Build Game ───────────────────────────────────────┐
+│ ┌ Scenes in the build ──────────────────────────┐ │
+│ │ ☑ scenes/Level                                │ │
+│ │ ☑ scenes/Main                                 │ │
+│ └───────────────────────────────────────────────┘ │
+│ Start scene   [scenes/Main                     ▾] │
+│ Output        [Folder                          ▾] │
+│ Destination   [dist                  ] [Choose…]  │
+│                                [Close]   [Build]  │
+└───────────────────────────────────────────────────┘
+```
+
+- **Scenes in the build** lists every `*.scene.json` in `public/`, by its path there without the
+  extension, all checked at first. A scene that is unchecked is left out. New scenes are checked.
+  At least one has to be.
+- **Start scene** lists the checked scenes. It is the scene the built game opens with. At first it
+  is the [start scene of the project](#settings), or else `scenes/Main`.
+- **Output** is **Folder** or **Zip file**. A zip file has `index.html` at its top, as sites such
+  as itch.io expect.
+- **Destination** is relative to the project or a full path. The default is `dist` for a folder and
+  `build/<project name in lower case with hyphens>.zip` for a zip file. **Choose…** asks for one.
+- **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
+  and Build**, and saves first.
+
+Building takes a few seconds, and the window can be closed meanwhile; a notification then tells
+how it went. When it is done, the window says how many files there are and how large the build is,
+and **Show in Folder** opens the folder or shows the zip file. A build that fails says why, and
+leaves an earlier build as it was.
+
+A folder that is built into has its contents replaced, apart from names that start with a dot,
+such as `.git`. So it has to be new, empty, `dist` of the project, or an earlier build, which has
+an `easel-build.json` file. It cannot be in `public/`, `src/`, `.easel/` or `node_modules/`, or
+have the project in it. See [Building the game](projects.md#building-the-game) for what is in a
+build and how to put it online.
+
+Not possible: desktop or mobile apps, uploading to a host, building from the command line with
+these choices, and leaving out assets that only excluded scenes use.
