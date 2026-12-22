@@ -73,13 +73,13 @@ export function linkPackage(root: string, name: string, linked: boolean): string
   let warning;
   if (linked) {
     if (!packageList(root, true).some((item) => item.name === name && item.available)) {
-      throw new Error(`Locate the folder of "${name}" before adding it.`);
+      throw new Error(`Download or locate "${name}" before importing it.`);
     }
     if (existsSync(join(root, 'public/__packages'))) {
       throw new Error('Move public/__packages before using linked packages.');
     }
     warning = ensurePackageSupport(root);
-    if (!Object.hasOwn(manifest.packages, name)) manifest.packages[name] = linkTo(name);
+    manifest.packages[name] = linkTo(manifest.packages, name);
   } else {
     delete manifest.packages[name];
   }
@@ -91,16 +91,22 @@ export function linkPackage(root: string, name: string, linked: boolean): string
 export function updateLink(root: string, name: string): void {
   const manifest = readLinks(root);
   if (!Object.hasOwn(manifest.packages, name)) return;
-  manifest.packages[name] = linkTo(name);
+  manifest.packages[name] = linkTo(manifest.packages, name);
   writeJson(join(root, packageManifest), manifest);
 }
 
-/** Says where a downloaded package came from, so that others can download it too. */
-function linkTo(name: string): PackageLink {
+/**
+ * Says where a downloaded package came from, so that others can download it too. For a folder of
+ * the user it leaves the link as it is, which can still tell others.
+ */
+function linkTo(links: Readonly<Record<string, PackageLink>>, name: string): PackageLink {
   const folder = readRegistry().packages[name];
   const online = findOnline(name);
-  if (!folder || !online?.downloaded || !isDownload(folder)) return { source: 'local' };
-  return { source: 'local', url: online.url, version: online.downloaded.name };
+  if (folder && online?.downloaded && isDownload(folder)) {
+    return { source: 'local', url: online.url, version: online.downloaded.name };
+  }
+  const link = Object.hasOwn(links, name) ? links[name] : undefined;
+  return link ?? { source: 'local' };
 }
 
 /** Upgrade the previous Easel template at its extension points. Leave custom configs alone. */

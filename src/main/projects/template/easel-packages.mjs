@@ -196,7 +196,9 @@ export function linkedPackages(play) {
       }
       for (const { name, folder, available } of packages) {
         if (!available) {
-          throw new Error('Missing package "' + name + '". Use Locate in Easel’s Package Manager.');
+          throw new Error(
+            'Missing package "' + name + '". Use Download or Locate in Easel’s Package Manager.',
+          );
         }
         const path = normalize(realpathSync(folder));
         folders.push(path);

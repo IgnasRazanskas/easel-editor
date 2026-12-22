@@ -140,7 +140,7 @@ it('lists a repository with its versions and description before anything is down
   expect(await (await readThumbnail('tween')).text()).toBe('image 1.10.0');
   expect(readdirSync(downloadsFolder())).toEqual(['tween']); // nothing temporary stays behind
   await expect(add()).rejects.toThrow(/listed already/);
-  await expect(change({ action: 'add', name: 'tween' })).rejects.toThrow(/Locate/);
+  await expect(change({ action: 'add', name: 'tween' })).rejects.toThrow(/Download/);
 });
 
 it('downloads a version, links it, and replaces it by another one', async () => {
@@ -205,6 +205,22 @@ it('downloads what a project from another computer was made with', async () => {
   await download('v1.0.0');
   expect(code()).toContain('1.0.0');
   expect((await listed()).online!.versions).toHaveLength(3);
+});
+
+it('remembers the version that each project was last used with', async () => {
+  publishVersion('1.0.0');
+  await add();
+  await download();
+  const other = join(root, 'other');
+  mkdirSync(other);
+  for (const project of [game, other]) await change({ action: 'add', name: 'tween' }, project);
+  publishVersion('1.1.0');
+  await change({ action: 'check', names: ['tween'] });
+  await download();
+  expect((await listed()).usedVersion).toBe('v1.1.0');
+  expect((await listed(other)).usedVersion).toBe('v1.0.0');
+  await change({ action: 'add', name: 'tween' }, other);
+  expect((await listed(other)).usedVersion).toBe('v1.1.0');
 });
 
 it('leaves everything as it was when a download fails', async () => {

@@ -50,9 +50,14 @@ export async function changePackage(
       return { name: change.name };
     case 'add-url':
       return { name: await addOnlinePackage(change.url, change.name) };
-    case 'check':
-      await Promise.all(change.names.map((name) => checkOnlinePackage(root, name)));
+    case 'check': {
+      const checks = change.names.map((name) => checkOnlinePackage(root, name));
+      // One that fails does not keep the others from being looked up.
+      for (const result of await Promise.allSettled(checks)) {
+        if (result.status === 'rejected') throw result.reason;
+      }
       return { name: change.names[0] ?? '' };
+    }
     case 'download': {
       const { name, version } = change;
       const warning = await downloadPackage(root, name, version, trash);
