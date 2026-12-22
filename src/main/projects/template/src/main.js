@@ -11,6 +11,8 @@ const modules = import.meta.glob([
 // scene loader download as a separate file while the loading screen shows.
 const engine = Promise.all([import('./easel/startup.js'), import('./easel/load-scene.js')]);
 engine.catch(() => {}); // reported below, if the settings could be read
+// Build Game in Easel sets the scene to start with. Otherwise it is this one.
+const startScene = import.meta.env.VITE_EASEL_START_SCENE || 'scenes/Main.scene.json';
 try {
   const settings = await readGameSettings();
   Object.assign(settings.importMap.imports, packageImports);
@@ -23,7 +25,7 @@ try {
   ];
   const app = await createApplication(document.getElementById('app'), settings);
   mountUi(app);
-  await start(app, settings, scripts, () => loadScene(app, 'scenes/Main.scene.json'));
+  await start(app, settings, scripts, () => loadScene(app, startScene));
 } catch (error) {
   console.error(error);
   const message = document.createElement('p');

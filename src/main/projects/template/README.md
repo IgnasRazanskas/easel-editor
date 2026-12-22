@@ -8,7 +8,11 @@ npm install
 npm run dev
 ```
 
-- `public/scenes/` holds the scenes. `src/main.js` loads `Main.scene.json`.
+To publish it, choose **File ▸ Build Game…** in Easel, which makes a folder or zip file for a web
+server.
+
+- `public/scenes/` holds the scenes. `src/main.js` loads `Main.scene.json`, or the start scene
+  chosen in Build Game.
 - [`src/ui/`](src/ui/README.md) holds the Vue menu and HUD. **Start game** makes the cube
   turn. Edit `App.vue` or a screen and save to see it change in Play.
 - **Game Settings** saves display, input, script order, import maps, preloads and loading screen

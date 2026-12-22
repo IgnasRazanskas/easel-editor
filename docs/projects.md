@@ -427,9 +427,17 @@ comments to the editor: it does not complete them, and does not complain about t
 engine meanwhile. It then creates an `Application` using [Game Settings](game-settings.md), initializes
 [Rapier physics](physics.md), loads
 [scripts and helpers in order](game-settings.md#scripts), applies the [scene settings](scene-format.md#scene-settings),
-loads `scenes/Main.scene.json` and starts the app. To start with another
-scene, change that line. New projects have an editable directional **Sun** in Main,
-rotated by `(45, 30, 0)`. Delete it to use ambient light alone.
+loads `scenes/Main.scene.json` and starts the app. New projects have an editable directional
+**Sun** in Main, rotated by `(45, 30, 0)`. Delete it to use ambient light alone.
+
+The scene to start with is set in `src/main.js`:
+
+```js
+const startScene = import.meta.env.VITE_EASEL_START_SCENE || 'scenes/Main.scene.json';
+```
+
+To start `npm run dev` and `npm run build` with another scene, change the path after `||`, or set
+`VITE_EASEL_START_SCENE` to a path below `public/`, for example in a `.env` file.
 When a scene uses [baked lighting](scene-format.md#baking-static-lighting), include its
 `public/lightmaps/*.lightmap.json` file with the scene.
 
