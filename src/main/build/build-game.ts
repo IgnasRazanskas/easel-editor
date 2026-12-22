@@ -1,0 +1,205 @@
+// Makes a finished web build of a project with its Vite setup. Needs nothing of Electron: the
+// editor runs it in a process of its own, see `run-build.ts`.
+import { existsSync } from 'node:fs';
+import { cp, mkdir, mkdtemp, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import type * as Vite from 'vite';
+import { BUILD_MARKER, START_SCENE_VARIABLE, type BuildResult } from '../../shared/build';
+import type { BuildFormat, BuildOptions } from '../../shared/build';
+import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
+import { PUBLIC_FOLDER } from '../../shared/project';
+import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../projects/vite-setup';
+import { writeZip } from './zip';
+
+/** The options of a build, for a project. */
+export interface BuildJob extends BuildOptions {
+  /** Folder of the project. */
+  root: string;
+}
+
+/** The entry module of projects made by Easel, relative to the project. */
+const ENTRY = /^src\/main\.[cm]?[jt]sx?$/;
+/** A scene that the entry module loads by its name, as older projects do. */
+const LOADED_SCENE = /(\bloadScene\(\s*[\w$.]+\s*,\s*)(['"`])[^'"`\r\n$]*\.scene\.json\2/g;
+
+/** The scenes a build can include: those in `public`, relative to the project. */
+export async function listScenes(root: string): Promise<string[]> {
+  const files = await listFiles(join(root, PUBLIC_FOLDER));
+  return files
+    .filter((path) => path.endsWith(`.${SCENE_FILE_EXTENSION}`))
+    .filter((path) => !path.split('/').some((n) => n.startsWith('.') || n === 'node_modules'))
+    .map((path) => PUBLIC_FOLDER + path);
+}
+
+/**
+ * Builds a game. What is at the destination already is only replaced once the build succeeded.
+ * Set `NODE_ENV` to `production`, or Vite makes a development build.
+ */
+export async function buildGame(job: BuildJob): Promise<BuildResult> {
+  const root = await realpath(job.root);
+  const destination = resolve(root, job.destination);
+  const all = await listScenes(root);
+  const missing = job.scenes.find((scene) => !all.includes(scene));
+  if (missing !== undefined) throw new Error(`${missing} does not exist anymore.`);
+  if (all.length > 0 && job.startScene === null) throw new Error('Choose a start scene.');
+  if (job.startScene !== null && !job.scenes.includes(job.startScene)) {
+    throw new Error('The start scene has to be one of the scenes in the build.');
+  }
+  await checkDestination(root, destination, job.format);
+
+  const temporary = await mkdtemp(join(tmpdir(), 'easel-build-'));
+  try {
+    const output = join(temporary, 'game');
+    const startScene = job.startScene?.slice(PUBLIC_FOLDER.length) ?? null;
+    await bundle(root, output, startScene);
+    const left = all.filter((scene) => !job.scenes.includes(scene));
+    for (const scene of left) {
+      await rm(join(output, scene.slice(PUBLIC_FOLDER.length)), { force: true });
+    }
+    const files = await listFiles(output);
+    if (job.format === 'zip') {
+      await mkdir(dirname(destination), { recursive: true });
+      const entries = files.map((name) => ({ name, file: join(output, name) }));
+      const bytes = await writeZip(destination, entries);
+      return { path: destination, files: files.length, bytes };
+    }
+    let bytes = 0;
+    for (const file of files) bytes += (await stat(join(output, file))).size;
+    const marker = {
+      format: 'easel-build',
+      version: 1,
+      startScene,
+      scenes: job.scenes.map((scene) => scene.slice(PUBLIC_FOLDER.length)),
+    };
+    await replaceContents(destination, output, JSON.stringify(marker, null, 2) + '\n');
+    return { path: destination, files: files.length, bytes };
+  } finally {
+    await rm(temporary, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+/** Runs `vite build` with the project's config, into a folder. */
+async function bundle(root: string, output: string, startScene: string | null): Promise<void> {
+  const vite = await loadVite(root);
+  const { alias } = findFallbacks(root, 'build');
+  const start = startScenePlugin(root, startScene);
+  await vite.build({
+    root,
+    mode: 'production',
+    publicDir: 'public',
+    logLevel: 'error',
+    clearScreen: false,
+    plugins: [start.plugin, existsSync(join(root, UI_ENTRY)) && fallbackVuePlugin()],
+    resolve: { alias },
+    build: { outDir: output, emptyOutDir: true, copyPublicDir: true, watch: null, write: true },
+  });
+  if (startScene !== null && !start.isUsed()) {
+    throw new Error(
+      `The game does not take the start scene. In src/main.js, load ` +
+        `import.meta.env.${START_SCENE_VARIABLE} instead of a fixed scene, for example:\n` +
+        `loadScene(app, import.meta.env.${START_SCENE_VARIABLE} || 'scenes/Main.scene.json')`,
+    );
+  }
+}
+
+/**
+ * Gives the game its start scene, and addresses that work in any folder of a web server unless the
+ * project's config names one.
+ */
+function startScenePlugin(
+  root: string,
+  startScene: string | null,
+): { plugin: Vite.Plugin; isUsed: () => boolean } {
+  const variable = `import.meta.env.${START_SCENE_VARIABLE}`;
+  let used = false;
+  const plugin: Vite.Plugin = {
+    name: 'easel-build',
+    enforce: 'pre',
+    config: (config) => ({
+      ...(!config.base || config.base === '/' ? { base: './' } : {}),
+      ...(startScene === null ? {} : { define: { [variable]: JSON.stringify(startScene) } }),
+    }),
+    transform(code, id) {
+      const path = relative(root, id.split('?')[0]!).split(sep).join('/');
+      if (path.startsWith('..') || path.split('/').includes('node_modules')) return;
+      if (code.includes(variable)) {
+        used = true;
+        return;
+      }
+      if (startScene === null || !ENTRY.test(path)) return;
+      // With several, it is unclear which one the game starts with.
+      if ([...code.matchAll(LOADED_SCENE)].length !== 1) return;
+      used = true;
+      const scene = JSON.stringify(startScene);
+      return { code: code.replace(LOADED_SCENE, (_, call: string) => call + scene), map: null };
+    },
+  };
+  return { plugin, isUsed: () => used };
+}
+
+/**
+ * Keeps a build from deleting anything but an earlier build, and from ending up among the files of
+ * the game, which the next build would include.
+ */
+async function checkDestination(
+  root: string,
+  destination: string,
+  format: BuildFormat,
+): Promise<void> {
+  if (isInside(join(root, PUBLIC_FOLDER), destination)) {
+    throw new Error('Build outside of public/, or the next build would include this one.');
+  }
+  const info = await stat(destination).catch(() => null);
+  if (format === 'zip') {
+    if (!destination.toLowerCase().endsWith('.zip')) {
+      throw new Error('The name of a zip file has to end with .zip.');
+    }
+    if (info?.isDirectory()) throw new Error(`${destination} is a folder.`);
+    return;
+  }
+  if (isInside(destination, root)) {
+    throw new Error('Choose a folder that does not have the project in it.');
+  }
+  const sources = ['src', '.easel', 'node_modules'];
+  if (sources.some((name) => isInside(join(root, name), destination))) {
+    throw new Error(`Do not build into the ${sources.join(', ')} folders of the project.`);
+  }
+  if (!info) return;
+  if (!info.isDirectory()) throw new Error(`${destination} is a file, not a folder.`);
+  const entries = await readdir(destination);
+  // Vite itself empties `dist`, so it is nobody's place to keep files.
+  const isDist = relative(join(root, 'dist'), destination) === '';
+  if (entries.length > 0 && !entries.includes(BUILD_MARKER) && !isDist) {
+    throw new Error(
+      `${destination} already has files in it that are not a build. Choose a new or empty folder.`,
+    );
+  }
+}
+
+/** Fills a folder with a build. Hidden entries, such as `.git`, stay. */
+async function replaceContents(folder: string, source: string, marker: string): Promise<void> {
+  await mkdir(folder, { recursive: true });
+  // First, so the folder can be built into again even if what follows fails.
+  await writeFile(join(folder, BUILD_MARKER), marker, 'utf8');
+  for (const name of await readdir(folder)) {
+    if (name.startsWith('.') || name === BUILD_MARKER) continue;
+    await rm(join(folder, name), { recursive: true, force: true, maxRetries: 5 });
+  }
+  await cp(source, folder, { recursive: true });
+}
+
+function isInside(folder: string, path: string): boolean {
+  const rest = relative(folder, path);
+  return rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest);
+}
+
+/** All files below a folder, relative to it with forward slashes. Empty if there is no folder. */
+async function listFiles(folder: string): Promise<string[]> {
+  if (!existsSync(folder)) return [];
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join('/'))
+    .sort();
+}

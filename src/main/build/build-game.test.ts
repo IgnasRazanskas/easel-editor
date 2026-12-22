@@ -1,0 +1,189 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { inflateRawSync } from 'node:zlib';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BuildOptions } from '../../shared/build';
+import { createProject } from '../projects/create-project';
+import { buildGame, listScenes } from './build-game';
+
+const MAIN = 'public/scenes/Main.scene.json';
+const LEVEL = 'public/scenes/Level.scene.json';
+const UNUSED = 'public/scenes/Unused.scene.json';
+const SLOW = { timeout: 60_000 };
+
+let temporary: string;
+let game: string;
+
+function write(path: string, contents: string): void {
+  mkdirSync(dirname(join(game, path)), { recursive: true });
+  writeFileSync(join(game, path), contents);
+}
+
+/** All JavaScript of a build, to look for what the game starts with. */
+function code(folder: string): string {
+  const assets = join(folder, 'assets');
+  return readdirSync(assets)
+    .filter((name) => name.endsWith('.js'))
+    .map((name) => readFileSync(join(assets, name), 'utf8'))
+    .join('\n');
+}
+
+/** The files of a zip by name, read from its central directory. */
+function unzip(path: string): Map<string, Buffer> {
+  const zip = readFileSync(path);
+  const end = zip.length - 22;
+  expect(zip.readUInt32LE(end)).toBe(0x06054b50);
+  const files = new Map<string, Buffer>();
+  let at = zip.readUInt32LE(end + 16);
+  for (let i = 0; i < zip.readUInt16LE(end + 10); i++) {
+    expect(zip.readUInt32LE(at)).toBe(0x02014b50);
+    const method = zip.readUInt16LE(at + 10);
+    const size = zip.readUInt32LE(at + 20);
+    const nameLength = zip.readUInt16LE(at + 28);
+    const local = zip.readUInt32LE(at + 42);
+    const name = zip.toString('utf8', at + 46, at + 46 + nameLength);
+    const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    const data = zip.subarray(start, start + size);
+    files.set(name, method === 8 ? inflateRawSync(data) : data);
+    at += 46 + nameLength;
+  }
+  return files;
+}
+
+function build(options: Partial<BuildOptions> = {}) {
+  return buildGame({
+    root: game,
+    scenes: [MAIN, LEVEL],
+    startScene: LEVEL,
+    format: 'folder',
+    destination: 'dist',
+    ...options,
+  });
+}
+
+beforeEach(async () => {
+  // What the editor sets for the process that builds. Vitest has `test`.
+  vi.stubEnv('NODE_ENV', 'production');
+  temporary = mkdtempSync(join(realpathSync(tmpdir()), 'easel-build-test-'));
+  vi.stubEnv('EASEL_USER_DATA_DIR', join(temporary, 'registry'));
+  game = join(temporary, 'game');
+  await createProject(game);
+  const scene = readFileSync(join(game, MAIN), 'utf8');
+  write(LEVEL, scene);
+  write(UNUSED, scene);
+  write('public/notes/Ünïcode name.txt', 'kept '.repeat(100));
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(temporary, { recursive: true, force: true, maxRetries: 5 });
+});
+
+it('lists the scenes that a game can load', async () => {
+  write('public/.hidden/Old.scene.json', '{}');
+  write('src/Source.scene.json', '{}');
+  expect(await listScenes(game)).toEqual([LEVEL, MAIN, UNUSED]);
+});
+
+it('builds a new project, without installed packages, into a folder', SLOW, async () => {
+  const result = await build();
+  const dist = join(game, 'dist');
+  expect(result.path).toBe(realpathSync(dist));
+  expect(result.bytes).toBeGreaterThan(100_000);
+  const page = readFileSync(join(dist, 'index.html'), 'utf8');
+  // Relative addresses, so the game runs in any folder of a web server.
+  expect(page).toMatch(/src="\.\/assets\/[^"]+\.js"/);
+  expect(code(dist)).toContain('scenes/Level.scene.json');
+  expect(code(dist)).not.toContain('scenes/Main.scene.json');
+  expect(existsSync(join(dist, 'scenes/Main.scene.json'))).toBe(true);
+  expect(existsSync(join(dist, 'scenes/Level.scene.json'))).toBe(true);
+  expect(existsSync(join(dist, 'scenes/Unused.scene.json'))).toBe(false);
+  expect(existsSync(join(dist, 'game-settings.json'))).toBe(true);
+  expect(JSON.parse(readFileSync(join(dist, 'easel-build.json'), 'utf8'))).toEqual({
+    format: 'easel-build',
+    version: 1,
+    startScene: 'scenes/Level.scene.json',
+    scenes: ['scenes/Main.scene.json', 'scenes/Level.scene.json'],
+  });
+});
+
+it('puts the start scene into a game that loads a fixed one', SLOW, async () => {
+  const main = readFileSync(join(game, 'src/main.js'), 'utf8')
+    .replace(/const startScene = .*\n/, '')
+    .replace('loadScene(app, startScene)', "loadScene(app, 'scenes/Main.scene.json')");
+  write('src/main.js', main);
+  await build();
+  expect(code(join(game, 'dist'))).toContain('scenes/Level.scene.json');
+  expect(code(join(game, 'dist'))).not.toContain('scenes/Main.scene.json');
+  expect(readFileSync(join(game, 'src/main.js'), 'utf8')).toBe(main);
+});
+
+it('says so when the game has no place for the start scene', SLOW, async () => {
+  write('src/main.js', "console.log('a game of its own');");
+  await expect(build()).rejects.toThrow(/VITE_EASEL_START_SCENE/);
+  expect(existsSync(join(game, 'dist'))).toBe(false);
+});
+
+it('makes a zip with the page at its top', SLOW, async () => {
+  const result = await build({ format: 'zip', destination: 'build/game.zip' });
+  const files = unzip(result.path);
+  expect(files.size).toBe(result.files);
+  expect(files.get('index.html')!.toString()).toContain('<canvas id="app">');
+  expect(files.get('notes/Ünïcode name.txt')!.toString()).toBe('kept '.repeat(100));
+  expect(files.has('scenes/Level.scene.json')).toBe(true);
+  expect(files.has('scenes/Unused.scene.json')).toBe(false);
+  expect(existsSync(`${result.path}.partial`)).toBe(false);
+  expect(existsSync(join(game, 'dist'))).toBe(false);
+});
+
+it('replaces an earlier build, but not after a build that failed', SLOW, async () => {
+  const destination = join(temporary, 'site');
+  await build({ destination });
+  writeFileSync(join(destination, 'stale.txt'), '');
+  mkdirSync(join(destination, '.git'));
+  const main = readFileSync(join(game, 'src/main.js'), 'utf8');
+  write('src/main.js', 'this is not JavaScript (');
+  await expect(build({ destination })).rejects.toThrow();
+  expect(existsSync(join(destination, 'stale.txt'))).toBe(true);
+  write('src/main.js', main);
+  await build({ destination });
+  expect(existsSync(join(destination, 'stale.txt'))).toBe(false);
+  expect(existsSync(join(destination, '.git'))).toBe(true);
+  expect(existsSync(join(destination, 'index.html'))).toBe(true);
+});
+
+describe('refuses, before building', () => {
+  it('a destination with other files or among the files of the project', async () => {
+    write('notes/keep.txt', 'mine');
+    const cases: [Partial<BuildOptions>, RegExp][] = [
+      [{ destination: 'notes' }, /not a build/],
+      [{ destination: '.' }, /have the project in it/],
+      [{ destination: '..' }, /have the project in it/],
+      [{ destination: 'public/build' }, /outside of public/],
+      [{ destination: 'public/game.zip', format: 'zip' }, /outside of public/],
+      [{ destination: 'src/build' }, /Do not build into/],
+      [{ destination: 'package.json' }, /is a file/],
+      [{ destination: 'game', format: 'zip' }, /end with \.zip/],
+    ];
+    for (const [options, message] of cases) {
+      await expect(build(options), options.destination).rejects.toThrow(message);
+    }
+    expect(readFileSync(join(game, 'notes/keep.txt'), 'utf8')).toBe('mine');
+  });
+
+  it('a start scene that is left out, and scenes that do not exist', async () => {
+    await expect(build({ startScene: UNUSED })).rejects.toThrow(/one of the scenes/);
+    await expect(build({ startScene: null })).rejects.toThrow(/Choose a start scene/);
+    await expect(build({ scenes: ['public/Gone.scene.json'] })).rejects.toThrow(/Gone/);
+  });
+});
