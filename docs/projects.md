@@ -562,7 +562,8 @@ Choose **1 instance** (default) or **2 instances** beside Play. Two games run si
 in the same window. Drag the center divider to adjust the initial 50/50 split. Both games keep
 their share of the available width as the window resizes, including in full screen. Each has its
 own page, input and console.
-Every click opens another window. All players keep running while you edit and close with the project.
+Every click opens another window. The windows follow what you change in the scene, see
+[Editing while the game runs](#editing-while-the-game-runs), and close with the project.
 
 Easel gives each player the lowest free number in the project, starting at **1**. Closing player
 1 while player 2 runs frees 1 for the next launch. Each number has its own browser profile for
@@ -597,7 +598,8 @@ A play window is not the game's own page:
   classic scripts.
 - Before `npm install` has been run, Easel supplies Vite, PlayCanvas, Rapier, Vue 3 and the Vue plugin for Vite. Scripts that import
   other packages need them installed.
-- Editing a script reloads running games.
+- Editing a script reloads running games. They start over with the scene as it is in the editor by
+  then, and so does `F5`.
 - Without an enabled camera the window says "No camera is rendering. Add a Camera to the scene."
 
 Click a game to focus it. `F5` starts just that game over. `F12` or `Ctrl+Shift+I`
@@ -627,6 +629,54 @@ rate sits above it. The key does nothing while a text field, `select` or other i
 or with `Ctrl`, `Alt` or `Cmd` held. It cannot be turned off or changed. The game still receives
 the key, so avoid using it as a game control.
 
+### Editing while the game runs
+
+What you change in the scene appears in its open Play windows at once, without a restart and
+without saving: moving, rotating or scaling with the gizmos, values in the Inspector, new,
+duplicated, deleted, renamed and reordered objects, components, tags, Undo and Redo, the Scene
+Settings, and objects that change because a prefab was saved. While something is dragged, the
+windows get about 20 updates a second.
+
+Only what was edited changes. The rest stays as the game made it:
+
+- A new value replaces what the game made of that value, and nothing else. After changing the color
+  of a door, a door that a script opened is still open; after moving it, it is where it was put.
+- Physics: a body that is moved, rotated, scaled or gets another parent goes there and is at rest.
+  Bodies below it in the Hierarchy go along. A change to Collider, Rigidbody or Character Controller
+  makes the body again with the speed it had, so get it from `entity.physics` each time instead of
+  keeping `entity.physics.body` in a variable. Other bodies go on, and wake up if they slept.
+- Scripts keep running. A changed attribute is set on the running script, which hears about it by
+  event, with the new value and the one before. A script that uses an attribute only in
+  `initialize` can follow it like this:
+
+  ```js
+  initialize() {
+    this.grow(this.size);
+    this.on('attr:size', (value, previous) => this.grow(value));
+    // For every attribute: this.on('attr', (name, value, previous) => { … });
+  }
+  ```
+
+  These events only happen while editing a running game. `initialize` runs for objects and scripts
+  that are added, not again for the others. Removed ones fire `destroy` as usual.
+- Changing the mesh or materials of a Mesh Renderer, or a Sprite, Particle System, Gaussian Splat,
+  Animation or Sound component makes that component again, so animations, particles and sounds start
+  over. Only switching it on or off does not, nor do the speed of an animation and the volume, pitch
+  and loop of a sound. Cameras, lights and UI components change in place.
+- An object that the game destroyed stays away when it is edited. Prefabs that scripts created with
+  `addPrefab` do not change. A game that destroyed the root of the scene, for example to load another
+  scene, no longer follows the editor until `F5`.
+
+Changes to materials (`*.material.json`) made in the Inspector appear at once too, on everything that
+uses the material.
+
+These need a new Play or `F5`: Game Settings, texture settings, sprites, animation graphs, asset tags,
+files that were replaced on disk, and light that was baked again into the same file. Script files that
+were added after the window opened need a new Play. Changes in prefab mode appear when the prefab is
+saved. Windows follow the scene they were opened for until you open or create another scene in the
+editor, even if you come back to it; then press Play again. Games [on a phone](#testing-on-a-phone)
+do not follow the editor. Changes made in a Play window are never written to the scene.
+
 ### Testing on a phone
 
 The [phone button](editor.md#test-on-a-phone) next to Play serves the same page as a play window,
@@ -645,6 +695,7 @@ differences:
   camera and microphone, and on many phones the motion sensors.
 - Touch works through `app.touch` and Elements when **Touch** is on in
   [Game Settings](game-settings.md).
+- It does not [follow what you edit](#editing-while-the-game-runs).
 
 While the server is on, everyone on the same network can open the game and read the source files of
 the project, as with `vite --host`. Use it on networks you trust. Mobile data and most guest

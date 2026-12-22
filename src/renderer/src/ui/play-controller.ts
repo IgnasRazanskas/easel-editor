@@ -1,9 +1,25 @@
 import type { EaselBridge, PlayInstances } from '../../../shared/ipc';
 import type { Editor } from '../core/editor';
+import { reasonOf } from './reason-of';
 
-/** Plays the open scene as it is now, saved or not. Every time in a window of its own. */
+/** How long to wait before games are updated again, in milliseconds, while something is dragged. */
+const PAUSE = 50;
+
+/**
+ * Plays the open scene as it is now, saved or not. Every time in a window of its own. The windows
+ * follow what is changed in the scene, until another one is opened.
+ */
 export class PlayController {
   private starting = 0;
+  /** Stands for the open scene, so windows with another one are left alone. */
+  private document = crypto.randomUUID();
+  /** Whether a window may be showing the open scene. */
+  private isPlaying = false;
+  private isChanged = false;
+  private isUpdating = false;
+  /** What the games were updated to last. */
+  private sent: string | null = null;
+  private unwatch: () => void = () => undefined;
 
   /**
    * @param onStartingChange Called when the first game starts loading and the last is done.
@@ -11,11 +27,14 @@ export class PlayController {
    */
   constructor(
     private readonly editor: Editor,
-    private readonly bridge: Pick<EaselBridge, 'play'> | undefined,
+    private readonly bridge: Pick<EaselBridge, 'play' | 'updatePlay'> | undefined,
     private readonly notify: (message: string) => void,
     private readonly onStartingChange: (isStarting: boolean) => void = () => undefined,
     private readonly settled: () => Promise<void> = () => Promise.resolve(),
-  ) {}
+  ) {
+    editor.events.on('scene-replaced', () => this.watch());
+    this.watch();
+  }
 
   async play(instances: PlayInstances = 1): Promise<void> {
     if (!this.bridge) {
@@ -23,14 +42,60 @@ export class PlayController {
       return;
     }
     if (this.starting++ === 0) this.onStartingChange(true);
+    const { document } = this;
     try {
       const scene = this.editor.serialize();
       await this.settled();
-      await this.bridge.play(scene, instances);
+      await this.bridge.play(scene, instances, document);
+      if (document === this.document) {
+        this.isPlaying = true;
+        // The scene can have changed since, and the new window did not hear about that.
+        this.isChanged = true;
+        this.sent = null;
+        void this.update();
+      }
     } catch (error) {
       this.notify(`Could not play: ${String(error)}`);
     } finally {
       if (--this.starting === 0) this.onStartingChange(false);
+    }
+  }
+
+  /** The scene of the file, which is not what is shown in prefab mode. */
+  private watch(): void {
+    this.unwatch();
+    this.document = crypto.randomUUID();
+    this.isPlaying = false;
+    this.isChanged = false;
+    this.sent = null;
+    this.unwatch = this.editor.documentScene.events.on('change', () => {
+      this.isChanged = true;
+      void this.update();
+    });
+  }
+
+  private async update(): Promise<void> {
+    if (!this.bridge || this.isUpdating) return;
+    this.isUpdating = true;
+    try {
+      await Promise.resolve(); // one action can change several things
+      while (this.isPlaying && this.isChanged) {
+        this.isChanged = false;
+        const { document } = this;
+        const scene = this.editor.serialize();
+        if (scene === this.sent) continue;
+        this.sent = scene;
+        await this.settled();
+        const isPlaying = await this.bridge.updatePlay(scene, document);
+        // Another scene can have been opened, or another game started, in the meantime.
+        if (document === this.document && !isPlaying && this.starting === 0) this.isPlaying = false;
+        await new Promise((resolve) => setTimeout(resolve, PAUSE));
+      }
+    } catch (error) {
+      this.isPlaying = false; // so it does not say this for every change
+      this.notify(`Could not update the Play windows: ${reasonOf(error)}`);
+    } finally {
+      this.isUpdating = false;
     }
   }
 }

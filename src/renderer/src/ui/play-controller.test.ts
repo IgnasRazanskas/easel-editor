@@ -1,26 +1,47 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { EaselBridge } from '../../../shared/ipc';
 import { Editor } from '../core/editor';
 import { PlayController } from './play-controller';
 
 let editor: Editor;
 let notify: ReturnType<typeof vi.fn<(message: string) => void>>;
+let play: ReturnType<typeof vi.fn<EaselBridge['play']>>;
+let updatePlay: ReturnType<typeof vi.fn<EaselBridge['updatePlay']>>;
 
 beforeEach(() => {
+  vi.useFakeTimers();
   editor = new Editor();
   notify = vi.fn<(message: string) => void>();
+  play = vi.fn<EaselBridge['play']>().mockResolvedValue(undefined);
+  updatePlay = vi.fn<EaselBridge['updatePlay']>().mockResolvedValue(true);
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Starts a game and waits until it has the scene as it is now. */
+async function playing(settled?: () => Promise<void>): Promise<PlayController> {
+  const bridge = { play, updatePlay };
+  const controller = new PlayController(editor, bridge, notify, undefined, settled);
+  await controller.play();
+  await vi.runAllTimersAsync();
+  updatePlay.mockClear();
+  return controller;
+}
+
 it('plays the scene with its unsaved changes, every time again', async () => {
-  const play = vi.fn<EaselBridge['play']>().mockResolvedValue(undefined);
   const starting: boolean[] = [];
-  const controller = new PlayController(editor, { play }, notify, (is) => starting.push(is));
+  const controller = new PlayController(editor, { play, updatePlay }, notify, (is) =>
+    starting.push(is),
+  );
 
   editor.createCamera();
   await Promise.all([controller.play(), controller.play(2)]);
+  const document = expect.any(String) as string;
   expect(play.mock.calls).toEqual([
-    [editor.serialize(), 1],
-    [editor.serialize(), 2],
+    [editor.serialize(), 1, document],
+    [editor.serialize(), 2, document],
   ]);
   expect(editor.serialize()).toContain('"camera"');
   expect(editor.document.dirty).toBe(true);
@@ -29,7 +50,94 @@ it('plays the scene with its unsaved changes, every time again', async () => {
 });
 
 it('says why a game could not start', async () => {
-  const play = (): Promise<void> => Promise.reject(new Error('broken config'));
-  await new PlayController(editor, { play }, notify).play();
+  play.mockRejectedValue(new Error('broken config'));
+  await new PlayController(editor, { play, updatePlay }, notify).play();
   expect(notify).toHaveBeenCalledWith(expect.stringContaining('broken config'));
+});
+
+it('sends changes at once, and the latest again after a pause while there are more', async () => {
+  const controller = new PlayController(editor, { play, updatePlay }, notify);
+  const object = editor.createEmpty();
+  await vi.runAllTimersAsync();
+  expect(updatePlay).not.toHaveBeenCalled(); // nothing plays yet
+
+  await controller.play();
+  await vi.runAllTimersAsync();
+  const document = play.mock.calls[0]![2];
+  updatePlay.mockClear();
+
+  object.setName('One');
+  object.setName('Two');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(updatePlay.mock.calls).toEqual([[editor.serialize(), document]]);
+  object.setName('Three');
+  object.setName('Four');
+  await vi.advanceTimersByTimeAsync(10);
+  expect(updatePlay).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(updatePlay).toHaveBeenCalledTimes(2);
+  expect(updatePlay).toHaveBeenLastCalledWith(editor.serialize(), document);
+
+  // Nothing is different in the end.
+  await vi.runAllTimersAsync();
+  object.setName('Five');
+  object.setName('Four');
+  await vi.runAllTimersAsync();
+  expect(updatePlay).toHaveBeenCalledTimes(2);
+});
+
+it('sends what changed while a game was starting', async () => {
+  const controller = new PlayController(editor, { play, updatePlay }, notify);
+  let started = (): void => undefined;
+  play.mockReturnValue(new Promise((resolve) => (started = resolve)));
+  const playing = controller.play();
+  await vi.advanceTimersByTimeAsync(0);
+  editor.createEmpty();
+  await vi.runAllTimersAsync();
+  expect(updatePlay).not.toHaveBeenCalled();
+  started();
+  await playing;
+  await vi.runAllTimersAsync();
+  expect(updatePlay).toHaveBeenLastCalledWith(editor.serialize(), play.mock.calls[0]![2]);
+});
+
+it('waits for the files that the changes need', async () => {
+  let written = (): void => undefined;
+  let settled = Promise.resolve();
+  await playing(() => settled);
+  settled = new Promise((resolve) => (written = resolve));
+  editor.createEmpty();
+  await vi.runAllTimersAsync();
+  expect(updatePlay).not.toHaveBeenCalled();
+  written();
+  await vi.runAllTimersAsync();
+  expect(updatePlay).toHaveBeenCalledOnce();
+});
+
+it('leaves windows alone that play another scene, or are closed', async () => {
+  const controller = await playing();
+  editor.newScene();
+  editor.createEmpty();
+  await vi.runAllTimersAsync();
+  expect(updatePlay).not.toHaveBeenCalled();
+
+  await controller.play();
+  expect(play.mock.calls[1]![2]).not.toBe(play.mock.calls[0]![2]);
+  updatePlay.mockResolvedValue(false);
+  await vi.runAllTimersAsync();
+  updatePlay.mockClear();
+  editor.createEmpty();
+  await vi.runAllTimersAsync();
+  expect(updatePlay).not.toHaveBeenCalled();
+});
+
+it('says once that games cannot be updated', async () => {
+  await playing();
+  updatePlay.mockRejectedValue(new Error('no server'));
+  editor.createEmpty();
+  editor.createEmpty();
+  await vi.runAllTimersAsync();
+  editor.createEmpty();
+  await vi.runAllTimersAsync();
+  expect(notify.mock.calls).toEqual([['Could not update the Play windows: no server']]);
 });

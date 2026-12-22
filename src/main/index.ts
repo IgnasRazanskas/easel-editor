@@ -397,7 +397,9 @@ function registerEditorIpc(): void {
     if (typeof path !== 'string' || typeof contents !== 'string') {
       throw new TypeError('writeProjectFile expects a path and contents');
     }
-    await requireSender(event).session.write({ path, contents });
+    const sender = requireSender(event);
+    await sender.session.write({ path, contents });
+    sender.updatePlayFile(path);
   });
 
   ipcMain.handle(IpcChannel.CreateFolder, (event, path: unknown): Promise<FileChange> => {
@@ -495,10 +497,22 @@ function registerEditorIpc(): void {
 
   ipcMain.handle(IpcChannel.ReadSceneViewControls, () => readSceneViewControls(preferencesFile));
 
-  ipcMain.handle(IpcChannel.Play, async (event, scene: unknown, instances: unknown = 1) => {
-    if (typeof scene !== 'string') throw new TypeError('play expects the contents of a scene');
-    if (instances !== 1 && instances !== 2) throw new TypeError('play expects 1 or 2 instances');
-    await senderOf(event)?.play(scene, instances);
+  ipcMain.handle(
+    IpcChannel.Play,
+    async (event, scene: unknown, instances: unknown, document: unknown) => {
+      if (typeof scene !== 'string' || typeof document !== 'string') {
+        throw new TypeError('play expects the contents of a scene and a name for it');
+      }
+      if (instances !== 1 && instances !== 2) throw new TypeError('play expects 1 or 2 instances');
+      await senderOf(event)?.play(scene, instances, document);
+    },
+  );
+
+  ipcMain.handle(IpcChannel.UpdatePlay, (event, scene: unknown, document: unknown): boolean => {
+    if (typeof scene !== 'string' || typeof document !== 'string') {
+      throw new TypeError('updatePlay expects the contents of a scene and its name');
+    }
+    return senderOf(event)?.updatePlay(scene, document) ?? false;
   });
 
   /** What was built last, which is all the editor can ask to see. */

@@ -3,11 +3,12 @@ import { basename, join } from 'node:path';
 import type { BuildOptions, BuildResult } from '../shared/build';
 import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
 import { scriptPaths } from '../shared/game-settings';
+import { PUBLIC_FOLDER } from '../shared/project';
 import { isBareAltKey } from './alt-key';
 import { runBuild } from './build/run-build';
 import { createGameWindow } from './play/game-window';
 import { PhoneServer } from './play/phone-server';
-import { PlayServer, type Game } from './play/play-server';
+import { PlayServer, type Game, type ServedGame } from './play/play-server';
 import type { ProjectSession } from './projects/session';
 import { createWindow } from './window';
 
@@ -20,7 +21,7 @@ export class EditorWindow {
   private readonly playServer: PlayServer;
   private readonly phoneServer: PhoneServer;
   /** Windows that play the game, in the order they were opened. */
-  private readonly games = new Set<BaseWindow>();
+  private readonly games = new Map<BaseWindow, { players: ServedGame[]; document: string }>();
   /** Stops the build that is running, if one is. */
   private building: AbortController | null = null;
 
@@ -59,7 +60,7 @@ export class EditorWindow {
 
     win.on('closed', () => {
       session.settings.flush();
-      for (const game of [...this.games]) game.destroy();
+      for (const game of [...this.games.keys()]) game.destroy();
       this.playServer.close().catch(console.error);
       this.stopPhoneTest().catch(console.error);
       this.building?.abort();
@@ -74,8 +75,9 @@ export class EditorWindow {
   /**
    * Plays a scene in a window of its own, next to the ones that are open already.
    * @param scene Contents of the scene file, which may not be saved yet.
+   * @param document What {@link updatePlay} calls the scene.
    */
-  async play(scene: string, instances: PlayInstances): Promise<void> {
+  async play(scene: string, instances: PlayInstances, document: string): Promise<void> {
     const snapshot = await this.snapshot(scene);
     if (this.window.isDestroyed()) return;
     const players = await Promise.all(
@@ -88,16 +90,33 @@ export class EditorWindow {
     }
     let win: BaseWindow;
     try {
-      win = createGameWindow(players, [...this.games].at(-1));
+      win = createGameWindow(players, [...this.games.keys()].at(-1));
     } catch (error) {
       remove();
       throw error;
     }
-    this.games.add(win);
+    this.games.set(win, { players, document });
     win.on('closed', () => {
       this.games.delete(win);
       remove();
     });
+  }
+
+  /**
+   * Shows the scene as it is now in the windows that play it.
+   * @returns Whether there are any.
+   */
+  updatePlay(scene: string, document: string): boolean {
+    const games = [...this.games.values()].filter((game) => game.document === document);
+    for (const player of games.flatMap(({ players }) => players)) player.update(scene);
+    return games.length > 0;
+  }
+
+  /** Call after the editor wrote a file of the project, for the games that use it. */
+  updatePlayFile(path: string): void {
+    if (this.games.size === 0 || !path.startsWith(PUBLIC_FOLDER)) return;
+    if (!path.endsWith('.material.json')) return;
+    this.playServer.updateMaterial(path.slice(PUBLIC_FOLDER.length)).catch(console.error);
   }
 
   /**

@@ -187,8 +187,8 @@ listed there too, so you can add them to objects, but not changed.
 
 **Play** in the middle of the toolbar starts the open scene in a window of its own, with the
 changes you have not saved yet. Click it again for another instance, for example to test a
-multiplayer game with several players. They keep running while you edit, and close when you close
-the project. In a game window, `F5` starts over, `F11` is full screen, and `F12` or
+multiplayer game with several players. What you change in the scene appears in them at once, without
+a restart, and they close when you close the project. In a game window, `F5` starts over, `F11` is full screen, and `F12` or
 `Ctrl+Shift+I` (`Cmd+Option+I` on a Mac) opens the developer tools, as in a browser; so do
 `Ctrl+Shift+J` and `Ctrl+Shift+C`.
 

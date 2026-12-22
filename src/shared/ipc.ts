@@ -188,8 +188,16 @@ export interface EaselBridge {
   saveUserSettings(settings: object): void;
   /** The controls of the Scene view the user chose in the Settings window, for all projects. */
   readSceneViewControls(): Promise<SceneViewControls>;
-  /** Plays a scene in a new window, with the scripts of the project. */
-  play(scene: string, instances: PlayInstances): Promise<void>;
+  /**
+   * Plays a scene in a new window, with the scripts of the project.
+   * @param document Any name for the scene that is open in the editor, for {@link updatePlay}.
+   */
+  play(scene: string, instances: PlayInstances, document: string): Promise<void>;
+  /**
+   * Shows the scene as it is now in the windows that play the same document.
+   * @returns Whether there are such windows.
+   */
+  updatePlay(scene: string, document: string): Promise<boolean>;
   /**
    * Serves a scene to phones on the same network, or replaces the scene that is served already.
    * Resolves to the addresses of the game, one for each network of this computer, the one that most
@@ -251,6 +259,7 @@ export const IpcChannel = {
   SaveUserSettings: 'easel:save-user-settings',
   ReadSceneViewControls: 'easel:read-scene-view-controls',
   Play: 'easel:play',
+  UpdatePlay: 'easel:update-play',
   ReadBuild: 'easel:read-build',
   ChooseBuildDestination: 'easel:choose-build-destination',
   RunBuild: 'easel:run-build',

@@ -1233,6 +1233,9 @@ The choice affects future launches. The count is remembered for you and the proj
 `playInstances` (`1` or `2`, default `1`) in [`.easel/user.json`](projects.md#settings-in-easel),
 so reopening the project chooses the one you used last. The split is not saved.
 
+Changes to the scene and to materials appear in open Play windows at once, without a restart, see
+[Editing while the game runs](projects.md#editing-while-the-game-runs).
+
 Click either game before pressing `F12` to inspect just that instance, or right-click inside it
 and choose **Inspect**. For player profiles, keys and consoles see
 [Play in the editor](projects.md#play-in-the-editor).
