@@ -1785,6 +1785,19 @@ body[data-component-drag='none'] * {
   padding: 0 8px 8px;
   color: var(--text-dim);
 }
+.details-description {
+  margin: 8px 8px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.package-thumbnail {
+  display: block;
+  max-width: calc(100% - 16px);
+  max-height: 160px;
+  margin: 8px 8px 0;
+  border-radius: 4px;
+}
 
 /* ---------- Animation graphs ---------- */
 

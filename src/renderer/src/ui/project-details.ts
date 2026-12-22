@@ -4,7 +4,13 @@ import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { updateAssetTags } from '../../../shared/asset-tags';
 import { isMaterialPath } from '../../../shared/materials';
 import type { MeshInfo } from '../../../shared/models/mesh-info';
-import { isInScripts, toProjectPath, type FileInfo } from '../../../shared/project';
+import { packageTitle, type LocalPackage } from '../../../shared/packages';
+import {
+  isInScripts,
+  PACKAGES_FOLDER,
+  toProjectPath,
+  type FileInfo,
+} from '../../../shared/project';
 import { commonTags } from '../../../shared/tags';
 import type { ScriptAttribute, ScriptInfo } from '../../../shared/scripts';
 import { isImagePath } from '../../../shared/texture-settings';
@@ -19,6 +25,7 @@ import { h } from './dom';
 import { fieldRow, type Field } from './fields';
 import { icon, meshIcon } from './icons';
 import { materialFields } from './material-fields';
+import { packageThumbnail } from './package-thumbnail';
 import type { FileActions } from './project-controller';
 import { tagEditor } from './tag-editor';
 import { textureFields } from './texture-fields';
@@ -90,7 +97,7 @@ export function projectDetails(
   const [heading, ...rest] =
     selected.length > 1
       ? severalDetails(library, selected)
-      : [title(first.name, entryIcon(first)), ...entryDetails(library, first)];
+      : [title(entryTitle(library, first), entryIcon(first)), ...entryDetails(library, first)];
   const fields = files ? editableFields(editor, selected) : [];
   const metadata =
     selected.length === 1 && first.kind === 'file' ? metadataRows(library, first.path) : [];
@@ -197,10 +204,49 @@ function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement
 }
 
 function folderDetails(library: ProjectLibrary, folder: ProjectFolder): HTMLElement[] {
-  const heading = title(folder.name, icon('folder'));
-  if (folder.path !== null) return [heading, ...pathDetails(library, folder.path)];
+  if (folder.path !== null) {
+    const item = findPackage(library, folder.path);
+    const heading = title(item ? packageTitle(item) : folder.name, icon('folder'));
+    return [heading, ...pathDetails(library, folder.path)];
+  }
   const meshes = plural(folder.entries().length, 'mesh');
+  const heading = title(folder.name, icon('folder'));
   return [heading, rows([['Contains', meshes]]), note(BUILT_IN_NOTE)];
+}
+
+function entryTitle(library: ProjectLibrary, entry: ProjectEntry): string {
+  const item = entry.kind === 'folder' ? findPackage(library, entry.path) : undefined;
+  return item ? packageTitle(item) : entry.name;
+}
+
+/** The package whose own folder this is. Nothing for the folders inside of it. */
+function findPackage(library: ProjectLibrary, path: string): LocalPackage | undefined {
+  return library.packages.find(({ name }) => path === `${PACKAGES_FOLDER}/${name}`);
+}
+
+/** What a package says about itself, and what is known of any folder. */
+function packageDetails(item: LocalPackage, contents: readonly Row[]): HTMLElement[] {
+  const { name, folder, info } = item;
+  const image = packageThumbnail(item);
+  const list: Row[] = [
+    ['Type', 'Package'],
+    ['Name in code', name],
+  ];
+  if (info?.version) list.push(['Version', info.version]);
+  if (info?.author) list.push(['Author', info.author]);
+  list.push(...contents);
+  if (folder) list.push(['Folder', folder, folder]);
+  const hint = info
+    ? 'To change this text, edit package.json in the folder of the package.'
+    : 'To describe it here, add package.json with displayName, description, version and author to the folder of the package.';
+  return [
+    ...(image ? [image] : []),
+    ...(info?.description
+      ? [h('p', { class: 'details-description', text: info.description })]
+      : []),
+    rows(list),
+    note(hint),
+  ];
 }
 
 function pathDetails(library: ProjectLibrary, path: string): HTMLElement[] {
@@ -209,14 +255,13 @@ function pathDetails(library: ProjectLibrary, path: string): HTMLElement[] {
     ...(folders > 0 ? [plural(folders, 'folder')] : []),
     ...(files > 0 ? [plural(files, 'file')] : []),
   ];
-  return [
-    rows([
-      ['Type', 'Folder'],
-      ['Contains', contents.join(', ') || 'Nothing'],
-      ['Size', formatSize(size)],
-      location(toProjectPath(path)),
-    ]),
+  const list: Row[] = [
+    ['Contains', contents.join(', ') || 'Nothing'],
+    ['Size', formatSize(size)],
   ];
+  const item = findPackage(library, path);
+  if (item) return packageDetails(item, list);
+  return [rows([['Type', 'Folder'], ...list, location(toProjectPath(path))])];
 }
 
 function severalDetails(library: ProjectLibrary, selected: readonly ProjectEntry[]): HTMLElement[] {

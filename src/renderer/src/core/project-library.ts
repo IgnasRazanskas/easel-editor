@@ -14,6 +14,7 @@ import {
   type MaterialData,
 } from '../../../shared/materials';
 import type { MeshInfo } from '../../../shared/models/mesh-info';
+import type { LocalPackage } from '../../../shared/packages';
 import {
   toAssetPath,
   toProjectPath,
@@ -113,6 +114,7 @@ export class ProjectLibrary {
   private _assets: readonly ProjectAsset[] = [];
   private _folders: readonly string[] = [];
   private _meshes: readonly MeshInfo[] = [];
+  private _packages: readonly LocalPackage[] = [];
   private filesByPath: ReadonlyMap<string, FileInfo> = new Map();
   private _assetTags: Readonly<AssetTags> = {};
   private _textureSettings: Readonly<TextureSettingsByPath> = {};
@@ -178,6 +180,11 @@ export class ProjectLibrary {
 
   findMesh(path: string): MeshInfo | undefined {
     return this._meshes.find((mesh) => mesh.path === path);
+  }
+
+  /** The packages that the project links, also those that are missing. */
+  get packages(): readonly LocalPackage[] {
+    return this._packages;
   }
 
   /** The paths of the project's assets of a type, such as `texture`, sorted. */
@@ -247,6 +254,7 @@ export class ProjectLibrary {
     documents = [],
     textureSettings = {},
     meshes = [],
+    packages = [],
   }: Pick<ProjectContents, 'scripts' | 'assets'> & Partial<ProjectContents>): string[] {
     this._game = game;
     this._scripts = scripts;
@@ -254,6 +262,7 @@ export class ProjectLibrary {
     this._folders = folders;
     this._assetTags = assetTags;
     this._meshes = meshes;
+    this._packages = packages;
     this.filesByPath = new Map(files.map((file) => [file.path, file]));
     this.setTextureSettings(textureSettings);
     const problems = [

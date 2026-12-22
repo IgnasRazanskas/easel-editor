@@ -2,7 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { assetPathOf } from '../../shared/asset-url';
 import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
+import { packageThumbnail } from './package-info';
 import { resolveInside } from './paths';
+import { readRegistry } from './template/easel-packages.mjs';
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
   '.aac': 'audio/aac',
@@ -39,6 +41,22 @@ export async function readAsset(
       ? null
       : (isPackageAsset(path) && packages?.get(PUBLIC_FOLDER + path)) ||
         resolveInside(folder, path);
+  return answerWith(file, range);
+}
+
+/** Answers a request of the editor for the image of a package on this computer. */
+export async function readThumbnail(name: string): Promise<Response> {
+  let folder: string | undefined;
+  try {
+    const { packages } = readRegistry();
+    if (Object.hasOwn(packages, name)) folder = packages[name];
+  } catch {
+    // The Package Manager says what is wrong with the list.
+  }
+  return answerWith(folder === undefined ? null : packageThumbnail(folder));
+}
+
+async function answerWith(file: string | null, range?: string | null): Promise<Response> {
   // The page of the editor has another address, so the browser asks whether it may read this.
   const headers = { 'Access-Control-Allow-Origin': '*' };
   if (file === null) return new Response(null, { status: 403, headers });

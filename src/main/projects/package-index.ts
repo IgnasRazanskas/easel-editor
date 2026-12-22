@@ -5,8 +5,9 @@ import {
   isPackageAsset,
   PACKAGES_FOLDER,
   PUBLIC_FOLDER,
-  type LocalPackage,
 } from '../../shared/project';
+import type { LocalPackage } from '../../shared/packages';
+import { readPackageInfo } from './package-info';
 import { packageFiles, packageList } from './template/easel-packages.mjs';
 
 const prefix = PUBLIC_FOLDER + PACKAGES_FOLDER;
@@ -29,6 +30,7 @@ export class PackageIndex {
         if (!available || !folder) continue;
         try {
           const base = realpathSync(folder);
+          this.describe(item, base);
           const { scripts, assets, folders } = await packageFiles(base);
           const key = prefix + '/' + name;
           this.folders.set(key, base);
@@ -41,6 +43,16 @@ export class PackageIndex {
       }
     } catch (error) {
       this.problems.push((error as Error).message);
+    }
+  }
+
+  /** Adds what a package says about itself. One with a damaged description can still be used. */
+  private describe(item: LocalPackage, folder: string): void {
+    try {
+      const info = readPackageInfo(folder);
+      if (info) item.info = info;
+    } catch (error) {
+      this.problems.push(`Could not describe package "${item.name}". ${(error as Error).message}`);
     }
   }
 

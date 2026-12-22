@@ -5,6 +5,7 @@ import type { DroppedFile } from '../../../shared/ipc';
 import { Editor } from '../core/editor';
 import { movedPath, toProjectPath, type FileInfo, type FileMove } from '../../../shared/project';
 import type { MeshInfo } from '../../../shared/models/mesh-info';
+import type { PackageInfo } from '../../../shared/packages';
 import type { ScriptInfo } from '../../../shared/scripts';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import type { GameObject } from '../core/game-object';
@@ -195,6 +196,48 @@ it('browses linked files in Packages and keeps file operations away from the lin
   panel.deleteSelected();
   expect(disk.deleted).toEqual([]);
   expect(await drag(tile('slide.ts'), folder('Assets'))).toBe(false);
+});
+
+it('shows in the Inspector what a package says about itself', () => {
+  const tween = '__packages/tween';
+  const show = (info?: PackageInfo): void => {
+    editor.library.setContents({
+      scripts: [],
+      assets: [],
+      folders: [tween, `${tween}/scripts`],
+      files: [file(`${tween}/index.js`)],
+      packages: [{ name: 'tween', folder: 'D:/Tween', linked: true, available: true, info }],
+    });
+  };
+  const inspector = document.querySelector('.inspector')!;
+  const heading = () => inspector.querySelector('.details-title')?.textContent;
+  show({ title: 'Easy Tween', description: 'Moves things.', version: '1.2.0', thumbnail: 7 });
+  const rows = [
+    'Type: Package',
+    'Name in code: tween',
+    'Version: 1.2.0',
+    'Contains: 1 folder, 1 file',
+    'Size: 10 bytes',
+    'Folder: D:/Tween',
+  ];
+  folder('Packages').click();
+  tile('tween').click();
+  expect(heading()).toBe('Easy Tween');
+  expect(details()).toEqual(rows);
+  // The same when the folder is open.
+  document.querySelector<HTMLElement>(`[data-key="folder:${tween}"]`)!.click();
+  expect(heading()).toBe('Easy Tween');
+  expect(details()).toEqual(rows);
+  expect(inspector.querySelector('.details-description')?.textContent).toBe('Moves things.');
+  expect(inspector.querySelector('img')?.src).toBe('easel-asset://package/tween?v=7');
+
+  show();
+  expect(heading()).toBe('tween');
+  expect(details()).not.toContain('Version: 1.2.0');
+  expect(inspector.querySelector('img')).toBeNull();
+  expect(inspector.textContent).toContain('add package.json');
+  tile('scripts').click();
+  expect(details()[0]).toBe('Type: Folder');
 });
 
 function rightClick(element: Element): void {

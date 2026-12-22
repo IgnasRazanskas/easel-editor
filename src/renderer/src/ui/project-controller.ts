@@ -3,6 +3,7 @@ import type { DroppedFile, EaselBridge } from '../../../shared/ipc';
 import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared/asset-tags';
 import { materialToJson } from '../../../shared/materials';
 import { spriteToJson, type SpriteData } from '../../../shared/sprites';
+import type { LocalPackage } from '../../../shared/packages';
 import {
   ASSET_TAGS_PATH,
   movedFiles,
@@ -11,7 +12,6 @@ import {
   type FileChange,
   type FileMove,
   type ImportResult,
-  type LocalPackage,
   type ProjectContents,
 } from '../../../shared/project';
 import { sceneNameFromPath, type Editor } from '../core/editor';

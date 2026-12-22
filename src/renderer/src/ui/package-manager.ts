@@ -1,5 +1,5 @@
 import type { PackageAction, PackagesBridge } from '../../../shared/ipc';
-import type { LocalPackage } from '../../../shared/project';
+import type { LocalPackage } from '../../../shared/packages';
 import { h } from './dom';
 import { reasonOf } from './reason-of';
 import { button } from './settings-dialog';

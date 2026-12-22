@@ -5,6 +5,8 @@ another drive. Keep it separate from the project, with neither folder inside the
 
 ```text
 Tween library/
+  package.json
+  thumbnail.png
   index.js
   scripts/Slide.ts
   assets/Slider.prefab.json
@@ -16,7 +18,44 @@ the files anywhere under `scripts/` can use `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`
 `.tsx`. Use ES module exports for script classes. Keep runtime files, including prefabs,
 under `assets/`. Treat that entire folder as public. Easel skips hidden names starting with
 a dot, symbolic links, `node_modules`, declaration files and minified scripts in `scripts/`.
-Files outside those two folders other than the index are not discovered.
+Files outside those two folders other than the index, `package.json` and the thumbnail are
+not discovered.
+
+## Describing a package
+
+The optional `package.json` in the folder of the package says what it is. The file never
+becomes part of a game.
+
+```json
+{
+  "name": "tween",
+  "displayName": "Easy Tween",
+  "description": "Moves, turns and scales objects over time.",
+  "version": "1.2.0",
+  "author": "Ada",
+  "thumbnail": "images/cover.png"
+}
+```
+
+| Field         | Meaning                                                                                    | Longest text |
+| ------------- | ------------------------------------------------------------------------------------------ | ------------ |
+| `displayName` | The title. Without it, the registered name is shown.                                       | 80           |
+| `description` | What it is for. Can have several lines, with `\n`.                                         | 2000         |
+| `version`     | Any text, for people to read.                                                              | 40           |
+| `author`      | A name, or an object with a `name` as npm has it.                                          | 120          |
+| `thumbnail`   | An image inside the package: `.png`, `.jpg`, `.jpeg`, `.webp` or `.avif`, of at most 2 MB. | —            |
+
+Longer text is cut off. Every field is optional and other fields are ignored, also
+`dependencies`. Without `thumbnail`, Easel uses `thumbnail.png`, `thumbnail.jpg` or
+`thumbnail.webp` next to `package.json`, the first that exists. A `package.json` that is not
+valid JSON is reported in a notification, and the package keeps working without its
+description.
+
+Select the folder of a package under **Packages** in the Project panel, or open it, to see
+its title, image, description, version and author in the Inspector, with its name in code,
+contents, size and folder on this computer. The folders inside it show the usual details of
+a folder. The text cannot be edited in Easel; change `package.json` in another editor and
+return to Easel to see it.
 
 ## Registration and links
 
@@ -25,8 +64,10 @@ panel. The manager lists **In this project** first, then the remaining packages
 **On this computer**. Changes take effect immediately.
 
 1. Enter a **Package name** such as `tween`. Choose **Create Package…** to make a new
-   or empty folder with `index.js` (an empty module), `scripts/` and `assets/`. Or use
-   **Register Folder…** to select an existing package and leave its files untouched.
+   or empty folder with `index.js` (an empty module), `scripts/`, `assets/` and a
+   `package.json` with a title made from the name, an empty description and version
+   `0.1.0`. Or use **Register Folder…** to select an existing package and leave its files
+   untouched.
 2. Click **Add** beside the package to link it to the open project. Click **Remove**
    to remove just this project's link. Its files and registration remain. Update code
    and asset references before removing a package that is in use.

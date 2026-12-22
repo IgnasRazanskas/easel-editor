@@ -822,7 +822,8 @@ folder, as tiles or a list.
 - **Assets** is the project's `public/` folder, and its **scripts** folder is `src/scripts/`.
   Click **Packages** beside Search to open the [Package Manager](packages.md#registration-and-links).
   **Packages** lists the project's [linked packages](packages.md) by name. Changes to a
-  shared file affect every project that uses the package.
+  shared file affect every project that uses the package. For the folder of a package, the
+  Inspector shows its [title, image, description and version](packages.md#describing-a-package).
   Below a gap is **Built-in**, with the seven meshes, which can be used but not changed.
 - Scenes, prefabs, materials, meshes, animation clips, animation graphs and sprites are listed without the end
   of their file name (`.scene.json`, `.prefab.json`, `.material.json`, `.mesh.glb`, `.anim.glb`,

@@ -1,6 +1,7 @@
 import { ASSET_TAGS_FILE, type AssetTags } from './asset-tags';
 import type { GameSettings } from './game-settings';
 import type { MeshInfo } from './models/mesh-info';
+import type { LocalPackage } from './packages';
 import type { ScriptInfo } from './scripts';
 import { TEXTURE_SETTINGS_FILE, type TextureSettingsByPath } from './texture-settings';
 
@@ -57,13 +58,6 @@ export function isInPackages(path: string): boolean {
 
 export function isPackageAsset(path: string): boolean {
   return isInPackages(path) && path.split('/')[2] === 'assets';
-}
-
-export interface LocalPackage {
-  name: string;
-  folder: string | null;
-  linked: boolean;
-  available: boolean;
 }
 
 /** The file with the tags of assets, relative to the project. The Project panel does not list it. */

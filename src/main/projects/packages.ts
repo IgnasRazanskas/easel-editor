@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { writeJson } from './json-file';
+import { PACKAGE_INFO_FILE } from './package-info';
 import packageSupport from './template/easel-packages.mjs?raw';
 import prefabSupport from 'virtual:easel-prefab-bundle';
 import {
@@ -51,9 +52,19 @@ export function registerPackage(
       '// Export the public API of this package here.\nexport {};\n',
       { flag: 'wx' },
     );
+    const info = { name, displayName: titleOf(name), description: '', version: '0.1.0' };
+    writeFileSync(join(path, PACKAGE_INFO_FILE), JSON.stringify(info, null, 2) + '\n', {
+      flag: 'wx',
+    });
   }
   registry.packages[name] = path;
   writeJson(registryFile(), registry);
+}
+
+/** Turns `tween-library` into `Tween Library`. */
+function titleOf(name: string): string {
+  const words = name.split(/[-_]+/).filter(Boolean);
+  return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
 export function linkPackage(root: string, name: string, linked: boolean): string | undefined {

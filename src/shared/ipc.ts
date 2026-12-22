@@ -3,12 +3,12 @@
  * Both sides import these types, so a change here is type-checked end to end.
  */
 
+import type { LocalPackage } from './packages';
 import type {
   CopyResult,
   FileChange,
   FileMove,
   ImportResult,
-  LocalPackage,
   ProjectContents,
   ProjectFile,
   ProjectInfo,

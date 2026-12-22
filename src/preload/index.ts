@@ -9,11 +9,11 @@ import {
   type ProjectsBridge,
   type SettingsBridge,
 } from '../shared/ipc';
+import type { LocalPackage } from '../shared/packages';
 import type {
   CopyResult,
   FileChange,
   ImportResult,
-  LocalPackage,
   ProjectFile,
   RecentProject,
 } from '../shared/project';
