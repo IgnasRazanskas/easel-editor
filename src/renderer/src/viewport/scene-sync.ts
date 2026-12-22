@@ -75,6 +75,8 @@ export class SceneSync {
   /** What the render component of an entity was made for, see {@link shapeOf}. */
   private readonly shapes = new WeakMap<Entity, BuiltinPrimitive | Asset>();
   private areSkinsOutdated = false;
+  /** The objects whose particle systems are simulated, or null for those of all objects. */
+  private liveParticles: ReadonlySet<GameObject> | null = null;
   private readonly disposers: (() => void)[] = [];
 
   /**
@@ -447,6 +449,23 @@ export class SceneSync {
     this.applyLayout(object, entity);
   }
 
+  /**
+   * Simulates the particle systems of these objects only: the others have none, so they draw
+   * nothing. Those that stay live run on. Null simulates all of them, which is how it starts.
+   */
+  setLiveParticles(objects: ReadonlySet<GameObject> | null): void {
+    const previous = this.liveParticles;
+    this.liveParticles = objects;
+    for (const [object, entity] of this.entities) {
+      if ((previous?.has(object) ?? true) !== this.isLive(object))
+        this.applyParticles(object, entity);
+    }
+  }
+
+  private isLive(object: GameObject): boolean {
+    return this.liveParticles?.has(object) ?? true;
+  }
+
   restartParticles(objects: readonly GameObject[]): void {
     for (const object of objects) {
       const system = this.entities.get(object)?.particlesystem;
@@ -462,7 +481,7 @@ export class SceneSync {
   private applyParticles(object: GameObject, entity: Entity): void {
     if (entity.particlesystem) entity.removeComponent('particlesystem');
     const source = object.getComponent(ParticleSystemComponent);
-    if (!source) return;
+    if (!source || !this.isLive(object)) return;
     entity.addComponent('particlesystem', {
       ...particleOptions(source.allProperties()),
       enabled: source.enabled && !this.isHidden(object),

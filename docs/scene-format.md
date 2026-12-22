@@ -516,10 +516,13 @@ The game exposes it as `entity.audiolistener`. A disabled listener can be saved 
 
 Choose **Particle System** from **+** in the Hierarchy, or
 **Add Component ▸ Rendering ▸ Particle System** on an existing object. A small flame starts at its
-Transform. The Scene view previews enabled
-systems even with **Autoplay** off or no camera. Hiding an object or its parent hides its
+Transform. The Scene view previews the
+enabled systems of the selected objects, even with **Autoplay** off or no camera; other effects
+are not simulated and draw nothing there. Selecting an effect starts it from the beginning.
+Selecting only its parent does not play it. Hiding an object or its parent hides its
 effect. Changes to the component restart the preview. Moving the object keeps the simulation
 running. **Restart Preview** replays it without editing the file, useful with **Loop** off.
+While a particle prefab is dragged into the view, its effect plays in the placement preview.
 
 **Fire** restores the defaults below. **Smoke** makes a larger, slower grey plume.
 Each button replaces the effect settings including the texture in one undo step, keeping

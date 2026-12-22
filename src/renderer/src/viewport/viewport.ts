@@ -338,6 +338,9 @@ export class Viewport {
     this.resize();
 
     this.listen();
+    // Particle effects play only while their object is selected, and never around a prefab.
+    this.sync.setLiveParticles(new Set(editor.selection));
+    this.contextSync.setLiveParticles(new Set());
     this.sync.setScene(editor.scene);
     this.watchScene(editor.scene);
     app.start();
@@ -457,7 +460,10 @@ export class Viewport {
       }),
       editor.events.on('prefab-mode-changed', (focus) => this.showPrefabMode(focus)),
       editor.events.on('prefab-focus-changed', () => this.showSceneAround()),
-      editor.events.on('selection-changed', () => this.updateGizmo()),
+      editor.events.on('selection-changed', (selection) => {
+        this.sync.setLiveParticles(new Set(selection));
+        this.updateGizmo();
+      }),
       editor.events.on('tool-changed', () => this.updateGizmo()),
       editor.events.on('space-changed', () => this.applySpace()),
       editor.events.on('snap-changed', () => this.applySnap()),

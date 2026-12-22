@@ -120,7 +120,7 @@ objects added to an instance and objects that something was removed from.
   another (a message says so), and the Transform cannot be dragged. `Esc` cancels.
 - The **+** button, and right-clicking, open the create menu: **Create Empty**, **Camera**,
   **Light** ▸ Directional Light, Point Light, Spot Light (an object named like that, with a Light
-  component of that `lightType`), **Particle System** (a flame that plays in the Scene view),
+  component of that `lightType`), **Particle System** (a flame that plays in the Scene view while selected),
   **Audio** ▸ Sound, Audio Listener (an object with a Sound or
   Audio Listener component), and **3D Object** ▸ Cube, Sphere, Capsule, Cylinder, Cone, Plane,
   Torus, and **UI** ▸ Screen, Panel, Image, Text, Button, Group, Layout Group, Scroll View
@@ -283,6 +283,9 @@ you click:
 - Gizmo drags can snap to fixed steps, the grid, or the vertices, edges and faces of other objects,
   see [Snapping](#snapping), and objects can be put vertex to vertex, see
   [Vertex snapping](#vertex-snapping).
+- A [particle system](scene-format.md#particle-system) plays only while its object is selected:
+  other effects draw nothing and are marked by their icon alone. Selecting the parent of an effect
+  does not play it. The game is not affected.
 - Cameras, lights, particle systems, sounds and audio listeners have [icons](#component-icons),
   which show where they are and select their object.
 - A selected camera shows lines around what it sees at the game aspect ratio (16:9 for automatic

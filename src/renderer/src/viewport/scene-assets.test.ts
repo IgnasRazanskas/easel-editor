@@ -239,6 +239,25 @@ it('keeps particle previews alive on moves and follows edits, hiding, removal an
   expect(sync.entityFor(object)?.particlesystem?.enabled).toBe(false);
 });
 
+it('simulates only the particle systems that are live, and leaves running ones alone', () => {
+  const first = editor.createParticleSystem();
+  const second = editor.createParticleSystem();
+  const system = (object: typeof first) => sync.entityFor(object)!.particlesystem;
+  sync.setLiveParticles(new Set([first]));
+  const running = system(first);
+  expect(running).toBeDefined();
+  expect(system(second)).toBeUndefined();
+  // Edits of one that is not live do not start it.
+  second.getComponent(ParticleSystemComponent)!.setProperty('lifetime', 2);
+  expect(system(second)).toBeUndefined();
+  sync.setLiveParticles(new Set([first, second]));
+  expect(system(first)).toBe(running);
+  expect(system(second)?.lifetime).toBe(2);
+  sync.setLiveParticles(new Set());
+  expect(system(first)).toBeUndefined();
+  expect(system(second)).toBeUndefined();
+});
+
 it('ignores a late particle texture when its component has been replaced', async () => {
   const object = editor.createParticleSystem();
   const particles = object.getComponent(ParticleSystemComponent)!;
