@@ -14,6 +14,7 @@ import { inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BuildOptions } from '../../shared/build';
 import { createProject } from '../projects/create-project';
+import { linkPackage, registerPackage } from '../projects/packages';
 import { ProjectScanner } from '../projects/scanner';
 import { buildGame, listScenes } from './build-game';
 
@@ -140,6 +141,26 @@ it('keeps a build in the project out of what the editor finds there', SLOW, asyn
   const { files } = await new ProjectScanner(game).scan();
   expect(files.filter(({ path }) => path.startsWith('web/'))).toEqual([]);
   expect(files.map(({ path }) => path)).toContain('src/scripts/rotate.mjs');
+});
+
+it('includes the linked packages of a game', SLOW, async () => {
+  const library = join(temporary, 'tween');
+  registerPackage(game, 'tween', library, 'create');
+  linkPackage(game, 'tween', true);
+  writeFileSync(
+    join(library, 'index.js'),
+    "import { Vec3 } from 'playcanvas'; export const origin = () => new Vec3();",
+  );
+  writeFileSync(
+    join(library, 'scripts/slide.mjs'),
+    "import { origin } from 'tween'; console.log('sliding from', origin());",
+  );
+  writeFileSync(join(library, 'assets/track.txt'), 'track');
+  await build();
+  const dist = join(game, 'dist');
+  expect(code(dist)).toContain('sliding from');
+  expect(readFileSync(join(dist, '__packages/tween/assets/track.txt'), 'utf8')).toBe('track');
+  expect(existsSync(join(dist, '__packages/tween/index.js'))).toBe(true);
 });
 
 it('makes a zip with the page at its top', SLOW, async () => {
