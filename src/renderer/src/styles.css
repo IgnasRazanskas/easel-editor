@@ -2323,6 +2323,49 @@ body[data-component-drag='none'] * {
   background: #fff;
 }
 
+/* The bottom right corner of the scene view: its boxes are stacked upwards. Only the boxes take
+   the pointer. */
+.scene-corner {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  pointer-events: none;
+}
+
+/* The playback of the selected particle effects; see viewport/particle-controls.ts. */
+.particle-controls {
+  min-width: 120px;
+  max-width: 220px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  background: rgb(30 32 35 / 90%);
+  pointer-events: auto;
+}
+.particle-controls[hidden] {
+  display: none;
+}
+.particle-controls-name {
+  overflow: hidden;
+  margin-bottom: 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.particle-controls-bar {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.particle-controls .icon-button[aria-pressed='true'] {
+  color: var(--accent);
+}
+
 /* Squares on vertices while V is held; see viewport/vertex-snap-tool.ts. */
 .vertex-markers {
   position: absolute;

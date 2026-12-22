@@ -14,6 +14,7 @@ import {
   type Material,
   type Mesh,
   type MeshInstance,
+  type ParticleSystemComponent as PcParticleSystem,
   type RenderComponent,
   type RenderComponentSystem,
 } from 'playcanvas';
@@ -57,6 +58,18 @@ export interface MaterialSlot {
   slot: number;
 }
 
+export type ParticleTransport = 'playing' | 'paused' | 'stopped';
+
+export interface ParticleStatus {
+  /** The names of the objects whose effects are played. */
+  names: string[];
+  transport: ParticleTransport;
+  /** Whether the effects repeat. */
+  loop: boolean;
+  /** Playing, but every effect ran to its end. */
+  finished: boolean;
+}
+
 /**
  * Mirrors a core {@link Scene} as PlayCanvas entities under `root`, and keeps them in step as
  * the scene changes. The core scene is the source of truth; entities are only a view of it.
@@ -79,6 +92,9 @@ export class SceneSync {
   private areSkinsOutdated = false;
   /** The objects whose particle systems are simulated, or null for those of all objects. */
   private liveParticles: ReadonlySet<GameObject> | null = null;
+  private particleTransport: ParticleTransport = 'playing';
+  /** Overrides whether the live effects repeat, or null for what their components say. */
+  private particleLoop: boolean | null = null;
   private readonly disposers: (() => void)[] = [];
 
   /**
@@ -480,8 +496,17 @@ export class SceneSync {
   setLiveParticles(objects: ReadonlySet<GameObject> | null): void {
     const previous = this.liveParticles;
     this.liveParticles = objects;
+    // Another choice of effects starts them all over, playing as their components say.
+    const changed = !haveSameEffects(previous, objects);
+    const restarts =
+      changed && (this.particleTransport !== 'playing' || this.particleLoop !== null);
+    if (changed) {
+      this.particleTransport = 'playing';
+      this.particleLoop = null;
+    }
     for (const [object, entity] of this.entities) {
-      if ((previous?.has(object) ?? true) !== this.isLive(object))
+      const wasLive = previous?.has(object) ?? true;
+      if (wasLive !== this.isLive(object) || (restarts && this.isLive(object)))
         this.applyParticles(object, entity);
     }
   }
@@ -490,28 +515,106 @@ export class SceneSync {
     return this.liveParticles?.has(object) ?? true;
   }
 
-  restartParticles(objects: readonly GameObject[]): void {
-    for (const object of objects) {
-      const system = this.entities.get(object)?.particlesystem;
-      if (system?.enabled && system.entity.enabled) {
-        system.reset();
-        system.play();
+  /** How the live effects are playing, or null if there are none to play. */
+  particleStatus(): ParticleStatus | null {
+    const effects = [...this.liveEffects()];
+    if (effects.length === 0) return null;
+    return {
+      names: effects.map(([object]) => object.name),
+      transport: this.particleTransport,
+      loop: this.particleLoop ?? effects.every(([, , source]) => source.getProperty('loop')),
+      finished:
+        this.particleTransport === 'playing' &&
+        effects.every(([, entity]) => isFinished(entity.particlesystem)),
+    };
+  }
+
+  /** Resumes paused effects and starts stopped or finished ones from the beginning. */
+  playParticles(): void {
+    const previous = this.particleTransport;
+    this.particleTransport = 'playing';
+    for (const [object, entity] of this.liveEffects()) {
+      const system = entity.particlesystem;
+      if (previous === 'stopped') this.applyParticles(object, entity);
+      else if (system && isFinished(system)) replay(system);
+      else system?.unpause();
+    }
+  }
+
+  /** Freezes the effects as they are. */
+  pauseParticles(): void {
+    if (this.particleTransport !== 'playing') return;
+    this.particleTransport = 'paused';
+    for (const [, entity] of this.liveEffects()) entity.particlesystem?.pause();
+  }
+
+  /** Removes the particles; playing again starts from the beginning. */
+  stopParticles(): void {
+    this.particleTransport = 'stopped';
+    for (const [object, entity] of this.liveEffects()) this.applyParticles(object, entity);
+  }
+
+  /** Repeats the live effects or plays them once, whatever their components say. */
+  setParticleLoop(loop: boolean): void {
+    this.particleLoop = loop;
+    for (const [, entity] of this.liveEffects()) {
+      const system = entity.particlesystem;
+      if (!system) continue;
+      const wasFinished = isFinished(system);
+      system.loop = loop;
+      // A finished effect is hidden, so it has to start over to repeat.
+      if (loop && wasFinished) {
+        replay(system);
+        if (this.particleTransport === 'paused') system.pause();
       }
+    }
+  }
+
+  restartParticles(objects: readonly GameObject[]): void {
+    const wasStopped = this.particleTransport === 'stopped';
+    this.particleTransport = 'playing';
+    for (const object of objects) {
+      const entity = this.entities.get(object);
+      if (!entity) continue;
+      if (wasStopped) this.applyParticles(object, entity);
+      else if (entity.particlesystem?.enabled && entity.enabled) replay(entity.particlesystem);
+    }
+  }
+
+  /** The live objects whose particle systems are enabled and shown. */
+  private *liveEffects(): Generator<[GameObject, Entity, ParticleSystemComponent]> {
+    for (const object of this.liveParticles ?? this.entities.keys()) {
+      const entity = this.entities.get(object);
+      const source = object.getComponent(ParticleSystemComponent);
+      if (entity && source?.enabled && object.enabledInHierarchy && !this.isHidden(object))
+        yield [object, entity, source];
     }
   }
 
   /** Recreate only the edited emitter. This releases its old GPU buffers and paired graphs.
    * Ordinary transform changes leave the simulation running, including world-space trails. */
   private applyParticles(object: GameObject, entity: Entity): void {
+    const elapsed = entity.particlesystem?.emitter?.simTimeTotal;
     if (entity.particlesystem) entity.removeComponent('particlesystem');
     const source = object.getComponent(ParticleSystemComponent);
-    if (!source || !this.isLive(object)) return;
+    if (!source || !this.isLive(object) || this.particleTransport === 'stopped') return;
+    const data = source.allProperties();
+    if (this.particleLoop !== null) data['loop'] = this.particleLoop;
     entity.addComponent('particlesystem', {
-      ...particleOptions(source.allProperties()),
+      ...particleOptions(data),
       enabled: source.enabled && !this.isHidden(object),
       autoPlay: true,
     });
     const system = entity.particlesystem;
+    if (system && this.particleTransport === 'paused') {
+      system.pause();
+      // An edit while paused shows the effect as far along as it was.
+      const { emitter } = system;
+      if (emitter && elapsed) {
+        emitter.prewarm(Math.min(elapsed, system.lifetime));
+        emitter.finishFrame();
+      }
+    }
     const path = source.getProperty('colorMap');
     if (system && path && this.assets) {
       void this.assets.texture(path).then(
@@ -722,6 +825,30 @@ function applyTransform(entity: Entity, t: TransformComponent): void {
   entity.setLocalPosition(t.position[0], t.position[1], t.position[2]);
   entity.setLocalEulerAngles(t.rotation[0], t.rotation[1], t.rotation[2]);
   entity.setLocalScale(t.scale[0], t.scale[1], t.scale[2]);
+}
+
+/** Whether two choices of live objects play the effects of the same objects. */
+function haveSameEffects(
+  a: ReadonlySet<GameObject> | null,
+  b: ReadonlySet<GameObject> | null,
+): boolean {
+  if (!a || !b) return a === b;
+  const effects = (set: ReadonlySet<GameObject>): GameObject[] =>
+    [...set].filter((object) => object.getComponent(ParticleSystemComponent));
+  const before = effects(a);
+  const after = effects(b);
+  return before.length === after.length && after.every((object) => before.includes(object));
+}
+
+/** Whether an effect that does not repeat has run to its end. */
+function isFinished(system: PcParticleSystem | undefined): boolean {
+  const emitter = system?.emitter;
+  return !!emitter && !emitter.loop && emitter.simTimeTotal > emitter.endTime;
+}
+
+function replay(system: PcParticleSystem): void {
+  system.reset();
+  system.play();
 }
 
 /** Sets the size of the shape of a running particle system. */

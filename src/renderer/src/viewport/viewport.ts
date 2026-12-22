@@ -49,6 +49,7 @@ import { EmitterShapeTool } from './emitter-shape-tool';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { MoveSnap } from './move-snap';
 import { pickWorldPoint } from './picker-depth';
+import { ParticleControls } from './particle-controls';
 import { placementAround } from './prefab-context';
 import { listenForRightClick } from './right-click';
 import { OrientedRotateGizmo, OrientedTranslateGizmo } from './oriented-gizmos';
@@ -160,6 +161,9 @@ export class Viewport {
   private readonly rectGizmo: RectGizmoTool;
   /** The handles on the shape of a single selected particle system. */
   private readonly emitterGizmo: EmitterShapeTool;
+  /** The bottom right corner of the view, where its boxes are stacked. */
+  private readonly corner = document.createElement('div');
+  private readonly particleControls: ParticleControls;
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
   /** The cube and axes in the corner that turn the view and switch its projection. */
@@ -325,6 +329,14 @@ export class Viewport {
       source: this,
       snaps: () => this.snaps,
     });
+    this.corner.className = 'scene-corner';
+    container.appendChild(this.corner);
+    this.particleControls = new ParticleControls(this.corner, {
+      play: () => this.sync.playParticles(),
+      pause: () => this.sync.pauseParticles(),
+      stop: () => this.sync.stopParticles(),
+      setLoop: (loop) => this.sync.setParticleLoop(loop),
+    });
 
     app.on('update', (dt: number) => {
       // Behind another panel there is nothing to see, so leave the graphics card alone.
@@ -347,6 +359,7 @@ export class Viewport {
       this.rectGizmo.update();
       this.emitterGizmo.attach(this.emitterGizmoTarget());
       this.emitterGizmo.update();
+      this.particleControls.show(this.sync.particleStatus());
       const { yaw, pitch } = this.editorCamera.view;
       this.viewGizmo.update(yaw, pitch, this.editorCamera.orthographic);
     });
@@ -441,6 +454,8 @@ export class Viewport {
     this.moveSnap.dispose();
     this.rectGizmo.dispose();
     this.emitterGizmo.dispose();
+    this.particleControls.dispose();
+    this.corner.remove();
     this.viewGizmo.dispose();
     this.canvas.remove();
     this.marquee.remove();

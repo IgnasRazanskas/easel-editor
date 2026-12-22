@@ -273,6 +273,40 @@ it('resizes a running effect in place for the shape handles, and restarts it oth
   expect(entity.particlesystem).not.toBe(running);
 });
 
+it('stops, plays and loops the live effects without editing them', () => {
+  const object = editor.createParticleSystem();
+  const particles = object.getComponent(ParticleSystemComponent)!;
+  const entity = sync.entityFor(object)!;
+  sync.setLiveParticles(new Set());
+  expect(sync.particleStatus()).toBeNull();
+  sync.setLiveParticles(new Set([object]));
+  expect(sync.particleStatus()).toMatchObject({ transport: 'playing', loop: true });
+
+  sync.pauseParticles();
+  expect(sync.particleStatus()?.transport).toBe('paused');
+  sync.stopParticles();
+  expect(entity.particlesystem).toBeUndefined();
+  // An edit does not start it again.
+  particles.setProperty('lifetime', 2);
+  expect(entity.particlesystem).toBeUndefined();
+  sync.playParticles();
+  expect(entity.particlesystem?.lifetime).toBe(2);
+
+  sync.setParticleLoop(false);
+  expect(entity.particlesystem?.loop).toBe(false);
+  expect(particles.getProperty('loop')).toBe(true);
+  particles.setProperty('lifetime', 3);
+  expect(entity.particlesystem?.loop).toBe(false);
+
+  // Another object in the selection keeps the state; another choice of effects does not.
+  sync.stopParticles();
+  sync.setLiveParticles(new Set([object, editor.createEmpty()]));
+  expect(sync.particleStatus()?.transport).toBe('stopped');
+  sync.setLiveParticles(new Set([object, editor.createParticleSystem()]));
+  expect(sync.particleStatus()).toMatchObject({ transport: 'playing', loop: true });
+  expect(entity.particlesystem?.loop).toBe(true);
+});
+
 it('ignores a late particle texture when its component has been replaced', async () => {
   const object = editor.createParticleSystem();
   const particles = object.getComponent(ParticleSystemComponent)!;

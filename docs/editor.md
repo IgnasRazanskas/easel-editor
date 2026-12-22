@@ -285,7 +285,8 @@ you click:
   [Vertex snapping](#vertex-snapping).
 - A [particle system](scene-format.md#particle-system) plays only while its object is selected:
   other effects draw nothing and are marked by their icon alone. Selecting the parent of an effect
-  does not play it. The game is not affected.
+  does not play it. The game is not affected. The [playback box](#particle-playback) pauses, stops
+  and loops the selected effects.
 - Cameras, lights, particle systems, sounds and audio listeners have [icons](#component-icons),
   which show where they are and select their object.
 - A selected camera shows lines around what it sees at the game aspect ratio (16:9 for automatic
@@ -412,6 +413,27 @@ kind. You can change its checkboxes while the master switch is off.
 All ten kinds and the master switch start on. The **Grid** button controls the grid separately.
 Vertex snapping markers still appear while using that tool. Choices apply across scenes in the
 open project and are remembered in [`.easel/user.json`](projects.md#scene-view-settings).
+
+### Particle playback
+
+While the selection has an enabled [Particle System](scene-format.md#particle-system) that is shown
+in the view, a box in the bottom right corner of the Scene view controls its preview. It names the
+object, or says how many effects it controls, such as `2 particle effects`; its buttons act on all
+of them together. Hover a button to see its name.
+
+| Button           | Does                                                                        |
+| ---------------- | --------------------------------------------------------------------------- |
+| **Play / Pause** | Pauses the effects as they are, or resumes them. Restarts one that finished |
+| **Stop**         | Removes the particles. **Play** then starts from the beginning              |
+| **Loop**         | Blue while on. Repeats the effects, or plays them once and lets them end    |
+
+**Loop** starts as the component's **Loop** field says (on only if every selected effect has it on).
+Clicking it changes the preview only: nothing is written to the scene, and the game still uses
+`loop`. Changing the selection of effects sets the box back to playing, with **Loop** as the
+components say. Edits of an effect keep the box's state: a stopped effect stays stopped, and a
+paused one shows its new settings and stays paused. **Restart Preview** in the Inspector replays
+the effects and sets the box to playing. The box is shown whatever the **Gizmos** switch says, and
+has no field in the project files. Not possible yet: scrubbing to a time or changing the speed.
 
 ### Particle shape
 
