@@ -1723,6 +1723,9 @@ body[data-component-drag='none'] * {
   flex: 0 1 64px;
   min-width: 32px;
 }
+.details-audio .icon-button[aria-pressed='true'] {
+  color: var(--accent);
+}
 .details-audio input::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;

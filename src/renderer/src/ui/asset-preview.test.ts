@@ -126,6 +126,24 @@ describe('a preview above the type of a file', () => {
     expect(seek.disabled).toBe(true);
   });
 
+  it('repeats a sound while the repeat button is pressed, and starts without repeat', () => {
+    select('hit.wav');
+    const audio = inspector.querySelector<HTMLAudioElement>('audio')!;
+    const repeat = inspector.querySelector<HTMLButtonElement>(
+      '.details-audio [aria-label="Repeat"]',
+    )!;
+    expect(repeat.getAttribute('aria-pressed')).toBe('false');
+    expect(audio.loop).toBe(false);
+
+    repeat.click();
+    expect(audio.loop).toBe(true);
+    expect(repeat.getAttribute('aria-pressed')).toBe('true');
+
+    repeat.click();
+    expect(audio.loop).toBe(false);
+    expect(repeat.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('shows the image of a sprite with its frames, counted from the bottom', () => {
     select('run');
     const atlas = inspector.querySelector<HTMLElement>('.details-atlas')!;

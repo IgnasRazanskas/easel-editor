@@ -718,9 +718,11 @@ a preview of it above the **Type** row, below the name and **Tags**:
   after something else was selected. The angle is written to no file.
 - **Playback:** the player is a box with a bar across it to seek with (click or drag, or the arrow
   keys once it has focus). Below the bar are a **Play** / **Pause** button, the time as
-  `0:03 / 1:20` (played / length, in whole seconds), a **Mute** / **Unmute** button and a volume
-  slider. It does not start by itself and does not loop; **Play** after the end starts over. It
-  stops when something else is selected. The volume starts at full for each sound and is written to
+  `0:03 / 1:20` (played / length, in whole seconds), a **Repeat** button, a **Mute** / **Unmute**
+  button and a volume slider. **Repeat** is a toggle: while it is pressed (lit in the accent color)
+  the sound starts again as soon as it ends, and it is off for each sound selected. It does not start
+  by itself; **Play** after the end starts over when not repeating. It stops when something else is
+  selected. The volume starts at full for each sound and is written to
   no file. For a format that the computer cannot decode, it says **Cannot play** and its controls
   are disabled.
 - A prefab shows what its [tile](#project-panel) shows: its enabled Mesh Renderers with their

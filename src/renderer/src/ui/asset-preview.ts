@@ -234,6 +234,7 @@ function image(src: string): HTMLElement {
 function player(src: string, name: string): HTMLElement {
   const audio = h('audio', { attrs: { src, preload: 'metadata' } });
   const play = h('button', { class: 'icon-button', attrs: { type: 'button' } });
+  const repeat = h('button', { class: 'icon-button', attrs: { type: 'button' } });
   const mute = h('button', { class: 'icon-button', attrs: { type: 'button' } });
   const seek = range('details-audio-seek', 'Seek');
   const volume = range('details-audio-volume', 'Volume');
@@ -261,6 +262,10 @@ function player(src: string, name: string): HTMLElement {
     showButton(mute, level ? 'Mute' : 'Unmute', level ? 'sound' : 'soundOff');
     fill(volume, level);
   };
+  const showRepeat = (): void => {
+    showButton(repeat, 'Repeat', 'repeat');
+    repeat.setAttribute('aria-pressed', String(audio.loop));
+  };
   // The events of the element are too far apart to move the bar smoothly.
   const follow = (): void => {
     showPosition();
@@ -275,6 +280,10 @@ function player(src: string, name: string): HTMLElement {
   play.addEventListener('click', () => {
     if (!audio.paused) audio.pause();
     else audio.play().catch((error) => console.warn('Cannot play', error));
+  });
+  repeat.addEventListener('click', () => {
+    audio.loop = !audio.loop;
+    showRepeat();
   });
   mute.addEventListener('click', () => {
     const silent = audio.muted || audio.volume === 0;
@@ -294,14 +303,15 @@ function player(src: string, name: string): HTMLElement {
   audio.addEventListener('volumechange', showVolume);
   audio.addEventListener('error', () => {
     failed = true;
-    play.disabled = mute.disabled = volume.disabled = true;
+    play.disabled = repeat.disabled = mute.disabled = volume.disabled = true;
     showPosition();
   });
   showState();
+  showRepeat();
   showVolume();
 
   const attrs = { role: 'group', 'aria-label': `Preview of ${name}` };
-  const bar = h('div', { class: 'details-audio-bar' }, play, time, mute, volume);
+  const bar = h('div', { class: 'details-audio-bar' }, play, time, repeat, mute, volume);
   return h('div', { class: 'details-audio', attrs }, audio, seek, bar);
 }
 
