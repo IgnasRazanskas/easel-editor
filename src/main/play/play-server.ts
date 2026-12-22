@@ -24,13 +24,43 @@ import physicsShapesSource from '../projects/template/src/easel/physics-shapes.j
 import settingsSource from '../projects/template/src/easel/game-settings.js?raw';
 import startupSource from '../projects/template/src/easel/startup.js?raw';
 import consoleSource from './runtime/console.js?raw';
+import editorLinkSource from './runtime/editor-link.js?raw';
+import liveSource from './runtime/live.js?raw';
+import liveComponentsSource from './runtime/live-components.js?raw';
+import livePhysicsSource from './runtime/live-physics.js?raw';
 import pageSource from './runtime/play.html?raw';
 import playSource from './runtime/play.js?raw';
 
 const PAGE_PATH = '/__easel/play/';
+/** After the address of a page: what the game that runs in it should show now. */
+const STATE_PATH = '/state';
 const MODULE_PREFIX = 'virtual:easel/';
 const GAME_PREFIX = 'game/';
 const PUBLIC_FOLDER = 'public/';
+
+/** The modules that are not files of the project, by what follows {@link MODULE_PREFIX}. */
+const MODULES: Record<string, string> = {
+  startup: startupSource,
+  'game-settings': settingsSource,
+  play: playSource,
+  console: consoleSource,
+  'editor-link': editorLinkSource,
+  live: liveSource,
+  'live-components': liveComponentsSource,
+  'live-physics': livePhysicsSource,
+  lighting: lightingSource,
+  particles: particlesSource,
+  sprites: spritesSource,
+  'world-ui': worldUiSource,
+  physics: physicsSource,
+  'physics-settings': physicsSettingsSource,
+  'physics-shapes': physicsShapesSource,
+  'load-scene': loadSceneSource,
+  'load-assets': loadAssetsSource,
+  playcanvas: `export * from 'playcanvas';`,
+};
+/** How they import each other, next to them or from the files of new projects. */
+const MODULE_IMPORT = /^(?:\.|\.\.\/\.\.\/projects\/template\/src\/easel)\/([\w-]+)\.js$/;
 
 export interface Game {
   /** Name of the project. */
@@ -45,6 +75,8 @@ export interface ServedGame {
   url: string;
   /** Persistent Electron session for this player, independent of the scene and URL. */
   partition: string;
+  /** Shows another version of the scene in the running game, which also starts with it from now on. */
+  update: (scene: string) => void;
   /** Call this when nobody plays the game anymore. */
   remove: () => void;
 }
@@ -93,12 +125,30 @@ export class PlayServer {
     const busy = new Set([...this.games.values()].map((game) => game.player));
     let player = 1;
     while (busy.has(player)) player++;
-    this.games.set(id, { ...game, player });
+    const served = { ...game, player };
+    this.games.set(id, served);
     return {
       url: new URL(PAGE_PATH + id, origin).href,
       partition: `persist:play-${this.projectId}-${player}`,
+      update: (scene) => {
+        if (!this.games.has(id) || served.scene === scene) return;
+        served.scene = scene;
+        // Otherwise reloading the page would start the game with the scene from before.
+        const module = server.moduleGraph.getModuleById(MODULE_PREFIX + GAME_PREFIX + id);
+        if (module) server.moduleGraph.invalidateModule(module);
+        server.ws.send('easel:play', { id });
+      },
       remove: () => this.games.delete(id),
     };
+  }
+
+  /**
+   * Tells all games that a material has changed.
+   * @param path Relative to the `public` folder.
+   */
+  async updateMaterial(path: string): Promise<void> {
+    const server = await this.server?.catch(() => null);
+    server?.ws.send('easel:material', { path });
   }
 
   async close(): Promise<void> {
@@ -179,21 +229,8 @@ export class PlayServer {
       enforce: 'pre',
       resolveId: (id, importer) => {
         if (id.startsWith(MODULE_PREFIX)) return id;
-        if (importer?.startsWith(MODULE_PREFIX)) {
-          if (id === '../../projects/template/src/easel/startup.js')
-            return MODULE_PREFIX + 'startup';
-          if (id === './lighting.js') return MODULE_PREFIX + 'lighting';
-          if (id === './particles.js') return MODULE_PREFIX + 'particles';
-          if (id === './sprites.js') return MODULE_PREFIX + 'sprites';
-          if (id === './world-ui.js') return MODULE_PREFIX + 'world-ui';
-          if (id === './physics.js') return MODULE_PREFIX + 'physics';
-          if (id === './physics-settings.js') return MODULE_PREFIX + 'physics-settings';
-          if (id === './physics-shapes.js') return MODULE_PREFIX + 'physics-shapes';
-          if (id === './game-settings.js') return MODULE_PREFIX + 'game-settings';
-          if (id === './load-assets.js') return MODULE_PREFIX + 'load-assets';
-          if (id === './load-scene.js') return MODULE_PREFIX + 'load-scene';
-        }
-        return null;
+        const name = importer?.startsWith(MODULE_PREFIX) && MODULE_IMPORT.exec(id)?.[1];
+        return name && name in MODULES ? MODULE_PREFIX + name : null;
       },
       load: (id) => this.load(id),
       configureServer: (server) => {
@@ -201,14 +238,17 @@ export class PlayServer {
           const path = req.url?.split('?')[0] ?? '';
           const isLatest = this.isPublic && path === '/';
           if (!isLatest && !path.startsWith(PAGE_PATH)) return next();
+          const wantsState = path.endsWith(STATE_PATH);
           const id = isLatest
             ? ([...this.games.keys()].at(-1) ?? '')
-            : path.slice(PAGE_PATH.length);
-          const isKnown = this.games.has(id);
-          res.statusCode = isKnown ? 200 : 404;
-          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            : path.slice(PAGE_PATH.length, wantsState ? -STATE_PATH.length : undefined);
+          const game = this.games.get(id);
+          res.statusCode = game ? 200 : 404;
+          const type = game && wantsState ? 'application/json' : 'text/html';
+          res.setHeader('Content-Type', `${type}; charset=utf-8`);
           res.setHeader('Cache-Control', 'no-store');
-          res.end(isKnown ? pageSource.replace('{{id}}', id) : 'This game was closed.');
+          if (!game) res.end('This game was closed.');
+          else res.end(wantsState ? stateOf(game) : pageSource.replace('{{id}}', id));
         });
       },
     };
@@ -218,27 +258,30 @@ export class PlayServer {
   private load(id: string): string | null {
     if (!id.startsWith(MODULE_PREFIX)) return null;
     const name = id.slice(MODULE_PREFIX.length);
-    if (name === 'startup') return startupSource;
-    if (name === 'game-settings') return settingsSource;
-    if (name === 'play') return playSource;
-    if (name === 'console') return consoleSource;
-    if (name === 'lighting') return lightingSource;
-    if (name === 'particles') return particlesSource;
-    if (name === 'sprites') return spritesSource;
-    if (name === 'world-ui') return worldUiSource;
-    if (name === 'physics') return physicsSource;
-    if (name === 'physics-settings') return physicsSettingsSource;
-    if (name === 'physics-shapes') return physicsShapesSource;
-    if (name === 'load-scene') return loadSceneSource;
-    if (name === 'load-assets') return loadAssetsSource;
-    if (name === 'playcanvas') return `export * from 'playcanvas';`;
-    const game = name.startsWith(GAME_PREFIX) && this.games.get(name.slice(GAME_PREFIX.length));
-    return game ? gameModule(game, existsSync(join(this.project, UI_ENTRY))) : null;
+    if (name in MODULES) return MODULES[name]!;
+    if (!name.startsWith(GAME_PREFIX)) return null;
+    const gameId = name.slice(GAME_PREFIX.length);
+    const game = this.games.get(gameId);
+    // A phone keeps the scene it got, as it is tested apart from what is going on in the editor.
+    const editorId = this.isPublic ? null : gameId;
+    return game ? gameModule(game, existsSync(join(this.project, UI_ENTRY)), editorId) : null;
   }
 }
 
-/** The module that starts a game. */
-function gameModule({ project, scene, scripts }: Game, hasUi: boolean): string {
+/** What `editor-link.js` reads. The scene is JSON already. */
+function stateOf({ scene }: Game): string {
+  return `{"scene":${scene}}`;
+}
+
+/**
+ * The module that starts a game.
+ * @param editorId What this game is called when the editor changes it, or null if it never does.
+ */
+function gameModule(
+  { project, scene, scripts }: Game,
+  hasUi: boolean,
+  editorId: string | null,
+): string {
   const entries = scripts
     .filter((path) => !path.startsWith(PUBLIC_FOLDER + packageMount + '/'))
     .map((path) => {
@@ -247,6 +290,11 @@ function gameModule({ project, scene, scripts }: Game, hasUi: boolean): string {
         : `import(${JSON.stringify(`/${path}`)})`;
       return `{ path: ${JSON.stringify(path)}, load: () => ${load} }`;
     });
+  const editor = `editor: {
+    id: ${JSON.stringify(editorId)},
+    url: ${JSON.stringify(PAGE_PATH + editorId + STATE_PATH)},
+    listen: (event, listener) => import.meta.hot?.on(event, listener),
+  },`;
   // The console comes first, to show what the engine and the scripts print while they load.
   return `import { installConsole } from '${MODULE_PREFIX}console';
 import { packageScripts, packageImports } from 'virtual:easel-packages';
@@ -259,6 +307,7 @@ play({
   project: ${JSON.stringify(project)},
   scene: JSON.parse(${JSON.stringify(scene)}),
   ${hasUi ? `loadUi: () => import('/${UI_ENTRY}'),` : ''}
+  ${editorId === null ? '' : editor}
   packageImports,
   scripts: [...packageScripts, ${entries.join(', ')}],
 });

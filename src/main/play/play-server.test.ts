@@ -134,6 +134,53 @@ it('serves several games at once, until they are removed', async () => {
   await read(second.url);
 });
 
+it('tells a running game about changes, and starts it with them after a reload', async () => {
+  const [first, second] = [await add(), await add()];
+  const entry = await entryOf(first);
+  const source = await read(entry);
+  const [, id] = /\/play\/([^/]+)$/.exec(first.url)!;
+  expect(source).toContain(`url: "/__easel/play/${id}/state"`);
+  expect(source).toContain('createHotContext');
+  // All modules that the page needs are there.
+  const link = await read('/@id/virtual:easel/editor-link', first.url);
+  expect(link).toContain('"/@id/virtual:easel/load-assets"');
+  const live = await read('/@id/virtual:easel/live', first.url);
+  for (const name of ['lighting', 'load-scene', 'live-components', 'live-physics']) {
+    expect(live).toContain(`"/@id/virtual:easel/${name}"`);
+    await read(`/@id/virtual:easel/${name}`, first.url);
+  }
+
+  const [, token] = /wsToken = "([^"]+)"/.exec(await read('/@vite/client', first.url))!;
+  const socket = new WebSocket(`ws://${new URL(first.url).host}/?token=${token}`, 'vite-hmr');
+  const events: { type: string; event?: string; data?: object }[] = [];
+  const connected = new Promise((resolve) => {
+    socket.addEventListener('message', ({ data }) => {
+      const message = JSON.parse(data as string) as (typeof events)[number];
+      if (message.type === 'custom') events.push(message);
+      if (message.type === 'connected') resolve(null);
+    });
+  });
+  await connected;
+  const changed = JSON.stringify({ name: 'Changed', objects: [] });
+  first.update(changed);
+  first.update(changed);
+  await server.updateMaterial('materials/Red.material.json');
+  await expect
+    .poll(() => events.map(({ event, data }) => [event, data]))
+    .toEqual([
+      ['easel:play', { id }],
+      ['easel:material', { path: 'materials/Red.material.json' }],
+    ]);
+  socket.close();
+  expect(JSON.parse(await read(`${first.url}/state`))).toEqual({ scene: JSON.parse(changed) });
+  expect(JSON.parse(await read(`${second.url}/state`))).toEqual({ scene: JSON.parse(scene) });
+  expect(await read(entry)).toContain(JSON.stringify(changed));
+
+  first.remove();
+  first.update(scene);
+  expect((await fetch(`${first.url}/state`)).status).toBe(404);
+});
+
 it('gives concurrent players separate profiles and reuses holes in order', async () => {
   const [first, second] = await Promise.all([add(), add()]);
   expect(first.partition).toMatch(/^persist:play-\w+-1$/);

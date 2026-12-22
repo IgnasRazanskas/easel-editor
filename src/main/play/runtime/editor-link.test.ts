@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { Application, NullGraphicsDevice, type AppBase, type StandardMaterial } from 'playcanvas';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+interface Game {
+  app: AppBase;
+  live: { update: (scene: object) => Promise<void> };
+  onChange: () => void;
+}
+interface Runtime {
+  EditorLink: new (options: {
+    id: string;
+    url: string;
+    listen: (event: string, listener: (data: object) => void) => void;
+  }) => { start: (game: Game) => Promise<void> };
+}
+interface Loader {
+  projectAssets: (app: AppBase) => { load: (path: string) => Promise<{ resource: unknown }> };
+}
+
+const [runtime] = Object.values(import.meta.glob<Runtime>('./editor-link.js', { eager: true }));
+const [loader] = Object.values(
+  import.meta.glob<Loader>('../../projects/template/src/easel/load-assets.js', { eager: true }),
+);
+
+let app: AppBase;
+/** What the server has now. */
+let files: Record<string, object>;
+let send: (event: string, data: object) => void;
+let shown: object[];
+let game: Game;
+
+beforeEach(() => {
+  vi.spyOn(console, 'log').mockImplementation(() => undefined); // the engine's version
+  const canvas = document.createElement('canvas');
+  app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
+  files = { '/state': { scene: { version: 1 } } };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(new Response(JSON.stringify(files[url] ?? {}), { status: 200 })),
+    ),
+  );
+  shown = [];
+  const update = async (scene: object): Promise<void> => {
+    await Promise.resolve();
+    shown.push(scene);
+  };
+  game = { app, live: { update }, onChange: vi.fn() };
+});
+
+afterEach(() => {
+  app.destroy();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function connect(): InstanceType<Runtime['EditorLink']> {
+  const listeners = new Map<string, (data: object) => void>();
+  send = (event, data) => listeners.get(event)?.(data);
+  return new runtime!.EditorLink({
+    id: 'a',
+    url: '/state',
+    listen: (event, listener) => void listeners.set(event, listener),
+  });
+}
+
+it('shows what changed while the game was loading, and then every change to this game', async () => {
+  const link = connect();
+  send('easel:play', { id: 'a' });
+  expect(fetch).not.toHaveBeenCalled();
+  await link.start(game);
+  expect(shown).toEqual([{ version: 1 }]);
+
+  files['/state'] = { scene: { version: 2 } };
+  send('easel:play', { id: 'b' });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  send('easel:play', { id: 'a' });
+  // These come before the last one is done, so asking once more is enough.
+  send('easel:play', { id: 'a' });
+  send('easel:play', { id: 'a' });
+  await expect.poll(() => shown.length).toBe(3);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(shown.at(-1)).toEqual({ version: 2 });
+  expect(game.onChange).toHaveBeenCalledTimes(3);
+});
+
+it('goes on after a change that fails', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  await connect().start(game);
+  const { update } = game.live;
+  game.live.update = () => Promise.reject(new Error('broken'));
+  send('easel:play', { id: 'a' });
+  await expect.poll(() => error.mock.calls.length).toBe(1);
+  game.live.update = update;
+  send('easel:play', { id: 'a' });
+  await expect.poll(() => shown.length).toBe(2);
+});
+
+it('changes materials that the game uses in place', async () => {
+  files['/Red.material.json'] = { color: [1, 0, 0] };
+  const asset = await loader!.projectAssets(app).load('Red.material.json');
+  const material = asset.resource as StandardMaterial;
+  await connect().start(game);
+  files['/Red.material.json'] = { color: [0, 0, 1], metalness: 1 };
+  send('easel:material', { path: 'Red.material.json' });
+  send('easel:material', { path: 'Unused.material.json' });
+  await expect.poll(() => material.diffuse.b).toBe(1);
+  expect(asset.resource).toBe(material);
+  expect(material.diffuse.r).toBe(0);
+  expect(material.metalness).toBe(1);
+  expect(app.assets.find('Unused.material.json')).toBeNull();
+});

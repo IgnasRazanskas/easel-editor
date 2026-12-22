@@ -3,6 +3,8 @@ import {
   readGameSettings,
   createApplication,
 } from '../../projects/template/src/easel/startup.js';
+import { EditorLink } from './editor-link.js';
+import { LiveScene } from './live.js';
 
 /**
  * Runs a game in a play window. Vite serves this file to the window, see `play-server.ts`.
@@ -19,6 +21,8 @@ import {
  * @property {{ path: string, load: () => Promise<object> }[]} scripts - Files with scripts in them.
  * @property {{ addScriptFile: (path: string, types: Function[]) => void }} [console] - The console
  *   of the window, see `console.js`, which tells by their scripts who printed what.
+ * @property {ConstructorParameters<typeof EditorLink>[0]} [editor] - Where changes in the editor
+ *   come from, for games that follow them.
  *
  * @typedef {object} GameUi
  * @property {(app: Application) => void} mountUi
@@ -31,6 +35,8 @@ export async function play(game) {
   document.title = `${game.scene.name} - ${game.project}`;
   const canvas = document.getElementById('game');
   const message = document.getElementById('message');
+  // It listens from the start, so no change is missed while the game loads.
+  const editor = game.editor && new EditorLink(game.editor);
   try {
     // The interface downloads with the settings, so its loading screen can show first.
     const loadingUi = loadUi(game);
@@ -40,8 +46,9 @@ export async function play(game) {
     runUi(() => ui?.showLoading?.(settings.loadingScreen));
     const app = await createApplication(canvas, settings);
     if (ui) runUi(() => ui.mountUi(app));
-    await startGame(app, { ...game, settings }, message);
+    const running = await startGame(app, { ...game, settings }, message);
     canvas.focus();
+    void editor?.start({ app, ...running });
   } catch (error) {
     console.error(error);
     message.textContent = `Could not start the game: ${error.message}\nSee the console below.`;
@@ -71,13 +78,18 @@ function runUi(action) {
  * @param {Application} app
  * @param {Game} game
  * @param {HTMLElement} message - Shows what keeps the game from being visible.
+ * @returns {Promise<{ live: LiveScene, onChange: () => void }>} To change the scene while it runs.
  */
 export async function startGame(
   app,
   { addScene, scene, scripts, settings, console: gameConsole },
   message,
 ) {
-  await start(app, settings, scripts, () => addScene(app, scene), gameConsole);
+  let live;
+  const loadScene = async () => {
+    live = new LiveScene(app, await addScene(app, scene), scene);
+  };
+  await start(app, settings, scripts, loadScene, gameConsole);
 
   // Scripts can add, enable and remove cameras at any time.
   const update = () => {
@@ -87,4 +99,5 @@ export async function startGame(
   };
   update();
   app.on('update', update);
+  return { live, onChange: update };
 }
