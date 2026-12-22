@@ -2733,10 +2733,25 @@ body[data-component-drag='none'] * {
   width: 36px;
   padding: 0;
 }
-/* The instance count, in a menu like the one of the gizmo space. */
+/* The instance count and the pause, in a menu like the one of the gizmo space. */
 .play-menu {
   min-width: 120px;
   padding: 4px;
+}
+.play-separator {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border-input);
+}
+.play-pause {
+  white-space: nowrap;
+}
+.play-check {
+  display: inline-block;
+  width: 18px;
+}
+.play-pause[aria-checked='true'] .play-check::before {
+  content: '✓';
 }
 .play-option {
   display: block;

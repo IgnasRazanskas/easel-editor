@@ -100,15 +100,26 @@ export class EditorWindow {
       this.games.delete(win);
       remove();
     });
+    // Whoever turns to a game wants to play. All go on, as they can be players of one match.
+    win.on('focus', () => {
+      for (const { players } of this.games.values()) {
+        for (const player of players) player.update({ paused: false });
+      }
+    });
   }
 
   /**
    * Shows the scene as it is now in the windows that play it.
+   * @param pause Whether the games wait or go on from now. Null leaves that as it is.
    * @returns Whether there are any.
    */
-  updatePlay(scene: string, document: string): boolean {
+  updatePlay(scene: string, document: string, pause: boolean | null): boolean {
     const games = [...this.games.values()].filter((game) => game.document === document);
-    for (const player of games.flatMap(({ players }) => players)) player.update(scene);
+    // The last change can arrive when the user is back in a game already.
+    const isInGame = [...this.games.keys()].some((win) => win.isFocused());
+    const paused = pause && isInGame ? null : pause;
+    const changes = paused === null ? { scene } : { scene, paused };
+    for (const player of games.flatMap(({ players }) => players)) player.update(changes);
     return games.length > 0;
   }
 

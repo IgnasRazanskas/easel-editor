@@ -69,8 +69,15 @@ export function startEditor(root: HTMLElement): void {
     play,
     (playInstances) => settings.update({ playInstances }),
     new PhoneTest(bridge, readScene, notify).element,
+    (pausePlayWhileEditing) => {
+      game.pauseWhileEditing = pausePlayWhileEditing;
+      settings.update({ pausePlayWhileEditing });
+    },
   );
-  settings.events.on('loaded', ({ playInstances }) => (toolbar.playInstances = playInstances));
+  settings.events.on('loaded', ({ playInstances, pausePlayWhileEditing }) => {
+    toolbar.playInstances = playInstances;
+    toolbar.pauseWhileEditing = game.pauseWhileEditing = pausePlayWhileEditing;
+  });
   if (bridge) {
     const button = h('button', {
       class: 'space-button game-settings-button',
@@ -122,6 +129,7 @@ export function startEditor(root: HTMLElement): void {
     toolbar.element.append(builds.button);
   }
   const game = new PlayController(editor, bridge, notify, (is) => toolbar.setStarting(is), settled);
+  game.pauseWhileEditing = toolbar.pauseWhileEditing;
   layout.mount({
     toolbar: toolbar.element,
     hierarchy: hierarchy.element,

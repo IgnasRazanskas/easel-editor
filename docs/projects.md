@@ -195,7 +195,9 @@ or scale tool (`tool`: `translate`, `rotate`, `scale`), the [gizmo space](editor
 [snapping](editor.md#snapping) (`snap`, see [below](#snap-settings)), the
 [Scene view options](#scene-view-settings), the zoom and folder width of the
 Project panel, the Scene view camera's [fly speed](editor.md#scene-view) (`cameraSpeed`: `0.1` to
-`10`), the Play [instance count](editor.md#play) (`playInstances`: `1` or `2`), where
+`10`), the Play [instance count](editor.md#play) (`playInstances`: `1` or `2`), whether Play
+windows [pause while editing](#editing-while-the-game-runs) (`pausePlayWhileEditing`: `true` or
+`false`, default `true`), where
 [Build Game](editor.md#build-game) builds to (`buildDestinations`:
 `{ "folder": "", "zip": "" }`, relative to the project or full paths, empty for the default), and for each scene (by its path in the project) where the view camera was, which
 objects are collapsed in the Hierarchy and which objects are hidden in the Scene view with their
@@ -634,8 +636,23 @@ the key, so avoid using it as a game control.
 What you change in the scene appears in its open Play windows at once, without a restart and
 without saving: moving, rotating or scaling with the gizmos, values in the Inspector, new,
 duplicated, deleted, renamed and reordered objects, components, tags, Undo and Redo, the Scene
-Settings, and objects that change because a prefab was saved. While something is dragged, the
-windows get about 20 updates a second.
+Settings with baked light, and objects that change because a prefab was saved. While something is
+dragged, the windows get about 20 updates a second.
+
+**Pause while editing**, in the menu of the arrow next to Play, is on by default. The first edit
+then holds all Play windows of the scene, so nothing falls while you move and add platforms. They
+show **Paused while you edit. Click the game to continue.** at the top. The games go on, all at
+once, when any Play window gets the focus, for example with a click in it, and wait again at the next
+edit. While they wait, the edits still appear. Turn the setting off to edit while the games run; it
+also lets games go on that are waiting. It is saved for you and the project, as
+`pausePlayWhileEditing` (`true` or `false`) in [`.easel/user.json`](#settings-in-easel).
+
+A paused game is still drawn, but `update` and `postUpdate` of scripts, the `update` event of the
+app, physics, animations, particles and sounds stop. `app.timeScale` does not change, and the time
+of the pause is not in the `dt` that follows. What does not come from the engine goes on: the Vue
+interface, `setTimeout`, `setInterval`, promises and network messages. Scripts on objects that are
+added during a pause run `initialize` right away and `update` when the game goes on. The pause is
+only in Play windows; a built game never has it.
 
 Only what was edited changes. The rest stays as the game made it:
 
@@ -670,12 +687,12 @@ Only what was edited changes. The rest stays as the game made it:
 Changes to materials (`*.material.json`) made in the Inspector appear at once too, on everything that
 uses the material.
 
-These need a new Play or `F5`: Game Settings, texture settings, sprites, animation graphs, asset tags,
-files that were replaced on disk, and light that was baked again into the same file. Script files that
-were added after the window opened need a new Play. Changes in prefab mode appear when the prefab is
-saved. Windows follow the scene they were opened for until you open or create another scene in the
-editor, even if you come back to it; then press Play again. Games [on a phone](#testing-on-a-phone)
-do not follow the editor. Changes made in a Play window are never written to the scene.
+These need a new Play or `F5`: Game Settings, texture settings, sprites, animation graphs, asset tags
+and files that were replaced on disk. Script files that were added after the window opened need a
+new Play. Changes in prefab mode appear when the prefab is saved. Windows follow the scene they were
+opened for until you open or create another scene in the editor, even if you come back to it; then
+press Play again. Games [on a phone](#testing-on-a-phone) do not follow the editor. Changes made in
+a Play window are never written to the scene.
 
 ### Testing on a phone
 

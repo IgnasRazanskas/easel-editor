@@ -1863,6 +1863,25 @@ test('plays the unsaved scene in windows of their own, as often as you like', as
   await expect.poll(() => app.windows().length).toBe(1);
 });
 
+test('shows edits in an open Play window without a restart', async () => {
+  await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await expect(hierarchyRows()).toHaveText(['Cube']);
+  const game = await playSingle();
+  await expect(game.locator('#message')).toContainText('No camera', { timeout: 30_000 });
+  await game.evaluate(() => document.body.setAttribute('data-alive', 'yes'));
+  const place = () =>
+    game.evaluate(() => {
+      const { pc } = window as unknown as { pc: { app: AppBase } };
+      return pc.app.root.findByName('Cube')?.getPosition().x;
+    });
+  await positionX().fill('4');
+  await expect.poll(place).toBe(4);
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Camera' }).click();
+  await expect(game.locator('#message')).toHaveText('');
+  await expect(game.locator('body')).toHaveAttribute('data-alive', 'yes');
+});
+
 test('previews a mesh while dragging and only adds it on drop', async () => {
   const canvas = page.locator('.viewport-canvas');
   const source = page.locator('.asset-tile', { hasText: 'Cylinder' });

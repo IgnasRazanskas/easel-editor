@@ -162,8 +162,8 @@ it('tells a running game about changes, and starts it with them after a reload',
   });
   await connected;
   const changed = JSON.stringify({ name: 'Changed', objects: [] });
-  first.update(changed);
-  first.update(changed);
+  first.update({ scene: changed });
+  first.update({ scene: changed, paused: false });
   await server.updateMaterial('materials/Red.material.json');
   await expect
     .poll(() => events.map(({ event, data }) => [event, data]))
@@ -171,13 +171,15 @@ it('tells a running game about changes, and starts it with them after a reload',
       ['easel:play', { id }],
       ['easel:material', { path: 'materials/Red.material.json' }],
     ]);
+  first.update({ paused: true });
+  await expect.poll(() => events.length).toBe(3);
   socket.close();
-  expect(JSON.parse(await read(`${first.url}/state`))).toEqual({ scene: JSON.parse(changed) });
-  expect(JSON.parse(await read(`${second.url}/state`))).toEqual({ scene: JSON.parse(scene) });
+  expect(await read(`${first.url}/state`)).toBe(`{"paused":true,"scene":${changed}}`);
+  expect(await read(`${second.url}/state`)).toBe(`{"paused":false,"scene":${scene}}`);
   expect(await read(entry)).toContain(JSON.stringify(changed));
 
   first.remove();
-  first.update(scene);
+  first.update({ scene });
   expect((await fetch(`${first.url}/state`)).status).toBe(404);
 });
 

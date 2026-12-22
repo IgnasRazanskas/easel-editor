@@ -24,6 +24,7 @@ export class Toolbar {
     onPlay: () => void,
     onInstancesChange: (instances: PlayInstances) => void = () => undefined,
     phoneControls: HTMLElement | null = null,
+    onPauseChange: (pauseWhileEditing: boolean) => void = () => undefined,
   ) {
     const group = h('div', {
       class: 'tool-group',
@@ -60,7 +61,7 @@ export class Toolbar {
     });
     this.playButton.appendChild(icon('play'));
     this.playButton.addEventListener('click', onPlay);
-    this.instances = new PlayMenu(onInstancesChange);
+    this.instances = new PlayMenu(onInstancesChange, onPauseChange);
     const play = h(
       'div',
       { class: 'play-controls' },
@@ -85,6 +86,14 @@ export class Toolbar {
 
   set playInstances(instances: PlayInstances) {
     this.instances.instances = instances;
+  }
+
+  get pauseWhileEditing(): boolean {
+    return this.instances.pauseWhileEditing;
+  }
+
+  set pauseWhileEditing(pauses: boolean) {
+    this.instances.pauseWhileEditing = pauses;
   }
 
   /** Shows that a game is starting. The button still works, to start another one. */

@@ -33,7 +33,11 @@ export class EditorLink {
 
   /**
    * Call this when the game has started.
-   * @param {{ app: import('playcanvas').AppBase, live: import('./live.js').LiveScene, onChange: () => void }} game
+   * @param {object} game
+   * @param {import('playcanvas').AppBase} game.app
+   * @param {import('./live.js').LiveScene} game.live
+   * @param {() => void} game.onChange - Called after changes, also while the game is paused.
+   * @param {(isPaused: boolean) => void} game.setPaused - Called with what it is already too.
    */
   start(game) {
     this.game = game;
@@ -54,7 +58,7 @@ export class EditorLink {
   }
 
   async apply() {
-    const { app, live, onChange } = this.game;
+    const { app, live, onChange, setPaused } = this.game;
     const paths = [...this.materials];
     this.materials.clear();
     for (const path of paths) await updateMaterial(app, path);
@@ -62,8 +66,14 @@ export class EditorLink {
       this.isSceneOld = false;
       const response = await fetch(this.url, { cache: 'no-store' });
       if (!response.ok) return; // the window is closing
-      const { scene } = await response.json();
-      await live.update(scene);
+      const { scene, paused } = await response.json();
+      // It stands still before anything moves, and only goes on when everything is in place.
+      if (paused) setPaused(true);
+      try {
+        await live.update(scene);
+      } finally {
+        if (!paused) setPaused(false);
+      }
     }
     onChange();
   }

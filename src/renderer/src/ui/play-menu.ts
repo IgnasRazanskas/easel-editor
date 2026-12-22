@@ -7,14 +7,22 @@ const CHOICES: { instances: PlayInstances; label: string }[] = [
   { instances: 2, label: '2 instances' },
 ];
 
-/** The arrow joined to Play and the menu it opens: how many instances each Play window runs. */
+/**
+ * The arrow joined to Play and the menu it opens: how many instances each Play window runs, and
+ * whether games wait while the scene is edited.
+ */
 export class PlayMenu {
   readonly button: HTMLButtonElement;
   readonly menu: HTMLElement;
   private readonly items: { item: HTMLButtonElement; instances: PlayInstances }[];
+  private readonly pauseItem: HTMLButtonElement;
   private chosen: PlayInstances = 1;
+  private pauses = true;
 
-  constructor(onChoose: (instances: PlayInstances) => void) {
+  constructor(
+    onChoose: (instances: PlayInstances) => void,
+    onPauseChange: (pauseWhileEditing: boolean) => void,
+  ) {
     this.button = h('button', {
       class: 'split-arrow play-menu-button',
       attrs: {
@@ -48,6 +56,21 @@ export class PlayMenu {
       return { item, instances };
     });
 
+    this.pauseItem = h('button', {
+      class: 'play-option play-pause',
+      title: 'Open Play windows wait while you change the scene, until you click one of them.',
+      attrs: { type: 'button', role: 'menuitemcheckbox' },
+    });
+    this.pauseItem.append(h('span', { class: 'play-check' }), 'Pause while editing');
+    this.pauseItem.addEventListener('click', () => {
+      this.pauseWhileEditing = !this.pauses;
+      onPauseChange(this.pauses);
+    });
+    this.menu.append(
+      h('div', { class: 'play-separator', attrs: { role: 'separator' } }),
+      this.pauseItem,
+    );
+
     this.menu.addEventListener('toggle', (event) => {
       const open = (event as ToggleEvent).newState === 'open';
       this.button.setAttribute('aria-expanded', String(open));
@@ -75,15 +98,24 @@ export class PlayMenu {
     this.update();
   }
 
+  get pauseWhileEditing(): boolean {
+    return this.pauses;
+  }
+
+  set pauseWhileEditing(pauses: boolean) {
+    this.pauses = pauses;
+    this.update();
+  }
+
   private close(): void {
     // Without the popover API, as in tests, the menu is not shown anyway.
     if (typeof this.menu.hidePopover === 'function' && this.menu.matches(':popover-open'))
       this.menu.hidePopover();
   }
 
-  /** Up and Down move between the choices, Home and End to the first and last. */
+  /** Up and Down move between the items, Home and End to the first and last. */
   private onMenuKey(event: KeyboardEvent): void {
-    const buttons = this.items.map(({ item }) => item);
+    const buttons = [...this.items.map(({ item }) => item), this.pauseItem];
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const next: Record<string, number> = {
       ArrowDown: (at + 1) % buttons.length,
@@ -105,5 +137,6 @@ export class PlayMenu {
       item.classList.toggle('active', checked);
       item.setAttribute('aria-checked', String(checked));
     }
+    this.pauseItem.setAttribute('aria-checked', String(this.pauses));
   }
 }

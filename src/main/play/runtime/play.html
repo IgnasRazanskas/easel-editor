@@ -31,6 +31,23 @@
         white-space: pre-wrap;
         pointer-events: none;
       }
+      #paused {
+        position: fixed;
+        top: 12px;
+        left: 50%;
+        z-index: 2147483000;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgb(20 20 20 / 85%);
+        color: #eee;
+        font: 13px/1.4 system-ui;
+        white-space: nowrap;
+        transform: translateX(-50%);
+        pointer-events: none;
+      }
+      #paused[hidden] {
+        display: none;
+      }
     </style>
     <!-- Vite does not process scripts in public folders, so tell the browser where the engine is. -->
     <script type="importmap">
@@ -46,5 +63,6 @@
   <body>
     <canvas id="game" tabindex="0"></canvas>
     <div id="message">Loading…</div>
+    <div id="paused" role="status" hidden>Paused while you edit. Click the game to continue.</div>
   </body>
 </html>

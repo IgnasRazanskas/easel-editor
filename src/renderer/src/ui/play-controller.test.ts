@@ -69,14 +69,14 @@ it('sends changes at once, and the latest again after a pause while there are mo
   object.setName('One');
   object.setName('Two');
   await vi.advanceTimersByTimeAsync(0);
-  expect(updatePlay.mock.calls).toEqual([[editor.serialize(), document]]);
+  expect(updatePlay.mock.calls).toEqual([[editor.serialize(), document, null]]);
   object.setName('Three');
   object.setName('Four');
   await vi.advanceTimersByTimeAsync(10);
   expect(updatePlay).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(50);
   expect(updatePlay).toHaveBeenCalledTimes(2);
-  expect(updatePlay).toHaveBeenLastCalledWith(editor.serialize(), document);
+  expect(updatePlay).toHaveBeenLastCalledWith(editor.serialize(), document, null);
 
   // Nothing is different in the end.
   await vi.runAllTimersAsync();
@@ -98,7 +98,40 @@ it('sends what changed while a game was starting', async () => {
   started();
   await playing;
   await vi.runAllTimersAsync();
-  expect(updatePlay).toHaveBeenLastCalledWith(editor.serialize(), play.mock.calls[0]![2]);
+  expect(updatePlay).toHaveBeenLastCalledWith(editor.serialize(), play.mock.calls[0]![2], null);
+});
+
+it('pauses the games when something is edited, if that is on', async () => {
+  const controller = new PlayController(editor, { play, updatePlay }, notify);
+  controller.pauseWhileEditing = true;
+  const object = editor.createEmpty();
+  await controller.play();
+  await vi.runAllTimersAsync();
+  // A new game does not start paused.
+  expect(updatePlay.mock.calls.map(([, , pause]) => pause)).toEqual([null]);
+  updatePlay.mockClear();
+
+  const pauses = async (): Promise<(boolean | null)[]> => {
+    await vi.runAllTimersAsync();
+    const calls = updatePlay.mock.calls.map(([, , pause]) => pause);
+    updatePlay.mockClear();
+    return calls;
+  };
+  // Nothing is different in the end, as when the editor rereads files.
+  const { name } = object;
+  object.setName('Other');
+  object.setName(name);
+  expect(await pauses()).toEqual([]);
+  object.setName('Crate');
+  expect(await pauses()).toEqual([true]);
+  editor.library.materials.events.emit('edited', undefined as never);
+  expect(await pauses()).toEqual([true]);
+  controller.pauseWhileEditing = false;
+  expect(await pauses()).toEqual([false]);
+  object.setName('Box');
+  expect(await pauses()).toEqual([null]);
+  editor.library.materials.events.emit('edited', undefined as never);
+  expect(await pauses()).toEqual([]);
 });
 
 it('waits for the files that the changes need', async () => {
@@ -121,9 +154,9 @@ it('leaves windows alone that play another scene, or are closed', async () => {
   await vi.runAllTimersAsync();
   expect(updatePlay).not.toHaveBeenCalled();
 
+  updatePlay.mockResolvedValue(false);
   await controller.play();
   expect(play.mock.calls[1]![2]).not.toBe(play.mock.calls[0]![2]);
-  updatePlay.mockResolvedValue(false);
   await vi.runAllTimersAsync();
   updatePlay.mockClear();
   editor.createEmpty();

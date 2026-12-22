@@ -195,9 +195,11 @@ export interface EaselBridge {
   play(scene: string, instances: PlayInstances, document: string): Promise<void>;
   /**
    * Shows the scene as it is now in the windows that play the same document.
+   * @param pause True holds the games until one of their windows gets the focus, false lets them
+   *   go on, and null leaves that as it is.
    * @returns Whether there are such windows.
    */
-  updatePlay(scene: string, document: string): Promise<boolean>;
+  updatePlay(scene: string, document: string, pause: boolean | null): Promise<boolean>;
   /**
    * Serves a scene to phones on the same network, or replaces the scene that is served already.
    * Resolves to the addresses of the game, one for each network of this computer, the one that most

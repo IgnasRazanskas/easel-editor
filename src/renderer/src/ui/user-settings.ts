@@ -44,6 +44,8 @@ export interface UserSettings {
   cameraSpeed: number;
   /** How many games each Play window starts. */
   playInstances: PlayInstances;
+  /** Whether open Play windows wait while the scene is edited. */
+  pausePlayWhileEditing: boolean;
   /** By the file of the scene, see {@link UserSettingsStore.sceneKey}. */
   scenes: Record<string, SceneView>;
   /** Where Build Game puts its builds, relative to the project or absolute. Empty by default. */
@@ -58,6 +60,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   projectPanel: DEFAULT_PANEL_VIEW,
   cameraSpeed: 1,
   playInstances: 1,
+  pausePlayWhileEditing: true,
   scenes: {},
   buildDestinations: { folder: '', zip: '' },
 };
@@ -135,6 +138,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     projectPanel,
     cameraSpeed,
     playInstances,
+    pausePlayWhileEditing,
     scenes,
     buildDestinations,
   } = asRecord(value);
@@ -192,6 +196,7 @@ export function parseUserSettings(value: unknown): UserSettings {
         ? clampSpeed(cameraSpeed)
         : defaults.cameraSpeed,
     playInstances: oneOf([1, 2] as const, playInstances, defaults.playInstances),
+    pausePlayWhileEditing: booleanOr(pausePlayWhileEditing, defaults.pausePlayWhileEditing),
     scenes: Object.fromEntries(
       Object.entries(asRecord(scenes)).map(([key, view]) => {
         const { camera, collapsed, hidden } = asRecord(view);

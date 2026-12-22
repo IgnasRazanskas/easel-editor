@@ -1220,9 +1220,10 @@ corner for about nine seconds. They stay while the mouse is over them, and a cli
 ## Play
 
 Choose **1 instance** (the default) or **2 instances** with the arrow (**▾**) joined to **Play**
-as one element. The arrow opens a menu below it with both choices, the current one highlighted;
+as one element. The arrow opens a menu below it with both choices, the current one highlighted, and
+below a line **Pause while editing**, with a check mark while it is on;
 `Up`, `Down`, `Home` and `End` move in the menu and `Escape` closes it. The arrow shows no text;
-hover it to see the choice.
+hover it to see the chosen count.
 Click **Play**, press `Ctrl+P` or choose **Edit ▸ Play in New Window**. Each launch opens one
 window. With two instances, independent copies of the current scene start side by side at equal
 widths. Drag the 6-pixel vertical divider to give either game between 10% and 90% of the space
@@ -1233,7 +1234,9 @@ The choice affects future launches. The count is remembered for you and the proj
 `playInstances` (`1` or `2`, default `1`) in [`.easel/user.json`](projects.md#settings-in-easel),
 so reopening the project chooses the one you used last. The split is not saved.
 
-Changes to the scene and to materials appear in open Play windows at once, without a restart, see
+Changes to the scene and to materials appear in open Play windows at once, without a restart. With
+**Pause while editing** (on by default) the games wait from the first edit until you click one of
+them, so nothing falls while you build. See
 [Editing while the game runs](projects.md#editing-while-the-game-runs).
 
 Click either game before pressing `F12` to inspect just that instance, or right-click inside it

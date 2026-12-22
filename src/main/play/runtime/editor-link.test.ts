@@ -6,6 +6,7 @@ interface Game {
   app: AppBase;
   live: { update: (scene: object) => Promise<void> };
   onChange: () => void;
+  setPaused: (isPaused: boolean) => void;
 }
 interface Runtime {
   EditorLink: new (options: {
@@ -46,7 +47,7 @@ beforeEach(() => {
     await Promise.resolve();
     shown.push(scene);
   };
-  game = { app, live: { update }, onChange: vi.fn() };
+  game = { app, live: { update }, onChange: vi.fn(), setPaused: vi.fn() };
 });
 
 afterEach(() => {
@@ -84,6 +85,17 @@ it('shows what changed while the game was loading, and then every change to this
   expect(fetch).toHaveBeenCalledTimes(3);
   expect(shown.at(-1)).toEqual({ version: 2 });
   expect(game.onChange).toHaveBeenCalledTimes(3);
+});
+
+it('pauses before a change and goes on after it', async () => {
+  const steps: unknown[] = [];
+  game.setPaused = (isPaused) => steps.push(isPaused);
+  game.live.update = (scene) => Promise.resolve(void steps.push(scene));
+  files['/state'] = { paused: true, scene: { version: 1 } };
+  await connect().start(game);
+  files['/state'] = { paused: false, scene: { version: 2 } };
+  send('easel:play', { id: 'a' });
+  await expect.poll(() => steps).toEqual([true, { version: 1 }, { version: 2 }, false]);
 });
 
 it('goes on after a change that fails', async () => {

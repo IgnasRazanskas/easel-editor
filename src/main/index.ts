@@ -508,12 +508,18 @@ function registerEditorIpc(): void {
     },
   );
 
-  ipcMain.handle(IpcChannel.UpdatePlay, (event, scene: unknown, document: unknown): boolean => {
-    if (typeof scene !== 'string' || typeof document !== 'string') {
-      throw new TypeError('updatePlay expects the contents of a scene and its name');
-    }
-    return senderOf(event)?.updatePlay(scene, document) ?? false;
-  });
+  ipcMain.handle(
+    IpcChannel.UpdatePlay,
+    (event, scene: unknown, document: unknown, pause: unknown): boolean => {
+      if (typeof scene !== 'string' || typeof document !== 'string') {
+        throw new TypeError('updatePlay expects the contents of a scene and its name');
+      }
+      if (typeof pause !== 'boolean' && pause !== null) {
+        throw new TypeError('updatePlay expects whether to pause, or null');
+      }
+      return senderOf(event)?.updatePlay(scene, document, pause) ?? false;
+    },
+  );
 
   /** What was built last, which is all the editor can ask to see. */
   let built: { window: EditorWindow; path: string; isZip: boolean } | null = null;

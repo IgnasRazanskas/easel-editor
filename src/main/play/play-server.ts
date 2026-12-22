@@ -28,6 +28,7 @@ import editorLinkSource from './runtime/editor-link.js?raw';
 import liveSource from './runtime/live.js?raw';
 import liveComponentsSource from './runtime/live-components.js?raw';
 import livePhysicsSource from './runtime/live-physics.js?raw';
+import pauseSource from './runtime/pause.js?raw';
 import pageSource from './runtime/play.html?raw';
 import playSource from './runtime/play.js?raw';
 
@@ -48,6 +49,7 @@ const MODULES: Record<string, string> = {
   live: liveSource,
   'live-components': liveComponentsSource,
   'live-physics': livePhysicsSource,
+  pause: pauseSource,
   lighting: lightingSource,
   particles: particlesSource,
   sprites: spritesSource,
@@ -71,12 +73,18 @@ export interface Game {
   scripts: readonly string[];
 }
 
+interface RunningGame extends Game {
+  player: number;
+  /** Whether it waits while its scene is edited. */
+  paused: boolean;
+}
+
 export interface ServedGame {
   url: string;
   /** Persistent Electron session for this player, independent of the scene and URL. */
   partition: string;
-  /** Shows another version of the scene in the running game, which also starts with it from now on. */
-  update: (scene: string) => void;
+  /** Changes the running game. Reloading its page also starts it with this from now on. */
+  update: (changes: { scene?: string; paused?: boolean }) => void;
   /** Call this when nobody plays the game anymore. */
   remove: () => void;
 }
@@ -90,7 +98,7 @@ export interface ServedGame {
  */
 export class PlayServer {
   private readonly projectId: string;
-  private readonly games = new Map<string, Game & { player: number }>();
+  private readonly games = new Map<string, RunningGame>();
   private server: Promise<Vite.ViteDevServer> | null = null;
 
   /**
@@ -125,14 +133,15 @@ export class PlayServer {
     const busy = new Set([...this.games.values()].map((game) => game.player));
     let player = 1;
     while (busy.has(player)) player++;
-    const served = { ...game, player };
+    const served = { ...game, player, paused: false };
     this.games.set(id, served);
     return {
       url: new URL(PAGE_PATH + id, origin).href,
       partition: `persist:play-${this.projectId}-${player}`,
-      update: (scene) => {
-        if (!this.games.has(id) || served.scene === scene) return;
-        served.scene = scene;
+      update: ({ scene = served.scene, paused = served.paused }) => {
+        if (!this.games.has(id)) return;
+        if (served.scene === scene && served.paused === paused) return;
+        Object.assign(served, { scene, paused });
         // Otherwise reloading the page would start the game with the scene from before.
         const module = server.moduleGraph.getModuleById(MODULE_PREFIX + GAME_PREFIX + id);
         if (module) server.moduleGraph.invalidateModule(module);
@@ -269,8 +278,8 @@ export class PlayServer {
 }
 
 /** What `editor-link.js` reads. The scene is JSON already. */
-function stateOf({ scene }: Game): string {
-  return `{"scene":${scene}}`;
+function stateOf({ scene, paused }: RunningGame): string {
+  return `{"paused":${paused},"scene":${scene}}`;
 }
 
 /**

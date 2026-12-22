@@ -16,9 +16,14 @@ export class PlayController {
   /** Whether a window may be showing the open scene. */
   private isPlaying = false;
   private isChanged = false;
+  /** Whether a window was opened that can have an older version of the scene than the others. */
+  private isNewWindow = false;
   private isUpdating = false;
   /** What the games were updated to last. */
   private sent: string | null = null;
+  /** Whether the next update holds the games or lets them go on, if either. */
+  private pause: boolean | null = null;
+  private pausesGames = false;
   private unwatch: () => void = () => undefined;
 
   /**
@@ -33,7 +38,29 @@ export class PlayController {
     private readonly settled: () => Promise<void> = () => Promise.resolve(),
   ) {
     editor.events.on('scene-replaced', () => this.watch());
+    // The main process shows materials in the games when it writes them.
+    editor.library.materials.events.on('edited', () => {
+      if (!this.isPlaying || !this.pausesGames) return;
+      this.pause = true;
+      void this.update();
+    });
     this.watch();
+  }
+
+  /**
+   * Whether games wait while the scene is edited, until one of their windows gets the focus. Bodies
+   * would fall otherwise while the platforms below them are moved.
+   */
+  get pauseWhileEditing(): boolean {
+    return this.pausesGames;
+  }
+
+  set pauseWhileEditing(pauses: boolean) {
+    if (pauses === this.pausesGames) return;
+    this.pausesGames = pauses;
+    if (pauses || !this.isPlaying) return;
+    this.pause = false;
+    void this.update();
   }
 
   async play(instances: PlayInstances = 1): Promise<void> {
@@ -48,10 +75,10 @@ export class PlayController {
       await this.settled();
       await this.bridge.play(scene, instances, document);
       if (document === this.document) {
+        if (!this.isPlaying) this.sent = scene;
         this.isPlaying = true;
         // The scene can have changed since, and the new window did not hear about that.
-        this.isChanged = true;
-        this.sent = null;
+        this.isNewWindow = true;
         void this.update();
       }
     } catch (error) {
@@ -67,7 +94,9 @@ export class PlayController {
     this.document = crypto.randomUUID();
     this.isPlaying = false;
     this.isChanged = false;
+    this.isNewWindow = false;
     this.sent = null;
+    this.pause = null;
     this.unwatch = this.editor.documentScene.events.on('change', () => {
       this.isChanged = true;
       void this.update();
@@ -79,14 +108,19 @@ export class PlayController {
     this.isUpdating = true;
     try {
       await Promise.resolve(); // one action can change several things
-      while (this.isPlaying && this.isChanged) {
+      while (this.isPlaying && (this.isChanged || this.isNewWindow || this.pause !== null)) {
+        const { document, isNewWindow } = this;
+        let { pause } = this;
         this.isChanged = false;
-        const { document } = this;
+        this.isNewWindow = false;
+        this.pause = null;
         const scene = this.editor.serialize();
-        if (scene === this.sent) continue;
-        this.sent = scene;
-        await this.settled();
-        const isPlaying = await this.bridge.updatePlay(scene, document);
+        if (scene !== this.sent) {
+          this.sent = scene;
+          if (this.pausesGames) pause = true;
+          await this.settled();
+        } else if (pause === null && !isNewWindow) continue; // for example after a file was reread
+        const isPlaying = await this.bridge.updatePlay(scene, document, pause);
         // Another scene can have been opened, or another game started, in the meantime.
         if (document === this.document && !isPlaying && this.starting === 0) this.isPlaying = false;
         await new Promise((resolve) => setTimeout(resolve, PAUSE));

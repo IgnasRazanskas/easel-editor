@@ -97,8 +97,8 @@ const bridge: EaselBridge = {
     ipcRenderer.invoke(IpcChannel.ReadSceneViewControls) as Promise<SceneViewControls>,
   play: (scene, instances, document) =>
     ipcRenderer.invoke(IpcChannel.Play, scene, instances, document) as Promise<void>,
-  updatePlay: (scene, document) =>
-    ipcRenderer.invoke(IpcChannel.UpdatePlay, scene, document) as Promise<boolean>,
+  updatePlay: (scene, document, pause) =>
+    ipcRenderer.invoke(IpcChannel.UpdatePlay, scene, document, pause) as Promise<boolean>,
   startPhoneTest: (scene) =>
     ipcRenderer.invoke(IpcChannel.StartPhoneTest, scene) as Promise<string[]>,
   stopPhoneTest: () => ipcRenderer.invoke(IpcChannel.StopPhoneTest) as Promise<void>,

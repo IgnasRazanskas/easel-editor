@@ -5,6 +5,7 @@ import {
 } from '../../projects/template/src/easel/startup.js';
 import { EditorLink } from './editor-link.js';
 import { LiveScene } from './live.js';
+import { setPaused } from './pause.js';
 
 /**
  * Runs a game in a play window. Vite serves this file to the window, see `play-server.ts`.
@@ -48,7 +49,15 @@ export async function play(game) {
     if (ui) runUi(() => ui.mountUi(app));
     const running = await startGame(app, { ...game, settings }, message);
     canvas.focus();
-    void editor?.start({ app, ...running });
+    const note = document.getElementById('paused');
+    void editor?.start({
+      app,
+      ...running,
+      setPaused: (isPaused) => {
+        setPaused(app, isPaused);
+        note.hidden = !isPaused;
+      },
+    });
   } catch (error) {
     console.error(error);
     message.textContent = `Could not start the game: ${error.message}\nSee the console below.`;
