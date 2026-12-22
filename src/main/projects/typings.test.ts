@@ -10,8 +10,11 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import ts from 'typescript';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from './create-project';
+import { ensurePackageTypings } from './package-typings';
+import { linkPackage, registerPackage } from './packages';
+import { ProjectSession } from './session';
 import {
   ENGINE_TYPES_FOLDER,
   ensureEngineTypings,
@@ -29,6 +32,29 @@ beforeEach(() => {
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
+
+/** The TypeScript language service on a project, which is what Visual Studio Code runs. */
+function languageService(project: string): ts.LanguageService {
+  const config = ts.getParsedCommandLineOfConfigFile(
+    join(project, TSCONFIG_FILE),
+    {},
+    { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} },
+  )!;
+  return ts.createLanguageService({
+    getCompilationSettings: () => config.options,
+    getScriptFileNames: () => config.fileNames,
+    getScriptVersion: () => '1',
+    getScriptSnapshot: (file) => {
+      const contents = ts.sys.readFile(file);
+      return contents === undefined ? undefined : ts.ScriptSnapshot.fromString(contents);
+    },
+    getCurrentDirectory: () => project,
+    getDefaultLibFileName: ts.getDefaultLibFilePath,
+    fileExists: (file) => ts.sys.fileExists(file),
+    readFile: (file) => ts.sys.readFile(file),
+    directoryExists: (folder) => ts.sys.directoryExists(folder),
+  });
+}
 
 describe('TSCONFIG', () => {
   it('lets a code editor read JavaScript, Vite and the browser API of a project', () => {
@@ -108,29 +134,6 @@ describe('ensureEngineTypings', () => {
 });
 
 describe('a new project, before npm install', () => {
-  /** The TypeScript language service on a project, which is what Visual Studio Code runs. */
-  function languageService(project: string): ts.LanguageService {
-    const config = ts.getParsedCommandLineOfConfigFile(
-      join(project, TSCONFIG_FILE),
-      {},
-      { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} },
-    )!;
-    return ts.createLanguageService({
-      getCompilationSettings: () => config.options,
-      getScriptFileNames: () => config.fileNames,
-      getScriptVersion: () => '1',
-      getScriptSnapshot: (file) => {
-        const contents = ts.sys.readFile(file);
-        return contents === undefined ? undefined : ts.ScriptSnapshot.fromString(contents);
-      },
-      getCurrentDirectory: () => project,
-      getDefaultLibFileName: ts.getDefaultLibFilePath,
-      fileExists: (file) => ts.sys.fileExists(file),
-      readFile: (file) => ts.sys.readFile(file),
-      directoryExists: (folder) => ts.sys.directoryExists(folder),
-    });
-  }
-
   it('completes and documents the PlayCanvas API in scripts', async () => {
     // TypeScript compares paths as they are, so not the short names of Windows.
     const project = join(realpathSync.native(root), 'Game');
@@ -146,5 +149,121 @@ describe('a new project, before npm install', () => {
     );
     const hover = service.getQuickInfoAtPosition(script, after('this.entity.rotateL'));
     expect(ts.displayPartsToString(hover?.documentation)).toMatch(/rotat/i);
+  });
+});
+
+describe('ensurePackageTypings', () => {
+  let game: string;
+  let library: string;
+
+  beforeEach(async () => {
+    // TypeScript compares paths as they are, so not the short names of Windows.
+    const base = realpathSync.native(root);
+    vi.stubEnv('EASEL_USER_DATA_DIR', join(base, 'registry'));
+    game = join(base, 'Game');
+    library = join(base, "Ada's library");
+    await createProject(game);
+    mkdirSync(library);
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  const types = (path = ''): string => join(game, 'node_modules/@types/tween', path);
+  const write = (path: string, contents: string): void => {
+    mkdirSync(dirname(join(library, path)), { recursive: true });
+    writeFileSync(join(library, path), contents);
+  };
+  const link = (): void => {
+    registerPackage(game, 'tween', library, 'register');
+    linkPackage(game, 'tween', true);
+    ensurePackageTypings(game);
+  };
+  /** The names that a code editor suggests at the end of a new script. */
+  const complete = (source: string): string[] => {
+    const script = join(game, 'src/scripts/test.js').replaceAll('\\', '/');
+    writeFileSync(script, source);
+    const completions = languageService(game).getCompletionsAtPosition(script, source.length, {});
+    return completions?.entries.map((entry) => entry.name) ?? [];
+  };
+
+  it('completes what a package declares, also on the classes of the engine', () => {
+    write('index.js', 'export {};');
+    write('package.json', '{ "types": "./types/main.d.ts" }');
+    write('types/main.d.ts', "export * from './shared/entity';");
+    write(
+      'types/shared/entity.d.ts',
+      `export declare const Ease: { OutBack: number };
+      declare module 'playcanvas' { interface Entity { doMove(x: number): void } }`,
+    );
+    // Another engine, whose classes are not those of the game.
+    write('node_modules/playcanvas/index.d.ts', 'export class Entity { wrong: true }');
+    link();
+    expect(complete("import * as t from 'tween';\nt.Ease.")).toContain('OutBack');
+    const entity = complete("import { Entity } from 'playcanvas';\nimport 'tween';\nnew Entity().");
+    expect(entity).toEqual(expect.arrayContaining(['doMove', 'rotateLocal']));
+    expect(existsSync(types('node_modules'))).toBe(false);
+  });
+
+  it.each(['index.js', 'index.mjs', 'index.ts'])('completes the code of %s', (index) => {
+    write(index, 'export function slide() {}\nexport default { speed: 1 };');
+    link();
+    expect(complete("import * as t from 'tween';\nt.")).toContain('slide');
+    expect(complete("import t from 'tween';\nt.")).toContain('speed');
+  });
+
+  it('follows changes in the package, and writes nothing without them', () => {
+    write('index.d.ts', 'export const a: 1;');
+    write('old.d.ts', '');
+    link();
+    writeFileSync(types('index.d.ts'), 'not written again');
+    ensurePackageTypings(game);
+    expect(readFileSync(types('index.d.ts'), 'utf8')).toBe('not written again');
+    write('index.d.ts', 'export const changed: 1;');
+    rmSync(join(library, 'old.d.ts'));
+    ensurePackageTypings(game);
+    expect(readFileSync(types('index.d.ts'), 'utf8')).toContain('changed');
+    expect(existsSync(types('old.d.ts'))).toBe(false);
+  });
+
+  it('takes them away with the link, and leaves other types', () => {
+    write('index.js', 'export {};');
+    link();
+    const other = join(game, 'node_modules/@types/other');
+    mkdirSync(other);
+    linkPackage(game, 'tween', false);
+    ensurePackageTypings(game);
+    expect(existsSync(types())).toBe(false);
+    expect(existsSync(other)).toBe(true);
+    expect(existsSync(join(game, ENGINE_TYPES_FOLDER))).toBe(true);
+  });
+
+  it('leaves types of the package that are not from Easel', () => {
+    write('index.js', 'export {};');
+    mkdirSync(types(), { recursive: true });
+    writeFileSync(types('index.d.ts'), 'mine');
+    link();
+    expect(readFileSync(types('index.d.ts'), 'utf8')).toBe('mine');
+  });
+
+  it('keeps them while the package is away, and does not bring back a project', () => {
+    write('index.js', 'export {};');
+    link();
+    rmSync(library, { recursive: true });
+    ensurePackageTypings(game);
+    expect(existsSync(types('index.d.ts'))).toBe(true);
+    ensurePackageTypings(join(root, 'gone'));
+    expect(existsSync(join(root, 'gone'))).toBe(false);
+  });
+
+  it('comes with opening the project and with returning to it', async () => {
+    write('index.js', 'export {};');
+    link();
+    rmSync(join(game, 'node_modules'), { recursive: true });
+    const session = new ProjectSession({ name: 'Game', path: game });
+    await session.contents();
+    expect(existsSync(types('index.d.ts'))).toBe(true);
+    rmSync(join(game, 'node_modules'), { recursive: true });
+    await session.refresh();
+    expect(existsSync(types('index.d.ts'))).toBe(true);
   });
 });

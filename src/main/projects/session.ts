@@ -47,6 +47,7 @@ import {
 } from './file-changes';
 import { copyFiles } from './copy-files';
 import { importFiles } from './import-files';
+import { ensurePackageTypings } from './package-typings';
 import { resolveInside } from './paths';
 import { ProjectScanner } from './scanner';
 import { ProjectSettings } from './settings';
@@ -376,6 +377,8 @@ export class ProjectSession {
   }
 
   private async scan(): Promise<ProjectContents> {
+    // With every scan, since packages, their files and `npm install` can all change them.
+    ensurePackageTypings(this.project.path);
     try {
       return await this.scanner.scan();
     } catch (error) {

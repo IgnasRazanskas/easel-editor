@@ -46,11 +46,11 @@ becomes part of a game.
 | `author`      | A name, or an object with a `name` as npm has it.                                          | 120          |
 | `thumbnail`   | An image inside the package: `.png`, `.jpg`, `.jpeg`, `.webp` or `.avif`, of at most 2 MB. | —            |
 
-Longer text is cut off. Every field is optional and other fields are ignored, also
-`dependencies`. Without `thumbnail`, Easel uses `thumbnail.png`, `thumbnail.jpg` or
-`thumbnail.webp` next to `package.json`, the first that exists. A `package.json` that is not
-valid JSON is reported in a notification, and the package keeps working without its
-description.
+Longer text is cut off. Every field is optional. Other fields are ignored, also
+`dependencies`, except `types` for [autocomplete](#autocomplete). Without `thumbnail`, Easel
+uses `thumbnail.png`, `thumbnail.jpg` or `thumbnail.webp` next to `package.json`, the first that
+exists. A `package.json` that is not valid JSON is reported in a notification, and the package
+keeps working without its description.
 
 Select the folder of a package under **Packages** in the Project panel, or open it, to see
 its title, image, description, version and author in the Inspector, with its name in code,
@@ -238,6 +238,49 @@ references inside a package, including texture paths in materials. Keep the proj
 `public/__packages` path free. Vite bundles code and writes every linked `assets/` tree
 to `dist/__packages/<name>/assets/`, including files loaded by path at runtime. The built
 game runs without the registry or original folders.
+
+## Autocomplete
+
+A code editor completes what a linked package exports, with its documentation on hover. Nothing
+has to be run or installed for it. Easel writes `node_modules/@types/<name>/` in the game for each
+linked package that is on this computer, and deletes it when the package is removed from the game.
+It does so when the project is opened, when Easel gets focus, after every change in the Package
+Manager, and on **Open in Code Editor**. `npm install` in the game may delete these folders; go
+back to Easel to have them again. If an editor that was already open still has no suggestions,
+restart it (in Visual Studio Code: **TypeScript: Restart TS Server**).
+
+What the code editor knows depends on the package:
+
+- **With declarations**: the file that `types` (or `typings`) in `package.json` names, or else
+  `index.d.ts`, `index.d.mts` or `index.d.cts` next to it. Easel copies all `.d.ts`, `.d.mts` and
+  `.d.cts` files of the package, except those in `assets/`, `node_modules` and hidden folders.
+  They may import each other, `playcanvas` and other linked packages. This is the only way to
+  complete methods that a package adds to PlayCanvas classes.
+- **Without declarations**: the code editor reads the index module itself, JavaScript with JSDoc
+  or TypeScript. PlayCanvas types in it are unknown unless the package has its own `playcanvas`
+  installed. A game with its own `jsconfig.json` or `tsconfig.json` needs `allowJs` for JavaScript.
+
+For example, this `index.d.ts` declares a function and a method for every entity.
+
+```ts
+import type { Vec3 } from 'playcanvas';
+
+/** Goes from `a` to `b` as `t` goes from 0 to 1. */
+export function tween(a: number, b: number, t: number): number;
+
+declare module 'playcanvas' {
+  interface Entity {
+    /** Moves the entity in `duration` seconds. */
+    doMove(to: Vec3, duration: number): void;
+  }
+}
+```
+
+The code editor knows such added methods once at least one file in `src/` of the game imports from
+the package. Declarations do not make the code work: `index.js` still has to add the method.
+Easel does not read declarations named in the `exports` field of `package.json`. A folder in
+`node_modules/@types/` without `"easel": true` in its `package.json` is not from Easel and is left
+as it is.
 
 ## In the editor
 
