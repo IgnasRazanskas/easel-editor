@@ -27,9 +27,7 @@ export function findFallbacks(root: string, purpose: 'play' | 'build'): Fallback
   const alias: Vite.Alias[] = [];
   const isMissing = (name: string): boolean => !findUp(root, `node_modules/${name}/package.json`);
 
-  const engine = isMissing('playcanvas')
-    ? dirname(dirname(resolvePackage('playcanvas')))
-    : null;
+  const engine = isMissing('playcanvas') ? dirname(dirname(resolvePackage('playcanvas'))) : null;
   if (engine) {
     const file = purpose === 'play' ? 'playcanvas.dbg.mjs' : 'playcanvas.mjs';
     alias.push(
