@@ -21,6 +21,7 @@ npm run dev
 - `.easel/` holds editor settings and optional local package links in `packages.json`.
   Vite reads linked package names using `easel-packages.mjs`. Commit these files. How you left the
   editor yourself is in `user.json`, which Git ignores.
-- `tsconfig.json` is only for your code editor: after `npm install` it completes the PlayCanvas API
-  in scripts (set `"checkJs": true` in it to also see type errors in JavaScript).
+- `tsconfig.json` is only for your code editor, which completes the PlayCanvas API in scripts (set
+  `"checkJs": true` in it to also see type errors in JavaScript). Before `npm install`, the types
+  for that are in `node_modules/@types/playcanvas`, which Easel writes when you open a file from it.
   `src/easel/types.d.ts` has the types of scene and prefab files.

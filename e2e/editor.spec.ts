@@ -768,6 +768,8 @@ test('shares live translations between Vue and PlayCanvas text Elements', async 
 
 // Let the generated Vite config load the same packages as after npm install.
 function gameConfig(root: string) {
+  // A new project has only the engine's types there, for code editors.
+  rmSync(join(root, 'node_modules'), { recursive: true, force: true });
   symlinkSync(join(process.cwd(), 'node_modules'), join(root, 'node_modules'), 'junction');
   return { root, logLevel: 'error' as const };
 }

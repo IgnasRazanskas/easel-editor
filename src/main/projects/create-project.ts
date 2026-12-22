@@ -7,6 +7,7 @@ import type { ProjectInfo } from '../../shared/project';
 import { ProjectError, readProjectInfo, toPackageName } from './project-info';
 import { PROJECT_SETTINGS_FILE, type SharedSettings } from './settings';
 import {
+  ensureEngineTypings,
   RECOMMENDED_EXTENSIONS,
   RECOMMENDED_EXTENSIONS_FILE,
   toJson,
@@ -37,6 +38,8 @@ export async function createProject(folder: string): Promise<ProjectInfo> {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, contents, 'utf8');
   }
+  // Autocomplete in the code editor before `npm install`, which Play does not need.
+  await ensureEngineTypings(folder);
   return readProjectInfo(folder);
 }
 

@@ -18,6 +18,7 @@ MyGame/
   README.md
   .gitignore
   .vscode/extensions.json   Suggests the Vue and shader extensions of Visual Studio Code
+  node_modules/@types/playcanvas/  PlayCanvas types for code editors, until `npm install`
   .easel/
     project.json            { "startScene": "public/scenes/Main.scene.json" }
     refresh-prefabs.mjs     Vite helper for instances of linked prefabs
@@ -142,7 +143,8 @@ Easel only writes the scenes you save, prefabs, scenes that contain a prefab tha
 materials and animation graphs, `public/asset-tags.json`, `public/texture-settings.json`,
 [`public/game-settings.json`](game-settings.md), what you
 change in the Project panel (new and imported files and folders, moves, renames, deletes), and
-`.easel/`. It runs code of the project (its scripts and Vite config) only for Play and [phones](#testing-on-a-phone). When an asset is
+`.easel/`. For code editors it also writes `tsconfig.json` and, before `npm install`,
+`node_modules/@types/playcanvas/` ([Autocomplete](#autocomplete)). It runs code of the project (its scripts and Vite config) only for Play and [phones](#testing-on-a-phone). When an asset is
 moved or renamed in the Project panel, Easel updates its path in all scenes, prefabs, materials and
 animation graphs that use it, in its tags and in its texture settings, but not in code.
 
@@ -350,9 +352,24 @@ system whether its window comes to the front.
 
 ### Autocomplete
 
-`playcanvas` ships its own types, so an editor completes the whole API (`Entity`, `Vec3`,
-`this.entity.rotate(…)`, `this.app.keyboard`…) as soon as `npm install` has run in the project.
-Easel adds what the editor needs to read the project.
+A code editor completes the whole PlayCanvas API (`Entity`, `Vec3`, `this.entity.rotate(…)`,
+`this.app.keyboard`…) and shows its documentation on hover, in `.js`, `.mjs` and TypeScript files.
+`npm install` is not needed for that. Easel supplies what the editor reads, both on New Project and
+each time **Open in Code Editor** (or a double click on a file) is used.
+
+**`node_modules/@types/playcanvas/`** holds the types of the engine Easel comes with: `index.d.ts`,
+with the documentation, and a `package.json` with the engine's version and `"easel": true`. Easel
+writes it only when `playcanvas` is not installed in the project's folder or a folder above it, and
+replaces it when Easel comes with another engine version. A folder there without `"easel": true` is
+left as it is. It holds no code, so Play and Vite ignore it. It is in `node_modules`, which Git
+ignores, so it is not shared: someone who clones the project gets it the first time they open a file
+of the project from Easel, or runs `npm install`, after which the editor reads the installed
+package's own types. If an editor that was already open still has no suggestions, restart it (in
+Visual Studio Code: **TypeScript: Restart TS Server** from the Command Palette).
+
+Only PlayCanvas is supplied this way. Until `npm install`, imports of other packages (`vue`,
+`@dimforge/rapier3d-compat`) have no types, `import.meta.glob` is unknown, and the editor reports
+that it cannot find `vite/client`, named in `tsconfig.json`.
 
 **`tsconfig.json`** in the project's folder. New Project writes it, and Easel also writes it the
 first time a project that has neither a `tsconfig.json` nor a `jsconfig.json` is opened in the code
