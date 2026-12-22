@@ -2,9 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { assetPathOf } from '../../shared/asset-url';
 import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
+import { describedFolder } from './online-packages';
 import { packageThumbnail } from './package-info';
 import { resolveInside } from './paths';
-import { readRegistry } from './template/easel-packages.mjs';
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
   '.aac': 'audio/aac',
@@ -44,16 +44,10 @@ export async function readAsset(
   return answerWith(file, range);
 }
 
-/** Answers a request of the editor for the image of a package on this computer. */
+/** Answers a request of the editor for the image of a package, downloaded or not. */
 export async function readThumbnail(name: string): Promise<Response> {
-  let folder: string | undefined;
-  try {
-    const { packages } = readRegistry();
-    if (Object.hasOwn(packages, name)) folder = packages[name];
-  } catch {
-    // The Package Manager says what is wrong with the list.
-  }
-  return answerWith(folder === undefined ? null : packageThumbnail(folder));
+  const folder = describedFolder(name);
+  return answerWith(folder === null ? null : packageThumbnail(folder));
 }
 
 async function answerWith(file: string | null, range?: string | null): Promise<Response> {

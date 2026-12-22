@@ -4,12 +4,11 @@ import {
   type EaselBridge,
   type OpenedFile,
   type OpenProject,
-  type PackagesBridge,
   type PrefabChangesChoice,
   type ProjectsBridge,
   type SettingsBridge,
 } from '../shared/ipc';
-import type { LocalPackage } from '../shared/packages';
+import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type {
   CopyResult,
   FileChange,
@@ -48,11 +47,9 @@ const bridge: EaselBridge = {
   projects,
   settings,
   packages: {
-    list: () => ipcRenderer.invoke(IpcChannel.ListPackages) as Promise<LocalPackage[]>,
-    change: (action, name) =>
-      ipcRenderer.invoke(IpcChannel.ChangePackage, action, name) as ReturnType<
-        PackagesBridge['change']
-      >,
+    list: () => ipcRenderer.invoke(IpcChannel.ListPackages) as Promise<CatalogPackage[]>,
+    change: (change) =>
+      ipcRenderer.invoke(IpcChannel.ChangePackage, change) as Promise<PackageChangeResult | null>,
   },
   getProject: () => ipcRenderer.invoke(IpcChannel.GetProject) as Promise<OpenProject | null>,
   onProjectChanged: (listener) => subscribe(IpcChannel.ProjectChanged, listener),

@@ -1,8 +1,10 @@
-import type { PackageAction, PackagesBridge } from '../../../shared/ipc';
+import type { PackagesBridge } from '../../../shared/ipc';
 import type { LocalPackage } from '../../../shared/packages';
 import { h } from './dom';
 import { reasonOf } from './reason-of';
 import { button } from './settings-dialog';
+
+type PackageAction = 'create' | 'register' | 'locate' | 'add' | 'remove';
 
 /** Lists both the project's links and registered packages that can be added to it. */
 export class PackageManager {
@@ -141,7 +143,7 @@ export class PackageManager {
     this.busy = this.dialog.inert = true;
     try {
       await this.beforeChange(action, name);
-      const result = await this.bridge.change(action, name);
+      const result = await this.bridge.change({ action, name });
       if (!result) return;
       if (action === 'create' || action === 'register') this.name.value = '';
       this.status.textContent = {

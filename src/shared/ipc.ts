@@ -3,7 +3,7 @@
  * Both sides import these types, so a change here is type-checked end to end.
  */
 
-import type { LocalPackage } from './packages';
+import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
 import type {
   CopyResult,
   FileChange,
@@ -98,12 +98,10 @@ export interface SettingsBridge {
   chooseProgram(): Promise<string | null>;
 }
 
-export type PackageAction = 'create' | 'register' | 'locate' | 'add' | 'remove';
-
 export interface PackagesBridge {
-  list(): Promise<LocalPackage[]>;
+  list(): Promise<CatalogPackage[]>;
   /** Folder selection stays in the main process. Null means cancelled. */
-  change(action: PackageAction, name: string): Promise<{ warning?: string } | null>;
+  change(change: PackageChange): Promise<PackageChangeResult | null>;
 }
 
 /** API the preload script exposes on `window.easel`. */

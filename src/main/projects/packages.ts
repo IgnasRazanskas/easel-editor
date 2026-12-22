@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { writeJson } from './json-file';
+import { checkNameIsFree, findOnline, isDownload } from './online-packages';
 import { PACKAGE_INFO_FILE } from './package-info';
 import packageSupport from './template/easel-packages.mjs?raw';
 import prefabSupport from 'virtual:easel-prefab-bundle';
@@ -19,6 +20,7 @@ import {
   readLinks,
   readRegistry,
   registryFile,
+  type PackageLink,
 } from './template/easel-packages.mjs';
 
 /** Folder arguments come only from the native folder picker. */
@@ -30,10 +32,8 @@ export function registerPackage(
 ): void {
   checkPackageName(name);
   if (!isAbsolute(folder)) throw new Error('Choose an absolute package folder.');
+  if (action !== 'locate') checkNameIsFree(name);
   const registry = readRegistry();
-  if (action !== 'locate' && Object.hasOwn(registry.packages, name)) {
-    throw new Error(`"${name}" is registered already. Use Locate to change its folder.`);
-  }
   checkPackageFolder(root, folder);
   if (action === 'create') mkdirSync(folder, { recursive: true });
   const path = realpathSync(folder);
@@ -79,12 +79,28 @@ export function linkPackage(root: string, name: string, linked: boolean): string
       throw new Error('Move public/__packages before using linked packages.');
     }
     warning = ensurePackageSupport(root);
-    if (!Object.hasOwn(manifest.packages, name)) manifest.packages[name] = { source: 'local' };
+    if (!Object.hasOwn(manifest.packages, name)) manifest.packages[name] = linkTo(name);
   } else {
     delete manifest.packages[name];
   }
   writeJson(join(root, packageManifest), manifest);
   return warning;
+}
+
+/** Notes the version that was just downloaded in a project that links the package. */
+export function updateLink(root: string, name: string): void {
+  const manifest = readLinks(root);
+  if (!Object.hasOwn(manifest.packages, name)) return;
+  manifest.packages[name] = linkTo(name);
+  writeJson(join(root, packageManifest), manifest);
+}
+
+/** Says where a downloaded package came from, so that others can download it too. */
+function linkTo(name: string): PackageLink {
+  const folder = readRegistry().packages[name];
+  const online = findOnline(name);
+  if (!folder || !online?.downloaded || !isDownload(folder)) return { source: 'local' };
+  return { source: 'local', url: online.url, version: online.downloaded.name };
 }
 
 /** Upgrade the previous Easel template at its extension points. Leave custom configs alone. */

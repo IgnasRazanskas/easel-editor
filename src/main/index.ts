@@ -18,6 +18,7 @@ import {
   type ProjectFile,
   type ProjectInfo,
 } from '../shared/project';
+import type { PackageChangeResult } from '../shared/packages';
 import type { SettingsState } from '../shared/settings';
 import { applySettingsChange, isSettingsChange, readSettings } from './app-settings';
 import { registerAssetScheme, serveAssets } from './asset-protocol';
@@ -25,10 +26,10 @@ import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
 import { buildMenu } from './menu';
+import { changePackage, isPackageChange } from './package-actions';
 import { readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
-import { linkPackage, registerPackage } from './projects/packages';
-import { checkPackageName, packageList } from './projects/template/easel-packages.mjs';
+import { packageCatalog } from './projects/package-catalog';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
 import { ProjectRegistry } from './projects/registry';
@@ -272,39 +273,50 @@ function requireSender(event: Pick<IpcMainEvent, 'sender'>): EditorWindow {
   return sender;
 }
 
+/** Asks where a package is, or where to create it. @param root The folder of the open project. */
+function askForPackageFolder(
+  parent: BrowserWindow,
+  root: string,
+  action: 'create' | 'register' | 'locate',
+  name: string,
+): Promise<string | null> {
+  if (action === 'create') {
+    return askToSave(parent, {
+      title: 'Create Package',
+      defaultPath: join(dirname(root), name),
+      buttonLabel: 'Create Package',
+      properties: ['createDirectory'],
+    });
+  }
+  return askToOpen(parent, {
+    title: action === 'locate' ? `Locate "${name}" for all projects` : 'Choose Package Folder',
+    defaultPath: dirname(root),
+    properties: ['openDirectory'],
+  });
+}
+
 function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.ListPackages, (event) =>
-    packageList(requireSender(event).session.project.path, true),
+    packageCatalog(requireSender(event).session.project.path),
   );
-  ipcMain.handle(IpcChannel.ChangePackage, async (event, action: unknown, name: unknown) => {
-    if (typeof name !== 'string') throw new TypeError('Expected a package name');
-    checkPackageName(name);
-    const sender = requireSender(event);
-    const root = sender.session.project.path;
-    let warning;
-    if (action === 'add' || action === 'remove') {
-      warning = linkPackage(root, name, action === 'add');
-    } else if (action === 'create' || action === 'register' || action === 'locate') {
-      const folder =
-        action === 'create'
-          ? await askToSave(sender.window, {
-              title: 'Create Package',
-              defaultPath: join(dirname(root), name),
-              buttonLabel: 'Create Package',
-              properties: ['createDirectory'],
-            })
-          : await askToOpen(sender.window, {
-              title:
-                action === 'locate' ? `Locate "${name}" for all projects` : `Register "${name}"`,
-              defaultPath: dirname(root),
-              properties: ['openDirectory'],
-            });
-      if (!folder || senderOf(event) !== sender) return null;
-      registerPackage(root, name, folder, action);
-    } else throw new TypeError('Unknown package action');
-    await sender.reloadProject();
-    return { warning };
-  });
+  ipcMain.handle(
+    IpcChannel.ChangePackage,
+    async (event, change: unknown): Promise<PackageChangeResult | null> => {
+      if (!isPackageChange(change)) throw new TypeError('changePackage expects a change');
+      const sender = requireSender(event);
+      const root = sender.session.project.path;
+      const result = await changePackage(change, {
+        root,
+        chooseFolder: async (action, name) => {
+          const folder = await askForPackageFolder(sender.window, root, action, name);
+          return senderOf(event) === sender ? folder : null;
+        },
+        trash: (path) => shell.trashItem(path),
+      });
+      if (result && change.action !== 'check') await sender.reloadProject();
+      return result;
+    },
+  );
 
   ipcMain.handle(IpcChannel.GetProject, async (event): Promise<OpenProject | null> => {
     const session = senderOf(event)?.session;

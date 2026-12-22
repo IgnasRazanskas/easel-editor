@@ -1,7 +1,8 @@
 # Linked packages
 
-A local package is a folder shared by games on this computer. The folder can be on
-another drive. Keep it separate from the project, with neither folder inside the other.
+A package is a folder shared by games on this computer. It can be a folder of your own or
+[downloaded from a Git repository](#online-packages). The folder can be on another drive.
+Keep it separate from the project, with neither folder inside the other.
 
 ```text
 Tween library/
@@ -91,12 +92,71 @@ first. The only reserved names are `playcanvas`, `vue`, `vite` and `node_modules
 Moving a package only requires changing this registry.
 
 Commit the game's `.easel/packages.json` with the project. It selects packages by name.
-Missing files default to an empty list. Only the local source is supported. The version
-number describes the file format. There is no remote download or package version selection.
+Missing files default to an empty list. The version number at the top describes the file
+format. `source` is always `"local"`, also for [online packages](#online-packages), which
+are used from their folder on this computer.
 
 ```json
 { "version": 1, "packages": { "tween": { "source": "local" } } }
 ```
+
+## Online packages
+
+A package can be hosted as a Git repository, for example on GitHub. Easel downloads it once
+per computer, and any project there can then link it like a package in a local folder.
+This needs [Git](https://git-scm.com) on the computer.
+
+To publish a package, put its files at the top of a repository of its own: `index.js`,
+`scripts/` or `assets/`, and a [`package.json`](#describing-a-package). Then give each
+version a tag and push it.
+
+```sh
+git tag v1.2.0
+git push origin main v1.2.0
+```
+
+- A tag is a version if it is a number of one to three parts, with or without a `v`:
+  `v1.2.0`, `1.2` or `2.0.0-beta.1`. Easel ignores other tags. It orders versions by number
+  and lists the newest 200.
+- The default branch, such as `main`, is listed last and always has the latest changes. It
+  is what is downloaded when there are no version tags.
+- The newest version without a suffix like `-beta.1` is the suggested one. Its
+  `package.json` and image describe the package until it is downloaded.
+- `version` in `package.json` is only text to show. The tag decides, so keep them the same.
+- If the package gets no name when it is added, it is the `name` in `package.json` without
+  an npm scope (`@ada/tween` gives `tween`), or else that of the repository.
+- The address is that of the whole repository and starts with `https://`, such as
+  `https://github.com/ada/tween`. Private repositories work if Git remembers a sign-in for
+  them. Easel never asks for one, and refuses addresses with a password in them.
+- Not possible: a package in a folder of a repository, `ssh` and `http` addresses, submodules
+  and packages from npm. `dependencies` are not installed, so list every package that a
+  package imports as a link of the game.
+
+One version of a package is on a computer at a time, for all projects there. Downloading
+another version, or the same one again, replaces it. The replaced files go to the Recycle
+Bin or Trash, because they can have changes that were made in Easel. To change an online
+package for good, edit a clone of its repository and publish a new version.
+
+The link in `.easel/packages.json` of the game says where the package came from and the
+version that the project was last used with. Another computer can download the package with
+it. Both fields are left out for a package in a folder that the user chose.
+
+```json
+{
+  "version": 1,
+  "packages": {
+    "tween": { "source": "local", "url": "https://github.com/ada/tween", "version": "v1.2.0" }
+  }
+}
+```
+
+These are next to the registry, in `~/.easel/`. Easel writes them and nobody has to edit them.
+
+| Path                                         | Contents                                                              |
+| -------------------------------------------- | --------------------------------------------------------------------- |
+| `online-packages.json`                       | The address, known versions and downloaded version of online packages |
+| `package-downloads/<name>/<version>-<code>/` | The downloaded files. The registry has this folder for the package.   |
+| `package-downloads/<name>/preview/`          | The description and image of the suggested version                    |
 
 ## Imports, Play and builds
 
