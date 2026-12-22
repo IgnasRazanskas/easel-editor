@@ -10,6 +10,8 @@ import {
   type AppBase,
   type StandardMaterial,
   Vec3 as PcVec3,
+  RENDERSTYLE_SOLID,
+  RENDERSTYLE_WIREFRAME,
 } from 'playcanvas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assetPathOf } from '../../../shared/asset-url';
@@ -305,6 +307,31 @@ it('stops, plays and loops the live effects without editing them', () => {
   sync.setLiveParticles(new Set([object, editor.createParticleSystem()]));
   expect(sync.particleStatus()).toMatchObject({ transport: 'playing', loop: true });
   expect(entity.particlesystem?.loop).toBe(true);
+});
+
+it('shows the scene as the game does for a picture, and puts the view back', () => {
+  const cube = editor.createMesh('builtin:cube');
+  const effect = editor.createParticleSystem();
+  const later = editor.createParticleSystem();
+  later.getComponent(ParticleSystemComponent)!.setProperty('autoplay', false);
+  const mesh = cube.getComponent(MeshRendererComponent)!;
+  sync.setLiveParticles(new Set());
+  sync.setWireframe(true);
+  editor.setHidden([cube, effect], true);
+  sync.refreshVisibility();
+  const render = sync.entityFor(cube)!.render!;
+  const system = (object: typeof effect) => sync.entityFor(object)!.particlesystem;
+  const drawn = (layers: string[]) => {
+    let seen: unknown[] = [];
+    sync.drawAsGame(new Set(layers), () => {
+      seen = [render.enabled, render.renderStyle, !!system(effect), !!system(later)];
+    });
+    return seen;
+  };
+  expect(drawn([...mesh.getProperty('layers')])).toEqual([true, RENDERSTYLE_SOLID, true, false]);
+  expect(drawn(['Other'])).toEqual([false, RENDERSTYLE_SOLID, false, false]);
+  expect([render.enabled, render.renderStyle]).toEqual([false, RENDERSTYLE_WIREFRAME]);
+  expect(system(effect)).toBeUndefined();
 });
 
 it('ignores a late particle texture when its component has been replaced', async () => {

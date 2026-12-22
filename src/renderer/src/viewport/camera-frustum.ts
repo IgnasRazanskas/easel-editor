@@ -1,7 +1,16 @@
+import type { GameSettings } from '../../../shared/game-settings';
 import type { Vec3 } from '../core/math';
 
 /** Width over height of the window the game is played in, which sets how wide a camera sees. */
 export const GAME_ASPECT = 16 / 9;
+
+/**
+ * Width over height of the game's picture: that of its resolution, or {@link GAME_ASPECT} if it
+ * takes the shape of whatever window it fills.
+ */
+export function gameAspect({ width, height, resolution, fillMode }: GameSettings): number {
+  return resolution === 'auto' && fillMode === 'fill-window' ? GAME_ASPECT : width / height;
+}
 
 /**
  * How far past the near plane the lines go at most. The far plane is usually hundreds of units

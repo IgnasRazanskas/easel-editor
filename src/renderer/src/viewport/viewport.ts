@@ -26,12 +26,13 @@ import {
   Vec2,
   Vec3 as PcVec3,
 } from 'playcanvas';
+import { CameraComponent } from '../core/components/camera';
 import type { Editor, PrefabFocus, ToolMode } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { Emitter } from '../core/events';
 import { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
-import { frustumLines, GAME_ASPECT } from './camera-frustum';
+import { frustumLines, gameAspect } from './camera-frustum';
 import {
   ComponentIcons,
   ICON_KINDS,
@@ -40,6 +41,7 @@ import {
   iconsIn,
   type ScreenIcon,
 } from './camera-icons';
+import { CameraPreview, type PreviewedCamera } from './camera-preview';
 import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
 import { DrawnMeshes } from './drawn-meshes';
@@ -164,6 +166,8 @@ export class Viewport {
   /** The bottom right corner of the view, where its boxes are stacked. */
   private readonly corner = document.createElement('div');
   private readonly particleControls: ParticleControls;
+  /** What the selected camera shows in the game. */
+  private readonly cameraPreview: CameraPreview;
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
   /** The cube and axes in the corner that turn the view and switch its projection. */
@@ -337,6 +341,11 @@ export class Viewport {
       stop: () => this.sync.stopParticles(),
       setLoop: (loop) => this.sync.setParticleLoop(loop),
     });
+    this.cameraPreview = new CameraPreview(this.corner, {
+      app,
+      container,
+      asGame: (layers, render) => this.asGame(layers, render),
+    });
 
     app.on('update', (dt: number) => {
       // Behind another panel there is nothing to see, so leave the graphics card alone.
@@ -345,6 +354,9 @@ export class Viewport {
       this.updateViewRanges();
       this.sync.updateSkins();
       this.previewSync.updateSkins();
+      // Here and not before drawing, so no lines of the editor are queued for the picture.
+      if (app.autoRender) this.cameraPreview.update(this.previewedCamera());
+      else this.cameraPreview.invalidate();
     });
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
@@ -448,6 +460,7 @@ export class Viewport {
     for (const gizmo of Object.values(this.gizmos)) gizmo.destroy();
     this.grid.destroy();
     this.surfacePicker.destroy();
+    this.cameraPreview.dispose();
     this.app.destroy();
     this.componentIcons.dispose();
     this.vertexSnap.dispose();
@@ -477,7 +490,19 @@ export class Viewport {
     const invalidatePick = (): void => {
       this.dragPickReady = false;
     };
+    // The picture of the camera preview is still, so it has to be told what changes it.
+    const redrawPreview = (): void => this.cameraPreview.invalidate();
     this.disposers.push(
+      this.assets.events.on('geometry-changed', redrawPreview),
+      this.assets.events.on('images-changed', redrawPreview),
+      this.assets.events.on('materials-changed', redrawPreview),
+      this.assets.events.on('sprite-changed', redrawPreview),
+      this.assets.events.on('lightmap-changed', redrawPreview),
+      editor.library.events.on('changed', redrawPreview),
+      editor.events.on('selection-changed', redrawPreview),
+      editor.events.on('prefab-mode-changed', redrawPreview),
+      editor.events.on('prefab-focus-changed', redrawPreview),
+      editor.events.on('scene-replaced', redrawPreview),
       this.events.on('camera-moved', invalidatePick),
       this.assets.events.on('geometry-changed', invalidatePick),
       this.assets.events.on('images-changed', () => {
@@ -616,6 +641,7 @@ export class Viewport {
     this.unwatchScene = scene.events.on('change', (change) => {
       if (change.kind === 'settings-changed') this.applyEnvironment(this.environmentScene());
       this.dragPickReady = false;
+      this.cameraPreview.invalidate();
       // UI added to or removed from the selected object changes which gizmo it has.
       if (change.kind === 'component-added' || change.kind === 'component-removed') {
         const { type } = change.component;
@@ -722,6 +748,34 @@ export class Viewport {
     return closest < camera.farClip ? closest : undefined;
   }
 
+  // --- Camera preview --------------------------------------------------------------------
+
+  /** The camera whose picture is shown: that of the selected object chosen last that has one. */
+  private previewedCamera(): PreviewedCamera | null {
+    const object = this.editor.selection.findLast((o) => o.hasComponent('camera'));
+    const camera = object && this.sync.entityFor(object)?.camera;
+    const source = object?.getComponent(CameraComponent);
+    if (!object || !camera || !source) return null;
+    const aspect = (gameAspect(this.editor.library.game) * camera.rect.z) / camera.rect.w;
+    return { name: object.name, camera, aspect, layers: source.getProperty('layers') };
+  }
+
+  /**
+   * Calls `render` while only what the game has is in the scene, shown as the game shows it to a
+   * camera of these layers, and the editor camera does not draw.
+   */
+  private asGame(layers: ReadonlySet<string>, render: () => void): void {
+    const editorCamera = this.editorCamera.camera;
+    editorCamera.enabled = false;
+    this.previewRoot.enabled = false;
+    try {
+      this.sync.drawAsGame(layers, () => this.contextSync.drawAsGame(layers, render));
+    } finally {
+      this.previewRoot.enabled = true;
+      editorCamera.enabled = true;
+    }
+  }
+
   private drawColliders(): void {
     for (const [entity, collider] of this.sync.colliders()) {
       const object = this.sync.objectFor(entity);
@@ -786,10 +840,7 @@ export class Viewport {
       if (!camera || !this.editor.isSelected(object)) continue;
       // Scale does not change what a camera sees.
       transform.setTRS(entity.getPosition(), entity.getRotation(), PcVec3.ONE);
-      const { width, height, resolution, fillMode } = this.editor.library.game;
-      const aspectRatio =
-        resolution === 'auto' && fillMode === 'fill-window' ? GAME_ASPECT : width / height;
-      const aspect = (aspectRatio * camera.rect.z) / camera.rect.w;
+      const aspect = (gameAspect(this.editor.library.game) * camera.rect.z) / camera.rect.w;
       const ortho = camera.projection === PROJECTION_ORTHOGRAPHIC ? camera.orthoHeight : undefined;
       const lines = frustumLines(camera.fov, camera.nearClip, camera.farClip, aspect, ortho);
       const points = lines.map((p) => transform.transformPoint(new PcVec3(...p)));

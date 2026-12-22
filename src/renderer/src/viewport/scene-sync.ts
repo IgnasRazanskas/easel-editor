@@ -17,6 +17,7 @@ import {
   type ParticleSystemComponent as PcParticleSystem,
   type RenderComponent,
   type RenderComponentSystem,
+  type Texture,
 } from 'playcanvas';
 import {
   lightOptions,
@@ -95,6 +96,10 @@ export class SceneSync {
   private particleTransport: ParticleTransport = 'playing';
   /** Overrides whether the live effects repeat, or null for what their components say. */
   private particleLoop: boolean | null = null;
+  /** The layers of the camera whose picture is being drawn, or null for the scene view. */
+  private gameLayers: ReadonlySet<string> | null = null;
+  /** The loaded textures of effects, which a still picture needs at once. */
+  private readonly particleTextures = new Map<string, Texture>();
   private readonly disposers: (() => void)[] = [];
 
   /**
@@ -135,6 +140,7 @@ export class SceneSync {
         if (this.scene?.settings.lightmap === path) this.loadLightmaps(path);
       }),
       assets.events.on('images-changed', () => {
+        this.particleTextures.clear();
         for (const [object, entity] of this.entities) {
           if (entity.light) void this.loadCookie(object, true);
           if (entity.element) this.applyElement(object, entity);
@@ -162,24 +168,99 @@ export class SceneSync {
 
   /** Update drawables when objects or their ancestors were hidden or shown. */
   refreshVisibility(): void {
+    const isOn = (
+      object: GameObject,
+      component: { enabled: boolean; allProperties(): object } | undefined,
+    ): boolean => !!component?.enabled && !this.isLeftOut(object, component);
     for (const [object, entity] of this.entities) {
       if (entity.render) entity.render.enabled = this.isDrawn(object);
       if (entity.element)
-        entity.element.enabled =
-          !!object.getComponentByType('element')?.enabled && !this.isHidden(object);
-      if (entity.sprite)
-        entity.sprite.enabled =
-          !!object.getComponent(SpriteComponent)?.enabled && !this.isHidden(object);
-      if (entity.particlesystem)
-        entity.particlesystem.enabled =
-          !!object.getComponent(ParticleSystemComponent)?.enabled && !this.isHidden(object);
-      if (entity.gsplat)
-        entity.gsplat.enabled =
-          !!object.getComponent(GSplatComponent)?.enabled && !this.isHidden(object);
-      if (entity.light)
-        entity.light.enabled =
-          !!object.getComponent(LightComponent)?.enabled && !this.isHidden(object);
+        entity.element.enabled = isOn(object, object.getComponentByType('element'));
+      if (entity.sprite) entity.sprite.enabled = isOn(object, object.getComponent(SpriteComponent));
+      if (entity.particlesystem) {
+        const source = object.getComponent(ParticleSystemComponent);
+        // The game does not show an effect that waits for a script to start it.
+        const waits = this.gameLayers !== null && !source?.getProperty('autoplay');
+        entity.particlesystem.enabled = isOn(object, source) && !waits;
+      }
+      if (entity.gsplat) entity.gsplat.enabled = isOn(object, object.getComponent(GSplatComponent));
+      if (entity.light) entity.light.enabled = isOn(object, object.getComponent(LightComponent));
     }
+  }
+
+  /**
+   * Calls `draw` with the objects as the game shows them to a camera of these layers: with their
+   * materials and shadows, also those hidden in the scene view, and with the effects that start by
+   * themselves as they are a moment after the start.
+   */
+  drawAsGame(layers: ReadonlySet<string>, draw: () => void): void {
+    const { renderStyle, shadows, plainMaterials, materialOverride } = this;
+    const stills: Entity[] = [];
+    this.gameLayers = layers;
+    this.setWireframe(false);
+    this.setShadows(true);
+    this.setPlainMaterials(false);
+    this.setMaterialOverride(null);
+    this.refreshVisibility();
+    try {
+      for (const [object, entity] of this.entities) {
+        if (!entity.particlesystem && this.addStillParticles(object, entity)) stills.push(entity);
+      }
+      draw();
+    } finally {
+      for (const entity of stills) entity.removeComponent('particlesystem');
+      this.gameLayers = null;
+      this.setWireframe(renderStyle === RENDERSTYLE_WIREFRAME);
+      this.setShadows(shadows);
+      this.setPlainMaterials(plainMaterials);
+      this.setMaterialOverride(materialOverride);
+      this.refreshVisibility();
+    }
+  }
+
+  /** Gives an entity the particles of one moment, for a picture. Returns whether it did. */
+  private addStillParticles(object: GameObject, entity: Entity): boolean {
+    const source = object.getComponent(ParticleSystemComponent);
+    if (!source?.enabled || !source.getProperty('autoplay') || this.isLeftOut(object, source))
+      return false;
+    const path = source.getProperty('colorMap');
+    entity.addComponent('particlesystem', {
+      ...particleOptions(source.allProperties(), path ? this.particleTexture(path) : null),
+      enabled: true,
+      autoPlay: true,
+    });
+    const system = entity.particlesystem;
+    const emitter = system?.emitter;
+    if (system && emitter) {
+      // The same particles in every picture, not others each time it is drawn.
+      emitter.seed = 0.5;
+      emitter.material?.setParameter('seed', 0.5);
+      emitter.prewarm(system.loop ? system.lifetime : system.lifetime / 2);
+      emitter.finishFrame();
+    }
+    return true;
+  }
+
+  /** A texture of a still effect if it has loaded, else null and it starts loading. */
+  private particleTexture(path: string): Texture | null {
+    const texture = this.particleTextures.get(path);
+    if (texture) return texture;
+    void this.assets?.texture(path).then(
+      (loaded) => {
+        if (loaded) this.particleTextures.set(path, loaded);
+      },
+      (error: unknown) => console.warn(error),
+    );
+    return null;
+  }
+
+  /** Whether a component of an object is left out of what is drawn now. */
+  private isLeftOut(object: GameObject, component: { allProperties(): object }): boolean {
+    const layers = this.gameLayers;
+    if (!layers) return this.isHidden(object);
+    // What the user hid is in the game, for the cameras that draw its layers.
+    const { layers: own } = component.allProperties() as { layers?: string[] };
+    return own !== undefined && !own.some((name) => layers.has(name));
   }
 
   setScene(scene: Scene, loadBaked = true): void {
@@ -717,7 +798,8 @@ export class SceneSync {
 
   /** Whether the object's mesh is drawn: its Mesh Renderer is on and the user did not hide it. */
   private isDrawn(object: GameObject): boolean {
-    return (object.getComponent(MeshRendererComponent)?.enabled ?? false) && !this.isHidden(object);
+    const mesh = object.getComponent(MeshRendererComponent);
+    return !!mesh?.enabled && !this.isLeftOut(object, mesh);
   }
 
   private applyMesh(object: GameObject, entity: Entity, mesh: MeshRendererComponent | null): void {

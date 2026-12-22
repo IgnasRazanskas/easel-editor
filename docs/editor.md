@@ -292,7 +292,8 @@ you click:
 - A selected camera shows lines around what it sees at the game aspect ratio (16:9 for automatic
   resolution filling the window, otherwise Width / Height, narrowed by the camera's viewport
   rect), up to 5 units away; an orthographic camera shows a box. The scene view ignores the
-  camera's background, priority and viewport: it is always drawn by the editor camera.
+  camera's background, priority and viewport: it is always drawn by the editor camera. To see
+  through a camera, use the [camera preview](#camera-preview).
 - Disabled objects, and objects inside them, are not drawn, and neither are meshes whose Mesh
   Renderer is disabled. Disabled objects have no icons. Disabled objects can still be selected in
   the Hierarchy.
@@ -413,6 +414,33 @@ kind. You can change its checkboxes while the master switch is off.
 All ten kinds and the master switch start on. The **Grid** button controls the grid separately.
 Vertex snapping markers still appear while using that tool. Choices apply across scenes in the
 open project and are remembered in [`.easel/user.json`](projects.md#scene-view-settings).
+
+### Camera preview
+
+While a selected object has a [Camera](scene-format.md#camera) component, a box in the bottom
+right corner of the Scene view shows a still picture of what that camera sees in the game, under
+the object's name. With several such objects selected, it shows the one selected last. The
+[particle playback box](#particle-playback) sits below it when both show.
+
+- The picture has the shape of the camera's frustum lines: the game's resolution (16:9 for
+  automatic resolution filling the window), narrowed by the camera's `rect`. It is at most 320
+  pixels wide, 40% of the view's width and 35% of its height, and is left out in a view too small
+  for 32 pixels a side.
+- It uses the camera's `fov`, `near`, `far`, `projection`, `orthoHeight`, `clearColor`, `layers`
+  and `frustumCulling`, the scene's [environment](scene-format.md#scene-settings), the
+  materials and shadows, whatever the [draw mode](#draw-modes) is. The grid, gizmos, icons and
+  outlines are not in it.
+- It shows what the game has: objects hidden with their eye are in it, and disabled ones are not.
+  Particle systems with **Autoplay** on appear as they are a moment after the start; those with it
+  off are not shown. It also shows a camera that is disabled, or on a disabled object.
+- It is a picture, not a running game: scripts, physics and animations do not run. It is drawn
+  again after the scene, the selection or the project's files change, for example while the camera
+  is dragged with a gizmo.
+- The camera is shown alone: other cameras of the game, drawn under or over it by their
+  **Priority**, are not in the picture, and `clearColorBuffer` and `clearDepthBuffer` are always
+  on. Draw order between custom [layers](game-settings.md#render-layers) is not shown; use Play.
+
+The box has no checkbox in the Gizmos menu, saves nothing and does not react to clicks.
 
 ### Particle playback
 
