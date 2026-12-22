@@ -19,7 +19,103 @@ export interface LocalPackage {
   info?: PackageInfo;
 }
 
+/** A version of an online package: a tag of its repository, or its default branch. */
+export interface PackageVersion {
+  /** The name of the tag or branch. */
+  name: string;
+  commit: string;
+  /** When it was made, as an ISO date. */
+  date: string;
+  /** True for the branch, which has the latest changes under the same name each time. */
+  branch?: true;
+}
+
+/** Where a package comes from, and what is known of its versions. */
+export interface OnlinePackage {
+  /** The address of its Git repository. */
+  url: string;
+  /** Newest first, and then the default branch. Empty if they were not looked up yet. */
+  versions: PackageVersion[];
+  /** When the versions were looked up, as an ISO date. */
+  checked: string | null;
+  downloaded: PackageVersion | null;
+}
+
+/** A package in the Package Manager. It may be neither linked nor on this computer. */
+export interface CatalogPackage extends LocalPackage {
+  /** Left out for a package that is only a folder on this computer. */
+  online?: OnlinePackage;
+  /** The version that the open project was last used with, if the package is online. */
+  usedVersion?: string;
+  /** When a file in the folder was last changed, in milliseconds since 1970. */
+  modified?: number;
+}
+
+export type PackageAction = PackageChange['action'];
+
+/** Something to do in the Package Manager. */
+export type PackageChange =
+  /** The user chooses the folder. Without a name, `register` takes that of the package. */
+  | { action: 'create' | 'register' | 'locate'; name: string }
+  /** Links a package to the open project, or removes that link. */
+  | { action: 'add' | 'remove'; name: string }
+  /** Takes a package off the list of this computer. */
+  | { action: 'unregister'; name: string }
+  /** Lists the package in a Git repository, without a name under that of the package. */
+  | { action: 'add-url'; url: string; name: string }
+  /** Looks up the versions of online packages. */
+  | { action: 'check'; names: string[] }
+  /** Replaces the version on this computer, by the newest if none is given. */
+  | { action: 'download'; name: string; version: string | null };
+
+export interface PackageChangeResult {
+  /** The package that was changed, which can have got its name just now. */
+  name: string;
+  warning?: string;
+}
+
 /** What to call a package: its title, or else the name that code imports it by. */
 export function packageTitle({ name, info }: Pick<LocalPackage, 'name' | 'info'>): string {
   return info?.title ?? name;
+}
+
+const VERSION =
+  /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9a-z-]+(?:\.[0-9a-z-]+)*))?(?:\+[0-9a-z.-]+)?$/i;
+
+/** True for a tag like `v1.2.0`, `1.2` or `2.0.0-beta.1`. Others do not name a version. */
+export function isVersionName(name: string): boolean {
+  return VERSION.test(name);
+}
+
+/** Orders the names of versions like semantic versioning does, oldest first. */
+export function compareVersions(a: string, b: string): number {
+  const [, ...x] = VERSION.exec(a) ?? [];
+  const [, ...y] = VERSION.exec(b) ?? [];
+  for (const i of [0, 1, 2]) {
+    const difference = Number(x[i] ?? 0) - Number(y[i] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  const [before = '', after = ''] = [x[3], y[3]];
+  // 2.0.0-beta comes before 2.0.0.
+  if (!before || !after) return Number(!before) - Number(!after);
+  return before.localeCompare(after, 'en', { numeric: true });
+}
+
+/** The version to download when none is chosen: the newest that is not a preview. */
+export function suggestedVersion(versions: readonly PackageVersion[]): PackageVersion | undefined {
+  const isStable = ({ name, branch }: PackageVersion): boolean =>
+    !branch && !VERSION.exec(name)?.[4];
+  return versions.find(isStable) ?? versions[0];
+}
+
+/** What to download to be up to date. Null if the package is, or is not downloaded. */
+export function packageUpdate({ versions, downloaded }: OnlinePackage): PackageVersion | null {
+  if (!downloaded) return null;
+  if (downloaded.branch) {
+    const latest = versions.find(({ name, branch }) => branch && name === downloaded.name);
+    return latest && latest.commit !== downloaded.commit ? latest : null;
+  }
+  const newest = suggestedVersion(versions);
+  if (!newest || newest.branch) return null;
+  return compareVersions(newest.name, downloaded.name) > 0 ? newest : null;
 }
