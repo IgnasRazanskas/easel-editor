@@ -62,7 +62,8 @@ export class DocumentController implements PrefabMode {
     else this.syncDocumentState();
   }
 
-  private openFile(file: OpenedFile): void {
+  /** Shows a scene file, without asking about unsaved changes. */
+  openFile(file: OpenedFile): void {
     try {
       this.editor.openScene(file.contents, file.path);
     } catch (error) {

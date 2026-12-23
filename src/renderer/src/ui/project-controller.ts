@@ -1,5 +1,5 @@
 import { animGraphToJson, EMPTY_ANIM_GRAPH } from '../../../shared/anim-graph';
-import type { DroppedFile, EaselBridge } from '../../../shared/ipc';
+import type { DroppedFile, EaselBridge, OpenedFile } from '../../../shared/ipc';
 import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared/asset-tags';
 import { materialToJson } from '../../../shared/materials';
 import { spriteToJson, type SpriteData } from '../../../shared/sprites';
@@ -164,6 +164,37 @@ export class ProjectController implements FileActions {
     } catch (error) {
       this.notify(`Could not save the tags: ${String(error)}`);
       return false;
+    }
+  }
+
+  /**
+   * Runs something that can replace any file of the project, such as switching branches, and then
+   * shows the open scene as it is in its file. Rejects if there are changes that it would lose. The
+   * editor cannot be used meanwhile.
+   */
+  async replaceFiles<T>(action: () => Promise<T>): Promise<T> {
+    const { editor } = this;
+    if (editor.focus) throw new Error('Leave prefab mode first.');
+    if (editor.document.dirty) {
+      throw new Error('The open scene has unsaved changes. Save it first, or open it again.');
+    }
+    await this.settled();
+    const { path } = editor.document;
+    // It can be outside of the project, where nothing happens to it.
+    const read = (): Promise<OpenedFile | null> =>
+      path === null ? Promise.resolve(null) : this.bridge.openSceneFile(path).catch(() => null);
+    const before = await read();
+    document.body.inert = true;
+    try {
+      return await action();
+    } finally {
+      document.body.inert = false;
+      const after = before && (await read());
+      if (after && after.contents !== before.contents) this.documents.openFile(after);
+      else if (before && !after) {
+        editor.setFile(null);
+        this.notify('The file of the open scene is gone. Save the scene to keep it.');
+      }
     }
   }
 

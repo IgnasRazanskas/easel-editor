@@ -187,6 +187,53 @@ describe('opening scenes in the ProjectController', () => {
   });
 });
 
+describe('replacing files with the ProjectController', () => {
+  const path = '/games/rocket/public/Pad.scene.json';
+  const scene = { path, contents: sceneFile('Pad') };
+  const names = (editor: Editor) => editor.scene.roots.map((o) => o.name);
+
+  it('shows the open scene as it is afterwards', async () => {
+    let contents = scene.contents;
+    const openSceneFile = () => Promise.resolve({ path, contents });
+    const { loaded, controller, editor } = openProject({ scene }, { openSceneFile });
+    await loaded;
+    const before = editor.scene;
+    expect(await controller.replaceFiles(() => Promise.resolve('Done'))).toBe('Done');
+    expect(editor.scene).toBe(before);
+
+    const failing = controller.replaceFiles(() => {
+      expect(document.body.inert).toBe(true);
+      contents = sceneFile('Tower');
+      return Promise.reject(new Error('Conflict'));
+    });
+    await expect(failing).rejects.toThrow('Conflict');
+    expect(document.body.inert).toBe(false);
+    expect(names(editor)).toEqual(['Tower']);
+    expect(editor.document).toMatchObject({ path, dirty: false });
+  });
+
+  it('keeps the open scene if its file is gone', async () => {
+    let isThere = true;
+    const openSceneFile = () =>
+      isThere ? Promise.resolve(scene) : Promise.reject(new Error('ENOENT'));
+    const { loaded, controller, editor, notify } = openProject({ scene }, { openSceneFile });
+    await loaded;
+    await controller.replaceFiles(() => Promise.resolve((isThere = false)));
+    expect(names(editor)).toEqual(['Pad']);
+    expect(editor.document).toMatchObject({ path: null, dirty: true });
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining('is gone'));
+  });
+
+  it('does nothing while there are unsaved changes', async () => {
+    const { loaded, controller, editor } = openProject({ scene });
+    await loaded;
+    editor.createEmpty();
+    const action = vi.fn();
+    await expect(controller.replaceFiles(action)).rejects.toThrow('unsaved changes');
+    expect(action).not.toHaveBeenCalled();
+  });
+});
+
 describe('the code editor in the ProjectController', () => {
   it('opens the project, or a file of it', async () => {
     const openInCodeEditor = vi.fn(() => Promise.resolve());
