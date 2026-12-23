@@ -14,6 +14,8 @@ export interface CommandContext {
   isNavigating(): boolean;
   /** The scene view for the object actions, or null if it could not start. */
   actionView(): ActionView | null;
+  /** Opens the radial menu at the pointer. Returns false if nothing is selected. */
+  openRadialMenu(): boolean;
   /** The panel that was last clicked, which Select All and the object commands act on. */
   focusArea(): FocusArea | null;
   /** Selects every entry of the folder open in the Project panel. */
@@ -228,6 +230,9 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
     case 'KeyX':
       runCommand(ctx, { kind: 'toggle-space' });
       return true;
+    case 'KeyS':
+      // Holding it repeats, which must not choose or open anything.
+      return e.shiftKey && !isAboutText(ctx.focusArea()) && (e.repeat || ctx.openRadialMenu());
     case 'Space':
       // It repeats while it is held.
       return e.shiftKey && (e.repeat || ctx.toggleFullscreen());

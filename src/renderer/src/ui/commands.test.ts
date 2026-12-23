@@ -35,6 +35,7 @@ beforeEach(() => {
     renameSelected,
     isNavigating: () => false,
     actionView: () => null,
+    openRadialMenu: () => false,
     focusArea: () => area,
     selectAllAssets,
     copyAssets,

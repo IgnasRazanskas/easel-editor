@@ -2107,6 +2107,46 @@ body[data-component-drag='none'] * {
   background: #2e3137;
 }
 
+/* The pie menu of Shift+S. It covers the window, so a click in any direction reaches it. */
+.radial-menu {
+  position: fixed;
+  inset: 0;
+}
+.radial-menu > * {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+.radial-hub {
+  width: 26px;
+  height: 26px;
+  border: 4px solid #2e3137;
+  border-radius: 50%;
+}
+.radial-title {
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: rgb(27 29 32 / 85%);
+  color: var(--text-dim);
+}
+.radial-item {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid #2e3137;
+  border-radius: 8px;
+  background: #1b1d20;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 55%);
+  color: var(--text);
+}
+.radial-item.pointed,
+.radial-item:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--bg-selected);
+}
+.radial-item:disabled {
+  color: var(--text-dim);
+}
+
 /* The list of what Add Component can add: a search field above one folder at a time. */
 .add-popup {
   position: fixed;

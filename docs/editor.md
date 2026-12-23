@@ -394,8 +394,8 @@ you click:
 
 ### Transform actions
 
-Quick ways to place the selected objects. They are in **GameObject ▸ Transform** of the menu bar,
-and in the **Transform** submenu of the right-click menu of the Scene view and of an object in the
+Quick ways to place the selected objects. They are in the radial menu of `Shift+S`, in
+**GameObject ▸ Transform** of the menu bar, and in the **Transform** submenu of the right-click menu of the Scene view and of an object in the
 Hierarchy. Each use is one undo step and only changes the Transform of objects (or, for **Align View
 to Object**, only the view), so there is nothing new in scene files.
 
@@ -423,6 +423,25 @@ to Object**, only the view), so there is nothing new in scene files.
 - Actions that cannot be used are greyed out in the right-click menus. The menu bar does not grey
   them out; there they do nothing without a selection.
 - Not possible yet: dropping onto other objects (only onto height 0), or your own actions.
+
+**Radial menu.** `Shift+S` with objects selected opens a pie menu around the mouse pointer, like
+Blender's: eight rounded buttons in a circle, with the name of the active object (or the number of
+objects) in the middle.
+
+```
+                  Align View to Object
+     Snap to Grid                     Move to View Center
+Move to World Origin        ○  Cube        Set Transform to View
+     Reset Transform                  Move to Active
+                     Drop to Ground
+```
+
+- Click a button, or click anywhere in its direction from the middle: the pointed one lights up.
+- Or keep `S` held, move the mouse towards a button and let go.
+- `Esc`, a right-click or a click in the middle closes it without doing anything.
+- Without a selection `Shift+S` does nothing. Nor does it while flying the camera with the right
+  button (there it flies backwards, faster), while typing in a field, or in the Version Control,
+  Claude Code and console panels. The menu's items and places cannot be changed.
 
 ### Component icons
 
@@ -1249,6 +1268,7 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Snap a gizmo drag            | Hold `Ctrl` while dragging                            |
 | Vertex snapping              | Hold `V`, drag from a vertex onto another             |
 | Frame selection              | `F`, or double-click in the Hierarchy                 |
+| Radial menu of the selection | `Shift+S` ([actions](#transform-actions))             |
 | Rename                       | `F2`                                                  |
 | Duplicate / Delete           | `Ctrl+D` / `Delete`                                   |
 | Copy / Cut / Paste           | `Ctrl+C` / `Ctrl+X` / `Ctrl+V`; children come along   |

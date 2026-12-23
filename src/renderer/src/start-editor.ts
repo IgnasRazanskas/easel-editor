@@ -26,6 +26,7 @@ import { showNotification } from './ui/notifications';
 import { PhoneTest } from './ui/phone-test';
 import './ui/phone-test.css';
 import { PlayController } from './ui/play-controller';
+import { showObjectRadialMenu } from './ui/object-actions';
 import { PackageManager } from './ui/package-manager';
 import './ui/package-manager.css';
 import './ui/asset-picker.css';
@@ -225,6 +226,17 @@ export function startEditor(root: HTMLElement): void {
   }
   rememberView(settings, editor, viewport, hierarchy, project);
 
+  // Where the radial menu opens.
+  const pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+    },
+    { capture: true },
+  );
+
   const ctx: CommandContext = {
     editor,
     documents,
@@ -234,6 +246,7 @@ export function startEditor(root: HTMLElement): void {
     },
     isNavigating: () => viewport?.isNavigating ?? false,
     actionView: () => viewport,
+    openRadialMenu: () => showObjectRadialMenu(editor, viewport, pointer.x, pointer.y),
     focusArea,
     selectAllAssets: () => project.selectAll(),
     copyAssets: () => project.copySelected(),

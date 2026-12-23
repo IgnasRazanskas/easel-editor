@@ -10,7 +10,8 @@ import type { GameObject } from '../core/game-object';
 import type { Vec3 } from '../core/math';
 import { worldPointToLocal, worldPosition } from '../core/world-transform';
 import { snapToGrid } from '../viewport/snap-math';
-import type { MenuEntry } from './context-menu';
+import { isMenuOpen, type MenuEntry } from './context-menu';
+import { showRadialMenu } from './radial-menu';
 
 /** What the actions need of the scene view. */
 export interface ActionView {
@@ -110,6 +111,47 @@ export function objectActionEntries(editor: Editor, view: ActionView | null): Me
       action: () => runObjectAction(editor, view, action),
     })),
   ]);
+}
+
+/** The actions in the radial menu, clockwise from the top. */
+const RADIAL_ACTIONS: readonly ObjectAction[] = [
+  'view-to-object',
+  'move-to-view-center',
+  'set-to-view',
+  'move-to-active',
+  'drop-to-ground',
+  'reset-transform',
+  'move-to-origin',
+  'snap-to-grid',
+];
+
+/**
+ * Shows the radial menu of the selected objects around the pointer.
+ * @returns False if nothing is selected, so there is no menu to show.
+ */
+export function showObjectRadialMenu(
+  editor: Editor,
+  view: ActionView | null,
+  x: number,
+  y: number,
+): boolean {
+  const active = editor.activeObject;
+  if (!active || document.querySelector('dialog[open]')) return false;
+  // Not over another menu, or again while this one is open.
+  if (isMenuOpen()) return true;
+  const count = editor.selection.length;
+  showRadialMenu(
+    x,
+    y,
+    count > 1 ? `${count} objects` : active.name,
+    RADIAL_ACTIONS.map((action) => ({
+      label: OBJECT_ACTION_LABELS[action],
+      disabled: !canRunObjectAction(editor, view, action),
+      action: () => runObjectAction(editor, view, action),
+    })),
+    'KeyS',
+  );
+  return true;
 }
 
 function moveTo(object: GameObject, position: Readonly<Vec3>): void {
