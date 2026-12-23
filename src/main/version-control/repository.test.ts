@@ -1,0 +1,366 @@
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  isVersionControlAction,
+  type RepositoryState,
+  type VersionControlAction,
+} from '../../shared/version-control';
+import { parseStatus } from './git-output';
+import { Repository } from './repository';
+
+// Each step starts Git a few times, which is slow on some computers.
+vi.setConfig({ testTimeout: 60_000 });
+
+const ADA = { name: 'Ada', email: 'ada@example.com' };
+const MAIN = 'public/scenes/Main.scene.json';
+
+let root: string;
+let project: string;
+let repository: Repository;
+
+beforeEach(() => {
+  root = mkdtempSync(join(realpathSync(tmpdir()), 'easel-versions-'));
+  project = join(root, 'My Game');
+  mkdirSync(project);
+  repository = new Repository(project);
+  // Not the settings of who runs the tests.
+  writeFileSync(join(root, 'gitconfig'), '[core]\n\tautocrlf = false\n');
+  vi.stubEnv('GIT_CONFIG_GLOBAL', join(root, 'gitconfig'));
+  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+});
+
+function write(files: Record<string, string | null>, folder = project): void {
+  for (const [path, contents] of Object.entries(files)) {
+    const file = join(folder, path);
+    mkdirSync(dirname(file), { recursive: true });
+    if (contents === null) rmSync(file);
+    else writeFileSync(file, contents);
+  }
+}
+const read = (path: string): string => readFileSync(join(project, path), 'utf8');
+const git = (...args: string[]): string =>
+  execFileSync('git', ['-C', project, ...args], { encoding: 'utf8' }).trim();
+const run = (action: VersionControlAction): Promise<string> => {
+  expect(isVersionControlAction(action)).toBe(true);
+  return repository.run(action);
+};
+async function state(): Promise<RepositoryState> {
+  const current = await repository.read();
+  if (current.kind !== 'repository') throw new Error(`It is ${current.kind}`);
+  return current;
+}
+async function commitAll(message: string): Promise<void> {
+  const paths = (await state()).files.map(({ path }) => path);
+  await run({ action: 'commit', message, paths, author: ADA });
+}
+
+/** A scene with an object for each name, at a position along X. */
+function scene(objects: Record<string, number>): string {
+  const data = {
+    format: 'easel-scene',
+    version: 1,
+    name: 'Main',
+    objects: Object.entries(objects).map(([name, x]) => ({
+      id: name,
+      name,
+      parent: null,
+      components: [{ type: 'transform', position: [x, 0, 0] }],
+    })),
+  };
+  return `${JSON.stringify(data, null, 2)}\n`;
+}
+
+/** Makes a repository, a branch `feature` with some changes, and then others on `main`. */
+async function branches(
+  base: Record<string, string>,
+  feature: Record<string, string | null>,
+  main: Record<string, string | null>,
+): Promise<void> {
+  await run({ action: 'init' });
+  write(base);
+  await commitAll('Base');
+  await run({ action: 'create-branch', name: 'feature' });
+  write(feature);
+  await commitAll('Feature');
+  await run({ action: 'switch', branch: 'main' });
+  write(main);
+  if (Object.keys(main).length > 0) await commitAll('Ours');
+}
+
+it('makes a repository and commits the chosen files', async () => {
+  expect(await repository.read()).toEqual({ kind: 'none' });
+  write({ 'package.json': '{}', 'src/a b.js': '1\n', 'src/[x].js': '1\n', 'node_modules/x': '' });
+  await run({ action: 'init' });
+  expect(await state()).toMatchObject({ branch: 'main', commit: null, author: null, merge: null });
+  expect((await state()).files).toEqual(
+    ['.gitignore', 'package.json', 'src/[x].js', 'src/a b.js'].map((path) => ({
+      path,
+      status: 'added',
+      isNew: true,
+    })),
+  );
+  expect(await repository.history(0)).toEqual([]);
+
+  const first: VersionControlAction = {
+    action: 'commit',
+    message: ' First\n\nWith a body. ',
+    paths: ['package.json', 'src/a b.js', 'src/[x].js'],
+  };
+  await expect(run(first)).rejects.toThrow('Enter your name');
+  await expect(run({ ...first, author: ADA, message: ' ' })).rejects.toThrow('message');
+  expect(await run({ ...first, author: ADA })).toBe('Committed 3 files.');
+  expect(await state()).toMatchObject({ author: ADA, files: [{ path: '.gitignore' }] });
+  const [commit] = await repository.history(0);
+  expect(commit).toMatchObject({ subject: 'First', body: 'With a body.', author: 'Ada' });
+  expect(commit?.date).toBeGreaterThan(Date.now() - 60_000);
+});
+
+it('leaves what another program staged alone, and commits deleted files', async () => {
+  await run({ action: 'init' });
+  write({ 'a.txt': '1\n', 'b.txt': '1\n', 'c.txt': '1\n' });
+  await commitAll('Base');
+  write({ 'a.txt': '2\n', 'b.txt': null, 'c.txt': '2\n', 'd.txt': '2\n' });
+  git('add', 'c.txt');
+  git('rm', '--quiet', '--cached', 'b.txt');
+  await run({ action: 'commit', message: 'Two', paths: ['a.txt', 'b.txt'] });
+  expect((await state()).files).toEqual([
+    { path: 'c.txt', status: 'changed' },
+    { path: 'd.txt', status: 'added', isNew: true },
+  ]);
+  const [commit] = await repository.history(0);
+  expect(await repository.commitFiles(commit!.hash)).toEqual([
+    { path: 'a.txt', status: 'changed' },
+    { path: 'b.txt', status: 'deleted' },
+  ]);
+});
+
+it('says what a hook says when it refuses a commit', async () => {
+  await run({ action: 'init' });
+  write({ '.git/hooks/pre-commit': '#!/bin/sh\necho "No tabs please."\nexit 1\n' });
+  execFileSync('git', ['-C', project, 'update-index', '--refresh']);
+  if (process.platform !== 'win32') {
+    execFileSync('chmod', ['+x', join(project, '.git/hooks/pre-commit')]);
+  }
+  await expect(commitAll('Base')).rejects.toThrow('No tabs please.');
+});
+
+it('compares files on disk and in commits', async () => {
+  await run({ action: 'init' });
+  write({ 'a.txt': 'one\ntwo\n', 'gone.txt': 'x\n', [MAIN]: scene({ A: 0 }), 'b.bin': 'a\0b' });
+  await commitAll('Base');
+  write({ 'a.txt': 'one\nthree\n', 'gone.txt': null, [MAIN]: scene({ A: 1 }), 'b.bin': 'a\0c' });
+  const changed = [
+    { kind: 'gap', text: '-1,2 +1,2' },
+    { kind: 'same', text: 'one' },
+    { kind: 'removed', text: 'two' },
+    { kind: 'added', text: 'three' },
+  ];
+  expect(await repository.compare('a.txt', null)).toEqual({ kind: 'text', lines: changed });
+  expect(await repository.compare('gone.txt', null)).toEqual({
+    kind: 'text',
+    lines: [{ kind: 'removed', text: 'x' }],
+  });
+  expect(await repository.compare('b.bin', null)).toEqual({ kind: 'binary' });
+  const versions = { before: scene({ A: 0 }), after: scene({ A: 1 }) };
+  expect(await repository.compare(MAIN, null)).toMatchObject({ kind: 'scene', ...versions });
+
+  await commitAll('Second');
+  const [second, first] = await repository.history(0);
+  expect(await repository.history(1)).toEqual([first]);
+  expect(await repository.compare('a.txt', second!.hash)).toEqual({ kind: 'text', lines: changed });
+  expect(await repository.compare(MAIN, first!.hash)).toMatchObject({
+    before: null,
+    after: scene({ A: 0 }),
+  });
+  await expect(repository.compare('../../x', null)).rejects.toThrow('not in this project');
+  await expect(repository.commitFiles('--output=x')).rejects.toThrow('not a commit');
+});
+
+describe('branches', () => {
+  it('are made and switched, and take changes along that do not get in the way', async () => {
+    await branches({ 'a.txt': '1\n', 'b.txt': '1\n' }, { 'a.txt': '2\n' }, {});
+    expect((await state()).branches.map(({ name }) => name).sort()).toEqual(['feature', 'main']);
+    expect(read('a.txt')).toBe('1\n');
+    write({ 'b.txt': '3\n' });
+    await run({ action: 'switch', branch: 'feature' });
+    expect([read('a.txt'), read('b.txt')]).toEqual(['2\n', '3\n']);
+
+    write({ 'a.txt': '4\n' });
+    await expect(run({ action: 'switch', branch: 'main' })).rejects.toThrow(
+      'Commit your changes to a.txt first',
+    );
+    expect((await state()).branch).toBe('feature');
+    await expect(run({ action: 'switch', branch: '--detach' })).rejects.toThrow('no branch');
+    for (const name of ['', 'a b', '-x', '@{-1}']) {
+      await expect(run({ action: 'create-branch', name })).rejects.toThrow('cannot be the name');
+    }
+    await expect(run({ action: 'create-branch', name: 'main' })).rejects.toThrow('already');
+  });
+
+  it('of a server are opened as a branch of this computer', async () => {
+    await run({ action: 'init' });
+    write({ 'a.txt': '1\n' });
+    await commitAll('Base');
+    git('branch', 'ui/menu');
+    const copy = join(root, 'copy');
+    execFileSync('git', ['clone', '--quiet', project, copy]);
+    repository = new Repository(copy);
+    expect((await state()).branches).toContainEqual({
+      name: 'origin/ui/menu',
+      localName: 'ui/menu',
+    });
+    expect((await state()).branches).toHaveLength(3); // without origin/HEAD
+    await run({ action: 'switch', branch: 'origin/ui/menu' });
+    expect((await state()).branch).toBe('ui/menu');
+    await run({ action: 'switch', branch: 'origin/main' });
+    expect((await state()).branch).toBe('main');
+  });
+});
+
+describe('merging', () => {
+  it('only moves on if nothing changed here', async () => {
+    await branches({ 'a.txt': '1\n' }, { 'a.txt': '2\n' }, {});
+    expect(await run({ action: 'merge', branch: 'feature' })).toBe('Merged feature into main.');
+    expect(await repository.history(0)).toHaveLength(2);
+    expect(await run({ action: 'merge', branch: 'feature' })).toContain('already');
+  });
+
+  it('merges scenes by object, also where Git sees a conflict', async () => {
+    await branches(
+      { [MAIN]: scene({ A: 0, B: 0 }) },
+      { [MAIN]: scene({ A: 0, B: 2, D: 0 }) },
+      { [MAIN]: scene({ A: 1, B: 0, C: 0 }) },
+    );
+    expect(await run({ action: 'merge', branch: 'feature' })).toBe('Merged feature into main.');
+    expect(read(MAIN)).toBe(scene({ A: 1, B: 2, C: 0, D: 0 }));
+    expect(await state()).toMatchObject({ files: [], merge: null });
+    const [merge] = await repository.history(0);
+    expect(merge?.subject).toBe("Merge branch 'feature' into main");
+    // What it brought into main.
+    expect(await repository.commitFiles(merge!.hash)).toEqual([{ path: MAIN, status: 'changed' }]);
+  });
+
+  it('asks about what both changed, and keeps the scene usable meanwhile', async () => {
+    await branches(
+      { [MAIN]: scene({ A: 0 }), 'a.txt': '1\n', 'b.txt': '1\n', 'c.txt': '1\n' },
+      { [MAIN]: scene({ A: 2 }), 'a.txt': '2\n', 'b.txt': null, 'c.txt': '2\n' },
+      { [MAIN]: scene({ A: 1 }), 'a.txt': '3\n', 'b.txt': '3\n', 'c.txt': '3\n' },
+    );
+    expect(await run({ action: 'merge', branch: 'feature' })).toBe(
+      '4 files need a decision to merge feature.',
+    );
+    expect(read(MAIN)).toBe(scene({ A: 1 }));
+    const merging = await state();
+    expect(merging.merge).toEqual({
+      branch: 'feature',
+      message: "Merge branch 'feature' into main",
+    });
+    expect(merging.files.map(({ status }) => status)).toEqual(Array(4).fill('conflict'));
+    expect(await repository.conflict(MAIN)).toEqual({
+      isText: true,
+      base: scene({ A: 0 }),
+      ours: scene({ A: 1 }),
+      theirs: scene({ A: 2 }),
+    });
+    expect(await repository.conflict('b.txt')).toMatchObject({ ours: '3\n', theirs: null });
+
+    const finish: VersionControlAction = { action: 'finish-merge', message: 'Done' };
+    await expect(run(finish)).rejects.toThrow('Settle the conflicts');
+    await expect(run({ action: 'switch', branch: 'feature' })).rejects.toThrow('merge first');
+    await expect(run({ action: 'resolve', path: MAIN, contents: '{}' })).rejects.toThrow();
+    await run({ action: 'resolve', path: MAIN, contents: scene({ A: 7 }) });
+    await run({ action: 'resolve', path: 'a.txt', side: 'theirs' });
+    await run({ action: 'resolve', path: 'b.txt', side: 'theirs' });
+    expect(existsSync(join(project, 'b.txt'))).toBe(false);
+    await expect(run({ action: 'resolve', path: 'c.txt' })).rejects.toThrow('marks');
+    write({ 'c.txt': '5\n' });
+    await run({ action: 'resolve', path: 'c.txt' });
+    await expect(run({ action: 'resolve', path: 'c.txt' })).rejects.toThrow('anymore');
+    expect(await run(finish)).toBe('Merged feature into main.');
+    expect([read(MAIN), read('a.txt'), read('c.txt')]).toEqual([scene({ A: 7 }), '2\n', '5\n']);
+    expect(await state()).toMatchObject({ files: [], merge: null });
+    expect(git('rev-list', '--parents', '-1', 'HEAD').split(' ')).toHaveLength(3);
+  });
+
+  it('can be aborted, and needs committed changes for that', async () => {
+    await branches({ 'a.txt': '1\n' }, { 'a.txt': '2\n' }, { 'a.txt': '3\n' });
+    write({ 'a.txt': '4\n' });
+    await expect(run({ action: 'merge', branch: 'feature' })).rejects.toThrow('Commit your');
+    write({ 'a.txt': '3\n' });
+    await run({ action: 'merge', branch: 'feature' });
+    await run({ action: 'abort-merge' });
+    expect(read('a.txt')).toBe('3\n');
+    expect(await state()).toMatchObject({ files: [], merge: null });
+  });
+});
+
+it('only looks at the project in a larger repository', async () => {
+  execFileSync('git', ['init', '--quiet', root]);
+  write({ 'other.txt': '1\n', '.gitignore': 'gitconfig\n' }, root);
+  write({ [MAIN]: scene({ A: 0 }) });
+  expect((await state()).files.map(({ path }) => path)).toEqual([MAIN]);
+  await commitAll('Base');
+  const [commit] = await repository.history(0);
+  expect(await repository.commitFiles(commit!.hash)).toEqual([{ path: MAIN, status: 'added' }]);
+  expect(await repository.compare(MAIN, commit!.hash)).toMatchObject({ after: scene({ A: 0 }) });
+  write({ 'other.txt': '2\n' }, root);
+  execFileSync('git', ['-C', root, 'add', 'other.txt']);
+  expect((await state()).files).toEqual([]);
+
+  write({ '.gitignore': 'My Game/\n' }, root);
+  git('rm', '--quiet', '-r', '--cached', '.');
+  expect(await repository.read()).toEqual({ kind: 'none' });
+});
+
+it('leaves a rebase to who started it', async () => {
+  await branches({ 'a.txt': '1\n' }, { 'a.txt': '2\n' }, { 'a.txt': '3\n' });
+  expect(() => git('rebase', '--quiet', 'feature')).toThrow();
+  expect((await state()).blocked).toBe('A rebase is not finished. Finish it with Git first.');
+  await expect(run({ action: 'switch', branch: 'feature' })).rejects.toThrow('A rebase');
+});
+
+it('says so if there is no Git', async () => {
+  vi.stubEnv('PATH', root);
+  vi.stubEnv('Path', root);
+  expect(await repository.read()).toMatchObject({
+    kind: 'unavailable',
+    message: expect.stringContaining('git-scm.com') as string,
+  });
+});
+
+it('reads files that are in several states', () => {
+  const entry = (codes: string, path: string) => `1 ${codes} N... 1 2 3 a b ${path}`;
+  const output = [
+    '# branch.oid abc',
+    '# branch.head (detached)',
+    entry('AD', 'game/nowhere'),
+    entry('D.', 'game/kept'),
+    entry('.A', 'game/planned'),
+    '? game/kept',
+    '? game/nested/',
+    '',
+  ].join('\0');
+  expect(parseStatus(output, 'game/')).toEqual({
+    branch: null,
+    commit: 'abc',
+    files: [
+      { path: 'kept', status: 'changed' },
+      { path: 'planned', status: 'added' },
+    ],
+  });
+});
