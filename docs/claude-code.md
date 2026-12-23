@@ -174,14 +174,15 @@ With every message Claude is told the open scene or prefab with its objects, the
 it changed, the scenes, scripts, prefabs, assets and packages of the project. Besides the files of the
 project, it has these tools of Easel:
 
-| Tools                                                                                                                    | What they do                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `get_scene`, `get_objects`, `get_project`, `get_component_types`, `read_docs`                                            | Look at the open scene, the project, the components there are and this documentation      |
-| `create_objects`, `create_ui`, `update_objects`, `move_objects`, `duplicate_objects`, `delete_objects`, `select_objects` | Change or select objects of the open scene or prefab, with their components               |
-| `create_prefab`, `apply_to_prefab`, `open_prefab`, `close_prefab`                                                        | Make and change prefabs                                                                   |
-| `create_scene`, `open_scene`, `update_scene_settings`, `save`                                                            | Work with scenes                                                                          |
-| `play`, `read_console`, `stop_play`                                                                                      | Play the open scene, read errors, warnings and logs, and close the Play windows it opened |
-| `add_server`                                                                                                             | Add a [multiplayer server](multiplayer.md#the-server) to the project                      |
+| Tools                                                                                                                    | What they do                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `get_scene`, `get_objects`, `get_project`, `get_component_types`, `read_docs`                                            | Look at the open scene, the project, the components there are and this documentation                                         |
+| `create_objects`, `create_ui`, `update_objects`, `move_objects`, `duplicate_objects`, `delete_objects`, `select_objects` | Change or select objects of the open scene or prefab, with their components                                                  |
+| `place_objects`                                                                                                          | Place objects with the [Transform actions](editor.md#transform-actions), such as at the Scene view's camera or on the ground |
+| `create_prefab`, `apply_to_prefab`, `open_prefab`, `close_prefab`                                                        | Make and change prefabs                                                                                                      |
+| `create_scene`, `open_scene`, `update_scene_settings`, `save`                                                            | Work with scenes                                                                                                             |
+| `play`, `read_console`, `stop_play`                                                                                      | Play the open scene, read errors, warnings and logs, and close the Play windows it opened                                    |
+| `add_server`                                                                                                             | Add a [multiplayer server](multiplayer.md#the-server) to the project                                                         |
 
 Changes of the scene go through the editor and show at once.
 

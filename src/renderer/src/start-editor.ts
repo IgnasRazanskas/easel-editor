@@ -337,7 +337,14 @@ export function startEditor(root: HTMLElement): void {
   if (controller) {
     bridge.claude.runTools((name, input) =>
       runClaudeTool(
-        { editor, documents, files: controller, settled, play: () => game.play(1) },
+        {
+          editor,
+          documents,
+          files: controller,
+          view: viewport,
+          settled,
+          play: () => game.play(1),
+        },
         name,
         input,
       ),

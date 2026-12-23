@@ -4,6 +4,8 @@
  * the editor saves and forgets its undo history.
  */
 
+import { OBJECT_ACTION_LABELS } from './object-actions';
+
 /** The name of the server that has the tools, which is a part of what Claude calls them. */
 export const EASEL_SERVER = 'easel';
 const PREFIX = `mcp__${EASEL_SERVER}__`;
@@ -105,6 +107,11 @@ const changedObject: Schema = {
   required: ['id'],
   additionalProperties: false,
 };
+
+/** The object actions that change objects. Aligning the view would only move what the user sees. */
+export const PLACE_ACTIONS = Object.keys(OBJECT_ACTION_LABELS).filter(
+  (action) => action !== 'view-to-object',
+);
 
 export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   {
@@ -215,6 +222,26 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
         after: text('Id of the object in that parent to put them after. Default: the end.'),
       },
       'ids',
+    ),
+  },
+  {
+    name: 'place_objects',
+    title: 'Place objects',
+    changes: true,
+    description:
+      'Places objects like the Transform menu of the editor, and saves. Use it for what needs the Scene view or what objects draw, which you cannot read.',
+    inputSchema: input(
+      {
+        ids,
+        action: {
+          type: 'string',
+          enum: PLACE_ACTIONS,
+          description:
+            'set-to-view: put the last object where the Scene view camera is, looking the same way. move-to-view-center: move them to the middle of the view. drop-to-ground: set what they draw on height 0. snap-to-grid: round positions to the grid. move-to-active: move them to the last one. move-to-origin: move them to 0, 0, 0. reset-transform: default local transform.',
+        },
+      },
+      'ids',
+      'action',
     ),
   },
   {

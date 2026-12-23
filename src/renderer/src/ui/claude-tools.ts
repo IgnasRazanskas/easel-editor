@@ -1,6 +1,7 @@
 import type { ToolResult } from '../../../shared/claude';
-import { CLAUDE_TOOLS, SAVE_AFTER_CHANGE } from '../../../shared/claude-tools';
+import { CLAUDE_TOOLS, PLACE_ACTIONS, SAVE_AFTER_CHANGE } from '../../../shared/claude-tools';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
+import type { ObjectAction } from '../../../shared/object-actions';
 import { fileNameProblem, toProjectPath } from '../../../shared/project';
 import { isRecord } from '../../../shared/records';
 import { listComponentDefinitions } from '../core/components/registry';
@@ -24,6 +25,7 @@ import { valuesEqual } from '../core/values';
 import { worldPosition } from '../core/world-transform';
 import { describeDocument, findInProject, openScenePath, PROJECT_LISTS } from './claude-context';
 import type { DocumentController } from './document-controller';
+import { canRunObjectAction, runObjectAction, type ActionView } from './object-actions';
 import type { FileActions } from './project-controller';
 
 type Input = Record<string, unknown>;
@@ -35,6 +37,8 @@ export interface ToolContext {
     'openSceneFile' | 'save' | 'saveAll' | 'openPrefab' | 'closePrefab'
   >;
   files: Pick<FileActions, 'createScene'>;
+  /** The scene view for placing objects, or null if it could not start. */
+  view: ActionView | null;
   /** Resolves once the files that save themselves, such as prefabs, are written. */
   settled: () => Promise<void>;
   /** Opens a Play window. Resolves to false if that failed. */
@@ -178,6 +182,32 @@ const TOOLS: Record<string, (context: ToolContext, input: Input) => string | Pro
     const anchor = next ? { object: next, place: 'after' as const } : undefined;
     step(editor, 'move_objects', () => editor.reparent(objects, into, anchor));
     return `Moved ${objects.map(nameOf).join(', ')}.`;
+  },
+
+  place_objects({ editor, view }, { ids, action }) {
+    const objects = readObjects(editor, ids);
+    if (typeof action !== 'string' || !PLACE_ACTIONS.includes(action)) {
+      throw new Error(`action must be one of ${PLACE_ACTIONS.join(', ')}.`);
+    }
+    // The actions are about the selection, which the user gets back afterwards.
+    const selection = editor.selection;
+    editor.setSelection(objects);
+    try {
+      const placement = action as ObjectAction;
+      if (!canRunObjectAction(editor, view, placement)) {
+        throw new Error(
+          view ? 'There is nothing to move.' : 'The Scene view did not start, which this needs.',
+        );
+      }
+      step(editor, 'place_objects', () => runObjectAction(editor, view, placement));
+    } finally {
+      editor.setSelection(selection);
+    }
+    const placed = action === 'set-to-view' ? [objects.at(-1)!] : objects;
+    const places = placed.map(
+      (object) => `${nameOf(object)} at ${JSON.stringify(object.transform.position)}`,
+    );
+    return `Placed ${places.join(', ')} (relative to the parent).`;
   },
 
   duplicate_objects({ editor }, { ids }) {

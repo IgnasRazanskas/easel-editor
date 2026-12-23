@@ -60,6 +60,7 @@ beforeEach(() => {
         return Promise.resolve(true);
       }),
     },
+    view: null,
     settled: () => Promise.resolve(),
     play: vi.fn(() => Promise.resolve(true)),
   };
@@ -88,6 +89,19 @@ it('has every tool that Claude is offered', async () => {
     if (inMain && name !== 'play') continue;
     expect((await run(name)).text).not.toContain('There is no tool');
   }
+});
+
+it('places objects and keeps the selection of the user', async () => {
+  await ok('create_objects', { objects: [{ name: 'Crate', position: [1.4, 0, 0] }] });
+  const crate = find('Crate');
+  editor.select(null);
+  await ok('place_objects', { ids: [crate.id], action: 'snap-to-grid' });
+  expect(crate.transform.position).toEqual([1, 0, 0]);
+  expect(editor.selection).toEqual([]);
+  expect(await fails('place_objects', { ids: [crate.id], action: 'set-to-view' })).toContain(
+    'Scene view',
+  );
+  await fails('place_objects', { ids: [crate.id], action: 'view-to-object' });
 });
 
 it('edits the scene', async () => {

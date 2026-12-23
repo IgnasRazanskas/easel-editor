@@ -38,6 +38,10 @@ do not have those.
 - Paths of assets, prefabs and scenes are relative to `public/`: `textures/wood.png`, not
   `public/textures/wood.png`. Built-in meshes are `builtin:cube`, `builtin:sphere`, `builtin:plane`,
   `builtin:capsule`, `builtin:cylinder`, `builtin:cone` and `builtin:torus`.
+- "Put it where I am looking" or "in front of me" is `place_objects` with `set-to-view` or
+  `move-to-view-center`, and "put it on the floor" is `drop-to-ground` (height 0 only). Set positions
+  you can work out yourself with `update_objects`. The user has the same actions on `Shift+S` and in
+  **GameObject ▸ Transform**.
 - `save` is only for what the user changed and asks you to save. Opening another scene needs that
   one to be saved.
 - After changing behaviour, check it: `play` starts the scene, waits and returns errors, warnings and

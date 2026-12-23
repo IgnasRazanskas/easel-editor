@@ -95,6 +95,7 @@ const TOOL_ICONS: Record<string, IconName> = {
   create_ui: 'ui',
   update_objects: 'sliders',
   move_objects: 'move',
+  place_objects: 'move',
   duplicate_objects: 'copy',
   delete_objects: 'trash',
   select_objects: 'target',
