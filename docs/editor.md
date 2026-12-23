@@ -494,7 +494,37 @@ Objects with these components are marked in the Scene view with a round icon at 
 - A component has no icon while it is disabled (its header checkbox), or while its object or a
   parent is disabled or hidden with the eye in the Hierarchy.
 - The icons only belong to the editor: they add nothing to scene files and are not in the game.
-  Other components, and scripts, have no icon.
+  Other components, and scripts, have no icon. An object can be given
+  [one of its own](#scene-icons-and-labels).
+
+### Scene icons and labels
+
+Any object can be marked in the Scene view with an icon or a label with its name, so that you
+always see where it is. That helps with objects that draw nothing, such as a spawn point.
+
+- Select the object and click the **icon next to the Enabled checkbox** at the top of the
+  [Inspector](#inspector). It opens a small window with **Label with the name** (eight colors),
+  **Icon** (Circle, Diamond, Star, Heart, Flag, Pin, Target, Person, Door, Key, Shield, Sparkle,
+  Warning, Question and Info), **Color** (red, orange, yellow, green, teal, blue, purple and gray)
+  and **None**, which takes the mark away. A choice shows at once, and the window stays open to try
+  others until you click elsewhere or press `Esc`. **Color** changes the icon or label the object
+  has, or is for the icon you click next.
+- The button shows the icon the object has, in its color (a tag for a label), and a cube without one.
+  With several objects selected, a choice goes to all of them. Each choice is one undo step.
+- An icon is a round badge of 26 pixels at the object's position, with the [component
+  icons](#component-icons) of the object to the right of it. A label stands above the position, or
+  above the component icons, with a tip that points there. It always shows the current name, cut off at
+  220 pixels.
+- Both keep their size however far away the object is, and nothing in the scene covers them. There is
+  none while the object is outside of the view, while the object or a parent is disabled, or while it
+  is hidden with the eye in the Hierarchy.
+- Clicking or box-selecting an icon or label selects its object, like component icons. The selected
+  one has an outline.
+- They are only in the Scene view: not in the camera preview, Play or a build. They are saved in the
+  scene or prefab, so everyone who works on the project sees them
+  ([format](scene-format.md#scene-icons)). Instances of a prefab get its icon and can override it:
+  the button then has a blue border, and right-clicking it can apply or revert the override.
+- Images of your own cannot be icons, and the color of the label's text cannot be changed.
 
 ### Draw modes
 
@@ -519,7 +549,7 @@ appear. The mode and the **Shadows** checkbox are remembered in
 
 The **Gizmos** button has no text: it shows an eye with a cursor arrow, like Blender's gizmo
 switch, and its tooltip says **Hide all gizmos** or **Show enabled gizmos**. Click it to hide all
-ten kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
+eleven kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
 while on. The arrow (**▾**) joined to it opens a menu below the arrow, with a checkbox for each
 kind. Each row has a small icon of the kind and its name, and the checkbox on the right of the row,
 after the name. The icon is faded while the checkbox is off. You can change its checkboxes while
@@ -530,6 +560,8 @@ the master switch is off.
   [Screen](world-ui.md#screen-bounds). Hidden handles cannot be dragged. You can still edit
   transforms in the Inspector or use vertex snapping. The outlines of Screens have no checkbox of
   their own: only the master switch hides them.
+- **Object Icons and Labels** shows the [icons and labels](#scene-icons-and-labels) that objects were
+  given.
 - **Camera Icons**, **Light Icons**, **Particle System Icons**, **Sound Icons** and **Audio
   Listener Icons** each show one kind of [component icon](#component-icons), which you can click or
   box-select. With an icon hidden, select its object in the Hierarchy, or in the view by its mesh
@@ -542,7 +574,7 @@ the master switch is off.
   its handles.
 - **View Gizmo** shows the orientation cube and projection control in the top right.
 
-All ten kinds and the master switch start on. The **Grid** button controls the grid separately.
+All eleven kinds and the master switch start on. The **Grid** button controls the grid separately.
 Vertex snapping markers still appear while using that tool. Choices apply across scenes in the
 open project and are remembered in [`.easel/user.json`](projects.md#scene-view-settings).
 
@@ -834,7 +866,8 @@ corner of the other plane and let go.
 
 Shows what is selected: objects, or a file of the Project panel.
 
-For objects it has a header with a checkbox (**Enabled**) and the **Name** field, then a block for
+For objects it has a header with a checkbox (**Enabled**), a button with the object's
+[scene icon](#scene-icons-and-labels) and the **Name** field, then a block for
 each component with a header (an arrow to collapse it, a checkbox that enables the component, its
 name, and a **⋮** button for the component menu) and its fields ([components](scene-format.md#components),
 [scripts](scripts.md#in-the-inspector)). At the bottom is

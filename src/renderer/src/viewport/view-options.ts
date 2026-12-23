@@ -7,9 +7,14 @@
  */
 export type DrawMode = 'wireframe' | 'solid' | 'material' | 'rendered';
 
-/** The icons that mark objects with a component. */
+/** The icons that mark objects: those that were given one, and those with a component. */
 export type IconKind =
-  'cameraIcons' | 'lightIcons' | 'particleIcons' | 'soundIcons' | 'audioListenerIcons';
+  | 'objectIcons'
+  | 'cameraIcons'
+  | 'lightIcons'
+  | 'particleIcons'
+  | 'soundIcons'
+  | 'audioListenerIcons';
 
 export type GizmoKind =
   'transformGizmos' | IconKind | 'cameraFrustums' | 'colliders' | 'particleShapes' | 'viewGizmo';
@@ -33,6 +38,7 @@ export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = {
   grid: true,
   gizmos: true,
   transformGizmos: true,
+  objectIcons: true,
   cameraIcons: true,
   lightIcons: true,
   particleIcons: true,

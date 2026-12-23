@@ -33,14 +33,7 @@ import { Emitter } from '../core/events';
 import { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
 import { frustumLines, gameAspect } from './camera-frustum';
-import {
-  ComponentIcons,
-  ICON_KINDS,
-  iconAt,
-  iconRow,
-  iconsIn,
-  type ScreenIcon,
-} from './camera-icons';
+import { ComponentIcons, ICON_KINDS, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { CameraPreview, type PreviewedCamera } from './camera-preview';
 import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
@@ -880,14 +873,14 @@ export class Viewport {
     }
   }
 
-  /** Where the component icons of the scene are now, leaving out those behind the view. */
+  /** Where the icons and labels of the scene's objects are now, leaving out those behind the view. */
   private projectIcons(): ScreenIcon<GameObject>[] {
     const view = this.editorCamera.camera;
     const eye = view.entity.getPosition();
     const forward = view.entity.forward;
     const shows = (kind: GizmoKind): boolean => this.showsGizmo(kind);
     const icons: ScreenIcon<GameObject>[] = [];
-    for (const [object, entity, names] of [
+    for (const [object, entity, marks] of [
       ...this.sync.icons(shows),
       ...this.previewSync.icons(shows),
     ]) {
@@ -895,10 +888,9 @@ export class Viewport {
       const depth = new PcVec3().sub2(position, eye).dot(forward);
       if (depth <= view.nearClip) continue;
       const { x, y } = view.worldToScreen(position);
-      const offsets = iconRow(names.length);
-      names.forEach((name, i) => {
-        icons.push({ target: object, icon: name, x: x + offsets[i]!, y, depth });
-      });
+      for (const { dx, dy, ...mark } of marks) {
+        icons.push({ target: object, ...mark, x: x + dx, y: y + dy, depth });
+      }
     }
     return icons;
   }

@@ -97,6 +97,7 @@ it('turns the icons of each kind of component off on their own', () => {
       .find((label) => label.textContent === name)!
       .querySelector('input')!;
   const kinds = [
+    ['Object Icons and Labels', 'objectIcons'],
     ['Light Icons', 'lightIcons'],
     ['Particle System Icons', 'particleIcons'],
     ['Sound Icons', 'soundIcons'],

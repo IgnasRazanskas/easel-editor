@@ -49,8 +49,7 @@ import type { GameObject } from '../core/game-object';
 import type { Vec3 as Vec3Tuple } from '../core/math';
 import type { Scene, SceneChange } from '../core/scene';
 import type { EmitterShape } from './emitter-shape';
-import type { IconName } from '../ui/icons';
-import { iconsOf } from './camera-icons';
+import { marksOf, type IconMark } from './camera-icons';
 import { bonesOf, type SceneAssets } from './scene-assets';
 import type { IconKind } from './view-options';
 
@@ -373,13 +372,13 @@ export class SceneSync {
 
   /**
    * The objects that have icons in the view, are enabled and are not hidden, with their entities
-   * and the icons they have.
+   * and the icons and labels they have.
    */
-  *icons(shows: (kind: IconKind) => boolean): Generator<[GameObject, Entity, IconName[]]> {
+  *icons(shows: (kind: IconKind) => boolean): Generator<[GameObject, Entity, IconMark[]]> {
     for (const [object, entity] of this.entities) {
-      const icons = iconsOf(object, shows);
-      if (icons.length === 0 || !object.enabledInHierarchy || this.isHidden(object)) continue;
-      yield [object, entity, icons];
+      const marks = marksOf(object, shows);
+      if (marks.length === 0 || !object.enabledInHierarchy || this.isHidden(object)) continue;
+      yield [object, entity, marks];
     }
   }
 

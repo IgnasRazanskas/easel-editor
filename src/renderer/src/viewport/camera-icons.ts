@@ -4,7 +4,9 @@ import { LightComponent } from '../core/components/light';
 import { ParticleSystemComponent } from '../core/components/particle-system';
 import { AudioListenerComponent, SoundComponent } from '../core/components/sound';
 import type { GameObject } from '../core/game-object';
-import { icon, type IconName } from '../ui/icons';
+import { LOOK_COLORS, type LookColor } from '../../../shared/object-looks';
+import { h } from '../ui/dom';
+import { icon, sceneIconName, type IconName } from '../ui/icons';
 import type { Rect } from './marquee';
 import type { IconKind } from './view-options';
 
@@ -12,6 +14,15 @@ import type { IconKind } from './view-options';
 export const ICON_SIZE = 26;
 /** Space between the icons of one object, which stand in a row. */
 const ICON_GAP = 2;
+
+/** Of the labels that show the name of an object. The styles of `.component-icon.label` fit these. */
+const LABEL_HEIGHT = 20;
+/** How far the tip below a label reaches. */
+const LABEL_TIP = 5;
+const LABEL_PADDING = 14;
+/** Longer names are cut off. */
+const MAX_LABEL_WIDTH = 220;
+const LABEL_FONT = "600 12px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 /** The components that give their object an icon, in the order the icons stand in a row. */
 const COMPONENT_ICONS: readonly {
@@ -26,10 +37,13 @@ const COMPONENT_ICONS: readonly {
   { kind: 'audioListenerIcons', icon: 'audioListener', component: AudioListenerComponent },
 ];
 
-export const ICON_KINDS: readonly IconKind[] = COMPONENT_ICONS.map(({ kind }) => kind);
+export const ICON_KINDS: readonly IconKind[] = [
+  'objectIcons',
+  ...COMPONENT_ICONS.map(({ kind }) => kind),
+];
 
 /**
- * The icons of an object: one for each component that is switched on and whose kind of icon is
+ * The icons of an object's components: one for each that is switched on and whose kind of icon is
  * shown. It does not look at whether the object itself is enabled or hidden.
  */
 export function iconsOf(object: GameObject, shows: (kind: IconKind) => boolean): IconName[] {
@@ -44,12 +58,69 @@ export function iconRow(count: number): number[] {
   return Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * step);
 }
 
-/** Where an icon of something is in the scene view. */
-export interface ScreenIcon<T> {
-  target: T;
-  /** What the icon shows. A target has at most one icon of each name. */
+/** An icon or label of an object, and where it is around the point that it marks. */
+export interface IconMark {
+  /** What it shows. An object has at most one mark of each name. */
   icon: IconName;
-  /** Centre of the icon, in CSS pixels from the top left of the view. */
+  /** Shown instead of the icon. */
+  label?: string;
+  /** Preset color behind it. Icons of components have none. */
+  color?: LookColor;
+  /** Of the centre, in CSS pixels. */
+  dx: number;
+  dy: number;
+  /** In CSS pixels. Left out for those of {@link ICON_SIZE}. */
+  width?: number;
+  height?: number;
+}
+
+/**
+ * Everything that marks an object: the icon that it was given and those of its components in a row,
+ * and its label above them, with a tip that ends where the object is or at the row.
+ */
+export function marksOf(object: GameObject, shows: (kind: IconKind) => boolean): IconMark[] {
+  const own = shows('objectIcons') ? object.sceneIcon : null;
+  const row: Pick<IconMark, 'icon' | 'color'>[] = iconsOf(object, shows).map((name) => ({
+    icon: name,
+  }));
+  if (own && own.icon !== 'label') row.unshift({ icon: sceneIconName(own.icon), color: own.color });
+  const offsets = iconRow(row.length);
+  const marks: IconMark[] = row.map((mark, i) => ({ ...mark, dx: offsets[i]!, dy: 0 }));
+  if (own?.icon === 'label') {
+    const above = row.length > 0 ? ICON_SIZE / 2 : 0;
+    marks.push({
+      icon: sceneIconName('label'),
+      label: object.name,
+      color: own.color,
+      dx: 0,
+      dy: -(above + LABEL_TIP + LABEL_HEIGHT / 2),
+      width: labelWidth(object.name),
+      height: LABEL_HEIGHT,
+    });
+  }
+  return marks;
+}
+
+let measuring: CanvasRenderingContext2D | null | undefined;
+const labelWidths = new Map<string, number>();
+
+/** How wide the label of a name is, so that clicks and box select know without its element. */
+function labelWidth(name: string): number {
+  const known = labelWidths.get(name);
+  if (known !== undefined) return known;
+  measuring ??= document.createElement('canvas').getContext('2d');
+  if (measuring) measuring.font = LABEL_FONT;
+  const text = measuring?.measureText(name).width ?? name.length * 7;
+  const width = Math.min(MAX_LABEL_WIDTH, Math.max(LABEL_HEIGHT, Math.ceil(text) + LABEL_PADDING));
+  if (labelWidths.size > 2000) labelWidths.clear(); // names that were typed or are gone
+  labelWidths.set(name, width);
+  return width;
+}
+
+/** Where an icon or label of something is in the scene view. */
+export interface ScreenIcon<T> extends Omit<IconMark, 'dx' | 'dy'> {
+  target: T;
+  /** Its centre, in CSS pixels from the top left of the view. */
   x: number;
   y: number;
   /** Distance in front of the viewing camera. Nearer icons are drawn over farther ones. */
@@ -67,19 +138,18 @@ export function iconAt<T>(
 
 /** The icons that a rectangle touches. */
 export function iconsIn<T>(icons: readonly ScreenIcon<T>[], rect: Rect): ScreenIcon<T>[] {
-  const half = ICON_SIZE / 2;
   return icons.filter(
-    ({ x, y }) =>
-      x + half >= rect.x &&
-      x - half <= rect.x + rect.width &&
-      y + half >= rect.y &&
-      y - half <= rect.y + rect.height,
+    ({ x, y, width = ICON_SIZE, height = ICON_SIZE }) =>
+      x + width / 2 >= rect.x &&
+      x - width / 2 <= rect.x + rect.width &&
+      y + height / 2 >= rect.y &&
+      y - height / 2 <= rect.y + rect.height,
   );
 }
 
 /**
- * The component icons drawn over the scene view, so nothing in the scene can hide them. They let
- * the pointer through: the viewport picks them itself, together with the meshes.
+ * The icons and labels of objects drawn over the scene view, so nothing in the scene can hide them.
+ * They let the pointer through: the viewport picks them itself, together with the meshes.
  */
 export class ComponentIcons<T> {
   private readonly element = document.createElement('div');
@@ -95,14 +165,22 @@ export class ComponentIcons<T> {
     const stale = new Set(this.element.children);
     const markers = new Map<T, Map<IconName, HTMLElement>>();
     const farthestFirst = [...icons].sort((a, b) => b.depth - a.depth);
-    farthestFirst.forEach(({ target, icon: name, x, y }, order) => {
+    farthestFirst.forEach((mark, order) => {
+      const { target, icon: name, x, y, width = ICON_SIZE, height = ICON_SIZE } = mark;
       const marker = this.markers.get(target)?.get(name) ?? this.createMarker(name);
       stale.delete(marker);
       let own = markers.get(target);
       if (!own) markers.set(target, (own = new Map()));
       own.set(name, marker);
-      const half = ICON_SIZE / 2;
-      marker.style.transform = `translate(${x - half}px, ${y - half}px)`;
+      if (mark.label !== undefined && marker.textContent !== mark.label) {
+        marker.replaceChildren(h('span', { text: mark.label }));
+      }
+      marker.classList.toggle('label', mark.label !== undefined);
+      marker.classList.toggle('colored', mark.color !== undefined);
+      if (mark.color) marker.style.setProperty('--look', LOOK_COLORS[mark.color]);
+      marker.style.width = `${width}px`;
+      marker.style.height = `${height}px`;
+      marker.style.transform = `translate(${x - width / 2}px, ${y - height / 2}px)`;
       marker.style.zIndex = String(order);
       marker.classList.toggle('selected', isSelected(target));
     });
@@ -119,7 +197,6 @@ export class ComponentIcons<T> {
     const marker = document.createElement('div');
     marker.className = 'component-icon';
     marker.dataset['icon'] = name;
-    marker.style.width = marker.style.height = `${ICON_SIZE}px`;
     marker.appendChild(icon(name));
     this.element.appendChild(marker);
     return marker;

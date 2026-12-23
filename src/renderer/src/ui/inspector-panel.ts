@@ -1,3 +1,4 @@
+import { LOOK_COLORS, sameSceneIcon, type SceneIcon } from '../../../shared/object-looks';
 import { commonTags } from '../../../shared/tags';
 import type { Component } from '../core/component';
 import { AnimComponent } from '../core/components/anim';
@@ -50,12 +51,13 @@ import {
   withProperties,
   type Field,
 } from './fields';
-import { icon, meshIcon } from './icons';
+import { icon, meshIcon, sceneIconName } from './icons';
 import { animFields, meshRendererFields } from './model-fields';
 import { showNotification } from './notifications';
 import { overrideEntries, overridesMenu } from './prefab-menus';
 import type { ProjectController } from './project-controller';
 import type { ProjectPanel } from './project-panel';
+import { showSceneIconPicker } from './scene-icon-picker';
 import { finishEditing, scriptFields } from './script-fields';
 import { soundFields } from './sound-fields';
 import { tagEditor } from './tag-editor';
@@ -148,6 +150,7 @@ export class InspectorPanel {
           return;
         case 'object-enabled-changed':
         case 'object-tags-changed':
+        case 'scene-icon-changed':
           if (selected) this.refreshFields();
           return;
         case 'component-added':
@@ -335,7 +338,45 @@ export class InspectorPanel {
       targets.length > 1
         ? h('span', { class: 'selection-count', text: `${targets.length} objects` })
         : null;
-    return h('div', { class: 'inspector-header' }, enabled.input, icon('gameObject'), input, count);
+    return h('div', { class: 'inspector-header' }, enabled.input, this.iconButton(), input, count);
+  }
+
+  /** Shows what marks the selected objects in the scene view. Clicking it offers other icons. */
+  private iconButton(): HTMLElement {
+    const { editor } = this;
+    const current = (): SceneIcon | null | undefined => {
+      const [first = null, ...rest] = this.targets.map((t) => t.sceneIcon);
+      return rest.every((other) => sameSceneIcon(first, other)) ? first : undefined;
+    };
+    const title = 'Icon in the Scene view';
+    const button = h('button', {
+      class: 'object-icon-button',
+      title: `${title}. Click to choose an icon or a label with the name.`,
+      attrs: { type: 'button', 'aria-label': title, 'aria-haspopup': 'dialog' },
+    });
+    const refresh = (): void => {
+      const own = current();
+      button.replaceChildren(icon(own ? sceneIconName(own.icon) : 'gameObject'));
+      button.classList.toggle('colored', !!own);
+      if (own) button.style.setProperty('--look', LOOK_COLORS[own.color]);
+    };
+    refresh();
+    this.fields.push({ refresh });
+    this.markOverrides(button, 'sceneIcon');
+    button.addEventListener('click', () => {
+      const rect = button.getBoundingClientRect();
+      showSceneIconPicker(rect.left, rect.bottom + 2, {
+        current,
+        choose: (chosen) => editor.setSceneIcon(this.targets, chosen),
+        recolor: (color) =>
+          editor.history.transact('Scene Icon', () => {
+            for (const target of this.targets) {
+              if (target.sceneIcon) target.setSceneIcon({ ...target.sceneIcon, color });
+            }
+          }),
+      });
+    });
+    return button;
   }
 
   /**

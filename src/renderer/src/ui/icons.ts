@@ -1,3 +1,4 @@
+import type { SceneIconName } from '../../../shared/object-looks';
 import { svg } from './dom';
 
 const attrs =
@@ -87,6 +88,14 @@ const markup = {
   history: `<svg ${attrs}><path d="M2.6 6.4A5.8 5.8 0 1 1 2.2 9"/><path d="M2.4 2.8v3.6H6M8 4.9v3.3l2.3 1.4"/></svg>`,
   warning: `<svg ${attrs}><path d="M8 2.2 14.5 13.5h-13z"/><path d="M8 6.5v3M8 11.5v.1"/></svg>`,
   circle: `<svg ${attrs}><circle cx="8" cy="8" r="5.5"/></svg>`,
+  diamond: `<svg ${attrs}><path d="M8 1.8 14.2 8 8 14.2 1.8 8z" fill="currentColor" fill-opacity=".35"/></svg>`,
+  star: `<svg ${attrs}><path d="M8 1.8 9.9 5.8 14.3 6.4 11.1 9.4 11.9 13.8 8 11.7 4.1 13.8 4.9 9.4 1.7 6.4 6.1 5.8z" fill="currentColor" fill-opacity=".35"/></svg>`,
+  heart: `<svg ${attrs}><path d="M8 13.8 2.9 8.6a3.3 3.3 0 0 1 0-4.7 3.3 3.3 0 0 1 4.7 0L8 4.3l.4-.4a3.3 3.3 0 0 1 4.7 0 3.3 3.3 0 0 1 0 4.7z" fill="currentColor" fill-opacity=".35"/></svg>`,
+  flag: `<svg ${attrs}><path d="M4 14.5v-13"/><path d="M4 2.3h8.8L10.6 5.4l2.2 3.1H4z" fill="currentColor" fill-opacity=".35"/></svg>`,
+  pin: `<svg ${attrs}><path d="M8 14.5S3.3 9.8 3.3 6.3a4.7 4.7 0 0 1 9.4 0C12.7 9.8 8 14.5 8 14.5z" fill="currentColor" fill-opacity=".35"/><circle cx="8" cy="6.3" r="1.5"/></svg>`,
+  person: `<svg ${attrs}><circle cx="8" cy="4.6" r="2.8" fill="currentColor" fill-opacity=".35"/><path d="M2.8 14c0-3 2.2-4.8 5.2-4.8s5.2 1.8 5.2 4.8z" fill="currentColor" fill-opacity=".35"/></svg>`,
+  door: `<svg ${attrs}><path d="M3.8 14V2h8.4v12M2 14h12"/><path d="M9.8 8v.6"/></svg>`,
+  key: `<svg ${attrs}><circle cx="5" cy="10.8" r="3"/><path d="M7.2 8.6l6-6M10.6 5.2l2 2M12.6 3.2l1.2 1.2"/></svg>`,
   sparkle: `<svg ${attrs}><path d="M7 2.5c.5 3.2 1.8 4.5 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.5 4.5-1.8 5-5z"/><path d="M12.5 1.5v3M11 3h3M12.8 11.5v2.6M11.5 12.8h2.6"/></svg>`,
   chat: `<svg ${attrs}><path d="M2 3h12v8.5H7.5L4 14v-2.5H2z"/></svg>`,
   send: `<svg ${attrs}><path d="M14 2 1.8 6.8l4.9 2.5 2.5 4.9zM6.7 9.3 14 2"/></svg>`,
@@ -108,6 +117,11 @@ export type IconName = keyof typeof markup;
 
 export function icon(name: IconName): SVGSVGElement {
   return svg(markup[name]);
+}
+
+/** The picture of a scene icon. A label shows a tag where there is no name to show. */
+export function sceneIconName(icon: SceneIconName): IconName {
+  return icon === 'label' ? 'tag' : icon;
 }
 
 export function meshIcon(primitive: string): SVGSVGElement {

@@ -764,6 +764,117 @@ svg {
   height: 20px;
 }
 
+/* What marks the object in the scene view, and offers other icons. */
+.object-icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: -3px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+.object-icon-button:hover {
+  border-color: var(--border-input);
+  background: var(--bg-hover);
+}
+.object-icon-button.colored {
+  color: var(--look);
+}
+.object-icon-button.overridden {
+  border-color: var(--prefab);
+}
+
+.menu.scene-icon-picker {
+  width: 256px;
+  padding: 8px 10px 10px;
+}
+.scene-icon-picker button {
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.scene-icon-picker button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.scene-icon-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.scene-icon-picker .scene-icon-none {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--bg-button);
+}
+.scene-icon-picker .scene-icon-none:hover {
+  background: var(--bg-button-hover);
+}
+.scene-icon-picker .scene-icon-none[aria-pressed='true'] {
+  background: var(--bg-active);
+}
+.scene-icon-title {
+  margin: 8px 0 5px;
+  color: var(--text-dim);
+}
+.scene-icon-labels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.scene-icon-label {
+  height: 20px;
+  border-radius: 4px;
+  background: var(--look);
+  color: #15171a;
+  font-weight: 600;
+}
+.scene-icon-grid,
+.scene-icon-colors {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  justify-items: center;
+}
+.scene-icon-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: none;
+  color: var(--look);
+}
+.scene-icon-choice:hover {
+  background: var(--bg-hover);
+}
+.scene-icon-choice svg {
+  width: 18px;
+  height: 18px;
+}
+.scene-icon-color {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--look);
+}
+.scene-icon-label[aria-pressed='true'],
+.scene-icon-choice[aria-pressed='true'],
+.scene-icon-color[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #1b1d20,
+    0 0 0 3.5px #fff;
+}
+
 .name-input,
 .number-input,
 .text-input,
@@ -2352,6 +2463,49 @@ body[data-component-drag='none'] * {
   background: transparent;
   color: rgb(125 180 255);
   opacity: 0.75;
+}
+/* The icon or label that an object was given, in one of the preset colors. */
+.component-icon.colored {
+  background: var(--look);
+  color: #15171a;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 50%);
+}
+.component-icon.colored.selected {
+  background: color-mix(in srgb, var(--look) 20%, transparent);
+  color: var(--look);
+  box-shadow: 0 0 0 1.5px var(--look);
+  opacity: 1;
+}
+/* Its size and font are measured in viewport/camera-icons.ts. */
+.component-icon.label {
+  border-radius: 4px;
+  font:
+    600 12px system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+.component-icon.label > span {
+  overflow: hidden;
+  padding: 0 6px;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.component-icon.label::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 5px);
+  border: 5px solid transparent;
+  border-top-color: var(--look);
+  border-bottom: 0;
+}
+/* It stands above the object, so it does not have to be see-through. */
+.component-icon.label.selected {
+  background: var(--look);
+  color: #15171a;
+  box-shadow: 0 0 0 2px #fff;
 }
 
 .drop-marker {
