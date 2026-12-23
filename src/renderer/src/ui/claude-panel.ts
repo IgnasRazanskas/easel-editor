@@ -489,7 +489,7 @@ export class ClaudePanel {
   private renderStart(): void {
     const recent = this.sortedChats().slice(0, RECENT_CHATS);
     const about =
-      'Claude can change the open scene, make prefabs, write scripts and UI, and play the game to look for errors. Undo takes back what it does in the scene.';
+      'Claude can change the open scene, make prefabs, write scripts and UI, and play the game to look for errors. What it changes is saved, and Undo cannot take it back.';
     this.start.replaceChildren(
       h('p', { text: about }),
       ...(recent.length > 0
