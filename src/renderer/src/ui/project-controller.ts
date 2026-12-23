@@ -4,6 +4,7 @@ import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared
 import { materialToJson } from '../../../shared/materials';
 import { spriteToJson, type SpriteData } from '../../../shared/sprites';
 import type { LocalPackage } from '../../../shared/packages';
+import type { CodePlace } from '../../../shared/problems';
 import {
   ASSET_TAGS_PATH,
   movedFiles,
@@ -79,6 +80,8 @@ export class ProjectController implements FileActions {
     private readonly notify: (message: string) => void,
     private readonly settings: UserSettingsStore,
     private readonly updatePackages?: (links: LocalPackage[]) => void,
+    /** Gets everything that is wrong with the files of the project each time they are read. */
+    private readonly showProblems?: (problems: readonly string[]) => void,
   ) {
     this.prefabFiles = new PrefabFiles(editor, bridge, notify);
     this.assetFiles = new AssetFiles(editor.library, bridge, notify);
@@ -208,11 +211,14 @@ export class ProjectController implements FileActions {
     }
   }
 
-  async openInCodeEditor(path: string | null): Promise<void> {
+  /** @param place Where in the file to go, if the code editor can be told. */
+  async openInCodeEditor(path: string | null, place?: CodePlace): Promise<void> {
     try {
       // A prefab that was only just made may still be on its way to disk.
       await this.settled();
-      await this.bridge.openInCodeEditor(path);
+      await (place
+        ? this.bridge.openInCodeEditor(path, { line: place.line, column: place.column })
+        : this.bridge.openInCodeEditor(path));
     } catch (error) {
       this.notify(`Could not open the code editor. ${reasonOf(error)}`);
     }
@@ -284,6 +290,7 @@ export class ProjectController implements FileActions {
     const prefabs = this.prefabFiles.withUnsaved(contents.prefabs);
     const all = [...contents.problems, ...invalid, ...this.editor.prefabs.load(prefabs)];
     this.updatePackages?.(contents.packages ?? []);
+    this.showProblems?.(all);
     // Only tell about new problems, not again each time another file changes.
     const problems = all.filter((p) => !this.problems.includes(p));
     if (problems.length > 0) this.notify(summarize(problems));

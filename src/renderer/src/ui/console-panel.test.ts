@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CodeProblem, GameMessage } from '../../../shared/problems';
+import { ScriptComponent } from '../core/components/script';
+import { Editor } from '../core/editor';
+import { ConsoleLog, type ConsoleEntry } from './console-log';
+import { ConsolePanel, StatusLine } from './console-panel';
+import { watchSceneProblems } from './scene-problems';
+
+let log: ConsoleLog;
+let panel: ConsolePanel;
+let status: StatusLine;
+const open = vi.fn<(entry: ConsoleEntry) => void>();
+const show = vi.fn<(entry: ConsoleEntry | null) => void>();
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  open.mockClear();
+  show.mockClear();
+  log = new ConsoleLog();
+  panel = new ConsolePanel(log, open, () => true);
+  status = new StatusLine(log, show);
+  document.body.replaceChildren(panel.element, status.element);
+});
+afterEach(() => vi.useRealTimers());
+
+const problem = (changes: Partial<CodeProblem> = {}): CodeProblem => ({
+  path: 'src/fly.mjs',
+  line: 3,
+  column: 5,
+  severity: 'error',
+  message: 'Expected ;',
+  ...changes,
+});
+const message = (changes: Partial<GameMessage> = {}): GameMessage => ({
+  severity: 'log',
+  text: 'Hello',
+  source: null,
+  player: 1,
+  count: 1,
+  time: 0,
+  position: null,
+  ...changes,
+});
+const check = (...problems: CodeProblem[]): void =>
+  log.setCode({ isChecking: false, problems, failure: null });
+const rows = (): HTMLElement[] => {
+  panel.refresh();
+  return [...document.querySelectorAll<HTMLElement>('.console-row')];
+};
+const texts = (): (string | null)[] =>
+  rows().map((row) => row.querySelector('.console-text')!.textContent);
+const statusText = (): string => status.element.querySelector('.status-text')!.textContent;
+
+describe('status line', () => {
+  it('shows errors before warnings, and what a game printed before the rest', () => {
+    expect(statusText()).toBe('No problems');
+    check(problem({ severity: 'warning', message: 'Unknown name' }));
+    expect(statusText()).toBe('Unknown name');
+    check(problem({ severity: 'warning', message: 'Unknown name' }), problem());
+    expect(statusText()).toBe('Expected ;');
+    log.addGame([message({ severity: 'error', text: 'Broken\nat fly' }), message()]);
+    expect(statusText()).toBe('Broken');
+    const counts = [...status.element.querySelectorAll<HTMLElement>('.status-count')];
+    expect(counts.map((count) => count.title)).toEqual(['2 errors', '1 warning']);
+  });
+
+  it('opens the console at what it shows', () => {
+    check(problem());
+    status.element.click();
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ text: 'Expected ;' }));
+  });
+
+  it('tells that the code is being checked, or could not be', () => {
+    log.setCode({ isChecking: true, problems: [], failure: null });
+    expect(statusText()).toContain('Checking');
+    log.setCode({ isChecking: false, problems: [], failure: 'out of memory' });
+    expect(statusText()).toContain('out of memory');
+  });
+});
+
+describe('console panel', () => {
+  it('goes to the place of a message on a double click, and on Enter', () => {
+    check(problem());
+    rows()[0]!.dispatchEvent(new MouseEvent('dblclick'));
+    expect(open.mock.calls[0]![0].target).toMatchObject({ path: 'src/fly.mjs', line: 3 });
+
+    const list = document.querySelector('.console-list')!;
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the whole text of the selected message, also after another check', () => {
+    check(problem({ message: 'One\nTwo' }));
+    rows()[0]!.click();
+    check(problem({ line: 1 }), problem({ message: 'One\nTwo' }));
+    expect(rows()[1]!.classList).toContain('selected');
+    const details = document.querySelector<HTMLElement>('.console-details')!;
+    expect(details.textContent).toBe('One\nTwo\nsrc/fly.mjs:3:5');
+    check();
+    panel.refresh();
+    expect(details.hidden).toBe(true);
+  });
+
+  it('clears the messages of games, but not the problems', () => {
+    check(problem());
+    log.addGame([message()]);
+    expect(texts()).toEqual(['Expected ;', 'Hello']);
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Clear')!.click();
+    expect(texts()).toEqual(['Expected ;']);
+  });
+
+  it('filters by kind and by words, and shows a revealed message all the same', () => {
+    check(problem());
+    log.addGame([message(), message({ text: 'Bye' })]);
+    const search = document.querySelector<HTMLInputElement>('input')!;
+    search.value = 'bye game';
+    search.dispatchEvent(new Event('input'));
+    expect(texts()).toEqual(['Bye']);
+    document.querySelector<HTMLElement>('.console-toggle.error')!.click();
+    panel.reveal(log.latest!);
+    expect(texts()).toEqual(['Expected ;', 'Hello', 'Bye']);
+    expect(rows()[0]!.classList).toContain('selected');
+  });
+});
+
+describe('console log', () => {
+  it('counts repeated messages of a game', () => {
+    log.addGame([message(), message({ count: 4 }), message({ player: 2 })]);
+    expect(log.entries.map(({ count, origin }) => [count, origin])).toEqual([
+      [5, 'Game 1'],
+      [1, 'Game 2'],
+    ]);
+  });
+
+  it('gives problems of the project a place, and lists each place once', () => {
+    log.setProject(['src/fly.mjs:3: Unexpected token', 'src/a b.mjs:7: Bad tag', 'No main scene']);
+    check(problem());
+    expect(log.entries.map(({ text, place }) => [text, place])).toEqual([
+      ['Bad tag', 'src/a b.mjs:7'],
+      ['No main scene', ''],
+      ['Expected ;', 'src/fly.mjs:3:5'],
+    ]);
+  });
+});
+
+it('finds scripts that are gone in the open scene, until they are removed', () => {
+  const editor = new Editor();
+  const found = vi.fn<(entries: readonly ConsoleEntry[]) => void>();
+  watchSceneProblems(editor, found);
+  const object = editor.createEmpty();
+  const component = new ScriptComponent('fly');
+  object.addComponent(component);
+  vi.runAllTimers();
+  expect(found.mock.lastCall![0]).toMatchObject([
+    { text: 'The project has no script named "fly".', origin: 'Scene', target: object },
+  ]);
+  editor.delete([object]);
+  vi.runAllTimers();
+  expect(found.mock.lastCall![0]).toEqual([]);
+});

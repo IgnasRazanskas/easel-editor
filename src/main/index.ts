@@ -27,6 +27,7 @@ import {
   type ProjectHistory,
 } from '../shared/claude';
 import type { PackageChangeResult } from '../shared/packages';
+import { isCodePlace } from '../shared/problems';
 import { asRecord } from '../shared/records';
 import type { SettingsState } from '../shared/settings';
 import {
@@ -496,17 +497,22 @@ function registerEditorIpc(): void {
     shell.showItemInFolder(requireSender(event).session.locate(path));
   });
 
-  ipcMain.handle(IpcChannel.OpenInCodeEditor, async (event, path: unknown) => {
+  ipcMain.handle(IpcChannel.OpenInCodeEditor, async (event, path: unknown, place: unknown) => {
     if (path !== null && typeof path !== 'string') {
       throw new TypeError('openInCodeEditor expects a path, or null for the project');
+    }
+    if (place !== undefined && !isCodePlace(place)) {
+      throw new TypeError('openInCodeEditor expects a line and column, or neither');
     }
     const { session } = requireSender(event);
     const file = path === null ? undefined : session.locate(path);
     // Projects from before Easel wrote one, or made elsewhere, get autocomplete for PlayCanvas too.
     await ensureTypings(session.project.path);
     ensurePackageTypings(session.project.path);
-    await openInCodeEditor(preferencesFile, session.project.path, file);
+    await openInCodeEditor(preferencesFile, session.project.path, file, place);
   });
+
+  ipcMain.handle(IpcChannel.ReadCodeProblems, (event) => requireSender(event).codeCheck.read());
 
   ipcMain.on(IpcChannel.SaveUserSettings, (event, settings: unknown) => {
     if (typeof settings !== 'object' || settings === null) return;

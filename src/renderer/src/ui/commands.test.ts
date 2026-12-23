@@ -76,7 +76,7 @@ function press(code: string, init: KeyboardEventInit = {}, target: EventTarget =
   return handleShortcut(ctx, event);
 }
 
-it.each<FocusArea>(['versionControl', 'claude', 'serverConsole'])(
+it.each<FocusArea>(['versionControl', 'claude', 'serverConsole', 'console'])(
   'leaves the selection alone in %s',
   (panel) => {
     editor.createEmpty();

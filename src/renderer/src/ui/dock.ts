@@ -36,6 +36,7 @@ const OPEN_TAB_DELAY_MS = 500;
 const OPENS_BESIDE: Partial<Record<PanelId, PanelId>> = {
   claude: 'inspector',
   serverConsole: 'project',
+  console: 'project',
 };
 
 /**
@@ -83,8 +84,8 @@ export class Dock {
 
   /**
    * Reopens a closed panel beside the Scene, or in the first area if the Scene is closed. Claude
-   * goes beside the Inspector and the server console beside the Project panel, so that the scene
-   * stays in sight.
+   * goes beside the Inspector and the consoles beside the Project panel, so that the scene stays in
+   * sight.
    */
   open(panel: PanelId): void {
     if (this._fullscreen && this._fullscreen !== panel) this.setFullscreen(null);

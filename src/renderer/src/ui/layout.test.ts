@@ -90,6 +90,12 @@ it('opens the server console beside the Project panel, and remembers it', () => 
   expect(inFront()).toContain('serverConsole');
 });
 
+it('opens the console beside the Project panel, above the status bar', () => {
+  layout.show('console');
+  expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project+Console', 'Inspector']);
+  expect(document.querySelector('.editor-layout')!.lastElementChild).toBe(layout.statusBar);
+});
+
 describe('tab menus', () => {
   afterEach(closeContextMenu);
 

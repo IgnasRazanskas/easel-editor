@@ -7,6 +7,9 @@ import { ClaudePanel } from './ui/claude-panel';
 import './ui/claude-panel.css';
 import { runClaudeTool } from './ui/claude-tools';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
+import { ConsoleLog, type ConsoleEntry } from './ui/console-log';
+import { ConsolePanel, StatusLine } from './ui/console-panel';
+import './ui/console-panel.css';
 import { DocumentController } from './ui/document-controller';
 import { hideDragImages, ignoreStrayFiles } from './ui/drag-types';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
@@ -31,6 +34,7 @@ import { ProjectController } from './ui/project-controller';
 import { ProjectPanel } from './ui/project-panel';
 import { rememberView } from './ui/remember-view';
 import { showSceneMenu } from './ui/scene-menu';
+import { watchSceneProblems } from './ui/scene-problems';
 import { SceneViewOptions } from './ui/scene-view-options';
 import { Toolbar } from './ui/toolbar';
 import { UserSettingsStore } from './ui/user-settings';
@@ -57,11 +61,43 @@ export function startEditor(root: HTMLElement): void {
       }
       await controller?.settled();
     });
+  const log = new ConsoleLog();
   const controller =
     bridge &&
-    new ProjectController(editor, documents, bridge, notify, settings, (links) =>
-      packages?.update(links),
+    new ProjectController(
+      editor,
+      documents,
+      bridge,
+      notify,
+      settings,
+      (links) => packages?.update(links),
+      (problems) => log.setProject(problems),
     );
+  const openEntry = ({ target }: ConsoleEntry): void => {
+    if (!target) return;
+    if ('path' in target) return void controller?.openInCodeEditor(target.path, target);
+    if (target.scene !== editor.scene) {
+      if (target.scene) notify('Leave prefab mode to go to this object.');
+      return;
+    }
+    editor.select(target);
+    layout.show('inspector');
+    editor.frameSelected();
+  };
+  const consolePanel = new ConsolePanel(log, openEntry, () => layout.isActive('console'));
+  layout.consoleView.replaceChildren(consolePanel.element);
+  layout.onShow('console', () => queueMicrotask(() => consolePanel.refresh()));
+  const statusLine = new StatusLine(log, (entry) => {
+    layout.show('console');
+    if (entry) consolePanel.reveal(entry);
+  });
+  layout.statusBar.replaceChildren(statusLine.element);
+  watchSceneProblems(editor, (entries) => log.setScene(entries));
+  if (bridge) {
+    bridge.problems.onCodeChecked((state) => log.setCode(state));
+    bridge.problems.onGameMessages((messages) => log.addGame(messages));
+    void bridge.problems.read().then((state) => log.setCode(state));
+  }
   const hierarchy = new HierarchyPanel(editor, documents);
   const project = new ProjectPanel(editor, controller, documents);
   if (packages) project.toolbar.append(packages.button);
@@ -142,7 +178,12 @@ export function startEditor(root: HTMLElement): void {
     editor.events.on('prefab-mode-changed', updateBuildButton);
     toolbar.element.append(builds.button);
   }
-  const game = new PlayController(editor, bridge, notify, (is) => toolbar.setStarting(is), settled);
+  const showStarting = (isStarting: boolean): void => {
+    // The messages of the game before are about something that may be solved by now.
+    if (isStarting) log.clearGame();
+    toolbar.setStarting(isStarting);
+  };
+  const game = new PlayController(editor, bridge, notify, showStarting, settled);
   game.pauseWhileEditing = toolbar.pauseWhileEditing;
   layout.mount({
     toolbar: toolbar.element,
@@ -220,6 +261,7 @@ export function startEditor(root: HTMLElement): void {
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
     if (command.kind === 'packages') return packages?.open();
     if (command.kind === 'version-control') return layout.show('versionControl');
+    if (command.kind === 'console') return layout.show('console');
     if (command.kind === 'claude') {
       layout.show('claude');
       return claude.focus();

@@ -57,7 +57,12 @@ function selectAll(ctx: CommandContext): void {
 
 /** Panels with text and files, where Copy and the like cannot be meant for the selected objects. */
 function isAboutText(area: FocusArea | null): boolean {
-  return area === 'versionControl' || area === 'claude' || area === 'serverConsole';
+  return (
+    area === 'versionControl' ||
+    area === 'claude' ||
+    area === 'serverConsole' ||
+    area === 'console'
+  );
 }
 
 /** Runs a command from the native menu. */

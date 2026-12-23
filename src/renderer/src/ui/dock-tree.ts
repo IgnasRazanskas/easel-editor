@@ -9,6 +9,7 @@ export const PANEL_IDS = [
   'versionControl',
   'claude',
   'serverConsole',
+  'console',
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 

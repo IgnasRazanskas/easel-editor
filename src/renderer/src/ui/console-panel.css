@@ -1,0 +1,155 @@
+.console-panel,
+.status-bar {
+  --console-error: #f0716a;
+  --console-warning: #e5b34b;
+}
+
+/* ---------- The line at the bottom of the editor ---------- */
+
+.status-bar {
+  flex: none;
+  border-top: 1px solid var(--border);
+}
+/* Notifications leave the line in sight. */
+.editor-layout ~ .notifications {
+  bottom: 34px;
+}
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  background: var(--bg-tabs);
+  color: var(--text-dim);
+  text-align: left;
+  cursor: pointer;
+}
+.status-line:hover {
+  background: var(--bg-hover);
+}
+.status-line:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.status-line.error,
+.status-count.error {
+  color: var(--console-error);
+}
+.status-line.warning,
+.status-count.warning {
+  color: var(--console-warning);
+}
+.status-text,
+.status-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-place {
+  flex: 1 1 0;
+  color: var(--text-dim);
+}
+.status-count {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-dim);
+}
+
+/* ---------- The Console panel ---------- */
+
+.console-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.console-panel .panel-toolbar {
+  flex: none;
+}
+.console-spacer {
+  flex: 1;
+}
+.console-toggle.error {
+  color: var(--console-error);
+}
+.console-toggle.warning {
+  color: var(--console-warning);
+}
+.console-toggle[aria-pressed='true'] {
+  background: var(--bg-button);
+}
+.console-toggle[aria-pressed='false'] {
+  opacity: 0.45;
+}
+
+.console-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+.console-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.console-row:hover {
+  background: var(--bg-hover);
+}
+.console-row.selected {
+  background: var(--bg-selected-inactive);
+}
+.console-list:focus .console-row.selected {
+  background: var(--bg-selected);
+}
+.console-row.error > svg {
+  color: var(--console-error);
+}
+.console-row.warning > svg {
+  color: var(--console-warning);
+}
+.console-text {
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.console-time,
+.console-place,
+.console-origin {
+  color: var(--text-dim);
+}
+.console-place {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.console-count {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--bg-button);
+}
+
+.console-details {
+  flex: none;
+  max-height: 45%;
+  padding: 6px 8px;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  background: var(--bg-input);
+  font-family: Consolas, Menlo, monospace;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.console-details:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}

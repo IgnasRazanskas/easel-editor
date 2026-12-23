@@ -215,6 +215,8 @@ or on a `json` group that is not a list). An attribute is not set when it is `nu
 it refers to a deleted object or file, or when it is a list that is empty or has such an element.
 
 - In the Inspector the field is red with **Required** below it (a list has a red title).
+- The [status line and Console](editor.md#status-line-and-console) list each as an error while the
+  scene or prefab is open. A double click selects the object.
 - **Play** shows a notification naming what is not set in the open scene, such as
   `Required values are not set: Player ▸ Turret ▸ Bullet and 2 more.` The game still starts.
 - The game logs an error for each, when it creates the script, also for prefabs spawned at

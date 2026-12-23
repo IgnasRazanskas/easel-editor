@@ -9,6 +9,7 @@ import {
 } from '../../../shared/scripts';
 import { ScriptComponent } from './components/script';
 import type { Editor } from './editor';
+import type { GameObject } from './game-object';
 import { labelFromName } from './naming';
 import type { Scene } from './scene';
 
@@ -38,14 +39,25 @@ export function isMissing(
   return items.length === 0 || items.some((item) => isUnset(editor, attribute, item, scene));
 }
 
-/**
- * The empty required attributes of the scripts in the scene of the file, such as
- * `Player ▸ Turret ▸ Bullet`. Those that a condition hides or disables do not count.
- */
+export interface MissingAttribute {
+  object: GameObject;
+  /** Such as `Player ▸ Turret ▸ Bullet`. */
+  path: string;
+}
+
+/** The {@link findMissing} of the scene of the file, by path. */
 export function missingRequired(editor: Editor): string[] {
-  const scene = editor.documentScene;
-  const missing: string[] = [];
+  return findMissing(editor, editor.documentScene).map(({ path }) => path);
+}
+
+/**
+ * The empty required attributes of the scripts in a scene. Those that a condition hides or disables
+ * do not count.
+ */
+export function findMissing(editor: Editor, scene: Scene): MissingAttribute[] {
+  const missing: MissingAttribute[] = [];
   const check = (
+    object: GameObject,
     attributes: readonly ScriptAttribute[],
     stored: Readonly<Record<string, unknown>>,
     path: string,
@@ -58,10 +70,12 @@ export function missingRequired(editor: Editor): string[] {
       if (enabledIf && !isConditionMet(enabledIf, values)) continue;
       const value = values[attribute.name]!;
       const label = `${path} ▸ ${attribute.title ?? labelFromName(attribute.name)}`;
-      if (isMissing(editor, attribute, value, scene)) missing.push(label);
+      if (isMissing(editor, attribute, value, scene)) missing.push({ object, path: label });
       if (!schema) continue;
       const items = array ? (value as JsonObject[]) : [value as JsonObject];
-      items.forEach((item, i) => check(schema, item, array ? `${label} ▸ Element ${i}` : label));
+      items.forEach((item, i) =>
+        check(object, schema, item, array ? `${label} ▸ Element ${i}` : label),
+      );
     }
   };
   for (const object of scene.objects()) {
@@ -70,7 +84,7 @@ export function missingRequired(editor: Editor): string[] {
       const script = editor.library.findScript(component.scriptName);
       if (!script) continue;
       const path = `${object.name} ▸ ${labelFromName(script.name)}`;
-      check(script.attributes, component.attributes, path);
+      check(object, script.attributes, component.attributes, path);
     }
   }
   return missing;

@@ -23,6 +23,10 @@ export interface Layout {
   claudeView: HTMLElement;
   /** Hosts what the multiplayer server prints, like {@link animGraphView}. */
   serverConsoleView: HTMLElement;
+  /** Hosts the problems and the messages of games, like {@link animGraphView}. */
+  consoleView: HTMLElement;
+  /** Along the bottom of the window, below the panels. */
+  statusBar: HTMLElement;
   /** Calls back each time a panel is opened, or comes to the front. */
   onShow(panel: PanelId, listener: () => void): void;
   mount(panels: LayoutPanels): void;
@@ -48,7 +52,7 @@ export const LAYOUT_KEY = 'easel.layout';
 /** Space is held, rather than pressed, if it is down for this long. */
 const HOLD_MS = 500;
 
-/** The toolbar, and below it the panels, which the user can arrange. */
+/** The toolbar, below it the panels, which the user can arrange, and the status bar. */
 export function createLayout(root: HTMLElement): Layout {
   const sceneView = h('div', { class: 'scene-view' });
   const sceneToolbar = h('div', { class: 'panel-toolbar scene-toolbar' });
@@ -60,6 +64,8 @@ export function createLayout(root: HTMLElement): Layout {
   const versionControlView = h('div', { class: 'panel-body' });
   const claudeView = h('div', { class: 'panel-body' });
   const serverConsoleView = h('div', { class: 'panel-body' });
+  const consoleView = h('div', { class: 'panel-body' });
+  const statusBar = h('div', { class: 'status-bar' });
 
   const panel = (id: PanelId, title: string, ...content: HTMLElement[]): DockPanel => ({
     title,
@@ -78,11 +84,12 @@ export function createLayout(root: HTMLElement): Layout {
     versionControl: panel('versionControl', 'Version Control', versionControlView),
     claude: panel('claude', 'Claude Code', claudeView),
     serverConsole: panel('serverConsole', 'Server Console', serverConsoleView),
+    console: panel('console', 'Console', consoleView),
   };
   const dock = new Dock(panels, loadTree() ?? defaultTree(), saveTree);
 
   root.classList.add('editor-layout');
-  root.replaceChildren(toolbarSlot, dock.element);
+  root.replaceChildren(toolbarSlot, dock.element, statusBar);
   const panelUnderMouse = trackMouse();
 
   return {
@@ -92,6 +99,8 @@ export function createLayout(root: HTMLElement): Layout {
     versionControlView,
     claudeView,
     serverConsoleView,
+    consoleView,
+    statusBar,
     onShow: (id, listener) => panels[id].element.addEventListener(PANEL_SHOWN, listener),
     mount(contents) {
       toolbarSlot.replaceChildren(contents.toolbar);

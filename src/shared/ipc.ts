@@ -17,6 +17,7 @@ import type {
 } from './claude';
 import type { GameServerState } from './game-server';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
+import type { CodeCheckState, CodePlace, GameMessage } from './problems';
 import type {
   CopyResult,
   FileChange,
@@ -63,6 +64,7 @@ export type MenuCommand =
   | { kind: 'packages' }
   | { kind: 'version-control' }
   | { kind: 'claude' }
+  | { kind: 'console' }
   | { kind: 'reset-layout' };
 
 export interface OpenedFile {
@@ -205,8 +207,18 @@ export interface GameServerBridge {
   onChange(listener: (state: GameServerState) => void): () => void;
 }
 
+/** What is wrong in the project's code, and what its games print, for the Console panel. */
+export interface ProblemsBridge {
+  /** What is known now about the code. It is checked by itself, also when a file is saved. */
+  read(): Promise<CodeCheckState>;
+  onCodeChecked(listener: (state: CodeCheckState) => void): () => void;
+  /** Messages of the Play windows, the oldest first. */
+  onGameMessages(listener: (messages: GameMessage[]) => void): () => void;
+}
+
 /** API the preload script exposes on `window.easel`. */
 export interface EaselBridge {
+  readonly problems: ProblemsBridge;
   readonly claude: ClaudeBridge;
   readonly build: BuildBridge;
   readonly gameServer: GameServerBridge;
@@ -269,8 +281,9 @@ export interface EaselBridge {
    * Opens the project in the user's code editor (Visual Studio Code unless they chose another), and
    * a file of it, given relative to the project, if there is one. Rejects with a message for the
    * user if the editor cannot be started.
+   * @param place Where in the file to go, which not every editor can be told.
    */
-  openInCodeEditor(path: string | null): Promise<void>;
+  openInCodeEditor(path: string | null, place?: CodePlace): Promise<void>;
   /**
    * Remembers how the user left the editor, for the next time the project is opened. Only for this
    * user: it is kept in the project, but out of version control.
@@ -348,6 +361,9 @@ export const IpcChannel = {
   DeleteFiles: 'easel:delete-files',
   ShowInExplorer: 'easel:show-in-explorer',
   OpenInCodeEditor: 'easel:open-in-code-editor',
+  ReadCodeProblems: 'easel:read-code-problems',
+  CodeChecked: 'easel:code-checked',
+  GameMessages: 'easel:game-messages',
   SaveUserSettings: 'easel:save-user-settings',
   ReadSceneViewControls: 'easel:read-scene-view-controls',
   Play: 'easel:play',

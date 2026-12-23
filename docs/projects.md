@@ -369,6 +369,30 @@ happens. A program that keeps running for 3 seconds counts as started. On macOS,
 command-line program of an editor (such as `/usr/local/bin/code`), not its `.app`, which cannot be
 started this way.
 
+Double-clicking a message in the [Console](editor.md#status-line-and-console) opens its file at the
+line. Visual Studio Code, its Insiders version, VSCodium, Cursor and Windsurf are started with
+`--goto <file>:<line>:<column>`, Zed and Sublime Text with `<file>:<line>:<column>`, and WebStorm
+with `--line` and `--column`. Any other program gets only the file.
+
+### Checking the code
+
+Easel checks the code when a project opens and each time a file in `src/` is saved or the project
+changes, and lists what it finds in the [Console](editor.md#status-line-and-console). It needs no
+setup and changes no files. It follows the project's `tsconfig.json` or `jsconfig.json`, or the one
+[below](#autocomplete) if there is none:
+
+- **TypeScript** files get the errors that Visual Studio Code shows, types included.
+- **JavaScript** files get errors for code that cannot run, such as a missing bracket, and warnings
+  for likely mistakes: names that do not exist, imports of files or exports that do not exist, a
+  misspelled property (`Did you mean …`), something `pc` does not have, and assigning to a constant.
+  With `checkJs: true` all type errors are reported.
+- PlayCanvas scripts in `public/` are checked as well. Other libraries there are not.
+
+`// @ts-ignore` above a line hides its problem, and `// @ts-nocheck` at the top those of a JavaScript
+or TypeScript file. At most 500 problems are listed. Not checked: the contents of `.vue` files,
+shaders, HTML and CSS, linked packages, the server's code, and ESLint rules. Files in `src/easel/`
+only get errors, no warnings about likely mistakes.
+
 ### Bringing the editor to the front
 
 On Windows, opening a file or the project also brings the code editor in front of Easel and gives it
@@ -438,7 +462,8 @@ is checked or built from it.
 
 `allowJs` makes `.js` and `.mjs` scripts get the same completion as TypeScript. `vite/client` types
 `import.meta.glob`, `import.meta.env` and imports such as `./water.frag?raw`. `checkJs` is `false`,
-so JavaScript has no red squiggles; set it to `true` to have type errors reported.
+so JavaScript has no red squiggles; set it to `true` to have type errors reported. Easel's own
+[check](#checking-the-code) warns about likely mistakes either way.
 
 **`src/easel/types.d.ts`**, only in projects made by New Project, has the types of the files Easel
 writes: `EaselScene`, `EaselPrefab`, `EaselObject`, the components (`EaselTransform`,
@@ -691,6 +716,8 @@ hidden, text can be searched, and scripts can be chosen to show only (**Only**) 
 (**Hide**). The message list scrolls with a thin dark scrollbar, as does the server output. Clicking the script name next to a message shows only that script; `Alt`+click hides
 it. Messages of the engine come from **engine**. The filters stay when the game starts over. The
 console hides while that game's developer tools are open. The other game's console stays visible.
+Errors, warnings and logs also go to the [Console of the editor](editor.md#status-line-and-console),
+where a double click opens the script at the line.
 In a project with a multiplayer server, the open console also shows
 [what the server prints](multiplayer.md#server-output-in-the-play-window) on its right side.
 

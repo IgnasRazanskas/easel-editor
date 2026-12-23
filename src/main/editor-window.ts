@@ -17,6 +17,8 @@ import { GameServer } from './play/game-server';
 import { PhoneServer } from './play/phone-server';
 import { PlayServer, type Game, type ServedGame } from './play/play-server';
 import { addServer, hasServer } from './projects/add-server';
+import startCodeCheck from './projects/check-code-worker?nodeWorker';
+import { CodeCheck } from './projects/code-check';
 import type { ProjectSession } from './projects/session';
 import { createWindow } from './window';
 
@@ -30,6 +32,8 @@ export class EditorWindow {
   private readonly phoneServer: PhoneServer;
   /** The multiplayer server of the project, if it has one. */
   readonly gameServer: GameServer;
+  /** Finds what is wrong in the code of the project. */
+  readonly codeCheck: CodeCheck;
   /** Windows that play the game, in the order they were opened. */
   private readonly games = new Map<
     BaseWindow,
@@ -45,16 +49,24 @@ export class EditorWindow {
   constructor(readonly session: ProjectSession) {
     const { path } = session.project;
     const playCache = join(app.getPath('userData'), 'play-cache');
-    this.playServer = new PlayServer(path, playCache);
+    const send = (channel: string, message: unknown): void => {
+      if (!this.window.isDestroyed()) this.window.webContents.send(channel, message);
+    };
+    this.playServer = new PlayServer(path, playCache, false, (messages) =>
+      send(IpcChannel.GameMessages, messages),
+    );
     this.phoneServer = new PhoneServer(path, playCache);
 
     const size = { width: 1440, height: 900, minWidth: 900, minHeight: 600 };
     const win = createWindow('editor', size);
     this.window = win;
 
-    const send = (channel: string, message: unknown): void => {
-      if (!win.isDestroyed()) win.webContents.send(channel, message);
-    };
+    this.codeCheck = new CodeCheck(
+      path,
+      () => startCodeCheck({ workerData: { root: path } }),
+      (state) => send(IpcChannel.CodeChecked, state),
+    );
+    this.codeCheck.request();
     this.gameServer = new GameServer(path, (state) => {
       send(IpcChannel.GameServerChanged, state);
       this.playServer.showGameServer(state);
@@ -115,6 +127,7 @@ export class EditorWindow {
       session.settings.flush();
       this.claudeTools.reset();
       this.claude.dispose();
+      this.codeCheck.dispose();
       for (const game of [...this.games.keys()]) game.destroy();
       this.playServer.close().catch(console.error);
       this.stopPhoneTest().catch(console.error);
@@ -293,6 +306,7 @@ export class EditorWindow {
 
   async reloadProject(): Promise<void> {
     this.gameServer.refresh();
+    this.codeCheck.request();
     const contents = await this.session.refresh();
     if (!contents || this.window.isDestroyed()) return;
     this.window.webContents.send(IpcChannel.ProjectChanged, contents);

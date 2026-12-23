@@ -198,6 +198,12 @@ export function buildMenu(actions: MenuActions): Menu {
           accelerator: 'CmdOrCtrl+Shift+L',
           click: send({ kind: 'claude' }),
         },
+        {
+          id: 'view.console',
+          label: 'Console',
+          accelerator: 'CmdOrCtrl+Shift+C',
+          click: send({ kind: 'console' }),
+        },
         { id: 'view.reset-layout', label: 'Reset Layout', click: send({ kind: 'reset-layout' }) },
       ],
     },

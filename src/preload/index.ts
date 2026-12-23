@@ -12,6 +12,7 @@ import type { BuildResult, BuildState } from '../shared/build';
 import type { Chat, ClaudeState, ClaudeToolCall, ProjectHistory } from '../shared/claude';
 import type { GameServerState } from '../shared/game-server';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
+import type { CodeCheckState } from '../shared/problems';
 import type {
   CopyResult,
   FileChange,
@@ -70,6 +71,11 @@ const bridge: EaselBridge = {
     start: () => ipcRenderer.invoke(IpcChannel.StartGameServer) as Promise<void>,
     stop: () => ipcRenderer.invoke(IpcChannel.StopGameServer) as Promise<void>,
     onChange: (listener) => subscribe(IpcChannel.GameServerChanged, listener),
+  },
+  problems: {
+    read: () => ipcRenderer.invoke(IpcChannel.ReadCodeProblems) as Promise<CodeCheckState>,
+    onCodeChecked: (listener) => subscribe(IpcChannel.CodeChecked, listener),
+    onGameMessages: (listener) => subscribe(IpcChannel.GameMessages, listener),
   },
   versions: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadVersionControl) as Promise<VersionControlState>,
@@ -142,8 +148,8 @@ const bridge: EaselBridge = {
   deleteFiles: (paths) =>
     ipcRenderer.invoke(IpcChannel.DeleteFiles, paths) as Promise<FileChange | null>,
   showInExplorer: (path) => ipcRenderer.invoke(IpcChannel.ShowInExplorer, path) as Promise<void>,
-  openInCodeEditor: (path) =>
-    ipcRenderer.invoke(IpcChannel.OpenInCodeEditor, path) as Promise<void>,
+  openInCodeEditor: (path, place) =>
+    ipcRenderer.invoke(IpcChannel.OpenInCodeEditor, path, place) as Promise<void>,
   saveUserSettings: (settings) => ipcRenderer.send(IpcChannel.SaveUserSettings, settings),
   readSceneViewControls: () =>
     ipcRenderer.invoke(IpcChannel.ReadSceneViewControls) as Promise<SceneViewControls>,

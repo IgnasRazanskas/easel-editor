@@ -41,8 +41,12 @@ folder is gone is marked as missing.
 │    ▸ scenes      │                                   │               │
 │    ▸ scripts     │                                   │               │
 │  Built-in        │                                   │               │
-└──────────────────┴───────────────────────────────────┴───────────────┘
+├──────────────────┴───────────────────────────────────┴───────────────┤
+│ ✕ Expected ';'  src/scripts/fly.mjs:12:8                    ✕ 1  ⚠ 2 │
+└──────────────────────────────────────────────────────────────────────┘
 ```
+
+The line at the very bottom shows [errors and warnings](#status-line-and-console).
 
 The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the
 [gizmo space](#gizmo-space) button (**Global**, **Local**, **Normal**, **View** or **Parent**,
@@ -67,8 +71,9 @@ those two, and the Inspector on the right at full height. Drag the borders to re
 
 Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
 **Inspector**, **Project**, [**Animation Graph**](#animation-graph-panel),
-[**Version Control**](version-control.md), [**Claude Code**](claude-code.md) or
-[**Server Console**](multiplayer.md#server-console). The panel opens at
+[**Version Control**](version-control.md), [**Claude Code**](claude-code.md),
+[**Server Console**](multiplayer.md#server-console) or
+[**Console**](#status-line-and-console). The panel opens at
 the end of that bar and becomes active. Each panel has one tab, so panels that are already open,
 on this bar or any other, are greyed out; drag a tab to move an open panel. Near the window's right edge, the submenu opens to the left.
 
@@ -77,7 +82,7 @@ active. Closing the active tab selects the tab to its right, or the one to its l
 last on the bar. Empty areas disappear. The last tab in the window cannot be closed. Commands
 that need a closed panel, such as `F2` to rename a selected object in the Hierarchy, reopen it
 on the Scene bar or the first remaining bar if Scene is closed. Claude Code opens on the Inspector
-bar instead, if there is one, and Server Console on the Project bar.
+bar instead, if there is one, and Server Console and Console on the Project bar.
 
 Drag a panel by its tab to move it. The highlight shows where it goes.
 
@@ -95,7 +100,45 @@ drag, a text field and a working Claude take `Esc` first.
 Easel remembers the arrangement, including closed panels and active tabs, across all projects
 in local storage under `easel.layout`. No project files change. **View ▸ Reset Layout** restores
 the four default panels in their original positions and closes the Animation Graph, Version
-Control, Claude Code and Server Console tabs.
+Control, Claude Code, Server Console and Console tabs.
+
+## Status line and Console
+
+The line along the bottom of the window shows the most important error or warning, where it is, and
+how many errors and warnings there are. Errors come before warnings, and what a game printed last
+before what is wrong in the project. Without any it says **No problems**, or **Checking the code…**
+while the code is checked. Click it to open the **Console** panel at that message. **View ▸ Console**
+(`Ctrl+Shift+C`) opens the panel too.
+
+The Console lists one row for each problem and message, with its origin at the end:
+
+- **Project**: files that cannot be used, such as two scripts with the same name or a material that
+  is not valid.
+- **Code**: errors and likely mistakes in the code
+  ([what is checked](projects.md#checking-the-code)).
+- **Scene**: in the open scene, [required attributes](scripts.md#required-attributes) that are not
+  set (`Required value is not set: Player ▸ Turret ▸ Bullet`) and scripts the project does not have.
+- **Prefab**: the same in the prefab that is open in [prefab mode](#prefab-mode).
+- **Game 1**, **Game 2**: what the games in Play windows print, with the time. The number is that of
+  the player. A message repeated in a row is one row with a count. The last 1000 rows are kept.
+
+How to use it:
+
+- Click a row to select it. Its whole text, such as the stack of an error, shows below the list,
+  where it can be selected and copied. The arrow keys, `Home` and `End` move the selection.
+- **Double-click** a row, or press `Enter`, to go to the problem: a file opens in the
+  [code editor](projects.md#code-editor) at the line, and an object of the scene is selected and
+  framed in the Scene view. An object of the scene cannot be reached in prefab mode; leave it first.
+  Rows without a known place do nothing.
+- The buttons on the right show or hide errors, warnings and logs, and have their numbers.
+  **Search** finds rows with all of the words in their text, file or origin.
+- **Clear** removes what games printed, and so does pressing **Play**. Problems cannot be cleared:
+  they go away by themselves once they are solved.
+
+Everything updates by itself: the code when a file is saved, the scene as it is edited. Problems do
+not stop Play or a build. Scenes and prefabs that are not open are not checked. The Console does not
+have the output of the [multiplayer server](multiplayer.md#server-console), or messages of games on
+a [phone](#test-on-a-phone).
 
 ## Hierarchy
 
@@ -1159,7 +1202,7 @@ and dragging clips into the graph are unsupported.
 | File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, [Add Multiplayer Server…](multiplayer.md#the-server), Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`) |
 | Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                                                                             |
 | GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                                                                                                                       |
-| View       | [Version Control](version-control.md) (`Ctrl+Shift+G`), [Claude Code](claude-code.md) (`Ctrl+Shift+L`), Reset Layout                                                                                                                                             |
+| View       | [Version Control](version-control.md) (`Ctrl+Shift+G`), [Claude Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout                                                                                       |
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
 project, or closing the window with unsaved changes asks whether to discard them.
@@ -1184,6 +1227,7 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Build Game                   | `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS)               |
 | Version Control panel        | `Ctrl+Shift+G` (`Cmd+Shift+G` on macOS)               |
 | Claude Code panel            | `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS)               |
+| Console panel                | `Ctrl+Shift+C` (`Cmd+Shift+C` on macOS)               |
 | Fill the window with a panel | `Shift+Space`; again or `Esc` to end                  |
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
 
@@ -1262,6 +1306,7 @@ Scene view and the panels.
 
 Messages such as problems in scripts or files that could not be moved appear in the bottom-right
 corner for about nine seconds. They stay while the mouse is over them, and a click closes one.
+Problems of the project stay listed in the [Console](#status-line-and-console).
 
 ## Play
 

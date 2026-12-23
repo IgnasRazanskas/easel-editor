@@ -120,7 +120,7 @@ describe('parseTree', () => {
     ['nothing', null],
     ['an empty area', { ...group(0, 'scene'), tabs: [] }],
     ['a panel twice', split('x', 0, group(100, 'scene'), group(200, 'scene'))],
-    ['an unknown panel', { ...group(0, 'scene'), tabs: ['scene', 'console'] }],
+    ['an unknown panel', { ...group(0, 'scene'), tabs: ['scene', 'timeline'] }],
     ['an active tab that is not there', { ...group(0, 'scene'), active: 'project' }],
     ['a size that is no number', { ...defaultTree(), size: '10' }],
   ])('refuses %s', (_, value) => {
