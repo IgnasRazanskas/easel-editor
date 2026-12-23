@@ -16,7 +16,7 @@ export interface ObjectFieldOptions {
 /**
  * A reference to a GameObject in the scene, stored as its id. Drop an object from the Hierarchy
  * on it, or click it to search for one. With prefabs, the menu has a tab for the objects of the
- * scene and one for the prefabs among the assets.
+ * scene, as the tree of the Hierarchy, and one for the prefabs among the assets.
  */
 export function objectField<T>(
   label: string,
@@ -51,17 +51,23 @@ export function objectField<T>(
       pinned: true,
       action: () => assign(null),
     };
-    const objects = [...editor.scene.objects()].map((object): SearchItem => ({
+    const objectItem = (object: GameObject): SearchItem => ({
       label: object.name,
       folders: [],
       detail: pathOf(object.parent),
       icon: 'gameObject',
       action: () => assign(object.id),
-    }));
+    });
     if (!prefabs) {
-      showSearchMenu(x, y, `Choose ${label}`, [none, ...objects]);
+      const all = [...editor.scene.objects()].map(objectItem);
+      showSearchMenu(x, y, `Choose ${label}`, [none, ...all]);
       return;
     }
+    const treeItem = (object: GameObject): SearchItem => ({
+      ...objectItem(object),
+      ...(object.children.length > 0 ? { children: object.children.map(treeItem) } : {}),
+    });
+    const objects = editor.scene.roots.map(treeItem);
     const assets = editor.library.prefabs.all.map(({ name, path }): SearchItem => ({
       label: name,
       folders: path.split('/').slice(0, -1),
@@ -74,7 +80,12 @@ export function objectField<T>(
       y,
       `Choose ${label}`,
       [
-        { label: 'Scene', items: [none, ...objects], empty: 'No objects in the scene' },
+        {
+          label: 'Scene',
+          items: [none, ...objects],
+          empty: 'No objects in the scene',
+          ordered: true,
+        },
         { label: 'Assets', items: [none, ...assets], empty: 'No prefabs in the project' },
       ],
       value && isPrefab(value) ? 1 : 0,

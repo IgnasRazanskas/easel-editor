@@ -852,8 +852,13 @@ name, and a **⋮** button for the component menu) and its fields ([components](
 - A field for an object (a script's `entity` attribute, a joint's connected body, **Root Bone**…)
   works the same: drag an object from the Hierarchy onto it, or click it to search all objects of
   the scene by name or parents. The parents are shown after each name.
-- The menu of a script's `entity` attribute has two tabs. **Scene** lists the objects of the scene,
-  **Assets** the [prefabs](scripts.md#prefabs-in-entity-attributes) of the project in their folders.
+- The menu of a script's `entity` attribute has two tabs. **Scene** shows the objects of the scene
+  as a tree, **Assets** the [prefabs](scripts.md#prefabs-in-entity-attributes) of the project in
+  their folders. **Scene** first lists the objects at the top of the Hierarchy, in its order. Click
+  an object to choose it, whether it has children or not. One with children also has a **▸** button
+  at the right of its row (or press `→` on it) that lists its children instead, which open the same
+  way. The line above the list, such as **‹ Player / Head**, goes back up a level, as do `←` and
+  `Backspace`. A search finds objects at every depth and shows their parents after their names.
   **None** is on both, and a search looks only in the open tab. Click a tab or press `Tab` to switch.
   It opens on **Assets** if the field holds a prefab. A prefab can also be dragged from the Project
   panel onto the field. Other object fields, such as a joint's connected body, have no tabs and

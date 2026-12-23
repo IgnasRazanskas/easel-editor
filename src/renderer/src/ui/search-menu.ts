@@ -16,6 +16,8 @@ export interface SearchItem extends Listed {
   action: () => void;
   /** Stays above everything else, in every folder. For choosing nothing. */
   pinned?: boolean;
+  /** What is below it in a tree. It can be chosen, or opened to see these. */
+  children?: readonly SearchItem[];
 }
 
 /** What is in one folder of the menu. */
@@ -55,6 +57,11 @@ export function searchItems<T extends Listed>(items: readonly T[], search: strin
     .sort((a, b) => byName(a.label, b.label));
 }
 
+/** The items and everything below them in their trees. */
+function withDescendants(items: readonly SearchItem[]): SearchItem[] {
+  return items.flatMap((item) => [item, ...withDescendants(item.children ?? [])]);
+}
+
 /** A row of the list: a folder to open, or an item to choose. */
 interface Row {
   element: HTMLElement;
@@ -68,6 +75,8 @@ export interface SearchTab {
   items: readonly SearchItem[];
   /** Shown when there is nothing to choose. */
   empty: string;
+  /** Lists the items as given, such as in the order of the Hierarchy, and not by name. */
+  ordered?: boolean;
 }
 
 /**
@@ -122,21 +131,31 @@ export function showTabbedSearchMenu(
 
     let current = initial;
     let path: string[] = [];
+    /** The items of a tree that are open, from the outside in. */
+    let parents: SearchItem[] = [];
     let rows: Row[] = [];
     let active = 0;
 
+    const canOpen = (row: Row | undefined): boolean =>
+      row?.open !== undefined || row?.item?.children !== undefined;
+    const openRow = (row: Row | undefined): void => {
+      if (row?.open !== undefined) path = [...path, row.open];
+      else if (row?.item?.children) parents = [...parents, row.item];
+      else return;
+      search.value = '';
+      show();
+    };
     const activate = (row: Row | undefined): void => {
       if (row?.open !== undefined) {
-        path = [...path, row.open];
-        search.value = '';
-        show();
+        openRow(row);
       } else if (row?.item) {
         closeContextMenu();
         row.item.action();
       }
     };
     const goUp = (): void => {
-      path = path.slice(0, -1);
+      if (parents.length > 0) parents = parents.slice(0, -1);
+      else path = path.slice(0, -1);
       show();
     };
     const highlight = (index: number): void => {
@@ -168,9 +187,27 @@ export function showTabbedSearchMenu(
       ...rowFor(item.label, item, detail),
       item,
     });
+    /** While browsing, an item with more below it has a button that opens it. */
+    const treeRow = (item: SearchItem, detail?: string): Row => {
+      const row = itemRow(item, detail);
+      if (!item.children) return row;
+      const button = h('button', {
+        class: 'add-open',
+        text: '▸',
+        title: 'Show children (→)',
+        attrs: { type: 'button', tabindex: '-1', 'aria-label': `Show children of ${item.label}` },
+      });
+      button.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openRow(row);
+        search.focus();
+      });
+      row.element.appendChild(button);
+      return row;
+    };
 
     const show = (): void => {
-      const { items, empty } = tabs[current]!;
+      const { items, empty, ordered } = tabs[current]!;
       const pinned = items.filter((item) => item.pinned);
       const others = items.filter((item) => !item.pinned);
       tabButtons.forEach((button, i) => {
@@ -178,19 +215,27 @@ export function showTabbedSearchMenu(
         button.setAttribute('aria-selected', String(i === current));
       });
       const isSearching = search.value.trim() !== '';
-      back.hidden = isSearching || path.length === 0;
-      back.textContent = `‹ ${path.join(' / ')}`;
+      const opened = [...path, ...parents.map((item) => item.label)];
+      back.hidden = isSearching || opened.length === 0;
+      back.textContent = `‹ ${opened.join(' / ')}`;
       back.title = 'Back';
+      const parent = parents.at(-1);
       if (isSearching) {
-        const found = searchItems(items, search.value);
+        const found = searchItems(withDescendants(items), search.value);
         found.sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false));
         rows = found.map((item) => itemRow(item, item.detail ?? item.folders.join(' / ')));
+      } else if (parent) {
+        // The button to go back already says where these are.
+        rows = [
+          ...pinned.map((item) => itemRow(item)),
+          ...(parent.children ?? []).map((item) => treeRow(item, '')),
+        ];
       } else {
         const level = listLevel(others, path);
         rows = [
           ...pinned.map((item) => itemRow(item)),
           ...level.folders.map((name) => ({ ...rowFor(name), open: name })),
-          ...level.items.map((item) => itemRow(item)),
+          ...(ordered ? others : level.items).map((item) => treeRow(item)),
         ];
       }
       const nothing = h('div', {
@@ -208,6 +253,7 @@ export function showTabbedSearchMenu(
     const openTab = (index: number): void => {
       current = index;
       path = [];
+      parents = [];
       show();
       search.focus();
     };
@@ -234,12 +280,12 @@ export function showTabbedSearchMenu(
           openTab((current + 1) % tabs.length);
           break;
         case 'ArrowRight':
-          if (!isEmpty || rows[active]?.open === undefined) return;
-          activate(rows[active]);
+          if (!isEmpty || !canOpen(rows[active])) return;
+          openRow(rows[active]);
           break;
         case 'ArrowLeft':
         case 'Backspace':
-          if (!isEmpty || path.length === 0) return;
+          if (!isEmpty || path.length + parents.length === 0) return;
           goUp();
           break;
         default:

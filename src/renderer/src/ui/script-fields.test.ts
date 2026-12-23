@@ -281,6 +281,50 @@ describe('script attributes in the Inspector', () => {
     closeContextMenu();
   });
 
+  it('opens the objects of the scene level by level, and takes a dropped prefab', () => {
+    const script = addMover(attribute('target', 'entity', null));
+    const player = editor.createEmpty({ select: false });
+    editor.rename(player, 'Player');
+    const hand = editor.createEmpty({ parent: player, select: false });
+    editor.rename(hand, 'Hand');
+    editor.rename(editor.createEmpty({ parent: hand, select: false }), 'Finger');
+    const rows = (): string[] =>
+      [...document.querySelectorAll('.add-row .add-label')].map((row) => row.textContent);
+    const openChildren = (name: string): void =>
+      document.querySelector<HTMLElement>(`[aria-label="Show children of ${name}"]`)!.click();
+
+    find('Target: None').click();
+    expect(rows()).toContain('Player');
+    expect(rows()).not.toContain('Hand');
+    openChildren('Player');
+    expect(rows()).toEqual(['None', 'Hand']);
+    openChildren('Hand');
+    expect(rows()).toEqual(['None', 'Finger']);
+    expect(document.querySelector('.add-back')?.textContent).toBe('‹ Player / Hand');
+    document.querySelector<HTMLElement>('.add-back')!.click();
+    // A parent is chosen by its row.
+    document.querySelector<HTMLElement>('.add-item:last-child')!.click();
+    expect(script.attributes['target']).toBe(hand.id);
+
+    // A search finds objects at every depth.
+    find('Target: Hand').click();
+    const search = document.querySelector<HTMLInputElement>('.add-search')!;
+    search.value = 'finger';
+    search.dispatchEvent(new Event('input'));
+    expect(rows()).toEqual(['Finger']);
+    closeContextMenu();
+
+    const prefab = editor.prefabs.create(player, 'prefabs');
+    const event = new MouseEvent('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', {
+      value: {
+        getData: (type: string) => (type === FILE_DRAG_TYPE ? JSON.stringify([prefab.path]) : ''),
+      },
+    });
+    find('Target: Hand').dispatchEvent(event);
+    expect(script.attributes['target']).toBe(prefab.path);
+  });
+
   it('edits lists of JSON attributes', () => {
     const schema = [attribute('delay', 'number', 1), attribute('at', 'vec2', [0, 0])];
     const script = addMover(attribute('stops', 'json', [], { array: true, schema }));
