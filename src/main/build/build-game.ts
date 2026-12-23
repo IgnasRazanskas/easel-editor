@@ -17,11 +17,17 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import type * as Vite from 'vite';
 import { BUILD_MARKER, START_SCENE_VARIABLE, type BuildResult } from '../../shared/build';
-import type { BuildDestinations, BuildOptions, UnusedAssets } from '../../shared/build';
+import type {
+  BuildDestinations,
+  BuildOptions,
+  StoredBuild,
+  UnusedAssets,
+} from '../../shared/build';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
 import { isRecord } from '../../shared/records';
 import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../projects/vite-setup';
+import { findBuild, storeBuild } from './build-history';
 import type { ServerBuild, ServerProgram } from './build-server';
 import { KEEP_NAMES, minifyFiles } from './minify';
 import { findUsedAssets } from './used-files';
@@ -76,6 +82,9 @@ export async function checkBuild(job: BuildJob): Promise<CheckedBuild> {
   if (job.startScene !== null && !job.scenes.includes(job.startScene)) {
     throw new Error('The start scene has to be one of the scenes in the build.');
   }
+  if (!job.overwrite && (await findBuild(root, job.version))) {
+    throw new Error(`Version ${job.version} is built already. Choose another one.`);
+  }
   await checkDestination(root, destination, job.format);
   if (!job.server) return { root, destination, all, server: null };
 
@@ -112,8 +121,8 @@ async function readServerConfig(root: string): Promise<Record<string, unknown>> 
 
 /**
  * Builds a game, without the assets that it does not use, and puts a folder together that its
- * multiplayer server runs in. What is at the destinations already is only replaced once the build
- * succeeded.
+ * multiplayer server runs in. The project keeps a copy of both. What is at the destinations already,
+ * and a build with the same version, is only replaced once the build succeeded.
  * Set `NODE_ENV` to `production`, or Vite makes a development build.
  */
 export async function buildGame(job: BuildJob): Promise<BuildResult> {
@@ -138,29 +147,47 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
       const copied = files.filter((path) => !code.files.has(path));
       await minifyFiles(output, copied);
     }
-    // First, as it can fail: the program cannot be replaced while it runs.
+    const { version } = job;
+    const staging = join(temporary, 'server');
     let server: BuildResult['server'] = null;
     if (serverFolder && serverBuild) {
       const { programs, systems, missing } = serverBuild;
-      const staging = join(temporary, 'server');
-      const placed = await placeServer(serverFolder, programs, output, files, staging);
-      server = { ...placed, systems, missing };
+      const bytes = await stageServer(serverFolder.config, programs, output, files, staging);
+      server = { path: serverFolder.destination, bytes, systems, missing };
     }
-    if (job.format === 'zip') {
-      await mkdir(dirname(destination), { recursive: true });
-      const entries = files.map((name) => ({ name, file: join(output, name) }));
-      const bytes = await writeZip(destination, entries);
-      return { path: destination, files: files.length, bytes, unused, server };
-    }
-    const bytes = await sizeOf(output, files);
-    const marker = {
-      format: 'easel-build',
-      version: 1,
+
+    let bytes = await sizeOf(output, files);
+    const scenes = job.scenes.map((scene) => scene.slice(PUBLIC_FOLDER.length));
+    const stored: StoredBuild = {
+      version,
+      date: Date.now(),
+      minified: job.minify,
+      scenes,
       startScene,
-      scenes: job.scenes.map((scene) => scene.slice(PUBLIC_FOLDER.length)),
+      game: { files: files.length, bytes },
+      server: server && { bytes: server.bytes, systems: server.systems },
     };
-    await replaceContents(destination, output, JSON.stringify(marker, null, 2) + '\n');
-    return { path: destination, files: files.length, bytes, unused, server };
+    await storeBuild(root, stored, { game: output, server: server && staging }, async () => {
+      // First, as it can fail: the program cannot be replaced while it runs.
+      if (server && serverBuild) {
+        await placeServer(server.path, staging, serverBuild.programs, version);
+      }
+      if (job.format === 'zip') {
+        await mkdir(dirname(destination), { recursive: true });
+        const entries = files.map((name) => ({ name, file: join(output, name) }));
+        bytes = await writeZip(destination, entries);
+        return;
+      }
+      const marker = {
+        format: 'easel-build',
+        version: 1,
+        gameVersion: version,
+        startScene,
+        scenes,
+      };
+      await replaceContents(destination, output, JSON.stringify(marker, null, 2) + '\n');
+    });
+    return { stored, path: destination, files: files.length, bytes, unused, server };
   } finally {
     await rm(temporary, { recursive: true, force: true, maxRetries: 5 });
   }
@@ -179,18 +206,19 @@ async function placeFavicon(output: string, favicon: Uint8Array): Promise<void> 
 }
 
 /**
- * Fills the folder of the server: its programs, its settings, and what it reads of the built game.
+ * Puts a server together: its programs, its settings, and what it reads of the built game.
  * @param game The folder with the built game.
  * @param files The files in there.
- * @param staging A folder to put it together in, which does not exist yet.
+ * @param staging The folder to make, which does not exist yet.
+ * @returns The size of it.
  */
-async function placeServer(
-  { destination, config }: { destination: string; config: Record<string, unknown> },
+async function stageServer(
+  config: Record<string, unknown>,
   programs: readonly ServerProgram[],
   game: string,
   files: readonly string[],
   staging: string,
-): Promise<{ path: string; bytes: number }> {
+): Promise<number> {
   await mkdir(staging);
   for (const { path, name } of programs) await cp(path, join(staging, name));
   const settings = { ...config, public: 'public' };
@@ -198,9 +226,18 @@ async function placeServer(
   for (const file of files.filter((path) => SERVER_ASSET.test(path))) {
     await cp(join(game, file), join(staging, 'public', file));
   }
-  const bytes = await sizeOf(staging, await listFiles(staging));
+  return sizeOf(staging, await listFiles(staging));
+}
+
+/** Fills the folder of the server with what {@link stageServer} made. */
+async function placeServer(
+  destination: string,
+  staging: string,
+  programs: readonly ServerProgram[],
+  gameVersion: string,
+): Promise<void> {
   const names = programs.map(({ name }) => name);
-  const marker = { format: 'easel-server-build', version: 1, programs: names };
+  const marker = { format: 'easel-server-build', version: 1, gameVersion, programs: names };
   try {
     await replaceContents(destination, staging, JSON.stringify(marker, null, 2) + '\n');
   } catch (error) {
@@ -211,7 +248,6 @@ async function placeServer(
       { cause: error },
     );
   }
-  return { path: destination, bytes };
 }
 
 async function sizeOf(folder: string, files: readonly string[]): Promise<number> {

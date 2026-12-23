@@ -223,7 +223,9 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   out assets that no scene, setting or code names, so write paths out in scripts
   (`'levels/' + n + '.json'` is fine), and tag assets whose paths scripts get in another way (page
   `projects`). It minifies everything and removes comments, so do not minify files by hand, and do not
-  write code that reads its own source or names of functions.
+  write code that reads its own source or names of functions. Each build has a version and is kept in
+  `.easel/builds/<version>/`: read `build.json` there if the user asks about a build, but let the user
+  delete builds in the **History** of Build Game.
 
 ## Leave alone
 

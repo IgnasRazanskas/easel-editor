@@ -32,7 +32,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 - **Play** the open scene in its own window, as many at once as you like, or
   [on your phone](#playing-on-a-phone) by scanning a QR code.
 - **Build** a finished web version of the game into a folder or zip file, with the scenes and start
-  scene you choose ([the docs](docs/editor.md#build-game)).
+  scene you choose. Each build gets a version and is kept, so you can test an old one again
+  ([the docs](docs/editor.md#build-game)).
 - **Multiplayer**: add a server written in Rust to a project from the File menu, and start it with the
   button next to Play. It runs the same scenes and physics without PlayCanvas, on a dedicated machine
   or in the background of the game that hosts, which others can join over the relays of Steam

@@ -177,6 +177,7 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 | `.easel/chats/`              | One user's [chats with Claude](claude-code.md#where-chats-are-saved)     | No                 |
 | `.easel/tasks/`              | One user's [task list for Claude](claude-code.md#tasks)                  | No                 |
 | `.easel/snapshots/`          | One user's [history of the project](claude-code.md#history)              | No                 |
+| `.easel/builds/`             | [Every build](#stored-builds) that was made on one computer              | No                 |
 | `.easel/.gitignore`          | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |
 
 `project.json` has these settings:
@@ -189,7 +190,8 @@ animation graphs that use it, in its tags and in its texture settings, but not i
     "startScene": "public/scenes/Menu.scene.json",
     "format": "zip",
     "server": true,
-    "minify": true
+    "minify": true,
+    "version": "0.1.3"
   }
 }
 ```
@@ -199,7 +201,9 @@ the scenes left out, the scene the built game starts with, `"folder"` or `"zip"`
 with a [multiplayer server](multiplayer.md#the-server) whether that is built too, and whether the
 build is [minified](#minified-builds). It is left
 out until the first build, and missing fields mean no scene is left out, the `startScene` of the
-project, a folder, with the server, and minified. Easel updates its paths when a scene is moved in the Project panel.
+project, a folder, with the server, and minified. `version` is that of the last build that succeeded,
+from which the next one counts on: without it, that is the newest [stored build](#stored-builds), or
+`0.0.1` is next. To go on from another version, type it in Build Game. Easel updates its paths when a scene is moved in the Project panel.
 
 `startScene` is relative to the project (not to `public/`) and is the scene that opens for someone
 who has not had a scene of the project open before. Without it, that is
@@ -595,10 +599,13 @@ easel-build.json      Only in a folder, so that Easel may build into it again
 {
   "format": "easel-build",
   "version": 1,
+  "gameVersion": "0.1.4",
   "startScene": "scenes/Main.scene.json",
   "scenes": ["scenes/Main.scene.json"]
 }
 ```
+
+`version` is that of the file format, and `gameVersion` the version of the build.
 
 - **It needs a web server.** Upload the folder or zip file to any static host. A browser does not
   run the game from `index.html` on disk. To try a folder, run `npx vite preview` in the project
@@ -627,6 +634,38 @@ easel-build.json      Only in a folder, so that Easel may build into it again
 
 The choices are remembered in [`.easel/project.json`](#settings-in-easel). `npm run build` still
 makes a build of its own in `dist`, with all scenes, everything in `public/` and `base` `/`.
+
+### Stored builds
+
+Each build that succeeds is also kept in the project, to test it again later. The
+[history in Build Game](editor.md#build-history) lists and deletes them:
+
+```
+.easel/builds/
+  .gitignore            Keeps all of them out of version control
+  0.1.4/
+    build.json          What the history shows
+    game/               The web build as a folder, also if a zip file was built
+    server/             The finished multiplayer server, if it was built too
+```
+
+```json
+{
+  "format": "easel-stored-build",
+  "formatVersion": 1,
+  "version": "0.1.4",
+  "minified": true,
+  "scenes": ["scenes/Main.scene.json"],
+  "startScene": "scenes/Main.scene.json",
+  "game": { "files": 42, "bytes": 7400000 },
+  "server": { "bytes": 9000000, "systems": ["Windows", "Linux"] },
+  "date": "2026-01-31T12:00:00.000Z"
+}
+```
+
+`server` is `null` if it was not built. A folder without a readable `build.json`, or whose name is not a
+version, is not listed. Deleting the folder of a build by hand is fine too. `npm run build` stores
+nothing.
 
 ### Minified builds
 

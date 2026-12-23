@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BuildFormat } from '../../shared/build';
+import { isVersion, type BuildFormat } from '../../shared/build';
 import { movedPath, toAssetPath, toProjectPath, type FileMove } from '../../shared/project';
 import { isRecord } from '../../shared/records';
 import { readJson, writeJson } from './json-file';
@@ -40,6 +40,8 @@ export interface BuildSettings {
   server?: boolean;
   /** Whether the files are made small, which is the default. */
   minify?: boolean;
+  /** The version of the last build that succeeded. */
+  version?: string;
 }
 
 /** Reads and writes the settings in the folder of a project: the shared ones, and the user's. */
@@ -56,7 +58,9 @@ export class ProjectSettings {
 
   readBuild(): BuildSettings {
     const { build } = this.readSharedFile();
-    const { excludedScenes, startScene, format, server, minify } = isRecord(build) ? build : {};
+    const { excludedScenes, startScene, format, server, minify, version } = isRecord(build)
+      ? build
+      : {};
     return {
       excludedScenes: Array.isArray(excludedScenes)
         ? excludedScenes.filter((scene) => typeof scene === 'string')
@@ -65,11 +69,12 @@ export class ProjectSettings {
       format: format === 'zip' ? 'zip' : 'folder',
       ...(typeof server === 'boolean' ? { server } : {}),
       ...(typeof minify === 'boolean' ? { minify } : {}),
+      ...(typeof version === 'string' && isVersion(version) ? { version } : {}),
     };
   }
 
-  /** Remembers the choices of a build. A project that cannot be written to can do without. */
-  setBuild(build: BuildSettings): void {
+  /** Remembers choices of a build. A project that cannot be written to can do without. */
+  setBuild(build: Partial<BuildSettings>): void {
     const data = this.readSharedFile();
     const previous = isRecord(data.build) ? data.build : {};
     this.write(PROJECT_SETTINGS_FILE, { ...data, build: { ...previous, ...build } });

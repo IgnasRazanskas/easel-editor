@@ -1,15 +1,19 @@
-import type {
-  BuildDestinations,
-  BuildFormat,
-  BuildOptions,
-  BuildState,
+import {
+  isVersion,
+  nextVersion,
+  type BuildDestinations,
+  type BuildFormat,
+  type BuildOptions,
+  type BuildState,
+  type VersionPart,
 } from '../../../shared/build';
 import type { BuildBridge } from '../../../shared/ipc';
+import { BuildHistory } from './build-history';
 import { h } from './dom';
 import { icon } from './icons';
 import { formatSize } from './project-details';
 import { reasonOf } from './reason-of';
-import { button, field } from './settings-dialog';
+import { askToConfirm, button, field } from './settings-dialog';
 
 export interface BuildContext {
   /** True if the open scene has changes that are not in its file, which the build reads. */
@@ -26,7 +30,7 @@ export interface BuildContext {
 /**
  * The Build button of the toolbar and its dialog, which makes a finished web build of the game in
  * a folder or zip file, with chosen scenes and start scene. For a multiplayer game it also makes the
- * finished server, in a folder of its own.
+ * finished server, in a folder of its own. Each build has a version, and is kept in the history.
  */
 export class BuildDialog {
   readonly button: HTMLButtonElement;
@@ -82,6 +86,35 @@ export class BuildDialog {
       zip: saved.zip || state.destinations.zip,
       server: saved.server || state.destinations.server,
     };
+
+    let { lastVersion } = state;
+    const history = new BuildHistory(this.bridge, state.builds, () => refreshVersion());
+    const version = h('input', {
+      attrs: { type: 'text', 'aria-label': 'Version', spellcheck: 'false', maxlength: '20' },
+    });
+    const steps = h(
+      'div',
+      { class: 'build-formats', attrs: { role: 'radiogroup', 'aria-label': 'Next version' } },
+      ...Object.entries({ patch: 'Patch', minor: 'Minor', major: 'Major' }).map(([value, name]) =>
+        h(
+          'label',
+          {},
+          h('input', { attrs: { type: 'radio', name: 'build-step', value } }),
+          h('span', { text: name }),
+        ),
+      ),
+    );
+    const stepInputs = [...steps.querySelectorAll('input')];
+    const versionNote = h('p');
+    /** Fills in the version that the chosen step leads to, unless the user typed one. */
+    const refreshVersion = (): void => {
+      const step = stepInputs.find((input) => input.checked);
+      if (step) {
+        version.value = nextVersion(lastVersion, step.value as VersionPart, history.versions);
+      }
+      refresh();
+    };
+    stepInputs[0]!.checked = true;
 
     const list = h('div', { class: 'build-scenes' });
     const start = h('select');
@@ -186,6 +219,19 @@ export class BuildDialog {
       { class: 'build-page' },
       h(
         'section',
+        { class: 'build-version' },
+        h(
+          'div',
+          { class: 'build-heading' },
+          icon('tag'),
+          h('h3', { text: 'Version' }),
+          steps,
+          version,
+        ),
+        versionNote,
+      ),
+      h(
+        'section',
         {},
         h(
           'div',
@@ -235,7 +281,17 @@ export class BuildDialog {
       const hasNoPlace =
         destination.value.trim() === '' ||
         (withServer.checked && serverDestination.value.trim() === '');
-      build.disabled = this.isBuilding || isMissing || hasNoPlace;
+      const isValid = isVersion(version.value.trim());
+      version.setAttribute('aria-invalid', String(!isValid));
+      if (!isValid) versionNote.textContent = 'Write three numbers, such as 1.4.0.';
+      else if (history.versions.includes(version.value.trim())) {
+        versionNote.textContent = 'This version is built already. Building it again replaces it.';
+      } else {
+        versionNote.textContent = lastVersion
+          ? `The last build is ${lastVersion}. Each build is kept in History.`
+          : 'Goes up with each build. All builds are kept in History.';
+      }
+      build.disabled = this.isBuilding || isMissing || hasNoPlace || !isValid;
       if (isMissing) status.textContent = 'Choose at least one scene.';
       else if (status.textContent === 'Choose at least one scene.') status.textContent = '';
     };
@@ -259,6 +315,7 @@ export class BuildDialog {
     const setBusy = (isBusy: boolean): void => {
       this.isBuilding = isBusy;
       page.inert = isBusy;
+      history.element.inert = isBusy;
       dialog.setAttribute('aria-busy', String(isBusy));
       refresh();
     };
@@ -276,6 +333,17 @@ export class BuildDialog {
     };
 
     const run = async (): Promise<void> => {
+      const chosenVersion = version.value.trim();
+      const overwrite = history.versions.includes(chosenVersion);
+      if (overwrite) {
+        const isSure = await askToConfirm(
+          dialog,
+          `Replace build ${chosenVersion}?`,
+          `There is a build ${chosenVersion} already. Once the new one is finished, the old one is deleted for good.`,
+          'Replace',
+        );
+        if (!isSure) return;
+      }
       showIssue('');
       results.replaceChildren();
       unused.hidden = true;
@@ -294,6 +362,8 @@ export class BuildDialog {
           refresh();
         }
         const options: BuildOptions = {
+          version: chosenVersion,
+          overwrite,
           scenes: included(),
           startScene,
           format,
@@ -313,7 +383,11 @@ export class BuildDialog {
         const result = await this.bridge.run(options);
         const count = (files: number): string => (files === 1 ? '1 file' : `${files} files`);
         const { server } = result;
-        status.textContent = 'Build finished.';
+        status.textContent = `Built version ${chosenVersion}.`;
+        lastVersion = chosenVersion;
+        // Every build is a small step unless the user says otherwise.
+        stepInputs[0]!.checked = true;
+        history.add(result.stored);
         addResult('game', `${count(result.files)}, ${formatSize(result.bytes)}`, result.path);
         if (server) {
           const details = `For ${listed(server.systems)}, ${formatSize(server.bytes)}`;
@@ -326,7 +400,7 @@ export class BuildDialog {
         unusedTitle.textContent = `Left out ${count(files.length)} that the game does not use (${formatSize(bytes)})`;
         unusedList.replaceChildren(...files.map((path) => h('li', { text: path })));
         if (!dialog.isConnected) {
-          const built = `Built ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}`;
+          const built = `Built ${chosenVersion} with ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}`;
           this.notify(server ? `${built}, and the server into ${server.path}` : built);
           for (const missing of server?.missing ?? []) this.notify(missing);
         }
@@ -341,16 +415,31 @@ export class BuildDialog {
       }
     };
 
+    const buildStatus = h('div', { class: 'build-status' }, status, unsaved);
+    const tabs = [button('New Build', () => showTab(0)), button('History', () => showTab(1))];
+    const showTab = (index: number): void => {
+      tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === index)));
+      const isHistory = index === 1;
+      if (isHistory) history.render();
+      history.element.hidden = !isHistory;
+      for (const element of [page, outcome, build]) element.hidden = isHistory;
+    };
     const form = h(
       'form',
       {},
-      h('h2', { text: 'Build Game' }),
+      h(
+        'header',
+        { class: 'build-header' },
+        h('h2', { text: 'Build Game' }),
+        h('div', { class: 'build-tabs' }, ...tabs),
+      ),
       page,
       outcome,
+      history.element,
       h(
         'footer',
         {},
-        h('div', { class: 'build-status' }, status, unsaved),
+        buildStatus,
         button('Close', () => dialog.close()),
         build,
       ),
@@ -361,6 +450,11 @@ export class BuildDialog {
       form,
     );
 
+    steps.addEventListener('change', refreshVersion);
+    version.addEventListener('input', () => {
+      for (const input of stepInputs) input.checked = false;
+      refresh();
+    });
     start.addEventListener('change', () => (startScene = start.value));
     formats.addEventListener('change', (event) => {
       format = (event.target as HTMLInputElement).value as BuildFormat;
@@ -386,7 +480,8 @@ export class BuildDialog {
       if (!this.isBuilding) this.dialog = null;
     });
     listScenes();
-    refresh();
+    refreshVersion();
+    showTab(0);
     return dialog;
   }
 }

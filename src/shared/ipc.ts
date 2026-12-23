@@ -143,6 +143,10 @@ export interface BuildBridge {
   run(options: BuildOptions): Promise<BuildResult>;
   /** Shows what was built last in the system's file manager. */
   show(what: 'game' | 'server'): Promise<void>;
+  /** Shows the folder of a build that is kept. */
+  showStored(version: string): Promise<void>;
+  /** Deletes a build that is kept, for good. Rejects with a message for the user. */
+  removeStored(version: string): Promise<void>;
 }
 
 /** The project in Git. Paths are relative to the project. All reject with a message for the user. */
@@ -381,6 +385,8 @@ export const IpcChannel = {
   ChooseBuildDestination: 'easel:choose-build-destination',
   RunBuild: 'easel:run-build',
   ShowBuild: 'easel:show-build',
+  ShowStoredBuild: 'easel:show-stored-build',
+  RemoveStoredBuild: 'easel:remove-stored-build',
   ReadVersionControl: 'easel:read-version-control',
   ReadHistory: 'easel:read-history',
   ReadCommitFiles: 'easel:read-commit-files',

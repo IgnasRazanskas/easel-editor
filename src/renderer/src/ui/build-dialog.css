@@ -8,14 +8,41 @@
   max-height: 88vh;
   grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
 }
-.game-settings.build-dialog h2 {
-  padding: 14px 20px;
+.build-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
   border-bottom: 1px solid var(--border-input);
+  background: var(--bg-header);
+}
+.game-settings.build-dialog .build-header h2 {
+  padding: 4px 0;
+}
+.build-tabs {
+  display: flex;
+  gap: 4px;
+}
+.game-settings.build-dialog .build-tabs button {
+  color: var(--text-dim);
+  background: transparent;
+}
+.game-settings.build-dialog .build-tabs button:hover {
+  color: var(--text);
+}
+.game-settings.build-dialog .build-tabs [aria-pressed='true'] {
+  color: var(--text);
+  background: var(--bg-button-hover);
 }
 .build-dialog p {
   margin: 0;
   line-height: 1.5;
   color: var(--text-dim);
+}
+.build-dialog .settings-confirm p {
+  margin: 16px;
+  color: var(--text);
 }
 
 /* ---------- What to build ---------- */
@@ -91,6 +118,7 @@
   color: var(--text-dim);
 }
 .build-field select,
+.build-version [type='text'],
 .build-destination input {
   min-width: 0;
   height: 28px;
@@ -107,7 +135,16 @@
   flex: 1;
 }
 
-/* Two joined choices. The radio buttons are there for the keyboard and screen readers. */
+.build-version [type='text'] {
+  width: 84px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.build-version [aria-invalid='true'] {
+  border-color: var(--missing);
+}
+
+/* Joined choices. The radio buttons are there for the keyboard and screen readers. */
 .build-formats {
   display: flex;
   padding: 2px;
@@ -244,6 +281,87 @@
   overflow: auto;
   overflow-wrap: anywhere;
   user-select: text;
+}
+
+/* ---------- History ---------- */
+
+.build-history {
+  min-height: 280px;
+  padding: 12px;
+  overflow: auto;
+}
+.build-history[inert] {
+  opacity: 0.5;
+}
+.build-history > .build-issue {
+  margin-bottom: 8px;
+}
+.build-history-total {
+  padding: 0 8px 8px;
+}
+.build-history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.build-history li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 6px;
+}
+.build-history li:hover,
+.build-history li:focus-within {
+  background: var(--bg-hover);
+}
+.build-history-text {
+  flex: 1;
+  min-width: 0;
+}
+.build-history-text strong {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.build-parts {
+  display: flex;
+  gap: 8px;
+  margin-right: 8px;
+  color: var(--accent);
+}
+.build-parts span {
+  display: flex;
+}
+.build-parts .missing-part {
+  color: var(--text-dim);
+  opacity: 0.35;
+}
+.build-parts svg,
+.build-action svg {
+  width: 16px;
+  height: 16px;
+}
+.game-settings.build-dialog .build-action {
+  display: flex;
+  padding: 6px;
+  color: var(--text-dim);
+  background: transparent;
+}
+.game-settings.build-dialog .build-action:hover {
+  color: var(--text);
+  background: var(--bg-button-hover);
+}
+.build-history-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 256px;
+}
+.build-history-empty svg {
+  width: 28px;
+  height: 28px;
+  color: var(--text-dim);
 }
 
 /* ---------- Buttons ---------- */

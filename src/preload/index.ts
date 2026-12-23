@@ -66,6 +66,10 @@ const bridge: EaselBridge = {
       >,
     run: (options) => ipcRenderer.invoke(IpcChannel.RunBuild, options) as Promise<BuildResult>,
     show: (what) => ipcRenderer.invoke(IpcChannel.ShowBuild, what) as Promise<void>,
+    showStored: (version) =>
+      ipcRenderer.invoke(IpcChannel.ShowStoredBuild, version) as Promise<void>,
+    removeStored: (version) =>
+      ipcRenderer.invoke(IpcChannel.RemoveStoredBuild, version) as Promise<void>,
   },
   gameServer: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadGameServer) as Promise<GameServerState>,

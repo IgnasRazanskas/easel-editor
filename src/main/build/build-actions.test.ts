@@ -13,6 +13,7 @@ import {
 
 const MAIN = 'public/scenes/Main.scene.json';
 const LEVEL = 'public/scenes/Level.scene.json';
+const VERSION = { version: '0.0.1', overwrite: false };
 
 let root: string;
 let project: BuildProject;
@@ -31,6 +32,8 @@ const shared = (): unknown => JSON.parse(readFileSync(join(root, '.easel/project
 
 it('starts with every scene, the main one, and folders of the project', async () => {
   expect(await readBuildState(project)).toEqual({
+    lastVersion: null,
+    builds: [],
     scenes: [LEVEL, MAIN],
     excludedScenes: [],
     startScene: MAIN,
@@ -45,7 +48,7 @@ it('includes the server of a multiplayer game until it is left out', async () =>
   mkdirSync(join(root, 'server/crates/easel-net'), { recursive: true });
   expect((await readBuildState(project)).server).toMatchObject({ isIncluded: true });
   const options = { startScene: MAIN, format: 'folder', minify: true, server: null } as const;
-  const build = { ...options, scenes: [MAIN, LEVEL], destination: 'dist' };
+  const build = { ...VERSION, ...options, scenes: [MAIN, LEVEL], destination: 'dist' };
   await rememberBuild(project, build);
   expect(shared()).toMatchObject({ build: { server: false } });
   expect((await readBuildState(project)).server).toMatchObject({ isIncluded: false });
@@ -53,8 +56,9 @@ it('includes the server of a multiplayer game until it is left out', async () =>
 
 it('checks what the dialog asks for', () => {
   const choices = { scenes: [MAIN], startScene: MAIN, format: 'folder', destination: 'dist' };
-  const build = { ...choices, minify: false };
-  expect(isBuildOptions({ ...choices, server: null })).toBe(false);
+  const build = { ...VERSION, ...choices, minify: false };
+  expect(isBuildOptions({ ...VERSION, ...choices, server: null })).toBe(false);
+  expect(isBuildOptions({ ...build, server: null, version: '../1.0.0' })).toBe(false);
   expect(isBuildOptions({ ...build, server: null })).toBe(true);
   expect(isBuildOptions({ ...build, server: { destination: 'build/server' } })).toBe(true);
   for (const server of [undefined, true, {}, { destination: ' ' }]) {
@@ -64,7 +68,9 @@ it('checks what the dialog asks for', () => {
 
 it('remembers the choices for everyone, and follows scenes that move', async () => {
   project.settings.setStartScene(MAIN);
+  project.settings.setBuild({ version: '1.2.3' });
   await rememberBuild(project, {
+    ...VERSION,
     scenes: [LEVEL],
     startScene: LEVEL,
     format: 'zip',
@@ -74,9 +80,17 @@ it('remembers the choices for everyone, and follows scenes that move', async () 
   });
   expect(shared()).toEqual({
     startScene: MAIN,
-    build: { excludedScenes: [MAIN], startScene: LEVEL, format: 'zip', minify: false },
+    // The version is that of the last build that succeeded.
+    build: {
+      excludedScenes: [MAIN],
+      startScene: LEVEL,
+      format: 'zip',
+      minify: false,
+      version: '1.2.3',
+    },
   });
   expect(await readBuildState(project)).toMatchObject({
+    lastVersion: '1.2.3',
     excludedScenes: [MAIN],
     startScene: LEVEL,
     format: 'zip',
@@ -91,6 +105,7 @@ it('remembers the choices for everyone, and follows scenes that move', async () 
       startScene: 'public/levels/Level.scene.json',
       format: 'zip',
       minify: false,
+      version: '1.2.3',
     },
   });
 });

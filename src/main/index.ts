@@ -43,6 +43,7 @@ import {
 import { applySettingsChange, isSettingsChange, readSettings } from './app-settings';
 import { registerAssetScheme, serveAssets } from './asset-protocol';
 import { isBuildOptions, readBuildState, rememberBuild, shownPath } from './build/build-actions';
+import { removeBuild, storedBuildFolder } from './build/build-history';
 import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
@@ -605,6 +606,8 @@ function registerEditorIpc(): void {
     const sender = requireSender(event);
     await rememberBuild(sender.session, options);
     const result = await sender.build(options);
+    // Only now, as a build that failed does not use up its version.
+    sender.session.settings.setBuild({ version: options.version });
     built = {
       window: sender,
       path: result.path,
@@ -621,6 +624,18 @@ function registerEditorIpc(): void {
     if (what !== 'server' && built.isZip) return shell.showItemInFolder(path);
     const problem = await shell.openPath(path);
     if (problem) throw new Error(problem);
+  });
+
+  ipcMain.handle(IpcChannel.ShowStoredBuild, async (event, version: unknown) => {
+    if (typeof version !== 'string') throw new TypeError('showStored expects a version');
+    const folder = storedBuildFolder(requireSender(event).session.project.path, version);
+    const problem = await shell.openPath(folder);
+    if (problem) throw new Error(problem);
+  });
+
+  ipcMain.handle(IpcChannel.RemoveStoredBuild, async (event, version: unknown) => {
+    if (typeof version !== 'string') throw new TypeError('removeStored expects a version');
+    await removeBuild(requireSender(event).session.project.path, version);
   });
 
   ipcMain.handle(IpcChannel.StartPhoneTest, (event, scene: unknown): Promise<string[]> => {

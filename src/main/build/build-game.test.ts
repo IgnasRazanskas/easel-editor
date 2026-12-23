@@ -17,6 +17,7 @@ import { createProject } from '../projects/create-project';
 import { linkPackage, registerPackage } from '../projects/packages';
 import { ProjectScanner } from '../projects/scanner';
 import { buildGame, listScenes } from './build-game';
+import { readBuilds } from './build-history';
 
 const MAIN = 'public/scenes/Main.scene.json';
 const LEVEL = 'public/scenes/Level.scene.json';
@@ -65,6 +66,8 @@ function unzip(path: string): Map<string, Buffer> {
 function build(options: Partial<BuildOptions> & { favicon?: Uint8Array } = {}) {
   return buildGame({
     root: game,
+    version: '0.0.1',
+    overwrite: true,
     scenes: [MAIN, LEVEL],
     startScene: LEVEL,
     format: 'folder',
@@ -126,9 +129,16 @@ it('builds a new project, without installed packages, into a folder', SLOW, asyn
   expect(JSON.parse(readFileSync(join(dist, 'easel-build.json'), 'utf8'))).toEqual({
     format: 'easel-build',
     version: 1,
+    gameVersion: '0.0.1',
     startScene: 'scenes/Level.scene.json',
     scenes: ['scenes/Main.scene.json', 'scenes/Level.scene.json'],
   });
+
+  // The project keeps a copy, which is only replaced if that was asked for.
+  expect(await readBuilds(realpathSync(game))).toEqual([result.stored]);
+  expect(result.stored.game).toEqual({ files: result.files, bytes: result.bytes });
+  expect(existsSync(join(game, '.easel/builds/0.0.1/game/index.html'))).toBe(true);
+  await expect(build({ overwrite: false })).rejects.toThrow('0.0.1 is built already');
 });
 
 it('leaves out the assets that the scenes and code in the build do not use', SLOW, async () => {
@@ -311,6 +321,11 @@ it('puts the server into a folder of its own, with what it reads of the game', S
   });
   expect(existsSync(join(game, 'dist/server.json'))).toBe(false);
   expect(existsSync(join(game, 'dist/game-server'))).toBe(false);
+  expect(result.stored.server).toEqual({
+    bytes: result.server!.bytes,
+    systems: ['Windows', 'Linux'],
+  });
+  expect(existsSync(join(game, '.easel/builds/0.0.1/server/game-server.exe'))).toBe(true);
 });
 
 it('replaces an earlier build, but not after a build that failed', SLOW, async () => {

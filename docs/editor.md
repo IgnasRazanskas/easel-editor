@@ -1483,7 +1483,9 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 [prefab mode](#prefab-mode).
 
 ```
-┌ Build Game ───────────────────────────────────────┐
+┌ Build Game ─────────────────[New Build] [History]─┐
+│ Version          [Patch | Minor | Major] [0.1.4]  │
+├───────────────────────────────────────────────────┤
 │ Scenes                                     2 of 2 │
 │ ┌───────────────────────────────────────────────┐ │
 │ │ ☑ scenes/Level                                │ │
@@ -1503,6 +1505,12 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 └───────────────────────────────────────────────────┘
 ```
 
+- **Version** is the version of this build: major, minor and patch, such as `0.1.4`. It goes up by
+  itself: **Patch**, chosen at first and again after each build, makes `0.1.4` of `0.1.3`, **Minor**
+  `0.2.0` and **Major** `1.0.0`. It skips versions that are in the [history](#build-history). Any other
+  version can be typed: three numbers of up to six digits, without letters. The first build is `0.0.1`.
+  A build that fails does not use up its version. If the version is in the history already, **Replace
+  build 0.1.4?** asks before building; the old build is deleted once the new one is finished.
 - **Scenes** lists every `*.scene.json` in `public/`, by its path there without the extension, all
   checked at first, and says how many are. A scene that is unchecked is left out. New scenes are
   checked. At least one has to be.
@@ -1547,6 +1555,27 @@ have the project in it. The same goes for the folder of the server, which also c
 other files in it, in `server/`, or in the folder of the game, or the other way around. See
 [Building the game](projects.md#building-the-game) for what is in a build and how to put it online.
 
-Not possible: desktop or mobile apps, uploading to a host, a server for ARM computers other than
+### Build history
+
+The project keeps a copy of every build that succeeded, of the game and of the server, whatever the
+**Destination** is. **History** at the top of the Build Game window lists them, the newest first, with
+how many there are and how much space they take together. Each has:
+
+- Its version, how long ago it was built (point at it for the date and time), the size of game and server
+  together, how many scenes it has (point at it for their names) and **not minified** if **Minify** was off.
+- A globe for the web build and a server icon for the multiplayer server, dimmed if the build does not
+  have it. Point at one for its size, and the number of files or the systems it runs on.
+- **Show in Folder**, which opens its [folder](projects.md#stored-builds), `.easel/builds/<version>/`.
+- **Delete**, which asks first and then deletes it for good, not into the Recycle Bin. What was built
+  into the **Destination** stays. Stop a server that runs from there first.
+
+Builds are only deleted by hand, so delete old ones if they take too much space. They are not in version
+control: everyone on the project has the builds of their own computer, but all count on from the same
+version. The history cannot be changed while a build runs.
+
+Not possible: starting a build from the history (serve its `game/` folder with any static web server,
+and run the program in `server/`), notes on builds, and reading the version in the code of the game.
+
+Also not possible with Build Game: desktop or mobile apps, uploading to a host, a server for ARM computers other than
 this one or with [Steam](multiplayer.md#steam), and building from the command line with these
 choices.

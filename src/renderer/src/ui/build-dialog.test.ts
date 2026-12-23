@@ -1,13 +1,30 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { BuildDestinations, BuildResult, BuildState } from '../../../shared/build';
+import type {
+  BuildDestinations,
+  BuildResult,
+  BuildState,
+  StoredBuild,
+} from '../../../shared/build';
 import type { BuildBridge } from '../../../shared/ipc';
 import { BuildDialog, type BuildContext } from './build-dialog';
 
 const MAIN = 'public/scenes/Main.scene.json';
 const LEVEL = 'public/scenes/Level.scene.json';
 
+const stored = (version: string, server: StoredBuild['server'] = null): StoredBuild => ({
+  version,
+  date: Date.now(),
+  minified: true,
+  scenes: ['scenes/Main.scene.json'],
+  startScene: 'scenes/Main.scene.json',
+  game: { files: 12, bytes: 2048 },
+  server,
+});
+
 const state: BuildState = {
+  lastVersion: null,
+  builds: [],
   scenes: [LEVEL, MAIN],
   excludedScenes: [],
   startScene: MAIN,
@@ -18,6 +35,7 @@ const state: BuildState = {
 };
 
 const result: BuildResult = {
+  stored: stored('0.0.1'),
   path: 'C:\\game\\dist',
   files: 12,
   bytes: 2048,
@@ -28,6 +46,8 @@ const read = vi.fn<BuildBridge['read']>();
 const run = vi.fn<BuildBridge['run']>();
 const chooseDestination = vi.fn<BuildBridge['chooseDestination']>();
 const show = vi.fn<BuildBridge['show']>();
+const showStored = vi.fn<BuildBridge['showStored']>();
+const removeStored = vi.fn<BuildBridge['removeStored']>();
 const save = vi.fn<BuildContext['save']>();
 const remember = vi.fn<BuildContext['remember']>();
 const notify = vi.fn<(message: string) => void>();
@@ -52,7 +72,7 @@ beforeEach(() => {
   run.mockResolvedValue(result);
   save.mockResolvedValue(true);
   builds = new BuildDialog(
-    { read, run, chooseDestination, show },
+    { read, run, chooseDestination, show, showStored, removeStored },
     {
       isDirty: () => dirty,
       save,
@@ -96,8 +116,10 @@ it('builds the chosen scenes and start scene into a zip', async () => {
 
   submit().click();
   await vi.waitFor(() => expect(results()).toEqual(['Game12 files, 2 KBC:\\game\\dist']));
-  expect(status()).toBe('Build finished.');
+  expect(status()).toBe('Built version 0.0.1.');
   expect(run).toHaveBeenCalledWith({
+    version: '0.0.1',
+    overwrite: false,
     scenes: [LEVEL],
     startScene: LEVEL,
     format: 'zip',
@@ -209,6 +231,105 @@ it('keeps the code readable if asked to', async () => {
   submit().click();
   await vi.waitFor(() => expect(run).toHaveBeenCalled());
   expect(run.mock.lastCall![0].minify).toBe(false);
+});
+
+const version = (): HTMLInputElement => dialog().querySelector('[aria-label="Version"]')!;
+const click = (name: string, within: ParentNode = dialog()): void => {
+  const buttons = [...within.querySelectorAll('button')];
+  buttons.find((b) => b.textContent === name || b.ariaLabel === name || b.title === name)!.click();
+};
+const question = (): HTMLElement | null => dialog().querySelector('.settings-confirm');
+const rows = (): string[] =>
+  [...dialog().querySelectorAll('.build-history li strong')].map((row) => row.textContent);
+
+it('counts the version up, by the step that is chosen', async () => {
+  read.mockResolvedValue({ ...state, lastVersion: '1.2.3', builds: [stored('1.2.4')] });
+  await builds.open();
+  // Not one that is there already.
+  expect(version().value).toBe('1.2.5');
+  dialog().querySelector<HTMLInputElement>('[value="major"]')!.click();
+  expect(version().value).toBe('2.0.0');
+  dialog().querySelector<HTMLInputElement>('[value="minor"]')!.click();
+  expect(version().value).toBe('1.3.0');
+
+  version().value = '1.3';
+  change(version(), 'input');
+  expect([submit().disabled, dialog().querySelector(':checked[name="build-step"]')]).toEqual([
+    true,
+    null,
+  ]);
+  version().value = '3.0.0';
+  change(version(), 'input');
+  run.mockResolvedValue({ ...result, stored: stored('3.0.0') });
+  submit().click();
+  await vi.waitFor(() => expect(version().value).toBe('3.0.1'));
+  expect(run.mock.lastCall![0]).toMatchObject({ version: '3.0.0', overwrite: false });
+  expect(rows()).toEqual(['3.0.0', '1.2.4']);
+});
+
+it('asks before it replaces a build', async () => {
+  read.mockResolvedValue({ ...state, lastVersion: '0.0.2', builds: [stored('0.0.2')] });
+  run.mockResolvedValue({ ...result, stored: stored('0.0.2') });
+  await builds.open();
+  version().value = '0.0.2';
+  change(version(), 'input');
+  submit().click();
+  expect(question()!.textContent).toContain('Replace build 0.0.2?');
+  click('Cancel', question()!);
+  await Promise.resolve();
+  expect(question()).toBeNull();
+  expect(run).not.toHaveBeenCalled();
+
+  submit().click();
+  click('Replace', question()!);
+  await vi.waitFor(() => expect(run).toHaveBeenCalled());
+  expect(run.mock.lastCall![0]).toMatchObject({ version: '0.0.2', overwrite: true });
+  await vi.waitFor(() => expect(version().value).toBe('0.0.3'));
+  expect(rows()).toEqual(['0.0.2']);
+});
+
+it('lists the builds, with what each has, and deletes them after asking', async () => {
+  const server = { bytes: 1024, systems: ['Windows', 'Linux'] };
+  const kept = [stored('0.0.2', server), stored('0.0.1')];
+  read.mockResolvedValue({ ...state, lastVersion: '0.0.2', builds: kept });
+  showStored.mockResolvedValue();
+  await builds.open();
+  click('History');
+  expect(submit().hidden).toBe(true);
+  expect(dialog().querySelector('.build-history-total')!.textContent).toBe('2 builds, 5 KB');
+  const parts = [...dialog().querySelectorAll('.build-parts span')].map((part) =>
+    part.getAttribute('aria-label'),
+  );
+  expect(parts).toEqual([
+    'Web build: 12 files, 2 KB',
+    'Server for Windows, Linux: 1 KB',
+    'Web build: 12 files, 2 KB',
+    'No server',
+  ]);
+  click('Show 0.0.1 in Folder');
+  expect(showStored).toHaveBeenCalledWith('0.0.1');
+
+  click('Delete 0.0.2');
+  click('Cancel', question()!);
+  await Promise.resolve();
+  expect(removeStored).not.toHaveBeenCalled();
+  removeStored.mockRejectedValueOnce(new Error('It is running'));
+  click('Delete 0.0.2');
+  click('Delete', question()!);
+  await vi.waitFor(() =>
+    expect(dialog().querySelector('.build-history [role="alert"]')!.textContent).toBe(
+      'It is running',
+    ),
+  );
+  expect(rows()).toEqual(['0.0.2', '0.0.1']);
+
+  removeStored.mockResolvedValue();
+  for (const name of ['0.0.2', '0.0.1']) {
+    click(`Delete ${name}`);
+    click('Delete', question()!);
+    await vi.waitFor(() => expect(rows()).not.toContain(name));
+  }
+  expect(dialog().querySelector('.build-history')!.textContent).toContain('No builds yet');
 });
 
 it('says why a build failed', async () => {

@@ -76,6 +76,7 @@ const markup = {
   book: `<svg ${attrs}><path d="M8 3.8C6.5 2.7 4.5 2.5 2 2.8v10c2.5-.3 4.5-.1 6 1 1.5-1.1 3.5-1.3 6-1v-10c-2.5-.3-4.5-.1-6 1zM8 3.8v10"/></svg>`,
   puzzle: `<svg ${attrs}><path d="M3 4.5h3a1.7 1.7 0 1 1 3.4 0h3.1v3a1.7 1.7 0 1 1 0 3.4v3.1H3z"/></svg>`,
   copy: `<svg ${attrs}><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.2"/><path d="M10.5 5.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h2.5"/></svg>`,
+  tag: `<svg ${attrs}><path d="M2.2 2.2h5.3l6.3 6.3-5.3 5.3-6.3-6.3z"/><circle cx="5.3" cy="5.3" r=".9"/></svg>`,
   trash: `<svg ${attrs}><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.5 6.5v4.5M9.5 6.5v4.5"/></svg>`,
   save: `<svg ${attrs}><path d="M2.5 2.5h9l2 2v9h-11z"/><path d="M5 2.5V6h5V2.5M4.5 13.5v-4h7v4"/></svg>`,
   sliders: `<svg ${attrs}><path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/></svg>`,

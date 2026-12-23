@@ -1,6 +1,6 @@
 // What the Build Game dialog asks of the main process, apart from running the build itself.
 import { isAbsolute, relative, sep } from 'node:path';
-import type { BuildOptions, BuildState } from '../../shared/build';
+import { isVersion, type BuildOptions, type BuildState } from '../../shared/build';
 import { hasServer } from '../projects/add-server';
 import { STARTER_SCENE } from '../projects/create-project';
 import { toPackageName } from '../projects/project-info';
@@ -8,6 +8,7 @@ import type { ProjectSettings } from '../projects/settings';
 import type { ProjectInfo } from '../../shared/project';
 import { isRecord } from '../../shared/records';
 import { listScenes } from './build-game';
+import { readBuilds } from './build-history';
 
 export interface BuildProject {
   readonly project: ProjectInfo;
@@ -19,8 +20,11 @@ export async function readBuildState({ project, settings }: BuildProject): Promi
   const scenes = await listScenes(project.path);
   const saved = settings.readBuild();
   const included = scenes.filter((scene) => !saved.excludedScenes.includes(scene));
+  const builds = await readBuilds(project.path);
   const preferred = [saved.startScene, settings.readShared().startScene, STARTER_SCENE];
   return {
+    lastVersion: saved.version ?? builds[0]?.version ?? null,
+    builds,
     scenes,
     excludedScenes: saved.excludedScenes,
     startScene:
@@ -70,9 +74,12 @@ export function shownPath(root: string, path: string): string {
 /** True if a message from the renderer says what to build. */
 export function isBuildOptions(value: unknown): value is BuildOptions {
   if (!isRecord(value)) return false;
-  const { scenes, startScene, format, destination, server, minify } = value;
+  const { version, overwrite, scenes, startScene, format, destination, server, minify } = value;
   const isPath = (path: unknown): boolean => typeof path === 'string' && path.trim() !== '';
   return (
+    typeof version === 'string' &&
+    isVersion(version) &&
+    typeof overwrite === 'boolean' &&
     Array.isArray(scenes) &&
     scenes.every((scene) => typeof scene === 'string') &&
     (startScene === null || typeof startScene === 'string') &&
