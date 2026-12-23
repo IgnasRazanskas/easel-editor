@@ -49,6 +49,19 @@ it('plays the scene with its unsaved changes, every time again', async () => {
   expect(notify).not.toHaveBeenCalled();
 });
 
+it('tells about required values that are not set, and plays all the same', async () => {
+  const attributes = [
+    { name: 'bullet', type: 'asset' as const, array: false, default: null, required: true },
+  ];
+  const scripts = [{ name: 'gun', path: 'src/scripts/gun.mjs', attributes }];
+  editor.library.setContents({ scripts, assets: [] });
+  const object = editor.createEmpty();
+  editor.addScript([object], 'gun');
+  await playing();
+  expect(notify).toHaveBeenCalledWith('Required values are not set: GameObject ▸ Gun ▸ Bullet.');
+  expect(play).toHaveBeenCalled();
+});
+
 it('says why a game could not start', async () => {
   play.mockRejectedValue(new Error('broken config'));
   await new PlayController(editor, { play, updatePlay }, notify).play();

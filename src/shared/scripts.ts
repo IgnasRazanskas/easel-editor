@@ -60,6 +60,8 @@ export interface ScriptAttribute {
   assetType?: string;
   /** Keep a CurveSet distinct from a single Curve even without a readable initial value. */
   curveSet?: boolean;
+  /** It has to be set: an empty value is an error. Only for types that can be empty. */
+  required?: boolean;
   /** Fixed choices, for enums. */
   options?: AttributeOption[];
   /** Fields of a `json` attribute. */
@@ -205,6 +207,18 @@ export function resolveItem(attribute: AttributeShape, value: unknown): JsonValu
     default:
       return value as JsonValue;
   }
+}
+
+/**
+ * Whether values of this kind can be left empty, so that requiring one means something: lists,
+ * objects, files and texts without fixed choices.
+ */
+export function canBeEmpty({
+  type,
+  array,
+  options,
+}: Pick<ScriptAttribute, 'type' | 'array' | 'options'>): boolean {
+  return array || (!options && (type === 'entity' || type === 'asset' || type === 'string'));
 }
 
 /** Evaluates a condition against the values of the attributes next to it. */

@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 import ts from 'typescript';
 import {
+  canBeEmpty,
   resolveAttributeValue,
   zeroValue,
   type AttributeOption,
@@ -520,6 +521,7 @@ class Linker {
         ...numberProperty('step', stepFrom(text('step'), text('precision'))),
         ...(visibleIf ? { visibleIf } : {}),
         ...(enabledIf ? { enabledIf } : {}),
+        ...(tags.text.has('required') ? { required: true } : {}),
       },
       value === undefined ? parseDefaultTag(text('default')) : value,
     );
@@ -756,7 +758,13 @@ type PartialAttribute = Omit<ScriptAttribute, 'array' | 'default'> & { array?: b
 
 function finishAttribute(partial: PartialAttribute, value: unknown): ScriptAttribute {
   const array = partial.array ?? false;
-  const attribute = { ...partial, array, default: array ? [] : zeroValue(partial) };
+  const attribute: ScriptAttribute = {
+    ...partial,
+    array,
+    default: array ? [] : zeroValue(partial),
+  };
+  // Numbers and the like always have a value.
+  if (!canBeEmpty(attribute)) delete attribute.required;
   return { ...attribute, default: resolveAttributeValue(attribute, value) };
 }
 
@@ -776,6 +784,7 @@ function classicAttribute(name: string, options: unknown): ScriptAttribute | und
     ...numberProperty('min', options['min']),
     ...numberProperty('max', options['max']),
     ...numberProperty('step', stepFrom(options['step'], options['precision'])),
+    ...(options['required'] === true ? { required: true } : {}),
   };
   if (Array.isArray(choices)) {
     // [{ 'Label': value }, …]

@@ -1,5 +1,6 @@
 import type { EaselBridge, PlayInstances } from '../../../shared/ipc';
 import type { Editor } from '../core/editor';
+import { missingRequired } from '../core/required-attributes';
 import { reasonOf } from './reason-of';
 
 /** How long to wait before games are updated again, in milliseconds, while something is dragged. */
@@ -73,6 +74,7 @@ export class PlayController {
     const { document } = this;
     try {
       const scene = this.editor.serialize();
+      this.reportMissing();
       await this.settled();
       await this.bridge.play(scene, instances, document);
       if (document === this.document) {
@@ -89,6 +91,14 @@ export class PlayController {
     } finally {
       if (--this.starting === 0) this.onStartingChange(false);
     }
+  }
+
+  /** Tells about empty `@required` attributes of scripts. The game is played all the same. */
+  private reportMissing(): void {
+    const [first, ...rest] = missingRequired(this.editor);
+    if (first === undefined) return;
+    const more = rest.length > 0 ? ` and ${rest.length} more` : '';
+    this.notify(`Required values are not set: ${first}${more}.`);
   }
 
   /** The scene of the file, which is not what is shown in prefab mode. */

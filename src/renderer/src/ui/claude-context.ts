@@ -111,7 +111,11 @@ function listProject({ library }: Editor, kind: ProjectList): string[] {
       return library.files.map((file) => file.path).filter(isScenePath);
     case 'scripts':
       return library.scripts.map(({ name, path, attributes }) => {
-        const list = attributes.map((a) => `${a.name}: ${a.type}${a.array ? '[]' : ''}`).join(', ');
+        const list = attributes
+          .map(
+            (a) => `${a.name}: ${a.type}${a.array ? '[]' : ''}${a.required ? ' (required)' : ''}`,
+          )
+          .join(', ');
         return `script:${name} ${path}${list ? ` (${list})` : ''}`;
       });
     case 'prefabs':

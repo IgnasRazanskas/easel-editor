@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { JsonValue, ScriptAttribute, ScriptAttributeType } from '../../../shared/scripts';
 import { ScriptComponent } from '../core/components/script';
 import { Editor } from '../core/editor';
+import { missingRequired } from '../core/required-attributes';
 import { closeContextMenu } from './context-menu';
 import { FILE_DRAG_TYPE, OBJECT_DRAG_TYPE } from './drag-types';
 import { InspectorPanel } from './inspector-panel';
@@ -194,6 +195,48 @@ describe('script attributes in the Inspector', () => {
     drop('Data', OBJECT_DRAG_TYPE, object.id);
     expect(script.attributes['data'] ?? null).toBeNull();
     expect(document.body.textContent).toContain('cannot be used as Data.');
+  });
+
+  it('marks required attributes until they are set', () => {
+    addMover(
+      attribute('target', 'entity', null, { required: true }),
+      attribute('skins', 'asset', [], { array: true, required: true }),
+      attribute('extra', 'asset', null),
+    );
+    const isMarked = (label: string): boolean =>
+      referenceOf(label).closest('.field-row')!.classList.contains('unset');
+    const list = (): Element => find('Add to Skins').closest('.field-group')!;
+    expect([isMarked('Target'), isMarked('Extra')]).toEqual([true, false]);
+    expect(missingRequired(editor)).toEqual([
+      'GameObject ▸ Mover ▸ Target',
+      'GameObject ▸ Mover ▸ Skins',
+    ]);
+
+    find('Add to Skins').click();
+    expect(isMarked('Element 0')).toBe(true);
+    chooseInMenu('Element 0', 'wood.png');
+    expect(isMarked('Element 0')).toBe(false);
+    expect(list().classList).not.toContain('unset');
+
+    const goal = editor.createEmpty({ select: false });
+    chooseInMenu('Target', goal.name);
+    expect(isMarked('Target')).toBe(false);
+    expect(missingRequired(editor)).toEqual([]);
+    editor.delete([goal]);
+    expect(isMarked('Target')).toBe(true);
+  });
+
+  it('does not require what a condition hides', () => {
+    addMover(
+      attribute('armed', 'boolean', false),
+      attribute('ammo', 'asset', null, {
+        required: true,
+        visibleIf: { op: 'attribute', name: 'armed' },
+      }),
+    );
+    expect(missingRequired(editor)).toEqual([]);
+    find('Armed').click();
+    expect(missingRequired(editor)).toEqual(['GameObject ▸ Mover ▸ Ammo']);
   });
 
   it('picks objects of the scene for entity attributes', () => {

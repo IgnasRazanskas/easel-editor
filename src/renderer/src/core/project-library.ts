@@ -50,6 +50,8 @@ import { valuesEqual } from './values';
 export interface AttributeSchema {
   type: string;
   array?: true;
+  /** The game reports it as an error if there is no value. */
+  required?: true;
   schema?: (AttributeSchema & { name: string; default: JsonValue })[];
 }
 
@@ -351,6 +353,8 @@ export class ProjectLibrary {
 function toSchema(attribute: ScriptAttribute): AttributeSchema {
   const schema: AttributeSchema = { type: attribute.type };
   if (attribute.array) schema.array = true;
+  // The game cannot tell whether a condition hides the attribute, so only the editor checks those.
+  if (attribute.required && !attribute.visibleIf && !attribute.enabledIf) schema.required = true;
   if (attribute.schema) {
     schema.schema = attribute.schema.map((field) => ({
       name: field.name,

@@ -186,9 +186,46 @@ How each type is stored in a scene is in [Scenes and prefabs](scene-format.md#sc
 | `@visibleif`          | `@visibleif {enabled && count > 1}` | Shows the field only when the condition holds             |
 | `@enabledif`          | `@enabledif {!locked}`              | Lets the field be edited only when the condition holds    |
 | `@private`, `@ignore` |                                     | Leaves a field out of a group                             |
+| `@required`           |                                     | [Has to be set](#required-attributes)                     |
 
 Conditions use the names of the other attributes of the same script or group, literals, `!`, `&&`,
 `||`, `==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=` and parentheses.
+
+## Required attributes
+
+Mark an attribute that must not be forgotten with `@required`, or `required: true` in
+`attributes.add`:
+
+```js
+// Inside a Script class in src/scripts/turret.mjs
+/**
+ * The prefab of the bullets.
+ *
+ * @attribute
+ * @type {Asset}
+ * @resource json
+ * @required
+ */
+bullet;
+```
+
+It works for `entity`, `asset` and `string` attributes and for lists of any type, also for fields
+of `json` groups. Other types always have a value, so the tag does nothing on them (nor on enums,
+or on a `json` group that is not a list). An attribute is not set when it is `null` or `''`, when
+it refers to a deleted object or file, or when it is a list that is empty or has such an element.
+
+- In the Inspector the field is red with **Required** below it (a list has a red title).
+- **Play** shows a notification naming what is not set in the open scene, such as
+  `Required values are not set: Player ▸ Turret ▸ Bullet and 2 more.` The game still starts.
+- The game logs an error for each, when it creates the script, also for prefabs spawned at
+  runtime: `"Player": the required attribute "bullet" of the script "turret" is not set`. This is
+  done by `src/easel/load-scene.js`; a project made before this feature only gets it in Play, not
+  in its builds, until it has the new file. A scene or prefab has the mark once it has been saved
+  again.
+
+An attribute hidden or disabled by `@visibleif` or `@enabledif` is not required then. The game
+cannot check conditions, so it logs nothing for an attribute that has one. There is no check when
+building, and no other way to make a value mandatory.
 
 ## In the Inspector
 

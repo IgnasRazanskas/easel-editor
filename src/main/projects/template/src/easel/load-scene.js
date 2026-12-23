@@ -445,7 +445,28 @@ export async function addScript(app, entity, name, { enabled = true, attributes 
   }
   const values = await loadAssets(app, fields, attributes);
   if (!entity.script) entity.addComponent('script');
-  entity.script.create(name, { enabled, attributes: values });
+  const script = entity.script.create(name, { enabled, attributes: values });
+  if (script) reportUnset(entity, name, fields, script);
+}
+
+/** Logs an error for every attribute marked `@required` that has no value. */
+function reportUnset(entity, script, fields, values, prefix = '') {
+  const isUnset = (value) => value === null || value === undefined || value === '';
+  for (const [name, field] of fields) {
+    const value = values[name] === undefined ? field.default : values[name];
+    const items = field.array ? (value ?? []) : [value];
+    if (field.required && (items.length === 0 || items.some(isUnset))) {
+      console.error(
+        `"${entity.name}": the required attribute "${prefix}${name}" of the script "${script}" is not set`,
+      );
+    }
+    if (field.type !== 'json') continue;
+    const children = field.schema.map((child) => [child.name, child]);
+    items.forEach((item, index) => {
+      const at = `${prefix}${name}${field.array ? `[${index}]` : ''}.`;
+      if (item) reportUnset(entity, script, children, item, at);
+    });
+  }
 }
 
 /** Replaces asset paths by loaded assets. The engine converts all other values. */

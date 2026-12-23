@@ -13,6 +13,7 @@ import type { ScriptComponent } from '../core/components/script';
 import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
 import { attributeProperty } from '../core/prefabs/overrides';
+import { isMissing } from '../core/required-attributes';
 import { assetField } from './asset-field';
 import { curveField } from './curve-field';
 import { h } from './dom';
@@ -78,8 +79,26 @@ function attributeFields(
       ? listField(context, label, attribute, slot)
       : valueField(context, label, attribute, slot);
     if (attribute.description) field.element.title = attribute.description;
-    return withConditions(context, field, attribute, attributes, group);
+    const marked = withRequired(context, field, attribute, slot.get);
+    return withConditions(context, marked, attribute, attributes, group);
   });
+}
+
+/** Marks a field while its `@required` attribute is not set on one of the objects. */
+function withRequired(
+  { editor, targets }: Context,
+  field: Field,
+  attribute: ScriptAttribute,
+  get: Slot['get'],
+): Field {
+  if (!attribute.required) return field;
+  const refresh = (): void => {
+    field.refresh();
+    const unset = targets.some((target) => isMissing(editor, attribute, get(target)));
+    field.element.classList.toggle('unset', unset);
+  };
+  refresh();
+  return { element: field.element, refresh };
 }
 
 /** Hides or disables a field depending on the attributes next to it. */
@@ -221,7 +240,9 @@ function listField(context: Context, label: string, attribute: ScriptAttribute, 
       },
     };
     const name = `Element ${index}`;
-    const field = valueField(context, name, attribute, item);
+    const single = { ...attribute, array: false };
+    const value = valueField(context, name, attribute, item);
+    const field = withRequired(context, value, single, item.get);
     const remove = h('button', {
       class: 'icon-button',
       title: 'Remove',

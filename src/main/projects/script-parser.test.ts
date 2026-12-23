@@ -266,6 +266,44 @@ describe('script classes', () => {
   });
 });
 
+describe('required attributes', () => {
+  it('are marked only where a value can be left empty, also in groups', () => {
+    const attributes = attributesOf({
+      'src/scripts/gun.ts': `
+        import { Script, Entity, Asset } from 'playcanvas';
+        interface Ammo {
+          /** @required */
+          bullet: Asset;
+        }
+        class Gun extends Script {
+          /** @attribute @required */
+          muzzle: Entity;
+          /** @attribute @required */
+          ids: number[] = [];
+          /** @attribute @required */
+          rate = 2;
+          /** @attribute */
+          ammo: Ammo;
+        }`,
+    });
+    expect(attributes.get('muzzle')?.required).toBe(true);
+    expect(attributes.get('ids')?.required).toBe(true);
+    expect(attributes.get('rate')).not.toHaveProperty('required');
+    expect(attributes.get('ammo')?.schema?.[0]?.required).toBe(true);
+  });
+
+  it('are marked in attributes.add calls', () => {
+    const attributes = attributesOf({
+      'public/scripts/gun.js': `
+        var Gun = pc.createScript('gun');
+        Gun.attributes.add('name', { type: 'string', required: true });
+        Gun.attributes.add('speed', { type: 'number', required: true });`,
+    });
+    expect(attributes.get('name')?.required).toBe(true);
+    expect(attributes.get('speed')).not.toHaveProperty('required');
+  });
+});
+
 describe('classic scripts', () => {
   it('reads attributes.add calls', () => {
     const attributes = attributesOf({

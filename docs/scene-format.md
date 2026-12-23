@@ -802,8 +802,10 @@ entity and a path into a loaded asset. `scripts` has that, for every script used
 ```
 
 Each attribute has its `type`, `"array": true` for lists, and for `json` groups a `schema` with the
-`name`, `default` and type of each field. Enums have the type of their values. The editor writes
-this from the scripts it found each time it saves; it does not read it. When writing a scene by
+`name`, `default` and type of each field. Enums have the type of their values. An attribute the
+script marks [`@required`](scripts.md#required-attributes) also has `"required": true`, such as
+`"bullet": { "type": "asset", "required": true }`, unless it has a `@visibleif` or `@enabledif`.
+The editor writes this from the scripts it found each time it saves; it does not read it. When writing a scene by
 hand, include every attribute that is a vector, color, entity, asset or group, or the game gets the
 plain JSON value.
 

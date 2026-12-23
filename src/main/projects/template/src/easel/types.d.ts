@@ -208,6 +208,8 @@ export interface EaselAttributeType {
     | 'curve'
     | 'json';
   array?: boolean;
+  /** Marked `@required`: the game logs an error if there is no value. */
+  required?: boolean;
   /** The fields of a `json` attribute. */
   schema?: (EaselAttributeType & { name: string; default?: unknown })[];
 }

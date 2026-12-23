@@ -1322,6 +1322,21 @@ body[data-component-drag='none'] * {
 .object-field.empty {
   color: var(--text-dim);
 }
+/* A `@required` attribute of a script that is not set. */
+.field-row.unset > .field-label,
+.field-group.unset > summary {
+  color: var(--missing);
+}
+.field-row.unset .object-field,
+.field-row.unset input[type='text'] {
+  border-color: var(--missing);
+}
+.field-row.unset::after {
+  content: 'Required';
+  grid-column: 2;
+  color: var(--missing);
+  font-size: 11px;
+}
 .object-name {
   overflow: hidden;
   text-overflow: ellipsis;
