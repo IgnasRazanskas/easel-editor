@@ -1314,39 +1314,46 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 
 ```
 ┌ Build Game ───────────────────────────────────────┐
-│ ┌ Scenes in the build ──────────────────────────┐ │
+│ Scenes                                     2 of 2 │
+│ ┌───────────────────────────────────────────────┐ │
 │ │ ☑ scenes/Level                                │ │
 │ │ ☑ scenes/Main                                 │ │
 │ └───────────────────────────────────────────────┘ │
 │ Start scene   [scenes/Main                     ▾] │
-│ Output        [Folder                          ▾] │
+├───────────────────────────────────────────────────┤
+│ Web build                     [Folder | Zip file] │
 │ Destination   [dist                  ] [Choose…]  │
+├───────────────────────────────────────────────────┤
+│ Multiplayer server                           (on) │
+│ Destination   [build/server          ] [Choose…]  │
+├───────────────────────────────────────────────────┤
 │                                [Close]   [Build]  │
 └───────────────────────────────────────────────────┘
 ```
 
-- **Scenes in the build** lists every `*.scene.json` in `public/`, by its path there without the
-  extension, all checked at first. A scene that is unchecked is left out. New scenes are checked.
-  At least one has to be.
+- **Scenes** lists every `*.scene.json` in `public/`, by its path there without the extension, all
+  checked at first, and says how many are. A scene that is unchecked is left out. New scenes are
+  checked. At least one has to be.
 - **Start scene** lists the checked scenes. It is the scene the built game opens with. At first it
   is the [start scene of the project](#settings), or else `scenes/Main`.
-- **Output** is **Folder** or **Zip file**. A zip file has `index.html` at its top, as sites such
-  as itch.io expect.
+- **Web build** is a **Folder** or a **Zip file**. A zip file has `index.html` at its top, as sites
+  such as itch.io expect.
 - **Destination** is relative to the project or a full path. The default is `dist` for a folder and
   `build/<project name in lower case with hyphens>.zip` for a zip file. **Choose…** asks for one.
 - **Multiplayer server** is only there if the project has [a server](multiplayer.md#the-server).
-  **Build the server too**, checked at first, also makes the program of the server with the files it
-  needs, in a folder of its own: `build/server` by default. It is a program for the system of this
-  computer, which the window names, and needs Rust. The `scene` of `server/server.json` has to be one of
-  the checked scenes. See [A dedicated server](multiplayer.md#a-dedicated-server) for how to run it.
+  Its switch, on at first, also makes the program of the server with the files it needs, in a folder
+  of its own: `build/server` by default. Its **Destination** is hidden while the switch is off. It
+  is a program for the system of this computer, which the window names, and needs Rust. The `scene` of
+  `server/server.json` has to be one of the checked scenes. See [A dedicated server](multiplayer.md#a-dedicated-server) for how to run it.
 - **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
   and Build**, and saves first.
 
-Building takes a few seconds, or minutes for a server that is built for the first time. The window can
-be closed meanwhile; a notification then tells how it went. When it is done, the window says how many files there are and how large the build is,
-and **Show in Folder** opens the folder or shows the zip file. **Show Server** opens the folder of the
-server. A build that fails says why, such as the first error in the Rust code, and leaves an earlier
-build as it was. Stop a built server that still runs before you build into its folder again.
+Building takes a few seconds, or minutes for a server that is built for the first time. A line moves
+along the top of the buttons meanwhile. The window can be closed while it builds; a notification then
+tells how it went. When it is done, a line above the buttons for the game says how many files there
+are, how large they are and where, and **Show in Folder** opens the folder or shows the zip file.
+Another line is for the server, whose folder **Show Server** opens. A build that fails says why there,
+such as the first error in the Rust code, and leaves an earlier build as it was. Stop a built server that still runs before you build into its folder again.
 
 Assets that the game does not use are left out of the build: images, models, sounds and other files
 that no scene in it, setting or script names. The project keeps them. After building, **Left out 12

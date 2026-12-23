@@ -68,10 +68,11 @@ afterEach(() => document.body.replaceChildren());
 const dialog = (): HTMLDialogElement => document.querySelector('.build-dialog')!;
 const submit = (): HTMLButtonElement => dialog().querySelector('[type="submit"]')!;
 const destination = (): HTMLInputElement => dialog().querySelector('input:not([type])')!;
-const selects = (): HTMLSelectElement[] => [...dialog().querySelectorAll('select')];
 const boxes = (): HTMLInputElement[] => [
-  ...dialog().querySelectorAll<HTMLInputElement>('[type="checkbox"]'),
+  ...dialog().querySelectorAll<HTMLInputElement>('.build-scenes [type="checkbox"]'),
 ];
+const results = (): string[] =>
+  [...dialog().querySelectorAll('.build-result > div')].map((text) => text.textContent);
 const status = (): string => dialog().querySelector('[role="status"]')!.textContent;
 const change = (element: HTMLElement, type = 'change'): void => {
   element.dispatchEvent(new Event(type));
@@ -79,7 +80,7 @@ const change = (element: HTMLElement, type = 'change'): void => {
 
 it('builds the chosen scenes and start scene into a zip', async () => {
   await builds.open();
-  const [start, output] = selects();
+  const start = dialog().querySelector('select');
   expect([...start!.options].map((option) => option.text)).toEqual(['scenes/Level', 'scenes/Main']);
   expect(start!.value).toBe(MAIN);
   expect(destination().value).toBe('dist');
@@ -88,12 +89,13 @@ it('builds the chosen scenes and start scene into a zip', async () => {
   boxes()[1]!.checked = false;
   change(boxes()[1]!);
   expect(start!.value).toBe(LEVEL);
-  output!.value = 'zip';
-  change(output!);
+  expect(dialog().querySelector('.build-count')!.textContent).toBe('1 of 2');
+  dialog().querySelector<HTMLInputElement>('[type="radio"][value="zip"]')!.click();
   expect(destination().value).toBe('build/game.zip');
 
   submit().click();
-  await vi.waitFor(() => expect(status()).toContain('Built 12 files (2 KB) into C:\\game\\dist'));
+  await vi.waitFor(() => expect(results()).toEqual(['Game12 files, 2 KBC:\\game\\dist']));
+  expect(status()).toBe('Build finished.');
   expect(run).toHaveBeenCalledWith({
     scenes: [LEVEL],
     startScene: LEVEL,
@@ -148,7 +150,7 @@ it('lists the assets that were left out', async () => {
   await builds.open();
   const unused = dialog().querySelector<HTMLElement>('.build-unused')!;
   submit().click();
-  await vi.waitFor(() => expect(status()).toContain('Built'));
+  await vi.waitFor(() => expect(results()).toHaveLength(1));
   expect(unused.hidden).toBe(true);
 
   const files = ['old/crate.png', 'old/crate.mesh.glb'];
@@ -182,7 +184,7 @@ it('builds the server of a multiplayer game too, unless it is left out', async (
 
   run.mockResolvedValue({ ...result, server: { path: 'D:\\server', bytes: 4096 } });
   submit().click();
-  await vi.waitFor(() => expect(dialog().textContent).toContain('4 KB'));
+  await vi.waitFor(() => expect(results()[1]).toBe('Server4 KBD:\\server'));
   expect(run.mock.lastCall![0].server).toEqual({ destination: 'D:\\server' });
   expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: 'D:\\server' });
   show.mockResolvedValue();
@@ -191,7 +193,7 @@ it('builds the server of a multiplayer game too, unless it is left out', async (
 
   box.checked = false;
   change(box);
-  expect(folder.disabled).toBe(true);
+  expect(folder.closest<HTMLElement>('.build-field')!.hidden).toBe(true);
   submit().click();
   await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
   expect(run.mock.lastCall![0].server).toBeNull();

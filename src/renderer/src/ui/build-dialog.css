@@ -1,49 +1,100 @@
-.build-dialog {
-  width: min(520px, 94vw);
+/* Named with both classes where game-settings.css, which can come later, styles the same thing. */
+.game-settings.build-dialog {
+  width: min(540px, 94vw);
+  overflow: hidden;
 }
 .game-settings.build-dialog form {
   height: auto;
   max-height: 88vh;
-  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
 }
-.build-page {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-  overflow: auto;
-  padding: 16px 18px;
+.game-settings.build-dialog h2 {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-input);
 }
-.build-page fieldset {
+.build-dialog p {
   margin: 0;
-  padding: 6px 10px 10px;
-  min-width: 0;
-  border: 1px solid var(--border-input);
-  border-radius: 4px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+/* ---------- What to build ---------- */
+
+.build-page {
+  overflow: auto;
+  transition: opacity 0.15s;
+}
+.build-page[inert] {
+  opacity: 0.5;
+}
+.build-page section {
+  display: grid;
+  gap: 10px;
+  padding: 16px 20px;
+}
+.build-page section + section {
+  border-top: 1px solid var(--border-input);
+}
+.build-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+.build-heading > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.build-dialog .build-heading h3 {
+  flex: 1;
+  margin: 0;
+}
+.build-count {
+  color: var(--text-dim);
 }
 .build-scenes {
-  max-height: 220px;
+  max-height: 180px;
+  padding: 4px;
   overflow: auto;
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  background: var(--bg-input);
 }
 .build-scenes label {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 26px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 4px;
   overflow-wrap: anywhere;
 }
-.build-page > label {
+.build-scenes label:hover {
+  background: var(--bg-hover);
+}
+.build-scenes input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.build-scenes p {
+  padding: 4px 8px;
+}
+.build-field {
   display: grid;
-  grid-template-columns: 100px minmax(0, 1fr);
+  grid-template-columns: 84px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
-.build-page > label[hidden] {
-  display: none;
+.build-field > span:first-child {
+  color: var(--text-dim);
 }
-.build-page select,
+.build-field select,
 .build-destination input {
   min-width: 0;
-  padding: 4px 6px;
+  height: 28px;
+  padding: 0 8px;
   border: 1px solid var(--border-input);
   border-radius: 4px;
   background: var(--bg-input);
@@ -55,31 +106,130 @@
 .build-destination input {
   flex: 1;
 }
-.build-page .build-server:not([hidden]) {
+
+/* Two joined choices. The radio buttons are there for the keyboard and screen readers. */
+.build-formats {
+  display: flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--bg-input);
+}
+.build-formats label {
+  position: relative;
+}
+.build-formats input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+}
+.build-formats span {
+  display: block;
+  padding: 4px 12px;
+  border-radius: 4px;
+  color: var(--text-dim);
+}
+.build-formats label:hover span {
+  color: var(--text);
+}
+.build-formats :checked + span {
+  color: var(--text);
+  background: var(--bg-button-hover);
+}
+.build-formats :focus-visible + span,
+.build-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.build-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border-radius: 9px;
+  background: var(--bg-button-hover);
+  transition: background 0.15s;
+}
+.build-switch::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 0.15s;
+}
+.build-switch:checked {
+  background: var(--accent);
+}
+.build-switch:checked::before {
+  transform: translateX(14px);
+}
+
+/* ---------- How it went ---------- */
+
+.build-outcome {
+  display: grid;
+  gap: 8px;
+  max-height: 40vh;
+  padding: 0 20px;
+  overflow: auto;
+}
+.build-outcome:has(> .build-issue:not([hidden]), > .build-results:not(:empty)) {
+  padding-block: 12px;
+  border-top: 1px solid var(--border-input);
+}
+.build-results {
   display: grid;
   gap: 8px;
 }
-.build-server label {
+.build-results:empty {
+  display: none;
+}
+.build-issue,
+.build-result {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-.build-destination :disabled {
-  opacity: 0.4;
-}
-.build-page p {
-  margin: 0;
-  line-height: 1.5;
-  color: var(--text-dim);
-}
-.build-page .build-issue {
-  color: var(--missing);
-  white-space: pre-wrap;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-input);
   overflow-wrap: anywhere;
   user-select: text;
 }
-.build-page .build-issue:empty {
-  display: none;
+.build-issue {
+  align-items: flex-start;
+  color: var(--missing);
+}
+.build-issue p {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  white-space: pre-wrap;
+}
+.build-issue svg {
+  margin-top: 2px;
+}
+.build-result > svg {
+  color: var(--axis-y);
+}
+.build-result > div {
+  flex: 1;
+  min-width: 0;
+}
+.build-result strong {
+  margin-right: 8px;
+}
+.build-result button {
+  white-space: nowrap;
+}
+.build-unused {
+  color: var(--text-dim);
 }
 .build-unused summary {
   cursor: pointer;
@@ -88,21 +238,50 @@
   margin-top: 6px;
 }
 .build-unused ul {
-  max-height: 160px;
+  max-height: 140px;
   margin: 6px 0 0;
   padding-left: 18px;
   overflow: auto;
   overflow-wrap: anywhere;
   user-select: text;
 }
-.build-dialog footer {
-  justify-content: flex-end;
+
+/* ---------- Buttons ---------- */
+
+.game-settings.build-dialog footer {
+  position: relative;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-input);
 }
 .build-dialog footer button {
   white-space: nowrap;
 }
-.build-dialog footer [role='status'] {
-  margin-right: auto;
-  overflow-wrap: anywhere;
-  user-select: text;
+.build-status {
+  flex: 1;
+  min-width: 0;
+}
+/* A line that runs along the top of the buttons while it builds. */
+.build-dialog[aria-busy='true'] footer::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 30%;
+  height: 2px;
+  background: var(--accent);
+  animation: build-progress 1.4s ease-in-out infinite;
+}
+@keyframes build-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(334%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .build-dialog[aria-busy='true'] footer::before {
+    width: 100%;
+    animation: none;
+  }
 }

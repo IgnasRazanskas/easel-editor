@@ -6,6 +6,7 @@ import type {
 } from '../../../shared/build';
 import type { BuildBridge } from '../../../shared/ipc';
 import { h } from './dom';
+import { icon } from './icons';
 import { formatSize } from './project-details';
 import { reasonOf } from './reason-of';
 import { button, field } from './settings-dialog';
@@ -85,38 +86,59 @@ export class BuildDialog {
     const list = h('div', { class: 'build-scenes' });
     const start = h('select');
     const startField = field('Start scene', start);
-    const output = h('select');
-    output.add(new Option('Folder', 'folder'));
-    output.add(new Option('Zip file', 'zip'));
-    output.value = format;
+    startField.className = 'build-field';
+    const sceneCount = h('span', { class: 'build-count' });
+    const formats = h(
+      'div',
+      { class: 'build-formats', attrs: { role: 'radiogroup', 'aria-label': 'Output' } },
+      ...Object.entries({ folder: 'Folder', zip: 'Zip file' }).map(([value, name]) => {
+        const input = h('input', { attrs: { type: 'radio', name: 'build-format', value } });
+        input.checked = value === format;
+        return h('label', {}, input, h('span', { text: name }));
+      }),
+    );
     const destination = h('input', {
       attrs: { 'aria-label': 'Destination', spellcheck: 'false' },
     });
     destination.value = destinations[format];
     const choose = button('Choose…', () => void chooseDestination(format));
-    const withServer = h('input', { attrs: { type: 'checkbox' } });
+    const withServer = h('input', {
+      class: 'build-switch',
+      attrs: { type: 'checkbox', role: 'switch', 'aria-label': 'Build the server too' },
+    });
     withServer.checked = state.server?.isIncluded ?? false;
     const serverDestination = h('input', {
       attrs: { 'aria-label': 'Server destination', spellcheck: 'false' },
     });
     serverDestination.value = destinations.server;
     const chooseServer = button('Choose…', () => void chooseDestination('server'));
+    const serverPlace = destinationField(serverDestination, chooseServer);
     const serverFields = h(
-      'fieldset',
+      'section',
       { class: 'build-server' },
-      h('legend', { text: 'Multiplayer server' }),
-      h('label', {}, withServer, h('span', { text: 'Build the server too' })),
-      h('span', { class: 'build-destination' }, serverDestination, chooseServer),
+      h(
+        'label',
+        { class: 'build-heading' },
+        icon('server'),
+        h('h3', { text: 'Multiplayer server' }),
+        withServer,
+      ),
       h('p', {
-        text: `A program for ${state.server?.system}, with the files it needs. It takes a few minutes the first time.`,
+        text: `A program for ${state.server?.system}, with the files it needs. The first build takes a few minutes.`,
       }),
+      serverPlace,
     );
     serverFields.hidden = state.server === null;
     const unsaved = h('p', {
-      class: 'build-unsaved',
       text: 'The open scene has unsaved changes. Building saves it first.',
     });
-    const issue = h('p', { class: 'build-issue', attrs: { role: 'alert' } });
+    const issueText = h('p', { attrs: { role: 'alert' } });
+    const issue = h('div', { class: 'build-issue' }, icon('warning'), issueText);
+    const showIssue = (text: string): void => {
+      issueText.textContent = text;
+      issue.hidden = text === '';
+    };
+    showIssue('');
     const status = h('span', { attrs: { role: 'status' } });
     const unusedTitle = h('summary');
     const unusedList = h('ul');
@@ -130,34 +152,57 @@ export class BuildDialog {
       unusedList,
     );
     unused.hidden = true;
-    const showBuilt = (what: 'game' | 'server'): void => {
-      this.bridge.show(what).catch((error: unknown) => (issue.textContent = reasonOf(error)));
+    const results = h('div', { class: 'build-results' });
+    /** A line about something that was built, with a button that shows it. */
+    const addResult = (what: 'game' | 'server', details: string, path: string): void => {
+      const show = button(what === 'game' ? 'Show in Folder' : 'Show Server', () => {
+        this.bridge.show(what).catch((error: unknown) => showIssue(reasonOf(error)));
+      });
+      const text = h(
+        'div',
+        {},
+        h('strong', { text: what === 'game' ? 'Game' : 'Server' }),
+        h('span', { text: details }),
+        h('p', { text: path }),
+      );
+      results.append(h('div', { class: 'build-result' }, icon('check'), text, show));
     };
-    const reveal = button('Show in Folder', () => showBuilt('game'));
-    const revealServer = button('Show Server', () => showBuilt('server'));
-    reveal.hidden = true;
-    revealServer.hidden = true;
     const build = h('button', { attrs: { type: 'submit' } });
     const page = h(
       'div',
       { class: 'build-page' },
-      h('fieldset', {}, h('legend', { text: 'Scenes in the build' }), list),
-      startField,
-      field('Output', output),
       h(
-        'label',
+        'section',
         {},
-        h('span', { text: 'Destination' }),
-        h('span', { class: 'build-destination' }, destination, choose),
+        h(
+          'div',
+          { class: 'build-heading' },
+          icon('scene'),
+          h('h3', { text: 'Scenes' }),
+          sceneCount,
+        ),
+        list,
+        startField,
+      ),
+      h(
+        'section',
+        {},
+        h(
+          'div',
+          { class: 'build-heading' },
+          icon('globalSpace'),
+          h('h3', { text: 'Web build' }),
+          formats,
+        ),
+        h('p', {
+          text: 'Has only the assets that the game uses. It runs from a web server, not from a file on disk.',
+        }),
+        destinationField(destination, choose),
       ),
       serverFields,
-      h('p', {
-        text: 'The game is built from the saved files, with only the assets that the chosen scenes, the settings and the code use. Put it on a web server: a browser does not run it from a file on disk.',
-      }),
-      unsaved,
-      issue,
-      unused,
     );
+    // Not in the page, so it is in view however far that is scrolled.
+    const outcome = h('div', { class: 'build-outcome' }, issue, results, unused);
 
     const included = (): string[] => scenes.filter((scene) => !excluded.has(scene));
     const refresh = (): void => {
@@ -168,11 +213,11 @@ export class BuildDialog {
       );
       start.value = startScene ?? '';
       startField.hidden = scenes.length === 0;
-      unsaved.hidden = !this.context.isDirty();
+      sceneCount.textContent = scenes.length === 0 ? '' : `${chosen.length} of ${scenes.length}`;
+      unsaved.hidden = this.isBuilding || !this.context.isDirty();
       build.textContent = this.context.isDirty() ? 'Save and Build' : 'Build';
       const isMissing = scenes.length > 0 && chosen.length === 0;
-      serverDestination.disabled = !withServer.checked;
-      chooseServer.disabled = !withServer.checked;
+      serverPlace.hidden = !withServer.checked;
       const hasNoPlace =
         destination.value.trim() === '' ||
         (withServer.checked && serverDestination.value.trim() === '');
@@ -212,14 +257,13 @@ export class BuildDialog {
         serverDestination.value = destinations.server;
         refresh();
       } catch (error) {
-        issue.textContent = reasonOf(error);
+        showIssue(reasonOf(error));
       }
     };
 
     const run = async (): Promise<void> => {
-      issue.textContent = '';
-      reveal.hidden = true;
-      revealServer.hidden = true;
+      showIssue('');
+      results.replaceChildren();
       unused.hidden = true;
       setBusy(true);
       try {
@@ -254,21 +298,21 @@ export class BuildDialog {
         const result = await this.bridge.run(options);
         const count = (files: number): string => (files === 1 ? '1 file' : `${files} files`);
         const { server } = result;
-        const done =
-          `Built ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}` +
-          (server ? `, and the server (${formatSize(server.bytes)}) into ${server.path}` : '');
-        status.textContent = done;
-        reveal.hidden = false;
-        revealServer.hidden = server === null;
+        status.textContent = 'Build finished.';
+        addResult('game', `${count(result.files)}, ${formatSize(result.bytes)}`, result.path);
+        if (server) addResult('server', formatSize(server.bytes), server.path);
         const { files, bytes } = result.unused;
         unused.hidden = files.length === 0;
         unused.open = false;
         unusedTitle.textContent = `Left out ${count(files.length)} that the game does not use (${formatSize(bytes)})`;
         unusedList.replaceChildren(...files.map((path) => h('li', { text: path })));
-        if (!dialog.isConnected) this.notify(done);
+        if (!dialog.isConnected) {
+          const built = `Built ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}`;
+          this.notify(server ? `${built}, and the server into ${server.path}` : built);
+        }
       } catch (error) {
         status.textContent = '';
-        issue.textContent = reasonOf(error);
+        showIssue(reasonOf(error));
         if (!dialog.isConnected) this.notify(`Could not build the game: ${reasonOf(error)}`);
       } finally {
         setBusy(false);
@@ -282,12 +326,11 @@ export class BuildDialog {
       {},
       h('h2', { text: 'Build Game' }),
       page,
+      outcome,
       h(
         'footer',
         {},
-        status,
-        reveal,
-        revealServer,
+        h('div', { class: 'build-status' }, status, unsaved),
         button('Close', () => dialog.close()),
         build,
       ),
@@ -299,8 +342,8 @@ export class BuildDialog {
     );
 
     start.addEventListener('change', () => (startScene = start.value));
-    output.addEventListener('change', () => {
-      format = output.value as BuildFormat;
+    formats.addEventListener('change', (event) => {
+      format = (event.target as HTMLInputElement).value as BuildFormat;
       destination.value = destinations[format];
       refresh();
     });
@@ -326,6 +369,15 @@ export class BuildDialog {
     refresh();
     return dialog;
   }
+}
+
+function destinationField(path: HTMLInputElement, choose: HTMLButtonElement): HTMLElement {
+  return h(
+    'div',
+    { class: 'build-field' },
+    h('span', { text: 'Destination' }),
+    h('span', { class: 'build-destination' }, path, choose),
+  );
 }
 
 /** Scenes are in `public`, so that goes without saying. */
