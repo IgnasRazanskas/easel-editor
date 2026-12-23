@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Editor } from '../core/editor';
-import { handleShortcut, type CommandContext } from './commands';
+import { handleShortcut, runCommand, type CommandContext } from './commands';
 import type { DocumentController } from './document-controller';
 import { FocusTracker, type FocusArea } from './focus-area';
 
@@ -59,6 +59,18 @@ function press(code: string, init: KeyboardEventInit = {}, target: EventTarget =
   Object.defineProperty(event, 'target', { value: target });
   return handleShortcut(ctx, event);
 }
+
+it('leaves the selected objects alone while the version control panel has the focus', () => {
+  editor.createEmpty();
+  area = 'versionControl';
+  for (const code of ['KeyX', 'KeyC', 'KeyV', 'KeyD']) expect(press(code)).toBe(false);
+  for (const key of ['Delete', 'F2']) expect(press(key, { key, ctrlKey: false })).toBe(false);
+  runCommand(ctx, { kind: 'delete' });
+  runCommand(ctx, { kind: 'duplicate' });
+  expect(editor.scene.roots).toHaveLength(1);
+  expect(editor.hasCopiedObjects).toBe(false);
+  expect(renameSelected).not.toHaveBeenCalled();
+});
 
 describe('Ctrl+A', () => {
   beforeEach(() => {

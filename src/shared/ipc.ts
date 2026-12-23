@@ -49,6 +49,7 @@ export type MenuCommand =
   | { kind: 'play' }
   | { kind: 'build' }
   | { kind: 'packages' }
+  | { kind: 'version-control' }
   | { kind: 'reset-layout' };
 
 export interface OpenedFile {

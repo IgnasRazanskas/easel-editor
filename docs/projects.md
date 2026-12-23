@@ -149,7 +149,9 @@ change in the Project panel (new and imported files and folders, moves, renames,
 `.easel/`. For code editors it also writes `tsconfig.json` and, before `npm install`,
 `node_modules/@types/playcanvas/`, and for linked packages a folder there for each and
 `src/easel/packages.d.ts` ([Autocomplete](#autocomplete)). [Builds](#building-the-game) go where
-you choose. It runs code of the project (its scripts and Vite config) only for Play,
+you choose. The [Version Control panel](version-control.md) writes `.git/` and a missing
+`.gitignore`, and replaces files when it switches or merges branches; the repository's Git hooks run.
+Easel runs code of the project (its scripts and Vite config) only for Play,
 [phones](#testing-on-a-phone) and builds. When an asset is
 moved or renamed in the Project panel, Easel updates its path in all scenes, prefabs, materials and
 animation graphs that use it, in its tags and in its texture settings, but not in code.

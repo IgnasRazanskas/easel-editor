@@ -21,6 +21,7 @@ reads its scripts.
 | [Scripts](scripts.md)                 | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
 | [Physics](physics.md)                 | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
 | [The editor](editor.md)               | The window, every panel, menu, button and shortcut, Play and Build Game        |
+| [Version control](version-control.md) | Commits, branches and history with Git; comparing and merging scenes by object |
 
 ## Making a game without the editor
 
@@ -51,4 +52,6 @@ Plan around these; they are not in the files either.
 - The Settings window has only the code editor, the look sensitivity of the Scene view and the
   start scene of the project ([Settings](editor.md#settings)); everything else of `.easel/` is
   changed where it is used.
+- Version control has no push, pull or clone, and cannot discard changes or restore old versions
+  ([details](version-control.md#what-it-cannot-do-yet)).
 - Play does not run the project's own page or `src/main.js` ([details](projects.md#play-in-the-editor)).

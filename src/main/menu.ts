@@ -183,6 +183,12 @@ export function buildMenu(actions: MenuActions): Menu {
         { type: 'separator' },
         { role: 'togglefullscreen' },
         { type: 'separator' },
+        {
+          id: 'view.version-control',
+          label: 'Version Control',
+          accelerator: 'CmdOrCtrl+Shift+G',
+          click: send({ kind: 'version-control' }),
+        },
         { id: 'view.reset-layout', label: 'Reset Layout', click: send({ kind: 'reset-layout' }) },
       ],
     },

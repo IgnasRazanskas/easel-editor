@@ -62,6 +62,18 @@ it('shows a panel that is behind another', () => {
   expect(inFront()).not.toContain('inspector');
 });
 
+it('tells when a panel comes to the front or is opened again', () => {
+  shareArea();
+  const shown = vi.fn();
+  layout.onShow('hierarchy', shown);
+  layout.show('hierarchy');
+  layout.show('hierarchy');
+  expect(shown).toHaveBeenCalledTimes(1);
+  layout.close('hierarchy');
+  layout.show('hierarchy');
+  expect(shown).toHaveBeenCalledTimes(2);
+});
+
 describe('tab menus', () => {
   afterEach(closeContextMenu);
 

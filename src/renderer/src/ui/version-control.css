@@ -1,0 +1,348 @@
+.versions {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container-type: inline-size;
+  outline: none;
+}
+.versions p {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.versions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.versions .dim {
+  color: var(--text-dim);
+}
+.versions .missing {
+  color: var(--missing);
+}
+.versions :is(input, select, textarea) {
+  min-width: 0;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-input);
+}
+.versions :is(input:not([type='checkbox'], [type='radio']), select) {
+  height: 24px;
+  padding: 0 6px;
+}
+.versions :is(input, select, textarea, button, summary, pre):focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.versions button:not(.icon-button) {
+  padding: 4px 10px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-button);
+  cursor: pointer;
+}
+.versions button:hover:not(:disabled) {
+  background: var(--bg-button-hover);
+}
+.versions button.primary:not(:disabled) {
+  background: var(--bg-active);
+}
+.versions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.versions-header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.versions-header select {
+  flex: 1 1 100px;
+  max-width: 260px;
+}
+.versions-header .icon-button {
+  height: 24px;
+  margin-left: auto;
+}
+.versions-form,
+.versions-notice,
+.versions-author {
+  flex: none;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-header);
+}
+.versions-form form,
+.versions-author {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.versions-form p,
+.versions-author p {
+  flex: 1 1 100%;
+}
+.versions-form label,
+.versions-author label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.versions-notice button {
+  margin-top: 6px;
+}
+
+.versions-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(200px, 38%) minmax(0, 1fr);
+  min-height: 0;
+}
+.versions-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+}
+.versions-tabs {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+.versions .versions-tabs button {
+  flex: 1;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-dim);
+}
+.versions .versions-tabs [aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+.versions-list {
+  flex: 1;
+  min-height: 40px;
+  overflow: auto;
+}
+.versions-list > p,
+.versions-list > button {
+  margin: 8px;
+}
+.versions-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.versions-list input[type='checkbox'] {
+  flex: none;
+  margin: 0 0 0 8px;
+}
+.versions-all {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 0;
+  color: var(--text-dim);
+}
+
+.versions button:is(.version-file, .version-commit) {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.versions button:is(.version-file, .version-commit):hover {
+  background: var(--bg-hover);
+}
+.versions button.version-file[aria-current='true'],
+.versions button.version-file[aria-current='true']:hover {
+  background: var(--bg-selected);
+}
+.version-name {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.version-folder {
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.version-kind {
+  color: var(--prefab);
+}
+.version-kind.added {
+  color: #7cc36a;
+}
+.version-kind:is(.removed, .deleted, .conflict) {
+  color: var(--missing);
+}
+.version-kind.conflict {
+  font-weight: 700;
+}
+
+.versions button.version-commit {
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+.version-commit-files {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 0 0 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.version-commit-files > p {
+  padding: 2px 8px;
+  white-space: pre-line;
+  user-select: text;
+}
+
+.versions-commit {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+.versions-commit textarea {
+  padding: 6px;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.versions-details {
+  overflow: auto;
+  padding: 8px 10px;
+  user-select: text;
+}
+.versions-details h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.versions-details .empty-state {
+  padding: 4px 0;
+}
+.version-objects > li {
+  padding: 6px 0;
+  border-top: 1px solid var(--border-input);
+}
+.version-objects .version-kind {
+  margin: 0 6px;
+}
+.version-objects table {
+  margin-top: 4px;
+  border-spacing: 0;
+}
+.version-objects :is(th, td) {
+  padding: 2px 10px 2px 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.version-objects th {
+  color: var(--text-dim);
+}
+.version-objects td.before {
+  color: var(--missing);
+}
+.version-objects td.after {
+  color: #7cc36a;
+}
+.version-objects fieldset {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.version-objects legend {
+  padding: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+.version-objects label {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+.version-conflict {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.version-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.version-raw {
+  margin-top: 10px;
+}
+.version-raw summary {
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.version-lines {
+  margin: 6px 0 0;
+  overflow-x: auto;
+  font-family: Consolas, Menlo, monospace;
+  line-height: 1.5;
+}
+.version-lines span {
+  color: var(--text-dim);
+}
+.version-lines .added {
+  background: rgb(106 168 79 / 18%);
+  color: var(--text);
+}
+.version-lines .removed {
+  background: rgb(192 84 79 / 22%);
+  color: var(--text);
+}
+
+.versions-footer {
+  flex: none;
+  max-height: 35%;
+  overflow: auto;
+  white-space: pre-line;
+  user-select: text;
+}
+.versions-footer p:not(:empty) {
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* Beside other panels there is no room for the details next to the list. */
+@container (max-width: 520px) {
+  .versions-body {
+    grid-template-rows: minmax(220px, 1fr) minmax(140px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+  .versions-side {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}

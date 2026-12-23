@@ -1,4 +1,4 @@
-import { Dock, type DockPanel } from './dock';
+import { Dock, PANEL_SHOWN, type DockPanel } from './dock';
 import { defaultTree, parseTree, type DockNode, type PanelId } from './dock-tree';
 import { h } from './dom';
 import { areaOf } from './focus-area';
@@ -17,6 +17,10 @@ export interface Layout {
   sceneToolbar: HTMLElement;
   /** Hosts the graph editor even when its tab is closed. */
   animGraphView: HTMLElement;
+  /** Hosts the Version Control panel, like {@link animGraphView}. */
+  versionControlView: HTMLElement;
+  /** Calls back each time a panel is opened, or comes to the front. */
+  onShow(panel: PanelId, listener: () => void): void;
   mount(panels: LayoutPanels): void;
   /** Makes sure a panel can be seen, also if it is behind another one. */
   show(panel: PanelId): void;
@@ -49,6 +53,7 @@ export function createLayout(root: HTMLElement): Layout {
   const inspectorBody = h('div', { class: 'panel-body' });
   const projectBody = h('div', { class: 'panel-body' });
   const animGraphView = h('div', { class: 'panel-body' });
+  const versionControlView = h('div', { class: 'panel-body' });
 
   const panel = (id: PanelId, title: string, ...content: HTMLElement[]): DockPanel => ({
     title,
@@ -64,6 +69,7 @@ export function createLayout(root: HTMLElement): Layout {
     inspector: panel('inspector', 'Inspector', inspectorBody),
     project: panel('project', 'Project', projectBody),
     animGraph: panel('animGraph', 'Animation Graph', animGraphView),
+    versionControl: panel('versionControl', 'Version Control', versionControlView),
   };
   const dock = new Dock(panels, loadTree() ?? defaultTree(), saveTree);
 
@@ -75,11 +81,13 @@ export function createLayout(root: HTMLElement): Layout {
     sceneView,
     sceneToolbar,
     animGraphView,
-    mount(panels) {
-      toolbarSlot.replaceChildren(panels.toolbar);
-      hierarchyBody.replaceChildren(panels.hierarchy);
-      inspectorBody.replaceChildren(panels.inspector);
-      projectBody.replaceChildren(panels.project);
+    versionControlView,
+    onShow: (id, listener) => panels[id].element.addEventListener(PANEL_SHOWN, listener),
+    mount(contents) {
+      toolbarSlot.replaceChildren(contents.toolbar);
+      hierarchyBody.replaceChildren(contents.hierarchy);
+      inspectorBody.replaceChildren(contents.inspector);
+      projectBody.replaceChildren(contents.project);
     },
     show: (id) => dock.open(id),
     isActive: (id) => dock.isActive(id),

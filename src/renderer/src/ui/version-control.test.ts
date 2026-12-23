@@ -1,0 +1,358 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { VersionControlBridge } from '../../../shared/ipc';
+import type {
+  ChangedFile,
+  Commit,
+  DiffLine,
+  FileComparison,
+  RepositoryState,
+  VersionControlAction,
+  VersionControlState,
+} from '../../../shared/version-control';
+import { VersionControlPanel } from './version-control';
+
+const LEVEL = 'public/levels/Level.scene.json';
+const NOTES = 'notes.txt';
+
+/** A scene with a door and a lamp. */
+function scene(doorX: number, { lamp = true, speed = 1 } = {}): string {
+  const object = (id: string, name: string, ...components: object[]): object => ({
+    id,
+    name,
+    parent: null,
+    components,
+  });
+  return JSON.stringify({
+    format: 'easel-scene',
+    version: 1,
+    name: 'Level',
+    objects: [
+      object(
+        'door',
+        'Door',
+        { type: 'transform', position: [doorX, 0, 0] },
+        { type: 'script:slide', attributes: { slideSpeed: speed, target: lamp ? 'lamp' : null } },
+      ),
+      ...(lamp ? [object('lamp', 'Lamp')] : []),
+    ],
+  });
+}
+
+const repository = (changes: Partial<RepositoryState> = {}): RepositoryState => ({
+  kind: 'repository',
+  branch: 'main',
+  commit: 'a'.repeat(40),
+  branches: [
+    { name: 'main', localName: null },
+    { name: 'swamp', localName: null },
+    { name: 'origin/main', localName: 'main' },
+    { name: 'origin/caves', localName: 'caves' },
+  ],
+  files: [
+    { path: LEVEL, status: 'changed' },
+    { path: NOTES, status: 'added', isNew: true },
+  ],
+  merge: null,
+  blocked: null,
+  author: { name: 'Ada', email: 'ada@example.com' },
+  ...changes,
+});
+
+let state: VersionControlState;
+let isDirty: boolean;
+let isShown: boolean;
+let panel: VersionControlPanel;
+let ran: VersionControlAction[];
+const bridge = {
+  read: vi.fn(() => Promise.resolve(structuredClone(state))),
+  history: vi.fn((): Promise<Commit[]> => Promise.resolve([])),
+  commitFiles: vi.fn((): Promise<ChangedFile[]> => Promise.resolve([])),
+  compare: vi.fn((): Promise<FileComparison> => Promise.resolve({ kind: 'binary' })),
+  conflict: vi.fn<VersionControlBridge['conflict']>(),
+  run: vi.fn((action: VersionControlAction) => {
+    ran.push(action);
+    return Promise.resolve('Done.');
+  }),
+};
+const context = {
+  isShown: () => isShown,
+  isDirty: () => isDirty,
+  save: vi.fn(() => {
+    isDirty = false;
+    return Promise.resolve(true);
+  }),
+  settled: () => Promise.resolve(),
+  replaceFiles: vi.fn((action: () => Promise<string>) => action()),
+  openInCodeEditor: vi.fn(() => Promise.resolve()),
+};
+
+beforeEach(() => {
+  state = repository();
+  isDirty = false;
+  isShown = true;
+  ran = [];
+  panel = new VersionControlPanel(bridge, context);
+  document.body.replaceChildren(panel.element);
+});
+afterEach(() => vi.clearAllMocks());
+
+const find = <T extends HTMLElement>(selector: string) => panel.element.querySelector<T>(selector)!;
+const all = (selector: string) => [...panel.element.querySelectorAll<HTMLElement>(selector)];
+const texts = (selector: string) => all(selector).map((element) => element.textContent);
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+async function click(text: string, among = 'button'): Promise<void> {
+  const element = all(among).find((e) => e.textContent?.includes(text) && !e.closest('[hidden]'));
+  if (!element) throw new Error(`There is no ${text}`);
+  element.click();
+  await settle();
+}
+const commitButton = () => find<HTMLButtonElement>('.versions-commit button');
+const message = () => find<HTMLTextAreaElement>('textarea');
+
+it('commits the files that are chosen', async () => {
+  await panel.refresh();
+  expect(texts('.version-file .version-name')).toEqual(['Level.scene.json', NOTES]);
+  expect(texts('.version-file .version-kind')).toEqual(['changed', 'new']);
+  expect(commitButton().textContent).toBe('Commit 2 Files');
+  find(`[aria-label="Commit ${NOTES}"]`).click();
+  expect(commitButton().textContent).toBe('Commit 1 File');
+
+  commitButton().click();
+  await settle();
+  expect(find('[role=alert]').textContent).toBe('Describe the changes in a message first.');
+  message().value = 'Move the door';
+  commitButton().click();
+  await settle();
+  expect(ran).toEqual([{ action: 'commit', message: 'Move the door', paths: [LEVEL] }]);
+  expect(message().value).toBe('');
+  expect(find('[role=status]').textContent).toBe('Done.');
+  expect(find('[role=alert]').textContent).toBe('');
+});
+
+it('saves the open scene first, and commits it even if it had no changes yet', async () => {
+  state = repository({ files: [] });
+  await panel.refresh();
+  expect(commitButton().disabled).toBe(true);
+  isDirty = true;
+  panel.updateDirty();
+  expect(commitButton().textContent).toBe('Save and Commit');
+  context.save.mockImplementationOnce(() => {
+    isDirty = false;
+    state = repository({ files: [{ path: LEVEL, status: 'changed' }] });
+    return Promise.resolve(true);
+  });
+  message().value = 'Move the door';
+  await click('Save and Commit');
+  expect(ran).toEqual([{ action: 'commit', message: 'Move the door', paths: [LEVEL] }]);
+
+  isDirty = true;
+  panel.updateDirty();
+  context.save.mockResolvedValueOnce(false);
+  message().value = 'Again';
+  await click('Save and Commit');
+  expect(ran).toHaveLength(1);
+  expect(message().value).toBe('Again');
+  expect(find('[role=alert]').textContent).toContain('Nothing was committed');
+});
+
+it('asks who the user is only if Git does not know', async () => {
+  await panel.refresh();
+  expect(find('.versions-author').hidden).toBe(true);
+  state = repository({ author: null });
+  await panel.refresh();
+  expect(find('.versions-author').hidden).toBe(false);
+  const [name, email] = all('.versions-author input') as HTMLInputElement[];
+  name!.value = 'Ada';
+  email!.value = 'ada@example.com';
+  message().value = 'First';
+  commitButton().click();
+  await settle();
+  expect(ran).toMatchObject([{ author: { name: 'Ada', email: 'ada@example.com' } }]);
+});
+
+it('starts version control, and tells why it cannot be used', async () => {
+  state = { kind: 'none' };
+  await panel.refresh();
+  expect(find('.versions-body').hidden).toBe(true);
+  await click('Start Version Control');
+  expect(ran).toEqual([{ action: 'init' }]);
+
+  state = { kind: 'unavailable', message: 'Git was not found.' };
+  await panel.refresh();
+  expect(find('.versions-notice').textContent).toBe('Git was not found.');
+});
+
+it('switches branches, and shows the open one again if that fails', async () => {
+  await panel.refresh();
+  const select = () => find<HTMLSelectElement>('.versions-header select');
+  expect([...select().options].map(({ value }) => value)).toEqual([
+    'main',
+    'swamp',
+    'origin/caves',
+  ]);
+  context.replaceFiles.mockRejectedValueOnce(new Error('Save it first.'));
+  select().value = 'swamp';
+  select().dispatchEvent(new Event('change'));
+  await settle();
+  expect(select().value).toBe('main');
+  expect(find('[role=alert]').textContent).toBe('Save it first.');
+
+  select().value = 'origin/caves';
+  select().dispatchEvent(new Event('change'));
+  await settle();
+  expect(ran).toEqual([{ action: 'switch', branch: 'origin/caves' }]);
+});
+
+it('makes branches and merges them', async () => {
+  await panel.refresh();
+  await click('New Branch…');
+  find<HTMLInputElement>('.versions-form input').value = 'boss';
+  await click('Create and Switch');
+  expect(find('.versions-form').hidden).toBe(true);
+
+  await click('Merge…');
+  const options = [...find<HTMLSelectElement>('.versions-form select').options];
+  expect(options.map(({ value }) => value)).toEqual(['swamp', 'origin/main', 'origin/caves']);
+  await click('Merge', '.versions-form button');
+  expect(ran).toEqual([
+    { action: 'create-branch', name: 'boss' },
+    { action: 'merge', branch: 'swamp' },
+  ]);
+  expect(context.replaceFiles).toHaveBeenCalledTimes(1);
+});
+
+it('shows what changed in a scene by object', async () => {
+  const comparison: FileComparison = {
+    kind: 'scene',
+    before: scene(1),
+    after: scene(2.5, { lamp: false }),
+    lines: [{ kind: 'added', text: '"x"' }],
+  };
+  bridge.compare.mockResolvedValue(comparison);
+  await panel.refresh();
+  await click('Level.scene.json', '.version-file');
+  expect(bridge.compare).toHaveBeenLastCalledWith(LEVEL, null);
+  expect(texts('.version-path')).toEqual(['Door', 'Lamp']);
+  expect(texts('.version-objects .version-kind')).toEqual(['Changed', 'Removed']);
+  expect(
+    all('.version-objects tr').map((row) => [...row.children].map((c) => c.textContent)),
+  ).toEqual([
+    ['Transform › Position', '1, 0, 0', '→', '2.5, 0, 0'],
+    ['Slide › Target', 'Lamp', '→', 'None'],
+  ]);
+
+  // Nothing is made anew if nothing changed.
+  const row = find('.version-objects li');
+  await panel.refresh();
+  expect(find('.version-objects li')).toBe(row);
+});
+
+it('leaves out defaults that were only written to the file', async () => {
+  const written = JSON.parse(scene(1)) as { objects: { components: object[] }[] };
+  Object.assign(written, { settings: { exposure: 1, gravity: [0, -20, 0] } });
+  Object.assign(written.objects[0]!.components[0]!, { scale: [1, 1, 1], rotation: [0, 0, 0] });
+  const after = JSON.stringify(written);
+  bridge.compare.mockResolvedValue({ kind: 'scene', before: scene(1), after, lines: [] });
+  await panel.refresh();
+  await click('Level.scene.json', '.version-file');
+  expect(texts('.version-objects tr')).toEqual(['Gravity0, -9.81, 0→0, -20, 0']);
+});
+
+it('shows text line by line, also of a scene that cannot be read', async () => {
+  const lines: DiffLine[] = [{ kind: 'removed', text: 'old' }];
+  bridge.compare.mockResolvedValue({ kind: 'text', lines });
+  await panel.refresh();
+  await click(NOTES, '.version-file');
+  expect(find('.version-lines').textContent).toBe('- old\n');
+  bridge.compare.mockResolvedValue({ kind: 'scene', before: scene(1), after: '{', lines });
+  await click('Level.scene.json', '.version-file');
+  expect(find('.versions-details').textContent).toContain('not a valid file of Easel');
+  expect(find('.version-lines').textContent).toBe('- old\n');
+});
+
+it('settles the conflicts of a scene by object, and finishes the merge', async () => {
+  const merge = { branch: 'swamp', message: "Merge branch 'swamp' into main" };
+  state = repository({ merge, files: [{ path: LEVEL, status: 'conflict' }] });
+  bridge.compare.mockResolvedValue({ kind: 'scene', before: '', after: '', lines: [] });
+  bridge.conflict.mockResolvedValue({
+    isText: true,
+    base: scene(1),
+    ours: scene(2, { speed: 5 }),
+    theirs: scene(3),
+  });
+  await panel.refresh();
+  // It is shown right away.
+  expect(texts('legend')).toEqual(['Door › Transform › Position']);
+  expect(texts('fieldset label')).toEqual(['main2, 0, 0', 'swamp3, 0, 0']);
+  expect(message().value).toBe(merge.message);
+  expect(commitButton().disabled).toBe(true);
+  const resolve = all('.version-conflict button').at(-1) as HTMLButtonElement;
+  expect(resolve.disabled).toBe(true);
+  find('input[data-side="theirs"]').click();
+  expect(resolve.disabled).toBe(false);
+
+  bridge.run.mockImplementationOnce((action) => {
+    ran.push(action);
+    state = repository({ merge, files: [{ path: LEVEL, status: 'changed' }] });
+    return Promise.resolve('Settled.');
+  });
+  await click('Resolve');
+  const [resolved] = ran as { action: string; path: string; contents: string }[];
+  expect(resolved).toMatchObject({ action: 'resolve', path: LEVEL });
+  const [door] = (JSON.parse(resolved!.contents) as { objects: { components: object[] }[] })
+    .objects;
+  expect(door!.components).toMatchObject([
+    { position: [3, 0, 0] },
+    { attributes: { slideSpeed: 5 } },
+  ]);
+
+  expect(commitButton().textContent).toBe('Finish Merge');
+  await click('Finish Merge');
+  expect(ran.at(-1)).toEqual({ action: 'finish-merge', message: merge.message });
+});
+
+it('lets a side win if a file cannot be merged, and aborts only after asking', async () => {
+  const merge = { branch: 'swamp', message: 'Merge' };
+  const files: ChangedFile[] = [{ path: NOTES, status: 'conflict' }];
+  state = repository({ merge, files });
+  bridge.conflict.mockResolvedValue({ isText: true, base: 'a', ours: 'b', theirs: null });
+  await panel.refresh();
+  expect(find('.version-conflict').textContent).toContain('swamp deleted this file, and main');
+  await click('Delete It, like swamp');
+  expect(ran).toEqual([{ action: 'resolve', path: NOTES, side: 'theirs' }]);
+
+  await click('Abort Merge…');
+  expect(ran).toHaveLength(1);
+  await click('Abort Merge', '.versions-form button');
+  expect(ran.at(-1)).toEqual({ action: 'abort-merge' });
+});
+
+it('shows the history, and what a commit changed', async () => {
+  const commit = (hash: string, subject: string): Commit => {
+    return { hash, subject, body: 'Why', author: 'Ada', date: Date.now() };
+  };
+  const page = Array.from({ length: 50 }, (_, i) => commit(`b${i}`, `Commit ${i}`));
+  bridge.history.mockResolvedValueOnce(page).mockResolvedValueOnce([commit('c0', 'First')]);
+  bridge.commitFiles.mockResolvedValue([{ path: LEVEL, status: 'deleted' }]);
+  await panel.refresh();
+  await click('History');
+  expect(find('.versions-commit').hidden).toBe(true);
+  await click('Show More');
+  expect(bridge.history.mock.calls).toEqual([[0], [50]]);
+  expect(all('.version-commit')).toHaveLength(51);
+  expect(texts('button').some((text) => text === 'Show More')).toBe(false);
+
+  await click('Commit 3', '.version-commit');
+  expect(bridge.commitFiles).toHaveBeenCalledWith('b3');
+  await click('Level.scene.json', '.version-file');
+  expect(bridge.compare).toHaveBeenLastCalledWith(LEVEL, 'b3');
+  await click('Commit 3', '.version-commit');
+  expect(all('.version-file')).toHaveLength(0);
+});
+
+it('does not read anything while it cannot be seen', async () => {
+  isShown = false;
+  await panel.refresh();
+  expect(bridge.read).not.toHaveBeenCalled();
+});

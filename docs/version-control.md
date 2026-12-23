@@ -1,0 +1,190 @@
+# Version control
+
+The **Version Control** panel keeps the versions of a project: it shows which files changed, commits
+them, switches and merges branches, and shows the history. Scenes and prefabs are compared and merged
+by object, component and field instead of as lines of JSON.
+
+It works on an ordinary [Git](https://git-scm.com) repository in the folder of the project, so the
+command line, GitHub Desktop and other Git programs can be used on it too. Git has to be installed;
+without it the panel says so. Easel uses the Git settings, name and hooks of the user.
+
+## Opening the panel
+
+**View ▸ Version Control** (`Ctrl+Shift+G`, `Cmd+Shift+G` on macOS) opens it as a tab beside the
+Scene, or brings it to the front. **Add Tab ▸ Version Control** on the right-click menu of a tab opens
+it [anywhere else](editor.md#arranging-the-panels). It is closed at first. Its place is saved as
+`versionControl` in `easel.layout`.
+
+```
+┌ Scene ─ Version Control ─────────────────────────────────────────────┐
+│ [main ▾] [New Branch…] [Merge…]                                  [⟳] │
+├─ Changes (2) ── History ───┬─────────────────────────────────────────┤
+│ ☑ All files                │ public/scenes/Main.scene.json           │
+│ ☑ Main.scene.json  changed │ Tower / Door  Changed                   │
+│ ☐ notes.txt        new     │ Transform › Position  0, 0, 0 → 4, 0, 0 │
+│                            │ Tower / Lamp  Added                     │
+│ [What did you change?    ] │ ▸ Show as text                          │
+│ [      Commit 1 File     ] │                                         │
+└────────────────────────────┴─────────────────────────────────────────┘
+```
+
+In a narrow panel, the details of a file are below the list. While the panel can be seen, it looks
+for changes when it is opened, when Easel gets the focus back, when files of the project change and
+after everything done in it. The round arrow at the top does it by hand.
+
+`Delete`, `F2`, Cut, Paste and Duplicate do nothing while the panel was clicked last, so they never
+reach the selected objects by accident. Copy copies selected text. Undo and Redo are still those of
+the scene; nothing done in this panel can be undone with them.
+
+## Starting
+
+A project that is not in a repository gets the button **Start Version Control**. It runs `git init` in
+the folder of the project. The branch is called `main`, unless the user set `init.defaultBranch` in Git.
+If the project has no `.gitignore`, this one is written:
+
+```
+node_modules/
+dist/
+```
+
+Nothing is committed yet. If the project is a folder inside a larger repository, the panel uses that
+repository but only shows and commits files of the project. The history then has only commits that
+changed the project. Branches are still those of the whole repository. If the larger repository
+ignores the project, the project counts as not being in a repository.
+
+[Projects](projects.md#settings-in-easel) lists which files of `.easel/` belong in version control.
+
+## Changes and commits
+
+**Changes** lists the files that differ from the last commit, as **new** (never committed),
+**added**, **changed**, **deleted** or, during a merge, **conflict**. Files that `.gitignore` names
+are left out. A renamed or moved file is a deleted and a new one.
+
+1. Uncheck the files that should not be in the commit. New changes are checked at first.
+2. Describe the changes in the text field. The first line is the title of the commit.
+3. Click **Commit … Files**, or press `Ctrl+Enter` in the text field.
+
+Only the checked files are committed, also if another program staged others. If the open scene, or
+the prefab open in prefab mode, has unsaved changes, the button starts with **Save and**: it saves
+first and commits that file along with the checked ones, unless it was listed and unchecked. If the
+scene has unsaved changes while a prefab is open, leave prefab mode first.
+
+If Git does not know who the user is, the panel has fields for **Name** and **Email**. Both are saved
+in the settings of this repository (`user.name` and `user.email` in `.git/config`) with the first
+commit or merge.
+
+## Comparing
+
+Click a file to see what changed in it. For a `*.scene.json` or `*.prefab.json` file that is a list of
+objects:
+
+- **Scene** has changed [scene settings](scene-format.md#scene-settings) and the order of the objects
+  at the top.
+- Each object has its name after those of the objects it is in, such as `Tower / Door`, and is
+  **Added**, **Removed** or **Changed**. Objects inside an added or removed object are only counted.
+- A changed object has a row for each field, as `Transform › Position  0, 0, 0 → 4, 0, 0`. Names of
+  components and fields are those of the Inspector as far as the file has them, objects are shown by
+  name instead of by id, `Order of Objects` means its children changed places, and a component that
+  one version does not have is **Added** or **Removed**.
+
+Objects are matched by `id`, so an object keeps its history when it is renamed or moved to another
+parent. An object that was deleted and made again, also when a file is written by hand with new ids, is
+a removed and an added one. Fields left out of the file count as their default. A script attribute that
+one version does not have shows as **Default** there. **Show as text** shows the changed lines of the
+JSON.
+
+Other text files, also materials and animation graphs, are compared line by line, up to 2000 lines.
+Files that are not text, or larger than 16 MB, are only listed.
+
+## Branches
+
+The list at the top shows the open branch, and switches to the one that is chosen. **From a server**
+lists the branches that Git fetched before and that are not on this computer yet; choosing one, such as
+`origin/caves`, makes the branch `caves` that follows it. **New Branch…** makes a branch from the open
+commit and switches to it.
+
+Changes that were not committed come along to the other branch. If switching would overwrite one of
+them, nothing happens and the panel says which files to commit first.
+
+Switching and merging replace files of the project, so they refuse to start in prefab mode, or while
+the open scene has unsaved changes. Afterwards Easel reads the whole project again and shows the open
+scene as it is in the new version, without its undo history. If the new version does not have that
+scene, its objects stay open as an unsaved scene.
+
+## Merging
+
+**Merge…** brings the changes of another branch into the open one. All changed files have to be
+committed first; new files can stay. If the open branch has no commits of its own since the two
+parted, it just moves on to the last commit of the other branch. Otherwise a commit is made that joins
+both.
+
+Git merges other text files line by line. Easel merges scenes and prefabs by object, starting from the
+last version that both branches have in common:
+
+- Changes to different objects, different components of an object and different fields of a component
+  are all kept. Added objects are kept, and an object that one branch removed is removed if the other
+  did not change it.
+- **Tags**, and the overrides of prefab instances, are merged one by one.
+- Values an instance only copies from its prefab are not worth a question. If one branch overrides
+  such a value, that one is taken.
+- The attribute types in `scripts` and the `name` of the scene are those of the open branch. The
+  editor writes them again with the next save.
+- An object whose parent is gone is put where it was in another version, or at the top, and so is one
+  that would end up inside itself. The panel tells which ones.
+
+If nothing is left to decide, the merge is committed at once.
+
+### Conflicts
+
+A file that both branches changed in a way that does not fit together gets the status **conflict**, and
+the panel shows **Merging swamp into main** with the number of files to settle. Until then, a scene or
+prefab with a conflict stays on disk as it is in the open branch, so the project still opens; other
+text files have Git's marks (`<<<<<<<`, `=======`, `>>>>>>>`).
+
+- For a scene or prefab, there is a question for each field that both changed to something else, such as
+  `Door › Transform › Position`, with the value of each branch and the one **Before**. It is about the
+  whole object or component if one branch removed what the other changed: **Remove it** or **Keep it,
+  with its changes**. **Choose All of main** and **Choose All of swamp** answer all of them. **Resolve**
+  writes the merged file. It replaces what was saved to that file since the merge began; the panel
+  warns if there is anything.
+- For other files, **Use the File of main** or **Use the File of swamp** takes one version as a whole,
+  and **Delete It, like swamp** accepts that a branch deleted it. Text can be edited by hand as well:
+  **Open in Code Editor**, remove the marks, save, and click **Mark as Resolved**.
+- A scene or prefab is settled as a whole file if a branch deleted it, if the branches added it
+  separately, or if one of the versions is not a valid file.
+
+**Finish Merge** then commits everything that the merge changed, with the message in the text field.
+Changes made to tracked files meanwhile are included; new files are not. **Abort Merge…** asks, and
+goes back to how everything was before the merge. A merge that was started with another program can be
+settled and finished here as well.
+
+## History
+
+**History** lists the commits of the open branch, the latest first, 50 at a time with **Show More**.
+Each has its title, author, time and the first 7 characters of its hash. Click one to see the rest of
+its message and its files, and click a file to compare it with the version before. For a merge, that is
+the branch it was merged into.
+
+## Files
+
+| File         | What it is                                     |
+| ------------ | ---------------------------------------------- |
+| `.git/`      | The repository. Never change it by hand        |
+| `.gitignore` | What to leave out of it; new projects have one |
+
+An agent that works in the files of a project can use Git on the command line. To merge a scene by
+object it needs the panel, or has to do it itself: match objects by `id`, keep parents before their
+children, and keep the file [valid](scene-format.md#rules-the-editor-checks). Plain Git merges
+JSON by line, which can break a scene without reporting a conflict.
+
+## What it cannot do yet
+
+- Clone, fetch, pull or push. Use another Git program for the server; the panel shows the result.
+- Discard changes to a file, go back to an earlier commit, or restore a file from the history. Use
+  `git restore` or `git switch` for that; Easel notices the change.
+- Stash, tag, rebase, cherry-pick, revert, amend, or rename and delete branches. While a rebase,
+  cherry-pick or revert of another program is unfinished, the panel only shows files.
+- Commit a part of a file, or a part of the objects of a scene.
+- Compare two branches, or any two commits, with each other.
+- Compare or merge materials, animation graphs and other JSON by field.
+- Show both versions of a scene in the Scene view, or preview the result of a merge there.

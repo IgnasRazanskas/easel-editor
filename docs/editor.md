@@ -66,10 +66,10 @@ the Hierarchy is on the left, the Scene in the middle, the Project panel along t
 those two, and the Inspector on the right at full height. Drag the borders to resize them.
 
 Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
-**Inspector**, **Project** or [**Animation Graph**](#animation-graph-panel). The panel opens at
-the end of that bar and becomes active. Each panel has one tab. Adding an open panel moves it
-from its old area. Panels already on this bar
-are greyed out. Near the window's right edge, the submenu opens to the left.
+**Inspector**, **Project**, [**Animation Graph**](#animation-graph-panel) or
+[**Version Control**](version-control.md). The panel opens at the end of that bar and becomes
+active. Each panel has one tab. Adding an open panel moves it from its old area. Panels already on
+this bar are greyed out. Near the window's right edge, the submenu opens to the left.
 
 Right-click a tab and choose **Close Tab** to close that specific panel, even if another tab is
 active. Closing the active tab selects the tab to its right, or the one to its left if it was
@@ -90,7 +90,8 @@ again brings the others back, and holding it gives a quick look until it is let 
 
 Easel remembers the arrangement, including closed panels and active tabs, across all projects
 in local storage under `easel.layout`. No project files change. **View ▸ Reset Layout** restores
-the four default panels in their original positions and closes the Animation Graph tab.
+the four default panels in their original positions and closes the Animation Graph and Version
+Control tabs.
 
 ## Hierarchy
 
@@ -1119,7 +1120,7 @@ and dragging clips into the graph are unsupported.
 | File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`) |
 | Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                       |
 | GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                                                                 |
-| View       | Reset Layout                                                                                                                                                                                               |
+| View       | [Version Control](version-control.md) (`Ctrl+Shift+G`), Reset Layout                                                                                                                                       |
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
 project, or closing the window with unsaved changes asks whether to discard them.
@@ -1142,15 +1143,17 @@ project, or closing the window with unsaved changes asks whether to discard them
 | New / Open / Save / Save As  | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`       |
 | Play in a new window         | `Ctrl+P`                                              |
 | Build Game                   | `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS)               |
+| Version Control panel        | `Ctrl+Shift+G` (`Cmd+Shift+G` on macOS)               |
 | Fill the window with a panel | `Shift+Space`                                         |
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
 
 In the Project panel, Copy, Paste, Duplicate, Delete, Rename and Select All act on files and folders.
 Cut is available in the Hierarchy and Scene view, where these commands act on objects. The
-[Animation Graph panel](#animation-graph-panel) has its own shortcuts. Undo and Redo cover scene
-edits, component values, materials and animation graphs. Opening another scene clears that history.
-In [prefab mode](#prefab-mode), Undo and Redo use the prefab's own history and `Ctrl+S` saves only
-the prefab.
+[Animation Graph panel](#animation-graph-panel) has its own shortcuts, and in
+[Version Control](version-control.md#opening-the-panel) they never act on objects. Undo and Redo
+cover scene edits, component values, materials and animation graphs. Opening another scene clears
+that history. In [prefab mode](#prefab-mode), Undo and Redo use the prefab's own history and
+`Ctrl+S` saves only the prefab.
 
 ## Settings
 

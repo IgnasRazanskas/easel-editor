@@ -33,6 +33,9 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   [on your phone](#playing-on-a-phone) by scanning a QR code.
 - **Build** a finished web version of the game into a folder or zip file, with the scenes and start
   scene you choose ([the docs](docs/editor.md#build-game)).
+- **Version control** with Git: commit, switch branches and look through the history in a panel of
+  the editor, which compares and merges scenes by object
+  ([the docs](docs/version-control.md)).
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
@@ -80,6 +83,7 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 | Deselect                    | `Esc`                                                         |
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`               |
 | Play in a new window        | `Ctrl+P`, or the toolbar button                               |
+| Version control             | `Ctrl+Shift+G`                                                |
 | Fullscreen a panel          | `Shift` + `Space` with the mouse over it, and again to return |
 
 Drag a row in the Hierarchy onto another to parent it, or above/below it to reorder. To drag a row

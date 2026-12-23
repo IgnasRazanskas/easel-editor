@@ -28,6 +28,8 @@ import { showSceneMenu } from './ui/scene-menu';
 import { SceneViewOptions } from './ui/scene-view-options';
 import { Toolbar } from './ui/toolbar';
 import { UserSettingsStore } from './ui/user-settings';
+import { VersionControlPanel } from './ui/version-control';
+import './ui/version-control.css';
 import { Viewport } from './viewport/viewport';
 
 /** Shows the editor in the window and loads the project it was opened for. */
@@ -204,12 +206,34 @@ export function startEditor(root: HTMLElement): void {
   bridge?.onMenuCommand((command) => {
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
     if (command.kind === 'packages') return packages?.open();
+    if (command.kind === 'version-control') return layout.show('versionControl');
     if (command.kind === 'build') {
       if (editor.focus) return notify('Leave prefab mode to build the game.');
       return void builds?.open();
     }
     if (!graphEditor.runCommand(command)) runCommand(ctx, command);
   });
+  const versions = new VersionControlPanel(bridge?.versions, {
+    isShown: () => layout.isActive('versionControl'),
+    isDirty: () => editor.document.dirty || (editor.focus?.dirty ?? false),
+    save: () => documents.save(),
+    settled,
+    replaceFiles: (action) => controller!.replaceFiles(action),
+    openInCodeEditor: (path) => controller!.openInCodeEditor(path),
+  });
+  layout.versionControlView.replaceChildren(versions.element);
+  const refreshVersions = (): void => void versions.refresh();
+  layout.onShow('versionControl', refreshVersions);
+  bridge?.onProjectChanged(refreshVersions);
+  window.addEventListener('focus', refreshVersions);
+  for (const event of [
+    'document-changed',
+    'prefab-mode-changed',
+    'prefab-focus-changed',
+  ] as const) {
+    editor.events.on(event, () => versions.updateDirty());
+  }
+  refreshVersions();
   void controller?.load();
   window.addEventListener(
     'pointerdown',

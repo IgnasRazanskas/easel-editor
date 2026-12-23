@@ -23,6 +23,9 @@ export interface DockPanel {
   element: HTMLElement;
 }
 
+/** The event that the element of a panel gets when it was closed or behind another, and is not now. */
+export const PANEL_SHOWN = 'panel-shown';
+
 /** An area cannot be made smaller than this by dragging. The style sheet has the same limits. */
 const MIN_SIZE_PX = { x: 120, y: 80 };
 
@@ -141,6 +144,9 @@ export class Dock {
     const restoreScroll = rememberScroll(this.element);
     this.elements.clear();
     this.element.replaceChildren(this.renderNode(this.tree));
+    for (const panel of PANEL_IDS) {
+      if (!groupWith(this.tree, panel)) this.panels[panel].element.classList.remove('active');
+    }
     restoreScroll();
   }
 
@@ -218,7 +224,10 @@ export class Dock {
       tab.setAttribute('aria-selected', String(isActive));
     }
     for (const panel of group.tabs) {
-      this.panels[panel].element.classList.toggle('active', panel === group.active);
+      const { element } = this.panels[panel];
+      const wasActive = element.classList.contains('active');
+      element.classList.toggle('active', panel === group.active);
+      if (panel === group.active && !wasActive) element.dispatchEvent(new Event(PANEL_SHOWN));
     }
   }
 
