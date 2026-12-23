@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach,expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import type { GameServerState } from '../../../shared/game-server';
 import type { GameServerBridge } from '../../../shared/ipc';
 import { GameServerControls } from './game-server';
