@@ -18,6 +18,13 @@ import type {
   RecentProject,
 } from '../shared/project';
 import type { SceneViewControls, SettingsState } from '../shared/settings';
+import type {
+  ChangedFile,
+  Commit,
+  ConflictVersions,
+  FileComparison,
+  VersionControlState,
+} from '../shared/version-control';
 
 /** Listens to a channel. Returns a function that stops listening. */
 function subscribe<T>(channel: string, listener: (message: T) => void): () => void {
@@ -55,6 +62,17 @@ const bridge: EaselBridge = {
       >,
     run: (options) => ipcRenderer.invoke(IpcChannel.RunBuild, options) as Promise<BuildResult>,
     show: () => ipcRenderer.invoke(IpcChannel.ShowBuild) as Promise<void>,
+  },
+  versions: {
+    read: () => ipcRenderer.invoke(IpcChannel.ReadVersionControl) as Promise<VersionControlState>,
+    history: (skip) => ipcRenderer.invoke(IpcChannel.ReadHistory, skip) as Promise<Commit[]>,
+    commitFiles: (hash) =>
+      ipcRenderer.invoke(IpcChannel.ReadCommitFiles, hash) as Promise<ChangedFile[]>,
+    compare: (path, commit) =>
+      ipcRenderer.invoke(IpcChannel.CompareFile, path, commit) as Promise<FileComparison>,
+    conflict: (path) =>
+      ipcRenderer.invoke(IpcChannel.ReadConflict, path) as Promise<ConflictVersions>,
+    run: (action) => ipcRenderer.invoke(IpcChannel.RunVersionControl, action) as Promise<string>,
   },
   packages: {
     list: () => ipcRenderer.invoke(IpcChannel.ListPackages) as Promise<CatalogPackage[]>,

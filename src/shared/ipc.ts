@@ -16,6 +16,14 @@ import type {
   RecentProject,
 } from './project';
 import type { SceneViewControls, SettingsChange, SettingsState } from './settings';
+import type {
+  ChangedFile,
+  Commit,
+  ConflictVersions,
+  FileComparison,
+  VersionControlAction,
+  VersionControlState,
+} from './version-control';
 
 /** Number of independent players in one Play window. */
 export type PlayInstances = 1 | 2;
@@ -118,9 +126,28 @@ export interface BuildBridge {
   show(): Promise<void>;
 }
 
+/** The project in Git. Paths are relative to the project. All reject with a message for the user. */
+export interface VersionControlBridge {
+  read(): Promise<VersionControlState>;
+  /** Up to `HISTORY_PAGE` commits, the latest first. @param skip How many are known already. */
+  history(skip: number): Promise<Commit[]>;
+  /** The files that a commit changed. */
+  commitFiles(hash: string): Promise<ChangedFile[]>;
+  /** Compares a file with the version before a commit, or with the last commit if it is null. */
+  compare(path: string, commit: string | null): Promise<FileComparison>;
+  /** The versions of a file that a merge needs a decision about. */
+  conflict(path: string): Promise<ConflictVersions>;
+  /**
+   * Does something, and sends what changed in the project before it resolves to what to tell the
+   * user.
+   */
+  run(action: VersionControlAction): Promise<string>;
+}
+
 /** API the preload script exposes on `window.easel`. */
 export interface EaselBridge {
   readonly build: BuildBridge;
+  readonly versions: VersionControlBridge;
   readonly packages: PackagesBridge;
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
@@ -266,6 +293,12 @@ export const IpcChannel = {
   ChooseBuildDestination: 'easel:choose-build-destination',
   RunBuild: 'easel:run-build',
   ShowBuild: 'easel:show-build',
+  ReadVersionControl: 'easel:read-version-control',
+  ReadHistory: 'easel:read-history',
+  ReadCommitFiles: 'easel:read-commit-files',
+  CompareFile: 'easel:compare-file',
+  ReadConflict: 'easel:read-conflict',
+  RunVersionControl: 'easel:run-version-control',
   StartPhoneTest: 'easel:start-phone-test',
   StopPhoneTest: 'easel:stop-phone-test',
   SetDocumentState: 'easel:set-document-state',

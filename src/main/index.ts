@@ -20,6 +20,14 @@ import {
 } from '../shared/project';
 import type { PackageChangeResult } from '../shared/packages';
 import type { SettingsState } from '../shared/settings';
+import {
+  isVersionControlAction,
+  type ChangedFile,
+  type Commit,
+  type ConflictVersions,
+  type FileComparison,
+  type VersionControlState,
+} from '../shared/version-control';
 import { applySettingsChange, isSettingsChange, readSettings } from './app-settings';
 import { registerAssetScheme, serveAssets } from './asset-protocol';
 import { isBuildOptions, readBuildState, rememberBuild, shownPath } from './build/build-actions';
@@ -600,6 +608,50 @@ function registerEditorIpc(): void {
   );
 }
 
+function registerVersionControlIpc(): void {
+  const requirePath = (path: unknown): string => {
+    if (typeof path !== 'string') throw new TypeError('Expected the path of a file');
+    return path;
+  };
+
+  ipcMain.handle(IpcChannel.ReadVersionControl, (event): Promise<VersionControlState> => {
+    return requireSender(event).session.repository.read();
+  });
+  ipcMain.handle(IpcChannel.ReadHistory, (event, skip: unknown): Promise<Commit[]> => {
+    if (!Number.isSafeInteger(skip) || (skip as number) < 0) {
+      throw new TypeError('history expects how many commits to skip');
+    }
+    return requireSender(event).session.repository.history(skip as number);
+  });
+  ipcMain.handle(IpcChannel.ReadCommitFiles, (event, hash: unknown): Promise<ChangedFile[]> => {
+    if (typeof hash !== 'string') throw new TypeError('commitFiles expects a commit');
+    return requireSender(event).session.repository.commitFiles(hash);
+  });
+  ipcMain.handle(
+    IpcChannel.CompareFile,
+    (event, path: unknown, commit: unknown): Promise<FileComparison> => {
+      if (commit !== null && typeof commit !== 'string') {
+        throw new TypeError('compare expects a commit, or null');
+      }
+      return requireSender(event).session.repository.compare(requirePath(path), commit);
+    },
+  );
+  ipcMain.handle(IpcChannel.ReadConflict, (event, path: unknown): Promise<ConflictVersions> => {
+    return requireSender(event).session.repository.conflict(requirePath(path));
+  });
+  ipcMain.handle(IpcChannel.RunVersionControl, async (event, action: unknown): Promise<string> => {
+    if (!isVersionControlAction(action)) throw new TypeError('run expects what to do');
+    const sender = requireSender(event);
+    const { session } = sender;
+    try {
+      return await session.inTurn(() => session.repository.run(action));
+    } finally {
+      // Also after an error, which can leave some of it done.
+      await sender.reloadProject().catch(console.error);
+    }
+  });
+}
+
 function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
@@ -615,6 +667,7 @@ void app.whenReady().then(() => {
   registerLauncherIpc();
   registerEditorIpc();
   registerSettingsIpc();
+  registerVersionControlIpc();
   serveAssets(() => editor?.session ?? null);
   Menu.setApplicationMenu(
     buildMenu({

@@ -36,6 +36,7 @@ import {
   textureSettingsToJson,
   type TextureSettingsByPath,
 } from '../../shared/texture-settings';
+import { Repository } from '../version-control/repository';
 import {
   createFile,
   createFolder,
@@ -66,11 +67,13 @@ const WRITABLE_SETTINGS = [ASSET_TAGS_PATH, TEXTURE_SETTINGS_PATH, GAME_SETTINGS
 /** The project that is open in the editor, and what was last found in its folder. */
 export class ProjectSession {
   readonly settings: ProjectSettings;
+  readonly repository: Repository;
   private readonly scanner: ProjectScanner;
   private latest: Promise<ProjectContents>;
 
   constructor(readonly project: ProjectInfo) {
     this.settings = new ProjectSettings(project.path);
+    this.repository = new Repository(project.path);
     this.scanner = new ProjectScanner(project.path);
     this.latest = this.scan();
   }
@@ -131,10 +134,7 @@ export class ProjectSession {
     if (file === null || !(isSettings || WRITABLE.some((e) => file.endsWith(`.${e}`)))) {
       throw new Error(`${path} is not a file of this project that Easel writes`);
     }
-    // Take turns with scans, so none of them reads half a file. One that is still running reports
-    // to the editor before this is done, which tells the editor that its result is out of date.
-    const previous = this.latest;
-    const written = previous.then(async () => {
+    await this.inTurn(async () => {
       if (isInPackages(toAssetPath(path) ?? '')) {
         const target = this.scanner.packages.writable(path);
         const flag = this.scanner.packages.files.has(path) && existsSync(target) ? 'w' : 'wx';
@@ -145,11 +145,21 @@ export class ProjectSession {
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, contents, 'utf8');
     });
-    this.latest = written.then(
+  }
+
+  /**
+   * Changes files in turn with scans, so none of them reads half a file. One that is still running
+   * reports to the editor before this is done, which tells the editor that its result is out of
+   * date. Unlike {@link move} and the others, it leaves the references to files alone.
+   */
+  async inTurn<T>(action: () => Promise<T>): Promise<T> {
+    const previous = this.latest;
+    const done = previous.then(action);
+    this.latest = done.then(
       () => previous,
       () => previous,
     );
-    await written;
+    return done;
   }
 
   /**
