@@ -1,4 +1,4 @@
-import { sameSceneIcon, type SceneIcon } from '../../../shared/object-looks';
+import { sameSceneIcon, type LookColor, type SceneIcon } from '../../../shared/object-looks';
 import { normalizeTags } from '../../../shared/tags';
 import type { Component, PropertyChange } from './component';
 import { TransformComponent } from './components/transform';
@@ -25,6 +25,7 @@ export interface GameObjectOptions {
   enabled?: boolean;
   tags?: readonly string[];
   sceneIcon?: SceneIcon | null;
+  hierarchyColor?: LookColor | null;
   transform?: TransformComponent;
   prefabLink?: PrefabLink | null;
 }
@@ -43,6 +44,7 @@ export class GameObject {
   private _enabled: boolean;
   private _tags: readonly string[];
   private _sceneIcon: SceneIcon | null;
+  private _hierarchyColor: LookColor | null;
   private _parent: GameObject | null = null;
   private readonly _children: GameObject[] = [];
   private readonly _components: Component[] = [];
@@ -55,6 +57,7 @@ export class GameObject {
     this._enabled = options.enabled ?? true;
     this._tags = normalizeTags(options.tags ?? []);
     this._sceneIcon = options.sceneIcon ?? null;
+    this._hierarchyColor = options.hierarchyColor ?? null;
     this._prefabLink = options.prefabLink ?? null;
     this.transform = options.transform ?? new TransformComponent();
     this.transform.setOwner(this);
@@ -122,6 +125,26 @@ export class GameObject {
     if (sameSceneIcon(oldIcon, icon)) return;
     this._sceneIcon = icon;
     this._scene?.notify({ kind: 'scene-icon-changed', object: this, oldIcon, newIcon: icon });
+  }
+
+  /**
+   * The color of its row in the Hierarchy, which the objects inside it take on as well. Only that:
+   * it never counts as an override of a prefab, and the game does not have it.
+   */
+  get hierarchyColor(): LookColor | null {
+    return this._hierarchyColor;
+  }
+
+  setHierarchyColor(color: LookColor | null): void {
+    const oldColor = this._hierarchyColor;
+    if (oldColor === color) return;
+    this._hierarchyColor = color;
+    this._scene?.notify({
+      kind: 'hierarchy-color-changed',
+      object: this,
+      oldColor,
+      newColor: color,
+    });
   }
 
   /** Set if this object is part of a prefab instance. */

@@ -2,7 +2,7 @@ import {
   sceneSettings,
   type SceneSettings,
 } from '../../../main/projects/template/src/easel/lighting.js';
-import type { SceneIcon } from '../../../shared/object-looks';
+import type { LookColor, SceneIcon } from '../../../shared/object-looks';
 import { valuesEqual } from './values';
 import type { Component, PropertyChange } from './component';
 import { Emitter } from './events';
@@ -38,6 +38,12 @@ export type SceneChange =
       object: GameObject;
       oldIcon: SceneIcon | null;
       newIcon: SceneIcon | null;
+    }
+  | {
+      kind: 'hierarchy-color-changed';
+      object: GameObject;
+      oldColor: LookColor | null;
+      newColor: LookColor | null;
     }
   | {
       kind: 'prefab-link-changed';

@@ -50,10 +50,15 @@ export interface SceneIcon {
 }
 
 /** The keys of saved objects that only the editor looks at. */
-const LOOK_KEYS = ['sceneIcon'];
+const LOOK_KEYS = ['sceneIcon', 'hierarchyColor'];
 
 export function isLookColor(value: unknown): value is LookColor {
   return typeof value === 'string' && Object.hasOwn(LOOK_COLORS, value);
+}
+
+/** Reads a saved color. Null if there is none, or none that is known. */
+export function parseLookColor(value: unknown): LookColor | null {
+  return isLookColor(value) ? value : null;
 }
 
 /** Reads a saved icon. Null if there is none, or none that is known: a look is no reason to fail. */

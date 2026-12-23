@@ -1,4 +1,9 @@
-import { parseSceneIcon, type SceneIcon } from '../../../shared/object-looks';
+import {
+  parseLookColor,
+  parseSceneIcon,
+  type LookColor,
+  type SceneIcon,
+} from '../../../shared/object-looks';
 import type { ComponentData } from './component';
 import { getComponentDefinition } from './components/registry';
 import { TransformComponent } from './components/transform';
@@ -21,6 +26,8 @@ export interface GameObjectData {
   tags?: string[];
   /** Marks the object in the scene view. Only for the editor. Left out when there is none. */
   sceneIcon?: SceneIcon;
+  /** The color of its row in the Hierarchy. Only for the editor. Left out when there is none. */
+  hierarchyColor?: LookColor;
   /**
    * Set on objects of a prefab instance. The object is saved completely all the same, so the game
    * can load it without the prefab.
@@ -55,6 +62,7 @@ export function serializeGameObject(object: GameObject, links?: Links): GameObje
     ...(object.enabled ? {} : { enabled: false }),
     ...(object.tags.length > 0 ? { tags: [...object.tags] } : {}),
     ...(object.sceneIcon ? { sceneIcon: { ...object.sceneIcon } } : {}),
+    ...(object.hierarchyColor ? { hierarchyColor: object.hierarchyColor } : {}),
     ...(prefab ? { prefab } : {}),
     components: object.components.map((c) => c.toJSON()),
   };
@@ -156,6 +164,7 @@ export function instantiate(
       enabled,
       tags,
       sceneIcon: parseSceneIcon(raw['sceneIcon']),
+      hierarchyColor: parseLookColor(raw['hierarchyColor']),
       ...(transform ? { transform } : {}),
       ...(prefab ? { prefabLink: { prefab: prefab.id, object: prefab.object } } : {}),
     });

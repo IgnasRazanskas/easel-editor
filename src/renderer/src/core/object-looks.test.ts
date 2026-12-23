@@ -84,6 +84,61 @@ describe('scene icons', () => {
   });
 });
 
+describe('hierarchy colors', () => {
+  it('are saved with their object, as one undo step', () => {
+    const editor = new Editor();
+    const [a, b] = [editor.createEmpty(), editor.createEmpty()];
+    editor.setHierarchyColor([a, b], 'red');
+    editor.setHierarchyColor([b], null);
+    expect(saved(editor.serialize(), a)['hierarchyColor']).toBe('red');
+    expect(saved(editor.serialize(), b)).not.toHaveProperty('hierarchyColor');
+    expect(deserializeScene(editor.serialize()).findById(a.id)!.hierarchyColor).toBe('red');
+    editor.undo();
+    expect(b.hierarchyColor).toBe('red');
+    editor.undo();
+    expect([a.hierarchyColor, b.hierarchyColor]).toEqual([null, null]);
+    editor.redo();
+    expect([a.hierarchyColor, b.hierarchyColor]).toEqual(['red', 'red']);
+  });
+
+  it('do not keep a scene from opening when they are not known', () => {
+    for (const hierarchyColor of ['pink', '#ff0000', 'toString', 1, null]) {
+      const object = { id: 'a', name: 'A', parent: null, components: [], hierarchyColor };
+      const scene = deserializeScene({ format: 'easel-scene', version: 1, objects: [object] });
+      expect(scene.findById('a')!.hierarchyColor).toBeNull();
+    }
+  });
+
+  it('come along with a prefab, and are up to each instance from then on', () => {
+    const editor = new Editor();
+    const a = editor.createEmpty();
+    editor.setHierarchyColor([a], 'red');
+    const prefab = editor.prefabs.create(a, 'prefabs');
+    const b = editor.prefabs.instantiate(prefab);
+    expect(b.hierarchyColor).toBe('red');
+    editor.setHierarchyColor([b], 'blue');
+    expect(editor.prefabs.overridesOf(b)).toEqual([]);
+
+    // Neither what is done to the prefab nor taking back overrides touches the color.
+    b.setTags(['enemy']);
+    editor.prefabs.apply(b);
+    expect(a.tags).toEqual(['enemy']);
+    b.setTags([]);
+    editor.prefabs.revert(b);
+    expect([a.hierarchyColor, b.hierarchyColor]).toEqual(['red', 'blue']);
+  });
+
+  it('can be given in edits from JSON, which say what is possible', () => {
+    const editor = new Editor();
+    const [object] = createObjects(editor, [{ name: 'A', hierarchyColor: 'teal' }], null, []);
+    expect(object!.hierarchyColor).toBe('teal');
+    updateObjects(editor, [{ id: object!.id, hierarchyColor: null }], []);
+    expect(object!.hierarchyColor).toBeNull();
+    const wrong = [{ id: object!.id, hierarchyColor: 'pink' }];
+    expect(() => updateObjects(editor, wrong, [])).toThrow(/one of: red, orange/);
+  });
+});
+
 describe('withoutLooks', () => {
   it('takes the looks of objects out, and nothing else', () => {
     const object = (more: object): object => ({
@@ -99,6 +154,7 @@ describe('withoutLooks', () => {
     expect(withoutLooks(file({ sceneIcon: flag, ...prefab(['sceneIcon', 'tags']) }))).toBe(
       file(prefab(['tags'])),
     );
+    expect(withoutLooks(file({ hierarchyColor: 'red' }))).toBe(file({}));
     expect(withoutLooks(file({}))).toBe(file({}));
   });
 

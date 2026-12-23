@@ -314,6 +314,9 @@ function revert(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'scene-icon-changed':
       change.object.setSceneIcon(change.oldIcon);
       break;
+    case 'hierarchy-color-changed':
+      change.object.setHierarchyColor(change.oldColor);
+      break;
     case 'component-added':
       change.object.removeComponent(change.component);
       break;
@@ -363,6 +366,9 @@ function reapply(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'scene-icon-changed':
       change.object.setSceneIcon(change.newIcon);
       break;
+    case 'hierarchy-color-changed':
+      change.object.setHierarchyColor(change.newColor);
+      break;
     case 'component-added':
       change.object.addComponent(change.component, change.index);
       break;
@@ -401,6 +407,8 @@ function describe(change: SceneChange | ExternalChange): string {
       return 'Edit Tags';
     case 'scene-icon-changed':
       return 'Scene Icon';
+    case 'hierarchy-color-changed':
+      return 'Hierarchy Color';
     case 'component-added':
       return 'Add Component';
     case 'component-removed':

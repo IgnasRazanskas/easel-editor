@@ -90,6 +90,12 @@ const looks = {
     description:
       'Marks the object in the Scene view of the editor, for objects that draw nothing, such as spawn points. "label" shows its name. Null for none.',
   },
+  hierarchyColor: {
+    type: ['string', 'null'],
+    enum: [...LOOK_COLOR_NAMES, null],
+    description:
+      'Colors its row in the Hierarchy, and those of the objects inside it without a color of their own. Null for none.',
+  },
 };
 
 const newObject: Schema = {

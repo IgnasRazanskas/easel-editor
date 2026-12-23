@@ -137,7 +137,8 @@ export class Mover extends Script {
   game use `create_ui`.
 - Group with empty objects at `[0, 0, 0]` and scale 1, such as `Environment`, `Lights`, `Enemies`,
   `Spawn Points`. Nest what moves together: a wheel in its car, a weapon in a hand. Do not nest what
-  moves on its own.
+  moves on its own. `"hierarchyColor": "red"` colors the rows of such a group for the user. Do that only
+  if they ask or already color theirs.
 - Separate logic from looks: the root of a character has its scripts, collider and rigidbody with scale
   1; the mesh is a child that can be scaled, offset or replaced. Never scale a parent to size its mesh.
 - One unit is a metre, Y is up, and forward is -Z. Put the origin of a thing where it stands or turns.

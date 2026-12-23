@@ -3,7 +3,12 @@
  * editor, such as Claude: everything is checked, and errors say what would have been possible.
  */
 
-import { LOOK_COLOR_NAMES, parseSceneIcon, SCENE_ICONS } from '../../../shared/object-looks';
+import {
+  LOOK_COLOR_NAMES,
+  parseLookColor,
+  parseSceneIcon,
+  SCENE_ICONS,
+} from '../../../shared/object-looks';
 import { isRecord } from '../../../shared/records';
 import {
   mapComponentReferences,
@@ -34,6 +39,7 @@ const OBJECT_FIELDS = [
   'enabled',
   'tags',
   'sceneIcon',
+  'hierarchyColor',
   'position',
   'rotation',
   'scale',
@@ -290,7 +296,7 @@ function noteMissingFiles(
 
 /** Name, components and children are up to who calls this. */
 function applyFields(object: GameObject, data: Json): void {
-  const { enabled, tags, sceneIcon, position, rotation, scale } = data;
+  const { enabled, tags, sceneIcon, hierarchyColor, position, rotation, scale } = data;
   if (enabled !== undefined) {
     if (typeof enabled !== 'boolean') throw new Error('enabled must be true or false.');
     object.setEnabled(enabled);
@@ -304,6 +310,13 @@ function applyFields(object: GameObject, data: Json): void {
       );
     }
     object.setSceneIcon(icon);
+  }
+  if (hierarchyColor !== undefined) {
+    const color = parseLookColor(hierarchyColor);
+    if (!color && hierarchyColor !== null) {
+      throw new Error(`hierarchyColor must be null or one of: ${LOOK_COLOR_NAMES.join(', ')}`);
+    }
+    object.setHierarchyColor(color);
   }
   for (const [name, value] of Object.entries({ position, rotation, scale })) {
     if (value === undefined) continue;

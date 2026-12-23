@@ -202,6 +202,8 @@ export interface EaselObject {
   tags?: string[];
   /** Marks the object in the scene view of the editor. Play and builds leave it out. */
   sceneIcon?: { icon: string; color: string };
+  /** Colors the row of the object in the Hierarchy of the editor. Play and builds leave it out. */
+  hierarchyColor?: string;
   /** Only on the objects of a prefab instance. */
   prefab?: { id: string; object: string; overrides?: string[]; removed?: string[] };
   components: EaselComponent[];

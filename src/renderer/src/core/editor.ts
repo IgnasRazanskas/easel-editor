@@ -1,5 +1,5 @@
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
-import { sameSceneIcon, type SceneIcon } from '../../../shared/object-looks';
+import { sameSceneIcon, type LookColor, type SceneIcon } from '../../../shared/object-looks';
 import { partName } from '../../../shared/models/model-files';
 import { normalizeTags } from '../../../shared/tags';
 import type { Component, ComponentData } from './component';
@@ -996,6 +996,15 @@ export class Editor {
     if (targets.length === 0) return;
     this.history.transact(icon ? 'Scene Icon' : 'Remove Scene Icon', () => {
       for (const object of targets) object.setSceneIcon(icon);
+    });
+  }
+
+  /** Colors the rows of objects in the Hierarchy. With null they look like what they are inside. */
+  setHierarchyColor(objects: readonly GameObject[], color: LookColor | null): void {
+    const targets = objects.filter((o) => o.scene === this._scene && o.hierarchyColor !== color);
+    if (targets.length === 0) return;
+    this.history.transact(color ? 'Hierarchy Color' : 'Remove Hierarchy Color', () => {
+      for (const object of targets) object.setHierarchyColor(color);
     });
   }
 

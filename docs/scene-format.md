@@ -220,16 +220,17 @@ New instances made by scripts have new IDs and therefore no baked textures.
 
 An object is what the editor calls a GameObject and PlayCanvas an entity.
 
-| Key          | What it is                                                                                                                              |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`         | A unique string. The editor makes UUIDs. Script attributes refer to objects by it, and the game uses it as `entity.guid`                |
-| `name`       | Shown in the Hierarchy. Names do not have to be unique; the editor makes new ones unique among siblings: `Cube`, `Cube (1)`, `Cube (2)` |
-| `parent`     | The `id` of the parent, or `null` for an object at the top of the scene                                                                 |
-| `enabled`    | `false` if the object is switched off, which also turns off all of its children. Left out when it is on                                 |
-| `tags`       | A list of text labels, such as `["enemy", "boss"]`. Left out when there are none. The game adds them to `entity.tags`                   |
-| `sceneIcon`  | Marks the object in the Scene view of the editor ([below](#scene-icons)). Left out when there is none. Not in the game                  |
-| `prefab`     | Only on objects of a prefab instance ([below](#prefab-instances))                                                                       |
-| `components` | The components, in the order the Inspector shows them, the transform first                                                              |
+| Key              | What it is                                                                                                                              |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | A unique string. The editor makes UUIDs. Script attributes refer to objects by it, and the game uses it as `entity.guid`                |
+| `name`           | Shown in the Hierarchy. Names do not have to be unique; the editor makes new ones unique among siblings: `Cube`, `Cube (1)`, `Cube (2)` |
+| `parent`         | The `id` of the parent, or `null` for an object at the top of the scene                                                                 |
+| `enabled`        | `false` if the object is switched off, which also turns off all of its children. Left out when it is on                                 |
+| `tags`           | A list of text labels, such as `["enemy", "boss"]`. Left out when there are none. The game adds them to `entity.tags`                   |
+| `sceneIcon`      | Marks the object in the Scene view of the editor ([below](#scene-icons)). Left out when there is none. Not in the game                  |
+| `hierarchyColor` | Colors the row of the object in the Hierarchy ([below](#hierarchy-colors)). Left out when there is none. Not in the game                |
+| `prefab`         | Only on objects of a prefab instance ([below](#prefab-instances))                                                                       |
+| `components`     | The components, in the order the Inspector shows them, the transform first                                                              |
 
 Tags are case sensitive. The editor drops spaces around them, and empty and repeated tags. In the
 game, `entity.findByTag('enemy')` on any entity (such as `app.root`) finds the objects with that
@@ -262,6 +263,28 @@ Both are needed. Other icons and colors, and images of your own, are not possibl
 the file, but ignores such a `sceneIcon` and leaves it out of the next save. The game never gets it:
 [Play](projects.md#play-in-the-editor) and Build Game take it out of scenes and prefabs, and
 `load-scene.js` ignores it.
+
+### Hierarchy colors
+
+`hierarchyColor` colors the background of the object's row in the
+[Hierarchy](editor.md#hierarchy), to tell the parts of a large scene apart:
+
+```json
+{
+  "id": "enemies",
+  "name": "Enemies",
+  "parent": null,
+  "hierarchyColor": "red",
+  "components": [{ "type": "transform" }]
+}
+```
+
+It is one of the color names of a [scene icon](#scene-icons). Objects inside take on the color
+without being given one, so set it on the parent only; one with a `hierarchyColor` of its own uses
+that for itself and what is inside it. It changes nothing else, and Play and Build Game take it out
+like scene icons. The editor ignores names that it does not know, and leaves them out of the next
+save. It is never in the `overrides` of a [prefab instance](#prefab-instances): instances made from a
+prefab start with its colors, and keep what they have when the prefab changes.
 
 ## Components
 

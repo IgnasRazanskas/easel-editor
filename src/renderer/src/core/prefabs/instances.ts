@@ -148,6 +148,8 @@ function buildObject(
       enabled: data.enabled,
       tags: data.tags,
       sceneIcon: data.sceneIcon,
+      // Only to start with: from then on it is up to the instance.
+      hierarchyColor: data.hierarchyColor,
       prefab: link,
       components,
     },

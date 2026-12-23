@@ -358,6 +358,8 @@ class Overrides {
 
   /** The side to take for a field of the object, or of a component. Undefined if both count. */
   preferred(property: string, component?: string): Side | undefined {
+    // Every object has a color of its own, which is no override.
+    if (property === 'hierarchyColor' && component === undefined) return undefined;
     // Where an instance is and what it is called is up to the instance, and not listed.
     const own = component === undefined ? ['name', 'enabled', 'parent'] : ['position', 'rotation'];
     const isOwn = own.includes(property) && (component ?? 'transform') === 'transform';

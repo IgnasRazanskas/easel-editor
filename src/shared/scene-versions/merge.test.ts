@@ -221,6 +221,24 @@ describe('prefab instances', () => {
     ]);
   });
 
+  it('keeps the color in the Hierarchy that one side gave, which is no override', () => {
+    const colored = (hierarchyColor?: string) => {
+      const prefab = { id: 'p', object: 'p', overrides: [] };
+      return scene([object('i', null, { prefab, ...(hierarchyColor ? { hierarchyColor } : {}) })]);
+    };
+    for (const [ours, theirs] of [
+      [colored('red'), colored()],
+      [colored(), colored('red')],
+    ] as const) {
+      const result = merge(colored(), ours, theirs);
+      expect(result.conflicts).toEqual([]);
+      expect(find(result.scene, 'i')['hierarchyColor']).toBe('red');
+    }
+    expect(asked(merge(colored(), colored('red'), colored('blue')))).toEqual([
+      ['i', null, 'hierarchyColor'],
+    ]);
+  });
+
   it('combines the lists of overrides and removed objects', () => {
     const ours = instance(60, ['name'], 0, ['x']);
     const theirs = instance(60, ['tags'], 0, ['y']);
