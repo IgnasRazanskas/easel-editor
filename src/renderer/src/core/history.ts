@@ -311,6 +311,9 @@ function revert(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'object-tags-changed':
       change.object.setTags(change.oldTags);
       break;
+    case 'scene-icon-changed':
+      change.object.setSceneIcon(change.oldIcon);
+      break;
     case 'component-added':
       change.object.removeComponent(change.component);
       break;
@@ -357,6 +360,9 @@ function reapply(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'object-tags-changed':
       change.object.setTags(change.newTags);
       break;
+    case 'scene-icon-changed':
+      change.object.setSceneIcon(change.newIcon);
+      break;
     case 'component-added':
       change.object.addComponent(change.component, change.index);
       break;
@@ -393,6 +399,8 @@ function describe(change: SceneChange | ExternalChange): string {
       return change.newValue ? 'Enable' : 'Disable';
     case 'object-tags-changed':
       return 'Edit Tags';
+    case 'scene-icon-changed':
+      return 'Scene Icon';
     case 'component-added':
       return 'Add Component';
     case 'component-removed':

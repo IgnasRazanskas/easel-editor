@@ -439,6 +439,10 @@ function copyOverride(
     target.setTags(override.object.tags);
     return;
   }
+  if (override.kind === 'sceneIcon') {
+    target.setSceneIcon(override.object.sceneIcon);
+    return;
+  }
   // The checks above do not narrow a member whose kind is one of several.
   if (!('component' in override)) return;
   const source = override.object.getComponentByType(override.component);

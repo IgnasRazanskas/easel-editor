@@ -200,6 +200,8 @@ export interface EaselObject {
   /** False switches the object and all of its children off. */
   enabled?: boolean;
   tags?: string[];
+  /** Marks the object in the scene view of the editor. Play and builds leave it out. */
+  sceneIcon?: { icon: string; color: string };
   /** Only on the objects of a prefab instance. */
   prefab?: { id: string; object: string; overrides?: string[]; removed?: string[] };
   components: EaselComponent[];

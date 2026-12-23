@@ -3,6 +3,7 @@
  * editor, such as Claude: everything is checked, and errors say what would have been possible.
  */
 
+import { LOOK_COLOR_NAMES, parseSceneIcon, SCENE_ICONS } from '../../../shared/object-looks';
 import { isRecord } from '../../../shared/records';
 import {
   mapComponentReferences,
@@ -28,7 +29,16 @@ export interface EditResult<T> {
   notes: string[];
 }
 
-const OBJECT_FIELDS = ['name', 'enabled', 'tags', 'position', 'rotation', 'scale', 'components'];
+const OBJECT_FIELDS = [
+  'name',
+  'enabled',
+  'tags',
+  'sceneIcon',
+  'position',
+  'rotation',
+  'scale',
+  'components',
+];
 const NEW_OBJECT_FIELDS = [...OBJECT_FIELDS, 'key', 'prefab', 'children'];
 const CHANGE_FIELDS = [...OBJECT_FIELDS, 'id', 'removeComponents'];
 
@@ -280,12 +290,21 @@ function noteMissingFiles(
 
 /** Name, components and children are up to who calls this. */
 function applyFields(object: GameObject, data: Json): void {
-  const { enabled, tags, position, rotation, scale } = data;
+  const { enabled, tags, sceneIcon, position, rotation, scale } = data;
   if (enabled !== undefined) {
     if (typeof enabled !== 'boolean') throw new Error('enabled must be true or false.');
     object.setEnabled(enabled);
   }
   if (tags !== undefined) object.setTags(readTexts(tags, 'tags'));
+  if (sceneIcon !== undefined) {
+    const icon = parseSceneIcon(sceneIcon);
+    if (!icon && sceneIcon !== null) {
+      throw new Error(
+        `sceneIcon must be null or { "icon", "color" }. Icons: ${SCENE_ICONS.join(', ')}. Colors: ${LOOK_COLOR_NAMES.join(', ')}`,
+      );
+    }
+    object.setSceneIcon(icon);
+  }
   for (const [name, value] of Object.entries({ position, rotation, scale })) {
     if (value === undefined) continue;
     if (!isVec3(value)) throw new Error(`${name} must be a list of 3 numbers.`);

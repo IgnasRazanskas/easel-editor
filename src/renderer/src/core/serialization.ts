@@ -1,3 +1,4 @@
+import { parseSceneIcon, type SceneIcon } from '../../../shared/object-looks';
 import type { ComponentData } from './component';
 import { getComponentDefinition } from './components/registry';
 import { TransformComponent } from './components/transform';
@@ -18,6 +19,8 @@ export interface GameObjectData {
   enabled?: boolean;
   /** Text labels to find the object by. Left out when there are none. */
   tags?: string[];
+  /** Marks the object in the scene view. Only for the editor. Left out when there is none. */
+  sceneIcon?: SceneIcon;
   /**
    * Set on objects of a prefab instance. The object is saved completely all the same, so the game
    * can load it without the prefab.
@@ -51,6 +54,7 @@ export function serializeGameObject(object: GameObject, links?: Links): GameObje
     parent: object.parent?.id ?? null,
     ...(object.enabled ? {} : { enabled: false }),
     ...(object.tags.length > 0 ? { tags: [...object.tags] } : {}),
+    ...(object.sceneIcon ? { sceneIcon: { ...object.sceneIcon } } : {}),
     ...(prefab ? { prefab } : {}),
     components: object.components.map((c) => c.toJSON()),
   };
@@ -151,6 +155,7 @@ export function instantiate(
       id: options.newIds ? createId() : id,
       enabled,
       tags,
+      sceneIcon: parseSceneIcon(raw['sceneIcon']),
       ...(transform ? { transform } : {}),
       ...(prefab ? { prefabLink: { prefab: prefab.id, object: prefab.object } } : {}),
     });

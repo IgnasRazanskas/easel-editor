@@ -99,6 +99,17 @@ it('sends changes at once, and the latest again after a pause while there are mo
   expect(updatePlay).toHaveBeenCalledTimes(2);
 });
 
+it('plays without the looks of objects, and does not hold games when they change', async () => {
+  const object = editor.createEmpty();
+  editor.setSceneIcon([object], { icon: 'flag', color: 'red' });
+  const controller = await playing();
+  controller.pauseWhileEditing = true;
+  expect(play.mock.calls[0]![0]).not.toContain('sceneIcon');
+  editor.setSceneIcon([object], { icon: 'label', color: 'blue' });
+  await vi.runAllTimersAsync();
+  expect(updatePlay).not.toHaveBeenCalled();
+});
+
 it('sends what changed while a game was starting', async () => {
   const controller = new PlayController(editor, { play, updatePlay }, notify);
   let started = (): void => undefined;

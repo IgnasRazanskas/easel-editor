@@ -216,6 +216,18 @@ export class ${name} extends Script {
   expect(read('scripts/copied.mjs')).toBe(script('CopiedSpinner'));
 });
 
+it('leaves out what is only for the editor', SLOW, async () => {
+  const scene = JSON.parse(readFileSync(join(game, MAIN), 'utf8')) as { objects: object[] };
+  const [first, ...rest] = scene.objects;
+  const marked = [{ ...first, sceneIcon: { icon: 'flag', color: 'red' } }, ...rest];
+  write(LEVEL, JSON.stringify({ ...scene, objects: marked }));
+  await build({ minify: false });
+  expect(JSON.parse(readFileSync(join(game, 'dist/scenes/Level.scene.json'), 'utf8'))).toEqual(
+    scene,
+  );
+  expect(readFileSync(join(game, LEVEL), 'utf8')).toContain('sceneIcon');
+});
+
 it('gives the page the favicon of the app icon, instead of its own', SLOW, async () => {
   const page = readFileSync(join(game, 'index.html'), 'utf8');
   write('index.html', page.replace('<title>', '<link rel="icon" href="data:," />\n    <title>'));

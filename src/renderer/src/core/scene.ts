@@ -2,6 +2,7 @@ import {
   sceneSettings,
   type SceneSettings,
 } from '../../../main/projects/template/src/easel/lighting.js';
+import type { SceneIcon } from '../../../shared/object-looks';
 import { valuesEqual } from './values';
 import type { Component, PropertyChange } from './component';
 import { Emitter } from './events';
@@ -31,6 +32,12 @@ export type SceneChange =
       object: GameObject;
       oldTags: readonly string[];
       newTags: readonly string[];
+    }
+  | {
+      kind: 'scene-icon-changed';
+      object: GameObject;
+      oldIcon: SceneIcon | null;
+      newIcon: SceneIcon | null;
     }
   | {
       kind: 'prefab-link-changed';

@@ -5,6 +5,7 @@
  */
 
 import { OBJECT_ACTION_LABELS } from './object-actions';
+import { LOOK_COLOR_NAMES, SCENE_ICONS } from './object-looks';
 
 /** The name of the server that has the tools, which is a part of what Claude calls them. */
 export const EASEL_SERVER = 'easel';
@@ -76,6 +77,21 @@ const placement = {
   scale: vector('Relative to the parent.'),
 };
 
+/** Only for the editor: the game does not get these. */
+const looks = {
+  sceneIcon: {
+    type: ['object', 'null'],
+    properties: {
+      icon: { type: 'string', enum: [...SCENE_ICONS] },
+      color: { type: 'string', enum: [...LOOK_COLOR_NAMES] },
+    },
+    required: ['icon', 'color'],
+    additionalProperties: false,
+    description:
+      'Marks the object in the Scene view of the editor, for objects that draw nothing, such as spawn points. "label" shows its name. Null for none.',
+  },
+};
+
 const newObject: Schema = {
   type: 'object',
   properties: {
@@ -88,6 +104,7 @@ const newObject: Schema = {
     ),
     enabled: { type: 'boolean' },
     tags: list({ type: 'string' }, 'Labels that scripts find it by.'),
+    ...looks,
     ...placement,
     components: list(component, 'Without the transform.'),
     children: {
@@ -106,6 +123,7 @@ const changedObject: Schema = {
     name: text('New name.'),
     enabled: { type: 'boolean' },
     tags: list({ type: 'string' }, 'Replaces all of its tags.'),
+    ...looks,
     ...placement,
     components: list(component, 'Components to change, or to add if it does not have them.'),
     removeComponents: list({ type: 'string' }, 'Types of components to take away.'),

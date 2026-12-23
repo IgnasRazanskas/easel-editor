@@ -24,7 +24,8 @@ import type {
   UnusedAssets,
 } from '../../shared/build';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
-import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
+import { withoutLooks } from '../../shared/object-looks';
+import { isPackageAsset, PREFAB_FILE_EXTENSION, PUBLIC_FOLDER } from '../../shared/project';
 import { isRecord } from '../../shared/records';
 import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../projects/vite-setup';
 import { findBuild, storeBuild } from './build-history';
@@ -142,6 +143,7 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
     const unused = await removeUnused(root, output, job.scenes, code);
     if (job.favicon) await placeFavicon(output, job.favicon);
     const files = await listFiles(output);
+    await removeLooks(output, files);
     if (job.minify) {
       // The code that Vite put together is small already.
       const copied = files.filter((path) => !code.files.has(path));
@@ -190,6 +192,18 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
     return { stored, path: destination, files: files.length, bytes, unused, server };
   } finally {
     await rm(temporary, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+/** Takes out of scenes and prefabs what is only for the editor, such as icons of objects. */
+async function removeLooks(output: string, files: readonly string[]): Promise<void> {
+  const extensions = [`.${SCENE_FILE_EXTENSION}`, `.${PREFAB_FILE_EXTENSION}`];
+  for (const path of files) {
+    if (!extensions.some((extension) => path.endsWith(extension))) continue;
+    const file = join(output, path);
+    const text = await readFile(file, 'utf8');
+    const kept = withoutLooks(text);
+    if (kept !== text) await writeFile(file, kept, 'utf8');
   }
 }
 

@@ -1,3 +1,4 @@
+import { parseSceneIcon, sameSceneIcon } from '../../../../shared/object-looks';
 import { sameTags } from '../../../../shared/tags';
 import { remapComponentIds, type Component, type ComponentData } from '../component';
 import { withDefaults } from '../components/registry';
@@ -10,7 +11,7 @@ import type { Prefab, PrefabLinkData, PrefabLookup } from './prefab';
 
 /** A difference between an object of a prefab instance and that object in the prefab. */
 export type ObjectOverride =
-  | { kind: 'name' | 'enabled' | 'tags'; object: GameObject }
+  | { kind: 'name' | 'enabled' | 'tags' | 'sceneIcon'; object: GameObject }
   | { kind: 'property'; object: GameObject; component: string; property: string }
   | { kind: 'component-added' | 'component-removed'; object: GameObject; component: string };
 
@@ -172,6 +173,9 @@ export function compareObject(
     overrides.push({ kind: 'enabled', object });
   }
   if (!sameTags(object.tags, data.tags ?? [])) overrides.push({ kind: 'tags', object });
+  if (!sameSceneIcon(object.sceneIcon, parseSceneIcon(data.sceneIcon))) {
+    overrides.push({ kind: 'sceneIcon', object });
+  }
 
   const inPrefab = new Map(data.components.map((c) => [c.type, c]));
   for (const component of object.components) {
@@ -202,6 +206,7 @@ export function overrideKey(override: ObjectOverride): string {
     case 'name':
     case 'enabled':
     case 'tags':
+    case 'sceneIcon':
       return override.kind;
     case 'property':
       return propertyKey(override.component, override.property);

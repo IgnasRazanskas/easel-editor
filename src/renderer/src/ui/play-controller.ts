@@ -1,4 +1,5 @@
 import type { EaselBridge, PlayInstances } from '../../../shared/ipc';
+import { withoutLooks } from '../../../shared/object-looks';
 import type { Editor } from '../core/editor';
 import { missingRequired } from '../core/required-attributes';
 import { reasonOf } from './reason-of';
@@ -73,7 +74,7 @@ export class PlayController {
     if (this.starting++ === 0) this.onStartingChange(true);
     const { document } = this;
     try {
-      const scene = this.editor.serialize();
+      const scene = withoutLooks(this.editor.serialize());
       this.reportMissing();
       await this.settled();
       await this.bridge.play(scene, instances, document);
@@ -127,12 +128,12 @@ export class PlayController {
         this.isChanged = false;
         this.isNewWindow = false;
         this.pause = null;
-        const scene = this.editor.serialize();
+        const scene = withoutLooks(this.editor.serialize());
         if (scene !== this.sent) {
           this.sent = scene;
           if (this.pausesGames) pause = true;
           await this.settled();
-        } else if (pause === null && !isNewWindow) continue; // for example after a file was reread
+        } else if (pause === null && !isNewWindow) continue; // for example a new icon in the editor
         const isPlaying = await this.bridge.updatePlay(scene, document, pause);
         // Another scene can have been opened, or another game started, in the meantime.
         if (document === this.document && !isPlaying && this.starting === 0) this.isPlaying = false;

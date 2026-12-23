@@ -1,4 +1,5 @@
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
+import { sameSceneIcon, type SceneIcon } from '../../../shared/object-looks';
 import { partName } from '../../../shared/models/model-files';
 import { normalizeTags } from '../../../shared/tags';
 import type { Component, ComponentData } from './component';
@@ -984,6 +985,17 @@ export class Editor {
     if (targets.length === 0) return;
     this.history.transact('Remove Tag', () => {
       for (const object of targets) object.setTags(object.tags.filter((t) => t !== tag));
+    });
+  }
+
+  /** Marks objects in the scene view with an icon or their name. Null takes the mark away. */
+  setSceneIcon(objects: readonly GameObject[], icon: SceneIcon | null): void {
+    const targets = objects.filter(
+      (o) => o.scene === this._scene && !sameSceneIcon(o.sceneIcon, icon),
+    );
+    if (targets.length === 0) return;
+    this.history.transact(icon ? 'Scene Icon' : 'Remove Scene Icon', () => {
+      for (const object of targets) object.setSceneIcon(icon);
     });
   }
 

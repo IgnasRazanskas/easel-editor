@@ -131,6 +131,10 @@ export class Mover extends Script {
 ### Scenes and hierarchies
 
 - Give objects names that say what they are: `Player`, `Main Camera`, `Door Left`, not `GameObject (3)`.
+- Give objects that draw nothing and matter by their place, such as spawn points and waypoints, a
+  `sceneIcon`, so the user sees them in the Scene view: `{ "icon": "label", "color": "green" }` shows
+  the name, `"flag"` and others a picture. Not on everything. The game never shows it; for text in the
+  game use `create_ui`.
 - Group with empty objects at `[0, 0, 0]` and scale 1, such as `Environment`, `Lights`, `Enemies`,
   `Spawn Points`. Nest what moves together: a wheel in its car, a weapon in a hand. Do not nest what
   moves on its own.

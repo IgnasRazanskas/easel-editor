@@ -227,6 +227,7 @@ An object is what the editor calls a GameObject and PlayCanvas an entity.
 | `parent`     | The `id` of the parent, or `null` for an object at the top of the scene                                                                 |
 | `enabled`    | `false` if the object is switched off, which also turns off all of its children. Left out when it is on                                 |
 | `tags`       | A list of text labels, such as `["enemy", "boss"]`. Left out when there are none. The game adds them to `entity.tags`                   |
+| `sceneIcon`  | Marks the object in the Scene view of the editor ([below](#scene-icons)). Left out when there is none. Not in the game                  |
 | `prefab`     | Only on objects of a prefab instance ([below](#prefab-instances))                                                                       |
 | `components` | The components, in the order the Inspector shows them, the transform first                                                              |
 
@@ -236,6 +237,31 @@ tag. Tags of assets are kept in [`public/asset-tags.json`](projects.md#asset-tag
 
 The order of the objects is their order in the Hierarchy: the children of an object, and the
 objects at the top, come in the order they appear in the list.
+
+### Scene icons
+
+`sceneIcon` marks an object in the [Scene view](editor.md#scene-icons-and-labels), which helps with
+objects that draw nothing, such as spawn points:
+
+```json
+{
+  "id": "start",
+  "name": "Player Start",
+  "parent": null,
+  "sceneIcon": { "icon": "flag", "color": "green" },
+  "components": [{ "type": "transform", "position": [0, 0, 4] }]
+}
+```
+
+- `icon` is `"label"`, which shows the name of the object, or one of the pictures `"circle"`,
+  `"diamond"`, `"star"`, `"heart"`, `"flag"`, `"pin"`, `"target"`, `"person"`, `"door"`, `"key"`,
+  `"shield"`, `"sparkle"`, `"warning"`, `"question"` and `"info"`.
+- `color` is `"red"`, `"orange"`, `"yellow"`, `"green"`, `"teal"`, `"blue"`, `"purple"` or `"gray"`.
+
+Both are needed. Other icons and colors, and images of your own, are not possible: the editor opens
+the file, but ignores such a `sceneIcon` and leaves it out of the next save. The game never gets it:
+[Play](projects.md#play-in-the-editor) and Build Game take it out of scenes and prefabs, and
+`load-scene.js` ignores it.
 
 ## Components
 
@@ -891,6 +917,7 @@ Overrides are written as:
 | `name`                          | The object's name differs                                 |
 | `enabled`                       | Whether the object is enabled differs                     |
 | `tags`                          | The object's tags differ                                  |
+| `sceneIcon`                     | The object's [scene icon](#scene-icons) differs           |
 | `camera.fov`                    | One field of a component differs                          |
 | `mesh-renderer.materials`       | The list of materials differs, as a whole                 |
 | `camera.enabled`                | Whether a component is enabled differs                    |
@@ -899,8 +926,8 @@ Overrides are written as:
 | `camera`, `script:enemy`        | Only one of the two has that component (added or removed) |
 
 The name, whether it is enabled, position and rotation of the root of an instance are never
-overrides: they are where and how this instance is placed. Its tags are overrides like those of
-any other object. Objects added to an instance have no `prefab` key, unless they are an
+overrides: they are where and how this instance is placed. Its tags and its scene icon are overrides
+like those of any other object. Objects added to an instance have no `prefab` key, unless they are an
 instance themselves.
 
 When the editor opens a scene, it brings each instance up to date with its prefab: everything that

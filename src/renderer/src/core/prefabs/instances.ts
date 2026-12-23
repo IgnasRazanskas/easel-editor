@@ -1,3 +1,4 @@
+import { parseSceneIcon } from '../../../../shared/object-looks';
 import { remapComponentIds, type Component, type ComponentData } from '../component';
 import { getComponentDefinition, withDefaults } from '../components/registry';
 import { createId, type GameObject } from '../game-object';
@@ -146,6 +147,7 @@ function buildObject(
       parent: null,
       enabled: data.enabled,
       tags: data.tags,
+      sceneIcon: data.sceneIcon,
       prefab: link,
       components,
     },
@@ -180,6 +182,7 @@ function syncObject(
   if (!isRoot && !kept.has(data.id, 'name')) object.setName(data.name);
   if (!isRoot && !kept.has(data.id, 'enabled')) object.setEnabled(data.enabled ?? true);
   if (!kept.has(data.id, 'tags')) object.setTags(data.tags ?? []);
+  if (!kept.has(data.id, 'sceneIcon')) object.setSceneIcon(parseSceneIcon(data.sceneIcon));
 
   for (const component of [...object.components]) {
     const isInPrefab = data.components.some((c) => c.type === component.type);

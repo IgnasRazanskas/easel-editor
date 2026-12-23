@@ -1,3 +1,4 @@
+import { sameSceneIcon, type SceneIcon } from '../../../shared/object-looks';
 import { normalizeTags } from '../../../shared/tags';
 import type { Component, PropertyChange } from './component';
 import { TransformComponent } from './components/transform';
@@ -23,6 +24,7 @@ export interface GameObjectOptions {
   id?: string;
   enabled?: boolean;
   tags?: readonly string[];
+  sceneIcon?: SceneIcon | null;
   transform?: TransformComponent;
   prefabLink?: PrefabLink | null;
 }
@@ -40,6 +42,7 @@ export class GameObject {
   private _name: string;
   private _enabled: boolean;
   private _tags: readonly string[];
+  private _sceneIcon: SceneIcon | null;
   private _parent: GameObject | null = null;
   private readonly _children: GameObject[] = [];
   private readonly _components: Component[] = [];
@@ -51,6 +54,7 @@ export class GameObject {
     this._name = name;
     this._enabled = options.enabled ?? true;
     this._tags = normalizeTags(options.tags ?? []);
+    this._sceneIcon = options.sceneIcon ?? null;
     this._prefabLink = options.prefabLink ?? null;
     this.transform = options.transform ?? new TransformComponent();
     this.transform.setOwner(this);
@@ -106,6 +110,18 @@ export class GameObject {
     const oldTags = this._tags;
     this._tags = next;
     this._scene?.notify({ kind: 'object-tags-changed', object: this, oldTags, newTags: next });
+  }
+
+  /** What marks the object in the scene view of the editor. The game does not have it. */
+  get sceneIcon(): SceneIcon | null {
+    return this._sceneIcon;
+  }
+
+  setSceneIcon(icon: SceneIcon | null): void {
+    const oldIcon = this._sceneIcon;
+    if (sameSceneIcon(oldIcon, icon)) return;
+    this._sceneIcon = icon;
+    this._scene?.notify({ kind: 'scene-icon-changed', object: this, oldIcon, newIcon: icon });
   }
 
   /** Set if this object is part of a prefab instance. */
