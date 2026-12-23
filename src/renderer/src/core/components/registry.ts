@@ -5,6 +5,7 @@ import { CameraComponent } from './camera';
 import { GSplatComponent } from './gsplat';
 import { LightComponent } from './light';
 import { MeshRendererComponent } from './mesh-renderer';
+import { NetworkObjectComponent } from './network';
 import { ParticleSystemComponent } from './particle-system';
 import {
   CharacterControllerComponent,
@@ -101,6 +102,14 @@ const definitions: ComponentDefinition[] = [
     addable: true,
     create: () => new CharacterControllerComponent(),
     fromJSON: (data) => CharacterControllerComponent.fromJSON(data),
+  },
+  {
+    type: NetworkObjectComponent.type,
+    displayName: 'Network Object',
+    removable: true,
+    addable: true,
+    create: () => new NetworkObjectComponent(),
+    fromJSON: (data) => NetworkObjectComponent.fromJSON(data),
   },
   {
     type: ParticleSystemComponent.type,

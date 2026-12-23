@@ -762,6 +762,7 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   are in group folders:
   - **Animation**: **Anim**
   - **Audio**: [**Audio Listener** and **Sound**](scene-format.md#sound)
+  - **Network**: [**Network Object**](multiplayer.md#network-object)
   - **Physics**: [**Character Controller**, **Collider**, **Joint** and **Rigidbody**](physics.md)
   - **Rendering**: **Camera**, [**GSplat**](scene-format.md#gsplat), **Light**, **Mesh Renderer**,
     [**Particle System**](scene-format.md#particle-system) and [**Sprite**](scene-format.md#sprite)

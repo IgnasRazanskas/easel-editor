@@ -263,6 +263,13 @@ A [Character Controller](physics.md#character-controller) moves a player with a 
 Its minimal form is `{ "type": "character-controller" }`.
 See [Physics](physics.md) for all fields, defaults, limits and script controls.
 
+### `network-object`
+
+Shares the object with all players of a multiplayer game. `{ "type": "network-object" }` lets the
+server decide where it is; `"authority": "owner"` leaves that to the player it belongs to. See
+[Network Object](multiplayer.md#network-object) for its fields. It does nothing while the game is
+not connected to a server.
+
 ### `light`
 
 ```json
@@ -921,7 +928,7 @@ Opening a file fails with a message if any of these is broken:
   `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
 - Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera`, `light`,
   `sound`, `audio-listener`, `particle-system`, `sprite`, `gsplat`, `collider`, `rigidbody`, `joint`,
-  `character-controller` or starts
+  `character-controller`, `network-object` or starts
   with `script:`. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string,
   `materials` a list of strings and nulls, `rootBone` a string or null, and `bounds` null or an
