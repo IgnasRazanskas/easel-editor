@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { BuildFormat, BuildState } from '../../../shared/build';
+import type { BuildDestinations, BuildResult, BuildState } from '../../../shared/build';
 import type { BuildBridge } from '../../../shared/ipc';
 import { BuildDialog, type BuildContext } from './build-dialog';
 
@@ -12,10 +12,17 @@ const state: BuildState = {
   excludedScenes: [],
   startScene: MAIN,
   format: 'folder',
-  destinations: { folder: 'dist', zip: 'build/game.zip' },
+  server: null,
+  destinations: { folder: 'dist', zip: 'build/game.zip', server: 'build/server' },
 };
 
-const nothing = { files: [], bytes: 0 };
+const result: BuildResult = {
+  path: 'C:\\game\\dist',
+  files: 12,
+  bytes: 2048,
+  unused: { files: [], bytes: 0 },
+  server: null,
+};
 const read = vi.fn<BuildBridge['read']>();
 const run = vi.fn<BuildBridge['run']>();
 const chooseDestination = vi.fn<BuildBridge['chooseDestination']>();
@@ -24,7 +31,7 @@ const save = vi.fn<BuildContext['save']>();
 const remember = vi.fn<BuildContext['remember']>();
 const notify = vi.fn<(message: string) => void>();
 let dirty: boolean;
-let saved: Record<BuildFormat, string>;
+let saved: BuildDestinations;
 let builds: BuildDialog;
 
 beforeEach(() => {
@@ -39,9 +46,9 @@ beforeEach(() => {
   };
   vi.resetAllMocks();
   dirty = false;
-  saved = { folder: '', zip: '' };
+  saved = { folder: '', zip: '', server: '' };
   read.mockResolvedValue(state);
-  run.mockResolvedValue({ path: 'C:\\game\\dist', files: 12, bytes: 2048, unused: nothing });
+  run.mockResolvedValue(result);
   save.mockResolvedValue(true);
   builds = new BuildDialog(
     { read, run, chooseDestination, show },
@@ -92,8 +99,9 @@ it('builds the chosen scenes and start scene into a zip', async () => {
     startScene: LEVEL,
     format: 'zip',
     destination: 'build/game.zip',
+    server: null,
   });
-  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '' });
+  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: '' });
   expect(save).not.toHaveBeenCalled();
 });
 
@@ -115,7 +123,7 @@ it('needs a scene, and remembers a destination that was chosen', async () => {
   expect(chooseDestination).toHaveBeenCalledWith('folder', 'dist');
   submit().click();
   await vi.waitFor(() => expect(run).toHaveBeenCalled());
-  expect(remember).toHaveBeenCalledWith({ folder: 'D:\\site', zip: '' });
+  expect(remember).toHaveBeenCalledWith({ folder: 'D:\\site', zip: '', server: '' });
 });
 
 it('saves an unsaved scene first, and does not build if that is cancelled', async () => {
@@ -144,13 +152,49 @@ it('lists the assets that were left out', async () => {
   expect(unused.hidden).toBe(true);
 
   const files = ['old/crate.png', 'old/crate.mesh.glb'];
-  run.mockResolvedValue({ path: 'x', files: 1, bytes: 1, unused: { files, bytes: 3072 } });
+  run.mockResolvedValue({ ...result, unused: { files, bytes: 3072 } });
   submit().click();
   await vi.waitFor(() => expect(unused.hidden).toBe(false));
   expect(unused.querySelector('summary')!.textContent).toBe(
     'Left out 2 files that the game does not use (3 KB)',
   );
   expect([...unused.querySelectorAll('li')].map((item) => item.textContent)).toEqual(files);
+});
+
+it('builds the server of a multiplayer game too, unless it is left out', async () => {
+  await builds.open();
+  const serverFields = (): HTMLElement => dialog().querySelector('.build-server')!;
+  expect(serverFields().hidden).toBe(true);
+  dialog().close();
+
+  read.mockResolvedValue({ ...state, server: { isIncluded: true, system: 'Windows' } });
+  await builds.open();
+  expect(serverFields().hidden).toBe(false);
+  expect(serverFields().textContent).toContain('Windows');
+  const box = serverFields().querySelector<HTMLInputElement>('[type="checkbox"]')!;
+  const folder = dialog().querySelector<HTMLInputElement>('[aria-label="Server destination"]')!;
+  expect([box.checked, folder.value]).toEqual([true, 'build/server']);
+  folder.value = ' ';
+  change(folder, 'input');
+  expect(submit().disabled).toBe(true);
+  folder.value = 'D:\\server';
+  change(folder, 'input');
+
+  run.mockResolvedValue({ ...result, server: { path: 'D:\\server', bytes: 4096 } });
+  submit().click();
+  await vi.waitFor(() => expect(dialog().textContent).toContain('4 KB'));
+  expect(run.mock.lastCall![0].server).toEqual({ destination: 'D:\\server' });
+  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: 'D:\\server' });
+  show.mockResolvedValue();
+  [...dialog().querySelectorAll('button')].find((b) => b.textContent === 'Show Server')!.click();
+  expect(show).toHaveBeenCalledWith('server');
+
+  box.checked = false;
+  change(box);
+  expect(folder.disabled).toBe(true);
+  submit().click();
+  await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+  expect(run.mock.lastCall![0].server).toBeNull();
 });
 
 it('says why a build failed', async () => {
@@ -169,7 +213,7 @@ it('can be closed while building, and tells when that is done', async () => {
   let finish = (): void => undefined;
   run.mockReturnValue(
     new Promise((resolve) => {
-      finish = () => resolve({ path: 'x', files: 1, bytes: 1, unused: nothing });
+      finish = () => resolve({ ...result, files: 1 });
     }),
   );
   await builds.open();

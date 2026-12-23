@@ -55,6 +55,18 @@
 .build-destination input {
   flex: 1;
 }
+.build-page .build-server:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+.build-server label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.build-destination :disabled {
+  opacity: 0.4;
+}
 .build-page p {
   margin: 0;
   line-height: 1.5;

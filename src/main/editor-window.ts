@@ -5,6 +5,8 @@ import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../sha
 import { scriptPaths } from '../shared/game-settings';
 import { PUBLIC_FOLDER } from '../shared/project';
 import { isBareAltKey } from './alt-key';
+import { checkBuild } from './build/build-game';
+import { buildServer } from './build/build-server';
 import { runBuild } from './build/run-build';
 import { ClaudeService } from './claude/claude-service';
 import { EditorTools } from './claude/editor-tools';
@@ -206,7 +208,7 @@ export class EditorWindow {
     return this.phoneServer.stop();
   }
 
-  /** Makes a finished build of the game, one at a time. */
+  /** Makes a finished build of the game, and of its server if asked to, one at a time. */
   async build(options: BuildOptions): Promise<BuildResult> {
     if (this.building) throw new Error('The game is being built already.');
     const building = new AbortController();
@@ -214,7 +216,12 @@ export class EditorWindow {
     try {
       // Writes of the editor that are still going on come first.
       await this.session.contents();
-      return await runBuild({ ...options, root: this.session.project.path }, building.signal);
+      const root = this.session.project.path;
+      if (!options.server) return await runBuild({ ...options, root }, building.signal);
+      // Compiling can take minutes, so what else is wrong is told before.
+      await checkBuild({ ...options, root });
+      const serverProgram = await buildServer(root, building.signal);
+      return await runBuild({ ...options, root, serverProgram }, building.signal);
     } finally {
       this.building = null;
     }

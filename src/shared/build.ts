@@ -2,6 +2,9 @@
 
 export type BuildFormat = 'folder' | 'zip';
 
+/** Paths to build to, relative to the project or absolute: of each format, and of the server. */
+export type BuildDestinations = Record<BuildFormat | 'server', string>;
+
 /**
  * Set by a build to the scene to start with, as a path below `public`. A game reads it from
  * `import.meta.env`, and starts with a scene of its own choice without it.
@@ -19,6 +22,8 @@ export interface BuildOptions {
   format: BuildFormat;
   /** The folder or zip file to make, relative to the project or absolute. */
   destination: string;
+  /** The folder to make with the multiplayer server. Null to build only the game. */
+  server: { destination: string } | null;
 }
 
 /** What the Build Game dialog starts with. */
@@ -29,8 +34,15 @@ export interface BuildState {
   excludedScenes: string[];
   startScene: string | null;
   format: BuildFormat;
+  /** The multiplayer server of the project. Null if it has none. */
+  server: {
+    /** Whether the last build had it. True before the first one. */
+    isIncluded: boolean;
+    /** The system that the program is for, which is the one of this computer. */
+    system: string;
+  } | null;
   /** Where builds go unless the user chose somewhere else. */
-  destinations: Record<BuildFormat, string>;
+  destinations: BuildDestinations;
 }
 
 export interface BuildResult {
@@ -42,6 +54,8 @@ export interface BuildResult {
   bytes: number;
   /** What was left out because the game does not use it, apart from scenes. */
   unused: UnusedAssets;
+  /** The folder with the multiplayer server, as an absolute path. Null if it was not built. */
+  server: { path: string; bytes: number } | null;
 }
 
 export interface UnusedAssets {

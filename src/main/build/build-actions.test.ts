@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { ProjectSettings } from '../projects/settings';
-import { readBuildState, rememberBuild, shownPath, type BuildProject } from './build-actions';
+import {
+  isBuildOptions,
+  readBuildState,
+  rememberBuild,
+  shownPath,
+  type BuildProject,
+} from './build-actions';
 
 const MAIN = 'public/scenes/Main.scene.json';
 const LEVEL = 'public/scenes/Level.scene.json';
@@ -29,8 +35,28 @@ it('starts with every scene, the main one, and folders of the project', async ()
     excludedScenes: [],
     startScene: MAIN,
     format: 'folder',
-    destinations: { folder: 'dist', zip: 'build/my-game.zip' },
+    server: null,
+    destinations: { folder: 'dist', zip: 'build/my-game.zip', server: 'build/server' },
   });
+});
+
+it('includes the server of a multiplayer game until it is left out', async () => {
+  mkdirSync(join(root, 'server/crates/easel-net'), { recursive: true });
+  expect((await readBuildState(project)).server).toMatchObject({ isIncluded: true });
+  const options = { scenes: [MAIN, LEVEL], startScene: MAIN, format: 'folder' } as const;
+  const build = { ...options, scenes: [...options.scenes], destination: 'dist', server: null };
+  await rememberBuild(project, build);
+  expect(shared()).toMatchObject({ build: { server: false } });
+  expect((await readBuildState(project)).server).toMatchObject({ isIncluded: false });
+});
+
+it('checks what the dialog asks for', () => {
+  const build = { scenes: [MAIN], startScene: MAIN, format: 'folder', destination: 'dist' };
+  expect(isBuildOptions({ ...build, server: null })).toBe(true);
+  expect(isBuildOptions({ ...build, server: { destination: 'build/server' } })).toBe(true);
+  for (const server of [undefined, true, {}, { destination: ' ' }]) {
+    expect(isBuildOptions({ ...build, server })).toBe(false);
+  }
 });
 
 it('remembers the choices for everyone, and follows scenes that move', async () => {
@@ -40,6 +66,7 @@ it('remembers the choices for everyone, and follows scenes that move', async () 
     startScene: LEVEL,
     format: 'zip',
     destination: 'anywhere.zip',
+    server: null,
   });
   expect(shared()).toEqual({
     startScene: MAIN,

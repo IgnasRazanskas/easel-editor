@@ -10,6 +10,8 @@ cargo run -- --help        # all options
 cargo build --release      # the finished program, in target/release/
 ```
 
+**Build Game** in Easel makes the finished program too, in a folder with all it needs.
+
 With `--features steam` after `run` or `build`, players can also join over Steam.
 
 - `server.json` says which scene runs, what players get, and on which port.

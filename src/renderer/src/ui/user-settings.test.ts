@@ -52,7 +52,7 @@ describe('parseUserSettings', () => {
       playInstances: 2,
       pausePlayWhileEditing: false,
       scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'], hidden: ['lamp'] } },
-      buildDestinations: { folder: 'site', zip: '' },
+      buildDestinations: { folder: 'site', zip: '', server: 'D:/server' },
     };
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
   });
@@ -119,7 +119,7 @@ describe('parseUserSettings', () => {
           hidden: ['lamp'],
         },
       },
-      buildDestinations: { folder: '', zip: 'game.zip' },
+      buildDestinations: { folder: '', zip: 'game.zip', server: '' },
     });
   });
 

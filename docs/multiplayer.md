@@ -440,14 +440,30 @@ fn tick(&mut self, world: &mut World, id: ObjectId, dt: f32) {
 
 ### A dedicated server
 
-Build with `cargo build --release` on the system that the server runs on. It needs these files, and
-neither a graphics card nor Node.js or the PlayCanvas engine:
+[**Build Game**](editor.md#build-game) in the editor makes the finished server together with the game,
+in a folder of its own, `build/server` by default. That folder is all it needs, without a graphics
+card, Rust, Node.js or the PlayCanvas engine:
 
 ```text
-game-server             From server/target/release/
-server.json             With "public": "public"
-public/                 The public/ folder of the project, or a finished build of the game
+game-server             The program, game-server.exe on Windows
+server.json             That of server/, with "public": "public"
+public/                 The scenes, prefabs and collider meshes of the built game
+easel-build.json        So that Easel may build into it again. The server does not need it
 ```
+
+Copy the folder to where the server should run and start the program in it. Change `listen` and the
+like in `server/server.json` of the project, or with options: each build replaces the folder. Build the
+game and the server together, as both need the same version of the scenes, and give `connect()` the
+address of the server, or set `VITE_EASEL_SERVER` in `.env` of the project before building:
+
+```sh
+VITE_EASEL_SERVER=wss://play.example.com
+```
+
+The program is for the system of the computer that builds it. For another one, such as a server with
+Linux while you work on Windows, run `cargo build --release` in `server/` there, and put
+`target/release/game-server` in place of the program. The same goes for a server with the feature
+[`steam`](#steam).
 
 Only `*.scene.json`, `*.prefab.json` and the `*.mesh.glb` files of Convex Hull and Triangle Mesh
 colliders are read. Start one program with its own `--listen` port for each match.

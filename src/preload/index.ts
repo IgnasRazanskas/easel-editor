@@ -58,12 +58,12 @@ const bridge: EaselBridge = {
   settings,
   build: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadBuild) as Promise<BuildState>,
-    chooseDestination: (format, current) =>
-      ipcRenderer.invoke(IpcChannel.ChooseBuildDestination, format, current) as Promise<
+    chooseDestination: (kind, current) =>
+      ipcRenderer.invoke(IpcChannel.ChooseBuildDestination, kind, current) as Promise<
         string | null
       >,
     run: (options) => ipcRenderer.invoke(IpcChannel.RunBuild, options) as Promise<BuildResult>,
-    show: () => ipcRenderer.invoke(IpcChannel.ShowBuild) as Promise<void>,
+    show: (what) => ipcRenderer.invoke(IpcChannel.ShowBuild, what) as Promise<void>,
   },
   gameServer: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadGameServer) as Promise<GameServerState>,

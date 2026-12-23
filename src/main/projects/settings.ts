@@ -36,6 +36,8 @@ export interface BuildSettings {
   /** Scene the built game starts with, relative to the project. */
   startScene?: string;
   format: BuildFormat;
+  /** Whether the multiplayer server is built too. Left out for a project that has none. */
+  server?: boolean;
 }
 
 /** Reads and writes the settings in the folder of a project: the shared ones, and the user's. */
@@ -52,13 +54,14 @@ export class ProjectSettings {
 
   readBuild(): BuildSettings {
     const { build } = this.readSharedFile();
-    const { excludedScenes, startScene, format } = isRecord(build) ? build : {};
+    const { excludedScenes, startScene, format, server } = isRecord(build) ? build : {};
     return {
       excludedScenes: Array.isArray(excludedScenes)
         ? excludedScenes.filter((scene) => typeof scene === 'string')
         : [],
       ...(typeof startScene === 'string' ? { startScene } : {}),
       format: format === 'zip' ? 'zip' : 'folder',
+      ...(typeof server === 'boolean' ? { server } : {}),
     };
   }
 

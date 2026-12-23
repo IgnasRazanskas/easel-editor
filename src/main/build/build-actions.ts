@@ -1,6 +1,7 @@
 // What the Build Game dialog asks of the main process, apart from running the build itself.
 import { isAbsolute, relative, sep } from 'node:path';
 import type { BuildOptions, BuildState } from '../../shared/build';
+import { hasServer } from '../projects/add-server';
 import { STARTER_SCENE } from '../projects/create-project';
 import { toPackageName } from '../projects/project-info';
 import type { ProjectSettings } from '../projects/settings';
@@ -27,8 +28,20 @@ export async function readBuildState({ project, settings }: BuildProject): Promi
       included[0] ??
       null,
     format: saved.format,
-    destinations: { folder: 'dist', zip: `build/${toPackageName(project.name)}.zip` },
+    server: hasServer(project.path)
+      ? { isIncluded: saved.server ?? true, system: systemName(process.platform) }
+      : null,
+    destinations: {
+      folder: 'dist',
+      zip: `build/${toPackageName(project.name)}.zip`,
+      server: 'build/server',
+    },
   };
+}
+
+function systemName(platform: NodeJS.Platform): string {
+  if (platform === 'win32') return 'Windows';
+  return platform === 'darwin' ? 'macOS' : 'Linux';
 }
 
 /** Saves the choices of a build for the next one, for everyone on the project. */
@@ -41,6 +54,7 @@ export async function rememberBuild(
     excludedScenes: scenes.filter((scene) => !options.scenes.includes(scene)),
     ...(options.startScene === null ? {} : { startScene: options.startScene }),
     format: options.format,
+    ...(hasServer(project.path) ? { server: options.server !== null } : {}),
   });
 }
 
@@ -55,13 +69,14 @@ export function shownPath(root: string, path: string): string {
 /** True if a message from the renderer says what to build. */
 export function isBuildOptions(value: unknown): value is BuildOptions {
   if (!isRecord(value)) return false;
-  const { scenes, startScene, format, destination } = value;
+  const { scenes, startScene, format, destination, server } = value;
+  const isPath = (path: unknown): boolean => typeof path === 'string' && path.trim() !== '';
   return (
     Array.isArray(scenes) &&
     scenes.every((scene) => typeof scene === 'string') &&
     (startScene === null || typeof startScene === 'string') &&
     (format === 'folder' || format === 'zip') &&
-    typeof destination === 'string' &&
-    destination.trim() !== ''
+    isPath(destination) &&
+    (server === null || (isRecord(server) && isPath(server['destination'])))
   );
 }

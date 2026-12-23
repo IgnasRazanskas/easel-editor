@@ -1,4 +1,9 @@
-import type { BuildFormat, BuildOptions, BuildState } from '../../../shared/build';
+import type {
+  BuildDestinations,
+  BuildFormat,
+  BuildOptions,
+  BuildState,
+} from '../../../shared/build';
 import type { BuildBridge } from '../../../shared/ipc';
 import { h } from './dom';
 import { formatSize } from './project-details';
@@ -13,13 +18,14 @@ export interface BuildContext {
   /** Resolves once the files that the editor changed are written. */
   settled(): Promise<void>;
   /** Where the user built to before. Empty for the default. */
-  destinations(): Record<BuildFormat, string>;
-  remember(destinations: Record<BuildFormat, string>): void;
+  destinations(): BuildDestinations;
+  remember(destinations: BuildDestinations): void;
 }
 
 /**
  * The Build button of the toolbar and its dialog, which makes a finished web build of the game in
- * a folder or zip file, with chosen scenes and start scene.
+ * a folder or zip file, with chosen scenes and start scene. For a multiplayer game it also makes the
+ * finished server, in a folder of its own.
  */
 export class BuildDialog {
   readonly button: HTMLButtonElement;
@@ -70,9 +76,10 @@ export class BuildDialog {
     let startScene = state.startScene;
     let format = state.format;
     const saved = this.context.destinations();
-    const destinations: Record<BuildFormat, string> = {
+    const destinations: BuildDestinations = {
       folder: saved.folder || state.destinations.folder,
       zip: saved.zip || state.destinations.zip,
+      server: saved.server || state.destinations.server,
     };
 
     const list = h('div', { class: 'build-scenes' });
@@ -86,7 +93,25 @@ export class BuildDialog {
       attrs: { 'aria-label': 'Destination', spellcheck: 'false' },
     });
     destination.value = destinations[format];
-    const choose = button('Choose…', () => void chooseDestination());
+    const choose = button('Choose…', () => void chooseDestination(format));
+    const withServer = h('input', { attrs: { type: 'checkbox' } });
+    withServer.checked = state.server?.isIncluded ?? false;
+    const serverDestination = h('input', {
+      attrs: { 'aria-label': 'Server destination', spellcheck: 'false' },
+    });
+    serverDestination.value = destinations.server;
+    const chooseServer = button('Choose…', () => void chooseDestination('server'));
+    const serverFields = h(
+      'fieldset',
+      { class: 'build-server' },
+      h('legend', { text: 'Multiplayer server' }),
+      h('label', {}, withServer, h('span', { text: 'Build the server too' })),
+      h('span', { class: 'build-destination' }, serverDestination, chooseServer),
+      h('p', {
+        text: `A program for ${state.server?.system}, with the files it needs. It takes a few minutes the first time.`,
+      }),
+    );
+    serverFields.hidden = state.server === null;
     const unsaved = h('p', {
       class: 'build-unsaved',
       text: 'The open scene has unsaved changes. Building saves it first.',
@@ -105,10 +130,13 @@ export class BuildDialog {
       unusedList,
     );
     unused.hidden = true;
-    const reveal = button('Show in Folder', () => {
-      this.bridge.show().catch((error: unknown) => (issue.textContent = reasonOf(error)));
-    });
+    const showBuilt = (what: 'game' | 'server'): void => {
+      this.bridge.show(what).catch((error: unknown) => (issue.textContent = reasonOf(error)));
+    };
+    const reveal = button('Show in Folder', () => showBuilt('game'));
+    const revealServer = button('Show Server', () => showBuilt('server'));
     reveal.hidden = true;
+    revealServer.hidden = true;
     const build = h('button', { attrs: { type: 'submit' } });
     const page = h(
       'div',
@@ -122,6 +150,7 @@ export class BuildDialog {
         h('span', { text: 'Destination' }),
         h('span', { class: 'build-destination' }, destination, choose),
       ),
+      serverFields,
       h('p', {
         text: 'The game is built from the saved files, with only the assets that the chosen scenes, the settings and the code use. Put it on a web server: a browser does not run it from a file on disk.',
       }),
@@ -142,7 +171,12 @@ export class BuildDialog {
       unsaved.hidden = !this.context.isDirty();
       build.textContent = this.context.isDirty() ? 'Save and Build' : 'Build';
       const isMissing = scenes.length > 0 && chosen.length === 0;
-      build.disabled = this.isBuilding || isMissing || destination.value.trim() === '';
+      serverDestination.disabled = !withServer.checked;
+      chooseServer.disabled = !withServer.checked;
+      const hasNoPlace =
+        destination.value.trim() === '' ||
+        (withServer.checked && serverDestination.value.trim() === '');
+      build.disabled = this.isBuilding || isMissing || hasNoPlace;
       if (isMissing) status.textContent = 'Choose at least one scene.';
       else if (status.textContent === 'Choose at least one scene.') status.textContent = '';
     };
@@ -169,13 +203,13 @@ export class BuildDialog {
       dialog.setAttribute('aria-busy', String(isBusy));
       refresh();
     };
-    const chooseDestination = async (): Promise<void> => {
-      const current = format;
+    const chooseDestination = async (kind: keyof BuildDestinations): Promise<void> => {
       try {
-        const path = await this.bridge.chooseDestination(current, destination.value);
+        const path = await this.bridge.chooseDestination(kind, destinations[kind]);
         if (path === null) return;
-        destinations[current] = path;
-        if (format === current) destination.value = path;
+        destinations[kind] = path;
+        destination.value = destinations[format];
+        serverDestination.value = destinations.server;
         refresh();
       } catch (error) {
         issue.textContent = reasonOf(error);
@@ -185,6 +219,7 @@ export class BuildDialog {
     const run = async (): Promise<void> => {
       issue.textContent = '';
       reveal.hidden = true;
+      revealServer.hidden = true;
       unused.hidden = true;
       setBusy(true);
       try {
@@ -200,22 +235,31 @@ export class BuildDialog {
           listScenes();
           refresh();
         }
-        status.textContent = 'Building…';
         const options: BuildOptions = {
           scenes: included(),
           startScene,
           format,
           destination: destinations[format],
+          server: withServer.checked ? { destination: destinations.server } : null,
         };
+        status.textContent = options.server ? 'Building the game and its server…' : 'Building…';
         // Kept empty while it is the default, so that the name of the project can still change it.
-        const chosen = (key: BuildFormat): string =>
+        const chosen = (key: keyof BuildDestinations): string =>
           destinations[key] === state.destinations[key] ? '' : destinations[key];
-        this.context.remember({ folder: chosen('folder'), zip: chosen('zip') });
+        this.context.remember({
+          folder: chosen('folder'),
+          zip: chosen('zip'),
+          server: chosen('server'),
+        });
         const result = await this.bridge.run(options);
         const count = (files: number): string => (files === 1 ? '1 file' : `${files} files`);
-        const done = `Built ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}`;
+        const { server } = result;
+        const done =
+          `Built ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}` +
+          (server ? `, and the server (${formatSize(server.bytes)}) into ${server.path}` : '');
         status.textContent = done;
         reveal.hidden = false;
+        revealServer.hidden = server === null;
         const { files, bytes } = result.unused;
         unused.hidden = files.length === 0;
         unused.open = false;
@@ -243,6 +287,7 @@ export class BuildDialog {
         {},
         status,
         reveal,
+        revealServer,
         button('Close', () => dialog.close()),
         build,
       ),
@@ -261,6 +306,11 @@ export class BuildDialog {
     });
     destination.addEventListener('input', () => {
       destinations[format] = destination.value;
+      refresh();
+    });
+    withServer.addEventListener('change', refresh);
+    serverDestination.addEventListener('input', () => {
+      destinations.server = serverDestination.value;
       refresh();
     });
     form.addEventListener('submit', (event) => {

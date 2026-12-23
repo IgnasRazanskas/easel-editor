@@ -540,21 +540,27 @@ function registerEditorIpc(): void {
   );
 
   /** What was built last, which is all the editor can ask to see. */
-  let built: { window: EditorWindow; path: string; isZip: boolean } | null = null;
+  let built: {
+    window: EditorWindow;
+    path: string;
+    isZip: boolean;
+    server: string | null;
+  } | null = null;
 
   ipcMain.handle(IpcChannel.ReadBuild, (event) => readBuildState(requireSender(event).session));
 
   ipcMain.handle(
     IpcChannel.ChooseBuildDestination,
-    async (event, format: unknown, current: unknown): Promise<string | null> => {
-      if ((format !== 'folder' && format !== 'zip') || typeof current !== 'string') {
-        throw new TypeError('chooseDestination expects a format and a path');
+    async (event, kind: unknown, current: unknown): Promise<string | null> => {
+      const isKind = kind === 'folder' || kind === 'zip' || kind === 'server';
+      if (!isKind || typeof current !== 'string') {
+        throw new TypeError('chooseDestination expects what to build and a path');
       }
       const sender = requireSender(event);
       const root = sender.session.project.path;
       const defaultPath = resolve(root, current);
       const path =
-        format === 'zip'
+        kind === 'zip'
           ? await askToSave(sender.window, {
               title: 'Build Zip File',
               buttonLabel: 'Choose',
@@ -562,7 +568,7 @@ function registerEditorIpc(): void {
               filters: [{ name: 'Zip File', extensions: ['zip'] }],
             })
           : await askToOpen(sender.window, {
-              title: 'Build Folder',
+              title: kind === 'server' ? 'Server Build Folder' : 'Build Folder',
               buttonLabel: 'Choose',
               defaultPath,
               properties: ['openDirectory', 'createDirectory'],
@@ -576,14 +582,21 @@ function registerEditorIpc(): void {
     const sender = requireSender(event);
     await rememberBuild(sender.session, options);
     const result = await sender.build(options);
-    built = { window: sender, path: result.path, isZip: options.format === 'zip' };
+    built = {
+      window: sender,
+      path: result.path,
+      isZip: options.format === 'zip',
+      server: result.server?.path ?? null,
+    };
     return result;
   });
 
-  ipcMain.handle(IpcChannel.ShowBuild, async (event) => {
+  ipcMain.handle(IpcChannel.ShowBuild, async (event, what: unknown) => {
     if (!built || built.window !== senderOf(event)) return;
-    if (built.isZip) return shell.showItemInFolder(built.path);
-    const problem = await shell.openPath(built.path);
+    const path = what === 'server' ? built.server : built.path;
+    if (path === null) return;
+    if (what !== 'server' && built.isZip) return shell.showItemInFolder(path);
+    const problem = await shell.openPath(path);
     if (problem) throw new Error(problem);
   });
 

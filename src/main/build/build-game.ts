@@ -6,6 +6,7 @@ import {
   mkdir,
   mkdtemp,
   readdir,
+  readFile,
   realpath,
   rm,
   rmdir,
@@ -13,12 +14,13 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import type * as Vite from 'vite';
 import { BUILD_MARKER, START_SCENE_VARIABLE, type BuildResult } from '../../shared/build';
-import type { BuildFormat, BuildOptions, UnusedAssets } from '../../shared/build';
+import type { BuildDestinations, BuildOptions, UnusedAssets } from '../../shared/build';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
+import { isRecord } from '../../shared/records';
 import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../projects/vite-setup';
 import { findUsedAssets } from './used-files';
 import { writeZip } from './zip';
@@ -27,8 +29,12 @@ import { writeZip } from './zip';
 export interface BuildJob extends BuildOptions {
   /** Folder of the project. */
   root: string;
+  /** The program of the multiplayer server, which a build with a server needs. */
+  serverProgram?: string;
 }
 
+/** What the server reads of the game: scenes, prefabs and the meshes of colliders. */
+const SERVER_ASSET = /\.(?:scene\.json|prefab\.json|mesh\.glb)$/;
 /** The entry module of projects made by Easel, relative to the project. */
 const ENTRY = /^src\/main\.[cm]?[jt]sx?$/;
 /** A scene that the entry module loads by its name, as older projects do. */
@@ -43,12 +49,17 @@ export async function listScenes(root: string): Promise<string[]> {
     .map((path) => PUBLIC_FOLDER + path);
 }
 
-/**
- * Builds a game, without the assets that it does not use. What is at the destination already is
- * only replaced once the build succeeded.
- * Set `NODE_ENV` to `production`, or Vite makes a development build.
- */
-export async function buildGame(job: BuildJob): Promise<BuildResult> {
+/** What {@link checkBuild} found out about a build. Paths are absolute. */
+interface CheckedBuild {
+  root: string;
+  destination: string;
+  /** All scenes of the project, relative to it. */
+  all: string[];
+  server: { destination: string; config: Record<string, unknown> } | null;
+}
+
+/** Throws a message for the user if a build cannot work, before anything is built. */
+export async function checkBuild(job: BuildJob): Promise<CheckedBuild> {
   const root = await realpath(job.root);
   const destination = resolve(root, job.destination);
   const all = await listScenes(root);
@@ -59,6 +70,49 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
     throw new Error('The start scene has to be one of the scenes in the build.');
   }
   await checkDestination(root, destination, job.format);
+  if (!job.server) return { root, destination, all, server: null };
+
+  const folder = resolve(root, job.server.destination);
+  await checkDestination(root, folder, 'server');
+  // Each build replaces what is in its folder. A server among the files of the game would also be
+  // offered to everyone by the web server.
+  if (isInside(destination, folder) || isInside(folder, destination)) {
+    throw new Error('Build the game and the server into separate folders, not one in the other.');
+  }
+  const config = await readServerConfig(root);
+  const { scene = 'scenes/Main.scene.json' } = config;
+  if (!job.scenes.includes(PUBLIC_FOLDER + posix.normalize(String(scene)))) {
+    throw new Error(
+      `The server runs ${String(scene)}, which is not in the build. Include that scene, or ` +
+        'change "scene" in server/server.json.',
+    );
+  }
+  return { root, destination, all, server: { destination: folder, config } };
+}
+
+async function readServerConfig(root: string): Promise<Record<string, unknown>> {
+  let config: unknown;
+  try {
+    config = JSON.parse(await readFile(join(root, 'server/server.json'), 'utf8'));
+  } catch (error) {
+    throw new Error(`Cannot read server/server.json: ${(error as Error).message}`, {
+      cause: error,
+    });
+  }
+  if (!isRecord(config)) throw new Error('server/server.json has to hold an object.');
+  return config;
+}
+
+/**
+ * Builds a game, without the assets that it does not use, and puts a folder together that its
+ * multiplayer server runs in. What is at the destinations already is only replaced once the build
+ * succeeded.
+ * Set `NODE_ENV` to `production`, or Vite makes a development build.
+ */
+export async function buildGame(job: BuildJob): Promise<BuildResult> {
+  const { root, destination, all, server: serverFolder } = await checkBuild(job);
+  const { serverProgram } = job;
+  if (serverFolder && !serverProgram) throw new Error('The server was not compiled.');
 
   const temporary = await mkdtemp(join(tmpdir(), 'easel-build-'));
   try {
@@ -71,14 +125,18 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
     }
     const unused = await removeUnused(root, output, job.scenes, code);
     const files = await listFiles(output);
+    // First, as it can fail: the program cannot be replaced while it runs.
+    const server =
+      serverFolder && serverProgram
+        ? await placeServer(serverFolder, serverProgram, output, files, join(temporary, 'server'))
+        : null;
     if (job.format === 'zip') {
       await mkdir(dirname(destination), { recursive: true });
       const entries = files.map((name) => ({ name, file: join(output, name) }));
       const bytes = await writeZip(destination, entries);
-      return { path: destination, files: files.length, bytes, unused };
+      return { path: destination, files: files.length, bytes, unused, server };
     }
-    let bytes = 0;
-    for (const file of files) bytes += (await stat(join(output, file))).size;
+    const bytes = await sizeOf(output, files);
     const marker = {
       format: 'easel-build',
       version: 1,
@@ -86,10 +144,51 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
       scenes: job.scenes.map((scene) => scene.slice(PUBLIC_FOLDER.length)),
     };
     await replaceContents(destination, output, JSON.stringify(marker, null, 2) + '\n');
-    return { path: destination, files: files.length, bytes, unused };
+    return { path: destination, files: files.length, bytes, unused, server };
   } finally {
     await rm(temporary, { recursive: true, force: true, maxRetries: 5 });
   }
+}
+
+/**
+ * Fills the folder of the server: its program, its settings, and what it reads of the built game.
+ * @param game The folder with the built game.
+ * @param files The files in there.
+ * @param staging A folder to put it together in, which does not exist yet.
+ */
+async function placeServer(
+  { destination, config }: { destination: string; config: Record<string, unknown> },
+  program: string,
+  game: string,
+  files: readonly string[],
+  staging: string,
+): Promise<{ path: string; bytes: number }> {
+  await mkdir(staging);
+  await cp(program, join(staging, basename(program)));
+  const settings = { ...config, public: 'public' };
+  await writeFile(join(staging, 'server.json'), JSON.stringify(settings, null, 2) + '\n', 'utf8');
+  for (const file of files.filter((path) => SERVER_ASSET.test(path))) {
+    await cp(join(game, file), join(staging, 'public', file));
+  }
+  const bytes = await sizeOf(staging, await listFiles(staging));
+  const marker = { format: 'easel-server-build', version: 1, program: basename(program) };
+  try {
+    await replaceContents(destination, staging, JSON.stringify(marker, null, 2) + '\n');
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'ETXTBSY') throw error;
+    throw new Error(
+      `Cannot replace the server in ${destination}. If it is running, stop it and build again.`,
+      { cause: error },
+    );
+  }
+  return { path: destination, bytes };
+}
+
+async function sizeOf(folder: string, files: readonly string[]): Promise<number> {
+  let bytes = 0;
+  for (const file of files) bytes += (await stat(join(folder, file))).size;
+  return bytes;
 }
 
 /** Deletes the files of `public` and linked packages from a build that the game does not load. */
@@ -233,13 +332,13 @@ function startScenePlugin(
 async function checkDestination(
   root: string,
   destination: string,
-  format: BuildFormat,
+  kind: keyof BuildDestinations,
 ): Promise<void> {
   if (isInside(join(root, PUBLIC_FOLDER), destination)) {
     throw new Error('Build outside of public/, or the next build would include this one.');
   }
   const info = await stat(destination).catch(() => null);
-  if (format === 'zip') {
+  if (kind === 'zip') {
     if (!destination.toLowerCase().endsWith('.zip')) {
       throw new Error('The name of a zip file has to end with .zip.');
     }
@@ -249,7 +348,7 @@ async function checkDestination(
   if (isInside(destination, root)) {
     throw new Error('Choose a folder that does not have the project in it.');
   }
-  const sources = ['src', '.easel', 'node_modules'];
+  const sources = ['src', '.easel', 'node_modules', ...(kind === 'server' ? ['server'] : [])];
   if (sources.some((name) => isInside(join(root, name), destination))) {
     throw new Error(`Do not build into the ${sources.join(', ')} folders of the project.`);
   }
@@ -257,7 +356,7 @@ async function checkDestination(
   if (!info.isDirectory()) throw new Error(`${destination} is a file, not a folder.`);
   const entries = await readdir(destination);
   // Vite itself empties `dist`, so it is nobody's place to keep files.
-  const isDist = relative(join(root, 'dist'), destination) === '';
+  const isDist = kind === 'folder' && relative(join(root, 'dist'), destination) === '';
   if (entries.length > 0 && !entries.includes(BUILD_MARKER) && !isDist) {
     throw new Error(
       `${destination} already has files in it that are not a build. Choose a new or empty folder.`,

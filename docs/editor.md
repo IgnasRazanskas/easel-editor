@@ -1308,7 +1308,8 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 ## Build Game
 
 **Build** at the right end of the toolbar, or **File ▸ Build Game…** (`Ctrl+Shift+B`), opens the
-**Build Game** window, which makes a finished web build of the game. Both are unavailable in
+**Build Game** window, which makes a finished web build of the game, and the finished
+[server](multiplayer.md#the-server) of a multiplayer game. Both are unavailable in
 [prefab mode](#prefab-mode).
 
 ```
@@ -1333,13 +1334,19 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
   as itch.io expect.
 - **Destination** is relative to the project or a full path. The default is `dist` for a folder and
   `build/<project name in lower case with hyphens>.zip` for a zip file. **Choose…** asks for one.
+- **Multiplayer server** is only there if the project has [a server](multiplayer.md#the-server).
+  **Build the server too**, checked at first, also makes the program of the server with the files it
+  needs, in a folder of its own: `build/server` by default. It is a program for the system of this
+  computer, which the window names, and needs Rust. The `scene` of `server/server.json` has to be one of
+  the checked scenes. See [A dedicated server](multiplayer.md#a-dedicated-server) for how to run it.
 - **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
   and Build**, and saves first.
 
-Building takes a few seconds, and the window can be closed meanwhile; a notification then tells
-how it went. When it is done, the window says how many files there are and how large the build is,
-and **Show in Folder** opens the folder or shows the zip file. A build that fails says why, and
-leaves an earlier build as it was.
+Building takes a few seconds, or minutes for a server that is built for the first time. The window can
+be closed meanwhile; a notification then tells how it went. When it is done, the window says how many files there are and how large the build is,
+and **Show in Folder** opens the folder or shows the zip file. **Show Server** opens the folder of the
+server. A build that fails says why, such as the first error in the Rust code, and leaves an earlier
+build as it was. Stop a built server that still runs before you build into its folder again.
 
 Assets that the game does not use are left out of the build: images, models, sounds and other files
 that no scene in it, setting or script names. The project keeps them. After building, **Left out 12
@@ -1350,8 +1357,10 @@ one of them in a way that Easel cannot see, give the file a tag in the Inspector
 A folder that is built into has its contents replaced, apart from names that start with a dot,
 such as `.git`. So it has to be new, empty, `dist` of the project, or an earlier build, which has
 an `easel-build.json` file. It cannot be in `public/`, `src/`, `.easel/` or `node_modules/`, or
-have the project in it. See [Building the game](projects.md#building-the-game) for what is in a
-build and how to put it online.
+have the project in it. The same goes for the folder of the server, which also cannot be `dist` with
+other files in it, in `server/`, or in the folder of the game, or the other way around. See
+[Building the game](projects.md#building-the-game) for what is in a build and how to put it online.
 
-Not possible: desktop or mobile apps, uploading to a host, and building from the command line with
-these choices.
+Not possible: desktop or mobile apps, uploading to a host, a server for another system than that of
+this computer or with [Steam](multiplayer.md#steam), and building from the command line with these
+choices.

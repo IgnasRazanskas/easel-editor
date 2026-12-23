@@ -3,7 +3,7 @@
  * Both sides import these types, so a change here is type-checked end to end.
  */
 
-import type { BuildFormat, BuildOptions, BuildResult, BuildState } from './build';
+import type { BuildDestinations, BuildOptions, BuildResult, BuildState } from './build';
 import type {
   Chat,
   ChatMessage,
@@ -133,11 +133,11 @@ export interface BuildBridge {
   /** The scenes there are, and the choices of the last build. */
   read(): Promise<BuildState>;
   /** Asks for the folder or zip file to build. Resolves to null when cancelled. */
-  chooseDestination(format: BuildFormat, current: string): Promise<string | null>;
+  chooseDestination(kind: keyof BuildDestinations, current: string): Promise<string | null>;
   /** Builds the game from the saved files. Rejects with a message for the user. */
   run(options: BuildOptions): Promise<BuildResult>;
   /** Shows what was built last in the system's file manager. */
-  show(): Promise<void>;
+  show(what: 'game' | 'server'): Promise<void>;
 }
 
 /** The project in Git. Paths are relative to the project. All reject with a message for the user. */

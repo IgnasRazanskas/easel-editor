@@ -185,15 +185,17 @@ animation graphs that use it, in its tags and in its texture settings, but not i
   "build": {
     "excludedScenes": ["public/scenes/Test.scene.json"],
     "startScene": "public/scenes/Menu.scene.json",
-    "format": "zip"
+    "format": "zip",
+    "server": true
   }
 }
 ```
 
 `build` holds the last choices of [Build Game](editor.md#build-game), written each time it builds:
-the scenes left out, the scene the built game starts with, and `"folder"` or `"zip"`. It is left
+the scenes left out, the scene the built game starts with, `"folder"` or `"zip"`, and, in a project
+with a [multiplayer server](multiplayer.md#the-server), whether that is built too. It is left
 out until the first build, and missing fields mean no scene is left out, the `startScene` of the
-project and a folder. Easel updates its paths when a scene is moved in the Project panel.
+project, a folder, and with the server. Easel updates its paths when a scene is moved in the Project panel.
 
 `startScene` is relative to the project (not to `public/`) and is the scene that opens for someone
 who has not had a scene of the project open before. Without it, that is
@@ -212,7 +214,7 @@ Project panel, the Scene view camera's [fly speed](editor.md#scene-view) (`camer
 windows [pause while editing](#editing-while-the-game-runs) (`pausePlayWhileEditing`: `true` or
 `false`, default `true`), where
 [Build Game](editor.md#build-game) builds to (`buildDestinations`:
-`{ "folder": "", "zip": "" }`, relative to the project or full paths, empty for the default), and for each scene (by its path in the project) where the view camera was, which
+`{ "folder": "", "zip": "", "server": "" }`, relative to the project or full paths, empty for the default), and for each scene (by its path in the project) where the view camera was, which
 objects are collapsed in the Hierarchy and which objects are hidden in the Scene view with their
 eye. Objects are listed by their `id` in the scene file. An entry of `scenes` looks like this:
 
@@ -568,6 +570,9 @@ easel-build.json      Only in a folder, so that Easel may build into it again
 - `npm install` is not needed: as for Play, Easel supplies Vite, PlayCanvas, Rapier, Vue 3 and the
   Vue plugin that are not installed. Other packages have to be installed.
 - The page and its title are the project's `index.html`.
+- **A multiplayer game** gets its server too, in another folder, `build/server` by default, because
+  the web server must not offer it to everyone. See
+  [A dedicated server](multiplayer.md#a-dedicated-server) for what is in it.
 
 The choices are remembered in [`.easel/project.json`](#settings-in-easel). `npm run build` still
 makes a build of its own in `dist`, with all scenes, everything in `public/` and `base` `/`.
