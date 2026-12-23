@@ -27,7 +27,7 @@ of a tab opens it [anywhere else](editor.md#arranging-the-panels). Its place is 
 
 ```
 ┌ Inspector ─ Claude Code ───────────────────────┐
-│ Make a door that opens     [Chats] [New Chat]  │
+│ ✦ Make a door that opens [💬 Chats] [+ New Chat] │
 ├────────────────────────────────────────────────┤
 │                    Make a door that opens when │
 │                    the player comes near       │
@@ -42,13 +42,15 @@ of a tab opens it [anywhere else](editor.md#arranging-the-panels). Its place is 
 │ [If not, what should Claude do instead?      ] │
 │ [Allow] [Allow for This Chat] [Deny]           │
 ├────────────────────────────────────────────────┤
-│ Main · Player                                  │
+│ ◎ Main · Player                                │
 │ [What should Claude do?                      ] │
-│ [Default model ▾] [Default effort ▾]           │
-│ [Ask before edits ▾]                  [■ Stop] │
+│ ✦[Default model ▾] ◔[Default effort ▾]         │
+│ ⛨[Ask before edits ▾]                 [■ Stop] │
 └────────────────────────────────────────────────┘
 ```
 
+- A new chat says that Claude changes the open scene, makes prefabs, writes scripts and UI and plays
+  the game, and lists the latest chats.
 - `Enter` sends the message and `Shift+Enter` starts a new line. The line above the message shows the
   scene or prefab that is open and what is selected, which Claude is told with it.
 - Replies appear while they are written, as formatted text. Web links open in the browser, and links
@@ -101,7 +103,7 @@ in projects you trust, as with Play.
 ### Chats
 
 **Chats** lists the chats of the project, the latest first. Click one to read it or go on with it, or
-the cross next to it to delete it. A new chat shows the latest five. Chats can be continued after a
+the trash can next to it to delete it. A new chat shows the latest five. Chats can be continued after a
 restart of Easel. Several can work at the same time; each does one message at a time.
 
 Closing the window or opening another project stops Claude.

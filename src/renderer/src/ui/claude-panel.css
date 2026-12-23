@@ -81,6 +81,9 @@
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
 }
+.claude-header > svg {
+  color: var(--prefab);
+}
 .claude-header h2 {
   flex: 1;
   overflow: hidden;
@@ -97,6 +100,10 @@
   justify-items: start;
   padding: 12px;
   color: var(--text-dim);
+}
+.claude-missing > svg {
+  width: 24px;
+  height: 24px;
 }
 
 /* ---------- Chats ---------- */
@@ -119,7 +126,7 @@
   display: flex;
   flex: 1;
   gap: 8px;
-  align-items: baseline;
+  align-items: center;
   width: 100%;
   min-width: 0;
   padding: 6px 8px;
@@ -127,6 +134,18 @@
   background: none;
   text-align: left;
   cursor: pointer;
+}
+.claude .claude-chat:hover {
+  background: var(--bg-hover);
+}
+.claude-chat-state {
+  color: var(--text-dim);
+}
+.claude-chat-state.running {
+  color: var(--prefab);
+}
+.claude-chat-state.waiting {
+  color: var(--accent);
 }
 .claude .claude-chat[aria-current='true'] {
   background: var(--bg-selected);
@@ -167,6 +186,40 @@
 .claude-start h3 {
   font-size: 12px;
 }
+.claude-hero {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 48px;
+  height: 48px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: rgb(59 130 246 / 16%);
+  color: var(--prefab);
+}
+.claude-hero svg {
+  width: 26px;
+  height: 26px;
+}
+.claude-start > p {
+  text-align: center;
+}
+.claude-start .claude-abilities {
+  display: grid;
+  gap: 6px;
+}
+.claude-abilities li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  color: var(--text);
+}
+.claude-abilities svg {
+  color: var(--prefab);
+}
 .claude-start .claude-chat {
   padding: 4px 6px;
   border-radius: 4px;
@@ -178,25 +231,20 @@
   gap: 10px;
 }
 .claude-status:not(:empty) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
   margin-top: 10px;
-  animation: claude-working 1.6s ease-in-out infinite;
 }
-@keyframes claude-working {
-  50% {
-    opacity: 0.45;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .claude-status:not(:empty) {
-    animation: none;
-  }
+.claude-status svg {
+  color: var(--prefab);
 }
 .claude-user {
   justify-self: end;
   max-width: 90%;
   padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--bg-header);
+  border-radius: 10px 10px 2px;
+  background: rgb(59 130 246 / 20%);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -361,7 +409,7 @@
 .claude-tool-state.failed {
   color: var(--missing);
 }
-.claude-tool-state.running svg {
+.claude .claude-spin {
   animation: claude-spin 0.9s linear infinite;
 }
 @keyframes claude-spin {
@@ -370,7 +418,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .claude-tool-state.running svg {
+  .claude .claude-spin {
     animation: none;
   }
 }
@@ -483,6 +531,16 @@
   padding: 8px;
   border-top: 1px solid var(--border);
 }
+.claude-context-line {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.claude-context-line svg {
+  width: 12px;
+  height: 12px;
+}
 .claude-context {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -504,9 +562,17 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.claude-options select {
+.claude-choice {
+  display: flex;
   flex: 0 1 auto;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  color: var(--text-dim);
+}
+.claude-choice select {
   max-width: 150px;
+  color: var(--text);
 }
 .claude-options button {
   margin-left: auto;

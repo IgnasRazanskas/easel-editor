@@ -122,10 +122,12 @@ function renderTool(item: ToolItem, context: MessageContext): HTMLElement {
   const { name, input, state, output } = item;
   const { title, subject } = nameTool(name, input, context.folder);
   const label = STATES[state];
+  const stateIcon = icon(STATE_ICONS[state]);
+  if (state === 'running') stateIcon.classList.add('claude-spin');
   const mark = h(
     'span',
     { class: `claude-tool-state ${state}`, title: label, attrs: { role: 'img' } },
-    icon(STATE_ICONS[state]),
+    stateIcon,
   );
   mark.setAttribute('aria-label', label);
   const summary = [

@@ -85,6 +85,11 @@ const markup = {
   info: `<svg ${attrs}><circle cx="8" cy="8" r="6.2"/><path d="M8 7.3v4M8 4.8v.1"/></svg>`,
   warning: `<svg ${attrs}><path d="M8 2.2 14.5 13.5h-13z"/><path d="M8 6.5v3M8 11.5v.1"/></svg>`,
   circle: `<svg ${attrs}><circle cx="8" cy="8" r="5.5"/></svg>`,
+  sparkle: `<svg ${attrs}><path d="M7 2.5c.5 3.2 1.8 4.5 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.5 4.5-1.8 5-5z"/><path d="M12.5 1.5v3M11 3h3M12.8 11.5v2.6M11.5 12.8h2.6"/></svg>`,
+  chat: `<svg ${attrs}><path d="M2 3h12v8.5H7.5L4 14v-2.5H2z"/></svg>`,
+  send: `<svg ${attrs}><path d="M14 2 1.8 6.8l4.9 2.5 2.5 4.9zM6.7 9.3 14 2"/></svg>`,
+  shield: `<svg ${attrs}><path d="M8 1.8 13.2 3.8v3.9c0 3.2-2.2 5.4-5.2 6.5-3-1.1-5.2-3.3-5.2-6.5V3.8z"/></svg>`,
+  gauge: `<svg ${attrs}><path d="M2.2 12a6.3 6.3 0 1 1 11.6 0M8 9.5l3-3.2"/><circle cx="8" cy="9.8" r=".8"/></svg>`,
 } as const;
 
 const meshMarkup: Record<string, string> = {

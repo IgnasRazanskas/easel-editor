@@ -18,7 +18,7 @@ import { timeAgo } from '../launcher/time-ago';
 import { renderItem, shortPath, type MessageContext } from './claude-messages';
 import { renderRequest } from './claude-requests';
 import { h } from './dom';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
 import { reasonOf } from './reason-of';
 import { button } from './settings-dialog';
 
@@ -55,6 +55,13 @@ const STATE_TEXTS: Record<ChatState, string> = {
   running: 'Claude is working…',
   waiting: 'Claude waits for your answer.',
 };
+/** What a new chat says that Claude can do. */
+const ABILITIES: readonly [IconName, string][] = [
+  ['gameObject', 'Change the open scene'],
+  ['prefab', 'Make prefabs'],
+  ['script', 'Write scripts and UI'],
+  ['play', 'Play the game to look for errors'],
+];
 
 /**
  * The Claude Code panel: chats in which Claude works on the project. The program itself runs in the
@@ -96,7 +103,7 @@ export class ClaudePanel {
   private readonly alert = h('p', { class: 'claude-alert missing', attrs: { role: 'alert' } });
 
   private readonly contextLabel = h('span', {
-    class: 'claude-context dim',
+    class: 'claude-context',
     title: 'Claude is told which scene is open and what is selected in it',
   });
   private readonly input = h('textarea', {
@@ -112,7 +119,7 @@ export class ClaudePanel {
     attrs: { 'aria-label': 'Changes of files' },
   });
   private readonly sendButton = h('button', {
-    class: 'primary',
+    class: 'primary claude-send',
     text: 'Send',
     title: 'Send (Enter)',
     attrs: { type: 'submit' },
@@ -121,14 +128,14 @@ export class ClaudePanel {
   private readonly composer = h(
     'form',
     { class: 'claude-composer' },
-    this.contextLabel,
+    h('div', { class: 'claude-context-line dim' }, icon('target'), this.contextLabel),
     this.input,
     h(
       'div',
       { class: 'claude-options' },
-      this.model,
-      this.effort,
-      this.edits,
+      choice('sparkle', this.model),
+      choice('gauge', this.effort),
+      choice('shield', this.edits),
       this.sendButton,
       this.stopButton,
     ),
@@ -140,11 +147,21 @@ export class ClaudePanel {
   ) {
     this.stopButton.title = 'Stop (Esc)';
     this.stopButton.prepend(icon('stop'));
+    this.sendButton.prepend(icon('send'));
+    this.listButton.prepend(icon('chat'));
+    this.newButton.prepend(icon('plus'));
     this.edits.add(new Option('Ask before edits', 'ask'));
     this.edits.add(new Option('Edit without asking', 'accept'));
     this.listenToControls();
     this.element.append(
-      h('div', { class: 'claude-header' }, this.title, this.listButton, this.newButton),
+      h(
+        'div',
+        { class: 'claude-header' },
+        icon('sparkle'),
+        this.title,
+        this.listButton,
+        this.newButton,
+      ),
       this.notice,
       this.list,
       this.log,
@@ -427,6 +444,7 @@ export class ClaudePanel {
   private missingNotice(bridge: ClaudeBridge): Node[] {
     const attrs = { href: INSTALL_PAGE, target: '_blank', rel: 'noreferrer' };
     return [
+      icon('warning'),
       h('p', {
         text: 'Claude Code was not found on this computer. This panel runs that program, with your own login and Claude plan.',
       }),
@@ -449,7 +467,10 @@ export class ClaudePanel {
     this.renderRequests();
     this.asked.hidden = isListOpen || this.requests.size === 0;
     const text = chat ? STATE_TEXTS[chat.state] : '';
-    if (this.status.textContent !== text) this.status.textContent = text;
+    // Only when it changes, so that it is not announced again.
+    if (this.status.textContent !== text) {
+      this.status.replaceChildren(...(chat && text ? [stateIcon(chat.state), text] : []));
+    }
     this.updateComposer();
     this.keepAtEnd();
   }
@@ -489,9 +510,15 @@ export class ClaudePanel {
   private renderStart(): void {
     const recent = this.sortedChats().slice(0, RECENT_CHATS);
     const about =
-      'Claude can change the open scene, make prefabs, write scripts and UI, and play the game to look for errors. What it changes is saved, and Undo cannot take it back.';
+      'Claude works on your project. What it changes is saved, and Undo cannot take it back.';
     this.start.replaceChildren(
+      h('div', { class: 'claude-hero' }, icon('sparkle')),
       h('p', { text: about }),
+      h(
+        'ul',
+        { class: 'claude-abilities' },
+        ...ABILITIES.map(([name, text]) => h('li', {}, icon(name), text)),
+      ),
       ...(recent.length > 0
         ? [
             h('h3', { text: 'Recent chats' }),
@@ -517,7 +544,7 @@ export class ClaudePanel {
       remove.title = 'Delete this chat';
       remove.setAttribute('aria-label', `Delete ${chat.title}`);
       remove.dataset['key'] = `delete ${chat.id}`;
-      remove.append(icon('close'));
+      remove.append(icon('trash'));
       return h('li', {}, this.chatButton(chat), remove);
     });
     this.list.replaceChildren(
@@ -536,7 +563,10 @@ export class ClaudePanel {
     row.dataset['key'] = id;
     row.setAttribute('aria-current', String(id === this.chat?.id));
     const when = { idle: timeAgo(updated), running: 'working…', waiting: 'waits for you' }[state];
+    const mark = stateIcon(state);
+    mark.classList.add('claude-chat-state', state);
     row.append(
+      mark,
       h('span', { class: 'claude-chat-title', text: title || 'Chat' }),
       h('span', { class: 'dim', text: when }),
     );
@@ -550,12 +580,14 @@ export class ClaudePanel {
   }
 
   private deleteQuestion({ id, title }: ChatSummary): Node[] {
+    const remove = button('Delete', () => void this.remove(id));
+    remove.prepend(icon('trash'));
     return [
       h(
         'div',
         { class: 'claude-delete' },
         h('p', { text: `Delete “${title}”?` }),
-        button('Delete', () => void this.remove(id)),
+        remove,
         button('Cancel', () => this.askToDelete(null)),
       ),
     ];
@@ -593,6 +625,19 @@ export class ClaudePanel {
     this.effort.disabled = efforts.length === 0 && !effort;
     this.edits.value = edits;
   }
+}
+
+/** For what a chat is doing. */
+function stateIcon(state: ChatState): SVGSVGElement {
+  const names = { idle: 'chat', running: 'spinner', waiting: 'question' } as const;
+  const mark = icon(names[state]);
+  if (state === 'running') mark.classList.add('claude-spin');
+  return mark;
+}
+
+/** A list to choose from, with an icon that says what it is for. */
+function choice(name: IconName, select: HTMLSelectElement): HTMLElement {
+  return h('span', { class: 'claude-choice' }, icon(name), select);
 }
 
 function summaryOf({ id, title, updated, options, state }: Chat): ChatSummary {
