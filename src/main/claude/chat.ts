@@ -1,0 +1,434 @@
+import { findEaselTool } from '../../shared/claude-tools';
+import {
+  isEffort,
+  type Chat,
+  type ChatItem,
+  type ChatMessage,
+  type ChatOptions,
+  type ChatState,
+  type ChatSummary,
+  type ClaudeModel,
+  type PermissionAnswer,
+  type PermissionRequest,
+  type ToolResult,
+} from '../../shared/claude';
+import { asRecord, isRecord } from '../../shared/records';
+import type { ClaudeProcess, Message, ProcessListener } from './claude-process';
+import type { StoredChat } from './chat-store';
+import { answerToolServer } from './tool-server';
+import { Transcript } from './transcript';
+
+/** What a chat needs from the editor it is in. */
+export interface ChatHost {
+  /** Starts Claude Code in the folder of the project. Throws if it is not installed. */
+  start(options: ChatOptions, session: string | null, listener: ProcessListener): ClaudeProcess;
+  /** Runs one of the tools of Easel. */
+  callTool(name: string, input: Record<string, unknown>): Promise<ToolResult>;
+  /** The chat changed, with the items that are new or changed. */
+  changed(chat: ChatRunner, items: ChatItem[]): void;
+  /** The program said which models there are. */
+  foundModels(models: ClaudeModel[]): void;
+  /** Claude may have changed files of the project. */
+  changedFiles(): void;
+}
+
+/** What the program does for one message of the user. */
+interface Turn {
+  /** Null if the program went on by itself, such as after a command in the background. */
+  message: ChatMessage | null;
+  hasReply: boolean;
+  isStopping: boolean;
+  startedOver: boolean;
+}
+
+interface OpenRequest extends PermissionRequest {
+  /** What the program suggests to allow, so that it does not have to ask again. */
+  suggestions: Record<string, unknown>[];
+  answer(answer: PermissionAnswer): void;
+}
+
+const TITLE_LENGTH = 60;
+/** Text arrives in many small parts. They are shown together. */
+const UPDATE_DELAY_MS = 40;
+/** How long the program has to stop before it is ended. */
+const STOP_WAIT_MS = 5000;
+
+const NO_SESSION = /no conversation found/i;
+/** Tools that leave the files of the project as they are. */
+const READING_TOOLS = [
+  'AskUserQuestion',
+  'BashOutput',
+  'Glob',
+  'Grep',
+  'LS',
+  'Read',
+  'TodoWrite',
+  'ToolSearch',
+  'WebFetch',
+  'WebSearch',
+];
+
+/** One chat: what was said, and the program that goes on with it while it is in use. */
+export class ChatRunner {
+  private readonly transcript: Transcript;
+  private readonly requests = new Map<string, OpenRequest>();
+  private process: ClaudeProcess | null = null;
+  /** The options that the program was started with, as text. */
+  private startedWith = '';
+  private turn: Turn | null = null;
+  /** What the program was told about the project last. */
+  private knownProject: string | null = null;
+  private readonly changedItems = new Map<string, ChatItem>();
+  private updateTimer: NodeJS.Timeout | undefined;
+  private stopTimer: NodeJS.Timeout | undefined;
+
+  constructor(
+    readonly stored: StoredChat,
+    private readonly host: ChatHost,
+  ) {
+    this.transcript = new Transcript(stored.items, (item) => {
+      this.changedItems.set(item.id, item);
+      this.updateSoon();
+    });
+  }
+
+  get id(): string {
+    return this.stored.id;
+  }
+
+  get state(): ChatState {
+    if (this.requests.size > 0) return 'waiting';
+    return this.turn ? 'running' : 'idle';
+  }
+
+  get summary(): ChatSummary {
+    const { id, title, updated, options } = this.stored;
+    return { id, title, updated, options, state: this.state };
+  }
+
+  get openRequests(): PermissionRequest[] {
+    return [...this.requests.values()].map(({ id, tool, input, reason, canRemember }) => ({
+      id,
+      tool,
+      input,
+      ...(reason === undefined ? {} : { reason }),
+      canRemember,
+    }));
+  }
+
+  get snapshot(): Chat {
+    return { ...this.summary, items: this.stored.items, requests: this.openRequests };
+  }
+
+  /** Changes the model and such, from the next message on. */
+  configure(options: ChatOptions): void {
+    this.stored.options = options;
+    this.update();
+  }
+
+  send(message: ChatMessage): void {
+    if (this.turn) throw new Error('Claude is still working on the last message.');
+    this.stored.title ||= titleOf(message.text);
+    this.stored.updated = Date.now();
+    this.transcript.addUser(message.text);
+    this.turn = { message, hasReply: false, isStopping: false, startedOver: false };
+    this.update();
+    void this.run(this.turn);
+  }
+
+  /** Lets go of what Claude is doing. What it has done already stays. */
+  stop(): void {
+    const { turn, process } = this;
+    if (!turn || turn.isStopping) return;
+    turn.isStopping = true;
+    this.denyAll();
+    if (!process) return this.finish();
+    process.request({ subtype: 'interrupt' }).catch(() => undefined);
+    this.stopTimer = setTimeout(() => process.kill(), STOP_WAIT_MS);
+  }
+
+  answer(id: string, answer: PermissionAnswer): void {
+    this.requests.get(id)?.answer(answer);
+  }
+
+  /** Ends the program if it does nothing. The next message starts it again. */
+  rest(): void {
+    if (this.turn) return;
+    const { process } = this;
+    this.process = null;
+    process?.close();
+  }
+
+  /** Ends the program, also in the middle of something. */
+  dispose(): void {
+    const { process } = this;
+    this.process = null;
+    clearTimeout(this.stopTimer);
+    this.denyAll();
+    process?.kill();
+    this.transcript.stopTools();
+    this.turn = null;
+    this.update();
+  }
+
+  private async run(turn: Turn): Promise<void> {
+    try {
+      const process = await this.ready();
+      if (this.turn !== turn || turn.isStopping || !turn.message) return;
+      process.send({
+        type: 'user',
+        message: { role: 'user', content: this.contentOf(turn.message) },
+        parent_tool_use_id: null,
+        session_id: this.stored.sessionId ?? '',
+      });
+    } catch (error) {
+      if (this.turn === turn) this.finish((error as Error).message);
+    }
+  }
+
+  /** The program, started with the options that are chosen now. */
+  private async ready(): Promise<ClaudeProcess> {
+    const { options, sessionId } = this.stored;
+    const wanted = JSON.stringify(options);
+    if (this.process?.isRunning && this.startedWith === wanted) return this.process;
+    this.process?.close();
+    this.process = null;
+    this.knownProject = null;
+    const process: ClaudeProcess = this.host.start(options, sessionId, {
+      message: (message) => {
+        if (this.process === process) this.receive(message);
+      },
+      request: (id, request) => this.handle(id, request),
+      cancelled: (id) => {
+        if (this.requests.delete(id)) this.update();
+      },
+      ended: (errors) => {
+        if (this.process === process) this.ended(errors);
+      },
+    });
+    this.process = process;
+    this.startedWith = wanted;
+    const { models } = await process.request({ subtype: 'initialize' });
+    const known = readModels(models);
+    if (known.length > 0) this.host.foundModels(known);
+    return process;
+  }
+
+  private contentOf({ text, editor, project }: ChatMessage): string | Message[] {
+    if (text.startsWith('/')) return text; // a command of Claude Code
+    const parts = [editor];
+    if (project !== this.knownProject) parts.push(project);
+    this.knownProject = project;
+    const context = `<easel-context>\n${parts.filter(Boolean).join('\n\n')}\n</easel-context>`;
+    return [
+      { type: 'text', text: context },
+      { type: 'text', text },
+    ];
+  }
+
+  private receive(message: Message): void {
+    const isOwn = typeof message.parent_tool_use_id !== 'string';
+    if (message.type === 'stream_event' || message.type === 'assistant') {
+      if (isOwn) this.turn ??= newTurn();
+      if (isOwn && message.type === 'assistant' && this.turn) this.turn.hasReply = true;
+    }
+    const finished = this.transcript.receive(message);
+    if (finished.some(({ name }) => !READING_TOOLS.includes(name) && !findEaselTool(name))) {
+      this.host.changedFiles();
+    }
+    switch (message.type) {
+      case 'system':
+        if (message.subtype === 'init') this.setSession(message.session_id);
+        else if (message.subtype === 'compact_boundary') {
+          this.transcript.addNotice('info', 'Claude summarized the chat so far to make room.');
+        }
+        break;
+      case 'assistant':
+        if (message.error === 'authentication_failed') {
+          this.transcript.addNotice(
+            'error',
+            'Claude Code is not signed in. Run "claude" in a terminal, sign in with /login, and send your message again.',
+          );
+        }
+        break;
+      case 'result':
+        this.handleResult(message);
+    }
+  }
+
+  private setSession(id: unknown): void {
+    if (typeof id !== 'string' || id === '') return;
+    this.stored.sessionId = id;
+    this.updateSoon();
+  }
+
+  private handleResult(message: Message): void {
+    const { turn } = this;
+    const errors = Array.isArray(message.errors) ? message.errors.map(String).join('\n') : '';
+    const text = typeof message.result === 'string' ? message.result : '';
+    const isError = message.is_error === true || message.subtype !== 'success';
+    if (isError && this.startOver(errors || text)) return;
+    // Not for a conversation that is missing: its id would be missing next time as well.
+    this.setSession(message.session_id);
+    if (!isError) {
+      // Commands such as /cost have only a result.
+      if (turn && !turn.hasReply && text !== '') this.transcript.addReply(text);
+      return this.finish();
+    }
+    const isShown = this.stored.items.some(
+      (item) => item.kind === 'assistant' && text !== '' && item.text === text,
+    );
+    this.finish(errors || (isShown ? undefined : text || resultProblem(message.subtype)));
+  }
+
+  /** Goes on without the earlier conversation if Claude Code does not have it anymore. */
+  private startOver(problem: string): boolean {
+    const { turn } = this;
+    if (!NO_SESSION.test(problem) || !turn || turn.startedOver || turn.isStopping) return false;
+    if (this.stored.sessionId === null) return false;
+    turn.startedOver = true;
+    this.stored.sessionId = null;
+    this.rejectProcess();
+    this.transcript.addNotice(
+      'info',
+      'Claude Code no longer has this conversation, so Claude does not remember what is above.',
+    );
+    void this.run(turn);
+    return true;
+  }
+
+  private rejectProcess(): void {
+    const { process } = this;
+    this.process = null;
+    process?.close();
+  }
+
+  private ended(errors: string): void {
+    this.process = null;
+    if (!this.turn || this.startOver(errors)) return;
+    this.finish(errors || 'Claude Code stopped unexpectedly.');
+  }
+
+  private finish(problem?: string): void {
+    const { turn } = this;
+    this.turn = null;
+    clearTimeout(this.stopTimer);
+    this.denyAll();
+    this.transcript.stopTools();
+    if (turn?.isStopping) this.transcript.addNotice('info', 'Stopped.');
+    else if (problem) this.transcript.addNotice('error', problem);
+    this.stored.updated = Date.now();
+    this.update();
+    this.host.changedFiles();
+  }
+
+  /** Answers something that the program asks for. */
+  private async handle(id: string, request: Message): Promise<Message> {
+    switch (request.subtype) {
+      case 'can_use_tool':
+        return this.askToUse(id, request);
+      case 'mcp_message': {
+        const call = this.host.callTool.bind(this.host);
+        return { mcp_response: await answerToolServer(asRecord(request.message), call) };
+      }
+    }
+    throw new Error(`Easel does not support ${String(request.subtype)}.`);
+  }
+
+  private askToUse(id: string, request: Message): Promise<Message> {
+    const tool = String(request.tool_name);
+    const input = asRecord(request.input);
+    // They only change what is open in the editor, where it can be undone.
+    if (findEaselTool(tool)) return Promise.resolve({ behavior: 'allow', updatedInput: input });
+    if (this.turn?.isStopping) {
+      return Promise.resolve({ behavior: 'deny', message: 'The user stopped this.' });
+    }
+    const suggestions = Array.isArray(request.permission_suggestions)
+      ? request.permission_suggestions.filter(isRecord)
+      : [];
+    const reason = request.decision_reason;
+    return new Promise((resolve) => {
+      this.requests.set(id, {
+        id,
+        tool,
+        input,
+        ...(typeof reason === 'string' && reason !== '' ? { reason } : {}),
+        canRemember: suggestions.length > 0 && tool !== 'AskUserQuestion',
+        suggestions,
+        answer: (answer) => {
+          this.requests.delete(id);
+          this.update();
+          resolve(responseTo(answer, input, suggestions));
+        },
+      });
+      this.update();
+    });
+  }
+
+  private denyAll(): void {
+    for (const request of [...this.requests.values()]) {
+      request.answer({ allow: false, message: 'The user stopped this.' });
+    }
+  }
+
+  private updateSoon(): void {
+    this.updateTimer ??= setTimeout(() => this.update(), UPDATE_DELAY_MS);
+  }
+
+  private update(): void {
+    clearTimeout(this.updateTimer);
+    this.updateTimer = undefined;
+    const items = [...this.changedItems.values()];
+    this.changedItems.clear();
+    this.host.changed(this, items);
+  }
+}
+
+function newTurn(): Turn {
+  return { message: null, hasReply: false, isStopping: false, startedOver: false };
+}
+
+function titleOf(text: string): string {
+  const line = text.trim().split('\n')[0]!.trim();
+  return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1).trimEnd()}…` : line;
+}
+
+function responseTo(
+  answer: PermissionAnswer,
+  input: Record<string, unknown>,
+  suggestions: Record<string, unknown>[],
+): Message {
+  if (!answer.allow) {
+    const said = answer.message?.trim();
+    const message = said
+      ? `The user did not allow this, and said: ${said}`
+      : 'The user did not allow this. Do not try it another way without asking.';
+    return { behavior: 'deny', message };
+  }
+  const updatedInput = answer.answers ? { ...input, answers: answer.answers } : input;
+  if (!answer.remember) return { behavior: 'allow', updatedInput };
+  // The program may suggest to write them to a settings file. Easel promises only this chat.
+  const updatedPermissions = suggestions.map((rule) => ({ ...rule, destination: 'session' }));
+  return { behavior: 'allow', updatedInput, updatedPermissions };
+}
+
+function resultProblem(subtype: unknown): string {
+  if (subtype === 'error_max_turns') return 'Claude reached the limit of steps for one message.';
+  if (subtype === 'error_max_budget_usd') return 'Claude reached the limit of costs.';
+  return 'Something went wrong in Claude Code.';
+}
+
+/** Reads the models that the program lists. Its default is the entry `default`. */
+export function readModels(value: unknown): ClaudeModel[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(isRecord).flatMap((entry) => {
+    if (typeof entry.value !== 'string') return [];
+    const { value: name, displayName, description, supportedEffortLevels: efforts } = entry;
+    return {
+      value: name === 'default' ? null : name,
+      name: typeof displayName === 'string' ? displayName : name,
+      ...(typeof description === 'string' ? { description } : {}),
+      ...(Array.isArray(efforts) ? { efforts: efforts.filter(isEffort) } : {}),
+    };
+  });
+}

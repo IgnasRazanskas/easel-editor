@@ -1,0 +1,309 @@
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  DEFAULT_CHAT_OPTIONS,
+  type Chat,
+  type ChatItem,
+  type ChatUpdate,
+  type PermissionRequest,
+} from '../../shared/claude';
+import { claudeArguments, ClaudeService } from './claude-service';
+
+/** Stands in for Claude Code: it speaks the same messages, and does what the user text says. */
+const FAKE = String.raw`
+import { createInterface } from 'node:readline';
+const args = process.argv.slice(2);
+const session = '11111111-1111-4111-8111-111111111111';
+const say = (message) => process.stdout.write(JSON.stringify(message) + '\n');
+const waiting = new Map();
+let count = 0;
+const ask = (request) => new Promise((resolve) => {
+  const request_id = 'request-' + count++;
+  waiting.set(request_id, resolve);
+  say({ type: 'control_request', request_id, request });
+});
+const result = (text, more = {}) =>
+  say({ type: 'result', subtype: 'success', is_error: false, result: text, session_id: session, ...more });
+const speak = (text) => say({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+const stream = (event) => say({ type: 'stream_event', event });
+const use = (id, name, input) =>
+  say({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
+const used = (id, content, is_error = false) =>
+  say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] } });
+
+async function run(content) {
+  const text = typeof content === 'string' ? content : content.at(-1).text;
+  const resumed = args[args.indexOf('--resume') + 1];
+  if (args.includes('--resume') && text === 'forgotten') {
+    process.stderr.write('No conversation found with session ID: ' + resumed);
+    process.exit(1);
+  }
+  say({ type: 'system', subtype: 'init', session_id: session });
+  if (text === 'args') speak(JSON.stringify({ args, content }));
+  if (text === 'hello') {
+    stream({ type: 'message_start' });
+    stream({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+    for (const part of ['Hi ', 'there\u2028!']) {
+      stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: part } });
+    }
+    stream({ type: 'content_block_stop', index: 0 });
+    speak('Hi there\u2028!');
+  }
+  if (text === 'write') {
+    const input = { file_path: 'a.txt', content: 'a' };
+    use('tool-1', 'Write', input);
+    const suggestion = { type: 'setMode', mode: 'acceptEdits', destination: 'localSettings' };
+    const answer = await ask({
+      subtype: 'can_use_tool', tool_name: 'Write', input, permission_suggestions: [suggestion],
+    });
+    used('tool-1', answer.message ?? 'written', answer.behavior === 'deny');
+    speak(JSON.stringify(answer));
+  }
+  if (text === 'tools') {
+    const call = (method, params) => ask({
+      subtype: 'mcp_message', server_name: 'easel', message: { jsonrpc: '2.0', id: 7, method, params },
+    });
+    const list = await call('tools/list');
+    const good = await call('tools/call', { name: 'get_scene', arguments: { object: 'x' } });
+    const bad = await call('tools/call', { name: 'explode', arguments: {} });
+    speak(JSON.stringify([list.mcp_response.result.tools.length > 10, good.mcp_response, bad.mcp_response]));
+  }
+  if (text === 'hang') {
+    use('tool-2', 'Bash', { command: 'sleep 100' });
+    return;
+  }
+  if (text === 'crash') {
+    process.stderr.write('out of luck');
+    process.exit(3);
+  }
+  if (text === 'fail') return result(undefined, { subtype: 'error_during_execution', errors: ['Overloaded'] });
+  result(text === '/cost' ? 'It was cheap' : 'Hi there\u2028!');
+}
+
+createInterface({ input: process.stdin }).on('line', (line) => {
+  const message = JSON.parse(line);
+  if (message.type === 'control_response') {
+    waiting.get(message.response.request_id)(message.response.response);
+  } else if (message.type === 'control_request') {
+    const { request_id, request } = message;
+    const models = [
+      { value: 'default', displayName: 'Default', description: 'Best' },
+      { value: 'big', displayName: 'Big', supportedEffortLevels: ['low', 'huge'] },
+    ];
+    const response = request.subtype === 'initialize' ? { models } : {};
+    say({ type: 'control_response', response: { subtype: 'success', request_id, response } });
+    if (request.subtype === 'interrupt') result(undefined, { subtype: 'error_during_execution', is_error: true });
+  } else run(message.message.content);
+}).on('close', () => process.exit(0));
+`;
+
+let root: string;
+let service: ClaudeService;
+let updates: ChatUpdate[];
+const callTool = vi.fn(() => Promise.resolve({ text: 'the scene' }));
+const reloadProject = vi.fn();
+
+function start(): ClaudeService {
+  return new ClaudeService({
+    root,
+    folder: join(root, 'program files'),
+    instructions: 'Be nice.',
+    home: root,
+    send: (update) => updates.push(structuredClone(update)),
+    callTool,
+    reloadProject,
+    find: () => ({
+      command: process.execPath,
+      args: [join(root, 'claude.mjs')],
+      needsShell: false,
+    }),
+  });
+}
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'easel-claude-'));
+  writeFileSync(join(root, 'claude.mjs'), FAKE);
+  updates = [];
+  vi.clearAllMocks();
+  service = start();
+});
+
+afterEach(async () => {
+  service.dispose();
+  // Windows keeps the folder that a program runs in until it has ended.
+  await vi.waitFor(() => rmSync(root, { recursive: true, force: true }), { timeout: 5000 });
+});
+
+function send(text: string, id: string | null = null, options = DEFAULT_CHAT_OPTIONS): string {
+  const message = { text, editor: 'Main is open.', project: 'It has no scripts.' };
+  return service.send(id, message, { ...options }).id;
+}
+
+const wait = (check: () => void): Promise<void> => vi.waitFor(check, { timeout: 10_000 });
+
+/** The chat when Claude is done with the last message. */
+async function finished(id: string): Promise<Chat> {
+  await wait(() => expect(service.open(id).state).toBe('idle'));
+  return service.open(id);
+}
+
+async function say(text: string, id: string | null = null): Promise<Chat> {
+  return finished(send(text, id));
+}
+
+async function request(id: string): Promise<PermissionRequest> {
+  await wait(() => expect(service.open(id).state).toBe('waiting'));
+  return service.open(id).requests[0]!;
+}
+
+const shown = (items: readonly ChatItem[]): string[] =>
+  items.map((item) => (item.kind === 'tool' ? `${item.name} ${item.state}` : item.text));
+
+it('shows a reply once, as it arrives', async () => {
+  const chat = await say('hello');
+  expect(chat.title).toBe('hello');
+  expect(shown(chat.items)).toEqual(['hello', 'Hi there\u2028!']);
+  expect(updates.at(-1)!.chat.state).toBe('idle');
+  const models = updates.find((update) => update.models)!.models!;
+  expect(models.map(({ value }) => value)).toEqual([null, 'big']);
+  expect(models[1]!.efforts).toEqual(['low']);
+});
+
+it('tells what is open, and about the project when that is new', async () => {
+  const first = await say('args');
+  const read = (chat: Chat): { content: { text: string }[] } =>
+    JSON.parse(shown(chat.items).at(-1)!) as { content: { text: string }[] };
+  expect(read(first).content[0]!.text).toContain('Main is open.\n\nIt has no scripts.');
+  const second = await say('args', first.id);
+  expect(read(second).content[0]!.text).toContain('Main is open.');
+  expect(read(second).content[0]!.text).not.toContain('It has no scripts.');
+});
+
+it('starts again with other options, in the same conversation', async () => {
+  const { id } = await say('hello');
+  send('args', id, { model: 'opus', effort: 'high', edits: 'accept' });
+  const { args } = JSON.parse(shown((await finished(id)).items).at(-1)!) as { args: string[] };
+  expect(args.join(' ')).toContain('--permission-mode acceptEdits --model opus --effort high');
+  expect(args.at(-1)).toBe('11111111-1111-4111-8111-111111111111');
+});
+
+it('waits for a permission, and remembers it only for the chat', async () => {
+  const id = send('write');
+  const { id: asked, tool, canRemember } = await request(id);
+  expect([tool, canRemember]).toEqual(['Write', true]);
+  service.answer(id, asked, { allow: true, remember: true });
+  const { items } = await finished(id);
+  expect(shown(items)[1]).toBe('Write done');
+  expect(JSON.parse(shown(items)[2]!)).toEqual({
+    behavior: 'allow',
+    updatedInput: { file_path: 'a.txt', content: 'a' },
+    updatedPermissions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }],
+  });
+  expect(reloadProject).toHaveBeenCalled();
+});
+
+it('passes on why something is not allowed', async () => {
+  const id = send('write');
+  service.answer(id, (await request(id)).id, { allow: false, message: 'Use b.txt' });
+  const { items } = await finished(id);
+  expect(items[1]).toMatchObject({ state: 'failed' });
+  expect(shown(items)[2]).toContain('said: Use b.txt');
+});
+
+it('runs the tools of Easel', async () => {
+  const { items } = await say('tools');
+  expect(callTool).toHaveBeenCalledExactlyOnceWith('get_scene', { object: 'x' });
+  const content = [{ type: 'text', text: 'the scene' }];
+  expect(JSON.parse(shown(items).at(-1)!)).toEqual([
+    true,
+    { jsonrpc: '2.0', id: 7, result: { content, isError: false } },
+    {
+      jsonrpc: '2.0',
+      id: 7,
+      result: { content: [{ type: 'text', text: 'There is no tool explode.' }], isError: true },
+    },
+  ]);
+});
+
+it('stops, and can go on afterwards', async () => {
+  const id = send('hang');
+  await wait(() => expect(service.open(id).items).toHaveLength(2));
+  expect(() => send('hello', id)).toThrow('still working');
+  service.stop(id);
+  expect(shown((await finished(id)).items)).toEqual(['hang', 'Bash stopped', 'Stopped.']);
+  expect(shown((await say('hello', id)).items).at(-1)).toBe('Hi there\u2028!');
+});
+
+it('stops while it waits for a permission', async () => {
+  const id = send('write');
+  await request(id);
+  service.stop(id);
+  const { items, requests } = await finished(id);
+  expect(requests).toEqual([]);
+  expect(shown(items)).toContain('Stopped.');
+});
+
+it('shows results of commands, and errors', async () => {
+  expect(shown((await say('/cost')).items)).toEqual(['/cost', 'It was cheap']);
+  expect((await say('fail')).items.at(-1)).toMatchObject({ tone: 'error', text: 'Overloaded' });
+  expect((await say('crash')).items.at(-1)).toMatchObject({ tone: 'error', text: 'out of luck' });
+});
+
+it('goes on with a chat after a restart', async () => {
+  const { id } = await say('hello');
+  service.dispose();
+  expect(readFileSync(join(root, '.easel/chats/.gitignore'), 'utf8')).toBe('*\n');
+  service = start();
+  expect(service.read().chats).toMatchObject([{ id, title: 'hello', state: 'idle' }]);
+  expect(shown(service.open(id).items)).toEqual(['hello', 'Hi there\u2028!']);
+  const { args } = JSON.parse(shown((await say('args', id)).items).at(-1)!) as { args: string[] };
+  expect(args).toContain('--resume');
+});
+
+it('starts over when Claude Code lost the conversation', async () => {
+  const { id } = await say('hello');
+  service.dispose();
+  service = start();
+  const texts = shown((await say('forgotten', id)).items);
+  expect(texts.slice(2)).toEqual([
+    'forgotten',
+    expect.stringContaining('no longer has this conversation'),
+    'Hi there\u2028!',
+  ]);
+});
+
+it('deletes a chat', async () => {
+  const { id } = await say('hello');
+  service.remove(id);
+  expect(service.read().chats).toEqual([]);
+  expect(readdirSync(join(root, '.easel/chats'))).toEqual(['.gitignore']);
+  expect(() => service.open(id)).toThrow('does not exist');
+  expect(() => service.remove('../../claude')).toThrow('does not exist');
+  expect(existsSync(join(root, 'claude.mjs'))).toBe(true);
+});
+
+it('says when the program is not there', async () => {
+  service.dispose();
+  service = new ClaudeService({
+    root,
+    folder: root,
+    instructions: '',
+    home: root,
+    send: () => undefined,
+    callTool,
+    reloadProject,
+    find: () => null,
+  });
+  expect(service.read().program).toBeNull();
+  expect((await say('hello')).items.at(-1)).toMatchObject({ tone: 'error' });
+});
+
+it('leaves what is not chosen to the settings of the user', () => {
+  const files = { tools: 'tools.json', instructions: 'instructions.md' };
+  const args = claudeArguments(DEFAULT_CHAT_OPTIONS, null, files);
+  for (const name of ['--model', '--effort', '--permission-mode', '--resume']) {
+    expect(args).not.toContain(name);
+  }
+});
