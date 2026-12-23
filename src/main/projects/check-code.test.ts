@@ -89,6 +89,34 @@ export class Walk extends Script {
   expect(problems.at(-1)).toContain(`Cannot find name 'delta'.`);
 });
 
+it('warns about @requires on an attribute, also in TypeScript', { timeout: 30_000 }, () => {
+  write(
+    'src/scripts/a.mjs',
+    `import { Script } from 'playcanvas';
+export class A extends Script {
+  /** @attribute @type {Entity} @requires */
+  target;
+  /**
+   * @attribute
+   * @type {Entity}
+   * @require
+   */
+  other;
+  /** @attribute @type {Entity} @required */
+  right;
+  /** @requires physics */
+  notAnAttribute;
+}`,
+  );
+  write('src/scripts/b.ts', 'export class B {\n  /** @attribute @requires */\n  speed = 1;\n}\n');
+  const message = "does nothing on an attribute. Did you mean '@required'?";
+  expect(check()).toEqual([
+    `warning src/scripts/a.mjs:3:34 '@requires' ${message}`,
+    `warning src/scripts/a.mjs:8:7 '@require' ${message}`,
+    `warning src/scripts/b.ts:2:19 '@requires' ${message}`,
+  ]);
+});
+
 it('checks the scripts in public, but not libraries there', { timeout: 30_000 }, () => {
   write(
     'public/scripts/old.js',

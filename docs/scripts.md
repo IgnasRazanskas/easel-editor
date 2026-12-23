@@ -229,6 +229,9 @@ An attribute hidden or disabled by `@visibleif` or `@enabledif` is not required 
 cannot check conditions, so it logs nothing for an attribute that has one. There is no check when
 building, and no other way to make a value mandatory.
 
+The tag is `@required`, not `@requires`, which code editors suggest too. That one does nothing, and
+the Console [warns](projects.md#checking-the-code) about it.
+
 ## In the Inspector
 
 Labels are the `@title`, or the attribute's name as words (`fireRate` → **Fire Rate**).

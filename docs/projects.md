@@ -390,12 +390,14 @@ setup and changes no files. It follows the project's `tsconfig.json` or `jsconfi
   for likely mistakes: names that do not exist, imports of files or exports that do not exist, a
   misspelled property (`Did you mean …`), something `pc` does not have, and assigning to a constant.
   With `checkJs: true` all type errors are reported.
+- Both get a warning for `@requires` or `@require` on a script attribute, which does nothing: the tag
+  is [`@required`](scripts.md#required-attributes). Fields of `json` groups are not checked for it.
 - PlayCanvas scripts in `public/` are checked as well. Other libraries there are not.
 
 `// @ts-ignore` above a line hides its problem, and `// @ts-nocheck` at the top those of a JavaScript
-or TypeScript file. At most 500 problems are listed. Not checked: the contents of `.vue` files,
-shaders, HTML and CSS, linked packages, the server's code, and ESLint rules. Files in `src/easel/`
-only get errors, no warnings about likely mistakes.
+or TypeScript file, except the warning for `@requires`. At most 500 problems are listed. Not checked:
+the contents of `.vue` files, shaders, HTML and CSS, linked packages, the server's code, and ESLint
+rules. Files in `src/easel/` only get errors, no warnings about likely mistakes.
 
 ### Bringing the editor to the front
 

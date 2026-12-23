@@ -53,6 +53,9 @@ const JS_WARNINGS = new Set([
 const CANNOT_FIND_MODULE = new Set([2307, 2882]);
 const NO_SUCH_PROPERTY = 2339;
 
+/** Written for `@required`. Code editors suggest `@requires`, which is a tag of JSDoc itself. */
+const MISTAKEN_REQUIRED = /@requires?\b/i;
+
 interface Config {
   options: ts.CompilerOptions;
   files: string[];
@@ -107,6 +110,7 @@ export class CodeChecker {
           found.add(`${problem.path}:${problem.line}`);
           problems.push(problem);
         }
+        problems.push(...this.mistakenTags(file));
       }
 
       const isGuessed = (name: string): boolean =>
@@ -263,6 +267,34 @@ export class CodeChecker {
     }
     // The engine is global while a game runs, and `typeof x` is how code asks whether there is an x.
     return node.getText(file) !== 'pc' && !ts.isTypeOfExpression(node.parent);
+  }
+
+  /** Attributes that are not required because of a mistake in the tag, which is ignored. */
+  private mistakenTags(file: ts.SourceFile): CodeProblem[] {
+    if (!MISTAKEN_REQUIRED.test(file.text)) return [];
+    const path = this.pathOf(file.fileName);
+    if (path.startsWith(RUNTIME_FOLDER)) return [];
+    const problems: CodeProblem[] = [];
+    const visit = (node: ts.Node): void => {
+      ts.forEachChild(node, visit);
+      if (!ts.isPropertyDeclaration(node) && !ts.isAccessor(node)) return;
+      const tags = ts.getJSDocTags(node);
+      const names = tags.map((tag) => tag.tagName.text.toLowerCase());
+      if (!names.includes('attribute') || names.includes('required')) return;
+      for (const { tagName } of tags) {
+        if (!MISTAKEN_REQUIRED.test(`@${tagName.text}`)) continue;
+        const { line, character } = file.getLineAndCharacterOfPosition(tagName.getStart(file));
+        problems.push({
+          severity: 'warning',
+          message: `'@${tagName.text}' does nothing on an attribute. Did you mean '@required'?`,
+          path,
+          line: line + 1,
+          column: character + 1,
+        });
+      }
+    };
+    visit(file);
+    return problems;
   }
 
   private toProblem(
