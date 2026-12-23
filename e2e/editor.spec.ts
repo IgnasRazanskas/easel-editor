@@ -3573,3 +3573,81 @@ test('fills the window with the panel under the mouse on Shift+Space', async () 
   await page.keyboard.press('Shift+Space');
   await expect(panel('Scene')).toBeVisible();
 });
+
+test('commits, switches branches and merges a scene by object', async () => {
+  const scene = 'public/Level.scene.json';
+  const writeScene = (door: number, lamp: number): void => {
+    const objects = Object.entries({ Door: door, Lamp: lamp }).map(([name, x]) => {
+      const transform = { type: 'transform', position: [x, 0, 0], rotation: [0, 0, 0] };
+      return { id: name, name, parent: null, components: [{ ...transform, scale: [1, 1, 1] }] };
+    });
+    const contents = { format: 'easel-scene', version: 1, name: 'Level', objects };
+    writeProjectFile(scene, JSON.stringify(contents, null, 2));
+  };
+  const git = (...args: string[]): void => {
+    execFileSync('git', ['-C', join(temp, 'Test Game'), ...args]);
+  };
+  const said = (text: string | RegExp) =>
+    expect(page.locator('.versions-footer')).toContainText(text);
+  const click = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' }).click();
+  const message = page.getByLabel('Commit message');
+
+  writeScene(0, 0);
+  await answerDialogs(join(temp, 'Test Game', scene));
+  await clickMenu('file.open');
+  await expect(hierarchyRows()).toHaveText(['Door', 'Lamp']);
+  await clickMenu('view.version-control');
+  await click('Start Version Control');
+  await said('Made a repository');
+  git('symbolic-ref', 'HEAD', 'refs/heads/main');
+  git('config', 'user.name', 'Ada');
+  git('config', 'user.email', 'ada@example.com');
+  git('config', 'commit.gpgsign', 'false');
+  await click('Look for changes');
+  await message.fill('First version');
+  await click(/^Commit \d+ Files$/);
+  await said(/Committed \d+ files/);
+
+  // One branch moves the door in the editor, the other moves both objects.
+  await click('New Branch…');
+  await page.getByLabel('Name of the new branch').fill('swamp');
+  await page.keyboard.press('Enter');
+  await said('Made the branch swamp');
+  await hierarchyRows().first().click();
+  await positionX().fill('4');
+  await positionX().press('Enter');
+  await message.fill('Move the door');
+  await click('Save and Commit');
+  await said(`Committed ${scene}`);
+  await page.getByLabel('Branch', { exact: true }).selectOption('main');
+  await said('Switched to main.');
+  await hierarchyRows().first().click();
+  await expect(positionX()).toHaveValue('0');
+  writeScene(7, 3);
+  await click('Look for changes');
+  await page.locator('.version-file', { hasText: 'Level' }).click();
+  await expect(page.locator('.version-objects')).toContainText(
+    'Transform › Position0, 0, 0→7, 0, 0',
+  );
+  await message.fill('Move both');
+  await click('Commit 1 File');
+  await said(`Committed ${scene}`);
+
+  await click('Merge…');
+  await click('Merge');
+  await said('1 file needs a decision to merge swamp.');
+  await expect(page.locator('.version-conflict legend')).toHaveText('Door › Transform › Position');
+  await page.locator('.version-conflict').getByLabel('swamp').check();
+  await click('Resolve');
+  await said(`Settled ${scene}.`);
+  await click('Finish Merge');
+  await said('Merged swamp into main.');
+  await hierarchyRows().first().click();
+  await expect(positionX()).toHaveValue('4');
+  await hierarchyRows().nth(1).click();
+  await expect(positionX()).toHaveValue('3');
+
+  await page.getByRole('tab', { name: 'History' }).click();
+  await expect(page.locator('.version-commit')).toHaveCount(4);
+});
