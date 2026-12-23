@@ -94,6 +94,43 @@ export interface Chat extends ChatSummary {
   requests: PermissionRequest[];
 }
 
+/** How many messages the history can go back. Zero keeps no versions. */
+export const HISTORY_LIMITS = [0, 5, 10, 20, 50, 100] as const;
+export const DEFAULT_HISTORY_LIMIT = 10;
+
+/** A message, with the versions of the project from before and after Claude worked on it. */
+export interface HistoryEntry {
+  id: string;
+  /** When the first version was kept, in milliseconds since 1970. */
+  time: number;
+  /** Null for what the project was when the user went back, if no message has that version. */
+  message: { chat: string; item: string; text: string } | null;
+  /** Names of versions. They are the same for the same files. */
+  before: string;
+  /** Null until Claude is done, and if there is no message. */
+  after: string | null;
+  /** The files that differ between the two, of which only the first ones are named. */
+  changed: { count: number; paths: string[] } | null;
+}
+
+/** The versions of the project that the user can go back to. */
+export interface ProjectHistory {
+  /** The latest first. */
+  entries: HistoryEntry[];
+  /** How many messages are kept. */
+  limit: number;
+  /** The space that all versions take, in bytes. */
+  size: number;
+  /** The version that the project is now. Null if that is not known. */
+  current: string | null;
+}
+
+/** A version to go back to. */
+export interface HistoryPoint {
+  entry: string;
+  side: 'before' | 'after';
+}
+
 /** Something changed in a chat, or in what can be chosen. */
 export interface ChatUpdate {
   chat: ChatSummary;
@@ -102,6 +139,7 @@ export interface ChatUpdate {
   /** All that are open now. */
   requests: PermissionRequest[];
   models?: ClaudeModel[];
+  history?: ProjectHistory;
 }
 
 /** What the user writes, with what Claude should know about the editor at that moment. */
@@ -171,6 +209,15 @@ export function isChatMessage(value: unknown): value is ChatMessage {
   if (!isRecord(value)) return false;
   const { text, editor, project } = value;
   return [text, editor, project].every((part) => typeof part === 'string') && text !== '';
+}
+
+export function isHistoryPoint(value: unknown): value is HistoryPoint {
+  if (!isRecord(value) || typeof value.entry !== 'string') return false;
+  return value.side === 'before' || value.side === 'after';
+}
+
+export function isHistoryLimit(value: unknown): value is number {
+  return (HISTORY_LIMITS as readonly unknown[]).includes(value);
 }
 
 export function isPermissionAnswer(value: unknown): value is PermissionAnswer {

@@ -256,29 +256,41 @@ export class ProjectScanner {
   }
 }
 
-/** Files and folders below `root`, as sorted relative paths with forward slashes. */
-async function listFiles(root: string): Promise<{ files: string[]; folders: string[] }> {
+/** What is in the folder of a project, as sorted paths relative to it with forward slashes. */
+export interface ProjectFolder {
+  files: string[];
+  folders: string[];
+  /** Folders with files that are not listed: builds of the game, and what may not be read. */
+  skipped: string[];
+}
+
+export async function listFiles(root: string): Promise<ProjectFolder> {
   const files: string[] = [];
   const folders: string[] = [];
+  const skipped: string[] = [];
   const visit = async (folder: string): Promise<void> => {
     const entries = await readdir(join(root, folder), { withFileTypes: true });
     // A build of the game can be anywhere in the project, and has no scripts to edit.
-    if (folder !== '' && entries.some((entry) => entry.name === BUILD_MARKER)) return;
+    if (folder !== '' && entries.some((entry) => entry.name === BUILD_MARKER)) {
+      skipped.push(folder.slice(0, -1));
+      return;
+    }
     for (const entry of entries) {
       const path = folder + entry.name;
       if (entry.isFile()) files.push(path);
       else if (entry.isDirectory() && !isSkipped(path, entry.name)) {
         folders.push(path);
         // A folder we may not read should not hide the rest of the project.
-        await visit(`${path}/`).catch(() => undefined);
+        await visit(`${path}/`).catch(() => skipped.push(path));
       }
     }
   };
   await visit('');
-  return { files: files.sort(), folders: folders.sort() };
+  return { files: files.sort(), folders: folders.sort(), skipped: skipped.sort() };
 }
 
-function isSkipped(path: string, name: string): boolean {
+/** Whether a folder is left out: dependencies, build output and what belongs to other programs. */
+export function isSkipped(path: string, name: string): boolean {
   return name === 'node_modules' || name.startsWith('.') || OUTPUT_FOLDERS.has(path);
 }
 
