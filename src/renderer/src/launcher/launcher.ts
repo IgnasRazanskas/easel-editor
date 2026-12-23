@@ -6,14 +6,21 @@ import { icon, type IconName } from '../ui/icons';
 import './launcher.css';
 import { timeAgo } from './time-ago';
 
+/** Blue, violet, pink, orange, yellow, green and teal. */
+const TILE_HUES = [217, 262, 330, 22, 45, 135, 180];
+
 /** What the first window shows: every project added to the editor, most recently opened first. */
 export class Launcher {
   readonly element: HTMLElement;
   private readonly list = h('ul', { class: 'project-list', attrs: { 'aria-label': 'Projects' } });
-  private readonly emptyText = h('p', {
-    class: 'launcher-empty',
-    text: 'No projects yet. Create a new one, or open a Vite + PlayCanvas project you already have.',
-  });
+  private readonly count = h('span', { class: 'launcher-count' });
+  private readonly emptyText = h(
+    'div',
+    { class: 'launcher-empty' },
+    h('div', { class: 'launcher-empty-icon' }, icon('folder')),
+    h('h2', { text: 'No projects yet' }),
+    h('p', { text: 'Create a new one, or open a Vite + PlayCanvas project you already have.' }),
+  );
   private times: { element: HTMLElement; lastOpened: number }[] = [];
   private shown = '';
 
@@ -22,8 +29,10 @@ export class Launcher {
     private readonly projects: ProjectsBridge,
     openSettings?: () => void,
   ) {
-    const create = button('New Project', () => void projects.create());
+    const create = button('New Project', 'plus', () => void projects.create());
     create.classList.add('primary');
+    const settings = openSettings && button('Settings…', 'sliders', openSettings);
+    settings?.classList.add('quiet');
     this.element = h(
       'main',
       { class: 'launcher' },
@@ -31,9 +40,9 @@ export class Launcher {
         'header',
         { class: 'launcher-header' },
         h('img', { class: 'launcher-logo', attrs: { src: logo, alt: 'Easel' } }),
-        h('h1', { text: 'Projects' }),
-        openSettings && button('Settings…', openSettings),
-        button('Open Project…', () => void projects.choose()),
+        h('div', { class: 'launcher-title' }, h('h1', { text: 'Projects' }), this.count),
+        settings,
+        button('Open Project…', 'folder', () => void projects.choose()),
         create,
       ),
       this.list,
@@ -56,6 +65,8 @@ export class Launcher {
     this.list.replaceChildren(...projects.map((project) => this.row(project)));
     this.list.hidden = projects.length === 0;
     this.emptyText.hidden = projects.length > 0;
+    this.count.textContent = String(projects.length);
+    this.count.hidden = projects.length === 0;
   }
 
   private row({ path, name, lastOpened, missing }: RecentProject): HTMLElement {
@@ -68,9 +79,14 @@ export class Launcher {
     const open = h(
       'button',
       { class: 'project-open', title: path, attrs: { type: 'button' } },
-      h('span', { class: 'project-name', text: name }),
-      h('span', { class: 'project-path', text: path }),
-      missing ? h('span', { class: 'project-missing', text: 'Folder not found' }) : null,
+      tile(name, path, missing),
+      h(
+        'span',
+        { class: 'project-info' },
+        h('span', { class: 'project-name', text: name }),
+        h('span', { class: 'project-path', text: path }),
+        missing ? h('span', { class: 'project-missing', text: 'Folder not found' }) : null,
+      ),
     );
     open.disabled = missing;
     open.addEventListener('click', () => void this.projects.open(path));
@@ -103,8 +119,26 @@ export function startLauncher(root: HTMLElement): void {
   void launcher.refresh();
 }
 
-function button(text: string, action: () => void): HTMLButtonElement {
-  const element = h('button', { class: 'launcher-button', text, attrs: { type: 'button' } });
+/**
+ * The square beside a project: its initial, in a colour that stays the same for its folder, so it
+ * is found again at a glance. The letter is drawn by the style sheet, as it is only decoration.
+ */
+function tile(name: string, path: string, missing: boolean): HTMLElement {
+  const element = h('span', { class: 'project-tile', attrs: { 'aria-hidden': 'true' } });
+  if (missing) {
+    element.appendChild(icon('warning'));
+    return element;
+  }
+  element.dataset['initial'] = ([...name.trim()][0] ?? '?').toUpperCase();
+  let hash = 0;
+  for (const char of path) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  element.style.setProperty('--hue', String(TILE_HUES[hash % TILE_HUES.length]));
+  return element;
+}
+
+function button(text: string, name: IconName, action: () => void): HTMLButtonElement {
+  const element = h('button', { class: 'launcher-button', attrs: { type: 'button' } });
+  element.append(icon(name), text);
   element.addEventListener('click', action);
   return element;
 }

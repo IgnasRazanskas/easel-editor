@@ -9,16 +9,21 @@ rounded square.
 
 ## The list of projects
 
-Its header shows the Easel logo, a white easel, to the left of the title **Projects**. The projects
-opened before, the last one at the top, with when each was opened. A project whose
-folder is gone is marked as missing.
+Its header shows the Easel logo, a white easel on a blue rounded square, the title **Projects**
+with the number of projects, and the buttons **Settings…**, **Open Project…** and the blue **New
+Project**. Below are the projects opened before, the last one at the top, each a card with its name,
+folder and when it was opened. The square at the left of a card has the first letter of the name, in
+one of seven colors picked from the folder's path; the color cannot be chosen. A project whose folder
+is gone is marked **Folder not found**, with a warning sign instead of the letter. With no projects,
+the middle of the window says **No projects yet**. In a wide window the header's contents and the
+cards stay in a centered column.
 
 - **New Project** makes a project in a new or empty folder ([what is in it](projects.md#a-new-project)).
 - **Open Project…** opens the folder of an existing Vite + PlayCanvas app.
 - **Settings…**, left of **Open Project…**, opens the [Settings window](#settings) with only the
   preferences for all projects, since no project is open.
 - Clicking a project opens it with the scene it was left with, or else the `startScene` of
-  `.easel/project.json`. The buttons next to it show its folder in Explorer, or take it off the
+  `.easel/project.json`. The buttons on its card show its folder in Explorer, or take it off the
   list without touching its files.
 
 **File ▸ All Projects…** in the editor goes back to this list.
