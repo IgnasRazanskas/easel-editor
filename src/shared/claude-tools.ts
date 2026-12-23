@@ -119,7 +119,8 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   {
     name: 'get_objects',
     title: 'Look at objects',
-    description: 'Every component value of objects of the open scene or prefab.',
+    description:
+      'The components of objects of the open scene or prefab. Fields that have their default are left out.',
     inputSchema: input({ ids }, 'ids'),
   },
   {
@@ -185,7 +186,7 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
     name: 'update_objects',
     title: 'Change objects',
     description:
-      'Changes names, transforms, tags and components of objects as one undo step. Only what is given changes.',
+      'Changes names, transforms, tags and components of objects as one undo step. Only the fields that are given change; a list or an object in a field is replaced as a whole, apart from the attributes of scripts.',
     inputSchema: input({ objects: list(changedObject, 'The changes.') }, 'objects'),
   },
   {

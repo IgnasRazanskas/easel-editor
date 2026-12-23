@@ -63,10 +63,11 @@ export class PlayController {
     void this.update();
   }
 
-  async play(instances: PlayInstances = 1): Promise<void> {
+  /** Resolves to true once the window is open. If it cannot be opened, the user was told why. */
+  async play(instances: PlayInstances = 1): Promise<boolean> {
     if (!this.bridge) {
       this.notify('Playing the game needs the desktop app.');
-      return;
+      return false;
     }
     if (this.starting++ === 0) this.onStartingChange(true);
     const { document } = this;
@@ -81,8 +82,10 @@ export class PlayController {
         this.isNewWindow = true;
         void this.update();
       }
+      return true;
     } catch (error) {
       this.notify(`Could not play: ${String(error)}`);
+      return false;
     } finally {
       if (--this.starting === 0) this.onStartingChange(false);
     }

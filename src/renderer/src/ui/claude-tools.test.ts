@@ -1,0 +1,181 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { CLAUDE_TOOLS } from '../../../shared/claude-tools';
+import type { ToolResult } from '../../../shared/claude';
+import { Editor } from '../core/editor';
+import type { GameObject } from '../core/game-object';
+import { Scene } from '../core/scene';
+import { sceneToJSON } from '../core/serialization';
+import { describeEditor, describeProject, openScenePath } from './claude-context';
+import { runClaudeTool, type ToolContext } from './claude-tools';
+
+const ROOT = 'C:\\Games\\Maze\\';
+let editor: Editor;
+let context: ToolContext;
+
+const setFiles = (...paths: string[]): void => {
+  editor.library.setContents({
+    scripts: [{ name: 'rotate', path: 'src/scripts/rotate.mjs', attributes: [] }],
+    assets: [{ path: 'crate.png', type: 'texture' }],
+    files: paths.map((path) => ({ path: `public/${path}`, size: 1, modified: 1 })),
+  });
+};
+
+const openFile = (path: string): void =>
+  editor.openScene(sceneToJSON(new Scene()), ROOT + path.replaceAll('/', '\\'));
+
+beforeEach(() => {
+  editor = new Editor();
+  setFiles('scenes/Main.scene.json', 'crate.png');
+  openFile('public/scenes/Main.scene.json');
+  context = {
+    editor,
+    documents: {
+      openSceneFile: vi.fn((path: string) => {
+        openFile(path);
+        return Promise.resolve();
+      }),
+      save: vi.fn(() => {
+        if (editor.focus) editor.prefabs.saveOpen();
+        else editor.markSaved(editor.document.path!);
+        return Promise.resolve(true);
+      }),
+      openPrefab: (prefab) => {
+        editor.openPrefab(prefab);
+        return Promise.resolve();
+      },
+      closePrefab: () => {
+        editor.closePrefab();
+        return Promise.resolve(true);
+      },
+    },
+    files: {
+      createScene: vi.fn((path: string) => {
+        setFiles('scenes/Main.scene.json', path);
+        return Promise.resolve(true);
+      }),
+    },
+    settled: () => Promise.resolve(),
+    play: vi.fn(() => Promise.resolve(true)),
+  };
+});
+
+const run = (name: string, input: Record<string, unknown> = {}): Promise<ToolResult> =>
+  runClaudeTool(context, name, input);
+
+async function ok(name: string, input: Record<string, unknown> = {}): Promise<string> {
+  const { text, isError } = await run(name, input);
+  expect(isError, text).toBeUndefined();
+  return text;
+}
+
+async function fails(name: string, input: Record<string, unknown> = {}): Promise<string> {
+  const { text, isError } = await run(name, input);
+  expect(isError, text).toBe(true);
+  return text;
+}
+
+const find = (name: string): GameObject =>
+  [...editor.scene.objects()].find((object) => object.name === name)!;
+
+it('has every tool that Claude is offered', async () => {
+  for (const { name, inMain } of CLAUDE_TOOLS) {
+    if (inMain && name !== 'play') continue;
+    expect((await run(name)).text).not.toContain('There is no tool');
+  }
+});
+
+it('edits in steps that can be undone', async () => {
+  const text = await ok('create_objects', { objects: [{ name: 'Crate' }, { name: 'Lid' }] });
+  const [crate, lid] = [find('Crate'), find('Lid')];
+  expect(text).toBe(`Created:\n- Crate [${crate.id}]\n- Lid [${lid.id}]`);
+  expect(editor.history.undoLabel).toBe('Claude: Create objects');
+
+  await ok('move_objects', { ids: [lid.id], parent: crate.id });
+  expect(lid.parent).toBe(crate);
+  await ok('update_objects', {
+    objects: [{ id: crate.id, components: [{ type: 'script:rotate' }] }],
+  });
+  expect(await ok('get_objects', { ids: [crate.id] })).toContain('script:rotate');
+  await ok('duplicate_objects', { ids: [crate.id] });
+  await ok('delete_objects', { ids: [crate.id] });
+  expect(await ok('get_scene')).toContain('- Crate (1) [');
+
+  await ok('undo');
+  expect(find('Crate')).toBe(crate);
+  editor.rename(crate, 'Box');
+  expect(await fails('undo')).toContain('not yours: "Rename"');
+});
+
+it('waits until the user let go of a gizmo', async () => {
+  editor.history.begin('Move');
+  const call = ok('create_objects', { objects: [{ name: 'Crate' }] });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(editor.scene.size).toBe(0);
+  editor.history.end();
+  await call;
+  expect(editor.scene.size).toBe(1);
+});
+
+it('makes and edits prefabs', async () => {
+  await ok('create_objects', { objects: [{ name: 'Crate' }] });
+  const { id } = find('Crate');
+  expect(await ok('create_prefab', { object: id })).toContain('prefabs/Crate.prefab.json');
+  await ok('create_objects', { objects: [{ prefab: 'prefabs/Crate.prefab.json' }] });
+  await ok('update_objects', { objects: [{ id, tags: ['box'] }] });
+  await ok('apply_to_prefab', { object: id });
+  expect(find('Crate (1)').tags).toEqual(['box']);
+
+  expect(await ok('open_prefab', { path: 'prefabs/Crate.prefab.json' })).toContain('Prefab mode');
+  await ok('create_objects', { objects: [{ name: 'Lid' }] });
+  expect(await fails('delete_objects', { ids: [editor.focus!.root.id] })).toContain('root');
+  expect(await fails('close_prefab')).toContain('unsaved');
+  expect(await ok('save')).toBe('Saved prefabs/Crate.prefab.json.');
+  await ok('close_prefab');
+  expect(find('Crate').children.map((child) => child.name)).toEqual(['Lid']);
+});
+
+it('does not lose changes when it opens a scene', async () => {
+  editor.createEmpty();
+  expect(await fails('create_scene', { path: 'scenes/Two' })).toContain('unsaved changes');
+  await ok('save');
+  expect(await ok('create_scene', { path: 'public/scenes/Two' })).toContain(
+    'Open scene: scenes/Two.scene.json',
+  );
+  expect(await fails('create_scene', { path: 'scenes/two' })).toContain('exists already');
+  expect(await fails('open_scene', { path: 'scenes/Three.scene.json' })).toContain('scenes/Two');
+  await ok('open_scene', { path: 'scenes/Main.scene.json' });
+  expect(openScenePath(editor)).toBe('scenes/Main.scene.json');
+});
+
+it('changes the scene settings', async () => {
+  const text = await ok('update_scene_settings', { settings: { fog: 'linear', exposure: -1 } });
+  expect(text).toContain('exposure became 0');
+  expect(editor.scene.settings.fog).toBe('linear');
+  expect(await fails('update_scene_settings', { settings: { mist: 1 } })).toContain('gravity');
+});
+
+it('lists what there is', async () => {
+  expect(await ok('get_project', { kind: 'assets', search: 'CRATE' })).toContain('crate.png');
+  expect(await ok('get_component_types')).toContain('script:rotate');
+  expect(await ok('get_component_types', { types: ['light'] })).toContain('"intensity":1');
+  expect(await fails('get_project', { kind: 'music' })).toContain('scenes, scripts');
+});
+
+it('describes the open scene, the selection and the project', () => {
+  const crate = editor.createEmpty();
+  editor.rename(crate, 'Crate');
+  expect(describeEditor(editor)).toBe(
+    [
+      'Open scene: scenes/Main.scene.json (has unsaved changes)',
+      'Objects of the open scene (name [id] components):',
+      `- Crate [${crate.id}]`,
+      'Selected:',
+      `Crate [${crate.id}]`,
+    ].join('\n'),
+  );
+  const project = describeProject(editor);
+  expect(project).toContain('- scenes/Main.scene.json');
+  expect(project).toContain('- script:rotate src/scripts/rotate.mjs');
+  expect(project).toContain('Prefabs, below public/: none');
+  expect(project).toContain('- crate.png (texture)');
+});

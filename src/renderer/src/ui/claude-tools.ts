@@ -1,0 +1,331 @@
+import type { ToolResult } from '../../../shared/claude';
+import { CLAUDE_TOOLS } from '../../../shared/claude-tools';
+import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
+import { fileNameProblem, toProjectPath } from '../../../shared/project';
+import { isRecord } from '../../../shared/records';
+import { listComponentDefinitions } from '../core/components/registry';
+import { scriptType } from '../core/components/script';
+import type { Editor } from '../core/editor';
+import type { GameObject } from '../core/game-object';
+import {
+  cleanPath,
+  createObjects,
+  describeComponentType,
+  editAsStep,
+  outline,
+  requireObject,
+  requirePrefab,
+  updateObjects,
+  type EditResult,
+} from '../core/scene-edits';
+import { serializeGameObject } from '../core/serialization';
+import { UI_TEMPLATES } from '../core/ui-templates';
+import { valuesEqual } from '../core/values';
+import { worldPosition } from '../core/world-transform';
+import { describeDocument, findInProject, openScenePath, PROJECT_LISTS } from './claude-context';
+import type { DocumentController } from './document-controller';
+import type { FileActions } from './project-controller';
+
+type Input = Record<string, unknown>;
+
+export interface ToolContext {
+  editor: Editor;
+  documents: Pick<DocumentController, 'openSceneFile' | 'save' | 'openPrefab' | 'closePrefab'>;
+  files: Pick<FileActions, 'createScene'>;
+  /** Resolves once the files that save themselves, such as prefabs, are written. */
+  settled: () => Promise<void>;
+  /** Opens a Play window. Resolves to false if that failed. */
+  play: () => Promise<boolean>;
+}
+
+/** Tells steps of Claude from those of the user in the undo history. */
+const STEP = 'Claude: ';
+/** How often to look whether the user let go of a gizmo. */
+const EDIT_WAIT_MS = 50;
+
+/**
+ * Runs the tools that Claude has in the editor. Edits go through the same undo history as those of
+ * the user, one step for each call, and nothing here asks the user or drops changes.
+ */
+export async function runClaudeTool(
+  context: ToolContext,
+  name: string,
+  input: Input,
+): Promise<ToolResult> {
+  const run = TOOLS[name];
+  if (!run) return { text: `There is no tool ${name}.`, isError: true };
+  try {
+    // An edit in the middle of a drag would become a part of it.
+    while (context.editor.history.isInEdit) {
+      await new Promise((resolve) => setTimeout(resolve, EDIT_WAIT_MS));
+    }
+    return { text: await run(context, input) };
+  } catch (error) {
+    return { text: error instanceof Error ? error.message : String(error), isError: true };
+  }
+}
+
+const TOOLS: Record<string, (context: ToolContext, input: Input) => string | Promise<string>> = {
+  get_scene({ editor }, { object }) {
+    if (object !== undefined) return outline(editor, [requireObject(editor, object)]);
+    const { scene, focus } = editor;
+    const objects = scene.size === 0 ? 'No objects.' : outline(editor, scene.roots);
+    const settings = focus ? '' : `\n\nScene settings: ${JSON.stringify(scene.settings)}`;
+    return `${describeDocument(editor)}\n\n${objects}${settings}`;
+  },
+
+  get_objects({ editor }, { ids }) {
+    const objects = readObjects(editor, ids).map((object) => {
+      const data = serializeGameObject(object);
+      delete data.prefab; // ids that mean nothing here
+      const prefab = editor.prefabs.prefabOf(object)?.path;
+      const changed = [...editor.prefabs.overriddenKeys(object)];
+      return {
+        ...data,
+        children: object.children.map((child) => child.id),
+        ...(object.parent ? { worldPosition: worldPosition(object) } : {}),
+        ...(prefab === undefined ? {} : { prefab, changedOnInstance: changed }),
+      };
+    });
+    return JSON.stringify(objects, null, 1);
+  },
+
+  get_project({ editor }, { kind, search = '' }) {
+    if (typeof search !== 'string') throw new Error('search must be a text.');
+    const kinds = PROJECT_LISTS.filter((list) => kind === undefined || list === kind);
+    if (kinds.length === 0) throw new Error(`kind must be one of ${PROJECT_LISTS.join(', ')}.`);
+    return findInProject(editor, kinds, search);
+  },
+
+  get_component_types({ editor }, { types }) {
+    if (types !== undefined) {
+      if (!Array.isArray(types)) throw new Error('types must be a list of texts.');
+      const found = types.map((type) => describeComponentType(editor, String(type)));
+      return found.map((type) => JSON.stringify(type)).join('\n');
+    }
+    const builtIn = listComponentDefinitions().map((d) => `${d.type} (${d.displayName})`);
+    const scripts = editor.library.scripts.map((script) => scriptType(script.name));
+    return [...builtIn, ...scripts].join('\n');
+  },
+
+  create_objects({ editor }, { parent, objects }) {
+    const made = step(editor, 'create_objects', (notes) =>
+      createObjects(editor, objects, parent, notes),
+    );
+    return report(`Created:\n${outline(editor, made.result)}`, made);
+  },
+
+  create_ui({ editor }, { template, parent }) {
+    const known = UI_TEMPLATES.find((t) => t.template === template);
+    if (!known) {
+      const names = UI_TEMPLATES.map((t) => t.template).join(', ');
+      throw new Error(`template must be one of ${names}.`);
+    }
+    const into = parent === undefined ? null : requireObject(editor, parent);
+    const { result } = step(editor, 'create_ui', () =>
+      editor.createUi(known.template, { parent: into, select: false }),
+    );
+    const screen = into === null && result.parent !== into ? result.parent : null;
+    return `Created:\n${outline(editor, [screen ?? result])}`;
+  },
+
+  update_objects({ editor }, { objects }) {
+    const changed = step(editor, 'update_objects', (notes) =>
+      updateObjects(editor, objects, notes),
+    );
+    return report(`Changed ${changed.result.map(nameOf).join(', ')}.`, changed);
+  },
+
+  move_objects({ editor }, { ids, parent, after }) {
+    const objects = readObjects(editor, ids);
+    const next = after === undefined ? null : requireObject(editor, after);
+    const into = parent === undefined ? (next?.parent ?? null) : requireObject(editor, parent);
+    if (next && next.parent !== editor.parentFor(into)) {
+      throw new Error(`${next.name} is not directly in that parent.`);
+    }
+    for (const object of objects) {
+      refuseRoot(editor, object);
+      if (into && object.contains(into)) throw new Error(`${object.name} contains that parent.`);
+    }
+    const anchor = next ? { object: next, place: 'after' as const } : undefined;
+    step(editor, 'move_objects', () => editor.reparent(objects, into, anchor));
+    return `Moved ${objects.map(nameOf).join(', ')}.`;
+  },
+
+  duplicate_objects({ editor }, { ids }) {
+    const objects = readObjects(editor, ids);
+    for (const object of objects) refuseRoot(editor, object);
+    const { result } = step(editor, 'duplicate_objects', () => editor.duplicate(objects));
+    return `Created:\n${outline(editor, result)}`;
+  },
+
+  delete_objects({ editor }, { ids }) {
+    const objects = readObjects(editor, ids);
+    for (const object of objects) refuseRoot(editor, object);
+    step(editor, 'delete_objects', () => editor.delete(objects));
+    return `Deleted ${objects.map(nameOf).join(', ')}.`;
+  },
+
+  select_objects({ editor }, { ids, frame }) {
+    const objects = readObjects(editor, ids);
+    editor.setSelection(objects);
+    if (frame === true) editor.frameSelected();
+    return `Selected ${objects.map(nameOf).join(', ')}.`;
+  },
+
+  undo({ editor }) {
+    const { undoLabel } = editor.history;
+    if (undoLabel === null) throw new Error('There is nothing to undo.');
+    if (!undoLabel.startsWith(STEP)) {
+      throw new Error(`The last change is not yours: "${undoLabel}". Only the user may undo it.`);
+    }
+    editor.undo();
+    return `Took back "${undoLabel.slice(STEP.length)}".`;
+  },
+
+  async create_prefab({ editor, settled }, { object: id, folder = 'prefabs' }) {
+    const object = requireObject(editor, id);
+    const path = folder === '' ? '' : cleanPath(folder).replace(/\/+$/, '');
+    checkNames(path);
+    const { result } = step(editor, 'create_prefab', () => editor.prefabs.create(object, path));
+    await settled();
+    return `Created ${result.path}. ${nameOf(object)} is an instance of it now.`;
+  },
+
+  async apply_to_prefab({ editor, settled }, { object: id }) {
+    const object = requireObject(editor, id);
+    const prefab = editor.prefabs.prefabOf(object);
+    if (!prefab) throw new Error(`${object.name} is not an instance of a prefab.`);
+    const overrides = editor.prefabs.overridesOf(object);
+    if (overrides.length === 0) return `${object.name} has no changes to apply.`;
+    step(editor, 'apply_to_prefab', () => editor.prefabs.apply(object, overrides));
+    await settled();
+    return `Applied ${overrides.length} changes to ${prefab.path}.`;
+  },
+
+  async open_prefab({ editor, documents }, { path }) {
+    const prefab = requirePrefab(editor, path);
+    if (editor.focus?.prefab !== prefab.id) refuseUnsavedPrefab(editor);
+    await documents.openPrefab(prefab);
+    if (editor.focus?.prefab !== prefab.id) throw new Error(`Could not open ${prefab.path}.`);
+    return `${describeDocument(editor)}\n\n${outline(editor, editor.scene.roots)}`;
+  },
+
+  async close_prefab({ editor, documents }) {
+    if (!editor.focus) throw new Error('No prefab is open.');
+    refuseUnsavedPrefab(editor);
+    await documents.closePrefab();
+    return describeDocument(editor);
+  },
+
+  async create_scene(context, { path, open = true }) {
+    const { editor, files } = context;
+    const file = scenePath(path);
+    checkNames(file);
+    if (editor.library.files.some((f) => f.path.toLowerCase() === file.toLowerCase())) {
+      throw new Error(`${file} exists already.`);
+    }
+    if (open === true) refuseUnsaved(editor);
+    if (!(await files.createScene(file))) throw new Error(`Could not create ${file}.`);
+    return open === true ? openScene(context, file) : `Created ${file}.`;
+  },
+
+  open_scene(context, { path }) {
+    const file = scenePath(path);
+    if (!context.editor.library.files.some((f) => f.path === file)) {
+      throw new Error(`There is no ${file}. ${findInProject(context.editor, ['scenes'], '')}`);
+    }
+    refuseUnsaved(context.editor);
+    return openScene(context, file);
+  },
+
+  async save({ editor, documents, settled }) {
+    if (!editor.focus && editor.document.path === null) {
+      throw new Error('The scene has no file yet. Ask the user to save it with File ▸ Save.');
+    }
+    if (!(await documents.save())) throw new Error('It could not be saved. The user sees why.');
+    await settled();
+    return `Saved ${editor.prefabs.focused()?.path ?? openScenePath(editor)}.`;
+  },
+
+  update_scene_settings({ editor }, { settings }) {
+    if (!isRecord(settings)) throw new Error('settings must be an object.');
+    if (editor.focus) throw new Error('A prefab has no scene settings. Close the prefab first.');
+    const { scene } = editor;
+    const known = Object.keys(scene.settings);
+    const unknown = Object.keys(settings).filter((name) => !known.includes(name));
+    if (unknown.length > 0) {
+      throw new Error(`There is no ${unknown.join(', ')}. Settings: ${known.join(', ')}`);
+    }
+    const changed = step(editor, 'update_scene_settings', (notes) => {
+      scene.setSettings(settings);
+      const now: Input = scene.settings;
+      for (const [name, value] of Object.entries(settings)) {
+        if (valuesEqual(now[name], value)) continue;
+        notes.push(
+          `${name} became ${JSON.stringify(now[name])}, because ${JSON.stringify(value)} is not possible.`,
+        );
+      }
+    });
+    return report('Changed the scene settings.', changed);
+  },
+
+  /** The main process waits for the game, and reads what it prints. */
+  async play({ play }) {
+    if (!(await play())) throw new Error('The game could not be started. The user sees why.');
+    return 'Started.';
+  },
+};
+
+function step<T>(editor: Editor, tool: string, action: (notes: string[]) => T): EditResult<T> {
+  const title = CLAUDE_TOOLS.find((t) => t.name === tool)?.title ?? tool;
+  return editAsStep(editor, STEP + title, action);
+}
+
+function report(text: string, { notes }: EditResult<unknown>): string {
+  return notes.length === 0 ? text : `${text}\n\nNote:\n${notes.join('\n')}`;
+}
+
+const nameOf = (object: GameObject): string => `${object.name} [${object.id}]`;
+
+function readObjects(editor: Editor, ids: unknown): GameObject[] {
+  if (!Array.isArray(ids) || ids.length === 0) throw new Error('ids must be a list of ids.');
+  return [...new Set(ids.map((id) => requireObject(editor, id)))];
+}
+
+function refuseRoot(editor: Editor, object: GameObject): void {
+  if (!editor.isPrefabRoot(object)) return;
+  throw new Error(`${object.name} is the root of the open prefab, which stays where it is.`);
+}
+
+/** The editor would ask the user, who may not be there. */
+function refuseUnsavedPrefab(editor: Editor): void {
+  if (!editor.focus?.dirty) return;
+  throw new Error('The open prefab has unsaved changes. Save them, or ask the user what to do.');
+}
+
+function refuseUnsaved(editor: Editor): void {
+  refuseUnsavedPrefab(editor);
+  if (!editor.document.dirty) return;
+  throw new Error(
+    'The open scene has unsaved changes. Ask the user whether to save them, unless all are yours.',
+  );
+}
+
+function scenePath(path: unknown): string {
+  const file = cleanPath(path);
+  return file.endsWith(`.${SCENE_FILE_EXTENSION}`) ? file : `${file}.${SCENE_FILE_EXTENSION}`;
+}
+
+function checkNames(path: string): void {
+  const problem = path === '' ? null : path.split('/').map(fileNameProblem).find(Boolean);
+  if (problem) throw new Error(problem);
+}
+
+async function openScene({ editor, documents }: ToolContext, path: string): Promise<string> {
+  await documents.openSceneFile(toProjectPath(path));
+  if (openScenePath(editor) !== path) throw new Error(`Could not open ${path}. The user sees why.`);
+  const objects =
+    editor.scene.size === 0 ? 'It has no objects.' : outline(editor, editor.scene.roots);
+  return `${describeDocument(editor)}\n\n${objects}`;
+}
