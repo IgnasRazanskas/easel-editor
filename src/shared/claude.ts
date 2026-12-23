@@ -1,0 +1,180 @@
+/**
+ * Chats with Claude Code. The main process runs the `claude` program of the user and turns what it
+ * says into these types; the editor UI shows them.
+ */
+
+import { isRecord } from './records';
+
+export const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type ClaudeEffort = (typeof CLAUDE_EFFORTS)[number];
+
+/** Whether Claude asks before it edits files. It asks for commands and the like either way. */
+export const EDIT_PERMISSIONS = ['ask', 'accept'] as const;
+export type EditPermission = (typeof EDIT_PERMISSIONS)[number];
+
+/** What the user chooses for each chat. Null leaves it to the settings of Claude Code. */
+export interface ChatOptions {
+  model: string | null;
+  effort: ClaudeEffort | null;
+  edits: EditPermission;
+}
+
+export const DEFAULT_CHAT_OPTIONS: Readonly<ChatOptions> = {
+  model: null,
+  effort: null,
+  edits: 'ask',
+};
+
+export interface ClaudeModel {
+  /** What the program calls it. Null is the default model of the user. */
+  value: string | null;
+  name: string;
+  description?: string;
+  /** The efforts it can use. Left out if that is not known. */
+  efforts?: ClaudeEffort[];
+}
+
+/** Until the program has said which models the user can choose. */
+export const KNOWN_MODELS: readonly ClaudeModel[] = [
+  { value: null, name: 'Default model' },
+  { value: 'fable', name: 'Fable' },
+  { value: 'opus', name: 'Opus' },
+  { value: 'sonnet', name: 'Sonnet' },
+  { value: 'haiku', name: 'Haiku' },
+];
+
+/** A tool that Claude uses, such as `Edit`, `Bash` or one of the editor's own. */
+export interface ToolItem {
+  id: string;
+  kind: 'tool';
+  name: string;
+  input: Record<string, unknown>;
+  state: 'running' | 'done' | 'failed' | 'stopped';
+  /** What came of it, as text. Long texts are cut off. */
+  output: string;
+}
+
+/** Something in a chat, in the order it is shown. */
+export type ChatItem =
+  | { id: string; kind: 'user' | 'assistant' | 'thinking'; text: string }
+  | { id: string; kind: 'notice'; tone: 'info' | 'error'; text: string }
+  | ToolItem;
+
+/** Claude waits until the user allows or denies this. */
+export interface PermissionRequest {
+  id: string;
+  tool: string;
+  input: Record<string, unknown>;
+  /** Why it has to ask, if the program says so. */
+  reason?: string;
+  /** Whether it can be allowed for the rest of the chat as well. */
+  canRemember: boolean;
+}
+
+export type PermissionAnswer =
+  /** The answers are for the questions of the `AskUserQuestion` tool, by their text. */
+  | { allow: true; remember?: boolean; answers?: Record<string, string> }
+  /** The message tells Claude what to do instead. */
+  | { allow: false; message?: string };
+
+/** `waiting` is while there are permission requests. */
+export type ChatState = 'idle' | 'running' | 'waiting';
+
+export interface ChatSummary {
+  id: string;
+  title: string;
+  /** When something was last said, in milliseconds since 1970. */
+  updated: number;
+  options: ChatOptions;
+  state: ChatState;
+}
+
+export interface Chat extends ChatSummary {
+  items: ChatItem[];
+  requests: PermissionRequest[];
+}
+
+/** Something changed in a chat, or in what can be chosen. */
+export interface ChatUpdate {
+  chat: ChatSummary;
+  /** New items, and those that changed, which have the id of before. */
+  items: ChatItem[];
+  /** All that are open now. */
+  requests: PermissionRequest[];
+  models?: ClaudeModel[];
+}
+
+/** What the user writes, with what Claude should know about the editor at that moment. */
+export interface ChatMessage {
+  text: string;
+  /** The open scene and the selection. */
+  editor: string;
+  /** What is in the project. It is only passed on when it changed. */
+  project: string;
+}
+
+export interface ClaudeState {
+  /** Where the program is. Null if it was not found. */
+  program: string | null;
+  /** The folder of the project, to shorten the paths of files. */
+  folder: string;
+  models: ClaudeModel[];
+  /** The chats of the project, the latest first. */
+  chats: ChatSummary[];
+}
+
+/** What a tool of the editor answers to Claude. */
+export interface ToolResult {
+  text: string;
+  isError?: boolean;
+}
+
+/** The questions of the `AskUserQuestion` tool. */
+export interface ClaudeQuestion {
+  question: string;
+  header: string;
+  multiSelect: boolean;
+  options: { label: string; description: string }[];
+}
+
+/** Reads the questions from the input of the tool. Empty if there are none that can be shown. */
+export function readQuestions(input: Record<string, unknown>): ClaudeQuestion[] {
+  const { questions } = input;
+  if (!Array.isArray(questions)) return [];
+  return questions.flatMap((entry: unknown) => {
+    if (!isRecord(entry) || typeof entry.question !== 'string') return [];
+    const options = Array.isArray(entry.options) ? entry.options : [];
+    return {
+      question: entry.question,
+      header: typeof entry.header === 'string' ? entry.header : '',
+      multiSelect: entry.multiSelect === true,
+      options: options.flatMap((option: unknown) =>
+        isRecord(option) && typeof option.label === 'string'
+          ? {
+              label: option.label,
+              description: typeof option.description === 'string' ? option.description : '',
+            }
+          : [],
+      ),
+    };
+  });
+}
+
+export function isEffort(value: unknown): value is ClaudeEffort {
+  return (CLAUDE_EFFORTS as readonly unknown[]).includes(value);
+}
+
+/** A model becomes an argument of a program, so it cannot be just any text. */
+export function isModelName(value: unknown): value is string {
+  return typeof value === 'string' && /^[\w.:/@[\]-]{1,200}$/.test(value) && !value.startsWith('-');
+}
+
+/** Reads options that were saved or sent. What is not valid gets its default. */
+export function readChatOptions(value: unknown): ChatOptions {
+  const { model, effort, edits } = isRecord(value) ? value : {};
+  return {
+    model: isModelName(model) ? model : null,
+    effort: isEffort(effort) ? effort : null,
+    edits: edits === 'accept' ? 'accept' : 'ask',
+  };
+}
