@@ -23,15 +23,15 @@ function choose(label: string): void {
 describe('scene view menu', () => {
   it('lists what can be done with the selected objects', () => {
     editor.createEmpty();
-    showSceneMenu(editor, 10, 10);
-    expect(labels()).toEqual(['Copy', 'Paste', 'Duplicate', 'Duplicate Linked']);
+    showSceneMenu(editor, null, 10, 10);
+    expect(labels()).toEqual(['Copy', 'Paste', 'Duplicate', 'Duplicate Linked', 'Transform']);
   });
 
   it('copies and pastes the selection', () => {
     const object = editor.createEmpty();
-    showSceneMenu(editor, 10, 10);
+    showSceneMenu(editor, null, 10, 10);
     choose('Copy');
-    showSceneMenu(editor, 10, 10);
+    showSceneMenu(editor, null, 10, 10);
     choose('Paste');
     const objects = [...editor.scene.objects()];
     expect(objects).toHaveLength(2);
@@ -41,7 +41,7 @@ describe('scene view menu', () => {
 
   it('duplicates the selection', () => {
     const object = editor.createEmpty();
-    showSceneMenu(editor, 10, 10);
+    showSceneMenu(editor, null, 10, 10);
     choose('Duplicate');
     expect([...editor.scene.objects()]).toHaveLength(2);
     expect(editor.activeObject).not.toBe(object);
@@ -49,7 +49,7 @@ describe('scene view menu', () => {
 
   it('duplicates linked: both become instances of one new prefab', () => {
     const object = editor.createEmpty();
-    showSceneMenu(editor, 10, 10);
+    showSceneMenu(editor, null, 10, 10);
     choose('Duplicate Linked');
     const [first, second] = [...editor.scene.objects()];
     const prefab = editor.prefabs.prefabOf(object);
@@ -59,7 +59,7 @@ describe('scene view menu', () => {
     expect(editor.activeObject).toBe(second);
 
     // Another duplicate reuses the prefab.
-    showSceneMenu(editor, 10, 10);
+    showSceneMenu(editor, null, 10, 10);
     choose('Duplicate Linked');
     expect(editor.library.prefabs.all).toHaveLength(1);
     expect([...editor.scene.objects()]).toHaveLength(3);
@@ -67,7 +67,7 @@ describe('scene view menu', () => {
 
   it('undoes a linked duplicate in one step', () => {
     const object = editor.createEmpty();
-    showSceneMenu(editor, 10, 10);
+    showSceneMenu(editor, null, 10, 10);
     choose('Duplicate Linked');
     editor.history.undo();
     expect([...editor.scene.objects()]).toEqual([object]);

@@ -3,6 +3,7 @@ import type { Editor } from '../core/editor';
 import { isTyping } from './dom';
 import type { DocumentController } from './document-controller';
 import type { FocusArea } from './focus-area';
+import { runObjectAction, type ActionView } from './object-actions';
 
 export interface CommandContext {
   editor: Editor;
@@ -11,6 +12,8 @@ export interface CommandContext {
   renameSelected(): void;
   /** True while the scene camera is flying, when W/E/R/Q move the camera instead. */
   isNavigating(): boolean;
+  /** The scene view for the object actions, or null if it could not start. */
+  actionView(): ActionView | null;
   /** The panel that was last clicked, which Select All and the object commands act on. */
   focusArea(): FocusArea | null;
   /** Selects every entry of the folder open in the Project panel. */
@@ -58,10 +61,7 @@ function selectAll(ctx: CommandContext): void {
 /** Panels with text and files, where Copy and the like cannot be meant for the selected objects. */
 function isAboutText(area: FocusArea | null): boolean {
   return (
-    area === 'versionControl' ||
-    area === 'claude' ||
-    area === 'serverConsole' ||
-    area === 'console'
+    area === 'versionControl' || area === 'claude' || area === 'serverConsole' || area === 'console'
   );
 }
 
@@ -128,6 +128,9 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
       break;
     case 'frame-selected':
       editor.frameSelected();
+      break;
+    case 'object-action':
+      runObjectAction(editor, ctx.actionView(), command.action);
       break;
     case 'play':
       ctx.play();

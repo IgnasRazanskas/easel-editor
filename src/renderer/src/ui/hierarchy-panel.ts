@@ -23,6 +23,7 @@ import {
 import { attachBoxSelect } from './box-select';
 import { acceptComponentDrops, type DraggedComponent } from './component-drag';
 import { isMenuOpen, showContextMenu, type MenuEntry } from './context-menu';
+import { objectActionEntries, type ActionView } from './object-actions';
 import { createMenuEntries } from './create-menu';
 import { h, isTyping } from './dom';
 import { icon, type IconName } from './icons';
@@ -88,6 +89,8 @@ export class HierarchyPanel {
   constructor(
     private readonly editor: Editor,
     private readonly prefabMode: PrefabMode = prefabModeOf(editor),
+    /** The scene view, for the Transform actions that need it. Null if there is none. */
+    private readonly actionView: () => ActionView | null = () => null,
   ) {
     const addButton = h('button', {
       class: 'icon-button',
@@ -577,6 +580,7 @@ export class HierarchyPanel {
             action: () => void replaceSelection(this.editor),
           },
           { label: 'Delete', shortcut: 'Del', action: () => this.editor.deleteSelection() },
+          { label: 'Transform', submenu: objectActionEntries(this.editor, this.actionView()) },
           ...prefabEntries(this.editor, object, (_, root) => this.openPrefab(root)),
         );
       }

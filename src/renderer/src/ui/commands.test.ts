@@ -34,6 +34,7 @@ beforeEach(() => {
     documents: {} as DocumentController,
     renameSelected,
     isNavigating: () => false,
+    actionView: () => null,
     focusArea: () => area,
     selectAllAssets,
     copyAssets,

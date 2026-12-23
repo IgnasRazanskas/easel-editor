@@ -100,6 +100,28 @@ const clampDistance = (distance: number): number =>
   Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, distance));
 const isFiniteNumber = (value: unknown): value is number => Number.isFinite(value);
 
+/**
+ * The view from `position` along `forward`, which has length 1, keeping the distance to the pivot.
+ * Roll is lost: `up` only matters when looking straight up or down.
+ */
+export function lookingFrom(
+  s: OrbitState,
+  position: Readonly<Vec3>,
+  forward: Readonly<Vec3>,
+  up: Readonly<Vec3>,
+): OrbitState {
+  const [x, y, z] = forward;
+  const isVertical = Math.hypot(x, z) < 1e-4;
+  // Looking straight down, the top of the screen is ahead; straight up, it is behind.
+  const [aheadX, aheadZ] = isVertical ? [-up[0] * Math.sign(y), -up[2] * Math.sign(y)] : [x, z];
+  return {
+    pivot: add(position, scale(forward, s.distance)),
+    yaw: Math.atan2(-aheadX, -aheadZ) / DEG,
+    pitch: Math.asin(Math.max(-1, Math.min(1, y))) / DEG,
+    distance: s.distance,
+  };
+}
+
 /** Rotates around the pivot (Alt + left drag). */
 export function orbit(s: OrbitState, dYaw: number, dPitch: number): OrbitState {
   return { ...s, yaw: s.yaw + dYaw, pitch: clampPitch(s.pitch + dPitch) };

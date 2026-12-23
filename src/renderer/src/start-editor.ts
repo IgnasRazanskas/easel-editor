@@ -98,7 +98,8 @@ export function startEditor(root: HTMLElement): void {
     bridge.problems.onGameMessages((messages) => log.addGame(messages));
     void bridge.problems.read().then((state) => log.setCode(state));
   }
-  const hierarchy = new HierarchyPanel(editor, documents);
+  let viewport: Viewport | null = null;
+  const hierarchy = new HierarchyPanel(editor, documents, () => viewport);
   const project = new ProjectPanel(editor, controller, documents);
   if (packages) project.toolbar.append(packages.button);
   const play = (): void => void game.play(toolbar.playInstances);
@@ -197,11 +198,10 @@ export function startEditor(root: HTMLElement): void {
   const focusArea = (): FocusArea | null =>
     focus.area === 'inspector' && editor.inspected === 'project' ? 'project' : focus.area;
 
-  let viewport: Viewport | null = null;
   try {
     const view = new Viewport(layout.sceneView, editor, {
       onAltSuppressionChange: (suppressed) => bridge?.setAltMenuSuppressed(suppressed),
-      onObjectMenu: (x, y) => showSceneMenu(editor, x, y),
+      onObjectMenu: (x, y) => showSceneMenu(editor, viewport, x, y),
     });
     viewport = view;
     if (bridge) {
@@ -233,6 +233,7 @@ export function startEditor(root: HTMLElement): void {
       hierarchy.renameSelected();
     },
     isNavigating: () => viewport?.isNavigating ?? false,
+    actionView: () => viewport,
     focusArea,
     selectAllAssets: () => project.selectAll(),
     copyAssets: () => project.copySelected(),

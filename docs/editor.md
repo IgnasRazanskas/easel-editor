@@ -186,8 +186,8 @@ objects added to an instance and objects that something was removed from.
   their prefab icon.
 - Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
   **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**,
-  **Replace With…**, **Delete**, and for prefab instances the **Prefab** menu. Right-clicking empty
-  space has **Paste**.
+  **Replace With…**, **Delete**, **Transform** ([these actions](#transform-actions)), and for
+  prefab instances the **Prefab** menu. Right-clicking empty space has **Paste**.
 - **Replace With…** swaps the selected objects for something from the project. It opens a window
   titled **Replace _Name_ With** (**Replace Selected Objects With** for several) with the
   [Project panel](#project-panel): the folder tree, tiles, zoom, **Search** and the **Type** list,
@@ -312,8 +312,9 @@ you click:
   selected, that Screen is outlined in grey.
 - **Right-clicking** the view (pressing and releasing the right button within 4 pixels) with
   objects selected opens a menu at the pointer: **Copy** (`Ctrl+C`), **Paste** (`Ctrl+V`, greyed
-  out until something was copied; pastes next to the active object), **Duplicate** (`Ctrl+D`) and
-  **Duplicate Linked**. It acts on the whole selection, wherever in the view you click; the click
+  out until something was copied; pastes next to the active object), **Duplicate** (`Ctrl+D`),
+  **Duplicate Linked** and the [**Transform**](#transform-actions) submenu. It acts on the whole
+  selection, wherever in the view you click; the click
   does not change the selection. With nothing selected, a right-click opens no menu. Moving the
   mouse while holding the button flies the camera as before and opens no menu.
   **Duplicate Linked** first saves each selected top-level object that is not a prefab instance
@@ -390,6 +391,38 @@ you click:
 - Skinned meshes follow their bones, which are ordinary objects: select and rotate one to pose the
   model. Animations play only in the game. Bones have no shape of their own in the view, so they are
   selected in the Hierarchy.
+
+### Transform actions
+
+Quick ways to place the selected objects. They are in **GameObject ▸ Transform** of the menu bar,
+and in the **Transform** submenu of the right-click menu of the Scene view and of an object in the
+Hierarchy. Each use is one undo step and only changes the Transform of objects (or, for **Align View
+to Object**, only the view), so there is nothing new in scene files.
+
+| Action                    | What it does                                                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Set Transform to View** | Puts the active object where the Scene view's camera is, turned the way the view looks. Scale stays                              |
+| **Align View to Object**  | The other way round: the Scene view looks from the active object the way it faces. The object does not change                    |
+| **Move to View Center**   | Moves the selection to the point in the middle of the view, which the camera orbits                                              |
+| **Snap to Grid**          | Rounds each position to the grid: the **Grid** amount of [Snapping](#snapping), 1 unit by default, also with Snap off            |
+| **Drop to Ground**        | Moves each object up or down until the lowest thing it and its children draw is at height 0; one that draws nothing gets `y = 0` |
+| **Move to Active**        | Moves the other selected objects to the position of the active one (the one selected last). Needs two objects                    |
+| **Move to World Origin**  | Moves the selection to `0, 0, 0`                                                                                                 |
+| **Reset Transform**       | Position `0, 0, 0`, rotation `0, 0, 0` and scale `1, 1, 1`, all relative to the parent                                           |
+
+- Positions and directions are those of the world, also for children. Only **Reset Transform** is
+  relative to the parent.
+- A selected object inside another selected one is left alone: it moves with its parent.
+- **Move to View Center** and **Move to World Origin** move several objects as a group, keeping
+  their places relative to each other: the middle of their positions goes to the target.
+- A camera looks along its -Z axis. Directional and spot lights shine down their -Y axis, so
+  **Set Transform to View** turns them to shine where the view looks, and **Align View to Object**
+  looks along their light.
+- The view cannot be rolled, so **Align View to Object** leaves out a tilt around the direction
+  looked in. It keeps the view's own field of view (60°) and projection, not a camera's.
+- Actions that cannot be used are greyed out in the right-click menus. The menu bar does not grey
+  them out; there they do nothing without a selection.
+- Not possible yet: dropping onto other objects (only onto height 0), or your own actions.
 
 ### Component icons
 
@@ -1201,7 +1234,7 @@ and dragging clips into the graph are unsupported.
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, [Add Multiplayer Server…](multiplayer.md#the-server), Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`) |
 | Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                                                                             |
-| GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                                                                                                                       |
+| GameObject | Create Empty, 3D Object ▸ the seven meshes, Transform ▸ the [Transform actions](#transform-actions)                                                                                                                                                              |
 | View       | [Version Control](version-control.md) (`Ctrl+Shift+G`), [Claude Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout                                                                                       |
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another

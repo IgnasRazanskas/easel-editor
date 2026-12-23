@@ -445,6 +445,28 @@ export class Viewport {
     return this.editorCamera.isFlying;
   }
 
+  /** Where the camera is, and how it is turned, in Euler degrees. */
+  cameraPose(): { position: Vec3; rotation: Vec3 } {
+    const { x, y, z } = this.editorCamera.camera.entity.getPosition();
+    const { yaw, pitch } = this.editorCamera.view;
+    return { position: [x, y, z], rotation: [pitch, yaw, 0] };
+  }
+
+  /** The point in the middle of the view, which the camera orbits. */
+  get pivot(): Vec3 {
+    return this.editorCamera.pivot;
+  }
+
+  /** Puts the camera at `position`, looking along `forward` with `up` at the top. */
+  lookFrom(position: Vec3, forward: Vec3, up: Vec3): void {
+    this.editorCamera.lookFrom(position, forward, up);
+  }
+
+  /** The lowest height that the object and its children draw at, or null if they draw nothing. */
+  lowestPoint(object: GameObject): number | null {
+    return this.boundsOf([object])?.getMin().y ?? null;
+  }
+
   dispose(): void {
     this.abort.abort();
     for (const dispose of this.disposers) dispose();
@@ -1133,7 +1155,8 @@ export class Viewport {
 
   // --- Framing ---------------------------------------------------------------------------
 
-  private frame(objects: readonly GameObject[]): void {
+  /** The box around what the objects and their children draw, or null if they draw nothing. */
+  private boundsOf(objects: readonly GameObject[]): BoundingBox | null {
     const bounds = new BoundingBox();
     let hasBounds = false;
     const include = (box: BoundingBox): void => {
@@ -1154,7 +1177,12 @@ export class Viewport {
         include(worldBounds);
       }
     }
-    if (hasBounds) {
+    return hasBounds ? bounds : null;
+  }
+
+  private frame(objects: readonly GameObject[]): void {
+    const bounds = this.boundsOf(objects);
+    if (bounds) {
       const c = bounds.center;
       this.editorCamera.frame([c.x, c.y, c.z], bounds.halfExtents.length());
     } else {

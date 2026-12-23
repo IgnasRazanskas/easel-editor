@@ -14,6 +14,7 @@ import {
   fly,
   frame,
   look,
+  lookingFrom,
   orbit,
   pan,
   unitsPerPixel,
@@ -136,6 +137,14 @@ export class EditorCamera {
 
   reset(): void {
     this.show(defaultOrbit());
+  }
+
+  /** Puts the camera at `position`, looking along `forward`. It is a move by the user. */
+  lookFrom(position: Vec3, forward: Vec3, up: Vec3): void {
+    this.turn = null;
+    this.orbitFramedSelection = false;
+    this.orthographicDistance = this.state.distance;
+    this.move(lookingFrom(this.state, position, forward, up));
   }
 
   /** Whether the view is orthographic: no perspective, so parallel lines stay parallel. */

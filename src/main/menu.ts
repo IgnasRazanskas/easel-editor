@@ -1,6 +1,7 @@
 import { Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron';
 import { BUILTIN_MESHES } from '../shared/builtin-assets';
 import { IpcChannel, type MenuCommand } from '../shared/ipc';
+import { OBJECT_ACTION_GROUPS, OBJECT_ACTION_LABELS } from '../shared/object-actions';
 
 export interface MenuActions {
   /** The editor window, which handles the commands for scenes. */
@@ -171,6 +172,17 @@ export function buildMenu(actions: MenuActions): Menu {
             label: mesh.name,
             click: send({ kind: 'create-primitive', mesh: mesh.ref }),
           })),
+        },
+        { type: 'separator' },
+        {
+          label: 'Transform',
+          submenu: OBJECT_ACTION_GROUPS.flatMap((group, i): MenuItemConstructorOptions[] => [
+            ...(i > 0 ? [{ type: 'separator' as const }] : []),
+            ...group.map((action) => ({
+              label: OBJECT_ACTION_LABELS[action],
+              click: send({ kind: 'object-action', action }),
+            })),
+          ]),
         },
       ],
     },

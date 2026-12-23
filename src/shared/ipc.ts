@@ -16,6 +16,7 @@ import type {
   ToolResult,
 } from './claude';
 import type { GameServerState } from './game-server';
+import type { ObjectAction } from './object-actions';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
 import type { CodeCheckState, CodePlace, GameMessage } from './problems';
 import type {
@@ -58,6 +59,7 @@ export type MenuCommand =
   | { kind: 'duplicate' }
   | { kind: 'delete' }
   | { kind: 'frame-selected' }
+  | { kind: 'object-action'; action: ObjectAction }
   | { kind: 'toggle-space' }
   | { kind: 'play' }
   | { kind: 'build' }
