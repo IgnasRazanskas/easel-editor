@@ -44,7 +44,9 @@ const SELF = 'virtual:easel/console';
 const INSTALLED = Symbol.for('easel.console');
 
 /** One line of a V8 stack trace, such as `at Rotate.update (http://host/src/rotate.ts:4:9)`. */
-const FRAME = /^\s*at (?:async )?(?:(.+?) \()?(\S+?):\d+:\d+\)?\s*$/;
+const FRAME = /^\s*at (?:async )?(?:(.+?) \()?(\S+?):(\d+):(\d+)\)?\s*$/;
+/** How many places of a stack trace a message passes on, for the editor to find its line. */
+const MAX_FRAMES = 10;
 
 /**
  * @typedef {object} ScriptFile
@@ -58,6 +60,18 @@ const FRAME = /^\s*at (?:async )?(?:(.+?) \()?(\S+?):\d+:\d+\)?\s*$/;
  * @property {string | null} source - The script that printed it, `engine`, or `null` if unknown.
  * @property {number} count - How many times in a row it was printed.
  * @property {number} [time] - When it was last printed, in milliseconds since 1970.
+ *
+ * @typedef {object} Frame - A place in a file that the server serves.
+ * @property {string} path - The path of its address.
+ * @property {number} line - Of the file as it is served, starting at 1, like the column.
+ * @property {number} column
+ *
+ * @typedef {object} Message - What a listener gets each time something is printed.
+ * @property {string} type - One of the kinds.
+ * @property {string} text
+ * @property {string | null} source
+ * @property {number} time
+ * @property {Frame[]} frames - Where it was printed, the innermost place first.
  *
  * @typedef {object} Filter
  * @property {string[]} hiddenTypes - Kinds not to show.
@@ -92,6 +106,8 @@ export function installConsole({ target = console, win = window, storage } = {})
   let isListStale = true;
   let isScheduled = false;
   let isRecording = false;
+  /** @type {((message: Message) => void)[]} */
+  const listeners = [];
   /** @type {import('../../../shared/game-server').GameServerState | null} */
   let server = null;
 
@@ -119,8 +135,12 @@ export function installConsole({ target = console, win = window, storage } = {})
         typeof args === 'string' ? args : formatArgs(args, win.location?.origin ?? ''),
       );
       const stacks = [error?.stack, args.find?.(isError)?.stack, callStack()];
-      const source = sourceOf(stacks.filter(Boolean).join('\n'), files);
+      const stack = stacks.filter(Boolean).join('\n');
+      const source = sourceOf(stack, files);
       add(type, text, source);
+      if (listeners.length === 0) return;
+      const message = { type, text, source, time: Date.now(), frames: framesOf(stack) };
+      for (const listener of listeners) listener(message);
     } catch {
       // A message that cannot be shown should not break the game.
     } finally {
@@ -449,6 +469,13 @@ export function installConsole({ target = console, win = window, storage } = {})
       server = state;
       renderServer();
     },
+    /**
+     * Calls back each time something is printed from now on.
+     * @param {(message: Message) => void} listener
+     */
+    onMessage(listener) {
+      listeners.push(listener);
+    },
     /** @returns {Entry[]} */
     get entries() {
       return entries.map(({ type, text, source, count }) => ({ type, text, source, count }));
@@ -594,10 +621,31 @@ function parseFrame(line) {
   const match = FRAME.exec(line);
   if (!match) return null;
   try {
-    return { name: match[1] ?? '', path: decodeURIComponent(new URL(match[2]).pathname) };
+    return {
+      name: match[1] ?? '',
+      path: decodeURIComponent(new URL(match[2]).pathname),
+      line: Number(match[3]),
+      column: Number(match[4]),
+    };
   } catch {
     return null; // not an address, such as `<anonymous>`
   }
+}
+
+/**
+ * The places in a stack trace that can be in the project, without the engine and the console.
+ * @param {string} stack
+ * @returns {Frame[]}
+ */
+export function framesOf(stack) {
+  const frames = [];
+  for (const line of stack.split('\n')) {
+    const frame = parseFrame(line);
+    if (!frame || /\/node_modules\/|virtual:easel\/|playcanvas/i.test(frame.path)) continue;
+    frames.push({ path: frame.path, line: frame.line, column: frame.column });
+    if (frames.length === MAX_FRAMES) break;
+  }
+  return frames;
 }
 
 /** A file can have several scripts in it; the name of the function in the stack tells which. */

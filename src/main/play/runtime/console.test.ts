@@ -23,6 +23,7 @@ interface ScriptFile {
 
 interface GameConsole {
   addScriptFile: (path: string, types: unknown[]) => void;
+  onMessage: (listener: (message: object) => void) => void;
   readonly entries: Entry[];
   readonly element: HTMLElement;
   flush: () => void;
@@ -83,6 +84,23 @@ function errorFrom(path: string, functionName = 'Rotate.update'): Error {
 
 afterEach(() => {
   document.body.replaceChildren();
+});
+
+it('tells listeners what is printed and where', () => {
+  const { target, game } = install();
+  const messages: object[] = [];
+  target.log('before');
+  game.onMessage((message) => messages.push(message));
+  target.error('Oops', errorFrom('/src/old%20one.ts'));
+  target.warn('again');
+  expect(messages).toHaveLength(2);
+  expect(messages[0]).toMatchObject({ type: 'error', source: null });
+  expect((messages[0] as { frames: object[] }).frames[0]).toEqual({
+    path: '/src/old one.ts',
+    line: 4,
+    column: 9,
+  });
+  expect(messages[1]).toMatchObject({ type: 'warn', text: 'again' });
 });
 
 it('counts what the game prints in the collapsed bar, and still prints it', () => {

@@ -125,6 +125,48 @@ export function followServer({ serverUrl, listen }, onState) {
   return settled;
 }
 
+/** How often messages are sent, and how many at a time, so a game that prints a lot stays fast. */
+const SEND_WAIT_MS = 200;
+const MAX_SENT = 200;
+
+/**
+ * Sends what the game prints to the Console panel of the editor. Of more messages than can be sent,
+ * the oldest logs are left out.
+ *
+ * @param {{ onMessage: (listener: (message: import('./console.js').Message) => void) => void }}
+ *   gameConsole
+ * @param {object} options
+ * @param {string} options.id - What the server calls this game.
+ * @param {(event: string, data: object) => void} options.send
+ */
+export function sendMessages(gameConsole, { id, send }) {
+  let queue = [];
+  let timer;
+  const flush = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (queue.length > 0) send('easel:console', { id, messages: queue });
+    queue = [];
+  };
+  gameConsole.onMessage((message) => {
+    const last = queue.at(-1);
+    const { type, text, source, time } = message;
+    if (last && last.type === type && last.text === text && last.source === source) {
+      last.count += 1;
+      last.time = time;
+      return;
+    }
+    if (queue.length >= MAX_SENT) {
+      const log = queue.findIndex((item) => item.type !== 'error' && item.type !== 'warn');
+      if (log < 0) return;
+      queue.splice(log, 1);
+    }
+    queue.push({ ...message, count: 1 });
+    timer ??= setTimeout(flush, SEND_WAIT_MS);
+  });
+  globalThis.addEventListener?.('pagehide', flush);
+}
+
 /** Everything that is drawn with a material keeps using the same one. */
 async function updateMaterial(app, path) {
   const assets = projectAssets(app);

@@ -18,6 +18,10 @@ interface Runtime {
     options: { serverUrl: string; listen: (event: string, listener: () => void) => void },
     onState: (state: object) => void,
   ) => Promise<void>;
+  sendMessages: (
+    gameConsole: { onMessage: (listener: (message: object) => void) => void },
+    options: { id: string; send: (event: string, data: object) => void },
+  ) => void;
 }
 interface Loader {
   projectAssets: (app: AppBase) => { load: (path: string) => Promise<{ resource: unknown }> };
@@ -89,6 +93,36 @@ it('shows what changed while the game was loading, and then every change to this
   expect(fetch).toHaveBeenCalledTimes(3);
   expect(shown.at(-1)).toEqual({ version: 2 });
   expect(game.onChange).toHaveBeenCalledTimes(3);
+});
+
+it('sends messages together, and drops logs before errors when there are too many', () => {
+  vi.useFakeTimers();
+  try {
+    let print: (message: object) => void = () => undefined;
+    const sent: { id: string; messages: { type: string; text: string; count: number }[] }[] = [];
+    runtime!.sendMessages(
+      { onMessage: (listener) => (print = listener) },
+      { id: 'a', send: (_event, data) => void sent.push(data as (typeof sent)[number]) },
+    );
+    const message = { source: null, time: 1, frames: [] };
+    print({ ...message, type: 'error', text: 'bad' });
+    print({ ...message, type: 'error', text: 'bad', time: 2 });
+    expect(sent).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(sent).toEqual([
+      { id: 'a', messages: [{ ...message, type: 'error', text: 'bad', time: 2, count: 2 }] },
+    ]);
+
+    print({ ...message, type: 'error', text: 'first' });
+    for (let i = 0; i < 500; i++) print({ ...message, type: 'log', text: String(i) });
+    vi.advanceTimersByTime(1000);
+    const { messages } = sent[1]!;
+    expect(messages).toHaveLength(200);
+    expect(messages[0]!.text).toBe('first');
+    expect(messages.at(-1)!.text).toBe('499');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('pauses before a change and goes on after it', async () => {

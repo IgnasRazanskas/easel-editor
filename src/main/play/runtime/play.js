@@ -3,7 +3,7 @@ import {
   readGameSettings,
   createApplication,
 } from '../../projects/template/src/easel/startup.js';
-import { EditorLink, followServer } from './editor-link.js';
+import { EditorLink, followServer, sendMessages } from './editor-link.js';
 import { LiveScene } from './live.js';
 import { setPaused } from './pause.js';
 
@@ -22,10 +22,14 @@ import { setPaused } from './pause.js';
  * @property {{ path: string, load: () => Promise<object> }[]} scripts - Files with scripts in them.
  * @property {GameConsole} [console] - The console of the window, see `console.js`, which tells by
  *   their scripts who printed what.
- * @property {ConstructorParameters<typeof EditorLink>[0] & { serverUrl: string }} [editor] - Where
- *   changes in the editor come from, for games that follow them.
+ * @property {ConstructorParameters<typeof EditorLink>[0] & {
+ *   serverUrl: string,
+ *   send: (event: string, data: object) => void,
+ * }} [editor] - Where changes in the editor come from, and messages for its Console panel go to, for
+ *   games that follow it.
  *
  * @typedef {object} GameConsole
+ * @property {(listener: (message: import('./console.js').Message) => void) => void} onMessage
  * @property {(path: string, types: Function[]) => void} addScriptFile
  * @property {(state: import('../../../shared/game-server').GameServerState) => void} showServer -
  *   Shows what the multiplayer server of the project prints.
@@ -38,6 +42,7 @@ import { setPaused } from './pause.js';
 
 /** @param {Game} game */
 export async function play(game) {
+  if (game.editor && game.console) sendMessages(game.console, game.editor);
   document.title = `${game.scene.name} - ${game.project}`;
   const canvas = document.getElementById('game');
   const message = document.getElementById('message');

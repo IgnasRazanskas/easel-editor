@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import type { GameMessage } from '../../shared/problems';
 import { PlayServer, type ServedGame } from './play-server';
 
 let root: string;
@@ -181,6 +182,64 @@ it('tells a running game about changes, and starts it with them after a reload',
   first.remove();
   first.update({ scene });
   expect((await fetch(`${first.url}/state`)).status).toBe(404);
+});
+
+it('passes on what games print, with the lines of the files', async () => {
+  const lines = ['interface Removed {', '  a: number;', '}', 'export const f = () => {'];
+  write('src/f.ts', [...lines, `  throw new Error('marker');`, '};'].join('\n'));
+  write('public/old.js', 'pc;');
+  const received: GameMessage[] = [];
+  server = new PlayServer(join(root, 'game'), join(root, 'cache'), false, (messages) =>
+    received.push(...messages),
+  );
+  const game = await add(['src/f.ts']);
+  const [, id] = /\/play\/([^/]+)$/.exec(game.url)!;
+  const served = (await read('/src/f.ts', game.url)).split('\n');
+  const line = served.findIndex((text) => text.includes('marker')) + 1;
+  const column = served[line - 1]!.indexOf('throw') + 1;
+  expect(line).not.toBe(5);
+
+  const [, token] = /wsToken = "([^"]+)"/.exec(await read('/@vite/client', game.url))!;
+  const socket = new WebSocket(`ws://${new URL(game.url).host}/?token=${token}`, 'vite-hmr');
+  await new Promise((resolve) => socket.addEventListener('open', resolve));
+  const send = (gameId: string, ...messages: object[]): void => {
+    const data = { id: gameId, messages };
+    socket.send(JSON.stringify({ type: 'custom', event: 'easel:console', data }));
+  };
+  const message = { type: 'error', text: 'x', source: 'f', time: 5, count: 2, frames: [] };
+  send('unknown', message);
+  send(
+    id!,
+    {
+      ...message,
+      text: `Error: marker\n    at f (/src/f.ts:${line}:${column})\n    at /gone.js:1:2`,
+      frames: [
+        { path: '/@id/none', line: 1, column: 1 },
+        { path: '/src/f.ts', line, column },
+      ],
+    },
+    { ...message, type: 'warn', frames: [{ path: '/old.js', line: 1, column: 2 }] },
+    { type: 'bad' },
+    { ...message, type: 'info', frames: [{ path: '/../cache/x', line: 1, column: 2 }] },
+  );
+  await expect.poll(() => received.length).toBe(3);
+  socket.close();
+  expect(received).toEqual([
+    {
+      severity: 'error',
+      text: 'Error: marker\n    at f (src/f.ts:5:3)\n    at /gone.js:1:2',
+      source: 'f',
+      player: 1,
+      count: 2,
+      time: 5,
+      position: { path: 'src/f.ts', line: 5, column: 3 },
+    },
+    expect.objectContaining({
+      severity: 'warning',
+      position: { path: 'public/old.js', line: 1, column: 2 },
+    }),
+    expect.objectContaining({ severity: 'log', position: null }),
+  ]);
 });
 
 it('tells games what the multiplayer server does', async () => {

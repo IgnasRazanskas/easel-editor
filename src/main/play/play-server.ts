@@ -4,6 +4,8 @@ import { mkdir, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type * as Vite from 'vite';
 import type { GameServerState } from '../../shared/game-server';
+import type { GameMessage } from '../../shared/problems';
+import { asRecord } from '../../shared/records';
 import { gameScripts } from '../projects/template/vite.config.js';
 import { linkedPackages, packageMount } from '../projects/template/easel-packages.mjs';
 import {
@@ -13,6 +15,7 @@ import {
   RAPIER,
   UI_ENTRY,
 } from '../projects/vite-setup';
+import { readMessages } from './game-log';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
 import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
@@ -116,11 +119,13 @@ export class PlayServer {
    * @param cacheFolder Parent of the per-project Vite caches, separate from the project's own.
    * @param isPublic Whether other devices on the network can play. The game that was added last is
    *   then also at `/`, an address that stays the same.
+   * @param onMessages Called with what the games print, a few times a second at most.
    */
   constructor(
     private readonly project: string,
     private readonly cacheFolder: string,
     private readonly isPublic = false,
+    private readonly onMessages?: (messages: GameMessage[]) => void,
   ) {
     const path = resolve(project);
     const key = process.platform === 'win32' ? path.toLowerCase() : path;
@@ -245,12 +250,30 @@ export class PlayServer {
         },
       },
     });
+    if (this.onMessages) this.collectMessages(server, root, this.onMessages);
     try {
       return await server.listen();
     } catch (error) {
       await server.close();
       throw error;
     }
+  }
+
+  private collectMessages(
+    server: Vite.ViteDevServer,
+    root: string,
+    onMessages: (messages: GameMessage[]) => void,
+  ): void {
+    let previous = Promise.resolve(); // so they stay in order
+    server.ws.on('easel:console', (data: unknown) => {
+      const { id } = asRecord(data);
+      const game = typeof id === 'string' ? this.games.get(id) : undefined;
+      if (!game) return;
+      const { player } = game;
+      previous = previous
+        .then(async () => onMessages(await readMessages(server, root, player, data)))
+        .catch(console.error);
+    });
   }
 
   private createPlugin(): Vite.Plugin {
@@ -326,6 +349,7 @@ function gameModule(
     url: ${JSON.stringify(PAGE_PATH + editorId + STATE_PATH)},
     serverUrl: ${JSON.stringify(PAGE_PATH + editorId + SERVER_PATH)},
     listen: (event, listener) => import.meta.hot?.on(event, listener),
+    send: (event, data) => import.meta.hot?.send(event, data),
   },`;
   // The console comes first, to show what the engine and the scripts print while they load.
   return `import { installConsole } from '${MODULE_PREFIX}console';
