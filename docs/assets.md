@@ -121,6 +121,36 @@ images remain unchanged. Packing is a snapshot, so repack after changing a sourc
 For pixel art or bleeding at small sizes, disable mipmaps in the atlas PNG's
 [texture settings](#texture-settings) and try nearest filtering.
 
+### Using single pieces of an atlas
+
+Everything that shows a piece of an atlas uses the same texture. The game loads `Atlas.png` once,
+does not switch textures between the pieces, and does not load the images that were packed. An image
+that something still uses by its own path is loaded in addition to the atlas, so use the pieces.
+
+- The target button of **Sprite** (Sprite component) and **Image** (Element) opens a window that lists
+  the pieces after their atlas, with a picture of each. Choosing `coin` sets the atlas and the frame.
+  On a Sprite component it also turns **Animated** off.
+- Choosing or dropping an image that was packed, such as `ui/coin.png`, on **Image** uses its piece of
+  the atlas instead, and so does dropping one on **Sprite**. If it is in several atlases, the first one
+  by path is used. To show the image by itself anyway, write its path into the scene file, or
+  remove the `source` of that frame from the `.sprite.json`.
+- This needs the `source` of the frames, which atlases packed by older versions of Easel do not
+  have. Pack those again, or add it by hand. Their pieces can still be chosen in the window.
+- Packing does not change what already uses the images.
+- Materials, lights, particles and script attributes cannot use a piece. They need a whole texture.
+
+In a scene or prefab file, name the atlas and the frame:
+
+```json
+{ "type": "element", "image": "ui/Atlas.sprite.json", "spriteFrame": "coin", "width": 32 }
+```
+
+```json
+{ "type": "sprite", "asset": "ui/Atlas.sprite.json", "frame": "coin" }
+```
+
+### Editing sprites
+
 Double-click a sprite to open **Sprite Editor**. Use **Mode** (Simple, 9-sliced or 9-tiled)
 and **Pixels per unit** for the whole sprite. The picture shows frame outlines, a blue
 selection, a gold pivot and green dashed slice guides.

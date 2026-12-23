@@ -1616,7 +1616,8 @@ body[data-component-drag='none'] * {
   width: var(--thumb-icon-size);
   height: var(--thumb-icon-size);
 }
-.asset-thumb img {
+.asset-thumb img,
+.asset-thumb .piece-picture {
   width: 100%;
   height: 100%;
   border-radius: inherit;

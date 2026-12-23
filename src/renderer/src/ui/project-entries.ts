@@ -1,5 +1,10 @@
 import { ANIM_GRAPH_FILE_EXTENSION, isAnimGraphPath } from '../../../shared/anim-graph';
-import { isSpritePath, SPRITE_FILE_EXTENSION } from '../../../shared/sprites';
+import {
+  isSpritePath,
+  pieceKey,
+  SPRITE_FILE_EXTENSION,
+  type SpriteFrame,
+} from '../../../shared/sprites';
 import { BUILTIN_MESHES, type BuiltinMesh } from '../../../shared/builtin-assets';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { isMaterialPath, MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
@@ -37,6 +42,8 @@ export type ProjectEntry = {
   /** One that is in none of the folders here, so it can be used but not changed. */
   | { kind: 'script'; scripts: readonly ScriptInfo[] }
   | { kind: 'mesh'; mesh: BuiltinMesh }
+  /** One frame of a sprite, by the path of that. Only listed where a frame can be chosen. */
+  | { kind: 'piece'; sprite: string; texture: string; frame: SpriteFrame }
 );
 
 export interface ProjectFolder {
@@ -148,6 +155,8 @@ export function entryType(entry: ProjectEntry): EntryType | null {
       return 'script';
     case 'mesh':
       return 'mesh';
+    case 'piece':
+      return 'sprite';
     case 'file': {
       const { path } = entry;
       if (isMeshPath(path)) return 'mesh';
@@ -168,11 +177,13 @@ export function entryType(entry: ProjectEntry): EntryType | null {
  * Everything in any folder, built-in ones too, whose name has all the words of a search in it,
  * whatever their case. Folders come first, and each part is sorted by name.
  * @param types Leaves out everything that is not one of these, which includes the folders.
+ * @param pieces Whether to look for the frames of sprites too.
  */
 export function searchEntries(
   library: ProjectLibrary,
   search: string,
   types?: readonly EntryType[],
+  pieces = false,
 ): ProjectEntry[] {
   const words = search.toLowerCase().split(/\s+/);
   const folders = folderPaths(library);
@@ -182,13 +193,31 @@ export function searchEntries(
     ...meshEntries(),
   ];
   const isFolder = ({ kind }: ProjectEntry): number => Number(kind === 'folder');
-  return all
+  return (pieces ? withPieces(library, all) : all)
     .filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
     .filter((entry) => {
       const type = entryType(entry);
       return !types || (type !== null && types.includes(type));
     })
     .sort((a, b) => isFolder(b) - isFolder(a) || a.name.localeCompare(b.name));
+}
+
+/** Adds the frames of sprites that have more than one, each after its sprite. */
+export function withPieces(
+  library: ProjectLibrary,
+  entries: readonly ProjectEntry[],
+): ProjectEntry[] {
+  return entries.flatMap((entry) => {
+    const sprite = entry.kind === 'file' ? library.sprites.get(entry.path) : undefined;
+    if (!sprite || sprite.frames.length === 1) return [entry];
+    const pieces = sprite.frames.map((frame): ProjectEntry => {
+      const { key } = entry;
+      const { name } = frame;
+      const { texture } = sprite;
+      return { key: pieceKey(key, name), name, kind: 'piece', sprite: key, texture, frame };
+    });
+    return [entry, ...pieces];
+  });
 }
 
 function meshEntries(): ProjectEntry[] {

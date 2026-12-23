@@ -12,6 +12,8 @@ export interface PickerOptions {
   confirm: string;
   /** Leaves out entries of these types that cannot be chosen. */
   accepts?: (entry: ProjectEntry) => boolean;
+  /** Also lists the frames of sprites, to choose one of them. */
+  pieces?: boolean;
   /** An entry that is selected, in its folder, when the window opens. */
   selected?: ProjectEntry;
   /** Adds a button that closes the window and chooses nothing instead of an entry. */
@@ -26,7 +28,7 @@ export interface PickerOptions {
  */
 export function pickProjectEntry(
   editor: Editor,
-  { title, types, confirm, accepts, selected, none }: PickerOptions,
+  { title, types, confirm, accepts, pieces, selected, none }: PickerOptions,
 ): Promise<ProjectEntry | null> {
   return new Promise((resolve) => {
     let chosen: ProjectEntry | null = null;
@@ -41,6 +43,7 @@ export function pickProjectEntry(
     const panel = new ProjectPanel(editor, undefined, undefined, {
       types,
       accepts,
+      pieces,
       choose: finish,
     });
     panel.view = {

@@ -147,6 +147,9 @@ export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent
           if (key === 'image') c.setProperties({ image: path, spriteFrame: 0 });
           else set(c, path);
         },
+        key === 'image'
+          ? (c, { sprite, frame }) => c.setProperties({ image: sprite, spriteFrame: frame })
+          : undefined,
       );
     }
     if (key === 'spriteFrame')

@@ -177,6 +177,10 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   parameters (page `assets`). Scripts set its parameters.
 - **Sound**: `sound` slots on objects, played with `entity.sound.play('name')`.
 - **Particles**, **sprites** and **splats** have components of their own.
+- **Texture atlases**: if a frame in a `.sprite.json` has the image you want as its `source`, use that
+  frame by name (`"image": "ui/Atlas.sprite.json", "spriteFrame": "coin"`) instead of the image, so
+  that only the atlas is loaded (page `assets`). You cannot pack images; the user selects them in the
+  Project panel and uses **Pack Texture Atlas**.
 - **Lights and look**: shadows, cookies, fog, skybox, tone mapping and baked lightmaps are in light
   components and `update_scene_settings`. Baking is a button in **Scene Settings**, for the user.
 - **Game Settings** (page `game-settings`): resolution, input devices, script order, preloading, render

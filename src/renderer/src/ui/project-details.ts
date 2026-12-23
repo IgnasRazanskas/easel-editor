@@ -69,6 +69,8 @@ export function entryIcon(entry: ProjectEntry): SVGSVGElement {
       return icon('script');
     case 'mesh':
       return meshIcon(entry.mesh.primitive);
+    case 'piece':
+      return icon('image');
   }
 }
 
@@ -200,6 +202,8 @@ function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement
       return scriptDetails(library, entry.scripts);
     case 'mesh':
       return [rows([['Type', 'Built-in mesh']]), note(BUILT_IN_NOTE)];
+    case 'piece':
+      return []; // only in windows that choose something, which have no details
   }
 }
 

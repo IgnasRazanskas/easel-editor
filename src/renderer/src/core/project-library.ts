@@ -6,7 +6,15 @@ import {
 } from '../../../shared/anim-graph';
 import { gameSettings, scriptPaths, type GameSettings } from '../../../shared/game-settings';
 import type { AssetTags } from '../../../shared/asset-tags';
-import { isSpritePath, parseSprite, spriteToJson, type SpriteData } from '../../../shared/sprites';
+import {
+  frameRef,
+  isSpritePath,
+  parseSprite,
+  pieceKey,
+  spriteToJson,
+  type SpriteData,
+  type SpritePiece,
+} from '../../../shared/sprites';
 import {
   isMaterialPath,
   materialToJson,
@@ -171,6 +179,23 @@ export class ProjectLibrary {
     if (valuesEqual(settings, this._textureSettings)) return;
     this._textureSettings = settings;
     this.events.emit('texture-settings-changed', undefined);
+  }
+
+  /**
+   * The frame of a sprite that something chosen in the editor stands for. It is the key of a piece,
+   * or the path of an image that was packed into an atlas, which is loaded instead of that image.
+   */
+  findPiece(chosen: string): SpritePiece | undefined {
+    for (const sprite of this.sprites.paths) {
+      const { frames, texture } = this.sprites.get(sprite)!;
+      const index = frames.findIndex(
+        ({ name, source }) => source === chosen || pieceKey(sprite, name) === chosen,
+      );
+      // Without its texture, an atlas shows nothing.
+      if (index !== -1 && this.modifiedAt(texture) !== undefined)
+        return { sprite, frame: frameRef(frames[index], index) };
+    }
+    return undefined;
   }
 
   /** The meshes of the project, apart from the built-in ones. */

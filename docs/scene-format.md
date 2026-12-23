@@ -613,7 +613,9 @@ A **Sprite** displays a frame from a [sprite atlas](assets.md#sprites-and-textur
 or plays the frames in order. It lies in the object's local XY plane. Right-click a sprite
 in **Project** and choose **Add to Scene** (**Add to Prefab** in prefab mode) to create
 an object at the origin. On an existing object use **Add Component ▸ Rendering ▸ Sprite**.
-Choose or drop the file in **Sprite**. **Edit Sprite** opens the shared asset for editing.
+Choose or drop the file in **Sprite**. Its target button also offers
+[single pieces of an atlas](assets.md#using-single-pieces-of-an-atlas). **Edit Sprite** opens the
+shared asset for editing.
 
 These are two examples for different objects, one holding a single frame and one playing a loop.
 

@@ -27,6 +27,18 @@ export function frameRef(frame: SpriteFrame | undefined, index: number): number 
   return frame?.source === undefined ? index : frame.name;
 }
 
+/** One frame of a sprite, the way a component uses it. */
+export interface SpritePiece {
+  /** The path of the sprite. */
+  sprite: string;
+  frame: number | string;
+}
+
+/** Tells the frames of all sprites apart where one is chosen: `ui/Atlas.sprite.json#coin`. */
+export function pieceKey(sprite: string, name: string): string {
+  return `${sprite}#${name}`;
+}
+
 export function parseSprite(text: string): SpriteData {
   return readSprite(JSON.parse(text));
 }

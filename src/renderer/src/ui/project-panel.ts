@@ -9,6 +9,7 @@ import {
   toProjectPath,
   type FileMove,
 } from '../../../shared/project';
+import { assetUrl } from '../../../shared/asset-url';
 import { ANIM_GRAPH_FILE_EXTENSION, isAnimGraphPath } from '../../../shared/anim-graph';
 import { SPRITE_FILE_EXTENSION, isSpritePath } from '../../../shared/sprites';
 import { imageName, packSprite, spriteSource } from './pack-sprite';
@@ -43,6 +44,7 @@ import {
 import { icon } from './icons';
 import { renameInPlace } from './inline-rename';
 import { showNotification } from './notifications';
+import { piecePicture } from './piece-picture';
 import { dropObjects, PREFAB_FOLDER, tryPrefab } from './prefab-menus';
 import { prefabModeOf, type PrefabMode } from './prefab-mode';
 import type { FileActions } from './project-controller';
@@ -62,6 +64,7 @@ import {
   outermost,
   parentOf,
   searchEntries,
+  withPieces,
   type EntryType,
   type ProjectEntry,
   type ProjectFolder,
@@ -109,6 +112,8 @@ export interface ProjectPicker {
   types: readonly EntryType[];
   /** Leaves out entries of these types that cannot be chosen. */
   accepts?: (entry: ProjectEntry) => boolean;
+  /** Also lists the frames of sprites, to choose one of them. */
+  pieces?: boolean;
   /** Gets an entry that was double-clicked, or that Enter was pressed on. */
   choose: (entry: ProjectEntry) => void;
 }
@@ -582,9 +587,13 @@ export class ProjectPanel {
 
     const search = this.searchField.value.trim();
     const { isSearching } = this;
-    this.entries = isSearching
-      ? this.choosable(searchEntries(this.editor.library, search, this.searchTypes))
-      : this.choosable(open.entries());
+    const { library } = this.editor;
+    const pieces = this.picker?.pieces ?? false;
+    const inFolder = (): ProjectEntry[] =>
+      pieces ? withPieces(library, open.entries()) : open.entries();
+    this.entries = this.choosable(
+      isSearching ? searchEntries(library, search, this.searchTypes, pieces) : inFolder(),
+    );
     const found = `${this.entries.length} ${this.entries.length === 1 ? 'result' : 'results'}`;
     const path = open.path === null ? open.name : this.pathNames(open.path).join(' › ');
     this.breadcrumb.textContent = isSearching ? `Search: ${found}` : path;
@@ -661,7 +670,7 @@ export class ProjectPanel {
   }
 
   private tile(entry: ProjectEntry): HTMLElement {
-    const thumb = h('div', { class: 'asset-thumb' }, entryIcon(entry));
+    const thumb = h('div', { class: 'asset-thumb' }, this.pictureOf(entry));
     this.thumbnails?.watch(thumb, entry);
     const tile = h(
       'div',
@@ -689,7 +698,17 @@ export class ProjectPanel {
     return tile;
   }
 
+  /** What a tile shows at first. Pictures that take time to draw replace it later. */
+  private pictureOf(entry: ProjectEntry): SVGSVGElement {
+    if (entry.kind !== 'piece') return entryIcon(entry);
+    const { frame, texture } = entry;
+    const version = this.editor.library.fileVersion(texture);
+    if (version === undefined) return entryIcon(entry);
+    return piecePicture(assetUrl(texture, version), frame);
+  }
+
   private tipFor(entry: ProjectEntry): string {
+    if (entry.kind === 'piece') return `${toProjectPath(entry.sprite)} — ${entry.name}`;
     if (this.picker) return 'path' in entry ? toProjectPath(entry.path) : entry.name;
     switch (entry.kind) {
       case 'folder':
@@ -1060,6 +1079,8 @@ export class ProjectPanel {
     // In prefab mode, what is added goes into the open prefab.
     const add = this.editor.focus ? 'Add to Prefab' : 'Add to Scene';
     switch (entry.kind) {
+      case 'piece':
+        return []; // only listed in windows that choose something, which have no menu
       case 'folder':
         return [{ label: 'Open', action }];
       case 'file':

@@ -737,6 +737,10 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   clears it. **Cancel** and `Esc` change nothing. A choice is one undo step, on every selected
   object. The dropdowns of [Game Settings](game-settings.md) and the Scene Settings have no such
   button.
+- For **Sprite** of a Sprite component and **Image** of an Element, that window also lists the single
+  frames of sprites with more than one, each after its sprite and with a picture. The tooltip says
+  which sprite a frame is from, and **Search** finds frames by their names. Choosing one sets the
+  sprite and its frame together ([Using single pieces](assets.md#using-single-pieces-of-an-atlas)).
 - Numbers can be typed, or changed by dragging their label (`Shift` is finer).
 - Click a color swatch to open the dark color picker below it. In a short window it can open above
   or beside the swatch. The picker has a large color square, a hue slider below it, the **R**,

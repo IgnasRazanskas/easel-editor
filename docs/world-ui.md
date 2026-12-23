@@ -208,6 +208,8 @@ Layout Group can be resized, but the layout places them again.
 Choose or drop a texture or [sprite](assets.md#sprites-and-texture-atlases) in **Image**
 (`image`, path below `public/` or `null` for a solid color). For a sprite, choose the frame in
 **Sprite Frame** (`spriteFrame`, default 0): its index, a nonnegative integer, or its name.
+An image that is packed in an atlas is
+[taken from there](assets.md#using-single-pieces-of-an-atlas) when it is chosen in the editor.
 Oversized indices use the last frame, and a name that the sprite does not have the first one. A
 sliced sprite uses its atlas borders when stretched. **Mask** (`mask`, default `false`) uses the
 image to clip descendant Elements.

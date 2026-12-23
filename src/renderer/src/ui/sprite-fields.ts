@@ -51,6 +51,7 @@ export function spriteFields(editor: Editor, sprites: readonly SpriteComponent[]
         sprites,
         (s) => s.asset,
         (s, asset) => s.setProperties({ asset, frame: 0 }),
+        (s, { sprite, frame }) => s.setProperties({ asset: sprite, frame, animated: false }),
       ),
       flag('Animated', 'animated'),
       visibleIf(
