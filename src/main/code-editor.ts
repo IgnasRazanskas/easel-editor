@@ -50,9 +50,55 @@ export function findProgram(
   return null;
 }
 
-/** What to start the editor with: the project, so it is the workspace, and the file to show. */
-export function codeEditorArguments(project: string, file?: string): string[] {
-  return file !== undefined && file !== project && isFile(file) ? [project, file] : [project];
+/** A place in a file. Lines and columns start at 1. */
+export interface FilePlace {
+  line: number;
+  column: number;
+}
+
+/** How to name a place in a file to the editors whose way is known. Others get just the file. */
+const PLACE_ARGUMENTS: Readonly<Record<string, (file: string, place: FilePlace) => string[]>> = {
+  code: goto,
+  'code-insiders': goto,
+  codium: goto,
+  cursor: goto,
+  windsurf: goto,
+  zed: (file, place) => [withPlace(file, place)],
+  subl: (file, place) => [withPlace(file, place)],
+  sublime_text: (file, place) => [withPlace(file, place)],
+  webstorm: jetBrains,
+  webstorm64: jetBrains,
+};
+
+function goto(file: string, place: FilePlace): string[] {
+  return ['--goto', withPlace(file, place)];
+}
+
+function jetBrains(file: string, { line, column }: FilePlace): string[] {
+  return ['--line', String(line), '--column', String(column), file];
+}
+
+function withPlace(file: string, { line, column }: FilePlace): string {
+  return `${file}:${line}:${column}`;
+}
+
+/**
+ * What to start the editor with: the project, so it is the workspace, and the file to show.
+ * @param place Where in the file to put the cursor, if the editor can be told.
+ */
+export function codeEditorArguments(
+  command: string,
+  project: string,
+  file?: string,
+  place?: FilePlace,
+): string[] {
+  if (file === undefined || file === project || !isFile(file)) return [project];
+  const name = win32
+    .basename(command)
+    .replace(/\.(exe|cmd|bat|com)$/i, '')
+    .toLowerCase();
+  if (!place || !Object.hasOwn(PLACE_ARGUMENTS, name)) return [project, file];
+  return [project, ...PLACE_ARGUMENTS[name]!(file, place)];
 }
 
 function isFile(path: string): boolean {
@@ -114,19 +160,21 @@ export function startProgram(
  * Opens a project, and a file of it if one is given, in the user's code editor, and brings the
  * editor to the front.
  * @param preferencesFile The JSON file with `codeEditor`. It need not exist.
+ * @param place Where in the file to go, in the editors that can be told.
  */
 export async function openInCodeEditor(
   preferencesFile: string,
   project: string,
   file?: string,
+  place?: FilePlace,
   bringToFront: typeof focusCodeEditor = focusCodeEditor,
 ): Promise<void> {
   const command = codeEditorCommand(readPreferences(preferencesFile));
-  const args = codeEditorArguments(project, file);
+  const args = codeEditorArguments(command, project, file, place);
   const started = startProgram(command, args);
   // Right away, while Easel is still in front: an editor that stays open is only known to have
   // started after a while.
-  const stopFocusing = bringToFront(command, project, args[1]);
+  const stopFocusing = bringToFront(command, project, args.length > 1 ? file : undefined);
   try {
     await started;
   } catch (error) {

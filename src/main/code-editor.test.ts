@@ -53,14 +53,27 @@ describe('codeEditorArguments', () => {
 
   it('gives the project, and the file if there is one', () => {
     const file = join(folder, 'src', 'main.js');
-    expect(codeEditorArguments(folder, file)).toEqual([folder, file]);
-    expect(codeEditorArguments(folder)).toEqual([folder]);
+    expect(codeEditorArguments('code', folder, file)).toEqual([folder, file]);
+    expect(codeEditorArguments('code', folder)).toEqual([folder]);
   });
 
   it('leaves out what is not a file that exists', () => {
-    expect(codeEditorArguments(folder, folder)).toEqual([folder]);
-    expect(codeEditorArguments(folder, join(folder, 'src'))).toEqual([folder]);
-    expect(codeEditorArguments(folder, join(folder, 'gone.js'))).toEqual([folder]);
+    const place = { line: 3, column: 7 };
+    expect(codeEditorArguments('code', folder, folder)).toEqual([folder]);
+    expect(codeEditorArguments('code', folder, join(folder, 'src'))).toEqual([folder]);
+    expect(codeEditorArguments('code', folder, join(folder, 'gone.js'), place)).toEqual([folder]);
+  });
+
+  it('names the place in the file the way each editor knows', () => {
+    const file = join(folder, 'src', 'main.js');
+    const open = (command: string) =>
+      codeEditorArguments(command, folder, file, { line: 3, column: 7 }).slice(1);
+    expect(open('code')).toEqual(['--goto', `${file}:3:7`]);
+    expect(open('C:\\Apps\\Cursor.EXE')).toEqual(['--goto', `${file}:3:7`]);
+    expect(open('subl')).toEqual([`${file}:3:7`]);
+    expect(open('webstorm')).toEqual(['--line', '3', '--column', '7', file]);
+    expect(open('nvim-qt')).toEqual([file]);
+    expect(open('constructor')).toEqual([file]);
   });
 });
 
@@ -149,22 +162,22 @@ describe('openInCodeEditor', () => {
     const preferences = join(folder, 'preferences.json');
     writeFileSync(preferences, JSON.stringify({ codeEditor: process.execPath }));
     await expect(
-      openInCodeEditor(preferences, folder, undefined, bringToFront),
+      openInCodeEditor(preferences, folder, undefined, undefined, bringToFront),
     ).resolves.toBeUndefined();
     expect(bringToFront).toHaveBeenCalledWith(process.execPath, folder, undefined);
     expect(stop).not.toHaveBeenCalled();
 
     rmSync(join(folder, 'index.js'));
-    await expect(openInCodeEditor(preferences, folder, undefined, bringToFront)).rejects.toThrow(
-      /Could not start/,
-    );
+    await expect(
+      openInCodeEditor(preferences, folder, undefined, undefined, bringToFront),
+    ).rejects.toThrow(/Could not start/);
     expect(stop).toHaveBeenCalledOnce();
   });
 
   it('tells which setting to change when the editor cannot be started', async () => {
     const preferences = join(folder, 'preferences.json');
     writeFileSync(preferences, JSON.stringify({ codeEditor: 'easel-no-such-editor' }));
-    const result = openInCodeEditor(preferences, folder, undefined, bringToFront);
+    const result = openInCodeEditor(preferences, folder, undefined, undefined, bringToFront);
     await expect(result).rejects.toThrow(/easel-no-such-editor/);
     await expect(result).rejects.toThrow(/File ▸ Settings…/);
     await expect(result).rejects.toThrow(/"codeEditor" in .*preferences\.json/);
