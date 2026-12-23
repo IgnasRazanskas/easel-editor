@@ -33,6 +33,8 @@ export interface CommandContext {
    * there is no panel under the mouse.
    */
   toggleFullscreen(): boolean;
+  /** Shows all panels again. Returns false if none of them filled the window. */
+  exitFullscreen(): boolean;
 }
 
 /** Runs a text editing command on the focused field, like the native Edit menu items. */
@@ -189,8 +191,14 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
       return true;
     case 'Escape':
       // Let the browser dismiss an editor even if focus is outside its controls.
-      if (document.querySelector('.color-picker:popover-open, .curve-editor:popover-open'))
+      if (
+        document.querySelector(
+          '.color-picker:popover-open, .curve-editor:popover-open, .view-popover:popover-open',
+        )
+      )
         return false;
+      // A dialog over a panel that fills the window is not what Escape should leave behind.
+      if (!document.querySelector('dialog[open]') && ctx.exitFullscreen()) return true;
       editor.select(null);
       return true;
   }

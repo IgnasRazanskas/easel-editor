@@ -88,7 +88,9 @@ Drag a panel by its tab to move it. The highlight shows where it goes.
 
 `Esc` during the drag cancels it. Holding a panel over the tab of a hidden one shows that one, to
 drop into it. `Shift`+`Space` with the mouse over a panel fills the window with it; pressing it
-again brings the others back, and holding it gives a quick look until it is let go.
+again or `Esc` brings the others back, and holding it gives a quick look until it is let go.
+`Esc` does this before it deselects or closes the Animation Graph. An open menu, popup or dialog, a
+drag, a text field and a working Claude take `Esc` first.
 
 Easel remembers the arrangement, including closed panels and active tabs, across all projects
 in local storage under `easel.layout`. No project files change. **View ▸ Reset Layout** restores
@@ -1133,7 +1135,8 @@ is refused with a message.
 | Close                   | `Esc`                                 |
 
 These shortcuts apply while the graph panel has focus. Click another panel to use its shortcuts.
-`Shift+Space` over the graph fills the window as for other panels. File commands and `Ctrl+P`
+`Shift+Space` over the graph fills the window as for other panels; `Esc` then ends that first,
+and the next one closes the graph. File commands and `Ctrl+P`
 still work. Graph playback is only available in the game. Selecting or copying several states
 and dragging clips into the graph are unsupported.
 
@@ -1169,7 +1172,7 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Build Game                   | `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS)               |
 | Version Control panel        | `Ctrl+Shift+G` (`Cmd+Shift+G` on macOS)               |
 | Claude Code panel            | `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS)               |
-| Fill the window with a panel | `Shift+Space`                                         |
+| Fill the window with a panel | `Shift+Space`; again or `Esc` to end                  |
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
 
 In the Project panel, Copy, Paste, Duplicate, Delete, Rename and Select All act on files and folders.

@@ -291,6 +291,8 @@ export class AnimGraphEditor implements GraphEditing {
     const isModified = e.ctrlKey || e.metaKey || e.altKey;
     const isUndo = isModified && (e.code === 'KeyZ' || e.code === 'KeyY');
     if (isUndo || (e.shiftKey && e.code === 'Space')) return false;
+    // Escape first ends fullscreen, and only the next one closes the graph.
+    if (e.key === 'Escape' && this.layout.fullscreen && !isMenuOpen()) return false;
     if (isMenuOpen() || isModified) return true;
     if (e.key === 'Escape') this.close();
     else if (e.key === 'Delete') this.deleteSelected();

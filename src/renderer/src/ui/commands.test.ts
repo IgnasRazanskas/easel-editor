@@ -44,7 +44,23 @@ beforeEach(() => {
     play: () => undefined,
     resetLayout: () => undefined,
     toggleFullscreen,
+    exitFullscreen: () => false,
   };
+});
+
+it('ends fullscreen with Escape before it deselects', () => {
+  let isFullscreen = true;
+  ctx.exitFullscreen = () => {
+    const wasFullscreen = isFullscreen;
+    isFullscreen = false;
+    return wasFullscreen;
+  };
+  editor.createEmpty();
+  const escape = () => press('Escape', { key: 'Escape', ctrlKey: false });
+  expect(escape()).toBe(true);
+  expect([isFullscreen, editor.activeObject !== null]).toEqual([false, true]);
+  expect(escape()).toBe(true);
+  expect(editor.activeObject).toBeNull();
 });
 
 function press(code: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) {
@@ -60,17 +76,20 @@ function press(code: string, init: KeyboardEventInit = {}, target: EventTarget =
   return handleShortcut(ctx, event);
 }
 
-it.each<FocusArea>(['versionControl', 'claude', 'serverConsole'])('leaves the selection alone in %s', (panel) => {
-  editor.createEmpty();
-  area = panel;
-  for (const code of ['KeyX', 'KeyC', 'KeyV', 'KeyD']) expect(press(code)).toBe(false);
-  for (const key of ['Delete', 'F2']) expect(press(key, { key, ctrlKey: false })).toBe(false);
-  runCommand(ctx, { kind: 'delete' });
-  runCommand(ctx, { kind: 'duplicate' });
-  expect(editor.scene.roots).toHaveLength(1);
-  expect(editor.hasCopiedObjects).toBe(false);
-  expect(renameSelected).not.toHaveBeenCalled();
-});
+it.each<FocusArea>(['versionControl', 'claude', 'serverConsole'])(
+  'leaves the selection alone in %s',
+  (panel) => {
+    editor.createEmpty();
+    area = panel;
+    for (const code of ['KeyX', 'KeyC', 'KeyV', 'KeyD']) expect(press(code)).toBe(false);
+    for (const key of ['Delete', 'F2']) expect(press(key, { key, ctrlKey: false })).toBe(false);
+    runCommand(ctx, { kind: 'delete' });
+    runCommand(ctx, { kind: 'duplicate' });
+    expect(editor.scene.roots).toHaveLength(1);
+    expect(editor.hasCopiedObjects).toBe(false);
+    expect(renameSelected).not.toHaveBeenCalled();
+  },
+);
 
 describe('Ctrl+A', () => {
   beforeEach(() => {

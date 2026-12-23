@@ -139,6 +139,14 @@ describe('the Animation Graph panel', () => {
     expect(tabs()).toEqual(['Scene', 'Animation Graph']);
   });
 
+  it('leaves Escape to the editor while a panel fills the window', () => {
+    document.elementFromPoint = () => document.querySelector('.panel[data-panel="animGraph"]');
+    window.dispatchEvent(new MouseEvent('pointermove'));
+    layout.toggleFullscreen();
+    expect(key('Escape')).toBe(false);
+    expect(isShown()).toBe(true);
+  });
+
   it('uses the first area without Scene and switches files in the same tab', () => {
     layout.reset();
     layout.close('scene');

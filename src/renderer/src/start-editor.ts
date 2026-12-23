@@ -82,10 +82,7 @@ export function startEditor(root: HTMLElement): void {
     editor,
     play,
     (playInstances) => settings.update({ playInstances }),
-    [
-      server.element,
-      new PhoneTest(bridge, readScene, notify).element,
-    ],
+    [server.element, new PhoneTest(bridge, readScene, notify).element],
     (pausePlayWhileEditing) => {
       game.pauseWhileEditing = pausePlayWhileEditing;
       settings.update({ pausePlayWhileEditing });
@@ -213,6 +210,7 @@ export function startEditor(root: HTMLElement): void {
       if (layout.fullscreen) focus.moveTo(layout.fullscreen);
       return isToggled;
     },
+    exitFullscreen: () => layout.fullscreen !== null && layout.toggleFullscreen(),
   };
 
   ignoreStrayFiles(window);
