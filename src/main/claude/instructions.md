@@ -199,7 +199,9 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
 - **Lights and look**: shadows, cookies, fog, skybox, tone mapping and baked lightmaps are in light
   components and `update_scene_settings`. Baking is a button in **Scene Settings**, for the user.
 - **Game Settings** (page `game-settings`): resolution, input devices, script order, preloading, render
-  layers and batch groups, in `public/game-settings.json`.
+  layers and batch groups, in `public/game-settings.json`. Its `icon` (a square PNG or JPEG below
+  `public/`) is the app icon, shown in the project list and made into the favicon by Build Game, so
+  do not add favicon links or files by hand.
 - **Packages** (page `packages`): shared code, prefabs and assets that projects link by name, below
   `__packages/<name>/assets/` in asset paths. Changes to them affect other projects, so ask first. The
   user links them in the **Package Manager**.

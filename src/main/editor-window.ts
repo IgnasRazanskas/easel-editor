@@ -1,4 +1,4 @@
-import { app, dialog, type BaseWindow, type BrowserWindow } from 'electron';
+import { app, dialog, nativeImage, type BaseWindow, type BrowserWindow } from 'electron';
 import { basename, join } from 'node:path';
 import type { BuildOptions, BuildResult } from '../shared/build';
 import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
@@ -17,6 +17,7 @@ import { GameServer } from './play/game-server';
 import { PhoneServer } from './play/phone-server';
 import { PlayServer, type Game, type ServedGame } from './play/play-server';
 import { addServer, hasServer } from './projects/add-server';
+import { appIconFile, favicon } from './projects/app-icon';
 import startCodeCheck from './projects/check-code-worker?nodeWorker';
 import { CodeCheck } from './projects/code-check';
 import type { ProjectSession } from './projects/session';
@@ -230,11 +231,12 @@ export class EditorWindow {
       // Writes of the editor that are still going on come first.
       await this.session.contents();
       const root = this.session.project.path;
-      if (!options.server) return await runBuild({ ...options, root }, building.signal);
+      const job = { ...options, root, favicon: readFavicon(root) };
+      if (!options.server) return await runBuild(job, building.signal);
       // Compiling can take minutes, so what else is wrong is told before.
-      await checkBuild({ ...options, root });
+      await checkBuild(job);
       const serverBuild = await buildServer(root, building.signal);
-      return await runBuild({ ...options, root, serverBuild }, building.signal);
+      return await runBuild({ ...job, serverBuild }, building.signal);
     } finally {
       this.building = null;
     }
@@ -311,4 +313,15 @@ export class EditorWindow {
     if (!contents || this.window.isDestroyed()) return;
     this.window.webContents.send(IpcChannel.ProjectChanged, contents);
   }
+}
+
+/** The favicon of a build, or nothing for a project without an app icon. */
+function readFavicon(root: string): Uint8Array | undefined {
+  const file = appIconFile(root);
+  if (file === null) return undefined;
+  const image = nativeImage.createFromPath(file);
+  if (image.isEmpty()) {
+    throw new Error(`Cannot read the app icon ${file}. Choose a PNG or JPEG in Game Settings.`);
+  }
+  return favicon(image);
 }

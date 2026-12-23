@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell, type IpcMainEvent } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, shell, type IpcMainEvent } from 'electron';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -17,6 +17,7 @@ import {
   type ImportResult,
   type ProjectFile,
   type ProjectInfo,
+  type RecentProject,
 } from '../shared/project';
 import {
   isChatMessage,
@@ -51,6 +52,7 @@ import { createProject, STARTER_SCENE } from './projects/create-project';
 import { packageCatalog } from './projects/package-catalog';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
+import { appIconFile, tileIcon } from './projects/app-icon';
 import { ProjectRegistry } from './projects/registry';
 import { ensurePackageTypings } from './projects/package-typings';
 import { ensureTypings } from './projects/typings';
@@ -216,7 +218,7 @@ function registerLauncherIpc(): void {
     if (typeof path !== 'string') throw new TypeError('Expected the path of a project');
     return switchProject(() => command(path));
   };
-  ipcMain.handle(IpcChannel.ListProjects, () => registry.recent());
+  ipcMain.handle(IpcChannel.ListProjects, async () => (await registry.recent()).map(withIcon));
   ipcMain.handle(IpcChannel.NewProject, () => switchProject(chooseNewProject));
   ipcMain.handle(IpcChannel.ChooseProject, () => switchProject(chooseProject));
   ipcMain.handle(IpcChannel.OpenProject, (_event, path: unknown) =>
@@ -756,6 +758,13 @@ function isFileMove(value: unknown): value is FileMove {
 }
 
 // --- Application -----------------------------------------------------------------------------
+
+/** A project of the launcher's list with the app icon of its game, if it has one. */
+function withIcon(project: RecentProject): RecentProject {
+  const file = project.missing ? null : appIconFile(project.path);
+  const icon = file === null ? undefined : tileIcon(nativeImage.createFromPath(file));
+  return icon === undefined ? project : { ...project, icon };
+}
 
 void app.whenReady().then(() => {
   registerLauncherIpc();

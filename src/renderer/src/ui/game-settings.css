@@ -86,6 +86,13 @@
 .game-settings .changed::after {
   content: '*';
 }
+.game-icon-preview {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border: 1px solid var(--border-input);
+  border-radius: 12px;
+}
 .settings-confirm {
   width: min(380px, 90vw);
   padding: 0;

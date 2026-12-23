@@ -94,6 +94,7 @@ export function gameSettings(file) {
   const color = (value, fallback) =>
     typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
+    icon: typeof file?.icon === 'string' ? file.icon : '',
     layers: renderLayers(file?.layers),
     batchGroups: batchGroups(file?.batchGroups),
     preload: paths(file?.preload),

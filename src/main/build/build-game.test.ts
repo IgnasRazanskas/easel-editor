@@ -62,7 +62,7 @@ function unzip(path: string): Map<string, Buffer> {
   return files;
 }
 
-function build(options: Partial<BuildOptions> = {}) {
+function build(options: Partial<BuildOptions> & { favicon?: Uint8Array } = {}) {
   return buildGame({
     root: game,
     scenes: [MAIN, LEVEL],
@@ -161,6 +161,16 @@ it('leaves out the assets that the scenes and code in the build do not use', SLO
     expect(existsSync(join(dist, path)), path).toBe(false);
   }
   expect(existsSync(join(game, 'public/ui/coin.png'))).toBe(true);
+});
+
+it('gives the page the favicon of the app icon, instead of its own', SLOW, async () => {
+  const page = readFileSync(join(game, 'index.html'), 'utf8');
+  write('index.html', page.replace('<title>', '<link rel="icon" href="data:," />\n    <title>'));
+  await build({ favicon: new Uint8Array([1, 2, 3]) });
+  const dist = join(game, 'dist');
+  expect([...readFileSync(join(dist, 'favicon.ico'))]).toEqual([1, 2, 3]);
+  const built = readFileSync(join(dist, 'index.html'), 'utf8');
+  expect(built.match(/rel="icon"[^>]*/g)).toEqual(['rel="icon" href="./favicon.ico" /']);
 });
 
 it('puts the start scene into a game that loads a fixed one', SLOW, async () => {

@@ -12,9 +12,10 @@ rounded square.
 Its header shows the Easel logo, a white easel on a blue rounded square, the title **Projects**
 with the number of projects, and the buttons **Settings…**, **Open Project…** and the blue **New
 Project**. Below are the projects opened before, the last one at the top, each a card with its name,
-folder and when it was opened. The square at the left of a card has the first letter of the name, in
-one of seven colors picked from the folder's path; the color cannot be chosen. A project whose folder
-is gone is marked **Folder not found**, with a warning sign instead of the letter. With no projects,
+folder and when it was opened. The square at the left of a card shows the
+[app icon](game-settings.md#app-icon) of the game. A project without one has the first letter of its
+name there, in one of seven colors picked from the folder's path; the color cannot be chosen. A
+project whose folder is gone is marked **Folder not found**, with a warning sign instead of the letter. With no projects,
 the middle of the window says **No projects yet**. In a wide window the header's contents and the
 cards stay in a centered column.
 

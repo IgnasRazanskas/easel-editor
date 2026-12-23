@@ -6,7 +6,9 @@ import {
   type GameSettings,
   type TransparentSort,
 } from '../../../shared/game-settings';
+import { assetUrl } from '../../../shared/asset-url';
 import type { EaselBridge } from '../../../shared/ipc';
+import { isPackageAsset } from '../../../shared/project';
 import type { ProjectLibrary } from '../core/project-library';
 import { h } from './dom';
 import { scriptList } from './script-order';
@@ -80,6 +82,7 @@ export function openGameSettings(
     ),
     'Render Layers': tab(['layers'], layerFields),
     'Batch Groups': tab(['batchGroups'], batchFields),
+    'App Icon': tab(['icon'], (draft, saved) => iconFields(draft, saved, library)),
   });
 }
 
@@ -292,6 +295,43 @@ function loadingFields(
     list,
   ];
   return { fields, changes: tracker.count };
+}
+
+function iconFields(
+  draft: GameSettings,
+  saved: GameSettings,
+  library: ProjectLibrary,
+): TabContent {
+  const tracker = changeTracker();
+  // What Electron can decode. Images of packages are not below the project's public folder.
+  const images = library
+    .pathsOfType('texture')
+    .filter((path) => /\.(png|jpe?g)$/i.test(path) && !isPackageAsset(path));
+  // The saved one stays chosen, also if it is not such an image.
+  const paths = draft.icon && !images.includes(draft.icon) ? [draft.icon, ...images] : images;
+  const preview = h('img', { class: 'game-icon-preview', attrs: { alt: 'App icon' } });
+  const show = (): void => {
+    preview.hidden = !draft.icon;
+    if (draft.icon) preview.src = assetUrl(draft.icon, library.modifiedAt(draft.icon) ?? 0);
+  };
+  show();
+  const image = choice(
+    'Image',
+    draft.icon,
+    { '': 'None', ...Object.fromEntries(paths.map((path) => [path, path])) },
+    (value) => {
+      draft.icon = value;
+      show();
+    },
+  );
+  const fields = [
+    h('p', {
+      text: 'The icon of the game. It shows in the list of projects, and Build Game makes the favicon of the browser build from it. Choose a square PNG or JPEG of 256 pixels or more; import one in Project first. Other shapes are cropped to their middle.',
+    }),
+    tracker.field(image, () => draft.icon !== saved.icon),
+    preview,
+  ];
+  return { fields, changes: () => tracker.count() };
 }
 
 function layerFields(draft: GameSettings, saved: GameSettings): TabContent {

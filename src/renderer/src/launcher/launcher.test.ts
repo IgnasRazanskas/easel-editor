@@ -58,6 +58,16 @@ it('only offers to remove a project whose folder is gone', async () => {
   expect(buttonsOf(rows()[1]).map((b) => b.disabled)).toEqual([true, true, false]);
 });
 
+it('shows the app icon of a game in place of its initial', async () => {
+  list = list.map((project) => ({ ...project, icon: 'data:image/png;base64,AA==' }));
+  await launcher.refresh();
+  const [first, gone] = rows();
+  expect(first?.querySelector('.project-tile img')?.getAttribute('src')).toBe(list[0]?.icon);
+  expect(first?.querySelector('[data-initial]')).toBeNull();
+  // A folder that is gone still gets the warning.
+  expect(gone?.querySelector('.project-tile img')).toBeNull();
+});
+
 it('explains how to add projects when there are none', async () => {
   list = [];
   await launcher.refresh();

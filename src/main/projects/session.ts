@@ -338,6 +338,7 @@ export class ProjectSession {
     };
     const updated = {
       ...game,
+      icon: follow(game.icon),
       preload: game.preload.map(follow).filter(Boolean),
       loadingScreen: { ...game.loadingScreen, image: follow(game.loadingScreen.image) },
       scriptOrder: game.scriptOrder.map(followScript).filter(Boolean),

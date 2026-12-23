@@ -69,7 +69,7 @@ export class Launcher {
     this.count.hidden = projects.length === 0;
   }
 
-  private row({ path, name, lastOpened, missing }: RecentProject): HTMLElement {
+  private row({ path, name, lastOpened, missing, icon: image }: RecentProject): HTMLElement {
     const time = h('span', {
       class: 'project-time',
       title: `Last opened ${new Date(lastOpened).toLocaleString()}`,
@@ -79,7 +79,7 @@ export class Launcher {
     const open = h(
       'button',
       { class: 'project-open', title: path, attrs: { type: 'button' } },
-      tile(name, path, missing),
+      tile(name, path, missing, image),
       h(
         'span',
         { class: 'project-info' },
@@ -120,13 +120,19 @@ export function startLauncher(root: HTMLElement): void {
 }
 
 /**
- * The square beside a project: its initial, in a colour that stays the same for its folder, so it
- * is found again at a glance. The letter is drawn by the style sheet, as it is only decoration.
+ * The square beside a project: its app icon, or else its initial, in a colour that stays the same
+ * for its folder, so it is found again at a glance. The letter is drawn by the style sheet, as it
+ * is only decoration.
  */
-function tile(name: string, path: string, missing: boolean): HTMLElement {
+function tile(name: string, path: string, missing: boolean, image?: string): HTMLElement {
   const element = h('span', { class: 'project-tile', attrs: { 'aria-hidden': 'true' } });
   if (missing) {
     element.appendChild(icon('warning'));
+    return element;
+  }
+  if (image !== undefined) {
+    element.classList.add('has-icon');
+    element.appendChild(h('img', { attrs: { src: image, alt: '' } }));
     return element;
   }
   element.dataset['initial'] = ([...name.trim()][0] ?? '?').toUpperCase();

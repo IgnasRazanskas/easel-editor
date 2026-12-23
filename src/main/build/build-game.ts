@@ -32,12 +32,17 @@ export interface BuildJob extends BuildOptions {
   root: string;
   /** The programs of the multiplayer server, which a build with a server needs. */
   serverBuild?: ServerBuild;
+  /** The `favicon.ico` made of the app icon, if the game has one. */
+  favicon?: Uint8Array | undefined;
 }
 
 /** What the server reads of the game: scenes, prefabs and the meshes of colliders. */
 const SERVER_ASSET = /\.(?:scene\.json|prefab\.json|mesh\.glb)$/;
 /** The entry module of projects made by Easel, relative to the project. */
 const ENTRY = /^src\/main\.[cm]?[jt]sx?$/;
+/** A link of a page to an icon of its own, with the line it is on. */
+const ICON_LINK =
+  /[ \t]*<link\b[^>]*\brel\s*=\s*(["']?)(?:shortcut )?icon\1(?=[\s/>])[^>]*>\r?\n?/gi;
 /** A scene that the entry module loads by its name, as older projects do. */
 const LOADED_SCENE = /(\bloadScene\(\s*[\w$.]+\s*,\s*)(['"`])[^'"`\r\n$]*\.scene\.json\2/g;
 
@@ -125,6 +130,7 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
       await rm(join(output, scene.slice(PUBLIC_FOLDER.length)), { force: true });
     }
     const unused = await removeUnused(root, output, job.scenes, code);
+    if (job.favicon) await placeFavicon(output, job.favicon);
     const files = await listFiles(output);
     // First, as it can fail: the program cannot be replaced while it runs.
     let server: BuildResult['server'] = null;
@@ -152,6 +158,18 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
   } finally {
     await rm(temporary, { recursive: true, force: true, maxRetries: 5 });
   }
+}
+
+/** Puts the app icon at the top of the build, and makes it the only icon that the page names. */
+async function placeFavicon(output: string, favicon: Uint8Array): Promise<void> {
+  await writeFile(join(output, 'favicon.ico'), favicon);
+  const page = join(output, 'index.html');
+  if (!existsSync(page)) return;
+  const html = (await readFile(page, 'utf8')).replace(ICON_LINK, '');
+  // A page without a head still takes the link, in front of everything else.
+  const end = /<\/head>/i.exec(html)?.index ?? 0;
+  const link = '<link rel="icon" href="./favicon.ico" />\n';
+  await writeFile(page, html.slice(0, end) + link + html.slice(end), 'utf8');
 }
 
 /**

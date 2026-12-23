@@ -3,6 +3,8 @@ export const TRANSPARENT_SORTS: readonly ['back-to-front', 'front-to-back', 'man
 export type TransparentSort = (typeof TRANSPARENT_SORTS)[number];
 
 export interface GameSettings {
+  /** Image below `public` that stands for the game, or empty. Build Game makes its favicon of it. */
+  icon: string;
   batchGroups: { name: string; dynamic: boolean; maxAabbSize: number }[];
   layers: { name: string; transparentSort: TransparentSort }[];
   preload: string[];

@@ -17,6 +17,8 @@ export interface RecentProject extends ProjectInfo {
   lastOpened: number;
   /** True if the folder was moved or deleted. */
   missing: boolean;
+  /** The app icon of its game settings as a `data:` address, if it has one. */
+  icon?: string;
 }
 
 /** A file scripts can load at runtime. */

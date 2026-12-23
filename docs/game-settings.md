@@ -9,8 +9,8 @@ files from a new project. The editor's own start scene stays in `.easel/project.
 
 ## Saving
 
-Each tab (**Display & Input**, **Scripts**, **Loading**, **Render Layers** and **Batch
-Groups**) is saved on its own.
+Each tab (**Display & Input**, **Scripts**, **Loading**, **Render Layers**, **Batch
+Groups** and **App Icon**) is saved on its own.
 
 - A setting that differs from what is saved has its name in bold with a `*` after it, such as
   **Width\***. Changing it back removes the mark. A removed script, group, layer or batch group
@@ -266,3 +266,27 @@ the same **Batch Group**. For example, put this in `public/game-settings.json` a
   state. The engine skips skinned and morph meshes. Transparent meshes in one batch cannot
   sort independently. Leave them on **None** if they need separate sorting. Scene and prefab
   files keep individual objects, and the Scene view still lets you select each one.
+
+## App Icon
+
+One image that stands for the game. On **App Icon**, choose it under **Image** and save; a preview
+is below. In the file it is a path below `public/`:
+
+```json
+{ "icon": "art/icon.png" }
+```
+
+- The default is `""` (**None**). **Image** lists the PNG and JPEG files in `public/`, not those of
+  linked packages, so import the image in the Project panel first. WebP, AVIF and SVG do not work.
+- Use a square image of 256 pixels or more, or at least 76. Any other shape is cropped to the
+  square in its middle. There is no padding or rounding; transparency is kept.
+- It shows on the project's card in the [list of projects](editor.md#the-list-of-projects).
+- [Build Game](editor.md#build-game) makes `favicon.ico` of it (16, 32 and 48 pixels) at the top of
+  the build, and `index.html` of the build links only that: `<link rel="icon">` tags of the project's
+  `index.html` are replaced, and a `public/favicon.ico` is overwritten in the build. The project's
+  files do not change. A build fails if `icon` names a file that is missing or cannot be read.
+- The image itself is only in the build if something else uses it
+  ([which assets](projects.md#which-assets-are-in-a-build)).
+- Play, phones and `npm run build` do not show the icon. Nothing else uses it yet: there is no
+  desktop or mobile app icon, and no `apple-touch-icon` or web app manifest.
+- Moving or renaming the image in the Project panel updates `icon`; deleting it clears it.

@@ -561,6 +561,7 @@ with `app.scripts.add(MyScript)` before loading a scene. Play uses Easel's own l
 
 ```
 index.html
+favicon.ico           Made of the app icon of Game Settings, if there is one
 assets/               Code and styles, with a hash of their contents in the names
 game-settings.json    What the game uses of public/, as it is, at the same paths
 scenes/               Without the scenes that were left out
@@ -596,7 +597,8 @@ easel-build.json      Only in a folder, so that Easel may build into it again
   [below](#which-assets-are-in-a-build).
 - `npm install` is not needed: as for Play, Easel supplies Vite, PlayCanvas, Rapier, Vue 3 and the
   Vue plugin that are not installed. Other packages have to be installed.
-- The page and its title are the project's `index.html`.
+- The page and its title are the project's `index.html`. Its favicon is the
+  [app icon](game-settings.md#app-icon), if the game has one.
 - **A multiplayer game** gets its server too, in another folder, `build/server` by default, because
   the web server must not offer it to everyone. See
   [A dedicated server](multiplayer.md#a-dedicated-server) for what is in it.
