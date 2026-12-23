@@ -22,3 +22,6 @@ Update [docs/](docs/README.md) in the same commit as any change users can see or
 project files. Remove descriptions of features you remove. Write for someone making a game
 without opening Easel. Describe the editor controls and the on-disk representation, including
 exact names, paths, defaults, limits and examples. Keep the root README for people.
+
+Also update the [instructions of the Claude Code panel](CLAUDE.md#instructions-of-the-claude-code-panel)
+with every new or changed editor feature.

@@ -28,3 +28,15 @@ in the editor, and how it is written in the files of a project. See [docs/README
   names, defaults, limits and file paths, and a JSON or code example for anything written in a
   file. Say what is not possible yet, so the reader does not try it.
 - Keep `README.md` for people; it may link to `docs/` instead of repeating it.
+
+## Instructions of the Claude Code panel
+
+Claude in the editor's own panel learns how to work from `src/main/claude/instructions.md`, and reads
+`docs/` with a tool. Every new or changed editor feature updates them in the same commit:
+
+- Say in `instructions.md` when to use the feature and what to avoid. Keep it short: it is sent with
+  every chat, and the details belong in `docs/`.
+- If the feature changes scenes, prefabs or the project in a way the tools cannot do yet, add it to
+  `src/shared/claude-tools.ts` and `src/renderer/src/ui/claude-tools.ts`, and to the list in
+  [docs/claude-code.md](docs/claude-code.md).
+- Do not name a page in `docs/` `claude.md`: where file names ignore case, that is a `CLAUDE.md`.
