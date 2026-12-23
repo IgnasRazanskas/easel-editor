@@ -233,24 +233,62 @@ building, and no other way to make a value mandatory.
 
 Labels are the `@title`, or the attribute's name as words (`fireRate` → **Fire Rate**).
 
-| Type                   | Field                                                                                               |
-| ---------------------- | --------------------------------------------------------------------------------------------------- |
-| `boolean`              | A checkbox                                                                                          |
-| `number`               | A number, within the range; drag its label to change it                                             |
-| `string`               | A text field                                                                                        |
-| `vec2`, `vec3`, `vec4` | X / Y (/ Z / W) numbers                                                                             |
-| `rgb`, `rgba`          | A color picker                                                                                      |
-| enum                   | A list of the choices                                                                               |
-| `entity`               | A field with the object's name; drag an object from the Hierarchy onto it, or click it to search    |
-| `asset`                | A [field](editor.md#inspector) for files of the accepted type: drag one onto it, or click to search |
-| `json`                 | A foldout with the group's fields                                                                   |
-| list                   | A foldout with **Element 0**, **Element 1**…, a button to remove each and one to add                |
-| `curve`                | A graph that opens the [curve editor](#curves)                                                      |
+| Type                   | Field                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| `boolean`              | A checkbox                                                                                                |
+| `number`               | A number, within the range; drag its label to change it                                                   |
+| `string`               | A text field                                                                                              |
+| `vec2`, `vec3`, `vec4` | X / Y (/ Z / W) numbers                                                                                   |
+| `rgb`, `rgba`          | A color picker                                                                                            |
+| enum                   | A list of the choices                                                                                     |
+| `entity`               | A field with a name; drag an object or prefab onto it, or click it to choose from **Scene** or **Assets** |
+| `asset`                | A [field](editor.md#inspector) for files of the accepted type: drag one onto it, or click to search       |
+| `json`                 | A foldout with the group's fields                                                                         |
+| list                   | A foldout with **Element 0**, **Element 1**…, a button to remove each and one to add                      |
+| `curve`                | A graph that opens the [curve editor](#curves)                                                            |
 
 When several objects with the same script are selected, the fields edit all of them.
 
 A prefab is a file like any other to an `asset` attribute: without `@resource`, or with
 `@resource json`, the attribute takes a `*.prefab.json` file.
+
+## Prefabs in entity attributes
+
+An `entity` attribute holds an object of the scene or a **prefab** of the project. A scene file
+stores a prefab as its path below `public/`:
+
+```json
+{ "type": "script:spawner", "attributes": { "enemy": "prefabs/Enemy.prefab.json" } }
+```
+
+The script gets an `Entity` that stands for the prefab. It is disabled, not in the scene and has no
+components or children, so only these are of use: `name` (that of the prefab's root), `prefab` (its
+path) and `instantiate(options)`, which adds the prefab like `addPrefab` and resolves to the new
+entity. The options are `parent`, `position` and `prepare`. Do not use `clone()` for this.
+
+```js
+import { Script, Entity, Vec3 } from 'playcanvas';
+
+export class Spawner extends Script {
+  static scriptName = 'spawner';
+
+  /**
+   * @attribute
+   * @type {Entity}
+   */
+  enemy;
+
+  async initialize() {
+    await this.enemy.instantiate({ position: new Vec3(0, 0, 5) });
+  }
+}
+```
+
+In TypeScript, cast it: `this.enemy as EaselPrefabReference`, a type in `src/easel/types`. Objects
+in a prefab can name other prefabs, also their own. Changes to a prefab reach a reference with the
+next Play. A project made before this needs the `src/easel/` of a current Easel for Build Game and
+`npm run dev`, see [Loading scenes](projects.md#loading-scenes-in-code); without it the attribute is
+empty there, though Play works. The multiplayer server does not run scripts.
 
 ## Curves
 

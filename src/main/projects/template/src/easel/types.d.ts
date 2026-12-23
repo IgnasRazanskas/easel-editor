@@ -5,6 +5,7 @@
  * See docs/scene-format.md and docs/assets.md of Easel for what every field means.
  */
 
+import type { Entity, Vec3 } from 'playcanvas';
 import type { LightSettings, SceneSettings } from './lighting.js';
 import type { NetworkSettings } from './network-settings.js';
 import type { ParticleSettings } from './particles.js';
@@ -16,6 +17,18 @@ import type {
   JointSettings,
   RigidbodySettings,
 } from './physics-settings.js';
+
+/** What a script gets for an Entity attribute that names a prefab. */
+export interface EaselPrefabReference extends Entity {
+  /** Path of the prefab below `public`. */
+  prefab: string;
+  /** Adds the prefab to the game, like `addPrefab`. */
+  instantiate(options?: {
+    parent?: Entity;
+    position?: Vec3;
+    prepare?: (entity: Entity) => void;
+  }): Promise<Entity>;
+}
 
 type Vec3Array = [number, number, number];
 type ColorArray = [number, number, number, number];

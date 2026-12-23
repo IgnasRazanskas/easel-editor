@@ -253,6 +253,34 @@ describe('script attributes in the Inspector', () => {
     expect(find('Target: Missing')).toBeTruthy();
   });
 
+  it('keeps the objects of the scene and the prefabs on separate tabs', () => {
+    const script = addMover(attribute('target', 'entity', null, { required: true }));
+    const enemy = editor.createEmpty({ select: false });
+    editor.rename(enemy, 'Enemy');
+    const prefab = editor.prefabs.create(enemy, 'prefabs');
+    editor.rename(editor.createEmpty({ select: false }), 'Goal');
+    const rows = (): string[] =>
+      [...document.querySelectorAll('.add-row .add-label')].map((row) => row.textContent);
+    const tab = (name: string): HTMLElement =>
+      [...document.querySelectorAll<HTMLElement>('.add-tab')].find((t) => t.textContent === name)!;
+
+    find('Target: None').click();
+    expect(rows()).toContain('Goal');
+    expect(rows()).not.toContain('prefabs');
+    tab('Assets').click();
+    expect(rows()).toEqual(['None', 'prefabs']);
+    document.querySelector<HTMLElement>('.add-folder')!.click();
+    document.querySelector<HTMLElement>('.add-item:last-child')!.click();
+    expect(script.attributes['target']).toBe(prefab.path);
+    expect(find('Target: Enemy')).toBeTruthy();
+    expect(missingRequired(editor)).toEqual([]);
+
+    // Opens on the tab of what the field holds.
+    find('Target: Enemy').click();
+    expect(tab('Assets').getAttribute('aria-selected')).toBe('true');
+    closeContextMenu();
+  });
+
   it('edits lists of JSON attributes', () => {
     const schema = [attribute('delay', 'number', 1), attribute('at', 'vec2', [0, 0])];
     const script = addMover(attribute('stops', 'json', [], { array: true, schema }));

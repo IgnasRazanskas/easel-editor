@@ -21,7 +21,10 @@ export function isUnset(
   scene: Scene = editor.scene,
 ): boolean {
   if (value === null || value === '') return true;
-  if (type === 'entity') return scene.findById(value as string) === undefined;
+  if (type === 'entity') {
+    const isPrefab = editor.library.prefabs.all.some((prefab) => prefab.path === value);
+    return !isPrefab && scene.findById(value as string) === undefined;
+  }
   if (type === 'asset') return !editor.library.assets.some((a) => a.path === value);
   return false;
 }

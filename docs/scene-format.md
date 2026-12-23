@@ -757,19 +757,19 @@ a selected camera draws its outline as a box when it is orthographic, and with t
 An attribute that is left out has the default the script gives it. Values are stored the way
 PlayCanvas stores them:
 
-| Attribute type         | Stored as                                                    | Example                       |
-| ---------------------- | ------------------------------------------------------------ | ----------------------------- |
-| `boolean`              | `true` or `false`                                            | `true`                        |
-| `number`               | a number                                                     | `2.5`                         |
-| `string`               | a string                                                     | `"Player 1"`                  |
-| `vec2`, `vec3`, `vec4` | a list of 2, 3 or 4 numbers                                  | `[0, 1, 0]`                   |
-| `rgb`, `rgba`          | a list of 3 or 4 numbers from 0 to 1                         | `[1, 0.5, 0, 1]`              |
-| `entity`               | the `id` of an object in the same scene or prefab, or `null` | `"6f1c…5a03"`                 |
-| `asset`                | a path below `public/`, or `null`                            | `"textures/wood.png"`         |
-| `json`                 | an object with a value for each field of the group           | `{ "damage": 10 }`            |
-| enum                   | one of the values of the enum                                | `"bow"`                       |
-| list (`array`)         | a list of values of the type                                 | `[[0, 0, 0], [1, 0, 0]]`      |
-| `curve`                | interpolation and keys, as in [Curves](scripts.md#curves)    | `{"type":0,"keys":[0,1,1,0]}` |
+| Attribute type         | Stored as                                                   | Example                       |
+| ---------------------- | ----------------------------------------------------------- | ----------------------------- |
+| `boolean`              | `true` or `false`                                           | `true`                        |
+| `number`               | a number                                                    | `2.5`                         |
+| `string`               | a string                                                    | `"Player 1"`                  |
+| `vec2`, `vec3`, `vec4` | a list of 2, 3 or 4 numbers                                 | `[0, 1, 0]`                   |
+| `rgb`, `rgba`          | a list of 3 or 4 numbers from 0 to 1                        | `[1, 0.5, 0, 1]`              |
+| `entity`               | an object's `id` in the same file, a prefab path, or `null` | `"6f1c…5a03"`                 |
+| `asset`                | a path below `public/`, or `null`                           | `"textures/wood.png"`         |
+| `json`                 | an object with a value for each field of the group          | `{ "damage": 10 }`            |
+| enum                   | one of the values of the enum                               | `"bow"`                       |
+| list (`array`)         | a list of values of the type                                | `[[0, 0, 0], [1, 0, 0]]`      |
+| `curve`                | interpolation and keys, as in [Curves](scripts.md#curves)   | `{"type":0,"keys":[0,1,1,0]}` |
 
 The editor keeps the values of a script it cannot find, such as one that was renamed or has an
 error, and shows them again when the script is back.

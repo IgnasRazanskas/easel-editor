@@ -2184,6 +2184,28 @@ body[data-component-drag='none'] * {
   border-color: var(--accent);
   outline: none;
 }
+.add-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin: 0 6px 4px;
+}
+.add-tab {
+  flex: 1;
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: default;
+}
+.add-tab:hover {
+  background: var(--bg-hover);
+}
+.add-tab.active {
+  background: var(--bg-input);
+  color: inherit;
+}
 .add-back {
   flex: none;
   height: 22px;

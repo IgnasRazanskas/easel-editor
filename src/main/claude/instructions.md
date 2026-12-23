@@ -70,7 +70,8 @@ Script` with `static scriptName = 'turret'`. The component type is then `script:
   and constants that nobody would tune. They are plain properties without `@attribute`, or module
   constants. A script with thirty attributes is as bad as one with none.
 - Refer to other objects with an `@type {Entity}` attribute, set with `create_objects` or
-  `update_objects`, instead of looking them up by name. Use tags (`findByTag`) for groups.
+  `update_objects`, instead of looking them up by name. Use tags (`findByTag`) for groups. To spawn
+  things, set one to a prefab path and call `this.enemy.instantiate()` (page `scripts`).
 - Use `@type {Asset}` with `@resource` for files. Group related attributes with an `@interface` class,
   use enums for choices, and `@visibleif` to hide what does not apply.
 - Mark `@required` on entities, files and lists that the script cannot work without, and set them on

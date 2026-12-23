@@ -31,6 +31,45 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('gives a script a reference to a prefab that its entity attribute names', async () => {
+  const prefab = {
+    objects: [
+      {
+        id: 'root',
+        name: 'Bullet',
+        parent: null,
+        components: [{ type: 'transform', position: [0, 0, 0] }],
+      },
+    ],
+  };
+  const fetch = vi.fn((_url: string) => Promise.resolve(new Response(JSON.stringify(prefab))));
+  vi.stubGlobal('fetch', fetch);
+  const attributes = { target: { type: 'entity' } };
+  const root = await loader!.addScene(app, {
+    name: 'Scene',
+    scripts: { gun: { attributes } },
+    objects: ['one', 'two'].map((id) => ({
+      id,
+      name: id,
+      parent: null,
+      components: [
+        { type: 'script:gun', enabled: true, attributes: { target: 'prefabs/Bullet.prefab.json' } },
+      ],
+    })),
+  });
+  const [one, two] = root.children.map((child) => (child as Entity).script!.get('gun') as Gun);
+  const reference = one!.target as Entity & { instantiate(): Promise<Entity> };
+  expect(reference.name).toBe('Bullet');
+  expect(reference.parent).toBeNull();
+  expect(two!.target).toBe(reference);
+  expect(fetch.mock.calls.filter(([url]) => url.endsWith('.prefab.json'))).toHaveLength(1);
+
+  const added = await reference.instantiate();
+  expect(added.name).toBe('Bullet');
+  expect(added.parent).toBe(app.root);
+  vi.unstubAllGlobals();
+});
+
 it('logs an error for required attributes without a value', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const attributes = {

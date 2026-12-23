@@ -62,6 +62,14 @@ interface Row {
   item?: SearchItem;
 }
 
+/** One of the lists of a menu that has several. */
+export interface SearchTab {
+  label: string;
+  items: readonly SearchItem[];
+  /** Shown when there is nothing to choose. */
+  empty: string;
+}
+
 /**
  * Shows things to choose from, below a point on the screen. The search field has the focus, and
  * finds items in every folder. Without a search, it lists one folder at a time.
@@ -75,6 +83,21 @@ export function showSearchMenu(
   items: readonly SearchItem[],
   empty = 'Nothing to choose',
 ): void {
+  showTabbedSearchMenu(x, y, title, [{ label: title, items, empty }]);
+}
+
+/**
+ * A {@link showSearchMenu} with a tab for each list, which shows and searches only that one. `Tab`
+ * goes to the next. A single list has no tabs.
+ * @param initial The index of the tab that is open at first.
+ */
+export function showTabbedSearchMenu(
+  x: number,
+  y: number,
+  title: string,
+  tabs: readonly SearchTab[],
+  initial = 0,
+): void {
   showInLayer((layer) => {
     const popup = h('div', {
       class: 'add-popup',
@@ -86,11 +109,18 @@ export function showSearchMenu(
     });
     const back = h('button', { class: 'add-back', attrs: { type: 'button' } });
     const list = h('div', { class: 'add-list', attrs: { role: 'listbox' } });
-    popup.append(search, back, list);
+    const tabButtons = tabs.map((tab) =>
+      h('button', {
+        class: 'add-tab',
+        text: tab.label,
+        attrs: { type: 'button', role: 'tab' },
+      }),
+    );
+    const tabList = h('div', { class: 'add-tabs', attrs: { role: 'tablist' } }, ...tabButtons);
+    popup.append(search, ...(tabs.length > 1 ? [tabList] : []), back, list);
     layer.appendChild(popup);
 
-    const pinned = items.filter((item) => item.pinned);
-    const others = items.filter((item) => !item.pinned);
+    let current = initial;
     let path: string[] = [];
     let rows: Row[] = [];
     let active = 0;
@@ -140,6 +170,13 @@ export function showSearchMenu(
     });
 
     const show = (): void => {
+      const { items, empty } = tabs[current]!;
+      const pinned = items.filter((item) => item.pinned);
+      const others = items.filter((item) => !item.pinned);
+      tabButtons.forEach((button, i) => {
+        button.classList.toggle('active', i === current);
+        button.setAttribute('aria-selected', String(i === current));
+      });
       const isSearching = search.value.trim() !== '';
       back.hidden = isSearching || path.length === 0;
       back.textContent = `‹ ${path.join(' / ')}`;
@@ -168,6 +205,13 @@ export function showSearchMenu(
       highlight(0);
     };
 
+    const openTab = (index: number): void => {
+      current = index;
+      path = [];
+      show();
+      search.focus();
+    };
+    tabButtons.forEach((button, index) => button.addEventListener('click', () => openTab(index)));
     back.addEventListener('click', () => {
       goUp();
       search.focus();
@@ -184,6 +228,10 @@ export function showSearchMenu(
           break;
         case 'Enter':
           activate(rows[active]);
+          break;
+        case 'Tab':
+          if (tabs.length < 2) return;
+          openTab((current + 1) % tabs.length);
           break;
         case 'ArrowRight':
           if (!isEmpty || rows[active]?.open === undefined) return;

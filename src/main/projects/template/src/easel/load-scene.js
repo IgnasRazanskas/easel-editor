@@ -469,7 +469,38 @@ function reportUnset(entity, script, fields, values, prefix = '') {
   }
 }
 
-/** Replaces asset paths by loaded assets. The engine converts all other values. */
+const referencesByApp = new WeakMap();
+
+/**
+ * What a script gets for an Entity attribute that names a prefab: a disabled entity that is not in
+ * the scene, without components. `instantiate(options)` adds the prefab, like {@link addPrefab}.
+ */
+function prefabReference(app, path) {
+  if (!referencesByApp.has(app)) referencesByApp.set(app, new Map());
+  const references = referencesByApp.get(app);
+  if (!references.has(path)) {
+    const reference = loadPrefab(path).then(
+      (prefab) => {
+        const entity = new Entity(prefab.objects[0]?.name, app);
+        entity.enabled = false;
+        entity.prefab = path;
+        entity.instantiate = (options) => addPrefab(app, prefab, options);
+        return entity;
+      },
+      (error) => {
+        console.error(error.message);
+        return null;
+      },
+    );
+    references.set(path, reference);
+  }
+  return references.get(path);
+}
+
+/**
+ * Replaces asset paths by loaded assets, and prefab paths of entities by references to them. The
+ * engine converts all other values.
+ */
 export async function loadAssets(app, fields, values) {
   const loaded = { ...values };
   for (const [name, field] of fields) {
@@ -480,6 +511,8 @@ export async function loadAssets(app, fields, values) {
     else if (field.type === 'json') {
       const children = field.schema.map((child) => [child.name, child]);
       load = (group) => loadAssets(app, children, group);
+    } else if (field.type === 'entity') {
+      load = (id) => (id?.endsWith?.('.prefab.json') ? prefabReference(app, id) : id);
     } else continue;
     loaded[name] = await (field.array ? Promise.all(value.map(load)) : load(value));
   }

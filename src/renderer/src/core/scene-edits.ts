@@ -232,7 +232,10 @@ function readAttributes(editor: Editor, script: string, values: unknown, before:
       );
     }
     if (attribute.type === 'entity') {
-      for (const id of [value].flat()) if (id !== null) requireObject(editor, id);
+      const prefabs = new Set<unknown>(editor.library.prefabs.all.map((prefab) => prefab.path));
+      for (const id of [value].flat()) {
+        if (id !== null && !prefabs.has(id)) requireObject(editor, id);
+      }
     }
     next[name] = resolveAttributeValue(attribute, value);
   }

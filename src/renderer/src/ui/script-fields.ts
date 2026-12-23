@@ -173,7 +173,9 @@ function valueField(
     case 'rgba':
       return colorField(label, targets, getVector, set, history);
     case 'entity':
-      return objectField(label, editor, targets, (s) => get(s) as string | null, set);
+      return objectField(label, editor, targets, (s) => get(s) as string | null, set, {
+        prefabs: true,
+      });
     case 'asset':
       return scriptAssetField(context, label, attribute, { get, set });
     case 'curve':
