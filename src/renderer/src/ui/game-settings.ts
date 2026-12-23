@@ -9,8 +9,11 @@ import {
 import { assetUrl } from '../../../shared/asset-url';
 import type { EaselBridge } from '../../../shared/ipc';
 import { isPackageAsset } from '../../../shared/project';
-import type { ProjectLibrary } from '../core/project-library';
+import type { Editor } from '../core/editor';
+import { chooseAsset, shortPath } from './asset-field';
 import { h } from './dom';
+import { nameOf } from './project-entries';
+import { referenceButton } from './reference-button';
 import { scriptList } from './script-order';
 import { changeTracker, isSame, markChanged, movedItems, showRemoved } from './settings-changes';
 import {
@@ -31,9 +34,10 @@ type TabContent = Pick<SettingsTab, 'fields' | 'changes'>;
  * saving writes only its part of the settings over what is saved.
  */
 export function openGameSettings(
-  library: ProjectLibrary,
+  editor: Editor,
   bridge: Pick<EaselBridge, 'writeProjectFile'>,
 ): void {
+  const { library } = editor;
   /** Which script groups are expanded, which stays when the tab is saved. */
   const openGroups = new Set<string>();
 
@@ -78,11 +82,11 @@ export function openGameSettings(
       scriptFields(draft, saved, library.startupScripts, openGroups),
     ),
     Loading: tab(['preload', 'loadingScreen'], (draft, saved) =>
-      loadingFields(draft, saved, library),
+      loadingFields(draft, saved, editor),
     ),
     'Render Layers': tab(['layers'], layerFields),
     'Batch Groups': tab(['batchGroups'], batchFields),
-    'App Icon': tab(['icon'], (draft, saved) => iconFields(draft, saved, library)),
+    'App Icon': tab(['icon'], (draft, saved) => iconFields(draft, saved, editor)),
   });
 }
 
@@ -143,7 +147,10 @@ function displayFields(draft: GameSettings, saved: GameSettings): TabContent {
         (v) => (draft.graphics = v),
       ),
     ),
-    setting('antialias', check('Anti-aliasing', draft.antialias, (v) => (draft.antialias = v))),
+    setting(
+      'antialias',
+      check('Anti-aliasing', draft.antialias, (v) => (draft.antialias = v)),
+    ),
     number('Max pixel ratio', 'maxPixelRatio'),
     h('h3', { text: 'Input devices' }),
     ...(Object.keys(devices) as (keyof typeof devices)[]).map((key) =>
@@ -233,11 +240,8 @@ function scriptFields(
   return { fields, changes: () => list.changes() + markChanged(mapHeading, isMapChanged()) };
 }
 
-function loadingFields(
-  draft: GameSettings,
-  saved: GameSettings,
-  library: ProjectLibrary,
-): TabContent {
+function loadingFields(draft: GameSettings, saved: GameSettings, editor: Editor): TabContent {
+  const { library } = editor;
   const tracker = changeTracker();
   const screen = draft.loadingScreen;
   const setting = (key: keyof typeof screen, element: HTMLElement): HTMLElement =>
@@ -251,7 +255,6 @@ function loadingFields(
   const images = library
     .pathsOfType('texture')
     .filter((path) => /\.(avif|png|jpe?g|webp)$/i.test(path));
-  const options = Object.fromEntries(images.map((path) => [path, path]));
   const paths = [
     ...new Set([...draft.preload, ...library.assets.map((asset) => asset.path)]),
   ].sort();
@@ -283,7 +286,7 @@ function loadingFields(
     text('Title', 'title'),
     setting(
       'image',
-      choice('Image', screen.image, { '': 'None', ...options }, (value) => (screen.image = value)),
+      imageField(editor, 'loading image', images, screen.image, (value) => (screen.image = value)),
     ),
     text('Background', 'background'),
     text('Progress color', 'accent'),
@@ -297,33 +300,23 @@ function loadingFields(
   return { fields, changes: tracker.count };
 }
 
-function iconFields(
-  draft: GameSettings,
-  saved: GameSettings,
-  library: ProjectLibrary,
-): TabContent {
+function iconFields(draft: GameSettings, saved: GameSettings, editor: Editor): TabContent {
+  const { library } = editor;
   const tracker = changeTracker();
   // What Electron can decode. Images of packages are not below the project's public folder.
   const images = library
     .pathsOfType('texture')
     .filter((path) => /\.(png|jpe?g)$/i.test(path) && !isPackageAsset(path));
-  // The saved one stays chosen, also if it is not such an image.
-  const paths = draft.icon && !images.includes(draft.icon) ? [draft.icon, ...images] : images;
   const preview = h('img', { class: 'game-icon-preview', attrs: { alt: 'App icon' } });
   const show = (): void => {
     preview.hidden = !draft.icon;
     if (draft.icon) preview.src = assetUrl(draft.icon, library.modifiedAt(draft.icon) ?? 0);
   };
   show();
-  const image = choice(
-    'Image',
-    draft.icon,
-    { '': 'None', ...Object.fromEntries(paths.map((path) => [path, path])) },
-    (value) => {
-      draft.icon = value;
-      show();
-    },
-  );
+  const image = imageField(editor, 'app icon', images, draft.icon, (value) => {
+    draft.icon = value;
+    show();
+  });
   const fields = [
     h('p', {
       text: 'The icon of the game. It shows in the list of projects, and Build Game makes the favicon of the browser build from it. Choose a square PNG or JPEG of 256 pixels or more; import one in Project first. Other shapes are cropped to their middle.',
@@ -332,6 +325,46 @@ function iconFields(
     preview,
   ];
   return { fields, changes: () => tracker.count() };
+}
+
+/**
+ * The field of an image, which is chosen in a window with the Project panel.
+ * @param name What the image is for, as in the title of the window.
+ * @param paths The images that can be chosen.
+ */
+function imageField(
+  editor: Editor,
+  name: string,
+  paths: readonly string[],
+  value: string,
+  update: (value: string) => void,
+): HTMLElement {
+  const { button, show } = referenceButton('Image', 'Click to choose in a window');
+  const options = [
+    { value: '', label: 'None' },
+    ...paths.map((path) => ({ value: path, label: path })),
+  ];
+  const draw = (): void => {
+    if (!value) return show('None', 'circle', true);
+    // One that cannot be chosen any more stays, as long as its file does.
+    const exists = editor.library.pathsOfType('texture').includes(value);
+    show(exists ? value : `Missing (${value})`, 'image', false, {
+      shown: exists ? nameOf(shortPath(value)) : undefined,
+      title: value,
+    });
+  };
+  draw();
+  button.addEventListener('click', () => {
+    const assign = (chosen: string): void => {
+      value = chosen;
+      update(chosen);
+      draw();
+      // The dialog counts its changes again.
+      button.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    void chooseAsset(editor, name, options, value, assign, false);
+  });
+  return field('Image', button);
 }
 
 function layerFields(draft: GameSettings, saved: GameSettings): TabContent {

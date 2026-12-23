@@ -135,7 +135,7 @@ export function startEditor(root: HTMLElement): void {
       class: 'space-button game-settings-button',
       text: 'Game Settings',
     });
-    button.addEventListener('click', () => openGameSettings(editor.library, bridge));
+    button.addEventListener('click', () => openGameSettings(editor, bridge));
     const sceneButton = h('button', { class: 'space-button', text: 'Scene Settings' });
     sceneButton.addEventListener('click', () =>
       openSceneSettings(editor, async (settings) => {

@@ -160,7 +160,7 @@ function searchItem(
 }
 
 /** Asks for one of the options of an asset field in a window with the Project panel. */
-async function chooseAsset(
+export async function chooseAsset(
   editor: Editor,
   label: string,
   options: readonly { value: string; label: string }[],

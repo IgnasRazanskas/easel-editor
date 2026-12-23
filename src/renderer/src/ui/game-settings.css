@@ -86,6 +86,12 @@
 .game-settings .changed::after {
   content: '*';
 }
+.game-settings .object-field {
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border-input);
+  background: var(--bg-input);
+}
 .game-icon-preview {
   width: 96px;
   height: 96px;

@@ -153,6 +153,8 @@ export function savedTabsDialog(name: string, tabs: Record<string, () => Setting
   // Escape is taken as a key press, because a browser does not let it be refused twice in a row.
   const escape = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
+    // A window that was opened over this one closes by itself.
+    if (document.querySelector('.asset-picker[open]')) return;
     // It empties a search field first.
     const { target } = e;
     if (target instanceof HTMLInputElement && target.type === 'search' && target.value) return;

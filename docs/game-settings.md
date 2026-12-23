@@ -159,7 +159,8 @@ and save the tab. Scenes, code, folders and built-in meshes have no checkbox.
 
 The tab starts with a note that new projects draw the loading screen in
 `src/ui/screens/Loading.vue`, followed by **Title**, **Image**, **Background**, **Progress
-color** and the **Preload** list.
+color** and the **Preload** list. **Image** is chosen in the **Choose loading image** window,
+which works like the one of the [App Icon](#app-icon).
 
 All paths are relative to `public/`. The preload list defaults to empty. The **Image**
 defaults to `""` (None). Choose a PNG, JPEG, WebP or AVIF logo. **Title**, **Background**
@@ -269,14 +270,17 @@ the same **Batch Group**. For example, put this in `public/game-settings.json` a
 
 ## App Icon
 
-One image that stands for the game. On **App Icon**, choose it under **Image** and save; a preview
-is below. In the file it is a path below `public/`:
+One image that stands for the game. On **App Icon**, click the **Image** field, choose an image and
+save; a preview is below. The field opens the **Choose app icon** window, which shows the project's
+folders and files as the Project panel does, with search and a list of types. Double-click an image,
+or select it and click **Choose**. **None** removes the icon, and **Cancel** or Escape keeps it. In
+the file it is a path below `public/`:
 
 ```json
 { "icon": "art/icon.png" }
 ```
 
-- The default is `""` (**None**). **Image** lists the PNG and JPEG files in `public/`, not those of
+- The default is `""` (**None**). The window offers the PNG and JPEG files in `public/`, not those of
   linked packages, so import the image in the Project panel first. WebP, AVIF and SVG do not work.
 - Use a square image of 256 pixels or more, or at least 76. Any other shape is cropped to the
   square in its middle. There is no padding or rounding; transparency is kept.

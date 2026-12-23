@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameSettings, type GameSettings } from '../../../shared/game-settings';
-import { ProjectLibrary } from '../core/project-library';
+import { Editor } from '../core/editor';
+import type { ProjectLibrary } from '../core/project-library';
 import { openGameSettings } from './game-settings';
 
 let library: ProjectLibrary;
@@ -21,11 +22,12 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  library = new ProjectLibrary();
+  const editor = new Editor();
+  library = editor.library;
   library.setGame(gameSettings());
   written = [];
   fail = false;
-  openGameSettings(library, {
+  openGameSettings(editor, {
     writeProjectFile: ({ contents }) => {
       if (fail) return Promise.reject(new Error('The disk is full.'));
       written.push(JSON.parse(contents) as GameSettings);
@@ -178,6 +180,26 @@ describe('Game Settings', () => {
     map.dispatchEvent(new Event('input', { bubbles: true }));
     expect(saveButton().textContent).toBe('Save 1 change');
     expect(marked()).toEqual(['Import map']);
+  });
+
+  it.each([
+    ['App Icon', 'Choose app icon'],
+    ['Loading', 'Choose loading image'],
+  ])('chooses the image of %s in the asset window', async (tab, title) => {
+    click(tab);
+    const image = (): HTMLButtonElement =>
+      dialog()!.querySelector('section:not([hidden]) .object-field')!;
+    const picker = (): HTMLDialogElement | null => document.querySelector('.asset-picker');
+    expect(image().getAttribute('aria-label')).toBe('Image: None');
+    image().click();
+    expect(picker()!.getAttribute('aria-label')).toBe(title);
+
+    // Escape is left to the window on top.
+    press('Escape', picker());
+    expect(dialog()).not.toBeNull();
+    click('Cancel', picker()!);
+    await vi.waitFor(() => expect(picker()).toBeNull());
+    expect(saveButton().disabled).toBe(true);
   });
 
   it('marks and counts render layers and batch groups', () => {
