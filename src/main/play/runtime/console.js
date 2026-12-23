@@ -967,6 +967,10 @@ const STYLE = `
   overflow-wrap: anywhere;
   user-select: text;
 }
+#${ROOT_ID} .list, #${ROOT_ID} .server .output {
+  scrollbar-width: thin;
+  scrollbar-color: #4a4a4a transparent;
+}
 #${ROOT_ID} .list:empty::before {
   content: attr(data-empty);
   display: block;

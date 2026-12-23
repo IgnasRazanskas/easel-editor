@@ -683,7 +683,7 @@ also work. Right-click a game and choose **Inspect** to inspect the element unde
 The **Console** along the bottom of each game counts what the game printed: grey logs, blue
 info, yellow warnings, red errors. Clicking it shows the messages. Each kind can be shown or
 hidden, text can be searched, and scripts can be chosen to show only (**Only**) or hide
-(**Hide**). Clicking the script name next to a message shows only that script; `Alt`+click hides
+(**Hide**). The message list scrolls with a thin dark scrollbar, as does the server output. Clicking the script name next to a message shows only that script; `Alt`+click hides
 it. Messages of the engine come from **engine**. The filters stay when the game starts over. The
 console hides while that game's developer tools are open. The other game's console stays visible.
 In a project with a multiplayer server, the open console also shows
