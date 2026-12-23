@@ -409,6 +409,30 @@ it('plans the task list, and does a group in one chat', async () => {
   expect(tasks[1]!.result).toBe('Hi there\u2028!');
 });
 
+it('plans the task list with ChatGPT, and has it do the group', async () => {
+  service.tasks.change({ kind: 'add', texts: ['think', 'hello'] });
+  service.tasks.change({ kind: 'agent', agent: 'chatgpt' });
+  service.tasks.change({ kind: 'start' });
+  await wait(() => expect(service.tasks.read().state).toBe('idle'));
+  const { tasks, groups, problem } = service.tasks.read();
+  expect(problem).toBeNull();
+  expect(tasks.map(({ state }) => state)).toEqual(['done', 'done']);
+  const about = { agent: 'chatgpt', model: 'gpt-big', effort: 'low' };
+  expect(groups).toMatchObject([{ title: 'Both', ...about }]);
+  const chat = service.open(groups[0]!.chat!);
+  expect(chat).toMatchObject({ title: 'Both', options: about });
+  expect(shown(chat.items).slice(0, 3)).toEqual(['hello', 'Hi there!', 'think']);
+});
+
+it('says why ChatGPT could not plan the task list', async () => {
+  writeFileSync(join(root, 'signed-out'), '');
+  service.tasks.change({ kind: 'add', texts: ['think', 'hello'] });
+  service.tasks.change({ kind: 'agent', agent: 'chatgpt' });
+  service.tasks.change({ kind: 'plan' });
+  await wait(() => expect(service.tasks.read().state).toBe('idle'));
+  expect(service.tasks.read().problem).toContain('codex login');
+});
+
 it('waits with the task list when the usage limit is reached', async () => {
   service.tasks.change({ kind: 'add', texts: ['hello', 'hello'] });
   service.tasks.change({ kind: 'plan' });

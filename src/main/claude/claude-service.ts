@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { EASEL_SERVER } from '../../shared/claude-tools';
 import {
   AGENT_NAMES,
+  AGENTS,
   DEFAULT_CHAT_OPTIONS,
   KNOWN_MODELS,
   PROGRAM_NAMES,
@@ -103,8 +104,10 @@ export class ClaudeService implements ChatHost, TaskHost {
       program: this.find(agent)?.command ?? null,
       models: this.models[agent],
     });
+    const agents = { claude: stateOf('claude'), chatgpt: stateOf('chatgpt') };
+    this.tasks.useInstalled(AGENTS.filter((agent) => agents[agent].program !== null));
     return {
-      agents: { claude: stateOf('claude'), chatgpt: stateOf('chatgpt') },
+      agents,
       folder: this.options.root,
       chats: [...this.runners().values()]
         .map((chat) => chat.summary)
@@ -331,14 +334,24 @@ export class ClaudeService implements ChatHost, TaskHost {
   }
 
   async plan(request: Omit<PlanRequest, 'models'>, signal: AbortSignal): Promise<TaskGroup[]> {
+    const { agent } = request;
+    // Without them, the planner of ChatGPT would have nothing to choose from.
+    const models = agent === 'chatgpt' ? await this.readModels(agent) : this.models.claude;
+    const full = { ...request, models };
+    const start = (listener: ProcessListener): AgentProcess => this.startPlanner(agent, listener);
+    return readPlan(await askOnce(agent, start, planPrompt(full), signal), full);
+  }
+
+  private startPlanner(agent: AgentId, listener: ProcessListener): AgentProcess {
+    if (agent === 'chatgpt') {
+      const chat = { ...DEFAULT_CHAT_OPTIONS, agent, effort: PLANNER_EFFORT };
+      return this.runCodex({ chat, instructions: PLANNER_INSTRUCTIONS, isPlanner: true }, listener);
+    }
     const { folder } = this.options;
     mkdirSync(folder, { recursive: true });
     const instructions = join(folder, 'planner.md');
     writeFileSync(instructions, PLANNER_INSTRUCTIONS, 'utf8');
-    const full = { ...request, models: this.models.claude };
-    const start = (listener: ProcessListener): AgentProcess =>
-      this.run(plannerArguments(instructions), listener);
-    return readPlan(await askOnce(start, planPrompt(full), signal), full);
+    return this.run(plannerArguments(instructions), listener);
   }
 
   sendTask(id: string | null, title: string, message: ChatMessage, options: ChatOptions): string {

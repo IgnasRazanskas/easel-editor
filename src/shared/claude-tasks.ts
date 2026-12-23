@@ -1,25 +1,32 @@
 /**
- * The task list of the Claude Code panel. The user writes down what to make; Claude sorts it into
- * groups that share a chat, and works through them one after the other.
+ * The task list of the AI Code panel. The user writes down what to make; an AI sorts it into groups
+ * that share a chat, and works through them one after the other.
  */
 
-import { isEffort, isModelName, type ClaudeEffort, type EditPermission } from './claude';
+import {
+  isAgent,
+  isEffort,
+  isModelName,
+  type AgentId,
+  type ClaudeEffort,
+  type EditPermission,
+} from './claude';
 import { isRecord } from './records';
 
-/** `failed` is also for what Claude said that it could not finish. */
+/** `failed` is also for what the AI said that it could not finish. */
 export type TaskState = 'waiting' | 'running' | 'done' | 'failed';
 
 export interface ClaudeTask {
   id: string;
   text: string;
   state: TaskState;
-  /** Whether Claude got it already, so that it goes on instead of starting. */
+  /** Whether the AI got it already, so that it goes on instead of starting. */
   isBegun: boolean;
-  /** The end of what Claude said about it, or why it failed. Empty before. */
+  /** The end of what the AI said about it, or why it failed. Empty before. */
   result: string;
 }
 
-/** Tasks that Claude does in one chat, so that it reads what they share only once. */
+/** Tasks that are done in one chat, so that what they share is read only once. */
 export interface TaskGroup {
   id: string;
   title: string;
@@ -29,9 +36,11 @@ export interface TaskGroup {
   tasks: string[];
   /** The ids of groups that have to be done before. */
   after: string[];
+  /** Who does it. Stays the same once there is a chat. */
+  agent: AgentId;
   model: string | null;
   effort: ClaudeEffort | null;
-  /** The chat that Claude does it in. Null until it begins. */
+  /** The chat that it is done in. Null until it begins. */
   chat: string | null;
 }
 
@@ -43,8 +52,12 @@ export interface TaskList {
   tasks: ClaudeTask[];
   /** In the order in which they are done. */
   groups: TaskGroup[];
+  /** Who makes the next plan, and does the groups in it. */
+  agent: AgentId;
   edits: EditPermission;
   state: TaskListState;
+  /** Who plans, works, or has nothing left at the moment. */
+  worker: AgentId;
   /** Whether it goes on by itself, also while it plans or waits. */
   isStarted: boolean;
   /** When it goes on, in milliseconds since 1970. Only while it is limited. */
@@ -56,8 +69,10 @@ export interface TaskList {
 export const EMPTY_TASK_LIST: Readonly<TaskList> = {
   tasks: [],
   groups: [],
+  agent: 'claude',
   edits: 'ask',
   state: 'idle',
+  worker: 'claude',
   isStarted: false,
   resumesAt: null,
   problem: null,
@@ -69,7 +84,9 @@ export type TaskChange =
   | { kind: 'remove'; task: string }
   | { kind: 'clear-done' }
   /** Chooses with what a group is done, from its next task on. */
-  | { kind: 'configure'; group: string; model: string | null; effort: ClaudeEffort | null }
+  | ({ kind: 'configure'; group: string } & Pick<TaskGroup, 'agent' | 'model' | 'effort'>)
+  /** Chooses who makes the next plan, and does the groups in it. */
+  | { kind: 'agent'; agent: AgentId }
   | { kind: 'edits'; edits: EditPermission }
   /** Sorts the tasks that did not begin into groups. */
   | { kind: 'plan' }
@@ -89,9 +106,12 @@ export function isTaskChange(value: unknown): value is TaskChange {
     case 'configure':
       return (
         typeof value.group === 'string' &&
+        isAgent(value.agent) &&
         (value.model === null || isModelName(value.model)) &&
         (value.effort === null || isEffort(value.effort))
       );
+    case 'agent':
+      return isAgent(value.agent);
     case 'edits':
       return value.edits === 'ask' || value.edits === 'accept';
     case 'clear-done':

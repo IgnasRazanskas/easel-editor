@@ -520,7 +520,8 @@ const taskList = (changes: Partial<TaskList> = {}): TaskList => {
     { ...about, id: 'door', text: 'Make a door' },
     { ...about, id: 'menu', text: 'Make a menu' },
   ];
-  const group = { reason: 'Same script', model: 'sonnet', effort: 'low', chat: null } as const;
+  const options = { agent: 'claude', model: 'sonnet', effort: 'low' } as const;
+  const group = { reason: 'Same script', ...options, chat: null };
   return {
     ...EMPTY_TASK_LIST,
     tasks: all,
@@ -571,13 +572,36 @@ it('shows the plan, in which the user can change the model', async () => {
   expect(find('[data-group=g1] details').textContent).toContain('A prefab.');
   expect(find('[data-group=g1] select')).toBeNull();
   await choose('Model for Door', 'opus');
-  const change = { kind: 'configure', group: 'g2', model: 'opus', effort: 'low' };
+  const change = { kind: 'configure', group: 'g2', agent: 'claude', model: 'opus', effort: 'low' };
   expect(bridge.changeTasks).toHaveBeenLastCalledWith(change);
+  await choose('AI for Door', 'chatgpt');
+  const other = { ...change, agent: 'chatgpt', model: null, effort: null };
+  expect(bridge.changeTasks).toHaveBeenLastCalledWith(other);
   find('[aria-label="Remove Make a menu"]').click();
   expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'remove', task: 'menu' });
   await click('Open Chat');
   expect(bridge.open).toHaveBeenCalledWith('one');
   expect(isVisible(find('.claude-composer'))).toBe(true);
+});
+
+it('has tasks done by ChatGPT', async () => {
+  await click('Tasks');
+  const list = taskList({ agent: 'chatgpt', worker: 'chatgpt' });
+  list.groups[1] = { ...list.groups[1]!, agent: 'chatgpt', model: null, effort: null };
+  bridge.changeTasks.mockResolvedValueOnce(list);
+  await choose('AI for tasks', 'chatgpt');
+  expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'agent', agent: 'chatgpt' });
+  expect(find<HTMLSelectElement>('[aria-label="AI for tasks"]').value).toBe('chatgpt');
+  // The models of a group are those of its AI.
+  expect(bridge.readModels).toHaveBeenCalledExactlyOnceWith('chatgpt');
+  const models = [...find<HTMLSelectElement>('[aria-label="Model for Door"]').options];
+  expect(models.map(({ value }) => value)).toEqual(['', 'gpt-big']);
+  const marks = [...panel.element.querySelectorAll('.claude-group .claude-agent')];
+  expect(marks.map((mark) => mark.getAttribute('aria-label'))).toEqual(['Claude', 'ChatGPT']);
+  const door = { ...list.groups[1], chat: 'two' };
+  updateTasks({ ...list, groups: [list.groups[0]!, door], state: 'running', isStarted: true });
+  expect(find('.claude-tasks [role=status]').textContent).toContain('ChatGPT is working');
+  expect(find<HTMLSelectElement>('[aria-label="AI for Door"]').disabled).toBe(true);
 });
 
 it('follows the task list while Claude works on it', async () => {

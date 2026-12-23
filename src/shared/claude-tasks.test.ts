@@ -17,8 +17,12 @@ it('makes one task of a text, and several of a list', () => {
 it('checks what the editor UI sends', () => {
   expect(isTaskChange({ kind: 'add', texts: ['Make a door'] })).toBe(true);
   expect(isTaskChange({ kind: 'add', texts: [' '] })).toBe(false);
-  expect(isTaskChange({ kind: 'configure', group: 'a', model: '--x', effort: null })).toBe(false);
-  expect(isTaskChange({ kind: 'configure', group: 'a', model: null, effort: 'low' })).toBe(true);
+  const configure = { kind: 'configure', group: 'a', agent: 'claude', model: null, effort: 'low' };
+  expect(isTaskChange(configure)).toBe(true);
+  expect(isTaskChange({ ...configure, model: '--x' })).toBe(false);
+  expect(isTaskChange({ ...configure, agent: 'eliza' })).toBe(false);
+  expect(isTaskChange({ kind: 'agent', agent: 'chatgpt' })).toBe(true);
+  expect(isTaskChange({ kind: 'agent', agent: 'eliza' })).toBe(false);
   expect(isTaskChange({ kind: 'edits', edits: 'all' })).toBe(false);
   expect(isTaskChange({ kind: 'explode' })).toBe(false);
 });

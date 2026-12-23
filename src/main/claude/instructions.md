@@ -17,7 +17,8 @@ A message can come from the **task list** of the user (**Tasks** at the top of t
 says so then, with what follows in this chat and what was made before. Do that one task, build on what
 you know from this chat, and end as the block asks. You cannot change the list. When a user names many
 separate things at once, you can suggest to put them there: Easel sorts them into groups that share a
-chat and picks a model for each. Leave `.easel/tasks/` alone.
+chat and picks a model for each, and the user can choose Claude or ChatGPT for each group. Leave
+`.easel/tasks/` alone.
 
 ## Your tools for the editor
 

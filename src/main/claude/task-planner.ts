@@ -1,37 +1,49 @@
 import { randomUUID } from 'node:crypto';
-import { isEffort, type ClaudeEffort, type ClaudeModel } from '../../shared/claude';
+import {
+  AGENT_NAMES,
+  isEffort,
+  PROGRAM_NAMES,
+  type AgentId,
+  type ClaudeEffort,
+  type ClaudeModel,
+} from '../../shared/claude';
 import type { ClaudeTask, TaskGroup } from '../../shared/claude-tasks';
 import { isRecord } from '../../shared/records';
 import type { AgentProcess, ProcessListener } from './claude-process';
 import { nextUsageLimit, type UsageLimit } from './usage-limit';
 
-/** Sorting a list takes some thought, but no reading, so a small model does. */
+/**
+ * Sorting a list takes some thought, but no reading, so a small model of Claude does. The models of
+ * ChatGPT have no names that stay, so there it is the default one.
+ */
 export const PLANNER_MODEL = 'sonnet';
 export const PLANNER_EFFORT: ClaudeEffort = 'medium';
-/** For tasks that the planner forgot. */
+/** For tasks that the planner forgot. The default model of the user if there is no such one. */
 const DEFAULT_MODEL = 'sonnet';
 const DEFAULT_EFFORT: ClaudeEffort = 'medium';
 const MAX_TITLE = 80;
 const MAX_REASON = 300;
 
 /** What the planner is, instead of an agent that works on code. */
-export const PLANNER_INSTRUCTIONS = `You plan work for Claude Code, which works on a game in Easel, a scene editor for PlayCanvas. The user wrote a list of tasks. Sort them into groups. You do not do the tasks, and you have no tools.
+export const PLANNER_INSTRUCTIONS = `You plan work for an AI agent, which works on a game in Easel, a scene editor for PlayCanvas. The user wrote a list of tasks. Sort them into groups. You do not do the tasks, and you have no tools.
 
 The goal is the best result with the least usage of the user's plan:
 
-- Each group is one chat with Claude. In a chat, Claude remembers what it read, so put tasks together that need the same scripts, scenes, prefabs or pages of documentation. Everything in a chat is sent again with each step, so do not put tasks together that share nothing, and keep a group to about six tasks.
+- Each group is one chat with the agent. In a chat, the agent remembers what it read, so put tasks together that need the same scripts, scenes, prefabs or pages of documentation. Everything in a chat is sent again with each step, so do not put tasks together that share nothing, and keep a group to about six tasks.
 - Find out which task needs something that another one makes, also when the user did not say so. Within a group, put what is needed first. Between groups, name the group that has to be done before in "after". Only do that for a real need: when a group fails, those after it are not done.
 - Put the groups in the order in which they should be done: what others build on first, then what matters most.
-- Choose the cheapest model and effort that do a group well the first time, by its hardest task. Doing it again costs more than a better model. Small and clear changes need a small model with low effort, ordinary features a middle one with medium effort, and only what is large, intricate or hard to find out a large one with high effort. If one task is much harder than those around it and shares little with them, give it its own group.
-- Groups that Claude began are listed too. If a new task builds directly on what Claude read or made there, set "continues" to the id of that group, and it goes on in the same chat. Not for something that is only in the same game: a long chat is expensive to go on with.
+- Choose the cheapest model of the list and the lowest effort that do a group well the first time, by its hardest task. Doing it again costs more than a better model. Small and clear changes need a small model with low effort, ordinary features a middle one with medium effort, and only what is large, intricate or hard to find out a large one with high effort. If one task is much harder than those around it and shares little with them, give it its own group.
+- Groups that were begun are listed too. If a new task builds directly on what the agent read or made there, set "continues" to the id of that group, and it goes on in the same chat. Not for something that is only in the same game: a long chat is expensive to go on with. Not for a group of another agent either, which the list says.
 
 Answer with nothing but JSON:
 
-{"groups":[{"id":"A","title":"Door and key","tasks":[2,1],"after":[],"continues":null,"model":"sonnet","effort":"medium","reason":"Both change the door script; the key needs the lock."}]}
+{"groups":[{"id":"A","title":"Door and key","tasks":[2,1],"after":[],"continues":null,"model":"…","effort":"medium","reason":"Both change the door script; the key needs the lock."}]}
 
-Use every task number exactly once. "after" has ids of your groups and of those that Claude began. Titles have a few words, and reasons one short sentence in the language of the tasks.`;
+"model" is the name before the colon in the list of models, or null if that is empty. Use every task number exactly once. "after" has ids of your groups and of those that were begun. Titles have a few words, and reasons one short sentence in the language of the tasks.`;
 
 export interface PlanRequest {
+  /** Who plans, and does the new groups. */
+  agent: AgentId;
   /** What is to be sorted. */
   tasks: readonly ClaudeTask[];
   /** The groups that have a chat already, with the tasks in them. */
@@ -51,7 +63,7 @@ export class UsageLimitError extends Error {
   }
 }
 
-export function planPrompt({ tasks, begun, project, models }: PlanRequest): string {
+export function planPrompt({ agent, tasks, begun, project, models }: PlanRequest): string {
   const parts = [
     `Models:\n${models.flatMap((model) => describeModel(model) ?? []).join('\n')}`,
     `The project:\n${project}`,
@@ -59,9 +71,10 @@ export function planPrompt({ tasks, begun, project, models }: PlanRequest): stri
   if (begun.length > 0) {
     const groups = begun.map(({ group, tasks }, i) => {
       const lines = tasks.map(({ text, state }) => `- (${state}) ${indent(text)}`);
-      return `${begunId(i)}: ${group.title}\n${lines.join('\n')}`;
+      const other = group.agent === agent ? '' : ' (of another agent)';
+      return `${begunId(i)}: ${group.title}${other}\n${lines.join('\n')}`;
     });
-    parts.push(`Groups that Claude began:\n${groups.join('\n')}`);
+    parts.push(`Groups that were begun:\n${groups.join('\n')}`);
   }
   parts.push(`Tasks:\n${tasks.map(({ text }, i) => `${i + 1}. ${indent(text)}`).join('\n')}`);
   return parts.join('\n\n');
@@ -80,9 +93,12 @@ function describeModel({ value, name, description, efforts }: ClaudeModel): stri
  * Reads the answer of the planner. Whatever it says, each task ends up in exactly one group, and
  * no groups wait for each other. Throws if there is no plan in it.
  */
-export function readPlan(answer: string, { tasks, begun, models }: PlanRequest): TaskGroup[] {
+export function readPlan(answer: string, request: PlanRequest): TaskGroup[] {
+  const { agent, tasks, begun, models } = request;
   const plan = parseObject(answer);
-  if (!plan || !Array.isArray(plan.groups)) throw new Error('Claude did not answer with a plan.');
+  if (!plan || !Array.isArray(plan.groups)) {
+    throw new Error(`${AGENT_NAMES[agent]} did not answer with a plan.`);
+  }
 
   const left = new Map(tasks.map(({ id }, i) => [i + 1, id]));
   const known = new Map(begun.map(({ group }, i) => [begunId(i), group]));
@@ -106,10 +122,12 @@ export function readPlan(answer: string, { tasks, begun, models }: PlanRequest):
       reason: shortText(entry.reason, MAX_REASON),
       tasks: own,
       after: [],
+      agent,
       ...chooseModel(entry.model, entry.effort, models),
-      chat: continued?.chat ?? null,
+      // Another program does not have what was said there.
+      chat: continued?.agent === agent ? continued.chat : null,
     };
-    // An id that is there already means the group that Claude began.
+    // An id that is there already means the group that was begun.
     if (typeof entry.id === 'string' && !ids.has(entry.id)) ids.set(entry.id, group.id);
     found.push({ group, after });
   }
@@ -125,6 +143,7 @@ export function readPlan(answer: string, { tasks, begun, models }: PlanRequest):
       reason: 'The plan left these out.',
       tasks: [...left.values()],
       after: [],
+      agent,
       ...chooseModel(DEFAULT_MODEL, DEFAULT_EFFORT, models),
       chat: null,
     });
@@ -178,6 +197,7 @@ function shortText(value: unknown, length: number): string {
  * @returns What it answered. Rejects with a {@link UsageLimitError} if nothing is left.
  */
 export function askOnce(
+  agent: AgentId,
   start: (listener: ProcessListener) => AgentProcess,
   prompt: string,
   signal: AbortSignal,
@@ -207,11 +227,11 @@ export function askOnce(
         const text = typeof message.result === 'string' ? message.result : '';
         const errors = Array.isArray(message.errors) ? message.errors.map(String).join('\n') : '';
         if (message.is_error !== true && message.subtype === 'success') end(() => resolve(text));
-        else fail(errors || text || 'Claude could not make a plan.');
+        else fail(errors || text || `${AGENT_NAMES[agent]} could not make a plan.`);
       },
       request: () => Promise.reject(new Error('This is not possible while planning.')),
       cancelled: () => undefined,
-      ended: (errors) => fail(errors || 'Claude Code stopped unexpectedly.'),
+      ended: (errors) => fail(errors || `${PROGRAM_NAMES[agent]} stopped unexpectedly.`),
     });
     signal.addEventListener('abort', stop);
     if (signal.aborted) return stop();

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -41,7 +41,7 @@ const host = {
   tasksChanged: vi.fn((_list: TaskList) => undefined),
 };
 
-function makePlan({ tasks }: Omit<PlanRequest, 'models'>): TaskGroup[] {
+function makePlan({ agent, tasks }: Omit<PlanRequest, 'models'>): TaskGroup[] {
   const groups = new Map<string, TaskGroup>();
   for (const { id, text } of tasks) {
     const { title, after, chat = null } = plans[text] ?? { title: text };
@@ -51,6 +51,7 @@ function makePlan({ tasks }: Omit<PlanRequest, 'models'>): TaskGroup[] {
       reason: '',
       tasks: [],
       after: after === undefined ? [] : [`group ${after}`],
+      agent,
       model: 'sonnet',
       effort: 'low' as const,
       chat,
@@ -276,11 +277,53 @@ it('removes tasks, but not the one that Claude works on', async () => {
   expect(runner.read()).toMatchObject({ tasks: [], groups: [] });
 });
 
+it('has each group done by the AI that was chosen for it', async () => {
+  await add('door', 'menu');
+  await change({ kind: 'agent', agent: 'chatgpt' }, { kind: 'plan' });
+  expect(host.plan.mock.calls[0]![0].agent).toBe('chatgpt');
+  const [door, menu] = runner.read().groups;
+  expect([door!.agent, menu!.agent]).toEqual(['chatgpt', 'chatgpt']);
+  const claude = { agent: 'claude', model: null, effort: null } as const;
+  await change({ kind: 'configure', group: menu!.id, ...claude }, { kind: 'start' });
+  expect(runner.read().worker).toBe('chatgpt');
+  // What was said is with the program that began.
+  expect(() => runner.change({ kind: 'configure', group: door!.id, ...claude })).toThrow(
+    'ChatGPT has begun this group',
+  );
+  await finish();
+  expect(sent.map(({ options }) => options.agent)).toEqual(['chatgpt', 'claude']);
+  expect(runner.read().worker).toBe('claude');
+
+  runner.dispose();
+  runner = new TaskRunner(root, host);
+  expect(runner.read()).toMatchObject({
+    agent: 'chatgpt',
+    groups: [{ agent: 'chatgpt' }, { agent: 'claude' }],
+  });
+  runner.useInstalled([]);
+  expect(runner.read().agent).toBe('chatgpt');
+  runner.useInstalled(['claude']);
+  expect(runner.read().agent).toBe('claude');
+});
+
+it('reads lists from before there was a choice as those of Claude', async () => {
+  await add('door');
+  await change({ kind: 'agent', agent: 'chatgpt' }, { kind: 'plan' });
+  runner.dispose();
+  const file = join(root, '.easel/tasks/tasks.json');
+  const old = readFileSync(file, 'utf8').replaceAll(/"agent": "chatgpt",\s*/g, '');
+  expect(old).not.toContain('agent');
+  writeFileSync(file, old);
+  runner = new TaskRunner(root, host);
+  expect(runner.read()).toMatchObject({ agent: 'claude', groups: [{ agent: 'claude' }] });
+});
+
 it('keeps the list for the next time', async () => {
   await add('door', 'menu');
   await change({ kind: 'start' });
   const [group] = runner.read().groups;
-  await change({ kind: 'configure', group: group!.id, model: 'opus', effort: 'high' });
+  const options = { agent: 'claude', model: 'opus', effort: 'high' } as const;
+  await change({ kind: 'configure', group: group!.id, ...options });
   runner.dispose();
   expect(readFileSync(join(root, '.easel/tasks/.gitignore'), 'utf8')).toBe('*\n');
   runner = new TaskRunner(root, host);

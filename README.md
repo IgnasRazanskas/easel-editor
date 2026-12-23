@@ -43,9 +43,10 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   ([the docs](docs/version-control.md)).
 - **AI Code** in a panel of the editor: chat with Claude or ChatGPT, on your own plan, while it
   builds scenes and prefabs, writes scripts and plays the game to find errors. It runs Claude Code or
-  Codex, whichever you have installed, and you choose for each chat. What it changes shows at once and is saved, which clears the undo history. Instead, the project is kept from before and after
+  Codex, whichever you have installed, and you choose for each chat. What it changes shows at once
+  and is saved, which clears the undo history. Instead, the project is kept from before and after
   each of the last messages, and a timeline takes you back to any of them. Or write down all that you
-  want to have made: Claude groups it, finds out what comes first, picks a model for each group and
+  want to have made: the AI groups it, finds out what comes first, picks a model for each group and
   works through the list, also across a reset of your usage limit
   ([the docs](docs/claude-code.md)).
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the

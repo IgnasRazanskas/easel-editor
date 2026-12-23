@@ -25,7 +25,7 @@ import type { TaskList } from '../../../shared/claude-tasks';
 import type { ClaudeBridge } from '../../../shared/ipc';
 import { asRecord } from '../../../shared/records';
 import { timeAgo } from '../launcher/time-ago';
-import { agentMark } from './agent-mark';
+import { agentMark, agentOptions, chosenAgent } from './agent-mark';
 import { HistoryView } from './claude-history';
 import { renderItem, shortPath, type MessageContext } from './claude-messages';
 import { renderRequest } from './claude-requests';
@@ -134,7 +134,8 @@ export class ClaudePanel {
     change: (change) =>
       this.attempt(async (bridge) => this.showTasks(await bridge.changeTasks(change))),
     openChat: (id) => void this.openChat(id),
-    models: () => this.state?.agents.claude.models ?? [],
+    models: (agent) => this.modelsOf(agent),
+    hasProgram: (agent) => this.hasProgram(agent),
   });
   private readonly history = new HistoryView({
     isBusy: () => this.isGoingBack || this.isAnyWorking || this.tasks.isWorking,
@@ -262,9 +263,7 @@ export class ClaudePanel {
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => this.keepAtEnd()).observe(this.log);
     }
-    this.agent.addEventListener('change', () => {
-      this.changeAgent(this.agent.value === 'chatgpt' ? 'chatgpt' : 'claude');
-    });
+    this.agent.addEventListener('change', () => this.changeAgent(chosenAgent(this.agent)));
     this.model.addEventListener('change', () => {
       void this.changeOptions({ model: this.model.value || null });
     });
@@ -332,10 +331,14 @@ export class ClaudePanel {
     if (!this.hasProgram(agent) || this.modelsOf(agent).length > 1) return;
     if (this.askedForModels.has(agent)) return;
     this.askedForModels.add(agent);
-    const isDone = await this.attempt(async (bridge) => {
+    await this.attempt(async (bridge) => {
       this.showModels({ [agent]: await bridge.readModels(agent) });
     });
-    if (!isDone) this.askedForModels.delete(agent); // such as when nobody is signed in
+  }
+
+  /** The groups of the task list have a list of models each. */
+  private readTaskModels({ groups }: TaskList): void {
+    for (const agent of new Set(groups.map((group) => group.agent))) void this.readModels(agent);
   }
 
   private showModels(models: Partial<Record<AgentId, ClaudeModel[]>>): void {
@@ -434,6 +437,7 @@ export class ClaudePanel {
     this.newOptions = { ...this.newOptions, agent, ...this.choices[agent] };
     saveChoices(agent, this.choices);
     this.render();
+    this.askedForModels.delete(agent); // again if it failed, such as when nobody was signed in
     void this.readModels(agent);
   }
 
@@ -557,6 +561,7 @@ export class ClaudePanel {
     const wasStarted = this.areTasksStarted;
     this.areTasksStarted = list.isStarted;
     this.tasks.show(list);
+    if (this.view === 'tasks') this.readTaskModels(list);
     if (wasWorking !== this.tasks.isWorking) this.renderHistory();
     if (!wasStarted || list.isStarted || this.context.isShown()) return;
     const isDone = list.tasks.every(({ state }) => state === 'done');
@@ -599,7 +604,10 @@ export class ClaudePanel {
     this.render();
     // The user may have changed something since the last message.
     if (view === 'history') void this.changeHistory((bridge) => bridge.history());
-    if (view === 'tasks') this.tasks.focus();
+    if (view === 'tasks') {
+      this.tasks.focus();
+      this.readTaskModels(this.tasks.shown);
+    }
   }
 
   private renderHistory(): void {
@@ -814,15 +822,7 @@ export class ClaudePanel {
 
   private renderAgent(): void {
     const { agent } = this.options;
-    this.agent.replaceChildren(
-      ...AGENTS.map((id) => {
-        const isThere = this.hasProgram(id);
-        const option = new Option(isThere ? AGENT_NAMES[id] : `${AGENT_NAMES[id]} (not found)`, id);
-        option.disabled = !isThere;
-        if (!isThere) option.title = `Install ${PROGRAM_NAMES[id]} to use it`;
-        return option;
-      }),
-    );
+    this.agent.replaceChildren(...agentOptions((id) => this.hasProgram(id)));
     this.agent.value = agent;
     this.agent.disabled = this.chat !== null;
     this.agent.title = this.chat

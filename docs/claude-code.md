@@ -165,25 +165,25 @@ Closing the window or opening another project stops the AI.
 
 ### Tasks
 
-**Tasks** at the top of the panel is a list of what the user wants to have made. Claude sorts it into
+**Tasks** at the top of the panel is a list of what the user wants to have made. The AI sorts it into
 groups, finds out what has to be made first, and does one task after the other without anyone sending
 messages.
 
 ```
 ┌ Tasks ───────── [Chats] [Tasks] [History] [+ New Chat] ┐
 │ [What should be made? Paste a list to add …   ] [+ Add] │
-│ ⛨[Ask before edits ▾]                 [☑ Plan] [▶ Start] │
+│ ☺[Claude ▾] ⛨[Ask before edits ▾]    [☑ Plan] [▶ Start] │
 │ 1 of 3 done                                             │
 │ ┌─────────────────────────────────────────────────────┐ │
-│ │ 1. Door and key                      [💬 Open Chat] │ │
+│ │ ✺ 1. Door and key                    [💬 Open Chat] │ │
 │ │ Both change the door script.                        │ │
-│ │ ✦[Sonnet ▾] ◔[Medium effort ▾]                      │ │
+│ │ ☺[Claude ▾] ✦[Sonnet ▾] ◔[Medium effort ▾]          │ │
 │ │ ✓ A key that the player can pick up                 │ │
 │ │   ▸ Result                                          │ │
 │ │ ○ A door that only opens with the key          [🗑] │ │
 │ └─────────────────────────────────────────────────────┘ │
 │ ┌─────────────────────────────────────────────────────┐ │
-│ │ 2. Level select                                     │ │
+│ │ ✺ 2. Level select                                   │ │
 │ │ After: Door and key                                 │ │
 │ └─────────────────────────────────────────────────────┘ │
 │                                          [🗑 Clear Done] │
@@ -193,34 +193,41 @@ messages.
 - **Adding**: write a task and press `Enter` or **Add**; `Shift+Enter` starts a new line. A text in
   which every entry starts with `-`, `*`, `•` or a number such as `1.` becomes one task for each entry,
   with the indented lines below it. Any other text is one task, of at most 10,000 characters. Tasks can
-  be added while Claude works.
-- **Plan** has Claude sort the tasks into groups. Tasks that need the same scripts, scenes or pages of
+  be added while the AI works.
+- **Claude** or **ChatGPT** in the list at the top is who makes the next plan and does the groups in it.
+  Groups that are planned already keep theirs. If only one of the programs is installed, it is that one.
+- **Plan** has the AI sort the tasks into groups. Tasks that need the same scripts, scenes or pages of
   the docs go together. For each group it says why, which groups come first (**After**), and which
-  model and effort it gets: the cheapest that will do. Change the model and effort in the lists of the
-  group; that counts from its next task. The plan is one short answer of Sonnet with medium effort,
-  which reads no files: it gets the texts of the tasks, the groups that were begun and the lists of
-  what is in the project. **Plan** again sorts anew every group that was not begun, and forgets the
-  models that were chosen for those.
+  model and effort it gets: the cheapest that will do. The plan is one short answer with medium effort,
+  of Sonnet or of the default model of ChatGPT. It gets the texts of the tasks, the groups that were
+  begun and the lists of what is in the project. **Plan** again sorts anew every group that was not
+  begun, and forgets the AI and models that were chosen for those.
+- Each group shows the [icon of its AI](#claude-or-chatgpt), and has lists for the **AI**, **model** and
+  **effort**. A change counts from its next task. The AI cannot be changed anymore once the group has a
+  chat. Another AI begins with its default model and effort.
 - **Start** works through the groups from top to bottom. It plans first what is not planned.
-  - **Each group is one chat**, and each task a message in it, so Claude still knows what it read for
+  - **Each group is one chat**, and each task a message in it, so the AI still knows what it read for
     the task before. **Open Chat** shows it. The [history](#history) has a version before and after
     each task.
-  - A group starts when all groups that it comes after are done, and Claude is told their results.
+  - A group starts when all groups that it comes after are done, and the AI is told their results, also
+    those of the other AI.
   - Tasks that were added meanwhile are planned before the next group begins. One that builds directly
-    on a group that was begun can go on in the chat of that group.
-- **Stop** stops the task that Claude works on. **Start** goes on with it in the same chat.
+    on a group that was begun can go on in the chat of that group, if both are of the same AI.
+- **Stop** stops the task that is worked on. **Start** goes on with it in the same chat.
 - **Ask before edits** (at first) or **Edit without asking** is for all tasks of the project, and saved
-  with the list. Claude asks for commands and web pages either way, in the chat of the group, and the
+  with the list. The AI asks for commands and web pages either way, in the chat of the group, and the
   list waits for the answer. What was allowed for a chat does not count for the next group. If the
   panel cannot be seen, a notification tells about the question, and also when the list has ended.
-- When the **usage limit** of the Claude plan is reached, the list waits until it resets, and then goes
-  on by itself in the same chat. The panel shows when. If the time is not known, it tries again every
-  15 minutes. Easel has to stay open and the computer awake.
-- A task that Claude could not finish is **Not done**, with the reason below it. The rest of its group
-  and the groups after it are not begun; other groups are. After two tasks in a row in which Claude
-  Code itself failed, for example because nobody is signed in, the list stops. **Start** tries again
+- When the **usage limit** of the Claude or ChatGPT plan is reached, the list waits until it resets, and
+  then goes on by itself in the same chat. The panel shows when, and which plan it is. If the time is
+  not known, it tries again every 15 minutes. Easel has to stay open and the computer awake. Groups of
+  the other AI wait too. To do those first, stop the list, and choose the other AI for the groups that
+  were not begun.
+- A task that the AI could not finish is **Not done**, with the reason below it. The rest of its group
+  and the groups after it are not begun; other groups are. After two tasks in a row in which the
+  program itself failed, for example because nobody is signed in, the list stops. **Start** tries again
   what is not done.
-- **Result** opens the end of what Claude said about a task that is done. The trash can takes a task off
+- **Result** opens the end of what the AI said about a task that is done. The trash can takes a task off
   the list, which undoes nothing. **Clear Done** takes off all that are done. Their chats stay, but
   later plans do not know about them anymore.
 
@@ -392,17 +399,21 @@ reads it when the project is opened and writes over it, so do not edit it while 
       "reason": "Both change the door script.",
       "tasks": ["7d9c…"],
       "after": [],
+      "agent": "claude",
       "model": "sonnet",
       "effort": "medium",
       "chat": null
     }
   ],
+  "agent": "claude",
   "edits": "ask"
 }
 ```
 
-- `state` is `"waiting"`, `"running"`, `"done"` or `"failed"`. `isBegun` says that Claude got the task,
-  so that it goes on with it instead of starting. `result` is the end of what Claude said, or why it is
+- `agent` is `"claude"` or `"chatgpt"`: who does a group, and at the end, who makes the next plan. It is
+  `"claude"` if it is missing, as in lists from before there was a choice.
+- `state` is `"waiting"`, `"running"`, `"done"` or `"failed"`. `isBegun` says that the AI got the task,
+  so that it goes on with it instead of starting. `result` is the end of what the AI said, or why it is
   not done, with at most 1,200 characters.
 - A task that is in no group is not planned yet. The groups and their `tasks` are in the order in which
   they are done, `after` has the ids of groups that come first, and `chat` is the id of the chat, or
@@ -428,10 +439,9 @@ contains `*`. Do not edit it; it can be deleted while the project is closed, whi
 - The AI cannot see the Scene view or the game, press keys in it, or bake lightmaps.
 - The AI cannot import models, or move, rename and delete assets so that scenes keep using them. That
   is done in the [Project panel](editor.md#project-panel).
-- The [task list](#tasks) is always done by Claude.
 - Tasks of the [task list](#tasks) cannot be edited, or moved by hand to another group or place: remove
   one and add it again. Groups are done one at a time. The list does not show how much usage it took, and
-  Claude cannot add tasks to it.
+  the AI cannot add tasks to it.
 - Chats cannot be renamed or searched. Going back in the history changes the files, but not what was
   said: the AI still remembers the messages after it.
 - The history cannot take back a single file or compare versions. [Version

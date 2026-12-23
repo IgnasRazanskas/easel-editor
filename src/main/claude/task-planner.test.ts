@@ -17,6 +17,7 @@ const group = (id: string, changes: Partial<TaskGroup> = {}): TaskGroup => ({
   reason: '',
   tasks: [],
   after: [],
+  agent: 'claude',
   model: null,
   effort: null,
   chat: null,
@@ -28,6 +29,7 @@ const models: ClaudeModel[] = [
   { value: 'haiku', name: 'Haiku', efforts: [] },
 ];
 const request = (changes: Partial<PlanRequest> = {}): PlanRequest => ({
+  agent: 'claude',
   tasks: [task('door'), task('key'), task('menu')],
   begun: [],
   project: 'Scenes: Main',
@@ -93,6 +95,19 @@ it('goes on in the chat of a group that was begun', () => {
   const answer = plan({ id: 'A', title: 'More', tasks: [1, 2, 3], continues: 'G1' });
   const [more] = readPlan(answer, request({ begun }));
   expect(more).toMatchObject({ chat: 'chat-1', after: ['lights'] });
+});
+
+it('does not go on in a chat with another AI', () => {
+  const begun = [{ group: group('lights', { chat: 'chat-1' }), tasks: [task('lamp')] }];
+  const changes = { agent: 'chatgpt', begun, models: [{ value: 'gpt-big', name: 'Big' }] } as const;
+  expect(planPrompt(request(changes))).toContain('G1: lights (of another agent)');
+  const answer = plan({ id: 'A', title: 'More', tasks: [1, 2], continues: 'G1', model: 'gpt-big' });
+  const groups = readPlan(answer, request(changes));
+  expect(groups).toMatchObject([
+    { agent: 'chatgpt', model: 'gpt-big', chat: null, after: ['lights'] },
+    { agent: 'chatgpt', model: null, title: 'Other tasks' },
+  ]);
+  expect(() => readPlan('No.', request(changes))).toThrow('ChatGPT did not answer');
 });
 
 it('breaks circles of any length', () => {

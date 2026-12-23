@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import {
+  AGENT_NAMES,
+  isAgent,
   isEffort,
   isModelName,
+  type AgentId,
   type ChatMessage,
   type ChatOptions,
   type EditPermission,
@@ -47,7 +50,7 @@ const RESET_MARGIN_MS = 60_000;
 const UNKNOWN_RESET_MS = 15 * 60_000;
 /** A long timer stands still while the computer sleeps, so the time is looked at again and again. */
 const RESET_CHECK_MS = 20_000;
-/** When this many tasks fail in a row without a word of Claude, the others would as well. */
+/** When this many tasks fail in a row without a word of the AI, the others would as well. */
 const MAX_FAILURES = 2;
 
 const NOT_DONE = 'NOT DONE:';
@@ -62,20 +65,23 @@ const RULES = [
 interface Saved {
   tasks: ClaudeTask[];
   groups: TaskGroup[];
+  agent: AgentId;
   edits: EditPermission;
 }
 
 /**
  * The task list of a project, in `.easel/tasks/`. Each group of tasks is done in a chat of its own,
- * one after the other, so that Claude reads what they share only once.
+ * one after the other, so that the AI reads what they share only once.
  */
 export class TaskRunner {
   private readonly file: string;
   private readonly saved: Saved;
   private isStarted = false;
-  /** The task that Claude works on. */
+  /** The task that is worked on. */
   private current: { task: ClaudeTask; group: TaskGroup; chat: string } | null = null;
-  /** The group that was worked on last. It goes first, while Claude Code has its chat at hand. */
+  /** Who planned or worked last. */
+  private worker: AgentId;
+  /** The group that was worked on last. It goes first, while the program has its chat at hand. */
   private last: TaskGroup | null = null;
   private planning: AbortController | null = null;
   private isAdvancing = false;
@@ -91,10 +97,17 @@ export class TaskRunner {
   ) {
     this.file = join(privateFolder(root, FOLDER), 'tasks.json');
     this.saved = readSaved(this.file);
+    this.worker = this.saved.agent;
+  }
+
+  /** Whoever has only the program of another AI does not have to choose it. */
+  useInstalled(agents: readonly AgentId[]): void {
+    const { agent } = this.saved;
+    this.saved.agent = agents.includes(agent) ? agent : (agents[0] ?? agent);
   }
 
   read(): TaskList {
-    const { isStarted, resumesAt, problem } = this;
+    const { isStarted, resumesAt, problem, worker } = this;
     const state = this.planning
       ? 'planning'
       : resumesAt !== null
@@ -102,7 +115,7 @@ export class TaskRunner {
         : isStarted || this.current
           ? 'running'
           : 'idle';
-    return structuredClone({ ...this.saved, state, isStarted, resumesAt, problem });
+    return structuredClone({ ...this.saved, state, worker, isStarted, resumesAt, problem });
   }
 
   /** Whether files are being changed, or will be in a moment. */
@@ -121,7 +134,8 @@ export class TaskRunner {
         break;
       case 'remove':
         if (this.current?.task.id === change.task) {
-          throw new Error('Claude is working on this task. Stop the list first.');
+          const name = AGENT_NAMES[this.current.group.agent];
+          throw new Error(`${name} is working on this task. Stop the list first.`);
         }
         this.drop(({ id }) => id === change.task);
         break;
@@ -131,10 +145,17 @@ export class TaskRunner {
       case 'configure': {
         const group = this.saved.groups.find(({ id }) => id === change.group);
         if (!group) throw new Error('This group does not exist anymore.');
-        group.model = change.model;
-        group.effort = change.effort;
+        if (group.chat !== null && group.agent !== change.agent) {
+          const name = AGENT_NAMES[group.agent];
+          throw new Error(`${name} has begun this group, and has to go on with it.`);
+        }
+        const { agent, model, effort } = change;
+        Object.assign(group, { agent, model, effort });
         break;
       }
+      case 'agent':
+        this.saved.agent = change.agent;
+        break;
       case 'edits':
         this.saved.edits = change.edits;
         break;
@@ -151,7 +172,7 @@ export class TaskRunner {
     return this.read();
   }
 
-  /** Call when Claude is done with a message in any chat, or stopped. */
+  /** Call when a message in any chat is done, or was stopped. */
   chatFinished(chat: string, result: TurnResult, reply: string): void {
     const { current } = this;
     if (this.isDisposed) return;
@@ -215,7 +236,7 @@ export class TaskRunner {
     );
   }
 
-  /** Gives Claude the next task, unless it is not time for that. */
+  /** Begins the next task, unless it is not time for that. */
   private async advance(): Promise<void> {
     if (this.isAdvancing || this.planning) return;
     this.isAdvancing = true;
@@ -255,10 +276,11 @@ export class TaskRunner {
     if (group.chat !== null && !this.host.hasChat(group.chat)) group.chat = null;
     if (group.chat !== null && this.host.isBusy(group.chat)) return false;
 
-    const { model, effort } = group;
+    const { agent, model, effort } = group;
+    this.worker = agent;
     const text = task.isBegun ? `Go on with this task: ${task.text}` : task.text;
     const message = { text, note: this.noteFor(group), ...about };
-    const options = { agent: 'claude', model, effort, edits: this.saved.edits } as const;
+    const options = { agent, model, effort, edits: this.saved.edits };
     const chat = this.host.sendTask(group.chat, group.title, message, options);
     group.chat = chat;
     task.state = 'running';
@@ -270,7 +292,7 @@ export class TaskRunner {
     return false;
   }
 
-  /** What Claude is told with a task, so that it does not have to find it out. */
+  /** What the AI is told with a task, so that it does not have to find it out. */
   private noteFor(group: TaskGroup): string {
     const tasks = this.tasksOf(group);
     if (tasks.some(({ isBegun }) => isBegun)) return RULES;
@@ -350,7 +372,9 @@ export class TaskRunner {
   /** Sorts all tasks into groups that are in none, or in one that did not begin. */
   private async makePlan(): Promise<void> {
     const planning = new AbortController();
+    const { agent } = this.saved;
     this.planning = planning;
+    this.worker = agent;
     this.changed();
     try {
       const { project } = await this.host.describe(false);
@@ -359,7 +383,8 @@ export class TaskRunner {
       const tasks = this.saved.tasks.filter((task) => !isKept(task));
       if (planning.signal.aborted || tasks.length === 0) return;
       const known = begun.map((group) => ({ group, tasks: this.tasksOf(group) }));
-      const groups = await this.host.plan({ tasks, begun: known, project }, planning.signal);
+      const request = { agent, tasks, begun: known, project };
+      const groups = await this.host.plan(request, planning.signal);
       if (planning.signal.aborted) return;
       this.saved.groups = [...begun, ...groups];
       this.drop(() => false); // what was removed in the meantime
@@ -427,9 +452,9 @@ const messageOf = (error: unknown): string =>
 
 function readSaved(file: string): Saved {
   const data = readJson(file);
-  const { version, tasks, groups, edits } = isRecord(data) ? data : {};
+  const { version, tasks, groups, agent, edits } = isRecord(data) ? data : {};
   if (version !== VERSION || !Array.isArray(tasks) || !Array.isArray(groups)) {
-    return { tasks: [], groups: [], edits: 'ask' };
+    return { tasks: [], groups: [], agent: 'claude', edits: 'ask' };
   }
   const known = tasks.flatMap((task) => readTask(task) ?? []);
   const free = new Set(known.map(({ id }) => id));
@@ -439,6 +464,7 @@ function readSaved(file: string): Saved {
   return {
     tasks: known,
     groups: sorted.filter((group) => group.tasks.length > 0),
+    agent: isAgent(agent) ? agent : 'claude', // lists from before there was a choice
     edits: edits === 'accept' ? 'accept' : 'ask',
   };
 }
@@ -459,7 +485,7 @@ function readTask(value: unknown): ClaudeTask | null {
 
 function readGroup(value: unknown): TaskGroup | null {
   if (!isRecord(value) || typeof value.id !== 'string') return null;
-  const { id, title, reason, tasks, after, model, effort, chat } = value;
+  const { id, title, reason, tasks, after, agent, model, effort, chat } = value;
   const texts = (list: unknown): string[] =>
     Array.isArray(list) ? list.filter((entry) => typeof entry === 'string') : [];
   return {
@@ -468,6 +494,7 @@ function readGroup(value: unknown): TaskGroup | null {
     reason: typeof reason === 'string' ? reason : '',
     tasks: texts(tasks),
     after: texts(after),
+    agent: isAgent(agent) ? agent : 'claude',
     model: isModelName(model) ? model : null,
     effort: isEffort(effort) ? effort : null,
     chat: typeof chat === 'string' ? chat : null,

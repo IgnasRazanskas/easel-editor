@@ -2,7 +2,9 @@
 
 import {
   AGENT_EFFORTS,
+  AGENT_NAMES,
   EFFORT_NAMES,
+  type AgentId,
   type ClaudeEffort,
   type ClaudeModel,
 } from '../../../shared/claude';
@@ -17,6 +19,7 @@ import {
   type TaskList,
   type TaskState,
 } from '../../../shared/claude-tasks';
+import { agentMark, agentOptions, chosenAgent } from './agent-mark';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
 import { button } from './settings-dialog';
@@ -25,7 +28,8 @@ export interface TaskActions {
   /** Resolves to false, and tells the user why, if it did not work out. */
   change(change: TaskChange): Promise<boolean>;
   openChat(id: string): void;
-  models(): readonly ClaudeModel[];
+  models(agent: AgentId): readonly ClaudeModel[];
+  hasProgram(agent: AgentId): boolean;
 }
 
 const STATE_NAMES: Record<TaskState, string> = {
@@ -63,8 +67,12 @@ export class TasksView {
     title: 'Add (Enter)',
     attrs: { type: 'submit' },
   });
+  private readonly agent = h('select', {
+    title: 'Who sorts the tasks, and does the groups that are planned from now on',
+    attrs: { 'aria-label': 'AI for tasks' },
+  });
   private readonly edits = h('select', {
-    title: 'Whether Claude asks before it changes files. It asks for commands either way.',
+    title: 'Whether the AI asks before it changes files. It asks for commands either way.',
     attrs: { 'aria-label': 'Changes of files by tasks' },
   });
   private readonly planButton = button('Plan', () => void this.actions.change({ kind: 'plan' }));
@@ -80,7 +88,7 @@ export class TasksView {
     this.addButton.prepend(icon('plus'));
     this.planButton.prepend(icon('checklist'));
     this.planButton.title =
-      'Have Claude sort the tasks into groups, find out what comes first, and choose the models';
+      'Have the tasks sorted into groups, find out what comes first, and choose the models';
     this.startButton.prepend(icon('play'));
     this.startButton.classList.add('primary');
     this.stopButton.prepend(icon('stop'));
@@ -88,6 +96,9 @@ export class TasksView {
     this.clearButton.title = 'Take what is done off the list. The chats stay.';
     this.edits.add(new Option('Ask before edits', 'ask'));
     this.edits.add(new Option('Edit without asking', 'accept'));
+    this.agent.addEventListener('change', () => {
+      void this.actions.change({ kind: 'agent', agent: chosenAgent(this.agent) });
+    });
     this.edits.addEventListener('change', () => {
       const edits = this.edits.value === 'accept' ? 'accept' : 'ask';
       void this.actions.change({ kind: 'edits', edits });
@@ -106,12 +117,13 @@ export class TasksView {
     this.element.append(
       h('p', {
         class: 'dim',
-        text: 'Claude does these one after the other. It groups what belongs together, so that it reads things only once, and picks the smallest model that will do.',
+        text: 'The AI does these one after the other. It groups what belongs together, so that it reads things only once, and picks the smallest model that will do.',
       }),
       form,
       h(
         'div',
         { class: 'claude-task-options' },
+        h('span', { class: 'claude-choice' }, icon('bot'), this.agent),
         h('span', { class: 'claude-choice' }, icon('shield'), this.edits),
         this.planButton,
         this.startButton,
@@ -127,6 +139,10 @@ export class TasksView {
   /** Whether files of the project are being changed, or will be in a moment. */
   get isWorking(): boolean {
     return this.list.isStarted && this.list.state !== 'limited';
+  }
+
+  get shown(): TaskList {
+    return this.list;
   }
 
   show(list: TaskList): void {
@@ -152,11 +168,13 @@ export class TasksView {
   }
 
   render(): void {
-    const { tasks, groups, state, edits } = this.list;
+    const { tasks, groups, state, agent, edits } = this.list;
     const focused = document.activeElement?.getAttribute('data-task-control');
     const isIdle = state === 'idle';
     const hasFresh = tasks.some((task) => task.state === 'waiting' && !task.isBegun);
     const isLeft = tasks.some((task) => task.state !== 'done');
+    this.agent.replaceChildren(...agentOptions((id) => this.actions.hasProgram(id)));
+    this.agent.value = agent;
     this.edits.value = edits;
     this.planButton.disabled = !isIdle || !hasFresh;
     // The plan can be made without starting, and be started while it is made.
@@ -186,13 +204,14 @@ export class TasksView {
   }
 
   private renderStatus(): void {
-    const { tasks, state, resumesAt, problem } = this.list;
+    const { tasks, state, worker, resumesAt, problem } = this.list;
+    const name = AGENT_NAMES[worker];
     const done = tasks.filter((task) => task.state === 'done').length;
     const texts = {
       idle: problem ?? (tasks.length === 0 ? '' : `${done} of ${tasks.length} done`),
-      planning: 'Claude is planning…',
-      running: `Claude is working. ${done} of ${tasks.length} done`,
-      limited: `Your Claude plan has nothing left for now. Goes on by itself ${timeOf(resumesAt)}.`,
+      planning: `${name} is planning…`,
+      running: `${name} is working. ${done} of ${tasks.length} done`,
+      limited: `Your ${name} plan has nothing left for now. Goes on by itself ${timeOf(resumesAt)}.`,
     };
     const text = texts[state];
     // Only when it changes, so that it is not announced again.
@@ -220,6 +239,7 @@ export class TasksView {
       h(
         'div',
         { class: 'claude-group-title' },
+        agentMark(group.agent),
         h('h3', { text: `${index + 1}. ${group.title}` }),
         hasBegun && chat !== null && open,
       ),
@@ -232,33 +252,45 @@ export class TasksView {
   }
 
   private renderChoices(group: TaskGroup): HTMLElement[] {
-    const { model, effort } = group;
-    const models = this.actions.models();
+    const { agent, model, effort } = group;
+    const models = this.actions.models(agent);
     const known = models.find(({ value }) => value === model);
     const names = models.map(({ value, name }) => ({ value: value ?? '', name }));
     if (!known) names.push({ value: model ?? '', name: model ?? 'Default model' });
-    const efforts = (known?.efforts ?? AGENT_EFFORTS.claude).map((value) => ({
+    const efforts = (known?.efforts ?? AGENT_EFFORTS[agent]).map((value) => ({
       value,
       name: EFFORT_NAMES[value],
     }));
 
+    const agentList = h('select', { title: 'AI' });
+    agentList.append(...agentOptions((id) => this.actions.hasProgram(id)));
+    agentList.value = agent;
+    agentList.disabled = group.chat !== null; // nobody else has what was said in it
     const modelList = choiceOf('Model', names, model ?? '');
     const anyEffort = { value: '', name: 'Default effort' };
     const effortList = choiceOf('Effort', [anyEffort, ...efforts], effort ?? '');
-    const save = (): void => {
+    const save = (change: Pick<TaskGroup, 'agent' | 'model' | 'effort'>): void => {
+      void this.actions.change({ kind: 'configure', group: group.id, ...change });
+    };
+    // Others have other models.
+    agentList.addEventListener('change', () => {
+      save({ agent: chosenAgent(agentList), model: null, effort: null });
+    });
+    const saveModel = (): void => {
       const chosen = modelList.value || null;
       const left = models.find(({ value }) => value === chosen)?.efforts;
       const wanted = (effortList.value || null) as ClaudeEffort | null;
       const fits = wanted === null || !left || left.includes(wanted);
-      const change = { model: chosen, effort: fits ? wanted : null };
-      void this.actions.change({ kind: 'configure', group: group.id, ...change });
+      save({ agent, model: chosen, effort: fits ? wanted : null });
     };
-    for (const list of [modelList, effortList]) {
+    modelList.addEventListener('change', saveModel);
+    effortList.addEventListener('change', saveModel);
+    for (const list of [agentList, modelList, effortList]) {
       list.setAttribute('aria-label', `${list.title} for ${group.title}`);
       list.dataset['taskControl'] = `${list.title} ${group.id}`;
-      list.addEventListener('change', save);
     }
     return [
+      h('span', { class: 'claude-choice' }, icon('bot'), agentList),
       h('span', { class: 'claude-choice' }, icon('sparkle'), modelList),
       h('span', { class: 'claude-choice' }, icon('gauge'), effortList),
     ];
