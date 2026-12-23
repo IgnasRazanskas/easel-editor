@@ -206,7 +206,7 @@ export function buildMenu(actions: MenuActions): Menu {
         },
         {
           id: 'view.claude',
-          label: 'Claude Code',
+          label: 'AI Code',
           accelerator: 'CmdOrCtrl+Shift+L',
           click: send({ kind: 'claude' }),
         },

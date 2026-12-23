@@ -19,7 +19,7 @@ export interface Layout {
   animGraphView: HTMLElement;
   /** Hosts the Version Control panel, like {@link animGraphView}. */
   versionControlView: HTMLElement;
-  /** Hosts the Claude Code panel, like {@link animGraphView}. */
+  /** Hosts the AI Code panel, like {@link animGraphView}. */
   claudeView: HTMLElement;
   /** Hosts what the multiplayer server prints, like {@link animGraphView}. */
   serverConsoleView: HTMLElement;
@@ -82,7 +82,8 @@ export function createLayout(root: HTMLElement): Layout {
     project: panel('project', 'Project', projectBody),
     animGraph: panel('animGraph', 'Animation Graph', animGraphView),
     versionControl: panel('versionControl', 'Version Control', versionControlView),
-    claude: panel('claude', 'Claude Code', claudeView),
+    // Its id is from when it only had Claude. Saved arrangements have it.
+    claude: panel('claude', 'AI Code', claudeView),
     serverConsole: panel('serverConsole', 'Server Console', serverConsoleView),
     console: panel('console', 'Console', consoleView),
   };

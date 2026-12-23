@@ -74,13 +74,13 @@ it('tells when a panel comes to the front or is opened again', () => {
   expect(shown).toHaveBeenCalledTimes(2);
 });
 
-it('opens Claude beside the Inspector, so the scene stays in sight', () => {
+it('opens AI Code beside the Inspector, so the scene stays in sight', () => {
   layout.show('claude');
-  expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector+Claude Code']);
+  expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector+AI Code']);
   layout.close('claude');
   layout.close('inspector');
   layout.show('claude');
-  expect(areas()).toEqual(['Hierarchy', 'Scene+Claude Code', 'Project']);
+  expect(areas()).toEqual(['Hierarchy', 'Scene+AI Code', 'Project']);
 });
 
 it('opens the server console beside the Project panel, and remembers it', () => {

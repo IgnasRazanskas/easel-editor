@@ -83,7 +83,7 @@ export class Dock {
   }
 
   /**
-   * Reopens a closed panel beside the Scene, or in the first area if the Scene is closed. Claude
+   * Reopens a closed panel beside the Scene, or in the first area if the Scene is closed. AI Code
    * goes beside the Inspector and the consoles beside the Project panel, so that the scene stays in
    * sight.
    */

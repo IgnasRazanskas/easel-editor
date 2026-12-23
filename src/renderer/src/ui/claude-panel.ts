@@ -451,7 +451,7 @@ export class ClaudePanel {
     if (requests.length > 0 && !this.context.isShown()) {
       const isNew = requests.some(({ id }) => !this.announced.has(id));
       for (const { id } of requests) this.announced.add(id);
-      if (isNew) this.context.notify('Claude waits for your answer in the Claude Code panel.');
+      if (isNew) this.context.notify('Claude waits for your answer in the AI Code panel.');
     }
     if (this.view === 'chats' && !isListed) this.renderList();
     const open = this.chat;

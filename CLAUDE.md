@@ -29,10 +29,11 @@ in the editor, and how it is written in the files of a project. See [docs/README
   file. Say what is not possible yet, so the reader does not try it.
 - Keep `README.md` for people; it may link to `docs/` instead of repeating it.
 
-## Instructions of the Claude Code panel
+## Instructions of the AI Code panel
 
-Claude in the editor's own panel learns how to work from `src/main/claude/instructions.md`, and reads
-`docs/` with a tool. Every new or changed editor feature updates them in the same commit:
+The AI in the editor's own panel, Claude or ChatGPT, learns how to work from
+`src/main/claude/instructions.md`, and reads `docs/` with a tool. Every new or changed editor feature
+updates them in the same commit:
 
 - Say in `instructions.md` when to use the feature and what to avoid. Keep it short: it is sent with
   every chat, and the details belong in `docs/`.

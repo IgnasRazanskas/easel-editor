@@ -1,6 +1,6 @@
-# Claude Code
+# AI Code
 
-In the **Claude Code** panel, Claude works on the open project: it builds scenes and prefabs, writes
+In the **AI Code** panel, Claude works on the open project: it builds scenes and prefabs, writes
 scripts and UI, plays the game and fixes the errors it finds. It is like the Claude Code extension of
 VS Code, but it also knows and changes what is open in the editor.
 
@@ -12,7 +12,7 @@ account of its own and sends nothing itself.
 ## Getting it ready
 
 1. Install Claude Code and run `claude` once in a terminal to sign in.
-2. Open the panel with **View ▸ Claude Code** (`Ctrl+Shift+L`, `Cmd+Shift+L` on macOS).
+2. Open the panel with **View ▸ AI Code** (`Ctrl+Shift+L`, `Cmd+Shift+L` on macOS).
 
 Easel looks for `claude` on the `PATH` and in the folders where its installers put it, such as
 `~/.local/bin`. If it is not there, the panel says so, with a link to the installation page and
@@ -21,12 +21,12 @@ Easel looks for `claude` on the `PATH` and in the folders where its installers p
 ## The panel
 
 It is closed at first. The menu item and shortcut open it as a tab beside the Inspector, or bring it
-to the front, and move the keyboard to the message. **Add Tab ▸ Claude Code** on the right-click menu
+to the front, and move the keyboard to the message. **Add Tab ▸ AI Code** on the right-click menu
 of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). Its place is saved as `claude` in
 `easel.layout`.
 
 ```
-┌ Inspector ─ Claude Code ───────────────────────┐
+┌ Inspector ─ AI Code ───────────────────────────┐
 │ ✦ Make a …  [💬] [☑] [⟲] [+ New Chat]          │
 ├────────────────────────────────────────────────┤
 │                    Make a door that opens when │

@@ -41,7 +41,7 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 - **Version control** with Git: commit, switch branches and look through the history in a panel of
   the editor, which compares and merges scenes by object
   ([the docs](docs/version-control.md)).
-- **Claude Code** in a panel of the editor: chat with Claude, on your own Claude plan, while it builds
+- **AI Code** in a panel of the editor: chat with Claude, on your own Claude plan, while it builds
   scenes and prefabs, writes scripts and plays the game to find errors. What it changes shows at
   once and is saved, which clears the undo history. Instead, the project is kept from before and after
   each of the last messages, and a timeline takes you back to any of them. Or write down all that you
@@ -100,7 +100,7 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`               |
 | Play in a new window        | `Ctrl+P`, or the toolbar button                               |
 | Version control             | `Ctrl+Shift+G`                                                |
-| Claude Code                 | `Ctrl+Shift+L`                                                |
+| AI Code                     | `Ctrl+Shift+L`                                                |
 | Fullscreen a panel          | `Shift` + `Space` with the mouse over it, and again to return |
 
 Drag a row in the Hierarchy onto another to parent it, or above/below it to reorder. To drag a row
@@ -157,8 +157,8 @@ are two kinds:
 | --------------------- | ---------------------------------------- | ---------- |
 | `.easel/project.json` | Shared by all who work on the project    | Yes        |
 | `.easel/user.json`    | Yours: how you left the project in Easel | No         |
-| `.easel/chats/`       | Yours: your chats with Claude            | No         |
-| `.easel/tasks/`       | Yours: your task list for Claude         | No         |
+| `.easel/chats/`       | Yours: your chats in AI Code             | No         |
+| `.easel/tasks/`       | Yours: your task list in AI Code         | No         |
 | `.easel/snapshots/`   | Yours: versions to go back to            | No         |
 
 Easel adds `.easel/.gitignore`, which keeps `user.json` out of Git; commit that file too. With another

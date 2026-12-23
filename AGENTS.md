@@ -23,5 +23,5 @@ project files. Remove descriptions of features you remove. Write for someone mak
 without opening Easel. Describe the editor controls and the on-disk representation, including
 exact names, paths, defaults, limits and examples. Keep the root README for people.
 
-Also update the [instructions of the Claude Code panel](CLAUDE.md#instructions-of-the-claude-code-panel)
+Also update the [instructions of the AI Code panel](CLAUDE.md#instructions-of-the-ai-code-panel)
 with every new or changed editor feature.

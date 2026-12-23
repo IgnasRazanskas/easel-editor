@@ -159,7 +159,7 @@ change in the Project panel (new and imported files and folders, moves, renames,
 `src/easel/packages.d.ts` ([Autocomplete](#autocomplete)). [Builds](#building-the-game) go where
 you choose. The [Version Control panel](version-control.md) writes `.git/` and a missing
 `.gitignore`, and replaces files when it switches or merges branches; the repository's Git hooks run.
-In the [Claude Code panel](claude-code.md), Claude changes files and runs commands, for which it asks
+In the [AI Code panel](claude-code.md), the AI changes files and runs commands, for which it asks
 first unless that was allowed.
 Easel runs code of the project (its scripts and Vite config) only for Play,
 [phones](#testing-on-a-phone) and builds. When an asset is
@@ -174,8 +174,8 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 | `.easel/packages.json`       | [Linked packages](packages.md) for the project, optional                 | Yes                |
 | `.easel/refresh-prefabs.mjs` | Generated helper for Vite when packages contain prefabs                  | Yes                |
 | `.easel/user.json`           | How one user left the editor                                             | No                 |
-| `.easel/chats/`              | One user's [chats with Claude](claude-code.md#where-chats-are-saved)     | No                 |
-| `.easel/tasks/`              | One user's [task list for Claude](claude-code.md#tasks)                  | No                 |
+| `.easel/chats/`              | One user's [chats in AI Code](claude-code.md#where-chats-are-saved)      | No                 |
+| `.easel/tasks/`              | One user's [task list in AI Code](claude-code.md#tasks)                  | No                 |
 | `.easel/snapshots/`          | One user's [history of the project](claude-code.md#history)              | No                 |
 | `.easel/builds/`             | [Every build](#stored-builds) that was made on one computer              | No                 |
 | `.easel/.gitignore`          | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |

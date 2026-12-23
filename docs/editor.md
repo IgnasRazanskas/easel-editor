@@ -77,7 +77,7 @@ those two, and the Inspector on the right at full height. Drag the borders to re
 
 Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
 **Inspector**, **Project**, [**Animation Graph**](#animation-graph-panel),
-[**Version Control**](version-control.md), [**Claude Code**](claude-code.md),
+[**Version Control**](version-control.md), [**AI Code**](claude-code.md),
 [**Server Console**](multiplayer.md#server-console) or
 [**Console**](#status-line-and-console). The panel opens at
 the end of that bar and becomes active. Each panel has one tab, so panels that are already open,
@@ -87,7 +87,7 @@ Right-click a tab and choose **Close Tab** to close that specific panel, even if
 active. Closing the active tab selects the tab to its right, or the one to its left if it was
 last on the bar. Empty areas disappear. The last tab in the window cannot be closed. Commands
 that need a closed panel, such as `F2` to rename a selected object in the Hierarchy, reopen it
-on the Scene bar or the first remaining bar if Scene is closed. Claude Code opens on the Inspector
+on the Scene bar or the first remaining bar if Scene is closed. AI Code opens on the Inspector
 bar instead, if there is one, and Server Console and Console on the Project bar.
 
 Drag a panel by its tab to move it. The highlight shows where it goes.
@@ -101,12 +101,12 @@ Drag a panel by its tab to move it. The highlight shows where it goes.
 drop into it. `Shift`+`Space` with the mouse over a panel fills the window with it; pressing it
 again or `Esc` brings the others back, and holding it gives a quick look until it is let go.
 `Esc` does this before it deselects or closes the Animation Graph. An open menu, popup or dialog, a
-drag, a text field and a working Claude take `Esc` first.
+drag, a text field and a chat that is working in AI Code take `Esc` first.
 
 Easel remembers the arrangement, including closed panels and active tabs, across all projects
 in local storage under `easel.layout`. No project files change. **View ▸ Reset Layout** restores
 the four default panels in their original positions and closes the Animation Graph, Version
-Control, Claude Code, Server Console and Console tabs.
+Control, AI Code, Server Console and Console tabs.
 
 ## Status line and Console
 
@@ -481,7 +481,7 @@ Move to World Origin        ○  Cube        Set Transform to View
 - `Esc`, a right-click or a click in the middle closes it without doing anything.
 - Without a selection `Shift+S` does nothing. Nor does it while flying the camera with the right
   button (there it flies backwards, faster), while typing in a field, or in the Version Control,
-  Claude Code and console panels. The menu's items and places cannot be changed.
+  AI Code and console panels. The menu's items and places cannot be changed.
 
 ### Component icons
 
@@ -1346,7 +1346,7 @@ and dragging clips into the graph are unsupported.
 | File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, [Add Multiplayer Server…](multiplayer.md#the-server), Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`) |
 | Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                                                                             |
 | GameObject | Create Empty, 3D Object ▸ the seven meshes, Transform ▸ the [Transform actions](#transform-actions)                                                                                                                                                              |
-| View       | [Version Control](version-control.md) (`Ctrl+Shift+G`), [Claude Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout                                                                                       |
+| View       | [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout                                                                                           |
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
 project, or closing the window with unsaved changes asks whether to discard them.
@@ -1371,7 +1371,7 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Play in a new window         | `Ctrl+P`                                              |
 | Build Game                   | `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS)               |
 | Version Control panel        | `Ctrl+Shift+G` (`Cmd+Shift+G` on macOS)               |
-| Claude Code panel            | `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS)               |
+| AI Code panel                | `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS)               |
 | Console panel                | `Ctrl+Shift+C` (`Cmd+Shift+C` on macOS)               |
 | Fill the window with a panel | `Shift+Space`; again or `Esc` to end                  |
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
@@ -1379,11 +1379,11 @@ project, or closing the window with unsaved changes asks whether to discard them
 In the Project panel, Copy, Paste, Duplicate, Delete, Rename and Select All act on files and folders.
 Cut is available in the Hierarchy and Scene view, where these commands act on objects. The
 [Animation Graph panel](#animation-graph-panel) has its own shortcuts, and in
-[Version Control](version-control.md#opening-the-panel) and [Claude Code](claude-code.md#the-panel)
+[Version Control](version-control.md#opening-the-panel) and [AI Code](claude-code.md#the-panel)
 they never act on objects. Undo and Redo
 cover scene edits, component values, materials and animation graphs. Opening another scene clears
 that history, and so does a change made by
-[Claude Code](claude-code.md#saving-and-undo), which also saves. In
+[AI Code](claude-code.md#saving-and-undo), which also saves. In
 [prefab mode](#prefab-mode), Undo and Redo use the prefab's own history and
 `Ctrl+S` saves only the prefab.
 
