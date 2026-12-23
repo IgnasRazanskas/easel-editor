@@ -52,6 +52,16 @@ const LINUX: Target = {
 // Links with mingw-w64, which has to be installed.
 const WINDOWS: Target = { system: 'Windows', triple: 'x86_64-pc-windows-gnu' };
 
+/**
+ * Changes the release profile of Cargo: without names of functions, and optimized as one piece. It
+ * still optimizes for speed, not for size.
+ */
+const SMALL_PROGRAM: NodeJS.ProcessEnv = {
+  CARGO_PROFILE_RELEASE_STRIP: 'symbols',
+  CARGO_PROFILE_RELEASE_LTO: 'fat',
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1',
+};
+
 /** The first is that of this computer, where mistakes in the code show up. */
 function targets(platform: NodeJS.Platform): Target[] {
   if (platform === 'win32') return [{ system: 'Windows' }, LINUX];
@@ -62,12 +72,14 @@ function targets(platform: NodeJS.Platform): Target[] {
 /**
  * Compiles the server of a project. Takes minutes the first time.
  * @param signal Stops it.
+ * @param minify Makes the programs as small as they get without being slower. Compiles longer.
  * @param tools Finds what compiles it.
  * @returns The programs. Rejects with a message for the user if there is none for this computer.
  */
 export async function buildServer(
   project: string,
   signal: AbortSignal,
+  minify: boolean,
   tools: () => Tools = rustTools,
 ): Promise<ServerBuild> {
   if (!hasServer(project)) throw new Error('This project has no multiplayer server.');
@@ -87,7 +99,10 @@ export async function buildServer(
     const command = triple
       ? { file: cargo.file, args: [...cargo.args, '--target', triple] }
       : cargo;
-    const { code, output, errors } = await run(command, folder, signal, env);
+    const { code, output, errors } = await run(command, folder, signal, {
+      ...env,
+      ...(minify ? SMALL_PROGRAM : {}),
+    });
     signal.throwIfAborted();
     if (code !== 0) {
       if (!triple) throw new Error(`The server could not be built. ${describe(errors)}`);

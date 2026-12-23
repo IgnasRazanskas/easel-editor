@@ -1497,6 +1497,8 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 │ Multiplayer server                           (on) │
 │ Destination   [build/server          ] [Choose…]  │
 ├───────────────────────────────────────────────────┤
+│ Minify                                       (on) │
+├───────────────────────────────────────────────────┤
 │                                [Close]   [Build]  │
 └───────────────────────────────────────────────────┘
 ```
@@ -1517,6 +1519,9 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
   for macOS too; the window names them. It needs Rust. The `scene` of `server/server.json` has to be
   one of the checked scenes. See [A dedicated server](multiplayer.md#a-dedicated-server) for what
   each needs and how to run it.
+- **Minify**, on at first, makes every file of the game and the programs of the server as small as
+  they get, without comments. It does not make them slower. Turn it off to read the code of a build in
+  the developer tools of a browser. See [Minified builds](projects.md#minified-builds).
 - **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
   and Build**, and saves first.
 

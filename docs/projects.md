@@ -188,16 +188,18 @@ animation graphs that use it, in its tags and in its texture settings, but not i
     "excludedScenes": ["public/scenes/Test.scene.json"],
     "startScene": "public/scenes/Menu.scene.json",
     "format": "zip",
-    "server": true
+    "server": true,
+    "minify": true
   }
 }
 ```
 
 `build` holds the last choices of [Build Game](editor.md#build-game), written each time it builds:
-the scenes left out, the scene the built game starts with, `"folder"` or `"zip"`, and, in a project
-with a [multiplayer server](multiplayer.md#the-server), whether that is built too. It is left
+the scenes left out, the scene the built game starts with, `"folder"` or `"zip"`, in a project
+with a [multiplayer server](multiplayer.md#the-server) whether that is built too, and whether the
+build is [minified](#minified-builds). It is left
 out until the first build, and missing fields mean no scene is left out, the `startScene` of the
-project, a folder, and with the server. Easel updates its paths when a scene is moved in the Project panel.
+project, a folder, with the server, and minified. Easel updates its paths when a scene is moved in the Project panel.
 
 `startScene` is relative to the project (not to `public/`) and is the scene that opens for someone
 who has not had a scene of the project open before. Without it, that is
@@ -625,6 +627,31 @@ easel-build.json      Only in a folder, so that Easel may build into it again
 
 The choices are remembered in [`.easel/project.json`](#settings-in-easel). `npm run build` still
 makes a build of its own in `dist`, with all scenes, everything in `public/` and `base` `/`.
+
+### Minified builds
+
+With **Minify** on, which is the default, a build has no comments and no white space that it does not
+need. What the game does and how fast it runs stay the same:
+
+| Files                                                                          | What happens                                                                                                            |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Code that Vite bundles, and `.js`, `.mjs`, `.cjs` in `public/` and in packages | Minified, with short names for variables. Classes keep their names, which scripts without a `scriptName` are found by   |
+| `.css`, `.html`, `.htm`                                                        | Minified. White space in `<pre>` and `<textarea>` stays                                                                 |
+| `.json`, `.gltf`, `.webmanifest`, so also scenes, prefabs and materials        | White space is removed. Values stay as they are written                                                                 |
+| `.glsl`, `.vert`, `.frag`, `.wgsl`, `.svg`                                     | Comments are removed, and in shaders the white space around lines                                                       |
+| The programs of the server                                                     | Compiled as one piece (`lto = "fat"`, `codegen-units = 1`, `strip = "symbols"`), for speed as before. This takes longer |
+
+Everything else, such as images, models and `.txt` files, stays as it is, and so does a file that
+cannot be read as what its name says, such as `.json` with comments. `server.json` stays readable,
+because it is there to be edited. Texts in code stay too, also shaders with comments in them. Comments
+with licenses are removed like all others: if a license wants its notice shown, show it in the game or
+put it into a `.txt` file with a [tag](#asset-tags).
+
+It replaces `build.minify: false` of the project's Vite config; another minifier that is chosen there is
+used. Source maps are only made if the config has `build.sourcemap`, and have the original code in them.
+
+With **Minify** off, code and styles are bundled but stay readable, files of `public/` are copied as
+they are, and the server is compiled with the release profile of `server/Cargo.toml`.
 
 ### Which assets are in a build
 

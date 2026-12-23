@@ -12,6 +12,7 @@ const state: BuildState = {
   excludedScenes: [],
   startScene: MAIN,
   format: 'folder',
+  minify: true,
   server: null,
   destinations: { folder: 'dist', zip: 'build/game.zip', server: 'build/server' },
 };
@@ -102,6 +103,7 @@ it('builds the chosen scenes and start scene into a zip', async () => {
     format: 'zip',
     destination: 'build/game.zip',
     server: null,
+    minify: true,
   });
   expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: '' });
   expect(save).not.toHaveBeenCalled();
@@ -199,6 +201,14 @@ it('builds the server of a multiplayer game too, unless it is left out', async (
   submit().click();
   await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
   expect(run.mock.lastCall![0].server).toBeNull();
+});
+
+it('keeps the code readable if asked to', async () => {
+  await builds.open();
+  dialog().querySelector<HTMLInputElement>('[aria-label="Minify"]')!.checked = false;
+  submit().click();
+  await vi.waitFor(() => expect(run).toHaveBeenCalled());
+  expect(run.mock.lastCall![0].minify).toBe(false);
 });
 
 it('says why a build failed', async () => {

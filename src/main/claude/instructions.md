@@ -222,7 +222,8 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   multiplayer server, with a program for Windows and one for Linux (page `multiplayer`). It leaves
   out assets that no scene, setting or code names, so write paths out in scripts
   (`'levels/' + n + '.json'` is fine), and tag assets whose paths scripts get in another way (page
-  `projects`).
+  `projects`). It minifies everything and removes comments, so do not minify files by hand, and do not
+  write code that reads its own source or names of functions.
 
 ## Leave alone
 

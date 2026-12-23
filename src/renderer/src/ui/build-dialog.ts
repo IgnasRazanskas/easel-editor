@@ -129,6 +129,19 @@ export class BuildDialog {
       serverPlace,
     );
     serverFields.hidden = state.server === null;
+    const minify = h('input', {
+      class: 'build-switch',
+      attrs: { type: 'checkbox', role: 'switch', 'aria-label': 'Minify' },
+    });
+    minify.checked = state.minify;
+    const minifyField = h(
+      'section',
+      {},
+      h('label', { class: 'build-heading' }, icon('sparkle'), h('h3', { text: 'Minify' }), minify),
+      h('p', {
+        text: 'Makes all files as small as they get, without comments. The game runs just as fast. Turn it off to read the code of a build.',
+      }),
+    );
     const unsaved = h('p', {
       text: 'The open scene has unsaved changes. Building saves it first.',
     });
@@ -200,6 +213,7 @@ export class BuildDialog {
         destinationField(destination, choose),
       ),
       serverFields,
+      minifyField,
     );
     // Not in the page, so it is in view however far that is scrolled.
     const outcome = h('div', { class: 'build-outcome' }, issue, results, unused);
@@ -285,6 +299,7 @@ export class BuildDialog {
           format,
           destination: destinations[format],
           server: withServer.checked ? { destination: destinations.server } : null,
+          minify: minify.checked,
         };
         status.textContent = options.server ? 'Building the game and its server…' : 'Building…';
         // Kept empty while it is the default, so that the name of the project can still change it.

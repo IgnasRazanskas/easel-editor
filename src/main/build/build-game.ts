@@ -23,6 +23,7 @@ import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
 import { isRecord } from '../../shared/records';
 import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../projects/vite-setup';
 import type { ServerBuild, ServerProgram } from './build-server';
+import { KEEP_NAMES, minifyFiles } from './minify';
 import { findUsedAssets } from './used-files';
 import { writeZip } from './zip';
 
@@ -124,7 +125,7 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
   try {
     const output = join(temporary, 'game');
     const startScene = job.startScene?.slice(PUBLIC_FOLDER.length) ?? null;
-    const code = await bundle(root, output, startScene);
+    const code = await bundle(root, output, startScene, job.minify);
     const left = all.filter((scene) => !job.scenes.includes(scene));
     for (const scene of left) {
       await rm(join(output, scene.slice(PUBLIC_FOLDER.length)), { force: true });
@@ -132,6 +133,11 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
     const unused = await removeUnused(root, output, job.scenes, code);
     if (job.favicon) await placeFavicon(output, job.favicon);
     const files = await listFiles(output);
+    if (job.minify) {
+      // The code that Vite put together is small already.
+      const copied = files.filter((path) => !code.files.has(path));
+      await minifyFiles(output, copied);
+    }
     // First, as it can fail: the program cannot be replaced while it runs.
     let server: BuildResult['server'] = null;
     if (serverFolder && serverBuild) {
@@ -265,6 +271,7 @@ async function bundle(
   root: string,
   output: string,
   startScene: string | null,
+  minify: boolean,
 ): Promise<BundledCode> {
   const vite = await loadVite(root);
   const { alias } = findFallbacks(root, 'build');
@@ -280,6 +287,7 @@ async function bundle(
       start.plugin,
       existsSync(join(root, UI_ENTRY)) && fallbackVuePlugin(),
       codePlugin(code),
+      minifyPlugin(minify, 'rolldownVersion' in vite),
     ],
     resolve: { alias },
     build: { outDir: output, emptyOutDir: true, copyPublicDir: true, watch: null, write: true },
@@ -309,6 +317,45 @@ function codePlugin(code: BundledCode): Vite.Plugin {
       for (const [name, { type }] of Object.entries(bundle)) {
         if (type === 'chunk') code.files.add(name);
       }
+    },
+  };
+}
+
+/**
+ * Has Vite minify the code or keep it readable, whatever the project's config says.
+ * @param hasRolldown False for a project with a Vite from before version 8, which uses esbuild.
+ */
+function minifyPlugin(minify: boolean, hasRolldown: boolean): Vite.Plugin {
+  const name = 'easel-build-minify';
+  if (!minify) {
+    return { name, config: () => ({ build: { minify: false, cssMinify: false } }) };
+  }
+  return {
+    name,
+    config: ({ build, esbuild }) => ({
+      build: {
+        // A project can have chosen another minifier.
+        minify: build?.minify || true,
+        ...(build?.cssMinify === false ? { cssMinify: true } : {}),
+        ...(build?.minify === 'terser'
+          ? {
+              terserOptions: {
+                keep_classnames: true,
+                format: { comments: false },
+              } as Vite.TerserOptions,
+            }
+          : {}),
+      },
+      ...(hasRolldown || esbuild === false
+        ? {}
+        : {
+            esbuild: { legalComments: 'none', keepNames: true } as Vite.UserConfig['esbuild'] & {},
+          }),
+    }),
+    outputOptions(options) {
+      if (!hasRolldown || (options.minify !== true && typeof options.minify !== 'object')) return;
+      const chosen = options.minify === true ? {} : options.minify;
+      return { ...options, comments: false, minify: { ...KEEP_NAMES, ...chosen } };
     },
   };
 }

@@ -28,6 +28,7 @@ export async function readBuildState({ project, settings }: BuildProject): Promi
       included[0] ??
       null,
     format: saved.format,
+    minify: saved.minify ?? true,
     server: hasServer(project.path)
       ? { isIncluded: saved.server ?? true, systems: systemNames(process.platform) }
       : null,
@@ -54,6 +55,7 @@ export async function rememberBuild(
     ...(options.startScene === null ? {} : { startScene: options.startScene }),
     format: options.format,
     ...(hasServer(project.path) ? { server: options.server !== null } : {}),
+    minify: options.minify,
   });
 }
 
@@ -68,7 +70,7 @@ export function shownPath(root: string, path: string): string {
 /** True if a message from the renderer says what to build. */
 export function isBuildOptions(value: unknown): value is BuildOptions {
   if (!isRecord(value)) return false;
-  const { scenes, startScene, format, destination, server } = value;
+  const { scenes, startScene, format, destination, server, minify } = value;
   const isPath = (path: unknown): boolean => typeof path === 'string' && path.trim() !== '';
   return (
     Array.isArray(scenes) &&
@@ -76,6 +78,7 @@ export function isBuildOptions(value: unknown): value is BuildOptions {
     (startScene === null || typeof startScene === 'string') &&
     (format === 'folder' || format === 'zip') &&
     isPath(destination) &&
+    typeof minify === 'boolean' &&
     (server === null || (isRecord(server) && isPath(server['destination'])))
   );
 }

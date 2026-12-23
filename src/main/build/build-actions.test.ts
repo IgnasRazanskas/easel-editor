@@ -35,6 +35,7 @@ it('starts with every scene, the main one, and folders of the project', async ()
     excludedScenes: [],
     startScene: MAIN,
     format: 'folder',
+    minify: true,
     server: null,
     destinations: { folder: 'dist', zip: 'build/my-game.zip', server: 'build/server' },
   });
@@ -43,15 +44,17 @@ it('starts with every scene, the main one, and folders of the project', async ()
 it('includes the server of a multiplayer game until it is left out', async () => {
   mkdirSync(join(root, 'server/crates/easel-net'), { recursive: true });
   expect((await readBuildState(project)).server).toMatchObject({ isIncluded: true });
-  const options = { scenes: [MAIN, LEVEL], startScene: MAIN, format: 'folder' } as const;
-  const build = { ...options, scenes: [...options.scenes], destination: 'dist', server: null };
+  const options = { startScene: MAIN, format: 'folder', minify: true, server: null } as const;
+  const build = { ...options, scenes: [MAIN, LEVEL], destination: 'dist' };
   await rememberBuild(project, build);
   expect(shared()).toMatchObject({ build: { server: false } });
   expect((await readBuildState(project)).server).toMatchObject({ isIncluded: false });
 });
 
 it('checks what the dialog asks for', () => {
-  const build = { scenes: [MAIN], startScene: MAIN, format: 'folder', destination: 'dist' };
+  const choices = { scenes: [MAIN], startScene: MAIN, format: 'folder', destination: 'dist' };
+  const build = { ...choices, minify: false };
+  expect(isBuildOptions({ ...choices, server: null })).toBe(false);
   expect(isBuildOptions({ ...build, server: null })).toBe(true);
   expect(isBuildOptions({ ...build, server: { destination: 'build/server' } })).toBe(true);
   for (const server of [undefined, true, {}, { destination: ' ' }]) {
@@ -67,15 +70,17 @@ it('remembers the choices for everyone, and follows scenes that move', async () 
     format: 'zip',
     destination: 'anywhere.zip',
     server: null,
+    minify: false,
   });
   expect(shared()).toEqual({
     startScene: MAIN,
-    build: { excludedScenes: [MAIN], startScene: LEVEL, format: 'zip' },
+    build: { excludedScenes: [MAIN], startScene: LEVEL, format: 'zip', minify: false },
   });
   expect(await readBuildState(project)).toMatchObject({
     excludedScenes: [MAIN],
     startScene: LEVEL,
     format: 'zip',
+    minify: false,
   });
 
   project.settings.followMoves([{ from: 'scenes', to: 'levels' }]);
@@ -85,6 +90,7 @@ it('remembers the choices for everyone, and follows scenes that move', async () 
       excludedScenes: ['public/levels/Main.scene.json'],
       startScene: 'public/levels/Level.scene.json',
       format: 'zip',
+      minify: false,
     },
   });
 });

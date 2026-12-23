@@ -22,9 +22,10 @@ function build(
   script: string,
   signal = new AbortController().signal,
   platform?: NodeJS.Platform,
+  minify = true,
 ): Promise<ServerBuild> {
   writeFileSync(join(root, 'server/cargo.cjs'), script);
-  return buildServer(root, signal, () => tools(platform));
+  return buildServer(root, signal, minify, () => tools(platform));
 }
 const artifact = (kind: string, executable: string | null): string =>
   JSON.stringify({ reason: 'compiler-artifact', target: { kind: [kind] }, executable });
@@ -46,6 +47,14 @@ it('makes a program for Windows and one for Linux', async () => {
     systems: ['Windows', 'Linux'],
     missing: [],
   });
+});
+
+it('makes small programs only if asked to', async () => {
+  const script = `const name = '/out/lto-' + process.env.CARGO_PROFILE_RELEASE_LTO;
+console.log(JSON.stringify({ reason: 'compiler-artifact', target: { kind: ['bin'] }, executable: name }));`;
+  expect((await build(script)).programs[0]!.name).toBe('lto-fat');
+  const readable = await build(script, undefined, undefined, false);
+  expect(readable.programs[0]!.name).toBe('lto-undefined');
 });
 
 it('keeps those of macOS and Linux apart', async () => {
@@ -95,9 +104,9 @@ it('says what is wrong in the code, and where', async () => {
 it('needs a server in the project, and Rust', async () => {
   const { signal } = new AbortController();
   const none = (): Tools => ({ ...tools(), cargo: null });
-  await expect(buildServer(root, signal, none)).rejects.toThrow('rustup.rs');
+  await expect(buildServer(root, signal, true, none)).rejects.toThrow('rustup.rs');
   rmSync(join(root, 'server'), { recursive: true });
-  await expect(buildServer(root, signal)).rejects.toThrow('no multiplayer server');
+  await expect(buildServer(root, signal, true)).rejects.toThrow('no multiplayer server');
 });
 
 it('can be stopped', async () => {

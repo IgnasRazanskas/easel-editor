@@ -24,6 +24,8 @@ export interface BuildOptions {
   destination: string;
   /** The folder to make with the multiplayer server. Null to build only the game. */
   server: { destination: string } | null;
+  /** Whether to make the files small, without comments, or to keep the code readable. */
+  minify: boolean;
 }
 
 /** What the Build Game dialog starts with. */
@@ -34,6 +36,8 @@ export interface BuildState {
   excludedScenes: string[];
   startScene: string | null;
   format: BuildFormat;
+  /** Whether the last build was minified. True before the first one. */
+  minify: boolean;
   /** The multiplayer server of the project. Null if it has none. */
   server: {
     /** Whether the last build had it. True before the first one. */

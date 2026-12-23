@@ -249,7 +249,7 @@ export class EditorWindow {
       if (!options.server) return await runBuild(job, building.signal);
       // Compiling can take minutes, so what else is wrong is told before.
       await checkBuild(job);
-      const serverBuild = await buildServer(root, building.signal);
+      const serverBuild = await buildServer(root, building.signal, options.minify);
       return await runBuild({ ...job, serverBuild }, building.signal);
     } finally {
       this.building = null;

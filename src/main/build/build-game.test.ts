@@ -70,6 +70,7 @@ function build(options: Partial<BuildOptions> & { favicon?: Uint8Array } = {}) {
     format: 'folder',
     destination: 'dist',
     server: null,
+    minify: true,
     serverBuild: {
       programs: ['game-server', 'game-server.exe'].map((name) => ({
         path: join(temporary, name),
@@ -161,6 +162,48 @@ it('leaves out the assets that the scenes and code in the build do not use', SLO
     expect(existsSync(join(dist, path)), path).toBe(false);
   }
   expect(existsSync(join(game, 'public/ui/coin.png'))).toBe(true);
+});
+
+it('makes everything small without comments, or keeps it readable', SLOW, async () => {
+  const script = (name: string): string =>
+    `/*! A license */
+import { Script } from 'playcanvas';
+export class ${name} extends Script {
+  update(deltaTime) {
+    // A note
+    this.entity.rotate(0, deltaTime, 0);
+  }
+}
+`;
+  write('src/scripts/bundled.mjs', script('BundledSpinner'));
+  write('public/scripts/copied.mjs', script('CopiedSpinner'));
+  const dist = join(game, 'dist');
+  const read = (path: string): string => readFileSync(join(dist, path), 'utf8');
+
+  // A project can have turned it off for `npm run build`.
+  const config = readFileSync(join(game, 'vite.config.js'), 'utf8');
+  write(
+    'vite.config.js',
+    config.replace('return { plugins,', 'return { build: { minify: false }, plugins,'),
+  );
+  const small = await build();
+  for (const [text, name] of [
+    [code(dist), 'BundledSpinner'],
+    [read('scripts/copied.mjs'), 'CopiedSpinner'],
+  ] as const) {
+    expect(text).not.toMatch(/A license|A note|deltaTime\b/);
+    // The name of the class is that of the script.
+    expect(text).toMatch(new RegExp(`class ${name} |\\b${name}=class `));
+  }
+  expect(read('scenes/Main.scene.json')).not.toContain('\n');
+  expect(JSON.parse(read('scenes/Main.scene.json'))).toEqual(
+    JSON.parse(readFileSync(join(game, MAIN), 'utf8')),
+  );
+
+  const readable = await build({ minify: false });
+  expect(readable.bytes).toBeGreaterThan(small.bytes + 1_000_000);
+  expect(code(dist)).toMatch(/deltaTime/);
+  expect(read('scripts/copied.mjs')).toBe(script('CopiedSpinner'));
 });
 
 it('gives the page the favicon of the app icon, instead of its own', SLOW, async () => {
