@@ -626,6 +626,8 @@ hidden, text can be searched, and scripts can be chosen to show only (**Only**) 
 (**Hide**). Clicking the script name next to a message shows only that script; `Alt`+click hides
 it. Messages of the engine come from **engine**. The filters stay when the game starts over. The
 console hides while that game's developer tools are open. The other game's console stays visible.
+In a project with a multiplayer server, the open console also shows
+[what the server prints](multiplayer.md#server-output-in-the-play-window) on its right side.
 
 The tilde key (`` ` `` / `~`, left of `1` on a US keyboard) cycles what the game window shows:
 

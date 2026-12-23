@@ -79,6 +79,52 @@ export class EditorLink {
   }
 }
 
+/** How often to ask while the server is built, in case the word that it is done got lost. */
+const SERVER_WAIT_MS = 1000;
+
+/**
+ * Follows the multiplayer server of the project. Like {@link EditorLink}, it asks for what it is
+ * now whenever the editor says that it changed.
+ *
+ * @param {object} options
+ * @param {string} options.serverUrl - Where the server of the page tells the state of it.
+ * @param {(event: string, listener: () => void) => void} options.listen
+ * @param {(state: import('../../../shared/game-server').GameServerState) => void} onState - Also
+ *   called for projects without a multiplayer server.
+ * @returns {Promise<void>} Resolves once it is not being built, so games can connect to it.
+ */
+export function followServer({ serverUrl, listen }, onState) {
+  let isOld = false;
+  let isBusy = false;
+  let timer;
+  let settle;
+  const settled = new Promise((resolve) => (settle = resolve));
+  const read = async () => {
+    isOld = true;
+    if (isBusy) return;
+    isBusy = true;
+    clearTimeout(timer);
+    let state = null;
+    while (isOld) {
+      isOld = false;
+      try {
+        const response = await fetch(serverUrl, { cache: 'no-store' });
+        state = response.ok ? await response.json() : null; // null when the window is closing
+        if (state) onState(state);
+      } catch (error) {
+        state = null;
+        console.warn('Could not ask for the multiplayer server:', error);
+      }
+    }
+    isBusy = false;
+    if (state?.status === 'starting') timer = setTimeout(read, SERVER_WAIT_MS);
+    else settle();
+  };
+  listen('easel:server', read);
+  void read();
+  return settled;
+}
+
 /** Everything that is drawn with a material keeps using the same one. */
 async function updateMaterial(app, path) {
   const assets = projectAssets(app);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import type { GameServerState } from '../../../shared/game-server';
 
 interface Entry {
   type: string;
@@ -26,6 +27,7 @@ interface GameConsole {
   readonly element: HTMLElement;
   flush: () => void;
   expand: () => void;
+  showServer: (state: GameServerState) => void;
 }
 
 interface ConsoleModule {
@@ -66,6 +68,10 @@ function find<T extends Element>(game: GameConsole, selector: string): T {
 function rowTexts(game: GameConsole): string[] {
   const rows = game.element.querySelectorAll('.row .text');
   return Array.from(rows, (row) => row.textContent ?? '');
+}
+
+function serverState(changes: Partial<GameServerState>): GameServerState {
+  return { exists: true, status: 'stopped', port: null, problem: null, output: '', ...changes };
 }
 
 /** An error thrown in a script that the server serves at this path. */
@@ -286,4 +292,35 @@ it('does not pass what is typed in the search to the game', () => {
   find(game, '.kind.log').dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
   window.removeEventListener('keydown', onKey);
   expect(onKey).toHaveBeenCalledTimes(1);
+});
+
+it('shows what the multiplayer server prints beside the messages, unless it is hidden', () => {
+  const storage = memoryStorage();
+  const { game } = install(storage);
+  const pane = find<HTMLElement>(game, '.server');
+  const toggle = find<HTMLButtonElement>(game, '.server-toggle');
+  game.expand();
+  // A project without a server has nothing about it.
+  game.showServer(serverState({ exists: false }));
+  expect([pane.hidden, toggle.hidden]).toEqual([true, true]);
+
+  game.showServer(serverState({ status: 'running', port: 7777, output: 'Ada joined\n' }));
+  expect([pane.hidden, toggle.hidden]).toEqual([false, false]);
+  expect(find(game, '.server .status').textContent).toBe('Server · running on port 7777');
+  expect(find(game, '.server .output').textContent).toBe('Ada joined\n');
+  // It is not a message of the game.
+  expect(game.entries).toEqual([]);
+
+  toggle.click();
+  expect(pane.hidden).toBe(true);
+  expect(toggle.getAttribute('aria-pressed')).toBe('false');
+  // Hidden stays hidden when the game starts over, and shows what came in between.
+  document.body.replaceChildren();
+  const again = install(storage).game;
+  again.showServer(serverState({ problem: 'Port in use', output: 'error' }));
+  again.expand();
+  expect(find<HTMLElement>(again, '.server').hidden).toBe(true);
+  find<HTMLButtonElement>(again, '.server-toggle').click();
+  expect(find(again, '.server .status').textContent).toBe('Server · stopped: Port in use');
+  expect(find(again, '.server .output').textContent).toBe('error');
 });

@@ -14,6 +14,10 @@ interface Runtime {
     url: string;
     listen: (event: string, listener: (data: object) => void) => void;
   }) => { start: (game: Game) => Promise<void> };
+  followServer: (
+    options: { serverUrl: string; listen: (event: string, listener: () => void) => void },
+    onState: (state: object) => void,
+  ) => Promise<void>;
 }
 interface Loader {
   projectAssets: (app: AppBase) => { load: (path: string) => Promise<{ resource: unknown }> };
@@ -123,4 +127,24 @@ it('changes materials that the game uses in place', async () => {
   expect(material.diffuse.r).toBe(0);
   expect(material.metalness).toBe(1);
   expect(app.assets.find('Unused.material.json')).toBeNull();
+});
+
+it('follows the multiplayer server, and says once it is not being built anymore', async () => {
+  const states: object[] = [];
+  let isSettled = false;
+  files['/server'] = { status: 'starting' };
+  const listeners = new Map<string, () => void>();
+  const listen = (event: string, listener: () => void) => void listeners.set(event, listener);
+  void runtime!
+    .followServer({ serverUrl: '/server', listen }, (state) => states.push(state))
+    .then(() => (isSettled = true));
+  await expect.poll(() => states).toEqual([{ status: 'starting' }]);
+  expect(isSettled).toBe(false);
+
+  files['/server'] = { status: 'running' };
+  listeners.get('easel:server')!();
+  await expect.poll(() => isSettled).toBe(true);
+  files['/server'] = { status: 'stopped' };
+  listeners.get('easel:server')!();
+  await expect.poll(() => states.at(-1)).toEqual({ status: 'stopped' });
 });

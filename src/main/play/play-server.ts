@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type * as Vite from 'vite';
+import type { GameServerState } from '../../shared/game-server';
 import { gameScripts } from '../projects/template/vite.config.js';
 import { linkedPackages, packageMount } from '../projects/template/easel-packages.mjs';
 import {
@@ -38,6 +39,8 @@ import playSource from './runtime/play.js?raw';
 const PAGE_PATH = '/__easel/play/';
 /** After the address of a page: what the game that runs in it should show now. */
 const STATE_PATH = '/state';
+/** After the address of a page: what the multiplayer server of the project does. */
+const SERVER_PATH = '/server';
 const MODULE_PREFIX = 'virtual:easel/';
 const GAME_PREFIX = 'game/';
 const PUBLIC_FOLDER = 'public/';
@@ -106,6 +109,7 @@ export class PlayServer {
   private readonly projectId: string;
   private readonly games = new Map<string, RunningGame>();
   private server: Promise<Vite.ViteDevServer> | null = null;
+  private gameServer: GameServerState | null = null;
 
   /**
    * @param project Folder of the project.
@@ -164,6 +168,15 @@ export class PlayServer {
   async updateMaterial(path: string): Promise<void> {
     const server = await this.server?.catch(() => null);
     server?.ws.send('easel:material', { path });
+  }
+
+  /** Call with every change of the multiplayer server, for the consoles of the games. */
+  showGameServer(state: GameServerState): void {
+    this.gameServer = state;
+    this.server?.then(
+      (server) => server.ws.send('easel:server'),
+      () => undefined, // whoever added the game hears about that
+    );
   }
 
   async close(): Promise<void> {
@@ -255,17 +268,18 @@ export class PlayServer {
           const path = req.url?.split('?')[0] ?? '';
           const isLatest = this.isPublic && path === '/';
           if (!isLatest && !path.startsWith(PAGE_PATH)) return next();
-          const wantsState = path.endsWith(STATE_PATH);
+          const suffix = [STATE_PATH, SERVER_PATH].find((end) => path.endsWith(end));
           const id = isLatest
             ? ([...this.games.keys()].at(-1) ?? '')
-            : path.slice(PAGE_PATH.length, wantsState ? -STATE_PATH.length : undefined);
+            : path.slice(PAGE_PATH.length, suffix ? -suffix.length : undefined);
           const game = this.games.get(id);
           res.statusCode = game ? 200 : 404;
-          const type = game && wantsState ? 'application/json' : 'text/html';
+          const type = game && suffix ? 'application/json' : 'text/html';
           res.setHeader('Content-Type', `${type}; charset=utf-8`);
           res.setHeader('Cache-Control', 'no-store');
           if (!game) res.end('This game was closed.');
-          else res.end(wantsState ? stateOf(game) : pageSource.replace('{{id}}', id));
+          else if (suffix === SERVER_PATH) res.end(JSON.stringify(this.gameServer));
+          else res.end(suffix ? stateOf(game) : pageSource.replace('{{id}}', id));
         });
       },
     };
@@ -310,6 +324,7 @@ function gameModule(
   const editor = `editor: {
     id: ${JSON.stringify(editorId)},
     url: ${JSON.stringify(PAGE_PATH + editorId + STATE_PATH)},
+    serverUrl: ${JSON.stringify(PAGE_PATH + editorId + SERVER_PATH)},
     listen: (event, listener) => import.meta.hot?.on(event, listener),
   },`;
   // The console comes first, to show what the engine and the scripts print while they load.

@@ -160,6 +160,7 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
 - `play` does not start the server, but restarts one that the user started, with the code and saved
   scenes of now. Check the code with `cargo check` in `server/`. If it is not started, tell the user
   to click **Start Server** next to Play. It needs Rust, which you do not install without asking.
+  `read_console` lacks what the server prints; the user sees that in the console of the Play window.
 
 ### Other features to use instead of building your own
 

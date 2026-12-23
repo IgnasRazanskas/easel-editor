@@ -1,9 +1,11 @@
 /**
  * The console of a play window. Collapsed, it is a bar at the bottom that counts what the game
  * printed; expanded, it lists the messages, which can be filtered by kind and text, and by the
- * script that printed them. It hides while the developer tools are open, which have a console of
- * their own, see `game-window.ts`. The tilde key adds the frame rate next to the bar, then hides
- * both, then brings back the bar. Vite serves this file to the window, see `play-server.ts`.
+ * script that printed them. In projects with a multiplayer server, what that prints shows beside
+ * them, unless it is hidden. The console hides while the developer tools are open, which have a
+ * console of their own, see `game-window.ts`. The tilde key adds the frame rate next to the bar,
+ * then hides both, then brings back the bar. Vite serves this file to the window, see
+ * `play-server.ts`.
  */
 
 /** The kinds of message, in the order the console shows them. */
@@ -83,6 +85,8 @@ export function installConsole({ target = console, win = window, storage } = {})
   let isListStale = true;
   let isScheduled = false;
   let isRecording = false;
+  /** @type {import('../../../shared/game-server').GameServerState | null} */
+  let server = null;
 
   const ui = createUi(doc, settings);
   doc.body.append(ui.root);
@@ -92,8 +96,9 @@ export function installConsole({ target = console, win = window, storage } = {})
   const filter = () => ({ ...settings, search });
   const save = () => {
     try {
-      const { hiddenTypes, only, hide, height } = settings;
-      settingsStorage?.setItem(STORAGE_KEY, JSON.stringify({ hiddenTypes, only, hide, height }));
+      const { hiddenTypes, only, hide, height, serverHidden } = settings;
+      const saved = { hiddenTypes, only, hide, height, serverHidden };
+      settingsStorage?.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
       // The console works without remembering its filters.
     }
@@ -254,12 +259,33 @@ export function installConsole({ target = console, win = window, storage } = {})
     changeFilter();
   }
 
+  /** @param {boolean} [toEnd] - Scrolls to what is newest, also if the user had scrolled up. */
+  function renderServer(toEnd = false) {
+    const exists = server?.exists ?? false;
+    const isShown = exists && !settings.serverHidden;
+    ui.serverToggle.hidden = !exists;
+    ui.serverToggle.classList.toggle('off', !isShown);
+    ui.serverToggle.setAttribute('aria-pressed', String(isShown));
+    ui.server.pane.hidden = !isShown;
+    if (!isShown || !settings.expanded) return;
+    const { status, output } = ui.server;
+    status.textContent = `Server · ${serverStatus(server)}`;
+    const text =
+      server.output ||
+      'The server has not printed anything. Start it with the server button next to Play.';
+    const isAtEnd = output.scrollHeight - output.scrollTop - output.clientHeight < 8;
+    // Writing it again would drop what the user has selected.
+    if (output.textContent !== text) output.textContent = text;
+    if (toEnd || isAtEnd) output.scrollTop = output.scrollHeight;
+  }
+
   function setExpanded(isExpanded) {
     settings.expanded = isExpanded;
     ui.root.classList.toggle('expanded', isExpanded);
     if (isExpanded) {
       isListStale = true;
       render();
+      renderServer(true);
     } else if (ui.root.contains(doc.activeElement)) {
       doc.activeElement.blur(); // give the keys back to the game
     }
@@ -286,6 +312,11 @@ export function installConsole({ target = console, win = window, storage } = {})
   ui.bar.addEventListener('click', () => setExpanded(true));
   ui.collapse.addEventListener('click', () => setExpanded(false));
   ui.clear.addEventListener('click', clear);
+  ui.serverToggle.addEventListener('click', () => {
+    settings.serverHidden = !settings.serverHidden;
+    save();
+    renderServer(true);
+  });
   for (const { type } of KINDS) {
     ui.kinds[type].addEventListener('click', () => {
       const hidden = settings.hiddenTypes;
@@ -378,6 +409,14 @@ export function installConsole({ target = console, win = window, storage } = {})
       for (const source of names) sources.add(source);
       renderSourceLists();
     },
+    /**
+     * Shows what the multiplayer server of the project does now.
+     * @param {import('../../../shared/game-server').GameServerState} state
+     */
+    showServer(state) {
+      server = state;
+      renderServer();
+    },
     /** @returns {Entry[]} */
     get entries() {
       return entries.map(({ type, text, source, count }) => ({ type, text, source, count }));
@@ -393,6 +432,13 @@ export function installConsole({ target = console, win = window, storage } = {})
   };
   Object.defineProperty(target, INSTALLED, { value: controller, configurable: true });
   return controller;
+}
+
+/** @param {import('../../../shared/game-server').GameServerState} state */
+function serverStatus({ status, port, problem }) {
+  if (status === 'running') return `running on port ${port}`;
+  if (status === 'starting') return 'being built…';
+  return problem === null ? 'not running' : `stopped: ${problem}`;
 }
 
 /** True for a field in which the key writes a character. */
@@ -693,6 +739,7 @@ function loadSettings(storage) {
     hiddenTypes: names(saved.hiddenTypes),
     only: names(saved.only),
     hide: names(saved.hide),
+    serverHidden: saved.serverHidden === true,
   };
 }
 
@@ -754,9 +801,23 @@ function createUi(doc, settings) {
     title: 'Hide the console (Esc)',
   });
   const spacer = element(doc, 'span', { className: 'spacer' });
-  toolbar.append(kindGroup, search, only.group, hide.group, spacer, clear, collapse);
+  const serverToggle = element(doc, 'button', {
+    className: 'server-toggle',
+    textContent: 'Server',
+    title: 'Show or hide what the multiplayer server prints',
+    hidden: true,
+  });
+  toolbar.append(kindGroup, search, only.group, hide.group, spacer, serverToggle, clear, collapse);
   const list = element(doc, 'div', { className: 'list' });
-  panel.append(resizer, toolbar, list);
+  const server = {
+    pane: element(doc, 'div', { className: 'server', hidden: true }),
+    status: element(doc, 'div', { className: 'status' }),
+    output: element(doc, 'pre', { className: 'output' }),
+  };
+  server.pane.append(server.status, server.output);
+  const body = element(doc, 'div', { className: 'body' });
+  body.append(list, server.pane);
+  panel.append(resizer, toolbar, body);
   root.append(dock, panel);
   return {
     root,
@@ -772,6 +833,8 @@ function createUi(doc, settings) {
     clear,
     collapse,
     list,
+    serverToggle,
+    server,
   };
 }
 
@@ -877,7 +940,33 @@ const STYLE = `
 #${ROOT_ID} .kind.off { opacity: 0.45; text-decoration: line-through; }
 #${ROOT_ID} .search { width: 160px; }
 #${ROOT_ID} .spacer { flex: 1; }
-#${ROOT_ID} .list { flex: 1; overflow: auto; }
+#${ROOT_ID} .server-toggle[hidden] { display: none; }
+#${ROOT_ID} .server-toggle.off { opacity: 0.45; text-decoration: line-through; }
+#${ROOT_ID} .body { flex: 1; display: flex; min-height: 0; }
+#${ROOT_ID} .list { flex: 1; min-width: 0; overflow: auto; }
+#${ROOT_ID} .server {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #444;
+}
+#${ROOT_ID} .server[hidden] { display: none; }
+#${ROOT_ID} .server .status {
+  padding: 1px 8px;
+  color: #888;
+  border-bottom: 1px solid #2c2c2c;
+}
+#${ROOT_ID} .server .output {
+  flex: 1;
+  margin: 0;
+  padding: 2px 8px;
+  overflow: auto;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
 #${ROOT_ID} .list:empty::before {
   content: attr(data-empty);
   display: block;

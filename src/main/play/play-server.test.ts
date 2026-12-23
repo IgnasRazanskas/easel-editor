@@ -183,6 +183,18 @@ it('tells a running game about changes, and starts it with them after a reload',
   expect((await fetch(`${first.url}/state`)).status).toBe(404);
 });
 
+it('tells games what the multiplayer server does', async () => {
+  const state = { exists: true, status: 'starting', port: null, problem: null, output: 'a' };
+  server.showGameServer({ ...state, status: 'starting' });
+  const game = await add();
+  const [, id] = /\/play\/([^/]+)$/.exec(game.url)!;
+  expect(await read(await entryOf(game))).toContain(`serverUrl: "/__easel/play/${id}/server"`);
+  expect(JSON.parse(await read(`${game.url}/server`))).toEqual(state);
+
+  server.showGameServer({ ...state, status: 'running', port: 7777 });
+  expect(JSON.parse(await read(`${game.url}/server`))).toMatchObject({ port: 7777 });
+});
+
 it('gives concurrent players separate profiles and reuses holes in order', async () => {
   const [first, second] = await Promise.all([add(), add()]);
   expect(first.partition).toMatch(/^persist:play-\w+-1$/);

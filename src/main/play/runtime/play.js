@@ -3,7 +3,7 @@ import {
   readGameSettings,
   createApplication,
 } from '../../projects/template/src/easel/startup.js';
-import { EditorLink } from './editor-link.js';
+import { EditorLink, followServer } from './editor-link.js';
 import { LiveScene } from './live.js';
 import { setPaused } from './pause.js';
 
@@ -20,10 +20,15 @@ import { setPaused } from './pause.js';
  * @property {object} scene - The parsed scene file.
  * @property {() => Promise<GameUi>} [loadUi] - The project's `src/ui/index.js`.
  * @property {{ path: string, load: () => Promise<object> }[]} scripts - Files with scripts in them.
- * @property {{ addScriptFile: (path: string, types: Function[]) => void }} [console] - The console
- *   of the window, see `console.js`, which tells by their scripts who printed what.
- * @property {ConstructorParameters<typeof EditorLink>[0]} [editor] - Where changes in the editor
- *   come from, for games that follow them.
+ * @property {GameConsole} [console] - The console of the window, see `console.js`, which tells by
+ *   their scripts who printed what.
+ * @property {ConstructorParameters<typeof EditorLink>[0] & { serverUrl: string }} [editor] - Where
+ *   changes in the editor come from, for games that follow them.
+ *
+ * @typedef {object} GameConsole
+ * @property {(path: string, types: Function[]) => void} addScriptFile
+ * @property {(state: import('../../../shared/game-server').GameServerState) => void} showServer -
+ *   Shows what the multiplayer server of the project prints.
  *
  * @typedef {object} GameUi
  * @property {(app: Application) => void} mountUi
@@ -39,6 +44,7 @@ export async function play(game) {
   // It listens from the start, so no change is missed while the game loads.
   const editor = game.editor && new EditorLink(game.editor);
   try {
+    if (game.editor) await waitForServer(game.editor, game.console, message);
     // The interface downloads with the settings, so its loading screen can show first.
     const loadingUi = loadUi(game);
     const settings = await readGameSettings();
@@ -62,6 +68,28 @@ export async function play(game) {
     console.error(error);
     message.textContent = `Could not start the game: ${error.message}\nSee the console below.`;
   }
+}
+
+/**
+ * Waits while the multiplayer server is built, as scripts connect to it when the game starts. From
+ * then on, the console shows what it prints.
+ */
+async function waitForServer(link, gameConsole, message) {
+  let isWaiting = true;
+  let problem = null;
+  await followServer(link, (state) => {
+    gameConsole?.showServer(state);
+    if (isWaiting && state.status === 'starting') {
+      message.textContent =
+        'Waiting for the multiplayer server to be built…\nThe console below shows what it prints.';
+    }
+    if (state.problem && state.problem !== problem) {
+      console.error(`The multiplayer server stopped. ${state.problem}`);
+    }
+    problem = state.problem;
+  });
+  isWaiting = false;
+  message.textContent = 'Loading…';
 }
 
 /** The game runs without its interface if that is broken. */

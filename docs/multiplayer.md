@@ -242,7 +242,9 @@ unlike Play, which shows unsaved changes too. So save before you press Play.
 **Play** restarts a server that you started, so it has the saved scenes and prefabs, `server.json`
 and Rust code of now; you do not have to stop and start it yourself. That also goes for one that
 ended by itself, for example because the code did not compile: fix it and press Play again. The Play
-window opens once the server is ready or has failed, and the **Play** button is busy until then.
+window opens at once, but its game starts only when the server is ready or has failed; meanwhile it
+says "Waiting for the multiplayer server to be built…", the **Play** button is busy, and the
+[console](#server-output-in-the-play-window) shows what the server prints.
 Because every Play restarts the server, games in windows that were open before are disconnected. For
 two players in one match choose [**2 instances**](editor.md#play), or connect the earlier window
 again. A server that you did not start, or stopped with **Stop Server**, stays off: Play never starts
@@ -251,6 +253,23 @@ one by itself.
 It keeps running when Play windows close or the editor is reloaded, and stops when you open another
 project or close Easel. There is no menu item or shortcut. Command line options, `companion` and the
 feature `steam` need a terminal.
+
+### Server output in the Play window
+
+In a project with a server, the [console](projects.md#play-in-the-editor) of each game is split in
+two when open: the messages of the game on the left, and on the right what Rust and the server of the
+editor print, such as `println!` in `src/main.rs`, compile errors and panics. A line above it says
+**Server · running on port 7777**, **being built…**, **not running** or **stopped:** and why. It
+follows new output, unless you scrolled up, and keeps the last 50,000 characters since the server was
+started or restarted.
+
+The **Server** button in the console's toolbar hides and shows that side; the choice is remembered
+for each player. Filters, **Search** and **Clear** only apply to the messages of the game. If the
+server ends by itself, the game also prints an error, **The multiplayer server stopped.** with the
+reason, so the collapsed console counts it.
+
+Only the server that the editor runs shows there, not one of a terminal, of `host()` or on another
+computer. Phones that test the game and finished builds do not show it.
 
 ### On the command line
 
