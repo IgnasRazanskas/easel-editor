@@ -470,8 +470,12 @@ svg {
   width: 14px;
   height: 14px;
 }
+/* The checkbox of each gizmo sits on the right of its row. */
+.gizmo-options input {
+  margin-left: auto;
+}
 /* A gizmo that is turned off has a faded icon. */
-.gizmo-options input:not(:checked) + svg {
+.gizmo-options label:has(input:not(:checked)) svg {
   opacity: 0.4;
 }
 

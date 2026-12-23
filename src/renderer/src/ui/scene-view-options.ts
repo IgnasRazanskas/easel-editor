@@ -118,7 +118,7 @@ export class SceneViewOptions {
     this.gizmoInputs = GIZMO_KINDS.map(({ kind, label, icon: name }) => {
       const input = h('input', { attrs: { type: 'checkbox' } });
       input.addEventListener('change', () => this.change({ [kind]: input.checked }));
-      gizmoOptions.append(h('label', {}, input, icon(name), label));
+      gizmoOptions.append(h('label', {}, icon(name), label, input));
       return { input, kind };
     });
     const gizmos = h(
