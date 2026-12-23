@@ -36,8 +36,8 @@ mod world;
 pub use app::App;
 pub use config::Config;
 pub use easel_net::{
-    json, math, transport, Authority, ObjectId, PlayerId, PlayerInfo, Result, ServerTransport,
-    Value,
+    json, math, transport, Authority, ObjectId, PlayerId, PlayerInfo, Relay, Result,
+    ServerTransport, Value,
 };
 pub use physics::TICK_RATE;
 pub use scene::Pose;

@@ -1,12 +1,15 @@
 //! Lets a game on this computer host. A browser cannot take connections, so `app.network.host()`
 //! asks this program to run the server for it. It listens on the computer itself only.
+//!
+//! It also joins servers over relays, which browsers do not know: the game connects to `/join` here,
+//! and its packets are passed on.
 
 use crate::app::App;
 use crate::config::Config;
 use crate::server::Server;
-use easel_net::packet::{decode, encode};
+use easel_net::packet::{channel_of, decode, encode};
 use easel_net::websocket::{Accepted, Listener, Socket, WebSocketServer};
-use easel_net::{Channel, Packet, Result, ServerTransport};
+use easel_net::{Channel, ClientEvent, Packet, Result, ServerTransport};
 use serde::{Deserialize, Serialize};
 use std::io::Read;
 use std::sync::Arc;
@@ -16,6 +19,10 @@ use std::time::{Duration, Instant};
 /// How long a game may take to say what it wants.
 const REQUEST_TIME: Duration = Duration::from_secs(10);
 const POLL_TIME: Duration = Duration::from_millis(5);
+/// Shorter, because every packet of the game waits for it.
+const BRIDGE_TIME: Duration = Duration::from_millis(1);
+/// What a game asks for to join over a relay, followed by the address of the server.
+const JOIN: &str = "/join?address=";
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct CompanionOptions {
@@ -44,6 +51,7 @@ enum Request {
         #[serde(default)]
         lan: bool,
         #[serde(default)]
+        /// The name of a relay over which others can join.
         relay: Option<String>,
         #[serde(default)]
         scene: Option<String>,
@@ -77,6 +85,10 @@ pub(crate) fn run(app: App, config: Config, options: CompanionOptions) -> Result
     let check = Arc::new(move |origin: Option<&str>| may_connect(origin, &origins));
     let listener = Listener::bind(&format!("127.0.0.1:{}", options.port), check)?;
     println!("Games on this computer can host now, over port {}", listener.port());
+    accept_all(&listener, &app, &config)
+}
+
+fn accept_all(listener: &Listener, app: &App, config: &Config) -> ! {
     loop {
         while let Some(accepted) = listener.accept() {
             let (app, config) = (app.clone(), config.clone());
@@ -109,6 +121,9 @@ fn may_connect(origin: Option<&str>, allowed: &[String]) -> bool {
 
 fn serve(accepted: Accepted, app: &App, config: Config) {
     let mut socket = accepted.socket;
+    if let Some(address) = accepted.path.strip_prefix(JOIN) {
+        return join(socket, app, &decode_percent(address));
+    }
     let Some(request) = wait_for_request(&mut socket) else {
         return socket.close_and_wait("The game did not say what it wants.");
     };
@@ -128,6 +143,60 @@ fn serve(accepted: Accepted, app: &App, config: Config) {
             socket.close_and_wait("");
         }
     }
+}
+
+/// Passes packets on between a game and a server that it can only reach over a relay.
+fn join(mut socket: Socket, app: &App, address: &str) {
+    let mut relay = match app.join_over(address) {
+        Ok(relay) => relay,
+        Err(error) => {
+            eprintln!("Cannot join {address}: {error}");
+            return socket.close_and_wait(&error.to_string());
+        }
+    };
+    let mut is_connected = false;
+    let mut packets = Vec::new(); // of the game, which wait until the relay is connected
+    let mut events = Vec::new();
+    loop {
+        let is_open = socket.receive(&mut packets);
+        relay.poll(&mut events);
+        for event in events.drain(..) {
+            match event {
+                ClientEvent::Connected => is_connected = true,
+                ClientEvent::Received(packet) => socket.send(channel_of(&packet), &packet),
+                ClientEvent::Disconnected(reason) => return socket.close_and_wait(&reason),
+            }
+        }
+        if is_connected {
+            for packet in packets.drain(..) {
+                relay.send(channel_of(&packet), &packet);
+            }
+        }
+        if !is_open {
+            return relay.close("The player left.");
+        }
+        thread::sleep(BRIDGE_TIME);
+    }
+}
+
+/// Turns `%3A` back into `:`. What makes no sense stays as it is.
+fn decode_percent(text: &str) -> String {
+    let mut bytes = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let [first, others @ ..] = rest {
+        let code = others.get(..2).and_then(|code| std::str::from_utf8(code).ok());
+        match code.and_then(|code| u8::from_str_radix(code, 16).ok()) {
+            Some(byte) if *first == b'%' => {
+                bytes.push(byte);
+                rest = &others[2..];
+            }
+            _ => {
+                bytes.push(*first);
+                rest = others;
+            }
+        }
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 fn wait_for_request(socket: &mut Socket) -> Option<Request> {
@@ -171,7 +240,7 @@ fn host(app: &App, mut config: Config, request: Request) -> Result<(Server, Stri
         transports.push(Box::new(WebSocketServer::bind(&config.listen)?));
     }
     if let Some(relay) = relay {
-        return Err(format!("This server has no relay \"{relay}\"").into());
+        transports.push(app.host_over(&relay)?);
     }
     Ok((app.server(&config, transports)?, address))
 }
@@ -179,6 +248,113 @@ fn host(app: &App, mut config: Config, request: Request) -> Result<(Server, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::server::Game;
+    use easel_net::memory::{MemoryNetwork, MemoryServer};
+    use easel_net::websocket::WebSocketClient;
+    use easel_net::{json, ClientTransport, Relay, Value};
+    use easel_net_client::{Client, Event};
+
+    struct NoRules;
+    impl Game for NoRules {}
+
+    /// Connects games in this program, as a relay would connect computers.
+    struct MemoryRelay {
+        server: Option<MemoryServer>,
+        network: MemoryNetwork,
+    }
+
+    impl Relay for MemoryRelay {
+        fn host(&mut self) -> Result<Box<dyn ServerTransport>> {
+            Ok(Box::new(self.server.take().ok_or("It is used already")?))
+        }
+
+        fn join(&mut self, address: &str) -> Result<Box<dyn ClientTransport>> {
+            if address != "memory://1" {
+                return Err("Nobody is there.".into());
+            }
+            Ok(Box::new(self.network.connect()))
+        }
+    }
+
+    /// Waits until a function has an answer.
+    fn wait<T>(mut check: impl FnMut() -> Option<T>) -> T {
+        for _ in 0..1000 {
+            if let Some(value) = check() {
+                return value;
+            }
+            thread::sleep(POLL_TIME);
+        }
+        panic!("Nothing happened");
+    }
+
+    fn wait_for(client: &mut Client, check: impl Fn(&Event) -> bool) -> Event {
+        wait(|| client.poll().into_iter().find(|event| check(event)))
+    }
+
+    #[test]
+    fn hosts_and_joins_over_a_relay() {
+        let folder = std::env::temp_dir().join(format!("easel-companion-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("scenes")).unwrap();
+        std::fs::write(folder.join("scenes/Main.scene.json"), r#"{ "objects": [] }"#).unwrap();
+        let config = Config {
+            public: folder.clone(),
+            ..Config::default()
+        };
+        let app = App::new(|| NoRules).relay("memory", || {
+            let (server, network) = MemoryNetwork::create();
+            Ok(MemoryRelay {
+                server: Some(server),
+                network,
+            })
+        });
+        let listener = Listener::bind("127.0.0.1:0", Arc::new(|_| true)).unwrap();
+        let companion = format!("ws://127.0.0.1:{}", listener.port());
+        thread::spawn(move || {
+            accept_all(&listener, &app, &config);
+        });
+
+        // What network.host({ name: 'Ada', relay: 'memory' }) does.
+        let mut control = WebSocketClient::connect(&companion).unwrap();
+        let request = json!({ "t": "host", "lan": false, "relay": "memory", "maxPlayers": 2 });
+        control.send(Channel::Reliable, &encode(&request));
+        let answer = wait(|| {
+            let mut events = Vec::new();
+            control.poll(&mut events);
+            events.into_iter().find_map(|event| match event {
+                ClientEvent::Received(packet) => match decode::<Value>(&packet) {
+                    Ok(Packet::Message(answer)) => Some(answer),
+                    _ => None,
+                },
+                _ => None,
+            })
+        });
+        assert_eq!(answer["t"], "hosted");
+        let mut ada = Client::connect(answer["address"].as_str().unwrap(), "Ada").unwrap();
+        wait_for(&mut ada, |event| *event == Event::Ready);
+
+        // What network.connect('memory://1') does.
+        let address = format!("{companion}{JOIN}memory%3A%2F%2F1");
+        let mut bob = Client::connect(&address, "Bob").unwrap();
+        wait_for(&mut bob, |event| *event == Event::Ready);
+        assert_eq!(bob.players().count(), 2);
+
+        control.close("");
+        let end = wait_for(&mut bob, |event| matches!(event, Event::Disconnected(_)));
+        assert_eq!(end, Event::Disconnected("The host left.".to_string()));
+
+        let address = format!("{companion}{JOIN}memory%3A%2F%2F2");
+        let mut eve = Client::connect(&address, "Eve").unwrap();
+        let end = wait_for(&mut eve, |event| matches!(event, Event::Disconnected(_)));
+        assert_eq!(end, Event::Disconnected("Nobody is there.".to_string()));
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn reads_addresses_in_urls() {
+        assert_eq!(decode_percent("steam%3A%2F%2F765"), "steam://765");
+        assert_eq!(decode_percent("50%"), "50%");
+        assert_eq!(decode_percent("%zz%C3%A9"), "%zzé");
+    }
 
     #[test]
     fn only_lets_pages_of_this_computer_host() {

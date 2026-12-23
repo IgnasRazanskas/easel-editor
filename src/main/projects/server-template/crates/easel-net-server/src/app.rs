@@ -2,11 +2,11 @@ use crate::companion::{self, CompanionOptions};
 use crate::config::Config;
 use crate::server::{Behaviour, Code, Game, Server};
 use easel_net::websocket::WebSocketServer;
-use easel_net::{Result, ServerTransport};
+use easel_net::{ClientTransport, Relay, Result, ServerTransport};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 const HELP: &str = "\
 Runs the game for many players.
@@ -20,6 +20,7 @@ Options:
   --scene <path>         The scene, below that folder
   --max-players <count>
   --listen <address>     Such as 0.0.0.0:7777
+  --relay <name>         Also let players join over a relay, such as steam
 
 Options of companion:
   --port <port>          Default: 7770
@@ -30,6 +31,28 @@ Options of companion:
 #[derive(Clone)]
 pub struct App {
     code: Code,
+    relays: HashMap<String, Arc<LazyRelay>>,
+}
+
+type MakeRelay = dyn Fn() -> Result<Box<dyn Relay>> + Send + Sync;
+
+/// A relay that starts when it is first needed, because the player may not have its service.
+struct LazyRelay {
+    make: Box<MakeRelay>,
+    relay: Mutex<Option<Box<dyn Relay>>>,
+}
+
+impl LazyRelay {
+    fn with<T>(&self, action: impl FnOnce(&mut dyn Relay) -> Result<T>) -> Result<T> {
+        let mut relay = self.relay.lock().map_err(|_| "The relay crashed")?;
+        if relay.is_none() {
+            *relay = Some((self.make)()?);
+        }
+        match relay.as_mut() {
+            Some(relay) => action(relay.as_mut()),
+            None => Err("The relay did not start".into()),
+        }
+    }
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -41,6 +64,7 @@ struct Arguments {
     scene: Option<String>,
     max_players: Option<usize>,
     listen: Option<String>,
+    relay: Option<String>,
     companion: CompanionOptions,
 }
 
@@ -53,6 +77,7 @@ impl App {
                 game: Arc::new(make),
                 behaviours: HashMap::new(),
             },
+            relays: HashMap::new(),
         }
     }
 
@@ -67,6 +92,43 @@ impl App {
             .behaviours
             .insert(name.to_string(), Arc::new(make));
         self
+    }
+
+    /// Adds a service that players can join over. It starts when somebody uses it.
+    ///
+    /// * `name` - What games give `network.host({ relay })`, and what its addresses start with.
+    pub fn relay<R: Relay + 'static>(
+        mut self,
+        name: &str,
+        make: impl Fn() -> Result<R> + Send + Sync + 'static,
+    ) -> Self {
+        let make = move || -> Result<Box<dyn Relay>> { Ok(Box::new(make()?)) };
+        let relay = LazyRelay {
+            make: Box::new(make),
+            relay: Mutex::new(None),
+        };
+        self.relays.insert(name.to_string(), Arc::new(relay));
+        self
+    }
+
+    fn find_relay(&self, name: &str) -> Result<&LazyRelay> {
+        match self.relays.get(name) {
+            Some(relay) => Ok(relay),
+            None => Err(format!("This server was built without the relay \"{name}\"").into()),
+        }
+    }
+
+    /// Opens a server on this computer to players of a relay.
+    pub(crate) fn host_over(&self, name: &str) -> Result<Box<dyn ServerTransport>> {
+        self.find_relay(name)?.with(|relay| relay.host())
+    }
+
+    /// Connects to an address of a relay, such as `steam://76561197960287930`.
+    pub(crate) fn join_over(&self, address: &str) -> Result<Box<dyn ClientTransport>> {
+        let (name, _) = address
+            .split_once("://")
+            .ok_or_else(|| format!("{address} is not the address of a game"))?;
+        self.find_relay(name)?.with(|relay| relay.join(address))
     }
 
     /// Makes a server without the command line, for tests or another program.
@@ -101,7 +163,11 @@ impl App {
         }
         let transport = WebSocketServer::bind(&config.listen)?;
         let port = transport.port();
-        let mut server = self.server(&config, vec![Box::new(transport)])?;
+        let mut transports: Vec<Box<dyn ServerTransport>> = vec![Box::new(transport)];
+        if let Some(relay) = &arguments.relay {
+            transports.push(self.host_over(relay)?);
+        }
+        let mut server = self.server(&config, transports)?;
         println!("{} is open on port {port}", config.scene);
         for address in server.addresses() {
             println!("Players can connect to {address}");
@@ -127,6 +193,7 @@ fn parse(mut arguments: impl Iterator<Item = String>) -> Result<Arguments> {
             "--scene" => parsed.scene = Some(value()?),
             "--max-players" => parsed.max_players = Some(number(&argument, &value()?)?),
             "--listen" => parsed.listen = Some(value()?),
+            "--relay" => parsed.relay = Some(value()?),
             "--port" => parsed.companion.port = number(&argument, &value()?)?,
             "--allow-origin" => parsed.companion.origins.push(value()?),
             "--exit-with-parent" => parsed.companion.is_child = true,

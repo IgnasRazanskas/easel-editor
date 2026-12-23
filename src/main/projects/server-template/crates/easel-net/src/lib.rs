@@ -14,7 +14,8 @@ pub use message::{
 pub use packet::{Packet, Transform};
 pub use serde_json::{json, Value};
 pub use transport::{
-    Channel, ClientEvent, ClientTransport, Error, PeerId, Result, ServerEvent, ServerTransport,
+    Channel, ClientEvent, ClientTransport, Error, PeerId, Relay, Result, ServerEvent,
+    ServerTransport,
 };
 
 /// Both sides have to speak the same version.

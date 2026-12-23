@@ -27,7 +27,7 @@ pub enum ServerEvent {
 }
 
 /// The server's end: takes connections of many games.
-pub trait ServerTransport: Send {
+pub trait ServerTransport {
     /// Adds what happened since the last time.
     fn poll(&mut self, events: &mut Vec<ServerEvent>);
 
@@ -49,7 +49,7 @@ pub enum ClientEvent {
 }
 
 /// A game's end: one connection to a server.
-pub trait ClientTransport: Send {
+pub trait ClientTransport {
     /// Adds what happened since the last time.
     fn poll(&mut self, events: &mut Vec<ClientEvent>);
 
@@ -57,4 +57,15 @@ pub trait ClientTransport: Send {
     fn send(&mut self, channel: Channel, packet: &[u8]);
 
     fn close(&mut self, reason: &str);
+}
+
+/// A service that connects players who cannot reach each other directly, such as that of Steam. It
+/// makes ordinary transports, so nothing else has to know about it.
+pub trait Relay: Send {
+    /// Lets players join a server on this computer. Its addresses start with the name of the relay,
+    /// such as `steam://…`.
+    fn host(&mut self) -> Result<Box<dyn ServerTransport>>;
+
+    /// Joins the server at such an address.
+    fn join(&mut self, address: &str) -> Result<Box<dyn ClientTransport>>;
 }
