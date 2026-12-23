@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { asRecord, isRecord } from '../../shared/records';
 import { windowsCommandLine } from '../code-editor';
+import { killTree } from '../kill-tree';
 import type { ClaudeProgram } from './find-claude';
 
 export type Message = Record<string, unknown>;
@@ -99,13 +100,7 @@ export class ClaudeProcess {
 
   /** Ends the program right away, with the commands that it runs. */
   kill(): void {
-    const { pid } = this.child;
-    if (this.hasEnded || pid === undefined) return;
-    if (process.platform === 'win32') {
-      const args = ['/pid', String(pid), '/T', '/F'];
-      const killer = spawn('taskkill', args, { windowsHide: true, stdio: 'ignore' });
-      killer.on('error', () => this.child.kill());
-    } else this.child.kill();
+    if (!this.hasEnded) killTree(this.child);
   }
 
   private read(text: string): void {
