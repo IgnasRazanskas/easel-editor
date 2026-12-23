@@ -190,7 +190,7 @@ export function startEditor(root: HTMLElement): void {
   layout.mount({
     toolbar: toolbar.element,
     hierarchy: hierarchy.element,
-    inspector: new InspectorPanel(editor, project).element,
+    inspector: new InspectorPanel(editor, project, controller).element,
     project: project.element,
   });
   editor.library.prefabs.events.on('reveal-requested', () => layout.show('project'));

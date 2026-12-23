@@ -59,6 +59,7 @@ do not have those.
 
 ### Scripts and their attributes
 
+- The user opens a script's file with **Edit Script** in the menu of its component in the Inspector.
 - Scripts go in `src/scripts/` (folders inside are fine), one class for each file, as `.mjs` with JSDoc
   or `.ts`, like the scripts the project has. They are ES module classes: `export class Turret extends
 Script` with `static scriptName = 'turret'`. The component type is then `script:turret`.

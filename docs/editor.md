@@ -912,6 +912,8 @@ name, and a **⋮** button for the component menu) and its fields ([components](
 - The component menu, on **⋮** or a right-click on the header: **Copy Component**, **Paste
   Component Values** (onto a component of the same kind), **Paste Component As New**, **Move Up**,
   **Move Down** and **Remove Component**. The Transform stays first and cannot be removed.
+  The menu of a script component starts with **Edit Script**, which opens its file in the code
+  editor. Built-in components and missing scripts do not have it.
 - Dragging a component header moves it among the others, or onto a row of the
   [Hierarchy](#hierarchy) to move or copy it to another object. Dragging a script from the Project
   panel between two components adds it there.

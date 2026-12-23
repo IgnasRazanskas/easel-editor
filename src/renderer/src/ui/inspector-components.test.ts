@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CameraComponent } from '../core/components/camera';
 import { LightComponent } from '../core/components/light';
 import { gameSettings } from '../../../shared/game-settings';
@@ -62,6 +62,25 @@ const isDisabled = (label: string): boolean =>
   [...document.querySelectorAll('.menu-item')]
     .find((i) => i.querySelector('.menu-label')?.textContent === label)
     ?.classList.contains('disabled') ?? false;
+
+it('opens the source of a script component from its menu, and of no other', () => {
+  const openInCodeEditor = vi.fn(() => Promise.resolve());
+  inspector = new InspectorPanel(editor, undefined, { openInCodeEditor }).element;
+  document.body.replaceChildren(inspector);
+  editor.select(object);
+
+  openMenu('Camera');
+  expect(menu()).not.toContain('Edit Script');
+  openMenu('Mover');
+  choose('Edit Script');
+  expect(openInCodeEditor).toHaveBeenCalledWith('src/scripts/mover.mjs');
+
+  editor.library.setContents({ scripts: [], assets: [] });
+  editor.select(null);
+  editor.select(object);
+  openMenu(titles().at(-1)!);
+  expect(menu()).not.toContain('Edit Script');
+});
 
 /** Drags a component header over a component, in its upper or lower half. */
 function dragComponent(from: string, over: string, half: 'upper' | 'lower'): boolean {

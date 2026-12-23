@@ -54,6 +54,7 @@ import { icon, meshIcon } from './icons';
 import { animFields, meshRendererFields } from './model-fields';
 import { showNotification } from './notifications';
 import { overrideEntries, overridesMenu } from './prefab-menus';
+import type { ProjectController } from './project-controller';
 import type { ProjectPanel } from './project-panel';
 import { finishEditing, scriptFields } from './script-fields';
 import { soundFields } from './sound-fields';
@@ -94,6 +95,7 @@ export class InspectorPanel {
   constructor(
     private readonly editor: Editor,
     private readonly project?: Pick<ProjectPanel, 'events' | 'describeSelection'>,
+    private readonly files?: Pick<ProjectController, 'openInCodeEditor'>,
   ) {
     this.element = h('div', { class: 'inspector' });
     editor.events.on('selection-changed', () => this.render());
@@ -524,7 +526,10 @@ export class InspectorPanel {
     section?.classList.add(place === 'before' ? 'drop-before' : 'drop-after');
   }
 
-  /** Copy and paste values, remove, and prefab overrides of a component of the selected objects. */
+  /**
+   * Editing the script, copy and paste values, remove, and prefab overrides of a component of the
+   * selected objects.
+   */
   private componentMenu(type: string, components: Component[]): MenuEntry[] {
     const { editor, targets } = this;
     const copied = editor.copiedComponentType;
@@ -547,6 +552,16 @@ export class InspectorPanel {
         action: () => editor.pasteComponentAsNew(targets),
       },
     ];
+    // Only scripts have source in the project, and a missing one has none.
+    const script =
+      source instanceof ScriptComponent ? editor.library.findScript(source.scriptName) : undefined;
+    const { files } = this;
+    if (script && files) {
+      entries.unshift(
+        { label: 'Edit Script', action: () => void files.openInCodeEditor(script.path) },
+        { separator: true },
+      );
+    }
     const index = this.sections.findIndex((s) => s.type === type);
     const above = this.sections[index - 1];
     const below = this.sections[index + 1];
