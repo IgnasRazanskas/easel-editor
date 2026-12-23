@@ -18,6 +18,13 @@ import type { ClaudeProcess, Message, ProcessListener } from './claude-process';
 import type { StoredChat } from './chat-store';
 import { answerToolServer } from './tool-server';
 import { Transcript } from './transcript';
+import { nextUsageLimit, type UsageLimit } from './usage-limit';
+
+/** How the work on a message ended. */
+export type TurnResult =
+  | { state: 'done' | 'stopped' }
+  /** The limit is there if nothing was left of the plan of the user. */
+  | { state: 'failed'; problem: string; limit: UsageLimit | null };
 
 /** What a chat needs from the editor it is in. */
 export interface ChatHost {
@@ -31,7 +38,7 @@ export interface ChatHost {
    */
   starting(chat: ChatRunner, item: string, text: string): Promise<void>;
   /** Claude is done with a message, or stopped. */
-  finished(chat: ChatRunner, item: string): void;
+  finished(chat: ChatRunner, item: string, result: TurnResult): void;
   /** The chat changed, with the items that are new or changed. */
   changed(chat: ChatRunner, items: ChatItem[]): void;
   /** The program said which models there are. */
@@ -51,6 +58,8 @@ interface Turn {
   hasReply: boolean;
   isStopping: boolean;
   startedOver: boolean;
+  /** Set while the plan of the user has nothing left. */
+  limit: UsageLimit | null;
 }
 
 interface OpenRequest extends PermissionRequest {
@@ -251,9 +260,9 @@ export class ChatRunner {
     return process;
   }
 
-  private contentOf({ text, editor, project }: ChatMessage): string | Message[] {
+  private contentOf({ text, note = '', editor, project }: ChatMessage): string | Message[] {
     if (text.startsWith('/')) return text; // a command of Claude Code
-    const parts = [editor];
+    const parts = [note, editor];
     if (project !== this.knownProject) parts.push(project);
     this.knownProject = project;
     if (this.stored.wentBack) parts.push(WENT_BACK);
@@ -271,6 +280,7 @@ export class ChatRunner {
       if (isOwn) this.turn ??= newTurn(null);
       if (isOwn && message.type === 'assistant' && this.turn) this.turn.hasReply = true;
     }
+    if (this.turn) this.turn.limit = nextUsageLimit(this.turn.limit, message);
     const finished = this.transcript.receive(message);
     if (finished.some(({ name }) => !READING_TOOLS.includes(name) && !findEaselTool(name))) {
       this.host.changedFiles();
@@ -318,7 +328,8 @@ export class ChatRunner {
     const isShown = this.stored.items.some(
       (item) => item.kind === 'assistant' && text !== '' && item.text === text,
     );
-    this.finish(errors || (isShown ? undefined : text || resultProblem(message.subtype)));
+    const problem = errors || text || resultProblem(message.subtype);
+    this.finish(problem, errors === '' && isShown);
   }
 
   /** Goes on without the earlier conversation if Claude Code does not have it anymore. */
@@ -349,19 +360,26 @@ export class ChatRunner {
     this.finish(errors || 'Claude Code stopped unexpectedly.');
   }
 
-  private finish(problem?: string): void {
+  /** @param isShown Whether the chat tells the problem already. */
+  private finish(problem?: string, isShown = false): void {
     const { turn } = this;
     this.turn = null;
     clearTimeout(this.stopTimer);
     this.denyAll();
     this.transcript.stopTools();
     if (turn?.isStopping) this.transcript.addNotice('info', 'Stopped.');
-    else if (problem) this.transcript.addNotice('error', problem);
+    else if (problem && !isShown) this.transcript.addNotice('error', problem);
     this.stored.updated = Date.now();
     this.update();
     this.host.changedFiles();
     const item = this.lastMessage;
-    if (item) this.host.finished(this, item);
+    if (item) this.host.finished(this, item, resultOf(turn, problem));
+  }
+
+  /** What Claude said last. Empty if that was before the last message. */
+  get lastReply(): string {
+    const last = this.stored.items.findLast(({ kind }) => kind === 'user' || kind === 'assistant');
+    return last?.kind === 'assistant' ? last.text : '';
   }
 
   /** The id of what the user wrote last. */
@@ -441,7 +459,20 @@ function changedWithoutEditor({ name, state }: ToolItem): boolean {
 
 function newTurn(message: ChatMessage | null): Turn {
   const isReady = message === null;
-  return { message, isReady, hasReply: false, isStopping: false, startedOver: false };
+  return {
+    message,
+    isReady,
+    hasReply: false,
+    isStopping: false,
+    startedOver: false,
+    limit: null,
+  };
+}
+
+function resultOf(turn: Turn | null, problem: string | undefined): TurnResult {
+  if (turn?.isStopping) return { state: 'stopped' };
+  if (!problem) return { state: 'done' };
+  return { state: 'failed', problem, limit: turn?.limit ?? null };
 }
 
 function titleOf(text: string): string {

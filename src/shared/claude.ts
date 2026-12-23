@@ -145,6 +145,8 @@ export interface ChatUpdate {
 /** What the user writes, with what Claude should know about the editor at that moment. */
 export interface ChatMessage {
   text: string;
+  /** What Easel adds to it for Claude. The chat does not show it. */
+  note?: string;
   /** The open scene and the selection. */
   editor: string;
   /** What is in the project. It is only passed on when it changed. */
