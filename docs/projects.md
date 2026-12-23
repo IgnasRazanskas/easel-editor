@@ -37,6 +37,9 @@ MyGame/
     easel/physics.js        Rapier simulation and queries, with physics.d.ts for types
     easel/physics-settings.js Physics defaults and limits, with physics-settings.d.ts
     easel/physics-shapes.js Collider construction, with physics-shapes.d.ts
+    easel/network.js        The connection to a multiplayer server, with network.d.ts for types
+    easel/network-protocol.js Packets between games and servers, with network-protocol.d.ts
+    easel/network-settings.js Network Object defaults, with network-settings.d.ts
     easel/load-scene.js     Turns scene and prefab files into entities
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
     easel/load-assets.d.ts  Types for code editors

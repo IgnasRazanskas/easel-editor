@@ -39,7 +39,7 @@ export function updatePhysics({ app, scene, entities }, edits) {
   // scene, not only what was edited. All are in place before any body reads its place in the world.
   const bodies = [...moved].filter((node) => node.physics);
   for (const node of bodies) resetTransform(node, objects.get(node.guid));
-  for (const { physics: body } of bodies) teleport(body);
+  for (const { physics: body } of bodies) body.teleport();
   rebuild(app, [...rebuilt], entities);
 
   for (const { id } of rebuilt) moved.add(entities.get(id));
@@ -76,20 +76,6 @@ function resetTransform(entity, object) {
   entity.setLocalPosition(...position);
   entity.setLocalEulerAngles(...rotation);
   entity.setLocalScale(...scale);
-}
-
-/** Puts a body where its entity is now, at rest. */
-function teleport(entry) {
-  const { entity, body, character } = entry;
-  body.setTranslation(entity.getPosition(), true);
-  body.setRotation(entity.getRotation(), true);
-  if (body.isDynamic()) {
-    body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-  }
-  if (character) character.verticalSpeed = 0;
-  entry.readPose();
-  entry.savePose();
 }
 
 /** Makes bodies again from their objects, with the speed that they had. */

@@ -20,6 +20,7 @@ reads its scripts.
 | [Assets](assets.md)                   | Meshes, materials, textures, sprites, animation clips and animation graphs     |
 | [Scripts](scripts.md)                 | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
 | [Physics](physics.md)                 | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
+| [Multiplayer](multiplayer.md)         | Network objects, `app.network`, variables, calls and the server of a game      |
 | [The editor](editor.md)               | The window, every panel, menu, button and shortcut, Play and Build Game        |
 | [Version control](version-control.md) | Commits, branches and history with Git; comparing and merging scenes by object |
 | [Claude Code](claude-code.md)         | The panel in which Claude works on the project, what it can do, saved chats    |

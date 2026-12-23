@@ -6,6 +6,7 @@
  */
 
 import type { LightSettings, SceneSettings } from './lighting.js';
+import type { NetworkSettings } from './network-settings.js';
 import type { ParticleSettings } from './particles.js';
 import type { SpriteSettings } from './sprites.js';
 import type { UiSettings } from './world-ui.js';
@@ -163,6 +164,7 @@ export type EaselComponent =
   | ({ type: 'rigidbody'; enabled?: boolean } & Partial<RigidbodySettings>)
   | ({ type: 'joint'; enabled?: boolean } & Partial<JointSettings>)
   | ({ type: 'character-controller'; enabled?: boolean } & Partial<CharacterSettings>)
+  | ({ type: 'network-object'; enabled?: boolean } & Partial<NetworkSettings>)
   | EaselTransform
   | EaselMeshRenderer
   | EaselAnim

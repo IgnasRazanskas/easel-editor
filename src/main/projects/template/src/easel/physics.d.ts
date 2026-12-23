@@ -17,6 +17,11 @@ export interface PhysicsBody {
   readonly joint: RAPIER.ImpulseJoint | null;
   applyForce(force: RAPIER.Vector): void;
   applyImpulse(impulse: RAPIER.Vector): void;
+  /** True while the body follows an object that another computer moves. */
+  readonly remote: boolean;
+  /** Puts the body where its entity is now, at rest. */
+  teleport(): void;
+  setRemote(remote: boolean): void;
 }
 
 export interface Physics {

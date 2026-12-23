@@ -158,6 +158,7 @@ class PhysicsBody {
     this.collider = shape ? world.createCollider(shape, this.body) : null;
     this.character = playable ? new Character(world, character) : null;
     this.simulated = !!this.character || this.body.isDynamic();
+    this.remote = false;
     this.readPose();
     this.savePose();
   }
@@ -173,6 +174,39 @@ class PhysicsBody {
 
   applyImpulse(impulse) {
     this.body.applyImpulse(impulse, true);
+  }
+
+  /** Puts the body where its entity is now, at rest. */
+  teleport() {
+    const { entity, body, character } = this;
+    body.setTranslation(entity.getPosition(), true);
+    body.setRotation(entity.getRotation(), true);
+    if (body.isDynamic()) {
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    }
+    if (character) {
+      character.verticalSpeed = 0;
+      character.delta.set(0, 0, 0);
+    }
+    this.readPose();
+    this.savePose();
+  }
+
+  /**
+   * While it is remote, the body only follows its entity, which moves as another computer says.
+   * It still pushes the bodies that are simulated here.
+   */
+  setRemote(remote) {
+    if (this.remote === remote) return;
+    this.remote = remote;
+    if (remote) this.ownType = this.body.bodyType();
+    this.body.setBodyType(
+      remote ? RAPIER.RigidBodyType.KinematicPositionBased : this.ownType,
+      true,
+    );
+    this.simulated = !remote && (!!this.character || this.body.isDynamic());
+    this.teleport();
   }
 
   readPose() {
@@ -191,7 +225,7 @@ class PhysicsBody {
     if (!entity.enabled) return;
     if (this.simulated) this.savePose();
     if (body.isKinematic()) {
-      if (this.character) this.character.step(this, gravity);
+      if (this.character && !this.remote) this.character.step(this, gravity);
       else body.setNextKinematicTranslation(entity.getPosition());
       body.setNextKinematicRotation(entity.getRotation());
     }
@@ -254,6 +288,8 @@ class Physics {
       entity.physics = entry;
       entry.remove = () => this.removeBody(entry);
       entity.once('destroy', entry.remove);
+      // The editor can make the body of a running game again.
+      if (entity.network?.isRemote) entry.setRemote(true);
     }
   }
 

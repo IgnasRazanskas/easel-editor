@@ -21,6 +21,9 @@ import worldUiSource from '../projects/template/src/easel/world-ui.js?raw';
 import physicsSource from '../projects/template/src/easel/physics.js?raw';
 import physicsSettingsSource from '../projects/template/src/easel/physics-settings.js?raw';
 import physicsShapesSource from '../projects/template/src/easel/physics-shapes.js?raw';
+import networkSource from '../projects/template/src/easel/network.js?raw';
+import networkProtocolSource from '../projects/template/src/easel/network-protocol.js?raw';
+import networkSettingsSource from '../projects/template/src/easel/network-settings.js?raw';
 import settingsSource from '../projects/template/src/easel/game-settings.js?raw';
 import startupSource from '../projects/template/src/easel/startup.js?raw';
 import consoleSource from './runtime/console.js?raw';
@@ -57,6 +60,9 @@ const MODULES: Record<string, string> = {
   physics: physicsSource,
   'physics-settings': physicsSettingsSource,
   'physics-shapes': physicsShapesSource,
+  network: networkSource,
+  'network-protocol': networkProtocolSource,
+  'network-settings': networkSettingsSource,
   'load-scene': loadSceneSource,
   'load-assets': loadAssetsSource,
   playcanvas: `export * from 'playcanvas';`,

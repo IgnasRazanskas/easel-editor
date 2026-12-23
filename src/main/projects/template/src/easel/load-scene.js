@@ -85,7 +85,9 @@ export async function addScene(app, scene) {
   const assets = projectAssets(app);
   await assets.prepare();
   await applyEnvironment(app, scene.settings, textureLoader(app));
-  const root = await createEntities(app, scene, scene.name);
+  const entities = new Map();
+  const root = await createEntities(app, scene, scene.name, app.root, undefined, entities);
+  app.network?.addSceneEntities(scene.objects, entities);
   root.enabled = true;
   return root;
 }
@@ -106,9 +108,14 @@ export function loadPrefab(path) {
  * @param {object} [options]
  * @param {Entity} [options.parent] - Defaults to the root of the app.
  * @param {Vec3} [options.position] - Position relative to the parent.
+ * @param {(entity: Entity) => void} [options.prepare] - Gets the entity before its scripts start.
  * @returns {Promise<Entity>} Destroy it to remove it.
  */
-export async function addPrefab(app, prefab, { parent = app.root, position = Vec3.ZERO } = {}) {
+export async function addPrefab(
+  app,
+  prefab,
+  { parent = app.root, position = Vec3.ZERO, prepare } = {},
+) {
   await initPhysics(app);
   const holder = await createEntities(
     app,
@@ -118,6 +125,7 @@ export async function addPrefab(app, prefab, { parent = app.root, position = Vec
     position,
   );
   const [entity] = holder.children;
+  prepare?.(entity);
   entity.reparent(parent); // this starts its scripts
   holder.destroy();
   return entity;
@@ -217,6 +225,7 @@ export async function createEntities(
     }
   }
   app.physics.addEntities(objects, entities);
+  app.network?.addEntities(objects, entities);
   return root;
 }
 
