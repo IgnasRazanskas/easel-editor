@@ -149,6 +149,14 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
+.console-link {
+  color: var(--accent);
+  cursor: pointer;
+}
+.console-link:hover {
+  text-decoration: underline;
+}
+.console-link:focus-visible,
 .console-details:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: -1px;

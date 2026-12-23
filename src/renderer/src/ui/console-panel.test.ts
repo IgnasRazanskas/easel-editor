@@ -104,6 +104,31 @@ describe('console panel', () => {
     expect(details.hidden).toBe(true);
   });
 
+  it('lists the calls that led to a message, and opens the one that is clicked', () => {
+    const damage = { path: 'src/health.ts', line: 24, column: 5, name: 'Health.damage' };
+    const update = { path: 'src/bullet.ts', line: 18, column: 7, name: 'Bullet.update' };
+    log.addGame([message({ position: damage, stack: [damage, update] })]);
+    rows()[0]!.click();
+    const details = document.querySelector<HTMLElement>('.console-details')!;
+    expect(details.textContent).toBe(
+      'Hello\nHealth.damage  src/health.ts:24\nBullet.update  src/bullet.ts:18',
+    );
+    details.querySelectorAll<HTMLElement>('.console-link')[1]!.click();
+    expect(open.mock.calls[0]![0].target).toEqual(update);
+  });
+
+  it('links the lines in the stack of an error, and lists only other calls below it', () => {
+    const thrown = { path: 'src/a.ts', line: 1, column: 2, name: 'f' };
+    const printed = { path: 'src/b.ts', line: 3, column: 4, name: '' };
+    const text = 'Error: x\n    at f (src/a.ts:1:2)\n    at g (src/a.ts:1:23)';
+    log.addGame([message({ severity: 'error', text, position: thrown, stack: [thrown, printed] })]);
+    rows()[0]!.click();
+    const details = document.querySelector<HTMLElement>('.console-details')!;
+    expect(details.textContent).toBe(`${text}\nsrc/b.ts:3`);
+    const links = [...details.querySelectorAll('.console-link')];
+    expect(links.map((link) => link.textContent)).toEqual(['src/a.ts:1:2', 'src/b.ts:3']);
+  });
+
   it('clears the messages of games, but not the problems', () => {
     check(problem());
     log.addGame([message()]);
@@ -132,6 +157,20 @@ describe('console log', () => {
     expect(log.entries.map(({ count, origin }) => [count, origin])).toEqual([
       [5, 'Game 1'],
       [1, 'Game 2'],
+    ]);
+  });
+
+  it('has a row for each caller of the same line', () => {
+    const inner = { path: 'src/health.ts', line: 24, column: 5, name: 'Health.damage' };
+    const from = (line: number, severity: GameMessage['severity']): GameMessage =>
+      message({ severity, position: inner, stack: [inner, { ...inner, line, name: 'f' }] });
+    log.addGame([from(1, 'log'), from(1, 'log'), from(2, 'log')]);
+    log.addGame([from(1, 'error'), from(2, 'error'), from(1, 'error')]);
+    expect(log.entries.map(({ severity, count }) => [severity, count])).toEqual([
+      ['log', 2],
+      ['log', 1],
+      ['error', 1],
+      ['error', 2],
     ]);
   });
 

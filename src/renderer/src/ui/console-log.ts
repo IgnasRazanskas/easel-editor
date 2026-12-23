@@ -3,6 +3,7 @@ import type {
   CodePosition,
   CodeProblem,
   GameMessage,
+  StackFrame,
 } from '../../../shared/problems';
 import { Emitter } from '../core/events';
 import type { GameObject } from '../core/game-object';
@@ -21,6 +22,8 @@ export interface ConsoleEntry {
   place: string;
   /** What double-clicking goes to. */
   target: CodePosition | GameObject | null;
+  /** The calls that led to what a game printed, the innermost first. Empty for problems. */
+  stack: readonly StackFrame[];
   count: number;
   /** Null for problems, which last until they are solved. */
   time: number | null;
@@ -86,12 +89,17 @@ export class ConsoleLog {
   }
 
   addGame(messages: readonly GameMessage[]): void {
-    for (const { player, severity, text, position, source, count, time } of messages) {
+    for (const { player, severity, text, position, stack, source, count, time } of messages) {
       const origin = `Game ${player}`;
       const place = position ? placeOf(position) : (source?.replace(/(:\d+):\d+$/, '$1') ?? '');
+      const calls = callsOf(stack);
       const isSame = (e: ConsoleEntry): boolean =>
-        e.severity === severity && e.origin === origin && e.place === place;
-      // One line of code can fail in many ways, so it has one row. What it logs can all matter.
+        e.severity === severity &&
+        e.origin === origin &&
+        e.place === place &&
+        callsOf(e.stack) === calls;
+      // One line of code can fail in many ways, so it has one row for each way to get there. What
+      // it logs can all matter.
       const index =
         position && severity !== 'log'
           ? this.game.findIndex(isSame)
@@ -102,11 +110,12 @@ export class ConsoleLog {
       if (same) {
         // The newest is last, which the line at the bottom shows.
         this.game.splice(index, 1);
-        this.game.push({ ...same, text, target: position, count: same.count + count, time });
+        this.game.push({ ...same, text, target: position, stack, count: same.count + count, time });
         continue;
       }
       const key = `game:${this.nextKey++}`;
-      this.game.push({ key, severity, text, origin, place, target: position, count, time });
+      const target = position;
+      this.game.push({ key, severity, text, origin, place, target, stack, count, time });
     }
     if (this.game.length > MAX_GAME_ENTRIES) this.game = this.game.slice(-MAX_GAME_ENTRIES);
     this.events.emit('changed', undefined);
@@ -158,7 +167,11 @@ export function standingEntry(
 ): ConsoleEntry {
   const id = target && 'id' in target ? target.id : '';
   const key = [origin, severity, place, id, text].join('|');
-  return { key, severity, text, origin, place, target, count: 1, time: null };
+  return { key, severity, text, origin, place, target, stack: [], count: 1, time: null };
+}
+
+function callsOf(stack: readonly StackFrame[]): string {
+  return stack.map(placeOf).join('\n');
 }
 
 function placeOf({ path, line }: CodePosition): string {

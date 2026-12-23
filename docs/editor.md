@@ -126,17 +126,34 @@ The Console lists one row for each problem and message, with its origin at the e
   set (`Required value is not set: Player ▸ Turret ▸ Bullet`) and scripts the project does not have.
 - **Prefab**: the same in the prefab that is open in [prefab mode](#prefab-mode).
 - **Game 1**, **Game 2**: what the games in Play windows print, with the time. The number is that of
-  the player. A message repeated in a row is one row with a count. The last 1000 rows are kept.
+  the player. A message repeated in a row by the same calls is one row with a count. The last 1000
+  rows are kept.
 
 A place in a file is shown as `path:line`, such as `src/scripts/fly.mjs:3`, without the column. A
 line of code has one row: **Code** shows the first error of the line, or its first warning if it has
-no error, and the next one appears once that is fixed. The errors that one game reports for one line
-are one row with a count and the newest text, and so are its warnings. Logs are not joined that way.
+no error, and the next one appears once that is fixed. The errors that one game reports for one line,
+reached by the same calls, are one row with a count and the newest text, and so are its warnings.
+Logs are not joined that way. So a function that is called from two places has a row for each.
 
 How to use it:
 
 - Click a row to select it. Its whole text, such as the stack of an error, shows below the list,
   where it can be selected and copied. The arrow keys, `Home` and `End` move the selection.
+- Below the text of what a game printed is its **stack**: the calls in the project that led to it,
+  the innermost first, each with its function and `path:line`. Click a place to open that line in the
+  [code editor](projects.md#code-editor). The places in the text of an error are links too, and only
+  calls that are not in the text are listed below it.
+
+  ```text
+  took damage 10
+  Health.damage  src/scripts/health.ts:24
+  Bullet.update  src/scripts/bullet.ts:18
+  ```
+
+  The lines are those of the files, also for TypeScript. A stack has up to 20 places and leaves out
+  the engine, packages and, if there are other calls, `src/easel/`. It starts at the callback of a
+  `setTimeout`, not at the code that set it.
+
 - **Double-click** a row, or press `Enter`, to go to the problem: a file opens in the
   [code editor](projects.md#code-editor) at the line, and an object of the scene is selected and
   framed in the Scene view. An object of the scene cannot be reached in prefab mode; leave it first.

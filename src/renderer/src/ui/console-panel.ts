@@ -1,3 +1,5 @@
+import { linkStack, type StackPart } from '../../../main/play/runtime/stack.js';
+import type { StackFrame } from '../../../shared/problems';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
 import type { ConsoleEntry, ConsoleLog, Severity } from './console-log';
@@ -13,7 +15,8 @@ const END_DISTANCE = 20;
 
 /**
  * The Console panel, like Unity's: what is wrong in the project and what the games print, one row
- * each. The selected row is shown in full below the list, and a double click goes to where it is.
+ * each. The selected row is shown in full below the list, with the calls that led to it, and a double
+ * click goes to where it is.
  */
 export class ConsolePanel {
   readonly element: HTMLElement;
@@ -195,9 +198,45 @@ export class ConsolePanel {
     }
     const entry = this.log.entries.find(({ key }) => key === this.selected);
     this.details.hidden = !entry;
-    const text = entry ? [entry.text, entry.place].filter(Boolean).join('\n') : '';
+    const nodes = entry ? this.detailsOf(entry) : [];
+    const text = nodes.map((node) => node.textContent).join('');
     // Writing it again would drop what the user has selected in it.
-    if (this.details.textContent !== text) this.details.textContent = text;
+    if (this.details.textContent !== text) this.details.replaceChildren(...nodes);
+  }
+
+  /** The whole text of an entry and where it comes from, with links to the lines of code. */
+  private detailsOf(entry: ConsoleEntry): Node[] {
+    const { text, place, target } = entry;
+    const isCode = target !== null && 'path' in target;
+    const position = isCode ? [{ ...target, name: '' }] : [];
+    const parts = linkStack(text, entry.stack.length > 0 ? entry.stack : position);
+    const rest: StackPart[] = isCode || !place ? parts.rest : [place];
+    const all = [
+      ...parts.text,
+      ...(parts.text.length > 0 && rest.length > 0 ? ['\n'] : []),
+      ...rest,
+    ];
+    return all.map((part) =>
+      typeof part === 'string'
+        ? document.createTextNode(part)
+        : this.linkTo(entry, part.text, part.frame),
+    );
+  }
+
+  private linkTo(entry: ConsoleEntry, text: string, frame: StackFrame): HTMLElement {
+    // Not a button, whose text cannot be selected with the rest.
+    const link = h('span', {
+      class: 'console-link',
+      text,
+      title: 'Open in the code editor',
+      attrs: { role: 'link', tabindex: '0' },
+    });
+    const open = (): void => this.open({ ...entry, target: frame });
+    link.addEventListener('click', open);
+    link.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') open();
+    });
+    return link;
   }
 
   private scrollToSelected(): void {

@@ -56,7 +56,9 @@ do not have those.
   that runs after **Start game** has not run yet. Close it with `stop_play` when you are done.
 - The user sees errors and warnings of the code, the open scene and the games in the line at the bottom
   of the editor and in the **Console** panel. No tool reads that list, so leave no misspelled names,
-  broken imports or empty `@required` values behind.
+  broken imports or empty `@required` values behind. What a game prints has the calls that led to it
+  there and in the console of the Play window, and a click opens the line. So do not add names of
+  callers or `console.trace` to logs for the user. `read_console` has no such calls, except in errors.
 - **`read_docs` has the complete documentation of Easel.** Read the page about something before you use
   it for the first time in a chat; the fields and formats are not those of the PlayCanvas editor or
   Unity. `read_docs` with `search` finds a word in all pages.

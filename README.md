@@ -218,8 +218,11 @@ developer tools, as in a browser; so do `Ctrl+Shift+J` and `Ctrl+Shift+C`.
   (**Hide**); click the script name next to a message to show only that script, or Alt+click it to
   hide it. Messages the engine prints come from **engine**. The filters stay when the game starts
   over. The console hides while the developer tools are open, which have a console of their own.
+  Click the line at the end of a message, such as `health.ts:24`, to open it in your code editor, or
+  the arrow before it to see the calls that led there.
 - The line at the bottom of the editor shows errors and warnings of your code, the open scene and
   running games. Click it for the full list, and double-click a message to go to the line or object.
+  Select a message of a game to see the calls that led to it, and click one to open it.
 - The tilde key (`` ` `` / `~`) adds the frame rate (min, average and max) next to the Console,
   press it again to hide both, and once more to bring the Console back.
 - The game is shown by the cameras in the scene, so add a **Camera** first.
