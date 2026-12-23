@@ -205,6 +205,18 @@ export class History {
     return true;
   }
 
+  /**
+   * Forgets every undo and redo step. The scene and its {@link marker} stay as they are, and an
+   * edit that is going on still becomes a step when it ends.
+   */
+  clear(): void {
+    this.flush();
+    this.firstMarker = this.marker;
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+    this.events.emit('changed', undefined);
+  }
+
   dispose(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;

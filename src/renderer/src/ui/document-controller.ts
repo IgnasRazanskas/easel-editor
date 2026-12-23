@@ -79,17 +79,18 @@ export class DocumentController implements PrefabMode {
   async save(): Promise<boolean> {
     if (this.editor.focus) return this.savePrefab();
     const path = this.editor.document.path;
-    if (!path) return this.saveAs();
-    const bridge = this.requireBridge();
-    if (!bridge) return false;
-    try {
-      await bridge.saveScene(path, this.editor.serialize());
-      this.editor.markSaved(path);
-      return true;
-    } catch (error) {
-      this.notify(`Could not save: ${String(error)}`);
-      return false;
-    }
+    return path ? this.writeScene(path) : this.saveAs();
+  }
+
+  /**
+   * Saves what has unsaved changes, of the open prefab and the scene, without asking anything: a
+   * new scene has no file, so it stays unsaved. Resolves to true if nothing is left unsaved.
+   */
+  async saveAll(): Promise<boolean> {
+    if (this.editor.focus?.dirty && !this.savePrefab()) return false;
+    const { path, dirty } = this.editor.document;
+    if (!dirty) return true;
+    return path !== null && this.writeScene(path);
   }
 
   async saveAs(): Promise<boolean> {
@@ -162,6 +163,21 @@ export class DocumentController implements PrefabMode {
   }
 
   // --- Internals -------------------------------------------------------------------------
+
+  private async writeScene(path: string): Promise<boolean> {
+    const bridge = this.requireBridge();
+    if (!bridge) return false;
+    const scene = this.editor.documentScene;
+    try {
+      await bridge.saveScene(path, this.editor.serialize());
+      // Another scene may have been opened meanwhile, which is not the one of this file.
+      if (this.editor.documentScene === scene) this.editor.markSaved(path);
+      return true;
+    } catch (error) {
+      this.notify(`Could not save: ${String(error)}`);
+      return false;
+    }
+  }
 
   private async confirmDiscard(): Promise<boolean> {
     if (!this.editor.document.dirty) return true;

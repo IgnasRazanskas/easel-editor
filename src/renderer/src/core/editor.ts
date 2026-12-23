@@ -508,6 +508,11 @@ export class Editor {
     this.history.redo();
   }
 
+  /** Forgets the undo and redo steps of the scene and of the open prefab. */
+  clearHistory(): void {
+    for (const [, history] of this.openScenes()) history.clear();
+  }
+
   // --- Selection -------------------------------------------------------------------------
 
   /** Selected objects in selection order. */
