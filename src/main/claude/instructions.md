@@ -175,8 +175,8 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   `read_console` lacks what the server prints; the user sees that in the **Server Console** panel of
   the editor and in the console of the Play window.
   To see when messages were printed, the user can click **Time** there; do not add times to logs.
-- A Play window with two games has a divider the user drags. Easel remembers it as `playSplit` in
-  `.easel/user.json`; do not edit that.
+- A Play window with two games has a divider the user drags, or right-clicks to make the two even.
+  Easel remembers it as `playSplit` in `.easel/user.json`; do not edit that.
 
 ### Other features to use instead of building your own
 

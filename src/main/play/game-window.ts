@@ -136,7 +136,15 @@ function splitPlayers(
     grabOffset = undefined;
   });
   contents.on('before-mouse-event', (_event, mouse) => {
-    if (mouse.type === 'mouseDown' && mouse.button === 'left') {
+    if (mouse.type === 'mouseDown' && mouse.button === 'right') {
+      // Also ends a drag, or the next move would take the divider away from the middle again.
+      grabOffset = undefined;
+      ratio = 0.5;
+      settings.savePlaySplit(ratio);
+      layout();
+    } else if (mouse.type === 'mouseUp' && mouse.button === 'right') {
+      active.focus();
+    } else if (mouse.type === 'mouseDown' && mouse.button === 'left') {
       grabOffset = mouse.x;
     } else if (mouse.type === 'mouseMove' && grabOffset !== undefined && mouse.x !== grabOffset) {
       const available = win.contentView.getBounds().width - DIVIDER_WIDTH;

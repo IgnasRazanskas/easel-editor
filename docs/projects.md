@@ -665,8 +665,9 @@ atlas that are not used.
 [**Play**](editor.md#play) opens the current scene with unsaved changes in a new window.
 Choose **1 instance** (default) or **2 instances** beside Play. Two games run side by side
 in the same window. Drag the center divider to adjust the split, which is 50/50 at first and
-[remembered](editor.md#play) for the next window. Both games keep their share of the available width
-as the window resizes, including in full screen. Each has its own page, input and console.
+[remembered](editor.md#play) for the next window; right-click the divider to make it even again.
+Both games keep their share of the available width as the window resizes, including in full screen.
+Each has its own page, input and console.
 Every click opens another window. The windows follow what you change in the scene, see
 [Editing while the game runs](#editing-while-the-game-runs), and close with the project.
 

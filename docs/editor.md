@@ -1319,7 +1319,9 @@ Click **Play**, press `Ctrl+P` or choose **Edit ▸ Play in New Window**. Each l
 window. With two instances, independent copies of the current scene start side by side at equal
 widths. Drag the 6-pixel vertical divider to give either game between 10% and 90% of the space
 left after the divider. The window keeps that proportion when you resize it or toggle full screen
-with `F11`. Dragging to within 12 pixels of the middle makes the two even.
+with `F11`. Dragging to within 12 pixels of the middle makes the two even. Right-click the divider,
+or click the right button while dragging it with the left one, to make them even at once; this ends
+the drag, and the even split is saved like any other.
 
 The split is remembered for you and the project, as `playSplit` in
 [`.easel/user.json`](projects.md#settings-in-easel): the share of the left game, from `0.1` to `0.9`,
