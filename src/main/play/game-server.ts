@@ -12,6 +12,9 @@ export interface Command {
   args: readonly string[];
 }
 
+/** Tells the user what to do if {@link findCargo} finds nothing. */
+export const NEEDS_RUST = 'It needs Rust. Install it from rustup.rs, then try again.';
+
 const MAX_OUTPUT = 50_000;
 /** How long to collect output before it is reported, in milliseconds. */
 const OUTPUT_WAIT_MS = 100;
@@ -61,7 +64,7 @@ export class GameServer {
     this.refresh();
     if (!this.state.exists) throw new Error('This project has no multiplayer server.');
     const command = this.command();
-    if (!command) throw new Error('It needs Rust. Install it from rustup.rs, then try again.');
+    if (!command) throw new Error(NEEDS_RUST);
 
     const child = spawn(command.file, command.args, {
       cwd: join(this.project, SERVER_FOLDER),
@@ -164,10 +167,14 @@ export class GameServer {
 }
 
 /** Finds Cargo: on the PATH, or where rustup puts it, as the PATH may be from before that. */
-function cargoRun(): Command | null {
+export function findCargo(): string | null {
   const folder = process.env['CARGO_HOME'] ?? join(homedir(), '.cargo');
   const program = process.platform === 'win32' ? 'cargo.exe' : 'cargo';
-  const file = findProgram('cargo') ?? findProgram(join(folder, 'bin', program));
+  return findProgram('cargo') ?? findProgram(join(folder, 'bin', program));
+}
+
+function cargoRun(): Command | null {
+  const file = findCargo();
   return file === null ? null : { file, args: ['run'] };
 }
 
