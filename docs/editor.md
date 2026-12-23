@@ -1473,10 +1473,12 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 - **Destination** is relative to the project or a full path. The default is `dist` for a folder and
   `build/<project name in lower case with hyphens>.zip` for a zip file. **Choose…** asks for one.
 - **Multiplayer server** is only there if the project has [a server](multiplayer.md#the-server).
-  Its switch, on at first, also makes the program of the server with the files it needs, in a folder
-  of its own: `build/server` by default. Its **Destination** is hidden while the switch is off. It
-  is a program for the system of this computer, which the window names, and needs Rust. The `scene` of
-  `server/server.json` has to be one of the checked scenes. See [A dedicated server](multiplayer.md#a-dedicated-server) for how to run it.
+  Its switch, on at first, also makes the programs of the server with the files they need, in a folder
+  of its own: `build/server` by default. Its **Destination** is hidden while the switch is off. There
+  is a program for Windows (`game-server.exe`) and one for Linux (`game-server`), and on a Mac one
+  for macOS too; the window names them. It needs Rust. The `scene` of `server/server.json` has to be
+  one of the checked scenes. See [A dedicated server](multiplayer.md#a-dedicated-server) for what
+  each needs and how to run it.
 - **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
   and Build**, and saves first.
 
@@ -1484,7 +1486,9 @@ Building takes a few seconds, or minutes for a server that is built for the firs
 along the top of the buttons meanwhile. The window can be closed while it builds; a notification then
 tells how it went. When it is done, a line above the buttons for the game says how many files there
 are, how large they are and where, and **Show in Folder** opens the folder or shows the zip file.
-Another line is for the server, whose folder **Show Server** opens. A build that fails says why there,
+Another line is for the server, which names the systems that have a program and whose folder **Show
+Server** opens. If the server could not be built for another system than this computer's, the build
+still finishes, and the window says which one and why. A build that fails says why there,
 such as the first error in the Rust code, and leaves an earlier build as it was. Stop a built server that still runs before you build into its folder again.
 
 Assets that the game does not use are left out of the build: images, models, sounds and other files
@@ -1500,6 +1504,6 @@ have the project in it. The same goes for the folder of the server, which also c
 other files in it, in `server/`, or in the folder of the game, or the other way around. See
 [Building the game](projects.md#building-the-game) for what is in a build and how to put it online.
 
-Not possible: desktop or mobile apps, uploading to a host, a server for another system than that of
-this computer or with [Steam](multiplayer.md#steam), and building from the command line with these
+Not possible: desktop or mobile apps, uploading to a host, a server for ARM computers other than
+this one or with [Steam](multiplayer.md#steam), and building from the command line with these
 choices.

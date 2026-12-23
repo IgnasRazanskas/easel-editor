@@ -70,7 +70,14 @@ function build(options: Partial<BuildOptions> = {}) {
     format: 'folder',
     destination: 'dist',
     server: null,
-    serverProgram: join(temporary, 'game-server'),
+    serverBuild: {
+      programs: ['game-server', 'game-server.exe'].map((name) => ({
+        path: join(temporary, name),
+        name,
+      })),
+      systems: ['Windows', 'Linux'],
+      missing: [],
+    },
     ...options,
   });
 }
@@ -221,6 +228,7 @@ it('puts the server into a folder of its own, with what it reads of the game', S
   write('public/Player.prefab.json', '{}');
   write('public/Unused.prefab.json', '{}');
   writeFileSync(join(temporary, 'game-server'), 'program');
+  writeFileSync(join(temporary, 'game-server.exe'), 'program');
   const server = { destination: 'build/server' };
   await build({ server });
   const result = await build({ server }); // again, over the one before
@@ -235,6 +243,7 @@ it('puts the server into a folder of its own, with what it reads of the game', S
   ).toEqual([
     'easel-build.json',
     'game-server',
+    'game-server.exe',
     'public',
     'public/Player.prefab.json',
     'public/scenes',

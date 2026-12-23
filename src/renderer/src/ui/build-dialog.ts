@@ -124,7 +124,7 @@ export class BuildDialog {
         withServer,
       ),
       h('p', {
-        text: `A program for ${state.server?.system}, with the files it needs. The first build takes a few minutes.`,
+        text: `Programs for ${listed(state.server?.systems ?? [])}, with the files they need. The first build takes a few minutes.`,
       }),
       serverPlace,
     );
@@ -300,7 +300,11 @@ export class BuildDialog {
         const { server } = result;
         status.textContent = 'Build finished.';
         addResult('game', `${count(result.files)}, ${formatSize(result.bytes)}`, result.path);
-        if (server) addResult('server', formatSize(server.bytes), server.path);
+        if (server) {
+          const details = `For ${listed(server.systems)}, ${formatSize(server.bytes)}`;
+          addResult('server', details, server.path);
+          showIssue(server.missing.join('\n'));
+        }
         const { files, bytes } = result.unused;
         unused.hidden = files.length === 0;
         unused.open = false;
@@ -309,6 +313,7 @@ export class BuildDialog {
         if (!dialog.isConnected) {
           const built = `Built ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}`;
           this.notify(server ? `${built}, and the server into ${server.path}` : built);
+          for (const missing of server?.missing ?? []) this.notify(missing);
         }
       } catch (error) {
         status.textContent = '';
@@ -378,6 +383,12 @@ function destinationField(path: HTMLInputElement, choose: HTMLButtonElement): HT
     h('span', { text: 'Destination' }),
     h('span', { class: 'build-destination' }, path, choose),
   );
+}
+
+/** `Windows and Linux`, or `macOS, Linux and Windows`. */
+function listed(names: readonly string[]): string {
+  const last = names.at(-1) ?? '';
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${last}` : last;
 }
 
 /** Scenes are in `public`, so that goes without saying. */

@@ -169,10 +169,11 @@ it('builds the server of a multiplayer game too, unless it is left out', async (
   expect(serverFields().hidden).toBe(true);
   dialog().close();
 
-  read.mockResolvedValue({ ...state, server: { isIncluded: true, system: 'Windows' } });
+  const systems = ['Windows', 'Linux'];
+  read.mockResolvedValue({ ...state, server: { isIncluded: true, systems } });
   await builds.open();
   expect(serverFields().hidden).toBe(false);
-  expect(serverFields().textContent).toContain('Windows');
+  expect(serverFields().textContent).toContain('Windows and Linux');
   const box = serverFields().querySelector<HTMLInputElement>('[type="checkbox"]')!;
   const folder = dialog().querySelector<HTMLInputElement>('[aria-label="Server destination"]')!;
   expect([box.checked, folder.value]).toEqual([true, 'build/server']);
@@ -182,9 +183,10 @@ it('builds the server of a multiplayer game too, unless it is left out', async (
   folder.value = 'D:\\server';
   change(folder, 'input');
 
-  run.mockResolvedValue({ ...result, server: { path: 'D:\\server', bytes: 4096 } });
+  const built = { path: 'D:\\server', bytes: 4096, systems, missing: [] };
+  run.mockResolvedValue({ ...result, server: built });
   submit().click();
-  await vi.waitFor(() => expect(results()[1]).toBe('Server4 KBD:\\server'));
+  await vi.waitFor(() => expect(results()[1]).toBe('ServerFor Windows and Linux, 4 KBD:\\server'));
   expect(run.mock.lastCall![0].server).toEqual({ destination: 'D:\\server' });
   expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: 'D:\\server' });
   show.mockResolvedValue();

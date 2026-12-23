@@ -14,7 +14,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import type * as Vite from 'vite';
 import { BUILD_MARKER, START_SCENE_VARIABLE, type BuildResult } from '../../shared/build';
 import type { BuildDestinations, BuildOptions, UnusedAssets } from '../../shared/build';
@@ -22,6 +22,7 @@ import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
 import { isRecord } from '../../shared/records';
 import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../projects/vite-setup';
+import type { ServerBuild, ServerProgram } from './build-server';
 import { findUsedAssets } from './used-files';
 import { writeZip } from './zip';
 
@@ -29,8 +30,8 @@ import { writeZip } from './zip';
 export interface BuildJob extends BuildOptions {
   /** Folder of the project. */
   root: string;
-  /** The program of the multiplayer server, which a build with a server needs. */
-  serverProgram?: string;
+  /** The programs of the multiplayer server, which a build with a server needs. */
+  serverBuild?: ServerBuild;
 }
 
 /** What the server reads of the game: scenes, prefabs and the meshes of colliders. */
@@ -111,8 +112,8 @@ async function readServerConfig(root: string): Promise<Record<string, unknown>> 
  */
 export async function buildGame(job: BuildJob): Promise<BuildResult> {
   const { root, destination, all, server: serverFolder } = await checkBuild(job);
-  const { serverProgram } = job;
-  if (serverFolder && !serverProgram) throw new Error('The server was not compiled.');
+  const { serverBuild } = job;
+  if (serverFolder && !serverBuild) throw new Error('The server was not compiled.');
 
   const temporary = await mkdtemp(join(tmpdir(), 'easel-build-'));
   try {
@@ -126,10 +127,13 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
     const unused = await removeUnused(root, output, job.scenes, code);
     const files = await listFiles(output);
     // First, as it can fail: the program cannot be replaced while it runs.
-    const server =
-      serverFolder && serverProgram
-        ? await placeServer(serverFolder, serverProgram, output, files, join(temporary, 'server'))
-        : null;
+    let server: BuildResult['server'] = null;
+    if (serverFolder && serverBuild) {
+      const { programs, systems, missing } = serverBuild;
+      const staging = join(temporary, 'server');
+      const placed = await placeServer(serverFolder, programs, output, files, staging);
+      server = { ...placed, systems, missing };
+    }
     if (job.format === 'zip') {
       await mkdir(dirname(destination), { recursive: true });
       const entries = files.map((name) => ({ name, file: join(output, name) }));
@@ -151,27 +155,28 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
 }
 
 /**
- * Fills the folder of the server: its program, its settings, and what it reads of the built game.
+ * Fills the folder of the server: its programs, its settings, and what it reads of the built game.
  * @param game The folder with the built game.
  * @param files The files in there.
  * @param staging A folder to put it together in, which does not exist yet.
  */
 async function placeServer(
   { destination, config }: { destination: string; config: Record<string, unknown> },
-  program: string,
+  programs: readonly ServerProgram[],
   game: string,
   files: readonly string[],
   staging: string,
 ): Promise<{ path: string; bytes: number }> {
   await mkdir(staging);
-  await cp(program, join(staging, basename(program)));
+  for (const { path, name } of programs) await cp(path, join(staging, name));
   const settings = { ...config, public: 'public' };
   await writeFile(join(staging, 'server.json'), JSON.stringify(settings, null, 2) + '\n', 'utf8');
   for (const file of files.filter((path) => SERVER_ASSET.test(path))) {
     await cp(join(game, file), join(staging, 'public', file));
   }
   const bytes = await sizeOf(staging, await listFiles(staging));
-  const marker = { format: 'easel-server-build', version: 1, program: basename(program) };
+  const names = programs.map(({ name }) => name);
+  const marker = { format: 'easel-server-build', version: 1, programs: names };
   try {
     await replaceContents(destination, staging, JSON.stringify(marker, null, 2) + '\n');
   } catch (error) {

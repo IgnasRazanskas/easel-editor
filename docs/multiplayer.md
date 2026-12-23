@@ -456,7 +456,8 @@ in a folder of its own, `build/server` by default. That folder is all it needs, 
 card, Rust, Node.js or the PlayCanvas engine:
 
 ```text
-game-server             The program, game-server.exe on Windows
+game-server.exe         The program for Windows
+game-server             The program for Linux
 server.json             That of server/, with "public": "public"
 public/                 The scenes, prefabs and collider meshes of the built game
 easel-build.json        So that Easel may build into it again. The server does not need it
@@ -471,10 +472,21 @@ address of the server, or set `VITE_EASEL_SERVER` in `.env` of the project befor
 VITE_EASEL_SERVER=wss://play.example.com
 ```
 
-The program is for the system of the computer that builds it. For another one, such as a server with
-Linux while you work on Windows, run `cargo build --release` in `server/` there, and put
-`target/release/game-server` in place of the program. The same goes for a server with the feature
-[`steam`](#steam).
+One build makes a program for Windows and one for Linux, so the same folder runs on both. On Linux,
+make it executable after copying (`chmod +x game-server`), then run `./game-server`. The programs for
+other systems than that of the building computer are for x86-64 (Intel and AMD), not ARM.
+
+| Built on | Files                                                                   | What the other systems need                                                          |
+| -------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Windows  | `game-server.exe`, `game-server` (Linux)                                | Nothing to install by hand: Easel runs `rustup target add x86_64-unknown-linux-musl` |
+| Linux    | `game-server`, `game-server.exe` (Windows)                              | mingw-w64; Easel runs `rustup target add x86_64-pc-windows-gnu`                      |
+| macOS    | `game-server-macos`, `game-server` (Linux), `game-server.exe` (Windows) | mingw-w64 for Windows; the Rust targets are added as above                           |
+
+The Linux program built on Windows or macOS is statically linked, so it runs on any distribution. If
+a program for another system cannot be built, the build still finishes with the others and the window
+says why. A C library that a crate of your own compiles needs a C cross compiler, which Easel does not
+set up. For a server with the feature [`steam`](#steam), run `cargo build --release --features steam`
+in `server/` on the system it is for, and put `target/release/game-server` in place of the program.
 
 Only `*.scene.json`, `*.prefab.json` and the `*.mesh.glb` files of Convex Hull and Triangle Mesh
 colliders are read. Start one program with its own `--listen` port for each match.

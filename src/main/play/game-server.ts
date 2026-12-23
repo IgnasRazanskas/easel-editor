@@ -168,9 +168,18 @@ export class GameServer {
 
 /** Finds Cargo: on the PATH, or where rustup puts it, as the PATH may be from before that. */
 export function findCargo(): string | null {
+  return findRustProgram('cargo');
+}
+
+/** Finds rustup, which installs what Rust needs to build for other systems. */
+export function findRustup(): string | null {
+  return findRustProgram('rustup');
+}
+
+function findRustProgram(name: string): string | null {
   const folder = process.env['CARGO_HOME'] ?? join(homedir(), '.cargo');
-  const program = process.platform === 'win32' ? 'cargo.exe' : 'cargo';
-  return findProgram('cargo') ?? findProgram(join(folder, 'bin', program));
+  const program = process.platform === 'win32' ? `${name}.exe` : name;
+  return findProgram(name) ?? findProgram(join(folder, 'bin', program));
 }
 
 function cargoRun(): Command | null {

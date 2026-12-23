@@ -38,8 +38,8 @@ export interface BuildState {
   server: {
     /** Whether the last build had it. True before the first one. */
     isIncluded: boolean;
-    /** The system that the program is for, which is the one of this computer. */
-    system: string;
+    /** The systems that it is built for. */
+    systems: string[];
   } | null;
   /** Where builds go unless the user chose somewhere else. */
   destinations: BuildDestinations;
@@ -55,7 +55,14 @@ export interface BuildResult {
   /** What was left out because the game does not use it, apart from scenes. */
   unused: UnusedAssets;
   /** The folder with the multiplayer server, as an absolute path. Null if it was not built. */
-  server: { path: string; bytes: number } | null;
+  server: {
+    path: string;
+    bytes: number;
+    /** The systems that have a program in there. */
+    systems: string[];
+    /** Why other systems have none. */
+    missing: string[];
+  } | null;
 }
 
 export interface UnusedAssets {

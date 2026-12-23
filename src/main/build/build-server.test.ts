@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { buildServer } from './build-server';
+import { buildServer, type ServerBuild, type Tools } from './build-server';
 
 let root: string;
 
@@ -12,14 +12,62 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 
+const tools = (platform: NodeJS.Platform = 'win32'): Tools => ({
+  cargo: { file: process.execPath, args: ['cargo.cjs'] },
+  rustup: null,
+  platform,
+});
 /** Runs a script in place of Cargo. */
-function build(script: string, signal = new AbortController().signal): Promise<string> {
+function build(
+  script: string,
+  signal = new AbortController().signal,
+  platform?: NodeJS.Platform,
+): Promise<ServerBuild> {
   writeFileSync(join(root, 'server/cargo.cjs'), script);
-  return buildServer(root, signal, () => ({ file: process.execPath, args: ['cargo.cjs'] }));
+  return buildServer(root, signal, () => tools(platform));
 }
 const artifact = (kind: string, executable: string | null): string =>
   JSON.stringify({ reason: 'compiler-artifact', target: { kind: [kind] }, executable });
 const print = (lines: string[]): string => `console.log(${JSON.stringify(lines.join('\n'))});`;
+const fail = (errors: string): string =>
+  `console.error(${JSON.stringify(errors)}); process.exitCode = 101;`;
+/** A Cargo that makes `.exe` programs unless it builds for another system. */
+const compiler = `const triple = process.argv[process.argv.indexOf('--target') + 1];
+const other = process.argv.includes('--target');
+const executable = other ? '/out/' + triple + '/game-server' : '/out/game-server.exe';
+console.log(JSON.stringify({ reason: 'compiler-artifact', target: { kind: ['bin'] }, executable }));`;
+
+it('makes a program for Windows and one for Linux', async () => {
+  expect(await build(compiler)).toEqual({
+    programs: [
+      { path: '/out/game-server.exe', name: 'game-server.exe' },
+      { path: '/out/x86_64-unknown-linux-musl/game-server', name: 'game-server' },
+    ],
+    systems: ['Windows', 'Linux'],
+    missing: [],
+  });
+});
+
+it('keeps those of macOS and Linux apart', async () => {
+  const { programs } = await build(compiler, undefined, 'darwin');
+  expect(programs.map(({ name }) => name)).toEqual([
+    'game-server.exe-macos',
+    'game-server',
+    'game-server',
+  ]);
+});
+
+it('goes on without the other system, and says what it needs', async () => {
+  const script = `if (process.argv.includes('--target')) {
+  ${fail('error[E0463]: ...\nnote: the target may not be installed')}
+} else { ${print([artifact('bin', '/out/game-server.exe')])} }`;
+  const result = await build(script);
+  expect(result.systems).toEqual(['Windows']);
+  expect(result.missing).toEqual([
+    'No server program for Linux. Install what Rust needs for it with: ' +
+      'rustup target add x86_64-unknown-linux-musl',
+  ]);
+});
 
 it('finds the program that Cargo made', async () => {
   const lines = [
@@ -30,23 +78,24 @@ it('finds the program that Cargo made', async () => {
     artifact('example', '/out/example'),
     JSON.stringify({ reason: 'build-finished', success: true }),
   ];
-  expect(await build(print(lines))).toBe('/out/game-server.exe');
+  expect((await build(print(lines))).programs[0]!.path).toBe('/out/game-server.exe');
   // One that the project gave another name.
-  expect(await build(print([artifact('bin', '/out/arena')]))).toBe('/out/arena');
+  const renamed = await build(print([artifact('bin', '/out/arena')]));
+  expect(renamed.programs[0]!.name).toBe('arena');
   await expect(build(print([artifact('lib', null)]))).rejects.toThrow('no program');
 });
 
 it('says what is wrong in the code, and where', async () => {
   const errors = 'error[E0425]: cannot find value `x`\n  --> src/main.rs:12:5\nerror: could not';
-  const failing = `console.error(${JSON.stringify(errors)}); process.exitCode = 101;`;
-  await expect(build(failing)).rejects.toThrow(
+  await expect(build(fail(errors))).rejects.toThrow(
     'The server could not be built. error[E0425]: cannot find value `x`\n--> src/main.rs:12:5',
   );
 });
 
 it('needs a server in the project, and Rust', async () => {
   const { signal } = new AbortController();
-  await expect(buildServer(root, signal, () => null)).rejects.toThrow('rustup.rs');
+  const none = (): Tools => ({ ...tools(), cargo: null });
+  await expect(buildServer(root, signal, none)).rejects.toThrow('rustup.rs');
   rmSync(join(root, 'server'), { recursive: true });
   await expect(buildServer(root, signal)).rejects.toThrow('no multiplayer server');
 });

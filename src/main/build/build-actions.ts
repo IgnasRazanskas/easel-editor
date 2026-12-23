@@ -29,7 +29,7 @@ export async function readBuildState({ project, settings }: BuildProject): Promi
       null,
     format: saved.format,
     server: hasServer(project.path)
-      ? { isIncluded: saved.server ?? true, system: systemName(process.platform) }
+      ? { isIncluded: saved.server ?? true, systems: systemNames(process.platform) }
       : null,
     destinations: {
       folder: 'dist',
@@ -39,9 +39,8 @@ export async function readBuildState({ project, settings }: BuildProject): Promi
   };
 }
 
-function systemName(platform: NodeJS.Platform): string {
-  if (platform === 'win32') return 'Windows';
-  return platform === 'darwin' ? 'macOS' : 'Linux';
+function systemNames(platform: NodeJS.Platform): string[] {
+  return platform === 'darwin' ? ['macOS', 'Linux', 'Windows'] : ['Windows', 'Linux'];
 }
 
 /** Saves the choices of a build for the next one, for everyone on the project. */
