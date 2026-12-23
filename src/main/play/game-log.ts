@@ -2,12 +2,18 @@ import { existsSync } from 'node:fs';
 import { SourceMap, type SourceMapPayload } from 'node:module';
 import { join, relative } from 'node:path';
 import type * as Vite from 'vite';
-import type { CodePosition, GameMessage } from '../../shared/problems';
+import {
+  isCodePlace,
+  type CodePosition,
+  type GameMessage,
+  type StackFrame,
+} from '../../shared/problems';
 import { asRecord } from '../../shared/records';
 
 /*
- * Reads what games send for the Console panel, see `runtime/editor-link.js`. A game is code of the
- * project, so it can send anything.
+ * Reads what games send for the Console panel, and tells their own consoles which lines of the files
+ * messages come from, see `runtime/editor-link.js`. A game is code of the project, so it can send
+ * anything.
  */
 
 const SEVERITIES: ReadonlyMap<unknown, GameMessage['severity']> = new Map([
@@ -18,7 +24,10 @@ const SEVERITIES: ReadonlyMap<unknown, GameMessage['severity']> = new Map([
 ]);
 const MAX_MESSAGES = 200;
 const MAX_TEXT = 10_001;
-const MAX_FRAMES = 10;
+/** The console of a game asks for all of its messages at once when it opens. */
+const MAX_LOCATED = 1000;
+const MAX_FRAMES = 20;
+const MAX_NAME = 200;
 
 /** An address with a line and column in a message, such as `/src/rotate.ts:4:9` in a stack trace. */
 const ADDRESS = /(?<=^|[\s(])(\/[^\s()?:]+)(?:\?[^\s():]*)?:(\d+):(\d+)/g;
@@ -27,6 +36,9 @@ const ADDRESS = /(?<=^|[\s(])(\/[^\s()?:]+)(?:\?[^\s():]*)?:(\d+):(\d+)/g;
 const RUNTIME_FOLDER = 'src/easel/';
 
 type LocateServer = Pick<Vite.ViteDevServer, 'moduleGraph'>;
+
+/** What the files of the project have to do with a message. */
+type LocatedMessage = Pick<GameMessage, 'text' | 'position' | 'stack'>;
 
 /** The messages in what a game sent, with their places in the files of the project. */
 export async function readMessages(
@@ -44,32 +56,65 @@ export async function readMessages(
     if (!severity || typeof text !== 'string') continue;
     result.push({
       severity,
-      text: await nameFiles(server, root, text.slice(0, MAX_TEXT)),
+      ...(await locateMessage(server, root, text, frames)),
       source: typeof source === 'string' ? source : null,
       player,
       count: Number.isSafeInteger(count) ? Math.max(1, count as number) : 1,
       time: Number.isFinite(time) ? (time as number) : Date.now(),
-      position: await findPosition(server, root, frames),
     });
   }
   return result;
 }
 
-async function findPosition(
+/** The places of messages, for the console of the game that asks for them. In the same order. */
+export async function locateMessages(
+  server: LocateServer,
+  root: string,
+  messages: unknown,
+): Promise<LocatedMessage[]> {
+  if (!Array.isArray(messages)) return [];
+  const result: LocatedMessage[] = [];
+  for (const message of messages.slice(0, MAX_LOCATED)) {
+    const { text, frames } = asRecord(message);
+    result.push(await locateMessage(server, root, typeof text === 'string' ? text : '', frames));
+  }
+  return result;
+}
+
+async function locateMessage(
+  server: LocateServer,
+  root: string,
+  text: string,
+  frames: unknown,
+): Promise<LocatedMessage> {
+  const stack = await findStack(server, root, frames);
+  const [first] = stack;
+  return {
+    text: await nameFiles(server, root, text.slice(0, MAX_TEXT)),
+    position: first ? { path: first.path, line: first.line, column: first.column } : null,
+    stack,
+  };
+}
+
+async function findStack(
   server: LocateServer,
   root: string,
   frames: unknown,
-): Promise<CodePosition | null> {
-  if (!Array.isArray(frames)) return null;
-  let first: CodePosition | null = null;
-  for (const frame of frames.slice(0, MAX_FRAMES)) {
-    const { path, line, column } = asRecord(frame);
-    if (typeof path !== 'string' || !isPlace(line) || !isPlace(column)) continue;
-    const position = await locate(server, root, path, line, column);
-    if (position && !position.path.startsWith(RUNTIME_FOLDER)) return position;
-    first ??= position;
+): Promise<StackFrame[]> {
+  if (!Array.isArray(frames)) return [];
+  const stack = new Map<string, StackFrame>();
+  for (const frame of frames.slice(0, MAX_FRAMES) as unknown[]) {
+    const { path, name } = asRecord(frame);
+    if (typeof path !== 'string' || !isCodePlace(frame)) continue;
+    const position = await locate(server, root, path, frame.line, frame.column);
+    if (!position) continue;
+    const key = `${position.path}:${position.line}:${position.column}`;
+    if (stack.has(key)) continue;
+    stack.set(key, { ...position, name: typeof name === 'string' ? name.slice(0, MAX_NAME) : '' });
   }
-  return first;
+  const all = [...stack.values()];
+  const own = all.filter(({ path }) => !path.startsWith(RUNTIME_FOLDER));
+  return own.length > 0 ? own : all;
 }
 
 /** Replaces the addresses in a stack trace by the files, with the lines they have there. */
@@ -110,13 +155,21 @@ export async function locate(
   if (isOutside || path.includes('node_modules/') || !existsSync(file)) return null;
   const map = module?.transformResult?.map;
   if (!map || !map.mappings) return { path, line, column };
-  const entry = new SourceMap(map as unknown as SourceMapPayload).findEntry(line - 1, column - 1);
+  const entry = sourceMapOf(map).findEntry(line - 1, column - 1);
   if (!('originalLine' in entry)) return { path, line, column };
   return { path, line: entry.originalLine + 1, column: entry.originalColumn + 1 };
 }
 
-function isPlace(value: unknown): value is number {
-  return Number.isSafeInteger(value) && (value as number) > 0;
+/** Reading a map is slow, and the messages of a game come from the same few files. */
+const sourceMaps = new WeakMap<object, SourceMap>();
+
+function sourceMapOf(map: object): SourceMap {
+  let sourceMap = sourceMaps.get(map);
+  if (!sourceMap) {
+    sourceMap = new SourceMap(map as SourceMapPayload);
+    sourceMaps.set(map, sourceMap);
+  }
+  return sourceMap;
 }
 
 function decode(path: string): string {

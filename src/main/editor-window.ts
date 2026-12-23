@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import type { BuildOptions, BuildResult } from '../shared/build';
 import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
 import { scriptPaths } from '../shared/game-settings';
+import type { CodePlace } from '../shared/problems';
 import { PUBLIC_FOLDER } from '../shared/project';
 import { isBareAltKey } from './alt-key';
 import { checkBuild } from './build/build-game';
@@ -47,15 +48,23 @@ export class EditorWindow {
   /** What Claude can do in the editor. */
   readonly claudeTools: EditorTools;
 
-  constructor(readonly session: ProjectSession) {
+  /** @param openFile Shows a place in a file of the project in the user's code editor. */
+  constructor(
+    readonly session: ProjectSession,
+    openFile: (path: string, place: CodePlace) => Promise<void>,
+  ) {
     const { path } = session.project;
     const playCache = join(app.getPath('userData'), 'play-cache');
     const send = (channel: string, message: unknown): void => {
       if (!this.window.isDestroyed()) this.window.webContents.send(channel, message);
     };
-    this.playServer = new PlayServer(path, playCache, false, (messages) =>
-      send(IpcChannel.GameMessages, messages),
-    );
+    this.playServer = new PlayServer(path, playCache, false, {
+      onMessages: (messages) => send(IpcChannel.GameMessages, messages),
+      openFile: async ({ path, line, column }) => {
+        // Only for a click: a script could ask for it too, but not while the user is elsewhere.
+        if (this.isInGame()) await openFile(path, { line, column });
+      },
+    });
     this.phoneServer = new PhoneServer(path, playCache);
 
     const size = { width: 1440, height: 900, minWidth: 900, minHeight: 600 };
@@ -197,11 +206,14 @@ export class EditorWindow {
   updatePlay(scene: string, document: string, pause: boolean | null): boolean {
     const games = [...this.games.values()].filter((game) => game.document === document);
     // The last change can arrive when the user is back in a game already.
-    const isInGame = [...this.games.keys()].some((win) => win.isFocused());
-    const paused = pause && isInGame ? null : pause;
+    const paused = pause && this.isInGame() ? null : pause;
     const changes = paused === null ? { scene } : { scene, paused };
     for (const player of games.flatMap(({ players }) => players)) player.update(changes);
     return games.length > 0;
+  }
+
+  private isInGame(): boolean {
+    return [...this.games.keys()].some((win) => win.isFocused());
   }
 
   /** Call after the editor wrote a file of the project, for the games that use it. */

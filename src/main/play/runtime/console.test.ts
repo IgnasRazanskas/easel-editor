@@ -21,7 +21,20 @@ interface ScriptFile {
   scripts: { className: string; name: string }[];
 }
 
+interface Frame {
+  path: string;
+  line: number;
+  column: number;
+  name: string;
+}
+
+interface FileLinks {
+  locate: (messages: { text: string; frames: Frame[] }[]) => Promise<object[]>;
+  open: (place: object) => void;
+}
+
 interface GameConsole {
+  linkFiles: (links: FileLinks) => void;
   addScriptFile: (path: string, types: unknown[]) => void;
   onMessage: (listener: (message: object) => void) => void;
   readonly entries: Entry[];
@@ -99,8 +112,63 @@ it('tells listeners what is printed and where', () => {
     path: '/src/old one.ts',
     line: 4,
     column: 9,
+    name: 'Rotate.update',
   });
   expect(messages[1]).toMatchObject({ type: 'warn', text: 'again' });
+});
+
+it('keeps a row for each caller of what prints the same message', () => {
+  const { target, game } = install();
+  const print = () => target.log('hit');
+  const first = () => print();
+  const second = () => print();
+  for (let i = 0; i < 2; i++) first();
+  second();
+  expect(game.entries.map(({ text, count }) => [text, count])).toEqual([
+    ['hit', 2],
+    ['hit', 1],
+  ]);
+});
+
+it('shows where messages come from, and opens the calls that led there', async () => {
+  const { target, game } = install();
+  const open = vi.fn();
+  const at = (name: string, path: string, line: number) => ({ name, path, line, column: 3 });
+  const health = at('Health.damage', 'src/health.ts', 24);
+  const bullet = at('Bullet.update', 'src/bullet.ts', 18);
+  const answers = [
+    { text: '', position: health, stack: [health, bullet] },
+    { text: 'Error: x\n    at src/health.ts:24:3', position: health, stack: [health] },
+    { text: '', position: null, stack: [] },
+  ];
+  const locate = vi.fn((messages: object[]) => Promise.resolve(answers.slice(0, messages.length)));
+  game.linkFiles({ locate, open });
+  target.log('took damage');
+  target.error('failed');
+  target.log('unknown');
+  game.expand();
+  await expect.poll(() => game.element.querySelectorAll('.place').length).toBe(2);
+  expect(locate).toHaveBeenCalledTimes(1);
+
+  const [log, error, unknown] = game.element.querySelectorAll<HTMLElement>('.row');
+  const toggleOf = (row: HTMLElement) => row.querySelector<HTMLButtonElement>('.stack-toggle')!;
+  expect(log!.querySelector('.place')!.textContent).toBe('health.ts:24');
+  expect(log!.querySelector('.text')!.textContent).toBe('took damage');
+  const calls = log!.querySelector<HTMLElement>('.stack')!;
+  expect(calls.hidden).toBe(true);
+  toggleOf(log!).click();
+  expect(calls.hidden).toBe(false);
+  expect(calls.textContent).toBe(
+    'Health.damage  src/health.ts:24\nBullet.update  src/bullet.ts:18',
+  );
+  calls.querySelectorAll<HTMLElement>('.link')[1]!.click();
+  expect(open).toHaveBeenLastCalledWith(bullet);
+
+  // The stack in the text of an error has the links itself.
+  expect(toggleOf(error!).disabled).toBe(true);
+  error!.querySelector<HTMLElement>('.text .link')!.click();
+  expect(open).toHaveBeenLastCalledWith(health);
+  expect(toggleOf(unknown!).disabled).toBe(true);
 });
 
 it('counts what the game prints in the collapsed bar, and still prints it', () => {
@@ -249,12 +317,14 @@ it('filters from its toolbar, and remembers the filters', () => {
   expect(find<HTMLInputElement>(next, '.search').value).toBe('');
 });
 
-it('shows the time of each message when turned on, and remembers that', () => {
+it('shows the time of each message when turned on, and remembers that', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 0, 2, 9, 5, 7, 42));
   const storage = memoryStorage();
   const { target, game } = install(storage);
-  target.log('again');
+  // From a task of its own, so both times the stack is the same.
+  const print = () => new Promise<void>((done) => queueMicrotask(() => done(target.log('again'))));
+  await print();
   game.expand();
   const toggle = find<HTMLButtonElement>(game, '.time-toggle');
   expect(game.element.classList.contains('timestamps')).toBe(false);
@@ -267,7 +337,7 @@ it('shows the time of each message when turned on, and remembers that', () => {
 
   // A repeat shows when it was last printed.
   vi.setSystemTime(new Date(2026, 0, 2, 9, 5, 8, 5));
-  target.log('again');
+  await print();
   game.flush();
   expect(find(game, '.row .time').textContent).toBe('09:05:08.005');
   vi.useRealTimers();

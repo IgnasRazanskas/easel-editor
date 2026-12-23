@@ -372,8 +372,9 @@ happens. A program that keeps running for 3 seconds counts as started. On macOS,
 command-line program of an editor (such as `/usr/local/bin/code`), not its `.app`, which cannot be
 started this way.
 
-Double-clicking a message in the [Console](editor.md#status-line-and-console) opens its file at the
-line. Visual Studio Code, its Insiders version, VSCodium, Cursor and Windsurf are started with
+Double-clicking a message in the [Console](editor.md#status-line-and-console), or clicking a place in
+its stack there or in the [console of a game](#play-in-the-editor), opens the file at the line.
+Visual Studio Code, its Insiders version, VSCodium, Cursor and Windsurf are started with
 `--goto <file>:<line>:<column>`, Zed and Sublime Text with `<file>:<line>:<column>`, and WebStorm
 with `--line` and `--column`. Any other program gets only the file.
 
@@ -724,6 +725,16 @@ it. Messages of the engine come from **engine**. The filters stay when the game 
 console hides while that game's developer tools are open. The other game's console stays visible.
 Errors, warnings and logs also go to the [Console of the editor](editor.md#status-line-and-console),
 where a double click opens the script at the line.
+
+Each message ends with the place in the project that printed it, such as `health.ts:24`. Click it to
+open that line in the [code editor](#code-editor). The arrow before a message shows or hides its
+stack: the calls that led to it, the innermost first, each with a link to its line. The places in the
+text of an error are links themselves, so it has an arrow only if there are other calls. The same
+message printed by other calls has a row of its own, so a function that is called from two places can
+be told apart. [What a stack has](editor.md#status-line-and-console) is the same as in the editor. If
+the code editor cannot be started, the console says why. A game on a
+[phone](editor.md#test-on-a-phone) has no places, stacks or links.
+
 In a project with a multiplayer server, the open console also shows
 [what the server prints](multiplayer.md#server-output-in-the-play-window) on its right side.
 

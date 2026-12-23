@@ -29,7 +29,7 @@ import {
 } from '../shared/claude';
 import { isTaskChange } from '../shared/claude-tasks';
 import type { PackageChangeResult } from '../shared/packages';
-import { isCodePlace } from '../shared/problems';
+import { isCodePlace, type CodePlace } from '../shared/problems';
 import { asRecord } from '../shared/records';
 import type { SettingsState } from '../shared/settings';
 import {
@@ -108,7 +108,8 @@ async function openProject(project: ProjectInfo): Promise<void> {
   // Loaded when needed: reading scripts takes the TypeScript compiler, which is slow to start.
   const { ProjectSession } = await import('./projects/session');
   registry.add(project);
-  const next = new EditorWindow(new ProjectSession(project));
+  const session = new ProjectSession(project);
+  const next = new EditorWindow(session, (path, place) => showInCodeEditor(session, path, place));
   const previous = [launcher, editor?.window];
   editor = next;
   launcher = null;
@@ -119,6 +120,22 @@ async function openProject(project: ProjectInfo): Promise<void> {
     settingsWindow.close(); // or it would keep the app running
   });
   for (const win of previous) win?.destroy();
+}
+
+/**
+ * Opens the project in the user's code editor.
+ * @param path A file of it to show, or null for just the project.
+ */
+async function showInCodeEditor(
+  session: ProjectSession,
+  path: string | null,
+  place?: CodePlace,
+): Promise<void> {
+  const file = path === null ? undefined : session.locate(path);
+  // Projects from before Easel wrote one, or made elsewhere, get autocomplete for PlayCanvas too.
+  await ensureTypings(session.project.path);
+  ensurePackageTypings(session.project.path);
+  await openInCodeEditor(preferencesFile, session.project.path, file, place);
 }
 
 async function openRegisteredProject(path: string): Promise<void> {
@@ -507,12 +524,7 @@ function registerEditorIpc(): void {
     if (place !== undefined && !isCodePlace(place)) {
       throw new TypeError('openInCodeEditor expects a line and column, or neither');
     }
-    const { session } = requireSender(event);
-    const file = path === null ? undefined : session.locate(path);
-    // Projects from before Easel wrote one, or made elsewhere, get autocomplete for PlayCanvas too.
-    await ensureTypings(session.project.path);
-    ensurePackageTypings(session.project.path);
-    await openInCodeEditor(preferencesFile, session.project.path, file, place);
+    await showInCodeEditor(requireSender(event).session, path, place);
   });
 
   ipcMain.handle(IpcChannel.ReadCodeProblems, (event) => requireSender(event).codeCheck.read());

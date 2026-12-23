@@ -1,4 +1,5 @@
 import { projectAssets, applyMaterial } from '../../projects/template/src/easel/load-assets.js';
+import { isSameStack } from './stack.js';
 
 /**
  * Brings changes in the editor to the game while it runs. The server only says that something
@@ -150,8 +151,9 @@ export function sendMessages(gameConsole, { id, send }) {
   };
   gameConsole.onMessage((message) => {
     const last = queue.at(-1);
-    const { type, text, source, time } = message;
-    if (last && last.type === type && last.text === text && last.source === source) {
+    const { type, text, source, time, frames } = message;
+    const isRepeat = last && last.type === type && last.text === text && last.source === source;
+    if (isRepeat && isSameStack(last.frames, frames)) {
       last.count += 1;
       last.time = time;
       return;
@@ -165,6 +167,65 @@ export function sendMessages(gameConsole, { id, send }) {
     timer ??= setTimeout(flush, SEND_WAIT_MS);
   });
   globalThis.addEventListener?.('pagehide', flush);
+}
+
+/** Forgets the places it knows when there are more, as every text of an error is another one. */
+const MAX_PLACES = 1000;
+/** The address of a place in a file, in the stack of an error. */
+const HAS_PLACE = /:\d+:\d+/;
+
+/**
+ * Lets the console of a game find and open the files of the project. Only the server knows which
+ * line of a file a line of the running code was made from.
+ *
+ * @param {object} options
+ * @param {string} options.id - What the server calls this game.
+ * @param {(event: string, listener: (data: object) => void) => void} options.listen
+ * @param {(event: string, data: object) => void} options.send
+ * @returns {import('./console.js').FileLinks}
+ */
+export function createFileLinks({ id, listen, send }) {
+  const known = new Map();
+  const waiting = new Map();
+  let lastRequest = 0;
+  listen('easel:located', ({ request, messages }) => {
+    waiting.get(request)?.(messages);
+    waiting.delete(request);
+  });
+  listen('easel:open-failed', ({ message }) => console.error(message));
+  // The interface can change without starting the game over, and has other lines then.
+  listen('vite:afterUpdate', () => known.clear());
+  return {
+    async locate(messages) {
+      const questions = messages.map(({ text, frames }) => {
+        // Only a text with places in it changes, so others can share an answer.
+        const question = { text: HAS_PLACE.test(text) ? text : '', frames };
+        return { question, key: JSON.stringify(question) };
+      });
+      const answers = new Map();
+      const missing = new Map();
+      for (const { key, question } of questions) {
+        if (known.has(key)) answers.set(key, known.get(key));
+        else missing.set(key, question);
+      }
+      if (missing.size > 0) {
+        const request = ++lastRequest;
+        const located = await new Promise((resolve) => {
+          waiting.set(request, resolve);
+          send('easel:locate', { id, request, messages: [...missing.values()] });
+        });
+        if (known.size + missing.size > MAX_PLACES) known.clear();
+        [...missing.keys()].forEach((key, i) => {
+          answers.set(key, located[i]);
+          known.set(key, located[i]);
+        });
+      }
+      return questions.map(({ key }) => answers.get(key));
+    },
+    open({ path, line, column }) {
+      send('easel:open', { id, path, line, column });
+    },
+  };
 }
 
 /** Everything that is drawn with a material keeps using the same one. */

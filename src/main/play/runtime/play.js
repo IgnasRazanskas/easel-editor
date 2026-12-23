@@ -3,7 +3,7 @@ import {
   readGameSettings,
   createApplication,
 } from '../../projects/template/src/easel/startup.js';
-import { EditorLink, followServer, sendMessages } from './editor-link.js';
+import { createFileLinks, EditorLink, followServer, sendMessages } from './editor-link.js';
 import { LiveScene } from './live.js';
 import { setPaused } from './pause.js';
 
@@ -30,6 +30,7 @@ import { setPaused } from './pause.js';
  *
  * @typedef {object} GameConsole
  * @property {(listener: (message: import('./console.js').Message) => void) => void} onMessage
+ * @property {(links: import('./console.js').FileLinks) => void} linkFiles
  * @property {(path: string, types: Function[]) => void} addScriptFile
  * @property {(state: import('../../../shared/game-server').GameServerState) => void} showServer -
  *   Shows what the multiplayer server of the project prints.
@@ -42,7 +43,10 @@ import { setPaused } from './pause.js';
 
 /** @param {Game} game */
 export async function play(game) {
-  if (game.editor && game.console) sendMessages(game.console, game.editor);
+  if (game.editor && game.console) {
+    sendMessages(game.console, game.editor);
+    game.console.linkFiles(createFileLinks(game.editor));
+  }
   document.title = `${game.scene.name} - ${game.project}`;
   const canvas = document.getElementById('game');
   const message = document.getElementById('message');

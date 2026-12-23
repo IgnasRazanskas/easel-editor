@@ -1,11 +1,14 @@
+import { isSameStack, linkStack } from './stack.js';
+
 /**
  * The console of a play window. Collapsed, it is a bar at the bottom that counts what the game
  * printed; expanded, it lists the messages, which can be filtered by kind and text, and by the
- * script that printed them, with the time of each if asked for. In projects with a multiplayer server, what that prints shows beside
- * them, unless it is hidden. The console hides while the developer tools are open, which have a
- * console of their own, see `game-window.ts`. The tilde key adds the frame rate next to the bar,
- * then hides both, then brings back the bar. Vite serves this file to the window, see
- * `play-server.ts`.
+ * script that printed them, with the time of each if asked for. Each message shows the line it comes
+ * from and the calls that led there, which open in the code editor. In projects with a multiplayer
+ * server, what that prints shows beside them, unless it is hidden. The console hides while the
+ * developer tools are open, which have a console of their own, see `game-window.ts`. The tilde key
+ * adds the frame rate next to the bar, then hides both, then brings back the bar. Vite serves this
+ * file to the window, see `play-server.ts`.
  */
 
 /** The kinds of message, in the order the console shows them. */
@@ -45,8 +48,8 @@ const INSTALLED = Symbol.for('easel.console');
 
 /** One line of a V8 stack trace, such as `at Rotate.update (http://host/src/rotate.ts:4:9)`. */
 const FRAME = /^\s*at (?:async )?(?:(.+?) \()?(\S+?):(\d+):(\d+)\)?\s*$/;
-/** How many places of a stack trace a message passes on, for the editor to find its line. */
-const MAX_FRAMES = 10;
+/** How many places of a stack trace a message keeps, for the editor to find their lines. */
+const MAX_FRAMES = 20;
 
 /**
  * @typedef {object} ScriptFile
@@ -58,13 +61,22 @@ const MAX_FRAMES = 10;
  * @property {string} type - One of the kinds.
  * @property {string} text
  * @property {string | null} source - The script that printed it, `engine`, or `null` if unknown.
- * @property {number} count - How many times in a row it was printed.
+ * @property {number} count - How many times in a row it was printed from the same place.
  * @property {number} [time] - When it was last printed, in milliseconds since 1970.
  *
  * @typedef {object} Frame - A place in a file that the server serves.
  * @property {string} path - The path of its address.
  * @property {number} line - Of the file as it is served, starting at 1, like the column.
  * @property {number} column
+ * @property {string} name - The function, such as `Rotate.update`, or empty.
+ *
+ * @typedef {object} FileLinks - What knows the files of the project.
+ * @property {(messages: { text: string, frames: Frame[] }[]) => Promise<Located[]>} locate - Finds
+ *   the lines of the files that messages come from.
+ * @property {(place: import('../../../shared/problems').StackFrame) => void} open - Shows a line in
+ *   the code editor.
+ *
+ * @typedef {Pick<import('../../../shared/problems').GameMessage, 'text' | 'position' | 'stack'>} Located
  *
  * @typedef {object} Message - What a listener gets each time something is printed.
  * @property {string} type - One of the kinds.
@@ -97,10 +109,15 @@ export function installConsole({ target = console, win = window, storage } = {})
    *   row: HTMLElement | null,
    *   countLabel: HTMLElement | null,
    *   timeLabel: HTMLElement | null,
+   *   frames: Frame[],
    * })[]}
    */
   let entries = [];
   let added = [];
+  /** Entries with a row that does not show yet where they come from. */
+  let unlocated = [];
+  /** @type {FileLinks | null} */
+  let links = null;
   const counts = Object.fromEntries(KINDS.map(({ type }) => [type, 0]));
   let search = '';
   let isListStale = true;
@@ -137,9 +154,9 @@ export function installConsole({ target = console, win = window, storage } = {})
       const stacks = [error?.stack, args.find?.(isError)?.stack, callStack()];
       const stack = stacks.filter(Boolean).join('\n');
       const source = sourceOf(stack, files);
-      add(type, text, source);
-      if (listeners.length === 0) return;
-      const message = { type, text, source, time: Date.now(), frames: framesOf(stack) };
+      const frames = framesOf(stack);
+      add(type, text, source, frames);
+      const message = { type, text, source, time: Date.now(), frames };
       for (const listener of listeners) listener(message);
     } catch {
       // A message that cannot be shown should not break the game.
@@ -148,21 +165,23 @@ export function installConsole({ target = console, win = window, storage } = {})
     }
   }
 
-  function add(type, text, source) {
+  function add(type, text, source, frames) {
     counts[type] += 1;
     if (source && !sources.has(source)) {
       sources.add(source);
       renderSourceLists();
     }
     const last = entries.at(-1);
-    if (last && last.type === type && last.text === text && last.source === source) {
+    const isRepeat = last && last.type === type && last.text === text && last.source === source;
+    // The same message from another caller has a row of its own, to tell them apart.
+    if (isRepeat && isSameStack(last.frames, frames)) {
       last.count += 1;
       last.time = Date.now();
       if (last.countLabel) showCount(last.countLabel, last.count);
       if (last.timeLabel) last.timeLabel.textContent = formatTime(last.time);
     } else {
       const labels = { row: null, countLabel: null, timeLabel: null };
-      const entry = { type, text, source, count: 1, time: Date.now(), ...labels };
+      const entry = { type, text, source, count: 1, time: Date.now(), frames, ...labels };
       entries.push(entry);
       if (!isListStale) added.push(entry);
       if (entries.length > MAX_ENTRIES) {
@@ -190,7 +209,7 @@ export function installConsole({ target = console, win = window, storage } = {})
       return;
     }
     const { list } = ui;
-    const isAtBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
+    const isAtBottom = isListAtBottom();
     const current = filter();
     if (isListStale) {
       list.replaceChildren(...entries.filter((e) => isShown(e, current)).map(rowOf));
@@ -201,6 +220,60 @@ export function installConsole({ target = console, win = window, storage } = {})
     if (isListStale || isAtBottom) list.scrollTop = list.scrollHeight;
     isListStale = false;
     added = [];
+    if (unlocated.length > 0) void locateRows(unlocated.splice(0));
+  }
+
+  function isListAtBottom() {
+    const { list } = ui;
+    return list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
+  }
+
+  /** Shows where messages come from, all at once so that the list is laid out once. */
+  async function locateRows(batch) {
+    const located = await links.locate(batch.map(({ text, frames }) => ({ text, frames })));
+    const isAtBottom = isListAtBottom();
+    batch.forEach((entry, i) => located[i] && showPlaces(entry, located[i]));
+    if (isAtBottom) ui.list.scrollTop = ui.list.scrollHeight;
+  }
+
+  /** @param {Located} located */
+  function showPlaces({ row, text }, located) {
+    const { position, stack } = located;
+    if (!position) return;
+    const place = linkTo(stack[0], `${position.path.split('/').pop()}:${position.line}`);
+    place.classList.add('place');
+    place.title = `Open ${position.path}:${position.line} in the code editor`;
+    row.querySelector('.main').after(place);
+
+    const parts = linkStack(located.text || text, stack);
+    const nodesOf = (list) =>
+      list.map((part) => (typeof part === 'string' ? part : linkTo(part.frame, part.text)));
+    row.querySelector('.text').replaceChildren(...nodesOf(parts.text));
+    // A single call is the place at the end of the row.
+    const isKnown = stack.length === 1 || parts.rest.length === 0;
+    if (isKnown) return;
+    const calls = element(doc, 'div', { className: 'stack', hidden: true });
+    calls.append(...nodesOf(parts.rest));
+    row.querySelector('.main').append(calls);
+    const toggle = row.querySelector('.stack-toggle');
+    toggle.disabled = false;
+    toggle.addEventListener('click', () => {
+      calls.hidden = !calls.hidden;
+      toggle.textContent = calls.hidden ? '▸' : '▾';
+      toggle.setAttribute('aria-expanded', String(!calls.hidden));
+    });
+  }
+
+  function linkTo(frame, text) {
+    // Not a button, whose text cannot be selected with the rest of the message.
+    const link = element(doc, 'span', { className: 'link', textContent: text, tabIndex: 0 });
+    link.setAttribute('role', 'link');
+    link.title = 'Open in the code editor';
+    link.addEventListener('click', () => links.open(frame));
+    link.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') links.open(frame);
+    });
+    return link;
   }
 
   function rowOf(entry) {
@@ -214,7 +287,21 @@ export function installConsole({ target = console, win = window, storage } = {})
       className: 'time',
       textContent: formatTime(entry.time),
     });
-    row.append(timeLabel, countLabel, text);
+    const main = element(doc, 'div', { className: 'main' });
+    main.append(text);
+    row.append(timeLabel, countLabel);
+    if (links) {
+      const toggle = element(doc, 'button', {
+        className: 'stack-toggle',
+        textContent: '▸',
+        title: 'Show or hide the calls that led here',
+        disabled: true, // until it is known that there are any
+      });
+      toggle.setAttribute('aria-expanded', 'false');
+      row.append(toggle);
+      if (entry.frames.length > 0) unlocated.push(entry);
+    }
+    row.append(main);
     if (entry.source) {
       const source = element(doc, 'button', {
         className: 'source',
@@ -361,7 +448,7 @@ export function installConsole({ target = console, win = window, storage } = {})
   });
   ui.timeToggle.addEventListener('click', () => {
     const { list } = ui;
-    const isAtBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
+    const isAtBottom = isListAtBottom();
     settings.timestamps = !settings.timestamps;
     save();
     renderTimestamps();
@@ -401,7 +488,7 @@ export function installConsole({ target = console, win = window, storage } = {})
   }
   // Buttons do not take the focus, so the keys keep going to the game after a click.
   ui.root.addEventListener('mousedown', (event) => {
-    if (event.target.closest?.('button')) event.preventDefault();
+    if (event.target.closest?.('button, .link')) event.preventDefault();
   });
   makeResizable(ui, win, settings, save);
   // Before the game, which may stop the event. It gets the key too.
@@ -450,7 +537,10 @@ export function installConsole({ target = console, win = window, storage } = {})
      * @param {Function[]} types - The script classes in it.
      */
     addScriptFile(path, types) {
-      const name = path.split('/').pop().replace(/\.[^.]+$/, '');
+      const name = path
+        .split('/')
+        .pop()
+        .replace(/\.[^.]+$/, '');
       const scripts = types.map((type) => ({
         className: type.name,
         name: type.__name ?? type.scriptName ?? type.name,
@@ -468,6 +558,13 @@ export function installConsole({ target = console, win = window, storage } = {})
     showServer(state) {
       server = state;
       renderServer();
+    },
+    /**
+     * Shows from now on which lines of the project messages come from, and opens them on a click.
+     * @param {FileLinks} fileLinks
+     */
+    linkFiles(fileLinks) {
+      links = fileLinks;
     },
     /**
      * Calls back each time something is printed from now on.
@@ -622,7 +719,7 @@ function parseFrame(line) {
   if (!match) return null;
   try {
     return {
-      name: match[1] ?? '',
+      name: (match[1] ?? '').replace(/ \[as [^\]]*\]$/, ''),
       path: decodeURIComponent(new URL(match[2]).pathname),
       line: Number(match[3]),
       column: Number(match[4]),
@@ -633,7 +730,8 @@ function parseFrame(line) {
 }
 
 /**
- * The places in a stack trace that can be in the project, without the engine and the console.
+ * The places in a stack trace that can be in the project, without the engine and the console. Each
+ * is there once: the stack of an error can be in it twice, and a function can call itself.
  * @param {string} stack
  * @returns {Frame[]}
  */
@@ -642,7 +740,9 @@ export function framesOf(stack) {
   for (const line of stack.split('\n')) {
     const frame = parseFrame(line);
     if (!frame || /\/node_modules\/|virtual:easel\/|playcanvas/i.test(frame.path)) continue;
-    frames.push({ path: frame.path, line: frame.line, column: frame.column });
+    const { path, line: row, column, name } = frame;
+    if (frames.some((f) => f.path === path && f.line === row && f.column === column)) continue;
+    frames.push({ path, line: row, column, name });
     if (frames.length === MAX_FRAMES) break;
   }
   return frames;
@@ -1086,7 +1186,29 @@ const STYLE = `
 #${ROOT_ID} .row.info { color: #8cc8ff; }
 #${ROOT_ID} .row.warn { color: #f5d37a; background: rgba(240, 180, 41, 0.08); }
 #${ROOT_ID} .row.error { color: #ff9a9a; background: rgba(255, 80, 80, 0.1); }
-#${ROOT_ID} .row .text { flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+#${ROOT_ID} .row .main {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#${ROOT_ID} .row .stack { padding: 2px 0 4px 12px; color: #999; }
+#${ROOT_ID} .row .stack[hidden] { display: none; }
+#${ROOT_ID} .row .stack-toggle {
+  flex: none;
+  width: 12px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #888;
+}
+#${ROOT_ID} .row .stack-toggle:hover { color: #ddd; background: none; }
+#${ROOT_ID} .row .stack-toggle:disabled { visibility: hidden; }
+#${ROOT_ID} .row .link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+#${ROOT_ID} .row .link:hover, #${ROOT_ID} .row .link:focus-visible { color: #fff; }
+#${ROOT_ID} .row .place { flex: none; color: #888; text-decoration: none; }
+#${ROOT_ID} .row .place:hover { text-decoration: underline; }
 #${ROOT_ID} .row .time { display: none; color: #777; }
 #${ROOT_ID}.timestamps .row .time { display: inline; }
 #${ROOT_ID} .row .source {

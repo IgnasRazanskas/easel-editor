@@ -4,7 +4,7 @@ import { mkdir, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type * as Vite from 'vite';
 import type { GameServerState } from '../../shared/game-server';
-import type { GameMessage } from '../../shared/problems';
+import { isCodePlace, type CodePosition, type GameMessage } from '../../shared/problems';
 import { asRecord } from '../../shared/records';
 import { gameScripts } from '../projects/template/vite.config.js';
 import { linkedPackages, packageMount } from '../projects/template/easel-packages.mjs';
@@ -15,7 +15,7 @@ import {
   RAPIER,
   UI_ENTRY,
 } from '../projects/vite-setup';
-import { readMessages } from './game-log';
+import { locateMessages, readMessages } from './game-log';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
 import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
@@ -38,6 +38,7 @@ import livePhysicsSource from './runtime/live-physics.js?raw';
 import pauseSource from './runtime/pause.js?raw';
 import pageSource from './runtime/play.html?raw';
 import playSource from './runtime/play.js?raw';
+import stackSource from './runtime/stack.js?raw';
 
 const PAGE_PATH = '/__easel/play/';
 /** After the address of a page: what the game that runs in it should show now. */
@@ -54,6 +55,7 @@ const MODULES: Record<string, string> = {
   'game-settings': settingsSource,
   play: playSource,
   console: consoleSource,
+  stack: stackSource,
   'editor-link': editorLinkSource,
   live: liveSource,
   'live-components': liveComponentsSource,
@@ -101,6 +103,14 @@ export interface ServedGame {
   remove: () => void;
 }
 
+/** What the consoles of the games need from the editor. */
+export interface PlayConsole {
+  /** Called with what the games print, a few times a second at most. */
+  onMessages: (messages: GameMessage[]) => void;
+  /** Shows a line of the project in the code editor. The path can be anything. */
+  openFile: (position: CodePosition) => Promise<void>;
+}
+
 /**
  * Serves a project to play windows, with a Vite development server like the one of `npm run dev`:
  * scripts can be TypeScript, import packages, and use what the project's Vite config sets up.
@@ -119,13 +129,13 @@ export class PlayServer {
    * @param cacheFolder Parent of the per-project Vite caches, separate from the project's own.
    * @param isPublic Whether other devices on the network can play. The game that was added last is
    *   then also at `/`, an address that stays the same.
-   * @param onMessages Called with what the games print, a few times a second at most.
+   * @param editor Without it, the consoles of the games do not know the files of the project.
    */
   constructor(
     private readonly project: string,
     private readonly cacheFolder: string,
     private readonly isPublic = false,
-    private readonly onMessages?: (messages: GameMessage[]) => void,
+    private readonly editor?: PlayConsole,
   ) {
     const path = resolve(project);
     const key = process.platform === 'win32' ? path.toLowerCase() : path;
@@ -250,7 +260,7 @@ export class PlayServer {
         },
       },
     });
-    if (this.onMessages) this.collectMessages(server, root, this.onMessages);
+    if (this.editor) this.connectConsoles(server, root, this.editor);
     try {
       return await server.listen();
     } catch (error) {
@@ -259,20 +269,39 @@ export class PlayServer {
     }
   }
 
-  private collectMessages(
+  private connectConsoles(
     server: Vite.ViteDevServer,
     root: string,
-    onMessages: (messages: GameMessage[]) => void,
+    { onMessages, openFile }: PlayConsole,
   ): void {
+    const gameOf = (data: unknown): RunningGame | undefined => {
+      const { id } = asRecord(data);
+      return typeof id === 'string' ? this.games.get(id) : undefined;
+    };
     let previous = Promise.resolve(); // so they stay in order
     server.ws.on('easel:console', (data: unknown) => {
-      const { id } = asRecord(data);
-      const game = typeof id === 'string' ? this.games.get(id) : undefined;
+      const game = gameOf(data);
       if (!game) return;
       const { player } = game;
       previous = previous
         .then(async () => onMessages(await readMessages(server, root, player, data)))
         .catch(console.error);
+    });
+    server.ws.on('easel:locate', (data: unknown, client: Vite.WebSocketClient) => {
+      if (!gameOf(data)) return;
+      const { request, messages } = asRecord(data);
+      locateMessages(server, root, messages)
+        .then((located) => client.send('easel:located', { request, messages: located }))
+        .catch(console.error);
+    });
+    server.ws.on('easel:open', (data: unknown, client: Vite.WebSocketClient) => {
+      const { path } = asRecord(data);
+      if (!gameOf(data) || typeof path !== 'string' || !isCodePlace(data)) return;
+      openFile({ path, line: data.line, column: data.column }).catch((error: unknown) => {
+        // Whoever clicked looks at the console of the game.
+        const message = error instanceof Error ? error.message : String(error);
+        client.send('easel:open-failed', { message });
+      });
     });
   }
 

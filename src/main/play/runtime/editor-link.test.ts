@@ -23,11 +23,23 @@ interface Runtime {
     options: { id: string; send: (event: string, data: object) => void },
   ) => void;
 }
+interface LinkModule {
+  createFileLinks: (options: {
+    id: string;
+    listen: (event: string, listener: (data: object) => void) => void;
+    send: (event: string, data: object) => void;
+  }) => {
+    locate: (messages: { text: string; frames: object[] }[]) => Promise<object[]>;
+    open: (place: object) => void;
+  };
+}
 interface Loader {
   projectAssets: (app: AppBase) => { load: (path: string) => Promise<{ resource: unknown }> };
 }
 
-const [runtime] = Object.values(import.meta.glob<Runtime>('./editor-link.js', { eager: true }));
+const [runtime] = Object.values(
+  import.meta.glob<Runtime & LinkModule>('./editor-link.js', { eager: true }),
+);
 const [loader] = Object.values(
   import.meta.glob<Loader>('../../projects/template/src/easel/load-assets.js', { eager: true }),
 );
@@ -123,6 +135,53 @@ it('sends messages together, and drops logs before errors when there are too man
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('sends the same message from another place apart', () => {
+  vi.useFakeTimers();
+  try {
+    let print: (message: object) => void = () => undefined;
+    const send = vi.fn();
+    runtime!.sendMessages({ onMessage: (listener) => (print = listener) }, { id: 'a', send });
+    const from = (line: number) => ({
+      ...{ type: 'log', text: 'x', source: null, time: 1 },
+      frames: [{ path: '/a.ts', line, column: 1 }],
+    });
+    for (const line of [1, 1, 2]) print(from(line));
+    vi.advanceTimersByTime(1000);
+    const [, data] = send.mock.calls[0] as [string, { messages: { count: number }[] }];
+    expect(data.messages.map(({ count }) => count)).toEqual([2, 1]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('asks for each place once, until the code changes', async () => {
+  const listeners = new Map<string, (data: object) => void>();
+  const send = vi.fn((event: string, data: object) => {
+    const { request, messages } = data as { request: number; messages: { frames: object[] }[] };
+    if (event !== 'easel:locate') return;
+    listeners.get('easel:located')!({ request, messages: messages.map(({ frames }) => frames) });
+  });
+  const listen = (event: string, listener: (data: object) => void) =>
+    void listeners.set(event, listener);
+  const links = runtime!.createFileLinks({ id: 'a', listen, send });
+  const [one, two] = [[{ line: 1 }], [{ line: 2 }]];
+  const messages = [
+    { text: 'a', frames: one },
+    { text: 'b', frames: one },
+    { text: 'c', frames: two },
+  ];
+  expect(await links.locate(messages)).toEqual([one, one, two]);
+  expect(await links.locate(messages)).toEqual([one, one, two]);
+  expect(send).toHaveBeenCalledTimes(1);
+  listeners.get('vite:afterUpdate')!({});
+  await links.locate(messages);
+  expect(send).toHaveBeenCalledTimes(2);
+
+  links.open({ path: 'src/a.ts', line: 3, column: 4, name: 'f' });
+  const place = { id: 'a', path: 'src/a.ts', line: 3, column: 4 };
+  expect(send).toHaveBeenLastCalledWith('easel:open', place);
 });
 
 it('pauses before a change and goes on after it', async () => {

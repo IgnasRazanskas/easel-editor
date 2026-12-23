@@ -40,6 +40,7 @@ const message = (changes: Partial<GameMessage> = {}): GameMessage => ({
   count: 1,
   time: 0,
   position: null,
+  stack: [],
   ...changes,
 });
 const check = (...problems: CodeProblem[]): void =>

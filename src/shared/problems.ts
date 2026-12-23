@@ -11,6 +11,12 @@ export interface CodePosition extends CodePlace {
   path: string;
 }
 
+/** A place that a game was in when it printed something. */
+export interface StackFrame extends CodePosition {
+  /** The function, such as `Rotate.update`. Empty if it has no name. */
+  name: string;
+}
+
 /** Something wrong in the code of the project, found without running it. */
 export interface CodeProblem extends CodePosition {
   severity: 'error' | 'warning';
@@ -39,6 +45,8 @@ export interface GameMessage {
   time: number;
   /** The line of the project it comes from, or null if that is not known. */
   position: CodePosition | null;
+  /** The calls in the project that led to it, the innermost first. Starts at the position. */
+  stack: StackFrame[];
 }
 
 export function isCodePlace(value: unknown): value is CodePlace {

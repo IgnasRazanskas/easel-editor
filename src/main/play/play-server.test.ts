@@ -189,9 +189,14 @@ it('passes on what games print, with the lines of the files', async () => {
   write('src/f.ts', [...lines, `  throw new Error('marker');`, '};'].join('\n'));
   write('public/old.js', 'pc;');
   const received: GameMessage[] = [];
-  server = new PlayServer(join(root, 'game'), join(root, 'cache'), false, (messages) =>
-    received.push(...messages),
-  );
+  const opened: object[] = [];
+  server = new PlayServer(join(root, 'game'), join(root, 'cache'), false, {
+    onMessages: (messages) => received.push(...messages),
+    openFile: (position) => {
+      opened.push(position);
+      return Promise.reject(new Error('No code editor'));
+    },
+  });
   const game = await add(['src/f.ts']);
   const [, id] = /\/play\/([^/]+)$/.exec(game.url)!;
   const served = (await read('/src/f.ts', game.url)).split('\n');
@@ -223,6 +228,44 @@ it('passes on what games print, with the lines of the files', async () => {
     { ...message, type: 'info', frames: [{ path: '/../cache/x', line: 1, column: 2 }] },
   );
   await expect.poll(() => received.length).toBe(3);
+
+  // The console of the game itself asks for the same, and opens a place.
+  const answers: { event?: string; data?: object }[] = [];
+  socket.addEventListener('message', ({ data }) => {
+    const answer = JSON.parse(data as string) as { event?: string; data?: object };
+    if (answer.event?.startsWith('easel:')) answers.push(answer);
+  });
+  const ask = (event: string, data: object): void =>
+    socket.send(JSON.stringify({ type: 'custom', event, data }));
+  const frames = [
+    { path: '/src/f.ts', line, column, name: 'f' },
+    { path: '/src/f.ts', line, column, name: 'f' },
+    { path: '/old.js', line: 1, column: 2, name: 'Old.update' },
+  ];
+  const place = { path: 'src/f.ts', line: 5, column: 3 };
+  ask('easel:locate', { id: 'unknown', request: 1, messages: [{ text: '', frames }] });
+  ask('easel:locate', { id, request: 2, messages: [{ text: '', frames }, { frames: 'bad' }] });
+  await expect.poll(() => answers.length).toBe(1);
+  const stack = [
+    { ...place, name: 'f' },
+    { path: 'public/old.js', line: 1, column: 2, name: 'Old.update' },
+  ];
+  expect(answers[0]!.data).toEqual({
+    request: 2,
+    messages: [
+      { text: '', position: place, stack },
+      { text: '', position: null, stack: [] },
+    ],
+  });
+  ask('easel:open', { id: 'unknown', ...place });
+  ask('easel:open', { id, path: 'src/f.ts', line: 0, column: 1 });
+  ask('easel:open', { id, ...place });
+  await expect.poll(() => answers.length).toBe(2);
+  expect(answers[1]).toMatchObject({
+    event: 'easel:open-failed',
+    data: { message: 'No code editor' },
+  });
+  expect(opened).toEqual([place]);
   socket.close();
   expect(received).toEqual([
     {
@@ -232,7 +275,8 @@ it('passes on what games print, with the lines of the files', async () => {
       player: 1,
       count: 2,
       time: 5,
-      position: { path: 'src/f.ts', line: 5, column: 3 },
+      position: place,
+      stack: [{ ...place, name: '' }],
     },
     expect.objectContaining({
       severity: 'warning',
