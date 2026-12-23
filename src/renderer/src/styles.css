@@ -465,6 +465,15 @@ svg {
   margin: 0;
   accent-color: var(--accent);
 }
+.gizmo-options svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+/* A gizmo that is turned off has a faded icon. */
+.gizmo-options input:not(:checked) + svg {
+  opacity: 0.4;
+}
 
 .scene-view {
   position: absolute;

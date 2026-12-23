@@ -493,7 +493,8 @@ The **Gizmos** button has no text: it shows an eye with a cursor arrow, like Ble
 switch, and its tooltip says **Hide all gizmos** or **Show enabled gizmos**. Click it to hide all
 ten kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
 while on. The arrow (**▾**) joined to it opens a menu below the arrow, with a checkbox for each
-kind. You can change its checkboxes while the master switch is off.
+kind. Between each checkbox and its name is a small icon of the kind, faded while the checkbox is
+off. You can change its checkboxes while the master switch is off.
 
 - **Transform Handles** shows the Move, Rotate and Scale handles on selected objects, and the
   [rect gizmo](world-ui.md#rect-gizmo) of a UI Element and the squares of a

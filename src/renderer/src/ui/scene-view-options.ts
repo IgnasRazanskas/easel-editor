@@ -34,17 +34,17 @@ const DRAW_MODES: { mode: DrawMode; label: string; title: string; icon: IconName
   },
 ];
 
-const GIZMO_KINDS: { kind: GizmoKind; label: string }[] = [
-  { kind: 'transformGizmos', label: 'Transform Handles' },
-  { kind: 'cameraIcons', label: 'Camera Icons' },
-  { kind: 'lightIcons', label: 'Light Icons' },
-  { kind: 'particleIcons', label: 'Particle System Icons' },
-  { kind: 'soundIcons', label: 'Sound Icons' },
-  { kind: 'audioListenerIcons', label: 'Audio Listener Icons' },
-  { kind: 'cameraFrustums', label: 'Camera Frustums' },
-  { kind: 'colliders', label: 'Colliders' },
-  { kind: 'particleShapes', label: 'Particle Shapes' },
-  { kind: 'viewGizmo', label: 'View Gizmo' },
+const GIZMO_KINDS: { kind: GizmoKind; label: string; icon: IconName }[] = [
+  { kind: 'transformGizmos', label: 'Transform Handles', icon: 'move' },
+  { kind: 'cameraIcons', label: 'Camera Icons', icon: 'camera' },
+  { kind: 'lightIcons', label: 'Light Icons', icon: 'light' },
+  { kind: 'particleIcons', label: 'Particle System Icons', icon: 'particles' },
+  { kind: 'soundIcons', label: 'Sound Icons', icon: 'sound' },
+  { kind: 'audioListenerIcons', label: 'Audio Listener Icons', icon: 'audioListener' },
+  { kind: 'cameraFrustums', label: 'Camera Frustums', icon: 'eye' },
+  { kind: 'colliders', label: 'Colliders', icon: 'shield' },
+  { kind: 'particleShapes', label: 'Particle Shapes', icon: 'sparkle' },
+  { kind: 'viewGizmo', label: 'View Gizmo', icon: 'gameObject' },
 ];
 
 /** The controls above the scene view that change how it shows the scene. */
@@ -115,10 +115,10 @@ export class SceneViewOptions {
       class: 'view-popover gizmo-options',
       attrs: { popover: 'auto', role: 'group', 'aria-label': 'Gizmo options' },
     });
-    this.gizmoInputs = GIZMO_KINDS.map(({ kind, label }) => {
+    this.gizmoInputs = GIZMO_KINDS.map(({ kind, label, icon: name }) => {
       const input = h('input', { attrs: { type: 'checkbox' } });
       input.addEventListener('change', () => this.change({ [kind]: input.checked }));
-      gizmoOptions.append(h('label', {}, input, label));
+      gizmoOptions.append(h('label', {}, input, icon(name), label));
       return { input, kind };
     });
     const gizmos = h(
