@@ -1,3 +1,4 @@
+import { LOOK_COLOR_NAMES, LOOK_COLORS, type LookColor } from '../../../shared/object-looks';
 import type { Editor } from '../core/editor';
 import { Emitter } from '../core/events';
 import { CameraComponent } from '../core/components/camera';
@@ -26,7 +27,7 @@ import { isMenuOpen, showContextMenu, type MenuEntry } from './context-menu';
 import { objectActionEntries, type ActionView } from './object-actions';
 import { createMenuEntries } from './create-menu';
 import { h, isTyping } from './dom';
-import { icon, type IconName } from './icons';
+import { icon, swatchIcon, type IconName } from './icons';
 import { renameInPlace } from './inline-rename';
 import { prefabEntries, tryPrefab } from './prefab-menus';
 import { replaceableObjects, replaceSelection } from './replace-with';
@@ -53,6 +54,28 @@ function componentIcon(object: GameObject): IconName {
   if (object.getComponent(ParticleSystemComponent)) return 'particles';
   if (object.getComponent(SpriteComponent)) return 'image';
   return 'gameObject';
+}
+
+/** The color of an object's row: its own, or that of the closest object around it that has one. */
+function rowColor(object: GameObject): LookColor | null {
+  for (let o: GameObject | null = object; o; o = o.parent) {
+    if (o.hierarchyColor) return o.hierarchyColor;
+  }
+  return null;
+}
+
+/** The colors for the rows of the selection. The one that `object` has itself is checked. */
+function colorEntries(editor: Editor, object: GameObject): MenuEntry[] {
+  const entry = (label: string, color: LookColor | null): MenuEntry => ({
+    label,
+    icon: () => swatchIcon(color && LOOK_COLORS[color], object.hierarchyColor === color),
+    action: () => editor.setHierarchyColor(editor.selection, color),
+  });
+  return [
+    entry('No Color', null),
+    { separator: true },
+    ...LOOK_COLOR_NAMES.map((name) => entry(name[0]!.toUpperCase() + name.slice(1), name)),
+  ];
 }
 
 type DropPosition = 'before' | 'inside' | 'after';
@@ -225,7 +248,8 @@ export class HierarchyPanel {
         if (instanceRoot(change.object)) this.markOverriddenSoon();
         return;
       }
-      if (change.kind === 'prefab-link-changed') this.renderSoon();
+      const comesInNumbers = ['prefab-link-changed', 'hierarchy-color-changed'];
+      if (comesInNumbers.includes(change.kind)) this.renderSoon();
       else this.render();
     });
     this.render();
@@ -357,6 +381,11 @@ export class HierarchyPanel {
     const prefab = isInstanceRoot(object) ? this.editor.prefabs.prefabOf(object) : undefined;
     if (prefab) row.appendChild(this.openButton(prefab));
     row.style.paddingLeft = `${ROW_INSET_PX + depth * INDENT_PX}px`;
+    const color = rowColor(object);
+    if (color) {
+      row.classList.add('colored');
+      row.style.setProperty('--row-color', LOOK_COLORS[color]);
+    }
     // Switched off, or inside something that is.
     if (!object.enabledInHierarchy) row.classList.add('off');
     if (instanceRoot(object)) {
@@ -580,6 +609,7 @@ export class HierarchyPanel {
             action: () => void replaceSelection(this.editor),
           },
           { label: 'Delete', shortcut: 'Del', action: () => this.editor.deleteSelection() },
+          { label: 'Color', submenu: colorEntries(this.editor, object) },
           { label: 'Transform', submenu: objectActionEntries(this.editor, this.actionView()) },
           ...prefabEntries(this.editor, object, (_, root) => this.openPrefab(root)),
         );

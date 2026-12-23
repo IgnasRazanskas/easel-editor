@@ -124,6 +124,17 @@ export function sceneIconName(icon: SceneIconName): IconName {
   return icon === 'label' ? 'tag' : icon;
 }
 
+/** A square of a color, or an empty one for none. A check mark shows the current one. */
+export function swatchIcon(color: string | null, isCurrent: boolean): SVGSVGElement {
+  const fill = color ? `fill="${color}" stroke="none"` : '';
+  const check = isCurrent
+    ? `<path d="M5 8.2 7.2 10.4 11 5.8" stroke-width="1.8"${color ? ' stroke="#17181b"' : ''}/>`
+    : '';
+  return svg(
+    `<svg ${attrs}><rect x="1.5" y="1.5" width="13" height="13" rx="3" ${fill}/>${check}</svg>`,
+  );
+}
+
 export function meshIcon(primitive: string): SVGSVGElement {
   return svg(meshMarkup[primitive] ?? markup.gameObject);
 }

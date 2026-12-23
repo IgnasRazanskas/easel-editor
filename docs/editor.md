@@ -204,7 +204,7 @@ objects added to an instance and objects that something was removed from.
   ([templates](world-ui.md#ui-templates) of world UI). Each entry has a small icon before its
   name, the one its object gets in the tree (the meshes show their shape; **3D Object** a mesh;
   **UI** and its entries the UI window). Right-clicking an object makes the new one its
-  child. The other entries of the right-click menu have no icons.
+  child. The other entries of the right-click menu have no icons, except the colors in **Color**.
 - The icon of a row shows what the object has: a window with a button for any
   [UI component](world-ui.md) (**Screen**, **Element**, **Button**, **Layout Group** or
   **Scroll View**), a camera for a Camera component, a light bulb for
@@ -214,8 +214,20 @@ objects added to an instance and objects that something was removed from.
   their prefab icon.
 - Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
   **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**,
-  **Replace With…**, **Delete**, **Transform** ([these actions](#transform-actions)), and for
-  prefab instances the **Prefab** menu. Right-clicking empty space has **Paste**.
+  **Replace With…**, **Delete**, **Color**, **Transform** ([these actions](#transform-actions)), and
+  for prefab instances the **Prefab** menu. Right-clicking empty space has **Paste**.
+- **Color** ▸ **Red**, **Orange**, **Yellow**, **Green**, **Teal**, **Blue**, **Purple** or **Gray**
+  colors the background of the rows of the selected objects, like the layers of Photoshop. Objects
+  inside them take on the color, unless they or something closer around them has a color of its own;
+  a row that is moved out loses it. **No Color** takes an object's own color away, so it shows the
+  one of what it is inside again: a row inside a colored one cannot be without color. A check mark
+  shows the object's own color. A selected row is blue as usual, and shows its color at its right
+  end. Colors change nothing but these rows: not the Scene view, not the Inspector, and never the
+  game. They are saved in the scene or prefab as
+  [`hierarchyColor`](scene-format.md#hierarchy-colors), so everyone on the project sees them, and
+  can be undone. On a prefab instance a color is not an override: a new instance starts with the
+  colors in the prefab, and after that changing one does not change the other. Colors other than
+  these eight are not possible.
 - **Replace With…** swaps the selected objects for something from the project. It opens a window
   titled **Replace _Name_ With** (**Replace Selected Objects With** for several) with the
   [Project panel](#project-panel): the folder tree, tiles, zoom, **Search** and the **Type** list,

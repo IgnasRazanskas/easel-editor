@@ -549,9 +549,23 @@ svg {
 .tree-row:hover {
   background: var(--bg-hover);
 }
-.tree-row.selected {
+/* Colored by the user in the Hierarchy. */
+.tree-row.colored {
+  background: color-mix(in srgb, var(--row-color) 26%, transparent);
+}
+.tree-row.colored:hover {
+  background: color-mix(in srgb, var(--row-color) 38%, transparent);
+}
+.tree-row.selected,
+.tree-row.colored.selected {
   background: var(--bg-selected);
   box-shadow: inset 2px 0 0 var(--accent);
+}
+/* The end of a selected row still shows its color. */
+.tree-row.colored.selected {
+  box-shadow:
+    inset 2px 0 0 var(--accent),
+    inset -5px 0 0 var(--row-color);
 }
 
 /* Objects that come from a prefab. */
