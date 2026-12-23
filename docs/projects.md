@@ -663,10 +663,13 @@ Only what was edited changes. The rest stays as the game made it:
 
 - A new value replaces what the game made of that value, and nothing else. After changing the color
   of a door, a door that a script opened is still open; after moving it, it is where it was put.
-- Physics: a body that is moved, rotated, scaled or gets another parent goes there and is at rest.
-  Bodies below it in the Hierarchy go along. A change to Collider, Rigidbody or Character Controller
-  makes the body again with the speed it had, so get it from `entity.physics` each time instead of
-  keeping `entity.physics.body` in a variable. Other bodies go on, and wake up if they slept.
+- Physics: a body that is moved, rotated, scaled or gets another parent is at rest, with the whole
+  transform of the scene: position, rotation and scale, also those that were not edited. So after
+  moving a crate that fell over, it stands upright again. Bodies below it in the Hierarchy go back
+  to their transform in the scene too, and go along. A change to Collider, Rigidbody or Character
+  Controller makes the body again with the speed it had, so get it from `entity.physics` each time
+  instead of keeping `entity.physics.body` in a variable. Other bodies go on, and wake up if they
+  slept.
 - Scripts keep running. A changed attribute is set on the running script, which hears about it by
   event, with the new value and the one before. A script that uses an attribute only in
   `initialize` can follow it like this:

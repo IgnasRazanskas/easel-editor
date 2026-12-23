@@ -331,6 +331,39 @@ it('moves platforms and bodies, and only rebuilds what has another shape', async
   expect(find('crate').getPosition().y).toBeCloseTo(8);
 });
 
+it('puts all of the transform of a moved body and those below it back to the scene', async () => {
+  const body = [{ type: 'collider' }, { type: 'rigidbody', gravityScale: 0 }];
+  const objects = (x: number): EaselObject[] => [
+    object('parent', at(x), ...body),
+    child('parent', 'child', at(0, 5), ...body),
+    object('other', at(20), ...body),
+  ];
+  await start(scene(objects(0)));
+  // As physics or scripts would.
+  for (const id of ['parent', 'child', 'other']) {
+    const entity = find(id);
+    entity.setLocalEulerAngles(0, 0, 45);
+    entity.setLocalScale(2, 2, 2);
+    entity.physics!.body.setTranslation({ x: 7, y: 7, z: 7 }, true);
+    entity.physics!.body.setRotation(entity.getRotation(), true);
+  }
+
+  await live.update(scene(objects(1)));
+  for (const [id, y] of [
+    ['parent', 0],
+    ['child', 5],
+  ] as const) {
+    const entity = find(id);
+    expect(entity.getLocalEulerAngles().z).toBeCloseTo(0);
+    expect(entity.getLocalScale().x).toBe(1);
+    expect(entity.physics!.body.translation().x).toBeCloseTo(1);
+    expect(entity.physics!.body.translation().y).toBeCloseTo(y);
+    expect(entity.physics!.body.rotation().z).toBeCloseTo(0);
+  }
+  expect(find('other').getLocalScale().x).toBe(2);
+  expect(find('other').physics!.body.translation().x).toBe(7);
+});
+
 it('scales the bodies of children and makes their joints again', async () => {
   const body = [{ type: 'collider' }, { type: 'rigidbody', gravityScale: 0 }];
   const objects = (scale: number, jointType = 'ball'): EaselObject[] => [

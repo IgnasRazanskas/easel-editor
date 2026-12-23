@@ -35,7 +35,11 @@ export function updatePhysics({ app, scene, entities }, edits) {
     });
   }
 
-  for (const { physics: body } of moved) if (body) teleport(body);
+  // The game can have turned, moved or scaled a body since, so all of its transform goes back to the
+  // scene, not only what was edited. All are in place before any body reads its place in the world.
+  const bodies = [...moved].filter((node) => node.physics);
+  for (const node of bodies) resetTransform(node, objects.get(node.guid));
+  for (const { physics: body } of bodies) teleport(body);
   rebuild(app, [...rebuilt], entities);
 
   for (const { id } of rebuilt) moved.add(entities.get(id));
@@ -59,6 +63,19 @@ export function updatePhysics({ app, scene, entities }, edits) {
 /** A sleeping body does not notice that something else moved. */
 export function wakeBodies(physics) {
   for (const { body } of physics.bodies) if (body.isDynamic()) body.wakeUp();
+}
+
+/** Gives an entity the transform of its object again. Those that the game added have no object. */
+function resetTransform(entity, object) {
+  if (!object) return;
+  const {
+    position = [0, 0, 0],
+    rotation = [0, 0, 0],
+    scale = [1, 1, 1],
+  } = componentOf(object, 'transform') ?? {};
+  entity.setLocalPosition(...position);
+  entity.setLocalEulerAngles(...rotation);
+  entity.setLocalScale(...scale);
 }
 
 /** Puts a body where its entity is now, at rest. */
