@@ -1,7 +1,7 @@
 /**
  * The console of a play window. Collapsed, it is a bar at the bottom that counts what the game
  * printed; expanded, it lists the messages, which can be filtered by kind and text, and by the
- * script that printed them. In projects with a multiplayer server, what that prints shows beside
+ * script that printed them, with the time of each if asked for. In projects with a multiplayer server, what that prints shows beside
  * them, unless it is hidden. The console hides while the developer tools are open, which have a
  * console of their own, see `game-window.ts`. The tilde key adds the frame rate next to the bar,
  * then hides both, then brings back the bar. Vite serves this file to the window, see
@@ -57,6 +57,7 @@ const FRAME = /^\s*at (?:async )?(?:(.+?) \()?(\S+?):\d+:\d+\)?\s*$/;
  * @property {string} text
  * @property {string | null} source - The script that printed it, `engine`, or `null` if unknown.
  * @property {number} count - How many times in a row it was printed.
+ * @property {number} [time] - When it was last printed, in milliseconds since 1970.
  *
  * @typedef {object} Filter
  * @property {string[]} hiddenTypes - Kinds not to show.
@@ -77,7 +78,13 @@ export function installConsole({ target = console, win = window, storage } = {})
   /** @type {Map<string, ScriptFile>} Script files by the path of their address. */
   const files = new Map();
   const sources = new Set([ENGINE]);
-  /** @type {(Entry & { row: HTMLElement | null, countLabel: HTMLElement | null })[]} */
+  /**
+   * @type {(Entry & {
+   *   row: HTMLElement | null,
+   *   countLabel: HTMLElement | null,
+   *   timeLabel: HTMLElement | null,
+   * })[]}
+   */
   let entries = [];
   let added = [];
   const counts = Object.fromEntries(KINDS.map(({ type }) => [type, 0]));
@@ -96,8 +103,8 @@ export function installConsole({ target = console, win = window, storage } = {})
   const filter = () => ({ ...settings, search });
   const save = () => {
     try {
-      const { hiddenTypes, only, hide, height, serverHidden } = settings;
-      const saved = { hiddenTypes, only, hide, height, serverHidden };
+      const { hiddenTypes, only, hide, height, serverHidden, timestamps } = settings;
+      const saved = { hiddenTypes, only, hide, height, serverHidden, timestamps };
       settingsStorage?.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
       // The console works without remembering its filters.
@@ -130,9 +137,12 @@ export function installConsole({ target = console, win = window, storage } = {})
     const last = entries.at(-1);
     if (last && last.type === type && last.text === text && last.source === source) {
       last.count += 1;
+      last.time = Date.now();
       if (last.countLabel) showCount(last.countLabel, last.count);
+      if (last.timeLabel) last.timeLabel.textContent = formatTime(last.time);
     } else {
-      const entry = { type, text, source, count: 1, row: null, countLabel: null };
+      const labels = { row: null, countLabel: null, timeLabel: null };
+      const entry = { type, text, source, count: 1, time: Date.now(), ...labels };
       entries.push(entry);
       if (!isListStale) added.push(entry);
       if (entries.length > MAX_ENTRIES) {
@@ -179,7 +189,12 @@ export function installConsole({ target = console, win = window, storage } = {})
     const countLabel = element(doc, 'span', { className: 'count' });
     showCount(countLabel, entry.count);
     const text = element(doc, 'span', { className: 'text', textContent: entry.text });
-    row.append(countLabel, text);
+    // Always there, and hidden by the style, so turning the times on does not rebuild the list.
+    const timeLabel = element(doc, 'span', {
+      className: 'time',
+      textContent: formatTime(entry.time),
+    });
+    row.append(timeLabel, countLabel, text);
     if (entry.source) {
       const source = element(doc, 'button', {
         className: 'source',
@@ -193,6 +208,7 @@ export function installConsole({ target = console, win = window, storage } = {})
     }
     entry.row = row;
     entry.countLabel = countLabel;
+    entry.timeLabel = timeLabel;
     return row;
   }
 
@@ -279,6 +295,12 @@ export function installConsole({ target = console, win = window, storage } = {})
     if (toEnd || isAtEnd) output.scrollTop = output.scrollHeight;
   }
 
+  function renderTimestamps() {
+    ui.root.classList.toggle('timestamps', settings.timestamps);
+    ui.timeToggle.classList.toggle('off', !settings.timestamps);
+    ui.timeToggle.setAttribute('aria-pressed', String(settings.timestamps));
+  }
+
   function setExpanded(isExpanded) {
     settings.expanded = isExpanded;
     ui.root.classList.toggle('expanded', isExpanded);
@@ -316,6 +338,15 @@ export function installConsole({ target = console, win = window, storage } = {})
     settings.serverHidden = !settings.serverHidden;
     save();
     renderServer(true);
+  });
+  ui.timeToggle.addEventListener('click', () => {
+    const { list } = ui;
+    const isAtBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
+    settings.timestamps = !settings.timestamps;
+    save();
+    renderTimestamps();
+    // The times can wrap messages onto more lines.
+    if (isAtBottom) list.scrollTop = list.scrollHeight;
   });
   for (const { type } of KINDS) {
     ui.kinds[type].addEventListener('click', () => {
@@ -388,6 +419,7 @@ export function installConsole({ target = console, win = window, storage } = {})
   });
 
   renderFilters();
+  renderTimestamps();
   setExpanded(false);
   render();
 
@@ -712,6 +744,14 @@ function showCount(label, count) {
   label.hidden = count < 2;
 }
 
+/** The local time of day, such as `14:03:07.042`. */
+function formatTime(time) {
+  const date = new Date(time);
+  const pad = (value, length = 2) => String(value).padStart(length, '0');
+  const clock = [date.getHours(), date.getMinutes(), date.getSeconds()].map((v) => pad(v));
+  return `${clock.join(':')}.${pad(date.getMilliseconds(), 3)}`;
+}
+
 function compareNames(a, b) {
   return a.localeCompare(b);
 }
@@ -740,6 +780,7 @@ function loadSettings(storage) {
     only: names(saved.only),
     hide: names(saved.hide),
     serverHidden: saved.serverHidden === true,
+    timestamps: saved.timestamps === true,
   };
 }
 
@@ -794,6 +835,11 @@ function createUi(doc, settings) {
   };
   const only = sourceList('Only', 'Show only messages of these scripts');
   const hide = sourceList('Hide', 'Do not show messages of these scripts');
+  const timeToggle = element(doc, 'button', {
+    className: 'time-toggle',
+    textContent: 'Time',
+    title: 'Show or hide the time of each message',
+  });
   const clear = element(doc, 'button', { textContent: 'Clear', title: 'Clear the console' });
   const collapse = element(doc, 'button', {
     className: 'collapse',
@@ -807,7 +853,8 @@ function createUi(doc, settings) {
     title: 'Show or hide what the multiplayer server prints',
     hidden: true,
   });
-  toolbar.append(kindGroup, search, only.group, hide.group, spacer, serverToggle, clear, collapse);
+  const actions = [timeToggle, serverToggle, clear, collapse];
+  toolbar.append(kindGroup, search, only.group, hide.group, spacer, ...actions);
   const list = element(doc, 'div', { className: 'list' });
   const server = {
     pane: element(doc, 'div', { className: 'server', hidden: true }),
@@ -830,6 +877,7 @@ function createUi(doc, settings) {
     search,
     only,
     hide,
+    timeToggle,
     clear,
     collapse,
     list,
@@ -941,7 +989,10 @@ const STYLE = `
 #${ROOT_ID} .search { width: 160px; }
 #${ROOT_ID} .spacer { flex: 1; }
 #${ROOT_ID} .server-toggle[hidden] { display: none; }
-#${ROOT_ID} .server-toggle.off { opacity: 0.45; text-decoration: line-through; }
+#${ROOT_ID} .server-toggle.off, #${ROOT_ID} .time-toggle.off {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
 #${ROOT_ID} .body { flex: 1; display: flex; min-height: 0; }
 #${ROOT_ID} .list { flex: 1; min-width: 0; overflow: auto; }
 #${ROOT_ID} .server {
@@ -988,6 +1039,8 @@ const STYLE = `
 #${ROOT_ID} .row.warn { color: #f5d37a; background: rgba(240, 180, 41, 0.08); }
 #${ROOT_ID} .row.error { color: #ff9a9a; background: rgba(255, 80, 80, 0.1); }
 #${ROOT_ID} .row .text { flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+#${ROOT_ID} .row .time { display: none; color: #777; }
+#${ROOT_ID}.timestamps .row .time { display: inline; }
 #${ROOT_ID} .row .source {
   padding: 0;
   border: none;

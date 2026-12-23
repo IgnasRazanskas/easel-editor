@@ -231,6 +231,32 @@ it('filters from its toolbar, and remembers the filters', () => {
   expect(find<HTMLInputElement>(next, '.search').value).toBe('');
 });
 
+it('shows the time of each message when turned on, and remembers that', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 0, 2, 9, 5, 7, 42));
+  const storage = memoryStorage();
+  const { target, game } = install(storage);
+  target.log('again');
+  game.expand();
+  const toggle = find<HTMLButtonElement>(game, '.time-toggle');
+  expect(game.element.classList.contains('timestamps')).toBe(false);
+  expect(toggle.getAttribute('aria-pressed')).toBe('false');
+
+  toggle.click();
+  expect(game.element.classList.contains('timestamps')).toBe(true);
+  expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  expect(find(game, '.row .time').textContent).toBe('09:05:07.042');
+
+  // A repeat shows when it was last printed.
+  vi.setSystemTime(new Date(2026, 0, 2, 9, 5, 8, 5));
+  target.log('again');
+  game.flush();
+  expect(find(game, '.row .time').textContent).toBe('09:05:08.005');
+  vi.useRealTimers();
+
+  expect(install(storage).game.element.classList.contains('timestamps')).toBe(true);
+});
+
 it('averages the frame rate over time, not over frames', () => {
   expect(fpsStats([])).toBeNull();
   // Three frames in 80 ms are 37.5 per second; the mean of their rates would be 56.7.

@@ -689,6 +689,11 @@ console hides while that game's developer tools are open. The other game's conso
 In a project with a multiplayer server, the open console also shows
 [what the server prints](multiplayer.md#server-output-in-the-play-window) on its right side.
 
+The **Time** button in the open console's toolbar shows or hides when each message was printed, as
+local time of day before it, such as `14:03:07.042`. It is off at first and struck through while
+off, and the choice is remembered. Messages printed while it was off have their time too. A
+message repeated in a row shows the time of the last repeat. The server output has no times.
+
 The tilde key (`` ` `` / `~`, left of `1` on a US keyboard) cycles what the game window shows:
 
 1. A game starts with the **Console** button only.
