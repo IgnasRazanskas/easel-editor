@@ -68,8 +68,8 @@ those two, and the Inspector on the right at full height. Drag the borders to re
 Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
 **Inspector**, **Project**, [**Animation Graph**](#animation-graph-panel),
 [**Version Control**](version-control.md) or [**Claude Code**](claude-code.md). The panel opens at
-the end of that bar and becomes active. Each panel has one tab. Adding an open panel moves it from its old area. Panels already on
-this bar are greyed out. Near the window's right edge, the submenu opens to the left.
+the end of that bar and becomes active. Each panel has one tab, so panels that are already open,
+on this bar or any other, are greyed out; drag a tab to move an open panel. Near the window's right edge, the submenu opens to the left.
 
 Right-click a tab and choose **Close Tab** to close that specific panel, even if another tab is
 active. Closing the active tab selects the tab to its right, or the one to its left if it was

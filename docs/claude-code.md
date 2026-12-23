@@ -22,7 +22,7 @@ Easel looks for `claude` on the `PATH` and in the folders where its installers p
 
 It is closed at first. The menu item and shortcut open it as a tab beside the Inspector, or bring it
 to the front, and move the keyboard to the message. **Add Tab ▸ Claude Code** on the right-click menu
-of a tab opens it [anywhere else](editor.md#arranging-the-panels). Its place is saved as `claude` in
+of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). Its place is saved as `claude` in
 `easel.layout`.
 
 ```

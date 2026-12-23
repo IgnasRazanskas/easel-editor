@@ -12,7 +12,7 @@ without it the panel says so. Easel uses the Git settings, name and hooks of the
 
 **View ▸ Version Control** (`Ctrl+Shift+G`, `Cmd+Shift+G` on macOS) opens it as a tab beside the
 Scene, or brings it to the front. **Add Tab ▸ Version Control** on the right-click menu of a tab opens
-it [anywhere else](editor.md#arranging-the-panels). It is closed at first. Its place is saved as
+the closed panel [on that bar](editor.md#arranging-the-panels). It is closed at first. Its place is saved as
 `versionControl` in `easel.layout`.
 
 ```

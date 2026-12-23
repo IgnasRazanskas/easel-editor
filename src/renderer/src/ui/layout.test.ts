@@ -111,11 +111,20 @@ describe('tab menus', () => {
     expect(inFront()).toContain('hierarchy');
   });
 
-  it('moves a panel from another area and reopens it from the empty strip', () => {
+  it('adds only closed panels, also from the empty strip', () => {
     const inspector = document.querySelector('.panel[data-panel="inspector"]');
     rightClick(tab('hierarchy'));
     item('Add Tab')!.dispatchEvent(new Event('pointerenter'));
     expect(item('Hierarchy')!.classList.contains('disabled')).toBe(true);
+    // Open in another area.
+    expect(item('Inspector')!.classList.contains('disabled')).toBe(true);
+    item('Inspector')!.click();
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector']);
+    closeContextMenu();
+
+    layout.close('inspector');
+    rightClick(tab('hierarchy'));
+    item('Add Tab')!.dispatchEvent(new Event('pointerenter'));
     item('Inspector')!.click();
     expect(areas()).toEqual(['Hierarchy+Inspector', 'Scene', 'Project']);
     expect(document.activeElement).toBe(tab('inspector'));

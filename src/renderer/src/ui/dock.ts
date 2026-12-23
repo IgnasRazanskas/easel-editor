@@ -136,7 +136,7 @@ export class Dock {
       label: 'Add Tab',
       submenu: PANEL_IDS.map((id) => ({
         label: this.panels[id].title,
-        disabled: group.tabs.includes(id),
+        disabled: groupWith(this.tree, id) !== undefined, // one tab each, wherever it is
         action: () => this.addTab(group, id),
       })),
     });
