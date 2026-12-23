@@ -116,18 +116,35 @@ project, it has these tools of Easel:
 | `create_objects`, `create_ui`, `update_objects`, `move_objects`, `duplicate_objects`, `delete_objects`, `select_objects` | Change or select objects of the open scene or prefab, with their components               |
 | `create_prefab`, `apply_to_prefab`, `open_prefab`, `close_prefab`                                                        | Make and change prefabs                                                                   |
 | `create_scene`, `open_scene`, `update_scene_settings`, `save`                                                            | Work with scenes                                                                          |
-| `undo`                                                                                                                   | Take back its own last change                                                             |
 | `play`, `read_console`, `stop_play`                                                                                      | Play the open scene, read errors, warnings and logs, and close the Play windows it opened |
 | `add_server`                                                                                                             | Add a [multiplayer server](multiplayer.md#the-server) to the project                      |
 
-Changes of the scene go through the editor. They show at once, each call is one step of Undo, and
-the scene is not saved until someone saves; Claude does that when it is asked to or has to open
-another scene. Prefabs and new scenes are written at once, like when a person makes them.
+Changes of the scene go through the editor and show at once.
 
 The tools with which Claude edits files are turned off for `*.scene.json`, because the editor has the
 scene open. Scripts, materials, animation graphs, UI and settings it writes as files, and the editor
-shows them right away. Undo of the editor does not take back those;
-[version control](version-control.md) can show them.
+shows them right away.
+
+### Saving and Undo
+
+What Claude does is saved, and **cannot be undone** with `Ctrl+Z`. The editor saves and then clears
+the undo and redo history:
+
+- after each tool of Claude that changes the scene or a prefab, creates a scene, saves, or adds a
+  multiplayer server;
+- after each change of a file and each command of Claude that succeeded. A command counts even if it
+  only reads, such as `git status`.
+
+Looking, selecting, opening and playing do neither. Saving writes the open scene and, in
+[prefab mode](editor.md#prefab-mode), the open prefab, **including unsaved changes of the user**. The
+history that is cleared includes the user's own steps, that of the scene and that of the open prefab.
+
+A new scene that has no file yet is not saved, and Easel does not ask where to save it: the history is
+kept then, and Claude asks the user to save the scene with **File ▸ Save**. The history is also kept
+when saving fails, which a notification tells.
+
+To go back to how things were before Claude changed them, use
+[version control](version-control.md): commit before asking for large changes.
 
 Easel also gives Claude instructions: values that someone will want to adjust become
 [script attributes](scripts.md) and internal ones stay in code, reusable things become prefabs,

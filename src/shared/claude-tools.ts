@@ -1,11 +1,18 @@
 /**
  * The tools that Easel gives to Claude Code. The main process offers them; most run in the editor
- * UI (`ui/claude-tools.ts`), where edits are undoable, and some in the main process itself.
+ * UI (`ui/claude-tools.ts`), and some in the main process itself. After one that changes something,
+ * the editor saves and forgets its undo history.
  */
 
 /** The name of the server that has the tools, which is a part of what Claude calls them. */
 export const EASEL_SERVER = 'easel';
 const PREFIX = `mcp__${EASEL_SERVER}__`;
+
+/**
+ * Asks the editor UI to save and to forget its undo history, after Claude changed something without
+ * it, such as a script. Claude is not offered this.
+ */
+export const SAVE_AFTER_CHANGE = 'save_after_change';
 
 type Schema = Record<string, unknown>;
 
@@ -17,6 +24,8 @@ export interface ClaudeTool {
   inputSchema: Schema;
   /** Runs in the main process, instead of the editor UI. */
   inMain?: true;
+  /** Changes the scene or files of the project, so the editor saves after it. */
+  changes?: true;
 }
 
 const text = (description: string): Schema => ({ type: 'string', description });
@@ -148,8 +157,9 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   {
     name: 'create_objects',
     title: 'Create objects',
+    changes: true,
     description:
-      'Adds objects, with components and children, to the open scene or prefab as one undo step. Returns their ids.',
+      'Adds objects, with components and children, to the open scene or prefab, and saves. Returns their ids.',
     inputSchema: input(
       {
         parent: text('Id of the object to put them in. Default: the top of the scene.'),
@@ -161,6 +171,7 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   {
     name: 'create_ui',
     title: 'Create world UI',
+    changes: true,
     description:
       'Adds a ready-made PlayCanvas UI object (UI in the 3D world) with what it needs. Menus and HUDs belong in src/ui/ instead.',
     inputSchema: input(
@@ -186,13 +197,15 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   {
     name: 'update_objects',
     title: 'Change objects',
+    changes: true,
     description:
-      'Changes names, transforms, tags and components of objects as one undo step. Only the fields that are given change; a list or an object in a field is replaced as a whole, apart from the attributes of scripts.',
+      'Changes names, transforms, tags and components of objects, and saves. Only the fields that are given change; a list or an object in a field is replaced as a whole, apart from the attributes of scripts.',
     inputSchema: input({ objects: list(changedObject, 'The changes.') }, 'objects'),
   },
   {
     name: 'move_objects',
     title: 'Move in the hierarchy',
+    changes: true,
     description:
       'Puts objects into another parent, or in another order. They keep their place in the world.',
     inputSchema: input(
@@ -207,12 +220,14 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   {
     name: 'duplicate_objects',
     title: 'Duplicate objects',
+    changes: true,
     description: 'Copies objects with their children, next to the originals. Returns the new ids.',
     inputSchema: input({ ids }, 'ids'),
   },
   {
     name: 'delete_objects',
     title: 'Delete objects',
+    changes: true,
     description: 'Deletes objects with their children.',
     inputSchema: input({ ids }, 'ids'),
   },
@@ -226,15 +241,9 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
     ),
   },
   {
-    name: 'undo',
-    title: 'Undo',
-    description:
-      'Takes back the last change of the open scene or prefab, if it was made by one of these tools.',
-    inputSchema: input(),
-  },
-  {
     name: 'create_prefab',
     title: 'Create a prefab',
+    changes: true,
     description:
       'Saves an object with its children as a prefab named after it. The object becomes an instance.',
     inputSchema: input(
@@ -245,6 +254,7 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   {
     name: 'apply_to_prefab',
     title: 'Apply to the prefab',
+    changes: true,
     description:
       'Writes everything that was changed on an instance into its prefab, and so into all other instances.',
     inputSchema: input({ object: text('Id of the instance.') }, 'object'),
@@ -253,7 +263,7 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
     name: 'open_prefab',
     title: 'Open a prefab',
     description:
-      'Opens a prefab in prefab mode. The other tools then see and change the prefab instead of the scene. Save it, then close it.',
+      'Opens a prefab in prefab mode. The other tools then see and change the prefab instead of the scene, and save it. Close it when you are done.',
     inputSchema: input({ path: text('Such as "prefabs/Enemy.prefab.json".') }, 'path'),
   },
   {
@@ -265,6 +275,7 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   {
     name: 'create_scene',
     title: 'Create a scene',
+    changes: true,
     description: 'Writes a new, empty scene and opens it. It has no camera or light yet.',
     inputSchema: input(
       {
@@ -283,13 +294,15 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   {
     name: 'save',
     title: 'Save',
+    changes: true,
     description:
-      'Saves the open scene, or the open prefab in prefab mode. This includes changes the user made.',
+      'Saves the open scene, or the open prefab in prefab mode. The tools that change something save by themselves, so this is for changes of the user.',
     inputSchema: input(),
   },
   {
     name: 'update_scene_settings',
     title: 'Change the scene settings',
+    changes: true,
     description:
       'Changes gravity, ambient light, fog, sky, tone mapping and the like of the open scene. get_scene shows the fields.',
     inputSchema: input(
@@ -333,6 +346,7 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
       'Writes a Rust server for multiplayer to server/ of the project. Does nothing if there is one. Read the docs page "multiplayer" first.',
     inputSchema: input(),
     inMain: true,
+    changes: true,
   },
 ];
 

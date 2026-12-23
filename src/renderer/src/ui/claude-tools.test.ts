@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { CLAUDE_TOOLS } from '../../../shared/claude-tools';
+import { CLAUDE_TOOLS, SAVE_AFTER_CHANGE } from '../../../shared/claude-tools';
 import type { ToolResult } from '../../../shared/claude';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
@@ -38,6 +38,12 @@ beforeEach(() => {
         if (editor.focus) editor.prefabs.saveOpen();
         else editor.markSaved(editor.document.path!);
         return Promise.resolve(true);
+      }),
+      saveAll: vi.fn(() => {
+        if (editor.focus?.dirty) editor.prefabs.saveOpen();
+        const { path, dirty } = editor.document;
+        if (dirty && path !== null) editor.markSaved(path);
+        return Promise.resolve(!dirty || path !== null);
       }),
       openPrefab: (prefab) => {
         editor.openPrefab(prefab);
@@ -84,11 +90,10 @@ it('has every tool that Claude is offered', async () => {
   }
 });
 
-it('edits in steps that can be undone', async () => {
+it('edits the scene', async () => {
   const text = await ok('create_objects', { objects: [{ name: 'Crate' }, { name: 'Lid' }] });
   const [crate, lid] = [find('Crate'), find('Lid')];
   expect(text).toBe(`Created:\n- Crate [${crate.id}]\n- Lid [${lid.id}]`);
-  expect(editor.history.undoLabel).toBe('Claude: Create objects');
 
   await ok('move_objects', { ids: [lid.id], parent: crate.id });
   expect(lid.parent).toBe(crate);
@@ -99,11 +104,30 @@ it('edits in steps that can be undone', async () => {
   await ok('duplicate_objects', { ids: [crate.id] });
   await ok('delete_objects', { ids: [crate.id] });
   expect(await ok('get_scene')).toContain('- Crate (1) [');
+});
 
-  await ok('undo');
-  expect(find('Crate')).toBe(crate);
-  editor.rename(crate, 'Box');
-  expect(await fails('undo')).toContain('not yours: "Rename"');
+it('saves and forgets the undo history after a change', async () => {
+  editor.createEmpty();
+  await ok('get_scene');
+  expect(editor.document.dirty).toBe(true);
+  expect(editor.history.canUndo).toBe(true);
+
+  await ok('create_objects', { objects: [{ name: 'Crate' }] });
+  expect(editor.document.dirty).toBe(false);
+  expect(editor.history.canUndo).toBe(false);
+
+  editor.createEmpty();
+  editor.undo();
+  await ok(SAVE_AFTER_CHANGE);
+  expect(editor.history.canRedo).toBe(false);
+  expect(editor.document.dirty).toBe(false);
+});
+
+it('keeps the undo history of a scene that has no file', async () => {
+  editor.newScene();
+  expect(await ok('create_objects', { objects: [{ name: 'Crate' }] })).toContain('not saved');
+  expect(editor.history.canUndo).toBe(true);
+  expect(editor.document.dirty).toBe(true);
 });
 
 it('waits until the user let go of a gizmo', async () => {
@@ -126,11 +150,18 @@ it('makes and edits prefabs', async () => {
   expect(find('Crate (1)').tags).toEqual(['box']);
 
   expect(await ok('open_prefab', { path: 'prefabs/Crate.prefab.json' })).toContain('Prefab mode');
-  await ok('create_objects', { objects: [{ name: 'Lid' }] });
-  expect(await fails('delete_objects', { ids: [editor.focus!.root.id] })).toContain('root');
+  // A change of the user is not saved yet.
+  editor.createEmpty();
   expect(await fails('close_prefab')).toContain('unsaved');
+  editor.undo();
+  await ok('create_objects', { objects: [{ name: 'Lid' }] });
+  expect(editor.focus!.dirty).toBe(false);
+  expect(editor.history.canUndo).toBe(false);
+  expect(await fails('delete_objects', { ids: [editor.focus!.root.id] })).toContain('root');
   expect(await ok('save')).toBe('Saved prefabs/Crate.prefab.json.');
   await ok('close_prefab');
+  expect(editor.document.dirty).toBe(false);
+  expect(editor.history.canUndo).toBe(false);
   expect(find('Crate').children.map((child) => child.name)).toEqual(['Lid']);
 });
 

@@ -104,6 +104,7 @@ let service: ClaudeService;
 let updates: ChatUpdate[];
 const callTool = vi.fn(() => Promise.resolve({ text: 'the scene' }));
 const reloadProject = vi.fn();
+const saveProject = vi.fn();
 
 function start(): ClaudeService {
   return new ClaudeService({
@@ -114,6 +115,7 @@ function start(): ClaudeService {
     send: (update) => updates.push(structuredClone(update)),
     callTool,
     reloadProject,
+    saveProject,
     find: () => ({
       command: process.execPath,
       args: [join(root, 'claude.mjs')],
@@ -202,6 +204,7 @@ it('waits for a permission, and remembers it only for the chat', async () => {
     updatedPermissions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }],
   });
   expect(reloadProject).toHaveBeenCalled();
+  expect(saveProject).toHaveBeenCalledOnce();
 });
 
 it('passes on why something is not allowed', async () => {
@@ -210,6 +213,7 @@ it('passes on why something is not allowed', async () => {
   const { items } = await finished(id);
   expect(items[1]).toMatchObject({ state: 'failed' });
   expect(shown(items)[2]).toContain('said: Use b.txt');
+  expect(saveProject).not.toHaveBeenCalled();
 });
 
 it('runs the tools of Easel', async () => {
@@ -294,6 +298,7 @@ it('says when the program is not there', async () => {
     send: () => undefined,
     callTool,
     reloadProject,
+    saveProject,
     find: () => null,
   });
   expect(service.read().program).toBeNull();

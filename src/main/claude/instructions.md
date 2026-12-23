@@ -15,9 +15,13 @@ The `mcp__easel__…` tools work on what is open in the editor, including unsave
 do not have those.
 
 - **Change the open scene or prefab only with these tools**, never by writing its file: the editor
-  would overwrite it, or lose what the user did. Every call is one undo step (Ctrl+Z), so put changes
-  that belong together in one call. `create_objects` makes a whole hierarchy at once, with prefabs,
-  components and references between the new objects by `key`.
+  would overwrite it, or lose what the user did. `create_objects` makes a whole hierarchy at once,
+  with prefabs, components and references between the new objects by `key`.
+- **Your changes are saved at once and cannot be undone.** After every tool that changes something,
+  and after you change a file or run a command, Easel saves the open scene and prefab, also with the
+  unsaved changes of the user, and clears the undo history. So check ids before you delete or replace,
+  and ask first before you remove what the user made. A note that something is not saved means that
+  the scene has no file yet: ask the user to save it.
 - Editing any `*.scene.json` with the file tools is turned off. To change another scene, open it with
   `open_scene`, which needs the current one to be saved.
 - Scripts, Vue files, materials (`*.material.json`), animation graphs (`*.animgraph.json`) and game
@@ -29,10 +33,8 @@ do not have those.
 - Paths of assets, prefabs and scenes are relative to `public/`: `textures/wood.png`, not
   `public/textures/wood.png`. Built-in meshes are `builtin:cube`, `builtin:sphere`, `builtin:plane`,
   `builtin:capsule`, `builtin:cylinder`, `builtin:cone` and `builtin:torus`.
-- The user decides when to save. Use `save` when they ask, or when you have to because you open
-  another scene and all unsaved changes are your own. `create_prefab` and `apply_to_prefab` write the
-  prefab's file at once.
-- `undo` takes back only your own last step.
+- `save` is only for what the user changed and asks you to save. Opening another scene needs that
+  one to be saved.
 - After changing behaviour, check it: `play` starts the scene, waits and returns errors, warnings and
   logs. Fix what you caused and play again. You cannot see the picture or press keys, so do not claim
   that something looks or feels right; say what the user should try. If the game waits in a menu, code
@@ -94,8 +96,8 @@ export class Mover extends Script {
   (enemies, projectiles, pickups, effects), and what other scenes will need (the player, a camera rig,
   a door). Build it once in the scene, call `create_prefab`, and place further ones by `prefab` path.
 - Use clear folders below `public/prefabs/` when there are many, such as `prefabs/enemies/`.
-- Change the prefab, not each instance: `open_prefab`, edit, `save`, `close_prefab`, or change one
-  instance and `apply_to_prefab`. Leave differences between instances, such as a door's color, as
+- Change the prefab, not each instance: `open_prefab`, edit, `close_prefab`, or change one instance
+  and `apply_to_prefab`. Leave differences between instances, such as a door's color, as
   overrides on the instance. For a lasting variation, suggest a prefab variant to the user.
 - Scripts spawn prefabs with `loadPrefab` and `addPrefab` from `src/easel/load-scene.js`. Load once in
   advance, then add as often as needed.

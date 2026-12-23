@@ -1,5 +1,5 @@
 import type { ToolResult } from '../../../shared/claude';
-import { CLAUDE_TOOLS } from '../../../shared/claude-tools';
+import { CLAUDE_TOOLS, SAVE_AFTER_CHANGE } from '../../../shared/claude-tools';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { fileNameProblem, toProjectPath } from '../../../shared/project';
 import { isRecord } from '../../../shared/records';
@@ -30,7 +30,10 @@ type Input = Record<string, unknown>;
 
 export interface ToolContext {
   editor: Editor;
-  documents: Pick<DocumentController, 'openSceneFile' | 'save' | 'openPrefab' | 'closePrefab'>;
+  documents: Pick<
+    DocumentController,
+    'openSceneFile' | 'save' | 'saveAll' | 'openPrefab' | 'closePrefab'
+  >;
   files: Pick<FileActions, 'createScene'>;
   /** Resolves once the files that save themselves, such as prefabs, are written. */
   settled: () => Promise<void>;
@@ -38,31 +41,56 @@ export interface ToolContext {
   play: () => Promise<boolean>;
 }
 
-/** Tells steps of Claude from those of the user in the undo history. */
-const STEP = 'Claude: ';
 /** How often to look whether the user let go of a gizmo. */
 const EDIT_WAIT_MS = 50;
+const NOT_SAVED =
+  'Note: It is not saved yet. Ask the user to save with File ▸ Save; a new scene has no file.';
+
+/** The last call of each editor, which the next one waits for. */
+const running = new WeakMap<Editor, Promise<unknown>>();
 
 /**
- * Runs the tools that Claude has in the editor. Edits go through the same undo history as those of
- * the user, one step for each call, and nothing here asks the user or drops changes.
+ * Runs the tools that Claude has in the editor. Nothing here asks the user or drops changes. After
+ * a call that changed something, the scene and the open prefab are saved, also with the changes of
+ * the user, and the undo history is cleared.
  */
-export async function runClaudeTool(
+export function runClaudeTool(
   context: ToolContext,
   name: string,
   input: Input,
 ): Promise<ToolResult> {
+  // One at a time: a change made while the last one is written would count as saved, but is not.
+  const last = running.get(context.editor) ?? Promise.resolve();
+  const result = last.then(() => runNow(context, name, input));
+  running.set(context.editor, result);
+  return result;
+}
+
+/** Never rejects, so that the next call runs too. */
+async function runNow(context: ToolContext, name: string, input: Input): Promise<ToolResult> {
   const run = TOOLS[name];
-  if (!run) return { text: `There is no tool ${name}.`, isError: true };
+  const isSave = name === SAVE_AFTER_CHANGE;
+  if (!run && !isSave) return { text: `There is no tool ${name}.`, isError: true };
   try {
     // An edit in the middle of a drag would become a part of it.
     while (context.editor.history.isInEdit) {
       await new Promise((resolve) => setTimeout(resolve, EDIT_WAIT_MS));
     }
-    return { text: await run(context, input) };
+    const text = run ? await run(context, input) : '';
+    const changes = isSave || CLAUDE_TOOLS.some((tool) => tool.name === name && tool.changes);
+    if (!changes || (await saveAndForget(context))) return { text };
+    return { text: `${text}\n\n${NOT_SAVED}` };
   } catch (error) {
     return { text: error instanceof Error ? error.message : String(error), isError: true };
   }
+}
+
+/** Resolves to false, and keeps the undo history, if something could not be saved. */
+async function saveAndForget({ editor, documents, settled }: ToolContext): Promise<boolean> {
+  const isSaved = await documents.saveAll();
+  await settled();
+  if (isSaved) editor.clearHistory();
+  return isSaved;
 }
 
 const TOOLS: Record<string, (context: ToolContext, input: Input) => string | Promise<string>> = {
@@ -173,16 +201,6 @@ const TOOLS: Record<string, (context: ToolContext, input: Input) => string | Pro
     return `Selected ${objects.map(nameOf).join(', ')}.`;
   },
 
-  undo({ editor }) {
-    const { undoLabel } = editor.history;
-    if (undoLabel === null) throw new Error('There is nothing to undo.');
-    if (!undoLabel.startsWith(STEP)) {
-      throw new Error(`The last change is not yours: "${undoLabel}". Only the user may undo it.`);
-    }
-    editor.undo();
-    return `Took back "${undoLabel.slice(STEP.length)}".`;
-  },
-
   async create_prefab({ editor, settled }, { object: id, folder = 'prefabs' }) {
     const object = requireObject(editor, id);
     const path = folder === '' ? '' : cleanPath(folder).replace(/\/+$/, '');
@@ -279,7 +297,7 @@ const TOOLS: Record<string, (context: ToolContext, input: Input) => string | Pro
 
 function step<T>(editor: Editor, tool: string, action: (notes: string[]) => T): EditResult<T> {
   const title = CLAUDE_TOOLS.find((t) => t.name === tool)?.title ?? tool;
-  return editAsStep(editor, STEP + title, action);
+  return editAsStep(editor, title, action);
 }
 
 function report(text: string, { notes }: EditResult<unknown>): string {
@@ -307,9 +325,7 @@ function refuseUnsavedPrefab(editor: Editor): void {
 function refuseUnsaved(editor: Editor): void {
   refuseUnsavedPrefab(editor);
   if (!editor.document.dirty) return;
-  throw new Error(
-    'The open scene has unsaved changes. Ask the user whether to save them, unless all are yours.',
-  );
+  throw new Error('The open scene has unsaved changes. Ask the user whether to save them.');
 }
 
 function scenePath(path: unknown): string {

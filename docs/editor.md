@@ -1171,7 +1171,9 @@ Cut is available in the Hierarchy and Scene view, where these commands act on ob
 [Version Control](version-control.md#opening-the-panel) and [Claude Code](claude-code.md#the-panel)
 they never act on objects. Undo and Redo
 cover scene edits, component values, materials and animation graphs. Opening another scene clears
-that history. In [prefab mode](#prefab-mode), Undo and Redo use the prefab's own history and
+that history, and so does a change made by
+[Claude Code](claude-code.md#saving-and-undo), which also saves. In
+[prefab mode](#prefab-mode), Undo and Redo use the prefab's own history and
 `Ctrl+S` saves only the prefab.
 
 ## Settings

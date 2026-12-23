@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ClaudeToolCall, ToolResult } from '../../shared/claude';
-import { CLAUDE_TOOLS } from '../../shared/claude-tools';
+import { CLAUDE_TOOLS, SAVE_AFTER_CHANGE } from '../../shared/claude-tools';
 import { readDocs } from './easel-docs';
 import { describeGame, type PlayedGame } from './game-messages';
 
@@ -53,6 +53,11 @@ export class EditorTools {
       return { text: `There is no tool ${name}.`, isError: true };
     }
     return this.runInEditor(name, input);
+  }
+
+  /** Call after Claude changed files without the editor UI, which then saves what it has open. */
+  async saveAfterChange(): Promise<void> {
+    await this.runInEditor(SAVE_AFTER_CHANGE, {});
   }
 
   /** Call with what the editor UI answered. */

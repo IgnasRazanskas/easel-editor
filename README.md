@@ -41,8 +41,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   the editor, which compares and merges scenes by object
   ([the docs](docs/version-control.md)).
 - **Claude Code** in a panel of the editor: chat with Claude, on your own Claude plan, while it builds
-  scenes and prefabs, writes scripts and plays the game to find errors. What it changes in the scene
-  shows at once and can be undone ([the docs](docs/claude-code.md)).
+  scenes and prefabs, writes scripts and plays the game to find errors. What it changes shows at
+  once and is saved, which clears the undo history ([the docs](docs/claude-code.md)).
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).

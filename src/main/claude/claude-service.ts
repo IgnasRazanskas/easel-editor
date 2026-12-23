@@ -31,6 +31,8 @@ export interface ClaudeServiceOptions {
   callTool(name: string, input: Record<string, unknown>): Promise<ToolResult>;
   /** Looks for files that Claude changed. */
   reloadProject(): void;
+  /** Has the editor save what it has open. */
+  saveProject(): void;
   find?: () => ClaudeProgram | null;
 }
 
@@ -151,6 +153,10 @@ export class ClaudeService implements ChatHost {
 
   changedFiles(): void {
     if (!this.isDisposed) this.options.reloadProject();
+  }
+
+  saveProject(): void {
+    if (!this.isDisposed) this.options.saveProject();
   }
 
   private save(): void {

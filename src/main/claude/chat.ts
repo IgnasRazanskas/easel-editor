@@ -10,6 +10,7 @@ import {
   type ClaudeModel,
   type PermissionAnswer,
   type PermissionRequest,
+  type ToolItem,
   type ToolResult,
 } from '../../shared/claude';
 import { asRecord, isRecord } from '../../shared/records';
@@ -30,6 +31,8 @@ export interface ChatHost {
   foundModels(models: ClaudeModel[]): void;
   /** Claude may have changed files of the project. */
   changedFiles(): void;
+  /** Claude changed something without the editor, which has to save what it has open now. */
+  saveProject(): void;
 }
 
 /** What the program does for one message of the user. */
@@ -62,6 +65,8 @@ const READING_TOOLS = [
   'Grep',
   'LS',
   'Read',
+  'Skill',
+  'TaskOutput',
   'TodoWrite',
   'ToolSearch',
   'WebFetch',
@@ -236,6 +241,7 @@ export class ChatRunner {
     if (finished.some(({ name }) => !READING_TOOLS.includes(name) && !findEaselTool(name))) {
       this.host.changedFiles();
     }
+    if (finished.some(changedWithoutEditor)) this.host.saveProject();
     switch (message.type) {
       case 'system':
         if (message.subtype === 'init') this.setSession(message.session_id);
@@ -338,7 +344,7 @@ export class ChatRunner {
   private askToUse(id: string, request: Message): Promise<Message> {
     const tool = String(request.tool_name);
     const input = asRecord(request.input);
-    // They only change what is open in the editor, where it can be undone.
+    // They work through the editor, which refuses what would lose changes.
     if (findEaselTool(tool)) return Promise.resolve({ behavior: 'allow', updatedInput: input });
     if (this.turn?.isStopping) {
       return Promise.resolve({ behavior: 'deny', message: 'The user stopped this.' });
@@ -382,6 +388,14 @@ export class ChatRunner {
     this.changedItems.clear();
     this.host.changed(this, items);
   }
+}
+
+/** The editor saves by itself after the tools of Easel that run in it. */
+function changedWithoutEditor({ name, state }: ToolItem): boolean {
+  if (state !== 'done') return false;
+  const tool = findEaselTool(name);
+  if (tool) return Boolean(tool.inMain && tool.changes);
+  return !READING_TOOLS.includes(name);
 }
 
 function newTurn(): Turn {
