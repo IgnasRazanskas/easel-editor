@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createProject, STARTER_SCENE } from './create-project';
 import { ProjectScanner } from './scanner';
+import { scriptSnippetsFile } from './script-snippets';
 import { RECOMMENDED_EXTENSIONS, TSCONFIG } from './typings';
 
 let root: string;
@@ -64,6 +65,7 @@ describe('createProject', () => {
 
     expect(JSON.parse(read('tsconfig.json'))).toEqual(TSCONFIG);
     expect(JSON.parse(read('.vscode/extensions.json'))).toEqual(RECOMMENDED_EXTENSIONS);
+    expect(read('.vscode/easel.code-snippets')).toBe(scriptSnippetsFile());
     // The types of scene files, which the loader names in its comments.
     expect(read('src/easel/types.d.ts')).toContain('export interface EaselScene');
     expect(read('src/easel/load-scene.js')).toContain("import('./types').EaselScene");

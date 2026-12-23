@@ -191,6 +191,9 @@ How each type is stored in a scene is in [Scenes and prefabs](scene-format.md#sc
 Conditions use the names of the other attributes of the same script or group, literals, `!`, `&&`,
 `||`, `==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=` and parentheses.
 
+Visual Studio Code and the editors built on it [complete these tags](projects.md#autocomplete) after
+`@` in a comment.
+
 ## Required attributes
 
 Mark an attribute that must not be forgotten with `@required`, or `required: true` in

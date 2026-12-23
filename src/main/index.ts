@@ -56,6 +56,7 @@ import { readProjectInfo } from './projects/project-info';
 import { appIconFile, tileIcon } from './projects/app-icon';
 import { ProjectRegistry } from './projects/registry';
 import { ensurePackageTypings } from './projects/package-typings';
+import { ensureScriptSnippets } from './projects/script-snippets';
 import { ensureTypings } from './projects/typings';
 import type { ProjectSession } from './projects/session';
 import { addServerFromMenu } from './server-actions';
@@ -134,6 +135,7 @@ async function showInCodeEditor(
   const file = path === null ? undefined : session.locate(path);
   // Projects from before Easel wrote one, or made elsewhere, get autocomplete for PlayCanvas too.
   await ensureTypings(session.project.path);
+  await ensureScriptSnippets(session.project.path);
   ensurePackageTypings(session.project.path);
   await openInCodeEditor(preferencesFile, session.project.path, file, place);
 }

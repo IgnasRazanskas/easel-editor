@@ -18,6 +18,7 @@ MyGame/
   README.md
   .gitignore
   .vscode/extensions.json   Suggests the Vue and shader extensions of Visual Studio Code
+  .vscode/easel.code-snippets  Completes the tags of script attributes ([below](#autocomplete))
   node_modules/@types/playcanvas/  PlayCanvas types for code editors, until `npm install`
   .easel/
     project.json            { "startScene": "public/scenes/Main.scene.json" }
@@ -484,8 +485,22 @@ own code can too: `/** @type {import('./easel/types').EaselScene} */`.
 and shader (`slevesque.shader`) extensions, because Visual Studio Code cannot show `.vue` or shader
 files well without them. Other editors ignore it.
 
-The `@attribute`, `@range` and the other [tags](scripts.md#tags) of script attributes are ordinary
-comments to the editor: it does not complete them, and does not complain about them either.
+**`.vscode/easel.code-snippets`** completes the [tags](scripts.md#tags) of script attributes in
+Visual Studio Code and the editors built on it (VSCodium, Cursor, Windsurf). Type `@` in a comment of
+a JavaScript or TypeScript file to choose `@attribute`, `@required`, `@title`, `@range`, `@step`,
+`@precision`, `@placeholder`, `@resource` (with a list of the asset types), `@visibleif` or
+`@enabledif`. The editor itself completes the others, such as `@type`, and also suggests
+`@requires`, which is not `@required`. Typing `attribute` outside a comment offers a whole
+attribute, with its comment.
+
+New Project writes this file, and so does opening a project or a file of it in the code editor. Easel
+replaces it when its own version differs, so put other snippets in another file. To change it or be
+without it, delete its first line (`// Written by Easel, which replaces this file.`) or leave just
+`{}` in it; if the file is deleted, it is written again. Easel changes no other file in `.vscode/`.
+
+Zed, Sublime Text and WebStorm do not read these snippets and do not complete the tags. In every
+editor the tags are ordinary comments: names in a condition of `@visibleif` are not completed, and a
+wrong tag is not marked in the editor.
 
 ## The game
 

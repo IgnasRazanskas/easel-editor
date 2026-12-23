@@ -5,6 +5,7 @@ import prefabSupport from 'virtual:easel-prefab-bundle';
 import { GAME_SETTINGS_PATH, gameSettings } from '../../shared/game-settings';
 import type { ProjectInfo } from '../../shared/project';
 import { ProjectError, readProjectInfo, toPackageName } from './project-info';
+import { SCRIPT_SNIPPETS_FILE, scriptSnippetsFile } from './script-snippets';
 import { PROJECT_SETTINGS_FILE, type SharedSettings } from './settings';
 import {
   ensureEngineTypings,
@@ -60,6 +61,7 @@ function projectFiles(name: string): Map<string, string> {
   // For the code editor, which completes the PlayCanvas API with them.
   files.set(TSCONFIG_FILE, toJson(TSCONFIG));
   files.set(RECOMMENDED_EXTENSIONS_FILE, toJson(RECOMMENDED_EXTENSIONS));
+  files.set(SCRIPT_SNIPPETS_FILE, scriptSnippetsFile());
   return files;
 }
 
