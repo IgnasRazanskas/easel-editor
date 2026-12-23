@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  listLevel,
-  scriptFolders,
-  searchItems,
-  showAddComponentMenu,
-  type AddItem,
-} from './add-component-menu';
+import { scriptFolders, showAddComponentMenu, type AddItem } from './add-component-menu';
 import { closeContextMenu } from './context-menu';
+import { listLevel, searchItems } from './search-menu';
 import { listComponentDefinitions } from '../core/components/registry';
 import { icon } from './icons';
 
