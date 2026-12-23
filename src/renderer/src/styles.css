@@ -1350,6 +1350,12 @@ body[data-component-drag='none'] * {
   color: var(--missing);
   font-size: 11px;
 }
+.field-group.unset > summary::after {
+  content: 'Required';
+  margin-left: 8px;
+  color: var(--missing);
+  font-size: 11px;
+}
 .object-name {
   overflow: hidden;
   text-overflow: ellipsis;

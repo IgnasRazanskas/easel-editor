@@ -217,7 +217,8 @@ of `json` groups. Other types always have a value, so the tag does nothing on th
 or on a `json` group that is not a list). An attribute is not set when it is `null` or `''`, when
 it refers to a deleted object or file, or when it is a list that is empty or has such an element.
 
-- In the Inspector the field is red with **Required** below it (a list has a red title).
+- In the Inspector the field is red with **Required** below it. A list has a red title with
+  **Required** after it, and an empty list still shows it.
 - The [status line and Console](editor.md#status-line-and-console) list each as an error while the
   scene or prefab is open. A double click selects the object.
 - **Play** shows a notification naming what is not set in the open scene, such as
