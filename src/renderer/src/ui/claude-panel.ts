@@ -1,6 +1,7 @@
 import {
   CLAUDE_EFFORTS,
   DEFAULT_CHAT_OPTIONS,
+  EFFORT_NAMES,
   readChatOptions,
   type Chat,
   type ChatItem,
@@ -15,11 +16,13 @@ import {
   type PermissionAnswer,
   type ProjectHistory,
 } from '../../../shared/claude';
+import type { TaskList } from '../../../shared/claude-tasks';
 import type { ClaudeBridge } from '../../../shared/ipc';
 import { timeAgo } from '../launcher/time-ago';
 import { HistoryView } from './claude-history';
 import { renderItem, shortPath, type MessageContext } from './claude-messages';
 import { renderRequest } from './claude-requests';
+import { TasksView } from './claude-tasks';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
 import { reasonOf } from './reason-of';
@@ -51,13 +54,6 @@ const RECENT_CHATS = 5;
 /** How far from the end still counts as reading the end, in pixels. */
 const END_MARGIN = 40;
 
-const EFFORT_NAMES: Record<ClaudeEffort, string> = {
-  low: 'Low effort',
-  medium: 'Medium effort',
-  high: 'High effort',
-  xhigh: 'Extra high effort',
-  max: 'Maximum effort',
-};
 const STATE_TEXTS: Record<ChatState, string> = {
   idle: '',
   running: 'Claude is working…',
@@ -84,13 +80,14 @@ export class ClaudePanel {
   /** The open chat. Null for a new one that has no messages yet. */
   private chat: Chat | null = null;
   private newOptions: ChatOptions = loadOptions();
-  private view: 'chat' | 'chats' | 'history' = 'chat';
+  private view: 'chat' | 'chats' | 'tasks' | 'history' = 'chat';
   /** The chat in the list that the user is asked about. */
   private deleting: string | null = null;
   private isSending = false;
   /** While the files of the project are replaced by those of another version. */
   private isGoingBack = false;
   private reading: Promise<void> | null = null;
+  private areTasksStarted = false;
 
   private readonly items = new Map<string, HTMLElement>();
   private readonly requests = new Map<string, HTMLElement>();
@@ -104,14 +101,23 @@ export class ClaudePanel {
   private readonly listButton = button('Chats', () => {
     this.showView(this.view === 'chats' ? 'chat' : 'chats');
   });
+  private readonly tasksButton = button('Tasks', () => {
+    this.showView(this.view === 'tasks' ? 'chat' : 'tasks');
+  });
   private readonly historyButton = button('History', () => {
     this.showView(this.view === 'history' ? 'chat' : 'history');
   });
   private readonly newButton = button('New Chat', () => this.newChat());
   private readonly notice = h('div', { class: 'claude-missing' });
   private readonly list = h('div', { class: 'claude-list' });
+  private readonly tasks = new TasksView({
+    change: (change) =>
+      this.attempt(async (bridge) => this.showTasks(await bridge.changeTasks(change))),
+    openChat: (id) => void this.openChat(id),
+    models: () => this.state?.models ?? [],
+  });
   private readonly history = new HistoryView({
-    isBusy: () => this.isGoingBack || this.isAnyWorking,
+    isBusy: () => this.isGoingBack || this.isAnyWorking || this.tasks.isWorking,
     goBack: (point) => void this.goBack(point),
     setLimit: (limit) => void this.changeHistory((bridge) => bridge.setHistoryLimit(limit)),
     clear: () => void this.changeHistory((bridge) => bridge.clearHistory()),
@@ -172,6 +178,8 @@ export class ClaudePanel {
     this.listButton.prepend(icon('chat'));
     this.listButton.title = 'Chats of this project';
     this.newButton.title = 'Start a new chat';
+    this.tasksButton.prepend(icon('checklist'));
+    this.tasksButton.title = 'Write down what to make, and have Claude plan it and do it';
     this.historyButton.prepend(icon('history'));
     this.historyButton.title = 'Go back to the project from before or after a message';
     this.newButton.prepend(icon('plus'));
@@ -185,11 +193,13 @@ export class ClaudePanel {
         icon('sparkle'),
         this.title,
         this.listButton,
+        this.tasksButton,
         this.historyButton,
         this.newButton,
       ),
       this.notice,
       this.list,
+      this.tasks.element,
       this.history.element,
       this.log,
       this.asked,
@@ -197,6 +207,7 @@ export class ClaudePanel {
       this.composer,
     );
     bridge?.onUpdate((update) => this.receive(update));
+    bridge?.onTasks((list) => this.showTasks(list));
     this.render();
   }
 
@@ -245,7 +256,8 @@ export class ClaudePanel {
 
   /** Moves the keyboard to the message. */
   focus(): void {
-    if (this.composer.hidden) this.element.focus();
+    if (this.view === 'tasks') this.tasks.focus();
+    else if (this.composer.hidden) this.element.focus();
     else this.input.focus();
   }
 
@@ -259,6 +271,7 @@ export class ClaudePanel {
       try {
         const state = await bridge.read();
         this.state = state;
+        this.tasks.show(state.tasks);
         this.chats.clear();
         for (const chat of state.chats) this.chats.set(chat.id, chat);
         // It looks through the project, which the rest does not have to wait for.
@@ -433,6 +446,7 @@ export class ClaudePanel {
     if (models && this.state) {
       this.state.models = models;
       this.renderOptions();
+      this.tasks.render();
     }
     if (requests.length > 0 && !this.context.isShown()) {
       const isNew = requests.some(({ id }) => !this.announced.has(id));
@@ -453,6 +467,19 @@ export class ClaudePanel {
       this.showItem(item);
     }
     this.renderChat();
+  }
+
+  private showTasks(list: TaskList): void {
+    const wasWorking = this.tasks.isWorking;
+    const wasStarted = this.areTasksStarted;
+    this.areTasksStarted = list.isStarted;
+    this.tasks.show(list);
+    if (wasWorking !== this.tasks.isWorking) this.renderHistory();
+    if (!wasStarted || list.isStarted || this.context.isShown()) return;
+    const isDone = list.tasks.every(({ state }) => state === 'done');
+    this.context.notify(
+      isDone ? 'Claude is done with the task list.' : 'Claude stopped working on the task list.',
+    );
   }
 
   // --- Showing it --------------------------------------------------------------------------------
@@ -491,6 +518,7 @@ export class ClaudePanel {
     this.render();
     // The user may have changed something since the last message.
     if (view === 'history') void this.changeHistory((bridge) => bridge.history());
+    if (view === 'tasks') this.tasks.focus();
   }
 
   private renderHistory(): void {
@@ -504,11 +532,14 @@ export class ClaudePanel {
     const isMissing = !state?.program;
     this.listButton.setAttribute('aria-pressed', String(isListOpen));
     this.listButton.disabled = this.chats.size === 0 && !isListOpen;
+    this.tasksButton.setAttribute('aria-pressed', String(view === 'tasks'));
+    this.tasksButton.disabled = isMissing && view !== 'tasks';
     this.historyButton.setAttribute('aria-pressed', String(view === 'history'));
     this.historyButton.disabled = !state;
     this.newButton.disabled = isMissing;
     this.notice.hidden = !isMissing || view !== 'chat';
     this.list.hidden = !isListOpen;
+    this.tasks.element.hidden = view !== 'tasks';
     this.history.element.hidden = view !== 'history';
     this.log.hidden = view !== 'chat' || (isMissing && !this.chat);
     this.composer.hidden = isMissing || view !== 'chat';
@@ -543,7 +574,12 @@ export class ClaudePanel {
   /** What changes while Claude works. */
   private renderChat(): void {
     const { chat, view } = this;
-    const titles = { chat: chat?.title || 'New chat', chats: 'Chats', history: 'History' };
+    const titles = {
+      chat: chat?.title || 'New chat',
+      chats: 'Chats',
+      tasks: 'Tasks',
+      history: 'History',
+    };
     this.title.textContent = titles[view];
     this.title.title = this.title.textContent;
     this.start.hidden = chat !== null;

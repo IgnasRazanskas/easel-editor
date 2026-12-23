@@ -15,6 +15,12 @@ import {
   type HistoryPoint,
   type ProjectHistory,
 } from '../../../shared/claude';
+import {
+  EMPTY_TASK_LIST,
+  type ClaudeTask,
+  type TaskChange,
+  type TaskList,
+} from '../../../shared/claude-tasks';
 import type { ClaudeBridge } from '../../../shared/ipc';
 import { ClaudePanel, OPTIONS_KEY } from './claude-panel';
 
@@ -34,6 +40,8 @@ let stored: Chat;
 let history: ProjectHistory;
 let isShown: boolean;
 let update: (update: ChatUpdate) => void;
+let tasks: TaskList;
+let updateTasks: (list: TaskList) => void;
 let panel: ClaudePanel;
 const bridge = {
   read: vi.fn(() => Promise.resolve(structuredClone(state))),
@@ -54,6 +62,11 @@ const bridge = {
     update = listener;
     return () => undefined;
   },
+  changeTasks: vi.fn((_change: TaskChange) => Promise.resolve(structuredClone(tasks))),
+  onTasks: (listener: typeof updateTasks) => {
+    updateTasks = listener;
+    return () => undefined;
+  },
   runTools: () => () => undefined,
 } satisfies ClaudeBridge;
 /** Runs before the files are replaced. */
@@ -71,7 +84,9 @@ beforeEach(async () => {
   vi.clearAllMocks();
   localStorage.clear();
   stored = chat();
-  state = { program: '/bin/claude', folder: 'C:\\game', models: [...KNOWN_MODELS], chats: [] };
+  tasks = structuredClone(EMPTY_TASK_LIST);
+  const models = [...KNOWN_MODELS];
+  state = { program: '/bin/claude', folder: 'C:\\game', models, chats: [], tasks };
   history = { entries: [], limit: 10, size: 0, current: null };
   isShown = true;
   await openPanel();
@@ -131,7 +146,7 @@ it('starts a chat and shows what Claude says as it arrives', async () => {
   const message = { text: 'Make a door', editor: 'Open scene', project: 'Scenes' };
   expect(bridge.send).toHaveBeenCalledWith(null, message, options);
   expect(find('h2').textContent).toBe('Make a door');
-  expect(find('[role=status]').textContent).toBe('Claude is working…');
+  expect(find('.claude-log [role=status]').textContent).toBe('Claude is working…');
 
   say([{ id: 'a', kind: 'assistant', text: 'I will' }]);
   say([{ id: 'a', kind: 'assistant', text: 'I will **do** it' }]);
@@ -143,7 +158,7 @@ it('starts a chat and shows what Claude says as it arrives', async () => {
   await click('Stop');
   expect(bridge.stop).toHaveBeenCalledWith('new');
   say([], { state: 'idle' });
-  expect(find('[role=status]').textContent).toBe('');
+  expect(find('.claude-log [role=status]').textContent).toBe('');
   await write('Also a window');
   expect(bridge.send).toHaveBeenLastCalledWith('new', expect.anything(), expect.anything());
 });
@@ -151,7 +166,7 @@ it('starts a chat and shows what Claude says as it arrives', async () => {
 it('stops with Escape, but only while Claude works', async () => {
   const press = () => {
     const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    find('textarea').dispatchEvent(event);
+    find('.claude-composer textarea').dispatchEvent(event);
     return event.defaultPrevented;
   };
   expect(press()).toBe(false);
@@ -164,7 +179,7 @@ it('gives the text back when it could not be sent', async () => {
   bridge.send.mockRejectedValueOnce(new Error("Error invoking remote method 'x': Error: No."));
   await write('Make a door');
   expect(find('[role=alert]').textContent).toBe('No.');
-  expect(find<HTMLTextAreaElement>('textarea').value).toBe('Make a door');
+  expect(find<HTMLTextAreaElement>('.claude-composer textarea').value).toBe('Make a door');
 });
 
 it('shows tool calls and changes of files', async () => {
@@ -395,6 +410,98 @@ it('shows the history as a timeline, which can be limited and cleared', async ()
   expect(find('.claude-timeline').textContent).toContain('There are no versions yet');
   await click('History');
   expect(isVisible(find('.claude-composer'))).toBe(true);
+});
+
+const taskList = (changes: Partial<TaskList> = {}): TaskList => {
+  const about = { state: 'waiting', isBegun: false, result: '' } as const;
+  const all: ClaudeTask[] = [
+    { ...about, id: 'key', text: 'Make a key', state: 'done', isBegun: true, result: 'A prefab.' },
+    { ...about, id: 'door', text: 'Make a door' },
+    { ...about, id: 'menu', text: 'Make a menu' },
+  ];
+  const group = { reason: 'Same script', model: 'sonnet', effort: 'low', chat: null } as const;
+  return {
+    ...EMPTY_TASK_LIST,
+    tasks: all,
+    groups: [
+      { ...group, id: 'g1', title: 'Key', tasks: ['key'], after: [], chat: 'one' },
+      { ...group, id: 'g2', title: 'Door', tasks: ['door'], after: ['g1'] },
+    ],
+    ...changes,
+  };
+};
+
+it('adds tasks and starts them', async () => {
+  await click('Tasks');
+  expect(isVisible(find('.claude-composer'))).toBe(false);
+  expect(buttonOf('Plan').disabled).toBe(true);
+  expect(buttonOf('Start').disabled).toBe(true);
+  const input = find<HTMLTextAreaElement>('[aria-label="New task"]');
+  expect(document.activeElement).toBe(input);
+  input.value = '- Make a key\n- Make a door';
+  tasks = taskList();
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+  await settle();
+  const texts = ['Make a key', 'Make a door'];
+  expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'add', texts });
+  expect(input.value).toBe('');
+  await choose('Changes of files by tasks', 'accept');
+  expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'edits', edits: 'accept' });
+  await click('Plan');
+  expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'plan' });
+  await click('Start');
+  expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'start' });
+
+  bridge.changeTasks.mockRejectedValueOnce(new Error('No.'));
+  input.value = 'Make a menu';
+  await click('Add');
+  expect(input.value).toBe('Make a menu');
+  expect(find('[role=alert]').textContent).toBe('No.');
+});
+
+it('shows the plan, in which the user can change the model', async () => {
+  tasks = state.tasks = taskList();
+  await openPanel();
+  await click('Tasks');
+  const titles = [...panel.element.querySelectorAll('.claude-group h3')].map((t) => t.textContent);
+  expect(titles).toEqual(['1. Key', '2. Door', 'Not planned yet']);
+  expect(find('.claude-tasks [role=status]').textContent).toBe('1 of 3 done');
+  expect(find('[data-group=g2]').textContent).toContain('After: Key');
+  expect(find('[data-group=g1] details').textContent).toContain('A prefab.');
+  expect(find('[data-group=g1] select')).toBeNull();
+  await choose('Model for Door', 'opus');
+  const change = { kind: 'configure', group: 'g2', model: 'opus', effort: 'low' };
+  expect(bridge.changeTasks).toHaveBeenLastCalledWith(change);
+  find('[aria-label="Remove Make a menu"]').click();
+  expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'remove', task: 'menu' });
+  await click('Open Chat');
+  expect(bridge.open).toHaveBeenCalledWith('one');
+  expect(isVisible(find('.claude-composer'))).toBe(true);
+});
+
+it('follows the task list while Claude works on it', async () => {
+  history = doorHistory();
+  await openPanel();
+  await click('Tasks');
+  updateTasks(taskList({ state: 'running', isStarted: true }));
+  expect(find('.claude-tasks [role=status]').textContent).toContain('Claude is working');
+  expect(() => buttonOf('Start')).toThrow();
+  await click('Stop');
+  expect(bridge.changeTasks).toHaveBeenLastCalledWith({ kind: 'stop' });
+  await click('History');
+  updateTasks(taskList({ state: 'running', isStarted: true }));
+  expect(buttonOf('Before').disabled).toBe(true);
+  await click('Tasks');
+  updateTasks(taskList({ state: 'limited', isStarted: true, resumesAt: Date.now() }));
+  expect(find('.claude-tasks [role=status]').textContent).toContain('Goes on by itself at');
+
+  isShown = false;
+  updateTasks(taskList({ problem: 'Not signed in' }));
+  updateTasks(taskList({ problem: 'Not signed in' }));
+  expect(context.notify).toHaveBeenCalledExactlyOnceWith(
+    'Claude stopped working on the task list.',
+  );
+  expect(find('.claude-tasks [role=status]').textContent).toBe('Not signed in');
 });
 
 it('says why it could not go back', async () => {

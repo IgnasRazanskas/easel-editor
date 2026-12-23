@@ -16,6 +16,12 @@ const PREFIX = `mcp__${EASEL_SERVER}__`;
  */
 export const SAVE_AFTER_CHANGE = 'save_after_change';
 
+/**
+ * Asks the editor UI what is open and what is in the project, as JSON, for a message that the main
+ * process sends itself. With `save` it saves what is open first. Claude is not offered this.
+ */
+export const DESCRIBE_EDITOR = 'describe_editor';
+
 type Schema = Record<string, unknown>;
 
 export interface ClaudeTool {

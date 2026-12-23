@@ -25,10 +25,11 @@ export interface StoredChat {
   items: ChatItem[];
 }
 
-export function newChat(options: ChatOptions): StoredChat {
+/** @param title Made from the first message if it is empty. */
+export function newChat(options: ChatOptions, title = ''): StoredChat {
   const now = Date.now();
   const id = randomUUID();
-  return { id, title: '', created: now, updated: now, sessionId: null, options, items: [] };
+  return { id, title, created: now, updated: now, sessionId: null, options, items: [] };
 }
 
 /** The chats of a project, in `.easel/chats/`. They are the user's own: Git leaves them out. */

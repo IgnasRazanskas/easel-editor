@@ -27,7 +27,7 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
 
 ```
 ┌ Inspector ─ Claude Code ───────────────────────┐
-│ ✦ Make a door…  [Chats] [History] [+ New Chat] │
+│ ✦ Make a …  [💬] [☑] [⟲] [+ New Chat]          │
 ├────────────────────────────────────────────────┤
 │                    Make a door that opens when │
 │                    the player comes near       │
@@ -50,7 +50,8 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
 └────────────────────────────────────────────────┘
 ```
 
-- In a narrow panel, **Chats** and **History** show only their icons.
+- At the top are **Chats**, [**Tasks**](#tasks), [**History**](#history) and **New Chat**. In a panel
+  that is at most 480 pixels wide, all but the last show only their icons.
 - A new chat says that Claude changes the open scene, makes prefabs, writes scripts and UI and plays
   the game, and lists the latest chats.
 - `Enter` sends the message and `Shift+Enter` starts a new line. The line above the message shows the
@@ -110,6 +111,71 @@ restart of Easel. Several can work at the same time; each does one message at a 
 
 Closing the window or opening another project stops Claude.
 
+### Tasks
+
+**Tasks** at the top of the panel is a list of what the user wants to have made. Claude sorts it into
+groups, finds out what has to be made first, and does one task after the other without anyone sending
+messages.
+
+```
+┌ Tasks ───────── [Chats] [Tasks] [History] [+ New Chat] ┐
+│ [What should be made? Paste a list to add …   ] [+ Add] │
+│ ⛨[Ask before edits ▾]                 [☑ Plan] [▶ Start] │
+│ 1 of 3 done                                             │
+│ ┌─────────────────────────────────────────────────────┐ │
+│ │ 1. Door and key                      [💬 Open Chat] │ │
+│ │ Both change the door script.                        │ │
+│ │ ✦[Sonnet ▾] ◔[Medium effort ▾]                      │ │
+│ │ ✓ A key that the player can pick up                 │ │
+│ │   ▸ Result                                          │ │
+│ │ ○ A door that only opens with the key          [🗑] │ │
+│ └─────────────────────────────────────────────────────┘ │
+│ ┌─────────────────────────────────────────────────────┐ │
+│ │ 2. Level select                                     │ │
+│ │ After: Door and key                                 │ │
+│ └─────────────────────────────────────────────────────┘ │
+│                                          [🗑 Clear Done] │
+└─────────────────────────────────────────────────────────┘
+```
+
+- **Adding**: write a task and press `Enter` or **Add**; `Shift+Enter` starts a new line. A text in
+  which every entry starts with `-`, `*`, `•` or a number such as `1.` becomes one task for each entry,
+  with the indented lines below it. Any other text is one task, of at most 10,000 characters. Tasks can
+  be added while Claude works.
+- **Plan** has Claude sort the tasks into groups. Tasks that need the same scripts, scenes or pages of
+  the docs go together. For each group it says why, which groups come first (**After**), and which
+  model and effort it gets: the cheapest that will do. Change the model and effort in the lists of the
+  group; that counts from its next task. The plan is one short answer of Sonnet with medium effort,
+  which reads no files: it gets the texts of the tasks, the groups that were begun and the lists of
+  what is in the project. **Plan** again sorts anew every group that was not begun, and forgets the
+  models that were chosen for those.
+- **Start** works through the groups from top to bottom. It plans first what is not planned.
+  - **Each group is one chat**, and each task a message in it, so Claude still knows what it read for
+    the task before. **Open Chat** shows it. The [history](#history) has a version before and after
+    each task.
+  - A group starts when all groups that it comes after are done, and Claude is told their results.
+  - Tasks that were added meanwhile are planned before the next group begins. One that builds directly
+    on a group that was begun can go on in the chat of that group.
+- **Stop** stops the task that Claude works on. **Start** goes on with it in the same chat.
+- **Ask before edits** (at first) or **Edit without asking** is for all tasks of the project, and saved
+  with the list. Claude asks for commands and web pages either way, in the chat of the group, and the
+  list waits for the answer. What was allowed for a chat does not count for the next group. If the
+  panel cannot be seen, a notification tells about the question, and also when the list has ended.
+- When the **usage limit** of the Claude plan is reached, the list waits until it resets, and then goes
+  on by itself in the same chat. The panel shows when. If the time is not known, it tries again every
+  15 minutes. Easel has to stay open and the computer awake.
+- A task that Claude could not finish is **Not done**, with the reason below it. The rest of its group
+  and the groups after it are not begun; other groups are. After two tasks in a row in which Claude
+  Code itself failed, for example because nobody is signed in, the list stops. **Start** tries again
+  what is not done.
+- **Result** opens the end of what Claude said about a task that is done. The trash can takes a task off
+  the list, which undoes nothing. **Clear Done** takes off all that are done. Their chats stay, but
+  later plans do not know about them anymore.
+
+The user can write messages in other chats while the list is worked on. It is not possible to go back
+in the history then, except while the list waits for the usage limit. If the chat of a group is
+deleted, its tasks that are not done start over in a new chat.
+
 ### History
 
 Easel keeps a version of the whole project from just before each message and from after Claude was
@@ -124,7 +190,7 @@ done with it, so you can go back, and forward again. It does not need Git.
   If it was changed since the last message, **Now, with changes since the last message** is on top.
 
 ```
-┌ History ─────────────── [Chats] [History] [+ New Chat] ┐
+┌ History ─────── [Chats] [Tasks] [History] [+ New Chat] ┐
 │ Keep the last [10 messages ▾]  1.8 MB used             │
 │                                       [🗑 Clear History] │
 │ ● Make it red                                 just now │
@@ -145,7 +211,7 @@ any version, it is kept first, as **Before you went to another version**, so not
 The chat itself stays. Claude is told with the next message that the files are different, and the chat
 of that message says that you went back.
 
-It is not possible to go back while Claude works in any chat, nor while the open scene has changes and
+It is not possible to go back while Claude works in any chat or on the [task list](#tasks), nor while the open scene has changes and
 no file yet.
 
 - **Keep the last** is for how many messages there are versions: 5, **10** (at first), 20, 50, 100 or
@@ -246,6 +312,45 @@ in version control. Easel writes these files; there is no need to edit them:
 - Deleting a chat deletes this file, but not the conversation in `~/.claude/`, nor the versions of the
   project from its messages.
 
+The [task list](#tasks) is in `.easel/tasks/tasks.json`, in a folder with the same `.gitignore`. Easel
+reads it when the project is opened and writes over it, so do not edit it while the project is open:
+
+```json
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "7d9c…",
+      "text": "A door that only opens with the key",
+      "state": "waiting",
+      "isBegun": false,
+      "result": ""
+    }
+  ],
+  "groups": [
+    {
+      "id": "a41e…",
+      "title": "Door and key",
+      "reason": "Both change the door script.",
+      "tasks": ["7d9c…"],
+      "after": [],
+      "model": "sonnet",
+      "effort": "medium",
+      "chat": null
+    }
+  ],
+  "edits": "ask"
+}
+```
+
+- `state` is `"waiting"`, `"running"`, `"done"` or `"failed"`. `isBegun` says that Claude got the task,
+  so that it goes on with it instead of starting. `result` is the end of what Claude said, or why it is
+  not done, with at most 1,200 characters.
+- A task that is in no group is not planned yet. The groups and their `tasks` are in the order in which
+  they are done, `after` has the ids of groups that come first, and `chat` is the id of the chat, or
+  `null` before it began.
+- The list does not start by itself when the project is opened.
+
 The versions of the [history](#history) are in `.easel/snapshots/`, also with a `.gitignore` that
 contains `*`. Do not edit it; it can be deleted while the project is closed, which clears the history.
 
@@ -262,6 +367,9 @@ contains `*`. Do not edit it; it can be deleted while the project is closed, whi
 - Claude cannot see the Scene view or the game, press keys in it, or bake lightmaps.
 - Claude cannot import models, or move, rename and delete assets so that scenes keep using them. That
   is done in the [Project panel](editor.md#project-panel).
+- Tasks of the [task list](#tasks) cannot be edited, or moved by hand to another group or place: remove
+  one and add it again. Groups are done one at a time. The list does not show how much usage it took, and
+  Claude cannot add tasks to it.
 - Chats cannot be renamed or searched. Going back in the history changes the files, but not what was
   said: Claude still remembers the messages after it.
 - The history cannot take back a single file or compare versions. [Version

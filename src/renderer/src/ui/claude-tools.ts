@@ -1,5 +1,10 @@
 import type { ToolResult } from '../../../shared/claude';
-import { CLAUDE_TOOLS, PLACE_ACTIONS, SAVE_AFTER_CHANGE } from '../../../shared/claude-tools';
+import {
+  CLAUDE_TOOLS,
+  DESCRIBE_EDITOR,
+  PLACE_ACTIONS,
+  SAVE_AFTER_CHANGE,
+} from '../../../shared/claude-tools';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import type { ObjectAction } from '../../../shared/object-actions';
 import { fileNameProblem, toProjectPath } from '../../../shared/project';
@@ -23,7 +28,14 @@ import { serializeGameObject } from '../core/serialization';
 import { UI_TEMPLATES } from '../core/ui-templates';
 import { valuesEqual } from '../core/values';
 import { worldPosition } from '../core/world-transform';
-import { describeDocument, findInProject, openScenePath, PROJECT_LISTS } from './claude-context';
+import {
+  describeDocument,
+  describeEditor,
+  describeProject,
+  findInProject,
+  openScenePath,
+  PROJECT_LISTS,
+} from './claude-context';
 import type { DocumentController } from './document-controller';
 import { canRunObjectAction, runObjectAction, type ActionView } from './object-actions';
 import type { FileActions } from './project-controller';
@@ -72,7 +84,7 @@ export function runClaudeTool(
 
 /** Never rejects, so that the next call runs too. */
 async function runNow(context: ToolContext, name: string, input: Input): Promise<ToolResult> {
-  const run = TOOLS[name];
+  const run = name === DESCRIBE_EDITOR ? describeAll : TOOLS[name];
   const isSave = name === SAVE_AFTER_CHANGE;
   if (!run && !isSave) return { text: `There is no tool ${name}.`, isError: true };
   try {
@@ -95,6 +107,16 @@ async function saveAndForget({ editor, documents, settled }: ToolContext): Promi
   await settled();
   if (isSaved) editor.clearHistory();
   return isSaved;
+}
+
+/** What a message of the user would tell. The undo history stays, as with such a message. */
+async function describeAll(context: ToolContext, { save }: Input): Promise<string> {
+  const { editor, documents, settled } = context;
+  if (save === true) {
+    await documents.saveAll();
+    await settled();
+  }
+  return JSON.stringify({ editor: describeEditor(editor), project: describeProject(editor) });
 }
 
 const TOOLS: Record<string, (context: ToolContext, input: Input) => string | Promise<string>> = {

@@ -3,10 +3,19 @@
  * says into these types; the editor UI shows them.
  */
 
+import type { TaskList } from './claude-tasks';
 import { isRecord } from './records';
 
 export const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type ClaudeEffort = (typeof CLAUDE_EFFORTS)[number];
+
+export const EFFORT_NAMES: Readonly<Record<ClaudeEffort, string>> = {
+  low: 'Low effort',
+  medium: 'Medium effort',
+  high: 'High effort',
+  xhigh: 'Extra high effort',
+  max: 'Maximum effort',
+};
 
 /** Whether Claude asks before it edits files. It asks for commands and the like either way. */
 export const EDIT_PERMISSIONS = ['ask', 'accept'] as const;
@@ -161,6 +170,7 @@ export interface ClaudeState {
   models: ClaudeModel[];
   /** The chats of the project, the latest first. */
   chats: ChatSummary[];
+  tasks: TaskList;
 }
 
 /** A tool that the editor UI has to run for Claude. */

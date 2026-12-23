@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { CLAUDE_TOOLS, SAVE_AFTER_CHANGE } from '../../../shared/claude-tools';
+import { CLAUDE_TOOLS, DESCRIBE_EDITOR, SAVE_AFTER_CHANGE } from '../../../shared/claude-tools';
 import type { ToolResult } from '../../../shared/claude';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
@@ -83,6 +83,16 @@ async function fails(name: string, input: Record<string, unknown> = {}): Promise
 
 const find = (name: string): GameObject =>
   [...editor.scene.objects()].find((object) => object.name === name)!;
+
+it('describes the editor for the task list, and saves first only when asked to', async () => {
+  editor.createEmpty();
+  const described = JSON.parse(await ok(DESCRIBE_EDITOR, { save: false })) as object;
+  expect(described).toEqual({ editor: describeEditor(editor), project: describeProject(editor) });
+  expect(editor.document.dirty).toBe(true);
+  await ok(DESCRIBE_EDITOR, { save: true });
+  expect(editor.document.dirty).toBe(false);
+  expect(editor.history.canUndo).toBe(true);
+});
 
 it('has every tool that Claude is offered', async () => {
   for (const { name, inMain } of CLAUDE_TOOLS) {

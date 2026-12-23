@@ -36,6 +36,16 @@ const used = (id, content, is_error = false) =>
 
 async function run(content) {
   const text = typeof content === 'string' ? content : content.at(-1).text;
+  if (args.includes('--no-session-persistence')) {
+    if (args[args.indexOf('--tools') + 1] !== '' || !text.includes('2. hello')) process.exit(1);
+    const group = { id: 'A', title: 'Both', tasks: [2, 1], after: [], model: 'big', effort: 'low' };
+    return result(JSON.stringify({ groups: [group] }));
+  }
+  if (text === 'limited') {
+    say({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 4102444800 } });
+    say({ type: 'assistant', error: 'rate_limit', message: { content: [{ type: 'text', text: 'Limit' }] } });
+    return result('Limit', { is_error: true });
+  }
   if (text.startsWith('put ')) writeFileSync('door.txt', text.slice(4));
   const resumed = args[args.indexOf('--resume') + 1];
   if (args.includes('--resume') && text === 'forgotten') {
@@ -107,6 +117,8 @@ let updates: ChatUpdate[];
 const callTool = vi.fn(() => Promise.resolve({ text: 'the scene' }));
 const reloadProject = vi.fn();
 const saveProject = vi.fn(() => Promise.resolve());
+const describeEditor = vi.fn(() => Promise.resolve({ editor: 'Main', project: 'No scripts' }));
+const sendTasks = vi.fn();
 const inTurn = <T>(action: () => Promise<T>): Promise<T> => action();
 
 function start(): ClaudeService {
@@ -119,6 +131,8 @@ function start(): ClaudeService {
     callTool,
     reloadProject,
     saveProject,
+    describeEditor,
+    sendTasks,
     inTurn,
     find: () => ({
       command: process.execPath,
@@ -322,6 +336,44 @@ it('goes back to before and after a message, and tells Claude', async () => {
   expect(readFileSync(door, 'utf8')).toBe('blue');
 });
 
+it('plans the task list, and does a group in one chat', async () => {
+  await say('hello'); // tells which models there are
+  service.tasks.change({ kind: 'add', texts: ['args', 'hello'] });
+  service.tasks.change({ kind: 'start' });
+  await wait(() => expect(service.tasks.read().state).toBe('idle'));
+  const { tasks, groups, problem } = service.tasks.read();
+  expect(problem).toBeNull();
+  expect(tasks.map(({ state }) => state)).toEqual(['done', 'done']);
+  expect(groups).toMatchObject([{ title: 'Both', model: 'big', effort: 'low' }]);
+  expect(sendTasks).toHaveBeenCalled();
+
+  const chat = service.open(groups[0]!.chat!);
+  expect(chat.title).toBe('Both');
+  const texts = shown(chat.items);
+  expect(texts.slice(0, 3)).toEqual(['hello', 'Hi there\u2028!', 'args']);
+  const { args } = JSON.parse(texts[3]!) as { args: string[] };
+  expect(args.join(' ')).toContain('--model big --effort low');
+  expect(texts[3]).toContain('task list of the user');
+  expect(tasks[1]!.result).toBe('Hi there\u2028!');
+});
+
+it('waits with the task list when the usage limit is reached', async () => {
+  service.tasks.change({ kind: 'add', texts: ['hello', 'hello'] });
+  service.tasks.change({ kind: 'plan' });
+  await wait(() => expect(service.tasks.read().groups).toHaveLength(1));
+  service.dispose();
+  // The planner that stands in only knows this list.
+  const file = join(root, '.easel/tasks/tasks.json');
+  writeFileSync(file, readFileSync(file, 'utf8').replaceAll('"hello"', '"limited"'));
+  service = start();
+  service.tasks.change({ kind: 'start' });
+  await wait(() => expect(service.tasks.read().state).toBe('limited'));
+  expect(service.tasks.read().resumesAt).toBe(4_102_444_860_000);
+  // The chat says it once.
+  const { chat } = service.tasks.read().groups[0]!;
+  expect(shown(service.open(chat!).items)).toEqual(['limited', 'Limit']);
+});
+
 it('does not go back while Claude works', async () => {
   const first = await say('put red');
   const [entry] = (await service.history()).entries;
@@ -344,6 +396,8 @@ it('says when the program is not there', async () => {
     callTool,
     reloadProject,
     saveProject,
+    describeEditor,
+    sendTasks,
     inTurn,
     find: () => null,
   });

@@ -98,6 +98,8 @@ export class EditorWindow {
       callTool: (name, input) => this.claudeTools.call(name, input),
       reloadProject: () => void this.reloadProject().catch(console.error),
       saveProject: () => this.claudeTools.saveAfterChange(),
+      describeEditor: (save) => this.claudeTools.describeEditor(save),
+      sendTasks: (list) => send(IpcChannel.TasksChanged, list),
       inTurn: (action) => session.inTurn(action),
     });
 

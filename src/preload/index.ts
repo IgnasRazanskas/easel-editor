@@ -10,6 +10,7 @@ import {
 } from '../shared/ipc';
 import type { BuildResult, BuildState } from '../shared/build';
 import type { Chat, ClaudeState, ClaudeToolCall, ProjectHistory } from '../shared/claude';
+import type { TaskList } from '../shared/claude-tasks';
 import type { GameServerState } from '../shared/game-server';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type { CodeCheckState } from '../shared/problems';
@@ -106,6 +107,9 @@ const bridge: EaselBridge = {
     clearHistory: () =>
       ipcRenderer.invoke(IpcChannel.ClearProjectHistory) as Promise<ProjectHistory>,
     onUpdate: (listener) => subscribe(IpcChannel.ChatUpdated, listener),
+    changeTasks: (change) =>
+      ipcRenderer.invoke(IpcChannel.ChangeTasks, change) as Promise<TaskList>,
+    onTasks: (listener) => subscribe(IpcChannel.TasksChanged, listener),
     runTools: (run) =>
       subscribe(IpcChannel.ClaudeTool, ({ id, name, input }: ClaudeToolCall) => {
         run(name, input)

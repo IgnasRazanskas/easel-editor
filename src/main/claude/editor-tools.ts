@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ClaudeToolCall, ToolResult } from '../../shared/claude';
-import { CLAUDE_TOOLS, SAVE_AFTER_CHANGE } from '../../shared/claude-tools';
+import { CLAUDE_TOOLS, DESCRIBE_EDITOR, SAVE_AFTER_CHANGE } from '../../shared/claude-tools';
+import { asRecord } from '../../shared/records';
 import { readDocs } from './easel-docs';
 import { describeGame, type PlayedGame } from './game-messages';
 
@@ -58,6 +59,17 @@ export class EditorTools {
   /** Call after Claude changed files without the editor UI, which then saves what it has open. */
   async saveAfterChange(): Promise<void> {
     await this.runInEditor(SAVE_AFTER_CHANGE, {});
+  }
+
+  /**
+   * What a message to Claude tells about the editor and the project.
+   * @param save Whether the editor saves what it has open first.
+   */
+  async describeEditor(save: boolean): Promise<{ editor: string; project: string }> {
+    const { text, isError } = await this.runInEditor(DESCRIBE_EDITOR, { save });
+    if (isError) throw new Error(text);
+    const { editor, project } = asRecord(JSON.parse(text));
+    return { editor: String(editor), project: String(project) };
   }
 
   /** Call with what the editor UI answered. */

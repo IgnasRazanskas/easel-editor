@@ -15,11 +15,22 @@ import {
   type ProjectHistory as History,
   type ToolResult,
 } from '../../shared/claude';
-import { ChatRunner, type ChatHost } from './chat';
+import type { TaskGroup, TaskList } from '../../shared/claude-tasks';
+import { ChatRunner, type ChatHost, type TurnResult } from './chat';
 import { ChatStore, newChat } from './chat-store';
 import { ClaudeProcess, type ProcessListener } from './claude-process';
 import { claudeEnvironment, findClaude, type ClaudeProgram } from './find-claude';
 import { ProjectHistory } from './project-history';
+import {
+  askOnce,
+  PLANNER_EFFORT,
+  PLANNER_INSTRUCTIONS,
+  PLANNER_MODEL,
+  planPrompt,
+  readPlan,
+  type PlanRequest,
+} from './task-planner';
+import { TaskRunner, type TaskHost } from './task-runner';
 
 export interface ClaudeServiceOptions {
   /** The folder of the project. */
@@ -36,6 +47,10 @@ export interface ClaudeServiceOptions {
   reloadProject(): void;
   /** Has the editor save what it has open. */
   saveProject(): Promise<void>;
+  /** What a message tells about the editor. @param save Whether to save what is open first. */
+  describeEditor(save: boolean): Promise<Pick<ChatMessage, 'editor' | 'project'>>;
+  /** Tells the editor UI that the task list changed. */
+  sendTasks(list: TaskList): void;
   /** Runs something while nothing else reads or writes the files of the project. */
   inTurn<T>(action: () => Promise<T>): Promise<T>;
   find?: () => ClaudeProgram | null;
@@ -46,7 +61,9 @@ const MAX_PROBLEMS = 5;
 const SHORT_TEXT = 60;
 
 /** The chats of the project that is open, and the programs that they run. */
-export class ClaudeService implements ChatHost {
+export class ClaudeService implements ChatHost, TaskHost {
+  /** What the user wants to have made, which is done in chats of its own. */
+  readonly tasks: TaskRunner;
   private readonly store: ChatStore;
   private chats: Map<string, ChatRunner> | null = null;
   private models: ClaudeModel[] = [...KNOWN_MODELS];
@@ -61,6 +78,7 @@ export class ClaudeService implements ChatHost {
   constructor(private readonly options: ClaudeServiceOptions) {
     this.store = new ChatStore(options.root);
     this.versions = new ProjectHistory(options.root, (action) => options.inTurn(action));
+    this.tasks = new TaskRunner(options.root, this);
   }
 
   read(): ClaudeState {
@@ -71,6 +89,7 @@ export class ClaudeService implements ChatHost {
       chats: [...this.runners().values()]
         .map((chat) => chat.summary)
         .sort((a, b) => b.updated - a.updated),
+      tasks: this.tasks.read(),
     };
   }
 
@@ -80,9 +99,13 @@ export class ClaudeService implements ChatHost {
 
   /** Sends a message in a chat, or in a new one if the id is null. */
   send(id: string | null, message: ChatMessage, options: ChatOptions): Chat {
+    const chat = id === null ? new ChatRunner(newChat(options), this) : this.require(id);
+    return this.sendIn(chat, message, options);
+  }
+
+  private sendIn(chat: ChatRunner, message: ChatMessage, options: ChatOptions): Chat {
     if (this.isDisposed) throw new Error('The project is no longer open');
     const chats = this.runners();
-    const chat = id === null ? new ChatRunner(newChat(options), this) : this.require(id);
     if (chat.state !== 'idle') throw new Error('Claude is still working on the last message.');
     // Each program takes a few hundred megabytes, so only chats that do something keep theirs.
     for (const other of chats.values()) if (other !== chat) other.rest();
@@ -110,6 +133,7 @@ export class ClaudeService implements ChatHost {
     chat.dispose();
     this.unsaved.delete(chat);
     this.store.delete(id);
+    this.tasks.chatRemoved(id);
   }
 
   /** The versions of the project that the user can go back to. */
@@ -120,7 +144,7 @@ export class ClaudeService implements ChatHost {
   /** Takes the files of the project back to a version. Rejects if some could not be changed. */
   async goBack(point: HistoryPoint): Promise<History> {
     const chats = [...this.runners().values()];
-    if (chats.some(({ state }) => state !== 'idle')) {
+    if (this.tasks.isWorking || chats.some(({ state }) => state !== 'idle')) {
       throw new Error('Claude is still working. Stop it, or wait until it is done.');
     }
     const { entry, problems } = await this.versions.goBack(point);
@@ -154,6 +178,7 @@ export class ClaudeService implements ChatHost {
   /** Ends all programs and saves the chats. */
   dispose(): void {
     if (this.isDisposed) return;
+    this.tasks.dispose();
     for (const chat of this.chats?.values() ?? []) chat.dispose();
     this.isDisposed = true;
     this.save();
@@ -162,9 +187,7 @@ export class ClaudeService implements ChatHost {
   // --- What the chats ask for ------------------------------------------------------------------
 
   start(options: ChatOptions, session: string | null, listener: ProcessListener): ClaudeProcess {
-    const program = this.find();
-    if (!program) throw new Error('Claude Code was not found on this computer.');
-    const { root, folder, instructions } = this.options;
+    const { folder, instructions } = this.options;
     mkdirSync(folder, { recursive: true });
     const files = {
       tools: join(folder, 'tools.json'),
@@ -173,9 +196,14 @@ export class ClaudeService implements ChatHost {
     const servers = { [EASEL_SERVER]: { type: 'sdk', name: EASEL_SERVER } };
     writeFileSync(files.tools, JSON.stringify({ mcpServers: servers }), 'utf8');
     writeFileSync(files.instructions, instructions, 'utf8');
-    const args = claudeArguments(options, session, files);
+    return this.run(claudeArguments(options, session, files), listener);
+  }
+
+  private run(args: string[], listener: ProcessListener): ClaudeProcess {
+    const program = this.find();
+    if (!program) throw new Error('Claude Code was not found on this computer.');
     const env = claudeEnvironment(program, { env: process.env, platform: process.platform });
-    return new ClaudeProcess({ program, args, cwd: root, env }, listener);
+    return new ClaudeProcess({ program, args, cwd: this.options.root, env }, listener);
   }
 
   callTool(name: string, input: Record<string, unknown>): Promise<ToolResult> {
@@ -186,12 +214,13 @@ export class ClaudeService implements ChatHost {
     if (await this.versions.begin({ chat: chat.id, item, text })) this.showHistory(chat);
   }
 
-  finished(chat: ChatRunner, item: string): void {
+  finished(chat: ChatRunner, item: string, result: TurnResult): void {
     if (this.isDisposed) return;
     this.versions
       .finish(item, this.saving)
       .then((isKept) => isKept && this.showHistory(chat))
       .catch((error: unknown) => console.error('A version could not be kept', error));
+    this.tasks.chatFinished(chat.id, result, chat.lastReply);
   }
 
   changed(chat: ChatRunner, items: ChatItem[]): void {
@@ -221,6 +250,40 @@ export class ClaudeService implements ChatHost {
     if (this.isDisposed) return;
     const save = this.options.saveProject().catch(console.error);
     this.saving = Promise.all([this.saving, save]);
+  }
+
+  // --- What the task list asks for ---------------------------------------------------------------
+
+  describe(save: boolean): Promise<Pick<ChatMessage, 'editor' | 'project'>> {
+    return this.options.describeEditor(save);
+  }
+
+  async plan(request: Omit<PlanRequest, 'models'>, signal: AbortSignal): Promise<TaskGroup[]> {
+    const { folder } = this.options;
+    mkdirSync(folder, { recursive: true });
+    const instructions = join(folder, 'planner.md');
+    writeFileSync(instructions, PLANNER_INSTRUCTIONS, 'utf8');
+    const full = { ...request, models: this.models };
+    const start = (listener: ProcessListener): ClaudeProcess =>
+      this.run(plannerArguments(instructions), listener);
+    return readPlan(await askOnce(start, planPrompt(full), signal), full);
+  }
+
+  sendTask(id: string | null, title: string, message: ChatMessage, options: ChatOptions): string {
+    const chat = id === null ? new ChatRunner(newChat(options, title), this) : this.require(id);
+    return this.sendIn(chat, message, options).id;
+  }
+
+  hasChat(id: string): boolean {
+    return this.runners().has(id);
+  }
+
+  isBusy(id: string): boolean {
+    return this.require(id).state !== 'idle';
+  }
+
+  tasksChanged(list: TaskList): void {
+    if (!this.isDisposed) this.options.sendTasks(list);
   }
 
   private showHistory(chat: ChatRunner): void {
@@ -260,6 +323,26 @@ export class ClaudeService implements ChatHost {
 function shortText(text: string): string {
   const line = text.trim().split('\n')[0]!;
   return line.length > SHORT_TEXT ? `${line.slice(0, SHORT_TEXT - 1).trimEnd()}…` : line;
+}
+
+/**
+ * What the program is started with to plan the task list. Without tools, and with short instructions
+ * in place of its own, a plan is one cheap answer.
+ */
+export function plannerArguments(instructions: string): string[] {
+  return [
+    '--print',
+    ...['--input-format', 'stream-json'],
+    ...['--output-format', 'stream-json'],
+    '--verbose', // the format needs it
+    ...['--tools', ''],
+    '--strict-mcp-config',
+    '--disable-slash-commands',
+    '--no-session-persistence',
+    ...['--system-prompt-file', instructions],
+    ...['--model', PLANNER_MODEL],
+    ...['--effort', PLANNER_EFFORT],
+  ];
 }
 
 /** What the program is started with. */

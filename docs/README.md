@@ -23,7 +23,7 @@ reads its scripts.
 | [Multiplayer](multiplayer.md)         | Network objects, `app.network`, and the Rust server: its code, hosting         |
 | [The editor](editor.md)               | The window, every panel, menu, button and shortcut, Play and Build Game        |
 | [Version control](version-control.md) | Commits, branches and history with Git; comparing and merging scenes by object |
-| [Claude Code](claude-code.md)         | The panel in which Claude works on the project, saved chats, going back        |
+| [Claude Code](claude-code.md)         | The panel in which Claude works on the project, task list, chats, going back   |
 
 ## Making a game without the editor
 

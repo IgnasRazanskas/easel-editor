@@ -27,6 +27,7 @@ import {
   readChatOptions,
   type ProjectHistory,
 } from '../shared/claude';
+import { isTaskChange } from '../shared/claude-tasks';
 import type { PackageChangeResult } from '../shared/packages';
 import { isCodePlace } from '../shared/problems';
 import { asRecord } from '../shared/records';
@@ -741,7 +742,11 @@ function registerClaudeIpc(): void {
   ipcMain.handle(IpcChannel.ClearProjectHistory, (event) =>
     requireSender(event).claude.clearHistory(),
   );
-  ipcMain.on(IpcChannel.ClaudeToolResult, (event, id: unknown, result: unknown) => {
+  ipcMain.handle(IpcChannel.ChangeTasks, (event, change: unknown) => {
+    if (!isTaskChange(change)) throw new TypeError('changeTasks expects what to do');
+    return requireSender(event).claude.tasks.change(change);
+  });
+  ipcMain.on(IpcChannel.ClaudeToolResult,(event, id: unknown, result: unknown) => {
     const { text, isError } = asRecord(result);
     if (typeof id !== 'string' || typeof text !== 'string') return;
     senderOf(event)?.claudeTools.answer(id, { text, isError: isError === true });

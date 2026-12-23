@@ -96,7 +96,7 @@
   background: var(--bg-active);
 }
 /* Leaves room for the title. What they say is still read out, and shown as a tooltip. */
-@container claude (max-width: 400px) {
+@container claude (max-width: 480px) {
   .claude .claude-header button:not(:last-child) {
     gap: 0;
     padding: 5px 7px;
@@ -303,6 +303,110 @@
 .claude .claude-mark .claude-versions button:hover:not(:disabled) {
   background: var(--bg-hover);
   color: var(--text);
+}
+
+/* ---------- Tasks ---------- */
+
+.claude-tasks {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-content: start;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px;
+}
+.claude-tasks > button {
+  justify-self: end;
+}
+.claude-tasks > .claude-status {
+  margin-top: 0;
+}
+.claude-new-task {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+.claude-new-task textarea {
+  flex: 1;
+  max-height: 200px;
+  padding: 6px;
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  field-sizing: content;
+  resize: none;
+}
+.claude-task-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.claude-tasks > .claude-task-options > .claude-choice {
+  margin-right: auto;
+}
+.claude-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.claude-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  background: var(--bg-tabs);
+}
+.claude-group-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.claude-group h3 {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.claude .claude-group ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.claude-group li {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.claude-group li > .claude-tool-state {
+  margin-top: 3px;
+}
+.claude-tool-state.running {
+  color: var(--prefab);
+}
+.claude-task-text {
+  flex: 1;
+  min-width: 0;
+  user-select: text;
+}
+.claude-task-text p {
+  white-space: pre-wrap;
+}
+.claude-group li.done > .claude-task-text > p {
+  color: var(--text-dim);
+}
+.claude-task-text summary {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
 }
 
 /* ---------- Messages ---------- */

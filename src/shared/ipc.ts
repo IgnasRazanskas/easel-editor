@@ -15,6 +15,7 @@ import type {
   ProjectHistory,
   ToolResult,
 } from './claude';
+import type { TaskChange, TaskList } from './claude-tasks';
 import type { GameServerState } from './game-server';
 import type { ObjectAction } from './object-actions';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
@@ -192,6 +193,12 @@ export interface ClaudeBridge {
   /** Deletes all versions. */
   clearHistory(): Promise<ProjectHistory>;
   onUpdate(listener: (update: ChatUpdate) => void): () => void;
+  /**
+   * Changes the task list, or has Claude plan it or work through it. Resolves right away to the list
+   * as it is then; {@link onTasks} tells how it goes on.
+   */
+  changeTasks(change: TaskChange): Promise<TaskList>;
+  onTasks(listener: (list: TaskList) => void): () => void;
   /** Runs the tools that Claude has in the editor UI. Returns a function that ends that. */
   runTools(run: (name: string, input: Record<string, unknown>) => Promise<ToolResult>): () => void;
 }
@@ -392,6 +399,8 @@ export const IpcChannel = {
   SetHistoryLimit: 'easel:set-history-limit',
   ClearProjectHistory: 'easel:clear-project-history',
   ChatUpdated: 'easel:chat-updated',
+  ChangeTasks: 'easel:change-tasks',
+  TasksChanged: 'easel:tasks-changed',
   ClaudeTool: 'easel:claude-tool',
   ClaudeToolResult: 'easel:claude-tool-result',
   StartPhoneTest: 'easel:start-phone-test',

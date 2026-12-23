@@ -43,7 +43,9 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 - **Claude Code** in a panel of the editor: chat with Claude, on your own Claude plan, while it builds
   scenes and prefabs, writes scripts and plays the game to find errors. What it changes shows at
   once and is saved, which clears the undo history. Instead, the project is kept from before and after
-  each of the last messages, and a timeline takes you back to any of them
+  each of the last messages, and a timeline takes you back to any of them. Or write down all that you
+  want to have made: Claude groups it, finds out what comes first, picks a model for each group and
+  works through the list, also across a reset of your usage limit
   ([the docs](docs/claude-code.md)).
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
@@ -151,6 +153,7 @@ are two kinds:
 | `.easel/project.json` | Shared by all who work on the project    | Yes        |
 | `.easel/user.json`    | Yours: how you left the project in Easel | No         |
 | `.easel/chats/`       | Yours: your chats with Claude            | No         |
+| `.easel/tasks/`       | Yours: your task list for Claude         | No         |
 | `.easel/snapshots/`   | Yours: versions to go back to            | No         |
 
 Easel adds `.easel/.gitignore`, which keeps `user.json` out of Git; commit that file too. With another
