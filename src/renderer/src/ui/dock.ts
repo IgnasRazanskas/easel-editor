@@ -32,6 +32,12 @@ const MIN_SIZE_PX = { x: 120, y: 80 };
 /** How long something has to be dragged over a tab to open it. */
 const OPEN_TAB_DELAY_MS = 500;
 
+/** The panels that reopen beside another one than the Scene. */
+const OPENS_BESIDE: Partial<Record<PanelId, PanelId>> = {
+  claude: 'inspector',
+  serverConsole: 'project',
+};
+
 /**
  * Shows the panels the way a tree of splits and tabs describes. The user can drag tabs to move
  * panels, and the bars between areas to resize them.
@@ -77,13 +83,15 @@ export class Dock {
 
   /**
    * Reopens a closed panel beside the Scene, or in the first area if the Scene is closed. Claude
-   * goes beside the Inspector, so that the scene it works on stays in sight.
+   * goes beside the Inspector and the server console beside the Project panel, so that the scene
+   * stays in sight.
    */
   open(panel: PanelId): void {
     if (this._fullscreen && this._fullscreen !== panel) this.setFullscreen(null);
     const group = groupWith(this.tree, panel);
     if (!group) {
-      const beside = panel === 'claude' ? groupWith(this.tree, 'inspector') : undefined;
+      const neighbour = OPENS_BESIDE[panel];
+      const beside = neighbour && groupWith(this.tree, neighbour);
       const scene = groupWith(this.tree, 'scene');
       this.addTab(beside ?? scene ?? groupsOf(this.tree)[0]!, panel);
       return;

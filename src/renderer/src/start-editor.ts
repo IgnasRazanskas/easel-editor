@@ -72,12 +72,18 @@ export function startEditor(root: HTMLElement): void {
     await settled();
     return scene;
   };
+  const server = new GameServerControls(bridge?.gameServer, notify, () =>
+    layout.show('serverConsole'),
+  );
+  layout.serverConsoleView.replaceChildren(server.console);
+  // Once the panel is on the page again.
+  layout.onShow('serverConsole', () => queueMicrotask(() => server.followOutput()));
   const toolbar = new Toolbar(
     editor,
     play,
     (playInstances) => settings.update({ playInstances }),
     [
-      new GameServerControls(bridge?.gameServer, notify).element,
+      server.element,
       new PhoneTest(bridge, readScene, notify).element,
     ],
     (pausePlayWhileEditing) => {

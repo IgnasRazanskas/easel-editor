@@ -67,7 +67,8 @@ those two, and the Inspector on the right at full height. Drag the borders to re
 
 Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
 **Inspector**, **Project**, [**Animation Graph**](#animation-graph-panel),
-[**Version Control**](version-control.md) or [**Claude Code**](claude-code.md). The panel opens at
+[**Version Control**](version-control.md), [**Claude Code**](claude-code.md) or
+[**Server Console**](multiplayer.md#server-console). The panel opens at
 the end of that bar and becomes active. Each panel has one tab, so panels that are already open,
 on this bar or any other, are greyed out; drag a tab to move an open panel. Near the window's right edge, the submenu opens to the left.
 
@@ -76,7 +77,7 @@ active. Closing the active tab selects the tab to its right, or the one to its l
 last on the bar. Empty areas disappear. The last tab in the window cannot be closed. Commands
 that need a closed panel, such as `F2` to rename a selected object in the Hierarchy, reopen it
 on the Scene bar or the first remaining bar if Scene is closed. Claude Code opens on the Inspector
-bar instead, if there is one.
+bar instead, if there is one, and Server Console on the Project bar.
 
 Drag a panel by its tab to move it. The highlight shows where it goes.
 
@@ -92,7 +93,7 @@ again brings the others back, and holding it gives a quick look until it is let 
 Easel remembers the arrangement, including closed panels and active tabs, across all projects
 in local storage under `easel.layout`. No project files change. **View ▸ Reset Layout** restores
 the four default panels in their original positions and closes the Animation Graph, Version
-Control and Claude Code tabs.
+Control, Claude Code and Server Console tabs.
 
 ## Hierarchy
 
@@ -1276,7 +1277,9 @@ and choose **Inspect**. For player profiles, keys and consoles see
 ### Start the multiplayer server
 
 If the project has a [multiplayer server](multiplayer.md#the-server), two joined buttons right of Play
-start and stop it (**Start Server**, **Stop Server**) and show what it prints (**Server Output**).
+start and stop it (**Start Server**, **Stop Server**) and open the
+[**Server Console**](multiplayer.md#server-console) panel with what it prints (**Show Server
+Console**).
 While it is started, every **Play** restarts it, so it has the saved changes. The console of a Play
 window [shows its output too](multiplayer.md#server-output-in-the-play-window). See
 [Start Server](multiplayer.md#start-server).

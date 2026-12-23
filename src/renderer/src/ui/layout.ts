@@ -21,6 +21,8 @@ export interface Layout {
   versionControlView: HTMLElement;
   /** Hosts the Claude Code panel, like {@link animGraphView}. */
   claudeView: HTMLElement;
+  /** Hosts what the multiplayer server prints, like {@link animGraphView}. */
+  serverConsoleView: HTMLElement;
   /** Calls back each time a panel is opened, or comes to the front. */
   onShow(panel: PanelId, listener: () => void): void;
   mount(panels: LayoutPanels): void;
@@ -57,6 +59,7 @@ export function createLayout(root: HTMLElement): Layout {
   const animGraphView = h('div', { class: 'panel-body' });
   const versionControlView = h('div', { class: 'panel-body' });
   const claudeView = h('div', { class: 'panel-body' });
+  const serverConsoleView = h('div', { class: 'panel-body' });
 
   const panel = (id: PanelId, title: string, ...content: HTMLElement[]): DockPanel => ({
     title,
@@ -74,6 +77,7 @@ export function createLayout(root: HTMLElement): Layout {
     animGraph: panel('animGraph', 'Animation Graph', animGraphView),
     versionControl: panel('versionControl', 'Version Control', versionControlView),
     claude: panel('claude', 'Claude Code', claudeView),
+    serverConsole: panel('serverConsole', 'Server Console', serverConsoleView),
   };
   const dock = new Dock(panels, loadTree() ?? defaultTree(), saveTree);
 
@@ -87,6 +91,7 @@ export function createLayout(root: HTMLElement): Layout {
     animGraphView,
     versionControlView,
     claudeView,
+    serverConsoleView,
     onShow: (id, listener) => panels[id].element.addEventListener(PANEL_SHOWN, listener),
     mount(contents) {
       toolbarSlot.replaceChildren(contents.toolbar);

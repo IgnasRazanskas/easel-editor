@@ -8,6 +8,7 @@ export const PANEL_IDS = [
   'animGraph',
   'versionControl',
   'claude',
+  'serverConsole',
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 

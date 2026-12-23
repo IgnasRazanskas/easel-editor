@@ -60,7 +60,7 @@ function press(code: string, init: KeyboardEventInit = {}, target: EventTarget =
   return handleShortcut(ctx, event);
 }
 
-it.each<FocusArea>(['versionControl', 'claude'])('leaves the selection alone in %s', (panel) => {
+it.each<FocusArea>(['versionControl', 'claude', 'serverConsole'])('leaves the selection alone in %s', (panel) => {
   editor.createEmpty();
   area = panel;
   for (const code of ['KeyX', 'KeyC', 'KeyV', 'KeyD']) expect(press(code)).toBe(false);

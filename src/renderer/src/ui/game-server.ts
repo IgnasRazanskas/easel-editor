@@ -3,17 +3,18 @@ import type { GameServerBridge } from '../../../shared/ipc';
 import { h } from './dom';
 import { icon } from './icons';
 import { reasonOf } from './reason-of';
-import { button } from './settings-dialog';
 
 /**
  * The buttons next to Play for the multiplayer server of the project: one starts and stops it, the
- * other shows what it prints. They are hidden while the project has no server.
+ * other opens the console with what it prints. They are hidden while the project has no server.
  */
 export class GameServerControls {
   readonly element: HTMLElement;
+  /** What the server prints, for the Server Console panel. */
+  readonly console = h('pre', { class: 'server-console', attrs: { tabindex: '0' } });
   private readonly toggleButton: HTMLButtonElement;
-  private readonly output = h('pre', { attrs: { tabindex: '0' } });
-  private readonly dialog: HTMLDialogElement;
+  /** Whether the console follows what is new. Not while the user has scrolled up to read. */
+  private isFollowing = true;
   private state: GameServerState = {
     exists: false,
     status: 'stopped',
@@ -27,34 +28,28 @@ export class GameServerControls {
   constructor(
     private readonly bridge: GameServerBridge | undefined,
     private readonly notify: (message: string) => void,
+    showConsole: () => void,
   ) {
     this.toggleButton = h('button', { class: 'split-main', attrs: { type: 'button' } });
     this.toggleButton.append(icon('server'));
     this.toggleButton.addEventListener('click', () => void this.toggle());
-    const outputButton = h('button', {
+    const consoleButton = h('button', {
       class: 'split-main',
-      title: 'Show what the server prints',
-      attrs: { type: 'button', 'aria-label': 'Show server output' },
+      title: 'Show the server console, with what the server prints',
+      attrs: { type: 'button', 'aria-label': 'Show Server Console' },
     });
-    outputButton.append(icon('output'));
-    outputButton.addEventListener('click', () => this.showOutput());
+    consoleButton.append(icon('output'));
+    consoleButton.addEventListener('click', showConsole);
     this.element = h(
       'div',
       { class: 'split-button server-controls' },
       this.toggleButton,
-      outputButton,
+      consoleButton,
     );
-
-    const close = button('Close', () => this.dialog.close());
-    close.className = 'primary';
-    this.dialog = h(
-      'dialog',
-      { class: 'game-settings server-dialog', attrs: { 'aria-label': 'Server Output' } },
-      h('h2', { text: 'Server Output' }),
-      this.output,
-      h('footer', {}, close),
-    );
-    this.dialog.addEventListener('close', () => this.dialog.remove());
+    this.console.addEventListener('scroll', () => {
+      const { scrollHeight, scrollTop, clientHeight } = this.console;
+      this.isFollowing = scrollHeight - scrollTop - clientHeight < 20;
+    });
 
     this.update();
     bridge?.onChange((state) => this.show(state));
@@ -63,6 +58,14 @@ export class GameServerControls {
       ?.read()
       .then((state) => this.show(state))
       .catch((error: unknown) => console.error(error));
+  }
+
+  /**
+   * Scrolls the console to what is newest, unless the user scrolled up. Needed when its panel is
+   * opened again: a closed one cannot be scrolled.
+   */
+  followOutput(): void {
+    if (this.isFollowing) this.console.scrollTop = this.console.scrollHeight;
   }
 
   private async toggle(): Promise<void> {
@@ -92,15 +95,9 @@ export class GameServerControls {
     this.update();
   }
 
-  private showOutput(): void {
-    document.body.append(this.dialog);
-    this.dialog.showModal();
-    this.output.scrollTop = this.output.scrollHeight;
-  }
-
   private update(): void {
-    const { toggleButton, output } = this;
-    const { exists, status, port } = this.state;
+    const { toggleButton } = this;
+    const { exists, status, port, output } = this.state;
     const isOn = status !== 'stopped';
     this.element.hidden = !exists && !isOn;
     const label = isOn ? 'Stop Server' : 'Start Server';
@@ -114,11 +111,13 @@ export class GameServerControls {
     toggleButton.setAttribute('aria-busy', String(this.isBusy || status === 'starting'));
     toggleButton.classList.toggle('active', isOn);
 
-    const text = this.state.output || 'The server has not printed anything yet.';
-    if (output.textContent === text) return;
-    // Follows what is new, unless the user scrolled up to read something.
-    const isAtEnd = output.scrollHeight - output.scrollTop - output.clientHeight < 20;
-    output.textContent = text;
-    if (isAtEnd) output.scrollTop = output.scrollHeight;
+    const text =
+      output ||
+      (exists || isOn
+        ? 'The server has not printed anything yet.'
+        : 'This project has no multiplayer server. File ▸ Add Multiplayer Server… adds one.');
+    if (this.console.textContent === text) return;
+    this.console.textContent = text;
+    this.followOutput();
   }
 }

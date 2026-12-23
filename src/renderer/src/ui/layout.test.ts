@@ -83,6 +83,13 @@ it('opens Claude beside the Inspector, so the scene stays in sight', () => {
   expect(areas()).toEqual(['Hierarchy', 'Scene+Claude Code', 'Project']);
 });
 
+it('opens the server console beside the Project panel, and remembers it', () => {
+  layout.show('serverConsole');
+  expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project+Server Console', 'Inspector']);
+  create();
+  expect(inFront()).toContain('serverConsole');
+});
+
 describe('tab menus', () => {
   afterEach(closeContextMenu);
 

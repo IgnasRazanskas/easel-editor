@@ -228,9 +228,20 @@ projects, and appear when the server is added.
   `server/`. It is dimmed blue while Rust builds, which takes a few minutes the first time, and blue
   while the server runs. A notification says when games can connect, and on which port. Click it again
   (**Stop Server**) to stop the server, or the build.
-- The **output** button opens **Server Output**, with the last 50,000 characters that Rust and the
-  server printed, such as errors in `src/main.rs` and its `println!`. It stays readable after the
-  server stopped.
+- The **output** button (tooltip **Show the server console, with what the server prints**) opens the
+  [**Server Console**](#server-console) panel, or brings it to the front.
+
+### Server Console
+
+A panel of the editor with the last 50,000 characters that Rust and the server printed, such as
+errors in `src/main.rs` and its `println!`. It stays readable after the server stopped. It is not a
+dialog: keep it open while you work. It is closed at first. The output button next to Play opens it
+as a tab beside the Project panel (beside the Scene if that is closed), and **Add Tab ▸ Server
+Console** on the right-click menu of a tab opens it [on that bar](editor.md#arranging-the-panels).
+Its place is saved as `serverConsole` in `easel.layout`.
+
+It follows new output, unless you scrolled up. Select text and press `Ctrl+C` to copy it. There is
+no search, filter or **Clear**. In a project without a server it says how to add one.
 
 It needs [Rust](https://rustup.rs), and on Windows also **Desktop development with C++** of the
 [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/). If the server

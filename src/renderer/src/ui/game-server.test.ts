@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach,expect, it, vi } from 'vitest';
 import type { GameServerState } from '../../../shared/game-server';
 import type { GameServerBridge } from '../../../shared/ipc';
 import { GameServerControls } from './game-server';
@@ -12,6 +12,8 @@ let send: (changes: Partial<GameServerState>) => void;
 let element: HTMLElement;
 let toggle: HTMLButtonElement;
 let output: HTMLButtonElement;
+let text: HTMLElement;
+const showConsole = vi.fn<() => void>();
 
 async function open(changes: Partial<GameServerState> = {}): Promise<void> {
   state = { exists: true, status: 'stopped', port: null, problem: null, output: '', ...changes };
@@ -24,7 +26,7 @@ async function open(changes: Partial<GameServerState> = {}): Promise<void> {
       return () => undefined;
     },
   };
-  ({ element } = new GameServerControls(bridge, notify));
+  ({ element, console: text } = new GameServerControls(bridge, notify, showConsole));
   [toggle, output] = element.querySelectorAll('button') as unknown as [
     HTMLButtonElement,
     HTMLButtonElement,
@@ -33,21 +35,19 @@ async function open(changes: Partial<GameServerState> = {}): Promise<void> {
 }
 
 beforeEach(() => {
-  // jsdom has no modal dialogs.
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
+  showConsole.mockReset();
   start.mockReset().mockResolvedValue(undefined);
   stop.mockReset().mockResolvedValue(undefined);
   notify.mockReset();
 });
-afterEach(() => document.body.replaceChildren());
 
 it('shows only for a project with a server', async () => {
   await open({ exists: false });
   expect(element.hidden).toBe(true);
+  expect(text.textContent).toContain('no multiplayer server');
   send({ exists: true });
   expect(element.hidden).toBe(false);
+  expect(text.textContent).toContain('not printed anything');
 });
 
 it('starts the server, says when games can join, and stops it', async () => {
@@ -81,7 +81,7 @@ it('says why the server could not start or ended, and shows what it printed', as
   expect(notify).toHaveBeenLastCalledWith('Could not start the server. It needs Rust.');
 
   output.click();
-  const text = document.querySelector('.server-dialog pre')!;
+  expect(showConsole).toHaveBeenCalledOnce();
   expect(text.textContent).toContain('not printed anything');
   send({ status: 'starting', output: 'Compiling' });
   expect(text.textContent).toBe('Compiling');
