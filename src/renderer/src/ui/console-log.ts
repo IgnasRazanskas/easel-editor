@@ -1,4 +1,9 @@
-import type { CodeCheckState, CodePosition, GameMessage } from '../../../shared/problems';
+import type {
+  CodeCheckState,
+  CodePosition,
+  CodeProblem,
+  GameMessage,
+} from '../../../shared/problems';
 import { Emitter } from '../core/events';
 import type { GameObject } from '../core/game-object';
 
@@ -83,15 +88,21 @@ export class ConsoleLog {
   addGame(messages: readonly GameMessage[]): void {
     for (const { player, severity, text, position, source, count, time } of messages) {
       const origin = `Game ${player}`;
-      const place = position ? placeOf(position) : (source ?? '');
-      const last = this.game.at(-1);
-      if (
-        last?.text === text &&
-        last.severity === severity &&
-        last.origin === origin &&
-        last.place === place
-      ) {
-        this.game[this.game.length - 1] = { ...last, count: last.count + count, time };
+      const place = position ? placeOf(position) : (source?.replace(/(:\d+):\d+$/, '$1') ?? '');
+      const isSame = (e: ConsoleEntry): boolean =>
+        e.severity === severity && e.origin === origin && e.place === place;
+      // One line of code can fail in many ways, so it has one row. What it logs can all matter.
+      const index =
+        position && severity !== 'log'
+          ? this.game.findIndex(isSame)
+          : this.game.findLastIndex(
+              (e, i) => i === this.game.length - 1 && isSame(e) && e.text === text,
+            );
+      const same = this.game[index];
+      if (same) {
+        // The newest is last, which the line at the bottom shows.
+        this.game.splice(index, 1);
+        this.game.push({ ...same, text, target: position, count: same.count + count, time });
         continue;
       }
       const key = `game:${this.nextKey++}`;
@@ -114,7 +125,7 @@ export class ConsoleLog {
 
   private codeEntries(): ConsoleEntry[] {
     const { problems, failure } = this.code;
-    const entries = problems.map((problem) =>
+    const entries = onePerLine(problems).map((problem) =>
       standingEntry('Code', problem.severity, problem.message, placeOf(problem), problem),
     );
     if (failure === null) return entries;
@@ -129,6 +140,7 @@ export class ConsoleLog {
       if (!start || !path) return [standingEntry('Project', 'error', problem, '', null)];
       // Reading the attributes of scripts finds the same syntax errors as checking the code.
       if (checked.has(`${path}:${line}`)) return [];
+      checked.add(`${path}:${line}`);
       const target = { path, line: Number(line), column: 1 };
       const text = problem.slice(start.length);
       return [standingEntry('Project', 'error', text, `${path}:${line}`, target)];
@@ -149,6 +161,19 @@ export function standingEntry(
   return { key, severity, text, origin, place, target, count: 1, time: null };
 }
 
-function placeOf({ path, line, column }: CodePosition): string {
-  return `${path}:${line}:${column}`;
+function placeOf({ path, line }: CodePosition): string {
+  return `${path}:${line}`;
+}
+
+/** The first error of each line, or its first warning if it has no error. In the given order. */
+function onePerLine(problems: readonly CodeProblem[]): CodeProblem[] {
+  const lines = new Map<string, CodeProblem>();
+  for (const problem of problems) {
+    const key = `${problem.path}:${problem.line}`;
+    const kept = lines.get(key);
+    if (!kept || (kept.severity !== 'error' && problem.severity === 'error')) {
+      lines.set(key, problem);
+    }
+  }
+  return [...lines.values()];
 }

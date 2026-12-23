@@ -57,7 +57,7 @@ describe('status line', () => {
     expect(statusText()).toBe('No problems');
     check(problem({ severity: 'warning', message: 'Unknown name' }));
     expect(statusText()).toBe('Unknown name');
-    check(problem({ severity: 'warning', message: 'Unknown name' }), problem());
+    check(problem({ severity: 'warning', message: 'Unknown name', line: 1 }), problem());
     expect(statusText()).toBe('Expected ;');
     log.addGame([message({ severity: 'error', text: 'Broken\nat fly' }), message()]);
     expect(statusText()).toBe('Broken');
@@ -97,7 +97,7 @@ describe('console panel', () => {
     check(problem({ line: 1 }), problem({ message: 'One\nTwo' }));
     expect(rows()[1]!.classList).toContain('selected');
     const details = document.querySelector<HTMLElement>('.console-details')!;
-    expect(details.textContent).toBe('One\nTwo\nsrc/fly.mjs:3:5');
+    expect(details.textContent).toBe('One\nTwo\nsrc/fly.mjs:3');
     check();
     panel.refresh();
     expect(details.hidden).toBe(true);
@@ -140,7 +140,28 @@ describe('console log', () => {
     expect(log.entries.map(({ text, place }) => [text, place])).toEqual([
       ['Bad tag', 'src/a b.mjs:7'],
       ['No main scene', ''],
-      ['Expected ;', 'src/fly.mjs:3:5'],
+      ['Expected ;', 'src/fly.mjs:3'],
+    ]);
+  });
+
+  it('lists one problem of each line of code, an error if it has one', () => {
+    check(
+      problem({ severity: 'warning', message: 'Unknown name' }),
+      problem({ column: 9 }),
+      problem({ column: 12, message: 'Expected )' }),
+      problem({ line: 4, message: 'Next line' }),
+    );
+    expect(log.entries.map(({ text }) => text)).toEqual(['Expected ;', 'Next line']);
+  });
+
+  it('keeps one row for the errors of a line that a game reports, with the newest text', () => {
+    const at = { path: 'src/fly.mjs', line: 3, column: 1 };
+    const error = (text: string, column: number): GameMessage =>
+      message({ severity: 'error', text, position: { ...at, column } });
+    log.addGame([error('first', 1), message({ position: at }), error('second', 8)]);
+    expect(log.entries.map(({ text, count, place }) => [text, count, place])).toEqual([
+      ['Hello', 1, 'src/fly.mjs:3'],
+      ['second', 2, 'src/fly.mjs:3'],
     ]);
   });
 });

@@ -127,6 +127,11 @@ The Console lists one row for each problem and message, with its origin at the e
 - **Game 1**, **Game 2**: what the games in Play windows print, with the time. The number is that of
   the player. A message repeated in a row is one row with a count. The last 1000 rows are kept.
 
+A place in a file is shown as `path:line`, such as `src/scripts/fly.mjs:3`, without the column. A
+line of code has one row: **Code** shows the first error of the line, or its first warning if it has
+no error, and the next one appears once that is fixed. The errors that one game reports for one line
+are one row with a count and the newest text, and so are its warnings. Logs are not joined that way.
+
 How to use it:
 
 - Click a row to select it. Its whole text, such as the stack of an error, shows below the list,
