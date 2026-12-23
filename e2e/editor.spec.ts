@@ -1999,9 +1999,10 @@ test('packs selected images and marks the correct pixels in a sprite', async () 
   await expect(tile('Atlas.sprite.json')).toBeVisible();
   const path = join(temp, 'Test Game', 'public', 'Atlas.sprite.json');
   const data = JSON.parse(readFileSync(path, 'utf8')) as {
-    frames: { name: string; rect: number[] }[];
+    frames: { name: string; rect: number[]; source: string }[];
   };
   expect(data.frames.map((frame) => frame.name)).toEqual(['run2', 'run10']);
+  expect(data.frames.map((frame) => frame.source)).toEqual(['run2.png', 'run10.png']);
   const png = readFileSync(join(temp, 'Test Game', 'public', 'Atlas.png')).toString('base64');
   const colors = await page.evaluate(
     async ({ png, frames }) => {
