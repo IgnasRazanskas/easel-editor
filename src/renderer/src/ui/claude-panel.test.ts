@@ -3,12 +3,14 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import {
   DEFAULT_CHAT_OPTIONS,
   KNOWN_MODELS,
+  type AgentId,
   type Chat,
   type ChatItem,
   type ChatMessage,
   type ChatOptions,
   type ChatSummary,
   type ChatUpdate,
+  type ClaudeModel,
   type ClaudeState,
   type PermissionAnswer,
   type PermissionRequest,
@@ -35,6 +37,11 @@ const chat = (changes: Partial<Chat> = {}): Chat => ({
   ...changes,
 });
 
+const GPT_MODELS: ClaudeModel[] = [
+  { value: null, name: 'Default model' },
+  { value: 'gpt-big', name: 'GPT Big', efforts: ['low', 'high'] },
+];
+
 let state: ClaudeState;
 let stored: Chat;
 let history: ProjectHistory;
@@ -45,6 +52,7 @@ let updateTasks: (list: TaskList) => void;
 let panel: ClaudePanel;
 const bridge = {
   read: vi.fn(() => Promise.resolve(structuredClone(state))),
+  readModels: vi.fn((_agent: AgentId) => Promise.resolve([...GPT_MODELS])),
   open: vi.fn(() => Promise.resolve(structuredClone(stored))),
   send: vi.fn((id: string | null, message: ChatMessage, options: ChatOptions) => {
     const items: ChatItem[] = [{ id: 'm', kind: 'user', text: message.text }];
@@ -85,8 +93,11 @@ beforeEach(async () => {
   localStorage.clear();
   stored = chat();
   tasks = structuredClone(EMPTY_TASK_LIST);
-  const models = [...KNOWN_MODELS];
-  state = { program: '/bin/claude', folder: 'C:\\game', models, chats: [], tasks };
+  const agents = {
+    claude: { program: '/bin/claude', models: [...KNOWN_MODELS.claude] },
+    chatgpt: { program: '/bin/codex', models: [...KNOWN_MODELS.chatgpt] },
+  };
+  state = { agents, folder: 'C:\\game', chats: [], tasks };
   history = { entries: [], limit: 10, size: 0, current: null };
   isShown = true;
   await openPanel();
@@ -142,7 +153,7 @@ it('starts a chat and shows what Claude says as it arrives', async () => {
   await choose('Model', 'opus');
   await choose('Effort', 'high');
   await write('Make a door');
-  const options = { model: 'opus', effort: 'high', edits: 'ask' };
+  const options = { agent: 'claude', model: 'opus', effort: 'high', edits: 'ask' };
   const message = { text: 'Make a door', editor: 'Open scene', project: 'Scenes' };
   expect(bridge.send).toHaveBeenCalledWith(null, message, options);
   expect(find('h2').textContent).toBe('Make a door');
@@ -278,7 +289,7 @@ it('lists, continues and deletes the chats of the project', async () => {
   await click('Make a door');
   expect(find('.claude-user').textContent).toBe('Make a door');
   await choose('Changes of files', 'accept');
-  const options = { model: null, effort: null, edits: 'accept' };
+  const options = { agent: 'claude', model: null, effort: null, edits: 'accept' };
   expect(bridge.configure).toHaveBeenCalledWith('one', options);
   await write('And a window');
   expect(bridge.send).toHaveBeenCalledWith('one', expect.anything(), options);
@@ -302,15 +313,90 @@ it('lists, continues and deletes the chats of the project', async () => {
 it('remembers the model for new chats, but not that it can edit without asking', async () => {
   await choose('Model', 'sonnet');
   await choose('Changes of files', 'accept');
-  expect(JSON.parse(localStorage.getItem(OPTIONS_KEY)!)).toEqual({ model: 'sonnet', effort: null });
+  expect(JSON.parse(localStorage.getItem(OPTIONS_KEY)!)).toEqual({
+    agent: 'claude',
+    claude: { model: 'sonnet', effort: null },
+    chatgpt: { model: null, effort: null },
+  });
   await openPanel();
   await write('Go');
-  const options = { model: 'sonnet', effort: null, edits: 'ask' };
+  const options = { agent: 'claude', model: 'sonnet', effort: null, edits: 'ask' };
   expect(bridge.send).toHaveBeenCalledWith(null, expect.anything(), options);
 });
 
+it('starts a chat with ChatGPT, which has its own models', async () => {
+  // As it was saved before there was a choice.
+  localStorage.setItem(OPTIONS_KEY, JSON.stringify({ model: 'opus', effort: 'high' }));
+  await openPanel();
+  const valueOf = (label: string) => find<HTMLSelectElement>(`[aria-label="${label}"]`).value;
+  expect([valueOf('AI'), valueOf('Model'), valueOf('Effort')]).toEqual(['claude', 'opus', 'high']);
+  expect(bridge.readModels).not.toHaveBeenCalled();
+  await choose('AI', 'chatgpt');
+  expect(bridge.readModels).toHaveBeenCalledExactlyOnceWith('chatgpt');
+  expect([valueOf('Model'), valueOf('Effort')]).toEqual(['', '']);
+  await choose('Model', 'gpt-big');
+  const efforts = [...find<HTMLSelectElement>('[aria-label=Effort]').options];
+  expect(efforts.map(({ value }) => value)).toEqual(['', 'low', 'high']);
+  await choose('AI', 'claude');
+  expect(valueOf('Model')).toBe('opus');
+
+  await choose('AI', 'chatgpt');
+  await openPanel();
+  await settle();
+  expect([valueOf('AI'), valueOf('Model')]).toEqual(['chatgpt', 'gpt-big']);
+  await write('Make a door');
+  const options = { agent: 'chatgpt', model: 'gpt-big', effort: null, edits: 'ask' } as const;
+  expect(bridge.send).toHaveBeenCalledWith(null, expect.anything(), options);
+  expect(find('.claude-log [role=status]').textContent).toBe('ChatGPT is working…');
+  expect(find<HTMLSelectElement>('[aria-label=AI]').disabled).toBe(true);
+  say([], { state: 'waiting', options, requests: [request()] });
+  expect(find('.claude-request').textContent).toContain('ChatGPT asks for permission: Run');
+});
+
+it('says why the models of ChatGPT are not known, and asks again later', async () => {
+  bridge.readModels.mockRejectedValueOnce(new Error('Not signed in.'));
+  await choose('AI', 'chatgpt');
+  expect(find('[role=alert]').textContent).toBe('Not signed in.');
+  await choose('AI', 'claude');
+  await choose('AI', 'chatgpt');
+  expect(find('[role=alert]').textContent).toBe('');
+  expect(bridge.readModels).toHaveBeenCalledTimes(2);
+});
+
+it('shows with an icon who a chat is with', async () => {
+  history = doorHistory();
+  history.entries[0]!.message!.chat = 'two';
+  const summary = summaryOf(stored);
+  const options = { ...DEFAULT_CHAT_OPTIONS, agent: 'chatgpt' } as const;
+  state.chats = [summary, { ...summary, id: 'two', title: 'Red', updated: 1000, options }];
+  await openPanel();
+  await settle();
+  const marks = (selector: string) =>
+    [...panel.element.querySelectorAll(`${selector} .claude-agent`)].map((e) =>
+      e.getAttribute('aria-label'),
+    );
+  expect(marks('.claude-start .claude-chat')).toEqual(['Claude', 'ChatGPT']);
+  await click('Chats');
+  expect(marks('.claude-list')).toEqual(['Claude', 'ChatGPT']);
+  await click('History');
+  expect(marks('.claude-timeline')).toEqual(['ChatGPT', 'Claude']);
+});
+
+it('shows the files that ChatGPT changes at once', async () => {
+  await write('Go');
+  const files = [
+    { name: 'Write', input: { file_path: 'src/a.mjs', content: 'a' } },
+    { name: 'Delete', input: { file_path: 'src/b.mjs' } },
+  ];
+  say([], { state: 'waiting', requests: [request({ tool: 'EditFiles', input: { files } })] });
+  const card = find('.claude-request');
+  expect(card.textContent).toContain('Edit 2 files');
+  expect(card.querySelector('.claude-diff')!.textContent).toBe('+ a');
+  expect(card.textContent).toContain('Delete src/b.mjs');
+});
+
 it('offers only the efforts of a model', async () => {
-  state.models = [
+  state.agents.claude.models = [
     { value: null, name: 'Default' },
     { value: 'haiku', name: 'Haiku', efforts: [] },
   ];
@@ -321,14 +407,29 @@ it('offers only the efforts of a model', async () => {
   expect(find<HTMLSelectElement>('[aria-label=Effort]').disabled).toBe(true);
 });
 
-it('explains how to get Claude Code, and looks again', async () => {
-  state.program = null;
+it('explains how to get the programs, and needs only one of them', async () => {
+  const { claude, chatgpt } = state.agents;
+  claude.program = chatgpt.program = null;
+  state.chats = [summaryOf(stored)];
   await openPanel();
-  expect(find('.claude-missing').textContent).toContain('was not found');
+  const links = () => [...panel.element.querySelectorAll('.claude-missing a')];
+  expect(links().map((a) => a.textContent)).toEqual(['Install Claude Code', 'Install Codex']);
   expect(isVisible(find('.claude-composer'))).toBe(false);
-  state.program = '/bin/claude';
+  chatgpt.program = '/bin/codex';
   await click('Look Again');
   expect(isVisible(find('.claude-missing'))).toBe(false);
+  expect(isVisible(find('.claude-composer'))).toBe(true);
+  const agent = find<HTMLSelectElement>('[aria-label=AI]');
+  expect(agent.value).toBe('chatgpt');
+  expect([...agent.options].map(({ disabled }) => disabled)).toEqual([true, false]);
+
+  // A chat needs the program that it was with.
+  await click('Make a door');
+  expect(links().map((a) => a.textContent)).toEqual(['Install Claude Code']);
+  expect(find('.claude-user').textContent).toBe('Make a door');
+  expect(isVisible(find('.claude-composer'))).toBe(false);
+  claude.program = '/bin/claude';
+  await click('Look Again');
   expect(isVisible(find('.claude-composer'))).toBe(true);
 });
 
@@ -499,7 +600,7 @@ it('follows the task list while Claude works on it', async () => {
   updateTasks(taskList({ problem: 'Not signed in' }));
   updateTasks(taskList({ problem: 'Not signed in' }));
   expect(context.notify).toHaveBeenCalledExactlyOnceWith(
-    'Claude stopped working on the task list.',
+    'Work on the task list has stopped.',
   );
   expect(find('.claude-tasks [role=status]').textContent).toBe('Not signed in');
 });

@@ -5,10 +5,12 @@
 
 import type { BuildDestinations, BuildOptions, BuildResult, BuildState } from './build';
 import type {
+  AgentId,
   Chat,
   ChatMessage,
   ChatOptions,
   ChatUpdate,
+  ClaudeModel,
   ClaudeState,
   HistoryPoint,
   PermissionAnswer,
@@ -167,10 +169,12 @@ export interface VersionControlBridge {
   run(action: VersionControlAction): Promise<string>;
 }
 
-/** Chats with Claude Code about the open project. All reject with a message for the user. */
+/** The AI Code panel: chats about the project. All reject with a message for the user. */
 export interface ClaudeBridge {
-  /** Looks for the program, and lists the chats of the project. */
+  /** Looks for the programs, and lists the chats of the project. */
   read(): Promise<ClaudeState>;
+  /** Asks a program which models there are, unless it said so already. */
+  readModels(agent: AgentId): Promise<ClaudeModel[]>;
   open(id: string): Promise<Chat>;
   /**
    * Sends a message, and resolves to the chat as it is then. What Claude says arrives with
@@ -394,6 +398,7 @@ export const IpcChannel = {
   ReadConflict: 'easel:read-conflict',
   RunVersionControl: 'easel:run-version-control',
   ReadClaude: 'easel:read-claude',
+  ReadModels: 'easel:read-models',
   OpenChat: 'easel:open-chat',
   SendChatMessage: 'easel:send-chat-message',
   ConfigureChat: 'easel:configure-chat',

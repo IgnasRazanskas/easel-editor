@@ -1,4 +1,4 @@
-/** How the messages and tool calls of a chat with Claude look. */
+/** How the messages and tool calls of a chat look. */
 
 import type { ChatItem, ToolItem } from '../../../shared/claude';
 import { findEaselTool } from '../../../shared/claude-tools';
@@ -74,7 +74,9 @@ const TOOL_ICONS: Record<string, IconName> = {
   Edit: 'pencil',
   MultiEdit: 'pencil',
   NotebookEdit: 'pencil',
+  EditFiles: 'pencil',
   Write: 'filePlus',
+  Delete: 'trash',
   Bash: 'output',
   PowerShell: 'output',
   Grep: 'search',
@@ -86,6 +88,7 @@ const TOOL_ICONS: Record<string, IconName> = {
   TodoWrite: 'checklist',
   AskUserQuestion: 'question',
   ExitPlanMode: 'checklist',
+  RequestPermissions: 'shield',
   read_docs: 'book',
   get_scene: 'scene',
   get_objects: 'eye',
@@ -166,7 +169,7 @@ function foldable(
 }
 
 const isChange = (name: string): boolean =>
-  ['Edit', 'MultiEdit', 'NotebookEdit', 'Write'].includes(name);
+  ['Edit', 'MultiEdit', 'NotebookEdit', 'Write', 'Delete', 'EditFiles'].includes(name);
 
 /** The name of a tool for people, and what it is used on. */
 export function nameTool(
@@ -188,8 +191,12 @@ export function nameTool(
     case 'MultiEdit':
     case 'NotebookEdit':
       return { title: 'Edit', subject: path };
+    case 'EditFiles':
+      return { title: 'Edit', subject: `${filesOf(input).length} files` };
     case 'Write':
       return { title: 'Write', subject: path };
+    case 'Delete':
+      return { title: 'Delete', subject: path };
     case 'Bash':
     case 'PowerShell':
       return { title: 'Run', subject: text('description', 'command') };
@@ -210,10 +217,23 @@ export function nameTool(
       return { title: 'Question', subject: '' };
     case 'ExitPlanMode':
       return { title: 'Start on the plan', subject: '' };
+    case 'RequestPermissions':
+      return { title: 'More access', subject: '' };
+    case 'UseServer':
+      return { title: text('server'), subject: text('description') };
   }
   const [, server, tool] = /^mcp__(.+?)__(.+)$/.exec(name) ?? [];
   const title = server && tool ? `${server}: ${tool}` : name;
   return { title, subject: path || text('command', 'query', 'url', 'name', 'skill') };
+}
+
+/** The files that are changed at once, each with the tool that would do it alone. */
+function filesOf({ files }: Input): { name: string; input: Input }[] {
+  return (Array.isArray(files) ? files : []).flatMap((file: unknown) =>
+    isRecord(file) && typeof file.name === 'string' && isRecord(file.input)
+      ? { name: file.name, input: file.input }
+      : [],
+  );
 }
 
 /** What a tool of Easel is used on, in a few words. */
@@ -267,15 +287,28 @@ export function toolDetails(name: string, input: Input, context: MessageContext)
         ),
       );
       break;
+    case 'EditFiles':
+      for (const file of filesOf(input)) {
+        const { title, subject } = nameTool(file.name, file.input, context.folder);
+        parts.push(h('p', {}, h('strong', { text: title }), ` ${subject}`));
+        parts.push(...toolDetails(file.name, file.input, context));
+      }
+      break;
     case 'Read':
+    case 'Delete':
       break;
     default:
       if (Object.keys(input).length > 0) {
         parts.push(h('pre', { text: JSON.stringify(input, null, 2) }));
       }
   }
-  const file = text('file_path');
-  if (file !== '' && (isChange(name) || name === 'Read') && !isOutside(file, context.folder)) {
+  if (text('moved_to') !== '') {
+    const goal = shortPath(text('moved_to'), context.folder);
+    parts.push(h('p', { class: 'dim', text: `Moved to ${goal}` }));
+  }
+  const file = text('moved_to') || text('file_path');
+  const isThere = name === 'Read' || (isChange(name) && name !== 'Delete');
+  if (file !== '' && isThere && !isOutside(file, context.folder)) {
     const open = button('Open in Code Editor', () => context.openFile(file));
     open.prepend(icon('reveal'));
     parts.push(open);
@@ -307,7 +340,7 @@ export interface ChangedLine {
   text: string;
 }
 
-/** The lines that differ, with a few around them. Claude changes one place at a time. */
+/** The lines that differ, with a few around them. Each change is of one place. */
 export function diffLines(before: string, after: string): ChangedLine[] {
   const old = before === '' ? [] : before.split('\n');
   const now = after === '' ? [] : after.split('\n');

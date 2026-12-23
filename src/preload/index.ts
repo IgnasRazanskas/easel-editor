@@ -9,7 +9,13 @@ import {
   type SettingsBridge,
 } from '../shared/ipc';
 import type { BuildResult, BuildState } from '../shared/build';
-import type { Chat, ClaudeState, ClaudeToolCall, ProjectHistory } from '../shared/claude';
+import type {
+  Chat,
+  ClaudeModel,
+  ClaudeState,
+  ClaudeToolCall,
+  ProjectHistory,
+} from '../shared/claude';
 import type { TaskList } from '../shared/claude-tasks';
 import type { GameServerState } from '../shared/game-server';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
@@ -95,6 +101,8 @@ const bridge: EaselBridge = {
   },
   claude: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadClaude) as Promise<ClaudeState>,
+    readModels: (agent) =>
+      ipcRenderer.invoke(IpcChannel.ReadModels, agent) as Promise<ClaudeModel[]>,
     open: (id) => ipcRenderer.invoke(IpcChannel.OpenChat, id) as Promise<Chat>,
     send: (id, message, options) =>
       ipcRenderer.invoke(IpcChannel.SendChatMessage, id, message, options) as Promise<Chat>,

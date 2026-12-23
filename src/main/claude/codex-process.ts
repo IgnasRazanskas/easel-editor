@@ -137,7 +137,7 @@ export class CodexProcess implements AgentProcess {
       refreshToken: false,
     });
     if (requiresOpenaiAuth === true && !account) throw new Error(NOT_SIGNED_IN);
-    const models = this.options.isPlanner ? [] : await this.readModels();
+    const models = await this.readModels();
     await this.openThread();
     return models;
   }

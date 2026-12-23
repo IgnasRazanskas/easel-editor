@@ -11,6 +11,9 @@ import {
 } from '../../shared/claude';
 import { claudeArguments, ClaudeService } from './claude-service';
 
+const FAKE_CODEX = join(import.meta.dirname, 'fake-codex.mjs');
+const CHATGPT = { ...DEFAULT_CHAT_OPTIONS, agent: 'chatgpt' } as const;
+
 /** Stands in for Claude Code: it speaks the same messages, and does what the user text says. */
 const FAKE = String.raw`
 import { writeFileSync } from 'node:fs';
@@ -134,9 +137,9 @@ function start(): ClaudeService {
     describeEditor,
     sendTasks,
     inTurn,
-    find: () => ({
+    find: (agent) => ({
       command: process.execPath,
-      args: [join(root, 'claude.mjs')],
+      args: [agent === 'chatgpt' ? FAKE_CODEX : join(root, 'claude.mjs')],
       needsShell: false,
     }),
   });
@@ -187,8 +190,57 @@ it('shows a reply once, as it arrives', async () => {
   expect(shown(chat.items)).toEqual(['hello', 'Hi there\u2028!']);
   expect(updates.at(-1)!.chat.state).toBe('idle');
   const models = updates.find((update) => update.models)!.models!;
-  expect(models.map(({ value }) => value)).toEqual([null, 'big']);
-  expect(models[1]!.efforts).toEqual(['low']);
+  expect(Object.keys(models)).toEqual(['claude']);
+  expect(models.claude!.map(({ value }) => value)).toEqual([null, 'big']);
+  expect(models.claude![1]!.efforts).toEqual(['low']);
+});
+
+it('chats with ChatGPT, and goes on with it after a restart', async () => {
+  const { id, options } = await finished(send('hello', null, CHATGPT));
+  expect(options.agent).toBe('chatgpt');
+  expect(shown(service.open(id).items)).toEqual(['hello', 'Hi there!']);
+  // Until the versions from before and after are kept, which the next service would run into.
+  await wait(() => expect(updates.filter(({ history }) => history)).toHaveLength(2));
+  service.dispose();
+  const file = join(root, '.easel/chats', `${id}.json`);
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ options: { agent: 'chatgpt' } });
+
+  service = start();
+  expect(service.read().chats).toMatchObject([{ id, options: { agent: 'chatgpt' } }]);
+  await finished(send('edit', id, { ...CHATGPT, edits: 'accept' }));
+  expect(shown(service.open(id).items).slice(2)).toEqual(['edit', 'Edit done', 'accept']);
+  expect(readFileSync(join(root, 'codex-calls.jsonl'), 'utf8')).toContain('"thread/resume"');
+  // What was said is with one program, so the other cannot go on with it.
+  expect(() => send('hello', id)).toThrow();
+});
+
+it('starts over when Codex lost the conversation', async () => {
+  const { id } = await finished(send('hello', null, CHATGPT));
+  await wait(() => expect(updates.filter(({ history }) => history)).toHaveLength(2));
+  service.dispose();
+  service = start();
+  writeFileSync(join(root, 'forgetful'), '');
+  await finished(send('hello', id, CHATGPT));
+  expect(shown(service.open(id).items).slice(2)).toEqual([
+    'hello',
+    expect.stringContaining('no longer has this conversation'),
+    'Hi there!',
+  ]);
+});
+
+it('asks Codex for its models before there is a chat', async () => {
+  const models = await service.readModels('chatgpt');
+  expect(models.map(({ value }) => value)).toEqual([null, 'gpt-big']);
+  expect(service.read().agents.chatgpt.models).toEqual(models);
+  expect(service.read().chats).toEqual([]);
+});
+
+it('says when nobody is signed in to ChatGPT', async () => {
+  writeFileSync(join(root, 'signed-out'), '');
+  await expect(service.readModels('chatgpt')).rejects.toThrow('codex login');
+  const { items } = await finished(send('hello', null, CHATGPT));
+  expect(items.at(-1)).toMatchObject({ tone: 'error' });
+  expect(shown(items).at(-1)).toContain('codex login');
 });
 
 it('tells what is open, and about the project when that is new', async () => {
@@ -203,7 +255,7 @@ it('tells what is open, and about the project when that is new', async () => {
 
 it('starts again with other options, in the same conversation', async () => {
   const { id } = await say('hello');
-  send('args', id, { model: 'opus', effort: 'high', edits: 'accept' });
+  send('args', id, { agent: 'claude', model: 'opus', effort: 'high', edits: 'accept' });
   const { args } = JSON.parse(shown((await finished(id)).items).at(-1)!) as { args: string[] };
   expect(args.join(' ')).toContain('--permission-mode acceptEdits --model opus --effort high');
   expect(args.at(-1)).toBe('11111111-1111-4111-8111-111111111111');
@@ -401,7 +453,8 @@ it('says when the program is not there', async () => {
     inTurn,
     find: () => null,
   });
-  expect(service.read().program).toBeNull();
+  const { claude, chatgpt } = service.read().agents;
+  expect([claude.program, chatgpt.program]).toEqual([null, null]);
   expect((await say('hello')).items.at(-1)).toMatchObject({ tone: 'error' });
 });
 

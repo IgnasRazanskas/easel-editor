@@ -2,7 +2,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EASEL_SERVER } from '../../shared/claude-tools';
 import {
+  AGENT_NAMES,
+  DEFAULT_CHAT_OPTIONS,
   KNOWN_MODELS,
+  PROGRAM_NAMES,
+  type AgentId,
+  type AgentState,
   type Chat,
   type ChatItem,
   type ChatMessage,
@@ -16,10 +21,12 @@ import {
   type ToolResult,
 } from '../../shared/claude';
 import type { TaskGroup, TaskList } from '../../shared/claude-tasks';
-import { ChatRunner, type ChatHost, type TurnResult } from './chat';
+import { ChatRunner, readModels, type ChatHost, type TurnResult } from './chat';
 import { ChatStore, newChat } from './chat-store';
-import { ClaudeProcess, type ProcessListener } from './claude-process';
+import { ClaudeProcess, type AgentProcess, type ProcessListener } from './claude-process';
+import { CodexProcess, type CodexOptions } from './codex-process';
 import { claudeEnvironment, findClaude, type AgentProgram } from './find-claude';
+import { codexEnvironment, findCodex } from './find-codex';
 import { ProjectHistory } from './project-history';
 import {
   askOnce,
@@ -53,10 +60,12 @@ export interface ClaudeServiceOptions {
   sendTasks(list: TaskList): void;
   /** Runs something while nothing else reads or writes the files of the project. */
   inTurn<T>(action: () => Promise<T>): Promise<T>;
-  find?: () => AgentProgram | null;
+  find?: (agent: AgentId) => AgentProgram | null;
 }
 
 const SAVE_DELAY_MS = 2000;
+/** How long a program can take to say which models there are. */
+const MODELS_WAIT_MS = 30_000;
 const MAX_PROBLEMS = 5;
 const SHORT_TEXT = 60;
 
@@ -66,8 +75,16 @@ export class ClaudeService implements ChatHost, TaskHost {
   readonly tasks: TaskRunner;
   private readonly store: ChatStore;
   private chats: Map<string, ChatRunner> | null = null;
-  private models: ClaudeModel[] = [...KNOWN_MODELS];
-  private hasNewModels = false;
+  private readonly models: Record<AgentId, ClaudeModel[]> = {
+    claude: [...KNOWN_MODELS.claude],
+    chatgpt: [...KNOWN_MODELS.chatgpt],
+  };
+  /** Those whose program said which models there are. */
+  private readonly toldModels = new Set<AgentId>();
+  /** Those whose models the editor UI does not have yet. */
+  private readonly newModels = new Set<AgentId>();
+  /** Ends the programs that are only asked for their models. */
+  private readonly stopAsking = new Set<() => void>();
   private readonly unsaved = new Set<ChatRunner>();
   private saveTimer: NodeJS.Timeout | undefined;
   private isDisposed = false;
@@ -82,15 +99,48 @@ export class ClaudeService implements ChatHost, TaskHost {
   }
 
   read(): ClaudeState {
+    const stateOf = (agent: AgentId): AgentState => ({
+      program: this.find(agent)?.command ?? null,
+      models: this.models[agent],
+    });
     return {
-      program: this.find()?.command ?? null,
+      agents: { claude: stateOf('claude'), chatgpt: stateOf('chatgpt') },
       folder: this.options.root,
-      models: this.models,
       chats: [...this.runners().values()]
         .map((chat) => chat.summary)
         .sort((a, b) => b.updated - a.updated),
       tasks: this.tasks.read(),
     };
+  }
+
+  /** The models of a program, which is started for it if it did not say so yet. */
+  async readModels(agent: AgentId): Promise<ClaudeModel[]> {
+    if (this.toldModels.has(agent)) return this.models[agent];
+    if (this.isDisposed) throw new Error('The project is no longer open');
+    const listener: ProcessListener = {
+      message: () => undefined,
+      request: () => Promise.reject(new Error('Nothing is done yet.')),
+      cancelled: () => undefined,
+      ended: () => undefined,
+    };
+    const options = { ...DEFAULT_CHAT_OPTIONS, agent };
+    const process =
+      agent === 'chatgpt'
+        ? this.runCodex({ chat: options, instructions: '', isPlanner: true }, listener)
+        : this.start(options, null, listener);
+    const stop = (): void => process.kill();
+    this.stopAsking.add(stop);
+    const timer = setTimeout(stop, MODELS_WAIT_MS);
+    try {
+      const { models } = await process.request({ subtype: 'initialize' });
+      const known = readModels(models);
+      if (known.length > 0) this.foundModels(agent, known);
+      return this.models[agent];
+    } finally {
+      clearTimeout(timer);
+      this.stopAsking.delete(stop);
+      process.close();
+    }
   }
 
   open(id: string): Chat {
@@ -106,7 +156,10 @@ export class ClaudeService implements ChatHost, TaskHost {
   private sendIn(chat: ChatRunner, message: ChatMessage, options: ChatOptions): Chat {
     if (this.isDisposed) throw new Error('The project is no longer open');
     const chats = this.runners();
-    if (chat.state !== 'idle') throw new Error('Claude is still working on the last message.');
+    if (chat.state !== 'idle') {
+      const name = AGENT_NAMES[chat.stored.options.agent];
+      throw new Error(`${name} is still working on the last message.`);
+    }
     // Each program takes a few hundred megabytes, so only chats that do something keep theirs.
     for (const other of chats.values()) if (other !== chat) other.rest();
     chats.set(chat.id, chat);
@@ -145,7 +198,7 @@ export class ClaudeService implements ChatHost, TaskHost {
   async goBack(point: HistoryPoint): Promise<History> {
     const chats = [...this.runners().values()];
     if (this.tasks.isWorking || chats.some(({ state }) => state !== 'idle')) {
-      throw new Error('Claude is still working. Stop it, or wait until it is done.');
+      throw new Error('A chat is still working. Stop it, or wait until it is done.');
     }
     const { entry, problems } = await this.versions.goBack(point);
     const { message } = entry;
@@ -179,6 +232,7 @@ export class ClaudeService implements ChatHost, TaskHost {
   dispose(): void {
     if (this.isDisposed) return;
     this.tasks.dispose();
+    for (const stop of this.stopAsking) stop();
     for (const chat of this.chats?.values() ?? []) chat.dispose();
     this.isDisposed = true;
     this.save();
@@ -186,8 +240,11 @@ export class ClaudeService implements ChatHost, TaskHost {
 
   // --- What the chats ask for ------------------------------------------------------------------
 
-  start(options: ChatOptions, session: string | null, listener: ProcessListener): ClaudeProcess {
+  start(options: ChatOptions, session: string | null, listener: ProcessListener): AgentProcess {
     const { folder, instructions } = this.options;
+    if (options.agent === 'chatgpt') {
+      return this.runCodex({ chat: options, session, instructions }, listener);
+    }
     mkdirSync(folder, { recursive: true });
     const files = {
       tools: join(folder, 'tools.json'),
@@ -199,11 +256,20 @@ export class ClaudeService implements ChatHost, TaskHost {
     return this.run(claudeArguments(options, session, files), listener);
   }
 
-  private run(args: string[], listener: ProcessListener): ClaudeProcess {
-    const program = this.find();
-    if (!program) throw new Error('Claude Code was not found on this computer.');
+  private run(args: string[], listener: ProcessListener): AgentProcess {
+    const program = this.requireProgram('claude');
     const env = claudeEnvironment(program, { env: process.env, platform: process.platform });
     return new ClaudeProcess({ program, args, cwd: this.options.root, env }, listener);
+  }
+
+  private runCodex(
+    options: Pick<CodexOptions, 'chat' | 'instructions' | 'isPlanner'> & { session?: string | null },
+    listener: ProcessListener,
+  ): AgentProcess {
+    const program = this.requireProgram('chatgpt');
+    const env = codexEnvironment(program, { env: process.env, platform: process.platform });
+    const about = { program, cwd: this.options.root, env };
+    return new CodexProcess({ session: null, ...options, ...about }, listener);
   }
 
   callTool(name: string, input: Record<string, unknown>): Promise<ToolResult> {
@@ -229,17 +295,23 @@ export class ClaudeService implements ChatHost, TaskHost {
       chat: chat.summary,
       items,
       requests: chat.openRequests,
-      ...(this.hasNewModels ? { models: this.models } : {}),
+      ...(this.newModels.size > 0 ? { models: this.takeNewModels() } : {}),
     });
-    this.hasNewModels = false;
     this.unsaved.add(chat);
     if (chat.state === 'idle') this.save();
     else this.saveTimer ??= setTimeout(() => this.save(), SAVE_DELAY_MS);
   }
 
-  foundModels(models: ClaudeModel[]): void {
-    this.models = models;
-    this.hasNewModels = true;
+  foundModels(agent: AgentId, models: ClaudeModel[]): void {
+    this.models[agent] = models;
+    this.toldModels.add(agent);
+    this.newModels.add(agent);
+  }
+
+  private takeNewModels(): NonNullable<ChatUpdate['models']> {
+    const found = [...this.newModels].map((agent) => [agent, this.models[agent]] as const);
+    this.newModels.clear();
+    return Object.fromEntries(found);
   }
 
   changedFiles(): void {
@@ -263,8 +335,8 @@ export class ClaudeService implements ChatHost, TaskHost {
     mkdirSync(folder, { recursive: true });
     const instructions = join(folder, 'planner.md');
     writeFileSync(instructions, PLANNER_INSTRUCTIONS, 'utf8');
-    const full = { ...request, models: this.models };
-    const start = (listener: ProcessListener): ClaudeProcess =>
+    const full = { ...request, models: this.models.claude };
+    const start = (listener: ProcessListener): AgentProcess =>
       this.run(plannerArguments(instructions), listener);
     return readPlan(await askOnce(start, planPrompt(full), signal), full);
   }
@@ -307,16 +379,23 @@ export class ClaudeService implements ChatHost, TaskHost {
     return this.chats;
   }
 
+  private requireProgram(agent: AgentId): AgentProgram {
+    const program = this.find(agent);
+    if (!program) throw new Error(`${PROGRAM_NAMES[agent]} was not found on this computer.`);
+    return program;
+  }
+
   private require(id: string): ChatRunner {
     const chat = this.runners().get(id);
     if (!chat) throw new Error('This chat does not exist anymore.');
     return chat;
   }
 
-  private find(): AgentProgram | null {
-    if (this.options.find) return this.options.find();
+  private find(agent: AgentId): AgentProgram | null {
+    if (this.options.find) return this.options.find(agent);
     const { env, platform } = process;
-    return findClaude({ env, platform, home: this.options.home });
+    const computer = { env, platform, home: this.options.home };
+    return agent === 'chatgpt' ? findCodex(computer) : findClaude(computer);
   }
 }
 

@@ -17,7 +17,7 @@ export interface StoredChat {
   /** Milliseconds since 1970, like `updated`. */
   created: number;
   updated: number;
-  /** The conversation of Claude Code, which has all that Claude remembers. Null before the first. */
+  /** The conversation in the program, which has all that Claude remembers. Null before the first. */
   sessionId: string | null;
   /** Whether the user took the project back to an earlier version, which Claude was not told yet. */
   wentBack?: boolean;

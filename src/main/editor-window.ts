@@ -43,9 +43,9 @@ export class EditorWindow {
   >();
   /** Stops the build that is running, if one is. */
   private building: AbortController | null = null;
-  /** The chats of the Claude Code panel. */
+  /** The chats of the AI Code panel, with Claude and ChatGPT. */
   readonly claude: ClaudeService;
-  /** What Claude can do in the editor. */
+  /** What they can do in the editor. */
   readonly claudeTools: EditorTools;
 
   /** @param openFile Shows a place in a file of the project in the user's code editor. */

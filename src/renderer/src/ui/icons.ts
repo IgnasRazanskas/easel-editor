@@ -97,6 +97,8 @@ const markup = {
   door: `<svg ${attrs}><path d="M3.8 14V2h8.4v12M2 14h12"/><path d="M9.8 8v.6"/></svg>`,
   key: `<svg ${attrs}><circle cx="5" cy="10.8" r="3"/><path d="M7.2 8.6l6-6M10.6 5.2l2 2M12.6 3.2l1.2 1.2"/></svg>`,
   sparkle: `<svg ${attrs}><path d="M7 2.5c.5 3.2 1.8 4.5 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.5 4.5-1.8 5-5z"/><path d="M12.5 1.5v3M11 3h3M12.8 11.5v2.6M11.5 12.8h2.6"/></svg>`,
+  claude: `<svg ${attrs}><path d="M8 1.8v12.4M1.8 8h12.4M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8" stroke-width="1.7"/></svg>`,
+  chatgpt: `<svg ${attrs}><rect x="5.7" y="1.6" width="4.6" height="12.8" rx="2.3"/><rect x="5.7" y="1.6" width="4.6" height="12.8" rx="2.3" transform="rotate(60 8 8)"/><rect x="5.7" y="1.6" width="4.6" height="12.8" rx="2.3" transform="rotate(120 8 8)"/></svg>`,
   chat: `<svg ${attrs}><path d="M2 3h12v8.5H7.5L4 14v-2.5H2z"/></svg>`,
   send: `<svg ${attrs}><path d="M14 2 1.8 6.8l4.9 2.5 2.5 4.9zM6.7 9.3 14 2"/></svg>`,
   shield: `<svg ${attrs}><path d="M8 1.8 13.2 3.8v3.9c0 3.2-2.2 5.4-5.2 6.5-3-1.1-5.2-3.3-5.2-6.5V3.8z"/></svg>`,

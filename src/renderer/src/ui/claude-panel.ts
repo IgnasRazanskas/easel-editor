@@ -1,8 +1,12 @@
 import {
-  CLAUDE_EFFORTS,
+  AGENT_EFFORTS,
+  AGENT_NAMES,
+  AGENTS,
   DEFAULT_CHAT_OPTIONS,
   EFFORT_NAMES,
+  PROGRAM_NAMES,
   readChatOptions,
+  type AgentId,
   type Chat,
   type ChatItem,
   type ChatMessage,
@@ -11,6 +15,7 @@ import {
   type ChatSummary,
   type ChatUpdate,
   type ClaudeEffort,
+  type ClaudeModel,
   type ClaudeState,
   type HistoryPoint,
   type PermissionAnswer,
@@ -18,7 +23,9 @@ import {
 } from '../../../shared/claude';
 import type { TaskList } from '../../../shared/claude-tasks';
 import type { ClaudeBridge } from '../../../shared/ipc';
+import { asRecord } from '../../../shared/records';
 import { timeAgo } from '../launcher/time-ago';
+import { agentMark } from './agent-mark';
 import { HistoryView } from './claude-history';
 import { renderItem, shortPath, type MessageContext } from './claude-messages';
 import { renderRequest } from './claude-requests';
@@ -46,9 +53,15 @@ export interface ClaudeContext {
   notify(message: string): void;
 }
 
-/** Where the model and effort for new chats are remembered. They are the same for all projects. */
+/**
+ * Where it is remembered who new chats are with, and the model and effort for each. They are the
+ * same for all projects.
+ */
 export const OPTIONS_KEY = 'easel.claude';
-const INSTALL_PAGE = 'https://code.claude.com/docs/en/setup';
+const INSTALLATIONS: Readonly<Record<AgentId, { page: string; signIn: string }>> = {
+  claude: { page: 'https://code.claude.com/docs/en/setup', signIn: 'claude' },
+  chatgpt: { page: 'https://developers.openai.com/codex/cli', signIn: 'codex login' },
+};
 /** How many chats are listed below an empty one. */
 const RECENT_CHATS = 5;
 /** How far from the end still counts as reading the end, in pixels. */
@@ -56,10 +69,13 @@ const END_MARGIN = 40;
 
 const STATE_TEXTS: Record<ChatState, string> = {
   idle: '',
-  running: 'Claude is working…',
-  waiting: 'Claude waits for your answer.',
+  running: 'is working…',
+  waiting: 'waits for your answer.',
 };
-/** What a new chat says that Claude can do. */
+/** The model and effort that were chosen last for one of them. */
+type Choice = Pick<ChatOptions, 'model' | 'effort'>;
+
+/** What a new chat says that it can do. */
 const ABILITIES: readonly [IconName, string][] = [
   ['gameObject', 'Change the open scene'],
   ['prefab', 'Make prefabs'],
@@ -68,18 +84,21 @@ const ABILITIES: readonly [IconName, string][] = [
 ];
 
 /**
- * The Claude Code panel: chats in which Claude works on the project. The program itself runs in the
+ * The AI Code panel: chats in which Claude or ChatGPT works on the project. Their programs run in the
  * main process, which also keeps the chats.
  */
 export class ClaudePanel {
   readonly element = h('div', { class: 'claude', attrs: { tabindex: '-1' } });
 
-  /** Null until it was read whether the program is there. */
+  /** Null until it was read which programs are there. */
   private state: ClaudeState | null = null;
   private readonly chats = new Map<string, ChatSummary>();
   /** The open chat. Null for a new one that has no messages yet. */
   private chat: Chat | null = null;
-  private newOptions: ChatOptions = loadOptions();
+  private readonly choices: Record<AgentId, Choice>;
+  private newOptions: ChatOptions;
+  /** Those whose program is asked for its models, or was. */
+  private readonly askedForModels = new Set<AgentId>();
   private view: 'chat' | 'chats' | 'tasks' | 'history' = 'chat';
   /** The chat in the list that the user is asked about. */
   private deleting: string | null = null;
@@ -97,6 +116,7 @@ export class ClaudePanel {
   /** Whether to keep showing the end while more is said. */
   private isAtEnd = true;
 
+  private readonly headerIcon = h('span', { class: 'claude-agent-slot' });
   private readonly title = h('h2');
   private readonly listButton = button('Chats', () => {
     this.showView(this.view === 'chats' ? 'chat' : 'chats');
@@ -114,10 +134,11 @@ export class ClaudePanel {
     change: (change) =>
       this.attempt(async (bridge) => this.showTasks(await bridge.changeTasks(change))),
     openChat: (id) => void this.openChat(id),
-    models: () => this.state?.models ?? [],
+    models: () => this.state?.agents.claude.models ?? [],
   });
   private readonly history = new HistoryView({
     isBusy: () => this.isGoingBack || this.isAnyWorking || this.tasks.isWorking,
+    agentOf: (chat) => this.chats.get(chat)?.options.agent,
     goBack: (point) => void this.goBack(point),
     setLimit: (limit) => void this.changeHistory((bridge) => bridge.setHistoryLimit(limit)),
     clear: () => void this.changeHistory((bridge) => bridge.clearHistory()),
@@ -131,18 +152,18 @@ export class ClaudePanel {
 
   private readonly contextLabel = h('span', {
     class: 'claude-context',
-    title: 'Claude is told which scene is open and what is selected in it',
+    title: 'The AI is told which scene is open and what is selected in it',
   });
-  private readonly input = h('textarea', {
-    attrs: { rows: '2', placeholder: 'What should Claude do?', 'aria-label': 'Message to Claude' },
-  });
+  private readonly input = h('textarea', { attrs: { rows: '2' } });
+  private readonly agent = h('select', { attrs: { 'aria-label': 'AI' } });
+  private readonly agentIcon = h('span', { class: 'claude-agent-slot' });
   private readonly model = h('select', { title: 'Model', attrs: { 'aria-label': 'Model' } });
   private readonly effort = h('select', {
-    title: 'How long Claude thinks about it',
+    title: 'How long the AI thinks about it',
     attrs: { 'aria-label': 'Effort' },
   });
   private readonly edits = h('select', {
-    title: 'Whether Claude asks before it changes files, such as scripts',
+    title: 'Whether the AI asks before it changes files, such as scripts',
     attrs: { 'aria-label': 'Changes of files' },
   });
   private readonly sendButton = h('button', {
@@ -160,6 +181,7 @@ export class ClaudePanel {
     h(
       'div',
       { class: 'claude-options' },
+      h('span', { class: 'claude-choice' }, this.agentIcon, this.agent),
       choice('sparkle', this.model),
       choice('gauge', this.effort),
       choice('shield', this.edits),
@@ -172,6 +194,9 @@ export class ClaudePanel {
     private readonly bridge: ClaudeBridge | undefined,
     private readonly context: ClaudeContext,
   ) {
+    const { agent, choices } = loadChoices();
+    this.choices = choices;
+    this.newOptions = { ...DEFAULT_CHAT_OPTIONS, agent, ...choices[agent] };
     this.stopButton.title = 'Stop (Esc)';
     this.stopButton.prepend(icon('stop'));
     this.sendButton.prepend(icon('send'));
@@ -179,7 +204,7 @@ export class ClaudePanel {
     this.listButton.title = 'Chats of this project';
     this.newButton.title = 'Start a new chat';
     this.tasksButton.prepend(icon('checklist'));
-    this.tasksButton.title = 'Write down what to make, and have Claude plan it and do it';
+    this.tasksButton.title = 'Write down what to make, and have it planned and done';
     this.historyButton.prepend(icon('history'));
     this.historyButton.title = 'Go back to the project from before or after a message';
     this.newButton.prepend(icon('plus'));
@@ -190,7 +215,7 @@ export class ClaudePanel {
       h(
         'div',
         { class: 'claude-header' },
-        icon('sparkle'),
+        this.headerIcon,
         this.title,
         this.listButton,
         this.tasksButton,
@@ -237,6 +262,9 @@ export class ClaudePanel {
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => this.keepAtEnd()).observe(this.log);
     }
+    this.agent.addEventListener('change', () => {
+      this.changeAgent(this.agent.value === 'chatgpt' ? 'chatgpt' : 'claude');
+    });
     this.model.addEventListener('change', () => {
       void this.changeOptions({ model: this.model.value || null });
     });
@@ -248,9 +276,13 @@ export class ClaudePanel {
     });
   }
 
-  /** Looks for the program and the chats, the first time that the panel can be seen. */
+  /**
+   * Looks for the programs and the chats, the first time that the panel can be seen, and then for
+   * programs that were not there.
+   */
   refresh(): Promise<void> {
-    if (!this.bridge || this.state?.program || !this.context.isShown()) return Promise.resolve();
+    const areAllThere = AGENTS.every((agent) => this.hasProgram(agent));
+    if (!this.bridge || areAllThere || !this.context.isShown()) return Promise.resolve();
     return this.read(this.bridge);
   }
 
@@ -270,18 +302,62 @@ export class ClaudePanel {
     this.reading ??= (async () => {
       try {
         const state = await bridge.read();
+        const isSame = AGENTS.every(
+          (agent) => this.state?.agents[agent].program === state.agents[agent].program,
+        );
+        if (isSame) return; // everything else arrives as an update
         this.state = state;
+        // Whoever has only one of the programs does not have to choose it.
+        const { agent } = this.newOptions;
+        const other = AGENTS.find((id) => this.hasProgram(id));
+        if (!this.hasProgram(agent) && other) {
+          this.newOptions = { ...this.newOptions, agent: other, ...this.choices[other] };
+        }
         this.tasks.show(state.tasks);
         this.chats.clear();
         for (const chat of state.chats) this.chats.set(chat.id, chat);
         // It looks through the project, which the rest does not have to wait for.
         void this.changeHistory((bridge) => bridge.history());
+        void this.readModels(this.options.agent);
       } catch (error) {
         this.fail(error);
       }
       this.render();
     })().finally(() => (this.reading = null));
     return this.reading;
+  }
+
+  /** Has a program say which models there are, if none are known before its first answer. */
+  private async readModels(agent: AgentId): Promise<void> {
+    if (!this.hasProgram(agent) || this.modelsOf(agent).length > 1) return;
+    if (this.askedForModels.has(agent)) return;
+    this.askedForModels.add(agent);
+    const isDone = await this.attempt(async (bridge) => {
+      this.showModels({ [agent]: await bridge.readModels(agent) });
+    });
+    if (!isDone) this.askedForModels.delete(agent); // such as when nobody is signed in
+  }
+
+  private showModels(models: Partial<Record<AgentId, ClaudeModel[]>>): void {
+    for (const agent of AGENTS) {
+      const found = models[agent];
+      if (found && this.state) this.state.agents[agent].models = found;
+    }
+    this.renderOptions();
+    this.tasks.render();
+  }
+
+  private hasProgram(agent: AgentId): boolean {
+    return Boolean(this.state?.agents[agent].program);
+  }
+
+  private modelsOf(agent: AgentId): readonly ClaudeModel[] {
+    return this.state?.agents[agent].models ?? [];
+  }
+
+  /** Who the open chat is with. */
+  private get name(): string {
+    return AGENT_NAMES[this.options.agent];
   }
 
   private get options(): ChatOptions {
@@ -353,13 +429,22 @@ export class ClaudePanel {
     if (hadFocus && isDone) this.focus();
   }
 
-  private async changeOptions(change: Partial<ChatOptions>): Promise<void> {
+  /** Only for a new chat: no other program has what was said in one. */
+  private changeAgent(agent: AgentId): void {
+    this.newOptions = { ...this.newOptions, agent, ...this.choices[agent] };
+    saveChoices(agent, this.choices);
+    this.render();
+    void this.readModels(agent);
+  }
+
+  private async changeOptions(change: Partial<Omit<ChatOptions, 'agent'>>): Promise<void> {
     const options = { ...this.options, ...change };
     const { efforts } = this.findModel(options.model) ?? {};
     if (options.effort && efforts && !efforts.includes(options.effort)) options.effort = null;
     // Not that it can edit without asking: that is a choice for each chat.
     this.newOptions = this.chat ? { ...options, edits: this.newOptions.edits } : options;
-    saveOptions(options);
+    this.choices[options.agent] = { model: options.model, effort: options.effort };
+    saveChoices(options.agent, this.choices);
     const { chat } = this;
     if (chat) {
       chat.options = options;
@@ -374,6 +459,7 @@ export class ClaudePanel {
       this.view = 'chat';
       this.show(chat);
       this.focus();
+      void this.readModels(chat.options.agent);
     });
   }
 
@@ -443,15 +529,12 @@ export class ClaudePanel {
     this.chats.set(chat.id, chat);
     if (history) this.history.show(history);
     if (history || wasWorking !== this.isAnyWorking) this.renderHistory();
-    if (models && this.state) {
-      this.state.models = models;
-      this.renderOptions();
-      this.tasks.render();
-    }
+    if (models) this.showModels(models);
     if (requests.length > 0 && !this.context.isShown()) {
       const isNew = requests.some(({ id }) => !this.announced.has(id));
       for (const { id } of requests) this.announced.add(id);
-      if (isNew) this.context.notify('Claude waits for your answer in the AI Code panel.');
+      const name = AGENT_NAMES[chat.options.agent];
+      if (isNew) this.context.notify(`${name} waits for your answer in the AI Code panel.`);
     }
     if (this.view === 'chats' && !isListed) this.renderList();
     const open = this.chat;
@@ -477,9 +560,7 @@ export class ClaudePanel {
     if (wasWorking !== this.tasks.isWorking) this.renderHistory();
     if (!wasStarted || list.isStarted || this.context.isShown()) return;
     const isDone = list.tasks.every(({ state }) => state === 'done');
-    this.context.notify(
-      isDone ? 'Claude is done with the task list.' : 'Claude stopped working on the task list.',
-    );
+    this.context.notify(isDone ? 'The task list is done.' : 'Work on the task list has stopped.');
   }
 
   // --- Showing it --------------------------------------------------------------------------------
@@ -529,23 +610,27 @@ export class ClaudePanel {
   private render(): void {
     const { bridge, state, view } = this;
     const isListOpen = view === 'chats';
-    const isMissing = !state?.program;
+    const isMissing = !this.hasProgram(this.options.agent);
+    const areAllMissing = !AGENTS.some((agent) => this.hasProgram(agent));
     this.listButton.setAttribute('aria-pressed', String(isListOpen));
     this.listButton.disabled = this.chats.size === 0 && !isListOpen;
     this.tasksButton.setAttribute('aria-pressed', String(view === 'tasks'));
-    this.tasksButton.disabled = isMissing && view !== 'tasks';
+    this.tasksButton.disabled = areAllMissing && view !== 'tasks';
     this.historyButton.setAttribute('aria-pressed', String(view === 'history'));
     this.historyButton.disabled = !state;
-    this.newButton.disabled = isMissing;
+    this.newButton.disabled = areAllMissing;
     this.notice.hidden = !isMissing || view !== 'chat';
     this.list.hidden = !isListOpen;
     this.tasks.element.hidden = view !== 'tasks';
     this.history.element.hidden = view !== 'history';
     this.log.hidden = view !== 'chat' || (isMissing && !this.chat);
     this.composer.hidden = isMissing || view !== 'chat';
-    if (!bridge) this.notice.replaceChildren('Claude Code needs the desktop app.');
-    else if (!state) this.notice.replaceChildren('Looking for Claude Code…');
-    else if (isMissing) this.notice.replaceChildren(...this.missingNotice(bridge));
+    if (!bridge) this.notice.replaceChildren('AI Code needs the desktop app.');
+    else if (!state) this.notice.replaceChildren('Looking for Claude Code and Codex…');
+    else if (isMissing) {
+      const wanted = areAllMissing ? AGENTS : [this.options.agent];
+      this.notice.replaceChildren(...this.missingNotice(bridge, wanted));
+    }
     if (isListOpen) this.renderList();
     this.renderOptions();
     this.updateContext();
@@ -554,19 +639,28 @@ export class ClaudePanel {
     this.renderHistory();
   }
 
-  private missingNotice(bridge: ClaudeBridge): Node[] {
-    const attrs = { href: INSTALL_PAGE, target: '_blank', rel: 'noreferrer' };
+  /** @param wanted Any one of these is enough. */
+  private missingNotice(bridge: ClaudeBridge, wanted: readonly AgentId[]): Node[] {
+    const programs = wanted.map((agent) => PROGRAM_NAMES[agent]);
+    const text =
+      programs.length === 1
+        ? `${programs[0]} was not found on this computer. This chat runs that program, with your own login and ${AGENT_NAMES[wanted[0]!]} plan.`
+        : `Neither ${programs.join(' nor ')} was found on this computer. This panel runs one of them, with your own login and Claude or ChatGPT plan.`;
     return [
       icon('warning'),
-      h('p', {
-        text: 'Claude Code was not found on this computer. This panel runs that program, with your own login and Claude plan.',
+      h('p', { text }),
+      ...wanted.map((agent) => {
+        const { page, signIn } = INSTALLATIONS[agent];
+        const attrs = { href: page, target: '_blank', rel: 'noreferrer' };
+        return h(
+          'p',
+          {},
+          agentMark(agent),
+          ' ',
+          h('a', { text: `Install ${PROGRAM_NAMES[agent]}`, attrs }),
+          ` for ${AGENT_NAMES[agent]}, run “${signIn}” once in a terminal to sign in, and come back here.`,
+        );
       }),
-      h(
-        'p',
-        {},
-        h('a', { text: 'Install Claude Code', attrs }),
-        ', run “claude” once in a terminal to sign in, and come back here.',
-      ),
       button('Look Again', () => void this.read(bridge)),
     ];
   }
@@ -582,10 +676,11 @@ export class ClaudePanel {
     };
     this.title.textContent = titles[view];
     this.title.title = this.title.textContent;
+    showIn(this.headerIcon, view === 'chat' ? agentMark(this.options.agent) : icon('sparkle'));
     this.start.hidden = chat !== null;
     this.renderRequests();
     this.asked.hidden = view !== 'chat' || this.requests.size === 0;
-    const text = chat ? STATE_TEXTS[chat.state] : '';
+    const text = chat && chat.state !== 'idle' ? `${this.name} ${STATE_TEXTS[chat.state]}` : '';
     // Only when it changes, so that it is not announced again.
     if (this.status.textContent !== text) {
       this.status.replaceChildren(...(chat && text ? [stateIcon(chat.state), text] : []));
@@ -606,6 +701,7 @@ export class ClaudePanel {
       if (this.requests.has(request.id)) continue;
       const card = renderRequest(
         request,
+        this.name,
         this.messageContext,
         (answer) => void this.answer(request.id, answer),
       );
@@ -628,10 +724,9 @@ export class ClaudePanel {
   /** A new chat says what it is for, and lists the latest ones. */
   private renderStart(): void {
     const recent = this.sortedChats().slice(0, RECENT_CHATS);
-    const about =
-      'Claude works on your project. What it changes is saved. Undo cannot take it back, but History can.';
+    const about = `${this.name} works on your project. What it changes is saved. Undo cannot take it back, but History can.`;
     this.start.replaceChildren(
-      h('div', { class: 'claude-hero' }, icon('sparkle')),
+      h('div', { class: 'claude-hero' }, agentMark(this.newOptions.agent)),
       h('p', { text: about }),
       h(
         'ul',
@@ -676,7 +771,7 @@ export class ClaudePanel {
     keyed.find((element) => element.dataset['key'] === focused)?.focus();
   }
 
-  private chatButton({ id, title, updated, state }: ChatSummary): HTMLElement {
+  private chatButton({ id, title, updated, state, options }: ChatSummary): HTMLElement {
     const row = button('', () => void this.openChat(id));
     row.className = 'claude-chat';
     row.dataset['key'] = id;
@@ -685,8 +780,9 @@ export class ClaudePanel {
     const mark = stateIcon(state);
     mark.classList.add('claude-chat-state', state);
     row.append(
-      mark,
+      agentMark(options.agent),
       h('span', { class: 'claude-chat-title', text: title || 'Chat' }),
+      ...(state === 'idle' ? [] : [mark]),
       h('span', { class: 'dim', text: when }),
     );
     return row;
@@ -712,13 +808,35 @@ export class ClaudePanel {
     ];
   }
 
-  private findModel(value: string | null): ClaudeState['models'][number] | undefined {
-    return this.state?.models.find((model) => model.value === value);
+  private findModel(value: string | null): ClaudeModel | undefined {
+    return this.modelsOf(this.options.agent).find((model) => model.value === value);
+  }
+
+  private renderAgent(): void {
+    const { agent } = this.options;
+    this.agent.replaceChildren(
+      ...AGENTS.map((id) => {
+        const isThere = this.hasProgram(id);
+        const option = new Option(isThere ? AGENT_NAMES[id] : `${AGENT_NAMES[id]} (not found)`, id);
+        option.disabled = !isThere;
+        if (!isThere) option.title = `Install ${PROGRAM_NAMES[id]} to use it`;
+        return option;
+      }),
+    );
+    this.agent.value = agent;
+    this.agent.disabled = this.chat !== null;
+    this.agent.title = this.chat
+      ? `This chat is with ${this.name}. Start a new one to choose.`
+      : 'Who the chat is with';
+    showIn(this.agentIcon, agentMark(agent));
+    this.input.placeholder = `What should ${this.name} do?`;
+    this.input.setAttribute('aria-label', `Message to ${this.name}`);
   }
 
   private renderOptions(): void {
-    const { model, effort, edits } = this.options;
-    const models = this.state?.models ?? [];
+    this.renderAgent();
+    const { agent, model, effort, edits } = this.options;
+    const models = this.modelsOf(agent);
     this.model.replaceChildren(
       ...models.map(({ value, name, description = '' }) => {
         const option = new Option(name, value ?? '');
@@ -732,7 +850,7 @@ export class ClaudePanel {
     }
     this.model.value = model ?? '';
 
-    const efforts = this.findModel(model)?.efforts ?? CLAUDE_EFFORTS;
+    const efforts = this.findModel(model)?.efforts ?? AGENT_EFFORTS[agent];
     this.effort.replaceChildren(
       new Option('Default effort', ''),
       ...efforts.map((value) => new Option(EFFORT_NAMES[value], value)),
@@ -759,22 +877,34 @@ function choice(name: IconName, select: HTMLSelectElement): HTMLElement {
   return h('span', { class: 'claude-choice' }, icon(name), select);
 }
 
+/** Puts an icon in its place, unless it is there already, so that it is not read out again. */
+function showIn(slot: HTMLElement, mark: Element): void {
+  if (slot.firstElementChild?.outerHTML !== mark.outerHTML) slot.replaceChildren(mark);
+}
+
 function summaryOf({ id, title, updated, options, state }: Chat): ChatSummary {
   return { id, title, updated, options, state };
 }
 
-function loadOptions(): ChatOptions {
+function loadChoices(): { agent: AgentId; choices: Record<AgentId, Choice> } {
+  let saved: Record<string, unknown> = {};
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? 'null');
-    return { ...readChatOptions(saved), edits: DEFAULT_CHAT_OPTIONS.edits };
+    saved = asRecord(JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? 'null'));
   } catch {
-    return { ...DEFAULT_CHAT_OPTIONS }; // not readable: start with the default
+    // not readable: start with the default
   }
+  const read = (value: unknown): Choice => {
+    const { model, effort } = readChatOptions(value);
+    return { model, effort };
+  };
+  // From before there was ChatGPT, it has only the model and effort of Claude.
+  const choices = { claude: read(saved['claude'] ?? saved), chatgpt: read(saved['chatgpt']) };
+  return { agent: readChatOptions(saved).agent, choices };
 }
 
-function saveOptions({ model, effort }: ChatOptions): void {
+function saveChoices(agent: AgentId, choices: Record<AgentId, Choice>): void {
   try {
-    localStorage.setItem(OPTIONS_KEY, JSON.stringify({ model, effort }));
+    localStorage.setItem(OPTIONS_KEY, JSON.stringify({ agent, ...choices }));
   } catch (error) {
     console.error('The model of new chats could not be saved', error);
   }

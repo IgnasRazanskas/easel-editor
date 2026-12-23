@@ -1,15 +1,32 @@
 /**
- * Chats with Claude Code. The main process runs the `claude` program of the user and turns what it
- * says into these types; the editor UI shows them.
+ * The chats of the AI Code panel. The main process runs a program of the user, Claude Code or Codex,
+ * and turns what it says into these types; the editor UI shows them. What is called Claude here is
+ * from when there was no other, and is for all of them.
  */
 
 import type { TaskList } from './claude-tasks';
 import { isRecord } from './records';
 
-export const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+/** Who the user can work with. */
+export const AGENTS = ['claude', 'chatgpt'] as const;
+export type AgentId = (typeof AGENTS)[number];
+
+export const AGENT_NAMES: Readonly<Record<AgentId, string>> = {
+  claude: 'Claude',
+  chatgpt: 'ChatGPT',
+};
+
+/** The program of each, which the user installs. */
+export const PROGRAM_NAMES: Readonly<Record<AgentId, string>> = {
+  claude: 'Claude Code',
+  chatgpt: 'Codex',
+};
+
+export const CLAUDE_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type ClaudeEffort = (typeof CLAUDE_EFFORTS)[number];
 
 export const EFFORT_NAMES: Readonly<Record<ClaudeEffort, string>> = {
+  minimal: 'Minimal effort',
   low: 'Low effort',
   medium: 'Medium effort',
   high: 'High effort',
@@ -17,18 +34,27 @@ export const EFFORT_NAMES: Readonly<Record<ClaudeEffort, string>> = {
   max: 'Maximum effort',
 };
 
+/** Those to choose from while it is not known which ones a model has. */
+export const AGENT_EFFORTS: Readonly<Record<AgentId, readonly ClaudeEffort[]>> = {
+  claude: ['low', 'medium', 'high', 'xhigh', 'max'],
+  chatgpt: ['low', 'medium', 'high', 'xhigh'],
+};
+
 /** Whether Claude asks before it edits files. It asks for commands and the like either way. */
 export const EDIT_PERMISSIONS = ['ask', 'accept'] as const;
 export type EditPermission = (typeof EDIT_PERMISSIONS)[number];
 
-/** What the user chooses for each chat. Null leaves it to the settings of Claude Code. */
+/** What the user chooses for each chat. Null leaves it to the settings of the program. */
 export interface ChatOptions {
+  /** Stays the same: no other program has what was said. */
+  agent: AgentId;
   model: string | null;
   effort: ClaudeEffort | null;
   edits: EditPermission;
 }
 
 export const DEFAULT_CHAT_OPTIONS: Readonly<ChatOptions> = {
+  agent: 'claude',
   model: null,
   effort: null,
   edits: 'ask',
@@ -44,13 +70,17 @@ export interface ClaudeModel {
 }
 
 /** Until the program has said which models the user can choose. */
-export const KNOWN_MODELS: readonly ClaudeModel[] = [
-  { value: null, name: 'Default model' },
-  { value: 'fable', name: 'Fable' },
-  { value: 'opus', name: 'Opus' },
-  { value: 'sonnet', name: 'Sonnet' },
-  { value: 'haiku', name: 'Haiku' },
-];
+export const KNOWN_MODELS: Readonly<Record<AgentId, readonly ClaudeModel[]>> = {
+  claude: [
+    { value: null, name: 'Default model' },
+    { value: 'fable', name: 'Fable' },
+    { value: 'opus', name: 'Opus' },
+    { value: 'sonnet', name: 'Sonnet' },
+    { value: 'haiku', name: 'Haiku' },
+  ],
+  // Its models have no names that stay, so the program is asked.
+  chatgpt: [{ value: null, name: 'Default model' }],
+};
 
 /** A tool that Claude uses, such as `Edit`, `Bash` or one of the editor's own. */
 export interface ToolItem {
@@ -147,7 +177,7 @@ export interface ChatUpdate {
   items: ChatItem[];
   /** All that are open now. */
   requests: PermissionRequest[];
-  models?: ClaudeModel[];
+  models?: Partial<Record<AgentId, ClaudeModel[]>>;
   history?: ProjectHistory;
 }
 
@@ -162,12 +192,16 @@ export interface ChatMessage {
   project: string;
 }
 
-export interface ClaudeState {
+export interface AgentState {
   /** Where the program is. Null if it was not found. */
   program: string | null;
+  models: ClaudeModel[];
+}
+
+export interface ClaudeState {
+  agents: Record<AgentId, AgentState>;
   /** The folder of the project, to shorten the paths of files. */
   folder: string;
-  models: ClaudeModel[];
   /** The chats of the project, the latest first. */
   chats: ChatSummary[];
   tasks: TaskList;
@@ -241,6 +275,10 @@ export function isPermissionAnswer(value: unknown): value is PermissionAnswer {
   return typeof allow === 'boolean' && isFlag && isText && hasTexts;
 }
 
+export function isAgent(value: unknown): value is AgentId {
+  return (AGENTS as readonly unknown[]).includes(value);
+}
+
 export function isEffort(value: unknown): value is ClaudeEffort {
   return (CLAUDE_EFFORTS as readonly unknown[]).includes(value);
 }
@@ -252,8 +290,9 @@ export function isModelName(value: unknown): value is string {
 
 /** Reads options that were saved or sent. What is not valid gets its default. */
 export function readChatOptions(value: unknown): ChatOptions {
-  const { model, effort, edits } = isRecord(value) ? value : {};
+  const { agent, model, effort, edits } = isRecord(value) ? value : {};
   return {
+    agent: isAgent(agent) ? agent : 'claude', // chats from before there was a choice
     model: isModelName(model) ? model : null,
     effort: isEffort(effort) ? effort : null,
     edits: edits === 'accept' ? 'accept' : 'ask',

@@ -1,6 +1,9 @@
 import { findEaselTool } from '../../shared/claude-tools';
 import {
+  AGENT_NAMES,
   isEffort,
+  PROGRAM_NAMES,
+  type AgentId,
   type Chat,
   type ChatItem,
   type ChatMessage,
@@ -28,7 +31,7 @@ export type TurnResult =
 
 /** What a chat needs from the editor it is in. */
 export interface ChatHost {
-  /** Starts Claude Code in the folder of the project. Throws if it is not installed. */
+  /** Starts the program of a chat in the folder of the project. Throws if it is not installed. */
   start(options: ChatOptions, session: string | null, listener: ProcessListener): AgentProcess;
   /** Runs one of the tools of Easel. */
   callTool(name: string, input: Record<string, unknown>): Promise<ToolResult>;
@@ -42,7 +45,7 @@ export interface ChatHost {
   /** The chat changed, with the items that are new or changed. */
   changed(chat: ChatRunner, items: ChatItem[]): void;
   /** The program said which models there are. */
-  foundModels(models: ClaudeModel[]): void;
+  foundModels(agent: AgentId, models: ClaudeModel[]): void;
   /** Claude may have changed files of the project. */
   changedFiles(): void;
   /** Claude changed something without the editor, which has to save what it has open now. */
@@ -79,6 +82,8 @@ const WENT_BACK =
   'Since your last message, the user took all files of the project back to another version. What you changed can be gone or different now, so read files and the scene again before you build on them.';
 
 const NO_SESSION = /no conversation found/i;
+/** The only command of Codex that works in a chat. */
+const COMPACT = '/compact';
 /** Tools that leave the files of the project as they are. */
 const READING_TOOLS = [
   'AskUserQuestion',
@@ -123,6 +128,19 @@ export class ChatRunner {
     return this.stored.id;
   }
 
+  private get agent(): AgentId {
+    return this.stored.options.agent;
+  }
+
+  /** Who the user talks to. */
+  private get name(): string {
+    return AGENT_NAMES[this.agent];
+  }
+
+  private get programName(): string {
+    return PROGRAM_NAMES[this.agent];
+  }
+
   get state(): ChatState {
     if (this.requests.size > 0) return 'waiting';
     return this.turn ? 'running' : 'idle';
@@ -149,12 +167,15 @@ export class ChatRunner {
 
   /** Changes the model and such, from the next message on. */
   configure(options: ChatOptions): void {
+    if (options.agent !== this.agent) {
+      throw new Error(`This chat is with ${this.name}. Start a new one for another AI.`);
+    }
     this.stored.options = options;
     this.update();
   }
 
   send(message: ChatMessage): void {
-    if (this.turn) throw new Error('Claude is still working on the last message.');
+    if (this.turn) throw new Error(`${this.name} is still working on the last message.`);
     this.stored.title ||= titleOf(message.text);
     this.stored.updated = Date.now();
     this.transcript.addUser(message.text);
@@ -228,7 +249,10 @@ export class ChatRunner {
         session_id: this.stored.sessionId ?? '',
       });
     } catch (error) {
-      if (this.turn === turn) this.finish((error as Error).message);
+      if (this.turn !== turn) return;
+      const { message } = error as Error;
+      // Codex says so when it starts, and Claude Code when it answers.
+      if (!this.startOver(message)) this.finish(message);
     }
   }
 
@@ -254,14 +278,21 @@ export class ChatRunner {
     });
     this.process = process;
     this.startedWith = wanted;
-    const { models } = await process.request({ subtype: 'initialize' });
-    const known = readModels(models);
-    if (known.length > 0) this.host.foundModels(known);
-    return process;
+    try {
+      const { models } = await process.request({ subtype: 'initialize' });
+      const known = readModels(models);
+      if (known.length > 0) this.host.foundModels(this.agent, known);
+      return process;
+    } catch (error) {
+      // Such as when nobody is signed in. The next message tries it again.
+      if (this.process === process) this.rejectProcess();
+      throw error;
+    }
   }
 
   private contentOf({ text, note = '', editor, project }: ChatMessage): string | Message[] {
-    if (text.startsWith('/')) return text; // a command of Claude Code
+    // A command of the program, which would not be one with something before it.
+    if (this.agent === 'claude' ? text.startsWith('/') : text === COMPACT) return text;
     const parts = [note, editor];
     if (project !== this.knownProject) parts.push(project);
     this.knownProject = project;
@@ -290,7 +321,8 @@ export class ChatRunner {
       case 'system':
         if (message.subtype === 'init') this.setSession(message.session_id);
         else if (message.subtype === 'compact_boundary') {
-          this.transcript.addNotice('info', 'Claude summarized the chat so far to make room.');
+          const text = `${this.name} summarized the chat so far to make room.`;
+          this.transcript.addNotice('info', text);
         }
         break;
       case 'assistant':
@@ -328,11 +360,19 @@ export class ChatRunner {
     const isShown = this.stored.items.some(
       (item) => item.kind === 'assistant' && text !== '' && item.text === text,
     );
-    const problem = errors || text || resultProblem(message.subtype);
+    const problem = errors || text || this.resultProblem(message.subtype);
     this.finish(problem, errors === '' && isShown);
   }
 
-  /** Goes on without the earlier conversation if Claude Code does not have it anymore. */
+  private resultProblem(subtype: unknown): string {
+    if (subtype === 'error_max_turns') {
+      return `${this.name} reached the limit of steps for one message.`;
+    }
+    if (subtype === 'error_max_budget_usd') return `${this.name} reached the limit of costs.`;
+    return `Something went wrong in ${this.programName}.`;
+  }
+
+  /** Goes on without the earlier conversation if the program does not have it anymore. */
   private startOver(problem: string): boolean {
     const { turn } = this;
     if (!NO_SESSION.test(problem) || !turn || turn.startedOver || turn.isStopping) return false;
@@ -342,7 +382,7 @@ export class ChatRunner {
     this.rejectProcess();
     this.transcript.addNotice(
       'info',
-      'Claude Code no longer has this conversation, so Claude does not remember what is above.',
+      `${this.programName} no longer has this conversation, so ${this.name} does not remember what is above.`,
     );
     void this.run(turn);
     return true;
@@ -357,7 +397,7 @@ export class ChatRunner {
   private ended(errors: string): void {
     this.process = null;
     if (!this.turn || this.startOver(errors)) return;
-    this.finish(errors || 'Claude Code stopped unexpectedly.');
+    this.finish(errors || `${this.programName} stopped unexpectedly.`);
   }
 
   /** @param isShown Whether the chat tells the problem already. */
@@ -497,12 +537,6 @@ function responseTo(
   // The program may suggest to write them to a settings file. Easel promises only this chat.
   const updatedPermissions = suggestions.map((rule) => ({ ...rule, destination: 'session' }));
   return { behavior: 'allow', updatedInput, updatedPermissions };
-}
-
-function resultProblem(subtype: unknown): string {
-  if (subtype === 'error_max_turns') return 'Claude reached the limit of steps for one message.';
-  if (subtype === 'error_max_budget_usd') return 'Claude reached the limit of costs.';
-  return 'Something went wrong in Claude Code.';
 }
 
 /** Reads the models that the program lists. Its default is the entry `default`. */

@@ -20,6 +20,7 @@ import {
   type RecentProject,
 } from '../shared/project';
 import {
+  isAgent,
   isChatMessage,
   isHistoryLimit,
   isHistoryPoint,
@@ -724,6 +725,10 @@ function registerClaudeIpc(): void {
   };
 
   ipcMain.handle(IpcChannel.ReadClaude, (event) => requireSender(event).claude.read());
+  ipcMain.handle(IpcChannel.ReadModels, (event, agent: unknown) => {
+    if (!isAgent(agent)) throw new TypeError('readModels expects an AI');
+    return requireSender(event).claude.readModels(agent);
+  });
   ipcMain.handle(IpcChannel.OpenChat, (event, id: unknown) =>
     requireSender(event).claude.open(requireId(id)),
   );

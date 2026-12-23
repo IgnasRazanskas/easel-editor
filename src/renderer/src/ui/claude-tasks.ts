@@ -1,7 +1,7 @@
-/** The task list of the Claude Code panel: what the user wants to have made, in groups. */
+/** The task list of the AI Code panel: what the user wants to have made, in groups. */
 
 import {
-  CLAUDE_EFFORTS,
+  AGENT_EFFORTS,
   EFFORT_NAMES,
   type ClaudeEffort,
   type ClaudeModel,
@@ -237,7 +237,7 @@ export class TasksView {
     const known = models.find(({ value }) => value === model);
     const names = models.map(({ value, name }) => ({ value: value ?? '', name }));
     if (!known) names.push({ value: model ?? '', name: model ?? 'Default model' });
-    const efforts = (known?.efforts ?? CLAUDE_EFFORTS).map((value) => ({
+    const efforts = (known?.efforts ?? AGENT_EFFORTS.claude).map((value) => ({
       value,
       name: EFFORT_NAMES[value],
     }));

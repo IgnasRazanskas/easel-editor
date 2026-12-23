@@ -258,7 +258,7 @@ export class TaskRunner {
     const { model, effort } = group;
     const text = task.isBegun ? `Go on with this task: ${task.text}` : task.text;
     const message = { text, note: this.noteFor(group), ...about };
-    const options = { model, effort, edits: this.saved.edits };
+    const options = { agent: 'claude', model, effort, edits: this.saved.edits } as const;
     const chat = this.host.sendTask(group.chat, group.title, message, options);
     group.chat = chat;
     task.state = 'running';

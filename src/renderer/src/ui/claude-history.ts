@@ -1,12 +1,14 @@
-/** The versions of the project from before and after each message to Claude, to go back to. */
+/** The versions of the project from before and after each message to an AI, to go back to. */
 
 import {
   HISTORY_LIMITS,
+  type AgentId,
   type HistoryEntry,
   type HistoryPoint,
   type ProjectHistory,
 } from '../../../shared/claude';
 import { timeAgo } from '../launcher/time-ago';
+import { agentMark } from './agent-mark';
 import { h } from './dom';
 import { icon } from './icons';
 import { formatSize } from './project-details';
@@ -17,14 +19,16 @@ type Side = HistoryPoint['side'];
 type Place = 'chat' | 'timeline';
 
 export interface HistoryActions {
-  /** Whether Claude works in any chat, or the project is going back already. */
+  /** Whether something is done in any chat, or the project is going back already. */
   isBusy(): boolean;
+  /** Who a chat is with. Undefined if it was deleted. */
+  agentOf(chat: string): AgentId | undefined;
   goBack(point: HistoryPoint): void;
   setLimit(limit: number): void;
   clear(): void;
 }
 
-const BUSY = 'Wait until Claude is done, or stop it';
+const BUSY = 'Wait until the AI is done, or stop it';
 
 /** Shows the history as a timeline, and below the messages of the open chat. */
 export class HistoryView {
@@ -146,12 +150,14 @@ export class HistoryView {
     const here = entries.find(({ before, after }) => before === current || after === current);
     const rows = entries.map((entry) => {
       const { id, time, message } = entry;
+      const agent = message ? this.actions.agentOf(message.chat) : undefined;
       return h(
         'li',
         { class: entry === here ? 'here' : '', dataset: { entry: id } },
         h(
           'div',
           { class: 'claude-timeline-title' },
+          agent !== undefined && agentMark(agent),
           h('span', {
             class: message ? 'claude-timeline-text' : 'claude-timeline-text dim',
             text: message ? message.text : 'Before you went to another version',
@@ -170,7 +176,7 @@ export class HistoryView {
       const text =
         limit === 0
           ? 'No versions are kept.'
-          : 'There are no versions yet. The next message to Claude makes the first.';
+          : 'There are no versions yet. The next message in a chat makes the first.';
       rows.push(h('li', { class: 'empty-state', text }));
     }
     this.timeline.replaceChildren(...rows);

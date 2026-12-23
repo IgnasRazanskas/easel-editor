@@ -1,4 +1,4 @@
-/** What Claude asks the user: whether it may do something, and questions with choices. */
+/** What an AI asks the user: whether it may do something, and questions with choices. */
 
 import {
   readQuestions,
@@ -11,27 +11,30 @@ import { h } from './dom';
 import { icon, type IconName } from './icons';
 import { button } from './settings-dialog';
 
+/** @param name Who asks. */
 export function renderRequest(
   request: PermissionRequest,
+  name: string,
   context: MessageContext,
   answer: (answer: PermissionAnswer) => void,
 ): HTMLElement {
   const questions = request.tool === 'AskUserQuestion' ? readQuestions(request.input) : [];
   return questions.length > 0
-    ? questionForm(request.id, questions, answer)
-    : permissionForm(request, context, answer);
+    ? questionForm(request.id, name, questions, answer)
+    : permissionForm(request, name, context, answer);
 }
 
 function permissionForm(
   { tool, input, reason, canRemember }: PermissionRequest,
+  name: string,
   context: MessageContext,
   answer: (answer: PermissionAnswer) => void,
 ): HTMLElement {
   const { title, subject } = nameTool(tool, input, context.folder);
   const instead = h('input', {
     attrs: {
-      placeholder: 'If not, what should Claude do instead?',
-      'aria-label': 'What Claude should do instead',
+      placeholder: `If not, what should ${name} do instead?`,
+      'aria-label': `What ${name} should do instead`,
     },
   });
   const deny = (): void => {
@@ -45,12 +48,12 @@ function permissionForm(
   allow.addEventListener('click', () => answer({ allow: true }));
   const form = h(
     'form',
-    { class: 'claude-request', attrs: { 'aria-label': `Claude asks to use ${title}` } },
+    { class: 'claude-request', attrs: { 'aria-label': `${name} asks to use ${title}` } },
     h(
       'div',
       { class: 'claude-request-title' },
       icon('shield'),
-      h('p', {}, 'Claude asks for permission: ', h('strong', { text: title }), ` ${subject}`),
+      h('p', {}, `${name} asks for permission: `, h('strong', { text: title }), ` ${subject}`),
     ),
     reason !== undefined && h('p', { class: 'dim', text: reason }),
     h('div', { class: 'claude-request-details' }, ...toolDetails(tool, input, context)),
@@ -82,6 +85,7 @@ function withIcon(name: IconName, element: HTMLButtonElement): HTMLButtonElement
 
 function questionForm(
   id: string,
+  name: string,
   questions: readonly ClaudeQuestion[],
   answer: (answer: PermissionAnswer) => void,
 ): HTMLElement {
@@ -95,7 +99,7 @@ function questionForm(
   };
   const form = h(
     'form',
-    { class: 'claude-request', attrs: { 'aria-label': 'Claude has a question' } },
+    { class: 'claude-request', attrs: { 'aria-label': `${name} has a question` } },
     ...fields.map(({ element }) => element),
     h(
       'div',

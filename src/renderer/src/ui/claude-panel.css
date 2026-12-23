@@ -82,8 +82,20 @@
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
 }
-.claude-header > svg {
+.claude-agent-slot > svg {
   color: var(--prefab);
+}
+/* Whose chat it is. */
+.claude-agent,
+.claude-agent-slot {
+  display: inline-flex;
+  flex: none;
+}
+.claude-agent[data-agent='claude'] {
+  color: #d97757;
+}
+.claude-agent[data-agent='chatgpt'] {
+  color: #19b38a;
 }
 .claude-header h2 {
   flex: 1;

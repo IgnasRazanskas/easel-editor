@@ -41,9 +41,9 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 - **Version control** with Git: commit, switch branches and look through the history in a panel of
   the editor, which compares and merges scenes by object
   ([the docs](docs/version-control.md)).
-- **AI Code** in a panel of the editor: chat with Claude, on your own Claude plan, while it builds
-  scenes and prefabs, writes scripts and plays the game to find errors. What it changes shows at
-  once and is saved, which clears the undo history. Instead, the project is kept from before and after
+- **AI Code** in a panel of the editor: chat with Claude or ChatGPT, on your own plan, while it
+  builds scenes and prefabs, writes scripts and plays the game to find errors. It runs Claude Code or
+  Codex, whichever you have installed, and you choose for each chat. What it changes shows at once and is saved, which clears the undo history. Instead, the project is kept from before and after
   each of the last messages, and a timeline takes you back to any of them. Or write down all that you
   want to have made: Claude groups it, finds out what comes first, picks a model for each group and
   works through the list, also across a reset of your usage limit
@@ -393,9 +393,9 @@ src/
                their settings (`settings.ts`)
     play/      Game windows, and the Vite server they load the project's scripts from
       runtime/ The page in those windows. It runs in the browser, next to the project's code
-    claude/    Runs Claude Code, keeps its chats and the versions of the project to go back to, and
-               has the instructions it gets about Easel (`instructions.md`). The tools it has are in `shared/claude-tools.ts` and
-               `ui/claude-tools.ts`
+    claude/    Runs Claude Code and Codex, keeps the chats and the versions of the project to go back
+               to, and has the instructions they get about Easel (`instructions.md`). The tools they
+               have are in `shared/claude-tools.ts` and `ui/claude-tools.ts`
   preload/     Exposes a small typed API (window.easel) to the editor
   shared/      Types and data used by both sides (IPC contract, built-in assets)
   renderer/src/
