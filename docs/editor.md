@@ -1341,11 +1341,17 @@ how it went. When it is done, the window says how many files there are and how l
 and **Show in Folder** opens the folder or shows the zip file. A build that fails says why, and
 leaves an earlier build as it was.
 
+Assets that the game does not use are left out of the build: images, models, sounds and other files
+that no scene in it, setting or script names. The project keeps them. After building, **Left out 12
+files that the game does not use (34 MB)** above the buttons opens a list of them. If a script loads
+one of them in a way that Easel cannot see, give the file a tag in the Inspector and build again. See
+[Which assets are in a build](projects.md#which-assets-are-in-a-build).
+
 A folder that is built into has its contents replaced, apart from names that start with a dot,
 such as `.git`. So it has to be new, empty, `dist` of the project, or an earlier build, which has
 an `easel-build.json` file. It cannot be in `public/`, `src/`, `.easel/` or `node_modules/`, or
 have the project in it. See [Building the game](projects.md#building-the-game) for what is in a
 build and how to put it online.
 
-Not possible: desktop or mobile apps, uploading to a host, building from the command line with
-these choices, and leaving out assets that only excluded scenes use.
+Not possible: desktop or mobile apps, uploading to a host, and building from the command line with
+these choices.

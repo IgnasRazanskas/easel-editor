@@ -1,15 +1,26 @@
 // Makes a finished web build of a project with its Vite setup. Needs nothing of Electron: the
 // editor runs it in a process of its own, see `run-build.ts`.
 import { existsSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  realpath,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type * as Vite from 'vite';
 import { BUILD_MARKER, START_SCENE_VARIABLE, type BuildResult } from '../../shared/build';
-import type { BuildFormat, BuildOptions } from '../../shared/build';
+import type { BuildFormat, BuildOptions, UnusedAssets } from '../../shared/build';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
-import { PUBLIC_FOLDER } from '../../shared/project';
+import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
 import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../projects/vite-setup';
+import { findUsedAssets } from './used-files';
 import { writeZip } from './zip';
 
 /** The options of a build, for a project. */
@@ -33,7 +44,8 @@ export async function listScenes(root: string): Promise<string[]> {
 }
 
 /**
- * Builds a game. What is at the destination already is only replaced once the build succeeded.
+ * Builds a game, without the assets that it does not use. What is at the destination already is
+ * only replaced once the build succeeded.
  * Set `NODE_ENV` to `production`, or Vite makes a development build.
  */
 export async function buildGame(job: BuildJob): Promise<BuildResult> {
@@ -52,17 +64,18 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
   try {
     const output = join(temporary, 'game');
     const startScene = job.startScene?.slice(PUBLIC_FOLDER.length) ?? null;
-    await bundle(root, output, startScene);
+    const code = await bundle(root, output, startScene);
     const left = all.filter((scene) => !job.scenes.includes(scene));
     for (const scene of left) {
       await rm(join(output, scene.slice(PUBLIC_FOLDER.length)), { force: true });
     }
+    const unused = await removeUnused(root, output, job.scenes, code);
     const files = await listFiles(output);
     if (job.format === 'zip') {
       await mkdir(dirname(destination), { recursive: true });
       const entries = files.map((name) => ({ name, file: join(output, name) }));
       const bytes = await writeZip(destination, entries);
-      return { path: destination, files: files.length, bytes };
+      return { path: destination, files: files.length, bytes, unused };
     }
     let bytes = 0;
     for (const file of files) bytes += (await stat(join(output, file))).size;
@@ -73,24 +86,79 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
       scenes: job.scenes.map((scene) => scene.slice(PUBLIC_FOLDER.length)),
     };
     await replaceContents(destination, output, JSON.stringify(marker, null, 2) + '\n');
-    return { path: destination, files: files.length, bytes };
+    return { path: destination, files: files.length, bytes, unused };
   } finally {
     await rm(temporary, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
+/** Deletes the files of `public` and linked packages from a build that the game does not load. */
+async function removeUnused(
+  root: string,
+  output: string,
+  scenes: readonly string[],
+  code: BundledCode,
+): Promise<UnusedAssets> {
+  const copied = new Set(await listFiles(join(root, PUBLIC_FOLDER)));
+  const files = await listFiles(output);
+  const isAsset = (path: string): boolean =>
+    path !== 'index.html' && (copied.has(path) || isPackageAsset(path));
+  const assets = files.filter(isAsset);
+  const used = await findUsedAssets({
+    folder: output,
+    assets,
+    scenes: scenes.map((scene) => scene.slice(PUBLIC_FOLDER.length)),
+    others: files.filter((path) => !isAsset(path) && !code.files.has(path)),
+    code: code.modules,
+    server: join(root, 'server'),
+  });
+  const unused: UnusedAssets = { files: assets.filter((path) => !used.has(path)), bytes: 0 };
+  for (const path of unused.files) {
+    unused.bytes += (await stat(join(output, path))).size;
+    await rm(join(output, path));
+  }
+  await removeEmptyFolders(output);
+  return unused;
+}
+
+async function removeEmptyFolders(folder: string): Promise<void> {
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const path = join(folder, entry.name);
+    await removeEmptyFolders(path);
+    if ((await readdir(path)).length === 0) await rmdir(path);
+  }
+}
+
+/** The code that Vite put into a build. */
+interface BundledCode {
+  /** What was in the modules of the game, without those of installed packages. */
+  modules: string[];
+  /** The files that all of the modules are in now, relative to the build. */
+  files: Set<string>;
+}
+
 /** Runs `vite build` with the project's config, into a folder. */
-async function bundle(root: string, output: string, startScene: string | null): Promise<void> {
+async function bundle(
+  root: string,
+  output: string,
+  startScene: string | null,
+): Promise<BundledCode> {
   const vite = await loadVite(root);
   const { alias } = findFallbacks(root, 'build');
   const start = startScenePlugin(root, startScene);
+  const code: BundledCode = { modules: [], files: new Set() };
   await vite.build({
     root,
     mode: 'production',
     publicDir: 'public',
     logLevel: 'error',
     clearScreen: false,
-    plugins: [start.plugin, existsSync(join(root, UI_ENTRY)) && fallbackVuePlugin()],
+    plugins: [
+      start.plugin,
+      existsSync(join(root, UI_ENTRY)) && fallbackVuePlugin(),
+      codePlugin(code),
+    ],
     resolve: { alias },
     build: { outDir: output, emptyOutDir: true, copyPublicDir: true, watch: null, write: true },
   });
@@ -101,6 +169,26 @@ async function bundle(root: string, output: string, startScene: string | null): 
         `loadScene(app, import.meta.env.${START_SCENE_VARIABLE} || 'scenes/Main.scene.json')`,
     );
   }
+  return code;
+}
+
+/** Notes the code of a build, after other plugins made JavaScript of TypeScript and Vue files. */
+function codePlugin(code: BundledCode): Vite.Plugin {
+  return {
+    name: 'easel-build-code',
+    enforce: 'post',
+    transform(text, id) {
+      // The styles are read from the build. Installed packages do not know the files of the game.
+      const isStyle = /\.(?:css|s[ac]ss|less|styl(?:us)?|p(?:ost)?css)(?:$|\?)/.test(id);
+      if (isStyle || id.startsWith('\0') || id.split(/[\\/]/).includes('node_modules')) return;
+      code.modules.push(text);
+    },
+    writeBundle(_, bundle) {
+      for (const [name, { type }] of Object.entries(bundle)) {
+        if (type === 'chunk') code.files.add(name);
+      }
+    },
+  };
 }
 
 /**

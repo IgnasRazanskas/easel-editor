@@ -84,6 +84,7 @@ beforeEach(async () => {
   write(LEVEL, scene);
   write(UNUSED, scene);
   write('public/notes/Ünïcode name.txt', 'kept '.repeat(100));
+  write('public/asset-tags.json', JSON.stringify({ tags: { 'notes/Ünïcode name.txt': ['note'] } }));
 });
 
 afterEach(() => {
@@ -111,12 +112,46 @@ it('builds a new project, without installed packages, into a folder', SLOW, asyn
   expect(existsSync(join(dist, 'scenes/Level.scene.json'))).toBe(true);
   expect(existsSync(join(dist, 'scenes/Unused.scene.json'))).toBe(false);
   expect(existsSync(join(dist, 'game-settings.json'))).toBe(true);
+  expect(result.unused).toEqual({ files: [], bytes: 0 });
   expect(JSON.parse(readFileSync(join(dist, 'easel-build.json'), 'utf8'))).toEqual({
     format: 'easel-build',
     version: 1,
     startScene: 'scenes/Level.scene.json',
     scenes: ['scenes/Main.scene.json', 'scenes/Level.scene.json'],
   });
+});
+
+it('leaves out the assets that the scenes and code in the build do not use', SLOW, async () => {
+  const sprite = (image: string): string =>
+    JSON.stringify({
+      objects: [{ id: 'a', components: [{ type: 'element', image, spriteFrame: 'coin' }] }],
+    });
+  write(LEVEL, sprite('ui/Atlas.sprite.json'));
+  write(UNUSED, sprite('ui/other.png'));
+  write(
+    'public/ui/Atlas.sprite.json',
+    JSON.stringify({ texture: 'ui/Atlas.png', frames: [{ name: 'coin', source: 'ui/coin.png' }] }),
+  );
+  const used = ['ui/Atlas.png', 'levels/1.json', 'vue/logo.png', 'styles/paper.png', 'enemy.glb'];
+  const unused = ['a.png', 'b.webp', 'c.json', 'd.material.json', 'e.ttf', 'f.mesh.glb', 'g.ogg'];
+  const left = ['ui/coin.png', 'ui/other.png', ...unused.map((name) => `empty/below/${name}`)];
+  for (const path of [...used, ...left]) write(`public/${path}`, '{}');
+  write('src/scripts/spawn.ts', 'const load = (n: number) => fetch(`levels/${n}.json`); load(1);');
+  write('public/scripts/enemy.mjs', "export const model = 'enemy.glb';");
+  write('src/ui/App.vue', '<template><img src="/vue/logo.png" /></template>');
+  write('src/style.css', "body { background: url('/styles/paper.png'); }");
+
+  const result = await build();
+  expect(result.unused.files).toEqual(left.sort());
+  expect(result.unused.bytes).toBe(2 * left.length);
+  const dist = join(game, 'dist');
+  for (const path of ['ui/Atlas.sprite.json', 'scripts/enemy.mjs', ...used]) {
+    expect(existsSync(join(dist, path)), path).toBe(true);
+  }
+  for (const path of ['ui/coin.png', 'empty']) {
+    expect(existsSync(join(dist, path)), path).toBe(false);
+  }
+  expect(existsSync(join(game, 'public/ui/coin.png'))).toBe(true);
 });
 
 it('puts the start scene into a game that loads a fixed one', SLOW, async () => {
@@ -153,10 +188,13 @@ it('includes the linked packages of a game', SLOW, async () => {
   );
   writeFileSync(
     join(library, 'scripts/slide.mjs'),
-    "import { origin } from 'tween'; console.log('sliding from', origin());",
+    "import { origin } from 'tween'; console.log('sliding from', origin());" +
+      "fetch('__packages/tween/assets/track.txt');",
   );
   writeFileSync(join(library, 'assets/track.txt'), 'track');
-  await build();
+  writeFileSync(join(library, 'assets/unused.txt'), 'unused');
+  const { unused } = await build();
+  expect(unused.files).toEqual(['__packages/tween/assets/unused.txt']);
   const dist = join(game, 'dist');
   expect(code(dist)).toContain('sliding from');
   expect(readFileSync(join(dist, '__packages/tween/assets/track.txt'), 'utf8')).toBe('track');

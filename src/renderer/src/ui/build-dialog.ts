@@ -93,6 +93,18 @@ export class BuildDialog {
     });
     const issue = h('p', { class: 'build-issue', attrs: { role: 'alert' } });
     const status = h('span', { attrs: { role: 'status' } });
+    const unusedTitle = h('summary');
+    const unusedList = h('ul');
+    const unused = h(
+      'details',
+      { class: 'build-unused' },
+      unusedTitle,
+      h('p', {
+        text: 'No scene in the build, setting or script names these. If a script does load one, give it a tag in the Inspector to keep it.',
+      }),
+      unusedList,
+    );
+    unused.hidden = true;
     const reveal = button('Show in Folder', () => {
       this.bridge.show().catch((error: unknown) => (issue.textContent = reasonOf(error)));
     });
@@ -111,10 +123,11 @@ export class BuildDialog {
         h('span', { class: 'build-destination' }, destination, choose),
       ),
       h('p', {
-        text: 'The game is built from the saved files, with everything in public/ except the scenes left out. Put it on a web server: a browser does not run it from a file on disk.',
+        text: 'The game is built from the saved files, with only the assets that the chosen scenes, the settings and the code use. Put it on a web server: a browser does not run it from a file on disk.',
       }),
       unsaved,
       issue,
+      unused,
     );
 
     const included = (): string[] => scenes.filter((scene) => !excluded.has(scene));
@@ -172,6 +185,7 @@ export class BuildDialog {
     const run = async (): Promise<void> => {
       issue.textContent = '';
       reveal.hidden = true;
+      unused.hidden = true;
       setBusy(true);
       try {
         if (this.context.isDirty()) {
@@ -198,10 +212,15 @@ export class BuildDialog {
           destinations[key] === state.destinations[key] ? '' : destinations[key];
         this.context.remember({ folder: chosen('folder'), zip: chosen('zip') });
         const result = await this.bridge.run(options);
-        const count = result.files === 1 ? '1 file' : `${result.files} files`;
-        const done = `Built ${count} (${formatSize(result.bytes)}) into ${result.path}`;
+        const count = (files: number): string => (files === 1 ? '1 file' : `${files} files`);
+        const done = `Built ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}`;
         status.textContent = done;
         reveal.hidden = false;
+        const { files, bytes } = result.unused;
+        unused.hidden = files.length === 0;
+        unused.open = false;
+        unusedTitle.textContent = `Left out ${count(files.length)} that the game does not use (${formatSize(bytes)})`;
+        unusedList.replaceChildren(...files.map((path) => h('li', { text: path })));
         if (!dialog.isConnected) this.notify(done);
       } catch (error) {
         status.textContent = '';

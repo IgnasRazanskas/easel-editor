@@ -69,6 +69,20 @@
 .build-page .build-issue:empty {
   display: none;
 }
+.build-unused summary {
+  cursor: pointer;
+}
+.build-unused p {
+  margin-top: 6px;
+}
+.build-unused ul {
+  max-height: 160px;
+  margin: 6px 0 0;
+  padding-left: 18px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
 .build-dialog footer {
   justify-content: flex-end;
 }

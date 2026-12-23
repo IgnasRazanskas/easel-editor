@@ -192,7 +192,9 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
 - **Version control** (page `version-control`): the user commits and merges in the **Version Control**
   panel. Do not commit, switch branches or discard changes unless they ask.
 - **Build Game** makes the finished web build, and **Test on a phone** serves the game to phones; both
-  are buttons for the user. `npm run build` works too.
+  are buttons for the user. `npm run build` works too. Build Game leaves out assets that no scene,
+  setting or code names, so write paths out in scripts (`'levels/' + n + '.json'` is fine), and tag
+  assets whose paths scripts get in another way (page `projects`).
 
 ## Leave alone
 

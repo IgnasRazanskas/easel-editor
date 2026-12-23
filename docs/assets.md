@@ -126,6 +126,8 @@ For pixel art or bleeding at small sizes, disable mipmaps in the atlas PNG's
 Everything that shows a piece of an atlas uses the same texture. The game loads `Atlas.png` once,
 does not switch textures between the pieces, and does not load the images that were packed. An image
 that something still uses by its own path is loaded in addition to the atlas, so use the pieces.
+[Build Game](projects.md#which-assets-are-in-a-build) leaves the packed images out of the build if
+only their pieces are used.
 
 - The target button of **Sprite** (Sprite component) and **Image** (Element) opens a window that lists
   the pieces after their atlas, with a picture of each. Choosing `coin` sets the atlas and the frame.

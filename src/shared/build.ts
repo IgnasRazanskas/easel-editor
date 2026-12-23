@@ -40,4 +40,12 @@ export interface BuildResult {
   files: number;
   /** Size of the folder or the zip file. */
   bytes: number;
+  /** What was left out because the game does not use it, apart from scenes. */
+  unused: UnusedAssets;
+}
+
+export interface UnusedAssets {
+  /** Paths below `public`. Those of linked packages start with `__packages/`. */
+  files: string[];
+  bytes: number;
 }

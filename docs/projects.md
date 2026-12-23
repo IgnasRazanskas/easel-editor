@@ -135,6 +135,7 @@ Each key is the path of an asset below `public/`, and its value the list of its 
 sensitive; the editor drops spaces around them, and empty and repeated ones. The file can also be
 written by hand. Moving or renaming an asset in the Project panel moves its tags along, and
 deleting it takes them away. The editor never changes `asset-tags.json` in other ways.
+Assets with a tag are always [in a build](#which-assets-are-in-a-build).
 
 The loader (`src/easel/load-scene.js`) reads the file when it first loads a scene or prefab, and
 adds an asset with those tags to `app.assets` for each path in it, without loading the file. After
@@ -532,9 +533,9 @@ with `app.scripts.add(MyScript)` before loading a scene. Play uses Easel's own l
 ```
 index.html
 assets/               Code and styles, with a hash of their contents in the names
-game-settings.json    Everything in public/ as it is, at the same paths
+game-settings.json    What the game uses of public/, as it is, at the same paths
 scenes/               Without the scenes that were left out
-__packages/<name>/    Linked packages: their assets and index.js
+__packages/<name>/    Linked packages: the assets that the game uses, and index.js
 easel-build.json      Only in a folder, so that Easel may build into it again
 ```
 
@@ -561,13 +562,71 @@ easel-build.json      Only in a folder, so that Easel may build into it again
   building; the file does not change. Otherwise the build fails and says which line to add.
 - **Scenes that are left out** are removed from the build. Scripts that load one by path, for
   example with `loadScene(app, 'scenes/Level2.scene.json')`, fail in the game, so include every
-  scene the game can reach. Assets and lightmaps used only by those scenes stay in the build.
+  scene the game can reach.
+- **Unused assets** are left out too, also those that only scenes that are left out use. See
+  [below](#which-assets-are-in-a-build).
 - `npm install` is not needed: as for Play, Easel supplies Vite, PlayCanvas, Rapier, Vue 3 and the
   Vue plugin that are not installed. Other packages have to be installed.
 - The page and its title are the project's `index.html`.
 
 The choices are remembered in [`.easel/project.json`](#settings-in-easel). `npm run build` still
-makes a build of its own in `dist`, with all scenes and `base` `/`.
+makes a build of its own in `dist`, with all scenes, everything in `public/` and `base` `/`.
+
+### Which assets are in a build
+
+**Build Game** only puts the files of `public/` and of the `assets/` of linked packages into a build
+that the game can load. The project itself does not change. A file is in the build if one of these
+names it, or a file that is in the build for that reason:
+
+- **A scene in the build**: the files in its components and script attributes, its skybox and its
+  lightmap. Materials bring their images, animation graphs their clips, and prefabs what their objects
+  use. What a component has but does not load is not counted, such as the clip of an Anim component
+  with a graph.
+- **A sprite** brings its `texture`. For a [packed atlas](assets.md#using-single-pieces-of-an-atlas)
+  that is the whole atlas, whichever pieces are used. The images that were packed (the `source` of
+  each frame) are left out, unless something also uses them by their own path.
+- **[Game Settings](game-settings.md)**: preloaded assets, the image of the loading screen, scripts and
+  the import map.
+- **Code**: everything in `src/` that the game imports, linked packages, scripts in `public/`,
+  `index.html`, CSS and Vue files. Text in comments does not count, except in HTML and CSS.
+- **Data files** that are used, such as your own `.json`: any path in them, from `public/` or from the
+  folder of the file.
+- **The multiplayer server**: the `.json` files in `server/` and the Rust code in `server/src/`, for
+  prefabs that it spawns.
+
+These are always in the build: files with [tags](#asset-tags), all `.js`, `.mjs`, `.cjs` and `.wasm`
+files, `game-settings.json`, `asset-tags.json`, `texture-settings.json`, and what hosts and browsers ask
+for at the top of `public/`: `*.html`, `favicon.*`, `apple-touch-icon*.png`, `robots.txt`, `ads.txt`,
+`sitemap*.xml`, `CNAME`, `_headers`, `_redirects`, `.nojekyll`, `.htaccess`, `.well-known/` and the like.
+
+A prefab that is only in scenes as an instance is left out, because the scene holds a copy. Scripts
+have to name the prefabs that they add.
+
+If code puts a path together, every file that it could be is kept:
+
+| Code                                      | Kept                                                 |
+| ----------------------------------------- | ---------------------------------------------------- |
+| `load('textures/wood.png')`               | That file                                            |
+| ``load(`levels/${n}.json`)``              | All `.json` files in `levels/` and folders inside it |
+| `const DIR = 'sounds/'; load(DIR + name)` | Everything in `sounds/`                              |
+| `['wood.png', 'stone.png']`               | All files with these names, in any folder            |
+| `load(name + '.png')`                     | All `.png` files                                     |
+
+So write as much of a path in one place as you can. A path of which no part is written like this,
+such as `load([folder, name].join('/'))` or one that comes from a server, cannot be found. Give those
+files a [tag](#asset-tags), any one, to keep them in the build:
+
+```json
+{
+  "format": "easel-asset-tags",
+  "version": 1,
+  "tags": { "seasons/winter.png": ["build"] }
+}
+```
+
+After a build, the [Build Game window](editor.md#build-game) lists the files that were left out. Not
+possible: keeping all assets, leaving out one that is used, and leaving out scripts or pieces of an
+atlas that are not used.
 
 ## Play in the editor
 

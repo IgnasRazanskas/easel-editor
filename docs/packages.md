@@ -236,8 +236,9 @@ Asset paths start with `__packages/<name>/assets/`. For example, call
 `await loadPrefab('__packages/tween/assets/Slider.prefab.json')`. Use the same prefix for
 references inside a package, including texture paths in materials. Keep the project's
 `public/__packages` path free. Vite bundles code and writes every linked `assets/` tree
-to `dist/__packages/<name>/assets/`, including files loaded by path at runtime. The built
-game runs without the registry or original folders.
+to `dist/__packages/<name>/assets/`, including files loaded by path at runtime.
+[Build Game](projects.md#which-assets-are-in-a-build) then leaves out those that the game does
+not use. The built game runs without the registry or original folders.
 
 ## Autocomplete
 

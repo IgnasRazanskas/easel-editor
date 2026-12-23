@@ -15,6 +15,7 @@ const state: BuildState = {
   destinations: { folder: 'dist', zip: 'build/game.zip' },
 };
 
+const nothing = { files: [], bytes: 0 };
 const read = vi.fn<BuildBridge['read']>();
 const run = vi.fn<BuildBridge['run']>();
 const chooseDestination = vi.fn<BuildBridge['chooseDestination']>();
@@ -40,7 +41,7 @@ beforeEach(() => {
   dirty = false;
   saved = { folder: '', zip: '' };
   read.mockResolvedValue(state);
-  run.mockResolvedValue({ path: 'C:\\game\\dist', files: 12, bytes: 2048 });
+  run.mockResolvedValue({ path: 'C:\\game\\dist', files: 12, bytes: 2048, unused: nothing });
   save.mockResolvedValue(true);
   builds = new BuildDialog(
     { read, run, chooseDestination, show },
@@ -135,6 +136,23 @@ it('saves an unsaved scene first, and does not build if that is cancelled', asyn
   await vi.waitFor(() => expect(submit().textContent).toBe('Build'));
 });
 
+it('lists the assets that were left out', async () => {
+  await builds.open();
+  const unused = dialog().querySelector<HTMLElement>('.build-unused')!;
+  submit().click();
+  await vi.waitFor(() => expect(status()).toContain('Built'));
+  expect(unused.hidden).toBe(true);
+
+  const files = ['old/crate.png', 'old/crate.mesh.glb'];
+  run.mockResolvedValue({ path: 'x', files: 1, bytes: 1, unused: { files, bytes: 3072 } });
+  submit().click();
+  await vi.waitFor(() => expect(unused.hidden).toBe(false));
+  expect(unused.querySelector('summary')!.textContent).toBe(
+    'Left out 2 files that the game does not use (3 KB)',
+  );
+  expect([...unused.querySelectorAll('li')].map((item) => item.textContent)).toEqual(files);
+});
+
 it('says why a build failed', async () => {
   run.mockRejectedValue(
     new Error("Error invoking remote method 'easel:run-build': Error: broken config"),
@@ -150,7 +168,9 @@ it('says why a build failed', async () => {
 it('can be closed while building, and tells when that is done', async () => {
   let finish = (): void => undefined;
   run.mockReturnValue(
-    new Promise((resolve) => (finish = () => resolve({ path: 'x', files: 1, bytes: 1 }))),
+    new Promise((resolve) => {
+      finish = () => resolve({ path: 'x', files: 1, bytes: 1, unused: nothing });
+    }),
   );
   await builds.open();
   const first = dialog();
