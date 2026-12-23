@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { readChatOptions, type ChatItem, type ChatOptions } from '../../shared/claude';
 import { isRecord } from '../../shared/records';
 import { readJson, writeJson } from '../projects/json-file';
-import { SETTINGS_FOLDER } from '../projects/settings';
+import { createPrivateFolder, privateFolder } from './private-folder';
 
 const VERSION = 1;
+const FOLDER = 'chats';
 const FILE = /^([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\.json$/;
 
 /** A chat as it is kept in its file. */
@@ -18,6 +19,8 @@ export interface StoredChat {
   updated: number;
   /** The conversation of Claude Code, which has all that Claude remembers. Null before the first. */
   sessionId: string | null;
+  /** Whether the user took the project back to an earlier version, which Claude was not told yet. */
+  wentBack?: boolean;
   options: ChatOptions;
   items: ChatItem[];
 }
@@ -33,7 +36,7 @@ export class ChatStore {
   private readonly folder: string;
 
   constructor(private readonly root: string) {
-    this.folder = join(root, SETTINGS_FOLDER, 'chats');
+    this.folder = privateFolder(root, FOLDER);
   }
 
   /** All chats that can be read. */
@@ -53,12 +56,7 @@ export class ChatStore {
   /** Writes a chat. A project that cannot be written to can do without. */
   save(chat: StoredChat): void {
     try {
-      // Not recursive, which would bring back a project that was deleted.
-      for (const folder of [join(this.root, SETTINGS_FOLDER), this.folder]) {
-        if (!existsSync(folder)) mkdirSync(folder);
-      }
-      const ignore = join(this.folder, '.gitignore');
-      if (!existsSync(ignore)) writeFileSync(ignore, '*\n', 'utf8');
+      createPrivateFolder(this.root, FOLDER);
       writeJson(join(this.folder, `${chat.id}.json`), { version: VERSION, ...chat });
     } catch (error) {
       console.error('A chat could not be saved', error);
@@ -72,7 +70,7 @@ export class ChatStore {
   private read(id: string): StoredChat | null {
     const data = readJson(join(this.folder, `${id}.json`));
     if (!isRecord(data) || data.version !== VERSION || !Array.isArray(data.items)) return null;
-    const { title, created, updated, sessionId, options, items } = data;
+    const { title, created, updated, sessionId, wentBack, options, items } = data;
     const time = (value: unknown): number => (typeof value === 'number' ? value : 0);
     return {
       id,
@@ -80,6 +78,7 @@ export class ChatStore {
       created: time(created),
       updated: time(updated),
       sessionId: typeof sessionId === 'string' && FILE.test(`${sessionId}.json`) ? sessionId : null,
+      ...(wentBack === true ? { wentBack } : {}),
       options: readChatOptions(options),
       items: items.flatMap((item) => readItem(item) ?? []),
     };

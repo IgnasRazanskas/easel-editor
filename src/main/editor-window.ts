@@ -82,7 +82,8 @@ export class EditorWindow {
       send: (update) => send(IpcChannel.ChatUpdated, update),
       callTool: (name, input) => this.claudeTools.call(name, input),
       reloadProject: () => void this.reloadProject().catch(console.error),
-      saveProject: () => void this.claudeTools.saveAfterChange().catch(console.error),
+      saveProject: () => this.claudeTools.saveAfterChange(),
+      inTurn: (action) => session.inTurn(action),
     });
 
     // Pressing Alt on its own focuses the menu bar on Windows and Linux, after which letters

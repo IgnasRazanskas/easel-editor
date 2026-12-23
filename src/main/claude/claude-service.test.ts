@@ -13,6 +13,7 @@ import { claudeArguments, ClaudeService } from './claude-service';
 
 /** Stands in for Claude Code: it speaks the same messages, and does what the user text says. */
 const FAKE = String.raw`
+import { writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 const args = process.argv.slice(2);
 const session = '11111111-1111-4111-8111-111111111111';
@@ -35,6 +36,7 @@ const used = (id, content, is_error = false) =>
 
 async function run(content) {
   const text = typeof content === 'string' ? content : content.at(-1).text;
+  if (text.startsWith('put ')) writeFileSync('door.txt', text.slice(4));
   const resumed = args[args.indexOf('--resume') + 1];
   if (args.includes('--resume') && text === 'forgotten') {
     process.stderr.write('No conversation found with session ID: ' + resumed);
@@ -104,18 +106,20 @@ let service: ClaudeService;
 let updates: ChatUpdate[];
 const callTool = vi.fn(() => Promise.resolve({ text: 'the scene' }));
 const reloadProject = vi.fn();
-const saveProject = vi.fn();
+const saveProject = vi.fn(() => Promise.resolve());
+const inTurn = <T>(action: () => Promise<T>): Promise<T> => action();
 
 function start(): ClaudeService {
   return new ClaudeService({
     root,
-    folder: join(root, 'program files'),
+    folder: join(root, '.program files'),
     instructions: 'Be nice.',
     home: root,
     send: (update) => updates.push(structuredClone(update)),
     callTool,
     reloadProject,
     saveProject,
+    inTurn,
     find: () => ({
       command: process.execPath,
       args: [join(root, 'claude.mjs')],
@@ -288,6 +292,47 @@ it('deletes a chat', async () => {
   expect(existsSync(join(root, 'claude.mjs'))).toBe(true);
 });
 
+it('goes back to before and after a message, and tells Claude', async () => {
+  const door = join(root, 'door.txt');
+  writeFileSync(door, 'mine');
+  const { id } = await say('put red');
+  await say('put blue', id);
+  const { entries, limit } = await service.history();
+  expect(limit).toBe(10);
+  expect(entries.map(({ message }) => message!.text)).toEqual(['put blue', 'put red']);
+  expect(entries[1]!.changed).toEqual({ count: 1, paths: ['door.txt'] });
+  await wait(() => expect(updates.filter(({ history }) => history)).toHaveLength(4));
+
+  const history = await service.goBack({ entry: entries[1]!.id, side: 'before' });
+  expect(readFileSync(door, 'utf8')).toBe('mine');
+  expect(history.current).toBe(entries[1]!.before);
+  expect(service.open(id).items.at(-1)).toMatchObject({
+    kind: 'notice',
+    text: 'You took the project back to before “put red”.',
+  });
+  // Also after a restart.
+  service.dispose();
+  service = start();
+  expect(shown((await say('args', id)).items).at(-1)).toContain(
+    'took all files of the project back',
+  );
+  expect(shown((await say('args', id)).items).at(-1)).not.toContain('took all files');
+
+  await service.goBack({ entry: entries[0]!.id, side: 'after' });
+  expect(readFileSync(door, 'utf8')).toBe('blue');
+});
+
+it('does not go back while Claude works', async () => {
+  const first = await say('put red');
+  const [entry] = (await service.history()).entries;
+  const id = send('hang', first.id);
+  await expect(service.goBack({ entry: entry!.id, side: 'before' })).rejects.toThrow(
+    'still working',
+  );
+  service.stop(id);
+  await finished(id);
+});
+
 it('says when the program is not there', async () => {
   service.dispose();
   service = new ClaudeService({
@@ -299,6 +344,7 @@ it('says when the program is not there', async () => {
     callTool,
     reloadProject,
     saveProject,
+    inTurn,
     find: () => null,
   });
   expect(service.read().program).toBeNull();

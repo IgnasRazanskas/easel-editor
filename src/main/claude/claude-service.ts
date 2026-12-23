@@ -10,13 +10,16 @@ import {
   type ChatUpdate,
   type ClaudeModel,
   type ClaudeState,
+  type HistoryPoint,
   type PermissionAnswer,
+  type ProjectHistory as History,
   type ToolResult,
 } from '../../shared/claude';
 import { ChatRunner, type ChatHost } from './chat';
 import { ChatStore, newChat } from './chat-store';
 import { ClaudeProcess, type ProcessListener } from './claude-process';
 import { claudeEnvironment, findClaude, type ClaudeProgram } from './find-claude';
+import { ProjectHistory } from './project-history';
 
 export interface ClaudeServiceOptions {
   /** The folder of the project. */
@@ -32,11 +35,15 @@ export interface ClaudeServiceOptions {
   /** Looks for files that Claude changed. */
   reloadProject(): void;
   /** Has the editor save what it has open. */
-  saveProject(): void;
+  saveProject(): Promise<void>;
+  /** Runs something while nothing else reads or writes the files of the project. */
+  inTurn<T>(action: () => Promise<T>): Promise<T>;
   find?: () => ClaudeProgram | null;
 }
 
 const SAVE_DELAY_MS = 2000;
+const MAX_PROBLEMS = 5;
+const SHORT_TEXT = 60;
 
 /** The chats of the project that is open, and the programs that they run. */
 export class ClaudeService implements ChatHost {
@@ -47,9 +54,13 @@ export class ClaudeService implements ChatHost {
   private readonly unsaved = new Set<ChatRunner>();
   private saveTimer: NodeJS.Timeout | undefined;
   private isDisposed = false;
+  private readonly versions: ProjectHistory;
+  /** What the editor still saves. */
+  private saving: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly options: ClaudeServiceOptions) {
     this.store = new ChatStore(options.root);
+    this.versions = new ProjectHistory(options.root, (action) => options.inTurn(action));
   }
 
   read(): ClaudeState {
@@ -101,6 +112,45 @@ export class ClaudeService implements ChatHost {
     this.store.delete(id);
   }
 
+  /** The versions of the project that the user can go back to. */
+  history(): Promise<History> {
+    return this.versions.read();
+  }
+
+  /** Takes the files of the project back to a version. Rejects if some could not be changed. */
+  async goBack(point: HistoryPoint): Promise<History> {
+    const chats = [...this.runners().values()];
+    if (chats.some(({ state }) => state !== 'idle')) {
+      throw new Error('Claude is still working. Stop it, or wait until it is done.');
+    }
+    const { entry, problems } = await this.versions.goBack(point);
+    const { message } = entry;
+    for (const chat of chats) {
+      const isOwn = message?.chat === chat.id;
+      const where = point.side === 'before' ? 'before' : 'after';
+      chat.wentBack(
+        isOwn ? `You took the project back to ${where} “${shortText(message.text)}”.` : null,
+      );
+    }
+    if (problems.length > 0) {
+      const shown = problems.slice(0, MAX_PROBLEMS);
+      if (problems.length > shown.length)
+        shown.push(`… and ${problems.length - shown.length} more`);
+      throw new Error(`Some files could not be changed:\n${shown.join('\n')}`);
+    }
+    return this.versions.describe();
+  }
+
+  async setHistoryLimit(limit: number): Promise<History> {
+    await this.versions.setLimit(limit);
+    return this.versions.describe();
+  }
+
+  async clearHistory(): Promise<History> {
+    await this.versions.clear();
+    return this.versions.describe();
+  }
+
   /** Ends all programs and saves the chats. */
   dispose(): void {
     if (this.isDisposed) return;
@@ -132,6 +182,18 @@ export class ClaudeService implements ChatHost {
     return this.options.callTool(name, input);
   }
 
+  async starting(chat: ChatRunner, item: string, text: string): Promise<void> {
+    if (await this.versions.begin({ chat: chat.id, item, text })) this.showHistory(chat);
+  }
+
+  finished(chat: ChatRunner, item: string): void {
+    if (this.isDisposed) return;
+    this.versions
+      .finish(item, this.saving)
+      .then((isKept) => isKept && this.showHistory(chat))
+      .catch((error: unknown) => console.error('A version could not be kept', error));
+  }
+
   changed(chat: ChatRunner, items: ChatItem[]): void {
     if (this.isDisposed || !this.runners().has(chat.id)) return;
     this.options.send({
@@ -156,7 +218,18 @@ export class ClaudeService implements ChatHost {
   }
 
   saveProject(): void {
-    if (!this.isDisposed) this.options.saveProject();
+    if (this.isDisposed) return;
+    const save = this.options.saveProject().catch(console.error);
+    this.saving = Promise.all([this.saving, save]);
+  }
+
+  private showHistory(chat: ChatRunner): void {
+    const show = async (): Promise<void> => {
+      const history = await this.versions.describe();
+      if (this.isDisposed) return;
+      this.options.send({ chat: chat.summary, items: [], requests: chat.openRequests, history });
+    };
+    show().catch(console.error);
   }
 
   private save(): void {
@@ -182,6 +255,11 @@ export class ClaudeService implements ChatHost {
     const { env, platform } = process;
     return findClaude({ env, platform, home: this.options.home });
   }
+}
+
+function shortText(text: string): string {
+  const line = text.trim().split('\n')[0]!;
+  return line.length > SHORT_TEXT ? `${line.slice(0, SHORT_TEXT - 1).trimEnd()}…` : line;
 }
 
 /** What the program is started with. */

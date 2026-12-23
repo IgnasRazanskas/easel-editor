@@ -25,6 +25,13 @@ export interface ChatHost {
   start(options: ChatOptions, session: string | null, listener: ProcessListener): ClaudeProcess;
   /** Runs one of the tools of Easel. */
   callTool(name: string, input: Record<string, unknown>): Promise<ToolResult>;
+  /**
+   * Keeps the version of the project from before a message, which Claude gets after that. Rejects if
+   * that did not work out.
+   */
+  starting(chat: ChatRunner, item: string, text: string): Promise<void>;
+  /** Claude is done with a message, or stopped. */
+  finished(chat: ChatRunner, item: string): void;
   /** The chat changed, with the items that are new or changed. */
   changed(chat: ChatRunner, items: ChatItem[]): void;
   /** The program said which models there are. */
@@ -39,6 +46,8 @@ export interface ChatHost {
 interface Turn {
   /** Null if the program went on by itself, such as after a command in the background. */
   message: ChatMessage | null;
+  /** Whether the version from before the message is kept, so that the program can start. */
+  isReady: boolean;
   hasReply: boolean;
   isStopping: boolean;
   startedOver: boolean;
@@ -55,6 +64,10 @@ const TITLE_LENGTH = 60;
 const UPDATE_DELAY_MS = 40;
 /** How long the program has to stop before it is ended. */
 const STOP_WAIT_MS = 5000;
+
+/** Claude would go on with what it remembers of the files. */
+const WENT_BACK =
+  'Since your last message, the user took all files of the project back to another version. What you changed can be gone or different now, so read files and the scene again before you build on them.';
 
 const NO_SESSION = /no conversation found/i;
 /** Tools that leave the files of the project as they are. */
@@ -136,7 +149,7 @@ export class ChatRunner {
     this.stored.title ||= titleOf(message.text);
     this.stored.updated = Date.now();
     this.transcript.addUser(message.text);
-    this.turn = { message, hasReply: false, isStopping: false, startedOver: false };
+    this.turn = newTurn(message);
     this.update();
     void this.run(this.turn);
   }
@@ -147,7 +160,7 @@ export class ChatRunner {
     if (!turn || turn.isStopping) return;
     turn.isStopping = true;
     this.denyAll();
-    if (!process) return this.finish();
+    if (!process || !turn.isReady) return this.finish();
     process.request({ subtype: 'interrupt' }).catch(() => undefined);
     this.stopTimer = setTimeout(() => process.kill(), STOP_WAIT_MS);
   }
@@ -164,6 +177,13 @@ export class ChatRunner {
     process?.close();
   }
 
+  /** Call when the user took the project back to an earlier version. Claude is told with the next message. */
+  wentBack(notice: string | null): void {
+    if (this.stored.sessionId !== null) this.stored.wentBack = true;
+    if (notice !== null) this.transcript.addNotice('info', notice);
+    this.update();
+  }
+
   /** Ends the program, also in the middle of something. */
   dispose(): void {
     const { process } = this;
@@ -178,6 +198,18 @@ export class ChatRunner {
 
   private async run(turn: Turn): Promise<void> {
     try {
+      const item = this.lastMessage;
+      if (turn.message && item) {
+        await this.host.starting(this, item, turn.message.text).catch((error: unknown) => {
+          const reason = error instanceof Error ? error.message : String(error);
+          this.transcript.addNotice(
+            'info',
+            `This version of the project could not be kept, so you cannot go back to it: ${reason}`,
+          );
+        });
+      }
+      if (this.turn !== turn) return;
+      turn.isReady = true;
       const process = await this.ready();
       if (this.turn !== turn || turn.isStopping || !turn.message) return;
       process.send({
@@ -224,6 +256,8 @@ export class ChatRunner {
     const parts = [editor];
     if (project !== this.knownProject) parts.push(project);
     this.knownProject = project;
+    if (this.stored.wentBack) parts.push(WENT_BACK);
+    delete this.stored.wentBack;
     const context = `<easel-context>\n${parts.filter(Boolean).join('\n\n')}\n</easel-context>`;
     return [
       { type: 'text', text: context },
@@ -234,7 +268,7 @@ export class ChatRunner {
   private receive(message: Message): void {
     const isOwn = typeof message.parent_tool_use_id !== 'string';
     if (message.type === 'stream_event' || message.type === 'assistant') {
-      if (isOwn) this.turn ??= newTurn();
+      if (isOwn) this.turn ??= newTurn(null);
       if (isOwn && message.type === 'assistant' && this.turn) this.turn.hasReply = true;
     }
     const finished = this.transcript.receive(message);
@@ -326,6 +360,13 @@ export class ChatRunner {
     this.stored.updated = Date.now();
     this.update();
     this.host.changedFiles();
+    const item = this.lastMessage;
+    if (item) this.host.finished(this, item);
+  }
+
+  /** The id of what the user wrote last. */
+  private get lastMessage(): string | undefined {
+    return this.stored.items.findLast(({ kind }) => kind === 'user')?.id;
   }
 
   /** Answers something that the program asks for. */
@@ -398,8 +439,9 @@ function changedWithoutEditor({ name, state }: ToolItem): boolean {
   return !READING_TOOLS.includes(name);
 }
 
-function newTurn(): Turn {
-  return { message: null, hasReply: false, isStopping: false, startedOver: false };
+function newTurn(message: ChatMessage | null): Turn {
+  const isReady = message === null;
+  return { message, isReady, hasReply: false, isStopping: false, startedOver: false };
 }
 
 function titleOf(text: string): string {
