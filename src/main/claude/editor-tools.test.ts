@@ -1,0 +1,107 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ClaudeToolCall } from '../../shared/claude';
+import { readDocs } from './easel-docs';
+import { EditorTools, type PlayWindow } from './editor-tools';
+import { describeGame } from './game-messages';
+
+const message = (type: string, text: string, more = {}) => ({
+  type,
+  text,
+  source: null,
+  count: 1,
+  ...more,
+});
+
+let windows: PlayWindow[];
+let calls: ClaudeToolCall[];
+let tools: EditorTools;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  windows = [];
+  calls = [];
+  tools = new EditorTools({
+    send: (call) => calls.push(call),
+    reloadProject: () => Promise.resolve(),
+    playWindows: () => windows,
+  });
+});
+afterEach(() => void vi.useRealTimers());
+
+function openWindow(read: () => Promise<unknown>): PlayWindow {
+  const window: PlayWindow = {
+    key: {},
+    players: [{ read }],
+    close: () => (windows = windows.filter((other) => other !== window)),
+  };
+  windows.push(window);
+  return window;
+}
+
+it('asks the editor, and passes on its answer', async () => {
+  const result = tools.call('get_scene', { object: 'a' });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(calls).toMatchObject([{ name: 'get_scene', input: { object: 'a' } }]);
+  tools.answer(calls[0]!.id, { text: 'nothing' });
+  expect(await result).toEqual({ text: 'nothing' });
+});
+
+it('does not wait for an editor that started over', async () => {
+  const result = tools.call('get_scene', {});
+  await vi.advanceTimersByTimeAsync(0);
+  tools.reset();
+  expect(await result).toMatchObject({ isError: true });
+});
+
+it('plays, waits for the game, and closes only what it opened', async () => {
+  const own = openWindow(() => Promise.resolve([message('log', 'of the user')]));
+  let entries: unknown = null;
+  const result = tools.call('play', { seconds: 2 });
+  await vi.advanceTimersByTimeAsync(0);
+  openWindow(() => Promise.resolve(entries));
+  tools.answer(calls[0]!.id, { text: 'Started.' });
+  await vi.advanceTimersByTimeAsync(3000);
+  entries = [message('error', 'speed is not defined', { source: 'mover' })];
+  await vi.advanceTimersByTimeAsync(3000);
+  const { text } = await result;
+  expect(text).toContain('1 error. Messages, the oldest first:\n[error] (mover) speed is not');
+  expect(text).not.toContain('of the user');
+  expect((await tools.call('read_console', {})).text).toContain('Game 1: No errors.');
+  await tools.call('stop_play', {});
+  expect(windows).toEqual([own]);
+});
+
+it('says when a game could not be started, or hangs', async () => {
+  const failed = tools.call('play', {});
+  await vi.advanceTimersByTimeAsync(0);
+  tools.answer(calls[0]!.id, { text: 'No.', isError: true });
+  expect(await failed).toEqual({ text: 'No.', isError: true });
+
+  const hanging = describeGame({ read: () => new Promise(() => undefined) });
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(await hanging).toContain('does not respond');
+});
+
+it('keeps errors when there are many logs', async () => {
+  const logs = Array.from({ length: 200 }, (_, i) => message('log', `line ${i}`));
+  const entries = [message('error', 'broken', { count: 3 }), ...logs];
+  const text = await describeGame({ read: () => Promise.resolve(entries) });
+  expect(text).toContain('[error] ×3 broken');
+  expect(text).toContain('(140 older messages left out)');
+  expect(text).toContain('line 199');
+  expect(text).not.toContain('line 100\n');
+});
+
+it('reads the docs by page, section and text', () => {
+  expect(readDocs({}).text).toContain('- scripts: Scripts. ');
+  expect(readDocs({ page: 'docs/scripts.md' }).text).toContain('# Scripts');
+  const section = readDocs({ page: 'scripts', section: 'attribute-types' }).text;
+  expect(section).toMatch(/^## Attribute types/);
+  expect(section).not.toContain('## Tags');
+  const long = readDocs({ page: 'editor' }).text;
+  expect(long).toContain('This page is long');
+  expect(long).toContain('- Hierarchy');
+  expect(readDocs({ search: '@visibleif' }).text).toContain('<!-- scripts -->');
+  expect(readDocs({ page: 'music' })).toMatchObject({ isError: true });
+  expect(readDocs({ page: 'scripts', section: 'music' }).text).toContain('- Attribute types');
+});

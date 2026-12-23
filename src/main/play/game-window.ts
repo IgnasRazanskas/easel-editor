@@ -33,10 +33,16 @@ function preferences(player: ServedGame): WebPreferences {
   };
 }
 
+/** A window with the page of each player in it, in the order of the players. */
+export interface GameWindow {
+  win: BaseWindow;
+  pages: WebContents[];
+}
+
 export function createGameWindow(
   players: readonly ServedGame[],
   previous: BaseWindow | undefined,
-): BaseWindow {
+): GameWindow {
   const options = {
     width: 1280,
     height: 720,
@@ -51,7 +57,7 @@ export function createGameWindow(
     const win = new BrowserWindow({ ...options, webPreferences: preferences(player) });
     win.removeMenu();
     loadPlayer(win, win.webContents, player.url);
-    return win;
+    return { win, pages: [win.webContents] };
   }
 
   // Each player owns a complete browser page, with its own focus, storage and developer tools.
@@ -71,7 +77,7 @@ export function createGameWindow(
     const first = views[0]!.webContents;
     first.on('page-title-updated', (_event, title) => win.setTitle(title));
     first.focus();
-    return win;
+    return { win, pages: views.map((view) => view.webContents) };
   } catch (error) {
     win.destroy();
     throw error;
@@ -127,9 +133,10 @@ function splitPlayers(win: BaseWindow, left: WebContentsView, right: WebContents
       if (available <= 0) return;
       // Mouse coordinates are relative to the moving divider.
       const x = divider.getBounds().x + mouse.x - grabOffset;
-      ratio = Math.abs(x - available / 2) <= CENTER_SNAP_DISTANCE
-        ? 0.5
-        : Math.max(0.1, Math.min(0.9, x / available));
+      ratio =
+        Math.abs(x - available / 2) <= CENTER_SNAP_DISTANCE
+          ? 0.5
+          : Math.max(0.1, Math.min(0.9, x / available));
       layout();
     } else if (mouse.type === 'mouseUp' && mouse.button === 'left' && grabOffset !== undefined) {
       grabOffset = undefined;

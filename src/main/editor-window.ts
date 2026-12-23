@@ -6,7 +6,11 @@ import { scriptPaths } from '../shared/game-settings';
 import { PUBLIC_FOLDER } from '../shared/project';
 import { isBareAltKey } from './alt-key';
 import { runBuild } from './build/run-build';
-import { createGameWindow } from './play/game-window';
+import { ClaudeService } from './claude/claude-service';
+import { EditorTools } from './claude/editor-tools';
+import { playedGame, type PlayedGame } from './claude/game-messages';
+import claudeInstructions from './claude/instructions.md?raw';
+import { createGameWindow, type GameWindow } from './play/game-window';
 import { PhoneServer } from './play/phone-server';
 import { PlayServer, type Game, type ServedGame } from './play/play-server';
 import type { ProjectSession } from './projects/session';
@@ -21,9 +25,16 @@ export class EditorWindow {
   private readonly playServer: PlayServer;
   private readonly phoneServer: PhoneServer;
   /** Windows that play the game, in the order they were opened. */
-  private readonly games = new Map<BaseWindow, { players: ServedGame[]; document: string }>();
+  private readonly games = new Map<
+    BaseWindow,
+    { players: ServedGame[]; document: string; pages: PlayedGame[] }
+  >();
   /** Stops the build that is running, if one is. */
   private building: AbortController | null = null;
+  /** The chats of the Claude Code panel. */
+  readonly claude: ClaudeService;
+  /** What Claude can do in the editor. */
+  readonly claudeTools: EditorTools;
 
   constructor(readonly session: ProjectSession) {
     const { path } = session.project;
@@ -34,6 +45,29 @@ export class EditorWindow {
     const size = { width: 1440, height: 900, minWidth: 900, minHeight: 600 };
     const win = createWindow('editor', size);
     this.window = win;
+
+    const send = (channel: string, message: unknown): void => {
+      if (!win.isDestroyed()) win.webContents.send(channel, message);
+    };
+    this.claudeTools = new EditorTools({
+      send: (call) => send(IpcChannel.ClaudeTool, call),
+      reloadProject: () => this.reloadProject(),
+      playWindows: () =>
+        [...this.games].map(([game, { pages }]) => ({
+          key: game,
+          players: pages,
+          close: () => game.destroy(),
+        })),
+    });
+    this.claude = new ClaudeService({
+      root: path,
+      folder: join(app.getPath('userData'), 'claude'),
+      home: app.getPath('home'),
+      instructions: claudeInstructions,
+      send: (update) => send(IpcChannel.ChatUpdated, update),
+      callTool: (name, input) => this.claudeTools.call(name, input),
+      reloadProject: () => void this.reloadProject().catch(console.error),
+    });
 
     // Pressing Alt on its own focuses the menu bar on Windows and Linux, after which letters
     // pick menu items. The scene view uses Alt for navigation, so swallow it there.
@@ -60,6 +94,8 @@ export class EditorWindow {
 
     win.on('closed', () => {
       session.settings.flush();
+      this.claudeTools.reset();
+      this.claude.dispose();
       for (const game of [...this.games.keys()]) game.destroy();
       this.playServer.close().catch(console.error);
       this.stopPhoneTest().catch(console.error);
@@ -70,6 +106,9 @@ export class EditorWindow {
     const stopPhoneTest = (): void => void this.stopPhoneTest().catch(console.error);
     win.webContents.on('did-navigate', stopPhoneTest);
     win.webContents.on('render-process-gone', stopPhoneTest);
+    // It does not know what Claude asked it either, which would wait forever.
+    win.webContents.on('did-navigate', () => this.claudeTools.reset());
+    win.webContents.on('render-process-gone', () => this.claudeTools.reset());
   }
 
   /**
@@ -88,14 +127,15 @@ export class EditorWindow {
       remove();
       return;
     }
-    let win: BaseWindow;
+    let game: GameWindow;
     try {
-      win = createGameWindow(players, [...this.games.keys()].at(-1));
+      game = createGameWindow(players, [...this.games.keys()].at(-1));
     } catch (error) {
       remove();
       throw error;
     }
-    this.games.set(win, { players, document });
+    const { win } = game;
+    this.games.set(win, { players, document, pages: game.pages.map(playedGame) });
     win.on('closed', () => {
       this.games.delete(win);
       remove();

@@ -9,6 +9,7 @@ import {
   type SettingsBridge,
 } from '../shared/ipc';
 import type { BuildResult, BuildState } from '../shared/build';
+import type { Chat, ClaudeState, ClaudeToolCall } from '../shared/claude';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type {
   CopyResult,
@@ -73,6 +74,26 @@ const bridge: EaselBridge = {
     conflict: (path) =>
       ipcRenderer.invoke(IpcChannel.ReadConflict, path) as Promise<ConflictVersions>,
     run: (action) => ipcRenderer.invoke(IpcChannel.RunVersionControl, action) as Promise<string>,
+  },
+  claude: {
+    read: () => ipcRenderer.invoke(IpcChannel.ReadClaude) as Promise<ClaudeState>,
+    open: (id) => ipcRenderer.invoke(IpcChannel.OpenChat, id) as Promise<Chat>,
+    send: (id, message, options) =>
+      ipcRenderer.invoke(IpcChannel.SendChatMessage, id, message, options) as Promise<Chat>,
+    configure: (id, options) =>
+      ipcRenderer.invoke(IpcChannel.ConfigureChat, id, options) as Promise<void>,
+    stop: (id) => ipcRenderer.invoke(IpcChannel.StopChat, id) as Promise<void>,
+    answer: (id, request, answer) =>
+      ipcRenderer.invoke(IpcChannel.AnswerClaude, id, request, answer) as Promise<void>,
+    remove: (id) => ipcRenderer.invoke(IpcChannel.DeleteChat, id) as Promise<void>,
+    onUpdate: (listener) => subscribe(IpcChannel.ChatUpdated, listener),
+    runTools: (run) =>
+      subscribe(IpcChannel.ClaudeTool, ({ id, name, input }: ClaudeToolCall) => {
+        run(name, input)
+          .catch((error: unknown) => ({ text: String(error), isError: true }))
+          .then((result) => ipcRenderer.send(IpcChannel.ClaudeToolResult, id, result))
+          .catch(console.error);
+      }),
   },
   packages: {
     list: () => ipcRenderer.invoke(IpcChannel.ListPackages) as Promise<CatalogPackage[]>,

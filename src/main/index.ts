@@ -18,7 +18,9 @@ import {
   type ProjectFile,
   type ProjectInfo,
 } from '../shared/project';
+import { isChatMessage, isPermissionAnswer, readChatOptions } from '../shared/claude';
 import type { PackageChangeResult } from '../shared/packages';
+import { asRecord } from '../shared/records';
 import type { SettingsState } from '../shared/settings';
 import {
   isVersionControlAction,
@@ -652,6 +654,49 @@ function registerVersionControlIpc(): void {
   });
 }
 
+function registerClaudeIpc(): void {
+  const requireId = (id: unknown): string => {
+    if (typeof id !== 'string') throw new TypeError('Expected the id of a chat');
+    return id;
+  };
+
+  ipcMain.handle(IpcChannel.ReadClaude, (event) => requireSender(event).claude.read());
+  ipcMain.handle(IpcChannel.OpenChat, (event, id: unknown) =>
+    requireSender(event).claude.open(requireId(id)),
+  );
+  ipcMain.handle(
+    IpcChannel.SendChatMessage,
+    (event, id: unknown, message: unknown, options: unknown) => {
+      if (!isChatMessage(message)) throw new TypeError('send expects a message');
+      const chat = id === null ? null : requireId(id);
+      return requireSender(event).claude.send(chat, message, readChatOptions(options));
+    },
+  );
+  ipcMain.handle(IpcChannel.ConfigureChat, (event, id: unknown, options: unknown) =>
+    requireSender(event).claude.configure(requireId(id), readChatOptions(options)),
+  );
+  ipcMain.handle(IpcChannel.StopChat, (event, id: unknown) =>
+    requireSender(event).claude.stop(requireId(id)),
+  );
+  ipcMain.handle(
+    IpcChannel.AnswerClaude,
+    (event, id: unknown, request: unknown, answer: unknown) => {
+      if (typeof request !== 'string' || !isPermissionAnswer(answer)) {
+        throw new TypeError('answer expects a request and an answer');
+      }
+      requireSender(event).claude.answer(requireId(id), request, answer);
+    },
+  );
+  ipcMain.handle(IpcChannel.DeleteChat, (event, id: unknown) =>
+    requireSender(event).claude.remove(requireId(id)),
+  );
+  ipcMain.on(IpcChannel.ClaudeToolResult, (event, id: unknown, result: unknown) => {
+    const { text, isError } = asRecord(result);
+    if (typeof id !== 'string' || typeof text !== 'string') return;
+    senderOf(event)?.claudeTools.answer(id, { text, isError: isError === true });
+  });
+}
+
 function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
@@ -668,6 +713,7 @@ void app.whenReady().then(() => {
   registerEditorIpc();
   registerSettingsIpc();
   registerVersionControlIpc();
+  registerClaudeIpc();
   serveAssets(() => editor?.session ?? null);
   Menu.setApplicationMenu(
     buildMenu({

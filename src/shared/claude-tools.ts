@@ -105,6 +105,7 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
       'Reads a page of the documentation of Easel. Without a page it lists the pages. Read the page about something before you use it for the first time: file formats, components and their fields, scripts and attribute tags, physics, UI, game settings, packages, editor features.',
     inputSchema: input({
       page: text('Such as "scene-format".'),
+      section: text('Heading of a part of the page, such as "Attribute types".'),
       search: text('Returns only the sections of the page, or of all pages, that have this text.'),
     }),
     inMain: true,

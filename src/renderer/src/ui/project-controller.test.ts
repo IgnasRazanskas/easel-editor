@@ -32,6 +32,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
   const bridge: EaselBridge = {
     build: {} as EaselBridge['build'],
     versions: {} as EaselBridge['versions'],
+    claude: {} as EaselBridge['claude'],
     packages: {} as EaselBridge['packages'],
     projects: {} as EaselBridge['projects'],
     settings: {} as EaselBridge['settings'],

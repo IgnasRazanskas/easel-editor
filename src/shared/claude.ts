@@ -123,6 +123,13 @@ export interface ClaudeState {
   chats: ChatSummary[];
 }
 
+/** A tool that the editor UI has to run for Claude. */
+export interface ClaudeToolCall {
+  id: string;
+  name: string;
+  input: Record<string, unknown>;
+}
+
 /** What a tool of the editor answers to Claude. */
 export interface ToolResult {
   text: string;
@@ -158,6 +165,21 @@ export function readQuestions(input: Record<string, unknown>): ClaudeQuestion[] 
       ),
     };
   });
+}
+
+export function isChatMessage(value: unknown): value is ChatMessage {
+  if (!isRecord(value)) return false;
+  const { text, editor, project } = value;
+  return [text, editor, project].every((part) => typeof part === 'string') && text !== '';
+}
+
+export function isPermissionAnswer(value: unknown): value is PermissionAnswer {
+  if (!isRecord(value)) return false;
+  const { allow, remember, answers = {}, message } = value;
+  const isFlag = remember === undefined || typeof remember === 'boolean';
+  const isText = message === undefined || typeof message === 'string';
+  const hasTexts = isRecord(answers) && Object.values(answers).every((a) => typeof a === 'string');
+  return typeof allow === 'boolean' && isFlag && isText && hasTexts;
 }
 
 export function isEffort(value: unknown): value is ClaudeEffort {

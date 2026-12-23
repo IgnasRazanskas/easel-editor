@@ -4,6 +4,15 @@
  */
 
 import type { BuildFormat, BuildOptions, BuildResult, BuildState } from './build';
+import type {
+  Chat,
+  ChatMessage,
+  ChatOptions,
+  ChatUpdate,
+  ClaudeState,
+  PermissionAnswer,
+  ToolResult,
+} from './claude';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
 import type {
   CopyResult,
@@ -50,6 +59,7 @@ export type MenuCommand =
   | { kind: 'build' }
   | { kind: 'packages' }
   | { kind: 'version-control' }
+  | { kind: 'claude' }
   | { kind: 'reset-layout' };
 
 export interface OpenedFile {
@@ -145,8 +155,32 @@ export interface VersionControlBridge {
   run(action: VersionControlAction): Promise<string>;
 }
 
+/** Chats with Claude Code about the open project. All reject with a message for the user. */
+export interface ClaudeBridge {
+  /** Looks for the program, and lists the chats of the project. */
+  read(): Promise<ClaudeState>;
+  open(id: string): Promise<Chat>;
+  /**
+   * Sends a message, and resolves to the chat as it is then. What Claude says arrives with
+   * {@link onUpdate}.
+   * @param id Null starts a new chat.
+   */
+  send(id: string | null, message: ChatMessage, options: ChatOptions): Promise<Chat>;
+  /** Chooses the model and such, from the next message on. */
+  configure(id: string, options: ChatOptions): Promise<void>;
+  stop(id: string): Promise<void>;
+  /** Answers a permission request. */
+  answer(id: string, request: string, answer: PermissionAnswer): Promise<void>;
+  /** Deletes a chat, which stops it. */
+  remove(id: string): Promise<void>;
+  onUpdate(listener: (update: ChatUpdate) => void): () => void;
+  /** Runs the tools that Claude has in the editor UI. Returns a function that ends that. */
+  runTools(run: (name: string, input: Record<string, unknown>) => Promise<ToolResult>): () => void;
+}
+
 /** API the preload script exposes on `window.easel`. */
 export interface EaselBridge {
+  readonly claude: ClaudeBridge;
   readonly build: BuildBridge;
   readonly versions: VersionControlBridge;
   readonly packages: PackagesBridge;
@@ -300,6 +334,16 @@ export const IpcChannel = {
   CompareFile: 'easel:compare-file',
   ReadConflict: 'easel:read-conflict',
   RunVersionControl: 'easel:run-version-control',
+  ReadClaude: 'easel:read-claude',
+  OpenChat: 'easel:open-chat',
+  SendChatMessage: 'easel:send-chat-message',
+  ConfigureChat: 'easel:configure-chat',
+  StopChat: 'easel:stop-chat',
+  AnswerClaude: 'easel:answer-claude',
+  DeleteChat: 'easel:delete-chat',
+  ChatUpdated: 'easel:chat-updated',
+  ClaudeTool: 'easel:claude-tool',
+  ClaudeToolResult: 'easel:claude-tool-result',
   StartPhoneTest: 'easel:start-phone-test',
   StopPhoneTest: 'easel:stop-phone-test',
   SetDocumentState: 'easel:set-document-state',
