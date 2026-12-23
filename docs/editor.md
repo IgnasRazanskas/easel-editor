@@ -722,6 +722,21 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   them. [How tags are saved](scene-format.md#objects).
 - With several objects selected, a field edits all of them. Components that not all of them have
   are not shown, and values that differ show "—".
+- A field for an asset (a mesh, material, texture, sprite, font, sound, splat, animation clip or
+  graph, or a script's `asset` attribute) is a dropdown with a round **target** button next to it.
+  Files can be chosen in the dropdown, or with the button; most fields also take a file dragged from
+  the [Project panel](#project-panel) (script attributes do not). Some have one more button that
+  shows the chosen file in the Project panel.
+- The target button opens a window titled **Choose _Field_** (such as **Choose Material**) with the
+  [Project panel](#project-panel): the folder tree, tiles, zoom, **Search** and the **Type** list,
+  with nothing that changes files. It lists only what the field's dropdown offers, besides folders to
+  look in. **Search**, or a type in the **Type** list, shows matches from all folders at once. The
+  window opens in the folder of the current value, with it selected, and in **Assets** if the field
+  is empty or the values differ. Select one and use **Choose**, or double-click it, or press `Enter`
+  on it. A field that can be empty has a button **None** (**Default** for a material slot) that
+  clears it. **Cancel** and `Esc` change nothing. A choice is one undo step, on every selected
+  object. The dropdowns of [Game Settings](game-settings.md) and the Scene Settings have no such
+  button.
 - Numbers can be typed, or changed by dragging their label (`Shift` is finer).
 - Click a color swatch to open the dark color picker below it. In a short window it can open above
   or beside the swatch. The picker has a large color square, a hue slider below it, the **R**,

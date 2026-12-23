@@ -203,7 +203,7 @@ Labels are the `@title`, or the attribute's name as words (`fireRate` → **Fire
 | `rgb`, `rgba`          | A color picker                                                                                     |
 | enum                   | A list of the choices                                                                              |
 | `entity`               | A field with the object's name; drag an object from the Hierarchy onto it, or click it to pick one |
-| `asset`                | A list of the files below `public/` of the accepted type, and **None**                             |
+| `asset`                | Files below `public/` of the accepted type and **None**, with a [picker](editor.md#inspector)      |
 | `json`                 | A foldout with the group's fields                                                                  |
 | list                   | A foldout with **Element 0**, **Element 1**…, a button to remove each and one to add               |
 | `curve`                | A graph that opens the [curve editor](#curves)                                                     |

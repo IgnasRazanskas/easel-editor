@@ -13,6 +13,7 @@ import type { ScriptComponent } from '../core/components/script';
 import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
 import { attributeProperty } from '../core/prefabs/overrides';
+import { assetDropdown } from './asset-field';
 import { curveField } from './curve-field';
 import { h } from './dom';
 import {
@@ -183,7 +184,7 @@ function assetField(
   ];
   const getPath = (script: ScriptComponent): string => (get(script) as string | null) ?? '';
   const setPath = (script: ScriptComponent, path: string): void => set(script, path || null);
-  return selectField(label, options, targets, getPath, setPath, editor.history);
+  return assetDropdown(label, options, editor, targets, getPath, setPath);
 }
 
 /** The fields of a JSON attribute, in a group that can be folded. */

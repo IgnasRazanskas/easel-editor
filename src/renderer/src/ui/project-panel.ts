@@ -107,6 +107,8 @@ export const DEFAULT_PANEL_VIEW: Readonly<ProjectPanelView> = {
 export interface ProjectPicker {
   /** The kinds of entries that can be chosen. Only they are listed, besides folders to look in. */
   types: readonly EntryType[];
+  /** Leaves out entries of these types that cannot be chosen. */
+  accepts?: (entry: ProjectEntry) => boolean;
   /** Gets an entry that was double-clicked, or that Enter was pressed on. */
   choose: (entry: ProjectEntry) => void;
 }
@@ -348,6 +350,15 @@ export class ProjectPanel {
     this.show(parentOf(prefab.path) ?? '', [prefab.path]);
   }
 
+  /** Opens the folder an entry is in and selects it. */
+  showEntry(entry: ProjectEntry): void {
+    // Built-in meshes are in a folder of their own, which is not on disk.
+    const folder = entry.kind === 'mesh' ? BUILT_IN_FOLDER : folderKey(parentOf(entry.key) ?? '');
+    this.openFolder(folder);
+    this.select([entry.key]);
+    this.grid.querySelector('.asset-tile.selected')?.scrollIntoView({ block: 'nearest' });
+  }
+
   copySelected(): void {
     if (this.canChangeFiles) this.copyPaths(this.targetPaths());
   }
@@ -414,7 +425,7 @@ export class ProjectPanel {
     if (!picker) return entries;
     return entries.filter((entry) => {
       const type = entryType(entry);
-      return type === null || picker.types.includes(type);
+      return type === null || (picker.types.includes(type) && (picker.accepts?.(entry) ?? true));
     });
   }
 
@@ -572,7 +583,7 @@ export class ProjectPanel {
     const search = this.searchField.value.trim();
     const { isSearching } = this;
     this.entries = isSearching
-      ? searchEntries(this.editor.library, search, this.searchTypes)
+      ? this.choosable(searchEntries(this.editor.library, search, this.searchTypes))
       : this.choosable(open.entries());
     const found = `${this.entries.length} ${this.entries.length === 1 ? 'result' : 'results'}`;
     const path = open.path === null ? open.name : this.pathNames(open.path).join(' › ');

@@ -1,10 +1,11 @@
 import type { Editor } from '../core/editor';
+import { pickProjectEntry } from './asset-picker';
 import { h } from './dom';
 import { droppedAssets, isAssetDrag } from './drag-types';
-import { selectField, type Field } from './fields';
+import { dropdown, fieldRow, sharedValue, type Field } from './fields';
 import { icon } from './icons';
 import { showNotification } from './notifications';
-import { hiddenExtension, nameOf } from './project-entries';
+import { ENTRY_TYPES, entryType, hiddenExtension, nameOf, searchEntries } from './project-entries';
 
 export interface AssetChoices {
   /** The files that can be chosen, by their path. */
@@ -19,7 +20,7 @@ const NONE = { value: '', label: 'None' };
 
 /**
  * A dropdown of files of the project, stored by their path or null for none. Files can also be
- * dragged onto it from the Project panel.
+ * chosen in a window with the Project panel, or dragged onto it from the panel.
  */
 export function assetField<T>(
   label: string,
@@ -32,13 +33,21 @@ export function assetField<T>(
   const { history, library } = editor;
   const files = paths.map((path) => ({ value: path, label: shortPath(path) }));
   const options = [...others, ...files];
-  const field = selectField(
+  const show = canShow
+    ? h('button', {
+        class: 'icon-button',
+        title: 'Show in the Project panel',
+        attrs: { type: 'button', 'aria-label': `Show ${label} in the Project panel` },
+      })
+    : null;
+  const field = assetDropdown(
     label,
     options,
+    editor,
     targets,
     (t) => get(t) ?? '',
     (t, value) => set(t, value || null),
-    history,
+    ...(show ? [show] : []),
   );
   acceptAssets(field.element, (dropped) => {
     const path = dropped.find((d) => options.some(({ value }) => value === d));
@@ -51,13 +60,8 @@ export function assetField<T>(
       for (const target of targets) set(target, path);
     });
   });
-  if (!canShow) return field;
+  if (!show) return field;
 
-  const show = h('button', {
-    class: 'icon-button',
-    title: 'Show in the Project panel',
-    attrs: { type: 'button', 'aria-label': `Show ${label} in the Project panel` },
-  });
   show.append(icon('reveal'));
   const shown = (): string | undefined => {
     const [path = null, ...rest] = new Set(targets.map(get));
@@ -72,7 +76,66 @@ export function assetField<T>(
     show.disabled = shown() === undefined;
   };
   refresh();
-  return { element: h('div', { class: 'list-item' }, field.element, show), refresh };
+  return { element: field.element, refresh };
+}
+
+/**
+ * A dropdown of assets with a button that chooses one in a window with the Project panel, which
+ * lists only what the dropdown offers. A value of '' stands for none.
+ * @param buttons More buttons, after that one.
+ */
+export function assetDropdown<T>(
+  label: string,
+  options: readonly { value: string; label: string }[],
+  editor: Editor,
+  targets: readonly T[],
+  get: (target: T) => string,
+  set: (target: T, value: string) => void,
+  ...buttons: HTMLElement[]
+): Field {
+  const { history } = editor;
+  const { input, refresh } = dropdown(label, options, targets, get, set, history);
+  const assign = (value: string): void => {
+    if (sharedValue(targets, get) === value) return;
+    history.transact(`Edit ${label}`, () => {
+      for (const target of targets) set(target, value);
+    });
+  };
+  const pick = h('button', {
+    class: 'icon-button',
+    title: 'Choose in a window with the Project panel',
+    attrs: { type: 'button', 'aria-label': `Choose ${label}`, 'aria-haspopup': 'dialog' },
+  });
+  pick.append(icon('target'));
+  pick.addEventListener('click', () => {
+    void chooseAsset(editor, label, options, sharedValue(targets, get), assign);
+  });
+  const content = h('div', { class: 'asset-input' }, input, pick, ...buttons);
+  return { element: fieldRow(label, content), refresh };
+}
+
+/** Asks for one of the options of an asset dropdown in a window with the Project panel. */
+async function chooseAsset(
+  editor: Editor,
+  label: string,
+  options: readonly { value: string; label: string }[],
+  current: string | undefined,
+  assign: (value: string) => void,
+): Promise<void> {
+  // Entries of the Project panel have the path of their file, or the name of their mesh, as key.
+  const values = new Set(options.map(({ value }) => value));
+  const offered = searchEntries(editor.library, '').filter(({ key }) => values.has(key));
+  const found = new Set(offered.map(entryType));
+  const none = options.find(({ value }) => value === '');
+  const entry = await pickProjectEntry(editor, {
+    title: `Choose ${label}`,
+    types: ENTRY_TYPES.map(({ type }) => type).filter((type) => found.has(type)),
+    confirm: 'Choose',
+    accepts: ({ key }) => values.has(key),
+    selected: offered.find(({ key }) => key === current),
+    none: none && { label: none.label, choose: () => assign('') },
+  });
+  if (entry) assign(entry.key);
 }
 
 /** `models/Robot/Metal`: the path as the Project panel shows it. */

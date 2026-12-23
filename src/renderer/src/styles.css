@@ -1307,6 +1307,15 @@ body[data-component-drag='none'] * {
   border-color: var(--accent);
   outline: none;
 }
+.asset-input {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.asset-input > .select-input {
+  flex: 1;
+}
 .field-row.drop-target .select-input {
   border-color: var(--accent);
 }

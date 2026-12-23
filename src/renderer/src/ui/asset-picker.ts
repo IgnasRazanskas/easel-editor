@@ -10,6 +10,12 @@ export interface PickerOptions {
   types: readonly EntryType[];
   /** The label of the button that chooses the selected entry. */
   confirm: string;
+  /** Leaves out entries of these types that cannot be chosen. */
+  accepts?: (entry: ProjectEntry) => boolean;
+  /** An entry that is selected, in its folder, when the window opens. */
+  selected?: ProjectEntry;
+  /** Adds a button that closes the window and chooses nothing instead of an entry. */
+  none?: { label: string; choose: () => void };
 }
 
 /**
@@ -20,7 +26,7 @@ export interface PickerOptions {
  */
 export function pickProjectEntry(
   editor: Editor,
-  { title, types, confirm }: PickerOptions,
+  { title, types, confirm, accepts, selected, none }: PickerOptions,
 ): Promise<ProjectEntry | null> {
   return new Promise((resolve) => {
     let chosen: ProjectEntry | null = null;
@@ -32,7 +38,11 @@ export function pickProjectEntry(
       chosen = entry;
       dialog.close();
     };
-    const panel = new ProjectPanel(editor, undefined, undefined, { types, choose: finish });
+    const panel = new ProjectPanel(editor, undefined, undefined, {
+      types,
+      accepts,
+      choose: finish,
+    });
     panel.view = {
       ...DEFAULT_PANEL_VIEW,
       zoom: 'small',
@@ -54,6 +64,12 @@ export function pickProjectEntry(
         'footer',
         {},
         h('span', { text: 'Double-click to choose.' }),
+        none
+          ? button(none.label, () => {
+              finish(null);
+              none.choose();
+            })
+          : null,
         button('Cancel', () => finish(null)),
         ok,
       ),
@@ -65,5 +81,7 @@ export function pickProjectEntry(
     });
     document.body.append(dialog);
     dialog.showModal();
+    // Once the window is shown, so that the entry can be scrolled into view.
+    if (selected) panel.showEntry(selected);
   });
 }
