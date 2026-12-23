@@ -13,13 +13,14 @@ Four things make a game multiplayer:
 4. A menu or script calls [`app.network.connect()`](#connecting) or [`host()`](#hosting-in-the-game).
 
 A game that is not connected runs as if there was no network, and simulates everything itself. The
-same scenes, scripts and server code work in all three ways to play together:
+same scenes, scripts and server code work in all ways to play together:
 
-| Way              | Where the server runs                                                 | Players use                       |
-| ---------------- | --------------------------------------------------------------------- | --------------------------------- |
-| Dedicated server | On any computer, without graphics ([more](#a-dedicated-server))       | `connect('wss://example.com')`    |
-| Host             | In the background of one player's game ([more](#hosting-in-the-game)) | `host()`, and `connect()` to join |
-| Local tests      | In a terminal, while the editor plays                                 | `connect('ws://localhost:7777')`  |
+| Way              | Where the server runs                                                 | Players use                                                    |
+| ---------------- | --------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Dedicated server | On any computer, without graphics ([more](#a-dedicated-server))       | `connect('wss://example.com')`                                 |
+| Host             | In the background of one player's game ([more](#hosting-in-the-game)) | `host()`, and `connect()` to join                              |
+| Host over Steam  | The same, and players reach it over Steam's relays ([more](#steam))   | `host({ relay: 'steam' })`, and `connect('steam://…')` to join |
+| Local tests      | In a terminal, while the editor plays                                 | `connect('ws://localhost:7777')`                               |
 
 ## Quick start
 
@@ -211,6 +212,7 @@ server/
   crates/easel-net/     Packets, and how they travel
   crates/easel-net-server/   The server: scenes, physics, players
   crates/easel-net-client/   Joins a server from Rust, for bots and tests
+  crates/easel-net-steam/    Lets players join over Steam
 ```
 
 `src/`, `server.json` and `Cargo.toml` are yours. `crates/` belongs to Easel: choosing the menu item
@@ -224,8 +226,8 @@ alone. It fails if `server/` has files that are something else. In `server/`:
 | `cargo run -- --help`    | Shows all options                                        |
 | `cargo build --release`  | Makes the finished program, `target/release/game-server` |
 
-Options are `--config <file>`, `--public <folder>`, `--scene <path>`, `--max-players <count>` and
-`--listen <address>`. They come before what `server.json` says:
+Options are `--config <file>`, `--public <folder>`, `--scene <path>`, `--max-players <count>`,
+`--listen <address>` and `--relay <name>` ([Steam](#steam)). They come before what `server.json` says:
 
 ```json
 {
@@ -412,6 +414,7 @@ const { invites } = await this.app.network.host({ name: 'Ada', lan: true });
 | -------------- | ---------------- | ---------------------------------------------------------------------------------- |
 | `name`, `data` | As for `connect` | Who the host is                                                                    |
 | `lan`          | `false`          | Whether others can join over the network, at the `listen` address of `server.json` |
+| `relay`        | `null`           | A relay over which others can join, such as `'steam'` ([Steam](#steam))            |
 | `scene`        | `server.json`    | The scene to run                                                                   |
 | `maxPlayers`   | `server.json`    | How many can join, with the host                                                   |
 
@@ -434,12 +437,53 @@ Only pages of this computer can ask it to host: `http://localhost`, `http://127.
 Add `--allow-origin https://example.com` for others. `--port` changes the port, and then
 `app.network.companion = 'ws://127.0.0.1:<port>'` has to say so in the game.
 
+### Steam
+
+Most players cannot be reached from the internet, because of their router. The relay servers of Steam
+pass packets on between them, and hide their IP addresses. The host's computer runs the server, as
+above, and nothing else in the scenes, scripts or server code changes:
+
+```js
+const { invites } = await this.app.network.host({ name: 'Ada', relay: 'steam' });
+// invites: ['steam://76561197960287930'], with the Steam ID of the host
+
+await this.app.network.connect('steam://76561197960287930', { name: 'Bob' });
+```
+
+`lan` and `relay` can be used at once, and `invites` then has both addresses. `connect` works with
+either. For it to work:
+
+1. Build the server with the feature `steam`: `cargo run --features steam -- companion`, or
+   `cargo build --release --features steam`.
+2. Set `STEAM_APP` in `server/src/main.rs` to the number of the game on Steam. 480 is for tests. A
+   `main.rs` without it needs `.relay("steam", || easel_net_steam::Steam::start(480))` on the `App`,
+   and `Cargo.toml` the feature and dependency of a new server.
+3. The companion runs on the computers of **all** players, also of those who only join, because a page
+   cannot talk to Steam. `connect` with a `steam://` address goes through it.
+4. Steam runs there too, signed in with an account that owns the game.
+5. Next to the finished program goes the library of Steam, `steam_api64.dll`, `libsteam_api.so` or
+   `libsteam_api.dylib`, which Cargo puts below `target/release/build/steamworks-sys-*/out/`.
+
+Two games on one computer cannot test it: Steam does not connect an account to itself. Use two
+computers with two accounts.
+
+While someone hosts, their friends can choose **Join Game** in the friends list of Steam. That starts
+their game with `--connect steam://…` on the command line, which the program around the page has to
+give to `network.connect()`.
+
+`cargo run --features steam -- --relay steam` lets players join a server without a host in the game,
+under the account that is signed in to Steam there. Dedicated servers of the Steam server list,
+which need no account, lobbies and matchmaking are not possible yet, and neither is **Join Game** for
+a game that already runs.
+
 ### Extending it
 
 - **A new kind of object** is a new `Behaviour`, added with `.behaviour("name", …)`.
 - **A new action** needs no new message: use calls and variables.
 - **Another way to connect** implements `ServerTransport` and `ClientTransport` of
-  `easel_net::transport`: a few functions that send and receive bytes. Pass it to `App::server`.
+  `easel_net::transport`: a few functions that send and receive bytes. A `Relay` makes them. Add it
+  with `.relay("epic", || …)`, and `host({ relay: 'epic' })` and `connect('epic://…')` work.
+  `crates/easel-net-steam` is an example.
 - **A new message** is a variant in `crates/easel-net/src/message.rs`, handled in `server.rs` and in
   `src/easel/network.js`. Updating the server replaces these files, so rather avoid it.
 - **Bots and tests** use `easel_net_client::Client`. `crates/easel-net-server/tests/server.rs` runs

@@ -26,7 +26,7 @@ it('adds a server that runs the first scene of the project', async () => {
   expect(read('README.md')).toMatch(/^# The server of Tag\n/);
   expect(read('.gitignore')).toContain('target/');
   expect(read('Cargo.toml')).toContain('crates/easel-net-server');
-  for (const crate of ['easel-net', 'easel-net-client', 'easel-net-server']) {
+  for (const crate of ['easel-net', 'easel-net-client', 'easel-net-server', 'easel-net-steam']) {
     expect(read(`crates/${crate}/Cargo.toml`)).toContain(`name = "${crate}"`);
     expect(existsSync(join(root, 'server/crates', crate, 'src/lib.rs'))).toBe(true);
   }

@@ -35,7 +35,7 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   scene you choose ([the docs](docs/editor.md#build-game)).
 - **Multiplayer**: add a server written in Rust to a project from the File menu. It runs the same
   scenes and physics without PlayCanvas, on a dedicated machine or in the background of the game that
-  hosts ([the docs](docs/multiplayer.md)).
+  hosts, which others can join over the relays of Steam ([the docs](docs/multiplayer.md)).
 - **Version control** with Git: commit, switch branches and look through the history in a panel of
   the editor, which compares and merges scenes by object
   ([the docs](docs/version-control.md)).
