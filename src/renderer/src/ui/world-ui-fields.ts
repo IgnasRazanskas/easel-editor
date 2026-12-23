@@ -20,6 +20,7 @@ import {
   visibleIf,
   type Field,
 } from './fields';
+import { frameField } from './frame-field';
 
 function applicable(component: WorldUiComponent, key: string): boolean {
   if (key === 'bounceAmount') return component.getProperty('scrollMode') === 'bounce';
@@ -148,6 +149,15 @@ export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent
         },
       );
     }
+    if (key === 'spriteFrame')
+      return frameField(
+        label,
+        editor,
+        targets,
+        (c) => c.getProperty('image') as string | null,
+        (c) => get(c) as number | string,
+        set,
+      );
     const choices = uiChoices[key];
     if (choices)
       return selectField(

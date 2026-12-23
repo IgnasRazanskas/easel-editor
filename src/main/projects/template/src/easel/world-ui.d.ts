@@ -16,7 +16,8 @@ export interface UiSettings {
     margin: Quad;
     color: Quad;
     image: string | null;
-    spriteFrame: number;
+    /** The index of a frame of the sprite, or its name. */
+    spriteFrame: number | string;
     mask: boolean;
     text: string;
     key: string;

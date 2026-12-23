@@ -12,6 +12,17 @@ export const spriteDefaults = {
   flipY: false,
 };
 
+/**
+ * The index of a frame that a component gives by its index or its name. An index past the end
+ * means the last frame, and a name that is gone the first one.
+ */
+export function frameIndex(frame, names) {
+  if (typeof frame !== 'string') return Math.min(frame, names.length - 1);
+  const index = names.indexOf(frame);
+  if (index === -1) console.warn(`There is no sprite frame named "${frame}".`);
+  return Math.max(0, index);
+}
+
 /** Use the native clip so scripts can pause, resume or start it again. */
 export function spriteOptions(data, asset) {
   const { animated, frame, fps, loop, autoplay, width, height, color, flipX, flipY } = {
@@ -21,7 +32,7 @@ export function spriteOptions(data, asset) {
   return {
     type: animated ? 'animated' : 'simple',
     spriteAsset: asset.id,
-    frame: animated ? 0 : Math.min(frame, asset.resource.frameKeys.length - 1),
+    frame: animated ? 0 : frameIndex(frame, asset.resource.frameKeys),
     color,
     opacity: color[3],
     width,
@@ -44,12 +55,7 @@ export function readSprite(data) {
     throw new Error('Expected an Easel sprite (version 1).');
   }
   const { texture, pixelsPerUnit = 100, mode = 'simple', frames } = data;
-  if (
-    typeof texture !== 'string' ||
-    !/\.(png|jpe?g|webp|avif)$/i.test(texture) ||
-    /[\\:]/.test(texture) ||
-    texture.split('/').some((part) => !part || part === '.' || part === '..')
-  ) {
+  if (!isImage(texture)) {
     throw new Error('Choose a PNG, JPEG, WebP or AVIF texture below public.');
   }
   if (!Number.isFinite(pixelsPerUnit) || pixelsPerUnit <= 0) {
@@ -60,7 +66,7 @@ export function readSprite(data) {
     throw new Error('A sprite needs at least one frame.');
   const names = new Set();
   const result = frames.map((frame, index) => {
-    const { name, rect, pivot = [0.5, 0.5], border = [0, 0, 0, 0] } = frame ?? {};
+    const { name, rect, pivot = [0.5, 0.5], border = [0, 0, 0, 0], source } = frame ?? {};
     if (typeof name !== 'string' || !name.trim() || names.has(name)) {
       throw new Error('Give frame ' + index + ' a unique name.');
     }
@@ -76,9 +82,22 @@ export function readSprite(data) {
     if (!pixels(border) || border[0] + border[2] >= rect[2] || border[1] + border[3] >= rect[3]) {
       throw new Error('Borders must leave at least one center pixel in ' + name);
     }
-    return { name, rect, pivot, border };
+    if (source !== undefined && !isImage(source)) {
+      throw new Error('The source of ' + name + ' must be an image below public.');
+    }
+    return { name, rect, pivot, border, ...(source && { source }) };
   });
   return { texture, pixelsPerUnit, mode, frames: result };
+}
+
+/** Whether this is the path below `public` of an image that sprites can be made of. */
+function isImage(path) {
+  return (
+    typeof path === 'string' &&
+    /\.(png|jpe?g|webp|avif)$/i.test(path) &&
+    !/[\\:]/.test(path) &&
+    path.split('/').every((part) => part && part !== '.' && part !== '..')
+  );
 }
 
 function pixels(values) {

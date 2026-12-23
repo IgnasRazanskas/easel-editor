@@ -206,13 +206,18 @@ Layout Group can be resized, but the layout places them again.
 ### Image
 
 Choose or drop a texture or [sprite](assets.md#sprites-and-texture-atlases) in **Image**
-(`image`, path below `public/` or `null` for a solid color). **Sprite Frame** (`spriteFrame`)
-is a nonnegative integer starting at 0. Oversized indices use the last frame. A sliced
-sprite uses its atlas borders when stretched. **Mask** (`mask`, default `false`) uses the
+(`image`, path below `public/` or `null` for a solid color). For a sprite, choose the frame in
+**Sprite Frame** (`spriteFrame`, default 0): its index, a nonnegative integer, or its name.
+Oversized indices use the last frame, and a name that the sprite does not have the first one. A
+sliced sprite uses its atlas borders when stretched. **Mask** (`mask`, default `false`) uses the
 image to clip descendant Elements.
 
 ```json
 { "type": "element", "image": "ui/buttons.sprite.json", "spriteFrame": 1, "width": 220 }
+```
+
+```json
+{ "type": "element", "image": "ui/Atlas.sprite.json", "spriteFrame": "coin", "width": 32 }
 ```
 
 ### Text

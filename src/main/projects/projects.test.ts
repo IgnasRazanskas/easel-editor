@@ -330,7 +330,8 @@ describe('changing files of a ProjectSession', () => {
     write('public/icons.png');
     const project = session();
     const path = 'icons.sprite.json';
-    const data = { format: 'easel-sprite', texture: 'icons.png', frames: [{ name: 'icons.png' }] };
+    const frames = [{ name: 'icons.png', source: 'icons.png' }, { name: 'grid' }];
+    const data = { format: 'easel-sprite', texture: 'icons.png', frames };
     const created = await project.createFile(path, JSON.stringify(data));
     expect(created.contents.assets).toContainEqual({ path, type: 'sprite' });
     await project.write({
@@ -342,6 +343,7 @@ describe('changing files of a ProjectSession', () => {
       ...data,
       mode: 'sliced',
       texture: 'ui/icons.png',
+      frames: [{ name: 'icons.png', source: 'ui/icons.png' }, { name: 'grid' }],
     });
   });
 

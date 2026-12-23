@@ -262,6 +262,17 @@ describe('the loader of games, with an imported model', () => {
     const image = await addPrefab(app, scene({ type: 'element', image: asset, spriteFrame: 1 }));
     expect(image.element?.sprite).toBe(still.sprite?.sprite);
     expect(image.element?.spriteFrame).toBe(1);
+
+    const named = await addPrefab(app, scene({ type: 'sprite', asset, frame: 'run' }));
+    expect(named.sprite?.frame).toBe(1);
+    const icon = await addPrefab(app, scene({ type: 'element', image: asset, spriteFrame: 'run' }));
+    expect(icon.element?.spriteFrame).toBe(1);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const gone = await addPrefab(app, scene({ type: 'sprite', asset, frame: 'jump' }));
+    expect(gone.sprite?.frame).toBe(0);
+    expect(warn).toHaveBeenCalledWith('There is no sprite frame named "jump".');
+    warn.mockRestore();
+
     const animation = { type: 'sprite', asset, animated: true, fps: 4, loop: false };
     const root = await addScene(app, scene(animation));
     const playing = (root.findByName('Thing') as Entity).sprite!;

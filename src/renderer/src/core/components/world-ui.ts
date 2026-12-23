@@ -2,6 +2,7 @@ import {
   uiDefaults,
   type UiSettings,
 } from '../../../../main/projects/template/src/easel/world-ui.js';
+import { isFrameRef } from '../../../../shared/sprites';
 import { Component, omitDefaults, type ComponentData } from '../component';
 
 type UiType = keyof UiSettings;
@@ -26,7 +27,6 @@ export const uiRanges: Record<string, { min?: number; max?: number; integer?: bo
   color: { min: 0, max: 1 },
   width: { min: 0 },
   height: { min: 0 },
-  spriteFrame: { min: 0, integer: true },
   fontSize: { min: 1 },
   lineHeight: { min: 1 },
   hoverTint: { min: 0, max: 1 },
@@ -56,6 +56,7 @@ function valid(key: string, value: unknown, initial: unknown): boolean {
         value.split('/').every((part) => part && part !== '.' && part !== '..'))
     );
   }
+  if (key === 'spriteFrame') return isFrameRef(value);
   if (uiChoices[key]) return typeof value === 'string' && uiChoices[key].includes(value);
   const { min = -Infinity, max = Infinity, integer } = uiRanges[key] ?? {};
   const numeric = (v: unknown) =>

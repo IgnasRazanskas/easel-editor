@@ -6,12 +6,12 @@ import {
   checkboxField,
   colorField,
   numberField,
-  selectField,
   sharedValue,
   visibleIf,
   withProperties,
   type Field,
 } from './fields';
+import { frameField } from './frame-field';
 import { editSprite } from './sprite-editor';
 
 export function spriteFields(editor: Editor, sprites: readonly SpriteComponent[]): Field[] {
@@ -53,7 +53,17 @@ export function spriteFields(editor: Editor, sprites: readonly SpriteComponent[]
         (s, asset) => s.setProperties({ asset, frame: 0 }),
       ),
       flag('Animated', 'animated'),
-      visibleIf(() => sprites.some((s) => !s.getProperty('animated')), frameField(editor, sprites)),
+      visibleIf(
+        () => sprites.some((s) => !s.getProperty('animated')),
+        frameField(
+          'Frame',
+          editor,
+          sprites,
+          (s) => s.asset,
+          (s) => s.getProperty('frame'),
+          (s, frame) => s.setProperty('frame', frame),
+        ),
+      ),
       visibleIf(animated, size('Frames per Second', 'fps')),
       visibleIf(animated, flag('Loop', 'loop')),
       visibleIf(animated, flag('Autoplay', 'autoplay')),
@@ -88,36 +98,4 @@ export function spriteFields(editor: Editor, sprites: readonly SpriteComponent[]
     0,
     visibleIf(() => !!library.sprites.get(path()), { element: edit, refresh: () => undefined }),
   );
-}
-
-/** Rebuild the choices when a different sprite is assigned, including on undo. */
-function frameField(editor: Editor, sprites: readonly SpriteComponent[]): Field {
-  const element = h('div');
-  let field: Field;
-  let previous: string | undefined;
-  const refresh = (): void => {
-    const paths = sprites.map((s) => s.asset);
-    const key = JSON.stringify(paths);
-    if (key !== previous) {
-      previous = key;
-      const lists = paths.map((path) => editor.library.sprites.get(path)?.frames ?? []);
-      const count = Math.min(...lists.map((list) => list.length));
-      const same = new Set(paths).size === 1;
-      const choices = Array.from({ length: count }, (_, i) => ({
-        value: String(i),
-        label: same ? i + ' · ' + lists[0]![i]!.name : String(i),
-      }));
-      field = selectField(
-        'Frame',
-        choices,
-        sprites,
-        (s) => String(s.getProperty('frame')),
-        (s, value) => s.setProperty('frame', Number(value)),
-        editor.history,
-      );
-      element.replaceChildren(field.element);
-    }
-    field.refresh();
-  };
-  return { element, refresh };
 }

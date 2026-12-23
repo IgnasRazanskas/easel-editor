@@ -1,4 +1,8 @@
-import { readSprite, type SpriteData } from '../main/projects/template/src/easel/sprites.js';
+import {
+  readSprite,
+  type SpriteData,
+  type SpriteFrame,
+} from '../main/projects/template/src/easel/sprites.js';
 
 export type { SpriteData, SpriteFrame } from '../main/projects/template/src/easel/sprites.js';
 
@@ -6,6 +10,21 @@ export const SPRITE_FILE_EXTENSION = 'sprite.json';
 
 export function isSpritePath(path: string): boolean {
   return path.endsWith(`.${SPRITE_FILE_EXTENSION}`);
+}
+
+/** Whether a component can give a frame of a sprite like this: by its index, or by its name. */
+export function isFrameRef(value: unknown): value is number | string {
+  if (typeof value === 'string') return value.trim() !== '';
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/**
+ * How a component gives a frame that was chosen in the editor. The pieces of an atlas are known by
+ * their names, which stay the same when it is packed again with more images. The frames of other
+ * sprites are known by their place in the sequence.
+ */
+export function frameRef(frame: SpriteFrame | undefined, index: number): number | string {
+  return frame?.source === undefined ? index : frame.name;
 }
 
 export function parseSprite(text: string): SpriteData {

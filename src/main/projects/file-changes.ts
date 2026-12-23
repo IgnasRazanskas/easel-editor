@@ -214,6 +214,7 @@ export function updateReferences(
   let data: {
     format?: string;
     texture?: string;
+    frames?: { source?: string }[];
     settings?: object;
     objects?: { components?: { type?: unknown }[] }[];
   };
@@ -227,6 +228,9 @@ export function updateReferences(
     data = JSON.parse(contents) as typeof data;
     if (data.format === 'easel-sprite' && data.texture) {
       data.texture = follow(data.texture);
+      for (const frame of data.frames ?? []) {
+        if (frame.source) frame.source = follow(frame.source);
+      }
     } else if (data.objects) {
       // Object names can look like paths too. Only follow settings and components.
       if (data.settings) data.settings = mapTexts(data.settings, follow);

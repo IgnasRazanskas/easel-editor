@@ -69,11 +69,15 @@ describe('scene serialization', () => {
       enabled: false,
     });
     expect(serializeScene(deserializeScene(data))).toEqual(data);
+    const image = 'ui/icons.sprite.json';
+    components[components.length - 1] = { type: 'element', image, spriteFrame: 'star' };
+    expect(serializeScene(deserializeScene(data))).toEqual(data);
     for (const change of [
       { kind: 'label' },
       { image: '../x.png' },
       { font: 'x.png' },
       { spriteFrame: -1 },
+      { spriteFrame: ' ' },
       { width: -1 },
       { anchor: [0, 0] },
       { color: [1, 1, 2, 1] },
@@ -104,10 +108,13 @@ describe('scene serialization', () => {
     const components = data.objects[1]!.components;
     components.push(component);
     expect(serializeScene(deserializeScene(data))).toEqual(data);
+    components[components.length - 1] = { ...component, frame: 'star' };
+    expect(serializeScene(deserializeScene(data))).toEqual(data);
     for (const change of [
       { asset: 'icons.png' },
       { animated: 0 },
       { frame: 1.5 },
+      { frame: '' },
       { fps: 0 },
       { height: -2 },
       { color: [0, 1, 2, 1] },

@@ -637,9 +637,9 @@ Only `type` is required. Easel leaves out values equal to these defaults.
 - **Sprite** (`asset`) is a `.sprite.json` path below `public/` or `null` (default).
   An unassigned, missing or broken sprite or texture draws nothing.
 - **Animated** (`animated`, false) switches between a still and a single animation.
-  For a still, choose **Frame** (`frame`, nonnegative integer, default 0) by index and name.
-  Changing the asset resets the frame. If the file loses frames, an index past the end
-  displays the last frame.
+  For a still, choose **Frame** (`frame`, default 0): the index of a frame, a nonnegative integer,
+  or its name, such as `"frame": "coin"`. Changing the asset resets the frame. If the file loses
+  frames, an index past the end displays the last frame, and a name that is gone the first one.
 - Animation starts at frame 0, ignoring `frame`. **Frames per Second** (`fps`) defaults
   to 12. **Loop** (`loop`) and **Autoplay** (`autoplay`) both default to true. Turn off
   Loop to hold the last frame at the end. With Autoplay off the first frame shows until

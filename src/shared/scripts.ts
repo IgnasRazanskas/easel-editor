@@ -92,16 +92,24 @@ export function mapTexts<T>(value: T, map: (text: string) => string | null): T {
   return visit(value) as T;
 }
 
-/** UI labels, translation keys and choice names can look like paths or short object ids. */
+/** The fields with references, for components whose other texts are something else. */
+const REFERENCE_FIELDS: Partial<Record<string, readonly string[]>> = {
+  sprite: ['asset'],
+  element: ['image', 'font'],
+  'layout-group': [],
+  'scroll-view': ['viewport', 'content'],
+};
+
+/** UI labels, translation keys and names of frames can look like paths or short object ids. */
 export function mapComponentReferences(
   type: unknown,
   props: Record<string, unknown>,
   map: (text: string) => string | null,
 ): Record<string, unknown> {
-  if (type !== 'element' && type !== 'layout-group' && type !== 'scroll-view')
-    return mapTexts(props, map);
+  const fields = typeof type === 'string' ? REFERENCE_FIELDS[type] : undefined;
+  if (!fields) return mapTexts(props, map);
   const result = { ...props };
-  for (const key of ['image', 'font', 'viewport', 'content']) {
+  for (const key of fields) {
     const value = props[key];
     if (typeof value === 'string') result[key] = map(value);
   }

@@ -2,7 +2,7 @@ import {
   spriteDefaults,
   type SpriteSettings,
 } from '../../../../main/projects/template/src/easel/sprites.js';
-import { isSpritePath } from '../../../../shared/sprites';
+import { isFrameRef, isSpritePath } from '../../../../shared/sprites';
 import { Component, omitDefaults, readEnabled, readLayers, type ComponentData } from '../component';
 
 type SpriteProps = SpriteSettings & { enabled: boolean; layers: string[] };
@@ -29,8 +29,8 @@ export class SpriteComponent extends Component<SpriteProps> {
     const { asset = null, color = DEFAULTS.color, frame = 0 } = data;
     if (asset !== null && (typeof asset !== 'string' || !isSpritePath(asset)))
       throw new TypeError('sprite.asset must be a .sprite.json path or null');
-    if (typeof frame !== 'number' || !Number.isSafeInteger(frame) || frame < 0)
-      throw new TypeError('sprite.frame must be a nonnegative integer');
+    if (!isFrameRef(frame))
+      throw new TypeError('sprite.frame must be a nonnegative integer or the name of a frame');
     if (
       !Array.isArray(color) ||
       color.length !== 4 ||

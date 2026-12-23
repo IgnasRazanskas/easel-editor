@@ -9,6 +9,7 @@ import {
   SCROLL_MODE_CLAMP,
   SCROLL_MODE_INFINITE,
 } from 'playcanvas';
+import { frameIndex } from './sprites.js';
 
 export const uiDefaults = {
   screen: { enabled: true, resolution: [320, 180], priority: 0 },
@@ -213,7 +214,7 @@ export function bindElementAsset(element, data, asset) {
     if (asset.type === 'texture') element.textureAsset = asset.id;
     if (asset.type === 'sprite') {
       element.spriteAsset = asset.id;
-      element.spriteFrame = Math.min(data.spriteFrame ?? 0, asset.resource.frameKeys.length - 1);
+      element.spriteFrame = frameIndex(data.spriteFrame ?? 0, asset.resource.frameKeys);
     }
   }
   if (element.type === 'text' && asset.type === 'font') {

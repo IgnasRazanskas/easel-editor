@@ -48,6 +48,8 @@ export async function packSprite(
     };
   }
   const { width, height, frames } = packAtlas(images);
+  // Tells the editor which pieces to use where these images are chosen.
+  frames.forEach((packed, i) => (packed.source = paths[i]!));
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

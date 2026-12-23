@@ -156,6 +156,12 @@ For example, save this as `public/ui/buttons.sprite.json` with a 64 × 16 PNG.
 }
 ```
 
+A packed atlas also has the `source` of each frame:
+
+```json
+{ "name": "coin", "rect": [1, 1, 32, 32], "source": "ui/coin.png" }
+```
+
 - `format`, `version`, `texture` (PNG, JPEG, WebP or AVIF path below `public/`) and at least
   one frame are required. Frame names are unique, nonblank strings. Frame indices start at 0.
 - `rect` gives left, bottom, width and height in whole pixels from the image's **bottom left**.
@@ -168,6 +174,16 @@ For example, save this as `public/ui/buttons.sprite.json` with a 64 × 16 PNG.
   Defaults to `[0, 0, 0, 0]`. Leave at least one pixel of center on each axis. Set `mode` to
   `"sliced"` to stretch the edges and center while preserving the corners, or `"tiled"`
   to repeat those areas. Keep the target large enough to hold both borders on each axis.
+- `source` is optional: the PNG, JPEG, WebP or AVIF below `public/` that was packed into this frame.
+  **Pack Texture Atlas** writes it, and moving the image in the Project panel updates it. The game
+  does not read or load the source image, which may be deleted.
+
+Components use one frame of a sprite by its index or by its name: `frame` of a
+[Sprite component](scene-format.md#sprite) and `spriteFrame` of an [image Element](world-ui.md#image)
+are `0`, `1`… or a text such as `"coin"`. The dropdowns in the Inspector save the name for frames with
+a `source`, so that they stay the same if the atlas gets more pieces, and the index for others.
+Renaming a frame does not change the components that use its name. A name that the sprite does not
+have shows the first frame and logs `There is no sprite frame named "coin".`
 
 The loader registers a PlayCanvas `sprite` asset with a `Sprite` resource. Its `atlas` is a
 `TextureAtlas`. A script with an image Element can use it directly, for example in a game module
@@ -177,11 +193,15 @@ inside `src/`.
 import { projectAssets } from './easel/load-assets.js';
 const buttons = await projectAssets(app).load('ui/buttons.sprite.json');
 entity.element.spriteAsset = buttons.id;
-entity.element.spriteFrame = 1;
+entity.element.spriteFrame = buttons.resource.frameKeys.indexOf('down');
 ```
 
+In scripts, `spriteFrame` of an Element and `frame` of a Sprite component are only an index. The
+names of the frames are in `frameKeys`, in their order.
+
 For older projects update `src/easel/sprites.js`, `sprites.d.ts`, `load-assets.js`,
-`load-assets.d.ts`, `load-scene.js` and `types.d.ts` from a new project for standalone builds.
+`load-assets.d.ts`, `load-scene.js`, `world-ui.js`, `world-ui.d.ts` and `types.d.ts` from a new
+project for standalone builds. Without them, frames cannot be used by name there.
 Play uses Easel's bundled loader.
 
 ## Meshes
