@@ -36,6 +36,9 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 - **Version control** with Git: commit, switch branches and look through the history in a panel of
   the editor, which compares and merges scenes by object
   ([the docs](docs/version-control.md)).
+- **Claude Code** in a panel of the editor: chat with Claude, on your own Claude plan, while it builds
+  scenes and prefabs, writes scripts and plays the game to find errors. What it changes in the scene
+  shows at once and can be undone ([the docs](docs/claude-code.md)).
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
@@ -84,6 +87,7 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`               |
 | Play in a new window        | `Ctrl+P`, or the toolbar button                               |
 | Version control             | `Ctrl+Shift+G`                                                |
+| Claude Code                 | `Ctrl+Shift+L`                                                |
 | Fullscreen a panel          | `Shift` + `Space` with the mouse over it, and again to return |
 
 Drag a row in the Hierarchy onto another to parent it, or above/below it to reorder. To drag a row
@@ -140,9 +144,10 @@ are two kinds:
 | --------------------- | ---------------------------------------- | ---------- |
 | `.easel/project.json` | Shared by all who work on the project    | Yes        |
 | `.easel/user.json`    | Yours: how you left the project in Easel | No         |
+| `.easel/chats/`       | Yours: your chats with Claude            | No         |
 
 Easel adds `.easel/.gitignore`, which keeps `user.json` out of Git; commit that file too. With another
-version control system, ignore `.easel/user.json` yourself.
+version control system, ignore `.easel/user.json` and `.easel/chats/` yourself.
 
 - **Yours** are, for each scene, where the view was and which objects were collapsed in the Hierarchy;
   and for the project the draw mode and shadows, the tool, the gizmo space, and the zoom and
@@ -368,6 +373,9 @@ src/
                their settings (`settings.ts`)
     play/      Game windows, and the Vite server they load the project's scripts from
       runtime/ The page in those windows. It runs in the browser, next to the project's code
+    claude/    Runs Claude Code, keeps its chats, and has the instructions it gets about Easel
+               (`instructions.md`). The tools it has are in `shared/claude-tools.ts` and
+               `ui/claude-tools.ts`
   preload/     Exposes a small typed API (window.easel) to the editor
   shared/      Types and data used by both sides (IPC contract, built-in assets)
   renderer/src/

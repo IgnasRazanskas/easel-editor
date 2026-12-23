@@ -19,6 +19,8 @@ export interface Layout {
   animGraphView: HTMLElement;
   /** Hosts the Version Control panel, like {@link animGraphView}. */
   versionControlView: HTMLElement;
+  /** Hosts the Claude Code panel, like {@link animGraphView}. */
+  claudeView: HTMLElement;
   /** Calls back each time a panel is opened, or comes to the front. */
   onShow(panel: PanelId, listener: () => void): void;
   mount(panels: LayoutPanels): void;
@@ -54,6 +56,7 @@ export function createLayout(root: HTMLElement): Layout {
   const projectBody = h('div', { class: 'panel-body' });
   const animGraphView = h('div', { class: 'panel-body' });
   const versionControlView = h('div', { class: 'panel-body' });
+  const claudeView = h('div', { class: 'panel-body' });
 
   const panel = (id: PanelId, title: string, ...content: HTMLElement[]): DockPanel => ({
     title,
@@ -70,6 +73,7 @@ export function createLayout(root: HTMLElement): Layout {
     project: panel('project', 'Project', projectBody),
     animGraph: panel('animGraph', 'Animation Graph', animGraphView),
     versionControl: panel('versionControl', 'Version Control', versionControlView),
+    claude: panel('claude', 'Claude Code', claudeView),
   };
   const dock = new Dock(panels, loadTree() ?? defaultTree(), saveTree);
 
@@ -82,6 +86,7 @@ export function createLayout(root: HTMLElement): Layout {
     sceneToolbar,
     animGraphView,
     versionControlView,
+    claudeView,
     onShow: (id, listener) => panels[id].element.addEventListener(PANEL_SHOWN, listener),
     mount(contents) {
       toolbarSlot.replaceChildren(contents.toolbar);

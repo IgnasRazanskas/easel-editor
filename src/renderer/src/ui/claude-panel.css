@@ -1,0 +1,437 @@
+.claude {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  outline: none;
+}
+/* Also what gets another display below. */
+.claude [hidden] {
+  display: none !important;
+}
+.claude :is(p, ul, ol, pre, blockquote, h2, h3, h4, h5, h6) {
+  margin: 0;
+}
+.claude p {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.claude .dim {
+  color: var(--text-dim);
+}
+.claude .missing {
+  color: var(--missing);
+}
+.claude a {
+  color: var(--prefab);
+}
+.claude :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  min-width: 0;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-input);
+}
+.claude :is(input:not([type='checkbox'], [type='radio']), select) {
+  height: 24px;
+  padding: 0 6px;
+}
+.claude :is(input, select, textarea, button, summary, a):focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.claude button:not(.icon-button, .link, .claude-chat) {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-button);
+  cursor: pointer;
+}
+.claude button:not(.link, .primary):hover:not(:disabled) {
+  background: var(--bg-button-hover);
+}
+.claude button.primary:not(:disabled) {
+  background: var(--bg-active);
+}
+.claude button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.claude button svg {
+  width: 12px;
+  height: 12px;
+}
+.claude button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--prefab);
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.claude-header {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.claude-header h2 {
+  flex: 1;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.claude .claude-header button[aria-pressed='true'] {
+  background: var(--bg-active);
+}
+.claude-missing {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
+  color: var(--text-dim);
+}
+
+/* ---------- Chats ---------- */
+
+.claude-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.claude :is(.claude-list, .claude-start, .claude-plan) ul,
+.claude ul.claude-plan {
+  padding: 0;
+  list-style: none;
+}
+.claude-list li {
+  display: flex;
+  align-items: center;
+}
+.claude-chat {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.claude .claude-chat[aria-current='true'] {
+  background: var(--bg-selected);
+}
+.claude-chat-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.claude-delete {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  background: var(--bg-header);
+}
+.claude-delete p {
+  flex: 1 1 120px;
+}
+
+/* ---------- Messages ---------- */
+
+.claude-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px;
+  user-select: text;
+}
+.claude-start {
+  display: grid;
+  gap: 10px;
+  color: var(--text-dim);
+}
+.claude-start h3 {
+  font-size: 12px;
+}
+.claude-start .claude-chat {
+  padding: 4px 6px;
+  border-radius: 4px;
+  color: var(--text);
+}
+.claude-messages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.claude-status:not(:empty) {
+  margin-top: 10px;
+  animation: claude-working 1.6s ease-in-out infinite;
+}
+@keyframes claude-working {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .claude-status:not(:empty) {
+    animation: none;
+  }
+}
+.claude-user {
+  justify-self: end;
+  max-width: 90%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg-header);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.claude-notice {
+  color: var(--text-dim);
+  white-space: pre-wrap;
+}
+.claude-notice.error {
+  padding: 6px 8px;
+  border-left: 2px solid var(--missing);
+  color: var(--missing);
+}
+.claude-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.claude-text :is(h3, h4, h5, h6) {
+  font-size: 13px;
+}
+.claude-text :is(ul, ol) {
+  padding-left: 20px;
+}
+.claude-text li > :is(ul, ol, p, pre) {
+  margin-top: 4px;
+}
+.claude-text blockquote {
+  padding-left: 10px;
+  border-left: 2px solid var(--border-input);
+  color: var(--text-dim);
+}
+.claude-text hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border-input);
+}
+.claude code,
+.claude pre {
+  font-family: Consolas, Menlo, monospace;
+}
+.claude-text :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--bg-input);
+}
+.claude pre {
+  max-height: 320px;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  line-height: 1.45;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.markdown-table {
+  overflow-x: auto;
+}
+.markdown-table table {
+  border-collapse: collapse;
+}
+.markdown-table :is(th, td) {
+  padding: 3px 8px;
+  border: 1px solid var(--border-input);
+  text-align: left;
+  vertical-align: top;
+}
+
+.claude-tool,
+.claude-thinking {
+  min-width: 0;
+}
+.claude-tool summary {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  cursor: pointer;
+}
+.claude-thinking summary {
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.claude-thinking p {
+  padding: 4px 0 0 14px;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+}
+.claude-tool[open] summary {
+  margin-bottom: 6px;
+}
+.claude-tool > :not(summary) {
+  margin-left: 14px;
+}
+.claude-tool > :not(summary) + :not(summary) {
+  margin-top: 6px;
+}
+.claude-tool-title {
+  flex: none;
+  font-weight: 600;
+}
+.claude-tool-subject {
+  overflow: hidden;
+  color: var(--text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.claude-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+.claude-dot.running {
+  animation: claude-working 1.2s ease-in-out infinite;
+}
+.claude-dot.done {
+  background: #7cc36a;
+}
+.claude-dot.failed {
+  background: var(--missing);
+}
+.claude pre.claude-output {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.claude-diff > div {
+  width: max-content;
+  min-width: 100%;
+}
+.claude-diff .same {
+  color: var(--text-dim);
+}
+.claude-diff .added {
+  background: rgb(106 168 79 / 18%);
+}
+.claude-diff .removed {
+  background: rgb(192 84 79 / 22%);
+}
+
+/* ---------- What Claude asks ---------- */
+
+.claude-requests {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  max-height: 60%;
+  overflow: auto;
+  padding: 8px;
+  border-top: 1px solid var(--accent);
+  background: var(--bg-header);
+  user-select: text;
+}
+.claude-request {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.claude-request-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  justify-items: start;
+}
+.claude-request-details pre {
+  width: 100%;
+  max-height: 200px;
+  box-sizing: border-box;
+}
+.claude-request fieldset {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.claude-request legend {
+  padding: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.claude-request label {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.claude-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- Writing a message ---------- */
+
+.claude-alert:not(:empty) {
+  flex: none;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  user-select: text;
+}
+.claude-composer {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+.claude-context {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.claude-composer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 200px;
+  padding: 6px;
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  field-sizing: content;
+  resize: none;
+}
+.claude-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.claude-options select {
+  flex: 0 1 auto;
+  max-width: 150px;
+}
+.claude-options button {
+  margin-left: auto;
+}

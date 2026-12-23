@@ -46,6 +46,15 @@ export function describeDocument(editor: Editor): string {
   return lines.join('\n');
 }
 
+/** In a few words what {@link describeEditor} is about, for the user. */
+export function labelEditor(editor: Editor): string {
+  const { selection, focus } = editor;
+  const document = focus?.root.name ?? editor.document.name;
+  if (selection.length === 0) return document;
+  const selected = selection.length === 1 ? selection[0]!.name : `${selection.length} objects`;
+  return `${document} · ${selected}`;
+}
+
 /** The path of the open scene below `public`, or as it is on disk if it is elsewhere. */
 export function openScenePath(editor: Editor): string | null {
   const path = editor.document.path?.replaceAll('\\', '/') ?? null;

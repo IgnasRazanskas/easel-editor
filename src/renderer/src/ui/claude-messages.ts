@@ -1,0 +1,272 @@
+/** How the messages and tool calls of a chat with Claude look. */
+
+import type { ChatItem, ToolItem } from '../../../shared/claude';
+import { findEaselTool } from '../../../shared/claude-tools';
+import { isRecord } from '../../../shared/records';
+import { h } from './dom';
+import { renderMarkdown } from './markdown';
+import { button } from './settings-dialog';
+
+type Input = Record<string, unknown>;
+
+export interface MessageContext {
+  /** The folder of the project, to shorten paths. */
+  folder: string;
+  /** Opens a file of the project in the code editor. */
+  openFile(path: string): void;
+  /** The tool calls that the user opened or closed, by id. */
+  toggled: Map<string, boolean>;
+}
+
+/** Longer changes are cut off. The whole file can be opened. */
+const MAX_LINES = 400;
+/** How many lines around a change are shown. */
+const CONTEXT_LINES = 3;
+
+export function renderItem(item: ChatItem, context: MessageContext): HTMLElement {
+  switch (item.kind) {
+    case 'user':
+      return h('div', { class: 'claude-user', text: item.text });
+    case 'assistant':
+      return h(
+        'div',
+        { class: 'claude-text' },
+        ...renderMarkdown(item.text, (path) => context.openFile(path)),
+      );
+    case 'thinking':
+      return foldable(
+        item.id,
+        'claude-thinking',
+        ['Thinking'],
+        [h('p', { text: item.text })],
+        false,
+        context,
+      );
+    case 'notice':
+      return h('p', { class: `claude-notice ${item.tone}`, text: item.text });
+    case 'tool':
+      return renderTool(item, context);
+  }
+}
+
+const STATES: Record<ToolItem['state'], string> = {
+  running: 'Working',
+  done: 'Done',
+  failed: 'Failed',
+  stopped: 'Stopped',
+};
+
+function renderTool(item: ToolItem, context: MessageContext): HTMLElement {
+  const { name, input, state, output } = item;
+  const { title, subject } = nameTool(name, input, context.folder);
+  const label = STATES[state];
+  const summary = [
+    h('span', { class: `claude-dot ${state}`, title: label, attrs: { role: 'img' } }),
+    h('span', { class: 'claude-tool-title', text: title }),
+    h('span', { class: 'claude-tool-subject', text: subject, title: subject }),
+  ];
+  summary[0]!.setAttribute('aria-label', label);
+  const body = toolDetails(name, input, context);
+  // What it says after a change is no news, unless it failed.
+  if (output !== '' && (!isChange(name) || state === 'failed')) {
+    const kind = state === 'failed' ? 'claude-output missing' : 'claude-output';
+    body.push(h('pre', { class: kind, text: output }));
+  }
+  const isOpen = isChange(name) || name === 'TodoWrite';
+  return foldable(item.id, 'claude-tool', summary, body, isOpen, context);
+}
+
+/** Something that opens and closes. It stays the way the user left it. */
+function foldable(
+  id: string,
+  kind: string,
+  summary: (Node | string)[],
+  body: Node[],
+  isOpen: boolean,
+  { toggled }: MessageContext,
+): HTMLElement {
+  const head = h('summary', {}, ...summary);
+  const element = h('details', { class: kind }, head, ...body);
+  element.open = toggled.get(id) ?? isOpen;
+  head.addEventListener('click', () => toggled.set(id, !element.open));
+  return element;
+}
+
+const isChange = (name: string): boolean =>
+  ['Edit', 'MultiEdit', 'NotebookEdit', 'Write'].includes(name);
+
+/** The name of a tool for people, and what it is used on. */
+export function nameTool(
+  name: string,
+  input: Input,
+  folder: string,
+): { title: string; subject: string } {
+  const text = (...keys: string[]): string => {
+    const value = keys.map((key) => input[key]).find((v) => typeof v === 'string' && v !== '');
+    return typeof value === 'string' ? value.split('\n')[0]! : '';
+  };
+  const path = shortPath(text('file_path', 'notebook_path', 'path'), folder);
+  const easel = findEaselTool(name);
+  if (easel) return { title: easel.title, subject: subjectOf(input) };
+  switch (name) {
+    case 'Read':
+      return { title: 'Read', subject: path };
+    case 'Edit':
+    case 'MultiEdit':
+    case 'NotebookEdit':
+      return { title: 'Edit', subject: path };
+    case 'Write':
+      return { title: 'Write', subject: path };
+    case 'Bash':
+    case 'PowerShell':
+      return { title: 'Run', subject: text('description', 'command') };
+    case 'Grep':
+      return { title: 'Search', subject: text('pattern') };
+    case 'Glob':
+      return { title: 'Find files', subject: text('pattern') };
+    case 'WebFetch':
+      return { title: 'Read a web page', subject: text('url') };
+    case 'WebSearch':
+      return { title: 'Search the web', subject: text('query') };
+    case 'Agent':
+    case 'Task':
+      return { title: 'Subagent', subject: text('description', 'prompt') };
+    case 'TodoWrite':
+      return { title: 'Plan', subject: '' };
+    case 'AskUserQuestion':
+      return { title: 'Question', subject: '' };
+    case 'ExitPlanMode':
+      return { title: 'Start on the plan', subject: '' };
+  }
+  const [, server, tool] = /^mcp__(.+?)__(.+)$/.exec(name) ?? [];
+  const title = server && tool ? `${server}: ${tool}` : name;
+  return { title, subject: path || text('command', 'query', 'url', 'name', 'skill') };
+}
+
+/** What a tool of Easel is used on, in a few words. */
+function subjectOf(input: Input): string {
+  const { objects, ids, page, path, search, template, kind } = input;
+  if (Array.isArray(objects)) {
+    const names = objects.flatMap((o) => (isRecord(o) && typeof o.name === 'string' ? o.name : []));
+    if (names.length > 0 && names.length === objects.length) return names.join(', ');
+    return objects.length === 1 ? '1 object' : `${objects.length} objects`;
+  }
+  if (Array.isArray(ids)) return ids.length === 1 ? '1 object' : `${ids.length} objects`;
+  return [page, path, template, kind, search].filter((v) => typeof v === 'string').join(' ');
+}
+
+/** What a tool is about to do, or did: the change of a file, the command and the like. */
+export function toolDetails(name: string, input: Input, context: MessageContext): HTMLElement[] {
+  const text = (key: string): string => asText(input[key]);
+  const parts: HTMLElement[] = [];
+  switch (name) {
+    case 'Edit':
+      parts.push(diffView(text('old_string'), text('new_string')));
+      if (input.replace_all === true) {
+        parts.push(h('p', { class: 'dim', text: 'Everywhere in the file.' }));
+      }
+      break;
+    case 'MultiEdit':
+      for (const edit of Array.isArray(input.edits) ? input.edits : []) {
+        if (!isRecord(edit)) continue;
+        parts.push(diffView(asText(edit.old_string), asText(edit.new_string)));
+      }
+      break;
+    case 'Write':
+      parts.push(diffView('', text('content')));
+      break;
+    case 'NotebookEdit':
+      parts.push(diffView('', text('new_source')));
+      break;
+    case 'Bash':
+    case 'PowerShell':
+      if (text('command')) parts.push(h('pre', { text: text('command') }));
+      break;
+    case 'TodoWrite':
+      parts.push(planView(input.todos));
+      break;
+    case 'ExitPlanMode':
+      parts.push(
+        h(
+          'div',
+          { class: 'claude-text' },
+          ...renderMarkdown(text('plan'), (path) => context.openFile(path)),
+        ),
+      );
+      break;
+    case 'Read':
+      break;
+    default:
+      if (Object.keys(input).length > 0) {
+        parts.push(h('pre', { text: JSON.stringify(input, null, 2) }));
+      }
+  }
+  const file = text('file_path');
+  if (file !== '' && (isChange(name) || name === 'Read') && !isOutside(file, context.folder)) {
+    parts.push(button('Open in Code Editor', () => context.openFile(file)));
+  }
+  return parts;
+}
+
+const asText = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+function planView(todos: unknown): HTMLElement {
+  const items = (Array.isArray(todos) ? todos.filter(isRecord) : []).map((todo) => {
+    const isDone = todo.status === 'completed';
+    const mark = isDone ? '✓' : todo.status === 'in_progress' ? '▸' : '○';
+    const text = `${mark} ${String(todo.content)}`;
+    return h('li', { class: isDone ? 'dim' : '', text });
+  });
+  return h('ul', { class: 'claude-plan' }, ...items);
+}
+
+// --- Changes of files ----------------------------------------------------------------------------
+
+export interface ChangedLine {
+  kind: 'same' | 'added' | 'removed';
+  text: string;
+}
+
+/** The lines that differ, with a few around them. Claude changes one place at a time. */
+export function diffLines(before: string, after: string): ChangedLine[] {
+  const old = before === '' ? [] : before.split('\n');
+  const now = after === '' ? [] : after.split('\n');
+  const shorter = Math.min(old.length, now.length);
+  let start = 0;
+  while (start < shorter && old[start] === now[start]) start++;
+  let end = 0;
+  while (end < shorter - start && old.at(-1 - end) === now.at(-1 - end)) end++;
+  const lines = (kind: ChangedLine['kind'], texts: string[]): ChangedLine[] =>
+    texts.map((text) => ({ kind, text }));
+  return [
+    ...lines('same', old.slice(Math.max(0, start - CONTEXT_LINES), start)),
+    ...lines('removed', old.slice(start, old.length - end)),
+    ...lines('added', now.slice(start, now.length - end)),
+    ...lines('same', now.slice(now.length - end, now.length - end + CONTEXT_LINES)),
+  ];
+}
+
+const MARKS = { same: ' ', added: '+', removed: '-' };
+
+function diffView(before: string, after: string): HTMLElement {
+  const lines = diffLines(before, after);
+  const shown = lines
+    .slice(0, MAX_LINES)
+    .map(({ kind, text }) => h('div', { class: kind, text: `${MARKS[kind]} ${text}` }));
+  const more = lines.length - shown.length;
+  if (more > 0) shown.push(h('div', { class: 'dim', text: `… ${more} more lines` }));
+  return h('pre', { class: 'claude-diff' }, ...shown);
+}
+
+// --- Paths ---------------------------------------------------------------------------------------
+
+/** Relative to the project if the file is in it. */
+export function shortPath(path: string, folder: string): string {
+  const full = path.replaceAll('\\', '/');
+  const root = `${folder.replaceAll('\\', '/').replace(/\/$/, '')}/`;
+  if (!full.toLowerCase().startsWith(root.toLowerCase())) return full;
+  return full.slice(root.length);
+}
+
+const isOutside = (path: string, folder: string): boolean =>
+  /^(?:[a-z]:)?\//i.test(shortPath(path, folder)) || path.split(/[\\/]/).includes('..');

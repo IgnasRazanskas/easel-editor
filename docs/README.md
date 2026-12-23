@@ -22,6 +22,7 @@ reads its scripts.
 | [Physics](physics.md)                 | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
 | [The editor](editor.md)               | The window, every panel, menu, button and shortcut, Play and Build Game        |
 | [Version control](version-control.md) | Commits, branches and history with Git; comparing and merging scenes by object |
+| [Claude Code](claude-code.md)         | The panel in which Claude works on the project, what it can do, saved chats    |
 
 ## Making a game without the editor
 
@@ -54,4 +55,6 @@ Plan around these; they are not in the files either.
   changed where it is used.
 - Version control has no push, pull or clone, and cannot discard changes or restore old versions
   ([details](version-control.md#what-it-cannot-do-yet)).
+- Claude in the Claude Code panel cannot see pictures of the scene or game, or be sent images
+  ([details](claude-code.md#what-it-cannot-do-yet)).
 - Play does not run the project's own page or `src/main.js` ([details](projects.md#play-in-the-editor)).

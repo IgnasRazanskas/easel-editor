@@ -151,6 +151,8 @@ change in the Project panel (new and imported files and folders, moves, renames,
 `src/easel/packages.d.ts` ([Autocomplete](#autocomplete)). [Builds](#building-the-game) go where
 you choose. The [Version Control panel](version-control.md) writes `.git/` and a missing
 `.gitignore`, and replaces files when it switches or merges branches; the repository's Git hooks run.
+In the [Claude Code panel](claude-code.md), Claude changes files and runs commands, for which it asks
+first unless that was allowed.
 Easel runs code of the project (its scripts and Vite config) only for Play,
 [phones](#testing-on-a-phone) and builds. When an asset is
 moved or renamed in the Project panel, Easel updates its path in all scenes, prefabs, materials and
@@ -164,6 +166,7 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 | `.easel/packages.json`       | [Linked packages](packages.md) for the project, optional                 | Yes                |
 | `.easel/refresh-prefabs.mjs` | Generated helper for Vite when packages contain prefabs                  | Yes                |
 | `.easel/user.json`           | How one user left the editor                                             | No                 |
+| `.easel/chats/`              | One user's [chats with Claude](claude-code.md#where-chats-are-saved)     | No                 |
 | `.easel/.gitignore`          | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |
 
 `project.json` has these settings:
@@ -678,6 +681,7 @@ Only what was edited changes. The rest stays as the game made it:
 
   These events only happen while editing a running game. `initialize` runs for objects and scripts
   that are added, not again for the others. Removed ones fire `destroy` as usual.
+
 - Changing the mesh or materials of a Mesh Renderer, or a Sprite, Particle System, Gaussian Splat,
   Animation or Sound component makes that component again, so animations, particles and sounds start
   over. Only switching it on or off does not, nor do the speed of an animation and the volume, pitch

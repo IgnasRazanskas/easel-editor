@@ -60,9 +60,9 @@ function press(code: string, init: KeyboardEventInit = {}, target: EventTarget =
   return handleShortcut(ctx, event);
 }
 
-it('leaves the selected objects alone while the version control panel has the focus', () => {
+it.each<FocusArea>(['versionControl', 'claude'])('leaves the selection alone in %s', (panel) => {
   editor.createEmpty();
-  area = 'versionControl';
+  area = panel;
   for (const code of ['KeyX', 'KeyC', 'KeyV', 'KeyD']) expect(press(code)).toBe(false);
   for (const key of ['Delete', 'F2']) expect(press(key, { key, ctrlKey: false })).toBe(false);
   runCommand(ctx, { kind: 'delete' });

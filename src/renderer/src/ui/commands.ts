@@ -53,11 +53,15 @@ function selectAll(ctx: CommandContext): void {
   }
 }
 
+/** Panels with text and files, where Copy and the like cannot be meant for the selected objects. */
+function isAboutText(area: FocusArea | null): boolean {
+  return area === 'versionControl' || area === 'claude';
+}
+
 /** Runs a command from the native menu. */
 export function runCommand(ctx: CommandContext, command: MenuCommand): void {
   const { editor, documents } = ctx;
-  if (ctx.focusArea() === 'versionControl' && !isTyping(document.activeElement)) {
-    // It lists files, so these cannot be meant for the selected objects.
+  if (isAboutText(ctx.focusArea()) && !isTyping(document.activeElement)) {
     if (['cut', 'paste', 'duplicate', 'delete'].includes(command.kind)) return;
     if (command.kind === 'copy') return editText('copy');
   }
@@ -139,7 +143,7 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
     ? ['KeyX', 'KeyC', 'KeyV', 'KeyD'].includes(e.code)
     : e.key === 'Delete' || e.key === 'F2';
   // Left to the browser, which copies the text that is selected.
-  if (isForObjects && ctx.focusArea() === 'versionControl') return false;
+  if (isForObjects && isAboutText(ctx.focusArea())) return false;
 
   if (mod && !e.altKey) {
     if (e.code === 'KeyZ') {

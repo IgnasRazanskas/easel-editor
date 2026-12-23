@@ -1,0 +1,617 @@
+import {
+  CLAUDE_EFFORTS,
+  DEFAULT_CHAT_OPTIONS,
+  readChatOptions,
+  type Chat,
+  type ChatItem,
+  type ChatMessage,
+  type ChatOptions,
+  type ChatState,
+  type ChatSummary,
+  type ChatUpdate,
+  type ClaudeEffort,
+  type ClaudeState,
+  type PermissionAnswer,
+} from '../../../shared/claude';
+import type { ClaudeBridge } from '../../../shared/ipc';
+import { timeAgo } from '../launcher/time-ago';
+import { renderItem, shortPath, type MessageContext } from './claude-messages';
+import { renderRequest } from './claude-requests';
+import { h } from './dom';
+import { icon } from './icons';
+import { reasonOf } from './reason-of';
+import { button } from './settings-dialog';
+
+/** What the panel needs of the rest of the editor. */
+export interface ClaudeContext {
+  /** False while the panel is closed or behind another one. */
+  isShown(): boolean;
+  /** What is open and selected in a few words, for the user. */
+  label(): string;
+  /** The same for Claude, once everything that saves itself is written. */
+  describe(): Promise<Omit<ChatMessage, 'text'>>;
+  /** @param path Relative to the project. */
+  openInCodeEditor(path: string): Promise<void>;
+  notify(message: string): void;
+}
+
+/** Where the model and effort for new chats are remembered. They are the same for all projects. */
+export const OPTIONS_KEY = 'easel.claude';
+const INSTALL_PAGE = 'https://code.claude.com/docs/en/setup';
+/** How many chats are listed below an empty one. */
+const RECENT_CHATS = 5;
+/** How far from the end still counts as reading the end, in pixels. */
+const END_MARGIN = 40;
+
+const EFFORT_NAMES: Record<ClaudeEffort, string> = {
+  low: 'Low effort',
+  medium: 'Medium effort',
+  high: 'High effort',
+  xhigh: 'Extra high effort',
+  max: 'Maximum effort',
+};
+const STATE_TEXTS: Record<ChatState, string> = {
+  idle: '',
+  running: 'Claude is working…',
+  waiting: 'Claude waits for your answer.',
+};
+
+/**
+ * The Claude Code panel: chats in which Claude works on the project. The program itself runs in the
+ * main process, which also keeps the chats.
+ */
+export class ClaudePanel {
+  readonly element = h('div', { class: 'claude', attrs: { tabindex: '-1' } });
+
+  /** Null until it was read whether the program is there. */
+  private state: ClaudeState | null = null;
+  private readonly chats = new Map<string, ChatSummary>();
+  /** The open chat. Null for a new one that has no messages yet. */
+  private chat: Chat | null = null;
+  private newOptions: ChatOptions = loadOptions();
+  private isListOpen = false;
+  /** The chat in the list that the user is asked about. */
+  private deleting: string | null = null;
+  private isSending = false;
+  private reading: Promise<void> | null = null;
+
+  private readonly items = new Map<string, HTMLElement>();
+  private readonly requests = new Map<string, HTMLElement>();
+  private readonly toggled = new Map<string, boolean>();
+  /** The requests that the user was told about while the panel was closed. */
+  private readonly announced = new Set<string>();
+  /** Whether to keep showing the end while more is said. */
+  private isAtEnd = true;
+
+  private readonly title = h('h2');
+  private readonly listButton = button('Chats', () => this.showList(!this.isListOpen));
+  private readonly newButton = button('New Chat', () => this.newChat());
+  private readonly notice = h('div', { class: 'claude-missing' });
+  private readonly list = h('div', { class: 'claude-list' });
+  private readonly start = h('div', { class: 'claude-start' });
+  private readonly messages = h('div', { class: 'claude-messages' });
+  private readonly status = h('p', { class: 'claude-status dim', attrs: { role: 'status' } });
+  private readonly log = h('div', { class: 'claude-log' }, this.start, this.messages, this.status);
+  private readonly asked = h('div', { class: 'claude-requests' });
+  private readonly alert = h('p', { class: 'claude-alert missing', attrs: { role: 'alert' } });
+
+  private readonly contextLabel = h('span', {
+    class: 'claude-context dim',
+    title: 'Claude is told which scene is open and what is selected in it',
+  });
+  private readonly input = h('textarea', {
+    attrs: { rows: '2', placeholder: 'What should Claude do?', 'aria-label': 'Message to Claude' },
+  });
+  private readonly model = h('select', { title: 'Model', attrs: { 'aria-label': 'Model' } });
+  private readonly effort = h('select', {
+    title: 'How long Claude thinks about it',
+    attrs: { 'aria-label': 'Effort' },
+  });
+  private readonly edits = h('select', {
+    title: 'Whether Claude asks before it changes files, such as scripts',
+    attrs: { 'aria-label': 'Changes of files' },
+  });
+  private readonly sendButton = h('button', {
+    class: 'primary',
+    text: 'Send',
+    title: 'Send (Enter)',
+    attrs: { type: 'submit' },
+  });
+  private readonly stopButton = button('Stop', () => void this.stop());
+  private readonly composer = h(
+    'form',
+    { class: 'claude-composer' },
+    this.contextLabel,
+    this.input,
+    h(
+      'div',
+      { class: 'claude-options' },
+      this.model,
+      this.effort,
+      this.edits,
+      this.sendButton,
+      this.stopButton,
+    ),
+  );
+
+  constructor(
+    private readonly bridge: ClaudeBridge | undefined,
+    private readonly context: ClaudeContext,
+  ) {
+    this.stopButton.title = 'Stop (Esc)';
+    this.stopButton.prepend(icon('stop'));
+    this.edits.add(new Option('Ask before edits', 'ask'));
+    this.edits.add(new Option('Edit without asking', 'accept'));
+    this.listenToControls();
+    this.element.append(
+      h('div', { class: 'claude-header' }, this.title, this.listButton, this.newButton),
+      this.notice,
+      this.list,
+      this.log,
+      this.asked,
+      this.alert,
+      this.composer,
+    );
+    bridge?.onUpdate((update) => this.receive(update));
+    this.render();
+  }
+
+  private listenToControls(): void {
+    this.composer.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void this.send();
+    });
+    this.input.addEventListener('keydown', (e) => {
+      // Enter also chooses a word in the keyboards of some languages.
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      void this.send();
+    });
+    this.input.addEventListener('input', () => this.updateComposer());
+    this.element.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.isComposing || !this.isWorking || this.isListOpen) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void this.stop();
+    });
+    this.log.addEventListener('scroll', () => {
+      const { scrollHeight, scrollTop, clientHeight } = this.log;
+      this.isAtEnd = scrollHeight - scrollTop - clientHeight < END_MARGIN;
+    });
+    // It gets lower when a request appears below it, or a longer message is written.
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => this.keepAtEnd()).observe(this.log);
+    }
+    this.model.addEventListener('change', () => {
+      void this.changeOptions({ model: this.model.value || null });
+    });
+    this.effort.addEventListener('change', () => {
+      void this.changeOptions({ effort: (this.effort.value || null) as ClaudeEffort | null });
+    });
+    this.edits.addEventListener('change', () => {
+      void this.changeOptions({ edits: this.edits.value === 'accept' ? 'accept' : 'ask' });
+    });
+  }
+
+  /** Looks for the program and the chats, the first time that the panel can be seen. */
+  refresh(): Promise<void> {
+    if (!this.bridge || this.state?.program || !this.context.isShown()) return Promise.resolve();
+    return this.read(this.bridge);
+  }
+
+  /** Moves the keyboard to the message. */
+  focus(): void {
+    if (this.composer.hidden) this.element.focus();
+    else this.input.focus();
+  }
+
+  /** Call when another scene was opened or something else was selected. */
+  updateContext(): void {
+    this.contextLabel.textContent = this.context.label();
+  }
+
+  private read(bridge: ClaudeBridge): Promise<void> {
+    this.reading ??= (async () => {
+      try {
+        const state = await bridge.read();
+        this.state = state;
+        this.chats.clear();
+        for (const chat of state.chats) this.chats.set(chat.id, chat);
+      } catch (error) {
+        this.fail(error);
+      }
+      this.render();
+    })().finally(() => (this.reading = null));
+    return this.reading;
+  }
+
+  private get options(): ChatOptions {
+    return this.chat?.options ?? this.newOptions;
+  }
+
+  private get isWorking(): boolean {
+    return this.chat !== null && this.chat.state !== 'idle';
+  }
+
+  private get messageContext(): MessageContext {
+    const folder = this.state?.folder ?? '';
+    return {
+      folder,
+      openFile: (path) => void this.context.openInCodeEditor(shortPath(path, folder)),
+      toggled: this.toggled,
+    };
+  }
+
+  private fail(error: unknown): void {
+    this.alert.textContent = reasonOf(error);
+  }
+
+  // --- Doing things ------------------------------------------------------------------------------
+
+  private async send(): Promise<void> {
+    const { bridge, chat, options } = this;
+    const text = this.input.value.trim();
+    if (!bridge || text === '' || this.isSending || this.isWorking) return;
+    this.isSending = true;
+    this.isAtEnd = true;
+    this.input.value = '';
+    this.alert.textContent = '';
+    this.updateComposer();
+    try {
+      const context = await this.context.describe();
+      const sent = await bridge.send(chat?.id ?? null, { text, ...context }, options);
+      this.chats.set(sent.id, summaryOf(sent));
+      // What is new in a chat that was open already has arrived as an update.
+      if (this.chat === chat && !chat) this.show(sent);
+    } catch (error) {
+      this.fail(error);
+      // Unless the user began with another one.
+      if (this.input.value === '') this.input.value = text;
+    } finally {
+      this.isSending = false;
+      this.updateComposer();
+    }
+  }
+
+  private async stop(): Promise<void> {
+    const { chat } = this;
+    if (!chat || !this.isWorking) return;
+    await this.attempt((bridge) => bridge.stop(chat.id));
+  }
+
+  private async answer(request: string, answer: PermissionAnswer): Promise<void> {
+    const { chat } = this;
+    if (!chat) return;
+    const card = this.requests.get(request);
+    const hadFocus = card?.contains(document.activeElement);
+    if (card) card.inert = true;
+    const isDone = await this.attempt((bridge) => bridge.answer(chat.id, request, answer));
+    if (card && !isDone) card.inert = false;
+    if (hadFocus && isDone) this.focus();
+  }
+
+  private async changeOptions(change: Partial<ChatOptions>): Promise<void> {
+    const options = { ...this.options, ...change };
+    const { efforts } = this.findModel(options.model) ?? {};
+    if (options.effort && efforts && !efforts.includes(options.effort)) options.effort = null;
+    // Not that it can edit without asking: that is a choice for each chat.
+    this.newOptions = this.chat ? { ...options, edits: this.newOptions.edits } : options;
+    saveOptions(options);
+    const { chat } = this;
+    if (chat) {
+      chat.options = options;
+      await this.attempt((bridge) => bridge.configure(chat.id, options));
+    }
+    this.renderOptions();
+  }
+
+  private async openChat(id: string): Promise<void> {
+    await this.attempt(async (bridge) => {
+      const chat = await bridge.open(id);
+      this.isListOpen = false;
+      this.show(chat);
+      this.focus();
+    });
+  }
+
+  private newChat(): void {
+    this.newOptions = { ...this.newOptions, edits: DEFAULT_CHAT_OPTIONS.edits };
+    this.isListOpen = false;
+    this.show(null);
+    this.focus();
+  }
+
+  private async remove(id: string): Promise<void> {
+    const isDone = await this.attempt((bridge) => bridge.remove(id));
+    if (!isDone) return;
+    this.deleting = null;
+    this.chats.delete(id);
+    if (this.chat?.id === id) this.show(null);
+    else this.render();
+    this.listButton.focus();
+  }
+
+  /** Tells the user if it does not work out. */
+  private async attempt(action: (bridge: ClaudeBridge) => Promise<void>): Promise<boolean> {
+    if (!this.bridge) return false;
+    this.alert.textContent = '';
+    try {
+      await action(this.bridge);
+      return true;
+    } catch (error) {
+      this.fail(error);
+      return false;
+    }
+  }
+
+  private receive({ chat, items, requests, models }: ChatUpdate): void {
+    // Text arrives many times a second. A list that is made anew each time cannot be clicked.
+    const isListed = JSON.stringify(this.chats.get(chat.id)) === JSON.stringify(chat);
+    this.chats.set(chat.id, chat);
+    if (models && this.state) {
+      this.state.models = models;
+      this.renderOptions();
+    }
+    if (requests.length > 0 && !this.context.isShown()) {
+      const isNew = requests.some(({ id }) => !this.announced.has(id));
+      for (const { id } of requests) this.announced.add(id);
+      if (isNew) this.context.notify('Claude waits for your answer in the Claude Code panel.');
+    }
+    if (this.isListOpen && !isListed) this.renderList();
+    const open = this.chat;
+    if (open?.id !== chat.id) {
+      if (!open && !isListed) this.render();
+      return;
+    }
+    Object.assign(open, chat, { requests });
+    for (const item of items) {
+      const index = open.items.findLastIndex(({ id }) => id === item.id);
+      if (index < 0) open.items.push(item);
+      else open.items[index] = item;
+      this.showItem(item);
+    }
+    this.renderChat();
+  }
+
+  // --- Showing it --------------------------------------------------------------------------------
+
+  /** Opens a chat, or a new one. */
+  private show(chat: Chat | null): void {
+    this.chat = chat;
+    this.items.clear();
+    this.toggled.clear();
+    this.requests.clear();
+    this.asked.replaceChildren();
+    this.messages.replaceChildren();
+    for (const item of chat?.items ?? []) this.showItem(item);
+    this.isAtEnd = true;
+    this.render();
+  }
+
+  private showItem(item: ChatItem): void {
+    const element = renderItem(item, this.messageContext);
+    const old = this.items.get(item.id);
+    this.items.set(item.id, element);
+    if (!old) return this.messages.append(element);
+    const hadFocus = old.contains(document.activeElement);
+    old.replaceWith(element);
+    if (hadFocus) element.querySelector('summary')?.focus();
+  }
+
+  private showList(isOpen: boolean): void {
+    this.isListOpen = isOpen;
+    this.deleting = null;
+    this.render();
+  }
+
+  private render(): void {
+    const { bridge, state, isListOpen } = this;
+    const isMissing = !state?.program;
+    this.listButton.setAttribute('aria-pressed', String(isListOpen));
+    this.listButton.disabled = this.chats.size === 0 && !isListOpen;
+    this.newButton.disabled = isMissing;
+    this.notice.hidden = !isMissing || isListOpen;
+    this.list.hidden = !isListOpen;
+    this.log.hidden = isListOpen || (isMissing && !this.chat);
+    this.composer.hidden = isMissing || isListOpen;
+    if (!bridge) this.notice.replaceChildren('Claude Code needs the desktop app.');
+    else if (!state) this.notice.replaceChildren('Looking for Claude Code…');
+    else if (isMissing) this.notice.replaceChildren(...this.missingNotice(bridge));
+    if (isListOpen) this.renderList();
+    this.renderOptions();
+    this.updateContext();
+    this.renderStart();
+    this.renderChat();
+  }
+
+  private missingNotice(bridge: ClaudeBridge): Node[] {
+    const attrs = { href: INSTALL_PAGE, target: '_blank', rel: 'noreferrer' };
+    return [
+      h('p', {
+        text: 'Claude Code was not found on this computer. This panel runs that program, with your own login and Claude plan.',
+      }),
+      h(
+        'p',
+        {},
+        h('a', { text: 'Install Claude Code', attrs }),
+        ', run “claude” once in a terminal to sign in, and come back here.',
+      ),
+      button('Look Again', () => void this.read(bridge)),
+    ];
+  }
+
+  /** What changes while Claude works. */
+  private renderChat(): void {
+    const { chat, isListOpen } = this;
+    this.title.textContent = isListOpen ? 'Chats' : chat?.title || 'New chat';
+    this.title.title = this.title.textContent;
+    this.start.hidden = chat !== null;
+    this.renderRequests();
+    this.asked.hidden = isListOpen || this.requests.size === 0;
+    const text = chat ? STATE_TEXTS[chat.state] : '';
+    if (this.status.textContent !== text) this.status.textContent = text;
+    this.updateComposer();
+    this.keepAtEnd();
+  }
+
+  private renderRequests(): void {
+    const requests = this.chat?.requests ?? [];
+    for (const [id, card] of this.requests) {
+      if (requests.some((request) => request.id === id)) continue;
+      card.remove();
+      this.requests.delete(id);
+    }
+    // The others stay as they are, with what the user wrote in them.
+    for (const request of requests) {
+      if (this.requests.has(request.id)) continue;
+      const card = renderRequest(
+        request,
+        this.messageContext,
+        (answer) => void this.answer(request.id, answer),
+      );
+      this.requests.set(request.id, card);
+      this.asked.append(card);
+    }
+  }
+
+  private keepAtEnd(): void {
+    if (this.isAtEnd) this.log.scrollTop = this.log.scrollHeight;
+  }
+
+  private updateComposer(): void {
+    const { isWorking } = this;
+    this.sendButton.hidden = isWorking;
+    this.stopButton.hidden = !isWorking;
+    this.sendButton.disabled = this.isSending || this.input.value.trim() === '';
+  }
+
+  /** A new chat says what it is for, and lists the latest ones. */
+  private renderStart(): void {
+    const recent = this.sortedChats().slice(0, RECENT_CHATS);
+    const about =
+      'Claude can change the open scene, make prefabs, write scripts and UI, and play the game to look for errors. Undo takes back what it does in the scene.';
+    this.start.replaceChildren(
+      h('p', { text: about }),
+      ...(recent.length > 0
+        ? [
+            h('h3', { text: 'Recent chats' }),
+            h('ul', {}, ...recent.map((chat) => h('li', {}, this.chatButton(chat)))),
+          ]
+        : []),
+    );
+  }
+
+  private sortedChats(): ChatSummary[] {
+    return [...this.chats.values()].sort((a, b) => b.updated - a.updated);
+  }
+
+  private renderList(): void {
+    const { activeElement } = document;
+    const focused = this.list.contains(activeElement)
+      ? (activeElement as HTMLElement).dataset['key']
+      : undefined;
+    const rows = this.sortedChats().map((chat) => {
+      if (this.deleting === chat.id) return h('li', {}, ...this.deleteQuestion(chat));
+      const remove = button('', () => this.askToDelete(chat.id));
+      remove.className = 'icon-button';
+      remove.title = 'Delete this chat';
+      remove.setAttribute('aria-label', `Delete ${chat.title}`);
+      remove.dataset['key'] = `delete ${chat.id}`;
+      remove.append(icon('close'));
+      return h('li', {}, this.chatButton(chat), remove);
+    });
+    this.list.replaceChildren(
+      rows.length > 0
+        ? h('ul', {}, ...rows)
+        : h('p', { class: 'empty-state', text: 'There are no chats in this project yet.' }),
+    );
+    if (focused === undefined) return;
+    const keyed = [...this.list.querySelectorAll<HTMLElement>('[data-key]')];
+    keyed.find((element) => element.dataset['key'] === focused)?.focus();
+  }
+
+  private chatButton({ id, title, updated, state }: ChatSummary): HTMLElement {
+    const row = button('', () => void this.openChat(id));
+    row.className = 'claude-chat';
+    row.dataset['key'] = id;
+    row.setAttribute('aria-current', String(id === this.chat?.id));
+    const when = { idle: timeAgo(updated), running: 'working…', waiting: 'waits for you' }[state];
+    row.append(
+      h('span', { class: 'claude-chat-title', text: title || 'Chat' }),
+      h('span', { class: 'dim', text: when }),
+    );
+    return row;
+  }
+
+  private askToDelete(id: string | null): void {
+    this.deleting = id;
+    this.renderList();
+    this.list.querySelector<HTMLElement>('.claude-delete button')?.focus();
+  }
+
+  private deleteQuestion({ id, title }: ChatSummary): Node[] {
+    return [
+      h(
+        'div',
+        { class: 'claude-delete' },
+        h('p', { text: `Delete “${title}”?` }),
+        button('Delete', () => void this.remove(id)),
+        button('Cancel', () => this.askToDelete(null)),
+      ),
+    ];
+  }
+
+  private findModel(value: string | null): ClaudeState['models'][number] | undefined {
+    return this.state?.models.find((model) => model.value === value);
+  }
+
+  private renderOptions(): void {
+    const { model, effort, edits } = this.options;
+    const models = this.state?.models ?? [];
+    this.model.replaceChildren(
+      ...models.map(({ value, name, description = '' }) => {
+        const option = new Option(name, value ?? '');
+        option.title = description;
+        return option;
+      }),
+    );
+    // Such as one that was chosen with another version of the program.
+    if (!models.some(({ value }) => value === model)) {
+      this.model.add(new Option(model ?? 'Default model', model ?? ''));
+    }
+    this.model.value = model ?? '';
+
+    const efforts = this.findModel(model)?.efforts ?? CLAUDE_EFFORTS;
+    this.effort.replaceChildren(
+      new Option('Default effort', ''),
+      ...efforts.map((value) => new Option(EFFORT_NAMES[value], value)),
+    );
+    if (effort && !efforts.includes(effort)) {
+      this.effort.add(new Option(EFFORT_NAMES[effort], effort));
+    }
+    this.effort.value = effort ?? '';
+    this.effort.disabled = efforts.length === 0 && !effort;
+    this.edits.value = edits;
+  }
+}
+
+function summaryOf({ id, title, updated, options, state }: Chat): ChatSummary {
+  return { id, title, updated, options, state };
+}
+
+function loadOptions(): ChatOptions {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? 'null');
+    return { ...readChatOptions(saved), edits: DEFAULT_CHAT_OPTIONS.edits };
+  } catch {
+    return { ...DEFAULT_CHAT_OPTIONS }; // not readable: start with the default
+  }
+}
+
+function saveOptions({ model, effort }: ChatOptions): void {
+  try {
+    localStorage.setItem(OPTIONS_KEY, JSON.stringify({ model, effort }));
+  } catch (error) {
+    console.error('The model of new chats could not be saved', error);
+  }
+}

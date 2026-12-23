@@ -74,6 +74,15 @@ it('tells when a panel comes to the front or is opened again', () => {
   expect(shown).toHaveBeenCalledTimes(2);
 });
 
+it('opens Claude beside the Inspector, so the scene stays in sight', () => {
+  layout.show('claude');
+  expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector+Claude Code']);
+  layout.close('claude');
+  layout.close('inspector');
+  layout.show('claude');
+  expect(areas()).toEqual(['Hierarchy', 'Scene+Claude Code', 'Project']);
+});
+
 describe('tab menus', () => {
   afterEach(closeContextMenu);
 

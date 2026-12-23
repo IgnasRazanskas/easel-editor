@@ -2,6 +2,10 @@ import { Editor } from './core/editor';
 import { AnimGraphEditor } from './ui/anim-graph-editor';
 import { BuildDialog } from './ui/build-dialog';
 import './ui/build-dialog.css';
+import { describeEditor, describeProject, labelEditor } from './ui/claude-context';
+import { ClaudePanel } from './ui/claude-panel';
+import './ui/claude-panel.css';
+import { runClaudeTool } from './ui/claude-tools';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
 import { DocumentController } from './ui/document-controller';
 import { hideDragImages, ignoreStrayFiles } from './ui/drag-types';
@@ -207,6 +211,10 @@ export function startEditor(root: HTMLElement): void {
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
     if (command.kind === 'packages') return packages?.open();
     if (command.kind === 'version-control') return layout.show('versionControl');
+    if (command.kind === 'claude') {
+      layout.show('claude');
+      return claude.focus();
+    }
     if (command.kind === 'build') {
       if (editor.focus) return notify('Leave prefab mode to build the game.');
       return void builds?.open();
@@ -234,6 +242,35 @@ export function startEditor(root: HTMLElement): void {
     editor.events.on(event, () => versions.updateDirty());
   }
   refreshVersions();
+
+  const claude = new ClaudePanel(bridge?.claude, {
+    isShown: () => layout.isActive('claude'),
+    label: () => labelEditor(editor),
+    describe: async () => {
+      await settled();
+      return { editor: describeEditor(editor), project: describeProject(editor) };
+    },
+    openInCodeEditor: (path) => controller!.openInCodeEditor(path),
+    notify,
+  });
+  layout.claudeView.replaceChildren(claude.element);
+  const refreshClaude = (): void => void claude.refresh();
+  layout.onShow('claude', refreshClaude);
+  // It may have been installed in the meantime.
+  window.addEventListener('focus', refreshClaude);
+  for (const event of ['document-changed', 'prefab-mode-changed', 'selection-changed'] as const) {
+    editor.events.on(event, () => claude.updateContext());
+  }
+  refreshClaude();
+  if (controller) {
+    bridge.claude.runTools((name, input) =>
+      runClaudeTool(
+        { editor, documents, files: controller, settled, play: () => game.play(1) },
+        name,
+        input,
+      ),
+    );
+  }
   void controller?.load();
   window.addEventListener(
     'pointerdown',

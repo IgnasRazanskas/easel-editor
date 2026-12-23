@@ -189,6 +189,12 @@ export function buildMenu(actions: MenuActions): Menu {
           accelerator: 'CmdOrCtrl+Shift+G',
           click: send({ kind: 'version-control' }),
         },
+        {
+          id: 'view.claude',
+          label: 'Claude Code',
+          accelerator: 'CmdOrCtrl+Shift+L',
+          click: send({ kind: 'claude' }),
+        },
         { id: 'view.reset-layout', label: 'Reset Layout', click: send({ kind: 'reset-layout' }) },
       ],
     },

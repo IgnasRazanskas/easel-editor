@@ -75,12 +75,17 @@ export class Dock {
     this.onChange(tree);
   }
 
-  /** Reopens a closed panel beside the Scene, or in the first area if the Scene is closed. */
+  /**
+   * Reopens a closed panel beside the Scene, or in the first area if the Scene is closed. Claude
+   * goes beside the Inspector, so that the scene it works on stays in sight.
+   */
   open(panel: PanelId): void {
     if (this._fullscreen && this._fullscreen !== panel) this.setFullscreen(null);
     const group = groupWith(this.tree, panel);
     if (!group) {
-      this.addTab(groupWith(this.tree, 'scene') ?? groupsOf(this.tree)[0]!, panel);
+      const beside = panel === 'claude' ? groupWith(this.tree, 'inspector') : undefined;
+      const scene = groupWith(this.tree, 'scene');
+      this.addTab(beside ?? scene ?? groupsOf(this.tree)[0]!, panel);
       return;
     }
     if (group.active === panel) return;
