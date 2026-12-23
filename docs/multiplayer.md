@@ -44,6 +44,9 @@ In all other games the object follows what the network says, about 0.1 seconds l
 smoothly. Its physics body is kinematic there: it pushes other bodies and is not pushed. Do not move
 such an object in a script, and do not call `applyForce`, `move` or `jump` on it.
 
+The server can teleport an object with authority **Owner** too, for example to respawn a player. The
+game of the owner puts it there at rest, and goes on from there.
+
 An object of the scene has its state from the server while connected, and is hidden if the server
 despawned it. After disconnecting it stays where it is and is simulated by the game again.
 

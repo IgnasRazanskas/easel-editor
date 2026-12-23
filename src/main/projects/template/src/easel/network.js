@@ -708,6 +708,14 @@ const HANDLERS = {
     const record = network.records.get(id);
     if (record) record.run((object) => object.setOwner(owner));
   },
+  /** Moves what this game has authority over, for example to respawn its player. */
+  teleport: (network, { id, position, rotation }) =>
+    network.records.get(id)?.run((object) => {
+      if (!object.hasAuthority) return;
+      object.entity.setPosition(...position);
+      object.entity.setRotation(...rotation);
+      object.teleport();
+    }),
   vars: (network, { id, vars }) =>
     network.records.get(id)?.run((object) => {
       // What was set here since is newer, and on its way to the server.

@@ -221,6 +221,18 @@ it('sends what it owns, with a few repeats once it stops', async () => {
   expect(socket.transforms.slice(1).some(({ teleport }) => teleport)).toBe(false);
 });
 
+it('lets the server teleport what it owns, and answers that it did', async () => {
+  const socket = await join(playerOf(7, 1), playerOf(8, 2));
+  tick(2);
+  socket.transforms.length = 0;
+  const teleport = { t: 'teleport', position: [0, 9, 0], rotation: [0, 0, 0, 1] };
+  socket.say({ ...teleport, id: 7 }, { ...teleport, id: 8 });
+  tick(0.1);
+  expect(network.find(7)!.getPosition().y).toBeCloseTo(9);
+  expect(network.find(8)!.getPosition().y).toBeCloseTo(0);
+  expect(socket.transforms[0]).toMatchObject({ id: 7, position: [0, 9, 0], teleport: true });
+});
+
 it('moves objects of others smoothly, late by the interpolation', async () => {
   const socket = await join(playerOf(8, 2));
   const { network: other } = network.find(8)!;
