@@ -8,6 +8,7 @@ import {
 } from '../../../shared/claude';
 import { nameTool, toolDetails, type MessageContext } from './claude-messages';
 import { h } from './dom';
+import { icon, type IconName } from './icons';
 import { button } from './settings-dialog';
 
 export function renderRequest(
@@ -37,12 +38,20 @@ function permissionForm(
     const message = instead.value.trim();
     answer(message === '' ? { allow: false } : { allow: false, message });
   };
-  const allow = h('button', { class: 'primary', text: 'Allow', attrs: { type: 'button' } });
+  const allow = withIcon(
+    'check',
+    h('button', { class: 'primary', text: 'Allow', attrs: { type: 'button' } }),
+  );
   allow.addEventListener('click', () => answer({ allow: true }));
   const form = h(
     'form',
     { class: 'claude-request', attrs: { 'aria-label': `Claude asks to use ${title}` } },
-    h('p', {}, 'Claude asks for permission: ', h('strong', { text: title }), ` ${subject}`),
+    h(
+      'div',
+      { class: 'claude-request-title' },
+      icon('shield'),
+      h('p', {}, 'Claude asks for permission: ', h('strong', { text: title }), ` ${subject}`),
+    ),
     reason !== undefined && h('p', { class: 'dim', text: reason }),
     h('div', { class: 'claude-request-details' }, ...toolDetails(tool, input, context)),
     instead,
@@ -50,8 +59,12 @@ function permissionForm(
       'div',
       { class: 'claude-buttons' },
       allow,
-      canRemember && button('Allow for This Chat', () => answer({ allow: true, remember: true })),
-      button('Deny', deny),
+      canRemember &&
+        withIcon(
+          'repeat',
+          button('Allow for This Chat', () => answer({ allow: true, remember: true })),
+        ),
+      withIcon('close', button('Deny', deny)),
     ),
   );
   // Enter in the text field, which is about not allowing it.
@@ -62,12 +75,20 @@ function permissionForm(
   return form;
 }
 
+function withIcon(name: IconName, element: HTMLButtonElement): HTMLButtonElement {
+  element.prepend(icon(name));
+  return element;
+}
+
 function questionForm(
   id: string,
   questions: readonly ClaudeQuestion[],
   answer: (answer: PermissionAnswer) => void,
 ): HTMLElement {
-  const submit = h('button', { class: 'primary', text: 'Answer', attrs: { type: 'submit' } });
+  const submit = withIcon(
+    'send',
+    h('button', { class: 'primary', text: 'Answer', attrs: { type: 'submit' } }),
+  );
   const fields = questions.map((question, i) => questionField(question, `claude-${id}-${i}`));
   const update = (): void => {
     submit.disabled = fields.some(({ read }) => read() === '');
@@ -80,9 +101,12 @@ function questionForm(
       'div',
       { class: 'claude-buttons' },
       submit,
-      button('Skip', () => {
-        answer({ allow: false, message: 'I do not want to answer this. Decide it yourself.' });
-      }),
+      withIcon(
+        'close',
+        button('Skip', () => {
+          answer({ allow: false, message: 'I do not want to answer this. Decide it yourself.' });
+        }),
+      ),
     ),
   );
   form.addEventListener('input', update);
@@ -126,7 +150,7 @@ function questionField(
   const element = h(
     'fieldset',
     {},
-    h('legend', { text: question }),
+    h('legend', {}, icon('question'), question),
     ...choices.map((choice) => choice.element),
     other,
   );

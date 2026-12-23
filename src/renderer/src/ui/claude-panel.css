@@ -482,6 +482,22 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
+.claude-request-title {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.claude-request-title svg,
+.claude-request legend svg {
+  color: var(--accent);
+}
+.claude-request-title svg {
+  margin-top: 2px;
+}
+.claude-request legend svg {
+  margin-right: 6px;
+  vertical-align: -3px;
+}
 .claude-request-details {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
