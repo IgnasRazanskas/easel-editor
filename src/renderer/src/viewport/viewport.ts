@@ -447,9 +447,8 @@ export class Viewport {
 
   /** Where the camera is, and how it is turned, in Euler degrees. */
   cameraPose(): { position: Vec3; rotation: Vec3 } {
-    const { x, y, z } = this.editorCamera.camera.entity.getPosition();
     const { yaw, pitch } = this.editorCamera.view;
-    return { position: [x, y, z], rotation: [pitch, yaw, 0] };
+    return { position: this.editorCamera.position, rotation: [pitch, yaw, 0] };
   }
 
   /** The point in the middle of the view, which the camera orbits. */
@@ -737,7 +736,9 @@ export class Viewport {
   private updateViewRanges(): void {
     const height = Math.abs(this.editorCamera.camera.entity.getPosition().y);
     const reach = Math.max(this.editorCamera.distance, height);
-    this.gridFade.set(reach * 3 + 15, reach * 9 + 40);
+    // The fade is measured from the camera, which in Iso may stand far behind what it shows.
+    const depth = this.editorCamera.orthographic ? this.editorCamera.eyeDistance : 0;
+    this.gridFade.set(depth + reach * 3 + 15, depth + reach * 9 + 40);
     this.grid.fadeRange = this.gridFade;
   }
 

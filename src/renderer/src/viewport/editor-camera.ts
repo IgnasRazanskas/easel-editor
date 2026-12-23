@@ -36,6 +36,12 @@ const SHIFT_SPEED_MULTIPLIER = 3;
 const SCROLL_STEP_FACTOR = 1.15;
 const KEYBOARD_ZOOM_STEPS_PER_SECOND = 8;
 const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
+// In Iso, the camera stands back at least this many view half-heights from the pivot.
+const ORTHO_DEPTH_HEIGHTS = 2;
+// Flatter than this the ground is edge on and not drawn, so it needs no room.
+const EDGE_ON_SINE = 0.01;
+// Limits how far the camera stands back at grazing angles.
+const MIN_GROUND_SINE = 0.05;
 
 /**
  * Unity-style scene-view navigation:
@@ -159,7 +165,7 @@ export class EditorCamera {
     if (centerDepth !== undefined) {
       if (value) view = zoom(view, centerDepth / view.distance);
       const pivotDepth = value ? view.distance : centerDepth;
-      view = fly(view, { forward: pivotDepth - this.renderDistance, right: 0, up: 0 });
+      view = fly(view, { forward: pivotDepth - this.eyeDistance, right: 0, up: 0 });
     }
     this.orthographicDistance = view.distance;
     this._orthographic = value;
@@ -168,6 +174,35 @@ export class EditorCamera {
 
   private get renderDistance(): number {
     return this.orthographic ? this.orthographicDistance : this.state.distance;
+  }
+
+  /** Half of the height an orthographic view shows: as much as perspective does at the pivot. */
+  private get orthoHeight(): number {
+    return this.state.distance * Math.tan((this.camera.fov * Math.PI) / 360);
+  }
+
+  /**
+   * How far behind the pivot the camera entity is. An orthographic view looks the same from any
+   * depth, but its near plane cuts off what is behind it, so a large view has to stand further
+   * back than {@link renderDistance}: far enough that the bottom of the screen starts above the
+   * ground, or the top of the screen below it when looking up.
+   */
+  get eyeDistance(): number {
+    if (!this.orthographic) return this.state.distance;
+    const halfHeight = this.orthoHeight;
+    const distance = Math.max(this.orthographicDistance, ORTHO_DEPTH_HEIGHTS * halfHeight);
+    const pitch = (this.state.pitch * Math.PI) / 180;
+    const sine = Math.abs(Math.sin(pitch));
+    if (sine < EDGE_ON_SINE) return distance;
+    // How far the pivot is from the ground, towards the side the camera is on.
+    const height = pitch < 0 ? this.state.pivot[1] : -this.state.pivot[1];
+    const reach = halfHeight * Math.cos(pitch) * 1.1 - height;
+    return Math.max(distance, reach / Math.max(sine, MIN_GROUND_SINE));
+  }
+
+  /** Where the camera is as far as the user can tell: in Iso, without the room made for clipping. */
+  get position(): Vec3 {
+    return cameraPosition(this.state, this.renderDistance);
   }
 
   /** Turns, over a moment, to look along a fixed angle from the same pivot and distance. */
@@ -335,7 +370,7 @@ export class EditorCamera {
   }
 
   private apply(): void {
-    const distance = this.renderDistance;
+    const distance = this.eyeDistance;
     const [x, y, z] = cameraPosition(this.state, distance);
     this.entity.setPosition(x, y, z);
     this.entity.setEulerAngles(this.state.pitch, this.state.yaw, 0);
@@ -343,7 +378,7 @@ export class EditorCamera {
     const camera = this.camera;
     camera.projection = this._orthographic ? PROJECTION_ORTHOGRAPHIC : PROJECTION_PERSPECTIVE;
     // Shows as much as a perspective view does at the pivot, so switching keeps the scale.
-    camera.orthoHeight = this.state.distance * Math.tan((camera.fov * Math.PI) / 360);
+    camera.orthoHeight = this.orthoHeight;
     camera.nearClip = Math.max(0.01, distance / 1000);
     camera.farClip = Math.max(1000, distance * 100);
   }

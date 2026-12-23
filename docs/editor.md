@@ -633,7 +633,9 @@ turned 35° to the right of Front.
 
 In **Iso**, objects stay the same size at every depth and parallel lines stay parallel. Hold the
 right mouse button and use `W` to zoom in or `S` to zoom out. The wheel also zooms after framing
-the selection. Zoom resizes the view without moving its clipping planes through the scene.
+the selection. Zoom resizes the view. When zoomed far out, the camera also steps back along its
+view direction, which does not change the picture, so the ground and the objects near you are not
+cut off. Below about 3° from level, the ground can still be cut off near the edge of the screen.
 In **Persp**, `W` and `S` fly forward and back.
 
 Switching projection matches the view scale at the depth of the nearest mesh bounds under the

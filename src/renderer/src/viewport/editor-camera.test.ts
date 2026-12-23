@@ -146,6 +146,27 @@ it('zooms in and out with W and S in Iso without moving the camera or clip plane
   expect(entity.getPosition()).toEqual(position);
 });
 
+it.each([
+  ['from above', -25, 0],
+  ['at a low angle', -5, 0],
+  ['from below', 25, 0],
+  ['with the pivot under the ground', -25, -30],
+])('keeps the ground in front of a zoomed out Iso camera %s', (_, pitch, pivotY) => {
+  camera.show({ pivot: [0, pivotY, 0], yaw: 0, pitch, distance: 12 });
+  camera.setOrthographic(true);
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }));
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }));
+  camera.update(5);
+
+  // The edge of the screen nearest the ground: the bottom from above, the top from below.
+  const side = pitch < 0 ? -1 : 1;
+  const edge = entity.up.clone().mulScalar(side * camera.camera.orthoHeight);
+  edge.add(entity.getPosition());
+  const depthToGround = -edge.y / entity.forward.y;
+  expect(depthToGround).toBeGreaterThan(camera.camera.nearClip);
+  expect(depthToGround).toBeLessThan(camera.camera.farClip);
+});
+
 it.each([false, true])(
   'matches projected size when switching either way (framed: %s)',
   (framed) => {
