@@ -66,8 +66,8 @@ Script` with `static scriptName = 'turret'`. The component type is then `script:
   `update_objects`, instead of looking them up by name. Use tags (`findByTag`) for groups.
 - Use `@type {Asset}` with `@resource` for files. Group related attributes with an `@interface` class,
   use enums for choices, and `@visibleif` to hide what does not apply.
-- Set asset values yourself with `update_objects`. A user who wants to choose one can use the target
-  button next to the field, which opens a searchable window of the files that fit.
+- Set asset values yourself with `update_objects`. A user who wants to choose one can drag the file
+  onto the field, click the field to search, or use the target button next to it.
 - Attribute values are per object: change them on the component, not the default in the code, unless the
   default itself is wrong. Do not rename an attribute without updating the objects that set it.
 - Prefer several small scripts that each do one thing over one that does everything.

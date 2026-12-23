@@ -726,13 +726,25 @@ name, and a **⋮** button for the component menu) and its fields ([components](
 - With several objects selected, a field edits all of them. Components that not all of them have
   are not shown, and values that differ show "—".
 - A field for an asset (a mesh, material, texture, sprite, font, sound, splat, animation clip or
-  graph, or a script's `asset` attribute) is a dropdown with a round **target** button next to it.
-  Files can be chosen in the dropdown, or with the button; most fields also take a file dragged from
-  the [Project panel](#project-panel) (script attributes do not). Some have one more button that
-  shows the chosen file in the Project panel.
+  graph, or a script's `asset` attribute) shows the icon and name of the file (hover for its path),
+  **None** (**Default** for a material slot), "—" when selected objects differ, or
+  `Missing (<path>)`. A round **target** button is next to it, and most fields, script attributes
+  too, have one more button that shows the chosen file in the Project panel.
+- There are three ways to set it: drag a file from the [Project panel](#project-panel) onto it
+  (a prefab instance dragged from the Hierarchy stands for its prefab file, if the field takes
+  that), click it to search, or use the target button. A file the field does not take is refused
+  with a message.
+- Clicking the field opens a searchable menu like that of **Add Component**: **None** or
+  **Default** on top, then the folders of the files the field takes (built-in meshes are in
+  **Built-in**). Typing finds files in every folder by name or folder, and shows the folder after
+  each name. `↑`/`↓` move, `Enter` chooses, `→` opens a folder, `←` or `Backspace` in the empty
+  search goes back, `Esc` closes.
+- A field for an object (a script's `entity` attribute, a joint's connected body, **Root Bone**…)
+  works the same: drag an object from the Hierarchy onto it, or click it to search all objects of
+  the scene by name or parents. The parents are shown after each name.
 - The target button opens a window titled **Choose _Field_** (such as **Choose Material**) with the
   [Project panel](#project-panel): the folder tree, tiles, zoom, **Search** and the **Type** list,
-  with nothing that changes files. It lists only what the field's dropdown offers, besides folders to
+  with nothing that changes files. It lists only what the field takes, besides folders to
   look in. **Search**, or a type in the **Type** list, shows matches from all folders at once. The
   window opens in the folder of the current value, with it selected, and in **Assets** if the field
   is empty or the values differ. Select one and use **Choose**, or double-click it, or press `Enter`

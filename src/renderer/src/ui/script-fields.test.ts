@@ -4,7 +4,9 @@ import type { JsonValue, ScriptAttribute, ScriptAttributeType } from '../../../s
 import { ScriptComponent } from '../core/components/script';
 import { Editor } from '../core/editor';
 import { closeContextMenu } from './context-menu';
+import { FILE_DRAG_TYPE, OBJECT_DRAG_TYPE } from './drag-types';
 import { InspectorPanel } from './inspector-panel';
+import { chooseInMenu, openMenu, referenceOf, valueOf } from './reference-field.test-helpers';
 
 function attribute(
   name: string,
@@ -164,12 +166,34 @@ describe('script attributes in the Inspector', () => {
     choose('Mode', '2');
     expect(script.attributes['mode']).toBe(2);
 
-    const assets = [...find('Texture').querySelectorAll('option')].map((o) => o.textContent);
-    expect(assets).toEqual(['—', 'None', 'textures/wood.png']);
-    choose('Texture', 'textures/wood.png');
+    // Only textures, in their folders, and found by searching all of them.
+    expect(openMenu('Texture')).toEqual(['None', 'textures']);
+    expect(openMenu('Texture', 'textures')).toEqual(['wood.png']);
+    chooseInMenu('Texture', 'wood.png');
     expect(script.attributes['texture']).toBe('textures/wood.png');
-    choose('Texture', '');
+    expect(valueOf('Texture')).toBe('textures/wood.png');
+    chooseInMenu('Texture', 'None');
     expect(script.attributes['texture']).toBeNull();
+  });
+
+  it('takes files from the Project panel and prefabs from the Hierarchy', () => {
+    const script = addMover(
+      attribute('texture', 'asset', null, { assetType: 'texture' }),
+      attribute('data', 'asset', null),
+    );
+    const drop = (label: string, type: string, data: string): void => {
+      const dataTransfer = { types: [type], getData: (t: string) => (t === type ? data : '') };
+      const event = new MouseEvent('drop', { bubbles: true, cancelable: true });
+      referenceOf(label).dispatchEvent(Object.assign(event, { dataTransfer }));
+    };
+    drop('Texture', FILE_DRAG_TYPE, JSON.stringify(['textures/wood.png']));
+    drop('Texture', FILE_DRAG_TYPE, JSON.stringify(['sounds/hit.mp3']));
+    expect(script.attributes['texture']).toBe('textures/wood.png');
+
+    const object = editor.createEmpty({ select: false });
+    drop('Data', OBJECT_DRAG_TYPE, object.id);
+    expect(script.attributes['data'] ?? null).toBeNull();
+    expect(document.body.textContent).toContain('cannot be used as Data.');
   });
 
   it('picks objects of the scene for entity attributes', () => {
@@ -177,9 +201,7 @@ describe('script attributes in the Inspector', () => {
     const goal = editor.createEmpty({ select: false });
     editor.rename(goal, 'Goal');
 
-    find('Target: None').click();
-    const items = [...document.querySelectorAll<HTMLElement>('.menu-item')];
-    items.find((i) => i.textContent === 'Goal')?.click();
+    chooseInMenu('Target', 'Goal');
     expect(script.attributes['target']).toBe(goal.id);
 
     editor.rename(goal, 'Finish');

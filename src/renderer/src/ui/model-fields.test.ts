@@ -9,6 +9,7 @@ import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { ASSET_DRAG_TYPE, FILE_DRAG_TYPE } from './drag-types';
 import { InspectorPanel } from './inspector-panel';
+import { chooseInMenu, openMenu, valueOf } from './reference-field.test-helpers';
 
 const BODY = 'Robot/Body.mesh.glb';
 const METAL = 'Robot/Metal.material.json';
@@ -55,7 +56,10 @@ function labels(): (string | null)[] {
 }
 
 const input = <T extends HTMLElement>(label: string): T => {
-  const found = inspector.querySelector<T>(`[aria-label="${label}"]`);
+  // A field for a file or object tells what it refers to after its label.
+  const found = inspector.querySelector<T>(
+    `[aria-label="${label}"], .object-field[aria-label^="${label}: "]`,
+  );
   if (!found) throw new Error(`No "${label}" among ${labels().join(', ')}`);
   return found;
 };
@@ -94,7 +98,7 @@ it('chooses a sprite and switches between a frame and playback with undo', () =>
   editor.library.setContents({ scripts: [], assets: [], documents: [{ path, contents }] });
   const sprite = new SpriteComponent();
   editor.addComponent(object, sprite);
-  choose('Sprite', path);
+  chooseInMenu('Sprite', 'icons');
   expect(choices('Frame')).toEqual(['0 · up', '1 · down']);
   choose('Frame', '1');
   expect(sprite.toJSON()).toEqual({ type: 'sprite', asset: path, frame: 1 });
@@ -135,25 +139,25 @@ describe('a Mesh Renderer in the Inspector', () => {
       'Layers',
       'World',
     ]);
-    expect(choices('Mesh')).toContain('Torus');
-    choose('Mesh', BODY);
+    expect(openMenu('Mesh', 'torus')).toEqual(['Torus']);
+    chooseInMenu('Mesh', 'Body');
     expect(mesh().mesh).toBe(BODY);
     expect(labels().slice(1, 5)).toEqual(['Materials', 'Metal', 'Visor', 'Root Bone']);
 
-    expect(choices('Visor')).toEqual(['Default', 'Robot/Glass', 'Robot/Metal']);
-    choose('Visor', GLASS);
+    expect(openMenu('Visor')).toEqual(['Default', 'Robot']);
+    expect(openMenu('Visor', 'robot')).toEqual(['Glass', 'Metal']);
+    chooseInMenu('Visor', 'Glass');
     expect(mesh().materials).toEqual([null, GLASS]);
     editor.undo();
     expect(mesh().materials).toEqual([]);
-    expect(input<HTMLSelectElement>('Visor').value).toBe('');
+    expect(valueOf('Visor')).toBe('Default');
   });
 
   it('keeps showing materials that are missing, or of slots that the mesh has no more', () => {
     mesh().setProperties({ materials: [METAL, 'Gone.material.json'] });
     expect(labels().slice(1, 4)).toEqual(['Materials', 'Material', 'Slot 2']);
-    const { selectedOptions } = input<HTMLSelectElement>('Slot 2');
-    expect(selectedOptions[0]?.text).toBe('Missing (Gone.material.json)');
-    choose('Slot 2', '');
+    expect(valueOf('Slot 2')).toBe('Missing (Gone.material.json)');
+    chooseInMenu('Slot 2', 'Default');
     expect(mesh().materials).toEqual([METAL]);
     expect(labels()).not.toContain('Slot 2');
   });
@@ -173,14 +177,14 @@ describe('a Mesh Renderer in the Inspector', () => {
     const body = editor.createMesh(BODY);
     editor.setSelection([object, body]);
     expect(labels().slice(2, 4)).toEqual(['Material', 'Visor']);
-    choose('Material', METAL);
-    choose('Visor', GLASS);
+    chooseInMenu('Material', 'Metal');
+    chooseInMenu('Visor', 'Glass');
     expect(mesh().materials).toEqual([METAL]);
     expect(mesh(body).materials).toEqual([METAL, GLASS]);
   });
 
   it('starts custom bounds with those of the mesh', () => {
-    choose('Mesh', BODY);
+    chooseInMenu('Mesh', 'Body');
     input('Custom Bounds').click();
     expect(mesh().bounds).toEqual({ center: [0, 1, 0], halfExtents: [0.5, 1, 0.5] });
     const height = input<HTMLInputElement>('Half Extents Y');
@@ -197,7 +201,7 @@ describe('a Mesh Renderer in the Inspector', () => {
     editor.library.events.on('reveal-requested', reveal);
     const button = input<HTMLButtonElement>('Show Material in the Project panel');
     expect(button.disabled).toBe(true);
-    choose('Material', METAL);
+    chooseInMenu('Material', 'Metal');
     button.click();
     expect(reveal).toHaveBeenCalledWith(METAL);
   });
@@ -209,12 +213,12 @@ describe('an Anim component in the Inspector', () => {
     editor.addComponent(object, anim);
     const shown = (): (string | null)[] => labels().slice(labels().indexOf('Graph'));
     expect(shown()).toEqual(['Graph', 'Clip', 'Speed', 'Loop', 'Autoplay']);
-    expect(choices('Clip')).toEqual(['None', 'Robot/Idle', 'Robot/Walk']);
-    choose('Clip', 'Robot/Walk.anim.glb');
+    expect(openMenu('Clip', 'robot')).toEqual(['Idle', 'Walk']);
+    chooseInMenu('Clip', 'Walk');
     input('Loop').click();
     expect(anim.toJSON()).toEqual({ type: 'anim', clip: 'Robot/Walk.anim.glb', loop: false });
 
-    choose('Graph', 'Robot.animgraph.json');
+    chooseInMenu('Graph', 'Robot');
     expect(shown()).toEqual(['Graph', 'Speed', 'Autoplay']);
     expect(anim.graph).toBe('Robot.animgraph.json');
 
@@ -225,7 +229,7 @@ describe('an Anim component in the Inspector', () => {
     expect(edit?.hidden).toBe(false);
     edit?.click();
     expect(request).toHaveBeenCalledWith('Robot.animgraph.json');
-    choose('Graph', '');
+    chooseInMenu('Graph', 'None');
     expect(edit?.hidden).toBe(true);
   });
 });

@@ -11,6 +11,7 @@ import { addTransition } from '../core/anim-graph-edits';
 import { Editor } from '../core/editor';
 import { lineOf, stateAt } from './anim-graph-canvas';
 import { AnimGraphEditor } from './anim-graph-editor';
+import { chooseInMenu } from './reference-field.test-helpers';
 import { closeContextMenu } from './context-menu';
 import { FocusTracker } from './focus-area';
 import { createLayout, type Layout } from './layout';
@@ -237,7 +238,7 @@ describe('states in the graph panel', () => {
   it('are edited on the right', () => {
     press(node('Idle'));
     expect(node('Idle').classList).toContain('selected');
-    choose('Clip', WALK);
+    chooseInMenu('Clip', 'Walk');
     type('Speed', '1.5');
     field('Loop').click();
     expect(graph().states[0]).toMatchObject({ clip: WALK, speed: 1.5, loop: false });

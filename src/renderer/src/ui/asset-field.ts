@@ -1,12 +1,24 @@
+import { isImagePath } from '../../../shared/texture-settings';
 import type { SpritePiece } from '../../../shared/sprites';
 import type { Editor } from '../core/editor';
+import { isInstanceRoot } from '../core/prefabs/overrides';
 import { pickProjectEntry } from './asset-picker';
 import { h } from './dom';
-import { droppedAssets, isAssetDrag } from './drag-types';
-import { dropdown, fieldRow, sharedValue, type Field } from './fields';
-import { icon } from './icons';
+import { droppedAssets, isAssetDrag, OBJECT_DRAG_TYPE } from './drag-types';
+import { fieldRow, MIXED, sharedValue, type Field } from './fields';
+import { icon, type IconName } from './icons';
 import { showNotification } from './notifications';
-import { ENTRY_TYPES, entryType, hiddenExtension, nameOf, searchEntries } from './project-entries';
+import {
+  easelFile,
+  ENTRY_TYPES,
+  entryType,
+  hiddenExtension,
+  isAudioPath,
+  nameOf,
+  searchEntries,
+} from './project-entries';
+import { referenceButton } from './reference-button';
+import { showSearchMenu, type SearchItem } from './search-menu';
 
 export interface AssetChoices {
   /** The files that can be chosen, by their path. */
@@ -19,9 +31,13 @@ export interface AssetChoices {
 
 const NONE = { value: '', label: 'None' };
 
+/** Meshes that come with the editor, which have no file. */
+const BUILT_IN_PREFIX = 'builtin:';
+
 /**
- * A dropdown of files of the project, stored by their path or null for none. Files can also be
- * chosen in a window with the Project panel, or dragged onto it from the panel.
+ * A file of the project, stored by its path or null for none. Drag it from the Project panel onto
+ * the field, click the field to search for it, or choose it in a window with the Project panel. A
+ * prefab instance can also be dragged from the Hierarchy, for the file of its prefab.
  * @param setPiece Given for fields that can show one frame of a sprite. The window then lists the
  *   frames too, and an image that is packed in an atlas is taken from there.
  */
@@ -37,77 +53,31 @@ export function assetField<T>(
   const { history, library } = editor;
   const pieceOf = (value: string): SpritePiece | undefined =>
     setPiece && value !== '' ? library.findPiece(value) : undefined;
-  const assign = (target: T, value: string): void => {
-    const piece = pieceOf(value);
-    if (piece) setPiece?.(target, piece);
-    else set(target, value || null);
-  };
-  const files = paths.map((path) => ({ value: path, label: shortPath(path) }));
-  const options = [...others, ...files];
-  const show = canShow
-    ? h('button', {
-        class: 'icon-button',
-        title: 'Show in the Project panel',
-        attrs: { type: 'button', 'aria-label': `Show ${label} in the Project panel` },
-      })
-    : null;
-  const field = assetDropdown(label, options, editor, targets, (t) => get(t) ?? '', assign, {
-    buttons: show ? [show] : [],
-    pieces: setPiece !== undefined,
-  });
-  acceptAssets(field.element, (dropped) => {
-    const path = dropped.find((d) => options.some(({ value }) => value === d) || pieceOf(d));
-    if (path === undefined) {
-      const name = nameOf(dropped[0] ?? '');
-      showNotification(`${name} cannot be used as ${label}.`);
-      return;
-    }
-    history.transact(`Edit ${label}`, () => {
-      for (const target of targets) assign(target, path);
-    });
-  });
-  if (!show) return field;
-
-  show.append(icon('reveal'));
-  const shown = (): string | undefined => {
-    const [path = null, ...rest] = new Set(targets.map(get));
-    return path !== null && rest.length === 0 && paths.includes(path) ? path : undefined;
-  };
-  show.addEventListener('click', () => {
-    const path = shown();
-    if (path !== undefined) library.events.emit('reveal-requested', path);
-  });
-  const refresh = (): void => {
-    field.refresh();
-    show.disabled = shown() === undefined;
-  };
-  refresh();
-  return { element: field.element, refresh };
-}
-
-/**
- * A dropdown of assets with a button that chooses one in a window with the Project panel, which
- * lists only what the dropdown offers. A value of '' stands for none.
- * @param more `buttons` come after that one. With `pieces`, the window also lists the frames of the
- *   sprites, and `set` can get the key of one.
- */
-export function assetDropdown<T>(
-  label: string,
-  options: readonly { value: string; label: string }[],
-  editor: Editor,
-  targets: readonly T[],
-  get: (target: T) => string,
-  set: (target: T, value: string) => void,
-  { buttons = [], pieces = false }: { buttons?: HTMLElement[]; pieces?: boolean } = {},
-): Field {
-  const { history } = editor;
-  const { input, refresh } = dropdown(label, options, targets, get, set, history);
+  const valueOf = (target: T): string => get(target) ?? '';
   const assign = (value: string): void => {
-    if (sharedValue(targets, get) === value) return;
+    if (sharedValue(targets, valueOf) === value) return;
     history.transact(`Edit ${label}`, () => {
-      for (const target of targets) set(target, value);
+      for (const target of targets) {
+        const piece = pieceOf(value);
+        if (piece) setPiece?.(target, piece);
+        else set(target, value || null);
+      }
     });
   };
+  const options = [...others, ...paths.map((path) => ({ value: path, label: shortPath(path) }))];
+  const offers = (value: string): boolean =>
+    options.some((o) => o.value === value) || pieceOf(value) !== undefined;
+
+  const { button, show: showValue } = referenceButton(
+    label,
+    'Drop a file from the Project panel here, or click to search for one',
+  );
+  button.addEventListener('click', () => {
+    const rect = button.getBoundingClientRect();
+    const items = options.map((option) => searchItem(option, () => assign(option.value)));
+    showSearchMenu(rect.left, rect.bottom + 2, `Search ${label}`, items);
+  });
+
   const pick = h('button', {
     class: 'icon-button',
     title: 'Choose in a window with the Project panel',
@@ -115,13 +85,81 @@ export function assetDropdown<T>(
   });
   pick.append(icon('target'));
   pick.addEventListener('click', () => {
-    void chooseAsset(editor, label, options, sharedValue(targets, get), assign, pieces);
+    const current = sharedValue(targets, valueOf);
+    void chooseAsset(editor, label, options, current, assign, setPiece !== undefined);
   });
-  const content = h('div', { class: 'asset-input' }, input, pick, ...buttons);
-  return { element: fieldRow(label, content), refresh };
+
+  const reveal = canShow
+    ? h('button', {
+        class: 'icon-button',
+        title: 'Show in the Project panel',
+        attrs: { type: 'button', 'aria-label': `Show ${label} in the Project panel` },
+      })
+    : null;
+  const content = h('div', { class: 'asset-input' }, button, pick, reveal);
+  const element = fieldRow(label, content);
+
+  const drop = (dropped: readonly string[]): void => {
+    const path = dropped.find((d) => d !== '' && offers(d));
+    if (path !== undefined) assign(path);
+    else showNotification(`${nameOf(dropped[0] ?? '')} cannot be used as ${label}.`);
+  };
+  acceptAssets(element, editor, drop);
+
+  const revealable = (): string | undefined => {
+    const path = sharedValue(targets, valueOf);
+    return path !== undefined && paths.includes(path) ? path : undefined;
+  };
+  reveal?.append(icon('reveal'));
+  reveal?.addEventListener('click', () => {
+    const path = revealable();
+    if (path !== undefined) library.events.emit('reveal-requested', path);
+  });
+
+  const refresh = (): void => {
+    const value = sharedValue(targets, valueOf);
+    if (reveal) reveal.disabled = revealable() === undefined;
+    if (value === undefined) {
+      showValue(MIXED, 'file');
+      return;
+    }
+    const option = options.find((o) => o.value === value);
+    const isFile = paths.includes(value);
+    // Keep unknown references visible instead of silently showing none.
+    const text = option?.label ?? (value === '' ? 'None' : `Missing (${value})`);
+    showValue(text, value === '' ? 'circle' : iconOf(value), value === '', {
+      shown: isFile ? nameOf(text) : text,
+      title: isFile ? value : undefined,
+    });
+  };
+  refresh();
+  return { element, refresh };
 }
 
-/** Asks for one of the options of an asset dropdown in a window with the Project panel. */
+function iconOf(value: string): IconName {
+  if (value.startsWith(BUILT_IN_PREFIX)) return 'mesh';
+  if (isImagePath(value)) return 'image';
+  if (isAudioPath(value)) return 'sound';
+  return easelFile(value)?.icon ?? 'file';
+}
+
+/** An option of an asset field as it is in the menu of the field: in its folder, by its name. */
+function searchItem(
+  { value, label }: { value: string; label: string },
+  action: () => void,
+): SearchItem {
+  if (value.startsWith(BUILT_IN_PREFIX)) {
+    return { label, folders: ['Built-in'], icon: 'mesh', action };
+  }
+  // What is not a file, such as None, stays on top.
+  if (value === '' || !value.includes('.')) {
+    return { label, folders: [], icon: 'circle', pinned: true, action };
+  }
+  const folders = value.split('/').slice(0, -1);
+  return { label: nameOf(label), folders, icon: iconOf(value), action };
+}
+
+/** Asks for one of the options of an asset field in a window with the Project panel. */
 async function chooseAsset(
   editor: Editor,
   label: string,
@@ -152,10 +190,19 @@ export function shortPath(path: string): string {
   return path.slice(0, path.length - hiddenExtension(path).length);
 }
 
-/** Lets files be dragged onto an element from the Project panel. */
-function acceptAssets(element: HTMLElement, drop: (paths: readonly string[]) => void): void {
+/**
+ * Lets files be dragged onto an element from the Project panel, and prefab instances from the
+ * Hierarchy, which stand for the file of their prefab.
+ */
+function acceptAssets(
+  element: HTMLElement,
+  editor: Editor,
+  drop: (paths: readonly string[]) => void,
+): void {
+  const isObjectDrag = (data: DataTransfer | null): boolean =>
+    data?.types.includes(OBJECT_DRAG_TYPE) ?? false;
   element.addEventListener('dragover', (e) => {
-    if (!isAssetDrag(e.dataTransfer)) return;
+    if (!isAssetDrag(e.dataTransfer) && !isObjectDrag(e.dataTransfer)) return;
     e.preventDefault();
     e.dataTransfer!.dropEffect = 'copy';
     element.classList.add('drop-target');
@@ -163,6 +210,14 @@ function acceptAssets(element: HTMLElement, drop: (paths: readonly string[]) => 
   element.addEventListener('dragleave', () => element.classList.remove('drop-target'));
   element.addEventListener('drop', (e) => {
     element.classList.remove('drop-target');
+    if (isObjectDrag(e.dataTransfer)) {
+      const object = editor.scene.findById(e.dataTransfer!.getData(OBJECT_DRAG_TYPE));
+      if (!object) return;
+      e.preventDefault();
+      const prefab = isInstanceRoot(object) ? editor.prefabs.prefabOf(object) : undefined;
+      drop([prefab?.path ?? object.name]);
+      return;
+    }
     const paths = droppedAssets(e.dataTransfer);
     if (paths.length === 0) return;
     e.preventDefault();

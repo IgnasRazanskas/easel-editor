@@ -13,7 +13,7 @@ import type { ScriptComponent } from '../core/components/script';
 import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
 import { attributeProperty } from '../core/prefabs/overrides';
-import { assetDropdown } from './asset-field';
+import { assetField } from './asset-field';
 import { curveField } from './curve-field';
 import { h } from './dom';
 import {
@@ -156,7 +156,7 @@ function valueField(
     case 'entity':
       return objectField(label, editor, targets, (s) => get(s) as string | null, set);
     case 'asset':
-      return assetField(context, label, attribute, { get, set });
+      return scriptAssetField(context, label, attribute, { get, set });
     case 'curve':
       return curveField(
         label,
@@ -170,21 +170,18 @@ function valueField(
   }
 }
 
-/** A dropdown of the project's files that fit an asset attribute. */
-function assetField(
+/** A field for the project's files that fit an asset attribute. */
+function scriptAssetField(
   { editor, targets }: Context,
   label: string,
   { assetType }: ScriptAttribute,
   { get, set }: Slot,
 ): Field {
   const assets = editor.library.assets.filter((a) => !assetType || a.type === assetType);
-  const options = [
-    { value: '', label: 'None' },
-    ...assets.map((a) => ({ value: a.path, label: a.path })),
-  ];
-  const getPath = (script: ScriptComponent): string => (get(script) as string | null) ?? '';
-  const setPath = (script: ScriptComponent, path: string): void => set(script, path || null);
-  return assetDropdown(label, options, editor, targets, getPath, setPath);
+  const paths = assets.map((a) => a.path).sort((a, b) => a.localeCompare(b));
+  const getPath = (script: ScriptComponent): string | null =>
+    (get(script) as string | null) || null;
+  return assetField(label, { paths, canShow: true }, editor, targets, getPath, set);
 }
 
 /** The fields of a JSON attribute, in a group that can be folded. */

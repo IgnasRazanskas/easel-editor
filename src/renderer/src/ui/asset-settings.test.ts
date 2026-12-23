@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { materialToJson } from '../../../shared/materials';
 import { Editor } from '../core/editor';
 import { InspectorPanel } from './inspector-panel';
+import { chooseInMenu, referenceOf } from './reference-field.test-helpers';
 import type { FileActions } from './project-controller';
 import { ProjectPanel } from './project-panel';
 
@@ -85,28 +86,33 @@ describe('a material in the Inspector', () => {
 
   it('makes a new map visible in the same step', () => {
     select('Metal');
-    choose('Emissive Map', 'sky.png');
-    choose('Metalness Map', 'wood.png');
+    chooseInMenu('Emissive Map', 'sky.png');
+    chooseInMenu('Metalness Map', 'wood.png');
     expect(metal()).toMatchObject({ emissiveMap: 'sky.png', emissive: [1, 1, 1], metalness: 1 });
     editor.undo();
     editor.undo();
     expect(metal()).toMatchObject({ emissiveMap: null, emissive: [0, 0, 0], metalness: 0 });
     // Only with a new one: this color was chosen.
     editor.library.materials.change(METAL, { emissiveMap: 'sky.png' }, editor.history);
-    choose('Emissive Map', 'wood.png');
+    chooseInMenu('Emissive Map', 'wood.png');
     expect(metal().emissive).toEqual([0, 0, 0]);
   });
 
   it('hides what makes no difference', () => {
     select('Metal');
-    const opacity = ['Opacity', 'Opacity Map', 'Opacity Channel'];
-    expect(opacity.map(isShown)).toEqual([false, false, false]);
+    // The map is a field for a file, which is found differently.
+    const shown = (): boolean[] => [
+      isShown('Opacity'),
+      referenceOf('Opacity Map').closest('[hidden]') === null,
+      isShown('Opacity Channel'),
+    ];
+    expect(shown()).toEqual([false, false, false]);
     choose('Blending', 'alpha');
-    expect(opacity.map(isShown)).toEqual([true, true, false]);
-    choose('Opacity Map', 'wood.png');
-    expect(opacity.map(isShown)).toEqual([true, true, true]);
+    expect(shown()).toEqual([true, true, false]);
+    chooseInMenu('Opacity Map', 'wood.png');
+    expect(shown()).toEqual([true, true, true]);
     choose('Blending', 'opaque');
-    expect(opacity.map(isShown)).toEqual([false, false, false]);
+    expect(shown()).toEqual([false, false, false]);
 
     expect(isShown('Opacity Map Uses UV 2')).toBe(true);
     field('Opacity Map Uses UV 2').click();

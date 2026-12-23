@@ -194,21 +194,24 @@ Conditions use the names of the other attributes of the same script or group, li
 
 Labels are the `@title`, or the attribute's name as words (`fireRate` → **Fire Rate**).
 
-| Type                   | Field                                                                                              |
-| ---------------------- | -------------------------------------------------------------------------------------------------- |
-| `boolean`              | A checkbox                                                                                         |
-| `number`               | A number, within the range; drag its label to change it                                            |
-| `string`               | A text field                                                                                       |
-| `vec2`, `vec3`, `vec4` | X / Y (/ Z / W) numbers                                                                            |
-| `rgb`, `rgba`          | A color picker                                                                                     |
-| enum                   | A list of the choices                                                                              |
-| `entity`               | A field with the object's name; drag an object from the Hierarchy onto it, or click it to pick one |
-| `asset`                | Files below `public/` of the accepted type and **None**, with a [picker](editor.md#inspector)      |
-| `json`                 | A foldout with the group's fields                                                                  |
-| list                   | A foldout with **Element 0**, **Element 1**…, a button to remove each and one to add               |
-| `curve`                | A graph that opens the [curve editor](#curves)                                                     |
+| Type                   | Field                                                                                               |
+| ---------------------- | --------------------------------------------------------------------------------------------------- |
+| `boolean`              | A checkbox                                                                                          |
+| `number`               | A number, within the range; drag its label to change it                                             |
+| `string`               | A text field                                                                                        |
+| `vec2`, `vec3`, `vec4` | X / Y (/ Z / W) numbers                                                                             |
+| `rgb`, `rgba`          | A color picker                                                                                      |
+| enum                   | A list of the choices                                                                               |
+| `entity`               | A field with the object's name; drag an object from the Hierarchy onto it, or click it to search    |
+| `asset`                | A [field](editor.md#inspector) for files of the accepted type: drag one onto it, or click to search |
+| `json`                 | A foldout with the group's fields                                                                   |
+| list                   | A foldout with **Element 0**, **Element 1**…, a button to remove each and one to add                |
+| `curve`                | A graph that opens the [curve editor](#curves)                                                      |
 
 When several objects with the same script are selected, the fields edit all of them.
+
+A prefab is a file like any other to an `asset` attribute: without `@resource`, or with
+`@resource json`, the attribute takes a `*.prefab.json` file.
 
 ## Curves
 

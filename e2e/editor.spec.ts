@@ -111,6 +111,15 @@ test.afterEach(async () => {
 
 const hierarchyRows = () => page.locator('.hierarchy .tree [role="treeitem"]');
 const inspector = () => page.locator('.inspector');
+/** The button of a field for a file, which is labelled with its field and what it has. */
+const referenceField = (label: string) =>
+  inspector().locator(`.object-field[aria-label^="${label}: "]`);
+async function chooseFile(label: string, name: string): Promise<void> {
+  await referenceField(label).click();
+  await page.locator('.add-search').fill(name);
+  const exact = page.getByText(name, { exact: true });
+  await page.locator('.add-item').filter({ has: exact }).first().click();
+}
 const positionX = () => page.getByRole('textbox', { name: 'Position X' });
 
 /** Clicks a native menu item; synthetic key presses do not reach menu accelerators. */
@@ -1213,7 +1222,7 @@ test('edits named sounds and plays spatial audio from the camera listener', asyn
   const rename = inspector().locator('.inline-rename');
   await rename.fill('Motor');
   await rename.press('Enter');
-  await inspector().getByLabel('Audio', { exact: true }).selectOption('motor.wav');
+  await chooseFile('Audio', 'motor.wav');
   await inspector().getByLabel('Volume', { exact: true }).fill('0.4');
   await inspector().getByLabel('Pitch', { exact: true }).fill('1.5');
   await inspector().getByLabel('Loop', { exact: true }).check();
@@ -1307,15 +1316,15 @@ test('displays and picks PLY and SOG splats and applies scene quality settings i
       })
       .toEqual(['GameObject']);
   };
-  await inspector().getByLabel('Splat', { exact: true }).selectOption(ply);
+  await chooseFile('Splat', ply);
   await selectAtCenter();
-  await inspector().getByLabel('Splat', { exact: true }).selectOption('');
+  await chooseFile('Splat', 'None');
   const center = await canvasCenter();
   await canvas.click({ position: { x: 5, y: 5 } });
   await page.mouse.click(center.x, center.y);
   await expect(selected).toHaveCount(0);
   await hierarchyRows().getByText('GameObject', { exact: true }).click();
-  await inspector().getByLabel('Splat', { exact: true }).selectOption(sog);
+  await chooseFile('Splat', sog);
   await selectAtCenter();
   await page.locator('.asset-tile', { hasText: sog }).click();
   await page.keyboard.press('F2');
@@ -1323,7 +1332,7 @@ test('displays and picks PLY and SOG splats and applies scene quality settings i
   await page.keyboard.press('Enter');
   await expect(page.locator('.asset-tile', { hasText: 'scan.sog' })).toBeVisible();
   await hierarchyRows().getByText('GameObject', { exact: true }).click();
-  await expect(inspector().getByLabel('Splat', { exact: true })).toHaveValue('scan.sog');
+  await expect(referenceField('Splat')).toHaveAttribute('aria-label', 'Splat: scan.sog');
   await inspector().getByLabel('Cast Shadows', { exact: true }).check();
 
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
@@ -1411,7 +1420,7 @@ test('builds a skybox from scene settings and draws a spot light in Play', async
   await page.locator('.add-row', { hasText: 'Light' }).click();
   await inspector().getByLabel('Type', { exact: true }).selectOption('spot');
   await inspector().getByLabel('Outer Cone').fill('26');
-  await inspector().getByLabel('Cookie', { exact: true }).selectOption('face.png');
+  await chooseFile('Cookie', 'face.png');
   await page.getByText('Scene Settings', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Scene Settings' });
   await dialog.getByLabel('Exposure').fill('1.5');
@@ -2070,7 +2079,7 @@ test('shows a selected sprite in the scene and plays its frames in the game', as
   await page.locator('.project-folders .tree-row').filter({ hasText: 'Assets' }).click();
   const hero = page.locator('.asset-tile[data-key="Hero.sprite.json"]');
   await dragAndDrop(hero, page.locator('.viewport-canvas'));
-  await expect(inspector().getByLabel('Sprite', { exact: true })).toHaveValue('Hero.sprite.json');
+  await expect(referenceField('Sprite')).toHaveAttribute('aria-label', 'Sprite: Hero');
   await page.keyboard.press('Control+Z');
   await expect(hierarchyRows()).toHaveCount(0);
   await hero.click({ button: 'right' });
@@ -2227,7 +2236,7 @@ test('renders materials, models, meshes and prefabs and follows their texture de
   for (const path of ['Box.prefab.json', 'Paint.material.json'])
     await expect.poll(() => pixel(path)).toEqual([0, 0, 255, 255]);
   await page.locator('.asset-tile[data-key="Paint.material.json"]').click();
-  await inspector().getByRole('combobox', { name: 'Color Map', exact: true }).selectOption('');
+  await chooseFile('Color Map', 'None');
   for (const path of ['Box.prefab.json', 'Paint.material.json'])
     await expect.poll(() => pixel(path)).toEqual([255, 255, 255, 255]);
 });
@@ -2261,16 +2270,16 @@ test('previews a material only over a mesh and drops it into the Inspector slot'
   await expect.poll(async () => preview.equals(await canvas.screenshot())).toBe(true);
   await page.mouse.up();
   await hierarchyRows().first().click();
-  const slot = inspector().getByRole('combobox', { name: 'Material', exact: true });
-  await expect(slot).toHaveValue('Red.material.json');
+  const slot = referenceField('Material');
+  await expect(slot).toHaveAttribute('aria-label', 'Material: Red');
   await canvas.focus();
   await page.keyboard.press('Control+Z');
   await hierarchyRows().first().click();
-  await expect(slot).toHaveValue('');
+  await expect(slot).toHaveAttribute('aria-label', 'Material: Default');
   await canvas.focus();
   await page.keyboard.press('Control+Y');
   await hierarchyRows().first().click();
-  await expect(slot).toHaveValue('Red.material.json');
+  await expect(slot).toHaveAttribute('aria-label', 'Material: Red');
 });
 
 test('previews a Hierarchy move without changing the object until release', async () => {

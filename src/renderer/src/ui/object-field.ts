@@ -1,14 +1,13 @@
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
-import { showContextMenu, type MenuEntry } from './context-menu';
-import { h } from './dom';
 import { OBJECT_DRAG_TYPE } from './drag-types';
 import { fieldRow, MIXED, sharedValue, type Field } from './fields';
-import { icon } from './icons';
+import { referenceButton } from './reference-button';
+import { showSearchMenu, type SearchItem } from './search-menu';
 
 /**
  * A reference to a GameObject in the scene, stored as its id. Drop an object from the Hierarchy
- * on it, or click it to pick one from a list.
+ * on it, or click it to search for one.
  */
 export function objectField<T>(
   label: string,
@@ -17,16 +16,9 @@ export function objectField<T>(
   get: (target: T) => string | null,
   set: (target: T, id: string | null) => void,
 ): Field {
-  const name = h('span', { class: 'object-name' });
-  const button = h(
-    'button',
-    {
-      class: 'object-field',
-      title: 'Drop an object from the Hierarchy here, or click to choose one',
-      attrs: { type: 'button' },
-    },
-    icon('gameObject'),
-    name,
+  const { button, show } = referenceButton(
+    label,
+    'Drop an object from the Hierarchy here, or click to choose one',
   );
   const assign = (id: string | null): void => {
     editor.history.transact(`Edit ${label}`, () => {
@@ -36,15 +28,21 @@ export function objectField<T>(
 
   button.addEventListener('click', () => {
     const rect = button.getBoundingClientRect();
-    const objects: MenuEntry[] = [...editor.scene.objects()].map((object) => ({
-      label: pathOf(object),
+    const none: SearchItem = {
+      label: 'None',
+      folders: [],
+      icon: 'circle',
+      pinned: true,
+      action: () => assign(null),
+    };
+    const objects = [...editor.scene.objects()].map((object): SearchItem => ({
+      label: object.name,
+      folders: [],
+      detail: pathOf(object.parent),
+      icon: 'gameObject',
       action: () => assign(object.id),
     }));
-    if (objects.length > 0) objects.unshift({ separator: true });
-    showContextMenu(rect.left, rect.bottom + 2, [
-      { label: 'None', action: () => assign(null) },
-      ...objects,
-    ]);
+    showSearchMenu(rect.left, rect.bottom + 2, `Choose ${label}`, [none, ...objects]);
   });
 
   button.addEventListener('dragover', (e) => {
@@ -62,25 +60,19 @@ export function objectField<T>(
     assign(id);
   });
 
-  const describe = (): string => {
-    const id = sharedValue(targets, get);
-    if (id === undefined) return MIXED;
-    if (id === null || id === '') return 'None';
-    return editor.scene.findById(id)?.name ?? 'Missing';
-  };
   const refresh = (): void => {
-    const text = describe();
-    name.textContent = text;
-    button.classList.toggle('empty', text === 'None');
-    button.setAttribute('aria-label', `${label}: ${text}`);
+    const id = sharedValue(targets, get);
+    if (id === undefined) show(MIXED, 'gameObject');
+    else if (id === null || id === '') show('None', 'gameObject', true);
+    else show(editor.scene.findById(id)?.name ?? 'Missing', 'gameObject');
   };
   refresh();
   return { element: fieldRow(label, button), refresh };
 }
 
-/** `Player / Head / Camera`, to tell objects with the same name apart. */
-function pathOf(object: GameObject): string {
+/** `Player / Head`, to tell objects with the same name apart. Empty for the top of the scene. */
+function pathOf(object: GameObject | null): string {
   const names: string[] = [];
-  for (let o: GameObject | null = object; o; o = o.parent) names.unshift(o.name);
+  for (let o = object; o; o = o.parent) names.unshift(o.name);
   return names.join(' / ');
 }

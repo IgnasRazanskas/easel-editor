@@ -8,6 +8,7 @@ import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { FILE_DRAG_TYPE } from './drag-types';
 import { InspectorPanel } from './inspector-panel';
+import { chooseInMenu, referenceOf, valueOf } from './reference-field.test-helpers';
 
 const BODY = 'Robot/Body.mesh.glb';
 const METAL = 'Robot/Metal.material.json';
@@ -130,7 +131,7 @@ describe('pieces of atlases', () => {
     const data: Record<string, string> = { [FILE_DRAG_TYPE]: JSON.stringify([path]) };
     const dataTransfer = { types: Object.keys(data), getData: (type: string) => data[type] ?? '' };
     const event = new MouseEvent('drop', { bubbles: true, cancelable: true });
-    input(label).dispatchEvent(Object.assign(event, { dataTransfer }));
+    referenceOf(label).dispatchEvent(Object.assign(event, { dataTransfer }));
   }
 
   it('chooses one frame of a sprite, by name if it was packed there', async () => {
@@ -165,12 +166,11 @@ describe('pieces of atlases', () => {
     const panel = editor.createUi('panel');
     const element = panel.getComponentByType('element') as WorldUiComponent;
     const choose = (path: string): unknown[] => {
-      input('Image').value = path;
-      input('Image').dispatchEvent(new Event('change'));
+      chooseInMenu('Image', path.slice(path.lastIndexOf('/') + 1));
       return [element.getProperty('image'), element.getProperty('spriteFrame')];
     };
     expect(choose('ui/gem.png')).toEqual([ATLAS, 'gem']);
-    expect(input('Image').value).toBe(ATLAS);
+    expect(valueOf('Image')).toBe('ui/Atlas');
     expect(input('Sprite Frame').selectedOptions[0]?.text).toBe('1 · gem');
     expect(choose('ui/other.png')).toEqual(['ui/other.png', 0]);
 

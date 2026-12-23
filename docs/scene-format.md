@@ -452,8 +452,8 @@ files, which can also be dragged there from the Project panel), **Speed** (0 or 
 
 In the Inspector, choose **Add Component ▸ Audio ▸ Sound** on the object that emits the sound. Use
 **Slots ▸ Add Slot** to create a silent slot named `Slot`, `Slot (1)`, and so on. Open a slot,
-use **Rename Slot** to name it, and choose an **Audio** file from the dropdown or drag one from
-the Project panel. The minus button removes the slot. With multiple objects selected, the
+use **Rename Slot** to name it, and search for an **Audio** file in its field or drag one from
+the Project panel onto it. The minus button removes the slot. With multiple objects selected, the
 Inspector shows the slots whose names they share. **Add Slot** adds the same new name to each.
 
 ```json
