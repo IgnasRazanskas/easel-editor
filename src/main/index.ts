@@ -47,6 +47,7 @@ import { ProjectRegistry } from './projects/registry';
 import { ensurePackageTypings } from './projects/package-typings';
 import { ensureTypings } from './projects/typings';
 import type { ProjectSession } from './projects/session';
+import { addServerFromMenu } from './server-actions';
 import { SettingsWindowHolder } from './settings-window';
 import { createLauncherWindow } from './window';
 
@@ -721,6 +722,9 @@ void app.whenReady().then(() => {
       newProject: () => void switchProject(chooseNewProject),
       openProject: () => void switchProject(chooseProject),
       showProjects: () => void switchProject(leaveProject),
+      addServer: () => {
+        if (editor) void addServerFromMenu(editor.window, editor.session.project.path);
+      },
       openSettings: () => settingsWindow.open(currentWindow()),
     }),
   );

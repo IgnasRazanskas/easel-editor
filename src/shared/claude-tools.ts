@@ -326,6 +326,14 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
     inputSchema: input(),
     inMain: true,
   },
+  {
+    name: 'add_server',
+    title: 'Add a multiplayer server',
+    description:
+      'Writes a Rust server for multiplayer to server/ of the project. Does nothing if there is one. Read the docs page "multiplayer" first.',
+    inputSchema: input(),
+    inMain: true,
+  },
 ];
 
 /** The tool of Easel that Claude calls by this name. Undefined for all others. */

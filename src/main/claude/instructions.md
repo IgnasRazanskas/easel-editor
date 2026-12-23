@@ -144,6 +144,20 @@ Scripts use `entity.physics`. A collider alone is an obstacle that stays where i
 with `character-controller`, and never set the position of a dynamic body each frame. Read the page
 `physics` for events, triggers, groups and queries. Gravity is in the scene settings.
 
+### Multiplayer
+
+Read the page `multiplayer` before anything about it. Do not write your own WebSocket code or server.
+
+- `add_server` adds a Rust server in `server/`. The rules and the code of objects go in
+  `server/src/main.rs` and new modules next to it; leave `server/crates/` alone.
+- Give objects that all players share a `network-object` component. Use authority `owner` for the
+  character of a player and `server` for the rest, and decide what matters, such as damage, on the
+  server.
+- In scripts, take input and move the camera only if `entity.network.isOwner`. State goes in
+  variables, and what happens once in calls. Never trust the arguments of a call on the server.
+- `play` does not start the server. Check its code with `cargo check` in `server/`, and tell the user
+  to run `cargo run` there. It needs Rust, which you do not install without asking.
+
 ### Other features to use instead of building your own
 
 - **Models**: `.glb` files dropped on the Project panel are split into meshes, materials, clips and a

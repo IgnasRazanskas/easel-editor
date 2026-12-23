@@ -48,6 +48,9 @@ MyGame/
     scripts/rotate.mjs      The sample script
 ```
 
+**File ▸ Add Multiplayer Server…** adds a Rust program in [`server/`](multiplayer.md#the-server). Easel
+does not look for scripts in `server/target/`, which Rust fills when it builds.
+
 The starter scene:
 
 | Object | Transform                                    | Other components                       |

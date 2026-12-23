@@ -13,6 +13,7 @@ import claudeInstructions from './claude/instructions.md?raw';
 import { createGameWindow, type GameWindow } from './play/game-window';
 import { PhoneServer } from './play/phone-server';
 import { PlayServer, type Game, type ServedGame } from './play/play-server';
+import { addServer, hasServer } from './projects/add-server';
 import type { ProjectSession } from './projects/session';
 import { createWindow } from './window';
 
@@ -58,6 +59,11 @@ export class EditorWindow {
           players: pages,
           close: () => game.destroy(),
         })),
+      addServer: async () => {
+        if (hasServer(path)) return false;
+        await addServer(path);
+        return true;
+      },
     });
     this.claude = new ClaudeService({
       root: path,

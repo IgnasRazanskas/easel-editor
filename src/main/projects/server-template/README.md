@@ -1,0 +1,15 @@
+# The server of {{name}}
+
+This program runs the game for all players. It needs [Rust](https://rustup.rs), but no PlayCanvas and
+no graphics card. In this folder:
+
+```sh
+cargo run                  # a server, which games join with app.network.connect()
+cargo run -- companion     # lets a game on this computer host, with app.network.host()
+cargo run -- --help        # all options
+cargo build --release      # the finished program, in target/release/
+```
+
+- `server.json` says which scene runs, what players get, and on which port.
+- `src/main.rs` has the code of this game. Add a behaviour for each kind of object there.
+- `crates/` belongs to Easel. **File ▸ Add Multiplayer Server…** replaces its files by newer ones.

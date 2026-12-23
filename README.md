@@ -33,6 +33,9 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   [on your phone](#playing-on-a-phone) by scanning a QR code.
 - **Build** a finished web version of the game into a folder or zip file, with the scenes and start
   scene you choose ([the docs](docs/editor.md#build-game)).
+- **Multiplayer**: add a server written in Rust to a project from the File menu. It runs the same
+  scenes and physics without PlayCanvas, on a dedicated machine or in the background of the game that
+  hosts ([the docs](docs/multiplayer.md)).
 - **Version control** with Git: commit, switch branches and look through the history in a panel of
   the editor, which compares and merges scenes by object
   ([the docs](docs/version-control.md)).

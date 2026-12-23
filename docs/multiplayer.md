@@ -5,13 +5,32 @@ program of its own: it runs no PlayCanvas and needs no graphics card. It keeps t
 spawns objects, simulates [physics](physics.md) with Rapier and tells every game what changed. The
 games show that, and send what their player does.
 
-Three things make a game multiplayer:
+Four things make a game multiplayer:
 
-1. Objects that all players share get a [Network Object](#network-object) component.
-2. Scripts use [`entity.network`](#in-scripts) for who owns an object, its variables and calls.
-3. A menu or script calls [`app.network.connect()`](#connecting) or `app.network.host()`.
+1. **File ▸ Add Multiplayer Server…** adds [the server](#the-server) to the project.
+2. Objects that all players share get a [Network Object](#network-object) component.
+3. Scripts use [`entity.network`](#in-scripts) for who owns an object, its variables and calls.
+4. A menu or script calls [`app.network.connect()`](#connecting) or [`host()`](#hosting-in-the-game).
 
-A game that is not connected runs as if there was no network, and simulates everything itself.
+A game that is not connected runs as if there was no network, and simulates everything itself. The
+same scenes, scripts and server code work in all three ways to play together:
+
+| Way              | Where the server runs                                                 | Players use                       |
+| ---------------- | --------------------------------------------------------------------- | --------------------------------- |
+| Dedicated server | On any computer, without graphics ([more](#a-dedicated-server))       | `connect('wss://example.com')`    |
+| Host             | In the background of one player's game ([more](#hosting-in-the-game)) | `host()`, and `connect()` to join |
+| Local tests      | In a terminal, while the editor plays                                 | `connect('ws://localhost:7777')`  |
+
+## Quick start
+
+1. Install [Rust](https://rustup.rs). Choose **File ▸ Add Multiplayer Server…** in the editor.
+2. Make a prefab `prefabs/Player.prefab.json` whose root has a Collider, a Character Controller, a
+   Network Object with authority **Owner**, and a script that moves it as [below](#in-scripts).
+3. Set `"playerPrefab": "prefabs/Player.prefab.json"` in `server/server.json`. Give an object of the
+   scene the tag `spawn-point` where players should start.
+4. Call `this.app.network.connect()` in a script of the scene.
+5. Run `cargo run` in `server/`, and press **Play** in the editor with
+   [two players](editor.md#play). Restart the server after you save changes of the scene.
 
 ## Network Object
 
@@ -159,7 +178,8 @@ try {
 | Of `app.network`            | Meaning                                                                                                                                       |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `connect(address, options)` | Joins a server. Resolves when all its objects are there. Options: `name` (`"Player"`) and `data` (null), which the server and all players get |
-| `disconnect()`              | Leaves. Spawned prefabs go away                                                                                                               |
+| `host(options)`             | Starts a server on this computer and joins it ([Hosting in the game](#hosting-in-the-game))                                                   |
+| `disconnect()`              | Leaves. Spawned prefabs go away. For the host, the server ends                                                                                |
 | `state`                     | `'offline'`, `'connecting'` or `'online'`. `isOnline` is true for the last                                                                    |
 | `playerId`, `players`       | This player's id, and a `Map` of all players by id: `{ id, name, data }`                                                                      |
 | `call(name, args)`          | Calls the game on the server                                                                                                                  |
@@ -178,6 +198,270 @@ with `https` can only connect to `wss://` addresses, as browsers demand.
 
 The game loads its scene itself, as in single player. Load the scene that the server runs; objects
 are matched by their `id` in the scene file, so both need the same version of it.
+
+## The server
+
+**File ▸ Add Multiplayer Server…** writes a Rust program to `server/` of the project:
+
+```text
+server/
+  Cargo.toml            The program
+  server.json           Settings
+  src/main.rs           The code of this game
+  crates/easel-net/     Packets, and how they travel
+  crates/easel-net-server/   The server: scenes, physics, players
+  crates/easel-net-client/   Joins a server from Rust, for bots and tests
+```
+
+`src/`, `server.json` and `Cargo.toml` are yours. `crates/` belongs to Easel: choosing the menu item
+again replaces the files there by those of the current version, after asking, and leaves the rest
+alone. It fails if `server/` has files that are something else. In `server/`:
+
+| Command                  | What it does                                             |
+| ------------------------ | -------------------------------------------------------- |
+| `cargo run`              | Runs a server until `Ctrl+C`                             |
+| `cargo run -- companion` | Lets games on this computer [host](#hosting-in-the-game) |
+| `cargo run -- --help`    | Shows all options                                        |
+| `cargo build --release`  | Makes the finished program, `target/release/game-server` |
+
+Options are `--config <file>`, `--public <folder>`, `--scene <path>`, `--max-players <count>` and
+`--listen <address>`. They come before what `server.json` says:
+
+```json
+{
+  "public": "../public",
+  "scene": "scenes/Main.scene.json",
+  "playerPrefab": "prefabs/Player.prefab.json",
+  "listen": "0.0.0.0:7777",
+  "maxPlayers": 16,
+  "sendRate": 20
+}
+```
+
+| Field          | Default                    | Meaning                                                                               |
+| -------------- | -------------------------- | ------------------------------------------------------------------------------------- |
+| `public`       | `"../public"`              | Folder with scenes and prefabs, relative to `server.json`. A finished build works too |
+| `scene`        | `"scenes/Main.scene.json"` | The scene to run, below that folder                                                   |
+| `playerPrefab` | `null`                     | What every player gets when they join, below that folder. `null` for nothing          |
+| `listen`       | `"0.0.0.0:7777"`           | Address and port. `127.0.0.1:7777` only lets this computer in                         |
+| `maxPlayers`   | `16`                       | Further players are told "The game is full."                                          |
+| `sendRate`     | `20`                       | How often changes are sent, in times per second, up to 60                             |
+
+Other fields are an error. `server.json` is looked for in the current folder, then next to the program.
+
+### What the server simulates
+
+It reads the scene and prefabs once, when it starts or first spawns them, and runs 60 ticks a second:
+
+- Networked objects with authority **Server**, or without an owner, are simulated with their
+  Collider, Rigidbody, Joint and Character Controller.
+- Objects that a player moves are where the game of that player says, and push others.
+- Colliders of all other objects are obstacles that stay where they are. A Dynamic Rigidbody or
+  Character Controller without a Network Object is left out, because each game simulates its own.
+- Everything else in the files, such as scripts, lights and sounds, is for the games only.
+
+Players start at the objects with the tag `spawn-point` in turn, turned like them, or at the origin.
+
+### Server code
+
+`src/main.rs` has the code of the game. A `Game` has the rules, and a `Behaviour` is what one kind of
+object does. The server makes one for each object whose Network Object names it in **Behaviour**, so
+its fields are the state of that object. All functions are optional:
+
+```rust
+use easel_net_server::math::{add, rotate, scale};
+use easel_net_server::{App, Behaviour, Game, ObjectId, PlayerId, Spawn, Value, World};
+
+fn main() -> std::process::ExitCode {
+    App::new(|| MyGame).behaviour("player", || Player { wait: 0.0 }).run()
+}
+
+struct MyGame;
+
+impl Game for MyGame {
+    fn accept(&mut self, _world: &World, _name: &str, data: &Value) -> Result<(), String> {
+        if data["password"] == "secret" {
+            Ok(())
+        } else {
+            Err("Wrong password.".to_string())
+        }
+    }
+}
+
+/// `"behaviour": "player"` on the root of the player prefab.
+struct Player {
+    wait: f32,
+}
+
+impl Behaviour for Player {
+    fn spawned(&mut self, world: &mut World, id: ObjectId) {
+        world.set_var(id, "health", 100);
+    }
+
+    fn tick(&mut self, _world: &mut World, _id: ObjectId, dt: f32) {
+        self.wait -= dt;
+    }
+
+    // this.entity.network.call('shoot') in a script
+    fn rpc(&mut self, world: &mut World, id: ObjectId, from: PlayerId, name: &str, _args: &Value) {
+        if name != "shoot" || from != world.owner(id) || self.wait > 0.0 {
+            return;
+        }
+        self.wait = 0.5;
+        let forward = rotate(world.rotation(id), [0.0, 0.0, -1.0]);
+        let from = add(world.position(id), scale(forward, 1.0));
+        if let Some(hit) = world.raycast(from, forward, 50.0, Some(id)) {
+            let health = world.var(hit.object, "health").as_i64().unwrap_or(0) - 25;
+            if hit.object != 0 {
+                world.set_var(hit.object, "health", health);
+            }
+        }
+        let bullet = Spawn::new("prefabs/Bullet.prefab.json").at(from);
+        match world.spawn(bullet) {
+            Ok(bullet) => world.set_velocity(bullet, scale(forward, 30.0)),
+            Err(error) => eprintln!("{error}"),
+        }
+    }
+}
+```
+
+| `Game`                         | When                                                                             |
+| ------------------------------ | -------------------------------------------------------------------------------- |
+| `start(world)`                 | The scene is there, and nobody has joined                                        |
+| `tick(world, dt)`              | 60 times a second, before physics                                                |
+| `accept(world, name, data)`    | Someone wants to join. An error keeps them out, and is what `connect` fails with |
+| `joined(world, player)`        | A player is in. By default this spawns their `playerPrefab`                      |
+| `left(world, player)`          | A player is about to go, along with the prefabs they own                         |
+| `rpc(world, from, name, args)` | A script called `app.network.call(name, args)`                                   |
+
+| `Behaviour`                                        | When                                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------------------ |
+| `spawned(world, id)`                               | The object was spawned, or the server started with it in the scene       |
+| `tick(world, id, dt)`                              | 60 times a second, before physics                                        |
+| `rpc(world, id, from, name, args)`                 | A script called `entity.network.call(name, args)`                        |
+| `touched(…, id, other, is_trigger)`, `released(…)` | Its collider began or stopped to touch another. `other` is 0 for scenery |
+| `owner_changed(world, id, old)`                    | It belongs to someone else                                               |
+| `despawned(world, id)`                             | It is gone                                                               |
+
+**Any player can call any object**, with any `args`, so compare `from` with `world.owner(id)` and check
+what arrives. The same is true for `rpc` of the game.
+
+| `World`                                                                                     | What it does                                                                               |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `spawn(Spawn::new(prefab).at(position).facing(rotation).owned_by(player).var(name, value))` | Creates a prefab in all games. Only the prefab is needed. Gives the `ObjectId` or an error |
+| `spawn_player(player)`, `next_spawn_point()`                                                | Creates the `playerPrefab`; the next object with the tag `spawn-point`                     |
+| `despawn(id)`, `exists(id)`                                                                 | Removes an object; whether it is there                                                     |
+| `objects()`, `objects_of(player)`, `find(name)`, `name(id)`, `prefab(id)`, `behaviour(id)`  | Finds objects, and says what they are                                                      |
+| `owner(id)`, `set_owner(id, player)`                                                        | Who it belongs to. 0 is nobody                                                             |
+| `var(id, name)`, `set_var(id, name, value)`                                                 | [Variables](#variables). The server can set them whatever the authority is                 |
+| `call(id, name, args)`, `call_owner(…)`                                                     | Calls the scripts of an object in all games, or in that of its owner                       |
+| `broadcast(name, args)`, `tell(player, name, args)`                                         | Calls `app.network.on('rpc:<name>')` in all games, or in one                               |
+| `input(id)`                                                                                 | What its owner gave [`sendInput`](#input-for-the-server), or null                          |
+| `position(id)`, `rotation(id)`, `set_position(…)`, `set_rotation(…)`, `set_scale(…)`        | Where it is in the world, as `[x, y, z]` and a quaternion `[x, y, z, w]`                   |
+| `teleport(id, position, rotation)`                                                          | Puts it somewhere at once, also what a player moves                                        |
+| `velocity(id)`, `set_velocity(…)`, `apply_impulse(…)`                                       | For a Dynamic Rigidbody                                                                    |
+| `move_character(id, delta)`, `jump(id, speed)`, `is_grounded(id)`                           | For a Character Controller, like [in scripts](physics.md)                                  |
+| `raycast(origin, direction, max_distance, exclude)`                                         | The nearest thing hit: `object` (0 for scenery), `distance`, `point`, `normal`             |
+| `players()`, `player(id)`, `kick(player, reason)`                                           | Players with `id`, `name` and `data`                                                       |
+| `time()`, `scene()`                                                                         | Seconds since the server started, and the path of the scene                                |
+
+An object that is gone is no error: changes do nothing, and questions give zero or null. Values are
+those of JSON; `json!({ "x": 1 })` makes one. `easel_net_server::math` has functions for vectors and
+rotations.
+
+A character with authority **Server** is moved by its behaviour:
+
+```rust
+fn tick(&mut self, world: &mut World, id: ObjectId, dt: f32) {
+    let input = world.input(id);
+    let axis = |name: &str| (input[name].as_f64().unwrap_or(0.0) as f32).clamp(-1.0, 1.0);
+    let step = [axis("x") * 4.0 * dt, 0.0, axis("z") * 4.0 * dt];
+    world.move_character(id, step);
+}
+```
+
+### A dedicated server
+
+Build with `cargo build --release` on the system that the server runs on. It needs these files, and
+neither a graphics card nor Node.js or the PlayCanvas engine:
+
+```text
+game-server             From server/target/release/
+server.json             With "public": "public"
+public/                 The public/ folder of the project, or a finished build of the game
+```
+
+Only `*.scene.json`, `*.prefab.json` and the `*.mesh.glb` files of Convex Hull and Triangle Mesh
+colliders are read. Start one program with its own `--listen` port for each match.
+
+The server speaks `ws://`. A page that was opened with `https` needs `wss://`, so put a proxy with a
+certificate in front, for example Caddy with `play.example.com { reverse_proxy 127.0.0.1:7777 }`,
+and connect to `wss://play.example.com`.
+
+### Hosting in the game
+
+A browser cannot take connections, so a small program next to the game does it: the server with the
+argument `companion`. It waits on this computer, port 7770, and `host()` asks it to run a server:
+
+```js
+const { invites } = await this.app.network.host({ name: 'Ada', lan: true });
+// invites: ['ws://192.168.1.5:7777'], which others give network.connect()
+```
+
+| Option         | Default          | Meaning                                                                            |
+| -------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| `name`, `data` | As for `connect` | Who the host is                                                                    |
+| `lan`          | `false`          | Whether others can join over the network, at the `listen` address of `server.json` |
+| `scene`        | `server.json`    | The scene to run                                                                   |
+| `maxPlayers`   | `server.json`    | How many can join, with the host                                                   |
+
+The server ends when the host disconnects or closes the game. It is the same server as a dedicated
+one, in a program of its own, so the game keeps its frame rate. `app.network.isHost` is true for the
+host. To test it, run `cargo run -- companion` in `server/`.
+
+A game that people download, for example with Electron, brings the program along and starts it:
+
+```js
+// main process of Electron. The folder has game-server, server.json and public/.
+const { spawn } = require('node:child_process');
+spawn(path.join(folder, 'game-server'), ['companion', '--exit-with-parent'], {
+  cwd: folder,
+  stdio: ['pipe', 'ignore', 'ignore'], // it ends when the pipe closes, so with the game
+});
+```
+
+Only pages of this computer can ask it to host: `http://localhost`, `http://127.0.0.1` and `file://`.
+Add `--allow-origin https://example.com` for others. `--port` changes the port, and then
+`app.network.companion = 'ws://127.0.0.1:<port>'` has to say so in the game.
+
+### Extending it
+
+- **A new kind of object** is a new `Behaviour`, added with `.behaviour("name", …)`.
+- **A new action** needs no new message: use calls and variables.
+- **Another way to connect** implements `ServerTransport` and `ClientTransport` of
+  `easel_net::transport`: a few functions that send and receive bytes. Pass it to `App::server`.
+- **A new message** is a variant in `crates/easel-net/src/message.rs`, handled in `server.rs` and in
+  `src/easel/network.js`. Updating the server replaces these files, so rather avoid it.
+- **Bots and tests** use `easel_net_client::Client`. `crates/easel-net-server/tests/server.rs` runs
+  whole games with `easel_net::memory`, without a network.
+
+### What is not possible yet
+
+- The owner of a character with authority **Server** sees it react late: there is no prediction.
+  Calls are not checked against where things were when a player saw them.
+- A server runs one scene. It cannot change scenes, except by starting another server.
+- Every player gets everything, also what is far away or hidden from them.
+- Clients cannot spawn objects. Call the server, which decides.
+- Networked objects cannot be children of others in spawned prefabs, and a parent of a networked
+  object in a scene does not move it.
+- Colliders that take the shape of a Torus mesh, and children turned inside of unevenly scaled
+  parents, differ from those in the game.
+- Assets of [linked packages](packages.md) are only found in a finished build: set `public` to it.
+- The server uses the `rapier3d` crate 0.30, and games a newer release of the same engine for
+  JavaScript. Both obey the same settings, but do not simulate bit by bit alike, which does not matter
+  as only one of them simulates each object.
+
+## Older projects
 
 A project made with an older Easel needs the current files of
 `src/main/projects/template/src/easel/` in its `src/easel/` ([The game](projects.md#the-game)). Play

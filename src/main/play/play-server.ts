@@ -219,6 +219,8 @@ export class PlayServer {
         // A phone is told the port each time, so there another one is better than none.
         strictPort: !this.isPublic,
         open: false,
+        // Rust writes thousands of files there while it builds a multiplayer server.
+        watch: { ignored: ['**/server/target/**'] },
         fs: {
           allow: [
             vite.searchForWorkspaceRoot(root),

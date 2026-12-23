@@ -118,6 +118,7 @@ project, it has these tools of Easel:
 | `create_scene`, `open_scene`, `update_scene_settings`, `save`                                                            | Work with scenes                                                                          |
 | `undo`                                                                                                                   | Take back its own last change                                                             |
 | `play`, `read_console`, `stop_play`                                                                                      | Play the open scene, read errors, warnings and logs, and close the Play windows it opened |
+| `add_server`                                                                                                             | Add a [multiplayer server](multiplayer.md#the-server) to the project                      |
 
 Changes of the scene go through the editor. They show at once, each call is one step of Undo, and
 the scene is not saved until someone saves; Claude does that when it is asked to or has to open

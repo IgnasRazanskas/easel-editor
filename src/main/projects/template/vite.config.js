@@ -76,5 +76,6 @@ export default async function () {
     const { default: vue } = await import(plugin);
     plugins.push(vue());
   }
-  return { plugins };
+  // Rust writes thousands of files there while it builds a multiplayer server.
+  return { plugins, server: { watch: { ignored: ['**/server/target/**'] } } };
 }

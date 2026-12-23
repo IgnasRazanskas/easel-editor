@@ -18,6 +18,8 @@ export interface EditorToolsHost {
   /** Tells the editor UI about files that changed. */
   reloadProject(): Promise<void>;
   playWindows(): PlayWindow[];
+  /** Adds a multiplayer server to the project. False if it has one, which stays as it is. */
+  addServer(): Promise<boolean>;
 }
 
 const DEFAULT_SECONDS = 5;
@@ -44,6 +46,8 @@ export class EditorTools {
         return { text: await this.describe(this.host.playWindows()) };
       case 'stop_play':
         return { text: this.stopPlay() };
+      case 'add_server':
+        return this.addServer();
     }
     if (!CLAUDE_TOOLS.some((tool) => tool.name === name && !tool.inMain)) {
       return { text: `There is no tool ${name}.`, isError: true };
@@ -73,6 +77,18 @@ export class EditorTools {
       this.waiting.set(id, resolve);
       this.host.send({ id, name, input });
     });
+  }
+
+  private async addServer(): Promise<ToolResult> {
+    try {
+      const isNew = await this.host.addServer();
+      const text = isNew
+        ? 'Added server/. Its code goes in server/src/main.rs, and server.json has its settings.'
+        : 'The project has a server already, in server/. Nothing was changed.';
+      return { text };
+    } catch (error) {
+      return { text: error instanceof Error ? error.message : String(error), isError: true };
+    }
   }
 
   private async play(seconds: unknown): Promise<ToolResult> {

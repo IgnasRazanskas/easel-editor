@@ -1132,12 +1132,12 @@ and dragging clips into the graph are unsupported.
 
 ## Menus
 
-| Menu       | Items                                                                                                                                                                                                      |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`) |
-| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                       |
-| GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                                                                 |
-| View       | [Version Control](version-control.md) (`Ctrl+Shift+G`), [Claude Code](claude-code.md) (`Ctrl+Shift+L`), Reset Layout                                                                                       |
+| Menu       | Items                                                                                                                                                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, [Add Multiplayer Server…](multiplayer.md#the-server), Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`) |
+| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                                                                             |
+| GameObject | Create Empty, 3D Object ▸ the seven meshes                                                                                                                                                                                                                       |
+| View       | [Version Control](version-control.md) (`Ctrl+Shift+G`), [Claude Code](claude-code.md) (`Ctrl+Shift+L`), Reset Layout                                                                                                                                             |
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
 project, or closing the window with unsaved changes asks whether to discard them.

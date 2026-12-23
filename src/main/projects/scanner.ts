@@ -33,8 +33,8 @@ import { PackageIndex } from './package-index';
 
 const SCENE_SUFFIX = `.${SCENE_FILE_EXTENSION}`;
 
-/** Build output, only skipped at the top level: `src/build` may well hold scripts. */
-const OUTPUT_FOLDERS = new Set(['dist', 'build', 'out', 'coverage']);
+/** Build output, only skipped at exactly these paths: `src/build` may well hold scripts. */
+const OUTPUT_FOLDERS = new Set(['dist', 'build', 'out', 'coverage', 'server/target']);
 
 /** Larger files are bundled libraries, not scripts someone edits. */
 const MAX_SCRIPT_BYTES = 1_000_000;
