@@ -69,6 +69,7 @@ import {
   type ProjectEntry,
   type ProjectFolder,
 } from './project-entries';
+import { hasSources, usePieces } from './use-pieces';
 
 /** What a new script is called until the user names it. */
 const NEW_SCRIPT_NAME = 'NewScript';
@@ -1086,10 +1087,18 @@ export class ProjectPanel {
       case 'file':
         if (isMeshPath(entry.path)) return [{ label: add, action }];
         if (this.editor.library.sprites.get(entry.path)) {
-          return [
+          const entries: MenuEntry[] = [
             { label: 'Open', action },
             { label: add, action: () => this.editor.createSprite(entry.path) },
           ];
+          if (hasSources(this.editor, entry.path)) {
+            const where = this.editor.focus ? 'Prefab' : 'Scene';
+            entries.push({
+              label: `Use for Images in ${where}`,
+              action: () => usePieces(this.editor, entry.path),
+            });
+          }
+          return entries;
         }
         if (
           this.files &&

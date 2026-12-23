@@ -953,7 +953,9 @@ folder, as tiles or a list.
 - Right-click one PNG, JPEG, WebP or AVIF and choose **Create Sprite**. Select several and
   right-click one for **Pack Texture Atlas**. Double-click the resulting sprite to edit
   frames, pivots, 9-slicing and animation order in the [Sprite Editor](assets.md#sprites-and-texture-atlases).
-  Right-click a sprite for **Add to Scene** or **Add to Prefab**.
+  Right-click a sprite for **Add to Scene** or **Add to Prefab**. A packed atlas also has **Use for
+  Images in Scene** (or **in Prefab**), which makes Elements use
+  [its pieces](assets.md#using-single-pieces-of-an-atlas) instead of the images packed in it.
 - Dragging files and folders from the desktop onto a folder, or onto the files of the open one,
   copies them into the project and selects them. A `.glb` or `.gltf` becomes a folder with its
   meshes, materials, images, animation clips and a prefab ([how](assets.md#importing-files)).

@@ -136,7 +136,12 @@ that something still uses by its own path is loaded in addition to the atlas, so
   remove the `source` of that frame from the `.sprite.json`.
 - This needs the `source` of the frames, which atlases packed by older versions of Easel do not
   have. Pack those again, or add it by hand. Their pieces can still be chosen in the window.
-- Packing does not change what already uses the images.
+- Packing does not change what already uses the images. Right-click the atlas in **Project** and choose
+  **Use for Images in Scene** (**Use for Images in Prefab** in prefab mode) to change the image
+  Elements of the open scene or prefab from the packed images to their pieces, in one undo step.
+  Elements that are part of a prefab instance stay as they are: open the prefab and do it there. The
+  entry is there only for sprites whose frames have a `source`. It does not change other scenes,
+  Sprite components or scripts.
 - Materials, lights, particles and script attributes cannot use a piece. They need a whole texture.
 
 In a scene or prefab file, name the atlas and the frame:
