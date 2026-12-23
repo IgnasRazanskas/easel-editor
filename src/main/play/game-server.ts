@@ -22,6 +22,12 @@ export class GameServer {
   /** Resolves when the program that runs has ended. */
   private ended: Promise<void> = Promise.resolve();
   private isStopping = false;
+  /** While true, the program that ends is replaced by a new one. */
+  private isRestarting = false;
+  /** How often {@link stop} was called, which also ends a restart. */
+  private stops = 0;
+  /** Called once it is not starting anymore. */
+  private waiting: (() => void)[] = [];
   private timer: NodeJS.Timeout | undefined;
   private state: GameServerState;
 
@@ -65,20 +71,27 @@ export class GameServer {
     });
     this.child = child;
     this.isStopping = false;
+    this.isRestarting = false;
     this.change({ status: 'starting', port: null, problem: null, output: '' });
     for (const stream of [child.stdout, child.stderr]) {
       stream.setEncoding('utf8');
-      stream.on('data', (text: string) => this.print(text));
+      stream.on('data', (text: string) => {
+        // What the one before still prints is not about the one that comes.
+        if (this.child === child && !this.isRestarting) this.print(text);
+      });
     }
     this.ended = new Promise((resolve) => {
       const end = (problem: string): void => {
         if (this.child !== child) return;
         this.child = null;
-        this.change({
-          status: 'stopped',
-          port: null,
-          problem: this.isStopping ? null : problem,
-        });
+        // Games would take it as stopped for good.
+        if (!this.isRestarting) {
+          this.change({
+            status: 'stopped',
+            port: null,
+            problem: this.isStopping ? null : problem,
+          });
+        }
         resolve();
       };
       child.on('error', (error) => end(error.message));
@@ -86,8 +99,44 @@ export class GameServer {
     });
   }
 
+  /**
+   * Builds and runs it anew, so it has the code and the saved files of now. Does nothing unless it
+   * was started: it runs, or it ended by itself, which a change may have fixed.
+   *
+   * Its status is `starting` from the call on. Resolves once it is not anymore: games can connect,
+   * or it ended. Rejects if it cannot be started.
+   */
+  async restart(): Promise<void> {
+    if (!this.child && this.state.problem === null) return;
+    const { stops } = this;
+    this.isRestarting = true;
+    this.change({ status: 'starting', port: null, problem: null, output: '' });
+    await this.end();
+    if (stops !== this.stops) return;
+    try {
+      this.start();
+    } catch (error) {
+      this.isRestarting = false;
+      const problem = error instanceof Error ? error.message : String(error);
+      this.change({ status: 'stopped', problem });
+      throw error;
+    }
+    if (this.state.status === 'starting') {
+      await new Promise<void>((resolve) => this.waiting.push(resolve));
+    }
+  }
+
   /** Ends it, if it runs. Resolves when its port is free again. */
   async stop(): Promise<void> {
+    this.stops++;
+    const wasRestarting = this.isRestarting;
+    this.isRestarting = false;
+    await this.end();
+    // A restart can have ended the program already, and was about to start the next one.
+    if (wasRestarting && !this.child) this.change({ status: 'stopped', port: null });
+  }
+
+  private async end(): Promise<void> {
     if (!this.child) return;
     this.isStopping = true;
     killTree(this.child);
@@ -108,6 +157,9 @@ export class GameServer {
     this.timer = undefined;
     this.state = { ...this.state, ...changes };
     this.onChange(this.state);
+    if (this.state.status !== 'starting') {
+      for (const resolve of this.waiting.splice(0)) resolve();
+    }
   }
 }
 

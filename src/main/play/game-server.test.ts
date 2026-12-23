@@ -65,6 +65,47 @@ it('runs until it is stopped, with the program that Cargo started, and starts ag
   ]);
 });
 
+it('runs anew on a restart, but only if it was started', async () => {
+  server = serverOf(`
+    const server = require('node:net').createServer();
+    server.listen(0, '127.0.0.1', () => console.log(
+      require('node:fs').readFileSync('scene.txt', 'utf8') + ' is open on port ' + server.address().port));
+  `);
+  writeFileSync(join(root, 'server/scene.txt'), 'first');
+  await server.restart();
+  expect(server.read().status).toBe('stopped');
+
+  server.start();
+  await isRunning();
+  writeFileSync(join(root, 'server/scene.txt'), 'second');
+  states = [];
+  // As when Play is clicked twice: both wait for the one that runs in the end.
+  const restarts = [server.restart(), server.restart()];
+  expect(server.read()).toMatchObject({ status: 'starting', port: null, output: '' });
+  await Promise.all(restarts);
+  expect(server.read().status).toBe('running');
+  expect(server.read().output).toContain('second');
+  expect(server.read().output).not.toContain('first');
+  expect(states.map(({ status }) => status)).not.toContain('stopped');
+});
+
+it('restarts one that ended by itself, and stays stopped if it is stopped meanwhile', async () => {
+  server = serverOf(`process.exitCode = 1;`);
+  server.start();
+  await vi.waitFor(() => expect(server.read().status).toBe('stopped'), 10_000);
+  writeFileSync(
+    join(root, 'server/server.cjs'),
+    `console.log('x is open on port 1'); setInterval(() => {}, 1000);`,
+  );
+  await server.restart();
+  expect(server.read()).toMatchObject({ status: 'running', problem: null });
+
+  const restart = server.restart();
+  await server.stop();
+  await restart;
+  expect(server.read()).toMatchObject({ status: 'stopped', problem: null });
+});
+
 it('says why it ended by itself', async () => {
   server = serverOf(`
     console.error('     Running \`target/debug/game-server\`');

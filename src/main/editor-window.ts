@@ -131,6 +131,9 @@ export class EditorWindow {
   async play(scene: string, instances: PlayInstances, document: string): Promise<void> {
     const snapshot = await this.snapshot(scene);
     if (this.window.isDestroyed()) return;
+    // The game connects as it starts, so it waits for a server that has the changes of now.
+    await this.gameServer.restart().catch(console.error);
+    if (this.window.isDestroyed()) return;
     const players = await Promise.all(
       Array.from({ length: instances }, () => this.playServer.add(snapshot)),
     );

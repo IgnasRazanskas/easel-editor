@@ -1268,7 +1268,8 @@ and choose **Inspect**. For player profiles, keys and consoles see
 ### Start the multiplayer server
 
 If the project has a [multiplayer server](multiplayer.md#the-server), two joined buttons right of Play
-start and stop it (**Start Server**, **Stop Server**) and show what it prints (**Server Output**). See
+start and stop it (**Start Server**, **Stop Server**) and show what it prints (**Server Output**).
+While it is started, every **Play** restarts it, so it has the saved changes. See
 [Start Server](multiplayer.md#start-server).
 
 ### Test on a phone

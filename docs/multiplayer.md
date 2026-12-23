@@ -31,7 +31,7 @@ same scenes, scripts and server code work in all ways to play together:
    scene the tag `spawn-point` where players should start.
 4. Call `this.app.network.connect()` in a script of the scene.
 5. Save the scene, click [**Start Server**](#start-server) next to Play, and press **Play** with
-   [two players](editor.md#play). Restart the server after you save changes of the scene.
+   [two players](editor.md#play). Each **Play** restarts the server, so save your changes first.
 
 ## Network Object
 
@@ -236,11 +236,21 @@ It needs [Rust](https://rustup.rs), and on Windows also **Desktop development wi
 [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/). If the server
 cannot start or ends by itself, a notification says why.
 
-The server runs the `scene` of `server.json`, not the one that is open, and reads the saved files.
-After saving a scene or prefab, or changing `server.json` or the Rust code, stop and start it again.
+The server runs the `scene` of `server.json`, not the one that is open, and reads the saved files,
+unlike Play, which shows unsaved changes too. So save before you press Play.
+
+**Play** restarts a server that you started, so it has the saved scenes and prefabs, `server.json`
+and Rust code of now; you do not have to stop and start it yourself. That also goes for one that
+ended by itself, for example because the code did not compile: fix it and press Play again. The Play
+window opens once the server is ready or has failed, and the **Play** button is busy until then.
+Because every Play restarts the server, games in windows that were open before are disconnected. For
+two players in one match choose [**2 instances**](editor.md#play), or connect the earlier window
+again. A server that you did not start, or stopped with **Stop Server**, stays off: Play never starts
+one by itself.
+
 It keeps running when Play windows close or the editor is reloaded, and stops when you open another
-project or close Easel. It does not start with Play by itself, and there is no menu item or shortcut.
-Command line options, `companion` and the feature `steam` need a terminal.
+project or close Easel. There is no menu item or shortcut. Command line options, `companion` and the
+feature `steam` need a terminal.
 
 ### On the command line
 
