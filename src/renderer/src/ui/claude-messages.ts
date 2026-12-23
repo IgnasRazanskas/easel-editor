@@ -4,6 +4,7 @@ import type { ChatItem, ToolItem } from '../../../shared/claude';
 import { findEaselTool } from '../../../shared/claude-tools';
 import { isRecord } from '../../../shared/records';
 import { h } from './dom';
+import { icon, type IconName } from './icons';
 import { renderMarkdown } from './markdown';
 import { button } from './settings-dialog';
 
@@ -37,13 +38,18 @@ export function renderItem(item: ChatItem, context: MessageContext): HTMLElement
       return foldable(
         item.id,
         'claude-thinking',
-        ['Thinking'],
+        [icon('light'), 'Thinking'],
         [h('p', { text: item.text })],
         false,
         context,
       );
     case 'notice':
-      return h('p', { class: `claude-notice ${item.tone}`, text: item.text });
+      return h(
+        'div',
+        { class: `claude-notice ${item.tone}` },
+        icon(item.tone === 'error' ? 'warning' : 'info'),
+        h('p', { text: item.text }),
+      );
     case 'tool':
       return renderTool(item, context);
   }
@@ -55,17 +61,79 @@ const STATES: Record<ToolItem['state'], string> = {
   failed: 'Failed',
   stopped: 'Stopped',
 };
+const STATE_ICONS: Record<ToolItem['state'], IconName> = {
+  running: 'spinner',
+  done: 'check',
+  failed: 'close',
+  stopped: 'stop',
+};
+
+/** By the name of the tool. Those of Easel go without the name of their server. */
+const TOOL_ICONS: Record<string, IconName> = {
+  Read: 'file',
+  Edit: 'pencil',
+  MultiEdit: 'pencil',
+  NotebookEdit: 'pencil',
+  Write: 'filePlus',
+  Bash: 'output',
+  PowerShell: 'output',
+  Grep: 'search',
+  Glob: 'folder',
+  WebFetch: 'globalSpace',
+  WebSearch: 'globalSpace',
+  Agent: 'bot',
+  Task: 'bot',
+  TodoWrite: 'checklist',
+  AskUserQuestion: 'question',
+  ExitPlanMode: 'checklist',
+  read_docs: 'book',
+  get_scene: 'scene',
+  get_objects: 'eye',
+  get_project: 'folder',
+  get_component_types: 'puzzle',
+  create_objects: 'gameObject',
+  create_ui: 'ui',
+  update_objects: 'sliders',
+  move_objects: 'move',
+  duplicate_objects: 'copy',
+  delete_objects: 'trash',
+  select_objects: 'target',
+  create_prefab: 'prefab',
+  apply_to_prefab: 'prefab',
+  open_prefab: 'prefab',
+  close_prefab: 'back',
+  create_scene: 'scene',
+  open_scene: 'scene',
+  save: 'save',
+  update_scene_settings: 'sliders',
+  play: 'play',
+  read_console: 'output',
+  stop_play: 'stop',
+  add_server: 'server',
+};
+
+/** What stands for a tool. Those that are not known, such as of other servers, get a plug. */
+export function toolIcon(name: string): SVGSVGElement {
+  const known = findEaselTool(name)?.name ?? name;
+  return icon(Object.hasOwn(TOOL_ICONS, known) ? TOOL_ICONS[known]! : 'plug');
+}
 
 function renderTool(item: ToolItem, context: MessageContext): HTMLElement {
   const { name, input, state, output } = item;
   const { title, subject } = nameTool(name, input, context.folder);
   const label = STATES[state];
+  const mark = h(
+    'span',
+    { class: `claude-tool-state ${state}`, title: label, attrs: { role: 'img' } },
+    icon(STATE_ICONS[state]),
+  );
+  mark.setAttribute('aria-label', label);
   const summary = [
-    h('span', { class: `claude-dot ${state}`, title: label, attrs: { role: 'img' } }),
+    h('span', { class: `claude-tool-icon ${state}` }, toolIcon(name)),
     h('span', { class: 'claude-tool-title', text: title }),
     h('span', { class: 'claude-tool-subject', text: subject, title: subject }),
+    mark,
   ];
-  summary[0]!.setAttribute('aria-label', label);
   const body = toolDetails(name, input, context);
   // What it says after a change is no news, unless it failed.
   if (output !== '' && (!isChange(name) || state === 'failed')) {
@@ -85,7 +153,9 @@ function foldable(
   isOpen: boolean,
   { toggled }: MessageContext,
 ): HTMLElement {
-  const head = h('summary', {}, ...summary);
+  const caret = icon('caret');
+  caret.classList.add('claude-caret');
+  const head = h('summary', {}, caret, ...summary);
   const element = h('details', { class: kind }, head, ...body);
   element.open = toggled.get(id) ?? isOpen;
   head.addEventListener('click', () => toggled.set(id, !element.open));
@@ -203,7 +273,9 @@ export function toolDetails(name: string, input: Input, context: MessageContext)
   }
   const file = text('file_path');
   if (file !== '' && (isChange(name) || name === 'Read') && !isOutside(file, context.folder)) {
-    parts.push(button('Open in Code Editor', () => context.openFile(file)));
+    const open = button('Open in Code Editor', () => context.openFile(file));
+    open.prepend(icon('reveal'));
+    parts.push(open);
   }
   return parts;
 }
@@ -213,9 +285,14 @@ const asText = (value: unknown): string => (typeof value === 'string' ? value : 
 function planView(todos: unknown): HTMLElement {
   const items = (Array.isArray(todos) ? todos.filter(isRecord) : []).map((todo) => {
     const isDone = todo.status === 'completed';
-    const mark = isDone ? '✓' : todo.status === 'in_progress' ? '▸' : '○';
-    const text = `${mark} ${String(todo.content)}`;
-    return h('li', { class: isDone ? 'dim' : '', text });
+    const isActive = todo.status === 'in_progress';
+    const mark = h(
+      'span',
+      { attrs: { role: 'img', 'aria-label': isDone ? 'Done' : isActive ? 'Working' : 'To do' } },
+      icon(isDone ? 'check' : isActive ? 'caret' : 'circle'),
+    );
+    const kind = isDone ? 'done' : isActive ? 'active' : '';
+    return h('li', { class: kind }, mark, h('span', { text: String(todo.content) }));
   });
   return h('ul', { class: 'claude-plan' }, ...items);
 }

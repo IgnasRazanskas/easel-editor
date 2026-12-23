@@ -31,10 +31,10 @@ of a tab opens it [anywhere else](editor.md#arranging-the-panels). Its place is 
 ├────────────────────────────────────────────────┤
 │                    Make a door that opens when │
 │                    the player comes near       │
-│ ● Write  src/scripts/door.mjs                  │
-│   + import { Script } from 'playcanvas';       │
-│ ● Create objects  Door                         │
-│ ● Play the scene                               │
+│ ▾ ✎ Write  src/scripts/door.mjs              ✓ │
+│     + import { Script } from 'playcanvas';     │
+│ ▸ ⬡ Create objects  Door                     ✓ │
+│ ▸ ▶ Play the scene                           ✓ │
 │ The door slides up within 3 m …                │
 │ Claude waits for your answer.                  │
 ├────────────────────────────────────────────────┤
@@ -53,10 +53,12 @@ of a tab opens it [anywhere else](editor.md#arranging-the-panels). Its place is 
   scene or prefab that is open and what is selected, which Claude is told with it.
 - Replies appear while they are written, as formatted text. Web links open in the browser, and links
   to files of the project in the [code editor](projects.md#code-editor).
-- Each thing Claude does is a line with a dot: grey and blinking while it works, green when done, red
-  when it failed. Click it for the details and the result. Changes of files are open at once, with
-  removed lines in red and added lines in green, and **Open in Code Editor**. **Thinking** opens what
-  Claude thought, if the program tells it.
+- Each thing Claude does is a card with an icon for the tool, such as a pencil for a change of a
+  file or a triangle for Play. At its right is a spinner while it works, a green check when done, a
+  red cross when it failed and a square when it was stopped. Click it for the details and the result.
+  Changes of files are open at once, with removed lines in red and added lines in green, and **Open in
+  Code Editor**. A plan ticks off its steps. **Thinking** opens what Claude thought, if the program
+  tells it.
 - **Stop** (`Esc` in the panel) ends what Claude is doing. What it did until then stays.
 - A message that starts with `/`, such as `/compact`, is a command of Claude Code. Those that need a
   terminal, such as `/login`, do not work here.
