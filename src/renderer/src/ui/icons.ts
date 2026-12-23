@@ -51,6 +51,8 @@ const markup = {
   caretUp: `<svg ${attrs}><path d="M4 10l4-4 4 4"/></svg>`,
   play: `<svg ${attrs}><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>`,
   phone: `<svg ${attrs}><rect x="4" y="1.5" width="8" height="13" rx="1.5"/><path d="M7 12.3h2"/></svg>`,
+  server: `<svg ${attrs}><rect x="2" y="2.5" width="12" height="4.7" rx="1"/><rect x="2" y="8.8" width="12" height="4.7" rx="1"/><path d="M4.6 4.85h.1M4.6 11.15h.1M8.5 4.85h3M8.5 11.15h3"/></svg>`,
+  output: `<svg ${attrs}><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1"/><path d="M4.5 6 6.8 8 4.5 10M8.3 10.3h3"/></svg>`,
   qrCode: `<svg ${attrs}><path d="M2.2 2.2h4v4h-4zM9.8 2.2h4v4h-4zM2.2 9.8h4v4h-4z"/><path d="M9.8 9.8h1.4v1.4M13.8 9.8v1.4M9.8 13.8h1.4M13.8 13.8h-.2"/></svg>`,
   plus: `<svg ${attrs}><path d="M8 3v10M3 8h10"/></svg>`,
   reveal: `<svg ${attrs}><path d="M7 3.5H2.8v9.7h9.7V9"/><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/></svg>`,

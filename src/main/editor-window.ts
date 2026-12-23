@@ -11,6 +11,7 @@ import { EditorTools } from './claude/editor-tools';
 import { playedGame, type PlayedGame } from './claude/game-messages';
 import claudeInstructions from './claude/instructions.md?raw';
 import { createGameWindow, type GameWindow } from './play/game-window';
+import { GameServer } from './play/game-server';
 import { PhoneServer } from './play/phone-server';
 import { PlayServer, type Game, type ServedGame } from './play/play-server';
 import { addServer, hasServer } from './projects/add-server';
@@ -25,6 +26,8 @@ export class EditorWindow {
   private documentDirty = false;
   private readonly playServer: PlayServer;
   private readonly phoneServer: PhoneServer;
+  /** The multiplayer server of the project, if it has one. */
+  readonly gameServer: GameServer;
   /** Windows that play the game, in the order they were opened. */
   private readonly games = new Map<
     BaseWindow,
@@ -50,6 +53,7 @@ export class EditorWindow {
     const send = (channel: string, message: unknown): void => {
       if (!win.isDestroyed()) win.webContents.send(channel, message);
     };
+    this.gameServer = new GameServer(path, (state) => send(IpcChannel.GameServerChanged, state));
     this.claudeTools = new EditorTools({
       send: (call) => send(IpcChannel.ClaudeTool, call),
       reloadProject: () => this.reloadProject(),
@@ -62,6 +66,7 @@ export class EditorWindow {
       addServer: async () => {
         if (hasServer(path)) return false;
         await addServer(path);
+        this.gameServer.refresh();
         return true;
       },
     });
@@ -105,6 +110,7 @@ export class EditorWindow {
       for (const game of [...this.games.keys()]) game.destroy();
       this.playServer.close().catch(console.error);
       this.stopPhoneTest().catch(console.error);
+      this.gameServer.stop().catch(console.error);
       this.building?.abort();
     });
 
@@ -268,6 +274,7 @@ export class EditorWindow {
   }
 
   async reloadProject(): Promise<void> {
+    this.gameServer.refresh();
     const contents = await this.session.refresh();
     if (!contents || this.window.isDestroyed()) return;
     this.window.webContents.send(IpcChannel.ProjectChanged, contents);

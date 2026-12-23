@@ -158,7 +158,8 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
 - For players behind routers, use `host({ relay: 'steam' })` and `connect('steam://…')`. Nothing else
   changes for Steam, so do not write code of your own for it.
 - `play` does not start the server. Check its code with `cargo check` in `server/`, and tell the user
-  to run `cargo run` there. It needs Rust, which you do not install without asking.
+  to click **Start Server** next to Play, or to stop and start it again after changes to the code or
+  to saved scenes. It needs Rust, which you do not install without asking.
 
 ### Other features to use instead of building your own
 

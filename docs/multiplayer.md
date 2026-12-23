@@ -20,7 +20,7 @@ same scenes, scripts and server code work in all ways to play together:
 | Dedicated server | On any computer, without graphics ([more](#a-dedicated-server))       | `connect('wss://example.com')`                                 |
 | Host             | In the background of one player's game ([more](#hosting-in-the-game)) | `host()`, and `connect()` to join                              |
 | Host over Steam  | The same, and players reach it over Steam's relays ([more](#steam))   | `host({ relay: 'steam' })`, and `connect('steam://…')` to join |
-| Local tests      | In a terminal, while the editor plays                                 | `connect('ws://localhost:7777')`                               |
+| Local tests      | In the background of the editor ([more](#start-server))               | `connect('ws://localhost:7777')`                               |
 
 ## Quick start
 
@@ -30,7 +30,7 @@ same scenes, scripts and server code work in all ways to play together:
 3. Set `"playerPrefab": "prefabs/Player.prefab.json"` in `server/server.json`. Give an object of the
    scene the tag `spawn-point` where players should start.
 4. Call `this.app.network.connect()` in a script of the scene.
-5. Run `cargo run` in `server/`, and press **Play** in the editor with
+5. Save the scene, click [**Start Server**](#start-server) next to Play, and press **Play** with
    [two players](editor.md#play). Restart the server after you save changes of the scene.
 
 ## Network Object
@@ -217,7 +217,34 @@ server/
 
 `src/`, `server.json` and `Cargo.toml` are yours. `crates/` belongs to Easel: choosing the menu item
 again replaces the files there by those of the current version, after asking, and leaves the rest
-alone. It fails if `server/` has files that are something else. In `server/`:
+alone. It fails if `server/` has files that are something else.
+
+### Start Server
+
+A project with a server has two joined buttons right of Play in the toolbar. They are hidden in other
+projects, and appear when the server is added.
+
+- The **server** button (tooltip **Start Server**) builds and runs the server, like `cargo run` in
+  `server/`. It is dimmed blue while Rust builds, which takes a few minutes the first time, and blue
+  while the server runs. A notification says when games can connect, and on which port. Click it again
+  (**Stop Server**) to stop the server, or the build.
+- The **output** button opens **Server Output**, with the last 50,000 characters that Rust and the
+  server printed, such as errors in `src/main.rs` and its `println!`. It stays readable after the
+  server stopped.
+
+It needs [Rust](https://rustup.rs), and on Windows also **Desktop development with C++** of the
+[Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/). If the server
+cannot start or ends by itself, a notification says why.
+
+The server runs the `scene` of `server.json`, not the one that is open, and reads the saved files.
+After saving a scene or prefab, or changing `server.json` or the Rust code, stop and start it again.
+It keeps running when Play windows close or the editor is reloaded, and stops when you open another
+project or close Easel. It does not start with Play by itself, and there is no menu item or shortcut.
+Command line options, `companion` and the feature `steam` need a terminal.
+
+### On the command line
+
+In `server/`:
 
 | Command                  | What it does                                             |
 | ------------------------ | -------------------------------------------------------- |

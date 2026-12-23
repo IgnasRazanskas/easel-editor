@@ -1,7 +1,7 @@
 # The server of {{name}}
 
 This program runs the game for all players. It needs [Rust](https://rustup.rs), but no PlayCanvas and
-no graphics card. In this folder:
+no graphics card. The server button next to Play in Easel runs it. Or in this folder:
 
 ```sh
 cargo run                  # a server, which games join with app.network.connect()

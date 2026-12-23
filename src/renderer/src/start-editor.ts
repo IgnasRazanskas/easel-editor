@@ -15,6 +15,8 @@ import { h } from './ui/dom';
 import { openSceneSettings } from './ui/scene-settings';
 import { openGameSettings } from './ui/game-settings';
 import './ui/game-settings.css';
+import { GameServerControls } from './ui/game-server';
+import './ui/game-server.css';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
 import { showNotification } from './ui/notifications';
@@ -74,7 +76,10 @@ export function startEditor(root: HTMLElement): void {
     editor,
     play,
     (playInstances) => settings.update({ playInstances }),
-    new PhoneTest(bridge, readScene, notify).element,
+    [
+      new GameServerControls(bridge?.gameServer, notify).element,
+      new PhoneTest(bridge, readScene, notify).element,
+    ],
     (pausePlayWhileEditing) => {
       game.pauseWhileEditing = pausePlayWhileEditing;
       settings.update({ pausePlayWhileEditing });

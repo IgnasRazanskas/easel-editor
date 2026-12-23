@@ -1265,9 +1265,15 @@ Click either game before pressing `F12` to inspect just that instance, or right-
 and choose **Inspect**. For player profiles, keys and consoles see
 [Play in the editor](projects.md#play-in-the-editor).
 
+### Start the multiplayer server
+
+If the project has a [multiplayer server](multiplayer.md#the-server), two joined buttons right of Play
+start and stop it (**Start Server**, **Stop Server**) and show what it prints (**Server Output**). See
+[Start Server](multiplayer.md#start-server).
+
 ### Test on a phone
 
-Right of Play are two joined buttons, a phone and a QR code:
+Next to those are two joined buttons, a phone and a QR code:
 
 - The **phone** starts a server with the open scene, unsaved changes included, and opens the
   **Test on Phone** window. The button is blue while the server is on. Click it again to stop the

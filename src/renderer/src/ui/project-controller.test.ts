@@ -31,6 +31,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
   const unused = () => Promise.reject(new Error('not used'));
   const bridge: EaselBridge = {
     build: {} as EaselBridge['build'],
+    gameServer: {} as EaselBridge['gameServer'],
     versions: {} as EaselBridge['versions'],
     claude: {} as EaselBridge['claude'],
     packages: {} as EaselBridge['packages'],

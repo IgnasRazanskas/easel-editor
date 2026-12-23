@@ -18,12 +18,12 @@ export class Toolbar {
   private readonly playButton: HTMLButtonElement;
   private readonly instances: PlayMenu;
 
-  /** @param phoneControls Buttons to show next to Play. */
+  /** @param playControls Buttons to show next to Play. */
   constructor(
     editor: Editor,
     onPlay: () => void,
     onInstancesChange: (instances: PlayInstances) => void = () => undefined,
-    phoneControls: HTMLElement | null = null,
+    playControls: readonly HTMLElement[] = [],
     onPauseChange: (pauseWhileEditing: boolean) => void = () => undefined,
   ) {
     const group = h('div', {
@@ -72,7 +72,7 @@ export class Toolbar {
         this.instances.button,
         this.instances.menu,
       ),
-      phoneControls,
+      ...playControls,
     );
 
     const snap = new SnapControls(editor);

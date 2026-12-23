@@ -587,6 +587,10 @@ function registerEditorIpc(): void {
 
   ipcMain.handle(IpcChannel.StopPhoneTest, (event) => senderOf(event)?.stopPhoneTest());
 
+  ipcMain.handle(IpcChannel.ReadGameServer, (event) => requireSender(event).gameServer.read());
+  ipcMain.handle(IpcChannel.StartGameServer, (event) => requireSender(event).gameServer.start());
+  ipcMain.handle(IpcChannel.StopGameServer, (event) => senderOf(event)?.gameServer.stop());
+
   ipcMain.on(IpcChannel.SetDocumentState, (event, state: unknown) => {
     if (typeof state !== 'object' || state === null) return;
     const { title, dirty } = state as { title?: unknown; dirty?: unknown };
@@ -723,7 +727,7 @@ void app.whenReady().then(() => {
       openProject: () => void switchProject(chooseProject),
       showProjects: () => void switchProject(leaveProject),
       addServer: () => {
-        if (editor) void addServerFromMenu(editor.window, editor.session.project.path);
+        if (editor) void addServerFromMenu(editor);
       },
       openSettings: () => settingsWindow.open(currentWindow()),
     }),

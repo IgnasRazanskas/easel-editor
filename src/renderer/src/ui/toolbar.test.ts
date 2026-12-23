@@ -25,7 +25,7 @@ it('shows the remembered instance count and reports when another is chosen', () 
 
 it('switches the pause while editing in the menu of Play', () => {
   const changed = vi.fn();
-  const toolbar = new Toolbar(new Editor(), () => undefined, undefined, null, changed);
+  const toolbar = new Toolbar(new Editor(), () => undefined, undefined, [], changed);
   const item = toolbar.element.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]')!;
   expect(item.textContent).toBe('Pause while editing');
   expect(item.getAttribute('aria-checked')).toBe('true');

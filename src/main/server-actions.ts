@@ -1,9 +1,12 @@
-import { dialog, type BrowserWindow } from 'electron';
+import { dialog } from 'electron';
 import { showError } from './dialogs';
+import type { EditorWindow } from './editor-window';
 import { addServer, hasServer } from './projects/add-server';
 
 /** What **File ▸ Add Multiplayer Server…** does. */
-export async function addServerFromMenu(window: BrowserWindow, root: string): Promise<void> {
+export async function addServerFromMenu(editor: EditorWindow): Promise<void> {
+  const { window, session, gameServer } = editor;
+  const root = session.project.path;
   const isUpdate = hasServer(root);
   if (isUpdate) {
     const { response } = await dialog.showMessageBox(window, {
@@ -19,6 +22,7 @@ export async function addServerFromMenu(window: BrowserWindow, root: string): Pr
   }
   try {
     await addServer(root);
+    gameServer.refresh();
   } catch (error) {
     await showError(window, 'Could not add the server.', error);
     return;
@@ -28,6 +32,6 @@ export async function addServerFromMenu(window: BrowserWindow, root: string): Pr
     type: 'info',
     message: isUpdate ? 'The server is up to date.' : 'The server is in the folder server/.',
     detail:
-      'With Rust installed (rustup.rs), start it there with "cargo run". Give shared objects a Network Object component, and connect with app.network.connect() in a script.',
+      'With Rust installed (rustup.rs), start it with the server button next to Play. Give shared objects a Network Object component, and connect with app.network.connect() in a script.',
   });
 }

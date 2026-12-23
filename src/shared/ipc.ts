@@ -13,6 +13,7 @@ import type {
   PermissionAnswer,
   ToolResult,
 } from './claude';
+import type { GameServerState } from './game-server';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
 import type {
   CopyResult,
@@ -178,10 +179,24 @@ export interface ClaudeBridge {
   runTools(run: (name: string, input: Record<string, unknown>) => Promise<ToolResult>): () => void;
 }
 
+/** The multiplayer server of the project, which is built and run on this computer. */
+export interface GameServerBridge {
+  read(): Promise<GameServerState>;
+  /**
+   * Builds and starts it. Resolves right away; {@link onChange} tells how it goes on. Rejects with a
+   * message for the user if there is nothing to start.
+   */
+  start(): Promise<void>;
+  /** Resolves when it has ended. */
+  stop(): Promise<void>;
+  onChange(listener: (state: GameServerState) => void): () => void;
+}
+
 /** API the preload script exposes on `window.easel`. */
 export interface EaselBridge {
   readonly claude: ClaudeBridge;
   readonly build: BuildBridge;
+  readonly gameServer: GameServerBridge;
   readonly versions: VersionControlBridge;
   readonly packages: PackagesBridge;
   readonly projects: ProjectsBridge;
@@ -346,6 +361,10 @@ export const IpcChannel = {
   ClaudeToolResult: 'easel:claude-tool-result',
   StartPhoneTest: 'easel:start-phone-test',
   StopPhoneTest: 'easel:stop-phone-test',
+  ReadGameServer: 'easel:read-game-server',
+  StartGameServer: 'easel:start-game-server',
+  StopGameServer: 'easel:stop-game-server',
+  GameServerChanged: 'easel:game-server-changed',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',
   ConfirmPrefabChanges: 'easel:confirm-prefab-changes',

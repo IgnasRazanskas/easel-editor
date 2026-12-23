@@ -10,6 +10,7 @@ import {
 } from '../shared/ipc';
 import type { BuildResult, BuildState } from '../shared/build';
 import type { Chat, ClaudeState, ClaudeToolCall } from '../shared/claude';
+import type { GameServerState } from '../shared/game-server';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type {
   CopyResult,
@@ -63,6 +64,12 @@ const bridge: EaselBridge = {
       >,
     run: (options) => ipcRenderer.invoke(IpcChannel.RunBuild, options) as Promise<BuildResult>,
     show: () => ipcRenderer.invoke(IpcChannel.ShowBuild) as Promise<void>,
+  },
+  gameServer: {
+    read: () => ipcRenderer.invoke(IpcChannel.ReadGameServer) as Promise<GameServerState>,
+    start: () => ipcRenderer.invoke(IpcChannel.StartGameServer) as Promise<void>,
+    stop: () => ipcRenderer.invoke(IpcChannel.StopGameServer) as Promise<void>,
+    onChange: (listener) => subscribe(IpcChannel.GameServerChanged, listener),
   },
   versions: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadVersionControl) as Promise<VersionControlState>,
