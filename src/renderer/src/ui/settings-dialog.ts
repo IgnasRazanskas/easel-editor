@@ -179,37 +179,67 @@ export function askToSave(
   message: string,
   saveLabel: string,
 ): Promise<'save' | 'discard' | 'stay'> {
+  const choices = { discard: 'Discard', stay: 'Keep editing', save: saveLabel };
+  return ask(parent, 'Unsaved changes', message, choices, {
+    primary: 'save',
+    focused: 'save',
+    escape: 'stay',
+  });
+}
+
+/** Asks over a dialog whether to do something that cannot be undone. Escape does not do it. */
+export async function askToConfirm(
+  parent: HTMLElement,
+  title: string,
+  message: string,
+  action: string,
+): Promise<boolean> {
+  const answer = await ask(
+    parent,
+    title,
+    message,
+    { cancel: 'Cancel', confirm: action },
+    { primary: 'confirm', focused: 'cancel', escape: 'cancel' },
+  );
+  return answer === 'confirm';
+}
+
+/** @param choices The text of a button for each answer, in their order. */
+function ask<T extends string>(
+  parent: HTMLElement,
+  title: string,
+  message: string,
+  choices: Record<T, string>,
+  { primary, focused, escape }: { primary: T; focused: T; escape: T },
+): Promise<T> {
   return new Promise((resolve) => {
-    const answer = (value: 'save' | 'discard' | 'stay'): void => {
+    const answer = (value: T): void => {
       question.close();
       question.remove();
       resolve(value);
     };
-    const save = button(saveLabel, () => answer('save'));
-    save.className = 'primary';
-    save.autofocus = true;
+    const buttons = (Object.keys(choices) as T[]).map((value) => {
+      const control = button(choices[value], () => answer(value));
+      if (value === primary) control.className = 'primary';
+      control.autofocus = value === focused;
+      return control;
+    });
     const question = h(
       'dialog',
-      { class: 'settings-confirm', attrs: { 'aria-label': 'Unsaved changes' } },
-      h('h2', { text: 'Unsaved changes' }),
+      { class: 'settings-confirm', attrs: { 'aria-label': title } },
+      h('h2', { text: title }),
       h('p', { text: message }),
-      h(
-        'footer',
-        {},
-        button('Discard', () => answer('discard')),
-        button('Keep editing', () => answer('stay')),
-        save,
-      ),
+      h('footer', {}, ...buttons),
     );
     question.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopPropagation();
-      answer('stay');
+      answer(escape);
     });
     question.addEventListener('cancel', (e) => {
       e.preventDefault();
-      answer('stay');
+      answer(escape);
     });
     parent.append(question);
     question.showModal();
