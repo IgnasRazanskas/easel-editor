@@ -67,6 +67,30 @@ describe('settings of the user', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('keep the split of Play windows when the editor saves the rest', () => {
+    expect(settings.readPlaySplit()).toBe(0.5);
+    settings.saveUser({ tool: 'rotate' });
+    settings.savePlaySplit(0.3);
+    settings.saveUser({ tool: 'scale' });
+    settings.flush();
+    const next = new ProjectSettings(root);
+    expect(next.readUser()).toEqual({ tool: 'scale', playSplit: 0.3 });
+    next.saveUser({ tool: 'translate' });
+    next.flush();
+    expect(new ProjectSettings(root).readPlaySplit()).toBe(0.3);
+  });
+
+  it('give a Play window a usable split whatever the file has', () => {
+    for (const [saved, split] of [
+      [2, 0.9],
+      [0, 0.1],
+      ['0.3', 0.5],
+    ]) {
+      write('.easel/user.json', JSON.stringify({ playSplit: saved }));
+      expect(settings.readPlaySplit()).toBe(split);
+    }
+  });
+
   it('do not change what the user wrote in the ignore file', () => {
     write('.easel/.gitignore', '*\n');
     settings.saveUser({});

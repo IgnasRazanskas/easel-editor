@@ -106,13 +106,40 @@ export class ProjectSettings {
     this.writeFile(PROJECT_SETTINGS_FILE, next);
   }
 
-  /** What was saved by {@link saveUser}. The editor knows what it means, and checks it. */
+  /**
+   * What was saved by {@link saveUser}, and the `playSplit` of {@link savePlaySplit}. The editor
+   * knows what it means, and checks it.
+   */
   readUser(): unknown {
     return this.unsaved ?? readJson(join(this.root, USER_SETTINGS_FILE));
   }
 
   /** Writes the settings of the user soon, or when {@link flush} is called. */
   saveUser(settings: object): void {
+    // The editor does not know the split, which Play windows save here, so it must not be lost.
+    const { playSplit } = this.readUserRecord();
+    this.queueUser(playSplit === undefined ? settings : { ...settings, playSplit });
+  }
+
+  /** The share of a Play window with two games that the left one gets, `0.1` to `0.9`. */
+  readPlaySplit(): number {
+    const { playSplit } = this.readUserRecord();
+    return typeof playSplit === 'number' && Number.isFinite(playSplit)
+      ? Math.max(0.1, Math.min(0.9, playSplit))
+      : 0.5;
+  }
+
+  /** Remembers the split for the next Play window, along with the other settings of the user. */
+  savePlaySplit(ratio: number): void {
+    this.queueUser({ ...this.readUserRecord(), playSplit: ratio });
+  }
+
+  private readUserRecord(): Record<string, unknown> {
+    const data = this.readUser();
+    return isRecord(data) ? data : {};
+  }
+
+  private queueUser(settings: object): void {
     this.unsaved = settings;
     this.timer ??= setTimeout(() => this.flush(), SAVE_DELAY_MS);
   }

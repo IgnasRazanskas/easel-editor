@@ -1319,11 +1319,16 @@ Click **Play**, press `Ctrl+P` or choose **Edit ▸ Play in New Window**. Each l
 window. With two instances, independent copies of the current scene start side by side at equal
 widths. Drag the 6-pixel vertical divider to give either game between 10% and 90% of the space
 left after the divider. The window keeps that proportion when you resize it or toggle full screen
-with `F11`. Each new window starts with an even split.
+with `F11`. Dragging to within 12 pixels of the middle makes the two even.
+
+The split is remembered for you and the project, as `playSplit` in
+[`.easel/user.json`](projects.md#settings-in-easel): the share of the left game, from `0.1` to `0.9`,
+default `0.5`. The next window with two instances starts with the split you set last. Windows that
+are open already keep their own.
 
 The choice affects future launches. The count is remembered for you and the project, as
 `playInstances` (`1` or `2`, default `1`) in [`.easel/user.json`](projects.md#settings-in-easel),
-so reopening the project chooses the one you used last. The split is not saved.
+so reopening the project chooses the one you used last.
 
 Changes to the scene and to materials appear in open Play windows at once, without a restart. With
 **Pause while editing** (on by default) the games wait from the first edit until you click one of

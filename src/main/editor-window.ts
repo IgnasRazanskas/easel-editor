@@ -165,7 +165,7 @@ export class EditorWindow {
     }
     let game: GameWindow;
     try {
-      game = createGameWindow(players, [...this.games.keys()].at(-1));
+      game = createGameWindow(players, [...this.games.keys()].at(-1), this.session.settings);
     } catch (error) {
       remove();
       throw error;

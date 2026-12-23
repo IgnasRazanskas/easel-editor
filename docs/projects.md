@@ -212,7 +212,9 @@ or scale tool (`tool`: `translate`, `rotate`, `scale`), the [gizmo space](editor
 Project panel, the Scene view camera's [fly speed](editor.md#scene-view) (`cameraSpeed`: `0.1` to
 `10`), the Play [instance count](editor.md#play) (`playInstances`: `1` or `2`), whether Play
 windows [pause while editing](#editing-while-the-game-runs) (`pausePlayWhileEditing`: `true` or
-`false`, default `true`), where
+`false`, default `true`), the
+[split of a Play window](editor.md#play) with two games (`playSplit`: `0.1` to `0.9`, default `0.5`),
+where
 [Build Game](editor.md#build-game) builds to (`buildDestinations`:
 `{ "folder": "", "zip": "", "server": "" }`, relative to the project or full paths, empty for the default), and for each scene (by its path in the project) where the view camera was, which
 objects are collapsed in the Hierarchy and which objects are hidden in the Scene view with their
@@ -662,9 +664,9 @@ atlas that are not used.
 
 [**Play**](editor.md#play) opens the current scene with unsaved changes in a new window.
 Choose **1 instance** (default) or **2 instances** beside Play. Two games run side by side
-in the same window. Drag the center divider to adjust the initial 50/50 split. Both games keep
-their share of the available width as the window resizes, including in full screen. Each has its
-own page, input and console.
+in the same window. Drag the center divider to adjust the split, which is 50/50 at first and
+[remembered](editor.md#play) for the next window. Both games keep their share of the available width
+as the window resizes, including in full screen. Each has its own page, input and console.
 Every click opens another window. The windows follow what you change in the scene, see
 [Editing while the game runs](#editing-while-the-game-runs), and close with the project.
 

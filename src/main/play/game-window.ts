@@ -7,6 +7,7 @@ import {
   type WebContents,
   type WebPreferences,
 } from 'electron';
+import type { ProjectSettings } from '../projects/settings';
 import { APP_ICON, openLinksInBrowser } from '../window';
 import type { ServedGame } from './play-server';
 import { gameShortcut } from './shortcuts';
@@ -39,9 +40,13 @@ export interface GameWindow {
   pages: WebContents[];
 }
 
+/** Where the split of a window with two players is remembered. */
+export type SplitSettings = Pick<ProjectSettings, 'readPlaySplit' | 'savePlaySplit'>;
+
 export function createGameWindow(
   players: readonly ServedGame[],
   previous: BaseWindow | undefined,
+  settings: SplitSettings,
 ): GameWindow {
   const options = {
     width: 1280,
@@ -73,7 +78,7 @@ export function createGameWindow(
       loadPlayer(win, webContents, player.url);
       return view;
     });
-    splitPlayers(win, views[0]!, views[1]!);
+    splitPlayers(win, views[0]!, views[1]!, settings);
     const first = views[0]!.webContents;
     first.on('page-title-updated', (_event, title) => win.setTitle(title));
     first.focus();
@@ -94,7 +99,12 @@ function addView(win: BaseWindow, webPreferences: WebPreferences): WebContentsVi
   return view;
 }
 
-function splitPlayers(win: BaseWindow, left: WebContentsView, right: WebContentsView): void {
+function splitPlayers(
+  win: BaseWindow,
+  left: WebContentsView,
+  right: WebContentsView,
+  settings: SplitSettings,
+): void {
   // A separate view keeps the resize cursor and drag events out of both games.
   const divider = addView(win, { sandbox: true });
   const contents = divider.webContents;
@@ -102,7 +112,7 @@ function splitPlayers(win: BaseWindow, left: WebContentsView, right: WebContents
     if (!contents.isDestroyed()) console.error('Could not load the Play divider:', error);
   });
 
-  let ratio = 0.5;
+  let ratio = settings.readPlaySplit();
   const layout = (): void => {
     const { width, height } = win.contentView.getBounds();
     const available = Math.max(0, width - DIVIDER_WIDTH);
@@ -137,6 +147,7 @@ function splitPlayers(win: BaseWindow, left: WebContentsView, right: WebContents
         Math.abs(x - available / 2) <= CENTER_SNAP_DISTANCE
           ? 0.5
           : Math.max(0.1, Math.min(0.9, x / available));
+      settings.savePlaySplit(ratio);
       layout();
     } else if (mouse.type === 'mouseUp' && mouse.button === 'left' && grabOffset !== undefined) {
       grabOffset = undefined;
