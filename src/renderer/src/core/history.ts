@@ -104,6 +104,11 @@ export class History {
     return this.open !== null && hasSceneChange(this.open);
   }
 
+  /** True during an edit that takes time, such as while a gizmo is dragged. */
+  get isInEdit(): boolean {
+    return this.open !== null && !this.open.implicit;
+  }
+
   /**
    * Identifies the current state of the scene: equal markers mean equal content. Used to tell
    * whether the scene still matches what was saved, even after undoing and redoing. Steps that
