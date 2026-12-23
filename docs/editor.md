@@ -674,7 +674,9 @@ flat front, top or side view, choose the side and switch to **Iso**.
 
 Only the editor camera changes: the Camera components of the scene, their fields and the game are
 untouched, and nothing is written to the scene. The angle is remembered per scene like any camera
-move, but the projection is not: it is perspective each time the editor starts. The per-scene
+move. The projection is remembered for you and the project, for all its scenes, as `orthographic`
+in [`.easel/user.json`](projects.md#settings-in-easel) (default `false`, perspective): the project
+opens in the projection you left it in. The per-scene
 `camera.distance` in `.easel/user.json` stores the perspective-equivalent distance for either
 projection. Not possible yet: a menu of the sides (Unity's right-click menu), locking the angle,
 and moving or hiding the gizmo.

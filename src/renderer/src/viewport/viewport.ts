@@ -426,6 +426,15 @@ export class Viewport {
     this.editorCamera.show(view);
   }
 
+  /** Whether the scene view is orthographic. It stays so when another scene is opened. */
+  get cameraOrthographic(): boolean {
+    return this.editorCamera.orthographic;
+  }
+
+  set cameraOrthographic(value: boolean) {
+    this.editorCamera.showOrthographic(value);
+  }
+
   /** How fast the keys fly the camera, as a multiple of the normal rate. */
   get cameraSpeed(): number {
     return this.editorCamera.speed;

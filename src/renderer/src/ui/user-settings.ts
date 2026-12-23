@@ -42,6 +42,8 @@ export interface UserSettings {
   projectPanel: ProjectPanelView;
   /** How fast the scene view camera flies, as a multiple of the normal rate. */
   cameraSpeed: number;
+  /** Whether the scene view camera is orthographic (Iso) rather than in perspective. */
+  orthographic: boolean;
   /** How many games each Play window starts. */
   playInstances: PlayInstances;
   /** Whether open Play windows wait while the scene is edited. */
@@ -59,6 +61,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   sceneView: DEFAULT_VIEW_OPTIONS,
   projectPanel: DEFAULT_PANEL_VIEW,
   cameraSpeed: 1,
+  orthographic: false,
   playInstances: 1,
   pausePlayWhileEditing: true,
   scenes: {},
@@ -137,6 +140,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     sceneView,
     projectPanel,
     cameraSpeed,
+    orthographic,
     playInstances,
     pausePlayWhileEditing,
     scenes,
@@ -195,6 +199,7 @@ export function parseUserSettings(value: unknown): UserSettings {
       typeof cameraSpeed === 'number' && Number.isFinite(cameraSpeed)
         ? clampSpeed(cameraSpeed)
         : defaults.cameraSpeed,
+    orthographic: booleanOr(orthographic, defaults.orthographic),
     playInstances: oneOf([1, 2] as const, playInstances, defaults.playInstances),
     pausePlayWhileEditing: booleanOr(pausePlayWhileEditing, defaults.pausePlayWhileEditing),
     scenes: Object.fromEntries(

@@ -49,6 +49,7 @@ describe('parseUserSettings', () => {
         folderWidth: 240,
       },
       cameraSpeed: 2.5,
+      orthographic: true,
       playInstances: 2,
       pausePlayWhileEditing: false,
       scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'], hidden: ['lamp'] } },
@@ -89,6 +90,7 @@ describe('parseUserSettings', () => {
       },
       projectPanel: { zoom: 'huge', collapsed: ['folder:a', 1], folderWidth: 5000 },
       cameraSpeed: 50,
+      orthographic: 'yes',
       playInstances: 3,
       pausePlayWhileEditing: 'no',
       buildDestinations: { folder: 5, zip: 'game.zip' },
@@ -109,6 +111,7 @@ describe('parseUserSettings', () => {
         folderWidth: 600,
       },
       cameraSpeed: 10,
+      orthographic: false,
       playInstances: 1,
       pausePlayWhileEditing: true,
       scenes: {

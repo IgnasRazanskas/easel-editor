@@ -158,6 +158,16 @@ export class EditorCamera {
     return this._orthographic;
   }
 
+  /**
+   * Switches the projection of the view as it is, without matching the scale or counting as a move
+   * by the user. For bringing back how the view was left.
+   */
+  showOrthographic(value: boolean): void {
+    this._orthographic = value;
+    this.orthographicDistance = this.state.distance;
+    this.apply();
+  }
+
   /** Match the scale at the centered mesh depth, or at the pivot if the view is empty there. */
   setOrthographic(value: boolean, centerDepth?: number): void {
     if (value === this._orthographic) return;

@@ -16,6 +16,7 @@ const MOON = '/games/rocket/public/Moon.scene.json';
 class FakeCamera implements SceneCamera {
   readonly events = new Emitter<{ 'camera-moved': void; 'speed-changed': number }>();
   cameraView: OrbitState = defaultOrbit();
+  cameraOrthographic = false;
   cameraSpeed = 1;
 
   constructor(editor: Editor) {
@@ -93,6 +94,22 @@ describe('rememberView', () => {
   it('brings back the fly speed of the camera', () => {
     start(PAD).camera.events.emit('speed-changed', 2.5);
     expect(start(MOON).camera.cameraSpeed).toBe(2.5);
+  });
+
+  it('brings back the projection of the camera for every scene', () => {
+    const { camera } = start(PAD);
+    camera.cameraOrthographic = true;
+    camera.events.emit('camera-moved', undefined);
+    expect(start(MOON).camera.cameraOrthographic).toBe(true);
+  });
+
+  it('remembers a projection switched in prefab mode', () => {
+    const { editor, camera } = start(PAD);
+    // Only whether there is a focus matters here.
+    Object.defineProperty(editor, 'focus', { get: () => ({}) });
+    camera.cameraOrthographic = true;
+    camera.events.emit('camera-moved', undefined);
+    expect(saved?.orthographic).toBe(true);
   });
 
   it('brings back the camera and the Hierarchy of each scene', () => {

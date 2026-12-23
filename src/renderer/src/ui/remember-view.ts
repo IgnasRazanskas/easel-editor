@@ -9,13 +9,14 @@ import type { UserSettingsStore } from './user-settings';
 export interface SceneCamera {
   readonly events: Emitter<{ 'camera-moved': void; 'speed-changed': number }>;
   cameraView: OrbitState;
+  cameraOrthographic: boolean;
   cameraSpeed: number;
 }
 
 /**
  * Shows a project the way the user left it, and remembers how that changes. The camera and the
- * Hierarchy are remembered for each scene. Call this after everything else listens to the editor,
- * because it changes what they do when a scene is opened.
+ * Hierarchy are remembered for each scene, the camera's projection for all of them. Call this after
+ * everything else listens to the editor, because it changes what they do when a scene is opened.
  * @param camera Null if the scene view could not start.
  */
 export function rememberView(
@@ -48,8 +49,12 @@ export function rememberView(
     editor.setHiddenObjects(view.hidden);
   };
 
-  settings.events.on('loaded', ({ tool, space, snap, projectPanel, cameraSpeed }) => {
-    if (camera) camera.cameraSpeed = cameraSpeed;
+  settings.events.on('loaded', (loaded) => {
+    const { tool, space, snap, projectPanel, cameraSpeed, orthographic } = loaded;
+    if (camera) {
+      camera.cameraSpeed = cameraSpeed;
+      camera.cameraOrthographic = orthographic;
+    }
     editor.setTool(tool);
     editor.setSpace(space);
     editor.setSnap(snap);
@@ -62,7 +67,11 @@ export function rememberView(
   editor.events.on('space-changed', (space) => settings.update({ space }));
   editor.events.on('snap-changed', (snap) => settings.update({ snap: { ...snap } }));
   project.events.on('view-changed', () => settings.update({ projectPanel: project.view }));
-  camera?.events.on('camera-moved', saveScene);
+  camera?.events.on('camera-moved', () => {
+    // Switching the projection is a move too. It is kept in prefab mode as well.
+    settings.update({ orthographic: camera.cameraOrthographic });
+    saveScene();
+  });
   camera?.events.on('speed-changed', (cameraSpeed) => settings.update({ cameraSpeed }));
   hierarchy.events.on('collapsed-changed', saveScene);
   editor.events.on('visibility-changed', saveScene);
