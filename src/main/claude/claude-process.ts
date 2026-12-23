@@ -1,17 +1,23 @@
-import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { asRecord, isRecord } from '../../shared/records';
-import { windowsCommandLine } from '../code-editor';
-import { killTree } from '../kill-tree';
-import type { ClaudeProgram } from './find-claude';
+import { asRecord } from '../../shared/records';
+import { LineProcess, type Message, type ProcessOptions } from './line-process';
 
-export type Message = Record<string, unknown>;
+export type { Message, ProcessOptions } from './line-process';
 
-export interface ProcessOptions {
-  program: ClaudeProgram;
-  args: readonly string[];
-  cwd: string;
-  env: NodeJS.ProcessEnv;
+/**
+ * A running program that works on the project. All speak the messages of the SDK of Claude Code:
+ * those of other programs are translated, as in `CodexProcess`.
+ */
+export interface AgentProcess {
+  readonly isRunning: boolean;
+  /** Tells the program something, which is a `user` message. */
+  send(message: Message): void;
+  /** Asks the program for something: to `initialize`, or to `interrupt` what it is doing. */
+  request(request: Message): Promise<Message>;
+  /** Lets the program end. Only while it does nothing: it would finish what it is doing first. */
+  close(): void;
+  /** Ends the program right away, with the commands that it runs. */
+  kill(): void;
 }
 
 export interface ProcessListener {
@@ -25,63 +31,44 @@ export interface ProcessListener {
   ended(errors: string): void;
 }
 
-/** How long the program has to end by itself when nobody needs it anymore. */
-const CLOSE_WAIT_MS = 3000;
-/** How long what it printed last can take to arrive after it ended. */
-const OUTPUT_WAIT_MS = 1000;
-const MAX_ERRORS = 4000;
-
 /**
  * A running Claude Code. It reads and writes one JSON message on each line, in the format of its
  * SDK (`--input-format stream-json`): what is said, and requests that either side can make and the
  * other one answers, such as whether a tool may be used.
  */
-export class ClaudeProcess {
-  private readonly child: ChildProcess;
+export class ClaudeProcess implements AgentProcess {
+  private readonly program: LineProcess;
   private readonly waiting = new Map<
     string,
     { resolve: (response: Message) => void; reject: (error: Error) => void }
   >();
-  private rest = '';
-  private errors = '';
-  private hasEnded = false;
 
   constructor(
-    { program, args, cwd, env }: ProcessOptions,
+    options: ProcessOptions,
     private readonly listener: ProcessListener,
   ) {
-    const all = [...program.args, ...args];
-    const options = { cwd, env, windowsHide: true, stdio: 'pipe' } as const;
-    const child = program.needsShell
-      ? spawn(windowsCommandLine(program.command, all), { ...options, shell: true })
-      : spawn(program.command, all, options);
-    this.child = child;
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (text: string) => this.read(text));
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (text: string) => {
-      this.errors = (this.errors + text).slice(-MAX_ERRORS);
+    this.program = new LineProcess(options, {
+      message: (message) => this.handle(message),
+      ended: (errors) => {
+        for (const { reject } of this.waiting.values()) {
+          reject(new Error('Claude Code has stopped.'));
+        }
+        this.waiting.clear();
+        this.listener.ended(errors);
+      },
     });
-    // Writing to a program that has just ended is no reason to end as well.
-    child.stdin.on('error', () => undefined);
-    child.on('error', (error) => this.end(error.message));
-    child.on('close', () => this.end(this.errors.trim()));
-    // A command that it left running can keep its output open, and with it the `close` away.
-    child.on('exit', () => setTimeout(() => this.end(this.errors.trim()), OUTPUT_WAIT_MS).unref());
   }
 
   get isRunning(): boolean {
-    return !this.hasEnded;
+    return this.program.isRunning;
   }
 
   send(message: Message): void {
-    if (this.hasEnded) return;
-    this.child.stdin?.write(`${JSON.stringify(message)}\n`);
+    this.program.send(message);
   }
 
-  /** Asks the program for something, such as to stop what it is doing. */
   request(request: Message): Promise<Message> {
-    if (this.hasEnded) return Promise.reject(new Error('Claude Code has stopped.'));
+    if (!this.isRunning) return Promise.reject(new Error('Claude Code has stopped.'));
     const id = randomUUID();
     return new Promise((resolve, reject) => {
       this.waiting.set(id, { resolve, reject });
@@ -89,33 +76,12 @@ export class ClaudeProcess {
     });
   }
 
-  /** Lets the program end. Only while it does nothing: it would finish what it is doing first. */
   close(): void {
-    if (this.hasEnded) return;
-    this.child.stdin?.end();
-    const timer = setTimeout(() => this.kill(), CLOSE_WAIT_MS);
-    timer.unref();
-    this.child.once('close', () => clearTimeout(timer));
+    this.program.close();
   }
 
-  /** Ends the program right away, with the commands that it runs. */
   kill(): void {
-    if (!this.hasEnded) killTree(this.child);
-  }
-
-  private read(text: string): void {
-    // Not with `readline`, which also ends lines at characters that JSON has in its texts.
-    const lines = (this.rest + text).split('\n');
-    this.rest = lines.pop()!;
-    for (const line of lines) {
-      let message: unknown;
-      try {
-        message = JSON.parse(line);
-      } catch {
-        continue; // something else that was printed
-      }
-      if (isRecord(message)) this.handle(message);
-    }
+    this.program.kill();
   }
 
   private handle(message: Message): void {
@@ -151,13 +117,5 @@ export class ClaudeProcess {
       response = { subtype: 'error', request_id: id, error: (error as Error).message };
     }
     this.send({ type: 'control_response', response });
-  }
-
-  private end(errors: string): void {
-    if (this.hasEnded) return;
-    this.hasEnded = true;
-    for (const { reject } of this.waiting.values()) reject(new Error('Claude Code has stopped.'));
-    this.waiting.clear();
-    this.listener.ended(errors);
   }
 }

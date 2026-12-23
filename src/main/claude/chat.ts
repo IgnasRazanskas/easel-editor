@@ -14,7 +14,7 @@ import {
   type ToolResult,
 } from '../../shared/claude';
 import { asRecord, isRecord } from '../../shared/records';
-import type { ClaudeProcess, Message, ProcessListener } from './claude-process';
+import type { AgentProcess, Message, ProcessListener } from './claude-process';
 import type { StoredChat } from './chat-store';
 import { answerToolServer } from './tool-server';
 import { Transcript } from './transcript';
@@ -29,7 +29,7 @@ export type TurnResult =
 /** What a chat needs from the editor it is in. */
 export interface ChatHost {
   /** Starts Claude Code in the folder of the project. Throws if it is not installed. */
-  start(options: ChatOptions, session: string | null, listener: ProcessListener): ClaudeProcess;
+  start(options: ChatOptions, session: string | null, listener: ProcessListener): AgentProcess;
   /** Runs one of the tools of Easel. */
   callTool(name: string, input: Record<string, unknown>): Promise<ToolResult>;
   /**
@@ -99,7 +99,7 @@ const READING_TOOLS = [
 export class ChatRunner {
   private readonly transcript: Transcript;
   private readonly requests = new Map<string, OpenRequest>();
-  private process: ClaudeProcess | null = null;
+  private process: AgentProcess | null = null;
   /** The options that the program was started with, as text. */
   private startedWith = '';
   private turn: Turn | null = null;
@@ -233,14 +233,14 @@ export class ChatRunner {
   }
 
   /** The program, started with the options that are chosen now. */
-  private async ready(): Promise<ClaudeProcess> {
+  private async ready(): Promise<AgentProcess> {
     const { options, sessionId } = this.stored;
     const wanted = JSON.stringify(options);
     if (this.process?.isRunning && this.startedWith === wanted) return this.process;
     this.process?.close();
     this.process = null;
     this.knownProject = null;
-    const process: ClaudeProcess = this.host.start(options, sessionId, {
+    const process: AgentProcess = this.host.start(options, sessionId, {
       message: (message) => {
         if (this.process === process) this.receive(message);
       },

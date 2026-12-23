@@ -19,7 +19,7 @@ import type { TaskGroup, TaskList } from '../../shared/claude-tasks';
 import { ChatRunner, type ChatHost, type TurnResult } from './chat';
 import { ChatStore, newChat } from './chat-store';
 import { ClaudeProcess, type ProcessListener } from './claude-process';
-import { claudeEnvironment, findClaude, type ClaudeProgram } from './find-claude';
+import { claudeEnvironment, findClaude, type AgentProgram } from './find-claude';
 import { ProjectHistory } from './project-history';
 import {
   askOnce,
@@ -53,7 +53,7 @@ export interface ClaudeServiceOptions {
   sendTasks(list: TaskList): void;
   /** Runs something while nothing else reads or writes the files of the project. */
   inTurn<T>(action: () => Promise<T>): Promise<T>;
-  find?: () => ClaudeProgram | null;
+  find?: () => AgentProgram | null;
 }
 
 const SAVE_DELAY_MS = 2000;
@@ -313,7 +313,7 @@ export class ClaudeService implements ChatHost, TaskHost {
     return chat;
   }
 
-  private find(): ClaudeProgram | null {
+  private find(): AgentProgram | null {
     if (this.options.find) return this.options.find();
     const { env, platform } = process;
     return findClaude({ env, platform, home: this.options.home });

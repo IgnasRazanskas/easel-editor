@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isEffort, type ClaudeEffort, type ClaudeModel } from '../../shared/claude';
 import type { ClaudeTask, TaskGroup } from '../../shared/claude-tasks';
 import { isRecord } from '../../shared/records';
-import type { ClaudeProcess, ProcessListener } from './claude-process';
+import type { AgentProcess, ProcessListener } from './claude-process';
 import { nextUsageLimit, type UsageLimit } from './usage-limit';
 
 /** Sorting a list takes some thought, but no reading, so a small model does. */
@@ -178,7 +178,7 @@ function shortText(value: unknown, length: number): string {
  * @returns What it answered. Rejects with a {@link UsageLimitError} if nothing is left.
  */
 export function askOnce(
-  start: (listener: ProcessListener) => ClaudeProcess,
+  start: (listener: ProcessListener) => AgentProcess,
   prompt: string,
   signal: AbortSignal,
 ): Promise<string> {
