@@ -10,7 +10,9 @@ import type {
   ChatOptions,
   ChatUpdate,
   ClaudeState,
+  HistoryPoint,
   PermissionAnswer,
+  ProjectHistory,
   ToolResult,
 } from './claude';
 import type { GameServerState } from './game-server';
@@ -174,6 +176,17 @@ export interface ClaudeBridge {
   answer(id: string, request: string, answer: PermissionAnswer): Promise<void>;
   /** Deletes a chat, which stops it. */
   remove(id: string): Promise<void>;
+  /** The versions of the project from before and after the messages. */
+  history(): Promise<ProjectHistory>;
+  /**
+   * Makes the files of the project those of a version, and sends what changed in it before this
+   * resolves. The version of now is kept as well. Not while Claude works.
+   */
+  goBack(point: HistoryPoint): Promise<ProjectHistory>;
+  /** Chooses how many messages have versions, one of `HISTORY_LIMITS`. */
+  setHistoryLimit(limit: number): Promise<ProjectHistory>;
+  /** Deletes all versions. */
+  clearHistory(): Promise<ProjectHistory>;
   onUpdate(listener: (update: ChatUpdate) => void): () => void;
   /** Runs the tools that Claude has in the editor UI. Returns a function that ends that. */
   runTools(run: (name: string, input: Record<string, unknown>) => Promise<ToolResult>): () => void;
@@ -356,6 +369,10 @@ export const IpcChannel = {
   StopChat: 'easel:stop-chat',
   AnswerClaude: 'easel:answer-claude',
   DeleteChat: 'easel:delete-chat',
+  ReadProjectHistory: 'easel:read-project-history',
+  GoBack: 'easel:go-back',
+  SetHistoryLimit: 'easel:set-history-limit',
+  ClearProjectHistory: 'easel:clear-project-history',
   ChatUpdated: 'easel:chat-updated',
   ClaudeTool: 'easel:claude-tool',
   ClaudeToolResult: 'easel:claude-tool-result',

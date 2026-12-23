@@ -12,6 +12,8 @@ import {
   type ClaudeState,
   type PermissionAnswer,
   type PermissionRequest,
+  type HistoryPoint,
+  type ProjectHistory,
 } from '../../../shared/claude';
 import type { ClaudeBridge } from '../../../shared/ipc';
 import { ClaudePanel, OPTIONS_KEY } from './claude-panel';
@@ -29,6 +31,7 @@ const chat = (changes: Partial<Chat> = {}): Chat => ({
 
 let state: ClaudeState;
 let stored: Chat;
+let history: ProjectHistory;
 let isShown: boolean;
 let update: (update: ChatUpdate) => void;
 let panel: ClaudePanel;
@@ -43,17 +46,24 @@ const bridge = {
   stop: vi.fn(() => Promise.resolve()),
   answer: vi.fn((_id: string, _request: string, _answer: PermissionAnswer) => Promise.resolve()),
   remove: vi.fn(() => Promise.resolve()),
+  history: vi.fn(() => Promise.resolve(structuredClone(history))),
+  goBack: vi.fn((_point: HistoryPoint) => Promise.resolve(structuredClone(history))),
+  setHistoryLimit: vi.fn((limit: number) => Promise.resolve({ ...history, limit })),
+  clearHistory: vi.fn(() => Promise.resolve({ ...history, entries: [], size: 0 })),
   onUpdate: (listener: typeof update) => {
     update = listener;
     return () => undefined;
   },
   runTools: () => () => undefined,
 } satisfies ClaudeBridge;
+/** Runs before the files are replaced. */
+const beforeReplacing = vi.fn(() => Promise.resolve());
 const context = {
   isShown: () => isShown,
   label: () => 'Main · Door',
   describe: () => Promise.resolve({ editor: 'Open scene', project: 'Scenes' }),
   openInCodeEditor: vi.fn(() => Promise.resolve()),
+  replaceFiles: <T>(action: () => Promise<T>) => beforeReplacing().then(action),
   notify: vi.fn(),
 };
 
@@ -62,6 +72,7 @@ beforeEach(async () => {
   localStorage.clear();
   stored = chat();
   state = { program: '/bin/claude', folder: 'C:\\game', models: [...KNOWN_MODELS], chats: [] };
+  history = { entries: [], limit: 10, size: 0, current: null };
   isShown = true;
   await openPanel();
 });
@@ -304,4 +315,95 @@ it('explains how to get Claude Code, and looks again', async () => {
   await click('Look Again');
   expect(isVisible(find('.claude-missing'))).toBe(false);
   expect(isVisible(find('.claude-composer'))).toBe(true);
+});
+
+const doorHistory = (): ProjectHistory => ({
+  entries: [
+    {
+      id: 'e2',
+      time: Date.now(),
+      message: { chat: 'one', item: 'u2', text: 'Make it red' },
+      before: 'v2',
+      after: null,
+      changed: null,
+    },
+    {
+      id: 'e1',
+      time: Date.now(),
+      message: { chat: 'one', item: 'u', text: 'Make a door' },
+      before: 'v1',
+      after: 'v2',
+      changed: { count: 1, paths: ['src/scripts/door.mjs'] },
+    },
+  ],
+  limit: 10,
+  size: 2048,
+  current: 'v2',
+});
+
+it('goes back to before a message, after asking', async () => {
+  history = doorHistory();
+  state.chats = [summaryOf(stored)];
+  await openPanel();
+  await settle();
+  await click('Make a door');
+  expect(find('.claude-mark').textContent).toBe('BeforeAfter1 file changed');
+  // The project is like that already.
+  expect(buttonOf('After').disabled).toBe(true);
+  await click('Before');
+  expect(find('.claude-ask').textContent).toContain('how it was before this message?');
+  await click('Cancel');
+  expect(document.activeElement).toBe(buttonOf('Before'));
+  expect(bridge.goBack).not.toHaveBeenCalled();
+
+  await click('Before');
+  history.current = 'v1';
+  await click('Go to This Version');
+  expect(beforeReplacing).toHaveBeenCalledOnce();
+  expect(bridge.goBack).toHaveBeenCalledWith({ entry: 'e1', side: 'before' });
+  expect(buttonOf('Before').disabled).toBe(true);
+  expect(buttonOf('After').disabled).toBe(false);
+
+  update({ chat: { ...summaryOf(stored), state: 'running' }, items: [], requests: [] });
+  expect(buttonOf('After').disabled).toBe(true);
+});
+
+it('shows the history as a timeline, which can be limited and cleared', async () => {
+  history = doorHistory();
+  await openPanel();
+  await click('History');
+  const texts = () =>
+    [...panel.element.querySelectorAll('.claude-timeline > li')].map(
+      (row) => row.querySelector('.claude-timeline-text, span')!.textContent,
+    );
+  expect(texts()).toEqual(['Make it red', 'Make a door']);
+  expect(find('.claude-changed').textContent).toContain('src/scripts/door.mjs');
+  await choose('Messages to keep', '20');
+  expect(bridge.setHistoryLimit).toHaveBeenCalledWith(20);
+  update({
+    chat: summaryOf(stored),
+    items: [],
+    requests: [],
+    history: { ...doorHistory(), current: 'v3' },
+  });
+  expect(texts()[0]).toBe('Now, with changes since the last message');
+
+  await click('Clear History');
+  expect(bridge.clearHistory).not.toHaveBeenCalled();
+  await click('Delete Versions');
+  expect(bridge.clearHistory).toHaveBeenCalledOnce();
+  expect(find('.claude-timeline').textContent).toContain('There are no versions yet');
+  await click('History');
+  expect(isVisible(find('.claude-composer'))).toBe(true);
+});
+
+it('says why it could not go back', async () => {
+  history = { ...doorHistory(), current: 'v3' };
+  await openPanel();
+  await click('History');
+  beforeReplacing.mockRejectedValueOnce(new Error('Save the scene first.'));
+  await click('Before');
+  await click('Go to This Version');
+  expect(find('[role=alert]').textContent).toBe('Save the scene first.');
+  expect(buttonOf('Before').disabled).toBe(false);
 });

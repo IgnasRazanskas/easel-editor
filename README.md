@@ -42,7 +42,9 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   ([the docs](docs/version-control.md)).
 - **Claude Code** in a panel of the editor: chat with Claude, on your own Claude plan, while it builds
   scenes and prefabs, writes scripts and plays the game to find errors. What it changes shows at
-  once and is saved, which clears the undo history ([the docs](docs/claude-code.md)).
+  once and is saved, which clears the undo history. Instead, the project is kept from before and after
+  each of the last messages, and a timeline takes you back to any of them
+  ([the docs](docs/claude-code.md)).
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
@@ -149,6 +151,7 @@ are two kinds:
 | `.easel/project.json` | Shared by all who work on the project    | Yes        |
 | `.easel/user.json`    | Yours: how you left the project in Easel | No         |
 | `.easel/chats/`       | Yours: your chats with Claude            | No         |
+| `.easel/snapshots/`   | Yours: versions to go back to            | No         |
 
 Easel adds `.easel/.gitignore`, which keeps `user.json` out of Git; commit that file too. With another
 version control system, ignore `.easel/user.json` and `.easel/chats/` yourself.
@@ -377,8 +380,8 @@ src/
                their settings (`settings.ts`)
     play/      Game windows, and the Vite server they load the project's scripts from
       runtime/ The page in those windows. It runs in the browser, next to the project's code
-    claude/    Runs Claude Code, keeps its chats, and has the instructions it gets about Easel
-               (`instructions.md`). The tools it has are in `shared/claude-tools.ts` and
+    claude/    Runs Claude Code, keeps its chats and the versions of the project to go back to, and
+               has the instructions it gets about Easel (`instructions.md`). The tools it has are in `shared/claude-tools.ts` and
                `ui/claude-tools.ts`
   preload/     Exposes a small typed API (window.easel) to the editor
   shared/      Types and data used by both sides (IPC contract, built-in assets)

@@ -83,6 +83,7 @@ const markup = {
   check: `<svg ${attrs}><path d="M3 8.5 6.5 12 13 4.5"/></svg>`,
   spinner: `<svg ${attrs}><path d="M8 2a6 6 0 1 1-6 6"/></svg>`,
   info: `<svg ${attrs}><circle cx="8" cy="8" r="6.2"/><path d="M8 7.3v4M8 4.8v.1"/></svg>`,
+  history: `<svg ${attrs}><path d="M2.6 6.4A5.8 5.8 0 1 1 2.2 9"/><path d="M2.4 2.8v3.6H6M8 4.9v3.3l2.3 1.4"/></svg>`,
   warning: `<svg ${attrs}><path d="M8 2.2 14.5 13.5h-13z"/><path d="M8 6.5v3M8 11.5v.1"/></svg>`,
   circle: `<svg ${attrs}><circle cx="8" cy="8" r="5.5"/></svg>`,
   sparkle: `<svg ${attrs}><path d="M7 2.5c.5 3.2 1.8 4.5 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.5 4.5-1.8 5-5z"/><path d="M12.5 1.5v3M11 3h3M12.8 11.5v2.6M11.5 12.8h2.6"/></svg>`,

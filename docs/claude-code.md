@@ -27,10 +27,11 @@ of a tab opens it [anywhere else](editor.md#arranging-the-panels). Its place is 
 
 ```
 ┌ Inspector ─ Claude Code ───────────────────────┐
-│ ✦ Make a door that opens [💬 Chats] [+ New Chat] │
+│ ✦ Make a door…  [Chats] [History] [+ New Chat] │
 ├────────────────────────────────────────────────┤
 │                    Make a door that opens when │
 │                    the player comes near       │
+│             ⟲ Before  ✓ After  2 files changed │
 │ ▾ ✎ Write  src/scripts/door.mjs              ✓ │
 │     + import { Script } from 'playcanvas';     │
 │ ▸ ⬡ Create objects  Door                     ✓ │
@@ -49,6 +50,7 @@ of a tab opens it [anywhere else](editor.md#arranging-the-panels). Its place is 
 └────────────────────────────────────────────────┘
 ```
 
+- In a narrow panel, **Chats** and **History** show only their icons.
 - A new chat says that Claude changes the open scene, makes prefabs, writes scripts and UI and plays
   the game, and lists the latest chats.
 - `Enter` sends the message and `Shift+Enter` starts a new line. The line above the message shows the
@@ -108,6 +110,64 @@ restart of Easel. Several can work at the same time; each does one message at a 
 
 Closing the window or opening another project stops Claude.
 
+### History
+
+Easel keeps a version of the whole project from just before each message and from after Claude was
+done with it, so you can go back, and forward again. It does not need Git.
+
+- Below each message are **Before** and **After**, and how many files were changed; point at that for
+  their names. **After** is missing while Claude works, if no file was changed, and if Easel was closed
+  before Claude was done.
+- **History** at the top of the panel is a timeline with the messages of all chats, the latest first,
+  with the same buttons and the names of the changed files. A filled dot marks what the saved files of
+  the project are now.
+  If it was changed since the last message, **Now, with changes since the last message** is on top.
+
+```
+┌ History ─────────────── [Chats] [History] [+ New Chat] ┐
+│ Keep the last [10 messages ▾]  1.8 MB used             │
+│                                       [🗑 Clear History] │
+│ ● Make it red                                 just now │
+│ │ [⟲ Before] [✓ After]                                 │
+│ │ ▸ 1 file changed                                     │
+│ ○ Make a door that opens                 5 minutes ago │
+│   [⟲ Before] [⟲ After]                                 │
+│   ▸ 2 files changed                                    │
+└────────────────────────────────────────────────────────┘
+```
+
+Click a version and then **Go to This Version**. All files become what they were then: scenes,
+prefabs, scripts, assets and settings, **including what the user changed**, not only what Claude did.
+New files are deleted and deleted ones come back. The editor first saves what is open and leaves
+prefab mode, then shows the open scene as it was, without its undo history. If the project is not like
+any version, it is kept first, as **Before you went to another version**, so nothing is lost.
+
+The chat itself stays. Claude is told with the next message that the files are different, and the chat
+of that message says that you went back.
+
+It is not possible to go back while Claude works in any chat, nor while the open scene has changes and
+no file yet.
+
+- **Keep the last** is for how many messages there are versions: 5, **10** (at first), 20, 50, 100 or
+  none. The oldest are deleted when the next message is sent. It is saved for each project. Going back
+  to a project that is not like any version adds an entry, which counts too.
+- **Clear History** asks, and then deletes all versions. The project and the chats stay as they are.
+- The space that all versions take is shown next to it. The first version copies the project, without
+  what is listed below; after that only files that changed take space, and text is compressed.
+
+These are not in the versions, so going back leaves them as they are:
+
+- files larger than 50 MB;
+- `node_modules/`, `dist/`, `build/`, `out/`, `coverage/`, `server/target/` and builds of the game. If
+  `package.json` was changed, run `npm install` after going back;
+- folders whose names start with a dot, such as `.git/` and `.claude/`, but `.easel/project.json` and
+  `.easel/packages.json` are in them;
+- the files of [linked packages](packages.md), which other projects use too;
+- changes of a new scene that was never saved, as it has no file.
+
+A file that another program uses or protects cannot be changed. The panel then names it, and the rest
+of the project does go back.
+
 ## What Claude can do in the editor
 
 With every message Claude is told the open scene or prefab with its objects, the selection and, when
@@ -131,8 +191,9 @@ shows them right away.
 
 ### Saving and Undo
 
-What Claude does is saved, and **cannot be undone** with `Ctrl+Z`. The editor saves and then clears
-the undo and redo history:
+What Claude does is saved, and **cannot be undone** with `Ctrl+Z`; go back with the
+[history](#history) instead. Sending a message saves the open scene and prefab, which can still be
+undone. While Claude works, the editor saves and then clears the undo and redo history:
 
 - after each tool of Claude that changes the scene or a prefab, creates a scene, saves, or adds a
   multiplayer server;
@@ -147,8 +208,8 @@ A new scene that has no file yet is not saved, and Easel does not ask where to s
 kept then, and Claude asks the user to save the scene with **File ▸ Save**. The history is also kept
 when saving fails, which a notification tells.
 
-To go back to how things were before Claude changed them, use
-[version control](version-control.md): commit before asking for large changes.
+The [history](#history) only has the last messages. To keep a version for good, commit it with
+[version control](version-control.md).
 
 Easel also gives Claude instructions: values that someone will want to adjust become
 [script attributes](scripts.md) and internal ones stay in code, reusable things become prefabs,
@@ -180,7 +241,18 @@ in version control. Easel writes these files; there is no need to edit them:
 - `sessionId` is the conversation of Claude Code, which keeps what Claude remembers in `~/.claude/`.
   If it is gone there, for example because the project was moved to another folder or computer, the
   chat goes on, but Claude does not remember what was said before. The panel says so.
-- Deleting a chat deletes this file, but not the conversation in `~/.claude/`.
+- `"wentBack": true` is there after going to another version, until Claude was told.
+- Deleting a chat deletes this file, but not the conversation in `~/.claude/`, nor the versions of the
+  project from its messages.
+
+The versions of the [history](#history) are in `.easel/snapshots/`, also with a `.gitignore` that
+contains `*`. Do not edit it; it can be deleted while the project is closed, which clears the history.
+
+- `history.json` has the `limit` and the `entries`, the oldest first, each with its `message`, the
+  `before` and `after` version and the `changed` files.
+- `contents/` has the contents of files and the lists of files that versions are made of, named by the
+  SHA-256 of what is in them, with `.gz` if compressed. The same contents are there only once.
+- `stamps.json` has the times of files, so that only changed files are read.
 
 ## What it cannot do yet
 
@@ -189,4 +261,8 @@ in version control. Easel writes these files; there is no need to edit them:
 - Claude cannot see the Scene view or the game, press keys in it, or bake lightmaps.
 - Claude cannot import models, or move, rename and delete assets so that scenes keep using them. That
   is done in the [Project panel](editor.md#project-panel).
-- Chats cannot be renamed or searched, and cannot go back to an earlier message.
+- Chats cannot be renamed or searched. Going back in the history changes the files, but not what was
+  said: Claude still remembers the messages after it.
+- The history cannot take back a single file or compare versions. [Version
+  control](version-control.md) compares with commits.
+- Claude cannot go back in the history itself; that is up to the user.

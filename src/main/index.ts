@@ -18,7 +18,14 @@ import {
   type ProjectFile,
   type ProjectInfo,
 } from '../shared/project';
-import { isChatMessage, isPermissionAnswer, readChatOptions } from '../shared/claude';
+import {
+  isChatMessage,
+  isHistoryLimit,
+  isHistoryPoint,
+  isPermissionAnswer,
+  readChatOptions,
+  type ProjectHistory,
+} from '../shared/claude';
 import type { PackageChangeResult } from '../shared/packages';
 import { asRecord } from '../shared/records';
 import type { SettingsState } from '../shared/settings';
@@ -694,6 +701,24 @@ function registerClaudeIpc(): void {
   );
   ipcMain.handle(IpcChannel.DeleteChat, (event, id: unknown) =>
     requireSender(event).claude.remove(requireId(id)),
+  );
+  ipcMain.handle(IpcChannel.ReadProjectHistory, (event) => requireSender(event).claude.history());
+  ipcMain.handle(IpcChannel.GoBack, async (event, point: unknown): Promise<ProjectHistory> => {
+    if (!isHistoryPoint(point)) throw new TypeError('goBack expects a version');
+    const sender = requireSender(event);
+    try {
+      return await sender.claude.goBack(point);
+    } finally {
+      // Also after an error, which can leave some of it done.
+      await sender.reloadProject().catch(console.error);
+    }
+  });
+  ipcMain.handle(IpcChannel.SetHistoryLimit, (event, limit: unknown) => {
+    if (!isHistoryLimit(limit)) throw new TypeError('setHistoryLimit expects how many to keep');
+    return requireSender(event).claude.setHistoryLimit(limit);
+  });
+  ipcMain.handle(IpcChannel.ClearProjectHistory, (event) =>
+    requireSender(event).claude.clearHistory(),
   );
   ipcMain.on(IpcChannel.ClaudeToolResult, (event, id: unknown, result: unknown) => {
     const { text, isError } = asRecord(result);

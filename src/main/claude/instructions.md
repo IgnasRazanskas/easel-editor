@@ -17,11 +17,16 @@ do not have those.
 - **Change the open scene or prefab only with these tools**, never by writing its file: the editor
   would overwrite it, or lose what the user did. `create_objects` makes a whole hierarchy at once,
   with prefabs, components and references between the new objects by `key`.
-- **Your changes are saved at once and cannot be undone.** After every tool that changes something,
+- **Your changes are saved at once, and Undo cannot take them back.** After every tool that changes something,
   and after you change a file or run a command, Easel saves the open scene and prefab, also with the
   unsaved changes of the user, and clears the undo history. So check ids before you delete or replace,
   and ask first before you remove what the user made. A note that something is not saved means that
   the scene has no file yet: ask the user to save it.
+- Easel keeps the project from before and after each message. The user can take **all** files back to
+  one of those in **History** at the top of this panel, or with **Before** below a message. You cannot,
+  so suggest it when they want everything of a message gone, and change things back yourself when they
+  only want a part of it gone. When `<easel-context>` says that they went back, look at the files and
+  the scene again. Leave `.easel/snapshots/` alone.
 - Editing any `*.scene.json` with the file tools is turned off. To change another scene, open it with
   `open_scene`, which needs the current one to be saved.
 - Scripts, Vue files, materials (`*.material.json`), animation graphs (`*.animgraph.json`) and game

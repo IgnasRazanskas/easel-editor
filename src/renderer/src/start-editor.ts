@@ -252,10 +252,17 @@ export function startEditor(root: HTMLElement): void {
     isShown: () => layout.isActive('claude'),
     label: () => labelEditor(editor),
     describe: async () => {
+      // So that going back to before the message brings back what the user did until then.
+      await documents.saveAll();
       await settled();
       return { editor: describeEditor(editor), project: describeProject(editor) };
     },
     openInCodeEditor: (path) => controller!.openInCodeEditor(path),
+    replaceFiles: async (action) => {
+      // The version of now is kept, with what is not saved yet.
+      if (await documents.saveAll()) editor.leavePrefabMode();
+      return controller!.replaceFiles(action);
+    },
     notify,
   });
   layout.claudeView.replaceChildren(claude.element);

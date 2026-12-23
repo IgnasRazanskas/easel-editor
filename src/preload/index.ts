@@ -9,7 +9,7 @@ import {
   type SettingsBridge,
 } from '../shared/ipc';
 import type { BuildResult, BuildState } from '../shared/build';
-import type { Chat, ClaudeState, ClaudeToolCall } from '../shared/claude';
+import type { Chat, ClaudeState, ClaudeToolCall, ProjectHistory } from '../shared/claude';
 import type { GameServerState } from '../shared/game-server';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type {
@@ -93,6 +93,12 @@ const bridge: EaselBridge = {
     answer: (id, request, answer) =>
       ipcRenderer.invoke(IpcChannel.AnswerClaude, id, request, answer) as Promise<void>,
     remove: (id) => ipcRenderer.invoke(IpcChannel.DeleteChat, id) as Promise<void>,
+    history: () => ipcRenderer.invoke(IpcChannel.ReadProjectHistory) as Promise<ProjectHistory>,
+    goBack: (point) => ipcRenderer.invoke(IpcChannel.GoBack, point) as Promise<ProjectHistory>,
+    setHistoryLimit: (limit) =>
+      ipcRenderer.invoke(IpcChannel.SetHistoryLimit, limit) as Promise<ProjectHistory>,
+    clearHistory: () =>
+      ipcRenderer.invoke(IpcChannel.ClearProjectHistory) as Promise<ProjectHistory>,
     onUpdate: (listener) => subscribe(IpcChannel.ChatUpdated, listener),
     runTools: (run) =>
       subscribe(IpcChannel.ClaudeTool, ({ id, name, input }: ClaudeToolCall) => {

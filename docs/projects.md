@@ -173,6 +173,7 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 | `.easel/refresh-prefabs.mjs` | Generated helper for Vite when packages contain prefabs                  | Yes                |
 | `.easel/user.json`           | How one user left the editor                                             | No                 |
 | `.easel/chats/`              | One user's [chats with Claude](claude-code.md#where-chats-are-saved)     | No                 |
+| `.easel/snapshots/`          | One user's [history of the project](claude-code.md#history)              | No                 |
 | `.easel/.gitignore`          | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |
 
 `project.json` has these settings:

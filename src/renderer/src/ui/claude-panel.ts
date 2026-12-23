@@ -11,10 +11,13 @@ import {
   type ChatUpdate,
   type ClaudeEffort,
   type ClaudeState,
+  type HistoryPoint,
   type PermissionAnswer,
+  type ProjectHistory,
 } from '../../../shared/claude';
 import type { ClaudeBridge } from '../../../shared/ipc';
 import { timeAgo } from '../launcher/time-ago';
+import { HistoryView } from './claude-history';
 import { renderItem, shortPath, type MessageContext } from './claude-messages';
 import { renderRequest } from './claude-requests';
 import { h } from './dom';
@@ -32,6 +35,11 @@ export interface ClaudeContext {
   describe(): Promise<Omit<ChatMessage, 'text'>>;
   /** @param path Relative to the project. */
   openInCodeEditor(path: string): Promise<void>;
+  /**
+   * Runs something that can replace any file of the project, once what is open is saved. Rejects
+   * if it cannot be saved.
+   */
+  replaceFiles<T>(action: () => Promise<T>): Promise<T>;
   notify(message: string): void;
 }
 
@@ -76,10 +84,12 @@ export class ClaudePanel {
   /** The open chat. Null for a new one that has no messages yet. */
   private chat: Chat | null = null;
   private newOptions: ChatOptions = loadOptions();
-  private isListOpen = false;
+  private view: 'chat' | 'chats' | 'history' = 'chat';
   /** The chat in the list that the user is asked about. */
   private deleting: string | null = null;
   private isSending = false;
+  /** While the files of the project are replaced by those of another version. */
+  private isGoingBack = false;
   private reading: Promise<void> | null = null;
 
   private readonly items = new Map<string, HTMLElement>();
@@ -91,10 +101,21 @@ export class ClaudePanel {
   private isAtEnd = true;
 
   private readonly title = h('h2');
-  private readonly listButton = button('Chats', () => this.showList(!this.isListOpen));
+  private readonly listButton = button('Chats', () => {
+    this.showView(this.view === 'chats' ? 'chat' : 'chats');
+  });
+  private readonly historyButton = button('History', () => {
+    this.showView(this.view === 'history' ? 'chat' : 'history');
+  });
   private readonly newButton = button('New Chat', () => this.newChat());
   private readonly notice = h('div', { class: 'claude-missing' });
   private readonly list = h('div', { class: 'claude-list' });
+  private readonly history = new HistoryView({
+    isBusy: () => this.isGoingBack || this.isAnyWorking,
+    goBack: (point) => void this.goBack(point),
+    setLimit: (limit) => void this.changeHistory((bridge) => bridge.setHistoryLimit(limit)),
+    clear: () => void this.changeHistory((bridge) => bridge.clearHistory()),
+  });
   private readonly start = h('div', { class: 'claude-start' });
   private readonly messages = h('div', { class: 'claude-messages' });
   private readonly status = h('p', { class: 'claude-status dim', attrs: { role: 'status' } });
@@ -149,6 +170,10 @@ export class ClaudePanel {
     this.stopButton.prepend(icon('stop'));
     this.sendButton.prepend(icon('send'));
     this.listButton.prepend(icon('chat'));
+    this.listButton.title = 'Chats of this project';
+    this.newButton.title = 'Start a new chat';
+    this.historyButton.prepend(icon('history'));
+    this.historyButton.title = 'Go back to the project from before or after a message';
     this.newButton.prepend(icon('plus'));
     this.edits.add(new Option('Ask before edits', 'ask'));
     this.edits.add(new Option('Edit without asking', 'accept'));
@@ -160,10 +185,12 @@ export class ClaudePanel {
         icon('sparkle'),
         this.title,
         this.listButton,
+        this.historyButton,
         this.newButton,
       ),
       this.notice,
       this.list,
+      this.history.element,
       this.log,
       this.asked,
       this.alert,
@@ -186,7 +213,7 @@ export class ClaudePanel {
     });
     this.input.addEventListener('input', () => this.updateComposer());
     this.element.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || e.isComposing || !this.isWorking || this.isListOpen) return;
+      if (e.key !== 'Escape' || e.isComposing || !this.isWorking || this.view !== 'chat') return;
       e.preventDefault();
       e.stopPropagation();
       void this.stop();
@@ -234,6 +261,8 @@ export class ClaudePanel {
         this.state = state;
         this.chats.clear();
         for (const chat of state.chats) this.chats.set(chat.id, chat);
+        // It looks through the project, which the rest does not have to wait for.
+        void this.changeHistory((bridge) => bridge.history());
       } catch (error) {
         this.fail(error);
       }
@@ -248,6 +277,10 @@ export class ClaudePanel {
 
   private get isWorking(): boolean {
     return this.chat !== null && this.chat.state !== 'idle';
+  }
+
+  private get isAnyWorking(): boolean {
+    return [...this.chats.values()].some(({ state }) => state !== 'idle');
   }
 
   private get messageContext(): MessageContext {
@@ -325,15 +358,44 @@ export class ClaudePanel {
   private async openChat(id: string): Promise<void> {
     await this.attempt(async (bridge) => {
       const chat = await bridge.open(id);
-      this.isListOpen = false;
+      this.view = 'chat';
       this.show(chat);
       this.focus();
     });
   }
 
+  private async goBack(point: HistoryPoint): Promise<void> {
+    if (this.isGoingBack) return;
+    this.isGoingBack = true;
+    this.renderHistory();
+    const isDone = await this.attempt(async (bridge) => {
+      this.history.show(await this.context.replaceFiles(() => bridge.goBack(point)));
+    });
+    this.isGoingBack = false;
+    // Some of it can be done, or the version of now was added.
+    if (!isDone) await this.readHistory();
+    this.renderHistory();
+  }
+
+  private async changeHistory(
+    change: (bridge: ClaudeBridge) => Promise<ProjectHistory>,
+  ): Promise<void> {
+    const isDone = await this.attempt(async (bridge) => this.history.show(await change(bridge)));
+    if (isDone) this.renderHistory();
+  }
+
+  /** Without a word if it fails: there is something more important to tell. */
+  private async readHistory(): Promise<void> {
+    try {
+      if (this.bridge) this.history.show(await this.bridge.history());
+    } catch (error) {
+      console.error('The history could not be read', error);
+    }
+  }
+
   private newChat(): void {
     this.newOptions = { ...this.newOptions, edits: DEFAULT_CHAT_OPTIONS.edits };
-    this.isListOpen = false;
+    this.view = 'chat';
     this.show(null);
     this.focus();
   }
@@ -361,10 +423,13 @@ export class ClaudePanel {
     }
   }
 
-  private receive({ chat, items, requests, models }: ChatUpdate): void {
+  private receive({ chat, items, requests, models, history }: ChatUpdate): void {
     // Text arrives many times a second. A list that is made anew each time cannot be clicked.
     const isListed = JSON.stringify(this.chats.get(chat.id)) === JSON.stringify(chat);
+    const wasWorking = this.isAnyWorking;
     this.chats.set(chat.id, chat);
+    if (history) this.history.show(history);
+    if (history || wasWorking !== this.isAnyWorking) this.renderHistory();
     if (models && this.state) {
       this.state.models = models;
       this.renderOptions();
@@ -374,7 +439,7 @@ export class ClaudePanel {
       for (const { id } of requests) this.announced.add(id);
       if (isNew) this.context.notify('Claude waits for your answer in the Claude Code panel.');
     }
-    if (this.isListOpen && !isListed) this.renderList();
+    if (this.view === 'chats' && !isListed) this.renderList();
     const open = this.chat;
     if (open?.id !== chat.id) {
       if (!open && !isListed) this.render();
@@ -397,6 +462,7 @@ export class ClaudePanel {
     this.chat = chat;
     this.items.clear();
     this.toggled.clear();
+    this.history.forgetMarks();
     this.requests.clear();
     this.asked.replaceChildren();
     this.messages.replaceChildren();
@@ -406,7 +472,11 @@ export class ClaudePanel {
   }
 
   private showItem(item: ChatItem): void {
-    const element = renderItem(item, this.messageContext);
+    const shown = renderItem(item, this.messageContext);
+    const element =
+      item.kind === 'user'
+        ? h('div', { class: 'claude-said' }, shown, this.history.mark(item.id))
+        : shown;
     const old = this.items.get(item.id);
     this.items.set(item.id, element);
     if (!old) return this.messages.append(element);
@@ -415,22 +485,33 @@ export class ClaudePanel {
     if (hadFocus) element.querySelector('summary')?.focus();
   }
 
-  private showList(isOpen: boolean): void {
-    this.isListOpen = isOpen;
+  private showView(view: typeof this.view): void {
+    this.view = view;
     this.deleting = null;
     this.render();
+    // The user may have changed something since the last message.
+    if (view === 'history') void this.changeHistory((bridge) => bridge.history());
+  }
+
+  private renderHistory(): void {
+    this.history.render();
+    this.keepAtEnd();
   }
 
   private render(): void {
-    const { bridge, state, isListOpen } = this;
+    const { bridge, state, view } = this;
+    const isListOpen = view === 'chats';
     const isMissing = !state?.program;
     this.listButton.setAttribute('aria-pressed', String(isListOpen));
     this.listButton.disabled = this.chats.size === 0 && !isListOpen;
+    this.historyButton.setAttribute('aria-pressed', String(view === 'history'));
+    this.historyButton.disabled = !state;
     this.newButton.disabled = isMissing;
-    this.notice.hidden = !isMissing || isListOpen;
+    this.notice.hidden = !isMissing || view !== 'chat';
     this.list.hidden = !isListOpen;
-    this.log.hidden = isListOpen || (isMissing && !this.chat);
-    this.composer.hidden = isMissing || isListOpen;
+    this.history.element.hidden = view !== 'history';
+    this.log.hidden = view !== 'chat' || (isMissing && !this.chat);
+    this.composer.hidden = isMissing || view !== 'chat';
     if (!bridge) this.notice.replaceChildren('Claude Code needs the desktop app.');
     else if (!state) this.notice.replaceChildren('Looking for Claude Code…');
     else if (isMissing) this.notice.replaceChildren(...this.missingNotice(bridge));
@@ -439,6 +520,7 @@ export class ClaudePanel {
     this.updateContext();
     this.renderStart();
     this.renderChat();
+    this.renderHistory();
   }
 
   private missingNotice(bridge: ClaudeBridge): Node[] {
@@ -460,12 +542,13 @@ export class ClaudePanel {
 
   /** What changes while Claude works. */
   private renderChat(): void {
-    const { chat, isListOpen } = this;
-    this.title.textContent = isListOpen ? 'Chats' : chat?.title || 'New chat';
+    const { chat, view } = this;
+    const titles = { chat: chat?.title || 'New chat', chats: 'Chats', history: 'History' };
+    this.title.textContent = titles[view];
     this.title.title = this.title.textContent;
     this.start.hidden = chat !== null;
     this.renderRequests();
-    this.asked.hidden = isListOpen || this.requests.size === 0;
+    this.asked.hidden = view !== 'chat' || this.requests.size === 0;
     const text = chat ? STATE_TEXTS[chat.state] : '';
     // Only when it changes, so that it is not announced again.
     if (this.status.textContent !== text) {
@@ -510,7 +593,7 @@ export class ClaudePanel {
   private renderStart(): void {
     const recent = this.sortedChats().slice(0, RECENT_CHATS);
     const about =
-      'Claude works on your project. What it changes is saved, and Undo cannot take it back.';
+      'Claude works on your project. What it changes is saved. Undo cannot take it back, but History can.';
     this.start.replaceChildren(
       h('div', { class: 'claude-hero' }, icon('sparkle')),
       h('p', { text: about }),
