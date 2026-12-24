@@ -3661,3 +3661,185 @@ test('commits, switches branches and merges a scene by object', async () => {
   await page.getByRole('tab', { name: 'History' }).click();
   await expect(page.locator('.version-commit')).toHaveCount(4);
 });
+
+/** A package that uses each part of what packages can add to the editor. */
+const TOWN_PACKAGE = `import type { Easel, Vec3 } from './easel';
+
+export function activate(easel: Easel): void {
+  const { scene, sceneView, ui } = easel;
+  let height = easel.storage.get('height', 3);
+  const field = ui.number('Height', {
+    value: height,
+    onChange: (value) => easel.storage.set('height', (height = value)),
+  });
+  const houses = () => scene.objects().filter(({ tags }) => tags.includes('house'));
+  let place: Vec3 | null = null;
+
+  sceneView.addTool({
+    id: 'house',
+    title: 'House',
+    hint: 'Drag on the ground.',
+    shortcut: 'B',
+    pointerDown: (pointer) => (place = pointer.onGround()),
+    pointerMove: (pointer) => {
+      if (pointer.isDown && place) place = pointer.onGround();
+    },
+    pointerUp: () => {
+      if (!place) return;
+      const [x, , z] = place;
+      const wall = { name: 'Wall', components: [{ type: 'mesh-renderer', mesh: 'builtin:cube' }] };
+      const house = { name: 'House', tags: ['house'], position: [x, height / 2, z] as Vec3 };
+      scene.select(scene.create([{ ...house, scale: [2, height, 2], children: [wall] }]));
+      place = null;
+    },
+    cancel: () => (place = null),
+    wheel: (steps) => {
+      if (!place) return false;
+      easel.storage.set('height', (height += Math.round(steps)));
+      field.value = height;
+      return true;
+    },
+    draw: (draw) => {
+      if (place) draw.label(place, height + ' m');
+    },
+  });
+  sceneView.addSection({
+    id: 'houses',
+    title: 'Houses',
+    mount: (element) => element.append(field.element),
+  });
+  easel.inspector.addSection({
+    id: 'about',
+    title: 'About',
+    when: ([object]) => object?.tags.includes('house') ?? false,
+    mount: (element, objects) => element.append('Selected: ' + objects.length),
+  });
+  easel.commands.add({
+    id: 'clear',
+    title: 'Delete All Houses',
+    run: () => scene.delete(houses().map(({ id }) => id)),
+  });
+}
+`;
+
+test('lets a package add tools, panels and commands to the editor', async () => {
+  // The mouse of whoever is at the computer would take part in the drags.
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const win of BrowserWindow.getAllWindows()) win.setIgnoreMouseEvents(true);
+  });
+  const folder = join(temp, 'town');
+  mkdirSync(join(folder, 'editor'), { recursive: true });
+  writeFileSync(join(folder, 'package.json'), '{ "name": "town", "displayName": "Town Builder" }');
+  const entry = join(folder, 'editor/index.ts');
+  writeFileSync(entry, TOWN_PACKAGE);
+  await answerDialogs(folder);
+  await clickMenu('file.packages');
+  const manager = page.getByRole('dialog', { name: 'Package Manager' });
+  await manager.getByRole('button', { name: 'Add from Folder…' }).click();
+  await manager.getByRole('button', { name: 'Choose Folder…' }).click();
+  // The question whether it may extend the editor is answered with Allow, see launch().
+  await manager.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(manager.getByText('Extends the editor')).toBeVisible();
+  await manager.getByRole('button', { name: 'Close' }).click();
+
+  // A tab along the right edge opens its sections, which float over the view.
+  const sidebar = page.getByRole('complementary', { name: 'Scene view sidebar' });
+  const tab = sidebar.getByRole('button', { name: 'Town Builder' });
+  const houses = sidebar.getByRole('region', { name: 'Houses' });
+  const canvas = page.locator('.viewport-canvas');
+  const box = (await canvas.boundingBox())!;
+  const tabBox = (await tab.boundingBox())!;
+  expect(tabBox.height).toBeGreaterThan(tabBox.width * 2);
+  expect(Math.abs(box.x + box.width - tabBox.x - tabBox.width)).toBeLessThan(2);
+  await expect(houses).toBeHidden();
+  await tab.click();
+  await expect(houses).toBeVisible();
+  const panel = (await page.locator('.scene-sidebar-panel').boundingBox())!;
+  expect(panel.height).toBeLessThan(box.height / 2);
+  expect((await canvas.boundingBox())!).toEqual(box);
+
+  // The tool has the mouse to itself. The wheel changes the height, and not the speed of the camera.
+  const hint = page.locator('.scene-tool-hint');
+  const label = page.locator('.scene-label');
+  const height = sidebar.getByRole('textbox', { name: 'Height' });
+  await page.getByRole('button', { name: 'House', exact: true }).click();
+  await expect(hint).toHaveText('Drag on the ground.');
+  const drag = async (): Promise<void> => {
+    await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.65);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.7, { steps: 5 });
+  };
+  await drag();
+  await expect(label).toHaveText('3 m');
+  await page.mouse.wheel(0, -200);
+  await expect(label).toHaveText('5 m');
+  await expect(height).toHaveValue('5');
+  await expect(page.locator('.camera-speed-overlay')).toBeHidden();
+  await page.mouse.up();
+  await expect(hierarchyRows()).toHaveText(['House', 'Wall']);
+  await expect(page.getByRole('textbox', { name: 'Scale Y' })).toHaveValue('5');
+  await expect(inspector().locator('[data-section="town/about"]')).toContainText('Selected: 1');
+
+  // Escape takes back a drag, and leaves the tool after that.
+  await drag();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(hint).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(hint).toBeHidden();
+  await expect(hierarchyRows()).toHaveCount(2);
+
+  // Commands are in the menu of the window, and can be undone.
+  await clickMenu('package:town/clear');
+  await expect(hierarchyRows()).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(hierarchyRows()).toHaveCount(2);
+  await page.keyboard.press('b');
+  await expect(hint).toBeVisible();
+  await page.keyboard.press('b');
+  await expect(hint).toBeHidden();
+
+  // N closes and opens the tab that was used last.
+  await page.keyboard.press('n');
+  await expect(houses).toBeHidden();
+  await page.keyboard.press('n');
+  await expect(houses).toBeVisible();
+
+  // It starts again when its code changes. An imported style sheet and a panel come with it.
+  writeFileSync(join(folder, 'editor/rooms.css'), '.rooms { color: rgb(1, 2, 3); }');
+  writeFileSync(
+    join(folder, 'editor/rooms.ts'),
+    `import './rooms.css';
+    import type { Easel } from './easel';
+    export function addRooms(easel: Easel): void {
+      easel.views.add({ id: 'rooms', title: 'Rooms', mount: (element) => {
+        const count = easel.scene.objects().length;
+        element.append(Object.assign(document.createElement('b'), {
+          className: 'rooms',
+          textContent: count + ' objects, height ' + easel.storage.get('height', 0),
+        }));
+      } });
+      easel.sceneView.overlay.addComponent('render', { type: 'sphere' });
+    }`,
+  );
+  const start = 'export function activate(easel: Easel): void {';
+  writeFileSync(
+    entry,
+    `import { addRooms } from './rooms';\n${TOWN_PACKAGE.replace(start, `${start} addRooms(easel);`)}`,
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await expect(page.getByText('Town Builder reloaded')).toBeVisible();
+  const rooms = page.locator('.rooms');
+  await expect(rooms).toHaveText('2 objects, height 5');
+  await expect(rooms).toHaveCSS('color', 'rgb(1, 2, 3)');
+  await expect(page.locator('.scene-tool')).toHaveCount(1);
+
+  // A mistake is in the Console, and nothing of the package stays.
+  writeFileSync(entry, TOWN_PACKAGE.replace(start, `${start} throw new Error('No town');`));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
+  await expect(page.locator('.status-bar')).toContainText('No town');
+  await expect(rooms).toHaveCount(0);
+  await expect(page.locator('.scene-tool')).toHaveCount(0);
+  await expect(sidebar).toBeHidden();
+  await expect(hierarchyRows()).toHaveCount(2);
+});
