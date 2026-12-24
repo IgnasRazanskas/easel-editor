@@ -232,6 +232,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     },
     sceneSidebar: {
       open: booleanOr(sidebar.open, defaults.sceneSidebar.open),
+      tab: typeof sidebar.tab === 'string' ? sidebar.tab : defaults.sceneSidebar.tab,
       width:
         typeof sidebar.width === 'number' && Number.isFinite(sidebar.width)
           ? clampSidebarWidth(sidebar.width)

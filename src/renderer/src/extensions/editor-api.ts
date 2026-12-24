@@ -122,8 +122,8 @@ export interface StripOptions {
 
 export interface SceneView {
   /**
-   * Adds a section to the sidebar at the right of the Scene view. `N` or the arrow at the edge
-   * opens the sidebar, and a click on its title folds a section.
+   * Adds a section to the sidebar of the Scene view, which has a tab for each package along the
+   * right edge. A click on the tab, or `N`, shows its sections, and a click on a title folds one.
    */
   addSection(section: SectionOptions): Section;
   /** Adds a button to the tools at the left of the Scene view, which starts and stops the tool. */
@@ -150,13 +150,18 @@ export interface SceneView {
 export interface SectionOptions {
   id: string;
   title: string;
+  /**
+   * The title of its tab, best one or two words. Sections with the same tab are together, also those
+   * of other packages. The title of the package by default.
+   */
+  tab?: string;
   mount(element: HTMLElement): void | Cleanup;
   /** Whether it is unfolded the first time. True by default. */
   open?: boolean;
 }
 
 export interface Section extends Added {
-  /** Opens the sidebar and unfolds this section. */
+  /** Opens the tab of this section and unfolds it. */
   show(): void;
 }
 

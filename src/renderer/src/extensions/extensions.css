@@ -71,7 +71,7 @@
 
 .scene-tool-hint {
   position: absolute;
-  right: 8px;
+  right: calc(8px + var(--scene-sidebar, 0px));
   bottom: 8px;
   left: 8px;
   z-index: 2;
@@ -88,70 +88,113 @@
   display: none;
 }
 
+/* Tabs along the right edge, and the sections of one next to them. It floats over the view, and only
+   its boxes take the pointer. */
 .scene-sidebar {
   position: absolute;
-  top: 0;
+  top: 8px;
   right: 0;
-  bottom: 0;
-  border-left: 1px solid var(--border);
-  background: var(--bg-panel);
+  bottom: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 100%;
+  pointer-events: none;
 }
 .scene-sidebar[hidden] {
   display: none;
 }
-.scene-sidebar-sections {
-  height: 100%;
+.scene-sidebar-tabs {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 100%;
   overflow: hidden auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+/* Like the tabs of the panels, turned to the side: the line is towards what the tab shows. */
+.scene-sidebar-tab {
+  flex: none;
+  width: 24px;
+  max-height: 180px;
+  padding: 10px 0;
+  overflow: hidden;
+  border: 1px solid var(--border-input);
+  border-right: 0;
+  border-left: 2px solid transparent;
+  border-radius: 6px 0 0 6px;
+  background: var(--bg-tabs);
+  background-clip: padding-box;
+  color: var(--text-dim);
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  cursor: pointer;
+}
+.scene-sidebar-tab:hover {
+  background-color: var(--bg-hover);
+  color: var(--text);
+}
+.scene-sidebar-tab.active {
+  border-left-color: var(--accent);
+  background-color: var(--bg-tab-active);
+  color: var(--text);
+}
+.scene-sidebar-tab:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+}
+/* As high as its sections, and no higher than the view. */
+.scene-sidebar-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 100%;
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  background: var(--bg-panel);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+  pointer-events: auto;
+}
+.scene-sidebar-panel[hidden] {
+  display: none;
+}
+.scene-sidebar-sections {
+  min-height: 0;
+  overflow: hidden auto;
+  border-radius: 5px;
+  scrollbar-width: thin;
 }
 .scene-sidebar-edge {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: -3px;
-  z-index: 3;
-  width: 6px;
+  left: -4px;
+  z-index: 1;
+  width: 7px;
   cursor: ew-resize;
+}
+.scene-sidebar .component {
+  border-bottom-width: 1px;
+}
+.scene-sidebar .component:last-child {
+  border-bottom: 0;
 }
 .scene-sidebar button.component-header {
   width: 100%;
-  border-width: 1px 0 0;
+  border-width: 0;
   color: inherit;
   font-size: inherit;
   text-align: left;
 }
 .scene-sidebar .component-body {
-  padding-left: 10px;
-}
-/* Below the gizmo in the corner of the Scene view. */
-.scene-sidebar-handle {
-  position: absolute;
-  top: 132px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid var(--border-input);
-  border-right: 0;
-  border-radius: 4px 0 0 4px;
-  background: var(--bg-button);
-  cursor: pointer;
-}
-.scene-sidebar-handle:hover {
-  background: var(--bg-button-hover);
-}
-.scene-sidebar-handle[hidden] {
-  display: none;
-}
-.scene-sidebar-handle svg {
-  flex: none;
-  width: 12px;
-  height: 12px;
-}
-.scene-sidebar-handle:not(.open) svg {
-  transform: rotate(180deg);
+  padding: 6px 10px 8px;
 }
 
 /* ---------- Panels ---------- */

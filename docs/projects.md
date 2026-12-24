@@ -224,7 +224,7 @@ windows [pause while editing](#editing-while-the-game-runs) (`pausePlayWhileEdit
 `false`, default `true`), the
 [split of a Play window](editor.md#play) with two games (`playSplit`: `0.1` to `0.9`, default `0.5`),
 the [sidebar for packages](editor.md#sidebar-and-tools-of-packages) (`sceneSidebar`:
-`{ "open": true, "width": 260, "sections": {} }`, where `width` is `160` to `600` and `sections` says
+`{ "open": false, "tab": "", "width": 260, "sections": {} }`, where `tab` is the title of the tab used last, `width` is `160` to `600` and `sections` says
 whether a section that the user folded or unfolded is open, such as `"map-prototyper/blocks": false`), what
 [packages remember](editor-packages.md#remembering-values) (`packages`: an object of values for each
 package, by its name), where

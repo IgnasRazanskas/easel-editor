@@ -122,6 +122,14 @@ describe('the easel API', () => {
       const element = document.querySelector('.scene-sidebar .component')!;
       expect(element.textContent).toContain('Size');
       expect(element.classList.contains('collapsed')).toBe(true);
+      // Its tab has the title of the package, unless it names another.
+      const tabs = (): (string | null)[] =>
+        [...document.querySelectorAll('.scene-sidebar-tab')].map((tab) => tab.textContent);
+      expect(tabs()).toEqual([easel.package.title]);
+      easel.sceneView
+        .addSection({ id: 'cuts', title: 'Cuts', tab: 'Cut', mount: () => undefined })
+        .remove();
+      expect(tabs()).toEqual([easel.package.title]);
       section.remove();
       expect(document.querySelector('.scene-sidebar .component')).toBeNull();
     });

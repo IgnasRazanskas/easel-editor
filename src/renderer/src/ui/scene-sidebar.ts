@@ -1,49 +1,71 @@
 import { h } from './dom';
-import { icon } from './icons';
 import { startPointerDrag } from './pointer-drag';
 
 /** How the user left the sidebar of the Scene view. */
 export interface SidebarView {
+  /** Whether the sections of a tab are shown. The tabs always are. */
   open: boolean;
-  /** In pixels. */
+  /** The title of the tab that was used last. Empty before that. */
+  tab: string;
+  /** In pixels, without the tabs. */
   width: number;
   /** Whether a section is unfolded, for those that the user folded or unfolded. */
   sections: Record<string, boolean>;
 }
 
-export const DEFAULT_SIDEBAR: Readonly<SidebarView> = { open: true, width: 260, sections: {} };
+export const DEFAULT_SIDEBAR: Readonly<SidebarView> = {
+  open: false,
+  tab: '',
+  width: 260,
+  sections: {},
+};
 
 const MIN_WIDTH = 160;
 const MAX_WIDTH = 600;
+/** The width of the tabs with the space around them, as in extensions.css. */
+const TABS_WIDTH = 28;
 
 export function clampSidebarWidth(width: number): number {
   return Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width)));
 }
 
+export interface SectionPlace {
+  title: string;
+  /** The title of its tab, which it shares with other sections that name the same. */
+  tab: string;
+  /** Whether it is unfolded until the user changes that. */
+  opens: boolean;
+}
+
 export interface SidebarSection {
   /** Empty, for what is in the section. */
   readonly body: HTMLElement;
-  /** Opens the sidebar and unfolds the section. */
+  /** Opens the tab of the section and unfolds it. */
   show(): void;
   remove(): void;
 }
 
+interface Tab {
+  readonly button: HTMLElement;
+  readonly body: HTMLElement;
+}
+
 /**
- * The sidebar at the right of the Scene view, with the sections that packages add. It is not there
- * without any. The view gets narrower while it is open, so that nothing of the scene is behind it.
+ * The sidebar of the Scene view, with the sections that packages add: tabs along the right edge, and
+ * the sections of one of them next to these. It floats over the view and is only as high as what is
+ * in it, so that opening it does not move the scene. It is not there without any sections.
  */
 export class SceneSidebar {
-  private readonly body = h('div', { class: 'scene-sidebar-sections' });
+  private readonly tabStrip = h('div', { class: 'scene-sidebar-tabs' });
+  private readonly bodies = h('div', { class: 'scene-sidebar-sections' });
+  private readonly panel: HTMLElement;
   private readonly element: HTMLElement;
-  private readonly handle = h('button', {
-    class: 'scene-sidebar-handle',
-    attrs: { type: 'button' },
-  });
+  private readonly tabs = new Map<string, Tab>();
   private readonly sections = new Map<string, { element: HTMLElement; opens: boolean }>();
   private view: SidebarView = DEFAULT_SIDEBAR;
 
   /**
-   * @param sceneView It is next to the sidebar, in an element that has room for both.
+   * @param sceneView The sidebar is added after it, in an element of the same size.
    * @param onChange The user changed the sidebar.
    */
   constructor(
@@ -65,34 +87,34 @@ export class SceneSidebar {
         end: () => this.onChange(this.view),
       });
     });
+    this.panel = h('div', { class: 'scene-sidebar-panel' }, edge, this.bodies);
     this.element = h(
       'aside',
       { class: 'scene-sidebar', attrs: { 'aria-label': 'Scene view sidebar' } },
-      edge,
-      this.body,
+      this.panel,
+      this.tabStrip,
     );
-    this.handle.append(icon('caret'));
-    this.handle.addEventListener('click', () => this.toggle());
-    sceneView.after(this.element, this.handle);
+    sceneView.after(this.element);
     this.update();
   }
 
   /** Shows it as it was left. */
   restore(view: SidebarView): void {
     this.view = view;
-    for (const [key, section] of this.sections) this.fold(key, section);
     this.update();
   }
 
-  /** @returns Whether there is a sidebar to open or close. */
-  toggle(open = !this.view.open): boolean {
-    if (this.sections.size === 0) return false;
-    if (open !== this.view.open) this.change({ open });
+  /** Opens the tab that was used last, or closes it. @returns Whether there is any tab. */
+  toggle(): boolean {
+    const [first] = this.tabs.keys();
+    if (first === undefined) return false;
+    const tab = this.tabs.has(this.view.tab) ? this.view.tab : first;
+    this.change({ open: this.shownTab() === null, tab });
     return true;
   }
 
   /** @param key Remembers whether the section is unfolded. */
-  addSection(key: string, title: string, opens: boolean): SidebarSection {
+  addSection(key: string, { title, tab, opens }: SectionPlace): SidebarSection {
     const body = h('div', { class: 'component-body' });
     const header = h(
       'button',
@@ -107,55 +129,92 @@ export class SceneSidebar {
       body,
     );
     const section = { element, opens };
-    const setOpen = (open: boolean): void =>
-      this.change({ sections: { ...this.view.sections, [key]: open } });
-    header.addEventListener('click', () => setOpen(element.classList.contains('collapsed')));
+    const unfold = (open: boolean): Partial<SidebarView> => ({
+      sections: { ...this.view.sections, [key]: open },
+    });
+    header.addEventListener('click', () =>
+      this.change(unfold(element.classList.contains('collapsed'))),
+    );
     this.sections.set(key, section);
-    this.body.append(element);
-    this.fold(key, section);
+    const home = this.tabs.get(tab) ?? this.addTab(tab);
+    home.body.append(element);
     this.update();
     return {
       body,
       show: () => {
-        this.toggle(true);
-        if (element.classList.contains('collapsed')) setOpen(true);
+        const isFolded = element.classList.contains('collapsed');
+        if (isFolded || this.shownTab() !== tab) {
+          this.change({ open: true, tab, ...(isFolded ? unfold(true) : {}) });
+        }
         element.scrollIntoView({ block: 'nearest' });
       },
       remove: () => {
         element.remove();
         if (this.sections.get(key) === section) this.sections.delete(key);
+        if (home.body.childElementCount === 0 && this.tabs.get(tab) === home) {
+          home.body.remove();
+          home.button.remove();
+          this.tabs.delete(tab);
+        }
         this.update();
       },
     };
   }
 
+  private addTab(title: string): Tab {
+    const button = h('button', {
+      class: 'scene-sidebar-tab',
+      text: title,
+      title: `${title} (N)`,
+      attrs: { type: 'button' },
+    });
+    button.addEventListener('click', () =>
+      this.change({ open: this.shownTab() !== title, tab: title }),
+    );
+    const tab = { button, body: h('div') };
+    this.tabs.set(title, tab);
+    this.bodies.append(tab.body);
+    // By name, so that a package that starts again gets its tab back where it was.
+    const titles = [...this.tabs.keys()].sort((a, b) => a.localeCompare(b));
+    this.tabStrip.append(...titles.map((name) => this.tabs.get(name)!.button));
+    return tab;
+  }
+
+  /** The tab of which the sections are shown. Null if the sidebar is closed. */
+  private shownTab(): string | null {
+    if (!this.view.open) return null;
+    const [first = null] = this.tabs.keys();
+    // One that is not there may be of a package that is about to start again.
+    const { tab } = this.view;
+    if (tab === '') return first;
+    return this.tabs.has(tab) ? tab : null;
+  }
+
   private change(changes: Partial<SidebarView>): void {
     this.view = { ...this.view, ...changes };
-    for (const [key, section] of this.sections) this.fold(key, section);
     this.update();
     this.onChange(this.view);
   }
 
-  private fold(key: string, { element, opens }: { element: HTMLElement; opens: boolean }): void {
-    const isOpen = this.view.sections[key] ?? opens;
-    element.classList.toggle('collapsed', !isOpen);
-    element.querySelector('.component-header')?.setAttribute('aria-expanded', String(isOpen));
-  }
-
   private update(): void {
-    const isThere = this.sections.size > 0;
-    const isOpen = isThere && this.view.open;
-    const width = isOpen ? `${this.view.width}px` : '0px';
-    this.element.hidden = !isOpen;
-    this.element.style.width = width;
-    // Both are placed by hand, because the Scene view fills its panel in every other case.
-    this.sceneView.style.right = isOpen ? width : '';
-    this.handle.style.right = width;
-    this.handle.hidden = !isThere;
-    this.handle.classList.toggle('open', isOpen);
-    const label = isOpen ? 'Hide the sidebar (N)' : 'Show the sidebar (N)';
-    this.handle.title = label;
-    this.handle.setAttribute('aria-label', label);
-    this.handle.setAttribute('aria-expanded', String(isOpen));
+    for (const [key, { element, opens }] of this.sections) {
+      const isOpen = this.view.sections[key] ?? opens;
+      element.classList.toggle('collapsed', !isOpen);
+      element.querySelector('.component-header')?.setAttribute('aria-expanded', String(isOpen));
+    }
+    const shown = this.shownTab();
+    for (const [title, { button, body }] of this.tabs) {
+      const isShown = title === shown;
+      body.hidden = !isShown;
+      button.classList.toggle('active', isShown);
+      button.setAttribute('aria-expanded', String(isShown));
+    }
+    this.element.hidden = this.tabs.size === 0;
+    this.panel.hidden = shown === null;
+    this.panel.style.width = `${this.view.width}px`;
+    // What else is at the right of the view moves aside, such as the gizmo in the corner.
+    const covered =
+      this.tabs.size === 0 ? 0 : TABS_WIDTH + (shown === null ? 0 : this.view.width + 4);
+    this.sceneView.style.setProperty('--scene-sidebar', `${covered}px`);
   }
 }

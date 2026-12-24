@@ -109,10 +109,14 @@ easel.sceneView.addSection({
 });
 ```
 
-The [sidebar](editor.md#sidebar-and-tools-of-packages) at the right of the Scene view has the
-sections of all packages. `N` or the arrow at its edge opens and closes it, and a click on the title
-folds a section. `open: false` folds it until the user opens it. The result has `show()` and
-`remove()`.
+The [sidebar](editor.md#sidebar-and-tools-of-packages) has sideways tabs along the right edge of the
+Scene view, one for each package, with the title of the package. A click on a tab shows its sections
+in a box that floats over the view and is as high as they are. All sections of a package are in its
+tab, unless they name another with `tab: 'Rooms'`. Use one or two words for it. Sections with the
+same `tab` are together, also those of different packages.
+
+A click on its title folds a section. `open: false` folds it until the user opens it. The result has
+`show()`, which opens the tab and unfolds the section, and `remove()`.
 
 ### Tools
 

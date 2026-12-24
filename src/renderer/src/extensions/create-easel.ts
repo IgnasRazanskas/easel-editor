@@ -221,7 +221,11 @@ export function createEasel(
       addSection: (section) => {
         let show = (): void => undefined;
         const added = add('sidebar section', section.id, (id) => {
-          const place = parts.sidebar.addSection(id, section.title, section.open ?? true);
+          const place = parts.sidebar.addSection(id, {
+            title: section.title,
+            tab: section.tab || title,
+            opens: section.open ?? true,
+          });
           show = () => place.show();
           const content = scope.mount(place.body, (body) => section.mount(body));
           return () => {

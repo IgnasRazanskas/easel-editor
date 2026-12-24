@@ -328,10 +328,13 @@ you click:
 
 [Packages](packages.md) can add to the Scene view. Without such a package, none of this is there.
 
-- The **sidebar** at the right of the view has a section for each thing that a package adds, such as
-  **Blocks** and **Cutouts**. Click a title to fold its section. `N`, or the arrow at the edge of the
-  view, opens and closes the sidebar. Drag its left edge to make it 160 to 600 pixels wide. It starts
-  open and 260 pixels wide, and Easel remembers it for you and the project in
+- The **sidebar** has sideways tabs along the right edge of the view, usually one for each package
+  with its title. Click a tab to show its sections, such as **Blocks** and **Cutouts**, in a box next
+  to the tabs, and click it again to close that. `N` closes the box, and opens the tab that was used
+  last. The box floats over the view and is only as high as its sections; if they are higher than the
+  view, it scrolls. The view gizmo, camera preview and playback box move to the left of it. Click the
+  title of a section to fold it, and drag the left edge of the box to make it 160 to 600 pixels wide.
+  It starts closed and 260 pixels wide, and Easel remembers it for you and the project in
   [`.easel/user.json`](projects.md#settings-in-easel).
 - The **tools** are a strip of buttons at the left of the view. Click one, or press its shortcut, to
   start it. While it is active, the left mouse button belongs to it: a click selects nothing, the

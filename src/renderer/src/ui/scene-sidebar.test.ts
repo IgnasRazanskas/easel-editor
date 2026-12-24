@@ -7,8 +7,19 @@ describe('SceneSidebar', () => {
   let view: HTMLElement;
   let onChange: ReturnType<typeof vi.fn<(view: SidebarView) => void>>;
   let sidebar: SceneSidebar;
-  const element = (): HTMLElement => document.querySelector<HTMLElement>('.scene-sidebar')!;
-  const handle = (): HTMLElement => document.querySelector<HTMLElement>('.scene-sidebar-handle')!;
+  const find = (selector: string): HTMLElement => document.querySelector<HTMLElement>(selector)!;
+  const tabs = (): HTMLElement[] => [
+    ...document.querySelectorAll<HTMLElement>('.scene-sidebar-tab'),
+  ];
+  const shown = (): string[] =>
+    find('.scene-sidebar-panel').hidden
+      ? []
+      : [
+          ...document.querySelectorAll('.scene-sidebar-sections > :not([hidden]) .component-title'),
+        ].map((title) => title.textContent);
+  const covered = (): string => view.style.getPropertyValue('--scene-sidebar');
+  const blocks = { title: 'Blocks', tab: 'Maps', opens: true };
+  const trees = { title: 'Trees', tab: 'Forest', opens: true };
 
   beforeEach(() => {
     view = h('div', { class: 'scene-view' });
@@ -18,57 +29,86 @@ describe('SceneSidebar', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  it('is only there while a package adds a section, and makes room for itself', () => {
-    expect(handle().hidden).toBe(true);
+  it('is only there while a package adds a section, and starts with its tabs alone', () => {
+    expect(find('.scene-sidebar').hidden).toBe(true);
     expect(sidebar.toggle()).toBe(false);
-    const section = sidebar.addSection('maps/blocks', 'Blocks', true);
-    expect(element().hidden).toBe(false);
-    expect(view.style.right).toBe('260px');
+    const section = sidebar.addSection('maps/blocks', blocks);
+    expect(find('.scene-sidebar').hidden).toBe(false);
+    expect(shown()).toEqual([]);
+    expect(covered()).toBe('28px');
     section.remove();
-    expect(element().hidden).toBe(true);
-    expect(handle().hidden).toBe(true);
-    expect(view.style.right).toBe('');
+    expect(find('.scene-sidebar').hidden).toBe(true);
+    expect(tabs()).toEqual([]);
+    expect(covered()).toBe('0px');
   });
 
-  it('opens and closes with the arrow at its edge, and tells that', () => {
-    sidebar.addSection('maps/blocks', 'Blocks', true);
-    handle().click();
-    expect(element().hidden).toBe(true);
-    expect(view.style.right).toBe('');
-    expect(handle().getAttribute('aria-expanded')).toBe('false');
-    expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SIDEBAR, open: false });
+  it('shows the sections of the tab that is clicked, until it is clicked again', () => {
+    sidebar.addSection('maps/blocks', blocks);
+    sidebar.addSection('maps/cuts', { ...blocks, title: 'Cuts' });
+    sidebar.addSection('forest/trees', trees);
+    expect(tabs().map((tab) => tab.textContent)).toEqual(['Forest', 'Maps']);
+    const [forest, maps] = tabs();
+    maps!.click();
+    expect(shown()).toEqual(['Blocks', 'Cuts']);
+    expect(maps!.getAttribute('aria-expanded')).toBe('true');
+    expect(covered()).toBe('292px');
+    forest!.click();
+    expect(shown()).toEqual(['Trees']);
+    expect(maps!.getAttribute('aria-expanded')).toBe('false');
+    forest!.click();
+    expect(shown()).toEqual([]);
+    expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SIDEBAR, open: false, tab: 'Forest' });
+    // The key brings back the tab that was used last.
     expect(sidebar.toggle()).toBe(true);
-    expect(element().hidden).toBe(false);
+    expect(shown()).toEqual(['Trees']);
+  });
+
+  it('keeps the tab for a package that starts again, and does not show another one', () => {
+    sidebar.addSection('forest/trees', trees);
+    const section = sidebar.addSection('maps/blocks', blocks);
+    section.show();
+    expect(shown()).toEqual(['Blocks']);
+    section.remove();
+    expect(shown()).toEqual([]);
+    sidebar.addSection('maps/blocks', blocks);
+    expect(shown()).toEqual(['Blocks']);
   });
 
   it('remembers which sections are folded, also for those that are added later', () => {
-    sidebar.restore({ open: true, width: 300, sections: { 'maps/blocks': false } });
-    const blocks = sidebar.addSection('maps/blocks', 'Blocks', true);
-    const cuts = sidebar.addSection('maps/cuts', 'Cuts', false);
+    sidebar.restore({ open: true, tab: 'Maps', width: 300, sections: { 'maps/blocks': false } });
+    const first = sidebar.addSection('maps/blocks', blocks);
+    const cuts = sidebar.addSection('maps/cuts', { title: 'Cuts', tab: 'Maps', opens: false });
     const isFolded = ({ body }: { body: HTMLElement }): boolean =>
       body.parentElement!.classList.contains('collapsed');
-    expect([isFolded(blocks), isFolded(cuts)]).toEqual([true, true]);
+    expect([isFolded(first), isFolded(cuts)]).toEqual([true, true]);
     cuts.show();
     expect(isFolded(cuts)).toBe(false);
     expect(onChange).toHaveBeenLastCalledWith({
       open: true,
+      tab: 'Maps',
       width: 300,
       sections: { 'maps/blocks': false, 'maps/cuts': true },
     });
   });
 
   it('gets wider and narrower by its edge, within limits', () => {
-    sidebar.addSection('maps/blocks', 'Blocks', true);
-    const edge = document.querySelector('.scene-sidebar-edge')!;
+    sidebar.addSection('maps/blocks', blocks).show();
+    onChange.mockClear();
+    const panel = find('.scene-sidebar-panel');
     const send = (target: EventTarget, type: string, clientX: number): boolean =>
       target.dispatchEvent(new MouseEvent(type, { clientX, button: 0, bubbles: true }));
-    send(edge, 'pointerdown', 500);
+    send(find('.scene-sidebar-edge'), 'pointerdown', 500);
     send(document, 'pointermove', 440);
-    expect(view.style.right).toBe('320px');
+    expect(panel.style.width).toBe('320px');
     send(document, 'pointermove', 900);
-    expect(view.style.right).toBe('160px');
+    expect(panel.style.width).toBe('160px');
     expect(onChange).not.toHaveBeenCalled();
     send(document, 'pointerup', 900);
-    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_SIDEBAR, width: 160 });
+    expect(onChange).toHaveBeenCalledWith({
+      ...DEFAULT_SIDEBAR,
+      open: true,
+      tab: 'Maps',
+      width: 160,
+    });
   });
 });
