@@ -545,8 +545,8 @@ import { loadScene, addScene, loadPrefab, addPrefab } from './easel/load-scene.j
 // A scene file below public/. Returns its root entity; destroy it to unload the scene.
 const root = await loadScene(app, 'scenes/Main.scene.json');
 
-// A scene that was already parsed.
-await addScene(app, sceneData);
+// A scene that was already parsed. The path is optional, and tells packages which file it is.
+await addScene(app, sceneData, 'scenes/Level2.scene.json');
 
 // A prefab, added as often as you like while the game runs.
 const enemy = await loadPrefab('prefabs/Enemy.prefab.json');

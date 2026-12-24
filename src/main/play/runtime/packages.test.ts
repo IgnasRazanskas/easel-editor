@@ -19,7 +19,22 @@ interface Hooks {
   update?: (component: unknown, data: Data) => void;
   remove?: (component: unknown) => void;
 }
+interface Added {
+  kind: 'scene' | 'prefab';
+  path: string | null;
+  root: Entity;
+  objects: { id: string }[];
+  entities: Map<string, Entity>;
+}
 interface PackageGame {
+  package: { name: string; title: string; version: string };
+  settings: GameSettings;
+  addToApp: (name: string, value: unknown) => void;
+  detach: (entity: Entity, type: string) => void;
+  onEntities: (listener: (added: Added) => unknown) => void;
+  loadPrefab: (path: string) => Promise<object>;
+  addPrefab: (prefab: object, options?: { prepare: (entity: Entity) => void }) => Promise<Entity>;
+  assetUrl: (path: string) => string;
   addComponent: (type: string, hooks: Hooks) => void;
   attach: (entity: Entity, type: string, data?: Data) => Promise<unknown>;
 }
@@ -34,7 +49,13 @@ interface Entry {
 interface Runtime {
   startGame(
     app: AppBase,
-    game: { addScene: Loader['addScene']; scene: object; scripts: Entry[]; settings: GameSettings },
+    game: {
+      addScene: Loader['addScene'];
+      scene: object;
+      path: string;
+      scripts: Entry[];
+      settings: GameSettings;
+    },
     message: HTMLElement,
   ): Promise<{ live: { update(scene: object): Promise<void> } }>;
 }
@@ -81,6 +102,7 @@ beforeEach(() => {
 
 afterEach(() => {
   app.destroy();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -108,7 +130,10 @@ const sceneOf = (...objects: object[]): object => ({
 const start = (scene: object, ...scripts: Entry[]) =>
   runtime!.startGame(
     app,
-    { addScene: loader!.addScene, scene, scripts, settings: gameSettings() },
+    {
+      addScene: loader!.addScene,
+      ...{ scene, path: 'scenes/Main.scene.json', scripts, settings: gameSettings() },
+    },
     document.createElement('div'),
   );
 const find = (name: string) => app.root.findByName(name) as Entity & Record<string, unknown>;
@@ -324,4 +349,167 @@ it('follows changes in the editor while the game runs', async () => {
   expect(find('two')['a']).toEqual({ size: 5 });
   expect(find('three')['b']).toEqual({ size: 1 });
   expect(error).not.toHaveBeenCalled();
+});
+
+it('starts packages before physics, with their settings, files and names on the app', async () => {
+  let seen: unknown;
+  class Look extends Script {
+    static override scriptName = 'look';
+    initialize(): void {
+      seen = (this.app as unknown as Data)['bag'];
+    }
+  }
+  const bag = { size: 3 };
+  const refused: string[] = [];
+  const setup: Setup = async (_app, game) => {
+    expect(app.physics).toBeUndefined();
+    expect(game.package).toEqual({ name: 'a', title: 'A', version: '1.0.0' });
+    expect(game.settings.preload).toEqual([]);
+    game.settings.preload.push('changed.png'); // reaches nobody else
+    expect(game.assetUrl('maps/Level 1.wasm')).toBe(
+      'http://localhost:3000/__packages/a/assets/maps/Level%201.wasm',
+    );
+    game.addToApp('bag', bag);
+    for (const name of ['bag', 'physics', 'network', 'root']) {
+      try {
+        game.addToApp(name, 1);
+      } catch (error) {
+        refused.push((error as Error).message);
+      }
+    }
+    await expect(game.addPrefab({ objects: [] })).rejects.toThrow('after setup');
+  };
+  await start(
+    sceneOf(thing('one', { type: 'script:look' })),
+    entry('a', [], setup),
+    entry('b', [], (_app, game) => {
+      expect(game.settings.preload).toEqual([]);
+      game.addToApp('half', 1);
+      throw new Error('No license');
+    }),
+    { path: 'src/look.js', load: () => Promise.resolve({ Look }) },
+  );
+  expect(seen).toBe(bag);
+  expect('half' in app).toBe(false);
+  expect(refused).toEqual([
+    'Cannot add app.bag, as A uses that name.',
+    ...['physics', 'network', 'root'].map(
+      (name) => `Cannot add app.${name}, as the app has that already.`,
+    ),
+  ]);
+  expect(messages(error)).toEqual(['B could not start, so the game runs without it: No license']);
+});
+
+it('tells packages when a scene or prefab is there and when it is gone', async () => {
+  const log: string[] = [];
+  class Look extends Script {
+    static override scriptName = 'look';
+    initialize(): void {
+      log.push(`script ${this.entity.name}`);
+    }
+  }
+  const prefab = { objects: [thing('door', { type: 'a:a' }, { type: 'script:look' })] };
+  const fetched = () => Promise.resolve(new Response(JSON.stringify(prefab)));
+  vi.stubGlobal('fetch', vi.fn(fetched));
+  let game!: PackageGame;
+  const added: Added[] = [];
+  const listen =
+    (name: string): Setup =>
+    (_app, given) => {
+      given.onEntities((entities) => {
+        const { kind, path, root } = entities;
+        if (name === 'a') added.push(entities);
+        log.push(`${name}: ${kind} ${path} ${root.name}`);
+        return () => log.push(`${name}: ${root.name} is gone`);
+      });
+      return () => log.push(`${name}: stop`);
+    };
+  const setup: Setup = (given, ...rest) => {
+    [game] = rest;
+    game.addComponent('a:a', {
+      add: (entity) => log.push(`add ${entity.name}`),
+      remove: () => log.push('remove'),
+    });
+    return listen('a')(given, ...rest);
+  };
+  const look = { path: 'src/look.js', load: () => Promise.resolve({ Look }) };
+  const one = thing('one', { type: 'a:a' }, { type: 'script:look' });
+  const { live } = await start(
+    sceneOf(one),
+    entry('a', [simple('a:a')], setup),
+    entry('b', [], listen('b'), ['a']),
+    look,
+  );
+  const scene = 'scenes/Main.scene.json';
+  expect(log.splice(0)).toEqual([
+    'add one',
+    `a: scene ${scene} Main`,
+    `b: scene ${scene} Main`,
+    'script one',
+  ]);
+  expect(added[0]!.objects).toEqual([one]);
+  expect(added[0]!.entities.get('one')).toBe(find('one'));
+
+  const door = await game.addPrefab(await game.loadPrefab('Door.prefab.json'), {
+    prepare: () => log.push('prepare'),
+  });
+  expect(log.splice(0)).toEqual([
+    'add door',
+    'prepare',
+    'a: prefab Door.prefab.json door',
+    'b: prefab Door.prefab.json door',
+    'script door',
+  ]);
+  const { objects, entities, root } = added[1]!;
+  expect(root).toBe(door);
+  expect(entities.get(objects[0]!.id)).toBe(door);
+  door.destroy();
+  expect(log.splice(0)).toEqual(['remove', 'b: door is gone', 'a: door is gone']);
+  await loader!.addPrefab(app, prefab);
+  expect(log.splice(0)).toContain('a: prefab null door');
+
+  // Someone adds an object in Easel during Play.
+  await live.update(sceneOf(one, thing('two')));
+  expect(log.splice(0)).toEqual([`a: scene ${scene} Main`, `b: scene ${scene} Main`]);
+  expect([...added.at(-1)!.entities]).toEqual([['two', find('two')]]);
+  expect(added.at(-1)!.root).toBe(added[0]!.root);
+
+  added[0]!.root.destroy();
+  const gone = ['b: Main is gone', 'a: Main is gone'];
+  expect(log.splice(0).sort()).toEqual(['remove', ...gone, ...gone].sort());
+  app.destroy();
+  expect(log).toEqual(['b: door is gone', 'b: stop', 'remove', 'a: door is gone', 'a: stop']);
+  const canvas = document.createElement('canvas'); // for afterEach
+  app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
+  expect(error).not.toHaveBeenCalled();
+});
+
+it('goes on when a package cannot handle a scene, and removes components from code', async () => {
+  let game!: PackageGame;
+  const remove = vi.fn();
+  await start(
+    sceneOf(thing('one', { type: 'cat:cat' })),
+    entry('a', [], (_app, { onEntities }) => {
+      onEntities(() => {
+        throw new Error('No map');
+      });
+    }),
+    entry('b', [], (_app, { onEntities }) => onEntities(() => Promise.resolve())),
+    entry('cat', [simple('cat:cat')], (_app, given) => {
+      game = given;
+      game.addComponent('cat:cat', { add: () => 'here', remove });
+    }),
+  );
+  expect(messages(error)).toEqual([
+    'A could not handle a new scene: No map',
+    expect.stringContaining('B could not handle a new scene: What onEntities calls has to return'),
+  ]);
+  const one = find('one');
+  expect(one['cat']).toBe('here');
+  game.detach(one, 'cat:cat');
+  game.detach(one, 'cat:cat'); // it is gone already
+  expect('cat' in one).toBe(false);
+  expect(remove).toHaveBeenCalledExactlyOnceWith('here');
+  await game.attach(one, 'cat:cat');
+  expect(one['cat']).toBe('here');
 });

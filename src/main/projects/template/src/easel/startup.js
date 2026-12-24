@@ -77,7 +77,7 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
     const assets = projectAssets(app);
     // Before physics, so objects of other players move before the bodies that follow them.
     initNetwork(app);
-    await startPackages(app, packages);
+    await startPackages(app, packages, settings);
     await Promise.all([assets.prepare(), initPhysics(app)]);
     await Promise.all(
       settings.preload.map(async (path) => {

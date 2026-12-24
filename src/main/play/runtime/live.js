@@ -9,6 +9,7 @@ import {
   loadFiles,
   textureLoader,
 } from '../../projects/template/src/easel/load-scene.js';
+import { reportEntities } from '../../projects/template/src/easel/package-runtime.js';
 import { componentOf, placeElement, same, updateComponents, without } from './live-components.js';
 import { updatePhysics, wakeBodies } from './live-physics.js';
 
@@ -50,11 +51,13 @@ export class LiveScene {
    * @param {Application} app
    * @param {Entity} root - What `addScene` returned.
    * @param {object} scene - The scene that was loaded.
+   * @param {string | null} [path] - Its file below the `public` folder.
    */
-  constructor(app, root, scene) {
+  constructor(app, root, scene, path = null) {
     this.app = app;
     this.root = root;
     this.scene = scene;
+    this.path = path;
     this.isLoaded = true;
     root.once('destroy', () => (this.isLoaded = false));
   }
@@ -165,9 +168,22 @@ export class LiveScene {
     // Still in here are the children of objects that the game destroyed.
     holder.destroy();
     for (const { id } of added) if (!app.getEntityFromIndex(id)) entities.delete(id);
+    if (this.isLoaded)
+      this.report(
+        added.filter(({ id }) => entities.has(id)),
+        entities,
+      );
     return tops
       .filter(({ id }) => entities.has(id))
       .map((object) => ({ object, entity: entities.get(object.id) }));
+  }
+
+  /** Tells packages of new objects as if they came with a scene of their own, below the same root. */
+  report(objects, all) {
+    if (objects.length === 0) return;
+    const { app, path, root } = this;
+    const entities = new Map(objects.map(({ id }) => [id, all.get(id)]));
+    reportEntities(app, { kind: 'scene', path, root, objects, entities });
   }
 }
 

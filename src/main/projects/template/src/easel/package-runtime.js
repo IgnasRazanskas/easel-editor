@@ -1,6 +1,6 @@
 import { Asset, Color, Curve, CurveSet, Entity, Vec2, Vec3, Vec4 } from 'playcanvas';
 import { projectAssets } from './load-assets.js';
-import { prefabReference, reportUnset } from './load-scene.js';
+import { addPrefab, loadPrefab, prefabReference, reportUnset } from './load-scene.js';
 
 /**
  * Runs the packages of a game: `setup` in the index module of their `game/` folder, and the
@@ -15,25 +15,53 @@ import { prefabReference, reportUnset } from './load-scene.js';
  *   during Play. Without it, the component is removed and added again.
  * @property {(component: any) => void} [remove]
  *
+ * @typedef {object} NewEntities - The objects of a scene or prefab that are in the game now. Only to read.
+ * @property {'scene' | 'prefab'} kind
+ * @property {string | null} path - Its file below `public/`, or null if it did not come from one.
+ * @property {Entity} root - The root of the scene, or the top entity of the prefab.
+ * @property {object[]} objects - As in the file. Those of a prefab have new ids.
+ * @property {Map<string, Entity>} entities - By the ids of the objects.
+ *
  * @typedef {object} PackageGame - What `setup(app, game)` gets.
+ * @property {{ name: string, title: string, version: string }} package
+ * @property {import('./game-settings.js').GameSettings} settings - A copy of the Game Settings.
+ * @property {(name: string, value: unknown) => void} addToApp - Gives scripts `app.<name>`.
  * @property {(type: string, hooks: ComponentHooks) => void} addComponent - Says what a type of
  *   component does that a file in `components/` describes.
  * @property {(entity: Entity, type: string, data?: object) => Promise<any>} attach - Adds a component
  *   from code. Resolves to it, or to null if the entity was destroyed or the component is disabled.
+ * @property {(entity: Entity, type: string) => void} detach - Removes a component, if it is there.
+ * @property {(listener: (added: NewEntities) => void | (() => void)) => void} onEntities - Calls it
+ *   for each scene and prefab, before its scripts start. What it returns runs when that is gone.
+ * @property {typeof loadPrefab} loadPrefab
+ * @property {(prefab: object, options?: object) => Promise<Entity>} addPrefab
+ * @property {(path: string) => string} assetUrl - The address of a file in `assets/` of the package.
+ */
+
+/**
+ * @typedef {object} RunningPackage
+ * @property {string} name
+ * @property {string} title
+ * @property {string} version
+ * @property {boolean} [failed]
+ * @property {() => void} [cleanup] - What `setup` returned.
+ * @property {Function[]} listeners - Those of `onEntities`.
  */
 
 /**
  * What is known of the packages of an app.
  * @typedef {object} Runtime
- * @property {Map<string, { name: string, title: string, failed?: boolean, cleanup?: () => void }>}
- *   packages - By their names, in the order in which they start.
+ * @property {Map<string, RunningPackage>} packages - By their names, in the order in which they start.
  * @property {Map<string, object>} types - The types of components, with `hooks` if they work.
  * @property {Map<Entity, Map<string, { type: object, hooks: ComponentHooks, component: any }>>}
  *   added - The components of each entity, by their types.
+ * @property {Set<{ item: RunningPackage, cleanup: () => void }>} cleanups - What `onEntities` returned
+ *   for scenes and prefabs that are still there.
+ * @property {Map<string, RunningPackage>} appNames - Who added what to the app.
  * @property {Set<string>} reported - The types that the console says are left out.
  */
 
-/** What Easel itself gives to some entities. */
+/** What Easel itself gives to the app and to some entities. */
 const EASEL_PROPERTIES = ['network', 'physics'];
 
 const runtimes = new WeakMap();
@@ -45,6 +73,8 @@ function runtimeOf(app) {
       packages: new Map(),
       types: new Map(),
       added: new Map(),
+      cleanups: new Set(),
+      appNames: new Map(),
       reported: new Set(),
     });
   }
@@ -61,13 +91,14 @@ export function isPackageType(type) {
  * left out, with those that need it, and the game still starts.
  * @param {Application} app
  * @param {object[]} entries - Those of `packageScripts` that are about a `package`.
+ * @param {import('./game-settings.js').GameSettings} settings
  */
-export async function startPackages(app, entries) {
+export async function startPackages(app, entries, settings) {
   if (entries.length === 0) return;
   const runtime = runtimeOf(app);
   app.once('destroy', () => stopPackages(runtime));
   for (const { package: about, needs = [], components = [], load } of entries) {
-    const item = { ...about };
+    const item = { ...about, listeners: [] };
     runtime.packages.set(item.name, item);
     for (const type of components) runtime.types.set(type.type, { ...type, package: item });
     const missing = needs.map((name) => runtime.packages.get(name)).find((other) => other?.failed);
@@ -80,11 +111,13 @@ export async function startPackages(app, entries) {
         if (typeof setup !== 'function') {
           throw new Error('The index module in game/ has to export a function called setup.');
         }
-        const cleanup = await setup(app, gameFor(app, runtime, item));
+        const cleanup = await setup(app, gameFor(app, runtime, item, settings));
         if (typeof cleanup === 'function') item.cleanup = cleanup;
       } catch (error) {
         item.failed = true;
+        item.listeners = [];
         for (const type of runtime.types.values()) if (type.package === item) delete type.hooks;
+        for (const [name, owner] of runtime.appNames) if (owner === item) delete app[name];
         console.error(`${item.title} could not start, so the game runs without it:`, error);
       }
     }
@@ -99,13 +132,29 @@ function stopPackages(runtime) {
         if (type.package === item) removeComponent(runtime, entity, name);
       }
     }
+    for (const entry of [...runtime.cleanups].reverse()) {
+      if (entry.item === item) cleanUp(runtime, entry);
+    }
+    item.listeners = [];
     attempt(`${item.title} could not stop:`, () => item.cleanup?.());
   }
 }
 
 /** @returns {PackageGame} */
-function gameFor(app, runtime, item) {
+function gameFor(app, runtime, item, settings) {
   return {
+    package: { name: item.name, title: item.title, version: item.version },
+    // A copy, so that no package can change them for the others.
+    settings: structuredClone(settings),
+    addToApp(name, value) {
+      const other = runtime.appNames.get(name);
+      if (other || name in app || EASEL_PROPERTIES.includes(name)) {
+        const owner = other ? `${other.title} uses that name` : 'the app has that already';
+        throw new Error(`Cannot add app.${name}, as ${owner}.`);
+      }
+      runtime.appNames.set(name, item);
+      app[name] = value;
+    },
     addComponent(name, hooks) {
       const type = runtime.types.get(name);
       if (type?.package !== item) {
@@ -148,6 +197,19 @@ function gameFor(app, runtime, item) {
         entity.off('destroy', onDestroy);
       }
     },
+    detach: (entity, name) => removeComponent(runtime, entity, name),
+    onEntities: (listener) => void item.listeners.push(listener),
+    loadPrefab,
+    async addPrefab(prefab, options) {
+      // It would start physics, which has to come after all packages.
+      if (!app.physics) throw new Error('Prefabs can only be added after setup.');
+      return addPrefab(app, prefab, options);
+    },
+    assetUrl(path) {
+      const parts = ['__packages', item.name, 'assets', ...path.split('/')];
+      const url = import.meta.env.BASE_URL + parts.map(encodeURIComponent).join('/');
+      return new URL(url, document.baseURI).href; // so that modules and workers can use it too
+    },
   };
 }
 
@@ -176,6 +238,38 @@ export async function addPackageComponents(app, objects, entities) {
       if (type.package === about && values) tryToAdd(runtime, entity, type, values);
     }
   }
+}
+
+/**
+ * Tells the packages that a scene or prefab is there, before its scripts start.
+ * @param {Application} app
+ * @param {NewEntities} added
+ */
+export function reportEntities(app, added) {
+  const runtime = runtimeOf(app);
+  const entries = [];
+  for (const item of runtime.packages.values()) {
+    for (const listener of item.listeners) {
+      attempt(`${item.title} could not handle a new ${added.kind}:`, () => {
+        const cleanup = listener({ ...added });
+        if (typeof cleanup === 'function') entries.push({ item, cleanup });
+        else if (typeof cleanup?.then === 'function') {
+          throw new Error('What onEntities calls has to return right away, not a promise.');
+        }
+      });
+    }
+  }
+  if (entries.length === 0) return;
+  for (const entry of entries) runtime.cleanups.add(entry);
+  added.root.once('destroy', () => {
+    for (const entry of entries.reverse()) cleanUp(runtime, entry);
+  });
+}
+
+/** Only once: the game can end before the scene is destroyed. */
+function cleanUp(runtime, entry) {
+  if (!runtime.cleanups.delete(entry)) return;
+  attempt(`${entry.item.title} could not clean up:`, entry.cleanup);
 }
 
 /**

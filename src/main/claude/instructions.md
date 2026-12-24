@@ -240,7 +240,9 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   `entity.<property>`. `(placeholder)` behind one means that its package is missing or turned off, or
   that a value is wrong: do not remove it, tell the user what the tools say about it. To make a type,
   write `components/<name>.json` and `game/index.js` in a package of the user with
-  `"easel": { "api": 2 }`. For something that only this game needs, write a script instead.
+  `"easel": { "api": 2 }`. `setup(app, game)` there can also add `app.<name>`, follow scenes and prefabs
+  with `game.onEntities` and load own files with `game.assetUrl`. For something that only this game needs,
+  write a script instead.
 - **Extending Easel** (page `editor-packages`): if the user wants a tool, panel, sidebar section or
   command in the editor itself, write it in `editor/index.js` of a package, never in the scripts of the
   game. The user makes the package with **New Package…** and **Add Editor Code** in the Package Manager,

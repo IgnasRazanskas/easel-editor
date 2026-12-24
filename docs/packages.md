@@ -126,6 +126,11 @@ the Recycle Bin or Trash first, and **Cancel** changes nothing and does not impo
 lacks something that the newer files import, Easel adds it and says that `npm install` is needed.
 Games without such a package keep their files.
 
+So a game that is older than what a package uses from `game`, or than `physics:frame` and `physics:body`, gets
+them with that question. Play always uses the files of Easel itself, but `npm run dev`, `npm run build` and Build
+Game use those in the game, and stop with a message while they are too old. To update a game by hand, see
+[The game](projects.md#the-game).
+
 The Package Manager lists what is wrong with a package on its right side, and **Needs attention** in the
 list. **Get What It Needs…** asks again about what Easel can do. The project shows the same problems in the
 [Console](editor.md#status-line-and-console). A mistake in `easel` is one of them, with the name of the
@@ -316,12 +321,20 @@ Scripts of the game then have `this.entity.spinner.speed = 180;`.
 
 `setup(app, game)` is called once, before physics, scripts and the scene. It can be `async`; the game waits for
 it. It can return a function, which is called when the app is destroyed. `app` is the PlayCanvas application.
-`game` has two functions:
+`game` has:
 
-| Function                          | What it does                                                                                              |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `addComponent(type, hooks)`       | Says what a type of component does that a file in `components/` of the same package describes             |
-| `attach(entity, type, data = {})` | Adds a component of any package from code. Returns a promise of it, as the files of its fields load first |
+| On `game`                         | What it does                                                                                                                |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `addComponent(type, hooks)`       | Says what a type of component does that a file in `components/` of the same package describes                               |
+| `attach(entity, type, data = {})` | Adds a component of any package from code. Returns a promise of it, as the files of its fields load first                   |
+| `detach(entity, type)`            | Removes such a component, however it was added. Does nothing if it is not there                                             |
+| `addToApp(name, value)`           | Gives scripts and other packages `app.<name>`. Throws if the app or another package has that name already                   |
+| `onEntities(listener)`            | Calls it for each [scene and prefab](#scenes-and-prefabs-that-appear-and-disappear) that is added, before its scripts start |
+| `loadPrefab(path)`                | Loads a prefab by its path below `public/`, such as `__packages/spinner/assets/Top.prefab.json`                             |
+| `addPrefab(prefab, options)`      | Adds it, with the options of [`addPrefab`](projects.md#the-game) but without `app`. Not in `setup` itself, see below        |
+| `assetUrl(path)`                  | The complete address of a file in `assets/` of the package: `assetUrl('rules.wasm')`                                        |
+| `settings`                        | A copy of the [Game Settings](game-settings.md). Changing it does nothing                                                   |
+| `package`                         | `{ name, title, version }` of the package                                                                                   |
 
 | Hook                      | When it is called                                                                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -343,9 +356,60 @@ it. It can return a function, which is called when the app is destroyed. `app` i
   need it. If `add` throws, only that component is missing.
 - A component whose package is not in the game is left out, with one warning for its type.
 - `game/index.js` can import other files in `game/`, the index and `scripts/` of its package, `playcanvas` and
-  other linked packages.
-- Not possible yet: adding something to `app` by name, an event for a loaded scene, removing a component from
-  code other than with its entity, and `entity.clone()` with such components. Add a prefab again instead.
+  other linked packages. It cannot import `src/easel/` of the game, so use `game.loadPrefab` and `game.addPrefab`.
+- Not possible: `entity.clone()` with such components. Add a prefab again instead.
+
+### Order at the start and in a frame
+
+1. `setup` of each package, one after the other. `app.physics` and scripts are not there yet. So `addPrefab`
+   throws until all packages are set up; call it from `onEntities`, a component or an event.
+2. Physics, the preloaded assets, and the scripts of the game.
+3. The scene, and later each prefab: entities, physics bodies, components of packages, `prepare` of `addPrefab`,
+   `onEntities`, and then `initialize` of its scripts.
+
+In each frame, `update` and `postUpdate` of scripts come first, then what packages do with
+`app.on('update', …)` in `setup`, and then physics. For code around physics, listen to `physics:body`,
+`physics:step` and `physics:frame` on `app`, see [Physics](physics.md#scripts).
+
+### Scenes and prefabs that appear and disappear
+
+```js
+export function setup(app, game) {
+  const areas = new Set();
+  game.addToApp('radar', { areas });
+  game.onEntities(({ kind, path, root, objects, entities }) => {
+    if (kind !== 'scene') return;
+    const enemies = objects.filter(({ tags }) => tags?.includes('enemy'));
+    const area = { path, enemies: enemies.map(({ id }) => entities.get(id)) };
+    areas.add(area);
+    return () => areas.delete(area); // when the scene is unloaded
+  });
+}
+```
+
+| Key        | Meaning                                                                                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`     | `'scene'` or `'prefab'`                                                                                                                                         |
+| `path`     | Its file below `public/`, such as `scenes/Main.scene.json`. `null` for a scene that was never saved, or data that did not come from `loadScene` or `loadPrefab` |
+| `root`     | The root entity of the scene, or the top entity of the prefab                                                                                                   |
+| `objects`  | The objects as [the file](scene-format.md) has them. In a prefab, each copy gets new ids. Do not change them                                                    |
+| `entities` | A `Map` from the `id` of each object to its entity                                                                                                              |
+
+- The function that the listener returns is called once: after `root` and all below it are destroyed, or when the
+  game ends. Other packages that need yours clean up before it.
+- For single objects, use `remove` of a component or `entity.once('destroy', …)`. Switching an entity off is not
+  the same as destroying it, and calls neither.
+- The listener has to return right away, not a promise. If it throws, the Console says so and the game goes on.
+- In Play, objects that someone adds to the running scene in Easel come as one more `'scene'` with the same
+  `root` and `path`, and only these objects. The file at `path` is as it was saved last, but `objects` has the
+  changes that are not saved yet.
+- In a large game, prefabs can appear and disappear many times. Keep `add`, `remove` and listeners cheap, and keep
+  nothing about an entity that is gone: one that comes back is a new entity.
+
+A `.wasm` file has to be in `assets/`. Load it with
+`WebAssembly.instantiate(await (await fetch(game.assetUrl('rules.wasm'))).arrayBuffer(), imports)`.
+[Build Game](projects.md#which-assets-are-in-a-build) keeps every `.wasm` file. It finds others that only code
+names if the code has the whole name in a text.
 
 ## Registration and links
 
