@@ -101,6 +101,18 @@ export interface BuildState {
   destinations: BuildDestinations;
 }
 
+/** What a build that is running does now. */
+export interface BuildProgress {
+  /** Such as `Building the game`. */
+  title: string;
+  /** More about it. Can be empty. */
+  message: string;
+  /** How much of that is done, from 0 to 1. Null if nobody knows. */
+  part: number | null;
+  /** False once it replaces the last build, which it finishes then. */
+  canCancel: boolean;
+}
+
 export interface BuildResult {
   /** What is kept of it. */
   stored: StoredBuild;

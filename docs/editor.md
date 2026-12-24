@@ -1692,9 +1692,11 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 - **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
   and Build**, and saves first.
 
-Building takes a few seconds, or minutes for a server that is built for the first time. A line moves
-along the top of the buttons meanwhile. The window can be closed while it builds; a notification then
-tells how it went. When it is done, a line above the buttons for the game says how many files there
+Building takes a few seconds, or minutes for a server that is built for the first time. The window says
+what it does meanwhile, such as **Building the server: For Linux…**, and a line moves along the top of the
+buttons. **Cancel** stops it and leaves the last build as it was; at the very end, while the last build is
+replaced, it is too late for that. The window can be closed while it builds; a notification then
+tells how it went. Closing the project or reloading the editor cancels the build. When it is done, a line above the buttons for the game says how many files there
 are, how large they are and where, and **Show in Folder** opens the folder or shows the zip file.
 Another line is for the server, which names the systems that have a program and whose folder **Show
 Server** opens. If the server could not be built for another system than this computer's, the build

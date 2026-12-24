@@ -389,6 +389,11 @@
   background: var(--accent);
   animation: build-progress 1.4s ease-in-out infinite;
 }
+/* It is known how much is done. */
+.build-dialog[data-has-part] footer::before {
+  width: calc(var(--build-part) * 100%);
+  animation: none;
+}
 @keyframes build-progress {
   from {
     transform: translateX(-100%);

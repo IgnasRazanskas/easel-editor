@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import {
   cp,
   mkdir,
-  mkdtemp,
   readdir,
   readFile,
   realpath,
@@ -13,7 +12,7 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+
 import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import type * as Vite from 'vite';
 import { BUILD_MARKER, START_SCENE_VARIABLE, type BuildResult } from '../../shared/build';
@@ -40,10 +39,23 @@ import { writeZip } from './zip';
 export interface BuildJob extends BuildOptions {
   /** Folder of the project. */
   root: string;
+  /** An empty folder to work in, which whoever starts the build deletes. */
+  temporary: string;
   /** The programs of the multiplayer server, which a build with a server needs. */
   serverBuild?: ServerBuild;
   /** The `favicon.ico` made of the app icon, if the game has one. */
   favicon?: Uint8Array | undefined;
+}
+
+/** What a build needs of whoever started it. */
+export interface BuildHost {
+  /** Tells what it does from now on. */
+  progress(title: string): void;
+  /**
+   * Called when all is ready, before anything is replaced. Rejects if the build is not wanted anymore.
+   * After this, it must not be stopped.
+   */
+  beforePlacing(): Promise<void>;
 }
 
 /** What the server reads of the game: scenes, prefabs and the meshes of colliders. */
@@ -75,7 +87,7 @@ interface CheckedBuild {
 }
 
 /** Throws a message for the user if a build cannot work, before anything is built. */
-export async function checkBuild(job: BuildJob): Promise<CheckedBuild> {
+export async function checkBuild(job: Omit<BuildJob, 'temporary'>): Promise<CheckedBuild> {
   const root = await realpath(job.root);
   const destination = resolve(root, job.destination);
   const all = await listScenes(root);
@@ -129,73 +141,70 @@ async function readServerConfig(root: string): Promise<Record<string, unknown>> 
  * and a build with the same version, is only replaced once the build succeeded.
  * Set `NODE_ENV` to `production`, or Vite makes a development build.
  */
-export async function buildGame(job: BuildJob): Promise<BuildResult> {
+export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildResult> {
   const { root, destination, all, server: serverFolder } = await checkBuild(job);
-  const { serverBuild } = job;
+  const { serverBuild, temporary } = job;
   if (serverFolder && !serverBuild) throw new Error('The server was not compiled.');
 
-  const temporary = await mkdtemp(join(tmpdir(), 'easel-build-'));
-  try {
-    const output = join(temporary, 'game');
-    const startScene = job.startScene?.slice(PUBLIC_FOLDER.length) ?? null;
-    const code = await bundle(root, output, startScene, job.minify);
-    const left = all.filter((scene) => !job.scenes.includes(scene));
-    for (const scene of left) {
-      await rm(join(output, scene.slice(PUBLIC_FOLDER.length)), { force: true });
-    }
-    const unused = await removeUnused(root, output, job.scenes, code);
-    if (job.favicon) await placeFavicon(output, job.favicon);
-    const files = await listFiles(output);
-    await removeLooks(output, files);
-    if (job.minify) {
-      // The code that Vite put together is small already.
-      const copied = files.filter((path) => !code.files.has(path));
-      await minifyFiles(output, copied);
-    }
-    const { version } = job;
-    const staging = join(temporary, 'server');
-    let server: BuildResult['server'] = null;
-    if (serverFolder && serverBuild) {
-      const { programs, systems, missing } = serverBuild;
-      const bytes = await stageServer(serverFolder.config, programs, output, files, staging);
-      server = { path: serverFolder.destination, bytes, systems, missing };
-    }
-
-    let bytes = await sizeOf(output, files);
-    const scenes = job.scenes.map((scene) => scene.slice(PUBLIC_FOLDER.length));
-    const stored: StoredBuild = {
-      version,
-      date: Date.now(),
-      minified: job.minify,
-      scenes,
-      startScene,
-      game: { files: files.length, bytes },
-      server: server && { bytes: server.bytes, systems: server.systems },
-    };
-    await storeBuild(root, stored, { game: output, server: server && staging }, async (keep) => {
-      const placements: Placement[] = [];
-      // First, as it can fail: the program cannot be replaced while it runs.
-      if (server && serverBuild) {
-        const programs = serverBuild.programs.map(({ name }) => name);
-        await addMarker(staging, 'easel-server-build', { gameVersion: version, programs });
-        placements.push(new FolderPlacement('the server', server.path, staging));
-      }
-      if (job.format === 'zip') {
-        const entries = files.map((name) => ({ name, file: join(output, name) }));
-        const write = async (path: string): Promise<void> => {
-          bytes = await writeZip(path, entries);
-        };
-        placements.push(new FilePlacement(destination, write));
-      } else {
-        await addMarker(output, 'easel-build', { gameVersion: version, startScene, scenes });
-        placements.push(new FolderPlacement('the game', destination, output));
-      }
-      await placeAll(placements, keep);
-    });
-    return { stored, path: destination, files: files.length, bytes, unused, server };
-  } finally {
-    await rm(temporary, { recursive: true, force: true, maxRetries: 5 });
+  host.progress('Building the game');
+  const output = join(temporary, 'game');
+  const startScene = job.startScene?.slice(PUBLIC_FOLDER.length) ?? null;
+  const code = await bundle(root, output, startScene, job.minify);
+  const left = all.filter((scene) => !job.scenes.includes(scene));
+  for (const scene of left) {
+    await rm(join(output, scene.slice(PUBLIC_FOLDER.length)), { force: true });
   }
+  const unused = await removeUnused(root, output, job.scenes, code);
+  if (job.favicon) await placeFavicon(output, job.favicon);
+  const files = await listFiles(output);
+  await removeLooks(output, files);
+  if (job.minify) {
+    // The code that Vite put together is small already.
+    const copied = files.filter((path) => !code.files.has(path));
+    await minifyFiles(output, copied);
+  }
+  const { version } = job;
+  const staging = join(temporary, 'server');
+  let server: BuildResult['server'] = null;
+  if (serverFolder && serverBuild) {
+    const { programs, systems, missing } = serverBuild;
+    const bytes = await stageServer(serverFolder.config, programs, output, files, staging);
+    server = { path: serverFolder.destination, bytes, systems, missing };
+  }
+
+  let bytes = await sizeOf(output, files);
+  const scenes = job.scenes.map((scene) => scene.slice(PUBLIC_FOLDER.length));
+  const stored: StoredBuild = {
+    version,
+    date: Date.now(),
+    minified: job.minify,
+    scenes,
+    startScene,
+    game: { files: files.length, bytes },
+    server: server && { bytes: server.bytes, systems: server.systems },
+  };
+  await host.beforePlacing();
+  await storeBuild(root, stored, { game: output, server: server && staging }, async (keep) => {
+    const placements: Placement[] = [];
+    // First, as it can fail: the program cannot be replaced while it runs.
+    if (server && serverBuild) {
+      const programs = serverBuild.programs.map(({ name }) => name);
+      await addMarker(staging, 'easel-server-build', { gameVersion: version, programs });
+      placements.push(new FolderPlacement('the server', server.path, staging));
+    }
+    if (job.format === 'zip') {
+      const entries = files.map((name) => ({ name, file: join(output, name) }));
+      const write = async (path: string): Promise<void> => {
+        bytes = await writeZip(path, entries);
+      };
+      placements.push(new FilePlacement(destination, write));
+    } else {
+      await addMarker(output, 'easel-build', { gameVersion: version, startScene, scenes });
+      placements.push(new FolderPlacement('the game', destination, output));
+    }
+    await placeAll(placements, keep);
+  });
+  return { stored, path: destination, files: files.length, bytes, unused, server };
 }
 
 /** Takes out of scenes and prefabs what is only for the editor, such as icons of objects. */

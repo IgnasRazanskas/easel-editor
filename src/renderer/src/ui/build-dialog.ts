@@ -4,6 +4,7 @@ import {
   type BuildDestinations,
   type BuildFormat,
   type BuildOptions,
+  type BuildProgress,
   type BuildState,
   type VersionPart,
 } from '../../../shared/build';
@@ -214,6 +215,21 @@ export class BuildDialog {
       results.append(h('div', { class: 'build-result' }, icon('check'), text, show));
     };
     const build = h('button', { attrs: { type: 'submit' } });
+    const cancel = button('Cancel', () => {
+      cancel.disabled = true;
+      status.textContent = 'Stopping…';
+      stopProgress();
+      this.bridge.cancel().catch((error: unknown) => showIssue(reasonOf(error)));
+    });
+    cancel.hidden = true;
+    let stopProgress = (): void => undefined;
+    const showProgress = ({ title, message, part, canCancel }: BuildProgress): void => {
+      const done = part === null ? '' : ` ${Math.floor(part * 100)}%`;
+      status.textContent = `${title}${message ? `: ${message}` : '…'}${done}`;
+      dialog.toggleAttribute('data-has-part', part !== null);
+      dialog.style.setProperty('--build-part', String(part ?? 0));
+      cancel.disabled = !canCancel;
+    };
     const page = h(
       'div',
       { class: 'build-page' },
@@ -316,6 +332,9 @@ export class BuildDialog {
       this.isBuilding = isBusy;
       page.inert = isBusy;
       history.element.inert = isBusy;
+      cancel.hidden = !isBusy;
+      cancel.disabled = false;
+      dialog.removeAttribute('data-has-part');
       dialog.setAttribute('aria-busy', String(isBusy));
       refresh();
     };
@@ -380,7 +399,12 @@ export class BuildDialog {
           zip: chosen('zip'),
           server: chosen('server'),
         });
+        stopProgress = this.bridge.onProgress(showProgress);
         const result = await this.bridge.run(options);
+        if (!result) {
+          status.textContent = 'Cancelled. The last build is as it was.';
+          return;
+        }
         const count = (files: number): string => (files === 1 ? '1 file' : `${files} files`);
         const { server } = result;
         status.textContent = `Built version ${chosenVersion}.`;
@@ -409,6 +433,7 @@ export class BuildDialog {
         showIssue(reasonOf(error));
         if (!dialog.isConnected) this.notify(`Could not build the game: ${reasonOf(error)}`);
       } finally {
+        stopProgress();
         setBusy(false);
         // Closed meanwhile, so the next one reads the project again.
         if (!dialog.isConnected) this.dialog = null;
@@ -441,6 +466,7 @@ export class BuildDialog {
         {},
         buildStatus,
         button('Close', () => dialog.close()),
+        cancel,
         build,
       ),
     );

@@ -5,8 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { buildServer, type ServerBuild, type Tools } from './build-server';
 
 let root: string;
+const onSystem = vi.fn();
 
 beforeEach(() => {
+  onSystem.mockClear();
   root = mkdtempSync(join(tmpdir(), 'easel-build-server-'));
   mkdirSync(join(root, 'server/crates/easel-net'), { recursive: true });
 });
@@ -25,7 +27,7 @@ function build(
   minify = true,
 ): Promise<ServerBuild> {
   writeFileSync(join(root, 'server/cargo.cjs'), script);
-  return buildServer(root, signal, minify, () => tools(platform));
+  return buildServer(root, signal, minify, onSystem, () => tools(platform));
 }
 const artifact = (kind: string, executable: string | null): string =>
   JSON.stringify({ reason: 'compiler-artifact', target: { kind: [kind] }, executable });
@@ -47,6 +49,7 @@ it('makes a program for Windows and one for Linux', async () => {
     systems: ['Windows', 'Linux'],
     missing: [],
   });
+  expect(onSystem.mock.calls).toEqual([['Windows'], ['Linux']]);
 });
 
 it('makes small programs only if asked to', async () => {
@@ -111,7 +114,7 @@ it('says what is wrong in the code, and where', async () => {
 it('needs a server in the project, and Rust', async () => {
   const { signal } = new AbortController();
   const none = (): Tools => ({ ...tools(), cargo: null });
-  await expect(buildServer(root, signal, true, none)).rejects.toThrow('rustup.rs');
+  await expect(buildServer(root, signal, true, onSystem, none)).rejects.toThrow('rustup.rs');
   rmSync(join(root, 'server'), { recursive: true });
   await expect(buildServer(root, signal, true)).rejects.toThrow('no multiplayer server');
 });

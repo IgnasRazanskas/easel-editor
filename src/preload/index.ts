@@ -78,7 +78,10 @@ const bridge: EaselBridge = {
       ipcRenderer.invoke(IpcChannel.ChooseBuildDestination, kind, current) as Promise<
         string | null
       >,
-    run: (options) => ipcRenderer.invoke(IpcChannel.RunBuild, options) as Promise<BuildResult>,
+    run: (options) =>
+      ipcRenderer.invoke(IpcChannel.RunBuild, options) as Promise<BuildResult | null>,
+    cancel: () => ipcRenderer.invoke(IpcChannel.CancelBuild) as Promise<void>,
+    onProgress: (listener) => subscribe(IpcChannel.BuildProgress, listener),
     show: (what) => ipcRenderer.invoke(IpcChannel.ShowBuild, what) as Promise<void>,
     showStored: (version) =>
       ipcRenderer.invoke(IpcChannel.ShowStoredBuild, version) as Promise<void>,

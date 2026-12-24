@@ -696,6 +696,7 @@ function registerEditorIpc(): void {
     const sender = requireSender(event);
     await rememberBuild(sender.session, options);
     const result = await sender.build(options);
+    if (!result) return null;
     // Only now, as a build that failed does not use up its version.
     sender.session.settings.setBuild({ version: options.version });
     built = {
@@ -706,6 +707,8 @@ function registerEditorIpc(): void {
     };
     return result;
   });
+
+  ipcMain.handle(IpcChannel.CancelBuild, (event) => requireSender(event).cancelBuild());
 
   ipcMain.handle(IpcChannel.ShowBuild, async (event, what: unknown) => {
     if (!built || built.window !== senderOf(event)) return;

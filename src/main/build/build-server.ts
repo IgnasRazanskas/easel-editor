@@ -78,6 +78,7 @@ function targets(platform: NodeJS.Platform): Target[] {
  * Compiles the server of a project. Takes minutes the first time.
  * @param signal Stops it.
  * @param minify Makes the programs as small as they get without being slower. Compiles longer.
+ * @param onSystem Called with each system before it is compiled for.
  * @param tools Finds what compiles it.
  * @returns The programs. Rejects with a message for the user if there is none for this computer.
  */
@@ -85,6 +86,7 @@ export async function buildServer(
   project: string,
   signal: AbortSignal,
   minify: boolean,
+  onSystem: (system: string) => void = () => undefined,
   tools: () => Tools = rustTools,
 ): Promise<ServerBuild> {
   if (!hasServer(project)) throw new Error('This project has no multiplayer server.');
@@ -95,6 +97,7 @@ export async function buildServer(
 
   for (const { system, triple, env } of targets(platform)) {
     signal.throwIfAborted();
+    onSystem(system);
     // Does nothing if it is installed. If it fails, Cargo says what is missing.
     if (triple && rustup) {
       const add = { file: rustup.file, args: [...rustup.args, 'target', 'add', triple] };

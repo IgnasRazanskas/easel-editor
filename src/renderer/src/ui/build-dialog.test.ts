@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type {
   BuildDestinations,
+  BuildProgress,
   BuildResult,
   BuildState,
   StoredBuild,
@@ -44,6 +45,7 @@ const result: BuildResult = {
 };
 const read = vi.fn<BuildBridge['read']>();
 const run = vi.fn<BuildBridge['run']>();
+const cancel = vi.fn<BuildBridge['cancel']>();
 const chooseDestination = vi.fn<BuildBridge['chooseDestination']>();
 const show = vi.fn<BuildBridge['show']>();
 const showStored = vi.fn<BuildBridge['showStored']>();
@@ -51,6 +53,11 @@ const removeStored = vi.fn<BuildBridge['removeStored']>();
 const save = vi.fn<BuildContext['save']>();
 const remember = vi.fn<BuildContext['remember']>();
 const notify = vi.fn<(message: string) => void>();
+let tell: ((progress: BuildProgress) => void) | null;
+const onProgress = (listener: (progress: BuildProgress) => void) => {
+  tell = listener;
+  return () => (tell = null);
+};
 let dirty: boolean;
 let saved: BuildDestinations;
 let builds: BuildDialog;
@@ -66,13 +73,14 @@ beforeEach(() => {
     this.dispatchEvent(new Event('close'));
   };
   vi.resetAllMocks();
+  tell = null;
   dirty = false;
   saved = { folder: '', zip: '', server: '' };
   read.mockResolvedValue(state);
   run.mockResolvedValue(result);
   save.mockResolvedValue(true);
   builds = new BuildDialog(
-    { read, run, chooseDestination, show, showStored, removeStored },
+    { read, run, cancel, onProgress, chooseDestination, show, showStored, removeStored },
     {
       isDirty: () => dirty,
       save,
@@ -98,6 +106,34 @@ const status = (): string => dialog().querySelector('[role="status"]')!.textCont
 const change = (element: HTMLElement, type = 'change'): void => {
   element.dispatchEvent(new Event(type));
 };
+
+it('shows how far a build is, and can cancel it until it replaces the last one', async () => {
+  let finish: (result: BuildResult | null) => void = () => undefined;
+  run.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  cancel.mockResolvedValue();
+  await builds.open();
+  const button = [...dialog().querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!;
+  expect(button.hidden).toBe(true);
+  submit().click();
+  await vi.waitFor(() => expect(tell).not.toBeNull());
+  expect([button.hidden, button.disabled]).toEqual([false, false]);
+  const progress = { title: 'Building the server', message: '', part: null, canCancel: true };
+  tell!(progress);
+  expect(status()).toBe('Building the server…');
+  tell!({ ...progress, message: 'For Linux', part: 0.459 });
+  expect(status()).toBe('Building the server: For Linux 45%');
+  expect(dialog().style.getPropertyValue('--build-part')).toBe('0.459');
+  tell!({ ...progress, canCancel: false });
+  expect(button.disabled).toBe(true);
+  tell!(progress);
+  button.click();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect([status(), button.disabled]).toEqual(['Stopping…', true]);
+  finish(null);
+  await vi.waitFor(() => expect(button.hidden).toBe(true));
+  expect(status()).toBe('Cancelled. The last build is as it was.');
+  expect([results(), tell]).toEqual([[], null]);
+});
 
 it('builds the chosen scenes and start scene into a zip', async () => {
   await builds.open();

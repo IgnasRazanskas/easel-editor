@@ -3,7 +3,13 @@
  * Both sides import these types, so a change here is type-checked end to end.
  */
 
-import type { BuildDestinations, BuildOptions, BuildResult, BuildState } from './build';
+import type {
+  BuildDestinations,
+  BuildOptions,
+  BuildProgress,
+  BuildResult,
+  BuildState,
+} from './build';
 import type {
   AgentId,
   Chat,
@@ -221,8 +227,11 @@ export interface BuildBridge {
   read(): Promise<BuildState>;
   /** Asks for the folder or zip file to build. Resolves to null when cancelled. */
   chooseDestination(kind: keyof BuildDestinations, current: string): Promise<string | null>;
-  /** Builds the game from the saved files. Rejects with a message for the user. */
-  run(options: BuildOptions): Promise<BuildResult>;
+  /** Builds the game from the saved files. Rejects with a message for the user. Null if cancelled. */
+  run(options: BuildOptions): Promise<BuildResult | null>;
+  /** Stops the build that is running. Does nothing once it replaces the last one. */
+  cancel(): Promise<void>;
+  onProgress(listener: (progress: BuildProgress) => void): () => void;
   /** Shows what was built last in the system's file manager. */
   show(what: 'game' | 'server'): Promise<void>;
   /** Shows the folder of a build that is kept. */
@@ -504,6 +513,8 @@ export const IpcChannel = {
   ReadBuild: 'easel:read-build',
   ChooseBuildDestination: 'easel:choose-build-destination',
   RunBuild: 'easel:run-build',
+  CancelBuild: 'easel:cancel-build',
+  BuildProgress: 'easel:build-progress',
   ShowBuild: 'easel:show-build',
   ShowStoredBuild: 'easel:show-stored-build',
   RemoveStoredBuild: 'easel:remove-stored-build',

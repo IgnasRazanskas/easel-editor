@@ -17,7 +17,7 @@ import { createProject } from '../projects/create-project';
 import { registerPackage } from '../projects/packages';
 import { link } from '../projects/packages.test-helpers';
 import { ProjectScanner } from '../projects/scanner';
-import { buildGame, listScenes } from './build-game';
+import { buildGame, listScenes, type BuildHost, type BuildJob } from './build-game';
 import { readBuilds } from './build-history';
 
 const MAIN = 'public/scenes/Main.scene.json';
@@ -64,9 +64,13 @@ function unzip(path: string): Map<string, Buffer> {
   return files;
 }
 
+const beforePlacing = vi.fn<BuildHost['beforePlacing']>();
+const progress = vi.fn();
+
 function build(options: Partial<BuildOptions> & { favicon?: Uint8Array } = {}) {
-  return buildGame({
+  const job: BuildJob = {
     root: game,
+    temporary: mkdtempSync(join(temporary, 'work-')),
     version: '0.0.1',
     overwrite: true,
     scenes: [MAIN, LEVEL],
@@ -84,10 +88,13 @@ function build(options: Partial<BuildOptions> & { favicon?: Uint8Array } = {}) {
       missing: [],
     },
     ...options,
-  });
+  };
+  return buildGame(job, { progress, beforePlacing });
 }
 
 beforeEach(async () => {
+  vi.resetAllMocks();
+  beforePlacing.mockResolvedValue();
   // What the editor sets for the process that builds. Vitest has `test`.
   vi.stubEnv('NODE_ENV', 'production');
   temporary = mkdtempSync(join(realpathSync(tmpdir()), 'easel-build-test-'));
@@ -402,6 +409,12 @@ it('replaces an earlier build, but not after a build that failed', SLOW, async (
   await expect(build({ destination })).rejects.toThrow();
   expect(existsSync(join(destination, 'stale.txt'))).toBe(true);
   write('src/main.js', main);
+  // Cancelled at the last moment.
+  beforePlacing.mockRejectedValueOnce(new Error('Not anymore'));
+  await expect(build({ destination, version: '0.0.2' })).rejects.toThrow('Not anymore');
+  expect(progress).toHaveBeenLastCalledWith('Building the game');
+  expect(existsSync(join(destination, 'stale.txt'))).toBe(true);
+  expect(await readBuilds(game)).toHaveLength(1);
   await build({ destination });
   expect(existsSync(join(destination, 'stale.txt'))).toBe(false);
   expect(existsSync(join(destination, '.git'))).toBe(true);
