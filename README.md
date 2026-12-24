@@ -52,6 +52,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   want to have made: the AI groups it, finds out what comes first, picks a model for each group and
   works through the list, also across a reset of your usage limit
   ([the docs](docs/claude-code.md)).
+- **Changelog** next to the list of projects: what is new in each version of Easel, with a bubble when
+  there is one to update to.
 - **Built-in meshes** (Cube, Sphere, Capsule, Cylinder, Cone, Plane, Torus) that ship with the
   editor, so any project can use them. Drag one into the Scene view or Hierarchy, or double-click it.
 - **Click to select**: clicking an object's mesh selects it (the mesh is its click shape).
@@ -372,7 +374,12 @@ const entity = await addPrefab(app, enemy, { position: new Vec3(0, 0, 5) });
 
 ## Getting started
 
-Requires Node.js 22.13 or newer (see `.nvmrc`).
+Installers for Windows, macOS (Apple chips) and Linux are on the
+[releases page](https://github.com/IgnasRazanskas/easel-editor/releases). They are not signed, so
+Windows and macOS warn before the first start: choose **More info ▸ Run anyway** on Windows, or **Open
+Anyway** in System Settings ▸ Privacy & Security on a Mac.
+
+To run Easel from its source instead, you need Node.js 22.13 or newer (see `.nvmrc`).
 
 ```sh
 npm install
@@ -384,9 +391,11 @@ npm run dev
 | `npm run dev`      | Starts the editor with hot reload                                            |
 | `npm run build`    | Builds into `out/`                                                           |
 | `npm start`        | Runs the built app                                                           |
+| `npm run package`  | Builds, and makes an installer for your system in `dist/`                    |
 | `npm test`         | Unit tests (Vitest)                                                          |
 | `npm run test:e2e` | Launches the built app and drives it (Playwright); run `npm run build` first |
 | `npm run check`    | Typecheck, lint, format check and unit tests, as CI does                     |
+| `npm run release`  | [Releases](CONTRIBUTING.md#releasing) a new version                          |
 
 ## How it is organised
 
@@ -412,8 +421,9 @@ src/
                remembered for the user, `remember-view.ts` does it
     extensions/ What packages can add to the editor: `editor-api.ts` describes it for them, and
                `extension-host.ts` starts and stops them
-    launcher/  The list of projects the app starts with
+    launcher/  The list of projects the app starts with, and the changelog next to it
 e2e/           End-to-end tests against the real Electron app
+scripts/       Releasing a new version
 ```
 
 The core scene is the source of truth. The viewport and panels listen to its change events and
