@@ -29,10 +29,10 @@ export class PhoneTest {
   private isRunning = false;
   private isBusy = false;
 
-  /** @param readScene Gives the open scene, once the files that the game loads are written. */
+  /** @param readScene Gives the open scene and its file, once the files the game loads are written. */
   constructor(
     private readonly bridge: Pick<EaselBridge, 'startPhoneTest' | 'stopPhoneTest'> | undefined,
-    private readonly readScene: () => Promise<string>,
+    private readonly readScene: () => Promise<{ scene: string; path: string | null }>,
     private readonly notify: (message: string) => void,
   ) {
     this.toggleButton = h('button', { class: 'split-main', attrs: { type: 'button' } });
@@ -93,7 +93,8 @@ export class PhoneTest {
       return;
     }
     await this.run('Could not start the phone test', async () => {
-      const urls = await bridge.startPhoneTest(await this.readScene());
+      const { scene, path } = await this.readScene();
+      const urls = await bridge.startPhoneTest(scene, path);
       this.isRunning = true;
       const chosen = this.addresses.value;
       this.addresses.replaceChildren(

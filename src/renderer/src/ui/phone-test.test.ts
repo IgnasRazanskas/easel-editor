@@ -27,7 +27,7 @@ beforeEach(() => {
   notify.mockReset();
   scene = 'first';
   const bridge = { startPhoneTest: start, stopPhoneTest: stop };
-  const { element } = new PhoneTest(bridge, () => Promise.resolve(scene), notify);
+  const { element } = new PhoneTest(bridge, () => Promise.resolve({ scene, path: null }), notify);
   [phone, code] = element.querySelectorAll('button') as unknown as [
     HTMLButtonElement,
     HTMLButtonElement,
@@ -45,7 +45,7 @@ it('starts the server and shows its code, again when asked, until it is stopped'
   phone.click();
   phone.click(); // Ignored: it is starting already.
   await isIdle();
-  expect(start.mock.calls).toEqual([['first']]);
+  expect(start.mock.calls).toEqual([['first', null]]);
   expect(phone.getAttribute('aria-pressed')).toBe('true');
   expect(dialog()?.querySelector('a')?.href).toBe(URLS[0]);
   expect(dialog()?.querySelector('.phone-code svg')).not.toBeNull();
@@ -57,7 +57,7 @@ it('starts the server and shows its code, again when asked, until it is stopped'
   scene = 'second';
   code.click();
   await isIdle();
-  expect(start).toHaveBeenLastCalledWith('second');
+  expect(start).toHaveBeenLastCalledWith('second', null);
   expect(dialog()?.open).toBe(true);
 
   phone.click();

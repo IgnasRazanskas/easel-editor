@@ -13,11 +13,12 @@ import { setPaused } from './pause.js';
  * @typedef {import('playcanvas').AppBase} Application
  * @typedef {object} Game
  * @property {import('../../projects/template/src/easel/game-settings.js').GameSettings} [settings]
- * @property {(app: Application, scene: object) => Promise<import('playcanvas').Entity>} addScene - The scene loader
+ * @property {(app: Application, scene: object, path?: string | null) => Promise<import('playcanvas').Entity>} addScene - The scene loader
  *   that new projects come with.
  * @property {string} project - Name of the project.
  * @property {Record<string, string>} packageImports - Linked modules for public scripts.
  * @property {object} scene - The parsed scene file.
+ * @property {string | null} [path] - That file below `public/`. The scene can have changes that are not in it.
  * @property {() => Promise<GameUi>} [loadUi] - The project's `src/ui/index.js`.
  * @property {{ path: string, load: () => Promise<object> }[]} scripts - Files with scripts in them.
  * @property {GameConsole} [console] - The console of the window, see `console.js`, which tells by
@@ -128,12 +129,12 @@ function runUi(action) {
  */
 export async function startGame(
   app,
-  { addScene, scene, scripts, settings, console: gameConsole },
+  { addScene, scene, path = null, scripts, settings, console: gameConsole },
   message,
 ) {
   let live;
   const loadScene = async () => {
-    live = new LiveScene(app, await addScene(app, scene), scene);
+    live = new LiveScene(app, await addScene(app, scene, path), scene, path);
   };
   await start(app, settings, scripts, loadScene, gameConsole);
 

@@ -21,6 +21,7 @@ import { addServer, hasServer } from './projects/add-server';
 import { appIconFile, favicon } from './projects/app-icon';
 import startCodeCheck from './projects/check-code-worker?nodeWorker';
 import { CodeCheck } from './projects/code-check';
+import { belowPublic } from './projects/paths';
 import type { ProjectSession } from './projects/session';
 import { createWindow } from './window';
 
@@ -160,9 +161,15 @@ export class EditorWindow {
    * Plays a scene in a window of its own, next to the ones that are open already.
    * @param scene Contents of the scene file, which may not be saved yet.
    * @param document What {@link updatePlay} calls the scene.
+   * @param path That file, or null if it was never saved.
    */
-  async play(scene: string, instances: PlayInstances, document: string): Promise<void> {
-    const snapshot = await this.snapshot(scene);
+  async play(
+    scene: string,
+    instances: PlayInstances,
+    document: string,
+    path: string | null,
+  ): Promise<void> {
+    const snapshot = await this.snapshot(scene, path);
     if (this.window.isDestroyed()) return;
     // A server that was started gets the changes of now. The games wait for it before they start,
     // as they connect then, and their consoles show meanwhile what it prints.
@@ -228,8 +235,8 @@ export class EditorWindow {
    * closes. While it does already, phones get this scene from now on.
    * @returns The addresses of the game, the one that most likely works first.
    */
-  startPhoneTest(scene: string): Promise<string[]> {
-    return this.phoneServer.start(() => this.snapshot(scene));
+  startPhoneTest(scene: string, path: string | null): Promise<string[]> {
+    return this.phoneServer.start(() => this.snapshot(scene, path));
   }
 
   stopPhoneTest(): Promise<void> {
@@ -257,11 +264,12 @@ export class EditorWindow {
   }
 
   /** What a server needs to play a scene with the scripts the project has now. */
-  private async snapshot(scene: string): Promise<Game> {
+  private async snapshot(scene: string, path: string | null): Promise<Game> {
     const { scripts, files } = await this.session.contents();
     return {
       project: this.session.project.name,
       scene,
+      path: path && belowPublic(this.session.project.path, path),
       scripts: scriptPaths(
         files.map((file) => file.path),
         scripts.map((script) => script.path),

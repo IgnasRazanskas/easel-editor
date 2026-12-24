@@ -177,12 +177,12 @@ const bridge: EaselBridge = {
   saveUserSettings: (settings) => ipcRenderer.send(IpcChannel.SaveUserSettings, settings),
   readSceneViewControls: () =>
     ipcRenderer.invoke(IpcChannel.ReadSceneViewControls) as Promise<SceneViewControls>,
-  play: (scene, instances, document) =>
-    ipcRenderer.invoke(IpcChannel.Play, scene, instances, document) as Promise<void>,
+  play: (scene, instances, document, path) =>
+    ipcRenderer.invoke(IpcChannel.Play, scene, instances, document, path) as Promise<void>,
   updatePlay: (scene, document, pause) =>
     ipcRenderer.invoke(IpcChannel.UpdatePlay, scene, document, pause) as Promise<boolean>,
-  startPhoneTest: (scene) =>
-    ipcRenderer.invoke(IpcChannel.StartPhoneTest, scene) as Promise<string[]>,
+  startPhoneTest: (scene, path) =>
+    ipcRenderer.invoke(IpcChannel.StartPhoneTest, scene, path) as Promise<string[]>,
   stopPhoneTest: () => ipcRenderer.invoke(IpcChannel.StopPhoneTest) as Promise<void>,
   setDocumentState: (state) => ipcRenderer.send(IpcChannel.SetDocumentState, state),
   setAltMenuSuppressed: (suppressed) =>

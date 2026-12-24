@@ -82,6 +82,13 @@ it('serves scripts that use the same engine as the game, without installed packa
   expect((await read(engine, game.url)).includes('PlayCanvas Engine')).toBe(true);
 });
 
+it('tells the game which file its scene is from', async () => {
+  const entry = async (path?: string | null): Promise<string> =>
+    read(await entryOf(await server.add({ project: 'Game', scene, path, scripts: [] })));
+  expect(await entry('scenes/Main.scene.json')).toContain('path: "scenes/Main.scene.json"');
+  expect(await entry()).toContain('path: null');
+});
+
 it('serves a Vue interface with hot updates before npm install', async () => {
   write('src/ui/index.js', "import App from './App.vue'; export function mountUi() {}");
   write('src/ui/App.vue', '<template><button>Play</button></template>');

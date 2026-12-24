@@ -348,8 +348,14 @@ export interface EaselBridge {
   /**
    * Plays a scene in a new window, with the scripts of the project.
    * @param document Any name for the scene that is open in the editor, for {@link updatePlay}.
+   * @param path Its file, or null if it was never saved.
    */
-  play(scene: string, instances: PlayInstances, document: string): Promise<void>;
+  play(
+    scene: string,
+    instances: PlayInstances,
+    document: string,
+    path: string | null,
+  ): Promise<void>;
   /**
    * Shows the scene as it is now in the windows that play the same document.
    * @param pause True holds the games until one of their windows gets the focus, false lets them
@@ -362,7 +368,7 @@ export interface EaselBridge {
    * Resolves to the addresses of the game, one for each network of this computer, the one that most
    * likely works first. The server stops with {@link stopPhoneTest} or when the editor closes.
    */
-  startPhoneTest(scene: string): Promise<string[]>;
+  startPhoneTest(scene: string, path: string | null): Promise<string[]>;
   /** Stops the server for phones, if it runs. */
   stopPhoneTest(): Promise<void>;
   /** Tells the main process the window title and whether there are unsaved changes. */

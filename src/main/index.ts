@@ -647,12 +647,15 @@ function registerEditorIpc(): void {
 
   ipcMain.handle(
     IpcChannel.Play,
-    async (event, scene: unknown, instances: unknown, document: unknown) => {
+    async (event, scene: unknown, instances: unknown, document: unknown, path: unknown) => {
       if (typeof scene !== 'string' || typeof document !== 'string') {
         throw new TypeError('play expects the contents of a scene and a name for it');
       }
+      if (typeof path !== 'string' && path !== null) {
+        throw new TypeError('play expects the path of the scene, or null');
+      }
       if (instances !== 1 && instances !== 2) throw new TypeError('play expects 1 or 2 instances');
-      await senderOf(event)?.play(scene, instances, document);
+      await senderOf(event)?.play(scene, instances, document, path);
     },
   );
 
@@ -744,10 +747,15 @@ function registerEditorIpc(): void {
     await removeBuild(requireSender(event).session.project.path, version);
   });
 
-  ipcMain.handle(IpcChannel.StartPhoneTest, (event, scene: unknown): Promise<string[]> => {
-    if (typeof scene !== 'string') throw new TypeError('startPhoneTest expects a scene');
-    return requireSender(event).startPhoneTest(scene);
-  });
+  ipcMain.handle(
+    IpcChannel.StartPhoneTest,
+    (event, scene: unknown, path: unknown): Promise<string[]> => {
+      if (typeof scene !== 'string' || (typeof path !== 'string' && path !== null)) {
+        throw new TypeError('startPhoneTest expects a scene, and its path or null');
+      }
+      return requireSender(event).startPhoneTest(scene, path);
+    },
+  );
 
   ipcMain.handle(IpcChannel.StopPhoneTest, (event) => senderOf(event)?.stopPhoneTest());
 

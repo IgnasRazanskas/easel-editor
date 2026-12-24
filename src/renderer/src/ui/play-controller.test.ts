@@ -36,12 +36,13 @@ it('plays the scene with its unsaved changes, every time again', async () => {
     starting.push(is),
   );
 
+  editor.markSaved('C:\\Game\\public\\Main.scene.json');
   editor.createCamera();
   await Promise.all([controller.play(), controller.play(2)]);
   const document = expect.any(String) as string;
   expect(play.mock.calls).toEqual([
-    [editor.serialize(), 1, document],
-    [editor.serialize(), 2, document],
+    [editor.serialize(), 1, document, editor.document.path],
+    [editor.serialize(), 2, document, editor.document.path],
   ]);
   expect(editor.serialize()).toContain('"camera"');
   expect(editor.document.dirty).toBe(true);

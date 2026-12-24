@@ -124,10 +124,11 @@ export function startEditor(root: HTMLElement): void {
   if (packages) project.toolbar.append(packages.button);
   const play = (): void => void game.play(toolbar.playInstances);
   const settled = (): Promise<void> => controller?.settled() ?? Promise.resolve();
-  const readScene = async (): Promise<string> => {
+  const readScene = async (): Promise<{ scene: string; path: string | null }> => {
     const scene = editor.serialize();
+    const { path } = editor.document;
     await settled();
-    return scene;
+    return { scene, path };
   };
   const server = new GameServerControls(bridge?.gameServer, notify, () =>
     layout.show('serverConsole'),

@@ -75,9 +75,10 @@ export class PlayController {
     const { document } = this;
     try {
       const scene = withoutLooks(this.editor.serialize());
+      const { path } = this.editor.document;
       this.reportMissing();
       await this.settled();
-      await this.bridge.play(scene, instances, document);
+      await this.bridge.play(scene, instances, document, path);
       if (document === this.document) {
         if (!this.isPlaying) this.sent = scene;
         this.isPlaying = true;

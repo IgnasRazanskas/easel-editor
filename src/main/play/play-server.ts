@@ -85,6 +85,8 @@ export interface Game {
   project: string;
   /** Contents of the scene to play, which may not be saved yet. */
   scene: string;
+  /** Its file below `public/`, for packages. Left out or null if it has none. */
+  path?: string | null;
   /** Files with scripts in them, relative to the project. */
   scripts: readonly string[];
 }
@@ -363,7 +365,7 @@ function stateOf({ scene, paused }: RunningGame): string {
  * @param editorId What this game is called when the editor changes it, or null if it never does.
  */
 function gameModule(
-  { project, scene, scripts }: Game,
+  { project, scene, path = null, scripts }: Game,
   hasUi: boolean,
   editorId: string | null,
 ): string {
@@ -393,6 +395,7 @@ play({
   addScene,
   project: ${JSON.stringify(project)},
   scene: JSON.parse(${JSON.stringify(scene)}),
+  path: ${JSON.stringify(path)},
   ${hasUi ? `loadUi: () => import('/${UI_ENTRY}'),` : ''}
   ${editorId === null ? '' : editor}
   packageImports,
