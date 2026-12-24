@@ -16,9 +16,10 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CatalogPackage, PackageChange } from '../../shared/packages';
 import { changePackage, isPackageChange } from '../package-actions';
-import { downloadsFolder, repositoryUrl, suggestName } from './online-packages';
+import { downloadsFolder, suggestName } from './online-packages';
 import { packageCatalog } from './package-catalog';
 import { readPackageImage } from './read-asset';
+import { repositoryUrl } from './repository-url';
 import { packageManifest, readRegistry, registryFile } from './template/easel-packages.mjs';
 
 // Each step starts Git a few times, which is slow on some computers.

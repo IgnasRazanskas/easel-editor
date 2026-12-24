@@ -19,6 +19,7 @@ import {
   readPackageJson,
 } from './package-info';
 import { resolveInside } from './paths';
+import { repositoryUrl } from './repository-url';
 import {
   checkPackageFolder,
   checkPackageName,
@@ -122,32 +123,6 @@ function requireOnline(root: string, name: string): OnlinePackage {
 }
 
 // --- Addresses and names ------------------------------------------------------------------------
-
-/** Checks the address of a repository. It ends up in the files of projects, which others read. */
-export function repositoryUrl(text: string): string {
-  const typed = text.trim();
-  let url: URL;
-  try {
-    url = new URL(/^[\w-]+(?:\.[\w-]+)+\//.test(typed) ? `https://${typed}` : typed);
-  } catch {
-    throw new Error(ADDRESS_HINT);
-  }
-  if (url.username || url.password) {
-    throw new Error('Leave the user name and password out of the address. Git remembers sign-ins.');
-  }
-  const parts = url.pathname.split('/').filter(Boolean);
-  if (url.protocol !== 'https:' || parts.length === 0 || url.search || url.hash) {
-    throw new Error(ADDRESS_HINT);
-  }
-  if (/^(?:www\.)?github\.com$/.test(url.hostname)) {
-    if (parts.length !== 2) throw new Error(ADDRESS_HINT);
-    return `https://github.com/${parts.join('/').replace(/\.git$/, '')}`;
-  }
-  return url.origin + '/' + parts.join('/');
-}
-
-const ADDRESS_HINT =
-  'Enter the https address of a whole Git repository, such as https://github.com/name/repository.';
 
 /** The name that a package gives itself, or else that of its folder or repository. */
 export function suggestName(info: Readonly<Record<string, unknown>>, place: string): string {

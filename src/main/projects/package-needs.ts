@@ -1,0 +1,68 @@
+import { isVersionName } from '../../shared/packages';
+import { isRecord } from '../../shared/records';
+import { repositoryUrl } from './repository-url';
+import { checkPackageName } from './template/easel-packages.mjs';
+
+/** Another package that a package uses. */
+export interface PackageDependency {
+  /** The name that code imports it by. */
+  name: string;
+  /** The address of its repository. */
+  url: string;
+  /** The oldest version that works. Newer ones do too, until the first number changes. */
+  version: string;
+  /** True if the package also works without it. */
+  optional: boolean;
+}
+
+/** What a package needs, from the object `easel` in its `package.json`. */
+export interface PackageNeeds {
+  /** The oldest version of the API for packages. Undefined for a package that says nothing. */
+  api?: number;
+  dependencies: PackageDependency[];
+  /** What is wrong with the object, in words for the author of the package. */
+  problems: string[];
+}
+
+/**
+ * Reads what a package needs. A package without `easel` needs nothing and works as it always did:
+ * npm's own `dependencies` and `peerDependencies` have no meaning for Easel.
+ * @param data What is in the `package.json`. Anything can be in there.
+ */
+export function readPackageNeeds(data: Readonly<Record<string, unknown>>): PackageNeeds {
+  const { easel } = data;
+  const needs: PackageNeeds = { dependencies: [], problems: [] };
+  if (easel === undefined) return needs;
+  if (!isRecord(easel)) {
+    needs.problems.push('"easel" has to be an object.');
+    return needs;
+  }
+  const { api, dependencies } = easel;
+  if (typeof api === 'number' && Number.isInteger(api) && api >= 2) needs.api = api;
+  else needs.problems.push('"easel.api" has to be a whole number of 2 or more.');
+  if (dependencies === undefined) return needs;
+  if (!isRecord(dependencies)) {
+    needs.problems.push('"easel.dependencies" has to be an object.');
+    return needs;
+  }
+  for (const [name, value] of Object.entries(dependencies)) {
+    try {
+      needs.dependencies.push(readDependency(name, value, data['name']));
+    } catch (error) {
+      needs.problems.push(`"easel.dependencies.${name}": ${(error as Error).message}`);
+    }
+  }
+  return needs;
+}
+
+function readDependency(name: string, value: unknown, own: unknown): PackageDependency {
+  checkPackageName(name);
+  if (name === own) throw new Error('A package cannot need itself.');
+  const { url, version, optional = false } = isRecord(value) ? value : {};
+  if (typeof url !== 'string') throw new Error('It needs "url", the address of its repository.');
+  if (typeof version !== 'string' || !isVersionName(version)) {
+    throw new Error('It needs "version", the oldest one that works, such as "1.0.0".');
+  }
+  if (typeof optional !== 'boolean') throw new Error('"optional" has to be true or false.');
+  return { name, url: repositoryUrl(url), version: version.replace(/^v/i, ''), optional };
+}

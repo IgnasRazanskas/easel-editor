@@ -1,3 +1,11 @@
+/**
+ * The version of the API for packages: what is in their `package.json`, what their code for the
+ * editor can use, and the files that a game has from Easel. It goes up by one in a release of Easel
+ * that adds something for packages, and nothing is ever taken away. Packages that say nothing about
+ * it work as they did before there was a number, which counts as 1.
+ */
+export const EASEL_API = 2;
+
 /** An image in the folder of a package. */
 export interface PackageImage {
   /** Its path inside the package, with forward slashes. */
@@ -136,6 +144,23 @@ export function compareVersions(a: string, b: string): number {
   // 2.0.0-beta comes before 2.0.0.
   if (!before || !after) return Number(!before) - Number(!after);
   return before.localeCompare(after, 'en', { numeric: true });
+}
+
+/** Whether a version is the one that is needed, or a newer one that works like it. */
+export function fitsVersion(version: string, needed: string): boolean {
+  if (!isVersionName(version) || !isVersionName(needed)) return false;
+  return compareVersions(version, needed) >= 0 && lineOf(version) === lineOf(needed);
+}
+
+/** Versions of one line work alike: `1` for 1.4.0, and `0.3` for 0.3.1, as 0.4 can change all. */
+function lineOf(version: string): string {
+  const [, major, minor] = VERSION.exec(version) ?? [];
+  return Number(major) > 0 ? `${Number(major)}` : `0.${Number(minor ?? 0)}`;
+}
+
+/** Tells which versions fit, such as `1.2.0 or a newer 1.x`. */
+export function describeNeed(needed: string): string {
+  return `${needed} or a newer ${lineOf(needed)}.x`;
 }
 
 /** The version to download when none is chosen: the newest that is not a preview. */
