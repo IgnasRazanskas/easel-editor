@@ -363,7 +363,10 @@ it('lets a build finish, which Windows would not rename while it is watched', as
   };
   const parts = { game: join(project, 'built'), server: null };
   // Long enough for the server to notice the new folders.
-  await storeBuild(project, build, parts, () => wait(500));
+  await storeBuild(project, build, parts, async (keep) => {
+    await wait(500);
+    await keep();
+  });
   expect(existsSync(join(project, '.easel/builds/1.0.0/game/index.html'))).toBe(true);
 });
 
