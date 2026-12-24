@@ -5,6 +5,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { EASEL_API } from '../../shared/packages';
 import { PlayServer } from '../play/play-server';
 import { createProject } from './create-project';
+import { checkPackageApis } from './package-problems';
 import { TestRepository, useTestComputer, write } from './packages.test-helpers';
 import { ProjectSession } from './session';
 import { gameApi, packageApi } from './template/easel-packages.mjs';
@@ -125,13 +126,18 @@ it('opens a project with a package for a newer Easel, but does not run it', asyn
   await expect(build({ root: game, logLevel: 'silent' })).rejects.toThrow(
     /inventory needs newer Easel files in this project/,
   );
+  // Helpers of older games do not know that, so Build Game says it before it uses them.
+  const check = (): void => checkPackageApis(game);
+  expect(check).toThrow('inventory 3.0.0 needs newer Easel files in this project');
   await add(game);
   expect((await contents(game)).problems).toEqual([]);
+  expect(check).not.toThrow();
 
   info(99);
   const tooNew = await contents(game);
   expect(tooNew.problems).toEqual([expect.stringContaining('needs a newer Easel')]);
   expect(tooNew.packages![0]!.editor).toBeUndefined();
+  expect(check).toThrow('inventory 3.0.0 needs a newer Easel');
   expect((await computer().item('inventory', game)).problems).toEqual(tooNew.problems);
   const server = new PlayServer(game, join(computer().root, 'cache'));
   try {

@@ -27,6 +27,7 @@ import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { withoutLooks } from '../../shared/object-looks';
 import { isPackageAsset, PREFAB_FILE_EXTENSION, PUBLIC_FOLDER } from '../../shared/project';
 import { isRecord } from '../../shared/records';
+import { checkPackageApis } from '../projects/package-problems';
 import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../projects/vite-setup';
 import { findBuild, storeBuild } from './build-history';
 import type { ServerBuild, ServerProgram } from './build-server';
@@ -87,6 +88,7 @@ export async function checkBuild(job: BuildJob): Promise<CheckedBuild> {
     throw new Error(`Version ${job.version} is built already. Choose another one.`);
   }
   await checkDestination(root, destination, job.format);
+  checkPackageApis(root);
   if (!job.server) return { root, destination, all, server: null };
 
   const folder = resolve(root, job.server.destination);

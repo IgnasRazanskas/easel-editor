@@ -126,10 +126,16 @@ the Recycle Bin or Trash first, and **Cancel** changes nothing and does not impo
 lacks something that the newer files import, Easel adds it and says that `npm install` is needed.
 Games without such a package keep their files.
 
-So a game that is older than what a package uses from `game`, or than `physics:frame` and `physics:body`, gets
-them with that question. Play always uses the files of Easel itself, but `npm run dev`, `npm run build` and Build
-Game use those in the game, and stop with a message while they are too old. To update a game by hand, see
-[The game](projects.md#the-game).
+Older games get everything that a package uses from `game`, and the events `physics:frame` and
+`physics:body`, in this way. Play always uses the files of Easel itself. `npm run dev`, `npm run build` and
+Build Game use those in the game:
+
+- Build Game stops with a message while they are too old for a package.
+- So do `npm run dev` and `npm run build`, but not in a game from before the API had a number. There they leave
+  the code in `game/` out, or fail with `unknown component type`. That can only happen if the package was linked
+  before it had `easel.api`, or by hand. Use **Get What It Needs…** in the Package Manager then.
+
+To update a game by hand, see [The game](projects.md#the-game).
 
 The Package Manager lists what is wrong with a package on its right side, and **Needs attention** in the
 list. **Get What It Needs…** asks again about what Easel can do. The project shows the same problems in the

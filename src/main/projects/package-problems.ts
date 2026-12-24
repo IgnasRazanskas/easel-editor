@@ -24,6 +24,18 @@ export function describeNeeds(root: string, items: readonly LocalPackage[]): voi
   }
 }
 
+/**
+ * Throws if the files of Easel in a game are too old for one of its packages. Those from before the
+ * API had versions do not tell that themselves, and would leave code of the package out of a build.
+ */
+export function checkPackageApis(root: string): void {
+  const api = gameApi(root);
+  const state = projectStates(root).find(({ needs }) => (needs.api ?? 1) > api);
+  if (!state) return;
+  const reason = `${labelOf(state)} needs newer Easel files in this project. The Package Manager can update them.`;
+  throw new Error(unusableReason(state) ?? reason);
+}
+
 /** For the Package Manager. */
 export function listNeeds({ dependencies }: PackageNeeds): PackageNeed[] {
   return dependencies.map(({ name, version, optional }) => ({
