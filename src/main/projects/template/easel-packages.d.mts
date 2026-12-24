@@ -2,6 +2,8 @@ import type { Plugin } from 'vite';
 
 export const packageManifest: string;
 export const packageMount: '__packages';
+export const packageApi: number;
+export function gameApi(root: string): number;
 export function linkedPackages(
   play?: () => Promise<{
     packageDocuments(files: { path: string; contents: string }[]): Map<string, string>;

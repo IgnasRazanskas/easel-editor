@@ -1,6 +1,7 @@
 import type { Entity } from 'playcanvas';
 import { assetUrl, editorFileUrl } from '../../../shared/asset-url';
 import { writeMeshFile } from '../../../shared/models/mesh-file';
+import { EASEL_API } from '../../../shared/packages';
 import { isTaken, parseShortcut, type Shortcut } from '../../../shared/shortcuts';
 import type { Editor } from '../core/editor';
 import { cleanPath, requireObject } from '../core/scene-edits';
@@ -56,13 +57,15 @@ export interface RunningPackage {
   version: string;
   /** Changes when the files of its editor code do. */
   codeVersion: string;
+  /** The version of the API that it needs, if it says so. */
+  api?: number;
 }
 
 const MESH_FILE = /([^/]+)\.mesh\.glb$/;
 
 /** Makes what a package gets to extend the editor with. Everything it adds is in its scope. */
 export function createEasel(
-  { name, title, version, codeVersion }: RunningPackage,
+  { name, title, version, codeVersion, api }: RunningPackage,
   scope: PackageScope,
   parts: EditorParts,
 ): Easel {
@@ -192,7 +195,7 @@ export function createEasel(
   };
 
   return {
-    apiVersion: 1,
+    apiVersion: api === undefined ? 1 : EASEL_API,
     package: { name, title, version, url: (path) => editorFileUrl(name, path, codeVersion) },
     views,
     sceneView: createSceneView(),

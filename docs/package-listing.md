@@ -41,7 +41,8 @@ Every field is optional. The names are those of npm, except `displayName`, `thum
 | `thumbnail`   | path                        | The image next to the title. `""` for none.                            | 2 MB                 |
 | `screenshots` | list                        | Pictures of the package in use, in the order to show them              | 8 images, 2 MB each  |
 
-Longer text is cut off, and more keywords and screenshots than that are left out.
+Longer text is cut off, and more keywords and screenshots than that are left out. Easel also reads the
+object `easel`, which says [what the package needs](packages.md#what-a-package-needs).
 
 ### Images
 

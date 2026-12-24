@@ -13,7 +13,8 @@ import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from './create-project';
 import { ensurePackageTypings, PACKAGES_DECLARATION_FILE } from './package-typings';
-import { linkPackage, registerPackage } from './packages';
+import { removePackage, registerPackage } from './packages';
+import { link as linkPackage } from './packages.test-helpers';
 import { ProjectSession } from './session';
 import {
   ENGINE_TYPES_FOLDER,
@@ -173,9 +174,9 @@ describe('ensurePackageTypings', () => {
     mkdirSync(dirname(join(library, path)), { recursive: true });
     writeFileSync(join(library, path), contents);
   };
-  const link = (): void => {
+  const link = async (): Promise<void> => {
     registerPackage(game, 'tween', library, 'register');
-    linkPackage(game, 'tween', true);
+    await linkPackage(game, 'tween');
     ensurePackageTypings(game);
   };
   /** The names that a code editor suggests at the end of a new script. */
@@ -186,7 +187,7 @@ describe('ensurePackageTypings', () => {
     return completions?.entries.map((entry) => entry.name) ?? [];
   };
 
-  it('completes what a package declares, also on the classes of the engine', () => {
+  it('completes what a package declares, also on the classes of the engine', async () => {
     write('index.js', 'export {};');
     write('package.json', '{ "types": "./types/main.d.ts" }');
     write('types/main.d.ts', "export * from './shared/entity';");
@@ -197,21 +198,21 @@ describe('ensurePackageTypings', () => {
     );
     // Another engine, whose classes are not those of the game.
     write('node_modules/playcanvas/index.d.ts', 'export class Entity { wrong: true }');
-    link();
+    await link();
     expect(complete("import * as t from 'tween';\nt.Ease.")).toContain('OutBack');
     const entity = complete("import { Entity } from 'playcanvas';\nimport 'tween';\nnew Entity().");
     expect(entity).toEqual(expect.arrayContaining(['doMove', 'rotateLocal']));
     expect(existsSync(types('node_modules'))).toBe(false);
   });
 
-  it('completes added methods and imports names, in a script without an import', () => {
+  it('completes added methods and imports names, in a script without an import', async () => {
     write('index.js', 'export {};');
     write(
       'index.d.ts',
       `export declare const Ease: { OutBack: number };
       declare module 'playcanvas' { interface Entity { doMove(x: number): void } }`,
     );
-    link();
+    await link();
     const script = "import { Entity } from 'playcanvas';\n";
     expect(complete(`${script}new Entity().`)).toContain('doMove');
     const file = join(game, 'src/scripts/test.js').replaceAll('\\', '/');
@@ -224,9 +225,9 @@ describe('ensurePackageTypings', () => {
     expect(entry?.source).toBe('tween');
   });
 
-  it('gives TypeScript no errors in a script that uses a package', () => {
+  it('gives TypeScript no errors in a script that uses a package', async () => {
     write('index.d.ts', 'export interface Options { x: number }\nexport default class Slide {}');
-    link();
+    await link();
     const script = join(game, 'src/scripts/test.ts').replaceAll('\\', '/');
     writeFileSync(
       script,
@@ -239,38 +240,38 @@ describe('ensurePackageTypings', () => {
     expect(problems.map(({ messageText }) => messageText)).toEqual([]);
   });
 
-  it('lists the linked packages in one file, and deletes it with the last link', () => {
+  it('lists the linked packages in one file, and deletes it with the last link', async () => {
     const list = join(game, PACKAGES_DECLARATION_FILE);
     write('index.js', 'export {};');
     expect(existsSync(list)).toBe(false);
-    link();
+    await link();
     expect(readFileSync(list, 'utf8')).toContain("declare module 'tween'");
-    linkPackage(game, 'tween', false);
+    removePackage(game, 'tween');
     ensurePackageTypings(game);
     expect(existsSync(list)).toBe(false);
   });
 
-  it('leaves a file of the user in the place of that list', () => {
+  it('leaves a file of the user in the place of that list', async () => {
     const list = join(game, PACKAGES_DECLARATION_FILE);
     writeFileSync(list, '// mine');
     write('index.js', 'export {};');
-    link();
-    linkPackage(game, 'tween', false);
+    await link();
+    removePackage(game, 'tween');
     ensurePackageTypings(game);
     expect(readFileSync(list, 'utf8')).toBe('// mine');
   });
 
-  it.each(['index.js', 'index.mjs', 'index.ts'])('completes the code of %s', (index) => {
+  it.each(['index.js', 'index.mjs', 'index.ts'])('completes the code of %s', async (index) => {
     write(index, 'export function slide() {}\nexport default { speed: 1 };');
-    link();
+    await link();
     expect(complete("import * as t from 'tween';\nt.")).toContain('slide');
     expect(complete("import t from 'tween';\nt.")).toContain('speed');
   });
 
-  it('follows changes in the package, and writes nothing without them', () => {
+  it('follows changes in the package, and writes nothing without them', async () => {
     write('index.d.ts', 'export const a: 1;');
     write('old.d.ts', '');
-    link();
+    await link();
     writeFileSync(types('index.d.ts'), 'not written again');
     ensurePackageTypings(game);
     expect(readFileSync(types('index.d.ts'), 'utf8')).toBe('not written again');
@@ -281,29 +282,29 @@ describe('ensurePackageTypings', () => {
     expect(existsSync(types('old.d.ts'))).toBe(false);
   });
 
-  it('takes them away with the link, and leaves other types', () => {
+  it('takes them away with the link, and leaves other types', async () => {
     write('index.js', 'export {};');
-    link();
+    await link();
     const other = join(game, 'node_modules/@types/other');
     mkdirSync(other);
-    linkPackage(game, 'tween', false);
+    removePackage(game, 'tween');
     ensurePackageTypings(game);
     expect(existsSync(types())).toBe(false);
     expect(existsSync(other)).toBe(true);
     expect(existsSync(join(game, ENGINE_TYPES_FOLDER))).toBe(true);
   });
 
-  it('leaves types of the package that are not from Easel', () => {
+  it('leaves types of the package that are not from Easel', async () => {
     write('index.js', 'export {};');
     mkdirSync(types(), { recursive: true });
     writeFileSync(types('index.d.ts'), 'mine');
-    link();
+    await link();
     expect(readFileSync(types('index.d.ts'), 'utf8')).toBe('mine');
   });
 
-  it('keeps them while the package is away, and does not bring back a project', () => {
+  it('keeps them while the package is away, and does not bring back a project', async () => {
     write('index.js', 'export {};');
-    link();
+    await link();
     rmSync(library, { recursive: true });
     ensurePackageTypings(game);
     expect(existsSync(types('index.d.ts'))).toBe(true);
@@ -313,7 +314,7 @@ describe('ensurePackageTypings', () => {
 
   it('comes with opening the project and with returning to it', async () => {
     write('index.js', 'export {};');
-    link();
+    await link();
     rmSync(join(game, 'node_modules'), { recursive: true });
     const session = new ProjectSession({ name: 'Game', path: game });
     await session.contents();

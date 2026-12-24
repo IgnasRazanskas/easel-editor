@@ -66,7 +66,7 @@ import { changePackage, isPackageChange, type FolderAction } from './package-act
 import { readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
 import { packageCatalog } from './projects/package-catalog';
-import type { Question } from './projects/packages';
+import type { Question } from './projects/package-question';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
 import { appIconFile, tileIcon } from './projects/app-icon';

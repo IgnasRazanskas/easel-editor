@@ -14,7 +14,8 @@ import { build, createServer } from 'vite';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PlayServer } from '../play/play-server';
 import { createProject } from './create-project';
-import { linkPackage, registerPackage } from './packages';
+import { registerPackage } from './packages';
+import { link } from './packages.test-helpers';
 
 let root: string;
 let library: string;
@@ -75,7 +76,7 @@ beforeEach(async () => {
   folder = join(library, 'tween');
   await createProject(game);
   registerPackage(game, 'tween', folder, 'create');
-  linkPackage(game, 'tween', true);
+  await link(game, 'tween');
   write(
     folder,
     'index.js',

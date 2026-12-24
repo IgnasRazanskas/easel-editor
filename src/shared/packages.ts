@@ -62,6 +62,12 @@ export interface LocalPackage {
   info?: PackageInfo;
   /** Left out if the package does not extend the editor, or is not on this computer. */
   editor?: PackageEditorCode;
+  /** The version of the API that the package needs. Left out if it says none. */
+  api?: number;
+  /** What keeps the package from working in the open project, or is wrong with it. */
+  problems?: string[];
+  /** True if importing the package again offers to solve some of that. */
+  canFix?: true;
 }
 
 /** A version of an online package: a tag of its repository, or its default branch. */

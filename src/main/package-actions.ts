@@ -19,12 +19,14 @@ import {
 import { forgetEditorAnswer, packageSource, setEditorAllowed } from './projects/editor-trust';
 import { addEditorCode, editorEntry } from './projects/package-editor';
 import { readPackageInfo, readPackageJson } from './projects/package-info';
+import { readPackageNeeds } from './projects/package-needs';
 import { findUnusedVersions, removeUnusedVersions } from './projects/package-versions';
 import {
   Cancelled,
   editCopy,
-  linkPackage,
+  importFolder,
   registerPackage,
+  removePackage,
   useOwnFolder,
   useVersion,
   type LinkHost,
@@ -74,7 +76,7 @@ async function apply(
     case 'add': {
       const { name, version } = change;
       if (version === undefined && isOwnFolder(root, name)) {
-        return { name, warning: linkPackage(root, name, true) };
+        return { name, warning: await importFolder(root, name, host) };
       }
       return { name, warning: await useVersion(root, name, version ?? null, host) };
     }
@@ -83,7 +85,8 @@ async function apply(
       return { name, warning: await useVersion(root, name, version, host) };
     }
     case 'remove':
-      return { name: change.name, warning: linkPackage(root, change.name, false) };
+      removePackage(root, change.name);
+      return { name: change.name };
     case 'use-folder':
     case 'edit-copy': {
       const { action, name } = change;
@@ -101,7 +104,8 @@ async function apply(
       else if (action === 'create' || change.name) checkNameIsFree(change.name);
       const folder = await chooseFolder(action, change.name);
       if (!folder) return null;
-      const name = change.name || suggestName(infoOf(folder), folder);
+      const info = infoOf(folder);
+      const name = change.name || (readPackageNeeds(info).name ?? suggestName(info, folder));
       registerPackage(root, name, folder, action);
       return { name };
     }

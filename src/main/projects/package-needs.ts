@@ -19,6 +19,11 @@ export interface PackageDependency {
 export interface PackageNeeds {
   /** The oldest version of the API for packages. Undefined for a package that says nothing. */
   api?: number;
+  /**
+   * What the package is always called. Only with `api`: its name is then in saved scenes and in
+   * other packages, so it has to be the same everywhere.
+   */
+  name?: string;
   dependencies: PackageDependency[];
   /** What is wrong with the object, in words for the author of the package. */
   problems: string[];
@@ -40,6 +45,12 @@ export function readPackageNeeds(data: Readonly<Record<string, unknown>>): Packa
   const { api, dependencies } = easel;
   if (typeof api === 'number' && Number.isInteger(api) && api >= 2) needs.api = api;
   else needs.problems.push('"easel.api" has to be a whole number of 2 or more.');
+  const own = ownName(data);
+  if (own === null) {
+    needs.problems.push('"name" has to be what code imports the package by, such as "inventory".');
+  } else if (isReserved(own)) {
+    needs.problems.push(`The name "${own}" is reserved. Choose another "name".`);
+  } else if (needs.api !== undefined) needs.name = own;
   if (dependencies === undefined) return needs;
   if (!isRecord(dependencies)) {
     needs.problems.push('"easel.dependencies" has to be an object.');
@@ -47,12 +58,38 @@ export function readPackageNeeds(data: Readonly<Record<string, unknown>>): Packa
   }
   for (const [name, value] of Object.entries(dependencies)) {
     try {
-      needs.dependencies.push(readDependency(name, value, data['name']));
+      needs.dependencies.push(readDependency(name, value, own));
     } catch (error) {
       needs.problems.push(`"easel.dependencies.${name}": ${(error as Error).message}`);
     }
   }
   return needs;
+}
+
+/** The name of a package without the scope that npm has. Null if it cannot be used in Easel. */
+export function ownName(data: Readonly<Record<string, unknown>>): string | null {
+  const { name: full } = data;
+  if (typeof full !== 'string') return null;
+  const name = full.replace(/^@[^/]*\//, '');
+  try {
+    checkPackageName(name);
+    return name;
+  } catch {
+    return null;
+  }
+}
+
+/** Names that packages of Easel itself get, and what its own component types start with. */
+function isReserved(name: string): boolean {
+  return name === 'script' || name.startsWith('easel');
+}
+
+/** Throws for a package that always has another name. */
+export function checkFixedName({ name: fixed }: PackageNeeds, name: string): void {
+  if (fixed === undefined || fixed === name) return;
+  throw new Error(
+    `This package is always called "${fixed}", because scenes and other packages use that name. It cannot be "${name}".`,
+  );
 }
 
 function readDependency(name: string, value: unknown, own: unknown): PackageDependency {

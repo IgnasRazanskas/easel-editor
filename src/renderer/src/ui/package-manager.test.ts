@@ -238,6 +238,17 @@ it('links a folder of the user, or a version instead of it', async () => {
   expect(change).toHaveBeenLastCalledWith({ action: 'add', name: 'sparks', version: 'v2.0.0' });
 });
 
+it('tells what is wrong with a package, and offers to get what it needs', async () => {
+  const problems = ['Easy Tween 1.2.0 needs newer Easel files in this project.'];
+  await open({ ...tween, problems, canFix: true });
+  expect(dialog().querySelector('nav .missing')?.textContent).toBe('Needs attention');
+  expect(details().textContent).toContain(problems[0]);
+  list.mockResolvedValue([{ ...tween, problems: ['Easy Tween needs a newer Easel.'] }]);
+  await click('Get What It Needs…');
+  expect(change).toHaveBeenLastCalledWith({ action: 'add', name: 'tween' });
+  expect(labels()).not.toContain('Get What It Needs…');
+});
+
 it('tells how many unused versions it removed', async () => {
   await open(tween);
   change.mockResolvedValue({ name: '', count: 2 });

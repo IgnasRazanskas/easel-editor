@@ -128,6 +128,9 @@
   margin: 14px 0;
 }
 .package-details .package-notice {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
   margin: 14px 0;
 }
 .package-details .details-rows {

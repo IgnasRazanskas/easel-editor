@@ -11,6 +11,7 @@ import {
   parsePackageJson,
   readPackageJson,
 } from './package-info';
+import { checkFixedName, readPackageNeeds } from './package-needs';
 import { isVersionFolder, NOT_A_PACKAGE } from './package-versions';
 import { resolveInside } from './paths';
 import { downloadsFolder, removeFolder, withRepositories, type Repository } from './repositories';
@@ -307,7 +308,9 @@ export function addOnlinePackage(address: string, name: string): Promise<string>
   return withRepositories(async (open) => {
     const repository = await open(url);
     const preview = await previewOf(repository);
-    const chosen = name || suggestName(preview.info, url);
+    const needs = readPackageNeeds(preview.info);
+    if (name) checkFixedName(needs, name);
+    const chosen = name || (needs.name ?? suggestName(preview.info, url));
     checkNameIsFree(chosen);
     await savePreview(chosen, preview);
     rememberVersions(chosen, repository);

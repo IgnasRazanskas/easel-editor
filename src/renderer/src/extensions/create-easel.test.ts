@@ -61,6 +61,7 @@ describe('the easel API', () => {
   });
 
   it('tells about the package and gives addresses for its files', () => {
+    expect(easel.apiVersion).toBe(1); // it does not say which it needs
     expect(easel.package).toMatchObject({
       name: 'maps',
       title: 'Map Prototyper',

@@ -8,6 +8,8 @@ import { pathToFileURL } from 'node:url';
 // Shared by the editor and Vite. Project files never choose filesystem locations.
 export const packageManifest = '.easel/packages.json';
 export const packageMount = '__packages';
+/** The newest version of the API for packages that this file knows. The game has its own number. */
+export const packageApi = 2;
 export function registryFile() {
   return join(process.env.EASEL_USER_DATA_DIR || join(homedir(), '.easel'), 'packages.json');
 }
@@ -192,6 +194,26 @@ export async function packageFiles(folder) {
   return { entry, scripts: scripts.sort(), assets: assets.sort(), folders: folders.sort() };
 }
 
+function readJson(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  } catch {
+    return null;
+  }
+}
+
+/** The version of the API for packages that the files in `src/easel` of a game have. */
+export function gameApi(root) {
+  return Number(readJson(join(root, 'src/easel/api.json'))?.api) || 1;
+}
+
+/** What a package needs. Easel tells its author about mistakes, which are left out here. */
+function packageNeeds(name, folder) {
+  const info = readJson(join(folder, 'package.json'));
+  const api = Number(info?.easel?.api) || 1;
+  return { title: typeof info?.displayName === 'string' ? info.displayName : name, api };
+}
+
 const virtual = 'virtual:easel-packages';
 const mime = {
   '.json': 'application/json',
@@ -276,6 +298,14 @@ export function linkedPackages(play) {
           );
         }
         const path = normalize(realpathSync(folder));
+        const { title, api } = packageNeeds(name, path);
+        if (play && api > packageApi) throw new Error(title + ' needs a newer Easel.');
+        if (!play && api > Math.min(packageApi, gameApi(root))) {
+          throw new Error(
+            title +
+              ' needs newer Easel files in this project. Easel’s Package Manager can update them.',
+          );
+        }
         folders.push(path);
         const files = await packageFiles(path);
         const prefix = packageMount + '/' + name + '/';

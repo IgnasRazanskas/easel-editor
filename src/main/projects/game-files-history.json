@@ -1,6 +1,7 @@
 {
   "easel-packages.d.mts": [
     "53ac90aed184bf10",
+    "624b3b32367b56ab",
     "778e150c58728a58",
     "81ef936cf6e90be5",
     "921ed14ce3b8c107",
@@ -9,11 +10,13 @@
   "easel-packages.mjs": [
     "06ee91177a907819",
     "848749abddcb647e",
+    "8f44bd1091c773b7",
     "a7529017f495232c",
     "b577570652004581",
     "ede5f76184a695fd",
     "ee117627f447d965"
   ],
+  "src/easel/api.json": ["bb5af1cb71850084"],
   "src/easel/game-settings.d.ts": [
     "1e880f0c17c6fa62",
     "1ecbe6e02b855ce7",

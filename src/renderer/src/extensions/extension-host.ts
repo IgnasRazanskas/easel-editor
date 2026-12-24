@@ -96,7 +96,7 @@ export class ExtensionHost {
   }
 
   private async run(link: LocalPackage): Promise<void> {
-    const { name, info } = link;
+    const { name, info, api } = link;
     const title = packageTitle(link);
     const codeVersion = link.editor!.version;
     const problems: string[] = [];
@@ -116,7 +116,7 @@ export class ExtensionHost {
       if (typeof activate !== 'function') {
         throw new Error('Its editor code does not export a function named activate.');
       }
-      const about = { name, title, version: info?.version ?? '', codeVersion };
+      const about = { name, title, version: info?.version ?? '', codeVersion, api };
       const easel = this.options.createEasel(about, scope);
       if (typeof styles === 'string' && styles !== '') easel.views.addStyle(styles);
       // Half of a package is of no use, so nothing of it stays when it cannot start.

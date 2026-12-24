@@ -30,6 +30,9 @@ or turned off. For things outside of the API, such as a timer or a listener on `
 function from `activate`, or pass one to `easel.onStop(() => …)`. `activate` can be `async`; Easel
 does not wait for it.
 
+`easel.apiVersion` is the version of this API as a number. It is the one that Easel has for a package
+that [says which it needs](packages.md#what-a-package-needs), and 1 for others.
+
 ### Files and imports
 
 - The entry is `index` in `editor/`, with `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`, `.cts`, `.jsx` or

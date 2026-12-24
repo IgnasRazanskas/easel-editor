@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { packageImageOf, packageImageUrl } from '../../shared/asset-url';
 import { packageImage, readPackageInfo } from './package-info';
-import { linkPackage, registerPackage } from './packages';
+import { registerPackage } from './packages';
+import { link } from './packages.test-helpers';
 import { readPackageImage } from './read-asset';
 import { ProjectSession } from './session';
 
@@ -71,7 +72,7 @@ it('describes the packages of a project, and serves their images by name', async
   const game = join(root, 'game');
   mkdirSync(game);
   registerPackage(game, 'tween-kit', folder, 'create');
-  linkPackage(game, 'tween-kit', true);
+  await link(game, 'tween-kit');
   const session = new ProjectSession({ path: game, name: 'game' });
   expect((await session.contents()).packages).toMatchObject([
     { name: 'tween-kit', info: { title: 'Tween Kit', version: '0.1.0' } },

@@ -25,14 +25,27 @@ it('reads the api version and what the package depends on', () => {
     },
     later: 'something that a newer Easel knows',
   };
-  expect(readPackageNeeds({ easel })).toEqual({
+  expect(readPackageNeeds({ name: '@ada/inventory', easel })).toEqual({
     api: 2,
+    name: 'inventory',
     dependencies: [
       { name: 'voice', ...voice, optional: false },
       { name: 'maps', url: 'https://example.com/maps', version: '0.3', optional: true },
     ],
     problems: [],
   });
+});
+
+it('needs a name that works everywhere', () => {
+  const problemsOf = (name: unknown): string[] =>
+    readPackageNeeds({ name, easel: { api: 2 } }).problems;
+  for (const name of [undefined, 5, 'My Bag']) {
+    expect(problemsOf(name)).toEqual([expect.stringContaining('"name" has to be')]);
+  }
+  for (const name of ['script', 'easel-bag']) {
+    expect(problemsOf(name)).toEqual([expect.stringContaining('is reserved')]);
+  }
+  expect(readPackageNeeds({ name: 'My Bag' }).problems).toEqual([]);
 });
 
 it('names the field that is wrong, and still reads the others', () => {

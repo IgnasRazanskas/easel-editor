@@ -14,7 +14,8 @@ import { inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BuildOptions } from '../../shared/build';
 import { createProject } from '../projects/create-project';
-import { linkPackage, registerPackage } from '../projects/packages';
+import { registerPackage } from '../projects/packages';
+import { link } from '../projects/packages.test-helpers';
 import { ProjectScanner } from '../projects/scanner';
 import { buildGame, listScenes } from './build-game';
 import { readBuilds } from './build-history';
@@ -265,7 +266,7 @@ it('keeps a build in the project out of what the editor finds there', SLOW, asyn
 it('includes the linked packages of a game', SLOW, async () => {
   const library = join(temporary, 'tween');
   registerPackage(game, 'tween', library, 'create');
-  linkPackage(game, 'tween', true);
+  await link(game, 'tween');
   writeFileSync(
     join(library, 'index.js'),
     "import { Vec3 } from 'playcanvas'; export const origin = () => new Vec3();",

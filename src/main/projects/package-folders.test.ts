@@ -129,7 +129,7 @@ it('gives a game the newer code that knows versions, and asks if someone changed
   expect(existsSync(join(computer().game, '.easel/packages.json'))).toBe(false);
   computer().answer = 0;
   await change('add');
-  expect(computer().questions.at(-1)!.message).toContain('easel-packages.mjs');
+  expect(computer().questions.at(-1)!.detail).toContain('• easel-packages.mjs');
   expect(computer().trashed).toEqual([helper]);
   expect(readFileSync(helper, 'utf8')).toBe(packageHelper);
 });

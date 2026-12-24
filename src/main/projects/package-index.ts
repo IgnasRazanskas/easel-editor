@@ -6,9 +6,10 @@ import {
   PACKAGES_FOLDER,
   PUBLIC_FOLDER,
 } from '../../shared/project';
-import { downloadedProblem, type LocalPackage } from '../../shared/packages';
+import { downloadedProblem, EASEL_API, type LocalPackage } from '../../shared/packages';
 import { describeEditorCode } from './package-editor';
 import { readPackageInfo } from './package-info';
+import { describeNeeds } from './package-states';
 import { packageFiles, packageList } from './template/easel-packages.mjs';
 
 const prefix = PUBLIC_FOLDER + PACKAGES_FOLDER;
@@ -32,6 +33,8 @@ export class PackageIndex {
         try {
           const base = realpathSync(folder);
           this.describe(item, base);
+          describeNeeds(root, item);
+          if (item.problems) this.problems.push(...item.problems);
           await this.describeEditor(item, base);
           const { scripts, assets, folders } = await packageFiles(base);
           const key = prefix + '/' + name;
@@ -60,6 +63,7 @@ export class PackageIndex {
 
   /** The package can still be used in the game if its code for the editor is not right. */
   private async describeEditor(item: LocalPackage, folder: string): Promise<void> {
+    if ((item.api ?? 1) > EASEL_API) return; // it can expect what this Easel does not have
     try {
       const editor = await describeEditorCode(item, folder);
       if (editor) item.editor = editor;

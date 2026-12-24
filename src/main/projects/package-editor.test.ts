@@ -16,7 +16,8 @@ import { changePackage, isPackageChange } from '../package-actions';
 import { trustFile } from './editor-trust';
 import { packageCatalog } from './package-catalog';
 import { bundleEditorCode } from './package-editor';
-import { linkPackage, registerPackage } from './packages';
+import { registerPackage } from './packages';
+import { link } from './packages.test-helpers';
 import { readEditorFile } from './read-asset';
 import { ProjectSession } from './session';
 
@@ -26,7 +27,7 @@ let folder: string;
 let answer: boolean;
 const asked: [string, string][] = [];
 
-beforeEach(() => {
+beforeEach(async () => {
   root = mkdtempSync(join(realpathSync(tmpdir()), 'easel-package-editor-'));
   vi.stubEnv('EASEL_USER_DATA_DIR', join(root, 'registry'));
   game = join(root, 'game');
@@ -34,7 +35,7 @@ beforeEach(() => {
   mkdirSync(game);
   asked.length = 0;
   registerPackage(game, 'maps', folder, 'create');
-  linkPackage(game, 'maps', true);
+  await link(game, 'maps');
 });
 afterEach(() => {
   vi.unstubAllEnvs();

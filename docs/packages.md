@@ -62,8 +62,9 @@ names never become part of a game.
 | `screenshots` | At most 8 such images: paths, or objects with `image` and an optional `caption`.           | 200, caption |
 
 Longer text is cut off. Every field is optional. [Listing packages](package-listing.md#fields)
-has the exact rules. Other fields are ignored, also
-`dependencies`, except `types` for [autocomplete](#autocomplete). Without `thumbnail`, Easel
+has the exact rules. Two more fields have a meaning: `types` for [autocomplete](#autocomplete), and
+`easel` for [what the package needs](#what-a-package-needs). Others are ignored, also npm's
+`dependencies` and `peerDependencies`. Without `thumbnail`, Easel
 uses `thumbnail.png`, `thumbnail.jpg` or `thumbnail.webp` next to `package.json`, the first that
 exists. A `package.json` that is not valid JSON is reported in a notification, and the package
 keeps working without its description.
@@ -74,13 +75,56 @@ contents, size and folder on this computer. The folders inside it show the usual
 a folder. The text cannot be edited in Easel; change `package.json` in another editor and
 return to Easel to see it.
 
+## What a package needs
+
+A package can say which Easel it needs, in the object `easel` of its `package.json`. Without the
+object it works as described here, in every version of Easel.
+
+```json
+{
+  "name": "inventory",
+  "displayName": "Inventory",
+  "version": "1.3.0",
+  "easel": { "api": 2 }
+}
+```
+
+- `api` is the oldest version of the API for packages that the package works with, a whole number
+  of 2 or more. The API is what is in `package.json`, what [editor code](editor-packages.md) can use,
+  and the files in `src/easel/` of a game. It is **2** in this version of Easel, and goes up by one
+  when something is added for packages. Nothing is taken away, so a package that needs 2 also works
+  with 3.
+- With `easel`, `name` is required and is what everyone has to call the package, because scenes and
+  other packages use that name. A scope such as `@ada/` is not part of it. `script` and names that
+  start with `easel` are reserved.
+- Only add `easel` if the package needs it. Older versions of Easel ignore the object, and import the
+  package without a warning.
+
+**If Easel is too old** for a package, it refuses to import that version: "Inventory 1.3.0 needs a
+newer Easel." If a project links one already, the project opens. The package does not extend the
+editor, and Play and builds stop with the message.
+
+**If the files of the game are too old**, Easel offers to update them when the package is imported.
+A game has copies of files of Easel, which `src/easel/api.json` has the number of. Without that file
+it is 1. Easel asks before it replaces `easel-packages.mjs`, `.easel/refresh-prefabs.mjs` and the files
+in `src/easel/`. Files that someone changed are listed in the question. **Replace Anyway** moves them to
+the Recycle Bin or Trash first, and **Cancel** changes nothing and does not import the package.
+`src/main.js` and `vite.config.js` belong to the game and stay as they are. If `package.json` of the game
+lacks something that the newer files import, Easel adds it and says that `npm install` is needed.
+Games without such a package keep their files.
+
+The Package Manager lists what is wrong with a package on its right side, and **Needs attention** in the
+list. **Get What It Needs…** asks again about what Easel can do. The project shows the same problems in the
+[Console](editor.md#status-line-and-console). A mistake in `easel` is one of them, with the name of the
+field. A version with a mistake cannot be imported. A folder of your own can, so that you can correct it.
+
 ## Registration and links
 
 Open **File ▸ Package Manager…** or click **Packages** beside Search in the Project
 panel. The list on the left has the packages **In this project** first, then the others
 **On this computer**, and then the online ones that are **Not downloaded**. Each has its
-image, title and version, or what needs attention: `Update to v1.3.0`, `Not downloaded` or
-`Missing folder`. The Search field above it looks in titles, names and keywords. Click a
+image, title and version, or its state: `Update to v1.3.0`, `Not downloaded`, `Missing folder` or
+`Needs attention`. The Search field above it looks in titles, names and keywords. Click a
 package to see it on the right. Changes take effect immediately.
 
 1. Get the package on the list with one of the buttons at the top. Each opens a form on the

@@ -214,15 +214,18 @@ export class PackageManager {
   }
 
   private row(item: CatalogPackage): HTMLElement {
-    const { online, available, linked, info } = item;
+    const { online, available, linked, info, problems = [] } = item;
     const update = updateOf(item);
     const isMissing = !available && (linked || !online);
+    const isWrong = isMissing || problems.length > 0;
     const version = (linked && online?.downloaded?.name) || (info?.version ?? '');
     const state = isMissing
       ? missingText(item)
-      : update
-        ? `Update to ${versionLabel(update)}`
-        : version;
+      : isWrong
+        ? 'Needs attention'
+        : update
+          ? `Update to ${versionLabel(update)}`
+          : version;
     const row = button('', () => {
       this.select(item.name);
       this.renderList();
@@ -234,7 +237,7 @@ export class PackageManager {
         'span',
         {},
         h('strong', { text: packageTitle(item) }),
-        h('span', { class: isMissing ? 'missing' : update ? 'update' : 'dim', text: state }),
+        h('span', { class: isWrong ? 'missing' : update ? 'update' : 'dim', text: state }),
       ),
     );
     const isShown = this.form === null && item.name === this.selected;
@@ -263,11 +266,22 @@ export class PackageManager {
         ? [h('p', { class: 'package-description', text: info.description })]
         : []),
       packageScreenshots(item) ?? '',
+      ...this.problems(item),
       ...(online ? [this.versionActions(item, online)] : []),
       ...folderNotice(item).map((text) => h('p', { class: 'package-notice', text })),
       h('div', { class: 'package-actions' }, ...this.actions(item)),
       rows(aboutPackage(item)),
     );
+  }
+
+  /** Tells what keeps the package from working, with a button if Easel can do something about it. */
+  private problems({ name, problems = [], canFix }: CatalogPackage): HTMLElement[] {
+    if (problems.length === 0) return [];
+    const texts = problems.map((text) => h('p', { class: 'missing', text }));
+    const fix = button('Get What It Needs…', () => void this.change({ action: 'add', name }));
+    fix.className = 'primary';
+    fix.title = 'Shows what is missing in this project, and adds it';
+    return [h('div', { class: 'package-notice' }, ...texts, canFix && fix)];
   }
 
   /** Chooses a version of an online package for this project, and downloads it if needed. */

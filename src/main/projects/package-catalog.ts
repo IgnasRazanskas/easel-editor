@@ -2,6 +2,7 @@ import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  EASEL_API,
   isVersionName,
   type CatalogPackage,
   type LocalPackage,
@@ -18,6 +19,7 @@ import {
 } from './online-packages';
 import { describeEditorCode } from './package-editor';
 import { EDITOR_FOLDER, PACKAGE_INFO_FILE, readPackageInfo } from './package-info';
+import { describeNeeds } from './package-states';
 import {
   packageFiles,
   packageList,
@@ -38,13 +40,15 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
   return Promise.all(
     items.map(async (item): Promise<CatalogPackage> => {
       const { name, folder, linked, available } = item;
+      describeNeeds(root, item);
+      const isTooNew = (item.api ?? 1) > EASEL_API;
       const known = onlinePackage(root, name);
       const link = linked ? links[name] : undefined;
       const usedVersion = link?.version;
       const info = describe(root, name);
       const modified = available && folder ? await newestChange(folder) : undefined;
       const editor =
-        available && folder
+        available && folder && !isTooNew
           ? await describeEditorCode(item, realpathSync(folder)).catch(() => undefined)
           : undefined;
       const extendsEditor = available ? editor !== undefined : previewExtendsEditor(name);

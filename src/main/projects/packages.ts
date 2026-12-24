@@ -8,10 +8,19 @@ import {
 } from 'node:fs';
 import { basename, isAbsolute, join, relative } from 'node:path';
 import type { PackageVersion } from '../../shared/packages';
-import { checkPackageHelper, updateGameFiles } from './game-files';
+import { checkGameFiles, updateGameFiles, type OutdatedFiles } from './game-files';
 import { writeJson } from './json-file';
 import { checkNameIsFree, onlinePackage, rememberVersions } from './online-packages';
-import { PACKAGE_INFO_FILE } from './package-info';
+import { PACKAGE_INFO_FILE, readPackageJson } from './package-info';
+import { checkFixedName, readPackageNeeds, type PackageNeeds } from './package-needs';
+import { questionAbout, type Question } from './package-question';
+import {
+  labelOf,
+  stateOfFolder,
+  stateOfVersion,
+  unusableReason,
+  type PackageState,
+} from './package-states';
 import { downloadVersion } from './package-versions';
 import { cloneRepository, withRepositories, type OpenRepository } from './repositories';
 import packageSupport from './template/easel-packages.mjs?raw';
@@ -39,12 +48,6 @@ export interface LinkHost {
   ask: (question: Question) => Promise<number>;
 }
 
-export interface Question {
-  message: string;
-  detail: string;
-  buttons: string[];
-}
-
 /** The user cancelled a change, so nothing was done. */
 export class Cancelled extends Error {
   override name = 'Cancelled';
@@ -66,6 +69,7 @@ export function registerPackage(
   const path = realpathSync(folder);
   checkPackageFolder(realpathSync(root), path);
   const files = readdirSync(path);
+  if (action !== 'create') checkFixedName(needsOf(path), name);
   const duplicate = Object.entries(registry.packages).find(
     ([key, value]) => key !== name && relative(value, path) === '',
   );
@@ -88,30 +92,48 @@ export function registerPackage(
   writeJson(registryFile(), registry);
 }
 
+/** What a package in a folder needs. A damaged file does not keep it from being used. */
+function needsOf(folder: string): PackageNeeds {
+  try {
+    return readPackageNeeds(readPackageJson(folder));
+  } catch {
+    return readPackageNeeds({});
+  }
+}
+
 /** Turns `tween-library` into `Tween Library`. */
 function titleOf(name: string): string {
   const words = name.split(/[-_]+/).filter(Boolean);
   return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
-/** Links the folder of a package on this computer to a project, or removes any link. */
-export function linkPackage(root: string, name: string, linked: boolean): string | undefined {
+/** Links the folder of a package on this computer to a project, as it is. */
+export async function importFolder(
+  root: string,
+  name: string,
+  host: LinkHost,
+): Promise<string | undefined> {
   checkPackageName(name);
-  const manifest = readLinks(root);
-  let warning;
-  if (linked) {
-    if (!packageList(root, true).some((item) => item.name === name && item.available)) {
-      throw new Error(`Download or locate "${name}" before importing it.`);
-    }
-    checkPlaceForPackages(root);
-    warning = ensurePackageSupport(root);
-    if (!Object.hasOwn(manifest.packages, name)) manifest.packages[name] = { source: 'local' };
-  } else {
-    delete manifest.packages[name];
-    setOwnFolder(root, name, null);
+  const item = packageList(root, true).find((other) => other.name === name);
+  if (!item?.folder || !item.available) {
+    throw new Error(`Download or locate "${name}" before importing it.`);
   }
+  checkPlaceForPackages(root);
+  const outdated = await askAboutFiles(root, stateOfFolder(name, item.folder), 'Import', host);
+  const warning = await updateFiles(root, outdated, host);
+  const manifest = readLinks(root);
+  if (!Object.hasOwn(manifest.packages, name)) manifest.packages[name] = { source: 'local' };
   writeJson(join(root, packageManifest), manifest);
   return warning;
+}
+
+/** Removes the link to a package from a project. */
+export function removePackage(root: string, name: string): void {
+  checkPackageName(name);
+  const manifest = readLinks(root);
+  delete manifest.packages[name];
+  setOwnFolder(root, name, null);
+  writeJson(join(root, packageManifest), manifest);
 }
 
 function checkPlaceForPackages(root: string): void {
@@ -140,18 +162,21 @@ export async function useVersion(
   if (!online) throw new Error(`"${name}" is not an online package.`);
   const { url } = online;
   checkPlaceForPackages(root);
-  const chosen = await withRepositories(async (open) => {
+  const { pin, outdated } = await withRepositories(async (open) => {
     const { packages } = readLinks(root);
     const link = Object.hasOwn(packages, name) ? packages[name] : undefined;
     const version = await findVersion(open, name, online.versions, url, link, wanted);
+    const state = await stateOfVersion(open, name, url, version);
+    const reason = unusableReason(state);
+    if (reason !== null) throw new Error(reason);
+    const outdated = await askAboutFiles(root, state, link ? 'Use' : 'Import', host);
     await downloadVersion(open, url, version);
-    return version;
+    return { pin: version, outdated };
   });
-  await updatePackageHelper(root, host);
-  const warning = ensurePackageSupport(root);
+  const warning = await updateFiles(root, outdated, host);
   // Read again, as downloading takes a while.
   const manifest = readLinks(root);
-  const { name: version, commit } = chosen;
+  const { name: version, commit } = pin;
   manifest.packages[name] = { source: 'local', url, version, commit };
   writeJson(join(root, packageManifest), manifest);
   setOwnFolder(root, name, null);
@@ -180,24 +205,35 @@ async function findVersion(
 }
 
 /**
- * The code in a game that reads its packages has to know of versions, or `npm run dev` would use
- * others than Easel does.
+ * Finds out which files of a game a package needs newer, and asks the user if that is more than
+ * the code that reads its packages. That has to know of versions, or `npm run dev` would use others
+ * than Easel does.
  */
-async function updatePackageHelper(root: string, { ask, trash }: LinkHost): Promise<void> {
-  const outdated = checkPackageHelper(root);
-  if (outdated.changed.length > 0) {
-    const names = outdated.changed.join(' and ');
-    const answer = await ask({
-      message: `Replace ${names} of this project?`,
-      detail:
-        'The project needs a newer one, so that “npm run dev” and “npm run build” use the same ' +
-        'version of a package as Easel. Someone changed this one. It goes to the trash of your ' +
-        'computer, where you can look up what was changed.',
-      buttons: ['Replace', 'Cancel'],
-    });
-    if (answer !== 0) throw new Cancelled();
-  }
-  await updateGameFiles(root, outdated, trash);
+async function askAboutFiles(
+  root: string,
+  state: PackageState,
+  verb: 'Import' | 'Use',
+  { ask }: LinkHost,
+): Promise<OutdatedFiles> {
+  const { api } = state.needs;
+  const isPlain = state.pin === undefined && api === undefined;
+  const outdated = isPlain ? NOTHING_OUTDATED : checkGameFiles(root, api);
+  const question = questionAbout({ verb, label: labelOf(state), outdated });
+  if (question && (await ask(question)) !== 0) throw new Cancelled();
+  return outdated;
+}
+
+/** For a folder of the user that works like before there were versions. */
+const NOTHING_OUTDATED: OutdatedFiles = { files: [], changed: [], hasRuntime: false };
+
+/** @returns A message for the user about something that is left to do. */
+async function updateFiles(
+  root: string,
+  outdated: OutdatedFiles,
+  { trash }: LinkHost,
+): Promise<string | undefined> {
+  const updated = await updateGameFiles(root, outdated, trash);
+  return [updated, ensurePackageSupport(root)].filter(Boolean).join(' ') || undefined;
 }
 
 // --- Folders of the user for one project ---------------------------------------------------------
@@ -219,8 +255,8 @@ export async function useOwnFolder(
   }
   const path = realpathSync(folder);
   checkPackageFolder(realpathSync(root), path);
-  await updatePackageHelper(root, host);
-  const warning = ensurePackageSupport(root);
+  const outdated = await askAboutFiles(root, stateOfFolder(name, path), 'Use', host);
+  const warning = await updateFiles(root, outdated, host);
   setOwnFolder(root, name, path);
   return warning;
 }

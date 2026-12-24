@@ -23,7 +23,7 @@ beforeEach(() => {
 afterEach(() => rmSync(game, { recursive: true, force: true }));
 
 const helper = () => join(game, PACKAGE_HELPER);
-const update = (): Promise<void> =>
+const update = (): Promise<string | undefined> =>
   updateGameFiles(game, checkPackageHelper(game), (path) => {
     trashed.push(path);
     rmSync(path);
@@ -33,19 +33,23 @@ const update = (): Promise<void> =>
 it('replaces a file that Easel wrote before, with the line endings of any system', async () => {
   for (const text of ['// old\n', '// old\r\n']) {
     writeFileSync(helper(), text);
-    expect(checkPackageHelper(game)).toEqual({ files: [PACKAGE_HELPER], changed: [] });
+    expect(checkPackageHelper(game)).toEqual({
+      files: [PACKAGE_HELPER],
+      changed: [],
+      hasRuntime: false,
+    });
     await update();
     expect(readFileSync(helper(), 'utf8')).toBe(packageHelper);
   }
   expect(trashed).toEqual([]);
-  expect(checkPackageHelper(game)).toEqual({ files: [], changed: [] });
+  expect(checkPackageHelper(game)).toEqual({ files: [], changed: [], hasRuntime: false });
 });
 
 it('tells which files someone changed, and keeps them in the trash', async () => {
   writeFileSync(helper(), '// old\n// and mine');
   writeFileSync(join(game, 'easel-packages.d.mts'), '// mine');
   const files = [PACKAGE_HELPER, 'easel-packages.d.mts'];
-  expect(checkPackageHelper(game)).toEqual({ files, changed: files });
+  expect(checkPackageHelper(game)).toEqual({ files, changed: files, hasRuntime: false });
   await update();
   expect(trashed).toEqual(files.map((name) => join(game, name)));
   expect(readFileSync(helper(), 'utf8')).toBe(packageHelper);
@@ -53,7 +57,11 @@ it('tells which files someone changed, and keeps them in the trash', async () =>
 
 it('adds what is missing', async () => {
   mkdirSync(join(game, 'src'));
-  expect(checkPackageHelper(game)).toEqual({ files: [PACKAGE_HELPER], changed: [] });
+  expect(checkPackageHelper(game)).toEqual({
+    files: [PACKAGE_HELPER],
+    changed: [],
+    hasRuntime: false,
+  });
   await update();
   expect(readFileSync(helper(), 'utf8')).toBe(packageHelper);
 });

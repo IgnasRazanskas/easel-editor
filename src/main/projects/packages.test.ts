@@ -11,7 +11,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { linkPackage, registerPackage } from './packages';
+import { removePackage, registerPackage } from './packages';
+import { link } from './packages.test-helpers';
 import { ProjectSession } from './session';
 import { readAsset } from './read-asset';
 import { assetUrl } from '../../shared/asset-url';
@@ -37,7 +38,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-it('links two projects by name and repairs both with one location change', () => {
+it('links two projects by name and repairs both with one location change', async () => {
   const other = join(root, 'second');
   mkdirSync(other);
   registerPackage(game, 'tween', folder, 'create');
@@ -46,7 +47,7 @@ it('links two projects by name and repairs both with one location change', () =>
     { name: 'tween', linked: false, available: true },
   ]);
   for (const project of [game, other]) {
-    linkPackage(project, 'tween', true);
+    await link(project, 'tween');
     expect(JSON.parse(readFileSync(join(project, packageManifest), 'utf8'))).toEqual({
       version: 1,
       packages: { tween: { source: 'local' } },
@@ -57,15 +58,15 @@ it('links two projects by name and repairs both with one location change', () =>
   expect(packageList(game)).toMatchObject([{ name: 'tween', linked: true, available: false }]);
   registerPackage(game, 'tween', moved, 'locate');
   expect(packageList(other)[0]).toMatchObject({ folder: moved, available: true });
-  linkPackage(game, 'tween', false);
+  removePackage(game, 'tween');
   expect(packageList(game)).toEqual([]);
   expect(existsSync(join(moved, 'index.js'))).toBe(true);
   expect(packageList(other)).toHaveLength(1);
 });
 
-it('treats a valid name inherited from Object like any other package', () => {
+it('treats a valid name inherited from Object like any other package', async () => {
   registerPackage(game, 'constructor', folder, 'create');
-  linkPackage(game, 'constructor', true);
+  await link(game, 'constructor');
   expect(packageList(game)).toMatchObject([{ name: 'constructor', linked: true, available: true }]);
 });
 
@@ -96,22 +97,22 @@ it('registers existing code and assets without writing to them or including priv
   expect(() => registerPackage(game, 'duplicate', folder, 'register')).toThrow(/registered/);
 });
 
-it('rejects invalid names, overlapping folders and damaged lists without overwriting them', () => {
+it('rejects invalid names, overlapping folders and damaged lists without overwriting them', async () => {
   for (const name of ['../oops', 'x/y', 'playcanvas', 'bad name', '__proto__']) {
     expect(() => registerPackage(game, name, folder, 'create')).toThrow(/reserved/);
   }
   expect(() => registerPackage(game, 'tween', root, 'register')).toThrow(/separate/);
   expect(() => registerPackage(game, 'tween', join(game, 'pkg'), 'create')).toThrow(/separate/);
   registerPackage(game, 'tween', folder, 'create');
-  linkPackage(game, 'tween', true);
+  await link(game, 'tween');
   writeFileSync(registryFile(), '{');
   expect(() => registerPackage(game, 'other', folder, 'register')).toThrow(/Cannot read/);
   expect(readFileSync(registryFile(), 'utf8')).toBe('{');
   writeFileSync(join(game, packageManifest), '{"version":2}');
-  expect(() => linkPackage(game, 'tween', false)).toThrow(/unsupported/);
+  expect(() => removePackage(game, 'tween')).toThrow(/unsupported/);
 });
 
-it('upgrades earlier Easel scripts once and leaves custom Vite configs intact', () => {
+it('upgrades earlier Easel scripts once and leaves custom Vite configs intact', async () => {
   registerPackage(game, 'tween', folder, 'create');
   const config = join(game, 'vite.config.js');
   const main = join(game, 'src/main.js');
@@ -121,8 +122,8 @@ it('upgrades earlier Easel scripts once and leaves custom Vite configs intact', 
     main,
     "import publicScripts from 'virtual:public-scripts';\nconst settings = await readGameSettings();\nconst scripts = [myScript];",
   );
-  linkPackage(game, 'tween', true);
-  linkPackage(game, 'tween', true);
+  await link(game, 'tween');
+  await link(game, 'tween');
   expect(readFileSync(config, 'utf8').match(/linkedPackages\(\)/g)).toHaveLength(1);
   expect(readFileSync(main, 'utf8')).toContain('...packageScripts,myScript');
   expect(readFileSync(join(game, 'easel-packages.mjs'), 'utf8')).toContain(
@@ -130,13 +131,13 @@ it('upgrades earlier Easel scripts once and leaves custom Vite configs intact', 
   );
   const custom = 'export default { plugins: [custom()] };';
   writeFileSync(config, custom);
-  expect(linkPackage(game, 'tween', true)).toContain('vite.config.js');
+  expect(await link(game, 'tween')).toContain('vite.config.js');
   expect(readFileSync(config, 'utf8')).toBe(custom);
 });
 
 it('indexes and edits real files, including inherited attributes and assets with spaced names', async () => {
   registerPackage(game, 'tween', folder, 'create');
-  linkPackage(game, 'tween', true);
+  await link(game, 'tween');
   const index = join(folder, 'index.js');
   writeFileSync(
     index,

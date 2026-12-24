@@ -44,6 +44,7 @@ MyGame/
     easel/load-scene.js     Turns scene and prefab files into entities
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
     easel/load-assets.d.ts  Types for code editors
+    easel/api.json          The version for packages of these files
     easel/types.d.ts        Types of scene and prefab files (`EaselScene`, `EaselPrefab`…)
     easel/packages.d.ts     Linked packages, for code editors. Only while there are any
     scripts/rotate.mjs      The sample script
@@ -74,6 +75,7 @@ Click **Start game** in the [Vue menu](ui.md) to start turning and show the turn
 | `src/scripts/`               | The **scripts** folder in Assets. Code there is built by Vite                                                     |
 | `src/ui/`                    | [Game UI](ui.md), opened in the project's code editor                                                             |
 | `src/easel/load-scene.js`    | The scene loader the game uses                                                                                    |
+| `src/easel/api.json`         | The [version for packages](packages.md#what-a-package-needs) of the files next to it. Do not edit it              |
 | `src/main.js`                | The game's entry point. Easel does not run it                                                                     |
 | `.easel/`                    | Editor settings and the optional list of [linked packages](packages.md) Vite reads                                |
 

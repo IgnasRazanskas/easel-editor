@@ -33,8 +33,11 @@ export interface Added {
 }
 
 export interface Easel {
-  /** Goes up when something is added to this API. */
-  readonly apiVersion: 1;
+  /**
+   * The version of this API. It goes up when something is added, and nothing is taken away. It is 1
+   * for a package without `easel.api` in its `package.json`.
+   */
+  readonly apiVersion: number;
   readonly package: PackageAbout;
   readonly views: Views;
   readonly sceneView: SceneView;
