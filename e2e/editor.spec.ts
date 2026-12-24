@@ -355,6 +355,21 @@ test('shows a bubble for a new version of Easel, also after the changelog is col
   await expect(page.locator('.changelog.collapsed')).toHaveCount(0);
 });
 
+test('has a menu bar in the editor, and not in the list of projects', async () => {
+  test.skip(process.platform === 'darwin', 'a Mac has one menu bar for all windows');
+  const hasMenuBar = (): Promise<boolean> =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isMenuBarVisible());
+  expect(await hasMenuBar()).toBe(true);
+  await switchWindow(() => clickMenu('file.projects'));
+  await expect.poll(hasMenuBar).toBe(false);
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  await expect.poll(hasMenuBar).toBe(true);
+
+  await app.close();
+  await launch();
+  expect(await hasMenuBar()).toBe(false);
+});
+
 test('opens a project the way it was left, also after a restart', async () => {
   await answerDialogs(join(temp, 'Test Game', 'public', 'Arena.scene.json'));
   mkdirSync(join(temp, 'Test Game', 'public'));

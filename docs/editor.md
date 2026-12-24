@@ -27,7 +27,8 @@ cards stay in a centered column.
   `.easel/project.json`. The buttons on its card show its folder in Explorer, or take it off the
   list without touching its files.
 
-**File ▸ All Projects…** in the editor goes back to this list.
+**File ▸ All Projects…** in the editor goes back to this list. This window has no menu bar on Windows
+and Linux: the [menus](#menus) are only in the editor window.
 
 ### Changelog and updates
 

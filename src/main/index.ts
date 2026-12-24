@@ -1,5 +1,6 @@
 import {
   app,
+  BaseWindow,
   BrowserWindow,
   dialog,
   ipcMain,
@@ -881,6 +882,10 @@ function showMenu(packageCommands: readonly PackageCommand[] = []): void {
     openSettings: () => settingsWindow.open(currentWindow()),
   };
   Menu.setApplicationMenu(buildMenu(actions, packageCommands));
+  // That gives it to every open window, but its commands are for the editor only.
+  for (const win of BaseWindow.getAllWindows()) {
+    if (win !== editor?.window) win.removeMenu();
+  }
 }
 
 /** A project of the launcher's list with the app icon of its game, if it has one. */
