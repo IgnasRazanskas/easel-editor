@@ -23,6 +23,8 @@ export interface PackageToolHandlers {
   cancel(): void;
   /** @returns Whether the tool used the key. */
   keyDown(event: KeyboardEvent): boolean;
+  /** @returns Whether the tool used the wheel. */
+  wheel(steps: number, pointer: ToolPointer): boolean;
   draw(draw: Draw): void;
 }
 
@@ -72,6 +74,8 @@ export class PackageView {
     window.addEventListener('pointercancel', () => this.cancel(), capture);
     window.addEventListener('blur', () => this.cancel(), { signal });
     window.addEventListener('keydown', (e) => this.onKeyDown(e), capture);
+    // Before the camera, which changes its speed with it.
+    window.addEventListener('wheel', (e) => this.onWheel(e), { ...capture, passive: false });
   }
 
   /** The tool of a package that is active. It has the left mouse button to itself. */
@@ -178,7 +182,18 @@ export class PackageView {
     e.stopImmediatePropagation();
   }
 
-  private pointerOf(e: PointerEvent, isDown: boolean): ToolPointer {
+  private onWheel(e: WheelEvent): void {
+    const isDown = this.pressed !== null;
+    if (!this._tool || !(isDown || e.target === this.options.canvas)) return;
+    // Shift turns it sideways on some systems.
+    const delta = e.deltaY || e.deltaX;
+    const steps = -delta / (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 3 : 100);
+    if (steps === 0 || !this._tool.wheel(steps, this.pointerOf(e, isDown))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+
+  private pointerOf(e: MouseEvent, isDown: boolean): ToolPointer {
     const { view, canvas } = this.options;
     const { left, top } = canvas.getBoundingClientRect();
     const [x, y] = [e.clientX - left, e.clientY - top];

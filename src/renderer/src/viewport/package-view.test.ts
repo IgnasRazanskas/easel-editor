@@ -79,6 +79,10 @@ describe('PackageView', () => {
       pointerUp: note('up'),
       cancel: () => void calls.push('cancel'),
       keyDown: (e) => e.key === 'q',
+      wheel: (steps, pointer) => {
+        calls.push(`wheel ${steps}${pointer.isDown ? ' held' : ''}`);
+        return pointer.isDown;
+      },
       draw: () => undefined,
       ...changes,
     };
@@ -182,5 +186,24 @@ describe('PackageView', () => {
     stop();
     view.update();
     expect(labels()).toEqual([]);
+  });
+
+  it('gives the wheel to the tool first, and to the camera if the tool does not use it', () => {
+    const onCamera = vi.fn();
+    canvas.addEventListener('wheel', onCamera);
+    const turn = (target: EventTarget, deltaY: number): boolean =>
+      !target.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
+    turn(canvas, -100);
+    view.tool = tool();
+    expect(turn(canvas, 50)).toBe(false);
+    expect(turn(document.body, 100)).toBe(false);
+    expect(calls).toEqual(['wheel -0.5']);
+    expect(onCamera).toHaveBeenCalledTimes(2);
+    mouse(canvas, 'pointerdown', 3, 4);
+    calls = [];
+    expect(turn(canvas, -100)).toBe(true);
+    expect(turn(document.body, 100)).toBe(true);
+    expect(calls).toEqual(['wheel 1 held', 'wheel -1 held']);
+    expect(onCamera).toHaveBeenCalledTimes(2);
   });
 });

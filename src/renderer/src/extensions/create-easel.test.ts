@@ -142,6 +142,7 @@ describe('the easel API', () => {
         shortcut: 'Shift+B',
         deactivate,
         keyDown: () => true,
+        wheel: (steps) => steps > 0,
         pointerDown: () => {
           throw new Error('No ground');
         },
@@ -149,6 +150,7 @@ describe('the easel API', () => {
       block.activate();
       expect(block.isActive).toBe(true);
       expect(tool?.keyDown(new KeyboardEvent('keydown'))).toBe(true);
+      expect([tool?.wheel(1, pointer), tool?.wheel(-1, pointer)]).toEqual([true, false]);
       tool?.pointerMove(pointer);
       tool?.pointerDown(pointer);
       expect(report).toHaveBeenCalledWith(new Error('No ground'));

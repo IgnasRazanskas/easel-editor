@@ -339,7 +339,7 @@ you click:
 - The **tools** are a strip of buttons at the left of the view. Click one, or press its shortcut, to
   start it. While it is active, the left mouse button belongs to it: a click selects nothing, the
   gizmos are hidden, and a line at the bottom says how to use it. Looking around, flying, orbiting,
-  panning and the wheel work as always. Click it again, press `Esc`, or choose **Move**, **Rotate** or
+  panning and the wheel work as always, except that a tool can use the wheel itself. Click it again, press `Esc`, or choose **Move**, **Rotate** or
   **Scale** to end it. `Esc` during a drag only cancels the drag.
 
 What tools and sections do to objects can be undone like everything else.

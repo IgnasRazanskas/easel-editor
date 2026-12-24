@@ -154,17 +154,18 @@ easel.sceneView.addTool({
 });
 ```
 
-| Field                                                 | Meaning                                                                                                                       |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `icon`                                                | An [icon](#controls)                                                                                                          |
-| `hint`                                                | How to use it, at the bottom of the view while it is active                                                                   |
-| `shortcut`                                            | Starts and stops it, see [Shortcuts](#shortcuts)                                                                              |
-| `cursor`                                              | The CSS cursor over the view. `'crosshair'` by default                                                                        |
-| `activate()`, `deactivate()`                          | It started, or stopped: another tool, `Esc`, another scene, or the package stops                                              |
-| `pointerDown`, `pointerMove`, `pointerUp` `(pointer)` | The left mouse button and the mouse. While the button is held, also outside of the view                                       |
-| `cancel()`                                            | `Esc` was pressed during a drag, or it was cut short: forget what `pointerDown` started. `pointerUp` is not called after that |
-| `keyDown(event)`                                      | A key, except `Esc`. Return `true` to keep it from Easel                                                                      |
-| `draw(draw)`                                          | [Draws](#drawing) for each frame while the tool is active                                                                     |
+| Field                                                 | Meaning                                                                                                                                                                                                               |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon`                                                | An [icon](#controls)                                                                                                                                                                                                  |
+| `hint`                                                | How to use it, at the bottom of the view while it is active                                                                                                                                                           |
+| `shortcut`                                            | Starts and stops it, see [Shortcuts](#shortcuts)                                                                                                                                                                      |
+| `cursor`                                              | The CSS cursor over the view. `'crosshair'` by default                                                                                                                                                                |
+| `activate()`, `deactivate()`                          | It started, or stopped: another tool, `Esc`, another scene, or the package stops                                                                                                                                      |
+| `pointerDown`, `pointerMove`, `pointerUp` `(pointer)` | The left mouse button and the mouse. While the button is held, also outside of the view                                                                                                                               |
+| `cancel()`                                            | `Esc` was pressed during a drag, or it was cut short: forget what `pointerDown` started. `pointerUp` is not called after that                                                                                         |
+| `keyDown(event)`                                      | A key, except `Esc`. Return `true` to keep it from Easel                                                                                                                                                              |
+| `wheel(steps, pointer)`                               | The mouse wheel: `1` for a notch up, `-1` for one down, parts of that on touchpads. Return `true` to keep it from Easel, which changes the fly speed with it. While the left button is held, also outside of the view |
+| `draw(draw)`                                          | [Draws](#drawing) for each frame while the tool is active                                                                                                                                                             |
 
 A `pointer` has:
 

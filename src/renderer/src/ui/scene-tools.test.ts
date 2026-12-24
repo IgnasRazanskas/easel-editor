@@ -23,6 +23,7 @@ function toolOf(id: string, log: string[], changes: Partial<SceneTool> = {}): Sc
     pointerUp: nothing,
     cancel: nothing,
     keyDown: () => false,
+    wheel: () => false,
     draw: nothing,
     ...changes,
   };

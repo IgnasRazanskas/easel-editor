@@ -312,6 +312,7 @@ export function createEasel(
       pointerUp: (pointer) => run(() => tool.pointerUp?.(pointer)),
       cancel: () => run(() => tool.cancel?.()),
       keyDown: (event) => run(() => tool.keyDown?.(event)) === true,
+      wheel: (steps, pointer) => run(() => tool.wheel?.(steps, pointer)) === true,
       draw: (draw) => run(() => tool.draw?.(draw)),
     };
   }

@@ -187,6 +187,12 @@ export interface ToolOptions {
   cancel?(): void;
   /** A key was pressed while the tool is active. Return true to keep it from Easel. */
   keyDown?(event: KeyboardEvent): boolean | void;
+  /**
+   * The mouse wheel was turned over the view, or anywhere while the left button is held. Return true
+   * to keep it from Easel, which changes the speed of flying with it.
+   * @param steps 1 for each notch up and -1 for each down. Touchpads give parts of a step.
+   */
+  wheel?(steps: number, pointer: ToolPointer): boolean | void;
   /** Draws in the Scene view while the tool is active. Called for every frame. */
   draw?(draw: Draw): void;
 }
