@@ -627,11 +627,10 @@ A build with steps goes like this:
 5. Easel replaces the last game, server and folders of steps, all together, and keeps a
    [copy of each](projects.md#stored-builds).
 
-- **Files the game needs**: write them into `public/` in `prepare`, with `easel.assets` or
-  [`easel.files`](#files-of-the-project). Easel leaves out the ones that nothing
-  [names](projects.md#which-assets-are-in-a-build), so return their names from `prepare` unless the game has
-  them in its code: `return ['levels/map.bin']`. A text is read like one in the code of a game, so
-  `'levels/'` keeps all that is in there.
+- **Files the game needs**: write them into `public/` in `prepare`, with [`easel.assets`](#files). Easel
+  leaves out the ones that nothing [names](projects.md#which-assets-are-in-a-build), so return their names from
+  `prepare` unless the game has them in its code: `return ['levels/map.bin']`. A text is read like one in the
+  code of a game, so `'levels/'` keeps all that is in there.
 - **Errors**: throw one if the build is no good without the step. The build stops there, and the window says
   **“File List” of Tree Baker failed.** with the message. A step with a `folder` that makes no file is an error
   too, and so is one that adds a file which the game has already, such as `index.html`.
