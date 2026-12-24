@@ -88,7 +88,7 @@ export async function bundleEditorCode(folder: string): Promise<string> {
       },
     });
   } catch (error) {
-    throw new Error(stripVTControlCharacters((error as Error).message).trim(), { cause: error });
+    throw new Error(problemOf(error, folder), { cause: error });
   }
   const files = (Array.isArray(result) ? result : [result]).flatMap((bundle) =>
     'output' in bundle ? bundle.output : [],
@@ -101,6 +101,32 @@ export async function bundleEditorCode(folder: string): Promise<string> {
     .join('\n');
   // The editor adds the styles to its page, and takes them away with the package.
   return css ? `export const ${EDITOR_MODULES.styles} = ${JSON.stringify(css)};\n${code}` : code;
+}
+
+interface BuildError {
+  message: string;
+  loc?: { file?: string; line: number };
+}
+
+/**
+ * The first thing that is wrong with the code, in one line and with its place in the package. The
+ * messages of Vite are about its configuration, which packages do not have.
+ */
+function problemOf(error: unknown, folder: string): string {
+  const { errors = [] } = error as { errors?: BuildError[] };
+  const { message, loc } = errors[0] ?? (error as Error & BuildError);
+  const shorten = (text: string): string =>
+    [folder, realpathSync(folder)]
+      .map((path) => path.replaceAll('\\', '/') + '/')
+      .reduce((rest, path) => rest.replaceAll(path, ''), text.replaceAll('\\', '/'));
+  const text = shorten(stripVTControlCharacters(message));
+  const [, module, importer] = /failed to resolve import "([^"]+)" from "([^"]+)"/.exec(text) ?? [];
+  if (module !== undefined) {
+    return `${importer}: ${module} cannot be found. This code can import playcanvas and files of the package.`;
+  }
+  const [line = ''] = text.trim().split('\n');
+  const place = loc ? `${shorten(loc.file ?? '')}:${loc.line}: ` : '';
+  return place + line.replace(/^\[\w+\]:? /, '');
 }
 
 /** Lets the code use the same PlayCanvas as the editor: objects of another copy do not mix. */

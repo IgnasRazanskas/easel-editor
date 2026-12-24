@@ -204,3 +204,12 @@ it('lists what packages do in the editor, and forgets the answer with the packag
   registerPackage(game, 'maps', folder, 'register');
   expect(await listed()).toMatchObject({ editor: { allowed: null } });
 });
+
+it.each([
+  ['let a = ;', /^editor\/index\.js:2: Unexpected token$/],
+  ["import './b';", /^editor\/index\.js:2: Could not resolve '\.\/b' in editor\/index\.js$/],
+  ["import a from 'lodash'; a();", /^editor\/index\.js: lodash cannot be found\. This code can/],
+])('says in one line what is wrong with %s', async (code, message) => {
+  write('editor/index.js', `// first line\n${code}\n`);
+  await expect(bundleEditorCode(folder)).rejects.toThrow(message);
+});
