@@ -2,7 +2,8 @@
 
 A [package](packages.md) describes itself in the `package.json` at the top of its repository:
 title, text, keywords, images and screenshots. The Package Manager of Easel shows it, and a website
-that lists packages can read the same file. Nothing has to be uploaded or registered for it.
+that lists packages can read the same file. Nothing has to be uploaded or registered for it. Easel
+has [a website that does](#on-the-website-of-easel).
 
 ```json
 {
@@ -60,6 +61,28 @@ Longer text is cut off, and more keywords and screenshots than that are left out
 Easel has no command that takes screenshots. Use that of the system: **Win+Shift+S** on Windows,
 **Shift+Cmd+4** on macOS.
 
+## On the website of Easel
+
+[easel.ignasr.com](https://easel.ignasr.com/packages/) lists packages from public repositories on
+GitHub. Enter the address of the repository on
+[easel.ignasr.com/submit](https://easel.ignasr.com/submit/). The server looks at its suggested version,
+without running any code, and lists it at once if all of this is right:
+
+- It has `index.js` (or [another ending](packages.md#linked-packages)), `scripts/`, `assets/` or
+  `editor/index.js` at the top, with files in it, and just one index module in each place.
+- `package.json` is there and valid, with a `description`, and a `displayName` or `name`.
+- `name`, or else that of the repository, gives a name that code can import.
+- It is made for Easel: its code imports `playcanvas`, it has a prefab, it has `editor/index.js`, or
+  `keywords` has `easel`.
+- The code in the index module, `scripts/` and `editor/` has no syntax errors, and every
+  `.prefab.json` in `assets/` is a [prefab](scene-format.md#prefabs).
+- The repository is at most 150 MB as an archive, and 600 MB and 20,000 files when unpacked.
+
+Missing images, screenshots, a license or a version tag only give advice. The website looks for new
+versions every six hours; submit the repository again to have it looked at right away. A new version
+that is not right leaves the page as it was. A repository that is deleted or made private comes off
+the list after about a day.
+
 ## Reading it on a website
 
 The repository of a package has one package, with `package.json` at the top. For a public
@@ -111,7 +134,7 @@ export async function extendsEditor(repository, tag) {
 
 To find packages by themselves, give repositories the topic `easel-package` on GitHub and search
 for it: `https://api.github.com/search/repositories?q=topic:easel-package`. This is an agreement for
-websites. Easel does not look at topics, and has no list of all packages.
+websites. Easel and [its own website](#on-the-website-of-easel) do not look at topics.
 
 Show every text as text and not as HTML: it is written by the author of the package.
 

@@ -33,6 +33,7 @@ import { PhoneTest } from './ui/phone-test';
 import './ui/phone-test.css';
 import { PlayController } from './ui/play-controller';
 import { showObjectRadialMenu } from './ui/object-actions';
+import { acceptPackageLinks } from './ui/package-drop';
 import { PackageManager } from './ui/package-manager';
 import './ui/package-manager.css';
 import './ui/asset-picker.css';
@@ -299,6 +300,7 @@ export function startEditor(root: HTMLElement): void {
     exitFullscreen: () => layout.fullscreen !== null && layout.toggleFullscreen(),
   };
 
+  if (packages) acceptPackageLinks(window, (url) => packages.offer(url), notify);
   ignoreStrayFiles(window);
   hideDragImages(window);
   const graphEditor = new AnimGraphEditor(editor, layout, focus);

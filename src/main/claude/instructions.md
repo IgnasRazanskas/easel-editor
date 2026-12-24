@@ -232,7 +232,7 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   do not add favicon links or files by hand.
 - **Packages** (page `packages`): shared code, prefabs and assets that projects link by name, below
   `__packages/<name>/assets/` in asset paths. Changes to them affect other projects, so ask first. The
-  user links them in the **Package Manager**.
+  user links them in the **Package Manager**, or drags them from `https://easel.ignasr.com/packages/`.
 - **Extending Easel** (page `editor-packages`): if the user wants a tool, panel, sidebar section or
   command in the editor itself, write it in `editor/index.js` of a package, never in the scripts of the
   game. The user makes the package with **New Package…** and **Add Editor Code** in the Package Manager,

@@ -299,3 +299,52 @@ it('lets a package extend the editor, and turns that off', async () => {
   expect(change).toHaveBeenLastCalledWith({ action: 'block-editor', name: 'tween' });
   expect(facts()).toContain('Extends the editor: Yes, but it is turned off');
 });
+
+it('adds, downloads and imports a package that was dragged from the website', async () => {
+  list.mockResolvedValue([tween]);
+  change.mockImplementation((made) => {
+    // Each step changes what is there for the next one.
+    if (made.action === 'add-url') list.mockResolvedValue([tween, sparks()]);
+    if (made.action === 'download') list.mockResolvedValue([tween, downloaded(V2)]);
+    if (made.action === 'add') list.mockResolvedValue([tween, downloaded(V2, { linked: true })]);
+    return Promise.resolve({ name: 'sparks' });
+  });
+  manager.offer(URL);
+  await settle();
+  expect(details().textContent).toContain(URL);
+  expect(details().textContent).toContain('Only add packages you trust');
+  expect(change).not.toHaveBeenCalled();
+
+  await click('Add to This Project');
+  await vi.waitFor(() => expect(status()).toBe('Imported "sparks" into this project.'));
+  expect(change.mock.calls).toEqual([
+    [{ action: 'add-url', url: URL, name: '' }],
+    [{ action: 'download', name: 'sparks', version: null }],
+    [{ action: 'add', name: 'sparks' }],
+  ]);
+  expect(details().querySelector('h3')?.textContent).toBe('sparks');
+
+  // Nothing is left to do the second time.
+  change.mockClear();
+  manager.offer(URL.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com'));
+  await settle();
+  await click('Add to This Project');
+  await vi.waitFor(() => expect(status()).toBe('"sparks" is in this project already.'));
+  expect(change).not.toHaveBeenCalled();
+});
+
+it('does nothing with a dragged package that is not wanted, and asks for another name', async () => {
+  await open(tween);
+  manager.offer(URL);
+  await click('Cancel');
+  expect(details().querySelector('h3')?.textContent).toBe('Easy Tween');
+  expect(change).not.toHaveBeenCalled();
+
+  manager.offer(URL);
+  change.mockRejectedValue(new Error('"sparks" is registered already. Choose another name.'));
+  await click('Add to This Project');
+  await vi.waitFor(() => expect(issue()).toContain('Choose another name'));
+  const address = details().querySelector<HTMLInputElement>('[aria-label="Repository address"]')!;
+  expect(address.value).toBe(URL);
+  expect(change).toHaveBeenCalledOnce();
+});

@@ -94,6 +94,8 @@ package to see it on the right. Changes take effect immediately.
      new or empty folder with `index.js` (an empty module), `scripts/`, `assets/` and a
      `package.json` with a title made from the name, an empty description and version
      `0.1.0`.
+   - Drag **Add to Easel** from the page of a package on [the website](#packages-on-the-website)
+     to anywhere in the window.
 2. For an online package, choose a version in the menu and click **Download**. The menu shows
    the date of each version.
 3. Click **Import** to link the package to the open project. The button is there once the
@@ -225,6 +227,26 @@ These are next to the registry, in `~/.easel/`. Easel writes them and nobody has
 | `editor-packages.json`                       | Which packages may [extend the editor](#extending-the-editor)         |
 | `package-downloads/<name>/<version>-<code>/` | The downloaded files. The registry has this folder for the package.   |
 | `package-downloads/<name>/preview/`          | The description and images of the suggested version                   |
+
+## Packages on the website
+
+[easel.ignasr.com](https://easel.ignasr.com/packages/) lists packages that people made. On the page of
+one, click **Get package** and drag **Add to Easel** into the window of an open project. The drop
+works everywhere in the window, except that a text field takes other links as text. Easel shows the
+address of the repository and asks **Add this package?** Nothing was downloaded yet.
+
+- **Add to This Project** adds the package to the list of this computer, downloads its newest version
+  and imports it. What was done before is left out. If it [extends the editor](#extending-the-editor),
+  Easel asks about that next.
+- If its name is taken on this computer, Easel shows the form of **Add from Git…** with the reason.
+  Enter another **Package name** there.
+- **Cancel** changes nothing.
+
+Without dragging, copy the address on that page and use **Add from Git…**. The list of projects that
+Easel starts with does not take packages; open a project first. Other links that are dropped are
+refused with a notification.
+
+To list your own package there, see [Listing packages](package-listing.md#on-the-website-of-easel).
 
 ## Extending the editor
 

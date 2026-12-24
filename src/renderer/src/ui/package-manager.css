@@ -193,6 +193,32 @@
   background: var(--bg-button);
 }
 
+/* While a package is dragged from its page on the website. */
+.package-drop {
+  position: fixed;
+  inset: 16px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 2px dashed var(--accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-panel) 82%, transparent);
+  color: var(--text);
+  pointer-events: none;
+}
+.package-drop:popover-open {
+  display: grid;
+  gap: 6px;
+  place-content: center;
+  justify-items: center;
+}
+.package-drop strong {
+  font-size: 20px;
+}
+.package-drop span {
+  color: var(--text-dim);
+}
+
 /* One screenshot of a package, as large as fits. */
 .screenshot-viewer {
   max-width: 94vw;

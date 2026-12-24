@@ -38,7 +38,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   button next to Play. It runs the same scenes and physics without PlayCanvas, on a dedicated machine
   or in the background of the game that hosts, which others can join over the relays of Steam
   ([the docs](docs/multiplayer.md)).
-- **Packages** share scripts, prefabs and assets between projects ([the docs](docs/packages.md)). They
+- **Packages** share scripts, prefabs and assets between projects ([the docs](docs/packages.md)). Drag
+  those of others from [easel.ignasr.com](https://easel.ignasr.com/packages/) into the editor. They
   can also [extend the editor](docs/editor-packages.md) with panels, tools and a sidebar in the Scene
   view, Inspector sections and commands.
 - **Version control** with Git: commit, switch branches and look through the history in a panel of

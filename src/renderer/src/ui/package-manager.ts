@@ -48,7 +48,7 @@ export class PackageManager {
   private items: readonly CatalogPackage[] = [];
   /** The name of the package on the right. */
   private selected: string | null = null;
-  private form: AddForm | null = null;
+  private form: AddForm | 'offer' | null = null;
   /** The version that was chosen for the package on the right, if any. */
   private version: string | null = null;
   private missing = new Set<string>();
@@ -110,6 +110,61 @@ export class PackageManager {
       this.dialog.showModal();
     }
     void this.refresh().then(() => this.checkOutdated());
+  }
+
+  /** Asks whether to add the package from this repository, which was dragged from the website. */
+  offer(url: string): void {
+    if (this.busy) return;
+    this.open();
+    this.form = 'offer';
+    this.report('');
+    this.renderList();
+    const add = button('Add to This Project', () => void this.install(url));
+    add.className = 'primary';
+    const content = h(
+      'div',
+      { class: 'package-form' },
+      h('h3', { text: 'Add this package?' }),
+      h('p', {}, webLink(url)),
+      h('p', { text: 'Downloads its newest version and links it to this project.' }),
+      h(
+        'div',
+        { class: 'package-actions' },
+        add,
+        button('Cancel', () => this.closeForm()),
+      ),
+      h('p', { text: TRUST }),
+    );
+    this.details.replaceChildren(content);
+    add.focus();
+  }
+
+  /** Adds, downloads and imports a package, as far as that was not done before. */
+  private async install(url: string): Promise<void> {
+    await this.refresh();
+    const isIt = ({ online }: CatalogPackage): boolean =>
+      online?.url.toLowerCase() === url.toLowerCase();
+    let item = this.items.find(isIt);
+    if (!item) {
+      if (!(await this.change({ action: 'add-url', url, name: '' }))) {
+        // Its name can be taken, so let the user choose another.
+        const { textContent } = this.issue;
+        this.openForm('add-url', url);
+        return this.report('', textContent);
+      }
+      item = this.items.find(isIt);
+    }
+    if (!item) return;
+    const { name, linked, available, usedVersion } = item;
+    this.select(name);
+    if (!available) {
+      const version = usedVersion ?? null;
+      if (!(await this.change({ action: 'download', name, version }))) return;
+    }
+    if (!linked) return void (await this.change({ action: 'add', name }));
+    this.renderList();
+    this.renderDetails();
+    if (available) this.report(`"${name}" is in this project already.`);
   }
 
   private async refresh(): Promise<void> {
@@ -331,13 +386,14 @@ export class PackageManager {
 
   // --- Adding packages --------------------------------------------------------------------------
 
-  private openForm(form: AddForm): void {
+  private openForm(form: AddForm, address = ''): void {
     this.form = form;
     this.report('');
     this.renderList();
     const input = (label: string, placeholder: string): HTMLInputElement =>
       h('input', { attrs: { 'aria-label': label, placeholder, spellcheck: 'false' } });
     const url = input('Repository address', 'https://github.com/name/repository');
+    url.value = address;
     const isNew = form === 'create';
     const name = input('Package name', isNew ? 'tween' : 'Optional');
     const { title, text, submit } = FORMS[form];
@@ -374,7 +430,7 @@ export class PackageManager {
       add.click();
     });
     this.details.replaceChildren(content);
-    (isGit ? url : name).focus();
+    (isGit && !address ? url : name).focus();
   }
 
   private closeForm(): void {
@@ -386,8 +442,9 @@ export class PackageManager {
 
   // --- Changes ----------------------------------------------------------------------------------
 
-  private async change(change: PackageChange): Promise<void> {
-    if (this.busy) return;
+  /** @returns Whether it was done. */
+  private async change(change: PackageChange): Promise<boolean> {
+    if (this.busy) return false;
     const { action } = change;
     this.report(PROGRESS[action] ?? '');
     this.busy = this.dialog.inert = true;
@@ -397,7 +454,7 @@ export class PackageManager {
       const result = await this.bridge.change(change);
       if (!result) {
         this.report('');
-        return;
+        return false;
       }
       if (action !== 'check' && action !== 'unregister') this.select(result.name);
       await this.refresh();
@@ -405,9 +462,11 @@ export class PackageManager {
       const item = this.items.find(({ name }) => name === result.name);
       if (result.warning) this.report('', result.warning);
       else this.report(DONE[action](result.name, updates, item));
+      return true;
     } catch (error) {
       await this.refresh(); // some of it can have been done
       this.report('', reasonOf(error));
+      return false;
     } finally {
       this.busy = this.dialog.inert = false;
     }
