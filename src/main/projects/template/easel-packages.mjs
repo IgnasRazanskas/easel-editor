@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // Shared by the editor and Vite. Project files never choose filesystem locations.
@@ -9,6 +10,23 @@ export const packageManifest = '.easel/packages.json';
 export const packageMount = '__packages';
 export function registryFile() {
   return join(process.env.EASEL_USER_DATA_DIR || join(homedir(), '.easel'), 'packages.json');
+}
+/** Folders that the user works on instead of a version of a package, each for one project. */
+export function ownFoldersFile() {
+  return join(dirname(registryFile()), 'package-folders.json');
+}
+/** Has the versions of online packages, each of which any number of projects can use. */
+export function versionsFolder() {
+  return join(dirname(registryFile()), 'package-versions');
+}
+/**
+ * Where the files of a version are. It follows from what the project says, so there is no list to
+ * keep, and no name in a project can lead elsewhere. Easel only puts versions there that it checked.
+ */
+export function versionFolder(url, commit) {
+  const name = (url.split('/').pop() ?? '').replace(/\.git$/, '').replace(/[^\w-]+/g, '-');
+  const code = createHash('sha256').update(url).digest('hex').slice(0, 10);
+  return join(versionsFolder(), name.slice(0, 40) + '-' + code, commit.slice(0, 12));
 }
 
 export function checkPackageName(name) {
@@ -27,30 +45,66 @@ function record(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function readPackages(file, valid) {
+function readList(file, key) {
   let data;
   try {
     data = JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
-    if (error.code === 'ENOENT') return { version: 1, packages: {} };
+    if (error.code === 'ENOENT') return { version: 1, [key]: {} };
     throw new Error('Cannot read ' + file + '. ' + error.message, { cause: error });
   }
-  if (data?.version !== 1 || !record(data.packages)) {
+  if (data?.version !== 1 || !record(data[key])) {
     throw new Error('Invalid or unsupported package list in ' + file);
-  }
-  for (const [name, value] of Object.entries(data.packages)) {
-    checkPackageName(name);
-    if (!valid(value)) throw new Error('Invalid or unsupported package "' + name + '" in ' + file);
   }
   return data;
 }
 
-export function readRegistry() {
-  return readPackages(registryFile(), (path) => typeof path === 'string' && isAbsolute(path));
+function checkPackages(file, packages, valid) {
+  for (const [name, value] of Object.entries(packages)) {
+    checkPackageName(name);
+    if (!valid(value)) throw new Error('Invalid or unsupported package "' + name + '" in ' + file);
+  }
 }
 
+function readPackages(file, valid) {
+  const data = readList(file, 'packages');
+  checkPackages(file, data.packages, valid);
+  return data;
+}
+
+const isFolder = (path) => typeof path === 'string' && isAbsolute(path);
+
+export function readRegistry() {
+  return readPackages(registryFile(), isFolder);
+}
+
+/** With `commit`, a link says which version it uses. `version` is only its name, for people. */
+const isLink = (link) =>
+  link?.source === 'local' &&
+  (link.commit === undefined ||
+    (typeof link.url === 'string' &&
+      typeof link.commit === 'string' &&
+      /^[0-9a-f]{40,64}$/.test(link.commit)));
+
 export function readLinks(root) {
-  return readPackages(join(root, packageManifest), (link) => link?.source === 'local');
+  return readPackages(join(root, packageManifest), isLink);
+}
+
+export function readOwnFolders() {
+  const file = ownFoldersFile();
+  const data = readList(file, 'projects');
+  for (const folders of Object.values(data.projects)) {
+    checkPackages(file, record(folders) ? folders : { '': null }, isFolder);
+  }
+  return data;
+}
+
+/** The key of a project in that list. The drive letter of its path can have another case. */
+export function ownFoldersKey(root, { projects }) {
+  const keys = Object.keys(projects);
+  if (!keys.length) return undefined;
+  const path = realpathSync(root);
+  return keys.find((key) => relative(key, path) === '');
 }
 
 function contains(root, folder) {
@@ -64,15 +118,25 @@ export function checkPackageFolder(root, folder) {
   }
 }
 
+/**
+ * The packages of a project, each with the folder that counts: one that the user works on for this
+ * project, or else the version that the project says, or else the one copy of this computer.
+ */
 export function packageList(root, includeUnused = false) {
   const links = readLinks(root).packages;
   const names = new Set(Object.keys(links));
   if (!includeUnused && !names.size) return [];
   const registry = readRegistry().packages;
   if (includeUnused) for (const name of Object.keys(registry)) names.add(name);
+  const own = readOwnFolders();
+  const ownFolders = own.projects[ownFoldersKey(root, own)] ?? {};
   return [...names].map((name) => {
     const linked = Object.hasOwn(links, name);
-    const folder = Object.hasOwn(registry, name) ? registry[name] : null;
+    const isOwn = linked && Object.hasOwn(ownFolders, name);
+    const link = linked && !isOwn && links[name].commit ? links[name] : undefined;
+    const shared = Object.hasOwn(registry, name) ? registry[name] : null;
+    const chosen = isOwn ? ownFolders[name] : shared;
+    const folder = link ? versionFolder(link.url, link.commit) : chosen;
     let available = false;
     try {
       if (folder && statSync(folder).isDirectory()) {
@@ -82,7 +146,15 @@ export function packageList(root, includeUnused = false) {
     } catch {
       // The registry can outlive a folder or a removable drive.
     }
-    return { name, folder, linked, available };
+    return {
+      name,
+      // A version that was not downloaded has no folder that anyone could look at.
+      folder: link && !available ? null : folder,
+      linked,
+      available,
+      ...(isOwn ? { own: true } : {}),
+      ...(link ? { url: link.url } : {}),
+    };
   });
 }
 
@@ -196,8 +268,11 @@ export function linkedPackages(play) {
       }
       for (const { name, folder, available } of packages) {
         if (!available) {
+          const { version = '' } = readLinks(root).packages[name];
           throw new Error(
-            'Missing package "' + name + '". Use Download or Locate in Easel’s Package Manager.',
+            'Missing package "' +
+              [name, version].join(' ').trim() +
+              '". Use Download or Locate in Easel’s Package Manager.',
           );
         }
         const path = normalize(realpathSync(folder));
@@ -219,7 +294,7 @@ export function linkedPackages(play) {
       config.server.fs.allow.push(...modules.values());
     },
     configureServer(server) {
-      const lists = [join(root, packageManifest), registryFile()].map(normalize);
+      const lists = [join(root, packageManifest), registryFile(), ownFoldersFile()].map(normalize);
       let refreshed;
       server.watcher.add([...lists, ...folders]);
       server.watcher.on('all', (event, file) => {

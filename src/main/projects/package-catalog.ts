@@ -1,18 +1,30 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CatalogPackage, LocalPackage, PackageInfo } from '../../shared/packages';
+import {
+  isVersionName,
+  type CatalogPackage,
+  type LocalPackage,
+  type OnlinePackage,
+  type PackageInfo,
+  type PackageVersion,
+} from '../../shared/packages';
 import {
   describedFolder,
-  findOnline,
   isDownload,
-  linkedOnline,
+  onlinePackage,
   previewExtendsEditor,
   readOnline,
 } from './online-packages';
 import { describeEditorCode } from './package-editor';
 import { EDITOR_FOLDER, PACKAGE_INFO_FILE, readPackageInfo } from './package-info';
-import { packageFiles, packageList, readLinks } from './template/easel-packages.mjs';
+import {
+  packageFiles,
+  packageList,
+  readLinks,
+  versionFolder,
+  type PackageLink,
+} from './template/easel-packages.mjs';
 
 /** Every package that is linked to a project, on this computer or listed from a repository. */
 export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
@@ -26,14 +38,14 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
   return Promise.all(
     items.map(async (item): Promise<CatalogPackage> => {
       const { name, folder, linked, available } = item;
-      const known = findOnline(name, records) ?? linkedOnline(root, name);
-      const isDownloaded = available && !!folder && isDownload(realpathSync(folder));
-      const usedVersion = linked ? links[name]?.version : undefined;
-      const info = describe(name);
+      const known = onlinePackage(root, name);
+      const link = linked ? links[name] : undefined;
+      const usedVersion = link?.version;
+      const info = describe(root, name);
       const modified = available && folder ? await newestChange(folder) : undefined;
       const editor =
         available && folder
-          ? await describeEditorCode(name, realpathSync(folder)).catch(() => undefined)
+          ? await describeEditorCode(item, realpathSync(folder)).catch(() => undefined)
           : undefined;
       const extendsEditor = available ? editor !== undefined : previewExtendsEditor(name);
       return {
@@ -41,9 +53,13 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
         ...(info ? { info } : {}),
         ...(editor ? { editor } : {}),
         ...(extendsEditor ? { extendsEditor } : {}),
-        // The user can have chosen another folder since it was downloaded.
         ...(known
-          ? { online: { ...known, downloaded: isDownloaded ? known.downloaded : null } }
+          ? {
+              online: { ...known, downloaded: versionInUse(item, link, known) },
+              versionsHere: known.versions
+                .filter(({ commit }) => existsSync(versionFolder(known.url, commit)))
+                .map((version) => version.name),
+            }
           : {}),
         ...(typeof usedVersion === 'string' ? { usedVersion } : {}),
         ...(modified ? { modified } : {}),
@@ -52,8 +68,22 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
   );
 }
 
-function describe(name: string): PackageInfo | undefined {
-  const folder = describedFolder(name);
+/** The version in the folder of a package. Null if it is a folder that the user chose. */
+function versionInUse(
+  { folder, available, url }: LocalPackage,
+  link: PackageLink | undefined,
+  { versions, downloaded }: OnlinePackage,
+): PackageVersion | null {
+  if (!available || !folder) return null;
+  // The one copy of this computer, from before each project had a version of its own.
+  if (url === undefined) return isDownload(realpathSync(folder)) ? downloaded : null;
+  const { commit = '', version: name = '' } = link ?? {};
+  const listed = versions.find((version) => version.name === name && version.commit === commit);
+  return listed ?? { name, commit, date: '', ...(isVersionName(name) ? {} : { branch: true }) };
+}
+
+function describe(root: string, name: string): PackageInfo | undefined {
+  const folder = describedFolder(root, name);
   try {
     return folder === null ? undefined : readPackageInfo(folder);
   } catch {

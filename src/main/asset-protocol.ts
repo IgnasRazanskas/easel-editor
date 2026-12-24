@@ -17,9 +17,9 @@ export function registerAssetScheme(): void {
 
 export function serveAssets(getSession: () => ProjectSession | null): void {
   protocol.handle(ASSET_SCHEME, (request) => {
-    const shown = packageImageOf(request.url);
-    if (shown) return readPackageImage(shown.name, shown.image);
     const session = getSession();
+    const shown = packageImageOf(request.url);
+    if (shown && session) return readPackageImage(session.project.path, shown.name, shown.image);
     const wanted = editorRequestOf(request.url);
     if (wanted) return readEditorFile(wanted, session?.packages ?? []);
     const folder = session?.publicFolder ?? null;

@@ -62,10 +62,11 @@ import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
 import { buildMenu, menuActions, runMenuAction, type MenuActions } from './menu';
-import { changePackage, isPackageChange } from './package-actions';
+import { changePackage, isPackageChange, type FolderAction } from './package-actions';
 import { readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
 import { packageCatalog } from './projects/package-catalog';
+import type { Question } from './projects/packages';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
 import { appIconFile, tileIcon } from './projects/app-icon';
@@ -348,22 +349,41 @@ function requireSender(event: Pick<IpcMainEvent, 'sender'>): EditorWindow {
 function askForPackageFolder(
   parent: BrowserWindow,
   root: string,
-  action: 'create' | 'register' | 'locate',
+  action: FolderAction,
   name: string,
 ): Promise<string | null> {
-  if (action === 'create') {
+  if (action === 'create' || action === 'edit-copy') {
+    const label = action === 'create' ? 'Create Package' : 'Edit a Copy';
     return askToSave(parent, {
-      title: 'Create Package',
+      title: label,
       defaultPath: join(dirname(root), name),
-      buttonLabel: 'Create Package',
+      buttonLabel: label,
       properties: ['createDirectory'],
     });
   }
+  const titles = {
+    locate: `Locate "${name}" for all projects`,
+    'use-folder': `Choose the folder of "${name}" for this project`,
+    register: 'Choose Package Folder',
+  };
   return askToOpen(parent, {
-    title: action === 'locate' ? `Locate "${name}" for all projects` : 'Choose Package Folder',
+    title: titles[action],
     defaultPath: dirname(root),
     properties: ['openDirectory'],
   });
+}
+
+/** Asks something about the packages of a project. The last button cancels. */
+async function askAboutPackages(
+  parent: BrowserWindow,
+  { message, detail, buttons }: Question,
+): Promise<number> {
+  const cancelId = buttons.length - 1;
+  const { response } = await dialog.showMessageBox(parent, {
+    type: 'question',
+    ...{ buttons, message, detail, cancelId, defaultId: 0, noLink: true },
+  });
+  return response;
 }
 
 /** Asks whether a package may run code in Easel. @param source An address or a folder. */
@@ -405,6 +425,12 @@ function registerEditorIpc(): void {
           return senderOf(event) === sender ? folder : null;
         },
         trash: (path) => shell.trashItem(path),
+        projects: () => registry.list().map(({ path }) => path),
+        ask: async (question) => {
+          const answer = await askAboutPackages(sender.window, question);
+          if (senderOf(event) !== sender) throw new Error('The project is no longer open');
+          return answer;
+        },
         askAboutEditor: async (title, source) => {
           const isAllowed = await askAboutEditorCode(sender.window, title, source);
           if (senderOf(event) !== sender) throw new Error('The project is no longer open');

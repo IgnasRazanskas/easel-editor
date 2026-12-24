@@ -50,9 +50,16 @@ export async function readAsset(
   return answerWith(file, range);
 }
 
-/** Answers a request of the editor for an image in a package, downloaded or not. */
-export async function readPackageImage(name: string, image: string): Promise<Response> {
-  const folder = describedFolder(name);
+/**
+ * Answers a request of the editor for an image in a package, downloaded or not.
+ * @param root The folder of the open project.
+ */
+export async function readPackageImage(
+  root: string,
+  name: string,
+  image: string,
+): Promise<Response> {
+  const folder = describedFolder(root, name);
   return answerWith(folder === null ? null : packageImage(folder, image));
 }
 
@@ -68,7 +75,7 @@ export async function readEditorFile(
   const found = packages.find((item) => item.name === name && item.available && item.editor);
   if (!found?.folder) return answerWith(null);
   const folder = realpathSync(found.folder);
-  if (!editorAllowed(name, folder)) return answerWith(null);
+  if (!editorAllowed(found, folder)) return answerWith(null);
   if (path !== null) return answerWith(fileInside(folder, path));
   let code;
   try {

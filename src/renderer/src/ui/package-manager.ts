@@ -59,7 +59,7 @@ export class PackageManager {
   /** @param beforeChange Rejects with a message for the user if this is no time for the change. */
   constructor(
     private readonly bridge: PackagesBridge,
-    private readonly beforeChange: (action: PackageAction, name: string) => Promise<void>,
+    private readonly beforeChange: (action: PackageAction) => Promise<void>,
   ) {
     this.button.className = 'space-button';
     this.button.title = 'Open Package Manager';
@@ -74,6 +74,7 @@ export class PackageManager {
         button('Add from Folder…', () => this.openForm('register')),
         button('New Package…', () => this.openForm('create')),
         button('Check for Updates', () => void this.checkAll()),
+        button('Remove Unused Versions…', () => void this.change({ action: 'clean' })),
       ),
       h('div', { class: 'package-main' }, this.list, this.details),
       h(
@@ -139,7 +140,7 @@ export class PackageManager {
     add.focus();
   }
 
-  /** Adds, downloads and imports a package, as far as that was not done before. */
+  /** Lists, downloads and imports a package, as far as that was not done before. */
   private async install(url: string): Promise<void> {
     await this.refresh();
     const isIt = ({ online }: CatalogPackage): boolean =>
@@ -155,16 +156,13 @@ export class PackageManager {
       item = this.items.find(isIt);
     }
     if (!item) return;
-    const { name, linked, available, usedVersion } = item;
+    const { name, linked, available } = item;
     this.select(name);
-    if (!available) {
-      const version = usedVersion ?? null;
-      if (!(await this.change({ action: 'download', name, version }))) return;
-    }
     if (!linked) return void (await this.change({ action: 'add', name }));
+    if (!available) return void (await this.change({ action: 'use', name, version: null }));
     this.renderList();
     this.renderDetails();
-    if (available) this.report(`"${name}" is in this project already.`);
+    this.report(`"${name}" is in this project already.`);
   }
 
   private async refresh(): Promise<void> {
@@ -217,13 +215,14 @@ export class PackageManager {
 
   private row(item: CatalogPackage): HTMLElement {
     const { online, available, linked, info } = item;
-    const update = online && packageUpdate(online);
+    const update = updateOf(item);
     const isMissing = !available && (linked || !online);
+    const version = (linked && online?.downloaded?.name) || (info?.version ?? '');
     const state = isMissing
       ? missingText(item)
       : update
         ? `Update to ${versionLabel(update)}`
-        : (online?.downloaded?.name ?? info?.version ?? '');
+        : version;
     const row = button('', () => {
       this.select(item.name);
       this.renderList();
@@ -265,74 +264,66 @@ export class PackageManager {
         : []),
       packageScreenshots(item) ?? '',
       ...(online ? [this.versionActions(item, online)] : []),
+      ...folderNotice(item).map((text) => h('p', { class: 'package-notice', text })),
       h('div', { class: 'package-actions' }, ...this.actions(item)),
-      ...this.versionNotice(item),
       rows(aboutPackage(item)),
     );
   }
 
-  /** Tells that another project got a version that this project was not used with yet. */
-  private versionNotice({ name, linked, online, usedVersion }: CatalogPackage): HTMLElement[] {
-    const current = online?.downloaded?.name;
-    if (!linked || !current || !usedVersion || usedVersion === current) return [];
-    const text = `This project was last used with ${usedVersion}. This computer has ${current}.`;
-    const keep = button(`Use ${current}`, () => void this.change({ action: 'add', name }));
-    keep.title = 'Remember this version in the project';
-    return [h('div', { class: 'package-actions' }, h('p', { class: 'missing', text }), keep)];
-  }
-
-  /** Chooses a version of an online package, and downloads it. */
+  /** Chooses a version of an online package for this project, and downloads it if needed. */
   private versionActions(item: CatalogPackage, online: OnlinePackage): HTMLElement {
-    const { name, usedVersion } = item;
+    const { name, linked, available, url, usedVersion, versionsHere = [] } = item;
     const { versions, downloaded } = online;
-    const update = packageUpdate(online);
+    const update = updateOf(item);
     const isListed = (version: string | null | undefined): version is string =>
       versions.some((v) => v.name === version);
-    const preferred = downloaded
-      ? [update?.name, downloaded.name]
-      : [usedVersion, suggestedVersion(versions)?.name];
-    const chosen = [this.version, ...preferred].find(isListed) ?? usedVersion ?? null;
+    const preferred = linked && downloaded ? [update?.name, downloaded.name] : [usedVersion];
+    const all = [this.version, ...preferred, suggestedVersion(versions)?.name];
+    const chosen = all.find(isListed) ?? usedVersion ?? null;
+    // Nothing else can give the project another version than the one it says.
+    const isPinned = available && url !== undefined;
 
     const select = h('select', { attrs: { 'aria-label': 'Version' } });
-    const download = button(
-      '',
-      () => void this.change({ action: 'download', name, version: select.value || chosen }),
-    );
+    const use = button('', () => {
+      const version = select.value || chosen;
+      if (linked) {
+        const isMissing = !available && version === usedVersion;
+        void this.change({ action: 'use', name, version: isMissing ? null : version });
+      } else void this.change({ action: 'add', name, ...(version ? { version } : {}) });
+    });
     for (const version of versions) {
       const notes = [formatDate(version.date)];
       if (version.branch) notes.push('latest changes');
-      if (version.name === downloaded?.name) notes.push('downloaded');
+      if (linked && isSameVersion(version, downloaded)) notes.push('used here');
+      else if (versionsHere.includes(version.name)) notes.push('downloaded');
       select.add(new Option(`${version.name} (${notes.join(', ')})`, version.name));
     }
     if (chosen !== null && isListed(chosen)) select.value = chosen;
     const label = (): void => {
       const version = select.value || chosen;
-      download.textContent =
-        downloaded === null
-          ? 'Download'
-          : version === update?.name
-            ? 'Update'
-            : version === downloaded.name
-              ? 'Download Again'
-              : 'Download';
-      const isNews = version !== downloaded?.name || version === update?.name;
-      download.classList.toggle('primary', downloaded ? isNews : !item.available);
+      const isUpdate = version !== null && version === update?.name;
+      const isUsed = version === downloaded?.name && !isUpdate;
+      // A folder of the user has a button of its own, which is the likely one.
+      const isFolder = !linked && available && !downloaded;
+      const text = linked ? (isUpdate ? 'Update' : 'Use This Version') : 'Import';
+      use.textContent = linked && !available ? 'Download' : isFolder ? 'Import This Version' : text;
+      use.hidden = linked && isPinned && isUsed;
+      use.classList.toggle('primary', !isFolder && (!linked || !available || isUpdate));
     };
     select.addEventListener('change', () => {
       this.version = select.value;
       label();
     });
     label();
-    download.title = item.available
-      ? 'Replaces the package on this computer for every project. Downloaded files it replaces go to the trash.'
-      : 'Download it to this computer, for every project';
+    use.title = 'Only changes this project. Others keep the version they use.';
     // A project can name a version that was not looked up yet.
     const only = versions.length === 0 && chosen !== null && h('span', { text: chosen });
-    return h('div', { class: 'package-actions' }, versions.length > 0 && select, only, download);
+    return h('div', { class: 'package-actions' }, versions.length > 0 && select, only, use);
   }
 
   private actions(item: CatalogPackage): HTMLElement[] {
-    const { name, linked, available, online } = item;
+    const { name, linked, available, online, own, url } = item;
+    const downloaded = online?.downloaded;
     const action = (
       text: string,
       tip: string,
@@ -348,13 +339,27 @@ export class PackageManager {
     if (linked) {
       const tip = 'Remove this link and keep the files of the package';
       actions.push(action('Remove', tip, { action: 'remove', name }));
-    } else if (available) {
-      actions.push(action('Import', 'Link to this project', { action: 'add', name }, true));
+    } else if (available && !downloaded) {
+      const tip = 'Link your folder to this project';
+      actions.push(action('Import', tip, { action: 'add', name }, true));
     }
     // Downloads are where Easel put them. An online package can also be a clone of the user's own.
-    if (!online || (!online.downloaded && (linked || available))) {
+    const usesShared = !own && url === undefined && !downloaded && (linked || available);
+    if (!online || usesShared) {
       const tip = `Choose the folder of "${name}" for all projects`;
       actions.push(action('Locate…', tip, { action: 'locate', name }, !available && !online));
+    }
+    if (own) {
+      const tip = 'Go back to the version that the project says. Your folder stays as it is';
+      const back: PackageChange = { action: 'use', name, version: null };
+      actions.push(action('Stop Using My Folder', tip, back));
+    } else if (linked && online) {
+      const tip = 'Choose a folder that this project uses instead, on this computer';
+      actions.push(action('Use My Folder…', tip, { action: 'use-folder', name }));
+      if (url !== undefined && available) {
+        const tip = 'Clone the repository at this version to a folder where you can change it';
+        actions.push(action('Edit a Copy…', tip, { action: 'edit-copy', name }));
+      }
     }
     if (item.editor?.allowed) {
       const tip = 'Take away what the package adds to Easel. It still works in games';
@@ -363,8 +368,7 @@ export class PackageManager {
       const tip = 'Let the package add panels, tools and commands to Easel';
       actions.push(action('Allow in Editor…', tip, { action: 'ask-editor', name }));
     }
-    // The next version of a download would replace what is written to it.
-    if (available && !online?.downloaded) {
+    if (available && !downloaded) {
       const tip = item.editor
         ? 'Write editor/easel.d.ts again, as this version of Easel has it'
         : 'Write a first editor/index.js, with which the package can extend Easel';
@@ -377,7 +381,7 @@ export class PackageManager {
     }
     if (!linked) {
       const tip = online
-        ? 'Take it off this list and move what was downloaded to the trash'
+        ? 'Take it off this list. Projects that use it keep their versions'
         : 'Take it off this list and keep its files';
       actions.push(action(online ? 'Delete' : 'Unregister', tip, { action: 'unregister', name }));
     }
@@ -449,19 +453,18 @@ export class PackageManager {
     this.report(PROGRESS[action] ?? '');
     this.busy = this.dialog.inert = true;
     try {
-      const target = 'name' in change ? change.name : '';
-      await this.beforeChange(action, target);
+      await this.beforeChange(action);
       const result = await this.bridge.change(change);
       if (!result) {
         this.report('');
         return false;
       }
-      if (action !== 'check' && action !== 'unregister') this.select(result.name);
+      if (!KEEPS_SHOWN.includes(action)) this.select(result.name);
       await this.refresh();
-      const updates = this.items.filter(({ online }) => online && packageUpdate(online)).length;
-      const item = this.items.find(({ name }) => name === result.name);
+      const { name, count = this.items.filter(updateOf).length } = result;
+      const item = this.items.find((other) => other.name === name);
       if (result.warning) this.report('', result.warning);
-      else this.report(DONE[action](result.name, updates, item));
+      else this.report(DONE[action](name, count, item));
       return true;
     } catch (error) {
       await this.refresh(); // some of it can have been done
@@ -502,7 +505,7 @@ export class PackageManager {
 const FORMS: Readonly<Record<AddForm, { title: string; text: string; submit: string }>> = {
   'add-url': {
     title: 'Add from Git',
-    text: 'Enter the address of the repository of a package, for example on GitHub. You choose the version to download next.',
+    text: 'Enter the address of the repository of a package, for example on GitHub. You choose the version next.',
     submit: 'Add',
   },
   register: {
@@ -517,40 +520,82 @@ const FORMS: Readonly<Record<AddForm, { title: string; text: string; submit: str
   },
 };
 
+/** After these, the details go on showing the same package. */
+const KEEPS_SHOWN: readonly PackageAction[] = ['check', 'unregister', 'clean'];
+
 const PROGRESS: Partial<Record<PackageAction, string>> = {
   'add-url': 'Looking for the package…',
+  add: 'Importing…',
+  use: 'Getting this version…',
   check: 'Checking for updates…',
-  download: 'Downloading…',
 };
 
-type DoneText = (name: string, updates: number, item: CatalogPackage | undefined) => string;
+/** @param count How many packages have an update, or how many versions were removed. */
+type DoneText = (name: string, count: number, item: CatalogPackage | undefined) => string;
 
 const DONE: Readonly<Record<PackageAction, DoneText>> = {
   create: (name) => `Created "${name}". Choose Import to use it here.`,
   register: (name) => `Added "${name}". Choose Import to use it here.`,
   locate: (name) => `Updated the folder of "${name}" for all projects.`,
   add: (name) => `Imported "${name}" into this project.`,
+  use: (name, _count, item) => {
+    const version = item?.online?.downloaded;
+    return `This project uses "${name}"${version ? ` ${versionLabel(version)}` : ''}.`;
+  },
   remove: (name) => `Removed "${name}" from this project. Its files are unchanged.`,
-  'ask-editor': (name, _updates, item) =>
+  'use-folder': (name) => `This project uses your folder of "${name}".`,
+  'edit-copy': (name) => `This project uses your copy of "${name}", which you can change.`,
+  'ask-editor': (name, _count, item) =>
     item?.editor?.allowed
       ? `"${name}" can extend the editor.`
       : `"${name}" cannot extend the editor. It still works in games.`,
   'block-editor': (name) => `"${name}" does not extend the editor anymore.`,
   'add-editor': () => 'Wrote the editor/ folder of the package. Import the package to run it.',
   unregister: (name) => `Took "${name}" off the list.`,
-  'add-url': (name) => `Added "${name}". Choose a version and download it.`,
+  'add-url': (name) => `Added "${name}". Choose a version and import it.`,
   check: (_name, updates) =>
     updates === 0
-      ? 'No updates for what is downloaded.'
+      ? 'No updates for this project.'
       : `${updates} ${updates === 1 ? 'package has an update' : 'packages have updates'}.`,
-  download: (name) => `Downloaded "${name}".`,
+  clean: (_name, versions) =>
+    versions === 0
+      ? 'Every downloaded version is used by a project.'
+      : `Moved ${versions} ${versions === 1 ? 'version' : 'versions'} to the trash.`,
 };
+
+/** A newer version for the open project. Null if there is none, or if it does not use a version. */
+function updateOf({ linked, online }: CatalogPackage): PackageVersion | null {
+  return linked && online ? packageUpdate(online) : null;
+}
+
+function isSameVersion(a: PackageVersion, b: PackageVersion | null): boolean {
+  return a.name === b?.name && a.commit === b.commit;
+}
+
+/** Says which folder counts, if that is not the one of the version that the project says. */
+function folderNotice(item: CatalogPackage): string[] {
+  const { linked, own, available, url, online, usedVersion } = item;
+  if (own) {
+    return [
+      available
+        ? 'This project uses your folder on this computer. Everyone else who opens it gets the version it says.'
+        : 'The folder that you chose for this project is gone.',
+    ];
+  }
+  const shared = online?.downloaded;
+  if (!linked || !shared || url !== undefined) return [];
+  const says = usedVersion && usedVersion !== shared.name ? `It says ${usedVersion}. ` : '';
+  return [
+    `This project uses the copy of ${shared.name} that older projects share. ${says}Choose a version to give the project its own.`,
+  ];
+}
 
 /** The packages in the groups of the list, without the groups that are empty. */
 function groups(
   items: readonly CatalogPackage[],
 ): { label: string; items: readonly CatalogPackage[] }[] {
-  const isHere = ({ available, online }: CatalogPackage): boolean => available || !online;
+  const isHere = ({ available, online, versionsHere = [] }: CatalogPackage): boolean =>
+    available || !online || versionsHere.length > 0;
   const all = [
     { label: 'In this project', items: items.filter((item) => item.linked) },
     { label: 'On this computer', items: items.filter((item) => !item.linked && isHere(item)) },
@@ -559,8 +604,8 @@ function groups(
   return all.filter((group) => group.items.length > 0);
 }
 
-function missingText({ online }: CatalogPackage): string {
-  return online ? 'Not downloaded' : 'Missing folder';
+function missingText({ online, own }: CatalogPackage): string {
+  return online && !own ? 'Not downloaded' : 'Missing folder';
 }
 
 function versionLabel({ name, commit, branch }: PackageVersion): string {
@@ -568,14 +613,12 @@ function versionLabel({ name, commit, branch }: PackageVersion): string {
 }
 
 function aboutPackage(item: CatalogPackage): Row[] {
-  const { name, folder, available, linked, online, info, modified } = item;
-  const downloaded = online?.downloaded;
-  const without = online ? 'No' : missingText(item);
-  const state = available ? 'Uses a folder of your own' : without;
+  const { name, folder, linked, online, info, modified } = item;
+  const downloaded = linked ? online?.downloaded : null;
   const list: Row[] = [
     ['Name in code', name],
     ['In this project', linked ? 'Yes' : 'No'],
-    ['Downloaded', downloaded ? 'Yes' : state],
+    ['Downloaded', downloadedText(item)],
   ];
   const version = downloaded ? versionLabel(downloaded) : info?.version;
   if (version) list.push(['Version', version]);
@@ -593,7 +636,7 @@ function aboutPackage(item: CatalogPackage): Row[] {
   }
   if (online) {
     const latest = suggestedVersion(online.versions);
-    const update = packageUpdate(online);
+    const update = updateOf(item);
     list.push([
       'Last update',
       latest ? `${formatDate(latest.date)} (${versionLabel(latest)})` : 'Not looked up yet',
@@ -609,6 +652,14 @@ function aboutPackage(item: CatalogPackage): Row[] {
   }
   if (folder) list.push(['Folder', folder, folder]);
   return list;
+}
+
+function downloadedText(item: CatalogPackage): string {
+  const { linked, available, own, online, versionsHere = [] } = item;
+  if (own && available) return 'Uses your folder, in this project only';
+  if (available && !online?.downloaded) return 'Uses a folder of your own';
+  if (linked || !online) return available ? 'Yes' : online && !own ? 'No' : missingText(item);
+  return versionsHere.length > 0 ? versionsHere.join(', ') : available ? 'Yes' : 'No';
 }
 
 /** Opens in the browser. */

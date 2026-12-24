@@ -1,3 +1,5 @@
+import type { PackageAction } from '../../shared/packages';
+import { isPackageAsset } from '../../shared/project';
 import { Editor } from './core/editor';
 import { ActionFinder } from './ui/action-finder';
 import './ui/action-finder.css';
@@ -50,6 +52,9 @@ import { VersionControlPanel } from './ui/version-control';
 import './ui/version-control.css';
 import { Viewport } from './viewport/viewport';
 
+/** What can give a package other files. */
+const REPLACES_FILES: readonly PackageAction[] = ['add', 'use', 'remove', 'locate', 'use-folder'];
+
 /** Shows the editor in the window and loads the project it was opened for. */
 export function startEditor(root: HTMLElement): void {
   const editor = new Editor();
@@ -60,12 +65,11 @@ export function startEditor(root: HTMLElement): void {
   const settings = new UserSettingsStore((changed) => bridge?.saveUserSettings(changed));
   const packages =
     bridge &&
-    new PackageManager(bridge.packages, async (action, name) => {
-      if (
-        ['remove', 'locate', 'download'].includes(action) &&
-        editor.prefabs.focused()?.path.startsWith(`__packages/${name}/`)
-      ) {
-        throw new Error('Leave prefab mode before changing this package.');
+    new PackageManager(bridge.packages, async (action) => {
+      const { path = '' } = editor.prefabs.focused() ?? {};
+      // Changing one package can change others. A copy has the same prefabs as its version.
+      if (REPLACES_FILES.includes(action) && isPackageAsset(path)) {
+        throw new Error('Leave prefab mode before changing packages.');
       }
       await controller?.settled();
     });

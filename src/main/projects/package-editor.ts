@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import editorTypes from '../../renderer/src/extensions/editor-api.ts?raw';
 import { EDITOR_MODULES } from '../../shared/editor-modules';
-import type { PackageEditorCode } from '../../shared/packages';
+import type { LocalPackage, PackageEditorCode } from '../../shared/packages';
 import { editorAllowed } from './editor-trust';
 import starterCode from './editor-starter.js?raw';
 import { EDITOR_FOLDER, PACKAGE_INFO_FILE } from './package-info';
@@ -31,11 +31,11 @@ export function editorEntry(folder: string): string | null {
 
 /** What there is to know of the editor code of a package. Undefined if it has none. */
 export async function describeEditorCode(
-  name: string,
+  item: Pick<LocalPackage, 'name' | 'url'>,
   folder: string,
 ): Promise<PackageEditorCode | undefined> {
   if (editorEntry(folder) === null) return undefined;
-  return { version: await stampOf(folder), allowed: editorAllowed(name, folder) };
+  return { version: await stampOf(folder), allowed: editorAllowed(item, folder) };
 }
 
 /** Changes when the editor code does, or other code of the package, which it can import. */

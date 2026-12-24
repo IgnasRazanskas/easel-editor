@@ -127,6 +127,9 @@
   align-items: center;
   margin: 14px 0;
 }
+.package-details .package-notice {
+  margin: 14px 0;
+}
 .package-details .details-rows {
   padding: 14px 0 0;
   border-top: 1px solid var(--border-input);

@@ -77,15 +77,15 @@ it('describes the packages of a project, and serves their images by name', async
     { name: 'tween-kit', info: { title: 'Tween Kit', version: '0.1.0' } },
   ]);
   const shown = { image: 'images/a b.png', modified: 5 };
-  expect((await readPackageImage('tween-kit', shown.image)).ok).toBe(false);
+  expect((await readPackageImage(game, 'tween-kit', shown.image)).ok).toBe(false);
   mkdirSync(join(folder, 'images'));
   writeFileSync(join(folder, shown.image), 'pixels');
   const url = packageImageUrl('tween-kit', shown);
   const { name, image } = packageImageOf(url)!;
-  const response = await readPackageImage(name, image);
+  const response = await readPackageImage(game, name, image);
   expect(response.headers.get('Content-Type')).toBe('image/png');
   expect(await response.text()).toBe('pixels');
-  expect((await readPackageImage('../tween-kit', image)).ok).toBe(false);
+  expect((await readPackageImage(game, '../tween-kit', image)).ok).toBe(false);
 
   // A mistake in the description does not take the package away.
   writeFileSync(join(folder, 'package.json'), '{');

@@ -6,7 +6,7 @@ import {
   PACKAGES_FOLDER,
   PUBLIC_FOLDER,
 } from '../../shared/project';
-import type { LocalPackage } from '../../shared/packages';
+import { downloadedProblem, type LocalPackage } from '../../shared/packages';
 import { describeEditorCode } from './package-editor';
 import { readPackageInfo } from './package-info';
 import { packageFiles, packageList } from './template/easel-packages.mjs';
@@ -61,7 +61,7 @@ export class PackageIndex {
   /** The package can still be used in the game if its code for the editor is not right. */
   private async describeEditor(item: LocalPackage, folder: string): Promise<void> {
     try {
-      const editor = await describeEditorCode(item.name, folder);
+      const editor = await describeEditorCode(item, folder);
       if (editor) item.editor = editor;
     } catch (error) {
       const reason = (error as Error).message;
@@ -75,6 +75,8 @@ export class PackageIndex {
 
   /** Permit edits to shared documents, including creating prefabs in existing asset folders. */
   writable(path: string): string {
+    const item = this.packages.find(({ name }) => path.startsWith(`${prefix}/${name}/`));
+    if (item?.url !== undefined) throw new Error(downloadedProblem(item));
     const parent = this.folders.get(posix.dirname(path));
     const name = posix.basename(path);
     if (

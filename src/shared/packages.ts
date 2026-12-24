@@ -50,6 +50,14 @@ export interface LocalPackage {
   folder: string | null;
   linked: boolean;
   available: boolean;
+  /** True for a folder that the user works on in the open project only. */
+  own?: true;
+  /**
+   * The repository of the version that the open project uses. Its files are never changed, because
+   * other projects can use the same version. Left out for folders of the user, and for the copies
+   * that all projects of this computer shared before each had a version of its own.
+   */
+  url?: string;
   /** Left out if the package does not describe itself. */
   info?: PackageInfo;
   /** Left out if the package does not extend the editor, or is not on this computer. */
@@ -75,6 +83,7 @@ export interface OnlinePackage {
   versions: PackageVersion[];
   /** When the versions were looked up, as an ISO date. */
   checked: string | null;
+  /** The version that is used, if it is on this computer. */
   downloaded: PackageVersion | null;
 }
 
@@ -82,8 +91,10 @@ export interface OnlinePackage {
 export interface CatalogPackage extends LocalPackage {
   /** Left out for a package that is only a folder on this computer. */
   online?: OnlinePackage;
-  /** The version that the open project was last used with, if the package is online. */
+  /** The name of the version that the open project says it uses, if the package is online. */
   usedVersion?: string;
+  /** The names of the versions on this computer, for projects to use. */
+  versionsHere?: string[];
   /** When a file in the folder was last changed, in milliseconds since 1970. */
   modified?: number;
   /** True for a package that extends the editor, also if it is not downloaded yet. */
@@ -96,8 +107,22 @@ export type PackageAction = PackageChange['action'];
 export type PackageChange =
   /** The user chooses the folder. Without a name, `register` takes that of the package. */
   | { action: 'create' | 'register' | 'locate'; name: string }
-  /** Links a package to the open project, or removes that link. */
-  | { action: 'add' | 'remove'; name: string }
+  /**
+   * Links a package to the open project. Without a version, a folder of the user is linked as it
+   * is, and an online package with its newest version.
+   */
+  | { action: 'add'; name: string; version?: string }
+  /**
+   * Changes the version that the open project uses of a package it links, and downloads it if
+   * needed. Null is the version that the project says.
+   */
+  | { action: 'use'; name: string; version: string | null }
+  /** Removes the link to a package from the open project. */
+  | { action: 'remove'; name: string }
+  /** The user chooses a folder that the open project uses instead of a version. */
+  | { action: 'use-folder'; name: string }
+  /** Clones the version to a folder that the user chooses, which the open project then uses. */
+  | { action: 'edit-copy'; name: string }
   /** Asks the user whether the package may extend the editor. */
   | { action: 'ask-editor'; name: string }
   /** Keeps the package from extending the editor. */
@@ -110,18 +135,25 @@ export type PackageChange =
   | { action: 'add-url'; url: string; name: string }
   /** Looks up the versions of online packages. */
   | { action: 'check'; names: string[] }
-  /** Replaces the version on this computer, by the newest if none is given. */
-  | { action: 'download'; name: string; version: string | null };
+  /** Removes the versions that no project uses, after asking. */
+  | { action: 'clean' };
 
 export interface PackageChangeResult {
-  /** The package that was changed, which can have got its name just now. */
+  /** The package that was changed, which can have got its name just now. Empty if it was none. */
   name: string;
+  /** How many versions were removed. */
+  count?: number;
   warning?: string;
 }
 
 /** What to call a package: its title, or else the name that code imports it by. */
 export function packageTitle({ name, info }: Pick<LocalPackage, 'name' | 'info'>): string {
   return info?.title ?? name;
+}
+
+/** Tells why a file of a downloaded version cannot be changed. */
+export function downloadedProblem(item: Pick<LocalPackage, 'name' | 'info'>): string {
+  return `${packageTitle(item)} is a downloaded version, which other projects can use too. To change it, choose Edit a Copy… in the Package Manager.`;
 }
 
 const VERSION =

@@ -287,7 +287,7 @@ These are not in the versions, so going back leaves them as they are:
   `package.json` was changed, run `npm install` after going back;
 - folders whose names start with a dot, such as `.git/` and `.claude/`, but `.easel/project.json` and
   `.easel/packages.json` are in them;
-- the files of [linked packages](packages.md), which other projects use too;
+- the files of [linked packages](packages.md), which other projects can use too;
 - changes of a new scene that was never saved, as it has no file.
 
 A file that another program uses or protects cannot be changed. The panel then names it, and the rest

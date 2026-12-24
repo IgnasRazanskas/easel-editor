@@ -1,8 +1,9 @@
 # Linked packages
 
-A package is a folder shared by games on this computer. It can be a folder of your own or
-[downloaded from a Git repository](#online-packages). The folder can be on another drive.
-Keep it separate from the project, with neither folder inside the other.
+A package is a folder that any number of games can use. It can be a folder of your own, whose
+changes reach all of them, or a [version from a Git repository](#online-packages), which each
+game chooses for itself. The folder can be on another drive. Keep it separate from the project,
+with neither folder inside the other.
 
 ```text
 Tween library/
@@ -96,12 +97,11 @@ package to see it on the right. Changes take effect immediately.
      `0.1.0`.
    - Drag **Add to Easel** from the page of a package on [the website](#packages-on-the-website)
      to anywhere in the window.
-2. For an online package, choose a version in the menu and click **Download**. The menu shows
-   the date of each version.
-3. Click **Import** to link the package to the open project. The button is there once the
-   package is on this computer. **Remove** takes away just this project's link. The files
-   of the package stay. Update code and asset references before removing a package that is
-   in use.
+2. Click **Import** to link the package to the open project. For an online package, choose a
+   version in the menu first, or leave the newest. It is downloaded if this computer does not
+   have it. The menu shows the date of each version, and which are downloaded.
+3. **Remove** takes away just this project's link. The files of the package stay. Update code
+   and asset references before removing a package that is in use.
 
 The right side shows the image, title, author, description and screenshots from
 [`package.json`](#describing-a-package). Click a screenshot to see it large with its caption, and
@@ -111,41 +111,47 @@ use the arrow keys or **‹** and **›** for the others. Below it are these fac
 | ---------------------- | -------------------------------------------------------------------------------- |
 | **Name in code**       | The name to import it by                                                         |
 | **In this project**    | Whether the open project links it                                                |
-| **Downloaded**         | `Yes`, `No`, `Uses a folder of your own` or `Missing folder`                     |
-| **Version**            | The downloaded version, or else the one in `package.json`                        |
+| **Downloaded**         | `Yes`, `No`, the versions on this computer, or which folder is used              |
+| **Version**            | The version that this project uses, or else the one in `package.json`            |
 | **Author**             | From `package.json`, like the next three. Each is left out if it is not in there |
 | **License**            | Such as `MIT`                                                                    |
 | **Keywords**           | What Search finds the package by                                                 |
 | **Website**            | `homepage`, which opens in the browser                                           |
 | **Extends the editor** | Whether it [does](#extending-the-editor), and may. Left out if it does not       |
 | **Last update**        | The date of the newest online version, or when a file in the folder last changed |
-| **Update available**   | The newer version, or `No`. Only for downloads                                   |
+| **Update available**   | A newer version for this project, or `No`. Only if it uses a version             |
 | **Last checked**       | When the versions were looked up. Only for online packages                       |
 | **Source**             | The address of the repository, which opens in the browser, or a folder           |
 | **Folder**             | Where it is on this computer                                                     |
 
-- **Update** replaces **Download** when the chosen version is newer than the downloaded one,
-  and **Download Again** when it is the same. All of them change the package for every
-  project on this computer. A game that was used with another version shows a notice with a
-  button such as **Use v1.3.0**, which notes the current version in that game. The package
-  works either way.
+- **Update** changes this project to the newest version, and **Use This Version** to any other
+  one in the menu. Other projects keep the version that they use. See
+  [Versions of a project](#versions-of-a-project).
+- **Use My Folder…** makes this project use a folder of your own instead of the version, on this
+  computer only. **Stop Using My Folder** goes back to the version.
+- **Edit a Copy…** clones the repository at the version of this project to a new or empty folder
+  that you choose, and uses that folder like **Use My Folder…** does. This is how to change an
+  online package.
+- **Remove Unused Versions…** at the top moves the downloaded versions that no project uses to
+  the Recycle Bin or Trash. It lists them first. It knows the projects on the list that Easel
+  starts with. A project elsewhere downloads its version again.
 - **Check for Updates** looks up new versions, at the top for all online packages and on the
   right for one. Opening the manager does it too, for those not looked up in the last hour.
   Updates are never downloaded by themselves.
-- **Locate…** selects the new location of a folder that moved, for every project. For an
-  online package that is not downloaded, it can select a clone of the repository instead.
+- **Locate…** selects the new location of a folder that moved, for every project that links the
+  package without a version.
 - **Allow in Editor…** and **Turn Off in Editor** decide whether the package may
   [extend Easel](#extending-the-editor). Only for packages that can.
 - **Add Editor Code** writes the first files for that to a package in a folder of your own. If it
   has them, **Update Types** writes `editor/easel.d.ts` again.
 - **Unregister** takes a package that this project does not link off the list and keeps its
-  files. For an online package the button is **Delete**, which also moves the downloaded
-  files to the Recycle Bin or Trash. Other projects that link it then miss it.
+  files. Other projects that link it then miss it. For an online package the button is
+  **Delete**. Projects that use a version of it keep that.
 - When a project links a package that is not on this computer, the manager opens
   automatically and shows it. The **Packages** button shows the number still missing. Use
-  **Download** if it is online and **Locate…** if not. A download gets the version that the
-  project was last used with, unless another one is chosen.
-- Leave prefab mode before downloading, moving or removing the package of the open prefab.
+  **Download** if it is online and **Locate…** if not. **Download** gets the version that the
+  project says, unless another one is chosen.
+- Leave prefab mode of a prefab in a package before importing, removing or changing packages.
 
 The registry shared by all projects is `~/.easel/packages.json` in the user's home folder
 (`%USERPROFILE%\.easel\packages.json` on Windows). If `EASEL_USER_DATA_DIR` is set, the
@@ -162,8 +168,8 @@ Moving a package only requires changing this registry.
 
 Commit the game's `.easel/packages.json` with the project. It selects packages by name.
 Missing files default to an empty list. The version number at the top describes the file
-format. `source` is always `"local"`, also for [online packages](#online-packages), which
-are used from their folder on this computer.
+format. `source` is always `"local"`, also for [online packages](#versions-of-a-project), which
+are used from a folder on this computer.
 
 ```json
 { "version": 1, "packages": { "tween": { "source": "local" } } }
@@ -171,9 +177,9 @@ are used from their folder on this computer.
 
 ## Online packages
 
-A package can be hosted as a Git repository, for example on GitHub. Easel downloads it once
-per computer, and any project there can then link it like a package in a local folder.
-This needs [Git](https://git-scm.com) on the computer.
+A package can be hosted as a Git repository, for example on GitHub. Each project chooses which
+version it uses, and Easel downloads that once per computer. This needs
+[Git](https://git-scm.com) on the computer.
 
 To publish a package, put its files at the top of a repository of its own: `index.js`,
 `scripts/`, `assets/` or `editor/`, and a [`package.json`](#describing-a-package). Then give
@@ -188,9 +194,12 @@ git push origin main v1.2.0
   `v1.2.0`, `1.2` or `2.0.0-beta.1`. Easel ignores other tags. It orders versions by number
   and lists the newest 200.
 - The default branch, such as `main`, is listed last and always has the latest changes. It
-  is what is downloaded when there are no version tags.
+  is what is used when there are no version tags. A project that chose it stays at the commit it
+  had, until **Update** gets the latest one.
+- Do not move a tag to another commit. Projects that use the version keep the old commit. If
+  that is not in the history of the default branch either, other computers cannot download it.
 - The newest version without a suffix like `-beta.1` is the suggested one. Its
-  `package.json`, image and screenshots describe the package until it is downloaded.
+  `package.json`, image and screenshots describe the package until a project uses it.
 - `version` in `package.json` is only text to show. The tag decides, so keep them the same.
 - If the package gets no name when it is added, it is the `name` in `package.json` without
   an npm scope (`@ada/tween` gives `tween`), or else that of the repository.
@@ -201,32 +210,56 @@ git push origin main v1.2.0
   and packages from npm. `dependencies` are not installed, so list every package that a
   package imports as a link of the game.
 
-One version of a package is on a computer at a time, for all projects there. Downloading
-another version, or the same one again, replaces it. The replaced files go to the Recycle
-Bin or Trash, because they can have changes that were made in Easel. To change an online
-package for good, edit a clone of its repository and publish a new version.
+### Versions of a project
 
-The link in `.easel/packages.json` of the game says where the package came from and the
-version that the project was last used with. Another computer can download the package with
-it. Both fields are left out for a package in a folder that the user chose.
+The link in `.easel/packages.json` of a game says which version of an online package it uses.
+Everyone who opens the game gets the same one, in Easel, `npm run dev` and builds alike.
 
 ```json
 {
   "version": 1,
   "packages": {
-    "tween": { "source": "local", "url": "https://github.com/ada/tween", "version": "v1.2.0" }
+    "tween": {
+      "source": "local",
+      "url": "https://github.com/ada/tween",
+      "version": "v1.2.0",
+      "commit": "3f2a91c04b7d5e6f708192a3b4c5d6e7f8091a2b"
+    }
   }
 }
 ```
 
+- `commit` is what counts, with all of its digits. `version` is the name of the tag or branch
+  that it came from. Let the Package Manager write them, because they have to fit together and
+  the files have to be downloaded.
+- Two projects on one computer can use different versions at the same time. **Update** changes
+  only the open project. Each version has a folder of its own that never changes.
+- The files of a version cannot be changed, because other projects can use it too: saving its
+  prefabs, materials, sprites and animation graphs is refused with a message, and the files on
+  disk are read-only. Use **Edit a Copy…**.
+- With **Use My Folder…** and **Edit a Copy…**, the link in the project stays the same, so other
+  people go on using the version. To give them your changes, publish them in the repository and
+  choose that version.
+- A link without `commit` uses the folder that the [registry](#registration-and-links) has for
+  the name. That is how a package in a folder of your own is linked. Projects from before Easel
+  had versions for each project share one downloaded copy in this way. The copy does not change
+  anymore, and the Package Manager says so. Choose a version there to give the project its own.
+- Easel only downloads a commit that a version of the repository has or that is in the history of
+  its default branch. Otherwise it says that the commit is not part of the repository.
+- The game needs a file `easel-packages.mjs` that knows versions. Easel replaces an older one
+  when a version is chosen. If someone changed the file, Easel asks first and moves the old one to
+  the Recycle Bin or Trash.
+
 These are next to the registry, in `~/.easel/`. Easel writes them and nobody has to edit them.
 
-| Path                                         | Contents                                                              |
-| -------------------------------------------- | --------------------------------------------------------------------- |
-| `online-packages.json`                       | The address, known versions and downloaded version of online packages |
-| `editor-packages.json`                       | Which packages may [extend the editor](#extending-the-editor)         |
-| `package-downloads/<name>/<version>-<code>/` | The downloaded files. The registry has this folder for the package.   |
-| `package-downloads/<name>/preview/`          | The description and images of the suggested version                   |
+| Path                                             | Contents                                                               |
+| ------------------------------------------------ | ---------------------------------------------------------------------- |
+| `online-packages.json`                           | The address and known versions of online packages                      |
+| `package-folders.json`                           | The folders chosen with **Use My Folder…**, for each project           |
+| `editor-packages.json`                           | Which packages may [extend the editor](#extending-the-editor)          |
+| `package-versions/<repository>-<code>/<commit>/` | The files of a version, for all projects that use it                   |
+| `package-downloads/<name>/preview/`              | The description and images of the suggested version                    |
+| `package-downloads/<name>/<version>-<code>/`     | The one copy that older projects share. Nothing is added there anymore |
 
 ## Packages on the website
 
@@ -235,8 +268,7 @@ one, click **Get package** and drag **Add to Easel** into the window of an open 
 works everywhere in the window, except that a text field takes other links as text. Easel shows the
 address of the repository and asks **Add this package?** Nothing was downloaded yet.
 
-- **Add to This Project** adds the package to the list of this computer, downloads its newest version
-  and imports it. What was done before is left out. If it [extends the editor](#extending-the-editor),
+- **Add to This Project** adds the package to the list of this computer and imports its newest version. What was done before is left out. If it [extends the editor](#extending-the-editor),
   Easel asks about that next.
 - If its name is taken on this computer, Easel shows the form of **Add from Git…** with the reason.
   Enter another **Package name** there.
@@ -278,8 +310,7 @@ Editor…** or **Turn Off in Editor** in the Package Manager. The answers are in
 
 **Add Editor Code** in the Package Manager writes a first `editor/index.js` and
 `editor/easel.d.ts`, the types of everything it can use, to a package in a folder of your own. Code
-that you add this way is allowed right away. For a downloaded package, use a clone of its
-repository instead, because the next download replaces the files.
+that you add this way is allowed right away. For an online package, choose **Edit a Copy…** first.
 
 ## Imports, Play and builds
 
@@ -399,8 +430,9 @@ The [script discovery limits](projects.md#where-things-go) apply here too.
 Drag a prefab into a scene or select a linked asset in a component field.
 Double-click a prefab to edit it or drag a Hierarchy object into an existing package
 **assets** folder to create one. Saving a prefab or editing a material, sprite or
-animation graph writes to the original package. Tags and texture settings stay in the
-project. Use the original folder outside Easel to organize, rename or delete package
+animation graph writes to the original package, if that is a folder of your own. Those of a
+[version](#versions-of-a-project) can be opened but not changed. Tags and texture settings stay
+in the project. Use the original folder outside Easel to organize, rename or delete package
 files. Fix references in every game after renaming. Scenes belong in the project.
 
 Returning to the editor rescans linked files. As with other prefabs, scenes store

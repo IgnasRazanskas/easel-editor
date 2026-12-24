@@ -1,5 +1,4 @@
 import {
-  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -136,7 +135,8 @@ function writeTypings(root: string, name: string, folder: string): void {
   if (types) {
     for (const path of declarations) {
       mkdirSync(dirname(join(target, path)), { recursive: true });
-      copyFileSync(join(folder, path), join(target, path));
+      // Not a copy of the file itself, as those of a downloaded version cannot be replaced.
+      writeFileSync(join(target, path), readFileSync(join(folder, path)));
     }
   } else {
     writeFileSync(join(target, manifest.types), pointTo(join(folder, index!)));

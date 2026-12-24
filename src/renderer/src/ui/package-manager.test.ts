@@ -38,16 +38,21 @@ const sparks = (change: Partial<CatalogPackage['online']> = {}): CatalogPackage 
     ...change,
   },
 });
-const downloaded = (v: PackageVersion, change: Partial<CatalogPackage> = {}): CatalogPackage => ({
+/** With a version of its own in the open project. */
+const used = (v: PackageVersion, change: Partial<CatalogPackage> = {}): CatalogPackage => ({
   ...sparks({ downloaded: v }),
   folder: 'C:/sparks',
+  linked: true,
   available: true,
+  url: URL,
+  usedVersion: v.name,
+  versionsHere: [v.name],
   ...change,
 });
 
 const list = vi.fn<PackagesBridge['list']>();
 const change = vi.fn<PackagesBridge['change']>();
-const beforeChange = vi.fn<(action: PackageAction, name: string) => Promise<void>>();
+const beforeChange = vi.fn<(action: PackageAction) => Promise<void>>();
 let manager: PackageManager;
 
 beforeEach(() => {
@@ -70,7 +75,10 @@ const dialog = () => document.querySelector<HTMLDialogElement>('.package-manager
 const details = () => dialog().querySelector('.package-details')!;
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
 const buttons = (root: Element = details()) => [...root.querySelectorAll('button')];
-const labels = () => buttons().map((b) => b.textContent);
+const labels = () =>
+  buttons()
+    .filter((b) => !b.hidden)
+    .map((b) => b.textContent);
 const status = () => dialog().querySelector('[role="status"]')!.textContent;
 const issue = () => dialog().querySelector('[role="alert"]')!.textContent;
 const facts = () =>
@@ -99,7 +107,7 @@ const type = (label: string, text: string): void => {
 };
 
 it('lists packages by where they are, and shows the chosen one', async () => {
-  await open(sparks(), tween, { ...downloaded(V2), name: 'fog' });
+  await open(sparks(), tween, { ...sparks(), name: 'fog', versionsHere: ['v1.0.0'] });
   expect(groups()).toEqual([
     ['In this project', 'Easy Tween'],
     ['On this computer', 'fog'],
@@ -123,6 +131,8 @@ it('lists packages by where they are, and shows the chosen one', async () => {
   search.value = 'SPA';
   search.dispatchEvent(new Event('input'));
   expect(groups()).toEqual([['Not downloaded', 'sparks']]);
+  search.value = '';
+  search.dispatchEvent(new Event('input'));
   await click('sparks');
   expect(facts()).toEqual([
     'Name in code: sparks',
@@ -132,59 +142,109 @@ it('lists packages by where they are, and shows the chosen one', async () => {
     expect.stringMatching(/^Last checked: ./),
     `Source: ${URL}`,
   ]);
-  expect(labels()).toEqual(['Download', 'Check for Updates', 'Delete']);
+  expect(labels()).toEqual(['Import', 'Check for Updates', 'Delete']);
+  await click('fog');
+  expect(facts()).toContain('Downloaded: v1.0.0');
   expect(change).not.toHaveBeenCalled();
 });
 
-it('downloads the chosen version, and then offers to import it', async () => {
+it('imports the chosen version, and then offers to update it', async () => {
   await open(sparks());
-  const select = details().querySelector('select')!;
-  expect([...select.options].map((option) => option.value)).toEqual(['v2.0.0', 'v1.0.0', 'main']);
-  expect(select.value).toBe('v2.0.0');
-  select.value = 'v1.0.0';
-  select.dispatchEvent(new Event('change'));
-  list.mockResolvedValue([downloaded(V1)]);
-  await click('Download');
-  expect(change).toHaveBeenLastCalledWith({
-    action: 'download',
-    name: 'sparks',
-    version: 'v1.0.0',
-  });
-  expect(status()).toBe('Downloaded "sparks".');
-  expect(facts()).toContain('Downloaded: Yes');
-  expect(facts()).toContain('Version: v1.0.0');
-  expect(facts()).toContain('Update available: v2.0.0');
-  expect(dialog().querySelector('nav .update')?.textContent).toBe('Update to v2.0.0');
-  expect(labels()).toEqual(['Update', 'Import', 'Check for Updates', 'Delete']);
+  const select = (): HTMLSelectElement => details().querySelector('select')!;
+  const choose = (name: string): void => {
+    select().value = name;
+    select().dispatchEvent(new Event('change'));
+  };
+  expect([...select().options].map((option) => option.value)).toEqual(['v2.0.0', 'v1.0.0', 'main']);
+  expect(select().value).toBe('v2.0.0');
+  choose('v1.0.0');
+  list.mockResolvedValue([used(V1)]);
   await click('Import');
-  expect(change).toHaveBeenLastCalledWith({ action: 'add', name: 'sparks' });
+  expect(change).toHaveBeenLastCalledWith({ action: 'add', name: 'sparks', version: 'v1.0.0' });
+  expect(status()).toBe('Imported "sparks" into this project.');
+  expect(facts()).toEqual(
+    expect.arrayContaining(['Downloaded: Yes', 'Version: v1.0.0', 'Update available: v2.0.0']),
+  );
+  expect(dialog().querySelector('nav .update')?.textContent).toBe('Update to v2.0.0');
+  const others = ['Remove', 'Use My Folder…', 'Edit a Copy…', 'Check for Updates'];
+  expect(labels()).toEqual(['Update', ...others]);
+  choose('main');
+  expect(labels()[0]).toBe('Use This Version');
+  choose('v1.0.0');
+  expect(labels()).toEqual(others); // it has that one
+  choose('v2.0.0');
 
-  list.mockResolvedValue([downloaded(V2)]);
+  list.mockResolvedValue([used(V2)]);
   await click('Update');
-  expect(change).toHaveBeenLastCalledWith({
-    action: 'download',
-    name: 'sparks',
-    version: 'v2.0.0',
-  });
-  expect(labels()).toContain('Download Again');
+  expect(change).toHaveBeenLastCalledWith({ action: 'use', name: 'sparks', version: 'v2.0.0' });
+  expect(status()).toBe('This project uses "sparks" v2.0.0.');
+  expect(labels()).toEqual(others);
 });
 
-it('opens for a package that went missing, and downloads the version the project used', async () => {
-  const linked = { linked: true, usedVersion: 'v1.5.0' };
-  const item = { ...sparks({ versions: [], checked: null }), ...linked };
+it('opens for a package that went missing, and downloads the version the project says', async () => {
+  const item = used(V1, {
+    ...sparks({ versions: [], checked: null }),
+    ...{ linked: true, available: false, usedVersion: 'v1.5.0', versionsHere: [] },
+  });
   list.mockResolvedValue([tween, item]);
   manager.update([tween, item]);
   await settle();
   expect(manager.button.textContent).toBe('Packages · 1 missing');
   expect(details().querySelector('h3')?.textContent).toBe('sparks');
-  expect(labels()).toEqual(['Download', 'Remove', 'Locate…', 'Check for Updates']);
+  expect(labels()).toEqual(['Download', 'Remove', 'Use My Folder…', 'Check for Updates']);
   await click('Download');
-  expect(change.mock.calls).toEqual([[{ action: 'download', name: 'sparks', version: 'v1.5.0' }]]);
+  expect(change.mock.calls).toEqual([[{ action: 'use', name: 'sparks', version: null }]]);
+});
 
-  await open(downloaded(V2, linked));
-  expect(details().textContent).toContain('last used with v1.5.0');
-  await click('Use v2.0.0');
+it('uses a folder of the user in this project, or a copy of a version', async () => {
+  await open(used(V1));
+  await click('Edit a Copy…');
+  expect(change).toHaveBeenLastCalledWith({ action: 'edit-copy', name: 'sparks' });
+  list.mockResolvedValue([used(V1, { ...sparks(), linked: true, own: true, folder: 'D:/mine' })]);
+  await click('Use My Folder…');
+  expect(change).toHaveBeenLastCalledWith({ action: 'use-folder', name: 'sparks' });
+  const shown = used(V1, { ...sparks(), linked: true, available: true, own: true, folder: 'D:/a' });
+  delete shown.url;
+  await open(shown);
+  expect(details().textContent).toContain('This project uses your folder');
+  expect(facts()).toContain('Downloaded: Uses your folder, in this project only');
+  expect(labels()).toEqual([
+    'Use This Version',
+    'Remove',
+    'Stop Using My Folder',
+    'Add Editor Code',
+    'Check for Updates',
+  ]);
+  await click('Stop Using My Folder');
+  expect(change).toHaveBeenLastCalledWith({ action: 'use', name: 'sparks', version: null });
+});
+
+it('lets a project with the copy that older projects share choose a version', async () => {
+  const shared = used(V2, { usedVersion: 'v1.0.0', versionsHere: [] });
+  delete shared.url;
+  await open(shared);
+  expect(details().textContent).toContain('uses the copy of v2.0.0 that older projects share');
+  expect(details().textContent).toContain('It says v1.0.0');
+  await click('Use This Version');
+  expect(change).toHaveBeenLastCalledWith({ action: 'use', name: 'sparks', version: 'v2.0.0' });
+});
+
+it('links a folder of the user, or a version instead of it', async () => {
+  await open({ ...sparks(), folder: 'D:/sparks', available: true });
+  expect(labels().slice(0, 3)).toEqual(['Import This Version', 'Import', 'Locate…']);
+  await click('Import');
   expect(change).toHaveBeenLastCalledWith({ action: 'add', name: 'sparks' });
+  await click('Import This Version');
+  expect(change).toHaveBeenLastCalledWith({ action: 'add', name: 'sparks', version: 'v2.0.0' });
+});
+
+it('tells how many unused versions it removed', async () => {
+  await open(tween);
+  change.mockResolvedValue({ name: '', count: 2 });
+  await click('Remove Unused Versions…');
+  expect(change).toHaveBeenLastCalledWith({ action: 'clean' });
+  expect(status()).toBe('Moved 2 versions to the trash.');
+  expect(details().querySelector('h3')?.textContent).toBe('Easy Tween');
 });
 
 it('adds packages from Git, from a folder and as a new one', async () => {
@@ -222,7 +282,7 @@ it('looks for updates by itself once in a while, and when asked', async () => {
   const old = '2026-01-01T00:00:00Z';
   // The address of the last one comes from the project, so it is not used without asking.
   const other = { ...sparks({ checked: null }), name: 'fog', linked: true };
-  await open(downloaded(V1, { online: sparks({ checked: old }).online }), other, tween);
+  await open(used(V1, { online: sparks({ checked: old }).online }), other, tween);
   expect(change.mock.calls).toEqual([[{ action: 'check', names: ['sparks'] }]]);
 
   change.mockClear();
@@ -234,7 +294,7 @@ it('does nothing when it is no time for a change', async () => {
   await open(tween);
   beforeChange.mockRejectedValue(new Error('Leave prefab mode first.'));
   await click('Remove');
-  expect(beforeChange).toHaveBeenCalledWith('remove', 'tween');
+  expect(beforeChange).toHaveBeenCalledWith('remove');
   expect(issue()).toBe('Leave prefab mode first.');
   expect(change).not.toHaveBeenCalled();
 });
@@ -300,13 +360,12 @@ it('lets a package extend the editor, and turns that off', async () => {
   expect(facts()).toContain('Extends the editor: Yes, but it is turned off');
 });
 
-it('adds, downloads and imports a package that was dragged from the website', async () => {
+it('adds and imports a package that was dragged from the website', async () => {
   list.mockResolvedValue([tween]);
   change.mockImplementation((made) => {
     // Each step changes what is there for the next one.
     if (made.action === 'add-url') list.mockResolvedValue([tween, sparks()]);
-    if (made.action === 'download') list.mockResolvedValue([tween, downloaded(V2)]);
-    if (made.action === 'add') list.mockResolvedValue([tween, downloaded(V2, { linked: true })]);
+    if (made.action === 'add') list.mockResolvedValue([tween, used(V2)]);
     return Promise.resolve({ name: 'sparks' });
   });
   manager.offer(URL);
@@ -319,7 +378,6 @@ it('adds, downloads and imports a package that was dragged from the website', as
   await vi.waitFor(() => expect(status()).toBe('Imported "sparks" into this project.'));
   expect(change.mock.calls).toEqual([
     [{ action: 'add-url', url: URL, name: '' }],
-    [{ action: 'download', name: 'sparks', version: null }],
     [{ action: 'add', name: 'sparks' }],
   ]);
   expect(details().querySelector('h3')?.textContent).toBe('sparks');

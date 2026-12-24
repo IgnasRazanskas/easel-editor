@@ -1,28 +1,50 @@
 import { existsSync, realpathSync } from 'node:fs';
-import type { PackageChange, PackageChangeResult, PackageInfo } from '../shared/packages';
+import { basename, dirname } from 'node:path';
+import type {
+  LocalPackage,
+  PackageAction,
+  PackageChange,
+  PackageChangeResult,
+  PackageInfo,
+} from '../shared/packages';
 import {
   addOnlinePackage,
   checkNameIsFree,
   checkOnlinePackage,
-  downloadPackage,
   isDownload,
+  onlinePackage,
   suggestName,
   unregisterPackage,
 } from './projects/online-packages';
 import { forgetEditorAnswer, packageSource, setEditorAllowed } from './projects/editor-trust';
 import { addEditorCode, editorEntry } from './projects/package-editor';
 import { readPackageInfo, readPackageJson } from './projects/package-info';
-import { linkPackage, registerPackage, updateLink } from './projects/packages';
-import { checkPackageName, readRegistry } from './projects/template/easel-packages.mjs';
+import { findUnusedVersions, removeUnusedVersions } from './projects/package-versions';
+import {
+  Cancelled,
+  editCopy,
+  linkPackage,
+  registerPackage,
+  useOwnFolder,
+  useVersion,
+  type LinkHost,
+} from './projects/packages';
+import { checkPackageName, packageList } from './projects/template/easel-packages.mjs';
+
+/** The changes for which the user chooses a folder. */
+export type FolderAction = Extract<
+  PackageAction,
+  'create' | 'register' | 'locate' | 'use-folder' | 'edit-copy'
+>;
 
 /** What changing packages needs of the editor that asks for it. */
-export interface PackageHost {
+export interface PackageHost extends LinkHost {
   /** The folder of the open project. */
   root: string;
+  /** The folders of all projects that Easel knows. */
+  projects: () => string[];
   /** Asks the user for the folder of a package. Null means cancelled. */
-  chooseFolder: (action: 'create' | 'register' | 'locate', name: string) => Promise<string | null>;
-  /** Moves a file or folder to the system's trash. */
-  trash: (path: string) => Promise<void>;
+  chooseFolder: (action: FolderAction, name: string) => Promise<string | null>;
   /**
    * Asks the user whether a package may run code in the editor.
    * @param source Where it comes from: the address of a repository, or a folder.
@@ -33,13 +55,42 @@ export interface PackageHost {
 /** Does something in the Package Manager. Null means that the user cancelled it. */
 export async function changePackage(
   change: PackageChange,
-  { root, chooseFolder, trash, askAboutEditor }: PackageHost,
+  host: PackageHost,
 ): Promise<PackageChangeResult | null> {
+  try {
+    return await apply(change, host);
+  } catch (error) {
+    if (error instanceof Cancelled) return null;
+    throw error;
+  }
+}
+
+async function apply(
+  change: PackageChange,
+  host: PackageHost,
+): Promise<PackageChangeResult | null> {
+  const { root, chooseFolder, trash, askAboutEditor } = host;
   switch (change.action) {
-    case 'add':
-    case 'remove': {
-      const { name } = change;
-      return { name, warning: linkPackage(root, name, change.action === 'add') };
+    case 'add': {
+      const { name, version } = change;
+      if (version === undefined && isOwnFolder(root, name)) {
+        return { name, warning: linkPackage(root, name, true) };
+      }
+      return { name, warning: await useVersion(root, name, version ?? null, host) };
+    }
+    case 'use': {
+      const { name, version } = change;
+      return { name, warning: await useVersion(root, name, version, host) };
+    }
+    case 'remove':
+      return { name: change.name, warning: linkPackage(root, change.name, false) };
+    case 'use-folder':
+    case 'edit-copy': {
+      const { action, name } = change;
+      const folder = await chooseFolder(action, name);
+      if (!folder) return null;
+      const useFolder = action === 'edit-copy' ? editCopy : useOwnFolder;
+      return { name, warning: await useFolder(root, name, folder, host) };
     }
     case 'create':
     case 'register':
@@ -56,23 +107,25 @@ export async function changePackage(
     }
     case 'ask-editor': {
       const { name } = change;
-      const folder = folderOf(name);
+      const { item, folder } = findPackage(root, name);
       if (editorEntry(folder) === null) throw new Error(`"${name}" does not extend the editor.`);
       const title = describe(folder)?.title ?? name;
-      setEditorAllowed(name, folder, await askAboutEditor(title, packageSource(name, folder)));
+      setEditorAllowed(item, folder, await askAboutEditor(title, packageSource(item, folder)));
       return { name };
     }
-    case 'block-editor':
-      setEditorAllowed(change.name, folderOf(change.name), false);
+    case 'block-editor': {
+      const { item, folder } = findPackage(root, change.name);
+      setEditorAllowed(item, folder, false);
       return { name: change.name };
+    }
     case 'add-editor': {
       const { name } = change;
-      const folder = folderOf(name);
+      const { item, folder } = findPackage(root, name);
       if (isDownload(folder)) {
-        throw new Error('The next download would replace it. Add it to a clone of the repository.');
+        throw new Error('A downloaded version is not changed. Choose Edit a Copy… first.');
       }
       // What is written here is Easel's own, so there is nothing to ask about.
-      if (addEditorCode(folder)) setEditorAllowed(name, folder, true);
+      if (addEditorCode(folder)) setEditorAllowed(item, folder, true);
       return { name };
     }
     case 'unregister':
@@ -89,22 +142,51 @@ export async function changePackage(
       }
       return { name: change.names[0] ?? '' };
     }
-    case 'download': {
-      const { name, version } = change;
-      const warning = await downloadPackage(root, name, version, trash);
-      updateLink(root, name);
-      return { name, warning };
-    }
+    case 'clean':
+      return cleanVersions(host);
   }
 }
 
-/** The real path of a package on this computer. */
-function folderOf(name: string): string {
+/** Removes the versions of packages that no project uses anymore, after asking. */
+async function cleanVersions({ projects, ask, trash }: PackageHost): Promise<PackageChangeResult> {
+  const unused = findUnusedVersions(projects());
+  const { folders, unread } = unused;
+  if (folders.length === 0) return { name: '', count: 0 };
+  const names = folders.map((folder) => {
+    const repository = basename(dirname(folder)).replace(/-[0-9a-f]+$/, '');
+    const { title = repository, version = '' } = describe(folder) ?? {};
+    return `• ${title} ${version} (${basename(folder).slice(0, 7)})`;
+  });
+  const isMissing =
+    unread.length > 0
+      ? `\n\nThese projects could not be read. They download their versions again if one of these is theirs:\n${unread.join('\n')}`
+      : '';
+  const count = folders.length === 1 ? '1 version' : `${folders.length} versions`;
+  const answer = await ask({
+    message: `Remove ${count} that no project uses?`,
+    detail: `${names.join('\n')}\n\nThey go to the trash of your computer, and can be downloaded again. Projects that are not on the list of Easel are not known.${isMissing}`,
+    buttons: ['Remove', 'Cancel'],
+  });
+  if (answer !== 0) throw new Cancelled();
+  await removeUnusedVersions(unused, trash);
+  return { name: '', count: folders.length };
+}
+
+/** A package on this computer as the project uses it, with its real path. */
+function findPackage(root: string, name: string): { item: LocalPackage; folder: string } {
   checkPackageName(name);
-  const { packages } = readRegistry();
-  const folder = Object.hasOwn(packages, name) ? packages[name] : undefined;
-  if (!folder || !existsSync(folder)) throw new Error(`"${name}" is not on this computer.`);
-  return realpathSync(folder);
+  const item = packageList(root, true).find((other) => other.name === name);
+  if (!item?.folder || !existsSync(item.folder)) {
+    throw new Error(`"${name}" is not on this computer.`);
+  }
+  return { item, folder: realpathSync(item.folder) };
+}
+
+/** True if a package that is not a version of an online one can be linked as it is. */
+function isOwnFolder(root: string, name: string): boolean {
+  if (!onlinePackage(root, name)) return true; // what is wrong with it is told on linking
+  const item = packageList(root, true).find((other) => other.name === name);
+  return !!item?.folder && item.available && !isDownload(realpathSync(item.folder));
 }
 
 function describe(folder: string): PackageInfo | undefined {
@@ -131,8 +213,9 @@ export function isPackageChange(value: unknown): value is PackageChange {
     case 'create':
     case 'register':
     case 'locate':
-    case 'add':
     case 'remove':
+    case 'use-folder':
+    case 'edit-copy':
     case 'ask-editor':
     case 'block-editor':
     case 'add-editor':
@@ -142,8 +225,12 @@ export function isPackageChange(value: unknown): value is PackageChange {
       return isText(name) && isText(url);
     case 'check':
       return Array.isArray(names) && names.every(isText);
-    case 'download':
+    case 'add':
+      return isText(name) && (version === undefined || isText(version));
+    case 'use':
       return isText(name) && (version === null || isText(version));
+    case 'clean':
+      return true;
     default:
       return false;
   }

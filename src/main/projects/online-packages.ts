@@ -1,16 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
-import { rm, writeFile } from 'node:fs/promises';
+import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { MAX_IMAGE_BYTES, readPackageListing } from '../../shared/package-listing';
-import {
-  compareVersions,
-  isVersionName,
-  suggestedVersion,
-  type OnlinePackage,
-  type PackageVersion,
-} from '../../shared/packages';
+import type { OnlinePackage } from '../../shared/packages';
 import { asRecord } from '../../shared/records';
-import { git } from './git';
 import { writeJson } from './json-file';
 import {
   EDITOR_FOLDER,
@@ -18,20 +11,29 @@ import {
   parsePackageJson,
   readPackageJson,
 } from './package-info';
+import { isVersionFolder, NOT_A_PACKAGE } from './package-versions';
 import { resolveInside } from './paths';
-import { repositoryUrl } from './repository-url';
+import { downloadsFolder, removeFolder, withRepositories, type Repository } from './repositories';
+import { isSameRepository, repositoryUrl } from './repository-url';
 import {
-  checkPackageFolder,
   checkPackageName,
-  packageFiles,
+  packageList,
   readLinks,
   readRegistry,
   registryFile,
 } from './template/easel-packages.mjs';
 
-const MAX_VERSIONS = 200;
-
 type Records = Record<string, OnlinePackage>;
+
+/** What was found in a repository the last time. */
+type KnownRepository = Pick<OnlinePackage, 'versions' | 'checked'>;
+
+interface OnlineList {
+  /** The online packages that the user has on the list of this computer, by their names. */
+  packages: Records;
+  /** Other repositories, by address: a project can have another package of the same name. */
+  repositories: Record<string, KnownRepository>;
+}
 
 /**
  * Where online packages come from. It is not in the registry itself, because every game has its own
@@ -41,23 +43,20 @@ export function onlineFile(): string {
   return join(dirname(registryFile()), 'online-packages.json');
 }
 
-/** Has a folder for each online package, with one for its description and one for its files. */
-export function downloadsFolder(): string {
-  return join(dirname(registryFile()), 'package-downloads');
-}
-
 /** What an online package says about itself, whether it is downloaded or not. */
 function previewFolder(name: string): string {
   return join(downloadsFolder(), name, 'preview');
 }
 
-/** The folder with the description and image of a package. Null if there is none. */
-export function describedFolder(name: string): string | null {
+/**
+ * The folder with the description and images of a package. Null if there is none.
+ * @param root The folder of the open project, which can use a version of its own.
+ */
+export function describedFolder(root: string, name: string): string | null {
   try {
     checkPackageName(name);
-    const { packages } = readRegistry();
-    const folder = Object.hasOwn(packages, name) ? packages[name] : undefined;
-    return [folder, previewFolder(name)].find((path) => path && existsSync(path)) ?? null;
+    const used = packageList(root, true).find((item) => item.name === name)?.folder;
+    return [used, previewFolder(name)].find((path) => path && existsSync(path)) ?? null;
   } catch {
     return null; // the Package Manager says what is wrong with the list
   }
@@ -65,19 +64,21 @@ export function describedFolder(name: string): string | null {
 
 /** True for the folder of a downloaded version, and not for one that the user chose. */
 export function isDownload(folder: string): boolean {
+  if (isVersionFolder(folder)) return true;
   const downloads = downloadsFolder();
   return existsSync(downloads) && resolveInside(realpathSync(downloads), folder) !== null;
 }
 
 // --- What is known of online packages -----------------------------------------------------------
 
-export function readOnline(): Records {
+function readOnlineList(): OnlineList {
   const file = onlineFile();
-  let data: { version?: unknown; packages?: unknown } | null;
+  let data: { version?: unknown; packages?: unknown; repositories?: unknown } | null;
   try {
     data = JSON.parse(readFileSync(file, 'utf8')) as typeof data;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      return { packages: {}, repositories: {} };
     throw new Error(`Cannot read ${file}. ${(error as Error).message}`, { cause: error });
   }
   const { packages } = data ?? {};
@@ -90,36 +91,76 @@ export function readOnline(): Records {
       throw new Error(`Invalid package "${name}" in ${file}`);
     }
   }
-  return packages as Records;
+  // Only a memory of what can be looked up again, so what is wrong in there does not matter.
+  const others = Object.entries(asRecord(data.repositories)).filter(([, value]) =>
+    Array.isArray(asRecord(value)['versions']),
+  );
+  return { packages: packages as Records, repositories: Object.fromEntries(others) as never };
+}
+
+export function readOnline(): Records {
+  return readOnlineList().packages;
 }
 
 /** Reads the file again first, because looking up versions takes a while. */
-function updateOnline(change: (records: Records) => void): void {
-  const packages = readOnline();
-  change(packages);
-  writeJson(onlineFile(), { version: 1, packages });
+function updateOnline(change: (list: OnlineList) => void): void {
+  const list = readOnlineList();
+  change(list);
+  writeJson(onlineFile(), { version: 1, ...list });
 }
 
 export function findOnline(name: string, records = readOnline()): OnlinePackage | undefined {
   return Object.hasOwn(records, name) ? records[name] : undefined;
 }
 
-/** What a project says about where to get a package, for computers that do not have it yet. */
-export function linkedOnline(root: string, name: string): OnlinePackage | undefined {
+/**
+ * What is known of an online package: the one that the project links, or else the one of that name
+ * on the list of this computer. Undefined if it is only a folder.
+ */
+export function onlinePackage(
+  root: string,
+  name: string,
+  list = readOnlineList(),
+): OnlinePackage | undefined {
+  const listed = findOnline(name, list.packages);
   const { packages } = readLinks(root);
   const link = Object.hasOwn(packages, name) ? packages[name] : undefined;
-  if (typeof link?.url !== 'string') return undefined;
+  if (typeof link?.url !== 'string') return listed;
+  let url: string;
   try {
-    return { url: repositoryUrl(link.url), versions: [], checked: null, downloaded: null };
+    url = repositoryUrl(link.url);
   } catch {
-    return undefined;
+    return listed;
   }
+  if (listed && isSameRepository(listed.url, url)) return { ...listed, url };
+  const known = Object.values(list.packages).find((other) => isSameRepository(other.url, url));
+  const { versions, checked } = known ?? list.repositories[url] ?? { versions: [], checked: null };
+  return { url, versions, checked, downloaded: null };
 }
 
 function requireOnline(root: string, name: string): OnlinePackage {
-  const found = findOnline(name) ?? linkedOnline(root, name);
+  const found = onlinePackage(root, name);
   if (!found) throw new Error(`"${name}" is not an online package.`);
   return found;
+}
+
+/**
+ * Remembers the versions in a repository. The package gets on the list of this computer, unless
+ * another one has its name.
+ */
+export function rememberVersions(name: string, { url, versions }: Repository): void {
+  const found = { versions, checked: new Date().toISOString() };
+  updateOnline(({ packages, repositories }) => {
+    if (!Object.hasOwn(packages, name)) packages[name] = { url, ...found, downloaded: null };
+    let isListed = false;
+    for (const listed of Object.values(packages)) {
+      if (!isSameRepository(listed.url, url)) continue;
+      Object.assign(listed, found);
+      isListed = true;
+    }
+    if (isListed) delete repositories[url];
+    else repositories[url] = found;
+  });
 }
 
 // --- Addresses and names ------------------------------------------------------------------------
@@ -153,13 +194,7 @@ export function checkNameIsFree(name: string): void {
   if (online) throw new Error(`"${name}" is listed already, from ${online.url}.`);
 }
 
-// --- Repositories -------------------------------------------------------------------------------
-
-interface Repository {
-  versions: PackageVersion[];
-  /** What the version to download says about itself. Null if that was looked up before. */
-  preview: Preview | null;
-}
+// --- Descriptions -------------------------------------------------------------------------------
 
 interface Preview {
   commit: string;
@@ -176,99 +211,45 @@ interface PreviewImage {
   contents: Buffer;
 }
 
-/** Makes an empty folder for a while, next to those of the packages. */
-async function withFolder<T>(action: (folder: string) => Promise<T>): Promise<T> {
-  mkdirSync(downloadsFolder(), { recursive: true });
-  const folder = mkdtempSync(join(downloadsFolder(), '.check-'));
-  try {
-    return await action(folder);
-  } finally {
-    await remove(folder);
-  }
-}
-
-async function remove(folder: string): Promise<void> {
-  await rm(folder, { recursive: true, force: true, maxRetries: 5 }).catch(console.error);
-}
-
-/**
- * Looks up the versions of a package and what it says about itself, without its other files.
- * @param previewed The commit that was looked up before, which does not have to be read again.
- */
-function inspect(url: string, previewed?: string): Promise<Repository> {
-  return withFolder(async (folder) => {
-    const cwd = downloadsFolder();
-    const run = async (...args: string[]): Promise<string> =>
-      (await git(['-C', folder, ...args], cwd)).toString('utf8').trim();
-    // Only the commits that have a name. What else is needed is fetched when asked for.
-    const partial = ['--depth=1', '--no-single-branch', '--filter=tree:0'];
-    await git(['clone', '--bare', '--quiet', ...partial, '--', url, folder], cwd);
-
-    const format =
-      '%(refname:strip=2)%09%(objectname)%09%(*objectname)%09%(creatordate:iso-strict)';
-    const tags = await run('for-each-ref', `--format=${format}`, 'refs/tags');
-    const versions = tags
-      .split('\n')
-      .map((line): PackageVersion => {
-        const [name = '', object = '', commit = '', date = ''] = line.split('\t');
-        return { name, commit: commit || object, date };
-      })
-      .filter(({ name }) => isVersionName(name))
-      .sort((a, b) => compareVersions(b.name, a.name))
-      .slice(0, MAX_VERSIONS);
+/** Reads what a version says about itself. Rejects if the repository is not a package. */
+async function previewOf(repository: Repository): Promise<Preview> {
+  const { commit } = repository.suggested;
+  const names = await repository.names(commit);
+  const parts = /^(?:scripts|assets|editor|index\.(?:[cm]?[jt]s|[jt]sx))$/;
+  if (!names.some((name) => parts.test(name))) throw new Error(NOT_A_PACKAGE);
+  let info: Preview['info'] = {};
+  if (names.includes(PACKAGE_INFO_FILE)) {
     try {
-      const name = await run('symbolic-ref', '--short', 'HEAD');
-      const latest = await run('log', '-1', '--format=%H%x09%cI', 'HEAD');
-      const [commit = '', date = ''] = latest.split('\t');
-      versions.push({ name, commit, date, branch: true });
+      const contents = await repository.read(commit, PACKAGE_INFO_FILE);
+      info = parsePackageJson(contents.toString('utf8'));
     } catch {
-      // It has no default branch.
+      // The package still works without its description.
     }
-    const version = suggestedVersion(versions);
-    if (!version) throw new Error('The repository is empty.');
-    if (version.commit === previewed) return { versions, preview: null };
-
-    const show = (path: string, maxBytes?: number): Promise<Buffer> =>
-      git(['-C', folder, 'show', `${version.commit}:${path}`], cwd, maxBytes);
-    const names = (await run('ls-tree', '--name-only', '-z', version.commit)).split('\0');
-    const parts = /^(?:scripts|assets|editor|index\.(?:[cm]?[jt]s|[jt]sx))$/;
-    if (!names.some((name) => parts.test(name))) throw new Error(NOT_A_PACKAGE);
-    let info: Preview['info'] = {};
-    if (names.includes(PACKAGE_INFO_FILE)) {
-      try {
-        info = parsePackageJson((await show(PACKAGE_INFO_FILE)).toString('utf8'));
-      } catch {
-        // The package still works without its description.
-      }
+  }
+  const readImage = async (path: string): Promise<PreviewImage | null> => {
+    if (!path.includes('/') && !names.includes(path)) return null;
+    try {
+      const contents = await repository.read(commit, path, MAX_IMAGE_BYTES);
+      return { extension: extname(path), contents };
+    } catch {
+      return null; // there is no such file, or it is too large
     }
-    const showImage = async (path: string): Promise<PreviewImage | null> => {
-      if (!path.includes('/') && !names.includes(path)) return null;
-      try {
-        return { extension: extname(path), contents: await show(path, MAX_IMAGE_BYTES) };
-      } catch {
-        return null; // there is no such file, or it is too large
-      }
-    };
-    const listing = readPackageListing(info);
-    const { commit } = version;
-    const extendsEditor = names.includes(EDITOR_FOLDER);
-    const preview: Preview = { commit, extendsEditor, info, thumbnail: null, screenshots: [] };
-    for (const path of listing.thumbnails) preview.thumbnail ??= await showImage(path);
-    for (const { image, caption } of listing.screenshots) {
-      const shown = await showImage(image);
-      if (shown) preview.screenshots.push({ ...shown, caption });
-    }
-    return { versions, preview };
-  });
+  };
+  const listing = readPackageListing(info);
+  const extendsEditor = names.includes(EDITOR_FOLDER);
+  const preview: Preview = { commit, extendsEditor, info, thumbnail: null, screenshots: [] };
+  for (const path of listing.thumbnails) preview.thumbnail ??= await readImage(path);
+  for (const { image, caption } of listing.screenshots) {
+    const shown = await readImage(image);
+    if (shown) preview.screenshots.push({ ...shown, caption });
+  }
+  return preview;
 }
-
-const NOT_A_PACKAGE =
-  'This repository is not a package. A package has index.js, scripts/, assets/ or editor/ at the top.';
 
 /** Keeps the description of a package under names of our own. */
 async function savePreview(name: string, preview: Preview): Promise<void> {
   const folder = previewFolder(name);
-  await remove(folder);
+  await removeFolder(folder);
   mkdirSync(folder, { recursive: true });
   const save = async (label: string, { extension, contents }: PreviewImage): Promise<string> => {
     const image = label + extension.toLowerCase();
@@ -320,99 +301,40 @@ function aboutPreview(name: string): Record<string, unknown> {
  * @param name Empty for the name that the package gives itself.
  * @returns The name it is listed under.
  */
-export async function addOnlinePackage(address: string, name: string): Promise<string> {
+export function addOnlinePackage(address: string, name: string): Promise<string> {
   const url = repositoryUrl(address);
   if (name) checkNameIsFree(name);
-  const { versions, preview } = await inspect(url);
-  const chosen = name || suggestName(preview?.info ?? {}, url);
-  checkNameIsFree(chosen);
-  if (preview) await savePreview(chosen, preview);
-  updateOnline((records) => {
-    records[chosen] = { url, versions, checked: new Date().toISOString(), downloaded: null };
+  return withRepositories(async (open) => {
+    const repository = await open(url);
+    const preview = await previewOf(repository);
+    const chosen = name || suggestName(preview.info, url);
+    checkNameIsFree(chosen);
+    await savePreview(chosen, preview);
+    rememberVersions(chosen, repository);
+    return chosen;
   });
-  return chosen;
 }
 
 /** Looks up the versions of an online package. */
 export async function checkOnlinePackage(root: string, name: string): Promise<void> {
   const { url } = requireOnline(root, name);
   const wasListed = findOnline(name) !== undefined;
-  const { versions, preview } = await inspect(url, previewedCommit(name));
-  if (wasListed && !findOnline(name)) return; // it was taken off the list in the meantime
-  if (preview) await savePreview(name, preview);
-  updateOnline((records) => {
-    const downloaded = findOnline(name, records)?.downloaded ?? null;
-    records[name] = { url, versions, checked: new Date().toISOString(), downloaded };
+  await withRepositories(async (open) => {
+    const repository = await open(url);
+    const isNews = repository.suggested.commit !== previewedCommit(name);
+    const preview = isNews ? await previewOf(repository) : null;
+    const listed = findOnline(name);
+    if (wasListed && !listed) return; // it was taken off the list in the meantime
+    // The description is that of the package on the list, which can be another one.
+    const isSame = !listed || isSameRepository(listed.url, url);
+    if (preview && isSame) await savePreview(name, preview);
+    rememberVersions(name, repository);
   });
 }
 
 /**
- * Downloads a version of a package, for all projects on this computer.
- * @param version Its name, or null for the newest.
- * @param trash Moves the version it replaces, which may have been edited, to the system's trash.
- * @returns A message for the user if the old version could not be moved.
- */
-export async function downloadPackage(
-  root: string,
-  name: string,
-  version: string | null,
-  trash: (path: string) => Promise<void>,
-): Promise<string | undefined> {
-  checkPackageName(name);
-  const isKnown = (): PackageVersion | undefined => {
-    const versions = findOnline(name)?.versions ?? [];
-    return version === null ? suggestedVersion(versions) : versions.find((v) => v.name === version);
-  };
-  if (!isKnown()) await checkOnlinePackage(root, name);
-  const found = isKnown();
-  if (!found) throw new Error(`"${name}" has no version ${version ?? 'to download'}.`);
-  const { url } = requireOnline(root, name);
-
-  const parent = join(downloadsFolder(), name);
-  mkdirSync(parent, { recursive: true });
-  checkPackageFolder(realpathSync(root), realpathSync(parent));
-  const label = found.name.replace(/[^\w.-]+/g, '-');
-  const folder = realpathSync(mkdtempSync(join(parent, `${label}-`)));
-  let downloaded: PackageVersion;
-  try {
-    const cwd = downloadsFolder();
-    const only = ['--depth=1', '--single-branch', `--branch=${found.name}`];
-    await git(['clone', '--quiet', ...only, '--', url, folder], cwd);
-    const latest = await git(['-C', folder, 'log', '-1', '--format=%H%x09%cI'], cwd);
-    const [commit = '', date = ''] = latest.toString('utf8').trim().split('\t');
-    // A branch can have moved on since its versions were looked up.
-    downloaded = { ...found, commit, date: commit === found.commit ? found.date : date };
-    await rm(join(folder, '.git'), { recursive: true, force: true, maxRetries: 5 });
-    const { scripts, assets } = await packageFiles(folder);
-    const isPackage = scripts.length + assets.length > 0 || existsSync(join(folder, EDITOR_FOLDER));
-    if (!isPackage) throw new Error(NOT_A_PACKAGE);
-  } catch (error) {
-    await remove(folder);
-    throw error;
-  }
-
-  const registry = readRegistry();
-  const previous = Object.hasOwn(registry.packages, name) ? registry.packages[name] : undefined;
-  registry.packages[name] = folder;
-  writeJson(registryFile(), registry);
-  updateOnline((records) => {
-    const record = findOnline(name, records);
-    if (!record) return;
-    record.downloaded = downloaded;
-    const listed = record.versions.findIndex((v) => v.name === downloaded.name);
-    if (listed >= 0) record.versions[listed] = downloaded;
-  });
-  if (!previous || !isDownload(previous) || !existsSync(previous)) return undefined;
-  try {
-    await trash(previous);
-    return undefined;
-  } catch {
-    return `The previous version could not be moved to the trash. It is still in ${previous}.`;
-  }
-}
-
-/**
- * Takes a package off the list of this computer. A folder that the user chose stays as it is.
+ * Takes a package off the list of this computer. A folder that the user chose stays as it is, and
+ * so do the versions, which other projects can use.
  * @param trash Moves the downloaded files, which may have been edited, to the system's trash.
  */
 export async function unregisterPackage(
@@ -427,7 +349,7 @@ export async function unregisterPackage(
   if (findOnline(name)) {
     const folder = join(downloadsFolder(), name);
     if (existsSync(folder)) await trash(folder);
-    updateOnline((records) => delete records[name]);
+    updateOnline(({ packages }) => delete packages[name]);
   }
   const registry = readRegistry();
   delete registry.packages[name];

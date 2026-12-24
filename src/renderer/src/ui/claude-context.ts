@@ -133,8 +133,13 @@ function listProject({ library }: Editor, kind: ProjectList): string[] {
         .filter((p) => p.linked)
         .map((p) => {
           const about = [packageTitle(p), p.info?.description].filter((t) => t && t !== p.name);
-          const missing = p.available ? '' : ' (not on this computer)';
-          return `${p.name}${about.length > 0 ? `: ${about.join('. ')}` : ''}${missing}`;
+          const isVersion = p.url !== undefined;
+          const note = !p.available
+            ? ' (not on this computer)'
+            : isVersion
+              ? ' (downloaded version, read-only)'
+              : '';
+          return `${p.name}${about.length > 0 ? `: ${about.join('. ')}` : ''}${note}`;
         });
   }
 }

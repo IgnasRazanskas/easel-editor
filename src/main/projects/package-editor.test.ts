@@ -51,6 +51,8 @@ const change = (request: PackageChange) => {
     root: game,
     chooseFolder: () => Promise.resolve(null),
     trash: () => Promise.resolve(),
+    projects: () => [game],
+    ask: () => Promise.reject(new Error('Nobody asked')),
     askAboutEditor: (title, source) => {
       asked.push([title, source]);
       return Promise.resolve(answer);

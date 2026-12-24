@@ -6,22 +6,49 @@ import {
   realpathSync,
   writeFileSync,
 } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
+import { basename, isAbsolute, join, relative } from 'node:path';
+import type { PackageVersion } from '../../shared/packages';
+import { checkPackageHelper, updateGameFiles } from './game-files';
 import { writeJson } from './json-file';
-import { checkNameIsFree, findOnline, isDownload } from './online-packages';
+import { checkNameIsFree, onlinePackage, rememberVersions } from './online-packages';
 import { PACKAGE_INFO_FILE } from './package-info';
+import { downloadVersion } from './package-versions';
+import { cloneRepository, withRepositories, type OpenRepository } from './repositories';
 import packageSupport from './template/easel-packages.mjs?raw';
 import prefabSupport from 'virtual:easel-prefab-bundle';
 import {
   checkPackageFolder,
   checkPackageName,
   packageList,
+  ownFoldersFile,
+  ownFoldersKey,
   packageManifest,
   readLinks,
+  readOwnFolders,
   readRegistry,
   registryFile,
+  versionFolder,
   type PackageLink,
 } from './template/easel-packages.mjs';
+
+/** What changing the packages of a project needs of the editor. */
+export interface LinkHost {
+  /** Moves a file or folder to the system's trash. */
+  trash: (path: string) => Promise<void>;
+  /** Asks the user something. Resolves to the number of the button, of which the last cancels. */
+  ask: (question: Question) => Promise<number>;
+}
+
+export interface Question {
+  message: string;
+  detail: string;
+  buttons: string[];
+}
+
+/** The user cancelled a change, so nothing was done. */
+export class Cancelled extends Error {
+  override name = 'Cancelled';
+}
 
 /** Folder arguments come only from the native folder picker. */
 export function registerPackage(
@@ -67,6 +94,7 @@ function titleOf(name: string): string {
   return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
+/** Links the folder of a package on this computer to a project, or removes any link. */
 export function linkPackage(root: string, name: string, linked: boolean): string | undefined {
   checkPackageName(name);
   const manifest = readLinks(root);
@@ -75,39 +103,167 @@ export function linkPackage(root: string, name: string, linked: boolean): string
     if (!packageList(root, true).some((item) => item.name === name && item.available)) {
       throw new Error(`Download or locate "${name}" before importing it.`);
     }
-    if (existsSync(join(root, 'public/__packages'))) {
-      throw new Error('Move public/__packages before using linked packages.');
-    }
+    checkPlaceForPackages(root);
     warning = ensurePackageSupport(root);
-    manifest.packages[name] = linkTo(manifest.packages, name);
+    if (!Object.hasOwn(manifest.packages, name)) manifest.packages[name] = { source: 'local' };
   } else {
     delete manifest.packages[name];
+    setOwnFolder(root, name, null);
   }
   writeJson(join(root, packageManifest), manifest);
   return warning;
 }
 
-/** Notes the version that was just downloaded in a project that links the package. */
-export function updateLink(root: string, name: string): void {
+function checkPlaceForPackages(root: string): void {
+  if (existsSync(join(root, 'public/__packages'))) {
+    throw new Error('Move public/__packages before using linked packages.');
+  }
+}
+
+// --- Versions ------------------------------------------------------------------------------------
+
+/**
+ * Makes a project use a version of an online package, and links it if it was not. Other projects
+ * keep theirs. Downloads it if this computer does not have it.
+ * @param wanted The name of the version. Null for the one that the project names, or else the
+ * newest.
+ * @returns A message for the user about something that is left to do.
+ */
+export async function useVersion(
+  root: string,
+  name: string,
+  wanted: string | null,
+  host: LinkHost,
+): Promise<string | undefined> {
+  checkPackageName(name);
+  const online = onlinePackage(root, name);
+  if (!online) throw new Error(`"${name}" is not an online package.`);
+  const { url } = online;
+  checkPlaceForPackages(root);
+  const chosen = await withRepositories(async (open) => {
+    const { packages } = readLinks(root);
+    const link = Object.hasOwn(packages, name) ? packages[name] : undefined;
+    const version = await findVersion(open, name, online.versions, url, link, wanted);
+    await downloadVersion(open, url, version);
+    return version;
+  });
+  await updatePackageHelper(root, host);
+  const warning = ensurePackageSupport(root);
+  // Read again, as downloading takes a while.
   const manifest = readLinks(root);
-  if (!Object.hasOwn(manifest.packages, name)) return;
-  manifest.packages[name] = linkTo(manifest.packages, name);
+  const { name: version, commit } = chosen;
+  manifest.packages[name] = { source: 'local', url, version, commit };
   writeJson(join(root, packageManifest), manifest);
+  setOwnFolder(root, name, null);
+  return warning;
+}
+
+/** Finds the commit of a version. Only asks the repository if this computer lacks the version. */
+async function findVersion(
+  open: OpenRepository,
+  name: string,
+  known: readonly PackageVersion[],
+  url: string,
+  link: PackageLink | undefined,
+  wanted: string | null,
+): Promise<Pick<PackageVersion, 'name' | 'commit'>> {
+  if (wanted === null && link?.commit) return { name: link.version ?? '', commit: link.commit };
+  const label = wanted ?? link?.version;
+  const listed = label === undefined ? undefined : known.find((version) => version.name === label);
+  if (listed && existsSync(versionFolder(url, listed.commit))) return listed;
+  const repository = await open(url);
+  rememberVersions(name, repository);
+  if (label === undefined) return repository.suggested;
+  const found = repository.versions.find((version) => version.name === label);
+  if (!found) throw new Error(`"${name}" has no version ${label}.`);
+  return found;
 }
 
 /**
- * Says where a downloaded package came from, so that others can download it too. For a folder of
- * the user it leaves the link as it is, which can still tell others.
+ * The code in a game that reads its packages has to know of versions, or `npm run dev` would use
+ * others than Easel does.
  */
-function linkTo(links: Readonly<Record<string, PackageLink>>, name: string): PackageLink {
-  const folder = readRegistry().packages[name];
-  const online = findOnline(name);
-  if (folder && online?.downloaded && isDownload(folder)) {
-    return { source: 'local', url: online.url, version: online.downloaded.name };
+async function updatePackageHelper(root: string, { ask, trash }: LinkHost): Promise<void> {
+  const outdated = checkPackageHelper(root);
+  if (outdated.changed.length > 0) {
+    const names = outdated.changed.join(' and ');
+    const answer = await ask({
+      message: `Replace ${names} of this project?`,
+      detail:
+        'The project needs a newer one, so that “npm run dev” and “npm run build” use the same ' +
+        'version of a package as Easel. Someone changed this one. It goes to the trash of your ' +
+        'computer, where you can look up what was changed.',
+      buttons: ['Replace', 'Cancel'],
+    });
+    if (answer !== 0) throw new Cancelled();
   }
-  const link = Object.hasOwn(links, name) ? links[name] : undefined;
-  return link ?? { source: 'local' };
+  await updateGameFiles(root, outdated, trash);
 }
+
+// --- Folders of the user for one project ---------------------------------------------------------
+
+/**
+ * Makes a project use a folder of the user instead of a version, on this computer. Others who open
+ * the project go on using the version.
+ */
+export async function useOwnFolder(
+  root: string,
+  name: string,
+  folder: string,
+  host: LinkHost,
+): Promise<string | undefined> {
+  checkPackageName(name);
+  if (!isAbsolute(folder)) throw new Error('Choose an absolute package folder.');
+  if (!Object.hasOwn(readLinks(root).packages, name)) {
+    throw new Error(`Import "${name}" into this project first.`);
+  }
+  const path = realpathSync(folder);
+  checkPackageFolder(realpathSync(root), path);
+  await updatePackageHelper(root, host);
+  const warning = ensurePackageSupport(root);
+  setOwnFolder(root, name, path);
+  return warning;
+}
+
+/** Clones the version that a project uses to a folder where the user can change it, and uses that. */
+export async function editCopy(
+  root: string,
+  name: string,
+  folder: string,
+  host: LinkHost,
+): Promise<string | undefined> {
+  checkPackageName(name);
+  const link = readLinks(root).packages[name];
+  if (!link?.url || !link.commit) throw new Error(`"${name}" does not use a version here.`);
+  if (!isAbsolute(folder)) throw new Error('Choose an absolute package folder.');
+  checkPackageFolder(root, folder);
+  if (existsSync(folder) && readdirSync(folder).length > 0) {
+    throw new Error(`${basename(folder)} has files in it. Choose a new or empty folder.`);
+  }
+  // It was checked that the commit belongs to the repository, or else there is no such folder.
+  await withRepositories((open) =>
+    downloadVersion(open, link.url!, { name: link.version ?? name, commit: link.commit! }),
+  );
+  await cloneRepository(link.url, link.commit, folder);
+  return useOwnFolder(root, name, folder, host);
+}
+
+/** @param folder Null to go back to the version that the project says. */
+function setOwnFolder(root: string, name: string, folder: string | null): void {
+  const list = readOwnFolders();
+  const known = ownFoldersKey(root, list);
+  if (folder === null && (known === undefined || !Object.hasOwn(list.projects[known]!, name)))
+    return;
+  const key = known ?? realpathSync(root);
+  const folders = { ...list.projects[key] };
+  if (folder === null) delete folders[name];
+  else folders[name] = folder;
+  if (Object.keys(folders).length > 0) list.projects[key] = folders;
+  else delete list.projects[key];
+  writeJson(ownFoldersFile(), list);
+}
+
+// --- The files of a project ----------------------------------------------------------------------
 
 /** Upgrade the previous Easel template at its extension points. Leave custom configs alone. */
 function ensurePackageSupport(root: string): string | undefined {

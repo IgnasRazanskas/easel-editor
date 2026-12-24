@@ -171,7 +171,7 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 | File                         | Whose                                                                    | In version control |
 | ---------------------------- | ------------------------------------------------------------------------ | ------------------ |
 | `.easel/project.json`        | Shared by everyone on the project                                        | Yes                |
-| `.easel/packages.json`       | [Linked packages](packages.md) for the project, optional                 | Yes                |
+| `.easel/packages.json`       | [Linked packages](packages.md) and their versions, optional              | Yes                |
 | `.easel/refresh-prefabs.mjs` | Generated helper for Vite when packages contain prefabs                  | Yes                |
 | `.easel/user.json`           | How one user left the editor                                             | No                 |
 | `.easel/chats/`              | One user's [chats in AI Code](claude-code.md#where-chats-are-saved)      | No                 |
