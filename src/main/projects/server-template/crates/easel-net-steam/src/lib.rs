@@ -14,7 +14,8 @@ use std::thread;
 use std::time::Duration;
 use steamworks::networking_sockets::{ListenSocket, NetConnection};
 use steamworks::networking_types::{
-    ListenSocketEvent, NetConnectionEnd, NetworkingConnectionState, NetworkingIdentity, SendFlags,
+    AppNetConnectionEnd, ListenSocketEvent, NetConnectionEnd, NetworkingConnectionState,
+    NetworkingIdentity, SendFlags,
 };
 use steamworks::{Client, SteamId};
 
@@ -121,9 +122,11 @@ fn receive(connection: &mut NetConnection) -> Vec<Vec<u8>> {
     messages.iter().map(|m| m.data().to_vec()).collect()
 }
 
-/// Closes a connection once everything before it has been sent.
-fn close(connection: NetConnection, reason: &str) {
-    connection.close(NetConnectionEnd::AppGeneric, Some(reason), true);
+/// Closes a connection once everything before it has been sent. The server says why in its last
+/// message. Steam could take a text too, but steamworks 0.12 frees that before Steam reads it.
+fn close(connection: NetConnection) {
+    let end = NetConnectionEnd::App(AppNetConnectionEnd::generic_normal());
+    connection.close(end, None, true);
 }
 
 struct SteamServer {
@@ -141,7 +144,7 @@ impl SteamServer {
     fn remove(&mut self, id: SteamId, events: &mut Vec<ServerEvent>) {
         if let Some(peer) = self.peers.remove(&id) {
             if let Some(connection) = self.connections.remove(&peer) {
-                close(connection, "");
+                close(connection);
                 events.push(ServerEvent::Disconnected(peer));
             }
         }
@@ -186,10 +189,10 @@ impl ServerTransport for SteamServer {
         }
     }
 
-    fn disconnect(&mut self, peer: PeerId, reason: &str) {
+    fn disconnect(&mut self, peer: PeerId, _reason: &str) {
         self.peers.retain(|_, other| *other != peer);
         if let Some(connection) = self.connections.remove(&peer) {
-            close(connection, reason);
+            close(connection);
         }
     }
 
@@ -253,9 +256,9 @@ impl ClientTransport for SteamClient {
         }
     }
 
-    fn close(&mut self, reason: &str) {
+    fn close(&mut self, _reason: &str) {
         if let Some(connection) = self.connection.take() {
-            close(connection, reason);
+            close(connection);
         }
     }
 }
