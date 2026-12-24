@@ -23,6 +23,7 @@ import {
   sceneSettings,
 } from './lighting.js';
 import { findSkeleton, projectAssets } from './load-assets.js';
+import { addPackageComponents } from './package-runtime.js';
 import { particleOptions } from './particles.js';
 import { spriteOptions } from './sprites.js';
 import { addScreen, addElement, elementFile, bindElementAsset, addControls } from './world-ui.js';
@@ -226,6 +227,7 @@ export async function createEntities(
   }
   app.physics.addEntities(objects, entities);
   app.network?.addEntities(objects, entities);
+  await addPackageComponents(app, objects, entities);
   return root;
 }
 
@@ -446,25 +448,25 @@ export async function addScript(app, entity, name, { enabled = true, attributes 
   const values = await loadAssets(app, fields, attributes);
   if (!entity.script) entity.addComponent('script');
   const script = entity.script.create(name, { enabled, attributes: values });
-  if (script) reportUnset(entity, name, fields, script);
+  if (script) reportUnset(entity, `the script "${name}"`, fields, script);
 }
 
 /** Logs an error for every attribute marked `@required` that has no value. */
-function reportUnset(entity, script, fields, values, prefix = '') {
+export function reportUnset(entity, owner, fields, values, prefix = '') {
   const isUnset = (value) => value === null || value === undefined || value === '';
   for (const [name, field] of fields) {
     const value = values[name] === undefined ? field.default : values[name];
     const items = field.array ? (value ?? []) : [value];
     if (field.required && (items.length === 0 || items.some(isUnset))) {
       console.error(
-        `"${entity.name}": the required attribute "${prefix}${name}" of the script "${script}" is not set`,
+        `"${entity.name}": the required attribute "${prefix}${name}" of ${owner} is not set`,
       );
     }
     if (field.type !== 'json') continue;
     const children = field.schema.map((child) => [child.name, child]);
     items.forEach((item, index) => {
       const at = `${prefix}${name}${field.array ? `[${index}]` : ''}.`;
-      if (item) reportUnset(entity, script, children, item, at);
+      if (item) reportUnset(entity, owner, children, item, at);
     });
   }
 }
@@ -475,7 +477,7 @@ const referencesByApp = new WeakMap();
  * What a script gets for an Entity attribute that names a prefab: a disabled entity that is not in
  * the scene, without components. `instantiate(options)` adds the prefab, like {@link addPrefab}.
  */
-function prefabReference(app, path) {
+export function prefabReference(app, path) {
   if (!referencesByApp.has(app)) referencesByApp.set(app, new Map());
   const references = referencesByApp.get(app);
   if (!references.has(path)) {

@@ -166,6 +166,16 @@ export interface EaselScript {
   attributes?: Record<string, unknown>;
 }
 
+/**
+ * A component that a linked package adds, such as `inventory:container`. Its fields are next to
+ * `type`, stored like the attributes of scripts. Those that have their default are left out.
+ */
+export interface EaselPackageComponent {
+  type: `${string}:${string}`;
+  enabled?: boolean;
+  [field: string]: unknown;
+}
+
 export interface EaselLight extends Partial<LightSettings> {
   type: 'light';
   layers?: string[];
@@ -189,7 +199,8 @@ export type EaselComponent =
   | EaselSprite
   | EaselUi
   | EaselGSplat
-  | EaselScript;
+  | EaselScript
+  | EaselPackageComponent;
 
 export interface EaselObject {
   /** Unique in the file. The game uses it as `entity.guid`; entity attributes refer to it. */

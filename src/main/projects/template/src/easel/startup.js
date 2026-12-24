@@ -3,6 +3,7 @@ import { gameSettings } from './game-settings.js';
 import { projectAssets } from './load-assets.js';
 import { configureBatches } from './load-scene.js';
 import { initNetwork } from './network.js';
+import { startPackages } from './package-runtime.js';
 import { initPhysics } from './physics.js';
 
 export { readGameSettings } from './game-settings.js';
@@ -65,7 +66,10 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
   map.textContent = JSON.stringify({ imports });
   document.head.append(map);
 
-  const local = new Map(scripts.map(({ path, load }) => [path, load]));
+  const packages = scripts.filter((entry) => entry.package);
+  const local = new Map(
+    scripts.filter((entry) => !entry.package).map(({ path, load }) => [path, load]),
+  );
   const order = new Set([...settings.scriptOrder, ...[...local.keys()].sort()]);
   const total = settings.preload.length + order.size + 1;
   const loading = reportLoading(app, settings.loadingScreen, total);
@@ -73,6 +77,7 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
     const assets = projectAssets(app);
     // Before physics, so objects of other players move before the bodies that follow them.
     initNetwork(app);
+    await startPackages(app, packages);
     await Promise.all([assets.prepare(), initPhysics(app)]);
     await Promise.all(
       settings.preload.map(async (path) => {

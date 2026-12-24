@@ -42,6 +42,7 @@ MyGame/
     easel/network-protocol.js Packets between games and servers, with network-protocol.d.ts
     easel/network-settings.js Network Object defaults, with network-settings.d.ts
     easel/load-scene.js     Turns scene and prefab files into entities
+    easel/package-runtime.js Starts linked packages and adds their components to entities
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
     easel/load-assets.d.ts  Types for code editors
     easel/api.json          The version for packages of these files
@@ -174,7 +175,7 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 | ---------------------------- | ------------------------------------------------------------------------ | ------------------ |
 | `.easel/project.json`        | Shared by everyone on the project                                        | Yes                |
 | `.easel/packages.json`       | [Linked packages](packages.md) and their versions, optional              | Yes                |
-| `.easel/refresh-prefabs.mjs` | Generated helper for Vite when packages contain prefabs                  | Yes                |
+| `.easel/refresh-prefabs.mjs` | Generated helper for Vite when packages have prefabs or components       | Yes                |
 | `.easel/user.json`           | How one user left the editor                                             | No                 |
 | `.easel/chats/`              | One user's [chats in AI Code](claude-code.md#where-chats-are-saved)      | No                 |
 | `.easel/tasks/`              | One user's [task list in AI Code](claude-code.md#tasks)                  | No                 |

@@ -9,6 +9,10 @@ import {
   textureLoader,
 } from '../../projects/template/src/easel/load-scene.js';
 import {
+  isPackageType,
+  updatePackageComponent,
+} from '../../projects/template/src/easel/package-runtime.js';
+import {
   addControls,
   addElement,
   addScreen,
@@ -34,7 +38,7 @@ import {
 
 const SCRIPT_PREFIX = 'script:';
 
-/** What the engine calls the components. The others belong to the physics. */
+/** What the engine calls the components. The others belong to the physics or to packages. */
 const ENGINE_NAMES = {
   screen: 'screen',
   element: 'element',
@@ -85,6 +89,9 @@ export async function updateComponents(context, entity, before, after) {
     if (type.startsWith(SCRIPT_PREFIX)) {
       await updateScript(context, entity, type.slice(SCRIPT_PREFIX.length), from, to);
     } else if (type in ENGINE_NAMES) await updateComponent(context, entity, from, to);
+    else if (isPackageType(type)) {
+      await updatePackageComponent(context.app, entity, type, to, context.entities);
+    }
   }
   if (entity.element && changed.some((type) => ['element', 'button', 'scroll-view'].includes(type)))
     entity.element.useInput = needsInput(context.scene, after);

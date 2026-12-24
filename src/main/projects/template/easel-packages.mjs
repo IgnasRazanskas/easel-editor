@@ -279,15 +279,18 @@ const fsUrl = (file) => '@fs/' + encodeURI(file).replaceAll('#', '%23').replaceA
 
 const isDocument = (path) => /\.(?:prefab|scene)\.json$/.test(path);
 
-/** The rules of the editor. They bring the engine with them, so only load them if needed. */
-function loadRules(root, play) {
-  return play ? play() : import(pathToFileURL(join(root, '.easel/refresh-prefabs.mjs')).href);
+/**
+ * The rules of the editor, which import the engine, so they are only loaded if needed.
+ * @param lent Those of Easel itself, in Play and in builds of a game without an installed engine.
+ */
+function loadRules(root, lent) {
+  return lent ? lent() : import(pathToFileURL(join(root, '.easel/refresh-prefabs.mjs')).href);
 }
 
 /** Reads the types of components of a package, with only what a game needs of them. */
-async function readTypes(name, path, files, root, play) {
+async function readTypes(name, path, files, root, lent) {
   if (!files.length) return { types: [], problems: [] };
-  const { readComponentTypes } = await loadRules(root, play);
+  const { readComponentTypes } = await loadRules(root, lent);
   const { types, problems } = readComponentTypes(
     name,
     await Promise.all(
@@ -307,9 +310,9 @@ const forGame = ({ name, type, array, default: value, was, required, schema }) =
 
 // Scenes store full instances. Apply the same rules as opening the project in
 // Easel, in memory, so a change elsewhere never requires resaving every game.
-async function refreshPrefabs(root, assets, types, play) {
+async function refreshPrefabs(root, assets, types, lent) {
   if (![...assets.keys()].some((path) => path.endsWith('.prefab.json'))) return new Map();
-  const { packageDocuments } = await loadRules(root, play);
+  const { packageDocuments } = await loadRules(root, lent);
   const files = [];
   for (const [path, file] of assets) {
     if (isDocument(path)) files.push({ path, contents: await readFile(file, 'utf8') });
@@ -341,6 +344,7 @@ export function linkedPackages(play) {
   let root;
   let base;
   let building;
+  let lent = play;
   const allTypes = () => started.flatMap(({ types }) => types);
   return {
     name: 'easel-linked-packages',
@@ -353,6 +357,8 @@ export function linkedPackages(play) {
       if (isPreview) return;
       root = resolve(config.root || '.');
       building = command === 'build';
+      const plugins = (config.plugins ?? []).flat(Infinity);
+      lent ??= plugins.find((plugin) => plugin?.api?.packageRules)?.api.packageRules;
       modules.clear();
       assets.clear();
       entries.clear();
@@ -361,6 +367,7 @@ export function linkedPackages(play) {
       started = [];
       warnings = [];
       const packages = packageList(root);
+      const order = [];
       if (!packages.length) return;
       if (existsSync(join(root, 'public', packageMount))) {
         throw new Error('Move public/' + packageMount + ' before using linked packages.');
@@ -399,14 +406,16 @@ export function linkedPackages(play) {
         for (const file of files.assets) assets.set(prefix + file, path + '/' + file);
         if (files.entry) entries.set(name, path + '/' + files.entry);
         for (const file of files.gameScripts) gameModules.set(prefix + file, path + '/' + file);
-        const { types, problems } = await readTypes(name, path, files.components, root, play);
+        const { types, problems } = await readTypes(name, path, files.components, root, lent);
         warnings.push(...problems.map((problem) => title + ': ' + problem));
         if (types.length || files.gameEntry) {
           const entry = files.gameEntry && prefix + files.gameEntry;
-          started.push({ name, title, version, needs: others, types, entry });
+          started.push({ name, title, version, needs: needed, types, entry });
         }
+        order.push({ name, needs: others });
       }
-      started = inStartOrder(started);
+      const names = inStartOrder(order).map((item) => item.name);
+      started.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
       return {
         resolve: { dedupe: ['playcanvas'] },
         optimizeDeps: { exclude: [...entries.keys()] },
@@ -448,7 +457,7 @@ export function linkedPackages(play) {
         if (isDocument(key)) {
           let updates;
           try {
-            refreshed ??= refreshPrefabs(root, assets, allTypes(), play);
+            refreshed ??= refreshPrefabs(root, assets, allTypes(), lent);
             updates = await refreshed;
           } catch (error) {
             return next(error);
@@ -487,7 +496,7 @@ export function linkedPackages(play) {
     },
     async buildStart() {
       if (!building) return;
-      const refreshed = await refreshPrefabs(root, assets, allTypes());
+      const refreshed = await refreshPrefabs(root, assets, allTypes(), lent);
       for (const [fileName, source] of refreshed) {
         this.emitFile({ type: 'asset', fileName, source });
       }

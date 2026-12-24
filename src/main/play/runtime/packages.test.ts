@@ -1,0 +1,327 @@
+// @vitest-environment jsdom
+import {
+  Application,
+  Color,
+  Curve,
+  Entity,
+  NullGraphicsDevice,
+  Script,
+  Vec3,
+  type AppBase,
+} from 'playcanvas';
+import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest';
+import { readComponentTypes, type ComponentType } from '../../../shared/component-types';
+import { gameSettings, type GameSettings } from '../../../shared/game-settings';
+
+type Data = Record<string, unknown>;
+interface Hooks {
+  add: (entity: Entity, data: Data) => unknown;
+  update?: (component: unknown, data: Data) => void;
+  remove?: (component: unknown) => void;
+}
+interface PackageGame {
+  addComponent: (type: string, hooks: Hooks) => void;
+  attach: (entity: Entity, type: string, data?: Data) => Promise<unknown>;
+}
+type Setup = (app: AppBase, game: PackageGame) => unknown;
+interface Entry {
+  path: string;
+  package?: { name: string; title: string; version: string };
+  needs?: string[];
+  components?: ComponentType[];
+  load?: () => Promise<object>;
+}
+interface Runtime {
+  startGame(
+    app: AppBase,
+    game: { addScene: Loader['addScene']; scene: object; scripts: Entry[]; settings: GameSettings },
+    message: HTMLElement,
+  ): Promise<{ live: { update(scene: object): Promise<void> } }>;
+}
+interface Loader {
+  addScene: (app: AppBase, scene: object) => Promise<Entity>;
+  addPrefab: (app: AppBase, prefab: object) => Promise<Entity>;
+}
+
+// Plain JavaScript without types, as Vite serves it to play windows.
+const [runtime] = Object.values(import.meta.glob<Runtime>('./play.js', { eager: true }));
+const [loader] = Object.values(
+  import.meta.glob<Loader>('../../projects/template/src/easel/load-scene.js', { eager: true }),
+);
+
+const CONTAINER = {
+  type: 'inventory:container',
+  title: 'Container',
+  property: 'container',
+  fields: [
+    { name: 'slots', type: 'number', default: 12 },
+    { name: 'items', type: 'string', array: true, was: ['loot'] },
+    { name: 'offset', type: 'vec3', default: [0, 1, 0] },
+    { name: 'tint', type: 'rgba' },
+    { name: 'fade', type: 'curve' },
+    { name: 'owner', type: 'entity' },
+    { name: 'group', type: 'json', schema: [{ name: 'targets', type: 'entity', array: true }] },
+  ],
+};
+const simple = (type: string, ...fields: object[]) => ({
+  ...{ type, title: 'Test', property: type.split(':')[1], fields },
+});
+
+let app: AppBase;
+let error: Mock<typeof console.error>;
+let warn: Mock<typeof console.warn>;
+
+beforeEach(() => {
+  vi.spyOn(console, 'log').mockImplementation(() => undefined); // the engine's version
+  error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const canvas = document.createElement('canvas');
+  app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
+});
+
+afterEach(() => {
+  app.destroy();
+  vi.restoreAllMocks();
+});
+
+/** What the Vite plugin gives to the game for a package. */
+function entry(name: string, components: object[], setup?: Setup, needs: string[] = []): Entry {
+  const files = components.map((data, i) => ({ path: `${i}`, contents: JSON.stringify(data) }));
+  const { types, problems } = readComponentTypes(name, files);
+  expect(problems).toEqual([]);
+  return {
+    path: `public/__packages/${name}/game/index.js`,
+    package: { name, title: name.toUpperCase(), version: '1.0.0' },
+    ...{ needs, components: types },
+    ...(setup ? { load: () => Promise.resolve({ setup }) } : {}),
+  };
+}
+
+function thing(id: string, ...components: object[]): object {
+  return { id, name: id, parent: null, components: [{ type: 'transform' }, ...components] };
+}
+const sceneOf = (...objects: object[]): object => ({
+  ...{ name: 'Main', objects },
+  scripts: { look: { attributes: {} } },
+});
+
+const start = (scene: object, ...scripts: Entry[]) =>
+  runtime!.startGame(
+    app,
+    { addScene: loader!.addScene, scene, scripts, settings: gameSettings() },
+    document.createElement('div'),
+  );
+const find = (name: string) => app.root.findByName(name) as Entity & Record<string, unknown>;
+const messages = (spy: Mock<(...parts: unknown[]) => void>): string[] =>
+  spy.mock.calls.map((call) => call.map((part) => (part as Error).message ?? part).join(' '));
+
+it('gives components their fields as objects, before the scripts start', async () => {
+  let seen: unknown;
+  class Look extends Script {
+    static override scriptName = 'look';
+    initialize(): void {
+      seen = (this.entity as unknown as Data)['container'];
+    }
+  }
+  const progress = vi.fn();
+  app.on('loading:progress', progress);
+  const setup: Setup = (_app, game) => {
+    game.addComponent('inventory:container', { add: (entity, data) => ({ entity, ...data }) });
+  };
+  await start(
+    sceneOf(
+      thing(
+        'chest',
+        { type: 'script:look' },
+        {
+          ...{ type: 'inventory:container', loot: ['key'], owner: 'player', tint: [1, 0, 0, 1] },
+          ...{ group: { targets: ['player', 'gone'] }, unknown: 1 },
+        },
+      ),
+      thing('box', { type: 'inventory:container' }),
+      thing('off', { type: 'inventory:container', enabled: false }),
+      thing('player'),
+    ),
+    entry('inventory', [CONTAINER], setup),
+    { path: 'src/look.js', load: () => Promise.resolve({ Look }) },
+  );
+  const player = find('player');
+  const chest = find('chest')['container'] as Data;
+  expect(chest).toEqual({
+    ...{ entity: find('chest'), slots: 12, items: ['key'], offset: new Vec3(0, 1, 0) },
+    ...{ tint: new Color(1, 0, 0, 1), fade: expect.any(Curve) as Curve, owner: player },
+    group: { targets: [player, null] },
+  });
+  expect(seen).toBe(chest);
+  const box = find('box')['container'] as Data;
+  expect(box).toMatchObject({ items: [], owner: null, group: { targets: [] } });
+  expect(box['offset']).not.toBe(chest['offset']);
+  expect('container' in find('off')).toBe(false);
+  // Only the script and the scene are steps of the loading screen.
+  expect(progress.mock.calls.at(-1)![0]).toMatchObject({ total: 2, done: 2, progress: 1 });
+  expect(error).not.toHaveBeenCalled();
+  expect(warn).not.toHaveBeenCalled();
+});
+
+it('starts one package after the other, and stops them in reverse', async () => {
+  const log: string[] = [];
+  const logs = (name: string): Setup => {
+    return async (_app, game) => {
+      await Promise.resolve();
+      log.push(`setup ${name}`);
+      game.addComponent(`${name}:${name}`, {
+        add: (entity) => log.push(`add ${name} ${entity.name}`),
+        remove: () => log.push(`remove ${name}`),
+      });
+      return () => log.push(`stop ${name}`);
+    };
+  };
+  const [b, a] = [{ type: 'b:b' }, { type: 'a:a' }];
+  await start(
+    sceneOf(thing('one', b, a), thing('two', b)),
+    entry('a', [simple('a:a')], logs('a')),
+    entry('b', [simple('b:b')], logs('b'), ['a']),
+  );
+  expect(log.splice(0)).toEqual(['setup a', 'setup b', 'add a one', 'add b one', 'add b two']);
+  find('two').destroy();
+  expect(log.splice(0)).toEqual(['remove b']);
+  app.destroy();
+  expect(log).toEqual(['remove b', 'stop b', 'remove a', 'stop a']);
+  const canvas = document.createElement('canvas'); // for afterEach
+  app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
+});
+
+it('starts the game without a package that fails, and without those that need it', async () => {
+  const dependent = vi.fn();
+  await start(
+    sceneOf(
+      thing('one', { type: 'a:a' }, { type: 'cat:cat' }, { type: 'gone:x' }),
+      thing('two', { type: 'gone:x' }, { type: 'quiet:quiet' }),
+    ),
+    entry('a', [simple('a:a')], (_app, game) => {
+      game.addComponent('a:a', { add: () => 1 });
+      throw new Error('No license');
+    }),
+    entry('b', [], dependent, ['a']),
+    entry('cat', [simple('cat:cat')], (_app, game) => {
+      game.addComponent('cat:cat', { add: () => 'here' });
+    }),
+    entry('quiet', [simple('quiet:quiet')]),
+  );
+  expect(dependent).not.toHaveBeenCalled();
+  expect(find('one')['cat']).toBe('here');
+  expect('a' in find('one')).toBe(false);
+  expect(messages(error)).toEqual([
+    'A could not start, so the game runs without it: No license',
+    'B did not start, because it needs A.',
+  ]);
+  expect(messages(warn)).toEqual([
+    'Components of the type "gone:x" are left out, because the package "gone" is not in this game.',
+    expect.stringContaining(`QUIET does not call game.addComponent('quiet:quiet', …)`),
+  ]);
+});
+
+it('leaves out only the component that cannot be used', async () => {
+  const number = { name: 'size', type: 'number', default: 1 };
+  const setup: Setup = (_app, game) => {
+    game.addComponent('a:a', {
+      add: (_entity, { size }) => {
+        if (size === 3) throw new Error('Too large');
+        return size;
+      },
+    });
+  };
+  await start(
+    sceneOf(
+      thing('wrong', { type: 'a:a', size: 'big' }),
+      thing('throws', { type: 'a:a', size: 3 }),
+      thing('fine', { type: 'a:a', size: 2 }),
+    ),
+    entry('a', [simple('a:a', number)], setup),
+  );
+  expect(find('fine')['a']).toBe(2);
+  expect(messages(error)).toEqual([
+    '"wrong" is without its component "a:a": "size" has to be a number.',
+    'A could not add "a:a" to "throws": Too large',
+  ]);
+});
+
+it('refuses components that are not described, or have a name that is taken', async () => {
+  const add =
+    (type: string): Setup =>
+    (_app, game) =>
+      game.addComponent(type, { add: () => 1 });
+  await start(
+    sceneOf(),
+    entry('a', [simple('a:a')], add('a:other')),
+    entry('b', [{ ...simple('b:b'), property: 'camera' }], add('b:b')),
+    entry('c', [{ ...simple('c:c'), property: 'bag' }], add('c:c')),
+    entry('d', [{ ...simple('d:d'), property: 'bag' }], add('d:d')),
+    entry('e', [], add('c:c')),
+  );
+  expect(messages(error).map((text) => text.split('without it: ')[1])).toEqual([
+    'No file in components/ of A has the type "a:other".',
+    'The component "b:b" cannot be entity.camera, as entities have that already.',
+    'The component "d:d" cannot be entity.bag, as C uses that name.',
+    'No file in components/ of E has the type "c:c".',
+  ]);
+});
+
+it('adds components from code, and with prefabs', async () => {
+  let game!: PackageGame;
+  const remove = vi.fn();
+  const setup: Setup = (_app, given) => {
+    game = given;
+    game.addComponent('inventory:container', { add: (_entity, data) => data, remove });
+  };
+  await start(sceneOf(), entry('inventory', [CONTAINER], setup));
+  const entity = new Entity('Made', app) as Entity & Data;
+  app.root.addChild(entity);
+  const data = { owner: entity, offset: new Vec3(1, 2, 3), slots: 3 };
+  const component = await game.attach(entity, 'inventory:container', data);
+  expect(component).toMatchObject({ ...data, items: [] });
+  expect(entity['container']).toBe(component);
+  await expect(game.attach(entity, 'inventory:container')).rejects.toThrow('already');
+  await expect(game.attach(entity, 'inventory:bag')).rejects.toThrow('No package');
+  entity.destroy();
+  expect(remove).toHaveBeenCalledExactlyOnceWith(component);
+  const gone = new Entity('Gone', app);
+  const attached = game.attach(gone, 'inventory:container');
+  gone.destroy();
+  expect(await attached).toBeNull();
+
+  const prefab = { objects: [thing('door', { type: 'inventory:container', owner: 'door' })] };
+  const door = (await loader!.addPrefab(app, prefab)) as Entity & Data;
+  expect(door['container']).toMatchObject({ owner: door });
+});
+
+it('follows changes in the editor while the game runs', async () => {
+  const update = vi.fn((component: unknown, data: Data) => Object.assign(component as Data, data));
+  const size = { name: 'size', type: 'number', default: 1 };
+  const { live } = await start(
+    sceneOf(thing('one', { type: 'a:a' }, { type: 'a:b' }), thing('two')),
+    entry('a', [simple('a:a', size), simple('a:b', size)], (_app, game) => {
+      game.addComponent('a:a', { add: (_entity, data) => data, update });
+      game.addComponent('a:b', { add: (_entity, data) => data });
+    }),
+  );
+  const { a, b } = find('one');
+  await live.update(
+    sceneOf(thing('one', { type: 'a:a', size: 2 }, { type: 'a:b', size: 2 }), thing('two')),
+  );
+  expect(find('one')['a']).toBe(a);
+  expect(a).toEqual({ size: 2 });
+  expect(find('one')['b']).not.toBe(b);
+  expect(find('one')['b']).toEqual({ size: 2 });
+  await live.update(
+    sceneOf(
+      thing('one', { type: 'a:a', enabled: false }),
+      thing('two', { type: 'a:a', size: 5 }),
+      thing('three', { type: 'a:b' }),
+    ),
+  );
+  expect('a' in find('one') || 'b' in find('one')).toBe(false);
+  expect(find('two')['a']).toEqual({ size: 5 });
+  expect(find('three')['b']).toEqual({ size: 1 });
+  expect(error).not.toHaveBeenCalled();
+});

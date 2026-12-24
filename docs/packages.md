@@ -15,6 +15,7 @@ Tween library/
   assets/Slider.prefab.json
   assets/track.png
   components/mover.json
+  game/index.js
   editor/index.js
 ```
 
@@ -27,7 +28,7 @@ Files outside the folders on this page other than the index, `package.json` and 
 names are not discovered.
 
 The optional `components/` folder adds [types of components](#component-types) to **Add Component**,
-scenes and prefabs.
+scenes and prefabs, and `game/` has the [code that makes them work](#code-that-runs-when-the-game-starts).
 
 The optional `editor/` folder [extends Easel itself](#extending-the-editor). It never becomes part
 of a game.
@@ -249,6 +250,82 @@ The fields are like the [attributes of scripts](scripts.md#attribute-types):
 [Scenes and prefabs](scene-format.md#components-of-packages-packagename) describes how the components are
 stored, and what happens to them without the package.
 
+## Code that runs when the game starts
+
+The files in `components/` only describe components. What they do is up to `game/index.js`, which can have the
+same endings as the index of the package. It runs in Play, `npm run dev` and builds alike, and like the
+folder above it needs `"easel": { "api": 2 }`. This package turns objects:
+
+```json
+{
+  "type": "spinner:spinner",
+  "title": "Spinner",
+  "description": "Turns the object around its Y axis.",
+  "property": "spinner",
+  "fields": [
+    { "name": "speed", "type": "number", "default": 90, "description": "Degrees per second" }
+  ]
+}
+```
+
+```js
+// game/index.js of the package spinner, next to components/spinner.json with the text above
+export function setup(app, game) {
+  const spinners = new Set();
+  game.addComponent('spinner:spinner', {
+    add(entity, { speed }) {
+      const spinner = { entity, speed };
+      spinners.add(spinner);
+      return spinner;
+    },
+    update(spinner, { speed }) {
+      spinner.speed = speed;
+    },
+    remove(spinner) {
+      spinners.delete(spinner);
+    },
+  });
+  app.on('update', (dt) => {
+    for (const { entity, speed } of spinners) entity.rotate(0, speed * dt, 0);
+  });
+}
+```
+
+Scripts of the game then have `this.entity.spinner.speed = 180;`.
+
+`setup(app, game)` is called once, before physics, scripts and the scene. It can be `async`; the game waits for
+it. It can return a function, which is called when the app is destroyed. `app` is the PlayCanvas application.
+`game` has two functions:
+
+| Function                          | What it does                                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `addComponent(type, hooks)`       | Says what a type of component does that a file in `components/` of the same package describes             |
+| `attach(entity, type, data = {})` | Adds a component of any package from code. Returns a promise of it, as the files of its fields load first |
+
+| Hook                      | When it is called                                                                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `add(entity, data)`       | For each component of a scene, prefab or `attach`. What it returns is `entity.<property>`. Required. It has to return right away, not a promise |
+| `update(component, data)` | When the component is changed in Easel during Play. Without it, the component is removed and added again                                        |
+| `remove(component)`       | When the entity is destroyed, the game ends, or the component is removed or switched off in Easel during Play                                   |
+
+- `data` has every field, with defaults filled in, and as objects: `Vec2`, `Vec3`, `Vec4`, `Color`, `Curve` or
+  `CurveSet`, the `Entity` with the id, and the `Asset` of a path, which is loaded. An entity or asset that is
+  not there is `null`. An `entity` field that names a prefab is a
+  [reference to it](scripts.md#prefabs-in-entity-attributes). `attach` takes values as a scene stores them, or such objects.
+- Components are added when all entities, meshes and physics bodies of the scene or prefab are there, and before
+  `initialize` of its scripts. A component with `enabled: false` is not added. One on an object that is
+  switched off is.
+- Packages start after those in their [`easel.dependencies`](#packages-that-need-others), and otherwise by
+  name. All components of one package are added before those of the next.
+- `entity.<property>` cannot be a name that entities have already, such as `name`, `camera` or `physics`.
+- If `setup` throws, the Console says which package failed. The game starts without it and the packages that
+  need it. If `add` throws, only that component is missing.
+- A component whose package is not in the game is left out, with one warning for its type.
+- `game/index.js` can import other files in `game/`, the index and `scripts/` of its package, `playcanvas` and
+  other linked packages.
+- Not possible yet: adding something to `app` by name, an event for a loaded scene, removing a component from
+  code other than with its entity, and `entity.clone()` with such components. Add a prefab again instead.
+
 ## Registration and links
 
 Open **File ▸ Package Manager…** or click **Packages** beside Search in the Project
@@ -364,7 +441,7 @@ version it uses, and Easel downloads that once per computer. This needs
 [Git](https://git-scm.com) on the computer.
 
 To publish a package, put its files at the top of a repository of its own: `index.js`,
-`scripts/`, `assets/`, `components/` or `editor/`, and a [`package.json`](#describing-a-package). Then give
+`scripts/`, `assets/`, `components/`, `game/` or `editor/`, and a [`package.json`](#describing-a-package). Then give
 each version a tag and push it.
 
 ```sh
@@ -507,7 +584,8 @@ export function tween(a, b, t) {
 }
 ```
 
-Use the registered name in game code, including other linked packages.
+Use the registered name in game code, including other linked packages. The files in the `game/` folder run at
+startup too, before all scripts.
 
 ```js
 import { tween } from 'tween';
