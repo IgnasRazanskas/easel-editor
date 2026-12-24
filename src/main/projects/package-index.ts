@@ -9,7 +9,7 @@ import {
 import { downloadedProblem, EASEL_API, type LocalPackage } from '../../shared/packages';
 import { describeEditorCode } from './package-editor';
 import { readPackageInfo } from './package-info';
-import { describeNeeds } from './package-states';
+import { describeNeeds } from './package-problems';
 import { packageFiles, packageList } from './template/easel-packages.mjs';
 
 const prefix = PUBLIC_FOLDER + PACKAGES_FOLDER;
@@ -27,13 +27,13 @@ export class PackageIndex {
       if (!this.packages.length) return;
       if (existsSync(join(root, prefix)))
         throw new Error('Move public/__packages before using linked packages.');
+      describeNeeds(root, this.packages);
       for (const item of this.packages) {
         const { name, folder, available } = item;
         if (!available || !folder) continue;
         try {
           const base = realpathSync(folder);
           this.describe(item, base);
-          describeNeeds(root, item);
           if (item.problems) this.problems.push(...item.problems);
           await this.describeEditor(item, base);
           const { scripts, assets, folders } = await packageFiles(base);

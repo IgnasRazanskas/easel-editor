@@ -210,8 +210,14 @@ export function gameApi(root) {
 /** What a package needs. Easel tells its author about mistakes, which are left out here. */
 function packageNeeds(name, folder) {
   const info = readJson(join(folder, 'package.json'));
-  const api = Number(info?.easel?.api) || 1;
-  return { title: typeof info?.displayName === 'string' ? info.displayName : name, api };
+  const { api, dependencies } = record(info?.easel) ? info.easel : {};
+  return {
+    title: typeof info?.displayName === 'string' ? info.displayName : name,
+    api: Number(api) || 1,
+    packages: Object.entries(record(dependencies) ? dependencies : {})
+      .filter(([, need]) => record(need) && need.optional !== true)
+      .map(([other]) => other),
+  };
 }
 
 const virtual = 'virtual:easel-packages';
@@ -298,7 +304,16 @@ export function linkedPackages(play) {
           );
         }
         const path = normalize(realpathSync(folder));
-        const { title, api } = packageNeeds(name, path);
+        const { title, api, packages: needed } = packageNeeds(name, path);
+        const missing = needed.find((other) => !packages.some((item) => item.name === other));
+        if (missing) {
+          throw new Error(
+            title +
+              ' needs the package "' +
+              missing +
+              '", which is not in this project. Easel’s Package Manager can add it.',
+          );
+        }
         if (play && api > packageApi) throw new Error(title + ' needs a newer Easel.');
         if (!play && api > Math.min(packageApi, gameApi(root))) {
           throw new Error(

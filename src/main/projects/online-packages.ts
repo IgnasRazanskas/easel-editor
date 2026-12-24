@@ -258,6 +258,7 @@ async function savePreview(name: string, preview: Preview): Promise<void> {
     return image;
   };
   const { displayName, description, version, author, license, homepage, keywords } = preview.info;
+  const { name: named, easel } = preview.info;
   const text = { displayName, description, version, author, license, homepage, keywords };
   // Without an image, an empty name also keeps the default ones from being looked for.
   const thumbnail = preview.thumbnail ? await save('thumbnail', preview.thumbnail) : '';
@@ -270,11 +271,18 @@ async function savePreview(name: string, preview: Preview): Promise<void> {
   // Written last, so that the commit is only in there if everything else is too.
   const { commit, extendsEditor } = preview;
   const made = { format: PREVIEW_FORMAT, commit, extendsEditor };
-  writeJson(join(folder, PACKAGE_INFO_FILE), { ...text, thumbnail, screenshots, preview: made });
+  writeJson(join(folder, PACKAGE_INFO_FILE), {
+    ...text,
+    name: named,
+    easel,
+    thumbnail,
+    screenshots,
+    preview: made,
+  });
 }
 
 /** Goes up when previews keep more than they did, so that those from before are made again. */
-const PREVIEW_FORMAT = 1;
+const PREVIEW_FORMAT = 2;
 
 /** The commit that the preview of a package was made of, if there is one. */
 function previewedCommit(name: string): string | undefined {

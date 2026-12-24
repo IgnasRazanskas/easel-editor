@@ -16,7 +16,7 @@ import type { CatalogPackage, PackageChange, PackageChangeResult } from '../../s
 import { changePackage, isPackageChange, type PackageHost } from '../package-actions';
 import { packageCatalog } from './package-catalog';
 import type { Question } from './package-question';
-import { importFolder } from './packages';
+import { importFolder, removePackage } from './packages';
 import { packageManifest, type PackageLink } from './template/easel-packages.mjs';
 
 /** A computer with projects, whose Git reads repositories of the test instead of a site. */
@@ -145,10 +145,15 @@ export function write(folder: string, files: Record<string, string>): void {
   }
 }
 
+const refuse = (): Promise<never> => Promise.reject(new Error('Nobody asked'));
+
 /** Links a folder of this computer to a project, for which nobody has to be asked. */
 export function link(root: string, name: string): Promise<string | undefined> {
-  const refuse = (): Promise<never> => Promise.reject(new Error('Nobody asked'));
   return importFolder(root, name, { ask: refuse, trash: refuse });
+}
+
+export function unlink(root: string, name: string): Promise<void> {
+  return removePackage(root, name, { ask: refuse, trash: refuse });
 }
 
 /** Gives each test of a file a computer of its own. */

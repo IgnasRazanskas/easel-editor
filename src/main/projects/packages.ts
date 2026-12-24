@@ -13,9 +13,12 @@ import { writeJson } from './json-file';
 import { checkNameIsFree, onlinePackage, rememberVersions } from './online-packages';
 import { PACKAGE_INFO_FILE, readPackageJson } from './package-info';
 import { checkFixedName, readPackageNeeds, type PackageNeeds } from './package-needs';
-import { questionAbout, type Question } from './package-question';
+import { listOf, questionAbout, type Question } from './package-question';
+import { dependentsOf, neededNames, resolvePackages, type PackageSource } from './package-resolver';
 import {
   labelOf,
+  projectStates,
+  registeredState,
   stateOfFolder,
   stateOfVersion,
   unusableReason,
@@ -118,21 +121,49 @@ export async function importFolder(
   if (!item?.folder || !item.available) {
     throw new Error(`Download or locate "${name}" before importing it.`);
   }
-  checkPlaceForPackages(root);
-  const outdated = await askAboutFiles(root, stateOfFolder(name, item.folder), 'Import', host);
-  const warning = await updateFiles(root, outdated, host);
-  const manifest = readLinks(root);
-  if (!Object.hasOwn(manifest.packages, name)) manifest.packages[name] = { source: 'local' };
-  writeJson(join(root, packageManifest), manifest);
-  return warning;
+  const state: PackageState = { ...stateOfFolder(name, item.folder), isFolder: true };
+  return changePackages(root, host, () => Promise.resolve(state));
 }
 
-/** Removes the link to a package from a project. */
-export function removePackage(root: string, name: string): void {
+/**
+ * Removes the link to a package from a project, and asks whether to remove what only it needed.
+ * Rejects if another package needs it.
+ */
+export async function removePackage(root: string, name: string, { ask }: LinkHost): Promise<void> {
   checkPackageName(name);
+  const states = Object.hasOwn(readLinks(root).packages, name) ? projectStates(root) : [];
+  const removed = states.find((state) => state.name === name);
+  const dependents = removed ? dependentsOf(name, states) : [];
+  if (removed && dependents.length > 0) {
+    const names = dependents.map(({ title }) => title);
+    const [verb, them] = names.length === 1 ? ['needs', 'it'] : ['need', 'them'];
+    throw new Error(
+      `${names.join(' and ')} ${verb} ${removed.title}. Remove ${them} first. Nothing was changed.`,
+    );
+  }
+  const others = states.filter((state) => state !== removed);
+  const needed = neededNames(others);
+  const unneeded = others.filter((state) => state.auto && !needed.has(state.name));
+  let isKept = false;
+  if (removed && unneeded.length > 0) {
+    const answer = await ask({
+      message: `Also remove what came with ${removed.title}?`,
+      detail: `${listOf(unneeded.map(labelOf))}\n\nNo other package needs this. Keep it if your game uses it itself.`,
+      buttons: ['Remove All', 'Keep', 'Cancel'],
+    });
+    if (answer >= 2) throw new Cancelled();
+    isKept = answer === 1;
+  }
   const manifest = readLinks(root);
   delete manifest.packages[name];
-  setOwnFolder(root, name, null);
+  for (const { name: other } of unneeded) {
+    if (!isKept) delete manifest.packages[other];
+    // Those that a kept one needs are still there because of that.
+    else if (dependentsOf(other, unneeded).length === 0) delete manifest.packages[other]?.auto;
+  }
+  for (const other of [name, ...(isKept ? [] : unneeded.map((state) => state.name))]) {
+    setOwnFolder(root, other, null);
+  }
   writeJson(join(root, packageManifest), manifest);
 }
 
@@ -161,26 +192,97 @@ export async function useVersion(
   const online = onlinePackage(root, name);
   if (!online) throw new Error(`"${name}" is not an online package.`);
   const { url } = online;
-  checkPlaceForPackages(root);
-  const { pin, outdated } = await withRepositories(async (open) => {
-    const { packages } = readLinks(root);
-    const link = Object.hasOwn(packages, name) ? packages[name] : undefined;
+  const warning = await changePackages(root, host, async (open) => {
+    const link = linkIn(readLinks(root).packages, name);
     const version = await findVersion(open, name, online.versions, url, link, wanted);
     const state = await stateOfVersion(open, name, url, version);
     const reason = unusableReason(state);
     if (reason !== null) throw new Error(reason);
-    const outdated = await askAboutFiles(root, state, link ? 'Use' : 'Import', host);
-    await downloadVersion(open, url, version);
-    return { pin: version, outdated };
+    return state;
   });
-  const warning = await updateFiles(root, outdated, host);
-  // Read again, as downloading takes a while.
-  const manifest = readLinks(root);
-  const { name: version, commit } = pin;
-  manifest.packages[name] = { source: 'local', url, version, commit };
-  writeJson(join(root, packageManifest), manifest);
   setOwnFolder(root, name, null);
   return warning;
+}
+
+/**
+ * Gives a project a package that the user chose, with all that it needs. Asks the user about what
+ * they did not choose themselves. Either all of it is done or nothing.
+ * @returns A message for the user about something that is left to do.
+ */
+async function changePackages(
+  root: string,
+  host: LinkHost,
+  choose: (open: OpenRepository) => Promise<PackageState>,
+): Promise<string | undefined> {
+  checkPlaceForPackages(root);
+  const { changed, outdated, warnings } = await withRepositories(async (open) => {
+    const state = await choose(open);
+    const current = projectStates(root);
+    const existing = current.find(({ name }) => name === state.name);
+    const chosen: PackageState = { ...state, auto: existing?.auto ?? false };
+    const { packages, warnings } = await resolvePackages(current, chosen, sourceOf(root, open));
+    const changed = [...packages.values()].filter((after) => !current.includes(after));
+    const outdated = checkFiles(root, changed);
+    const question = questionAbout({
+      verb: existing ? 'Use' : 'Import',
+      label: labelOf(chosen),
+      others: changed
+        .filter((after) => after !== chosen)
+        .map((after) => describeChange(after, current)),
+      outdated,
+    });
+    if (question && (await host.ask(question)) !== 0) throw new Cancelled();
+    // Also what the project has but this computer does not.
+    const needed = neededNames([...packages.values()], [chosen.name]);
+    const downloads = [...packages.values()].map(async ({ name, url, pin }) => {
+      if (needed.has(name) && url && pin) await downloadVersion(open, url, pin);
+    });
+    // All of them end before the repositories are cleaned up.
+    for (const result of await Promise.allSettled(downloads)) {
+      if (result.status === 'rejected') throw result.reason;
+    }
+    return { changed, outdated, warnings };
+  });
+  const updated = await updateGameFiles(root, outdated, host.trash);
+  warnings.push(...[updated, ensurePackageSupport(root)].filter((text) => text !== undefined));
+  // Read again, as downloading takes a while.
+  const manifest = readLinks(root);
+  for (const state of changed) {
+    manifest.packages[state.name] = linkTo(state, linkIn(manifest.packages, state.name));
+  }
+  writeJson(join(root, packageManifest), manifest);
+  return warnings.length > 0 ? warnings.join(' ') : undefined;
+}
+
+function sourceOf(root: string, open: OpenRepository): PackageSource {
+  return {
+    versions: async (url) => (await open(url)).versions,
+    has: async (url, commit) => (await open(url)).has(commit),
+    describe: (name, url, version) => stateOfVersion(open, name, url, version),
+    folder: (name) => registeredState(root, name),
+  };
+}
+
+function describeChange(after: PackageState, current: readonly PackageState[]): string {
+  const before = current.find(({ name }) => name === after.name);
+  if (before) {
+    return `Changes ${labelOf(before)} to ${after.version.replace(/^v/i, '')}`;
+  }
+  return `Adds ${labelOf(after)} from ${after.isFolder ? 'your folder on this computer' : after.url}`;
+}
+
+/** Undefined for a name that every object has something for, such as `constructor`. */
+function linkIn(packages: Record<string, PackageLink>, name: string): PackageLink | undefined {
+  return Object.hasOwn(packages, name) ? packages[name] : undefined;
+}
+
+/** @param existing What the project says now. It can tell others where a folder comes from. */
+function linkTo({ url, pin, auto }: PackageState, existing?: PackageLink): PackageLink {
+  const mark = auto ? { auto } : {};
+  if (url !== undefined && pin) {
+    return { source: 'local', url, version: pin.name, commit: pin.commit, ...mark };
+  }
+  return existing ?? { source: 'local', ...(url === undefined ? {} : { url }), ...mark };
 }
 
 /** Finds the commit of a version. Only asks the repository if this computer lacks the version. */
@@ -205,36 +307,17 @@ async function findVersion(
 }
 
 /**
- * Finds out which files of a game a package needs newer, and asks the user if that is more than
- * the code that reads its packages. That has to know of versions, or `npm run dev` would use others
- * than Easel does.
+ * Finds out which files of a game its packages need newer. The code that reads the packages has to
+ * know of versions, or `npm run dev` would use others than Easel does.
  */
-async function askAboutFiles(
-  root: string,
-  state: PackageState,
-  verb: 'Import' | 'Use',
-  { ask }: LinkHost,
-): Promise<OutdatedFiles> {
-  const { api } = state.needs;
-  const isPlain = state.pin === undefined && api === undefined;
-  const outdated = isPlain ? NOTHING_OUTDATED : checkGameFiles(root, api);
-  const question = questionAbout({ verb, label: labelOf(state), outdated });
-  if (question && (await ask(question)) !== 0) throw new Cancelled();
-  return outdated;
+function checkFiles(root: string, changed: readonly PackageState[]): OutdatedFiles {
+  const isPlain = changed.every(({ pin, needs }) => pin === undefined && needs.api === undefined);
+  if (isPlain) return NOTHING_OUTDATED;
+  return checkGameFiles(root, Math.max(...changed.map(({ needs }) => needs.api ?? 1)));
 }
 
-/** For a folder of the user that works like before there were versions. */
+/** For folders of the user that work like before there were versions. */
 const NOTHING_OUTDATED: OutdatedFiles = { files: [], changed: [], hasRuntime: false };
-
-/** @returns A message for the user about something that is left to do. */
-async function updateFiles(
-  root: string,
-  outdated: OutdatedFiles,
-  { trash }: LinkHost,
-): Promise<string | undefined> {
-  const updated = await updateGameFiles(root, outdated, trash);
-  return [updated, ensurePackageSupport(root)].filter(Boolean).join(' ') || undefined;
-}
 
 // --- Folders of the user for one project ---------------------------------------------------------
 
@@ -253,10 +336,14 @@ export async function useOwnFolder(
   if (!Object.hasOwn(readLinks(root).packages, name)) {
     throw new Error(`Import "${name}" into this project first.`);
   }
+  if (!onlinePackage(root, name)) {
+    throw new Error(`"${name}" has no versions to go back to. Use Locate… to change its folder.`);
+  }
   const path = realpathSync(folder);
   checkPackageFolder(realpathSync(root), path);
-  const outdated = await askAboutFiles(root, stateOfFolder(name, path), 'Use', host);
-  const warning = await updateFiles(root, outdated, host);
+  const state = { ...stateOfFolder(name, path), isFolder: true };
+  // The link stays as it is, for others who open the project.
+  const warning = await changePackages(root, host, () => Promise.resolve(state));
   setOwnFolder(root, name, path);
   return warning;
 }
@@ -269,7 +356,7 @@ export async function editCopy(
   host: LinkHost,
 ): Promise<string | undefined> {
   checkPackageName(name);
-  const link = readLinks(root).packages[name];
+  const link = linkIn(readLinks(root).packages, name);
   if (!link?.url || !link.commit) throw new Error(`"${name}" does not use a version here.`);
   if (!isAbsolute(folder)) throw new Error('Choose an absolute package folder.');
   checkPackageFolder(root, folder);

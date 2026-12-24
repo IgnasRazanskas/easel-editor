@@ -23,6 +23,8 @@ export interface PackageLink {
   version?: string;
   /** The version itself. Without it, the project uses the one copy of this computer. */
   commit?: string;
+  /** True if the project only has it because another package needs it. */
+  auto?: boolean;
 }
 export function readLinks(root: string): {
   version: number;

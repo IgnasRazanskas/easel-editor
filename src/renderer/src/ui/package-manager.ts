@@ -1,5 +1,6 @@
 import type { PackagesBridge } from '../../../shared/ipc';
 import {
+  describeNeed,
   packageTitle,
   packageUpdate,
   suggestedVersion,
@@ -631,11 +632,21 @@ function aboutPackage(item: CatalogPackage): Row[] {
   const downloaded = linked ? online?.downloaded : null;
   const list: Row[] = [
     ['Name in code', name],
-    ['In this project', linked ? 'Yes' : 'No'],
+    ['In this project', linkedText(item)],
     ['Downloaded', downloadedText(item)],
   ];
   const version = downloaded ? versionLabel(downloaded) : info?.version;
   if (version) list.push(['Version', version]);
+  for (const [label, isOptional] of [
+    ['Needs', false],
+    ['Also works with', true],
+  ] as const) {
+    const texts = (item.needs ?? [])
+      .filter(({ optional = false }) => optional === isOptional)
+      .map((need) => `${need.name} ${describeNeed(need.version)}`);
+    if (texts.length > 0) list.push([label, texts.join(', ')]);
+  }
+  if (item.neededBy) list.push(['Needed by', item.neededBy.join(', ')]);
   if (info?.author) list.push(['Author', info.author]);
   if (info?.license) list.push(['License', info.license]);
   if (info?.keywords) {
@@ -666,6 +677,14 @@ function aboutPackage(item: CatalogPackage): Row[] {
   }
   if (folder) list.push(['Folder', folder, folder]);
   return list;
+}
+
+function linkedText({ linked, auto, neededBy }: CatalogPackage): string {
+  if (!linked) return 'No';
+  if (!auto) return 'Yes';
+  return neededBy
+    ? 'Yes, because another package needs it'
+    : 'Yes, but no package needs it anymore';
 }
 
 function downloadedText(item: CatalogPackage): string {

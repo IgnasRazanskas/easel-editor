@@ -11,8 +11,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { removePackage, registerPackage } from './packages';
-import { link } from './packages.test-helpers';
+import { registerPackage } from './packages';
+import { link, unlink } from './packages.test-helpers';
 import { ProjectSession } from './session';
 import { readAsset } from './read-asset';
 import { assetUrl } from '../../shared/asset-url';
@@ -58,7 +58,7 @@ it('links two projects by name and repairs both with one location change', async
   expect(packageList(game)).toMatchObject([{ name: 'tween', linked: true, available: false }]);
   registerPackage(game, 'tween', moved, 'locate');
   expect(packageList(other)[0]).toMatchObject({ folder: moved, available: true });
-  removePackage(game, 'tween');
+  await unlink(game, 'tween');
   expect(packageList(game)).toEqual([]);
   expect(existsSync(join(moved, 'index.js'))).toBe(true);
   expect(packageList(other)).toHaveLength(1);
@@ -109,7 +109,7 @@ it('rejects invalid names, overlapping folders and damaged lists without overwri
   expect(() => registerPackage(game, 'other', folder, 'register')).toThrow(/Cannot read/);
   expect(readFileSync(registryFile(), 'utf8')).toBe('{');
   writeFileSync(join(game, packageManifest), '{"version":2}');
-  expect(() => removePackage(game, 'tween')).toThrow(/unsupported/);
+  await expect(unlink(game, 'tween')).rejects.toThrow(/unsupported/);
 });
 
 it('upgrades earlier Easel scripts once and leaves custom Vite configs intact', async () => {

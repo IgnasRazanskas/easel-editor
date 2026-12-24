@@ -13,13 +13,21 @@ export interface PackageChangePlan {
   verb: 'Import' | 'Use';
   /** Its title and version. */
   label: string;
+  /** What happens to other packages, in a sentence for each. */
+  others?: string[];
   outdated: OutdatedFiles;
 }
 
 /** Asks about what the user did not choose themselves. Null if there is nothing like that. */
-export function questionAbout({ verb, label, outdated }: PackageChangePlan): Question | null {
+export function questionAbout(plan: PackageChangePlan): Question | null {
+  const { verb, label, others = [], outdated } = plan;
   const { changed, hasRuntime } = outdated;
   const parts: string[] = [];
+  if (others.length > 0) {
+    parts.push(
+      `It needs other packages:\n${listOf(others)}\n\nTheir code runs in your game too, so only go on if you trust who made them.`,
+    );
+  }
   if (hasRuntime) {
     parts.push(
       'It needs newer files of Easel in this project: easel-packages.mjs, ' +
@@ -44,6 +52,6 @@ export function questionAbout({ verb, label, outdated }: PackageChangePlan): Que
   };
 }
 
-function listOf(lines: readonly string[]): string {
+export function listOf(lines: readonly string[]): string {
   return lines.map((line) => `• ${line}`).join('\n');
 }

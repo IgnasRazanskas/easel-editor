@@ -85,7 +85,13 @@ object it works as described here, in every version of Easel.
   "name": "inventory",
   "displayName": "Inventory",
   "version": "1.3.0",
-  "easel": { "api": 2 }
+  "easel": {
+    "api": 2,
+    "dependencies": {
+      "net": { "url": "https://github.com/ada/net", "version": "1.0.0" },
+      "voice": { "url": "https://github.com/ada/voice", "version": "0.3.1", "optional": true }
+    }
+  }
 }
 ```
 
@@ -94,11 +100,13 @@ object it works as described here, in every version of Easel.
   and the files in `src/easel/` of a game. It is **2** in this version of Easel, and goes up by one
   when something is added for packages. Nothing is taken away, so a package that needs 2 also works
   with 3.
+- `dependencies` are the [other packages that it needs](#packages-that-need-others), by the names that
+  code imports them by. Leave it out if there are none.
 - With `easel`, `name` is required and is what everyone has to call the package, because scenes and
   other packages use that name. A scope such as `@ada/` is not part of it. `script` and names that
   start with `easel` are reserved.
 - Only add `easel` if the package needs it. Older versions of Easel ignore the object, and import the
-  package without a warning.
+  package without a warning and without what it needs.
 
 **If Easel is too old** for a package, it refuses to import that version: "Inventory 1.3.0 needs a
 newer Easel." If a project links one already, the project opens. The package does not extend the
@@ -117,6 +125,59 @@ The Package Manager lists what is wrong with a package on its right side, and **
 list. **Get What It Needs…** asks again about what Easel can do. The project shows the same problems in the
 [Console](editor.md#status-line-and-console). A mistake in `easel` is one of them, with the name of the
 field. A version with a mistake cannot be imported. A folder of your own can, so that you can correct it.
+
+### Packages that need others
+
+A dependency has these fields. npm's own `dependencies` have no meaning for Easel.
+
+| Field      | Meaning                                                                                       |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| `url`      | The `https` address of its repository. Required                                               |
+| `version`  | The oldest version that works, such as `"1.0.0"`. Required                                    |
+| `optional` | `true` if the package also works without it. It is then not added, but its version has to fit |
+
+- Newer versions fit too, as long as the first number stays the same: `1.2.0` takes 1.2.0 and newer,
+  but not 2.0.0. Below 1.0.0 the second number counts: `0.3.1` takes 0.3.1 and newer, but not 0.4.0.
+  There are no ranges such as `^1.0.0` or `>=1`.
+- The version of a downloaded package is that of its tag. For a branch or a folder, it is `version` in
+  its `package.json`.
+- The code of the package imports the other one by its name: `import { connect } from 'net';`.
+
+**Import** works out what else the project needs. It asks before it changes anything, for example:
+
+```text
+Import Inventory 1.3.0?
+
+It needs other packages:
+• Adds Voice Chat 1.2.0 from https://github.com/ada/voice
+• Changes Multiplayer 1.0.0 to 1.0.3
+```
+
+- What the project has and fits stays as it is. Otherwise Easel takes the newest version that fits and is
+  not a preview. Each package is there once, for all that need it. The same happens with **Update** and
+  **Use This Version**.
+- If you have a folder with the name of a needed package on this computer, the project uses that.
+- `"auto": true` in `.easel/packages.json` marks packages that are only there because another one needs
+  them. When you remove that one, Easel asks whether to remove them too: **Remove All**, or **Keep** if
+  your game uses them itself.
+
+Easel refuses a change that does not work, says why, and changes nothing:
+
+| Problem                                   | What to do                                                                    |
+| ----------------------------------------- | ----------------------------------------------------------------------------- |
+| Two packages need versions that differ    | Choose another version of one of them: a project has one version of a package |
+| A version that another package cannot use | Update the other package first                                                |
+| No version fits                           | Tell the author of the package. The message says what the newest version is   |
+| Two packages with the same name           | One of them cannot be used. The message has both addresses                    |
+| Packages that need each other             | Tell their authors. Packages start after those that they need                 |
+| Removing a package that another one needs | Remove the other one first                                                    |
+
+A folder of your own is never the reason to refuse something, because you are working on it. You get a
+message instead. **Use My Folder…** is therefore also the way around a requirement that is wrong.
+
+The Package Manager shows what a package **Needs**, what it **Also works with** and what it is **Needed by**.
+If a needed package is missing in a project, for example after a merge, the project opens and
+**Get What It Needs…** adds it. Until then, `npm run dev`, Play and builds stop with a message.
 
 ## Registration and links
 
@@ -157,6 +218,9 @@ use the arrow keys or **‹** and **›** for the others. Below it are these fac
 | **In this project**    | Whether the open project links it                                                |
 | **Downloaded**         | `Yes`, `No`, the versions on this computer, or which folder is used              |
 | **Version**            | The version that this project uses, or else the one in `package.json`            |
+| **Needs**              | The [other packages](#packages-that-need-others) it cannot work without          |
+| **Also works with**    | Those that are optional                                                          |
+| **Needed by**          | The packages of this project that need it                                        |
 | **Author**             | From `package.json`, like the next three. Each is left out if it is not in there |
 | **License**            | Such as `MIT`                                                                    |
 | **Keywords**           | What Search finds the package by                                                 |
@@ -251,8 +315,8 @@ git push origin main v1.2.0
   `https://github.com/ada/tween`. Private repositories work if Git remembers a sign-in for
   them. Easel never asks for one, and refuses addresses with a password in them.
 - Not possible: a package in a folder of a repository, `ssh` and `http` addresses, submodules
-  and packages from npm. `dependencies` are not installed, so list every package that a
-  package imports as a link of the game.
+  and packages from npm. A package names the packages of Easel that it imports in
+  [`easel.dependencies`](#packages-that-need-others).
 
 ### Versions of a project
 
@@ -385,8 +449,8 @@ use the project's PlayCanvas, including when the package has its own installatio
 Play supplies its usual fallback before installation. Only link trusted code. The index
 and scripts run at startup like project scripts. In Game Settings the path for the example
 is `public/__packages/tween/scripts/Slide.ts`. Avoid giving a package the name of another
-dependency or import map entry. List every package the game uses, including imports from
-another package. There is no dependency installation step for local links.
+dependency or import map entry. A package can only import packages that the game links. Those in
+its [`easel.dependencies`](#packages-that-need-others) are added with it.
 
 Asset paths start with `__packages/<name>/assets/`. For example, call
 `await loadPrefab('__packages/tween/assets/Slider.prefab.json')`. Use the same prefix for

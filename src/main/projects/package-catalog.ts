@@ -8,6 +8,7 @@ import {
   type LocalPackage,
   type OnlinePackage,
   type PackageInfo,
+  type PackageNeed,
   type PackageVersion,
 } from '../../shared/packages';
 import {
@@ -19,7 +20,8 @@ import {
 } from './online-packages';
 import { describeEditorCode } from './package-editor';
 import { EDITOR_FOLDER, PACKAGE_INFO_FILE, readPackageInfo } from './package-info';
-import { describeNeeds } from './package-states';
+import { describeNeeds, listNeeds } from './package-problems';
+import { stateOfFolder } from './package-states';
 import {
   packageFiles,
   packageList,
@@ -37,10 +39,10 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
     if (!names.has(name)) items.push({ name, folder: null, linked: false, available: false });
   }
   const links = readLinks(root).packages;
+  describeNeeds(root, items);
   return Promise.all(
     items.map(async (item): Promise<CatalogPackage> => {
       const { name, folder, linked, available } = item;
-      describeNeeds(root, item);
       const isTooNew = (item.api ?? 1) > EASEL_API;
       const known = onlinePackage(root, name);
       const link = linked ? links[name] : undefined;
@@ -52,11 +54,13 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
           ? await describeEditorCode(item, realpathSync(folder)).catch(() => undefined)
           : undefined;
       const extendsEditor = available ? editor !== undefined : previewExtendsEditor(name);
+      const needs = item.needs ?? (linked ? [] : needsOf(root, name));
       return {
         ...item,
         ...(info ? { info } : {}),
         ...(editor ? { editor } : {}),
         ...(extendsEditor ? { extendsEditor } : {}),
+        ...(needs.length > 0 ? { needs } : {}),
         ...(known
           ? {
               online: { ...known, downloaded: versionInUse(item, link, known) },
@@ -93,6 +97,12 @@ function describe(root: string, name: string): PackageInfo | undefined {
   } catch {
     return undefined; // opening the project tells about it, if it is linked
   }
+}
+
+/** What a package that is not in the project would bring with it. */
+function needsOf(root: string, name: string): PackageNeed[] {
+  const folder = describedFolder(root, name);
+  return folder === null ? [] : listNeeds(stateOfFolder(name, folder).needs);
 }
 
 /** When a file of a package was last changed. Undefined if that cannot be read. */

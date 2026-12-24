@@ -13,8 +13,8 @@ import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from './create-project';
 import { ensurePackageTypings, PACKAGES_DECLARATION_FILE } from './package-typings';
-import { removePackage, registerPackage } from './packages';
-import { link as linkPackage } from './packages.test-helpers';
+import { registerPackage } from './packages';
+import { link as linkPackage, unlink } from './packages.test-helpers';
 import { ProjectSession } from './session';
 import {
   ENGINE_TYPES_FOLDER,
@@ -246,7 +246,7 @@ describe('ensurePackageTypings', () => {
     expect(existsSync(list)).toBe(false);
     await link();
     expect(readFileSync(list, 'utf8')).toContain("declare module 'tween'");
-    removePackage(game, 'tween');
+    await unlink(game, 'tween');
     ensurePackageTypings(game);
     expect(existsSync(list)).toBe(false);
   });
@@ -256,7 +256,7 @@ describe('ensurePackageTypings', () => {
     writeFileSync(list, '// mine');
     write('index.js', 'export {};');
     await link();
-    removePackage(game, 'tween');
+    await unlink(game, 'tween');
     ensurePackageTypings(game);
     expect(readFileSync(list, 'utf8')).toBe('// mine');
   });
@@ -287,7 +287,7 @@ describe('ensurePackageTypings', () => {
     await link();
     const other = join(game, 'node_modules/@types/other');
     mkdirSync(other);
-    removePackage(game, 'tween');
+    await unlink(game, 'tween');
     ensurePackageTypings(game);
     expect(existsSync(types())).toBe(false);
     expect(existsSync(other)).toBe(true);

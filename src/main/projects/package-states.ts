@@ -1,10 +1,11 @@
 import { existsSync, realpathSync } from 'node:fs';
-import { EASEL_API, isVersionName, type LocalPackage } from '../../shared/packages';
+import { findOnline, isDownload } from './online-packages';
+import { EASEL_API, isVersionName } from '../../shared/packages';
 import { readPackageListing } from '../../shared/package-listing';
 import { PACKAGE_INFO_FILE, parsePackageJson, readPackageJson } from './package-info';
 import { checkFixedName, readPackageNeeds, type PackageNeeds } from './package-needs';
 import type { OpenRepository } from './repositories';
-import { gameApi, versionFolder } from './template/easel-packages.mjs';
+import { packageList, readLinks, versionFolder } from './template/easel-packages.mjs';
 
 /** A package as a project uses it, or could. */
 export interface PackageState {
@@ -17,6 +18,10 @@ export interface PackageState {
   url?: string;
   /** The version for the project to say. A folder has none. */
   pin?: { name: string; commit: string };
+  /** True for a folder that the user works on. What does not fit there is only told. */
+  isFolder?: boolean;
+  /** True if the project only has it because another package needs it. */
+  auto?: boolean;
 }
 
 /** Reads what a package on this computer says. A damaged file says nothing, as for its title. */
@@ -55,6 +60,43 @@ function stateOf(name: string, info: Readonly<Record<string, unknown>>): Package
   return { name, title, version, needs: readPackageNeeds(info) };
 }
 
+/** The packages of a project as they are now. Nothing is known of those that are missing. */
+export function projectStates(root: string): PackageState[] {
+  const { packages } = readLinks(root);
+  return packageList(root).map(({ name, folder, available, own, url }): PackageState => {
+    const { version: label = '', commit, auto, url: from } = packages[name]!;
+    const link = { ...(from === undefined ? {} : { url: from }), ...(auto ? { auto } : {}) };
+    const pin = url !== undefined && commit ? { name: label, commit } : undefined;
+    if (!available || !folder) {
+      const nothing: PackageNeeds = { dependencies: [], problems: [] };
+      return {
+        name,
+        title: name,
+        version: label,
+        needs: nothing,
+        ...link,
+        ...(pin ? { pin } : {}),
+      };
+    }
+    const state = { ...stateOfFolder(name, folder), ...link };
+    const isVersion = isVersionName(label);
+    if (pin) return { ...state, pin, version: isVersion ? label : state.version };
+    // The copy that older projects share has the version that was downloaded last.
+    const isShared = !own && isDownload(realpathSync(folder));
+    const shared = isShared ? findOnline(name)?.downloaded?.name : undefined;
+    const version = shared !== undefined && isVersionName(shared) ? shared : state.version;
+    return { ...state, version, ...(isShared ? {} : { isFolder: true }) };
+  });
+}
+
+/** The folder of the user for a package of this name, for all projects. */
+export function registeredState(root: string, name: string): PackageState | undefined {
+  const item = packageList(root, true).find((other) => other.name === name);
+  if (!item?.folder || !item.available || item.linked) return undefined;
+  if (isDownload(realpathSync(item.folder))) return undefined;
+  return { ...stateOfFolder(name, item.folder), isFolder: true };
+}
+
 /** What a package is called in messages, such as `Voice Chat 1.2.0`. */
 export function labelOf({ title, version }: Pick<PackageState, 'title' | 'version'>): string {
   return [title, version.replace(/^v/i, '')].filter(Boolean).join(' ');
@@ -76,20 +118,4 @@ export function unusableReason(state: PackageState): string | null {
   } catch (error) {
     return (error as Error).message;
   }
-}
-
-/** Fills in what a package of a project needs, and what is wrong with that. */
-export function describeNeeds(root: string, item: LocalPackage): void {
-  if (!item.linked || !item.available || !item.folder) return;
-  const state = stateOfFolder(item.name, realpathSync(item.folder));
-  const { api } = state.needs;
-  if (api !== undefined) item.api = api;
-  const problems: string[] = [];
-  const reason = unusableReason(state);
-  if (reason !== null) problems.push(reason);
-  else if ((api ?? 1) > gameApi(root)) {
-    problems.push(`${labelOf(state)} needs newer Easel files in this project.`);
-    item.canFix = true;
-  }
-  if (problems.length > 0) item.problems = problems;
 }

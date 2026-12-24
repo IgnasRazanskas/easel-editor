@@ -85,7 +85,7 @@ async function apply(
       return { name, warning: await useVersion(root, name, version, host) };
     }
     case 'remove':
-      removePackage(root, change.name);
+      await removePackage(root, change.name, host);
       return { name: change.name };
     case 'use-folder':
     case 'edit-copy': {

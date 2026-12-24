@@ -44,6 +44,15 @@ export interface PackageEditorCode {
   allowed: boolean | null;
 }
 
+/** Another package that a package needs. */
+export interface PackageNeed {
+  name: string;
+  /** The oldest version that works, see {@link describeNeed}. */
+  version: string;
+  /** True if the package also works without it. */
+  optional?: true;
+}
+
 /** A package that projects can link by its name. */
 export interface LocalPackage {
   name: string;
@@ -64,6 +73,12 @@ export interface LocalPackage {
   editor?: PackageEditorCode;
   /** The version of the API that the package needs. Left out if it says none. */
   api?: number;
+  /** The other packages that it needs. */
+  needs?: PackageNeed[];
+  /** The names of the packages of the open project that do not work without it. */
+  neededBy?: string[];
+  /** True if the open project only has it because another package needs it. */
+  auto?: true;
   /** What keeps the package from working in the open project, or is wrong with it. */
   problems?: string[];
   /** True if importing the package again offers to solve some of that. */
@@ -186,8 +201,12 @@ export function compareVersions(a: string, b: string): number {
 
 /** Whether a version is the one that is needed, or a newer one that works like it. */
 export function fitsVersion(version: string, needed: string): boolean {
-  if (!isVersionName(version) || !isVersionName(needed)) return false;
-  return compareVersions(version, needed) >= 0 && lineOf(version) === lineOf(needed);
+  return worksLike(version, needed) && compareVersions(version, needed) >= 0;
+}
+
+/** Whether two versions are of one line, so that the newer one can take the place of the other. */
+export function worksLike(a: string, b: string): boolean {
+  return isVersionName(a) && isVersionName(b) && lineOf(a) === lineOf(b);
 }
 
 /** Versions of one line work alike: `1` for 1.4.0, and `0.3` for 0.3.1, as 0.4 can change all. */
@@ -201,10 +220,15 @@ export function describeNeed(needed: string): string {
   return `${needed} or a newer ${lineOf(needed)}.x`;
 }
 
+/** True for a version like `2.0.0-beta.1`. */
+export function isPreviewVersion(name: string): boolean {
+  return Boolean(VERSION.exec(name)?.[4]);
+}
+
 /** The version to download when none is chosen: the newest that is not a preview. */
 export function suggestedVersion(versions: readonly PackageVersion[]): PackageVersion | undefined {
   const isStable = ({ name, branch }: PackageVersion): boolean =>
-    !branch && !VERSION.exec(name)?.[4];
+    !branch && !isPreviewVersion(name);
   return versions.find(isStable) ?? versions[0];
 }
 

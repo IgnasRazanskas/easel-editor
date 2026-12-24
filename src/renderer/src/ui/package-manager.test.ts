@@ -249,6 +249,24 @@ it('tells what is wrong with a package, and offers to get what it needs', async 
   expect(labels()).not.toContain('Get What It Needs…');
 });
 
+it('tells which other packages it needs, and which need it', async () => {
+  const needs = [
+    { name: 'net', version: '1.0.0' },
+    { name: 'maps', version: '0.3.1', optional: true as const },
+  ];
+  await open({ ...tween, needs, neededBy: ['menus'], auto: true });
+  expect(facts()).toEqual(
+    expect.arrayContaining([
+      'In this project: Yes, because another package needs it',
+      'Needs: net 1.0.0 or a newer 1.x',
+      'Also works with: maps 0.3.1 or a newer 0.3.x',
+      'Needed by: menus',
+    ]),
+  );
+  await open({ ...tween, auto: true });
+  expect(facts()).toContain('In this project: Yes, but no package needs it anymore');
+});
+
 it('tells how many unused versions it removed', async () => {
   await open(tween);
   change.mockResolvedValue({ name: '', count: 2 });
