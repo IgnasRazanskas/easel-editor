@@ -3891,3 +3891,54 @@ test('lets a package add tools, panels and commands to the editor', async () => 
   await expect(sidebar).toBeHidden();
   await expect(hierarchyRows()).toHaveCount(2);
 });
+
+test('finds actions of the menus, panels and buttons with Ctrl+T', async () => {
+  const search = page.getByRole('combobox', { name: 'Find an action' });
+  const find = async (text: string): Promise<void> => {
+    await clickMenu('view.find-action');
+    await search.fill(text);
+  };
+  const first = page.locator('.action-row').first();
+
+  await find('point ligt');
+  await expect(first).toHaveText(/^Point LightGameObject › Light/);
+  await search.press('Enter');
+  await expect(search).toHaveCount(0);
+  await expect(hierarchyRows().last()).toHaveText('Point Light');
+
+  // A menu item that only the main process can run, and one that the editor runs.
+  await find('duplicate');
+  await search.press('Enter');
+  await expect(hierarchyRows().last()).toHaveText(/^Point Light.+1/);
+  const zoom = (): Promise<number> =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.zoomLevel);
+  const before = await zoom();
+  await find('zoom in');
+  await search.press('Enter');
+  await expect.poll(zoom).toBeGreaterThan(before);
+  await find('actual size');
+  await search.press('Enter');
+  await expect.poll(zoom).toBe(0);
+
+  await find('wireframe');
+  await search.press('Enter');
+  await expect(page.getByRole('radio', { name: 'Wireframe' })).toBeChecked();
+
+  // New projects open the Built-in folder, where nothing can be made.
+  await find('new material');
+  await search.press('Enter');
+  await expect(page.locator('.asset-tile.selected')).toHaveAttribute('data-key', /New Material/);
+  await page.keyboard.press('Escape');
+  await hierarchyRows().last().click();
+
+  // The same keys close it, and so does Escape, which does not deselect then.
+  await clickMenu('view.find-action');
+  await expect(search).toBeFocused();
+  await clickMenu('view.find-action');
+  await expect(search).toHaveCount(0);
+  await clickMenu('view.find-action');
+  await expect(search).toBeFocused();
+  await search.press('Escape');
+  await expect(search).toHaveCount(0);
+  await expect(positionX()).toBeVisible();
+});

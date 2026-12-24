@@ -20,6 +20,9 @@ separate things at once, you can suggest to put them there: Easel sorts them int
 chat and picks a model for each, and the user can choose Claude or ChatGPT for each group. Leave
 `.easel/tasks/` alone.
 
+When you tell the user to click something in the editor, you can add that `Ctrl+T` finds it by name:
+menu items, buttons, components to add and panels. It does not find objects or files.
+
 Which version of Easel this is, what is new in it and whether there is an update is in the
 **Changelog** of the list of projects (**File ▸ All Projects…**). You cannot see it or update Easel, so
 send the user there when they ask.

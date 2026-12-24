@@ -1,4 +1,6 @@
 import { Editor } from './core/editor';
+import { ActionFinder } from './ui/action-finder';
+import './ui/action-finder.css';
 import { AnimGraphEditor } from './ui/anim-graph-editor';
 import { BuildDialog } from './ui/build-dialog';
 import './ui/build-dialog.css';
@@ -10,8 +12,10 @@ import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
 import { ConsoleLog, standingEntry, type ConsoleEntry } from './ui/console-log';
 import { ConsolePanel, StatusLine } from './ui/console-panel';
 import './ui/console-panel.css';
+import { closeContextMenu } from './ui/context-menu';
 import { DocumentController } from './ui/document-controller';
 import { hideDragImages, ignoreStrayFiles } from './ui/drag-types';
+import { editorActions } from './ui/editor-actions';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { h } from './ui/dom';
@@ -198,10 +202,11 @@ export function startEditor(root: HTMLElement): void {
   const game = new PlayController(editor, bridge, notify, showStarting, settled);
   game.pauseWhileEditing = toolbar.pauseWhileEditing;
   const inspectorSections = new InspectorSections();
+  const inspector = new InspectorPanel(editor, project, controller, inspectorSections);
   layout.mount({
     toolbar: toolbar.element,
     hierarchy: hierarchy.element,
-    inspector: new InspectorPanel(editor, project, controller, inspectorSections).element,
+    inspector: inspector.element,
     project: project.element,
   });
   editor.library.prefabs.events.on('reveal-requested', () => layout.show('project'));
@@ -297,8 +302,36 @@ export function startEditor(root: HTMLElement): void {
   ignoreStrayFiles(window);
   hideDragImages(window);
   const graphEditor = new AnimGraphEditor(editor, layout, focus);
+  const finder = new ActionFinder();
+  let isFinderOpening = false;
+  const findAction = async (): Promise<void> => {
+    if (finder.isOpen) return finder.close();
+    // The same keys close it, also when they are pressed again before it is there.
+    isFinderOpening = !isFinderOpening;
+    if (!isFinderOpening) return;
+    const actions = await editorActions({
+      editor,
+      layout,
+      root,
+      view: viewport,
+      bridge,
+      toolbar: toolbar.element,
+      hierarchy,
+      project,
+      inspector,
+      renameSelected: () => ctx.renameSelected(),
+    });
+    if (!isFinderOpening) return;
+    isFinderOpening = false;
+    if (document.querySelector('dialog[open]')) return;
+    closeContextMenu();
+    const { area } = focus;
+    // The focus goes back to where it was, which can be another panel than the one clicked last.
+    finder.open(actions, () => area && focus.moveTo(area));
+  };
   bridge?.onMenuCommand((command) => {
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
+    if (command.kind === 'find-action') return void findAction();
     if (command.kind === 'packages') return packages?.open();
     if (command.kind === 'package-command') return extensions.runCommand(command.id);
     if (command.kind === 'version-control') return layout.show('versionControl');

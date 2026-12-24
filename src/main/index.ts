@@ -16,6 +16,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import {
   IpcChannel,
   SCENE_FILE_EXTENSION,
+  type MenuAction,
   type OpenedFile,
   type OpenProject,
   type PackageCommand,
@@ -60,7 +61,7 @@ import { removeBuild, storedBuildFolder } from './build/build-history';
 import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
-import { buildMenu, type MenuActions } from './menu';
+import { buildMenu, menuActions, runMenuAction, type MenuActions } from './menu';
 import { changePackage, isPackageChange } from './package-actions';
 import { readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
@@ -534,6 +535,16 @@ function registerEditorIpc(): void {
   ipcMain.on(IpcChannel.SetPackageCommands, (event, commands: unknown) => {
     if (senderOf(event) !== editor || !Array.isArray(commands)) return;
     showMenu(commands.filter(isPackageCommand));
+  });
+
+  ipcMain.handle(IpcChannel.ReadMenu, (event): MenuAction[] => {
+    requireSender(event);
+    return menuActions(Menu.getApplicationMenu()?.items ?? [], process.platform === 'darwin');
+  });
+
+  ipcMain.handle(IpcChannel.RunMenuAction, (event, id: unknown): void => {
+    if (typeof id !== 'string') throw new TypeError('runMenuAction expects an id');
+    runMenuAction(Menu.getApplicationMenu()?.items ?? [], id, requireSender(event).window);
   });
 
   ipcMain.handle(

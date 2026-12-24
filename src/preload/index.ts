@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'ele
 import {
   IpcChannel,
   type EaselBridge,
+  type MenuAction,
   type OpenedFile,
   type OpenProject,
   type PrefabChangesChoice,
@@ -190,6 +191,8 @@ const bridge: EaselBridge = {
   confirmPrefabChanges: (name) =>
     ipcRenderer.invoke(IpcChannel.ConfirmPrefabChanges, name) as Promise<PrefabChangesChoice>,
   setPackageCommands: (commands) => ipcRenderer.send(IpcChannel.SetPackageCommands, commands),
+  readMenu: () => ipcRenderer.invoke(IpcChannel.ReadMenu) as Promise<MenuAction[]>,
+  runMenuAction: (id) => ipcRenderer.invoke(IpcChannel.RunMenuAction, id) as Promise<void>,
   onMenuCommand: (listener) => subscribe(IpcChannel.MenuCommand, listener),
 };
 

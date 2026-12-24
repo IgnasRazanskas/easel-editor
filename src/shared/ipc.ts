@@ -73,7 +73,19 @@ export type MenuCommand =
   | { kind: 'version-control' }
   | { kind: 'claude' }
   | { kind: 'console' }
+  | { kind: 'find-action' }
   | { kind: 'reset-layout' };
+
+/** An item of the native menu, for the list of all actions. */
+export interface MenuAction {
+  /** For {@link EaselBridge.runMenuAction}. */
+  id: string;
+  label: string;
+  /** The menus it is in, from the outside in. */
+  path: string[];
+  /** Such as `Ctrl+S`. Empty without one. */
+  shortcut: string;
+}
 
 /** A command that a package adds to the editor. */
 export interface PackageCommand {
@@ -370,6 +382,10 @@ export interface EaselBridge {
   confirmPrefabChanges(name: string): Promise<PrefabChangesChoice>;
   /** Shows the commands of packages in the native menu, instead of those from before. */
   setPackageCommands(commands: PackageCommand[]): void;
+  /** What the native menu has now, without the item that opens the list of all actions. */
+  readMenu(): Promise<MenuAction[]>;
+  /** Does what a click on an item of {@link readMenu} does. */
+  runMenuAction(id: string): Promise<void>;
   /** Subscribes to native menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void;
 }
@@ -455,6 +471,8 @@ export const IpcChannel = {
   ConfirmPrefabChanges: 'easel:confirm-prefab-changes',
   SetAltMenuSuppressed: 'easel:set-alt-menu-suppressed',
   SetPackageCommands: 'easel:set-package-commands',
+  ReadMenu: 'easel:read-menu',
+  RunMenuAction: 'easel:run-menu-action',
   MenuCommand: 'easel:menu-command',
 } as const;
 

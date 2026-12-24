@@ -1,8 +1,14 @@
-import { Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron';
+import { Menu, type BrowserWindow, type MenuItem, type MenuItemConstructorOptions } from 'electron';
 import { BUILTIN_MESHES } from '../shared/builtin-assets';
-import { IpcChannel, type MenuCommand, type PackageCommand } from '../shared/ipc';
+import { IpcChannel, type MenuAction, type MenuCommand, type PackageCommand } from '../shared/ipc';
 import { OBJECT_ACTION_GROUPS, OBJECT_ACTION_LABELS } from '../shared/object-actions';
 import { acceleratorOf, parseShortcut } from '../shared/shortcuts';
+
+/** The item that opens the list of all actions, which does not list itself. */
+const FIND_ACTION = 'view.find-action';
+
+/** Items of Electron itself, such as Zoom In, write it out. */
+const CMD_OR_CTRL = /CmdOrCtrl|CommandOrControl/;
 
 export interface MenuActions {
   /** The editor window, which handles the commands for scenes. */
@@ -194,6 +200,13 @@ export function buildMenu(
     {
       label: 'View',
       submenu: [
+        {
+          id: FIND_ACTION,
+          label: 'Find Action…',
+          accelerator: 'CmdOrCtrl+T',
+          click: send({ kind: 'find-action' }),
+        },
+        { type: 'separator' },
         { role: 'reload' },
         { role: 'toggleDevTools' },
         { type: 'separator' },
@@ -257,6 +270,51 @@ export function packagesMenu(
       })),
     },
   ];
+}
+
+/** What the list of actions needs of a menu item. */
+export type ListedItem = Pick<
+  MenuItem,
+  'id' | 'label' | 'type' | 'role' | 'visible' | 'accelerator'
+> & { submenu?: { items: ListedItem[] } };
+
+/** The items that do something, with their labels after those of the menus they are in. */
+function listItems(
+  items: readonly ListedItem[],
+  menus: readonly string[] = [],
+): { item: ListedItem; labels: string[] }[] {
+  return items.flatMap((item) => {
+    // The menu with the name of the app on macOS is run by the system, not by a click.
+    if (!item.visible || item.type === 'separator' || item.role?.toLowerCase() === 'appmenu') {
+      return [];
+    }
+    const labels = [...menus, item.label];
+    if (item.submenu) return listItems(item.submenu.items, labels);
+    return item.id === FIND_ACTION ? [] : [{ item, labels }];
+  });
+}
+
+/** Stays the same when the menu is built again, such as for the commands of packages. */
+const idOf = (labels: readonly string[]): string => labels.join('\n');
+
+/** Everything that can be chosen in a menu, for the list of all actions. */
+export function menuActions(items: readonly ListedItem[], isMac: boolean): MenuAction[] {
+  return listItems(items).map(({ item, labels }) => {
+    const names = labels.map((label) => label.replaceAll('&&', '&'));
+    return {
+      id: idOf(labels),
+      label: names.at(-1)!,
+      path: names.slice(0, -1),
+      shortcut: (item.accelerator ?? '').replace(CMD_OR_CTRL, isMac ? 'Cmd' : 'Ctrl'),
+    };
+  });
+}
+
+/** Does what a click on an item of {@link menuActions} does. Nothing if it is gone. */
+export function runMenuAction(items: readonly MenuItem[], id: string, win: BrowserWindow): void {
+  const item = listItems(items).find(({ labels }) => idOf(labels) === id)?.item;
+  // Reload and the like act on the window and its page, which a real click names too.
+  (item as MenuItem | undefined)?.click({}, win, win.webContents);
 }
 
 /** Keeps `&` from marking a letter in the label of a menu. */

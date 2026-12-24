@@ -294,6 +294,9 @@ easel.commands.add({
 The menu bar gets a **Packages** menu, with a menu for each package. `forObjects` also adds the
 command to the right-click menu of objects in the Scene view and the Hierarchy. The native menu does
 not grey out commands: one that is not `enabled` says **This command cannot be used now.**
+[Find Action](editor.md#finding-actions) (`Ctrl+T`) finds commands by their title and that of the
+package, and also tools, and the buttons and checkboxes in panels and sections that are shown. A
+button without text needs an `aria-label` or a `title` for that.
 
 ### Shortcuts
 

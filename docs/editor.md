@@ -1405,15 +1405,47 @@ and dragging clips into the graph are unsupported.
 
 ## Menus
 
-| Menu       | Items                                                                                                                                                                                                                                                            |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, [Add Multiplayer Server…](multiplayer.md#the-server), Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`) |
-| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                                                                             |
-| GameObject | Create Empty, 3D Object ▸ the seven meshes, Transform ▸ the [Transform actions](#transform-actions)                                                                                                                                                              |
-| View       | [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout                                                                                           |
+| Menu       | Items                                                                                                                                                                                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, [Add Multiplayer Server…](multiplayer.md#the-server), Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`)                                        |
+| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                                                                                                                    |
+| GameObject | Create Empty, 3D Object ▸ the seven meshes, Transform ▸ the [Transform actions](#transform-actions)                                                                                                                                                                                                     |
+| View       | [Find Action…](#finding-actions) (`Ctrl+T`), Reload, Toggle Developer Tools, Actual Size, Zoom In, Zoom Out, Toggle Full Screen, [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout |
 
 If linked packages [add commands](editor-packages.md#commands), there is a fifth menu, **Packages**,
 with a menu for each of these packages.
+
+### Finding actions
+
+**View ▸ Find Action…** (`Ctrl+T`, `Cmd+T` on macOS) opens a search field at the top of the window,
+with a list of everything that can be done now. It works while typing in a field too, but not over
+an open dialog. Type what to do, choose with the arrow keys or `Page Up` and `Page Down`, and press
+`Enter`, or click a row. `Esc`, `Ctrl+T` again or a click elsewhere closes it and changes nothing.
+
+Each row has the name of the action, where it is (`GameObject › Light`), a check mark if it is on,
+and its shortcut. The list has:
+
+- every item of the menus, also those that [packages](editor-packages.md#commands) add
+- what can be created, and the menus of the selected objects, of their components (**Remove
+  Component** of `Inspector › Camera`), and of the selected files or the open folder
+- every component and script that **Add Component** offers, if objects are selected
+- **New Folder**, **New Script**, **New Scene**, **New Material** and **New Animation Graph**, which
+  go to the top of Assets if the open folder cannot have them
+- every panel, to show it
+- the buttons and checkboxes of the toolbar and of the panels that are shown, also those in their
+  popups, such as the snap modes, the draw modes and each kind of gizmo
+
+Words can be in any order, cut short (`new mat`), have a typo (`duplciate`), or be from where the
+action is (`remove camera`) or from the tooltip of a button. The first letters work too (`np` for New
+Project…), and so do some other words, such as `preferences` for Settings…, `run` for Play and
+`export` for Build Game…. Without a search, the last 8 actions that were used come first; they are
+remembered for all projects in local storage under `easel.actions.recent`. What cannot be done now
+is grey.
+
+It does not find objects, files, commits or chats, buttons inside dialogs such as Game Settings,
+buttons of panels that are closed or behind another tab, or number and text fields. Requests of an
+AI in [AI Code](claude-code.md) are only answered in its panel. The list of projects has no such
+search.
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
 project, or closing the window with unsaved changes asks whether to discard them.
@@ -1422,6 +1454,7 @@ project, or closing the window with unsaved changes asks whether to discard them
 
 | Action                       | Keys                                                                  |
 | ---------------------------- | --------------------------------------------------------------------- |
+| Find any action              | `Ctrl+T` ([what it finds](#finding-actions))                          |
 | Move / Rotate / Scale tool   | `W` / `E` / `R`                                                       |
 | Global / last other space    | `X`                                                                   |
 | Snap a gizmo drag            | Hold `Ctrl` while dragging                                            |

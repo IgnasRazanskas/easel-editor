@@ -87,6 +87,7 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 | Add / remove from selection | `Ctrl` + click (Scene view or Hierarchy)                      |
 | Select a range              | `Shift` + click in Hierarchy                                  |
 | Box select                  | Left-drag on empty space (`Ctrl`/`Shift` to add)              |
+| Find any action             | `Ctrl+T`, then type what you want to do                       |
 | Move / Rotate / Scale       | `W` / `E` / `R`                                               |
 | Gizmo space                 | Toolbar menu; `X` toggles Global                              |
 | Look around                 | Hold right mouse and drag (the cursor hides and stays put)    |
