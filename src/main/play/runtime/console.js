@@ -1178,8 +1178,9 @@ const STYLE = `
 }
 #${ROOT_ID} .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
+  column-gap: 8px;
   padding: 1px 8px;
   border-bottom: 1px solid #2c2c2c;
 }
@@ -1187,7 +1188,8 @@ const STYLE = `
 #${ROOT_ID} .row.warn { color: #f5d37a; background: rgba(240, 180, 41, 0.08); }
 #${ROOT_ID} .row.error { color: #ff9a9a; background: rgba(255, 80, 80, 0.1); }
 #${ROOT_ID} .row .main {
-  flex: 1;
+  /* With less room than this, what follows the message goes to a line of its own. */
+  flex: 1 1 min(30ch, 60%);
   min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1207,11 +1209,16 @@ const STYLE = `
 #${ROOT_ID} .row .stack-toggle:disabled { visibility: hidden; }
 #${ROOT_ID} .row .link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 #${ROOT_ID} .row .link:hover, #${ROOT_ID} .row .link:focus-visible { color: #fff; }
-#${ROOT_ID} .row .place { flex: none; color: #888; text-decoration: none; }
+#${ROOT_ID} .row .place { flex: none; margin-left: auto; color: #888; text-decoration: none; }
 #${ROOT_ID} .row .place:hover { text-decoration: underline; }
 #${ROOT_ID} .row .time { display: none; color: #777; }
 #${ROOT_ID}.timestamps .row .time { display: inline; }
+#${ROOT_ID} .row .place + .source { margin-left: 0; }
 #${ROOT_ID} .row .source {
+  max-width: 100%;
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  text-align: right;
   padding: 0;
   border: none;
   background: none;

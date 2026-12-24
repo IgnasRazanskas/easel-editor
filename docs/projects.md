@@ -811,6 +811,9 @@ console hides while that game's developer tools are open. The other game's conso
 Errors, warnings and logs also go to the [Console of the editor](editor.md#status-line-and-console),
 where a double click opens the script at the line.
 
+Where a long script name leaves too little room beside a message, the name goes to a line of its
+own below it, on the right.
+
 Each message ends with the place in the project that printed it, such as `health.ts:24`. Click it to
 open that line in the [code editor](#code-editor). The arrow before a message shows or hides its
 stack: the calls that led to it, the innermost first, each with a link to its line. The places in the
