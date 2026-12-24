@@ -557,7 +557,9 @@ either. For it to work:
    cannot talk to Steam. `connect` with a `steam://` address goes through it.
 4. Steam runs there too, signed in with an account that owns the game.
 5. Next to the finished program goes the library of Steam, `steam_api64.dll`, `libsteam_api.so` or
-   `libsteam_api.dylib`, which Cargo puts below `target/release/build/steamworks-sys-*/out/`.
+   `libsteam_api.dylib`. The program does not start without it. Cargo puts it in a folder `out`
+   somewhere below `target/release/build/`, in what starts with `steamworks-sys`. `cargo run` finds
+   it by itself.
 
 Two games on one computer cannot test it: Steam does not connect an account to itself. Use two
 computers with two accounts.
