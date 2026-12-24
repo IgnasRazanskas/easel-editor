@@ -43,6 +43,28 @@ const asked = ({ conflicts }: SceneMerge) =>
   conflicts.map(({ object, component, property }) => [object, component, property]);
 
 describe('mergeScenes', () => {
+  it('combines changes to fields of a component of a package, whatever they are', () => {
+    const chest = (values: object): SavedScene => {
+      const container = { type: 'inventory:container', ...values };
+      return scene([object('chest', null, { components: [transform(), container] })]);
+    };
+    const base = chest({ slots: 3, attributes: {}, future: [1] });
+    const ours = chest({ slots: 5, attributes: {}, future: [1] });
+    const theirs = chest({ enabled: false, slots: 3, attributes: {}, future: [1, 2] });
+    const { scene: merged, conflicts } = merge(base, ours, theirs);
+    expect(conflicts).toEqual([]);
+    const both = chest({ enabled: false, slots: 5, attributes: {}, future: [1, 2] });
+    expect(merged.objects).toEqual(both.objects);
+
+    // The other changed the same field, or got rid of the component.
+    expect(asked(merge(base, ours, chest({ slots: 9, attributes: {}, future: [1] })))).toEqual([
+      ['chest', 'inventory:container', 'slots'],
+    ]);
+    const without = scene([object('chest')]);
+    expect(asked(merge(base, ours, without))).toEqual([['chest', 'inventory:container', null]]);
+    expect(find(merge(base, ours, without, 'ours').scene, 'chest')).toEqual(ours.objects[0]);
+  });
+
   it('combines changes to different objects, components and fields', () => {
     const spin = (speed: number, axis: string): SavedComponent => ({
       type: 'script:spin',

@@ -99,7 +99,8 @@ export function readValues(component: SavedComponent): Map<string, unknown> {
   const values = new Map<string, unknown>();
   for (const [name, value] of Object.entries(component)) {
     if (name === 'type') continue;
-    if (name === ATTRIBUTES && isRecord(value)) {
+    // A component of a package can have a field with that name, which is a value like any other.
+    if (name === ATTRIBUTES && component.type.startsWith('script:') && isRecord(value)) {
       for (const [k, v] of Object.entries(value)) values.set(`${ATTRIBUTES}.${k}`, v);
     } else values.set(name, value);
   }
