@@ -100,6 +100,7 @@ export class PrefabActions {
     if (!focus) throw new PrefabError('No prefab is open.');
     const prefab = this.library.find(focus.prefab);
     if (!prefab) throw new PrefabError(`${focus.root.name} was deleted.`);
+    this.assertCanWrite(prefab.path);
     this.assertCanContain(prefab, [focus.root]);
     // Its objects have the ids of the prefab already.
     const ids = new Map([...focus.root.walk()].map((object) => [object, object.id]));
@@ -261,6 +262,12 @@ export class PrefabActions {
     );
   }
 
+  /** Throws for the prefabs of a downloaded version of a package. */
+  private assertCanWrite(path: string): void {
+    const reason = this.editor.library.readOnlyReason(path);
+    if (reason !== null) throw new PrefabError(reason);
+  }
+
   /**
    * Writing into another prefab right away would not wait for the open one to be saved, and its
    * instances in the scene would not follow.
@@ -280,6 +287,7 @@ export class PrefabActions {
 
   /** Saves an object as a new prefab and connects it. The object does not have to be in a scene. */
   private save(root: GameObject, path: string): Prefab {
+    this.assertCanWrite(path);
     const ids = new Map([...root.walk()].map((o) => [o, createId()]));
     const prefab = new Prefab(path, this.toPrefabObjects(root, ids, prefabNameFromPath(path)));
     this.library.add(prefab);
@@ -292,6 +300,7 @@ export class PrefabActions {
    * @param ids Objects of `source` that were not connected to the prefab yet.
    */
   private change(prefab: Prefab, source: GameObject, ids: ReadonlyMap<GameObject, string>): void {
+    this.assertCanWrite(prefab.path);
     const { library } = this;
     const changes = library.update(prefab);
     this.editor.history.recordExternal(

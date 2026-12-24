@@ -119,6 +119,8 @@ export class DocumentController implements PrefabMode {
     if (!(await this.confirmLeavePrefab())) return;
     try {
       this.editor.openPrefab(prefab, instance);
+      const reason = this.editor.library.readOnlyReason(prefab.path);
+      if (reason !== null) this.notify(reason);
     } catch (error) {
       this.notify(`Could not open ${prefab.name}: ${reasonOf(error)}`);
     }

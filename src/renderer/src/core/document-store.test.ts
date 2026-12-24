@@ -39,6 +39,30 @@ describe('documents of the project', () => {
     expect(changed).toHaveBeenCalledTimes(3);
   });
 
+  it('stay as they are in a downloaded version of a package, and say why', () => {
+    const path = '__packages/woods/assets/Wood.material.json';
+    const item = { name: 'woods', folder: 'C:/woods', linked: true, available: true };
+    const { library, history } = new Editor();
+    const refused = vi.fn();
+    library.materials.events.on('refused', refused);
+    const contents = { scripts: [], assets: [], documents: [{ ...wood, path }] };
+    const change = (gloss: number): unknown => {
+      library.materials.change(path, { gloss }, history);
+      return library.materials.get(path)?.gloss;
+    };
+    library.setContents({
+      ...contents,
+      packages: [{ ...item, url: 'https://github.com/a/woods' }],
+    });
+    expect(change(0.7)).toBe(0.2);
+    expect(refused.mock.calls).toEqual([
+      [expect.stringContaining('woods is a downloaded version')],
+    ]);
+    expect(history.canUndo).toBe(false);
+    library.setContents({ ...contents, packages: [item] });
+    expect(change(0.7)).toBe(0.7);
+  });
+
   it('do not count as changes of the scene', () => {
     const { editor, setGloss } = editorWithWood();
     setGloss(0.7);

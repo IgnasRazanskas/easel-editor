@@ -1086,8 +1086,16 @@ export class ProjectPanel {
     return [
       ...(file ? this.codeEntries(key) : []),
       ...this.explorerEntries(key),
-      lockedEntry('Linked • edits affect every project'),
+      lockedEntry(this.packageNote(path)),
     ];
+  }
+
+  private packageNote(path: string): string {
+    const { library } = this.editor;
+    if (library.readOnlyReason(`${path}/`) !== null)
+      return 'Downloaded version • cannot be changed';
+    const item = library.packages.find(({ name }) => path.split('/')[1] === name);
+    return item?.own ? 'Your folder for this project' : 'Linked • edits affect every project';
   }
 
   /** What can be done with a single entry without changing its file. */

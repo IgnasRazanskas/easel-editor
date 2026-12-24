@@ -9,6 +9,9 @@ import { reasonOf } from './reason-of';
 /** How long to wait before a file is written again, in milliseconds, while a value is dragged. */
 const PAUSE = 200;
 
+/** How long not to repeat why a file cannot be changed, in milliseconds, while a value is dragged. */
+const QUIET = 3000;
+
 /**
  * Writes materials, animation graphs and the settings of images to the project's folder when they
  * are changed in the editor.
@@ -17,6 +20,7 @@ export class AssetFiles {
   /** What is in the files that still have to be written, by their path below `public`. */
   private readonly unsaved = new Map<string, () => string>();
   private saving: Promise<void> | null = null;
+  private refusedAt = -Infinity;
 
   constructor(
     private readonly library: ProjectLibrary,
@@ -60,6 +64,11 @@ export class AssetFiles {
     store.events.on('edited', (document) =>
       this.save(document.path, () => store.contentsOf(document)),
     );
+    store.events.on('refused', (reason) => {
+      const now = performance.now();
+      if (now - this.refusedAt > QUIET) this.notify(reason);
+      this.refusedAt = now;
+    });
   }
 
   private save(path: string, contents: () => string): void {

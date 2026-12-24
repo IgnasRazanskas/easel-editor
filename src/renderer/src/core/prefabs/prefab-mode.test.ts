@@ -55,6 +55,25 @@ const savedObjects = (prefab: Prefab): string[] => {
   return (data.objects ?? []).map((o) => o.name);
 };
 
+it('can open the prefabs of a downloaded version of a package, but not change them', () => {
+  const { prefab, lamp } = createLamp();
+  const folder = '__packages/lamps/assets';
+  const path = `${folder}/Lamp.prefab.json`;
+  const file = { path, contents: files.get(prefab.path)! };
+  const version = { name: 'lamps', folder: 'C:/lamps', linked: true, available: true };
+  const packages = [{ ...version, url: 'https://github.com/ada/lamps' }];
+  editor.library.setContents({ scripts: [], assets: [], packages });
+  editor.prefabs.load([file]);
+  setIntensity(child(lamp, 'Bulb'), 3);
+  files.clear();
+  expect(() => editor.prefabs.apply(lamp)).toThrow(/downloaded version/);
+  expect(() => editor.prefabs.create(editor.createEmpty(), folder)).toThrow(/downloaded version/);
+  editor.openPrefab(editor.library.prefabs.find(prefab.id)!);
+  editor.focus!.root.setName('Changed');
+  expect(() => editor.prefabs.saveOpen()).toThrow(/Edit a Copy/);
+  expect(files.size).toBe(0);
+});
+
 describe('opening a prefab', () => {
   it('shows its objects with the values of the prefab, not those of the instance', () => {
     const { prefab, lamp } = createLamp();

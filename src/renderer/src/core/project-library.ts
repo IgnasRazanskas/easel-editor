@@ -22,8 +22,9 @@ import {
   type MaterialData,
 } from '../../../shared/materials';
 import type { MeshInfo } from '../../../shared/models/mesh-info';
-import type { LocalPackage } from '../../../shared/packages';
+import { downloadedProblem, type LocalPackage } from '../../../shared/packages';
 import {
+  PACKAGES_FOLDER,
   toAssetPath,
   toProjectPath,
   type FileInfo,
@@ -76,21 +77,33 @@ export interface ProjectLibraryEvents {
 /** The scripts and assets of the open project. Empty until its folder has been scanned. */
 export class ProjectLibrary {
   readonly events = new Emitter<ProjectLibraryEvents>();
+  /**
+   * Why a file cannot be changed, as a message for the user: it is of a downloaded version of a
+   * package, which other projects can use too. Null if it can.
+   * @param path Below `public`.
+   */
+  readonly readOnlyReason = (path: string): string | null => {
+    const item = this._packages.find(({ name }) => path.startsWith(`${PACKAGES_FOLDER}/${name}/`));
+    return item?.url === undefined ? null : downloadedProblem(item);
+  };
   readonly prefabs = new PrefabLibrary();
   readonly sprites = new DocumentStore<SpriteData>({
     isPath: isSpritePath,
     parse: parseSprite,
     toJson: spriteToJson,
+    readOnlyReason: this.readOnlyReason,
   });
   readonly materials = new DocumentStore<MaterialData>({
     isPath: isMaterialPath,
     parse: parseMaterial,
     toJson: materialToJson,
+    readOnlyReason: this.readOnlyReason,
   });
   readonly animGraphs = new DocumentStore<AnimGraph>({
     isPath: isAnimGraphPath,
     parse: parseAnimGraph,
     toJson: animGraphToJson,
+    readOnlyReason: this.readOnlyReason,
   });
   private _game = gameSettings();
 

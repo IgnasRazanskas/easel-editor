@@ -9,6 +9,8 @@ export interface DocumentFormat<T> {
   /** Throws an error for the user if the file is not valid. */
   parse(text: string): T;
   toJson(data: T): string;
+  /** Why a file cannot be changed, as a message for the user. Null if it can. */
+  readOnlyReason?(path: string): string | null;
 }
 
 /** A file of the project that is edited in the editor. It stays the same when it is moved. */
@@ -24,6 +26,8 @@ export interface DocumentStoreEvents<T> {
   changed: readonly string[];
   /** A document was changed in the editor, so its file has to be written. */
   edited: Readonly<AssetDocument<T>>;
+  /** A document was not changed, because its file cannot be. The payload is why. */
+  refused: string;
 }
 
 /** All files of one kind that the editor can edit, such as the materials of the project. */
@@ -82,6 +86,12 @@ export class DocumentStore<T extends object> {
     const before = document.data;
     const after = { ...before, ...change };
     if (valuesEqual(before, after)) return;
+    const reason = this.format.readOnlyReason?.(path) ?? null;
+    if (reason !== null) {
+      this.events.emit('refused', reason);
+      this.events.emit('changed', [path]); // so that fields show what it has
+      return;
+    }
     this.set(document, after);
     history.recordExternal(
       () => this.set(document, before),
