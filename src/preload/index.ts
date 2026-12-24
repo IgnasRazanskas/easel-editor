@@ -28,6 +28,7 @@ import type {
   RecentProject,
 } from '../shared/project';
 import type { SceneViewControls, SettingsState } from '../shared/settings';
+import type { Changelog } from '../shared/updates';
 import type {
   ChangedFile,
   Commit,
@@ -64,6 +65,10 @@ const settings: SettingsBridge = {
 const bridge: EaselBridge = {
   projects,
   settings,
+  updates: {
+    read: () => ipcRenderer.invoke(IpcChannel.ReadChangelog) as Promise<Changelog>,
+    check: () => ipcRenderer.invoke(IpcChannel.CheckForUpdates) as Promise<Changelog>,
+  },
   build: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadBuild) as Promise<BuildState>,
     chooseDestination: (kind, current) =>

@@ -53,7 +53,7 @@ export function openLinksInBrowser(contents: WebContents): void {
 
 /** The window the app starts with: the list of projects. */
 export function createLauncherWindow(): BrowserWindow {
-  const win = createWindow('launcher', { width: 760, height: 520, minWidth: 560, minHeight: 360 });
+  const win = createWindow('launcher', { width: 1040, height: 600, minWidth: 840, minHeight: 360 });
   win.removeMenu(); // its commands are for scenes
   return win;
 }

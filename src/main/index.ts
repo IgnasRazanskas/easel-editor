@@ -73,6 +73,7 @@ import { ensureTypings } from './projects/typings';
 import type { ProjectSession } from './projects/session';
 import { addServerFromMenu } from './server-actions';
 import { SettingsWindowHolder } from './settings-window';
+import { REPOSITORY, Updates } from './updates';
 import { createLauncherWindow } from './window';
 
 // Lets tests run without touching the user's own project list.
@@ -85,6 +86,13 @@ const registry = new ProjectRegistry(join(app.getPath('userData'), 'projects.jso
 
 /** The user's own choices for Easel, such as `codeEditor`. The Settings window writes it. */
 const preferencesFile = join(app.getPath('userData'), 'preferences.json');
+
+const updates = new Updates(
+  join(app.getPath('userData'), 'releases.json'),
+  app.getVersion(),
+  // Lets tests look for versions in a repository of their own.
+  process.env['EASEL_REPOSITORY'] ?? REPOSITORY,
+);
 
 const settingsWindow = new SettingsWindowHolder();
 
@@ -264,6 +272,8 @@ function registerLauncherIpc(): void {
   ipcMain.handle(IpcChannel.RemoveProject, (_event, path: unknown) => {
     if (typeof path === 'string') registry.remove(path);
   });
+  ipcMain.handle(IpcChannel.ReadChangelog, () => updates.read());
+  ipcMain.handle(IpcChannel.CheckForUpdates, () => updates.check());
 }
 
 // --- Messages from the Settings window -------------------------------------------------------

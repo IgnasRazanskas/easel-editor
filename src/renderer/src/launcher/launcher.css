@@ -1,8 +1,15 @@
+.launcher-window {
+  display: flex;
+  height: 100%;
+}
+
 .launcher {
   /* The header and the list share one centred column in a wide window. */
   --gutter: max(20px, (100% - 880px) / 2);
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-width: 0;
   height: 100%;
   background: var(--bg-app);
   font-size: 13px;

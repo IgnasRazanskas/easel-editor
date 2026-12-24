@@ -29,6 +29,39 @@ cards stay in a centered column.
 
 **File ▸ All Projects…** in the editor goes back to this list.
 
+### Changelog and updates
+
+The left side of this window, titled **Changelog**, lists the released versions of Easel, the newest
+first, each with its date and its features and fixes. Those are numbered, and end with a link to
+their commit on GitHub. Click a version to open or close it. The version that is running is marked
+**Installed**.
+
+```
+┌ ‹ Changelog (1)        ⟳ ┬────────────────────────
+│ You have Easel 0.1.0.    │  Projects  3
+│ ┌──────────────────────┐ │
+│ │ Easel 0.2.0 is       │ │  ┌────────────────────
+│ │ available [Download] │ │  │ R  Rocket
+│ └──────────────────────┘ │  └────────────────────
+│ ⌄ 0.2.0 New  Dec 24 2026 │
+│ › 0.1.0 Installed …      │
+```
+
+- When there is a newer version, a blue bubble next to the title has the number of newer versions,
+  these are marked **New**, and **Download** opens the page with the installers in the browser. Easel
+  does not install an update itself: close it and run the new installer.
+- Click the title to collapse the changelog to a strip at the edge of the window, and again to get it
+  back. Easel remembers that for the next time (in its local storage, not in a file). The strip still
+  shows the bubble.
+- Easel looks for new versions when this window opens, when the window gets the focus an hour or more
+  after that, and with the round arrow (**Check for updates**). It reads the tags of
+  `https://github.com/IgnasRazanskas/easel-editor` with the Git of the user, which must be installed.
+  While that repository is private, Git must also be signed in to an account with access. If it
+  cannot look, it says why in red, and shows the versions it found before, which it keeps in
+  `releases.json` next to [`preferences.json`](projects.md#code-editor).
+
+The editor window does not show the version of Easel or whether there is an update.
+
 ## The editor window
 
 ```

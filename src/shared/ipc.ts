@@ -33,6 +33,7 @@ import type {
   RecentProject,
 } from './project';
 import type { SceneViewControls, SettingsChange, SettingsState } from './settings';
+import type { Changelog } from './updates';
 import type {
   ChangedFile,
   Commit,
@@ -125,6 +126,14 @@ export interface ProjectsBridge {
   remove: (path: string) => Promise<void>;
   /** Opens the project's folder in the system's file manager. */
   showFolder: (path: string) => Promise<void>;
+}
+
+/** The versions of Easel itself. */
+export interface UpdatesBridge {
+  /** What is known already, without looking for new versions. */
+  read(): Promise<Changelog>;
+  /** Looks for new versions on the internet. Rejects with a message for the user if it cannot. */
+  check(): Promise<Changelog>;
 }
 
 /** The Settings window: preferences of the user, and settings of the open project. */
@@ -256,6 +265,7 @@ export interface EaselBridge {
   readonly packages: PackagesBridge;
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
+  readonly updates: UpdatesBridge;
   /** The project this editor was opened for. Null if the window is no longer the open editor. */
   getProject(): Promise<OpenProject | null>;
   /** Subscribes to changes found in the project's folder. Returns an unsubscribe function. */
@@ -371,6 +381,8 @@ export const IpcChannel = {
   OpenProject: 'easel:open-project',
   RemoveProject: 'easel:remove-project',
   ShowProjectFolder: 'easel:show-project-folder',
+  ReadChangelog: 'easel:read-changelog',
+  CheckForUpdates: 'easel:check-for-updates',
   OpenSettings: 'easel:open-settings',
   ReadSettings: 'easel:read-settings',
   ChangeSettings: 'easel:change-settings',

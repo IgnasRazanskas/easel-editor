@@ -3,6 +3,7 @@ import type { RecentProject } from '../../../shared/project';
 import { h } from '../ui/dom';
 import logo from '../assets/logo.png';
 import { icon, type IconName } from '../ui/icons';
+import { ChangelogPanel } from './changelog';
 import './launcher.css';
 import { timeAgo } from './time-ago';
 
@@ -114,9 +115,15 @@ export function startLauncher(root: HTMLElement): void {
   }
   const settings = window.easel?.settings;
   const launcher = new Launcher(projects, settings && (() => void settings.open()));
-  root.append(launcher.element);
-  window.addEventListener('focus', () => void launcher.refresh());
-  void launcher.refresh();
+  const updates = window.easel?.updates;
+  const changelog = updates && new ChangelogPanel(updates);
+  root.append(h('div', { class: 'launcher-window' }, changelog?.element, launcher.element));
+  const refresh = (): void => {
+    void launcher.refresh();
+    void changelog?.refresh();
+  };
+  window.addEventListener('focus', refresh);
+  refresh();
 }
 
 /**

@@ -20,6 +20,10 @@ separate things at once, you can suggest to put them there: Easel sorts them int
 chat and picks a model for each, and the user can choose Claude or ChatGPT for each group. Leave
 `.easel/tasks/` alone.
 
+Which version of Easel this is, what is new in it and whether there is an update is in the
+**Changelog** of the list of projects (**File ▸ All Projects…**). You cannot see it or update Easel, so
+send the user there when they ask.
+
 ## Your tools for the editor
 
 The tools of the MCP server `easel` (`mcp__easel__…`) work on what is open in the editor, including

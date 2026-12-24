@@ -84,7 +84,12 @@ async function switchWindow(action: () => Promise<void>): Promise<void> {
 
 /** Starts the app, which shows the launcher. */
 async function launch(): Promise<void> {
-  const env = { ...process.env, EASEL_USER_DATA_DIR: join(temp, 'user-data') };
+  const env = {
+    ...process.env,
+    EASEL_USER_DATA_DIR: join(temp, 'user-data'),
+    // Only the test of the changelog makes this repository.
+    EASEL_REPOSITORY: join(temp, 'easel'),
+  };
   app = await electron.launch({ args: launchArgs(), env });
   // Answer "Discard Changes" to the unsaved-changes prompt so closing never blocks.
   await app.evaluate(({ dialog }) => {
@@ -320,6 +325,34 @@ test('lists opened projects in the launcher and reopens their last scene', async
   await page.getByRole('button', { name: 'Remove from list' }).click();
   await expect(page.locator('.project-row')).toHaveCount(0);
   expect(existsSync(join(temp, 'Test Game', 'package.json'))).toBe(true);
+});
+
+test('shows a bubble for a new version of Easel, also after the changelog is collapsed', async () => {
+  const repository = join(temp, 'easel');
+  const inRepository = (...args: string[]): void => {
+    const user = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
+    const unsigned = ['-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false'];
+    execFileSync('git', ['-C', repository, ...user, ...unsigned, ...args]);
+  };
+  mkdirSync(repository);
+  inRepository('init', '--quiet');
+  inRepository('commit', '--quiet', '--allow-empty', '-m', 'feat: add everything');
+  inRepository('tag', '--annotate', '-m', 'Easel 999.0.0', '-m', '1. **ui:** add tabs', 'v999.0.0');
+
+  await switchWindow(() => clickMenu('file.projects'));
+  const changelog = page.getByRole('complementary', { name: 'Changelog' });
+  await expect(changelog).toContainText('Easel 999.0.0 is available');
+  await expect(changelog.getByRole('listitem')).toHaveText('ui: add tabs');
+  await expect(changelog.locator('.changelog-bubble')).toHaveText('1');
+  await changelog.getByRole('button', { name: 'Hide changelog' }).click();
+  await expect(changelog.getByRole('listitem')).toBeHidden();
+
+  await app.close();
+  await launch();
+  await expect(page.locator('.changelog-bubble')).toBeVisible();
+  await expect(page.locator('.changelog.collapsed')).toBeVisible();
+  await page.getByRole('button', { name: 'Show changelog (1 new version)' }).click();
+  await expect(page.locator('.changelog.collapsed')).toHaveCount(0);
 });
 
 test('opens a project the way it was left, also after a restart', async () => {

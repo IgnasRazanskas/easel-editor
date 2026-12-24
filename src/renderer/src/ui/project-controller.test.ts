@@ -38,6 +38,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     packages: {} as EaselBridge['packages'],
     projects: {} as EaselBridge['projects'],
     settings: {} as EaselBridge['settings'],
+    updates: {} as EaselBridge['updates'],
     getProject: () =>
       Promise.resolve({
         project,
