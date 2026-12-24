@@ -28,6 +28,14 @@ export interface PackageInfo {
   screenshots?: PackageScreenshot[];
 }
 
+/** The code of a package that extends the editor, in its `editor/` folder. */
+export interface PackageEditorCode {
+  /** Changes when its files do. */
+  version: string;
+  /** Whether the user lets it run on this computer. Null if they were not asked yet. */
+  allowed: boolean | null;
+}
+
 /** A package that projects can link by its name. */
 export interface LocalPackage {
   name: string;
@@ -36,6 +44,8 @@ export interface LocalPackage {
   available: boolean;
   /** Left out if the package does not describe itself. */
   info?: PackageInfo;
+  /** Left out if the package does not extend the editor, or is not on this computer. */
+  editor?: PackageEditorCode;
 }
 
 /** A version of an online package: a tag of its repository, or its default branch. */
@@ -68,6 +78,8 @@ export interface CatalogPackage extends LocalPackage {
   usedVersion?: string;
   /** When a file in the folder was last changed, in milliseconds since 1970. */
   modified?: number;
+  /** True for a package that extends the editor, also if it is not downloaded yet. */
+  extendsEditor?: true;
 }
 
 export type PackageAction = PackageChange['action'];
@@ -78,6 +90,12 @@ export type PackageChange =
   | { action: 'create' | 'register' | 'locate'; name: string }
   /** Links a package to the open project, or removes that link. */
   | { action: 'add' | 'remove'; name: string }
+  /** Asks the user whether the package may extend the editor. */
+  | { action: 'ask-editor'; name: string }
+  /** Keeps the package from extending the editor. */
+  | { action: 'block-editor'; name: string }
+  /** Writes what is needed to extend the editor to a package in a folder of the user. */
+  | { action: 'add-editor'; name: string }
   /** Takes a package off the list of this computer. */
   | { action: 'unregister'; name: string }
   /** Lists the package in a Git repository, without a name under that of the package. */

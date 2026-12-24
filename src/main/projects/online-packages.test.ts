@@ -95,11 +95,14 @@ function publishVersion(version: string): void {
   );
 }
 
+const askAboutEditor = () => Promise.reject(new Error('Nobody asked'));
+
 const change = (request: PackageChange, project = game) => {
   expect(isPackageChange(request)).toBe(true);
   return changePackage(request, {
     root: project,
     chooseFolder: () => Promise.resolve(null),
+    askAboutEditor,
     trash: (path) => {
       trashed.push(path);
       renameSync(path, join(root, `trash-${trashed.length}`));
@@ -265,7 +268,7 @@ it('keeps a folder that the user chose, also when a download takes its place', a
   mkdirSync(join(own, 'scripts'), { recursive: true });
   const located = await changePackage(
     { action: 'locate', name: 'tween' },
-    { root: game, chooseFolder: () => Promise.resolve(own), trash: vi.fn() },
+    { root: game, chooseFolder: () => Promise.resolve(own), trash: vi.fn(), askAboutEditor },
   );
   expect(located).toEqual({ name: 'tween' });
   expect(await listed()).toMatchObject({ folder: own, online: { downloaded: null } });
@@ -285,7 +288,12 @@ it('takes the name of a registered folder from its package.json', async () => {
   const folder = join(root, 'Some Folder');
   mkdirSync(folder);
   writeFileSync(join(folder, 'package.json'), '{ "name": "sparks" }');
-  const host = { root: game, chooseFolder: () => Promise.resolve(folder), trash: vi.fn() };
+  const host = {
+    root: game,
+    chooseFolder: () => Promise.resolve(folder),
+    trash: vi.fn(),
+    askAboutEditor,
+  };
   expect(await changePackage({ action: 'register', name: '' }, host)).toEqual({ name: 'sparks' });
   expect(suggestName({ name: 'vue' }, 'C:/My Effects 2.0')).toBe('my-effects-2-0');
   expect(() => suggestName({}, '123')).toThrow(/Enter a name/);

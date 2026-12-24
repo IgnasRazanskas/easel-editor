@@ -301,6 +301,21 @@ export class PackageManager {
       const tip = `Choose the folder of "${name}" for all projects`;
       actions.push(action('Locate…', tip, { action: 'locate', name }, !available && !online));
     }
+    if (item.editor?.allowed) {
+      const tip = 'Take away what the package adds to Easel. It still works in games';
+      actions.push(action('Turn Off in Editor', tip, { action: 'block-editor', name }));
+    } else if (item.editor) {
+      const tip = 'Let the package add panels, tools and commands to Easel';
+      actions.push(action('Allow in Editor…', tip, { action: 'ask-editor', name }));
+    }
+    // The next version of a download would replace what is written to it.
+    if (available && !online?.downloaded) {
+      const tip = item.editor
+        ? 'Write editor/easel.d.ts again, as this version of Easel has it'
+        : 'Write a first editor/index.js, with which the package can extend Easel';
+      const text = item.editor ? 'Update Types' : 'Add Editor Code';
+      actions.push(action(text, tip, { action: 'add-editor', name }));
+    }
     if (online) {
       const tip = 'Look for new versions in the repository';
       actions.push(action('Check for Updates', tip, { action: 'check', names: [name] }));
@@ -387,8 +402,9 @@ export class PackageManager {
       if (action !== 'check' && action !== 'unregister') this.select(result.name);
       await this.refresh();
       const updates = this.items.filter(({ online }) => online && packageUpdate(online)).length;
+      const item = this.items.find(({ name }) => name === result.name);
       if (result.warning) this.report('', result.warning);
-      else this.report(DONE[action](result.name, updates));
+      else this.report(DONE[action](result.name, updates, item));
     } catch (error) {
       await this.refresh(); // some of it can have been done
       this.report('', reasonOf(error));
@@ -432,7 +448,7 @@ const FORMS: Readonly<Record<AddForm, { title: string; text: string; submit: str
   },
   register: {
     title: 'Add from Folder',
-    text: 'Choose a folder with index.js, scripts/ or assets/. Its files stay where they are, and changes to them affect every project that uses the package.',
+    text: 'Choose a folder with index.js, scripts/, assets/ or editor/. Its files stay where they are, and changes to them affect every project that uses the package.',
     submit: 'Choose Folder…',
   },
   create: {
@@ -448,12 +464,20 @@ const PROGRESS: Partial<Record<PackageAction, string>> = {
   download: 'Downloading…',
 };
 
-const DONE: Readonly<Record<PackageAction, (name: string, updates: number) => string>> = {
+type DoneText = (name: string, updates: number, item: CatalogPackage | undefined) => string;
+
+const DONE: Readonly<Record<PackageAction, DoneText>> = {
   create: (name) => `Created "${name}". Choose Import to use it here.`,
   register: (name) => `Added "${name}". Choose Import to use it here.`,
   locate: (name) => `Updated the folder of "${name}" for all projects.`,
   add: (name) => `Imported "${name}" into this project.`,
   remove: (name) => `Removed "${name}" from this project. Its files are unchanged.`,
+  'ask-editor': (name, _updates, item) =>
+    item?.editor?.allowed
+      ? `"${name}" can extend the editor.`
+      : `"${name}" cannot extend the editor. It still works in games.`,
+  'block-editor': (name) => `"${name}" does not extend the editor anymore.`,
+  'add-editor': () => 'Wrote the editor/ folder of the package. Import the package to run it.',
   unregister: (name) => `Took "${name}" off the list.`,
   'add-url': (name) => `Added "${name}". Choose a version and download it.`,
   check: (_name, updates) =>
@@ -503,6 +527,11 @@ function aboutPackage(item: CatalogPackage): Row[] {
     list.push(['Keywords', h('div', { class: 'package-keywords' }, ...words)]);
   }
   if (info?.homepage) list.push(['Website', webLink(info.homepage)]);
+  if (item.extendsEditor) {
+    const allowed = item.editor?.allowed;
+    const state = allowed === false ? 'Yes, but it is turned off' : 'Yes, if you allow it';
+    list.push(['Extends the editor', allowed ? 'Yes' : state]);
+  }
   if (online) {
     const latest = suggestedVersion(online.versions);
     const update = packageUpdate(online);

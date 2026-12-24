@@ -1,0 +1,136 @@
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { readdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
+import editorTypes from '../../renderer/src/extensions/editor-api.ts?raw';
+import { EDITOR_MODULES } from '../../shared/editor-modules';
+import type { PackageEditorCode } from '../../shared/packages';
+import { editorAllowed } from './editor-trust';
+import starterCode from './editor-starter.js?raw';
+import { EDITOR_FOLDER, PACKAGE_INFO_FILE } from './package-info';
+import { resolveInside } from './paths';
+import { packageFiles } from './template/easel-packages.mjs';
+
+const ENTRY = /^index\.(?:[cm]?[jt]s|[jt]sx)$/;
+
+/** The module with which a package extends the editor. Null if it does not. */
+export function editorEntry(folder: string): string | null {
+  const inside = join(folder, EDITOR_FOLDER);
+  if (!existsSync(inside)) return null;
+  const entries = readdirSync(inside).filter((name) => ENTRY.test(name));
+  const [entry] = entries;
+  if (entry === undefined) return null;
+  if (entries.length > 1) throw new Error(`Use one index module in ${EDITOR_FOLDER}/.`);
+  const file = realpathSync(join(inside, entry));
+  if (resolveInside(realpathSync(folder), file) === null) {
+    throw new Error(`${EDITOR_FOLDER}/${entry} leads out of the package.`);
+  }
+  return file;
+}
+
+/** What there is to know of the editor code of a package. Undefined if it has none. */
+export async function describeEditorCode(
+  name: string,
+  folder: string,
+): Promise<PackageEditorCode | undefined> {
+  if (editorEntry(folder) === null) return undefined;
+  return { version: await stampOf(folder), allowed: editorAllowed(name, folder) };
+}
+
+/** Changes when the editor code does, or other code of the package, which it can import. */
+async function stampOf(folder: string): Promise<string> {
+  const { entry, scripts } = await packageFiles(folder);
+  const inside = join(folder, EDITOR_FOLDER);
+  const all = await readdir(inside, { recursive: true, withFileTypes: true });
+  const files = all
+    .filter((file) => file.isFile())
+    .map((file) => join(file.parentPath, file.name))
+    .filter((file) => !/[\\/](?:node_modules|\.[^\\/]*)(?:[\\/]|$)/.test(file.slice(inside.length)))
+    .concat([...(entry ? [entry] : []), ...scripts, PACKAGE_INFO_FILE].map((p) => join(folder, p)));
+  const hash = createHash('sha256');
+  for (const file of [...new Set(files)].sort()) {
+    const stats = await stat(file).catch(() => null);
+    if (stats) hash.update(`${file}\n${stats.size}\n${stats.mtimeMs}\n`);
+  }
+  return hash.digest('hex').slice(0, 16);
+}
+
+/**
+ * Bundles the editor code of a package into one module for the editor, with what it imports from
+ * its own files. Rejects with a message for the user if that does not work.
+ */
+export async function bundleEditorCode(folder: string): Promise<string> {
+  const entry = editorEntry(folder);
+  if (entry === null) throw new Error(`There is no index module in ${EDITOR_FOLDER}/.`);
+  // Vite would set it to `production`, and the games that Play serves from this process with it.
+  process.env['NODE_ENV'] ??= 'development';
+  const { build } = await import('vite');
+  let result;
+  try {
+    result = await build({
+      root: folder,
+      // Nothing of the package runs in this process, not even a configuration of its tools.
+      configFile: false,
+      envDir: false,
+      css: { postcss: {} },
+      publicDir: false,
+      logLevel: 'silent',
+      define: { 'process.env.NODE_ENV': '"production"' },
+      plugins: [editorModules()],
+      build: {
+        write: false,
+        minify: false,
+        sourcemap: 'inline',
+        target: 'esnext',
+        rolldownOptions: { output: { codeSplitting: false } },
+        lib: { entry, formats: ['es'], fileName: 'index' },
+      },
+    });
+  } catch (error) {
+    throw new Error(stripVTControlCharacters((error as Error).message).trim(), { cause: error });
+  }
+  const files = (Array.isArray(result) ? result : [result]).flatMap((bundle) =>
+    'output' in bundle ? bundle.output : [],
+  );
+  const code = files.flatMap((file) => (file.type === 'chunk' ? [file.code] : [])).join('\n');
+  const css = files
+    .flatMap((file) =>
+      file.type === 'asset' && file.fileName.endsWith('.css') ? [String(file.source)] : [],
+    )
+    .join('\n');
+  // The editor adds the styles to its page, and takes them away with the package.
+  return css ? `export const ${EDITOR_MODULES.styles} = ${JSON.stringify(css)};\n${code}` : code;
+}
+
+/** Lets the code use the same PlayCanvas as the editor: objects of another copy do not mix. */
+function editorModules(): { name: string } & Record<string, unknown> {
+  const engine = '\0easel:playcanvas';
+  return {
+    name: 'easel-editor-modules',
+    enforce: 'pre',
+    resolveId: (id: string) => (id === 'playcanvas' ? engine : null),
+    load: (id: string) =>
+      id === engine ? `module.exports = globalThis.${EDITOR_MODULES.global}.playcanvas;` : null,
+  };
+}
+
+/** The types of the API for a code editor, next to the code that uses them. */
+const TYPES_FILE = 'easel.d.ts';
+
+/**
+ * Writes a first module that extends the editor to a package, unless it has one already, and the
+ * types of the API as this version of Easel has them.
+ * @returns Whether the module was written.
+ */
+export function addEditorCode(folder: string): boolean {
+  const isNew = editorEntry(folder) === null;
+  const inside = join(folder, EDITOR_FOLDER);
+  mkdirSync(inside, { recursive: true });
+  writeFileSync(join(inside, TYPES_FILE), TYPES_NOTE + editorTypes);
+  if (isNew) writeFileSync(join(inside, 'index.js'), starterCode, { flag: 'wx' });
+  return isNew;
+}
+
+const TYPES_NOTE =
+  '// Written by Easel, for code editors. “Update Types” in the Package Manager writes it again.\n\n';

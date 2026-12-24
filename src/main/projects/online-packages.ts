@@ -9,9 +9,15 @@ import {
   type OnlinePackage,
   type PackageVersion,
 } from '../../shared/packages';
+import { asRecord } from '../../shared/records';
 import { git } from './git';
 import { writeJson } from './json-file';
-import { PACKAGE_INFO_FILE, parsePackageJson, readPackageJson } from './package-info';
+import {
+  EDITOR_FOLDER,
+  PACKAGE_INFO_FILE,
+  parsePackageJson,
+  readPackageJson,
+} from './package-info';
 import { resolveInside } from './paths';
 import {
   checkPackageFolder,
@@ -182,6 +188,7 @@ interface Repository {
 
 interface Preview {
   commit: string;
+  extendsEditor: boolean;
   /** The `package.json`. */
   info: Readonly<Record<string, unknown>>;
   thumbnail: PreviewImage | null;
@@ -249,9 +256,8 @@ function inspect(url: string, previewed?: string): Promise<Repository> {
     const show = (path: string, maxBytes?: number): Promise<Buffer> =>
       git(['-C', folder, 'show', `${version.commit}:${path}`], cwd, maxBytes);
     const names = (await run('ls-tree', '--name-only', '-z', version.commit)).split('\0');
-    if (!names.some((name) => /^(?:scripts|assets|index\.(?:[cm]?[jt]s|[jt]sx))$/.test(name))) {
-      throw new Error(NOT_A_PACKAGE);
-    }
+    const parts = /^(?:scripts|assets|editor|index\.(?:[cm]?[jt]s|[jt]sx))$/;
+    if (!names.some((name) => parts.test(name))) throw new Error(NOT_A_PACKAGE);
     let info: Preview['info'] = {};
     if (names.includes(PACKAGE_INFO_FILE)) {
       try {
@@ -269,7 +275,9 @@ function inspect(url: string, previewed?: string): Promise<Repository> {
       }
     };
     const listing = readPackageListing(info);
-    const preview: Preview = { commit: version.commit, info, thumbnail: null, screenshots: [] };
+    const { commit } = version;
+    const extendsEditor = names.includes(EDITOR_FOLDER);
+    const preview: Preview = { commit, extendsEditor, info, thumbnail: null, screenshots: [] };
     for (const path of listing.thumbnails) preview.thumbnail ??= await showImage(path);
     for (const { image, caption } of listing.screenshots) {
       const shown = await showImage(image);
@@ -280,7 +288,7 @@ function inspect(url: string, previewed?: string): Promise<Repository> {
 }
 
 const NOT_A_PACKAGE =
-  'This repository is not a package. A package has index.js, scripts/ or assets/ at the top.';
+  'This repository is not a package. A package has index.js, scripts/, assets/ or editor/ at the top.';
 
 /** Keeps the description of a package under names of our own. */
 async function savePreview(name: string, preview: Preview): Promise<void> {
@@ -303,7 +311,8 @@ async function savePreview(name: string, preview: Preview): Promise<void> {
     })),
   );
   // Written last, so that the commit is only in there if everything else is too.
-  const made = { format: PREVIEW_FORMAT, commit: preview.commit };
+  const { commit, extendsEditor } = preview;
+  const made = { format: PREVIEW_FORMAT, commit, extendsEditor };
   writeJson(join(folder, PACKAGE_INFO_FILE), { ...text, thumbnail, screenshots, preview: made });
 }
 
@@ -312,12 +321,20 @@ const PREVIEW_FORMAT = 1;
 
 /** The commit that the preview of a package was made of, if there is one. */
 function previewedCommit(name: string): string | undefined {
+  const { format, commit } = aboutPreview(name);
+  return format === PREVIEW_FORMAT && typeof commit === 'string' ? commit : undefined;
+}
+
+/** True if the version of a package that was looked up has code for the editor. */
+export function previewExtendsEditor(name: string): boolean {
+  return aboutPreview(name)['extendsEditor'] === true;
+}
+
+function aboutPreview(name: string): Record<string, unknown> {
   try {
-    const { preview } = readPackageJson(previewFolder(name));
-    const { format, commit } = (preview ?? {}) as Record<string, unknown>;
-    return format === PREVIEW_FORMAT && typeof commit === 'string' ? commit : undefined;
+    return asRecord(readPackageJson(previewFolder(name))['preview']);
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -392,7 +409,8 @@ export async function downloadPackage(
     downloaded = { ...found, commit, date: commit === found.commit ? found.date : date };
     await rm(join(folder, '.git'), { recursive: true, force: true, maxRetries: 5 });
     const { scripts, assets } = await packageFiles(folder);
-    if (scripts.length + assets.length === 0) throw new Error(NOT_A_PACKAGE);
+    const isPackage = scripts.length + assets.length > 0 || existsSync(join(folder, EDITOR_FOLDER));
+    if (!isPackage) throw new Error(NOT_A_PACKAGE);
   } catch (error) {
     await remove(folder);
     throw error;

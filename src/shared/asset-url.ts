@@ -8,6 +8,7 @@ export const ASSET_SCHEME = 'easel-asset';
 
 const HOST = 'project';
 const PACKAGE_HOST = 'package';
+const EDITOR_HOST = 'editor';
 
 /**
  * The address of an asset, for the editor only: the game loads it from its own server.
@@ -38,6 +39,29 @@ export function packageImageOf(url: string): { name: string; image: string } | n
   const slash = path?.indexOf('/') ?? -1;
   if (path === null || slash < 0) return null;
   return { name: path.slice(0, slash), image: path.slice(slash + 1) };
+}
+
+/**
+ * The address of the bundled code with which a linked package extends the editor.
+ * @param load Another number loads the code once more, instead of what the page has already.
+ */
+export function editorCodeUrl(name: string, version: string, load: number): string {
+  return `${ASSET_SCHEME}://${EDITOR_HOST}/${encodeURIComponent(name)}?v=${version}&load=${load}`;
+}
+
+/** The address of a file in a linked package that extends the editor, for that code. */
+export function editorFileUrl(name: string, path: string, version: string): string {
+  const full = `${encodeURIComponent(name)}/${encodePath(path)}`;
+  return `${ASSET_SCHEME}://${EDITOR_HOST}/${full}?v=${version}`;
+}
+
+/** What is asked for: a file, or the bundled code if there is no path. Null for another address. */
+export function editorRequestOf(url: string): { name: string; path: string | null } | null {
+  const full = pathOf(EDITOR_HOST, url);
+  if (full === null) return null;
+  const slash = full.indexOf('/');
+  if (slash < 0) return { name: full, path: null };
+  return { name: full.slice(0, slash), path: full.slice(slash + 1) || null };
 }
 
 function encodePath(path: string): string {

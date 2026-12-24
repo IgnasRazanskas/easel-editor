@@ -49,6 +49,7 @@ import {
 import { copyFiles } from './copy-files';
 import { importFiles } from './import-files';
 import { ensurePackageTypings } from './package-typings';
+import type { LocalPackage } from '../../shared/packages';
 import { resolveInside } from './paths';
 import { ProjectScanner } from './scanner';
 import { ProjectSettings } from './settings';
@@ -270,6 +271,11 @@ export class ProjectSession {
   /** Where the assets are, as an absolute path. */
   get publicFolder(): string {
     return join(this.project.path, PUBLIC_FOLDER);
+  }
+
+  /** The packages that the project links, as of the last scan. */
+  get packages(): readonly LocalPackage[] {
+    return this.scanner.packages.packages;
   }
 
   get packageFiles(): ReadonlyMap<string, string> {

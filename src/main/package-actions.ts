@@ -1,15 +1,19 @@
-import type { PackageChange, PackageChangeResult } from '../shared/packages';
+import { existsSync, realpathSync } from 'node:fs';
+import type { PackageChange, PackageChangeResult, PackageInfo } from '../shared/packages';
 import {
   addOnlinePackage,
   checkNameIsFree,
   checkOnlinePackage,
   downloadPackage,
+  isDownload,
   suggestName,
   unregisterPackage,
 } from './projects/online-packages';
-import { readPackageJson } from './projects/package-info';
+import { forgetEditorAnswer, packageSource, setEditorAllowed } from './projects/editor-trust';
+import { addEditorCode, editorEntry } from './projects/package-editor';
+import { readPackageInfo, readPackageJson } from './projects/package-info';
 import { linkPackage, registerPackage, updateLink } from './projects/packages';
-import { checkPackageName } from './projects/template/easel-packages.mjs';
+import { checkPackageName, readRegistry } from './projects/template/easel-packages.mjs';
 
 /** What changing packages needs of the editor that asks for it. */
 export interface PackageHost {
@@ -19,12 +23,17 @@ export interface PackageHost {
   chooseFolder: (action: 'create' | 'register' | 'locate', name: string) => Promise<string | null>;
   /** Moves a file or folder to the system's trash. */
   trash: (path: string) => Promise<void>;
+  /**
+   * Asks the user whether a package may run code in the editor.
+   * @param source Where it comes from: the address of a repository, or a folder.
+   */
+  askAboutEditor: (title: string, source: string) => Promise<boolean>;
 }
 
 /** Does something in the Package Manager. Null means that the user cancelled it. */
 export async function changePackage(
   change: PackageChange,
-  { root, chooseFolder, trash }: PackageHost,
+  { root, chooseFolder, trash, askAboutEditor }: PackageHost,
 ): Promise<PackageChangeResult | null> {
   switch (change.action) {
     case 'add':
@@ -45,8 +54,30 @@ export async function changePackage(
       registerPackage(root, name, folder, action);
       return { name };
     }
+    case 'ask-editor': {
+      const { name } = change;
+      const folder = folderOf(name);
+      if (editorEntry(folder) === null) throw new Error(`"${name}" does not extend the editor.`);
+      const title = describe(folder)?.title ?? name;
+      setEditorAllowed(name, folder, await askAboutEditor(title, packageSource(name, folder)));
+      return { name };
+    }
+    case 'block-editor':
+      setEditorAllowed(change.name, folderOf(change.name), false);
+      return { name: change.name };
+    case 'add-editor': {
+      const { name } = change;
+      const folder = folderOf(name);
+      if (isDownload(folder)) {
+        throw new Error('The next download would replace it. Add it to a clone of the repository.');
+      }
+      // What is written here is Easel's own, so there is nothing to ask about.
+      if (addEditorCode(folder)) setEditorAllowed(name, folder, true);
+      return { name };
+    }
     case 'unregister':
       await unregisterPackage(root, change.name, trash);
+      forgetEditorAnswer(change.name);
       return { name: change.name };
     case 'add-url':
       return { name: await addOnlinePackage(change.url, change.name) };
@@ -64,6 +95,23 @@ export async function changePackage(
       updateLink(root, name);
       return { name, warning };
     }
+  }
+}
+
+/** The real path of a package on this computer. */
+function folderOf(name: string): string {
+  checkPackageName(name);
+  const { packages } = readRegistry();
+  const folder = Object.hasOwn(packages, name) ? packages[name] : undefined;
+  if (!folder || !existsSync(folder)) throw new Error(`"${name}" is not on this computer.`);
+  return realpathSync(folder);
+}
+
+function describe(folder: string): PackageInfo | undefined {
+  try {
+    return readPackageInfo(folder);
+  } catch {
+    return undefined;
   }
 }
 
@@ -85,6 +133,9 @@ export function isPackageChange(value: unknown): value is PackageChange {
     case 'locate':
     case 'add':
     case 'remove':
+    case 'ask-editor':
+    case 'block-editor':
+    case 'add-editor':
     case 'unregister':
       return isText(name);
     case 'add-url':

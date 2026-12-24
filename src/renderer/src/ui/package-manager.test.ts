@@ -117,7 +117,7 @@ it('lists packages by where they are, and shows the chosen one', async () => {
     'Source: Folder on this computer',
     'Folder: D:/Tween',
   ]);
-  expect(labels()).toEqual(['Remove', 'Locate…']);
+  expect(labels()).toEqual(['Remove', 'Locate…', 'Add Editor Code']);
 
   const search = dialog().querySelector<HTMLInputElement>('[type="search"]')!;
   search.value = 'SPA';
@@ -277,4 +277,25 @@ it('finds packages by their keywords', async () => {
   search.dispatchEvent(new Event('input'));
   const found = [...dialog().querySelectorAll('nav strong')].map((title) => title.textContent);
   expect(found).toEqual(['Easy Tween']);
+});
+
+it('lets a package extend the editor, and turns that off', async () => {
+  const maps = (allowed: boolean | null): CatalogPackage => ({
+    ...tween,
+    extendsEditor: true,
+    editor: { version: 'a', allowed },
+  });
+  await open(maps(null));
+  expect(facts()).toContain('Extends the editor: Yes, if you allow it');
+  expect(labels()).toEqual(['Remove', 'Locate…', 'Allow in Editor…', 'Update Types']);
+  change.mockResolvedValue({ name: 'tween' });
+  list.mockResolvedValue([maps(true)]);
+  await click('Allow in Editor…');
+  expect(change).toHaveBeenLastCalledWith({ action: 'ask-editor', name: 'tween' });
+  expect(status()).toBe('"tween" can extend the editor.');
+  expect(facts()).toContain('Extends the editor: Yes');
+  list.mockResolvedValue([maps(false)]);
+  await click('Turn Off in Editor');
+  expect(change).toHaveBeenLastCalledWith({ action: 'block-editor', name: 'tween' });
+  expect(facts()).toContain('Extends the editor: Yes, but it is turned off');
 });

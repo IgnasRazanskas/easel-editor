@@ -7,6 +7,9 @@ import { resolveInside } from './paths';
 /** Describes a package, next to its index. The fields are those that npm and Unity use too. */
 export const PACKAGE_INFO_FILE = 'package.json';
 
+/** Has the code of a package that extends the editor. It is never part of a game. */
+export const EDITOR_FOLDER = 'editor';
+
 type PackageJson = Readonly<Record<string, unknown>>;
 
 /** What the file says. Empty without a file. Throws if it is damaged. */

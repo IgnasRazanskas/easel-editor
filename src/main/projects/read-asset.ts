@@ -1,14 +1,19 @@
+import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { assetPathOf } from '../../shared/asset-url';
+import type { LocalPackage } from '../../shared/packages';
 import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
+import { editorAllowed } from './editor-trust';
 import { describedFolder } from './online-packages';
+import { bundleEditorCode } from './package-editor';
 import { packageImage } from './package-info';
 import { resolveInside } from './paths';
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
   '.aac': 'audio/aac',
   '.avif': 'image/avif',
+  '.css': 'text/css',
   '.flac': 'audio/flac',
   '.glb': 'model/gltf-binary',
   '.jpeg': 'image/jpeg',
@@ -19,6 +24,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
   '.ogg': 'audio/ogg',
   '.opus': 'audio/ogg',
   '.png': 'image/png',
+  '.svg': 'image/svg+xml',
   '.wav': 'audio/wav',
   '.webp': 'image/webp',
 };
@@ -50,9 +56,46 @@ export async function readPackageImage(name: string, image: string): Promise<Res
   return answerWith(folder === null ? null : packageImage(folder, image));
 }
 
+/**
+ * Answers a request for the code with which a package extends the editor, or for a file that this
+ * code uses. Only packages that the project links and the user allowed get an answer.
+ * @param path Inside the package, or null for the code.
+ */
+export async function readEditorFile(
+  { name, path }: { name: string; path: string | null },
+  packages: readonly LocalPackage[],
+): Promise<Response> {
+  const found = packages.find((item) => item.name === name && item.available && item.editor);
+  if (!found?.folder) return answerWith(null);
+  const folder = realpathSync(found.folder);
+  if (!editorAllowed(name, folder)) return answerWith(null);
+  if (path !== null) return answerWith(fileInside(folder, path));
+  let code;
+  try {
+    code = await bundleEditorCode(folder);
+  } catch (error) {
+    // The editor cannot see why a module did not load, but it can see what one throws.
+    code = `throw new Error(${JSON.stringify((error as Error).message)});`;
+  }
+  return new Response(code, { headers: { ...HEADERS, 'Content-Type': 'text/javascript' } });
+}
+
+/** The path of a file in a folder. Null if it is elsewhere, also through a link. */
+function fileInside(folder: string, path: string): string | null {
+  const named = resolveInside(folder, path);
+  try {
+    const file = named === null ? null : realpathSync(named);
+    return file === null || resolveInside(folder, file) === null ? null : file;
+  } catch {
+    return named; // there is no such file, which reading it tells
+  }
+}
+
+/** The page of the editor has another address, so the browser asks whether it may read this. */
+const HEADERS = { 'Access-Control-Allow-Origin': '*' };
+
 async function answerWith(file: string | null, range?: string | null): Promise<Response> {
-  // The page of the editor has another address, so the browser asks whether it may read this.
-  const headers = { 'Access-Control-Allow-Origin': '*' };
+  const headers = HEADERS;
   if (file === null) return new Response(null, { status: 403, headers });
   try {
     const contents = new Uint8Array(await readFile(file));

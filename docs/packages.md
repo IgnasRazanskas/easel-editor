@@ -13,6 +13,7 @@ Tween library/
   scripts/Slide.ts
   assets/Slider.prefab.json
   assets/track.png
+  editor/index.js
 ```
 
 The optional root `index.js` exports the package API. Use one index module. The index and
@@ -22,6 +23,9 @@ under `assets/`. Treat that entire folder as public. Easel skips hidden names st
 a dot, symbolic links, `node_modules`, declaration files and minified scripts in `scripts/`.
 Files outside those two folders other than the index, `package.json` and the images that it
 names are not discovered.
+
+The optional `editor/` folder [extends Easel itself](#extending-the-editor). It never becomes part
+of a game.
 
 ## Describing a package
 
@@ -101,21 +105,22 @@ The right side shows the image, title, author, description and screenshots from
 [`package.json`](#describing-a-package). Click a screenshot to see it large with its caption, and
 use the arrow keys or **‹** and **›** for the others. Below it are these facts:
 
-| Fact                 | Meaning                                                                          |
-| -------------------- | -------------------------------------------------------------------------------- |
-| **Name in code**     | The name to import it by                                                         |
-| **In this project**  | Whether the open project links it                                                |
-| **Downloaded**       | `Yes`, `No`, `Uses a folder of your own` or `Missing folder`                     |
-| **Version**          | The downloaded version, or else the one in `package.json`                        |
-| **Author**           | From `package.json`, like the next three. Each is left out if it is not in there |
-| **License**          | Such as `MIT`                                                                    |
-| **Keywords**         | What Search finds the package by                                                 |
-| **Website**          | `homepage`, which opens in the browser                                           |
-| **Last update**      | The date of the newest online version, or when a file in the folder last changed |
-| **Update available** | The newer version, or `No`. Only for downloads                                   |
-| **Last checked**     | When the versions were looked up. Only for online packages                       |
-| **Source**           | The address of the repository, which opens in the browser, or a folder           |
-| **Folder**           | Where it is on this computer                                                     |
+| Fact                   | Meaning                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| **Name in code**       | The name to import it by                                                         |
+| **In this project**    | Whether the open project links it                                                |
+| **Downloaded**         | `Yes`, `No`, `Uses a folder of your own` or `Missing folder`                     |
+| **Version**            | The downloaded version, or else the one in `package.json`                        |
+| **Author**             | From `package.json`, like the next three. Each is left out if it is not in there |
+| **License**            | Such as `MIT`                                                                    |
+| **Keywords**           | What Search finds the package by                                                 |
+| **Website**            | `homepage`, which opens in the browser                                           |
+| **Extends the editor** | Whether it [does](#extending-the-editor), and may. Left out if it does not       |
+| **Last update**        | The date of the newest online version, or when a file in the folder last changed |
+| **Update available**   | The newer version, or `No`. Only for downloads                                   |
+| **Last checked**       | When the versions were looked up. Only for online packages                       |
+| **Source**             | The address of the repository, which opens in the browser, or a folder           |
+| **Folder**             | Where it is on this computer                                                     |
 
 - **Update** replaces **Download** when the chosen version is newer than the downloaded one,
   and **Download Again** when it is the same. All of them change the package for every
@@ -127,6 +132,10 @@ use the arrow keys or **‹** and **›** for the others. Below it are these fac
   Updates are never downloaded by themselves.
 - **Locate…** selects the new location of a folder that moved, for every project. For an
   online package that is not downloaded, it can select a clone of the repository instead.
+- **Allow in Editor…** and **Turn Off in Editor** decide whether the package may
+  [extend Easel](#extending-the-editor). Only for packages that can.
+- **Add Editor Code** writes the first files for that to a package in a folder of your own. If it
+  has them, **Update Types** writes `editor/easel.d.ts` again.
 - **Unregister** takes a package that this project does not link off the list and keeps its
   files. For an online package the button is **Delete**, which also moves the downloaded
   files to the Recycle Bin or Trash. Other projects that link it then miss it.
@@ -165,8 +174,8 @@ per computer, and any project there can then link it like a package in a local f
 This needs [Git](https://git-scm.com) on the computer.
 
 To publish a package, put its files at the top of a repository of its own: `index.js`,
-`scripts/` or `assets/`, and a [`package.json`](#describing-a-package). Then give each
-version a tag and push it.
+`scripts/`, `assets/` or `editor/`, and a [`package.json`](#describing-a-package). Then give
+each version a tag and push it.
 
 ```sh
 git tag v1.2.0
@@ -213,8 +222,41 @@ These are next to the registry, in `~/.easel/`. Easel writes them and nobody has
 | Path                                         | Contents                                                              |
 | -------------------------------------------- | --------------------------------------------------------------------- |
 | `online-packages.json`                       | The address, known versions and downloaded version of online packages |
+| `editor-packages.json`                       | Which packages may [extend the editor](#extending-the-editor)         |
 | `package-downloads/<name>/<version>-<code>/` | The downloaded files. The registry has this folder for the package.   |
 | `package-downloads/<name>/preview/`          | The description and images of the suggested version                   |
+
+## Extending the editor
+
+A package with an index module in its `editor/` folder, such as `editor/index.js`, can add panels,
+tools, commands and more to Easel, in every project that links it. The module can have the same
+file types as the index of the package, and can import other files of the package.
+
+Its code runs in Easel itself and can do all that Easel can, so Easel asks first: **Let “Map
+Prototyper” extend the editor?** The question comes when the package is imported, or when a
+project is opened that links it. It says where the package comes from.
+
+- **Allow** runs it, in every project that links the package, and also its later versions.
+- **Don't Allow** leaves it out. The scripts and assets of the package work either way.
+
+The answer is for this computer only, and never part of a project. Easel asks again if a package
+of the same name comes from another repository or folder. To change the answer, use **Allow in
+Editor…** or **Turn Off in Editor** in the Package Manager. The answers are in
+`~/.easel/editor-packages.json`, next to the [registry](#registration-and-links):
+
+```json
+{
+  "version": 1,
+  "packages": {
+    "map-prototyper": { "source": "https://github.com/ada/map-prototyper", "allowed": true }
+  }
+}
+```
+
+**Add Editor Code** in the Package Manager writes a first `editor/index.js` and
+`editor/easel.d.ts`, the types of everything it can use, to a package in a folder of your own. Code
+that you add this way is allowed right away. For a downloaded package, use a clone of its
+repository instead, because the next download replaces the files.
 
 ## Imports, Play and builds
 

@@ -1,4 +1,13 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, shell, type IpcMainEvent } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  shell,
+  type IpcMainEvent,
+} from 'electron';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -340,6 +349,28 @@ function askForPackageFolder(
   });
 }
 
+/** Asks whether a package may run code in Easel. @param source An address or a folder. */
+async function askAboutEditorCode(
+  parent: BrowserWindow,
+  title: string,
+  source: string,
+): Promise<boolean> {
+  const { response } = await dialog.showMessageBox(parent, {
+    type: 'question',
+    buttons: ['Allow', 'Don’t Allow'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+    message: `Let “${title}” extend the editor?`,
+    detail:
+      'This package has code that runs in Easel itself. It can add panels and tools, and it can ' +
+      'read and change your projects. Only allow packages from people you trust.\n\n' +
+      `It comes from ${source}\n\n` +
+      'You can change this later in the Package Manager. The package works in games either way.',
+  });
+  return response === 0;
+}
+
 function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.ListPackages, (event) =>
     packageCatalog(requireSender(event).session.project.path),
@@ -357,6 +388,11 @@ function registerEditorIpc(): void {
           return senderOf(event) === sender ? folder : null;
         },
         trash: (path) => shell.trashItem(path),
+        askAboutEditor: async (title, source) => {
+          const isAllowed = await askAboutEditorCode(sender.window, title, source);
+          if (senderOf(event) !== sender) throw new Error('The project is no longer open');
+          return isAllowed;
+        },
       });
       if (result && change.action !== 'check') await sender.reloadProject();
       return result;
@@ -780,7 +816,7 @@ function registerClaudeIpc(): void {
     if (!isTaskChange(change)) throw new TypeError('changeTasks expects what to do');
     return requireSender(event).claude.tasks.change(change);
   });
-  ipcMain.on(IpcChannel.ClaudeToolResult,(event, id: unknown, result: unknown) => {
+  ipcMain.on(IpcChannel.ClaudeToolResult, (event, id: unknown, result: unknown) => {
     const { text, isError } = asRecord(result);
     if (typeof id !== 'string' || typeof text !== 'string') return;
     senderOf(event)?.claudeTools.answer(id, { text, isError: isError === true });

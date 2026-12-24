@@ -7,6 +7,7 @@ import {
   PUBLIC_FOLDER,
 } from '../../shared/project';
 import type { LocalPackage } from '../../shared/packages';
+import { describeEditorCode } from './package-editor';
 import { readPackageInfo } from './package-info';
 import { packageFiles, packageList } from './template/easel-packages.mjs';
 
@@ -31,6 +32,7 @@ export class PackageIndex {
         try {
           const base = realpathSync(folder);
           this.describe(item, base);
+          await this.describeEditor(item, base);
           const { scripts, assets, folders } = await packageFiles(base);
           const key = prefix + '/' + name;
           this.folders.set(key, base);
@@ -53,6 +55,17 @@ export class PackageIndex {
       if (info) item.info = info;
     } catch (error) {
       this.problems.push(`Could not describe package "${item.name}". ${(error as Error).message}`);
+    }
+  }
+
+  /** The package can still be used in the game if its code for the editor is not right. */
+  private async describeEditor(item: LocalPackage, folder: string): Promise<void> {
+    try {
+      const editor = await describeEditorCode(item.name, folder);
+      if (editor) item.editor = editor;
+    } catch (error) {
+      const reason = (error as Error).message;
+      this.problems.push(`Package "${item.name}" cannot extend the editor. ${reason}`);
     }
   }
 

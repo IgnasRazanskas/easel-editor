@@ -1,6 +1,6 @@
 import { protocol } from 'electron';
-import { ASSET_SCHEME, packageImageOf } from '../shared/asset-url';
-import { readAsset, readPackageImage } from './projects/read-asset';
+import { ASSET_SCHEME, editorRequestOf, packageImageOf } from '../shared/asset-url';
+import { readAsset, readEditorFile, readPackageImage } from './projects/read-asset';
 import type { ProjectSession } from './projects/session';
 
 /** Lets pages load addresses of assets like those of the web. Call it before the app is ready. */
@@ -20,6 +20,8 @@ export function serveAssets(getSession: () => ProjectSession | null): void {
     const shown = packageImageOf(request.url);
     if (shown) return readPackageImage(shown.name, shown.image);
     const session = getSession();
+    const wanted = editorRequestOf(request.url);
+    if (wanted) return readEditorFile(wanted, session?.packages ?? []);
     const folder = session?.publicFolder ?? null;
     const range = request.headers.get('Range');
     return readAsset(request.url, folder, session?.packageFiles, range);
