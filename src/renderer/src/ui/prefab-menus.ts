@@ -135,7 +135,7 @@ export function overridesMenu(editor: Editor, root: GameObject): MenuEntry[] {
   const prefab = prefabs.prefabOf(root);
   const overrides = prefabs.overridesOf(root);
   if (!prefab || overrides.length === 0) {
-    return [{ label: 'No overrides', disabled: true, action: () => undefined }];
+    return [{ label: 'No overrides', disabled: true, isNote: true, action: () => undefined }];
   }
   const entriesFor = (some: Override[], all = ''): MenuEntry[] => [
     {

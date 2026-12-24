@@ -1007,7 +1007,23 @@ export class ProjectPanel {
     // Right-clicking outside the selection selects just that tile, like in the Hierarchy.
     const isSelected = entry !== undefined && this.selected.has(entry.key);
     this.pick(isSelected ? this.selected : entry ? [entry.key] : []);
+    return this.entriesFor(entry, objects);
+  }
 
+  /** What can be done with what is selected, or in the open folder if nothing is. */
+  menuEntries(): MenuEntry[] {
+    return [
+      ...this.entriesFor(this.selectedEntries[0], this.editor.selection),
+      // The open folder may not allow them, such as Built-in, which new projects start with.
+      ...(this.files ? this.createEntries('') : []),
+    ];
+  }
+
+  /**
+   * @param entry One of those that are selected, or undefined if none is.
+   * @param objects What a script is added to.
+   */
+  private entriesFor(entry: ProjectEntry | undefined, objects: readonly GameObject[]): MenuEntry[] {
     // Search results are in no particular folder to create one in.
     const folder = this.isSearching ? null : this.openedFolder.path;
     const create =
@@ -1631,7 +1647,7 @@ function withCreateEntries(create: MenuEntry[], others: MenuEntry[]): MenuEntry[
 }
 
 function lockedEntry(label = 'Built-in, cannot be changed'): MenuEntry {
-  return { label, disabled: true, action: () => undefined };
+  return { label, disabled: true, isNote: true, action: () => undefined };
 }
 
 function isScene(path: string): boolean {

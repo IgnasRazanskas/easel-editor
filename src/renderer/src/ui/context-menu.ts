@@ -6,6 +6,8 @@ export type MenuEntry =
       label: string;
       action: () => void;
       disabled?: boolean;
+      /** Only says something, so the list of all actions leaves it out. */
+      isNote?: boolean;
       shortcut?: string;
       icon?: () => SVGSVGElement;
     }

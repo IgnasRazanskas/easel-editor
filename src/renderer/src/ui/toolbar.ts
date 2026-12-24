@@ -34,7 +34,12 @@ export class Toolbar {
       const button = h('button', {
         class: 'tool-button',
         title: `${tool.label} (${tool.key})`,
-        attrs: { type: 'button', role: 'radio', 'aria-label': tool.label },
+        attrs: {
+          type: 'button',
+          role: 'radio',
+          'aria-label': tool.label,
+          'aria-keyshortcuts': tool.key,
+        },
       });
       button.appendChild(icon(tool.icon));
       button.addEventListener('click', () => editor.setTool(tool.mode));

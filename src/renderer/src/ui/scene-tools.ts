@@ -52,6 +52,7 @@ export class SceneTools {
       title: shortcut ? `${title} (${shortcut})` : title,
       attrs: { type: 'button', 'aria-label': title },
     });
+    if (shortcut) button.setAttribute('aria-keyshortcuts', shortcut.replace('Ctrl', 'Control'));
     button.append(tool.icon);
     button.addEventListener('click', () => this.toggle(id));
     this.tools.set(id, { tool, button });

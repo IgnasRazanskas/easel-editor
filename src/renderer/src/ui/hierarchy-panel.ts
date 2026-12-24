@@ -181,6 +181,55 @@ export class HierarchyPanel {
     if (active) this.startRename(active);
   }
 
+  /** What the menu of the selected objects has, without what packages add. */
+  menuEntries(): MenuEntry[] {
+    const active = this.editor.activeObject;
+    return active ? this.objectEntries(active) : [];
+  }
+
+  /** What can be done with the selected objects. @param object The one that is meant most. */
+  private objectEntries(object: GameObject): MenuEntry[] {
+    const canPaste = this.editor.hasCopiedObjects;
+    return [
+      { label: 'Cut', shortcut: 'Ctrl+X', action: () => this.editor.cutSelection() },
+      { label: 'Copy', shortcut: 'Ctrl+C', action: () => this.editor.copySelection() },
+      {
+        label: 'Paste',
+        shortcut: 'Ctrl+V',
+        disabled: !canPaste,
+        action: () => this.editor.pasteObjects(object.parent, object),
+      },
+      {
+        label: 'Paste As Child',
+        disabled: !canPaste,
+        action: () => {
+          this.setCollapsed(object, false);
+          this.editor.pasteObjects(object);
+        },
+      },
+      { separator: true },
+      { label: 'Rename', shortcut: 'F2', action: () => this.startRename(object) },
+      {
+        label: object.enabled ? 'Disable' : 'Enable',
+        action: () => this.editor.setEnabled(this.editor.selection, !object.enabled),
+      },
+      {
+        label: 'Duplicate',
+        shortcut: 'Ctrl+D',
+        action: () => this.editor.duplicateSelection(),
+      },
+      {
+        label: 'Replace With…',
+        disabled: replaceableObjects(this.editor).length === 0,
+        action: () => void replaceSelection(this.editor),
+      },
+      { label: 'Delete', shortcut: 'Del', action: () => this.editor.deleteSelection() },
+      { label: 'Color', submenu: colorEntries(this.editor, object) },
+      { label: 'Transform', submenu: objectActionEntries(this.editor, this.actionView()) },
+      ...prefabEntries(this.editor, object, (_, root) => this.openPrefab(root)),
+    ];
+  }
+
   /** Moves through the displayed tree when the Hierarchy is the active panel. */
   handleNavigation(e: KeyboardEvent): boolean {
     if (e.defaultPrevented || isTyping(e.target) || isMenuOpen()) return false;
@@ -576,46 +625,7 @@ export class HierarchyPanel {
           },
         );
       } else {
-        entries.push(
-          { separator: true },
-          { label: 'Cut', shortcut: 'Ctrl+X', action: () => this.editor.cutSelection() },
-          { label: 'Copy', shortcut: 'Ctrl+C', action: () => this.editor.copySelection() },
-          {
-            label: 'Paste',
-            shortcut: 'Ctrl+V',
-            disabled: !canPaste,
-            action: () => this.editor.pasteObjects(object.parent, object),
-          },
-          {
-            label: 'Paste As Child',
-            disabled: !canPaste,
-            action: () => {
-              this.setCollapsed(object, false);
-              this.editor.pasteObjects(object);
-            },
-          },
-          { separator: true },
-          { label: 'Rename', shortcut: 'F2', action: () => this.startRename(object) },
-          {
-            label: object.enabled ? 'Disable' : 'Enable',
-            action: () => this.editor.setEnabled(this.editor.selection, !object.enabled),
-          },
-          {
-            label: 'Duplicate',
-            shortcut: 'Ctrl+D',
-            action: () => this.editor.duplicateSelection(),
-          },
-          {
-            label: 'Replace With…',
-            disabled: replaceableObjects(this.editor).length === 0,
-            action: () => void replaceSelection(this.editor),
-          },
-          { label: 'Delete', shortcut: 'Del', action: () => this.editor.deleteSelection() },
-          { label: 'Color', submenu: colorEntries(this.editor, object) },
-          { label: 'Transform', submenu: objectActionEntries(this.editor, this.actionView()) },
-          ...prefabEntries(this.editor, object, (_, root) => this.openPrefab(root)),
-          ...this.packageEntries(),
-        );
+        entries.push({ separator: true }, ...this.objectEntries(object), ...this.packageEntries());
       }
       showContextMenu(e.clientX, e.clientY, entries);
     });

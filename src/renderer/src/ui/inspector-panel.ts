@@ -190,6 +190,19 @@ export class InspectorPanel {
     });
   }
 
+  /** What the menus of the shown components have, and what can be added, for each of them. */
+  menuEntries(): MenuEntry[] {
+    const { targets } = this;
+    if (targets.length === 0 || (this.project && this.editor.inspected === 'project')) return [];
+    const items = this.addComponentItems().map(({ label, action }) => ({ label, action }));
+    const sections = this.sections.map(({ type }) => {
+      const components = targets.flatMap((t) => t.getComponentByType(type) ?? []);
+      const label = getComponentDefinition(type)?.displayName ?? type;
+      return { label, submenu: this.componentMenu(type, components) };
+    });
+    return [{ label: 'Add Component', submenu: items }, ...sections];
+  }
+
   private refreshFields(): void {
     for (const field of this.fields) field.refresh();
   }
@@ -435,7 +448,12 @@ export class InspectorPanel {
       canDisable ? this.enabledCheckbox(title, components, type) : null,
       h('span', { class: 'component-title', text: title }),
     );
-    const section = h('section', { class: 'component', dataset: { type } }, header, body);
+    const section = h(
+      'section',
+      { class: 'component', dataset: { type }, attrs: { 'aria-label': title } },
+      header,
+      body,
+    );
     this.sections.push({ type, element: section });
     section.classList.toggle('collapsed', this.collapsed.has(type));
     header.addEventListener('click', (e) => {

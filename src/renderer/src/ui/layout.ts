@@ -36,6 +36,8 @@ export interface Layout {
   statusBar: HTMLElement;
   /** Calls back each time a panel is opened, or comes to the front. */
   onShow(panel: EaselPanelId, listener: () => void): void;
+  /** All panels, also closed ones and those of packages. */
+  panels(): { id: PanelId; title: string }[];
   /** The element of a panel of Easel, which stays the same wherever it is moved. */
   panelElement(panel: EaselPanelId): HTMLElement;
   /**
@@ -129,6 +131,7 @@ export function createLayout(root: HTMLElement): Layout {
     consoleView,
     statusBar,
     onShow: (id, listener) => panels[id].element.addEventListener(PANEL_SHOWN, listener),
+    panels: () => dock.list(),
     panelElement: (id) => panels[id].element,
     addPackagePanel(id, { title, beside, opens }) {
       const body = h('div', { class: 'panel-body package-panel' });

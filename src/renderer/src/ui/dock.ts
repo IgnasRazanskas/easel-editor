@@ -82,6 +82,11 @@ export class Dock {
     this.render();
   }
 
+  /** The panels there are, open or not. */
+  list(): { id: PanelId; title: string }[] {
+    return [...this.panels].map(([id, { title }]) => ({ id, title }));
+  }
+
   /** Whether the panel has a place, also if it is not there now. */
   hasPlaceFor(id: PanelId): boolean {
     return groupWith(this.tree, id) !== undefined;
