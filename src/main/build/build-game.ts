@@ -324,7 +324,7 @@ async function bundle(
   minify: boolean,
 ): Promise<BundledCode> {
   const vite = await loadVite(root);
-  const { alias } = findFallbacks(root, 'build');
+  const { alias, engine } = findFallbacks(root, 'build');
   const start = startScenePlugin(root, startScene);
   const code: BundledCode = { modules: [], files: new Set() };
   await vite.build({
@@ -335,6 +335,7 @@ async function bundle(
     clearScreen: false,
     plugins: [
       start.plugin,
+      engine !== null && packageRulesPlugin(),
       existsSync(join(root, UI_ENTRY)) && fallbackVuePlugin(),
       codePlugin(code),
       minifyPlugin(minify, 'rolldownVersion' in vite),
@@ -350,6 +351,17 @@ async function bundle(
     );
   }
   return code;
+}
+
+/**
+ * Lends the project the rules by which it reads its packages. Its own copy of them imports PlayCanvas,
+ * which is not installed. `easel-packages.mjs` looks for this.
+ */
+function packageRulesPlugin(): Vite.Plugin {
+  return {
+    name: 'easel-build-package-rules',
+    api: { packageRules: () => import('virtual:easel-prefab-sync') },
+  };
 }
 
 /** Notes the code of a build, after other plugins made JavaScript of TypeScript and Vue files. */

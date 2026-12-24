@@ -286,6 +286,57 @@ it('includes the linked packages of a game', SLOW, async () => {
   expect(existsSync(join(dist, '__packages/tween/index.js'))).toBe(true);
 });
 
+it('has the components of packages, with the assets that they use', SLOW, async () => {
+  const library = join(temporary, 'inventory');
+  registerPackage(game, 'inventory', library, 'create');
+  const files = {
+    'package.json': '{ "name": "inventory", "easel": { "api": 2 } }',
+    'components/box.json': JSON.stringify({
+      ...{ type: 'inventory:box', title: 'Box', property: 'box' },
+      fields: [
+        { name: 'sound', type: 'asset', default: '__packages/inventory/assets/default.txt' },
+      ],
+    }),
+    'game/index.ts': `import { open } from './open';
+      export function setup(_app: unknown, game: { addComponent(...of: unknown[]): void }) {
+        game.addComponent('inventory:box', { add: open });
+      }`,
+    'game/open.ts': `export const open = () => 'opened the box';`,
+    'assets/Box.prefab.json': JSON.stringify({
+      ...{ format: 'easel-prefab', version: 1 },
+      objects: [
+        {
+          ...{ id: 'box', name: 'Box', parent: null },
+          components: [{ type: 'transform' }, { type: 'inventory:box' }],
+        },
+      ],
+    }),
+    'assets/default.txt': 'default',
+    'assets/chosen.txt': 'chosen',
+    'assets/unused.txt': 'unused',
+  };
+  for (const [path, contents] of Object.entries(files)) {
+    mkdirSync(dirname(join(library, path)), { recursive: true });
+    writeFileSync(join(library, path), contents);
+  }
+  await link(game, 'inventory');
+  const scene = JSON.parse(readFileSync(join(game, LEVEL), 'utf8')) as {
+    objects: { components: object[] }[];
+  };
+  const box = { type: 'inventory:box', sound: '__packages/inventory/assets/chosen.txt' };
+  scene.objects[0]!.components.push(box);
+  write(LEVEL, JSON.stringify(scene));
+  const { unused } = await build();
+  expect(unused.files).toEqual([
+    '__packages/inventory/assets/Box.prefab.json',
+    '__packages/inventory/assets/unused.txt',
+  ]);
+  const built = code(join(game, 'dist'));
+  expect(built).toContain('opened the box');
+  expect(built).toContain('inventory:box');
+  expect(readFileSync(join(game, 'dist/scenes/Level.scene.json'), 'utf8')).toContain('chosen.txt');
+});
+
 it('makes a zip with the page at its top', SLOW, async () => {
   const result = await build({ format: 'zip', destination: 'build/game.zip' });
   const files = unzip(result.path);
