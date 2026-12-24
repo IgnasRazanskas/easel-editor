@@ -118,14 +118,33 @@
   color: var(--text-dim);
 }
 .build-field select,
-.build-version [type='text'],
-.build-destination input {
+.build-version [type='text'] {
   min-width: 0;
   height: 28px;
   padding: 0 8px;
   border: 1px solid var(--border-input);
   border-radius: 4px;
   background: var(--bg-input);
+}
+.build-step {
+  display: grid;
+  gap: 10px;
+}
+.build-step[hidden] {
+  display: none;
+}
+.build-field input:not([type='checkbox']) {
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-input);
+}
+.build-field input[type='checkbox'] {
+  justify-self: start;
+  margin: 0;
+  accent-color: var(--accent);
 }
 .build-destination {
   display: flex;

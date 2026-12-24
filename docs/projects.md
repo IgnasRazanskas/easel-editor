@@ -195,7 +195,10 @@ animation graphs that use it, in its tags and in its texture settings, but not i
     "format": "zip",
     "server": true,
     "minify": true,
-    "version": "0.1.3"
+    "version": "0.1.3",
+    "steps": {
+      "tree-baker/file-list": { "isOn": true, "options": { "format": "json", "smallest": 0 } }
+    }
   }
 }
 ```
@@ -208,6 +211,8 @@ out until the first build, and missing fields mean no scene is left out, the `st
 project, a folder, with the server, and minified. `version` is that of the last build that succeeded,
 from which the next one counts on: without it, that is the newest [stored build](#stored-builds), or
 `0.0.1` is next. To go on from another version, type it in Build Game. Easel updates its paths when a scene is moved in the Project panel.
+`steps` has the choices for [steps of packages](editor-packages.md#build-game), by the name of the package, a
+slash and the `id` of the step. Those of packages that are not there now stay.
 
 `startScene` is relative to the project (not to `public/`) and is the scene that opens for someone
 who has not had a scene of the project open before. Without it, that is
@@ -233,7 +238,9 @@ whether a section that the user folded or unfolded is open, such as `"map-protot
 [packages remember](editor-packages.md#remembering-values) (`packages`: an object of values for each
 package, by its name), where
 [Build Game](editor.md#build-game) builds to (`buildDestinations`:
-`{ "folder": "", "zip": "", "server": "" }`, relative to the project or full paths, empty for the default), and for each scene (by its path in the project) where the view camera was, which
+`{ "folder": "", "zip": "", "server": "" }`, relative to the project or full paths, empty for the default) and
+steps of packages do (`buildStepDestinations`, such as `{ "tree-baker/file-list": "D:/lists" }`, only those that
+were changed), and for each scene (by its path in the project) where the view camera was, which
 objects are collapsed in the Hierarchy and which objects are hidden in the Scene view with their
 eye. Objects are listed by their `id` in the scene file. An entry of `scenes` looks like this:
 
@@ -614,7 +621,9 @@ easel-build.json      Only in a folder, so that Easel may build into it again
 }
 ```
 
-`version` is that of the file format, and `gameVersion` the version of the build.
+`version` is that of the file format, and `gameVersion` the version of the build. The folder of a
+[step of a package](editor-packages.md#build-game) has the file too, with `"format": "easel-step-build"` and
+`"step": "tree-baker/file-list"`.
 
 - **It needs a web server.** Upload the folder or zip file to any static host. A browser does not
   run the game from `index.html` on disk. To try a folder, run `npx vite preview` in the project
@@ -656,6 +665,7 @@ Each build that succeeds is also kept in the project, to test it again later. Th
     build.json          What the history shows
     game/               The web build as a folder, also if a zip file was built
     server/             The finished multiplayer server, if it was built too
+    steps/              What steps of packages made, in <package>/<id>/, apart from what is in the game
 ```
 
 ```json
@@ -668,6 +678,7 @@ Each build that succeeds is also kept in the project, to test it again later. Th
   "startScene": "scenes/Main.scene.json",
   "game": { "files": 42, "bytes": 7400000 },
   "server": { "bytes": 9000000, "systems": ["Windows", "Linux"] },
+  "steps": [{ "key": "tree-baker/file-list", "title": "File List", "files": 1, "bytes": 2100 }],
   "date": "2026-01-31T12:00:00.000Z"
 }
 ```
@@ -722,6 +733,7 @@ names it, or a file that is in the build for that reason:
   folder of the file.
 - **The multiplayer server**: the `.json` files in `server/` and the Rust code in `server/src/`, for
   prefabs that it spawns.
+- **Steps of packages**: what their [`prepare`](editor-packages.md#build-game) returns.
 
 These are always in the build: files with [tags](#asset-tags), all `.js`, `.mjs`, `.cjs` and `.wasm`
 files, `game-settings.json`, `asset-tags.json`, `texture-settings.json`, and what hosts and browsers ask

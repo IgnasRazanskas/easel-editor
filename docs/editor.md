@@ -1689,6 +1689,10 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 - **Minify**, on at first, makes every file of the game and the programs of the server as small as
   they get, without comments. It does not make them slower. Turn it off to read the code of a build in
   the developer tools of a browser. See [Minified builds](projects.md#minified-builds).
+- **Steps of packages** have a puzzle piece, the name of the package and a switch each, above **Minify**. They
+  are there while a [linked package](packages.md) that [adds to Build Game](editor-packages.md#build-game)
+  runs in the editor. A step can have options of its own. What it makes goes into its own **Destination**, or
+  into the game if there is none.
 - **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
   and Build**, and saves first.
 
@@ -1700,7 +1704,8 @@ tells how it went. Closing the project or reloading the editor cancels the build
 are, how large they are and where, and **Show in Folder** opens the folder or shows the zip file.
 Another line is for the server, which names the systems that have a program and whose folder **Show
 Server** opens. If the server could not be built for another system than this computer's, the build
-still finishes, and the window says which one and why. A build that fails says why there,
+still finishes, and the window says which one and why. Each step of a package that made something has a line
+too, and what it could not do is shown above the lines. A build that fails says why there,
 such as the first error in the Rust code, and leaves an earlier build as it was. Stop a built server that
 still runs before you build into its folder again.
 
@@ -1711,24 +1716,26 @@ one of them in a way that Easel cannot see, give the file a tag in the Inspector
 [Which assets are in a build](projects.md#which-assets-are-in-a-build).
 
 A folder that is built into has its contents replaced, apart from names that start with a dot,
-such as `.git`. The game, its server and the copy in the [history](#build-history) are replaced together at
-the very end. If one of them cannot be, for example because the server runs, all stay as they
+such as `.git`. The game, its server, the folders of packages and the copy in the
+[history](#build-history) are replaced together at the very end. If one of them cannot be, for example because the server runs, all stay as they
 were. The folder has to be new, empty, `dist` of the project, or an earlier build, which has
 an `easel-build.json` file. It cannot be in `public/`, `src/`, `.easel/` or `node_modules/`, or
 have the project in it. The same goes for the folder of the server, which also cannot be `dist` with
-other files in it, in `server/`, or in the folder of the game, or the other way around. See
+other files in it, in `server/`, or in the folder of the game, or the other way around. Folders that steps
+of packages fill have the same rules as that of the server, and none can be in another. See
 [Building the game](projects.md#building-the-game) for what is in a build and how to put it online.
 
 ### Build history
 
-The project keeps a copy of every build that succeeded, of the game and of the server, whatever the
+The project keeps a copy of every build that succeeded, of the game, the server and what packages made, whatever the
 **Destination** is. **History** at the top of the Build Game window lists them, the newest first, with
 how many there are and how much space they take together. Each has:
 
-- Its version, how long ago it was built (point at it for the date and time), the size of game and server
+- Its version, how long ago it was built (point at it for the date and time), the size of everything
   together, how many scenes it has (point at it for their names) and **not minified** if **Minify** was off.
 - A globe for the web build and a server icon for the multiplayer server, dimmed if the build does not
-  have it. Point at one for its size, and the number of files or the systems it runs on.
+  have it. Point at one for its size, and the number of files or the systems it runs on. A puzzle piece is
+  for a folder that a step of a package made.
 - **Show in Folder**, which opens its [folder](projects.md#stored-builds), `.easel/builds/<version>/`.
 - **Delete**, which asks first and then deletes it for good, not into the Recycle Bin. What was built
   into the **Destination** stays. Stop a server that runs from there first.

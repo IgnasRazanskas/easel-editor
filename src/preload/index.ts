@@ -88,6 +88,24 @@ const bridge: EaselBridge = {
     removeStored: (version) =>
       ipcRenderer.invoke(IpcChannel.RemoveStoredBuild, version) as Promise<void>,
   },
+  buildSteps: {
+    onCall: (listener) => subscribe(IpcChannel.RunBuildStep, listener),
+    onStop: (listener) => subscribe(IpcChannel.StopBuildStep, listener),
+    answer: (id, answer) =>
+      ipcRenderer.invoke(IpcChannel.AnswerBuildStep, id, answer) as Promise<void>,
+    progress: (id, message, part) =>
+      ipcRenderer.send(IpcChannel.BuildStepProgress, id, message, part),
+    list: (id, folder) =>
+      ipcRenderer.invoke(IpcChannel.ListBuildFiles, id, folder) as Promise<ListedFile[]>,
+    read: (id, folder, path) =>
+      ipcRenderer.invoke(IpcChannel.ReadBuildFile, id, folder, path) as Promise<
+        Uint8Array<ArrayBuffer>
+      >,
+    write: (id, path, contents) =>
+      ipcRenderer.invoke(IpcChannel.WriteBuildFile, id, path, contents) as Promise<void>,
+    copy: (id, from, to) =>
+      ipcRenderer.invoke(IpcChannel.CopyBuildFile, id, from, to) as Promise<void>,
+  },
   gameServer: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadGameServer) as Promise<GameServerState>,
     start: () => ipcRenderer.invoke(IpcChannel.StartGameServer) as Promise<void>,

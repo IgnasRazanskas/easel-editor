@@ -360,8 +360,9 @@ it('lets a build finish, which Windows would not rename while it is watched', as
     startScene: null,
     game: { files: 1, bytes: 0 },
     server: null,
+    steps: [],
   };
-  const parts = { game: join(project, 'built'), server: null };
+  const parts = { game: join(project, 'built'), server: null, steps: [] };
   // Long enough for the server to notice the new folders.
   await storeBuild(project, build, parts, async (keep) => {
     await wait(500);

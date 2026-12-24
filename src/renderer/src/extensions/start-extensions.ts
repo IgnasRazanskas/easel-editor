@@ -8,6 +8,7 @@ import { SceneSidebar } from '../ui/scene-sidebar';
 import { SceneTools } from '../ui/scene-tools';
 import type { UserSettingsStore } from '../ui/user-settings';
 import type { Viewport } from '../viewport/viewport';
+import { PackageBuild } from './build';
 import { PackageCommands } from './commands';
 import { PackageConsoles } from './consoles';
 import { createEasel, type EditorParts } from './create-easel';
@@ -22,6 +23,8 @@ export interface Extensions {
   readonly commands: PackageCommands;
   /** What they do when the user presses Play. */
   play: PackagePlay;
+  /** What they add to Build Game. */
+  readonly build: PackageBuild;
   /** Runs a command from the Packages menu. */
   runCommand(id: string): void;
   /** @returns Whether the keys are for packages, or for the sidebar with their sections. */
@@ -38,7 +41,12 @@ export interface ExtensionsOptions
   bridge:
     | Pick<
         EaselBridge,
-        'packages' | 'programs' | 'projectFiles' | 'packagePlay' | 'setPackageCommands'
+        | 'packages'
+        | 'programs'
+        | 'projectFiles'
+        | 'packagePlay'
+        | 'buildSteps'
+        | 'setPackageCommands'
       >
     | undefined;
 }
@@ -83,9 +91,10 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
     .then((count) => play.setWindows(count))
     .catch(console.error);
   const consoles: PackageConsoles = new PackageConsoles(showAllProblems, playNews.changed);
+  const build = new PackageBuild(bridge?.buildSteps);
   const parts: EditorParts = {
     ...options,
-    ...{ sidebar, tools, commands, programs, consoles, play },
+    ...{ sidebar, tools, commands, programs, consoles, play, build },
     projectFiles: bridge?.projectFiles,
   };
 
@@ -104,6 +113,7 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
     host,
     commands,
     play,
+    build,
     runCommand: (id) => {
       if (!commands.run(id)) notify('This command cannot be used now.');
     },

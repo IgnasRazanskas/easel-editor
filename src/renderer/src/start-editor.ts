@@ -186,7 +186,10 @@ export function startEditor(root: HTMLElement): void {
         save: () => documents.save(),
         settled,
         destinations: () => settings.current.buildDestinations,
-        remember: (buildDestinations) => settings.update({ buildDestinations }),
+        steps: () => extensions.build.steps,
+        stepDestinations: () => settings.current.buildStepDestinations,
+        remember: (buildDestinations, buildStepDestinations) =>
+          settings.update({ buildDestinations, buildStepDestinations }),
       },
       notify,
     );

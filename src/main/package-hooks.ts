@@ -4,6 +4,9 @@ import { IpcChannel } from '../shared/ipc';
 import { isPackagesInPlay } from '../shared/package-play';
 import type { PackageUse } from '../shared/packages';
 import { isProgramCommand } from '../shared/programs';
+import type { StepFolder } from '../shared/build';
+import { isStepAnswer } from './build/build-actions';
+import type { BuildSteps } from './build/build-steps';
 import type { EditorWindow } from './editor-window';
 import { requirePackage, type RunningPackage } from './projects/package-permission';
 import { resolveInside } from './projects/paths';
@@ -28,6 +31,7 @@ export function registerPackageHooks(
 
   registerPrograms(handle);
   registerFiles(handle);
+  registerBuildSteps(requireSender);
   // The window puts together what all packages show there, which needs no permission.
   ipcMain.handle(IpcChannel.ShowInPlay, (event, state: unknown) => {
     if (!isPackagesInPlay(state)) throw new TypeError('Expected what packages show in games');
@@ -45,6 +49,48 @@ type Handle = <T extends unknown[]>(
 function text(value: unknown): string {
   if (typeof value !== 'string') throw new TypeError('Expected a text');
   return value;
+}
+
+/** What a step does while a build waits for it. The build looked at the permission before. */
+function registerBuildSteps(requireSender: (event: IpcMainInvokeEvent) => EditorWindow): void {
+  const stepsOf = (event: IpcMainInvokeEvent): BuildSteps => {
+    const { buildSteps } = requireSender(event);
+    if (!buildSteps) throw new Error('This step of the build is over.');
+    return buildSteps;
+  };
+  const folderOf = (folder: unknown): StepFolder => {
+    if (folder !== 'game' && folder !== 'output') throw new TypeError('Expected game or output');
+    return folder;
+  };
+
+  ipcMain.handle(IpcChannel.AnswerBuildStep, (event, id: unknown, answer: unknown) => {
+    if (!isStepAnswer(answer)) throw new TypeError('Expected how a step went');
+    // Nobody waits for it after the build was cancelled.
+    requireSender(event).buildSteps?.answer(text(id), answer);
+  });
+  ipcMain.on(
+    IpcChannel.BuildStepProgress,
+    (event: IpcMainInvokeEvent, id: unknown, message: unknown, part: unknown) => {
+      const known = typeof part === 'number' ? part : null;
+      requireSender(event).buildSteps?.tell(text(id), text(message), known);
+    },
+  );
+  ipcMain.handle(IpcChannel.ListBuildFiles, (event, id: unknown, folder: unknown) =>
+    stepsOf(event).list(text(id), folderOf(folder)),
+  );
+  ipcMain.handle(IpcChannel.ReadBuildFile, (event, id: unknown, folder: unknown, path: unknown) =>
+    stepsOf(event).read(text(id), folderOf(folder), text(path)),
+  );
+  ipcMain.handle(
+    IpcChannel.WriteBuildFile,
+    (event, id: unknown, path: unknown, contents: unknown) => {
+      const written = contents instanceof Uint8Array ? contents : text(contents);
+      return stepsOf(event).write(text(id), text(path), written);
+    },
+  );
+  ipcMain.handle(IpcChannel.CopyBuildFile, (event, id: unknown, from: unknown, to: unknown) =>
+    stepsOf(event).copy(text(id), text(from), text(to)),
+  );
 }
 
 function registerFiles(handle: Handle): void {

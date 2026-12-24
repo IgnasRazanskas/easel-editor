@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isVersion, type BuildFormat } from '../../shared/build';
+import { isVersion, type BuildFormat, type SavedStep } from '../../shared/build';
 import { movedPath, toAssetPath, toProjectPath, type FileMove } from '../../shared/project';
 import { asRecord, isRecord } from '../../shared/records';
 import { readJson, writeJson } from './json-file';
@@ -48,6 +48,8 @@ export interface BuildSettings {
   minify?: boolean;
   /** The version of the last build that succeeded. */
   version?: string;
+  /** The choices for the steps of packages, by their keys. */
+  steps?: Record<string, SavedStep>;
 }
 
 /** Reads and writes the settings in the folder of a project: the shared ones, and the user's. */
@@ -64,9 +66,11 @@ export class ProjectSettings {
 
   readBuild(): BuildSettings {
     const { build } = this.readSharedFile();
-    const { excludedScenes, startScene, format, server, minify, version } = isRecord(build)
-      ? build
-      : {};
+    const { excludedScenes, startScene, format, server, minify, version, steps } = asRecord(build);
+    const saved = Object.entries(asRecord(steps)).map(([key, step]) => {
+      const { isOn, options } = asRecord(step);
+      return [key, { isOn: isOn === true, options: asRecord(options) }] as const;
+    });
     return {
       excludedScenes: Array.isArray(excludedScenes)
         ? excludedScenes.filter((scene) => typeof scene === 'string')
@@ -76,6 +80,7 @@ export class ProjectSettings {
       ...(typeof server === 'boolean' ? { server } : {}),
       ...(typeof minify === 'boolean' ? { minify } : {}),
       ...(typeof version === 'string' && isVersion(version) ? { version } : {}),
+      ...(saved.length > 0 ? { steps: Object.fromEntries(saved) } : {}),
     };
   }
 

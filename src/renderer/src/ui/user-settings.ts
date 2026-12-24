@@ -53,6 +53,8 @@ export interface UserSettings {
   scenes: Record<string, SceneView>;
   /** Where Build Game puts its builds, relative to the project or absolute. Empty by default. */
   buildDestinations: BuildDestinations;
+  /** The same for steps of packages, by their keys. Only those that are not the default. */
+  buildStepDestinations: Record<string, string>;
   /** The sidebar of the Scene view, with the sections of packages. */
   sceneSidebar: SidebarView;
   /** What packages that extend the editor remember, by the name of the package and their keys. */
@@ -71,6 +73,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   pausePlayWhileEditing: true,
   scenes: {},
   buildDestinations: { folder: '', zip: '', server: '' },
+  buildStepDestinations: {},
   sceneSidebar: DEFAULT_SIDEBAR,
   packages: {},
 };
@@ -152,6 +155,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     pausePlayWhileEditing,
     scenes,
     buildDestinations,
+    buildStepDestinations,
     sceneSidebar,
     packages,
   } = asRecord(value);
@@ -230,6 +234,11 @@ export function parseUserSettings(value: unknown): UserSettings {
       zip: typeof zip === 'string' ? zip : defaults.buildDestinations.zip,
       server: typeof server === 'string' ? server : defaults.buildDestinations.server,
     },
+    buildStepDestinations: Object.fromEntries(
+      Object.entries(asRecord(buildStepDestinations)).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string',
+      ),
+    ),
     sceneSidebar: {
       open: booleanOr(sidebar.open, defaults.sceneSidebar.open),
       tab: typeof sidebar.tab === 'string' ? sidebar.tab : defaults.sceneSidebar.tab,

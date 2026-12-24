@@ -39,6 +39,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     programs: {} as EaselBridge['programs'],
     projectFiles: {} as EaselBridge['projectFiles'],
     packagePlay: {} as EaselBridge['packagePlay'],
+    buildSteps: {} as EaselBridge['buildSteps'],
     projects: {} as EaselBridge['projects'],
     settings: {} as EaselBridge['settings'],
     updates: {} as EaselBridge['updates'],

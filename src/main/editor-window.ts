@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import type { BuildOptions, BuildProgress, BuildResult } from '../shared/build';
 import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
 import { scriptPaths } from '../shared/game-settings';
+import { packageTitle } from '../shared/packages';
 import { NOTHING_IN_PLAY, type PackagesInPlay } from '../shared/package-play';
 import type { CodePlace } from '../shared/problems';
 import { isRun } from '../shared/programs';
@@ -10,6 +11,7 @@ import { PUBLIC_FOLDER } from '../shared/project';
 import { isBareAltKey } from './alt-key';
 import { checkBuild, type BuildHost } from './build/build-game';
 import { buildServer } from './build/build-server';
+import { BuildSteps } from './build/build-steps';
 import { runBuild } from './build/run-build';
 import { ClaudeService } from './claude/claude-service';
 import { EditorTools } from './claude/editor-tools';
@@ -24,7 +26,7 @@ import { appIconFile, favicon } from './projects/app-icon';
 import startCodeCheck from './projects/check-code-worker?nodeWorker';
 import { CodeCheck } from './projects/code-check';
 import { belowPublic } from './projects/paths';
-import { packageCan } from './projects/package-permission';
+import { packageCan, requirePackage } from './projects/package-permission';
 import type { ProjectSession } from './projects/session';
 import { PackagePrograms } from './programs/package-programs';
 import { createWindow } from './window';
@@ -54,6 +56,8 @@ export class EditorWindow {
   private building: AbortController | null = null;
   /** Whether that build replaces the last one now, which it has to finish. */
   private isPlacingBuild = false;
+  /** The steps of packages in that build. */
+  buildSteps: BuildSteps | null = null;
   /** The chats of the AI Code panel, with Claude and ChatGPT. */
   readonly claude: ClaudeService;
   /** What they can do in the editor. */
@@ -294,8 +298,13 @@ export class EditorWindow {
       const state: BuildProgress = { title, message, part, canCancel: !this.isPlacingBuild };
       this.window.webContents.send(IpcChannel.BuildProgress, state);
     };
+    const root = this.session.project.path;
+    const send = (channel: string, message: unknown): void => {
+      if (!this.window.isDestroyed()) this.window.webContents.send(channel, message);
+    };
     const host: BuildHost = {
       progress,
+      runSteps: (game, output) => this.buildSteps!.run(game, output),
       beforePlacing: () => {
         signal.throwIfAborted();
         this.isPlacingBuild = true;
@@ -306,11 +315,27 @@ export class EditorWindow {
     try {
       // Writes of the editor that are still going on come first.
       await this.session.contents();
-      const root = this.session.project.path;
-      const job = { ...options, root, favicon: readFavicon(root) };
+      const steps = options.steps.filter(({ isOn }) => isOn);
+      this.buildSteps = new BuildSteps(
+        root,
+        steps.map((step) => {
+          const name = step.key.slice(0, step.key.lastIndexOf('/'));
+          const item = requirePackage(this.session.packages, name, 'build');
+          return { ...step, packageTitle: packageTitle(item), folder: item.folder };
+        }),
+        options,
+        signal,
+        {
+          send: (call) => send(IpcChannel.RunBuildStep, call),
+          stop: (id) => send(IpcChannel.StopBuildStep, id),
+          progress,
+        },
+      );
+      const checked = { ...options, root, favicon: readFavicon(root) };
+      // Compiling and packages can take minutes, so what else is wrong is told before.
+      if (options.server || steps.length > 0) await checkBuild(checked);
+      const job = { ...checked, needed: await this.buildSteps.prepare() };
       if (!options.server) return await runBuild(job, signal, host);
-      // Compiling can take minutes, so what else is wrong is told before.
-      await checkBuild(job);
       const serverBuild = await buildServer(root, signal, options.minify, (system) =>
         progress('Building the server', `For ${system}`),
       );
@@ -320,6 +345,7 @@ export class EditorWindow {
       throw error;
     } finally {
       this.building = null;
+      this.buildSteps = null;
     }
   }
 

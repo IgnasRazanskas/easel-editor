@@ -659,6 +659,8 @@ function registerEditorIpc(): void {
     path: string;
     isZip: boolean;
     server: string | null;
+    /** The folders of steps of packages, by their keys. */
+    steps: Map<string, string | null>;
   } | null = null;
 
   ipcMain.handle(IpcChannel.ReadBuild, (event) => readBuildState(requireSender(event).session));
@@ -666,7 +668,7 @@ function registerEditorIpc(): void {
   ipcMain.handle(
     IpcChannel.ChooseBuildDestination,
     async (event, kind: unknown, current: unknown): Promise<string | null> => {
-      const isKind = kind === 'folder' || kind === 'zip' || kind === 'server';
+      const isKind = ['folder', 'zip', 'server', 'step'].some((other) => other === kind);
       if (!isKind || typeof current !== 'string') {
         throw new TypeError('chooseDestination expects what to build and a path');
       }
@@ -704,6 +706,7 @@ function registerEditorIpc(): void {
       path: result.path,
       isZip: options.format === 'zip',
       server: result.server?.path ?? null,
+      steps: new Map(result.steps.map(({ key, path }) => [key, path])),
     };
     return result;
   });
@@ -712,9 +715,11 @@ function registerEditorIpc(): void {
 
   ipcMain.handle(IpcChannel.ShowBuild, async (event, what: unknown) => {
     if (!built || built.window !== senderOf(event)) return;
-    const path = what === 'server' ? built.server : built.path;
-    if (path === null) return;
-    if (what !== 'server' && built.isZip) return shell.showItemInFolder(path);
+    if (typeof what !== 'string') throw new TypeError('show expects what was built');
+    const { path: game, server } = built;
+    const path = what === 'game' ? game : what === 'server' ? server : built.steps.get(what);
+    if (!path) return;
+    if (what === 'game' && built.isZip) return shell.showItemInFolder(path);
     const problem = await shell.openPath(path);
     if (problem) throw new Error(problem);
   });

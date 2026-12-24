@@ -42,6 +42,8 @@ export interface BuiltGame {
   code: readonly string[];
   /** Folder of the multiplayer server, whether the project has one or not. */
   server: string;
+  /** Texts of packages that name files. */
+  needed: readonly string[];
 }
 
 /** The assets that a built game can load, starting with its scenes, settings and code. */
@@ -70,6 +72,7 @@ export async function findUsedAssets(game: BuiltGame): Promise<Set<string>> {
         CODE.test(path),
     ),
   );
+  follow(game.needed);
   for (const code of game.code) follow(textsInCode(code));
   for (const path of game.others) follow(await textsInFile(game.folder, path), posix.dirname(path));
   follow(await textsOfServer(game.server));

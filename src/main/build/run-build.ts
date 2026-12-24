@@ -51,6 +51,11 @@ function talkTo(
       switch (message.kind) {
         case 'progress':
           return host.progress(message.title);
+        case 'steps':
+          host
+            .runSteps(message.game, message.output)
+            .then((made) => answer({ kind: 'steps', made }), reject);
+          return;
         case 'place':
           host.beforePlacing().then(() => {
             signal.removeEventListener('abort', stop);

@@ -535,6 +535,116 @@ A package cannot open or close Play windows, or change what the game gets. It he
 [Test on a phone](editor.md#test-on-a-phone), which waits for nothing, and nothing of finished games. For code
 in the game itself, write [`game/index.js`](packages.md).
 
+## Build Game
+
+`easel.build.addStep` adds a step to [**Build Game**](editor.md#build-game). It needs `"build"` in
+[`easel.uses`](#outside-of-the-window). This one makes a folder with a list of the files in each build:
+
+```js
+easel.build.addStep({
+  id: 'file-list',
+  title: 'File List',
+  description: 'Lists the files of the game with their sizes.',
+  folder: 'build/file-list',
+  options: [
+    { name: 'format', type: 'string', options: ['json', 'csv'] },
+    { name: 'smallest', title: 'From (KB)', type: 'number', default: 0, min: 0 },
+  ],
+  run: async ({ game, output, options, version, progress, warn }) => {
+    progress('Reading the game');
+    const files = (await game.list()).filter(({ size }) => size >= options.smallest * 1024);
+    if (files.length === 0) warn('No file is that large.');
+    const lines = files.map(({ path, size }) => `${path},${size}`);
+    const text = options.format === 'csv' ? lines.join('\n') : JSON.stringify({ version, files });
+    await output.write(`files.${options.format}`, text);
+  },
+});
+```
+
+| Field         | Is                                                                                                                                      |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | Its [id](#errors), by which the choices of the user are remembered                                                                      |
+| `title`       | Its heading in the window, next to the title of the package                                                                             |
+| `description` | A text below that. Optional                                                                                                             |
+| `folder`      | The folder that `run` fills, relative to the project, such as `build/file-list`. Without it, what `run` makes is a part of the game     |
+| `on`          | Whether it is on until the user turns it off. `true` by default                                                                         |
+| `options`     | What the user can choose, see [below](#options)                                                                                         |
+| `prepare`     | A function that is called before anything is built                                                                                      |
+| `run`         | A function that is called with the finished game, before the last build is replaced. Needed with `folder`, and if there is no `prepare` |
+
+`prepare` and `run` can be asynchronous, and get an object with:
+
+| Member                     | Is                                                                                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`                  | The version of this build, such as `0.1.4`                                                                                                    |
+| `minify`                   | Whether **Minify** is on, so that files should be small rather than easy to read                                                              |
+| `scenes`, `startScene`     | The scenes in the build, relative to `public/`. `startScene` is `null` in a project without scenes                                            |
+| `options`                  | What the user chose, by the names of the options                                                                                              |
+| `signal`                   | Aborted when the user cancels, and when the step is over. Pass it on, for example to `easel.programs.run`                                     |
+| `progress(message, part?)` | Shows at the bottom of the window what the step does, and how much of it is done: `part` from `0` to `1`. Leave `part` out if you cannot know |
+| `warn(message)`            | For something that did not work although the build can go on. The window shows it with the result                                             |
+| `game`                     | Only in `run`: the folder with the finished game                                                                                              |
+| `output`                   | Only in `run`: an empty folder for what the step makes                                                                                        |
+
+`game` and `output` have these, all with paths relative to them and forward slashes:
+
+| Member                         | Does                                                                                                                                                                             |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`                         | Where the folder is on this computer, for a [program](#programs). It is a temporary one, gone after the build                                                                    |
+| `list()`                       | Resolves to every file in it, as `{ path, size }`                                                                                                                                |
+| `read(path)`, `readText(path)` | Resolves to the contents, as a `Uint8Array` or as text                                                                                                                           |
+| `output.write(path, contents)` | Writes a text or a `Uint8Array`, and makes the folders it needs                                                                                                                  |
+| `output.copy(from, to)`        | Copies a file or folder. `from` is relative to the project, or a full path in the project, the package (`easel.package.file('page')`) or the build (`game.path + '/index.html'`) |
+
+A build with steps goes like this:
+
+1. Easel checks all choices, so that a wrong folder is found before anything runs.
+2. Every step that is on gets ready with `prepare`, one after the other, in the order they were added.
+3. Easel compiles the server if there is one, and builds the game without the files that it does not use.
+4. Every step runs with `run`, in the same order. Those without a `folder` add their files to the game, also
+   to a zip file. A step does not see what the others add in this build.
+5. Easel replaces the last game, server and folders of steps, all together, and keeps a
+   [copy of each](projects.md#stored-builds).
+
+- **Files the game needs**: write them into `public/` in `prepare`, with `easel.assets` or
+  [`easel.files`](#files-of-the-project). Easel leaves out the ones that nothing
+  [names](projects.md#which-assets-are-in-a-build), so return their names from `prepare` unless the game has
+  them in its code: `return ['levels/map.bin']`. A text is read like one in the code of a game, so
+  `'levels/'` keeps all that is in there.
+- **Errors**: throw one if the build is no good without the step. The build stops there, and the window says
+  **“File List” of Tree Baker failed.** with the message. A step with a `folder` that makes no file is an error
+  too, and so is one that adds a file which the game has already, such as `index.html`.
+- **Earlier builds are safe.** `output` is a temporary folder, and only Easel copies from there. After an
+  error, or when the user cancels, all earlier builds are as they were. So never write into the folder of a
+  build yourself, with `easel.files` or a program.
+- **Cancelling**: the build ends at once, and whatever the step still does with `game` and `output` fails.
+  Stop what else you started when `signal` is aborted. It cannot be cancelled anymore while the last build is
+  replaced, which is after all steps.
+- A step whose package stops while it runs, for example because its code changed, fails like after an error.
+
+### Options
+
+Each option is a field in the window, written like a [field of a component](packages.md#component-types):
+
+| Key                  | Is                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `name`               | Its name in `options`: a letter first, then letters, digits and `_`                                     |
+| `type`               | `boolean`, `number` or `string`. There are no others                                                    |
+| `title`              | Its label. Without it, `maxDepth` becomes **Max Depth**                                                 |
+| `description`        | Shown when the mouse is over it                                                                         |
+| `default`            | The value until the user changes it. Without it: `false`, `0`, an empty text, or the first of `options` |
+| `options`            | The only choices for a number or text, as values or as `{ value, label }`                               |
+| `min`, `max`, `step` | For a number                                                                                            |
+| `placeholder`        | For a text, shown while it is empty                                                                     |
+
+Easel remembers the choices in [`.easel/project.json`](projects.md#settings-in-easel), for everyone on the
+project, and the folder in `.easel/user.json`. A saved value that does not fit the option anymore becomes the
+default.
+
+Not possible: steps in `npm run build`, starting a build from code, changing the choices of Easel itself or
+of other steps, fields that depend on each other, and running after the last build was replaced, for example
+to upload it. Add a [command](#commands) for that, which reads the folder of the build.
+
 ## Controls
 
 `easel.ui` makes the controls of the Inspector. Append their `element`:
@@ -603,4 +713,4 @@ others need too, write a file with `easel.assets.write`.
 - Editor code in Play windows, the launcher or the Settings window
 - Packages from npm, and the modules of Node. A [program](#programs) can use them
 - A terminal, in which users can type
-- Running without a project, or in Build Game
+- Running without a project, or in builds with `npm run build`

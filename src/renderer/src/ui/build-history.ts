@@ -68,7 +68,7 @@ export class BuildHistory {
   }
 
   private row(build: StoredBuild): HTMLElement {
-    const { version, date, game, server, scenes, startScene } = build;
+    const { version, date, game, server, steps, scenes, startScene } = build;
     const files = game?.files === 1 ? '1 file' : `${game?.files} files`;
     const made = new Date(date).toLocaleString(undefined, {
       dateStyle: 'medium',
@@ -107,6 +107,10 @@ export class BuildHistory {
           server && `Server for ${server.systems.join(', ')}: ${formatSize(server.bytes)}`,
           'No server',
         ),
+        ...steps.map(({ title, files, bytes }) => {
+          const count = files === 1 ? '1 file' : `${files} files`;
+          return part('puzzle', `${title}: ${count}, ${formatSize(bytes)}`, '');
+        }),
       ),
       this.action('reveal', `Show ${version} in Folder`, () => this.bridge.showStored(version)),
       this.action('trash', `Delete ${version}`, () => this.delete(build)),
@@ -127,8 +131,9 @@ export class BuildHistory {
   }
 
   private async delete(build: StoredBuild): Promise<void> {
-    const { version, server } = build;
-    const what = server ? 'the game and its server' : 'the game';
+    const { version, server, steps } = build;
+    const parts = ['the game', server && 'its server', steps.length > 0 && 'what packages added'];
+    const what = listed(parts.filter((name) => typeof name === 'string'));
     const isSure = await askToConfirm(
       this.element,
       `Delete build ${version}?`,
@@ -141,8 +146,14 @@ export class BuildHistory {
   }
 }
 
-function sizeOf({ game, server }: StoredBuild): number {
-  return (game?.bytes ?? 0) + (server?.bytes ?? 0);
+function sizeOf({ game, server, steps }: StoredBuild): number {
+  return [game, server, ...steps].reduce((sum, part) => sum + (part?.bytes ?? 0), 0);
+}
+
+/** `Windows and Linux`, or `macOS, Linux and Windows`. */
+export function listed(names: readonly string[]): string {
+  const last = names.at(-1) ?? '';
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${last}` : last;
 }
 
 /** An icon for something that a build can have, dimmed if it does not. */

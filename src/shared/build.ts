@@ -43,6 +43,71 @@ export function nextVersion(
   return version;
 }
 
+/** The values that the user chose for a step, by the names of its options. */
+export type StepValues = Record<string, string | number | boolean>;
+
+/** The choices for a step of a package, as the project remembers them for the next build. */
+export interface SavedStep {
+  isOn: boolean;
+  /** Can be from another version of the package, with other options. */
+  options: Record<string, unknown>;
+}
+
+/** A step that a package adds to a build. */
+export interface BuildStepChoice {
+  /** The package, a slash and its own name for the step. */
+  key: string;
+  title: string;
+  isOn: boolean;
+  options: StepValues;
+  /** The folder to fill. Null if what it makes becomes part of the web build. */
+  destination: string | null;
+}
+
+/** What a step can read: the game that was built, or what it made itself. */
+export type StepFolder = 'game' | 'output';
+
+/** Asks the window to run a step. */
+export interface BuildStepCall {
+  /** Of this call. */
+  id: string;
+  /** Of the step. */
+  key: string;
+  /** Before anything is built, or once the game is. */
+  phase: 'prepare' | 'run';
+  version: string;
+  minify: boolean;
+  /** Relative to the project, like {@link startScene}. */
+  scenes: string[];
+  startScene: string | null;
+  options: StepValues;
+  /** The folder with the game that was built. Null before that. */
+  game: string | null;
+  /** The empty folder for what the step makes. Null before the game is built. */
+  output: string | null;
+}
+
+/** How a step went. */
+export type BuildStepAnswer =
+  | {
+      /** Texts that name files which the game needs. */
+      needed: string[];
+      /** What did not work, though the build goes on. */
+      warnings: string[];
+    }
+  | { error: string };
+
+/** What a step made. */
+export interface StepResult {
+  key: string;
+  title: string;
+  /** The folder that was filled, as an absolute path. Null if it is part of the web build. */
+  path: string | null;
+  files: number;
+  bytes: number;
+  warnings: string[];
+}
+
 /** A build that is kept in the project. */
 export interface StoredBuild {
   version: string;
@@ -56,6 +121,8 @@ export interface StoredBuild {
   game: { files: number; bytes: number } | null;
   /** The multiplayer server. Null if it was not built. */
   server: { bytes: number; systems: string[] } | null;
+  /** What steps of packages made in folders of their own. */
+  steps: { key: string; title: string; files: number; bytes: number }[];
 }
 
 export interface BuildOptions {
@@ -74,6 +141,8 @@ export interface BuildOptions {
   server: { destination: string } | null;
   /** Whether to make the files small, without comments, or to keep the code readable. */
   minify: boolean;
+  /** Those of all packages, also those that are off, to remember them. */
+  steps: BuildStepChoice[];
 }
 
 /** What the Build Game dialog starts with. */
@@ -99,6 +168,8 @@ export interface BuildState {
   } | null;
   /** Where builds go unless the user chose somewhere else. */
   destinations: BuildDestinations;
+  /** The choices of the last build for the steps of packages, by their keys. */
+  steps: Record<string, SavedStep>;
 }
 
 /** What a build that is running does now. */
@@ -133,6 +204,8 @@ export interface BuildResult {
     /** Why other systems have none. */
     missing: string[];
   } | null;
+  /** What the steps of packages made. */
+  steps: StepResult[];
 }
 
 export interface UnusedAssets {

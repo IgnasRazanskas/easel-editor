@@ -10,6 +10,7 @@ import { h } from '../ui/dom';
 import { SceneSidebar } from '../ui/scene-sidebar';
 import { SceneTools, type SceneTool } from '../ui/scene-tools';
 import { UserSettingsStore } from '../ui/user-settings';
+import { PackageBuild } from './build';
 import { PackageCommands } from './commands';
 import { PackageConsoles } from './consoles';
 import { createEasel } from './create-easel';
@@ -77,6 +78,7 @@ describe('the easel API', () => {
       programs: new ProgramUpdates(undefined),
       consoles: (consoles = new PackageConsoles(onProblems, onPlay)),
       play: new PackagePlay(onPlay),
+      build: new PackageBuild(undefined),
       projectFiles,
       writeAsset,
       notify: vi.fn(),
@@ -100,6 +102,15 @@ describe('the easel API', () => {
     await expect(easel.programs.find('node')).rejects.toThrow(
       'Map Prototyper has to list "programs" in "easel.uses" of its package.json',
     );
+  });
+
+  it('adds steps to builds only if the user allows it', () => {
+    code.uses = ['build'];
+    const add = () => easel.build.addStep({ id: 'list', title: 'List', run: () => undefined });
+    expect(add).toThrow('Map Prototyper is not allowed to');
+    code.can = ['build'];
+    add();
+    expect(add).toThrow('There already is a step of the build with the id "list".');
   });
 
   it('uses files of the project if the user allows it', async () => {

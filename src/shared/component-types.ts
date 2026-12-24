@@ -230,6 +230,51 @@ function isFieldType(type: unknown): type is ScriptAttributeType {
   return FIELD_TYPES.has(type as ScriptAttributeType);
 }
 
+/** A choice of the user for something that a package does, such as a step of a build. */
+export interface OptionField extends ComponentField {
+  type: 'boolean' | 'number' | 'string';
+  default: boolean | number | string;
+}
+
+const OPTION_KEYS = [
+  ...['name', 'type', 'title', 'description', 'default', 'options'],
+  ...['placeholder', 'min', 'max', 'step'],
+];
+
+/**
+ * Reads choices that the code of a package offers, which are written like the fields of a component.
+ * @throws A message for the author of the package.
+ */
+export function readOptionFields(data: unknown): OptionField[] {
+  return readFieldList(data, 'options', []).map((field, i) => {
+    const where = `options[${i}].`;
+    checkKeys((data as Record<string, unknown>[])[i]!, OPTION_KEYS, where);
+    if (!['boolean', 'number', 'string'].includes(field.type)) {
+      throw new Mistake(`"${where}type" has to be boolean, number or string.`);
+    }
+    // One of the choices, as the user could not get back to anything else.
+    const choices = field.options?.map(({ value }) => value);
+    if (choices && !choices.includes(field.default as string | number)) field.default = choices[0]!;
+    return field as OptionField;
+  });
+}
+
+/** The values of such choices, with the default for each one that does not fit anymore. */
+export function readOptionValues(
+  fields: readonly OptionField[],
+  saved: Readonly<Record<string, unknown>>,
+): Record<string, boolean | number | string> {
+  return Object.fromEntries(
+    fields.map((field) => {
+      const value = saved[field.name];
+      const fits =
+        typeof value === field.type &&
+        (!field.options || field.options.some((option) => option.value === value));
+      return [field.name, fits ? (value as OptionField['default']) : field.default];
+    }),
+  );
+}
+
 const TEXT_KEYS = ['title', 'description', 'header', 'placeholder', 'assetType'] as const;
 const NUMBER_KEYS = ['min', 'max', 'step'] as const;
 const FLAG_KEYS = ['space', 'required'] as const;

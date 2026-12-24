@@ -19,6 +19,7 @@ import { BUILD_MARKER, START_SCENE_VARIABLE, type BuildResult } from '../../shar
 import type {
   BuildDestinations,
   BuildOptions,
+  StepResult,
   StoredBuild,
   UnusedAssets,
 } from '../../shared/build';
@@ -45,12 +46,32 @@ export interface BuildJob extends BuildOptions {
   serverBuild?: ServerBuild;
   /** The `favicon.ico` made of the app icon, if the game has one. */
   favicon?: Uint8Array | undefined;
+  /** Texts of packages that name files which the game needs. */
+  needed: string[];
+}
+
+/** What a step of a package made. */
+export interface MadeStep {
+  key: string;
+  title: string;
+  packageTitle: string;
+  /** Where it goes, relative to the project or absolute. Null for the web build. */
+  destination: string | null;
+  /** The folder it is in now. */
+  folder: string;
+  warnings: string[];
 }
 
 /** What a build needs of whoever started it. */
 export interface BuildHost {
   /** Tells what it does from now on. */
   progress(title: string): void;
+  /**
+   * Has the packages run their steps.
+   * @param game The folder with the game, which is finished apart from what the steps add.
+   * @param output A folder for what they make, which does not exist yet.
+   */
+  runSteps(game: string, output: string): Promise<MadeStep[]>;
   /**
    * Called when all is ready, before anything is replaced. Rejects if the build is not wanted anymore.
    * After this, it must not be stopped.
@@ -87,7 +108,9 @@ interface CheckedBuild {
 }
 
 /** Throws a message for the user if a build cannot work, before anything is built. */
-export async function checkBuild(job: Omit<BuildJob, 'temporary'>): Promise<CheckedBuild> {
+export async function checkBuild(
+  job: Omit<BuildJob, 'temporary' | 'needed'>,
+): Promise<CheckedBuild> {
   const root = await realpath(job.root);
   const destination = resolve(root, job.destination);
   const all = await listScenes(root);
@@ -102,15 +125,23 @@ export async function checkBuild(job: Omit<BuildJob, 'temporary'>): Promise<Chec
   }
   await checkDestination(root, destination, job.format);
   checkPackageApis(root);
+  const places = [{ name: 'the game', path: destination }];
+  if (job.server) places.push({ name: 'the server', path: resolve(root, job.server.destination) });
+  for (const { isOn, title, destination } of job.steps) {
+    if (isOn && destination !== null)
+      places.push({ name: title, path: resolve(root, destination) });
+  }
+  for (const [i, { name, path }] of places.entries()) {
+    if (i > 0) await checkDestination(root, path, 'server');
+    // Each build replaces what is in its folder. A server among the files of the game would also be
+    // offered to everyone by the web server.
+    const other = places.slice(0, i).find((o) => isInside(o.path, path) || isInside(path, o.path));
+    if (!other) continue;
+    throw new Error(`Build ${other.name} and ${name} into separate folders, not one in the other.`);
+  }
   if (!job.server) return { root, destination, all, server: null };
 
   const folder = resolve(root, job.server.destination);
-  await checkDestination(root, folder, 'server');
-  // Each build replaces what is in its folder. A server among the files of the game would also be
-  // offered to everyone by the web server.
-  if (isInside(destination, folder) || isInside(folder, destination)) {
-    throw new Error('Build the game and the server into separate folders, not one in the other.');
-  }
   const config = await readServerConfig(root);
   const { scene = 'scenes/Main.scene.json' } = config;
   if (!job.scenes.includes(PUBLIC_FOLDER + posix.normalize(String(scene)))) {
@@ -154,16 +185,32 @@ export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildRe
   for (const scene of left) {
     await rm(join(output, scene.slice(PUBLIC_FOLDER.length)), { force: true });
   }
-  const unused = await removeUnused(root, output, job.scenes, code);
+  const unused = await removeUnused(root, output, job, code);
   if (job.favicon) await placeFavicon(output, job.favicon);
-  const files = await listFiles(output);
-  await removeLooks(output, files);
+  const built = await listFiles(output);
+  await removeLooks(output, built);
   if (job.minify) {
     // The code that Vite put together is small already.
-    const copied = files.filter((path) => !code.files.has(path));
+    const copied = built.filter((path) => !code.files.has(path));
     await minifyFiles(output, copied);
   }
   const { version } = job;
+  const made = await host.runSteps(output, join(temporary, 'steps'));
+  const steps: StepResult[] = [];
+  for (const step of made) {
+    const { key, title, warnings } = step;
+    const added = await listFiles(step.folder);
+    const size = await sizeOf(step.folder, added);
+    if (step.destination === null) await addToGame(output, step, added);
+    // It would empty the folder of the last build, which nobody wants.
+    else if (added.length === 0)
+      throw new Error(`“${title}” of ${step.packageTitle} made no files.`);
+    const path = step.destination === null ? null : resolve(root, step.destination);
+    steps.push({ key, title, path, files: added.length, bytes: size, warnings });
+  }
+  const separate = steps.filter(({ path }) => path !== null);
+  // Only now, as the program of a step can have changed the game too.
+  const files = await listFiles(output);
   const staging = join(temporary, 'server');
   let server: BuildResult['server'] = null;
   if (serverFolder && serverBuild) {
@@ -182,9 +229,16 @@ export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildRe
     startScene,
     game: { files: files.length, bytes },
     server: server && { bytes: server.bytes, systems: server.systems },
+    steps: separate.map(({ key, title, files, bytes }) => ({ key, title, files, bytes })),
+  };
+  const folderOf = (key: string): string => made.find((step) => step.key === key)!.folder;
+  const parts = {
+    game: output,
+    server: server && staging,
+    steps: separate.map(({ key }) => ({ key, folder: folderOf(key) })),
   };
   await host.beforePlacing();
-  await storeBuild(root, stored, { game: output, server: server && staging }, async (keep) => {
+  await storeBuild(root, stored, parts, async (keep) => {
     const placements: Placement[] = [];
     // First, as it can fail: the program cannot be replaced while it runs.
     if (server && serverBuild) {
@@ -202,9 +256,29 @@ export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildRe
       await addMarker(output, 'easel-build', { gameVersion: version, startScene, scenes });
       placements.push(new FolderPlacement('the game', destination, output));
     }
+    for (const { key, title, path } of separate) {
+      await addMarker(folderOf(key), 'easel-step-build', { gameVersion: version, step: key });
+      placements.push(new FolderPlacement(`“${title}”`, path!, folderOf(key)));
+    }
     await placeAll(placements, keep);
   });
-  return { stored, path: destination, files: files.length, bytes, unused, server };
+  return { stored, path: destination, files: files.length, bytes, unused, server, steps };
+}
+
+/**
+ * Puts what a step made among the files of the game.
+ * @param files Those that it made.
+ */
+async function addToGame(
+  output: string,
+  { title, packageTitle, folder }: MadeStep,
+  files: readonly string[],
+): Promise<void> {
+  const taken = files.find((path) => path === BUILD_MARKER || existsSync(join(output, path)));
+  if (taken !== undefined) {
+    throw new Error(`“${title}” of ${packageTitle} made ${taken}, which the game has already.`);
+  }
+  await cp(folder, output, { recursive: true });
 }
 
 /** Takes out of scenes and prefabs what is only for the editor, such as icons of objects. */
@@ -271,7 +345,7 @@ async function sizeOf(folder: string, files: readonly string[]): Promise<number>
 async function removeUnused(
   root: string,
   output: string,
-  scenes: readonly string[],
+  { scenes, needed }: BuildJob,
   code: BundledCode,
 ): Promise<UnusedAssets> {
   const copied = new Set(await listFiles(join(root, PUBLIC_FOLDER)));
@@ -286,6 +360,7 @@ async function removeUnused(
     others: files.filter((path) => !isAsset(path) && !code.files.has(path)),
     code: code.modules,
     server: join(root, 'server'),
+    needed,
   });
   const unused: UnusedAssets = { files: assets.filter((path) => !used.has(path)), bytes: 0 };
   for (const path of unused.files) {
@@ -499,7 +574,7 @@ function isInside(folder: string, path: string): boolean {
 }
 
 /** All files below a folder, relative to it with forward slashes. Empty if there is no folder. */
-async function listFiles(folder: string): Promise<string[]> {
+export async function listFiles(folder: string): Promise<string[]> {
   if (!existsSync(folder)) return [];
   const entries = await readdir(folder, { recursive: true, withFileTypes: true });
   return entries

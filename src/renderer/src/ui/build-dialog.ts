@@ -9,7 +9,8 @@ import {
   type VersionPart,
 } from '../../../shared/build';
 import type { BuildBridge } from '../../../shared/ipc';
-import { BuildHistory } from './build-history';
+import { BuildHistory, listed } from './build-history';
+import { destinationField, StepSection, type PackageStep } from './build-steps';
 import { h } from './dom';
 import { icon } from './icons';
 import { formatSize } from './project-details';
@@ -25,7 +26,11 @@ export interface BuildContext {
   settled(): Promise<void>;
   /** Where the user built to before. Empty for the default. */
   destinations(): BuildDestinations;
-  remember(destinations: BuildDestinations): void;
+  /** What packages add to builds now. */
+  steps(): readonly PackageStep[];
+  /** Like {@link destinations} for steps of packages, by their keys. */
+  stepDestinations(): Readonly<Record<string, string>>;
+  remember(destinations: BuildDestinations, steps: Record<string, string>): void;
 }
 
 /**
@@ -176,6 +181,18 @@ export class BuildDialog {
         text: 'Makes all files as small as they get, without comments. The game runs just as fast. Turn it off to read the code of a build.',
       }),
     );
+    const packageSteps = this.context.steps().map((step) => {
+      const destination = this.context.stepDestinations()[step.key] ?? '';
+      const choose = async (current: string): Promise<string | null> => {
+        try {
+          return await this.bridge.chooseDestination('step', current);
+        } catch (error) {
+          showIssue(reasonOf(error));
+          return null;
+        }
+      };
+      return new StepSection(step, state.steps[step.key], destination, choose, () => refresh());
+    });
     const unsaved = h('p', {
       text: 'The open scene has unsaved changes. Building saves it first.',
     });
@@ -200,19 +217,30 @@ export class BuildDialog {
     );
     unused.hidden = true;
     const results = h('div', { class: 'build-results' });
-    /** A line about something that was built, with a button that shows it. */
-    const addResult = (what: 'game' | 'server', details: string, path: string): void => {
-      const show = button(what === 'game' ? 'Show in Folder' : 'Show Server', () => {
+    /**
+     * A line about something that was built, with a button that shows it.
+     * @param path Null if it is part of the game.
+     */
+    const addResult = (
+      what: string,
+      title: string,
+      details: string,
+      path: string | null,
+      showText = 'Show in Folder',
+    ): void => {
+      const show = button(showText, () => {
         this.bridge.show(what).catch((error: unknown) => showIssue(reasonOf(error)));
       });
       const text = h(
         'div',
         {},
-        h('strong', { text: what === 'game' ? 'Game' : 'Server' }),
+        h('strong', { text: title }),
         h('span', { text: details }),
-        h('p', { text: path }),
+        h('p', { text: path ?? 'Part of the game.' }),
       );
-      results.append(h('div', { class: 'build-result' }, icon('check'), text, show));
+      const result = h('div', { class: 'build-result' }, icon('check'), text);
+      if (path !== null) result.append(show);
+      results.append(result);
     };
     const build = h('button', { attrs: { type: 'submit' } });
     const cancel = button('Cancel', () => {
@@ -275,6 +303,7 @@ export class BuildDialog {
         destinationField(destination, choose),
       ),
       serverFields,
+      ...packageSteps.map(({ element }) => element),
       minifyField,
     );
     // Not in the page, so it is in view however far that is scrolled.
@@ -296,7 +325,8 @@ export class BuildDialog {
       serverPlace.hidden = !withServer.checked;
       const hasNoPlace =
         destination.value.trim() === '' ||
-        (withServer.checked && serverDestination.value.trim() === '');
+        (withServer.checked && serverDestination.value.trim() === '') ||
+        packageSteps.some((step) => !step.isReady);
       const isValid = isVersion(version.value.trim());
       version.setAttribute('aria-invalid', String(!isValid));
       if (!isValid) versionNote.textContent = 'Write three numbers, such as 1.4.0.';
@@ -389,16 +419,20 @@ export class BuildDialog {
           destination: destinations[format],
           server: withServer.checked ? { destination: destinations.server } : null,
           minify: minify.checked,
+          steps: packageSteps.map(({ choice }) => choice),
         };
         status.textContent = options.server ? 'Building the game and its server…' : 'Building…';
         // Kept empty while it is the default, so that the name of the project can still change it.
         const chosen = (key: keyof BuildDestinations): string =>
           destinations[key] === state.destinations[key] ? '' : destinations[key];
-        this.context.remember({
-          folder: chosen('folder'),
-          zip: chosen('zip'),
-          server: chosen('server'),
-        });
+        const stepDestinations = {
+          ...this.context.stepDestinations(),
+          ...Object.fromEntries(packageSteps.map((step) => [step.key, step.ownDestination])),
+        };
+        this.context.remember(
+          { folder: chosen('folder'), zip: chosen('zip'), server: chosen('server') },
+          Object.fromEntries(Object.entries(stepDestinations).filter(([, path]) => path !== '')),
+        );
         stopProgress = this.bridge.onProgress(showProgress);
         const result = await this.bridge.run(options);
         if (!result) {
@@ -412,12 +446,21 @@ export class BuildDialog {
         // Every build is a small step unless the user says otherwise.
         stepInputs[0]!.checked = true;
         history.add(result.stored);
-        addResult('game', `${count(result.files)}, ${formatSize(result.bytes)}`, result.path);
+        const sizeOf = (part: { files: number; bytes: number }): string =>
+          `${count(part.files)}, ${formatSize(part.bytes)}`;
+        addResult('game', 'Game', sizeOf(result), result.path);
         if (server) {
           const details = `For ${listed(server.systems)}, ${formatSize(server.bytes)}`;
-          addResult('server', details, server.path);
-          showIssue(server.missing.join('\n'));
+          addResult('server', 'Server', details, server.path, 'Show Server');
         }
+        for (const step of result.steps) {
+          if (step.files > 0) addResult(step.key, step.title, sizeOf(step), step.path);
+        }
+        const problems = [
+          ...(server?.missing ?? []),
+          ...result.steps.flatMap(({ title, warnings }) => warnings.map((w) => `${title}: ${w}`)),
+        ];
+        showIssue(problems.join('\n'));
         const { files, bytes } = result.unused;
         unused.hidden = files.length === 0;
         unused.open = false;
@@ -426,7 +469,7 @@ export class BuildDialog {
         if (!dialog.isConnected) {
           const built = `Built ${chosenVersion} with ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}`;
           this.notify(server ? `${built}, and the server into ${server.path}` : built);
-          for (const missing of server?.missing ?? []) this.notify(missing);
+          for (const problem of problems) this.notify(problem);
         }
       } catch (error) {
         status.textContent = '';
@@ -510,21 +553,6 @@ export class BuildDialog {
     showTab(0);
     return dialog;
   }
-}
-
-function destinationField(path: HTMLInputElement, choose: HTMLButtonElement): HTMLElement {
-  return h(
-    'div',
-    { class: 'build-field' },
-    h('span', { text: 'Destination' }),
-    h('span', { class: 'build-destination' }, path, choose),
-  );
-}
-
-/** `Windows and Linux`, or `macOS, Linux and Windows`. */
-function listed(names: readonly string[]): string {
-  const last = names.at(-1) ?? '';
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${last}` : last;
 }
 
 /** Scenes are in `public`, so that goes without saying. */

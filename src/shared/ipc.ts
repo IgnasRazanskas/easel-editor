@@ -9,6 +9,9 @@ import type {
   BuildProgress,
   BuildResult,
   BuildState,
+  BuildStepAnswer,
+  BuildStepCall,
+  StepFolder,
 } from './build';
 import type {
   AgentId,
@@ -221,19 +224,42 @@ export interface PackagePlayBridge {
   onSkip(listener: () => void): () => void;
 }
 
+/** Steps of packages in a build. Those that change or read files reject once the step is over. */
+export interface BuildStepsBridge {
+  /** Called when a step has to run. Answer each call. */
+  onCall(listener: (call: BuildStepCall) => void): () => void;
+  /** Called with the id of a call that nobody waits for anymore. */
+  onStop(listener: (id: string) => void): () => void;
+  answer(id: string, answer: BuildStepAnswer): Promise<void>;
+  /** @param part How much is done, from 0 to 1. Null if nobody knows. */
+  progress(id: string, message: string, part: number | null): void;
+  list(id: string, folder: StepFolder): Promise<ListedFile[]>;
+  read(id: string, folder: StepFolder, path: string): Promise<Uint8Array>;
+  /** Writes a file into the output of the step. */
+  write(id: string, path: string, contents: string | Uint8Array): Promise<void>;
+  /** Copies a file or folder into the output of the step. */
+  copy(id: string, from: string, to: string): Promise<void>;
+}
+
 /** Build Game: finished web builds of the open project. */
 export interface BuildBridge {
   /** The scenes there are, and the choices of the last build. */
   read(): Promise<BuildState>;
   /** Asks for the folder or zip file to build. Resolves to null when cancelled. */
-  chooseDestination(kind: keyof BuildDestinations, current: string): Promise<string | null>;
+  chooseDestination(
+    kind: keyof BuildDestinations | 'step',
+    current: string,
+  ): Promise<string | null>;
   /** Builds the game from the saved files. Rejects with a message for the user. Null if cancelled. */
   run(options: BuildOptions): Promise<BuildResult | null>;
   /** Stops the build that is running. Does nothing once it replaces the last one. */
   cancel(): Promise<void>;
   onProgress(listener: (progress: BuildProgress) => void): () => void;
-  /** Shows what was built last in the system's file manager. */
-  show(what: 'game' | 'server'): Promise<void>;
+  /**
+   * Shows what was built last in the system's file manager.
+   * @param what `game`, `server` or the key of a step.
+   */
+  show(what: string): Promise<void>;
   /** Shows the folder of a build that is kept. */
   showStored(version: string): Promise<void>;
   /** Deletes a build that is kept, for good. Rejects with a message for the user. */
@@ -333,6 +359,7 @@ export interface EaselBridge {
   readonly programs: ProgramsBridge;
   readonly projectFiles: ProjectFilesBridge;
   readonly packagePlay: PackagePlayBridge;
+  readonly buildSteps: BuildStepsBridge;
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
   readonly updates: UpdatesBridge;
@@ -518,6 +545,14 @@ export const IpcChannel = {
   ShowBuild: 'easel:show-build',
   ShowStoredBuild: 'easel:show-stored-build',
   RemoveStoredBuild: 'easel:remove-stored-build',
+  RunBuildStep: 'easel:run-build-step',
+  StopBuildStep: 'easel:stop-build-step',
+  AnswerBuildStep: 'easel:answer-build-step',
+  BuildStepProgress: 'easel:build-step-progress',
+  ListBuildFiles: 'easel:list-build-files',
+  ReadBuildFile: 'easel:read-build-file',
+  WriteBuildFile: 'easel:write-build-file',
+  CopyBuildFile: 'easel:copy-build-file',
   ReadVersionControl: 'easel:read-version-control',
   ReadHistory: 'easel:read-history',
   ReadCommitFiles: 'easel:read-commit-files',

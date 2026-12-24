@@ -40,6 +40,7 @@ export async function findBuild(root: string, version: string): Promise<StoredBu
   const { date, minified, scenes, startScene } = details;
   const game = asRecord(details['game']);
   const server = asRecord(details['server']);
+  const steps = Array.isArray(details['steps']) ? details['steps'].map(asRecord) : [];
   // Someone may have deleted a part to save space.
   const has = (part: string): boolean => existsSync(join(folder, part));
   return {
@@ -52,6 +53,12 @@ export async function findBuild(root: string, version: string): Promise<StoredBu
     server: has('server')
       ? { bytes: numberOf(server['bytes']), systems: textsOf(server['systems']) }
       : null,
+    steps: steps
+      .map(({ key, title, files, bytes }) => ({
+        ...{ key: String(key), title: String(title) },
+        ...{ files: numberOf(files), bytes: numberOf(bytes) },
+      }))
+      .filter(({ key }) => has(`steps/${key}`)),
   };
 }
 
@@ -64,7 +71,7 @@ export async function findBuild(root: string, version: string): Promise<StoredBu
 export async function storeBuild(
   root: string,
   build: StoredBuild,
-  parts: { game: string; server: string | null },
+  parts: { game: string; server: string | null; steps: { key: string; folder: string }[] },
   place: (keep: () => Promise<void>) => Promise<void>,
 ): Promise<void> {
   const target = storedBuildFolder(root, build.version);
@@ -80,6 +87,9 @@ export async function storeBuild(
     await mkdir(partial);
     await cp(parts.game, join(partial, 'game'), { recursive: true });
     if (parts.server) await cp(parts.server, join(partial, 'server'), { recursive: true });
+    for (const { key, folder } of parts.steps) {
+      await cp(folder, join(partial, 'steps', key), { recursive: true });
+    }
     const { date, ...details } = build;
     const contents = {
       format: 'easel-stored-build',

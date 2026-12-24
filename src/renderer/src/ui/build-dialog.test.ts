@@ -8,7 +8,9 @@ import type {
   StoredBuild,
 } from '../../../shared/build';
 import type { BuildBridge } from '../../../shared/ipc';
+import { readOptionFields } from '../../../shared/component-types';
 import { BuildDialog, type BuildContext } from './build-dialog';
+import type { PackageStep } from './build-steps';
 
 const MAIN = 'public/scenes/Main.scene.json';
 const LEVEL = 'public/scenes/Level.scene.json';
@@ -21,6 +23,7 @@ const stored = (version: string, server: StoredBuild['server'] = null): StoredBu
   startScene: 'scenes/Main.scene.json',
   game: { files: 12, bytes: 2048 },
   server,
+  steps: [],
 });
 
 const state: BuildState = {
@@ -33,6 +36,7 @@ const state: BuildState = {
   minify: true,
   server: null,
   destinations: { folder: 'dist', zip: 'build/game.zip', server: 'build/server' },
+  steps: {},
 };
 
 const result: BuildResult = {
@@ -42,6 +46,7 @@ const result: BuildResult = {
   bytes: 2048,
   unused: { files: [], bytes: 0 },
   server: null,
+  steps: [],
 };
 const read = vi.fn<BuildBridge['read']>();
 const run = vi.fn<BuildBridge['run']>();
@@ -60,6 +65,8 @@ const onProgress = (listener: (progress: BuildProgress) => void) => {
 };
 let dirty: boolean;
 let saved: BuildDestinations;
+let steps: PackageStep[];
+let savedSteps: Record<string, string>;
 let builds: BuildDialog;
 
 beforeEach(() => {
@@ -76,9 +83,12 @@ beforeEach(() => {
   tell = null;
   dirty = false;
   saved = { folder: '', zip: '', server: '' };
+  steps = [];
+  savedSteps = {};
   read.mockResolvedValue(state);
   run.mockResolvedValue(result);
   save.mockResolvedValue(true);
+  show.mockResolvedValue();
   builds = new BuildDialog(
     { read, run, cancel, onProgress, chooseDestination, show, showStored, removeStored },
     {
@@ -86,6 +96,8 @@ beforeEach(() => {
       save,
       settled: () => Promise.resolve(),
       destinations: () => saved,
+      steps: () => steps,
+      stepDestinations: () => savedSteps,
       remember,
     },
     notify,
@@ -162,8 +174,9 @@ it('builds the chosen scenes and start scene into a zip', async () => {
     destination: 'build/game.zip',
     server: null,
     minify: true,
+    steps: [],
   });
-  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: '' });
+  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: '' }, {});
   expect(save).not.toHaveBeenCalled();
 });
 
@@ -185,7 +198,7 @@ it('needs a scene, and remembers a destination that was chosen', async () => {
   expect(chooseDestination).toHaveBeenCalledWith('folder', 'dist');
   submit().click();
   await vi.waitFor(() => expect(run).toHaveBeenCalled());
-  expect(remember).toHaveBeenCalledWith({ folder: 'D:\\site', zip: '', server: '' });
+  expect(remember).toHaveBeenCalledWith({ folder: 'D:\\site', zip: '', server: '' }, {});
 });
 
 it('saves an unsaved scene first, and does not build if that is cancelled', async () => {
@@ -248,7 +261,7 @@ it('builds the server of a multiplayer game too, unless it is left out', async (
   submit().click();
   await vi.waitFor(() => expect(results()[1]).toBe('ServerFor Windows and Linux, 4 KBD:\\server'));
   expect(run.mock.lastCall![0].server).toEqual({ destination: 'D:\\server' });
-  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: 'D:\\server' });
+  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: 'D:\\server' }, {});
   show.mockResolvedValue();
   [...dialog().querySelectorAll('button')].find((b) => b.textContent === 'Show Server')!.click();
   expect(show).toHaveBeenCalledWith('server');
@@ -401,4 +414,61 @@ it('can be closed while building, and tells when that is done', async () => {
   await builds.open();
   expect(dialog()).not.toBe(first);
   expect(read).toHaveBeenCalledTimes(2);
+});
+
+it('has the steps of packages with their options, and shows what they made', async () => {
+  const fields = readOptionFields([
+    { name: 'maxDepth', type: 'number', default: 3, min: 1, max: 9 },
+    { name: 'kind', type: 'string', options: ['oak', { value: 'fir', label: 'Fir tree' }] },
+    { name: 'withRoots', type: 'boolean' },
+  ]);
+  const step = { packageTitle: 'Trees', description: 'Lists them.', isOn: true, fields };
+  steps = [
+    { ...step, key: 'trees/list', title: 'Tree List', folder: 'build/trees' },
+    { ...step, key: 'trees/about', title: 'About', folder: null, fields: [], isOn: false },
+  ];
+  savedSteps = { 'maps/a': 'D:/maps' };
+  // The package has no such kind anymore.
+  const options = { maxDepth: 5, kind: 'elm' };
+  read.mockResolvedValue({ ...state, steps: { 'trees/list': { isOn: true, options } } });
+  const warnings = ['One is ill.'];
+  const path = 'C:\\game\\build\\trees';
+  run.mockResolvedValue({
+    ...result,
+    steps: [{ key: 'trees/list', title: 'Tree List', path, files: 1, bytes: 10, warnings }],
+  });
+  await builds.open();
+  const section = dialog().querySelector('.build-step')!;
+  expect(section.textContent).toContain('Max Depth');
+  const [depth, roots, place] = section.querySelectorAll('input');
+  const kind = section.querySelector('select')!;
+  expect([depth!.value, kind.value, place!.value]).toEqual(['5', '0', 'build/trees']);
+  depth!.value = '20';
+  change(depth!);
+  expect(depth!.value).toBe('9');
+  roots!.checked = true;
+  change(roots!);
+  kind.selectedIndex = 1;
+  change(kind);
+  place!.value = '';
+  change(place!, 'input');
+  expect(submit().disabled).toBe(true);
+  place!.value = 'D:/trees';
+  change(place!, 'input');
+
+  submit().click();
+  await vi.waitFor(() => expect(status()).toBe('Built version 0.0.1.'));
+  expect(run.mock.calls[0]![0].steps).toEqual([
+    {
+      ...{ key: 'trees/list', title: 'Tree List', isOn: true, destination: 'D:/trees' },
+      options: { maxDepth: 9, kind: 'fir', withRoots: true },
+    },
+    { key: 'trees/about', title: 'About', isOn: false, options: {}, destination: null },
+  ]);
+  const places = { 'trees/list': 'D:/trees', 'maps/a': 'D:/maps' };
+  expect(remember).toHaveBeenCalledWith(saved, places);
+  expect(results().at(-1)).toContain('Tree List1 file');
+  expect(dialog().querySelector('[role="alert"]')!.textContent).toBe('Tree List: One is ill.');
+  dialog().querySelectorAll<HTMLButtonElement>('.build-result button')[1]!.click();
+  expect(show).toHaveBeenCalledWith('trees/list');
 });

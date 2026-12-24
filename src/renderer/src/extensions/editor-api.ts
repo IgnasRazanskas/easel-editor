@@ -49,6 +49,7 @@ export interface Easel {
   readonly programs: Programs;
   readonly consoles: Consoles;
   readonly play: Play;
+  readonly build: Build;
   readonly ui: Ui;
   readonly storage: Storage;
   /** Shows a message in the corner of the window for a few seconds. */
@@ -598,6 +599,109 @@ export interface PlayStart {
   readonly signal: AbortSignal;
   /** Shows in the window what it waits for, such as `Compiling…`. */
   readonly message: (text: string) => void;
+}
+
+// --- Build Game -----------------------------------------------------------------------------------
+
+/**
+ * Takes part in **Build Game**. It needs `"build"` in `easel.uses` of the `package.json`, which the
+ * user has to allow.
+ */
+export interface Build {
+  /**
+   * Adds a step, which gets a switch and its options in the dialog. Steps run in the order they were
+   * added, one after the other. An error in one stops the build, and leaves the last build as it is.
+   */
+  addStep(step: BuildStep): Added;
+}
+
+export interface BuildStep {
+  /** Letters, digits, `-` and `_`. Easel remembers the choices of the user by it. */
+  id: string;
+  title: string;
+  /** What it does, below the title. */
+  description?: string;
+  /**
+   * The folder that `run` fills, relative to the project, such as `build/levels`. The user can choose
+   * another one. Without it, what `run` makes becomes part of the game.
+   */
+  folder?: string;
+  /** Whether it is on until the user turns it off. True by default. */
+  on?: boolean;
+  options?: readonly BuildOption[];
+  /**
+   * Called before anything is built, for files that the game needs. Can return the names of files that
+   * only the package knows of, or texts with them, so that they are not left out as unused.
+   */
+  prepare?: (start: BuildStart) => BuildNeeds | Promise<BuildNeeds>;
+  /** Called with the finished game, before it replaces the last build. */
+  run?: (build: BuiltGame) => void | Promise<void>;
+}
+
+export type BuildNeeds = void | string | readonly string[];
+
+/** A choice for the user, which is written like a field of a component. */
+export interface BuildOption {
+  /** What it is called in `options` of the build. */
+  name: string;
+  type: 'boolean' | 'number' | 'string';
+  /** Made of the name by default. */
+  title?: string;
+  /** Shown when the mouse is over it. */
+  description?: string;
+  /** `false`, `0`, an empty text or the first of `options` by default. */
+  default?: boolean | number | string;
+  /** The only values there are, for a text or number. */
+  options?: readonly (string | number | { value: string | number; label: string })[];
+  placeholder?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
+export interface BuildStart {
+  /** Such as `1.4.0`. */
+  readonly version: string;
+  /** Whether files should be small rather than easy to read. */
+  readonly minify: boolean;
+  /** The scenes in the build, relative to `public`, such as `scenes/Main.scene.json`. */
+  readonly scenes: readonly string[];
+  readonly startScene: string | null;
+  /** What the user chose, by the names of the options. */
+  readonly options: Readonly<Record<string, boolean | number | string>>;
+  /** Aborted when the user cancels the build. Nothing that the step does counts after that. */
+  readonly signal: AbortSignal;
+  /**
+   * Shows what the step does.
+   * @param part How much of it is done, from 0 to 1. Leave it out if nobody knows.
+   */
+  readonly progress: (message: string, part?: number) => void;
+  /** Tells the user about something that did not work, though the build goes on. */
+  readonly warn: (message: string) => void;
+}
+
+export interface BuiltGame extends BuildStart {
+  readonly game: BuildFolder;
+  /** An empty folder for what the step makes. */
+  readonly output: BuildOutput;
+}
+
+/** A folder that is only there during the step. Paths in it have forward slashes. */
+export interface BuildFolder {
+  /** Where it is on this computer, for a program. */
+  readonly path: string;
+  readonly list: () => Promise<{ readonly path: string; readonly size: number }[]>;
+  readonly read: (path: string) => Promise<Uint8Array>;
+  readonly readText: (path: string) => Promise<string>;
+}
+
+export interface BuildOutput extends BuildFolder {
+  readonly write: (path: string, contents: string | Uint8Array) => Promise<void>;
+  /**
+   * Copies a file or folder.
+   * @param from Relative to the project, or absolute in the project, the package or the build.
+   */
+  readonly copy: (from: string, to: string) => Promise<void>;
 }
 
 // --- Controls -------------------------------------------------------------------------------------

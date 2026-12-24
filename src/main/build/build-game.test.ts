@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BuildOptions } from '../../shared/build';
+import type { BuildOptions, BuildStepChoice } from '../../shared/build';
 import { createProject } from '../projects/create-project';
 import { registerPackage } from '../projects/packages';
 import { link } from '../projects/packages.test-helpers';
@@ -66,8 +66,9 @@ function unzip(path: string): Map<string, Buffer> {
 
 const beforePlacing = vi.fn<BuildHost['beforePlacing']>();
 const progress = vi.fn();
+const runSteps = vi.fn<BuildHost['runSteps']>();
 
-function build(options: Partial<BuildOptions> & { favicon?: Uint8Array } = {}) {
+function build(options: Partial<BuildJob> = {}) {
   const job: BuildJob = {
     root: game,
     temporary: mkdtempSync(join(temporary, 'work-')),
@@ -79,6 +80,8 @@ function build(options: Partial<BuildOptions> & { favicon?: Uint8Array } = {}) {
     destination: 'dist',
     server: null,
     minify: true,
+    steps: [],
+    needed: [],
     serverBuild: {
       programs: ['game-server', 'game-server.exe'].map((name) => ({
         path: join(temporary, name),
@@ -89,12 +92,13 @@ function build(options: Partial<BuildOptions> & { favicon?: Uint8Array } = {}) {
     },
     ...options,
   };
-  return buildGame(job, { progress, beforePlacing });
+  return buildGame(job, { progress, beforePlacing, runSteps });
 }
 
 beforeEach(async () => {
   vi.resetAllMocks();
   beforePlacing.mockResolvedValue();
+  runSteps.mockResolvedValue([]);
   // What the editor sets for the process that builds. Vitest has `test`.
   vi.stubEnv('NODE_ENV', 'production');
   temporary = mkdtempSync(join(realpathSync(tmpdir()), 'easel-build-test-'));
@@ -419,6 +423,66 @@ it('replaces an earlier build, but not after a build that failed', SLOW, async (
   expect(existsSync(join(destination, 'stale.txt'))).toBe(false);
   expect(existsSync(join(destination, '.git'))).toBe(true);
   expect(existsSync(join(destination, 'index.html'))).toBe(true);
+});
+
+it('adds what packages make, and keeps the earlier build if one fails', SLOW, async () => {
+  write('public/trees/oak.png', 'an oak');
+  const choice = (id: string, destination: string | null): BuildStepChoice => ({
+    ...{ key: `trees/${id}`, title: id, isOn: true, options: {}, destination },
+  });
+  /** Has the packages make files, by the ids of their steps. */
+  const make = (files: Record<string, Record<string, string>>, warnings: string[] = []): void => {
+    runSteps.mockImplementation((_game, output) =>
+      Promise.resolve(
+        Object.entries(files).map(([id, contents]) => {
+          const step = choice(id, id === 'List' ? 'build/list' : null);
+          const folder = join(output, step.key);
+          mkdirSync(folder, { recursive: true });
+          for (const [name, text] of Object.entries(contents)) {
+            writeFileSync(join(folder, name), text);
+          }
+          return { ...step, packageTitle: 'Trees', folder, warnings };
+        }),
+      ),
+    );
+  };
+  const steps = [choice('List', 'build/list'), choice('About', null)];
+  make({ List: { 'list.json': '["oak"]' }, About: { 'about.txt': 'Oaks' } }, ['One is ill.']);
+  const result = await build({ steps, needed: ['trees/oak.png'] });
+  expect(readFileSync(join(game, 'build/list/list.json'), 'utf8')).toBe('["oak"]');
+  expect(readFileSync(join(game, 'dist/about.txt'), 'utf8')).toBe('Oaks');
+  expect(existsSync(join(game, 'dist/trees/oak.png'))).toBe(true); // no scene names it
+  expect(result.steps).toEqual([
+    {
+      ...{ key: 'trees/List', title: 'List', path: join(realpathSync(game), 'build', 'list') },
+      ...{ files: 1, bytes: 7, warnings: ['One is ill.'] },
+    },
+    {
+      key: 'trees/About',
+      title: 'About',
+      path: null,
+      files: 1,
+      bytes: 4,
+      warnings: ['One is ill.'],
+    },
+  ]);
+  const kept = join(game, '.easel/builds/0.0.1');
+  expect(readFileSync(join(kept, 'steps/trees/List/list.json'), 'utf8')).toBe('["oak"]');
+  expect(readFileSync(join(kept, 'game/about.txt'), 'utf8')).toBe('Oaks');
+
+  const next = { steps, version: '0.0.2' };
+  runSteps.mockRejectedValue(new Error('No trees.'));
+  await expect(build(next)).rejects.toThrow('No trees.');
+  make({ List: {}, About: {} });
+  await expect(build(next)).rejects.toThrow('“List” of Trees made no files.');
+  make({ About: { 'index.html': 'mine' } });
+  await expect(build(next)).rejects.toThrow('made index.html, which the game has already.');
+  const inGame = { ...next, steps: [choice('List', 'dist/list')] };
+  await expect(build(inGame)).rejects.toThrow('Build the game and List into separate folders');
+  expect(beforePlacing).toHaveBeenCalledOnce();
+  expect(readFileSync(join(game, 'build/list/list.json'), 'utf8')).toBe('["oak"]');
+  expect(readFileSync(join(game, 'dist/about.txt'), 'utf8')).toBe('Oaks');
+  expect(await readBuilds(game)).toHaveLength(1);
 });
 
 describe('refuses, before building', () => {

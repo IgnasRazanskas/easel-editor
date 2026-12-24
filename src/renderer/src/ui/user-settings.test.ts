@@ -55,6 +55,7 @@ describe('parseUserSettings', () => {
       pausePlayWhileEditing: false,
       scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'], hidden: ['lamp'] } },
       buildDestinations: { folder: 'site', zip: '', server: 'D:/server' },
+      buildStepDestinations: { 'trees/list': 'D:/trees' },
       sceneSidebar: { open: false, tab: 'Maps', width: 320, sections: { 'maps/blocks': false } },
       packages: { maps: { grid: 0.5, colors: ['#fff'] } },
     };
@@ -97,6 +98,7 @@ describe('parseUserSettings', () => {
       playInstances: 3,
       pausePlayWhileEditing: 'no',
       buildDestinations: { folder: 5, zip: 'game.zip' },
+      buildStepDestinations: { 'trees/list': 5 },
       sceneSidebar: {
         open: 1,
         tab: 2,
@@ -133,6 +135,7 @@ describe('parseUserSettings', () => {
         },
       },
       buildDestinations: { folder: '', zip: 'game.zip', server: '' },
+      buildStepDestinations: {},
       sceneSidebar: { open: false, tab: '', width: 600, sections: { 'maps/cuts': true } },
       packages: { maps: {} },
     });

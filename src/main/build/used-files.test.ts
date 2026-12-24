@@ -38,7 +38,7 @@ function addScene(components: object[], settings = {}): void {
 async function used(game: Partial<BuiltGame> = {}): Promise<string[]> {
   const server = join(folder, 'no-server');
   const found = await findUsedAssets({
-    ...{ folder, assets, scenes: [SCENE], others: [], code: [], server },
+    ...{ folder, assets, scenes: [SCENE], others: [], code: [], server, needed: [] },
     ...game,
   });
   return [...found].filter((path) => path !== SCENE).sort();

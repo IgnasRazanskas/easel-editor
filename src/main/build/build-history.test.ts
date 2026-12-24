@@ -33,12 +33,14 @@ const details = (version: string, date: number): StoredBuild => ({
   startScene: 'scenes/Main.scene.json',
   game: { files: 1, bytes: 4 },
   server: { bytes: 6, systems: ['Linux'] },
+  steps: [{ key: 'trees/list', title: 'Trees', files: 1, bytes: 4 }],
 });
 type Keep = () => Promise<void>;
 function store(build: StoredBuild, place = (keep: Keep): Promise<void> => keep()): Promise<void> {
   const parts = {
     game: join(root, 'built/game'),
     server: build.server && join(root, 'built/server'),
+    steps: build.steps.map(({ key }) => ({ key, folder: join(root, 'built/game') })),
   };
   return storeBuild(root, build, parts, place);
 }
@@ -46,12 +48,13 @@ function store(build: StoredBuild, place = (keep: Keep): Promise<void> => keep()
 it('keeps builds out of Git, the newest first', async () => {
   expect(await readBuilds(root)).toEqual([]);
   const first = details('0.0.9', 1000);
-  const second = { ...details('0.0.10', 2000), server: null };
+  const second = { ...details('0.0.10', 2000), server: null, steps: [] };
   await store(first);
   await store(second);
   expect(await readBuilds(root)).toEqual([second, first]);
   expect(readFileSync(join(builds(), '.gitignore'), 'utf8')).toBe('*\n');
   expect(readFileSync(join(builds(), '0.0.9/server/file.txt'), 'utf8')).toBe('server');
+  expect(readFileSync(join(builds(), '0.0.9/steps/trees/list/file.txt'), 'utf8')).toBe('game');
   expect(existsSync(join(builds(), '0.0.10/server'))).toBe(false);
 });
 
@@ -83,8 +86,8 @@ it('deletes builds, and nothing that is not one', async () => {
 it('leaves out what is damaged, and parts that are gone', async () => {
   await store(details('1.0.0', 1000));
   mkdirSync(join(builds(), '2.0.0'));
-  rmSync(join(builds(), '1.0.0/game'), { recursive: true });
-  expect(await readBuilds(root)).toMatchObject([{ version: '1.0.0', game: null }]);
+  for (const part of ['game', 'steps']) rmSync(join(builds(), '1.0.0', part), { recursive: true });
+  expect(await readBuilds(root)).toMatchObject([{ version: '1.0.0', game: null, steps: [] }]);
 });
 
 it('counts versions up', () => {
