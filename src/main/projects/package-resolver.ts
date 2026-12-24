@@ -21,9 +21,11 @@ export interface PackageSource {
   folder(name: string): PackageState | undefined;
 }
 
-/** Packages of a project that cannot be used together. The message is for the user. */
+/**
+ * Packages of a project that cannot be used together. The message is for the user. It has no name of
+ * its own, because Electron would write that in front of it.
+ */
 export class PackageConflict extends Error {
-  override name = 'PackageConflict';
   constructor(message: string) {
     super(`${message} Nothing was changed.`);
   }

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { isVersionName, type PackageVersion } from '../../shared/packages';
 import { readPackageNeeds } from './package-needs';
-import { resolvePackages, type PackageSource } from './package-resolver';
+import { PackageConflict, resolvePackages, type PackageSource } from './package-resolver';
 import type { PackageState } from './package-states';
 
 const urlOf = (name: string): string => `https://packages.test/${name}`;
@@ -107,6 +107,12 @@ it('explains two packages that need versions that do not fit', async () => {
   await expect(resolve(project, chat)).rejects.toThrow(
     'Inventory 1.3.0 needs Net 1.2.0 or a newer 1.x. Chat 0.4.0 needs Net 2.0.0 or a newer 2.x. ' +
       'A project has one version of a package, and none fits both. Nothing was changed.',
+  );
+});
+
+it('has only the message of a conflict in what Electron shows', () => {
+  expect(String(new PackageConflict('They do not fit.'))).toBe(
+    'Error: They do not fit. Nothing was changed.',
   );
 });
 
