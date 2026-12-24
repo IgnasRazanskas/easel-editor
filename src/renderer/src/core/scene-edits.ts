@@ -52,22 +52,14 @@ const CHANGE_FIELDS = [...OBJECT_FIELDS, 'id', 'removeComponents'];
 const ASSET =
   /^[^\s:?*][^:?*]*\.(?:png|jpe?g|webp|avif|hdr|dds|ktx2?|basis|glb|gltf|ttf|woff2?|mp3|ogg|wav|m4a|ply|sog|json)$/i;
 
-/** Runs edits as one undo step. If one of them fails, those before it are taken back. */
+/** Runs edits as one undo step, or as a part of the open one. If one fails, all are taken back. */
 export function editAsStep<T>(
   editor: Editor,
   label: string,
   action: (notes: string[]) => T,
 ): EditResult<T> {
-  const { history } = editor;
   const notes: string[] = [];
-  history.flush();
-  const { marker } = history;
-  try {
-    return { result: history.transact(label, () => action(notes)), notes };
-  } catch (error) {
-    if (history.marker !== marker) history.undo();
-    throw error;
-  }
+  return { result: editor.history.attempt(label, () => action(notes)), notes };
 }
 
 /** An object of the scene that is shown, by its id. */

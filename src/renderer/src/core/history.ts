@@ -140,6 +140,31 @@ export class History {
     if (this.open.depth === 0) this.commit();
   }
 
+  /** Takes back everything since the outermost {@link begin}, which redo does not bring back. */
+  cancel(): void {
+    if (!this.open || this.open.implicit) return;
+    this.rewind(0, this.open.selectionBefore);
+    this.open = null;
+  }
+
+  /**
+   * Runs `fn` like {@link transact}. If it throws, everything it changed is taken back, also when it
+   * is only a part of a step.
+   */
+  attempt<T>(label: string, fn: () => T): T {
+    this.begin(label);
+    const start = this.open!.changes.length;
+    const selection = [...this.selection.get()];
+    try {
+      return fn();
+    } catch (error) {
+      this.rewind(start, selection);
+      throw error;
+    } finally {
+      this.end();
+    }
+  }
+
   /** Runs `fn` as one undo step. */
   transact<T>(label: string, fn: () => T): T {
     this.begin(label);
@@ -236,6 +261,18 @@ export class History {
     }
     this.open.changes.push(change);
     if (this.open.changes.length === 1) this.events.emit('changed', undefined);
+  }
+
+  /** Takes back the changes of the open transaction, except for this many at its start. */
+  private rewind(start: number, selection: readonly GameObject[]): void {
+    const { scene } = this;
+    const changes = this.open?.changes.splice(start).toReversed() ?? [];
+    if (changes.length === 0 || !scene) return;
+    this.replay(() => {
+      for (const change of changes) revert(change, scene);
+    });
+    this.selection.set(selection.filter((o) => o.scene === scene));
+    this.events.emit('changed', undefined);
   }
 
   /** Ends any open transaction, however deeply nested, so undo acts on a complete step. */

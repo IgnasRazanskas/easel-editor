@@ -7,6 +7,56 @@ import { serializeScene } from './serialization';
 /** The scene as plain data, to compare states before and after undo/redo. */
 const snapshot = (editor: Editor) => serializeScene(editor.scene);
 
+describe('taking an edit back', () => {
+  it('cancels an edit that takes time, without a step to redo', () => {
+    const editor = new Editor();
+    const cube = editor.createMesh('builtin:cube');
+    const before = snapshot(editor);
+    const { undoLabel } = editor.history;
+    editor.history.begin('Drag');
+    cube.transform.set({ position: [1, 2, 3] });
+    editor.createEmpty();
+    editor.history.cancel();
+    expect(snapshot(editor)).toEqual(before);
+    expect(editor.selection).toEqual([cube]);
+    expect(editor.history.undoLabel).toBe(undoLabel);
+    expect(editor.history.canRedo).toBe(false);
+    editor.history.end(); // nothing is open any more
+    expect(editor.history.isInEdit).toBe(false);
+  });
+
+  it('takes back only the part that failed of a longer edit', () => {
+    const editor = new Editor();
+    const cube = editor.createMesh('builtin:cube');
+    editor.history.begin('Drag');
+    cube.setName('Wall');
+    const fail = (): void => {
+      cube.setName('Door');
+      editor.createEmpty();
+      throw new Error('No room');
+    };
+    expect(() => editor.history.attempt('Add Door', fail)).toThrow('No room');
+    expect(cube.name).toBe('Wall');
+    expect(editor.scene.roots).toEqual([cube]);
+    editor.history.end();
+    expect(editor.history.undoLabel).toBe('Drag');
+    editor.undo();
+    expect(cube.name).toBe('Cube');
+  });
+
+  it('leaves nothing to undo or redo when an edit of its own fails', () => {
+    const editor = new Editor();
+    const fail = (): void => {
+      editor.createEmpty();
+      throw new Error('No room');
+    };
+    expect(() => editor.history.attempt('Add', fail)).toThrow('No room');
+    expect(editor.scene.size).toBe(0);
+    expect(editor.history.canUndo).toBe(false);
+    expect(editor.history.canRedo).toBe(false);
+  });
+});
+
 describe('undo/redo', () => {
   it('undoes and redoes creating an object, restoring the selection', () => {
     const editor = new Editor();
