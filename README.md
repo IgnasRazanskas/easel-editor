@@ -38,6 +38,9 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   button next to Play. It runs the same scenes and physics without PlayCanvas, on a dedicated machine
   or in the background of the game that hosts, which others can join over the relays of Steam
   ([the docs](docs/multiplayer.md)).
+- **Packages** share scripts, prefabs and assets between projects ([the docs](docs/packages.md)). They
+  can also [extend the editor](docs/editor-packages.md) with panels, tools and a sidebar in the Scene
+  view, Inspector sections and commands.
 - **Version control** with Git: commit, switch branches and look through the history in a panel of
   the editor, which compares and merges scenes by object
   ([the docs](docs/version-control.md)).
@@ -407,6 +410,8 @@ src/
     ui/        Panels and widgets, plain DOM + TypeScript. `dock-tree.ts` describes how the
                panels are arranged, `dock.ts` shows that. `user-settings.ts` describes what is
                remembered for the user, `remember-view.ts` does it
+    extensions/ What packages can add to the editor: `editor-api.ts` describes it for them, and
+               `extension-host.ts` starts and stops them
     launcher/  The list of projects the app starts with
 e2e/           End-to-end tests against the real Electron app
 ```

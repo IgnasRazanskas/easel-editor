@@ -231,6 +231,7 @@ These are next to the registry, in `~/.easel/`. Easel writes them and nobody has
 A package with an index module in its `editor/` folder, such as `editor/index.js`, can add panels,
 tools, commands and more to Easel, in every project that links it. The module can have the same
 file types as the index of the package, and can import other files of the package.
+[Extending the editor](editor-packages.md) describes how to write it, with everything it can use.
 
 Its code runs in Easel itself and can do all that Easel can, so Easel asks first: **Let “Map
 Prototyper” extend the editor?** The question comes when the package is imported, or when a

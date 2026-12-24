@@ -9,22 +9,23 @@ Easel is a desktop scene editor for the [PlayCanvas](https://playcanvas.com) eng
 Unity. A project is an ordinary Vite + PlayCanvas app; Easel edits the scenes and prefabs in it and
 reads its scripts.
 
-| Page                                   | What is in it                                                                  |
-| -------------------------------------- | ------------------------------------------------------------------------------ |
-| [Projects](projects.md)                | The folders and files of a project, settings in `.easel/`, how the game runs   |
-| [Linked packages](packages.md)         | Sharing code, prefabs and assets between projects by name                      |
-| [Listing packages](package-listing.md) | How a package describes itself, with screenshots, and how a website reads it   |
-| [Game settings](game-settings.md)      | Display, input, scripts, loading, render layers, batch groups and app icon     |
-| [Game UI](ui.md)                       | Vue loading screen, menus, HUDs, game state, actions, input and translations   |
-| [World UI](world-ui.md)                | PlayCanvas screens, elements, buttons, layout and scrolling in 3D              |
-| [Scenes and prefabs](scene-format.md)  | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
-| [Assets](assets.md)                    | Meshes, materials, textures, sprites, animation clips and animation graphs     |
-| [Scripts](scripts.md)                  | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
-| [Physics](physics.md)                  | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
-| [Multiplayer](multiplayer.md)          | Network objects, `app.network`, and the Rust server: its code, hosting         |
-| [The editor](editor.md)                | The window, every panel, menu, button and shortcut, Play and Build Game        |
-| [Version control](version-control.md)  | Commits, branches and history with Git; comparing and merging scenes by object |
-| [AI Code](claude-code.md)              | The panel in which an AI works on the project, task list, chats, going back    |
+| Page                                       | What is in it                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------ |
+| [Projects](projects.md)                    | The folders and files of a project, settings in `.easel/`, how the game runs   |
+| [Linked packages](packages.md)             | Sharing code, prefabs and assets between projects by name                      |
+| [Listing packages](package-listing.md)     | How a package describes itself, with screenshots, and how a website reads it   |
+| [Extending the editor](editor-packages.md) | Panels, tools, sidebar sections and commands that packages add to Easel        |
+| [Game settings](game-settings.md)          | Display, input, scripts, loading, render layers, batch groups and app icon     |
+| [Game UI](ui.md)                           | Vue loading screen, menus, HUDs, game state, actions, input and translations   |
+| [World UI](world-ui.md)                    | PlayCanvas screens, elements, buttons, layout and scrolling in 3D              |
+| [Scenes and prefabs](scene-format.md)      | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
+| [Assets](assets.md)                        | Meshes, materials, textures, sprites, animation clips and animation graphs     |
+| [Scripts](scripts.md)                      | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
+| [Physics](physics.md)                      | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
+| [Multiplayer](multiplayer.md)              | Network objects, `app.network`, and the Rust server: its code, hosting         |
+| [The editor](editor.md)                    | The window, every panel, menu, button and shortcut, Play and Build Game        |
+| [Version control](version-control.md)      | Commits, branches and history with Git; comparing and merging scenes by object |
+| [AI Code](claude-code.md)                  | The panel in which an AI works on the project, task list, chats, going back    |
 
 ## Making a game without the editor
 

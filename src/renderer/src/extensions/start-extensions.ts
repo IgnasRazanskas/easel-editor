@@ -1,0 +1,73 @@
+import * as playcanvas from 'playcanvas';
+import { EDITOR_MODULES } from '../../../shared/editor-modules';
+import type { EaselBridge } from '../../../shared/ipc';
+import { isMenuOpen } from '../ui/context-menu';
+import { isTyping } from '../ui/dom';
+import type { Layout } from '../ui/layout';
+import { SceneSidebar } from '../ui/scene-sidebar';
+import { SceneTools } from '../ui/scene-tools';
+import type { UserSettingsStore } from '../ui/user-settings';
+import type { Viewport } from '../viewport/viewport';
+import { PackageCommands } from './commands';
+import { createEasel, type EditorParts } from './create-easel';
+import { ExtensionHost, type ExtensionHostOptions } from './extension-host';
+import './extensions.css';
+
+export interface Extensions {
+  readonly host: ExtensionHost;
+  readonly commands: PackageCommands;
+  /** Runs a command from the Packages menu. */
+  runCommand(id: string): void;
+  /** @returns Whether the keys are for packages, or for the sidebar with their sections. */
+  handleShortcut(e: KeyboardEvent): boolean;
+}
+
+export interface ExtensionsOptions
+  extends
+    Pick<EditorParts, 'editor' | 'inspector' | 'writeAsset' | 'notify'>,
+    Pick<ExtensionHostOptions, 'showProblems'> {
+  layout: Layout;
+  viewport: Viewport | null;
+  settings: UserSettingsStore;
+  bridge: Pick<EaselBridge, 'packages' | 'setPackageCommands'> | undefined;
+}
+
+/** Makes room for what packages add to the editor. They start with the {@link ExtensionHost}. */
+export function startExtensions(options: ExtensionsOptions): Extensions {
+  const { editor, layout, viewport, settings, bridge, notify, showProblems } = options;
+  // The classes of the engine have to be the same ones that the Scene view uses.
+  Object.assign(globalThis, { [EDITOR_MODULES.global]: { playcanvas } });
+
+  const sidebar = new SceneSidebar(layout.sceneView, (sceneSidebar) =>
+    settings.update({ sceneSidebar }),
+  );
+  settings.events.on('loaded', ({ sceneSidebar }) => sidebar.restore(sceneSidebar));
+  const tools = new SceneTools(layout.sceneView, editor, (tool) => {
+    if (viewport) viewport.packages.tool = tool;
+  });
+  const commands = new PackageCommands((shown) => bridge?.setPackageCommands(shown));
+  const parts: EditorParts = { ...options, sidebar, tools, commands };
+
+  const host = new ExtensionHost({
+    createEasel: (about, scope) => createEasel(about, scope, parts),
+    load: (url) => import(/* @vite-ignore */ url),
+    ask: async (name) => bridge?.packages.change({ action: 'ask-editor', name }),
+    showProblems,
+    notify,
+  });
+
+  return {
+    host,
+    commands,
+    runCommand: (id) => {
+      if (!commands.run(id)) notify('This command cannot be used now.');
+    },
+    handleShortcut: (e) => {
+      if (e.defaultPrevented || isTyping(e.target) || viewport?.isNavigating) return false;
+      if (document.querySelector('dialog[open]') || isMenuOpen()) return false;
+      const isPlain = !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+      if (e.code === 'KeyN' && isPlain) return e.repeat || sidebar.toggle();
+      return tools.handleShortcut(e) || commands.handleShortcut(e);
+    },
+  };
+}

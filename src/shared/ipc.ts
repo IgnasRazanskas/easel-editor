@@ -67,10 +67,23 @@ export type MenuCommand =
   | { kind: 'play' }
   | { kind: 'build' }
   | { kind: 'packages' }
+  /** One of the commands of {@link EaselBridge.setPackageCommands}. */
+  | { kind: 'package-command'; id: string }
   | { kind: 'version-control' }
   | { kind: 'claude' }
   | { kind: 'console' }
   | { kind: 'reset-layout' };
+
+/** A command that a package adds to the editor. */
+export interface PackageCommand {
+  /** The package and its own name for the command, such as `maps/fill`. */
+  id: string;
+  title: string;
+  /** The title of the package. */
+  group: string;
+  /** Such as `Ctrl+Alt+B`. Empty without one. */
+  shortcut: string;
+}
 
 export interface OpenedFile {
   path: string;
@@ -276,6 +289,8 @@ export interface EaselBridge {
    * Writes a new document below public. A new sprite can include a matching PNG atlas.
    */
   createFile(path: string, contents: string, atlas?: Uint8Array): Promise<FileChange>;
+  /** Writes any asset below public, or replaces it. For packages that extend the editor. */
+  writeAsset(path: string, contents: string | Uint8Array): Promise<FileChange>;
   /**
    * Copies files and folders that were dropped on the window into a folder, which is relative to
    * `public` like the others. Models are split into meshes, materials, images, clips and a prefab.
@@ -343,6 +358,8 @@ export interface EaselBridge {
    * to discard them, or to stay.
    */
   confirmPrefabChanges(name: string): Promise<PrefabChangesChoice>;
+  /** Shows the commands of packages in the native menu, instead of those from before. */
+  setPackageCommands(commands: PackageCommand[]): void;
   /** Subscribes to native menu commands. Returns an unsubscribe function. */
   onMenuCommand(listener: (command: MenuCommand) => void): () => void;
 }
@@ -371,6 +388,7 @@ export const IpcChannel = {
   CreateFolder: 'easel:create-folder',
   CreateScript: 'easel:create-script',
   CreateFile: 'easel:create-file',
+  WriteAsset: 'easel:write-asset',
   ImportFiles: 'easel:import-files',
   CopyFiles: 'easel:copy-files',
   SplitModel: 'easel:split-model',
@@ -424,6 +442,7 @@ export const IpcChannel = {
   ConfirmDiscard: 'easel:confirm-discard',
   ConfirmPrefabChanges: 'easel:confirm-prefab-changes',
   SetAltMenuSuppressed: 'easel:set-alt-menu-suppressed',
+  SetPackageCommands: 'easel:set-package-commands',
   MenuCommand: 'easel:menu-command',
 } as const;
 

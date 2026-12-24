@@ -1,4 +1,4 @@
-import { isPressed, parseShortcut, type Shortcut } from '../../../shared/shortcuts';
+import { isPressed, type Shortcut } from '../../../shared/shortcuts';
 import type { Editor } from '../core/editor';
 import type { PackageToolHandlers } from '../viewport/package-view';
 import { h } from './dom';
@@ -9,8 +9,9 @@ export interface SceneTool extends PackageToolHandlers {
   readonly title: string;
   readonly icon: SVGElement;
   readonly hint: string;
-  /** Such as `Shift+B`. Empty without one. */
+  /** Such as `Shift+B`. Empty without {@link keys}. */
   readonly shortcut: string;
+  readonly keys: Shortcut | null;
   activate(): void;
   deactivate(): void;
 }
@@ -25,10 +26,7 @@ export class SceneTools {
     attrs: { role: 'toolbar', 'aria-label': 'Tools of packages' },
   });
   private readonly hint = h('div', { class: 'scene-tool-hint', attrs: { role: 'status' } });
-  private readonly tools = new Map<
-    string,
-    { tool: SceneTool; button: HTMLElement; keys: Shortcut | null }
-  >();
+  private readonly tools = new Map<string, { tool: SceneTool; button: HTMLElement }>();
   private active: SceneTool | null = null;
 
   /** @param use Gives the active tool the mouse over the Scene view. */
@@ -49,7 +47,6 @@ export class SceneTools {
   /** @returns What takes the tool away. */
   add(tool: SceneTool): () => void {
     const { id, title, shortcut } = tool;
-    const keys = shortcut ? parseShortcut(shortcut) : null;
     const button = h('button', {
       class: 'scene-tool',
       title: shortcut ? `${title} (${shortcut})` : title,
@@ -57,7 +54,7 @@ export class SceneTools {
     });
     button.append(tool.icon);
     button.addEventListener('click', () => this.toggle(id));
-    this.tools.set(id, { tool, button, keys });
+    this.tools.set(id, { tool, button });
     this.strip.append(button);
     this.update();
     return () => {
@@ -75,9 +72,9 @@ export class SceneTools {
 
   /** @returns Whether the keys are those of a tool. */
   handleShortcut(e: KeyboardEvent): boolean {
-    for (const [id, { keys }] of this.tools) {
-      if (!keys || !isPressed(keys, e)) continue;
-      if (!e.repeat) this.toggle(id);
+    for (const { tool } of this.tools.values()) {
+      if (!tool.keys || !isPressed(tool.keys, e)) continue;
+      if (!e.repeat) this.toggle(tool.id);
       return true;
     }
     return false;

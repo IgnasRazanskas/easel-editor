@@ -326,6 +326,27 @@ describe('changing files of a ProjectSession', () => {
     expect(readFileSync(join(root, 'public/levels/Arena.scene.json'), 'utf8')).toBe('{"a":1}');
   });
 
+  it('writes assets of any kind for packages, also over a file', async () => {
+    const project = session();
+    const created = await project.writeAsset('maps/wall.mesh.glb', Uint8Array.of(1, 2));
+    expect(created.problem).toBeNull();
+    expect(created.contents.files.map((f) => f.path)).toEqual(['public/maps/wall.mesh.glb']);
+    await project.writeAsset('maps/wall.mesh.glb', 'text');
+    expect(readFileSync(join(root, 'public/maps/wall.mesh.glb'), 'utf8')).toBe('text');
+  });
+
+  it.each([
+    ['../src/scripts/door.mjs', /only for code/],
+    ['scripts/door.json', /for code/],
+    ['../package.json', /not in the assets/],
+    ['C:/Windows/a.txt', /not in the assets/],
+    ['__packages/maps/a.json', /package folder/],
+    ['.hidden/a.json', /hidden/],
+    ['maps/a?.json', /cannot contain/],
+  ])('does not write the asset "%s"', async (path, reason) => {
+    expect((await session().writeAsset(path, '{}')).problem).toMatch(reason);
+  });
+
   it('indexes sprite documents and follows a moved texture without renaming frames', async () => {
     write('public/icons.png');
     const project = session();

@@ -1,5 +1,5 @@
 import { cp, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { ANIM_GRAPH_FILE_EXTENSION } from '../../shared/anim-graph';
 import { isSpritePath, parseSprite, SPRITE_FILE_EXTENSION } from '../../shared/sprites';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
@@ -102,6 +102,29 @@ export async function createFile(
     if (png) await rm(png);
     throw error;
   }
+}
+
+/** Writes a file of any kind, also over the one that is there. */
+export async function writeAsset(
+  root: string,
+  path: string,
+  contents: string | Uint8Array,
+): Promise<void> {
+  const file = inside(root, path);
+  if (isInside(resolve(root, SCRIPTS_FOLDER), file)) {
+    throw new Error(`${basename(path)} cannot be in the scripts folder, which is only for code.`);
+  }
+  const names = relative(root, file).split(sep);
+  if (isTakenByScripts(root, resolve(root, names[0]!))) {
+    throw new Error(`The folder ${names[0]!} in public is not used, because it is for code.`);
+  }
+  for (const name of names) {
+    const problem = fileNameProblem(name);
+    if (problem) throw new Error(problem);
+    if (name.startsWith('.')) throw new Error(`${name} would be hidden, so it is not an asset.`);
+  }
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, contents);
 }
 
 /**

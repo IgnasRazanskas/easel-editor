@@ -287,8 +287,8 @@ export interface ObjectChange extends ObjectFields {
 }
 
 /**
- * The open scene, or the prefab that is open in prefab mode. Changes can be undone. Those that are
- * made in one go are one step; use `step` to name it, or to make more of them one step.
+ * The open scene, or the prefab that is open in prefab mode. Changes can be undone: each call is one
+ * step, and all calls inside `step` are one together.
  */
 export interface SceneAccess {
   /** All objects, parents before their children. */
@@ -303,7 +303,10 @@ export interface SceneAccess {
   update(changes: readonly ObjectChange[]): void;
   /** Deletes objects with everything in them. */
   delete(ids: readonly string[]): void;
-  /** Runs changes as one undo step. If it throws, all of them are taken back. */
+  /**
+   * Runs changes as one undo step. If it throws, all of them are taken back. It cannot wait for
+   * something; `beginStep` is for that.
+   */
   step<T>(label: string, change: () => T): T;
   /**
    * Starts an undo step that takes a while, such as a drag. Changes until `end` are part of it, and

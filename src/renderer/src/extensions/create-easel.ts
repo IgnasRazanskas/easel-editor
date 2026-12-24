@@ -1,0 +1,314 @@
+import type { Entity } from 'playcanvas';
+import { assetUrl, editorFileUrl } from '../../../shared/asset-url';
+import { writeMeshFile } from '../../../shared/models/mesh-file';
+import { isTaken, parseShortcut, type Shortcut } from '../../../shared/shortcuts';
+import type { Editor } from '../core/editor';
+import { cleanPath, requireObject } from '../core/scene-edits';
+import { isPanelId, type EaselPanelId } from '../ui/dock-tree';
+import { h } from '../ui/dom';
+import type { Layout } from '../ui/layout';
+import type { SceneSidebar } from '../ui/scene-sidebar';
+import type { SceneTools } from '../ui/scene-tools';
+import type { UserSettingsStore } from '../ui/user-settings';
+import type { Viewport } from '../viewport/viewport';
+import type { PackageCommands } from './commands';
+import type {
+  Added,
+  Assets,
+  Commands,
+  Easel,
+  PanelName,
+  SceneView,
+  Storage,
+  ToolOptions,
+  Views,
+} from './editor-api';
+import type { InspectorSections } from './inspector-sections';
+import type { PackageScope } from './package-scope';
+import { askQuestion } from './question';
+import { createSceneAccess } from './scene-access';
+import { createUi, pictureOf } from './ui-kit';
+
+/** The parts of the editor that packages can use. */
+export interface EditorParts {
+  editor: Editor;
+  layout: Pick<
+    Layout,
+    'panelElement' | 'addPackagePanel' | 'removePackagePanel' | 'show' | 'isActive'
+  >;
+  /** Null if the Scene view could not start. */
+  viewport: Pick<Viewport, 'packages' | 'application' | 'camera' | 'entityFor'> | null;
+  sidebar: Pick<SceneSidebar, 'addSection'>;
+  tools: Pick<SceneTools, 'add'>;
+  commands: Pick<PackageCommands, 'add'>;
+  inspector: Pick<InspectorSections, 'add'>;
+  settings: Pick<UserSettingsStore, 'current' | 'update'>;
+  /** Writes a file below `public`. Rejects with a message for the user. */
+  writeAsset(path: string, contents: string | Uint8Array): Promise<void>;
+  notify: (message: string) => void;
+}
+
+/** What is known about the package that gets an API. */
+export interface RunningPackage {
+  name: string;
+  title: string;
+  /** From `package.json`. */
+  version: string;
+  /** Changes when the files of its editor code do. */
+  codeVersion: string;
+}
+
+const MESH_FILE = /([^/]+)\.mesh\.glb$/;
+
+/** Makes what a package gets to extend the editor with. Everything it adds is in its scope. */
+export function createEasel(
+  { name, title, version, codeVersion }: RunningPackage,
+  scope: PackageScope,
+  parts: EditorParts,
+): Easel {
+  const { editor, layout, viewport, notify } = parts;
+  const taken = new Set<string>();
+
+  /** Adds something under an id that nothing else of its kind has in this package. */
+  const add = (kind: string, id: string, cleanup: (id: string) => () => void): Added => {
+    if (typeof id !== 'string' || !/^[\w-]+$/.test(id)) {
+      throw new Error(
+        `${JSON.stringify(id)} is no id for a ${kind}: use letters, digits, - and _.`,
+      );
+    }
+    const key = `${kind}:${id}`;
+    if (taken.has(key)) throw new Error(`There already is a ${kind} with the id "${id}".`);
+    const remove = cleanup(`${name}/${id}`);
+    taken.add(key);
+    return scope.add(() => {
+      taken.delete(key);
+      remove();
+    });
+  };
+
+  const readShortcut = (text = ''): { shortcut: string; keys: Shortcut | null } => {
+    const keys = text ? parseShortcut(text) : null;
+    if (!keys || !isTaken(keys)) return { shortcut: text, keys };
+    console.warn(`${title}: ${text} does nothing, because it is a shortcut of Easel.`);
+    return { shortcut: '', keys: null };
+  };
+
+  const panelOf = (panel: PanelName): EaselPanelId => {
+    if (isPanelId(panel) && !panel.startsWith('package:')) return panel;
+    throw new Error(`Easel has no panel "${String(panel)}".`);
+  };
+
+  const views: Views = {
+    add: (view) => {
+      const { id, open = true, beside = 'inspector' } = view;
+      const panel = `package:${name}/${id}` as const;
+      const added = add('view', id, () => {
+        const options = { title: view.title, beside: panelOf(beside), opens: open };
+        const body = layout.addPackagePanel(panel, options);
+        const content = scope.mount(body, (element) => view.mount(element));
+        return () => {
+          content.remove();
+          layout.removePackagePanel(panel);
+        };
+      });
+      return {
+        remove: () => added.remove(),
+        show: () => layout.show(panel),
+        get isShown() {
+          return layout.isActive(panel);
+        },
+      };
+    },
+    extend: (panel, strip) => {
+      const place = strip.place ?? 'top';
+      const element = h('div', { class: `package-strip ${place}` });
+      const body = layout.panelElement(panelOf(panel)).querySelector(':scope > .panel-body')!;
+      if (place === 'top') body.before(element);
+      else body.after(element);
+      const content = scope.mount(element, (inside) => strip.mount(inside));
+      return scope.add(() => {
+        content.remove();
+        element.remove();
+      });
+    },
+    element: (panel) => layout.panelElement(panelOf(panel)),
+    show: (panel) => layout.show(panelOf(panel)),
+    addStyle: (css) => {
+      const style = h('style', { text: css, dataset: { package: name } });
+      document.head.append(style);
+      return scope.add(() => style.remove());
+    },
+  };
+
+  const commands: Commands = {
+    add: (command) =>
+      add('command', command.id, (id) =>
+        parts.commands.add({
+          id,
+          title: command.title,
+          group: title,
+          ...readShortcut(command.shortcut),
+          forObjects: command.forObjects ?? false,
+          isEnabled: () => scope.run(() => command.enabled?.() ?? true) ?? false,
+          run: () => void scope.run(() => command.run()),
+        }),
+      ),
+  };
+
+  const assets: Assets = {
+    list: () => editor.library.files.map(({ path, size }) => ({ path, size })),
+    read: async (path) => new Uint8Array(await (await load(path)).arrayBuffer()),
+    readText: async (path) => (await load(path)).text(),
+    write: (path, contents) => parts.writeAsset(cleanPath(path), contents),
+    writeMesh: async (path, mesh) => {
+      const file = cleanPath(path);
+      const [, meshName] = MESH_FILE.exec(file) ?? [];
+      if (meshName === undefined) throw new Error('The path of a mesh ends with .mesh.glb.');
+      await parts.writeAsset(file, writeMeshFile(meshName, mesh));
+    },
+  };
+  const load = async (path: string): Promise<Response> => {
+    const file = cleanPath(path);
+    const fileVersion = editor.library.fileVersion(file);
+    const response = fileVersion === undefined ? null : await fetch(assetUrl(file, fileVersion));
+    if (response?.ok) return response;
+    throw new Error(`There is no file ${file} in public/, or it cannot be read.`);
+  };
+
+  const storage: Storage = {
+    get: <T>(key: string, fallback: T): T => {
+      const values = parts.settings.current.packages[name] ?? {};
+      return Object.hasOwn(values, key) ? (structuredClone(values[key]) as T) : fallback;
+    },
+    set: (key, value) => {
+      const { packages } = parts.settings.current;
+      const others = Object.entries(packages[name] ?? {}).filter(([other]) => other !== key);
+      // Through JSON, so that it is now what it will be after a restart.
+      const json = JSON.stringify(value) as string | undefined;
+      const entry = json === undefined ? [] : [[key, JSON.parse(json) as unknown] as const];
+      const values = Object.fromEntries([...others, ...entry]);
+      parts.settings.update({ packages: { ...packages, [name]: values } });
+    },
+  };
+
+  return {
+    apiVersion: 1,
+    package: { name, title, version, url: (path) => editorFileUrl(name, path, codeVersion) },
+    views,
+    sceneView: createSceneView(),
+    scene: createSceneAccess(editor, scope),
+    inspector: {
+      addSection: (section) =>
+        add('section', section.id, (id) => parts.inspector.add(id, scope, section)),
+    },
+    commands,
+    assets,
+    ui: createUi(scope),
+    storage,
+    notify: (message) => notify(String(message)),
+    confirm: askQuestion,
+    onStop: (cleanup) => void scope.add(cleanup),
+  };
+
+  function createSceneView(): SceneView {
+    const needView = (): NonNullable<typeof viewport> => {
+      if (viewport) return viewport;
+      throw new Error('This needs the Scene view, which could not start.');
+    };
+    let element: HTMLElement | null = null;
+    let overlay: Entity | null = null;
+    return {
+      addSection: (section) => {
+        let show = (): void => undefined;
+        const added = add('sidebar section', section.id, (id) => {
+          const place = parts.sidebar.addSection(id, section.title, section.open ?? true);
+          show = () => place.show();
+          const content = scope.mount(place.body, (body) => section.mount(body));
+          return () => {
+            content.remove();
+            place.remove();
+          };
+        });
+        return { remove: () => added.remove(), show: () => show() };
+      },
+      addTool: (tool) => {
+        const id = `${name}/${tool.id}`;
+        const added = add('tool', tool.id, () => parts.tools.add(handlersOf(tool, id)));
+        return {
+          remove: () => added.remove(),
+          get isActive() {
+            return editor.packageTool === id;
+          },
+          activate: () => editor.setPackageTool(id),
+          deactivate: () => {
+            if (editor.packageTool === id) editor.setPackageTool(null);
+          },
+        };
+      },
+      addDrawing: (draw) => {
+        if (!viewport) return scope.add(() => undefined);
+        const added: Added = scope.add(
+          viewport.packages.addDrawing(
+            // It would fail again with every frame.
+            (context) =>
+              void scope.run(
+                () => draw(context),
+                () => added.remove(),
+              ),
+          ),
+        );
+        return added;
+      },
+      hit: (x, y, options) => viewport?.packages.hit(x, y, options) ?? null,
+      toScreen: (point) => viewport?.packages.toScreen(point) ?? null,
+      frame: (ids) => {
+        const objects = ids.map((id) => requireObject(editor, id));
+        if (objects.length > 0) editor.events.emit('frame-requested', objects);
+      },
+      get element() {
+        if (element) return element;
+        const own = h('div', { class: 'scene-overlay', dataset: { package: name } });
+        needView().packages.element.append(own);
+        scope.add(() => own.remove());
+        return (element = own);
+      },
+      get overlay() {
+        if (overlay) return overlay;
+        const own = needView().packages.createOverlay(name);
+        scope.add(() => own.destroy());
+        return (overlay = own);
+      },
+      entityOf: (id) => viewport?.entityFor(requireObject(editor, id)) ?? null,
+      get app() {
+        return needView().application;
+      },
+      get camera() {
+        return needView().camera;
+      },
+    };
+  }
+
+  /** What the Scene view calls. An error stops the tool, which may be in the middle of something. */
+  function handlersOf(tool: ToolOptions, id: string): Parameters<SceneTools['add']>[0] {
+    const run = <T>(action: () => T): T | undefined =>
+      scope.run(action, () => {
+        if (editor.packageTool === id) editor.setPackageTool(null);
+      });
+    return {
+      id,
+      title: tool.title,
+      icon: pictureOf(tool.icon ?? 'gameObject'),
+      hint: tool.hint ?? '',
+      ...readShortcut(tool.shortcut),
+      cursor: tool.cursor ?? 'crosshair',
+      activate: () => run(() => tool.activate?.()),
+      deactivate: () => scope.run(() => tool.deactivate?.()),
+      pointerDown: (pointer) => run(() => tool.pointerDown?.(pointer)),
+      pointerMove: (pointer) => run(() => tool.pointerMove?.(pointer)),
+      pointerUp: (pointer) => run(() => tool.pointerUp?.(pointer)),
+      cancel: () => run(() => tool.cancel?.()),
+      keyDown: (event) => run(() => tool.keyDown?.(event)) === true,
+      draw: (draw) => run(() => tool.draw?.(draw)),
+    };
+  }
+}

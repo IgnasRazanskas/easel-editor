@@ -31,6 +31,7 @@ import type { GameObject } from '../core/game-object';
 import { labelFromName } from '../core/naming';
 import { instanceRoot, overrideKey, propertyKey } from '../core/prefabs/overrides';
 import type { Scene } from '../core/scene';
+import type { InspectorSections } from '../extensions/inspector-sections';
 import { scriptFolders, showAddComponentMenu, type AddItem } from './add-component-menu';
 import { assetField } from './asset-field';
 import { acceptComponentDrops, startComponentDrag, watchCopyKey } from './component-drag';
@@ -99,8 +100,10 @@ export class InspectorPanel {
     private readonly editor: Editor,
     private readonly project?: Pick<ProjectPanel, 'events' | 'describeSelection'>,
     private readonly files?: Pick<ProjectController, 'openInCodeEditor'>,
+    private readonly packageSections?: Pick<InspectorSections, 'events' | 'render'>,
   ) {
     this.element = h('div', { class: 'inspector' });
+    packageSections?.events.on('changed', () => this.queue('render'));
     editor.events.on('selection-changed', () => this.render());
     editor.events.on('inspected-changed', () => this.render());
     project?.events.on('selection-changed', () => {
@@ -198,7 +201,9 @@ export class InspectorPanel {
     this.dropMark = null;
     this.nameInput = null;
     this.prefabOverrides = null;
-    if (this.project && this.editor.inspected === 'project') {
+    const isProject = this.project && this.editor.inspected === 'project';
+    const packageSections = this.packageSections?.render(isProject ? [] : this.targets) ?? [];
+    if (this.project && isProject) {
       const attrs = { role: 'group', 'aria-label': 'Details' };
       const { elements, fields } = this.project.describeSelection();
       this.fields = [...fields];
@@ -226,6 +231,7 @@ export class InspectorPanel {
       ...(targets.length === 1 ? this.prefabBar(active) : []),
       this.tagsRow(),
       ...sections,
+      ...packageSections,
       this.addComponentButton(),
     );
     this.refreshPrefab();

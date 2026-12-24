@@ -114,6 +114,8 @@ export class HierarchyPanel {
     private readonly prefabMode: PrefabMode = prefabModeOf(editor),
     /** The scene view, for the Transform actions that need it. Null if there is none. */
     private readonly actionView: () => ActionView | null = () => null,
+    /** What packages add to the menu of the selected objects. */
+    private readonly packageEntries: () => MenuEntry[] = () => [],
   ) {
     const addButton = h('button', {
       class: 'icon-button',
@@ -612,6 +614,7 @@ export class HierarchyPanel {
           { label: 'Color', submenu: colorEntries(this.editor, object) },
           { label: 'Transform', submenu: objectActionEntries(this.editor, this.actionView()) },
           ...prefabEntries(this.editor, object, (_, root) => this.openPrefab(root)),
+          ...this.packageEntries(),
         );
       }
       showContextMenu(e.clientX, e.clientY, entries);

@@ -1,0 +1,383 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PackageCommand } from '../../../shared/ipc';
+import { MeshRendererComponent } from '../core/components/mesh-renderer';
+import { Editor } from '../core/editor';
+import { InspectorPanel } from '../ui/inspector-panel';
+import { createLayout, type Layout } from '../ui/layout';
+import { h } from '../ui/dom';
+import { SceneSidebar } from '../ui/scene-sidebar';
+import { SceneTools, type SceneTool } from '../ui/scene-tools';
+import { UserSettingsStore } from '../ui/user-settings';
+import { PackageCommands } from './commands';
+import { createEasel } from './create-easel';
+import type { Easel, ToolPointer } from './editor-api';
+import { InspectorSections } from './inspector-sections';
+import { PackageScope } from './package-scope';
+
+const CUBE = { type: 'mesh-renderer', mesh: 'builtin:cube' };
+
+describe('the easel API', () => {
+  let editor: Editor;
+  let layout: Layout;
+  let scope: PackageScope;
+  let easel: Easel;
+  let tool: SceneTool | null;
+  let settings: UserSettingsStore;
+  let commands: PackageCommands;
+  let shown: PackageCommand[];
+  let inspector: HTMLElement;
+  const report = vi.fn();
+  const writeAsset = vi.fn<(path: string, contents: string | Uint8Array) => Promise<void>>();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    document.head.replaceChildren();
+    const root = h('div');
+    document.body.replaceChildren(root);
+    editor = new Editor();
+    layout = createLayout(root);
+    settings = new UserSettingsStore(() => undefined);
+    settings.load({ path: '/games/rocket', name: 'Rocket' }, undefined);
+    const sections = new InspectorSections();
+    inspector = new InspectorPanel(editor, undefined, undefined, sections).element;
+    commands = new PackageCommands((next) => (shown = next));
+    const tools = new SceneTools(layout.sceneView, editor, (next) => (tool = next));
+    scope = new PackageScope('maps', report);
+    const about = { name: 'maps', title: 'Map Prototyper', version: '1.2.0', codeVersion: 'a' };
+    easel = createEasel(about, scope, {
+      editor,
+      layout,
+      viewport: null,
+      sidebar: new SceneSidebar(layout.sceneView, () => undefined),
+      tools,
+      commands,
+      inspector: sections,
+      settings,
+      writeAsset,
+      notify: vi.fn(),
+    });
+  });
+
+  it('tells about the package and gives addresses for its files', () => {
+    expect(easel.package).toMatchObject({
+      name: 'maps',
+      title: 'Map Prototyper',
+      version: '1.2.0',
+    });
+    expect(easel.package.url('editor/a b.png')).toBe(
+      'easel-asset://editor/maps/editor/a%20b.png?v=a',
+    );
+  });
+
+  describe('views', () => {
+    it('adds a panel, strips and styles, which are all gone when the package stops', () => {
+      const cleanup = vi.fn();
+      const view = easel.views.add({
+        id: 'list',
+        title: 'Rooms',
+        mount: (element) => {
+          element.append('Kitchen');
+          return cleanup;
+        },
+      });
+      expect(view.isShown).toBe(true);
+      expect(document.querySelector('.package-panel')?.textContent).toBe('Kitchen');
+      easel.views.extend('hierarchy', { place: 'bottom', mount: (e) => e.append('3 rooms') });
+      easel.views.extend('scene', { mount: (e) => e.append('Grid') });
+      const strip = easel.views.element('hierarchy').querySelector('.package-strip')!;
+      expect(strip.previousElementSibling?.className).toBe('panel-body');
+      easel.views.addStyle('.rooms { color: red }');
+      expect(document.head.textContent).toContain('.rooms');
+
+      scope.stop();
+      expect(cleanup).toHaveBeenCalledOnce();
+      expect(document.querySelector('.package-panel')).toBeNull();
+      expect(document.querySelector('.package-strip')).toBeNull();
+      expect(document.head.textContent).toBe('');
+      expect(report).not.toHaveBeenCalled();
+    });
+
+    it('refuses ids that are taken or cannot be remembered, and unknown panels', () => {
+      const mount = (): void => undefined;
+      easel.views.add({ id: 'list', title: 'Rooms', mount }).remove();
+      easel.views.add({ id: 'list', title: 'Rooms', mount });
+      expect(() => easel.views.add({ id: 'list', title: 'Rooms', mount })).toThrow('already is');
+      expect(() => easel.views.add({ id: 'a b', title: 'Rooms', mount })).toThrow('is no id');
+      expect(() => easel.views.element('rooms' as 'scene')).toThrow('Easel has no panel "rooms"');
+    });
+  });
+
+  describe('the Scene view', () => {
+    const pointer = {} as ToolPointer;
+
+    it('adds sections to the sidebar', () => {
+      const section = easel.sceneView.addSection({
+        id: 'blocks',
+        title: 'Blocks',
+        open: false,
+        mount: (element) => element.append('Size'),
+      });
+      const element = document.querySelector('.scene-sidebar .component')!;
+      expect(element.textContent).toContain('Size');
+      expect(element.classList.contains('collapsed')).toBe(true);
+      section.remove();
+      expect(document.querySelector('.scene-sidebar .component')).toBeNull();
+    });
+
+    it('runs a tool, and stops it when it fails', () => {
+      const deactivate = vi.fn();
+      const block = easel.sceneView.addTool({
+        id: 'block',
+        title: 'Block',
+        shortcut: 'Shift+B',
+        deactivate,
+        keyDown: () => true,
+        pointerDown: () => {
+          throw new Error('No ground');
+        },
+      });
+      block.activate();
+      expect(block.isActive).toBe(true);
+      expect(tool?.keyDown(new KeyboardEvent('keydown'))).toBe(true);
+      tool?.pointerMove(pointer);
+      tool?.pointerDown(pointer);
+      expect(report).toHaveBeenCalledWith(new Error('No ground'));
+      expect(block.isActive).toBe(false);
+      expect(deactivate).toHaveBeenCalledOnce();
+      expect(tool).toBeNull();
+    });
+
+    it('leaves the shortcuts of Easel to Easel', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      easel.sceneView.addTool({ id: 'block', title: 'Block', shortcut: 'W' });
+      expect(document.querySelector<HTMLElement>('.scene-tool')!.title).toBe('Block');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('W does nothing'));
+      warn.mockRestore();
+      const other = { id: 'cut', title: 'Cut', shortcut: 'Space+B' };
+      expect(() => easel.sceneView.addTool(other)).toThrow('is not a shortcut');
+    });
+
+    it('says so when there is no Scene view', () => {
+      expect(easel.sceneView.hit(1, 1)).toBeNull();
+      expect(() => easel.sceneView.overlay).toThrow('could not start');
+    });
+  });
+
+  describe('the scene', () => {
+    it('creates, describes and changes objects, each as a step to undo', () => {
+      const [wall] = easel.scene.create([
+        { name: 'Wall', position: [1, 0, 0], components: [CUBE], children: [{ name: 'Door' }] },
+      ]);
+      const object = easel.scene.get(wall!)!;
+      expect(object).toMatchObject({ name: 'Wall', parent: null, position: [1, 0, 0] });
+      expect(object.components).toHaveLength(1);
+      expect(object.components[0]).toMatchObject(CUBE);
+      expect(easel.scene.get(object.children[0]!)).toMatchObject({ name: 'Door', parent: wall });
+      expect(easel.scene.objects().map(({ name }) => name)).toEqual(['Wall', 'Door']);
+      easel.scene.update([{ id: wall!, scale: [1, 2, 3] }]);
+      expect(easel.scene.get(wall!)!.scale).toEqual([1, 2, 3]);
+      editor.undo();
+      expect(easel.scene.get(wall!)!.scale).toEqual([1, 1, 1]);
+      editor.undo();
+      expect(easel.scene.objects()).toEqual([]);
+      expect(easel.scene.get(wall!)).toBeNull();
+    });
+
+    it('hands out copies', () => {
+      const [wall] = easel.scene.create([{ components: [CUBE] }]);
+      const copy = easel.scene.get(wall!)!;
+      copy.position[0] = 5;
+      copy.components[0]!['mesh'] = 'builtin:sphere';
+      const object = editor.scene.findById(wall!)!;
+      expect(object.transform.position).toEqual([0, 0, 0]);
+      expect(object.getComponent(MeshRendererComponent)!.mesh).toBe('builtin:cube');
+    });
+
+    it('makes several changes one step, and none of them if one fails', () => {
+      easel.scene.step('Build Room', () => {
+        const [room] = easel.scene.create([{ name: 'Room' }]);
+        easel.scene.create([{ name: 'Wall' }], room);
+      });
+      expect(editor.history.undoLabel).toBe('Build Room');
+      editor.undo();
+      expect(editor.scene.size).toBe(0);
+      const fail = (): void => {
+        easel.scene.create([{ name: 'Room' }]);
+        easel.scene.update([{ id: 'nothing' }]);
+      };
+      expect(() => easel.scene.step('Build Room', fail)).toThrow('There is no object "nothing"');
+      expect(editor.scene.size).toBe(0);
+    });
+
+    it('takes a step back that is cancelled, or not over when the package stops', () => {
+      const step = easel.scene.beginStep('Drag');
+      easel.scene.create([{ name: 'Wall' }]);
+      step.cancel();
+      expect(editor.scene.size).toBe(0);
+      easel.scene.beginStep('Drag');
+      easel.scene.create([{ name: 'Wall' }]);
+      scope.stop();
+      expect(editor.scene.size).toBe(0);
+      expect(editor.history.isInEdit).toBe(false);
+    });
+
+    it('goes between the space of an object and the world', () => {
+      const [wall] = easel.scene.create([{ position: [1, 2, 3], scale: [2, 2, 2] }]);
+      expect(easel.scene.toWorld(wall!, [1, 0, 0])).toEqual([3, 2, 3]);
+      expect(easel.scene.toLocal(wall!, [3, 2, 3])).toEqual([1, 0, 0]);
+    });
+
+    it('tells once about changes that are made in one go, also in another scene', async () => {
+      const [changed, selected, opened] = [vi.fn(), vi.fn(), vi.fn()];
+      easel.scene.on('changed', changed);
+      easel.scene.on('selected', selected);
+      const added = easel.scene.on('opened', opened);
+      easel.scene.select(easel.scene.create([{ name: 'A' }, { name: 'B' }]));
+      expect(easel.scene.selection).toHaveLength(2);
+      await Promise.resolve();
+      expect(changed).toHaveBeenCalledOnce();
+      expect(selected).toHaveBeenCalled();
+      editor.newScene();
+      await Promise.resolve();
+      expect(opened).toHaveBeenCalledOnce();
+      changed.mockClear();
+      easel.scene.create([{ name: 'C' }]);
+      await Promise.resolve();
+      expect(changed).toHaveBeenCalledOnce();
+      added.remove();
+      editor.newScene();
+      expect(opened).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('the Inspector', () => {
+    it('shows a section for the objects it is about, and cleans up before the next', () => {
+      const cleanup = vi.fn();
+      const [wall, lamp] = easel.scene.create([{ name: 'Wall', tags: ['wall'] }, { name: 'Lamp' }]);
+      easel.inspector.addSection({
+        id: 'wall',
+        title: 'Wall',
+        when: ([object]) => object!.tags.includes('wall'),
+        mount: (element, [object]) => {
+          element.append(`About ${object!.name}`);
+          return cleanup;
+        },
+      });
+      const section = (): Element | null => inspector.querySelector('[data-section="maps/wall"]');
+      easel.scene.select([wall!]);
+      expect(section()?.textContent).toContain('About Wall');
+      easel.scene.select([lamp!]);
+      expect(section()).toBeNull();
+      expect(cleanup).toHaveBeenCalledOnce();
+      easel.scene.select([wall!]);
+      scope.stop();
+      expect(cleanup).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('commands', () => {
+    it('are in the menu, and run with their keys while they can be used', async () => {
+      let isEnabled = true;
+      const run = vi.fn();
+      const command = { id: 'fill', title: 'Fill', shortcut: 'Ctrl+Alt+F', forObjects: true, run };
+      const added = easel.commands.add({ ...command, enabled: () => isEnabled });
+      await Promise.resolve();
+      expect(shown).toEqual([
+        { id: 'maps/fill', title: 'Fill', group: 'Map Prototyper', shortcut: 'Ctrl+Alt+F' },
+      ]);
+      const press = (): boolean =>
+        commands.handleShortcut(
+          new KeyboardEvent('keydown', { code: 'KeyF', ctrlKey: true, altKey: true }),
+        );
+      expect(press()).toBe(true);
+      expect(run).toHaveBeenCalledOnce();
+      expect(commands.objectEntries()).toMatchObject([
+        { separator: true },
+        { label: 'Fill', disabled: false },
+      ]);
+      isEnabled = false;
+      expect(press()).toBe(false);
+      expect(commands.run('maps/fill')).toBe(false);
+      added.remove();
+      await Promise.resolve();
+      expect(shown).toEqual([]);
+      expect(commands.objectEntries()).toEqual([]);
+    });
+
+    it('report what goes wrong, also later', async () => {
+      const run = (): Promise<void> => Promise.reject(new Error('No map'));
+      easel.commands.add({ id: 'fill', title: 'Fill', run });
+      expect(commands.run('maps/fill')).toBe(true);
+      await vi.waitFor(() => expect(report).toHaveBeenCalledWith(new Error('No map')));
+    });
+  });
+
+  it('writes files below public, and meshes', async () => {
+    await easel.assets.write('public/maps/a.json', '{}');
+    expect(writeAsset).toHaveBeenLastCalledWith('maps/a.json', '{}');
+    const triangle = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2] };
+    await easel.assets.writeMesh('maps/wall.mesh.glb', triangle);
+    const [path, contents] = writeAsset.mock.lastCall!;
+    expect(path).toBe('maps/wall.mesh.glb');
+    expect(new TextDecoder().decode((contents as Uint8Array).slice(0, 4))).toBe('glTF');
+    await expect(easel.assets.writeMesh('maps/wall.glb', triangle)).rejects.toThrow('ends with');
+    await expect(easel.assets.read('maps/b.json')).rejects.toThrow('There is no file maps/b.json');
+  });
+
+  it('remembers values for the user', () => {
+    expect(easel.storage.get('grid', 1)).toBe(1);
+    easel.storage.set('grid', { size: 0.5 });
+    easel.storage.get('grid', { size: 1 }).size = 9;
+    expect(easel.storage.get('grid', null)).toEqual({ size: 0.5 });
+    expect(settings.current.packages).toEqual({ maps: { grid: { size: 0.5 } } });
+    easel.storage.set('grid', undefined);
+    expect(easel.storage.get('grid', 1)).toBe(1);
+    expect(easel.storage.get('toString', 'nothing')).toBe('nothing');
+  });
+
+  describe('controls', () => {
+    it('change a value of the package, which undo leaves alone', () => {
+      const onChange = vi.fn();
+      const size = easel.ui.number('Size', { value: 2, min: 0, max: 5, slider: true, onChange });
+      const input = size.element.querySelector<HTMLInputElement>('input:not([type="range"])')!;
+      const slider = size.element.querySelector<HTMLInputElement>('[type="range"]')!;
+      slider.value = '3';
+      slider.dispatchEvent(new Event('input'));
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(3);
+      expect(size.value).toBe(3);
+      expect(input.value).toBe('3');
+      size.value = 4;
+      expect(input.value).toBe('4');
+      expect(onChange).toHaveBeenCalledOnce();
+      expect(editor.history.canUndo).toBe(false);
+    });
+
+    it('can be of every kind', () => {
+      const { ui } = easel;
+      const items = [{ value: 'a', label: 'A' }];
+      const controls = [
+        ui.text('Name', { value: 'Wall', placeholder: 'Name' }),
+        ui.checkbox('Snap', { value: true }),
+        ui.select('Kind', { value: 'a', items }),
+        ui.color('Color', { value: [1, 0, 0] }),
+        ui.vector('Size', { value: [1, 2, 3] }),
+      ];
+      for (const { element } of controls) expect(element).toBeInstanceOf(HTMLElement);
+      controls[0]!.disabled = true;
+      expect(controls[0]!.element.inert).toBe(true);
+      const row = ui.group('More', ui.row('Tools', ui.buttons()), ui.note('Hint'));
+      expect(row.textContent).toContain('Hint');
+      expect(ui.icon('<svg viewBox="0 0 16 16"></svg>')).toBeInstanceOf(SVGSVGElement);
+    });
+
+    it('have buttons that report errors', () => {
+      const button = easel.ui.button('Fill', () => {
+        throw new Error('No map');
+      });
+      button.click();
+      expect(report).toHaveBeenCalledWith(new Error('No map'));
+    });
+  });
+});

@@ -31,6 +31,23 @@ export function parseShortcut(text: string): Shortcut {
   };
 }
 
+/** The keys that Easel uses itself, and those that the system's menu takes before a page does. */
+const TAKEN = new Set(
+  [
+    'W, E, R, F, X, N, V, Delete, F2, F11, Shift+S',
+    'Ctrl+A, Ctrl+C, Ctrl+D, Ctrl+M, Ctrl+N, Ctrl+O, Ctrl+P, Ctrl+Q, Ctrl+R, Ctrl+S, Ctrl+V',
+    'Ctrl+W, Ctrl+X, Ctrl+Y, Ctrl+Z, Ctrl+0, Ctrl+Shift+B, Ctrl+Shift+C, Ctrl+Shift+G',
+    'Ctrl+Shift+I, Ctrl+Shift+L, Ctrl+Shift+N, Ctrl+Shift+R, Ctrl+Shift+S, Ctrl+Shift+Z, Alt+F4',
+  ]
+    .flatMap((line) => line.split(', '))
+    .map((text) => acceleratorOf(parseShortcut(text))),
+);
+
+/** Whether Easel uses these keys for something else. */
+export function isTaken(shortcut: Shortcut): boolean {
+  return TAKEN.has(acceleratorOf(shortcut));
+}
+
 /** Whether these are the keys of an event, which is a `KeyboardEvent`. */
 export function isPressed(
   { code, ctrl, shift, alt }: Shortcut,

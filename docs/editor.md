@@ -78,8 +78,9 @@ those two, and the Inspector on the right at full height. Drag the borders to re
 Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
 **Inspector**, **Project**, [**Animation Graph**](#animation-graph-panel),
 [**Version Control**](version-control.md), [**AI Code**](claude-code.md),
-[**Server Console**](multiplayer.md#server-console) or
-[**Console**](#status-line-and-console). The panel opens at
+[**Server Console**](multiplayer.md#server-console),
+[**Console**](#status-line-and-console) or a [panel of a package](editor-packages.md#panels).
+The panel opens at
 the end of that bar and becomes active. Each panel has one tab, so panels that are already open,
 on this bar or any other, are greyed out; drag a tab to move an open panel. Near the window's right edge, the submenu opens to the left.
 
@@ -108,6 +109,10 @@ in local storage under `easel.layout`. No project files change. **View ▸ Reset
 the four default panels in their original positions and closes the Animation Graph, Version
 Control, AI Code, Server Console and Console tabs.
 
+A panel of a package opens by itself the first time. After that it is where the user left it, also
+if that is closed, in every project that links the package. `easel.layout.packages` in local storage
+lists the panels that were there before.
+
 ## Status line and Console
 
 The line along the bottom of the window shows the most important error or warning, where it is, and
@@ -125,6 +130,8 @@ The Console lists one row for each problem and message, with its origin at the e
 - **Scene**: in the open scene, [required attributes](scripts.md#required-attributes) that are not
   set (`Required value is not set: Player ▸ Turret ▸ Bullet`) and scripts the project does not have.
 - **Prefab**: the same in the prefab that is open in [prefab mode](#prefab-mode).
+- **Package**: errors in packages that [extend the editor](editor-packages.md#errors), with the title
+  of the package. They go away when its code changes, or when it is removed or turned off.
 - **Game 1**, **Game 2**: what the games in Play windows print, with the time. The number is that of
   the player. A message repeated in a row by the same calls is one row with a count. The last 1000
   rows are kept.
@@ -317,6 +324,23 @@ you click:
   the mesh.
 - Disabled and hidden Elements cannot be clicked. Box select does not take UI Elements.
 
+### Sidebar and tools of packages
+
+[Packages](packages.md) can add to the Scene view. Without such a package, none of this is there.
+
+- The **sidebar** at the right of the view has a section for each thing that a package adds, such as
+  **Blocks** and **Cutouts**. Click a title to fold its section. `N`, or the arrow at the edge of the
+  view, opens and closes the sidebar. Drag its left edge to make it 160 to 600 pixels wide. It starts
+  open and 260 pixels wide, and Easel remembers it for you and the project in
+  [`.easel/user.json`](projects.md#settings-in-easel).
+- The **tools** are a strip of buttons at the left of the view. Click one, or press its shortcut, to
+  start it. While it is active, the left mouse button belongs to it: a click selects nothing, the
+  gizmos are hidden, and a line at the bottom says how to use it. Looking around, flying, orbiting,
+  panning and the wheel work as always. Click it again, press `Esc`, or choose **Move**, **Rotate** or
+  **Scale** to end it. `Esc` during a drag only cancels the drag.
+
+What tools and sections do to objects can be undone like everything else.
+
 ### Moving the view and other controls
 
 - Panning follows the fly speed: a drag of 1000 pixels goes as far as one second of flying, so
@@ -353,8 +377,9 @@ you click:
 - **Right-clicking** the view (pressing and releasing the right button within 4 pixels) with
   objects selected opens a menu at the pointer: **Copy** (`Ctrl+C`), **Paste** (`Ctrl+V`, greyed
   out until something was copied; pastes next to the active object), **Duplicate** (`Ctrl+D`),
-  **Duplicate Linked** and the [**Transform**](#transform-actions) submenu. It acts on the whole
-  selection, wherever in the view you click; the click
+  **Duplicate Linked**, the [**Transform**](#transform-actions) submenu and the
+  [commands of packages](#menus) for objects, which are also in the menu of the Hierarchy. It acts on
+  the whole selection, wherever in the view you click; the click
   does not change the selection. With nothing selected, a right-click opens no menu. Moving the
   mouse while holding the button flies the camera as before and opens no menu.
   **Duplicate Linked** first saves each selected top-level object that is not a prefab instance
@@ -1349,33 +1374,39 @@ and dragging clips into the graph are unsupported.
 | GameObject | Create Empty, 3D Object ▸ the seven meshes, Transform ▸ the [Transform actions](#transform-actions)                                                                                                                                                              |
 | View       | [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout                                                                                           |
 
+If linked packages [add commands](editor-packages.md#commands), there is a fifth menu, **Packages**,
+with a menu for each of these packages.
+
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
 project, or closing the window with unsaved changes asks whether to discard them.
 
 ## Shortcuts
 
-| Action                       | Keys                                                  |
-| ---------------------------- | ----------------------------------------------------- |
-| Move / Rotate / Scale tool   | `W` / `E` / `R`                                       |
-| Global / last other space    | `X`                                                   |
-| Snap a gizmo drag            | Hold `Ctrl` while dragging                            |
-| Vertex snapping              | Hold `V`, drag from a vertex onto another             |
-| Frame selection              | `F`, or double-click in the Hierarchy                 |
-| Radial menu of the selection | `Shift+S` ([actions](#transform-actions))             |
-| Rename                       | `F2`                                                  |
-| Duplicate / Delete           | `Ctrl+D` / `Delete`                                   |
-| Copy / Cut / Paste           | `Ctrl+C` / `Ctrl+X` / `Ctrl+V`; children come along   |
-| Select all                   | `Ctrl+A`, in the panel clicked last                   |
-| Undo / Redo                  | `Ctrl+Z` / `Ctrl+Y` or `Ctrl+Shift+Z`                 |
-| Deselect                     | `Esc`; during a box selection it restores the old one |
-| New / Open / Save / Save As  | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`       |
-| Play in a new window         | `Ctrl+P`                                              |
-| Build Game                   | `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS)               |
-| Version Control panel        | `Ctrl+Shift+G` (`Cmd+Shift+G` on macOS)               |
-| AI Code panel                | `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS)               |
-| Console panel                | `Ctrl+Shift+C` (`Cmd+Shift+C` on macOS)               |
-| Fill the window with a panel | `Shift+Space`; again or `Esc` to end                  |
-| Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                           |
+| Action                       | Keys                                                                  |
+| ---------------------------- | --------------------------------------------------------------------- |
+| Move / Rotate / Scale tool   | `W` / `E` / `R`                                                       |
+| Global / last other space    | `X`                                                                   |
+| Snap a gizmo drag            | Hold `Ctrl` while dragging                                            |
+| Vertex snapping              | Hold `V`, drag from a vertex onto another                             |
+| Sidebar of the Scene view    | `N`, if [packages](#sidebar-and-tools-of-packages) add sections to it |
+| Frame selection              | `F`, or double-click in the Hierarchy                                 |
+| Radial menu of the selection | `Shift+S` ([actions](#transform-actions))                             |
+| Rename                       | `F2`                                                                  |
+| Duplicate / Delete           | `Ctrl+D` / `Delete`                                                   |
+| Copy / Cut / Paste           | `Ctrl+C` / `Ctrl+X` / `Ctrl+V`; children come along                   |
+| Select all                   | `Ctrl+A`, in the panel clicked last                                   |
+| Undo / Redo                  | `Ctrl+Z` / `Ctrl+Y` or `Ctrl+Shift+Z`                                 |
+| Deselect                     | `Esc`; during a box selection it restores the old one                 |
+| New / Open / Save / Save As  | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`                       |
+| Play in a new window         | `Ctrl+P`                                                              |
+| Build Game                   | `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS)                               |
+| Version Control panel        | `Ctrl+Shift+G` (`Cmd+Shift+G` on macOS)                               |
+| AI Code panel                | `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS)                               |
+| Console panel                | `Ctrl+Shift+C` (`Cmd+Shift+C` on macOS)                               |
+| Fill the window with a panel | `Shift+Space`; again or `Esc` to end                                  |
+| Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                                           |
+
+Packages can add shortcuts for their tools and commands, but not replace any of these.
 
 In the Project panel, Copy, Paste, Duplicate, Delete, Rename and Select All act on files and folders.
 Cut is available in the Hierarchy and Scene view, where these commands act on objects. The

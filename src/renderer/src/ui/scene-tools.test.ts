@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseShortcut } from '../../../shared/shortcuts';
 import { Editor } from '../core/editor';
 import { h } from './dom';
 import { icon } from './icons';
@@ -13,6 +14,7 @@ function toolOf(id: string, log: string[], changes: Partial<SceneTool> = {}): Sc
     icon: icon('move'),
     hint: `How to use ${id}`,
     shortcut: '',
+    keys: null,
     cursor: 'crosshair',
     activate: () => void log.push(`start ${id}`),
     deactivate: () => void log.push(`stop ${id}`),
@@ -74,7 +76,7 @@ describe('SceneTools', () => {
   });
 
   it('starts and stops a tool with its keys', () => {
-    tools.add(toolOf('block', log, { shortcut: 'Shift+B' }));
+    tools.add(toolOf('block', log, { shortcut: 'Shift+B', keys: parseShortcut('Shift+B') }));
     const press = (options: KeyboardEventInit): boolean =>
       tools.handleShortcut(new KeyboardEvent('keydown', { code: 'KeyB', ...options }));
     expect(press({})).toBe(false);

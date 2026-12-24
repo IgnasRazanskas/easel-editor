@@ -45,6 +45,7 @@ import {
   moveFiles,
   trashFiles,
   updateReferences,
+  writeAsset,
 } from './file-changes';
 import { copyFiles } from './copy-files';
 import { importFiles } from './import-files';
@@ -179,6 +180,11 @@ export class ProjectSession {
   /** Creates a scene, material or animation graph with the contents the editor made. */
   createFile(path: string, contents: string, atlas?: Uint8Array): Promise<FileChange> {
     return this.change(() => createFile(this.publicFolder, path, contents, atlas));
+  }
+
+  /** Writes an asset for a package that extends the editor, or replaces it. */
+  writeAsset(path: string, contents: string | Uint8Array): Promise<FileChange> {
+    return this.change(() => writeAsset(this.publicFolder, path, contents));
   }
 
   /**

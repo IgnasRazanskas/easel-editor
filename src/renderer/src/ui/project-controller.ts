@@ -171,6 +171,18 @@ export class ProjectController implements FileActions {
   }
 
   /**
+   * Writes an asset for a package that extends the editor. Its path is below `public`. Rejects with
+   * a message for the user.
+   */
+  async writeAsset(path: string, contents: string | Uint8Array): Promise<void> {
+    if (this.openSceneIn([path]) || this.editor.prefabs.focused()?.path === path) {
+      throw new Error(`${path} is open, so change its objects instead of its file.`);
+    }
+    const problem = await this.apply(() => this.bridge.writeAsset(path, contents));
+    if (problem) throw new Error(problem);
+  }
+
+  /**
    * Runs something that can replace any file of the project, such as switching branches, and then
    * shows the open scene as it is in its file. Rejects if there are changes that it would lose. The
    * editor cannot be used meanwhile.
@@ -239,38 +251,44 @@ export class ProjectController implements FileActions {
 
   private async change(request: () => Promise<FileChange | null>): Promise<boolean> {
     try {
-      // A prefab that is still being written would end up in its old place.
-      await this.settled();
-      const change = await request();
-      if (!change) return false;
-      const { library } = this.editor;
-      const before = library.files.map((file) => file.path);
-      const scene = this.openSceneIn(before);
-      const moved = movedFiles(before, change.moved);
-      library.followFiles(moved);
-      this.reload(change.contents);
-      this.settings.followMoves(change.moved);
-
-      // The files on disk were updated already; the open scene is only in memory.
-      this.editor.followFiles(moved);
-      const next = scene === undefined ? undefined : moved.get(scene);
-      const { path } = this.editor.document;
-      if (path !== null && scene !== undefined) {
-        if (next !== undefined) {
-          const folder = path.slice(0, path.length - toProjectPath(scene).length);
-          const file = toProjectPath(next);
-          this.editor.setFile(folder + (path.includes('\\') ? file.replaceAll('/', '\\') : file));
-        } else if (!library.files.some((file) => file.path === scene)) {
-          this.editor.setFile(null);
-          this.notify('The open scene was deleted. Save it to keep it.');
-        }
-      }
-      if (change.problem !== null) this.notify(summarize(change.problem.split('\n')));
-      return change.problem === null;
+      const problem = await this.apply(request);
+      if (problem) this.notify(summarize(problem.split('\n')));
+      return problem === null;
     } catch (error) {
       this.notify(`Could not change the files: ${String(error)}`);
       return false;
     }
+  }
+
+  /** @returns What did not work. Empty if the user cancelled it, and null if all of it did. */
+  private async apply(request: () => Promise<FileChange | null>): Promise<string | null> {
+    // A prefab that is still being written would end up in its old place.
+    await this.settled();
+    const change = await request();
+    if (!change) return '';
+    const { library } = this.editor;
+    const before = library.files.map((file) => file.path);
+    const scene = this.openSceneIn(before);
+    const moved = movedFiles(before, change.moved);
+    library.followFiles(moved);
+    this.reload(change.contents);
+    this.settings.followMoves(change.moved);
+
+    // The files on disk were updated already; the open scene is only in memory.
+    this.editor.followFiles(moved);
+    const next = scene === undefined ? undefined : moved.get(scene);
+    const { path } = this.editor.document;
+    if (path !== null && scene !== undefined) {
+      if (next !== undefined) {
+        const folder = path.slice(0, path.length - toProjectPath(scene).length);
+        const file = toProjectPath(next);
+        this.editor.setFile(folder + (path.includes('\\') ? file.replaceAll('/', '\\') : file));
+      } else if (!library.files.some((file) => file.path === scene)) {
+        this.editor.setFile(null);
+        this.notify('The open scene was deleted. Save it to keep it.');
+      }
+    }
+    return change.problem;
   }
 
   /** The file of the open scene, if it is one of these. */

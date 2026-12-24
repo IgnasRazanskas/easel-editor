@@ -16,6 +16,7 @@ import {
   SCENE_FILE_EXTENSION,
   type OpenedFile,
   type OpenProject,
+  type PackageCommand,
   type PrefabChangesChoice,
 } from '../shared/ipc';
 import {
@@ -57,7 +58,7 @@ import { removeBuild, storedBuildFolder } from './build/build-history';
 import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
-import { buildMenu } from './menu';
+import { buildMenu, type MenuActions } from './menu';
 import { changePackage, isPackageChange } from './package-actions';
 import { readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
@@ -105,6 +106,7 @@ function showLauncher(): void {
   const previous = [launcher, editor?.window];
   launcher = next;
   editor = null;
+  showMenu(); // without the commands of packages
   settingsWindow.close(); // it shows the settings of the project that was open
   next.on('closed', () => {
     if (launcher !== next) return;
@@ -125,6 +127,7 @@ async function openProject(project: ProjectInfo): Promise<void> {
   const previous = [launcher, editor?.window];
   editor = next;
   launcher = null;
+  showMenu(); // the packages of this project add their commands once it is loaded
   settingsWindow.close(); // it shows the settings of the project that was open, if any
   next.window.on('closed', () => {
     if (editor !== next) return;
@@ -505,6 +508,22 @@ function registerEditorIpc(): void {
   );
 
   ipcMain.handle(
+    IpcChannel.WriteAsset,
+    (event, path: unknown, contents: unknown): Promise<FileChange> => {
+      const isContents = typeof contents === 'string' || contents instanceof Uint8Array;
+      if (typeof path !== 'string' || !isContents) {
+        throw new TypeError('writeAsset expects a path and contents');
+      }
+      return requireSender(event).session.writeAsset(path, contents);
+    },
+  );
+
+  ipcMain.on(IpcChannel.SetPackageCommands, (event, commands: unknown) => {
+    if (senderOf(event) !== editor || !Array.isArray(commands)) return;
+    showMenu(commands.filter(isPackageCommand));
+  });
+
+  ipcMain.handle(
     IpcChannel.ImportFiles,
     (event, paths: unknown, folder: unknown): Promise<ImportResult> => {
       if (!isTextList(paths) || !paths.every(isAbsolute) || typeof folder !== 'string') {
@@ -827,12 +846,32 @@ function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
+function isPackageCommand(value: unknown): value is PackageCommand {
+  const { id, title, group, shortcut } = asRecord(value);
+  return [id, title, group, shortcut].every((text) => typeof text === 'string');
+}
+
 function isFileMove(value: unknown): value is FileMove {
   const { from, to } = (value ?? {}) as Partial<FileMove>;
   return typeof from === 'string' && typeof to === 'string';
 }
 
 // --- Application -----------------------------------------------------------------------------
+
+/** Shows the menu of the application, with the commands of the packages in the open project. */
+function showMenu(packageCommands: readonly PackageCommand[] = []): void {
+  const actions: MenuActions = {
+    getWindow: () => editor?.window ?? null,
+    newProject: () => void switchProject(chooseNewProject),
+    openProject: () => void switchProject(chooseProject),
+    showProjects: () => void switchProject(leaveProject),
+    addServer: () => {
+      if (editor) void addServerFromMenu(editor);
+    },
+    openSettings: () => settingsWindow.open(currentWindow()),
+  };
+  Menu.setApplicationMenu(buildMenu(actions, packageCommands));
+}
 
 /** A project of the launcher's list with the app icon of its game, if it has one. */
 function withIcon(project: RecentProject): RecentProject {
@@ -848,18 +887,7 @@ void app.whenReady().then(() => {
   registerVersionControlIpc();
   registerClaudeIpc();
   serveAssets(() => editor?.session ?? null);
-  Menu.setApplicationMenu(
-    buildMenu({
-      getWindow: () => editor?.window ?? null,
-      newProject: () => void switchProject(chooseNewProject),
-      openProject: () => void switchProject(chooseProject),
-      showProjects: () => void switchProject(leaveProject),
-      addServer: () => {
-        if (editor) void addServerFromMenu(editor);
-      },
-      openSettings: () => settingsWindow.open(currentWindow()),
-    }),
-  );
+  showMenu();
   showLauncher();
 
   app.on('activate', () => {

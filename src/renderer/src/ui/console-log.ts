@@ -44,6 +44,7 @@ export class ConsoleLog {
   private code: CodeCheckState = { isChecking: false, problems: [], failure: null };
   private project: readonly string[] = [];
   private scene: readonly ConsoleEntry[] = [];
+  private packages: readonly ConsoleEntry[] = [];
   private game: ConsoleEntry[] = [];
   private nextKey = 0;
 
@@ -88,6 +89,12 @@ export class ConsoleLog {
     if (!isSame) this.events.emit('changed', undefined);
   }
 
+  /** @param entries What went wrong in the packages that extend the editor. */
+  setPackages(entries: readonly ConsoleEntry[]): void {
+    this.packages = entries;
+    this.events.emit('changed', undefined);
+  }
+
   addGame(messages: readonly GameMessage[]): void {
     for (const { player, severity, text, position, stack, source, count, time } of messages) {
       const origin = `Game ${player}`;
@@ -129,7 +136,7 @@ export class ConsoleLog {
   }
 
   private problems(): ConsoleEntry[] {
-    return [...this.projectEntries(), ...this.codeEntries(), ...this.scene];
+    return [...this.projectEntries(), ...this.codeEntries(), ...this.packages, ...this.scene];
   }
 
   private codeEntries(): ConsoleEntry[] {

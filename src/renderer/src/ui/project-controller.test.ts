@@ -59,6 +59,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     createFolder: unused,
     createScript: unused,
     createFile: unused,
+    writeAsset: unused,
     importFiles: unused,
     copyFiles: unused,
     splitModel: unused,
@@ -76,6 +77,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     setAltMenuSuppressed: () => undefined,
     confirmDiscard: unused,
     confirmPrefabChanges: unused,
+    setPackageCommands: () => undefined,
     onMenuCommand: () => () => undefined,
     ...changes,
   };

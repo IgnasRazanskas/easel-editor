@@ -92,6 +92,23 @@ export async function loadPackage(repository, tag) {
 }
 ```
 
+A package that [extends the editor](editor-packages.md) has a file `editor/index.js`, or `index` with
+[another ending for code](editor-packages.md#files-and-imports). Tell visitors, because its code runs
+in Easel itself, and Easel asks them whether to allow it. `package.json` does not say it, so look at
+the files of the repository:
+
+```js
+/** @param tag Such as `v1.2.0`, or a branch. */
+export async function extendsEditor(repository, tag) {
+  const address = `https://api.github.com/repos/${repository}/contents/editor?ref=${encodeURIComponent(tag)}`;
+  const response = await fetch(address);
+  const files = response.ok ? await response.json() : [];
+  return (
+    Array.isArray(files) && files.some(({ name }) => /^index\.([cm]?[jt]s|[jt]sx)$/.test(name))
+  );
+}
+```
+
 To find packages by themselves, give repositories the topic `easel-package` on GitHub and search
 for it: `https://api.github.com/search/repositories?q=topic:easel-package`. This is an agreement for
 websites. Easel does not look at topics, and has no list of all packages.

@@ -223,7 +223,11 @@ Iso, `false` for Persp, default `false`), the Play [instance count](editor.md#pl
 windows [pause while editing](#editing-while-the-game-runs) (`pausePlayWhileEditing`: `true` or
 `false`, default `true`), the
 [split of a Play window](editor.md#play) with two games (`playSplit`: `0.1` to `0.9`, default `0.5`),
-where
+the [sidebar for packages](editor.md#sidebar-and-tools-of-packages) (`sceneSidebar`:
+`{ "open": true, "width": 260, "sections": {} }`, where `width` is `160` to `600` and `sections` says
+whether a section that the user folded or unfolded is open, such as `"map-prototyper/blocks": false`), what
+[packages remember](editor-packages.md#remembering-values) (`packages`: an object of values for each
+package, by its name), where
 [Build Game](editor.md#build-game) builds to (`buildDestinations`:
 `{ "folder": "", "zip": "", "server": "" }`, relative to the project or full paths, empty for the default), and for each scene (by its path in the project) where the view camera was, which
 objects are collapsed in the Hierarchy and which objects are hidden in the Scene view with their

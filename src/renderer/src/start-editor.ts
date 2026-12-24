@@ -7,7 +7,7 @@ import { ClaudePanel } from './ui/claude-panel';
 import './ui/claude-panel.css';
 import { runClaudeTool } from './ui/claude-tools';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
-import { ConsoleLog, type ConsoleEntry } from './ui/console-log';
+import { ConsoleLog, standingEntry, type ConsoleEntry } from './ui/console-log';
 import { ConsolePanel, StatusLine } from './ui/console-panel';
 import './ui/console-panel.css';
 import { DocumentController } from './ui/document-controller';
@@ -15,11 +15,13 @@ import { hideDragImages, ignoreStrayFiles } from './ui/drag-types';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { h } from './ui/dom';
+import { startExtensions } from './extensions/start-extensions';
 import { openSceneSettings } from './ui/scene-settings';
 import { openGameSettings } from './ui/game-settings';
 import './ui/game-settings.css';
 import { GameServerControls } from './ui/game-server';
 import './ui/game-server.css';
+import { InspectorSections } from './extensions/inspector-sections';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
 import { showNotification } from './ui/notifications';
@@ -71,7 +73,10 @@ export function startEditor(root: HTMLElement): void {
       bridge,
       notify,
       settings,
-      (links) => packages?.update(links),
+      (links) => {
+        packages?.update(links);
+        extensions.host.update(links);
+      },
       (problems) => log.setProject(problems),
     );
   const openEntry = ({ target }: ConsoleEntry): void => {
@@ -100,7 +105,12 @@ export function startEditor(root: HTMLElement): void {
     void bridge.problems.read().then((state) => log.setCode(state));
   }
   let viewport: Viewport | null = null;
-  const hierarchy = new HierarchyPanel(editor, documents, () => viewport);
+  const hierarchy = new HierarchyPanel(
+    editor,
+    documents,
+    () => viewport,
+    () => extensions.commands.objectEntries(),
+  );
   const project = new ProjectPanel(editor, controller, documents);
   if (packages) project.toolbar.append(packages.button);
   const play = (): void => void game.play(toolbar.playInstances);
@@ -187,10 +197,11 @@ export function startEditor(root: HTMLElement): void {
   };
   const game = new PlayController(editor, bridge, notify, showStarting, settled);
   game.pauseWhileEditing = toolbar.pauseWhileEditing;
+  const inspectorSections = new InspectorSections();
   layout.mount({
     toolbar: toolbar.element,
     hierarchy: hierarchy.element,
-    inspector: new InspectorPanel(editor, project, controller).element,
+    inspector: new InspectorPanel(editor, project, controller, inspectorSections).element,
     project: project.element,
   });
   editor.library.prefabs.events.on('reveal-requested', () => layout.show('project'));
@@ -202,7 +213,8 @@ export function startEditor(root: HTMLElement): void {
   try {
     const view = new Viewport(layout.sceneView, editor, {
       onAltSuppressionChange: (suppressed) => bridge?.setAltMenuSuppressed(suppressed),
-      onObjectMenu: (x, y) => showSceneMenu(editor, viewport, x, y),
+      onObjectMenu: (x, y) =>
+        showSceneMenu(editor, viewport, x, y, extensions.commands.objectEntries()),
     });
     viewport = view;
     if (bridge) {
@@ -225,6 +237,20 @@ export function startEditor(root: HTMLElement): void {
     layout.sceneView.classList.add('scene-view-error');
   }
   rememberView(settings, editor, viewport, hierarchy, project);
+  const extensions = startExtensions({
+    editor,
+    layout,
+    viewport,
+    settings,
+    bridge,
+    inspector: inspectorSections,
+    writeAsset: (path, contents) => controller!.writeAsset(path, contents),
+    showProblems: (problems) =>
+      log.setPackages(
+        problems.map(({ title, text }) => standingEntry('Package', 'error', text, title, null)),
+      ),
+    notify,
+  });
 
   // Where the radial menu opens.
   const pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
@@ -274,6 +300,7 @@ export function startEditor(root: HTMLElement): void {
   bridge?.onMenuCommand((command) => {
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
     if (command.kind === 'packages') return packages?.open();
+    if (command.kind === 'package-command') return extensions.runCommand(command.id);
     if (command.kind === 'version-control') return layout.show('versionControl');
     if (command.kind === 'console') return layout.show('console');
     if (command.kind === 'claude') {
@@ -350,7 +377,7 @@ export function startEditor(root: HTMLElement): void {
       ),
     );
   }
-  void controller?.load();
+  void controller?.load().then(() => extensions.host.start());
   window.addEventListener(
     'pointerdown',
     (e) => {
@@ -367,6 +394,8 @@ export function startEditor(root: HTMLElement): void {
     if (graphEditor.handleShortcut(e)) return;
     const hierarchyHandled =
       focus.area === 'hierarchy' && layout.isActive('hierarchy') && hierarchy.handleNavigation(e);
-    if (hierarchyHandled || handleShortcut(ctx, e)) e.preventDefault();
+    if (hierarchyHandled || handleShortcut(ctx, e) || extensions.handleShortcut(e)) {
+      e.preventDefault();
+    }
   });
 }

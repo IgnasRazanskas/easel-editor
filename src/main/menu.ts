@@ -1,7 +1,8 @@
 import { Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron';
 import { BUILTIN_MESHES } from '../shared/builtin-assets';
-import { IpcChannel, type MenuCommand } from '../shared/ipc';
+import { IpcChannel, type MenuCommand, type PackageCommand } from '../shared/ipc';
 import { OBJECT_ACTION_GROUPS, OBJECT_ACTION_LABELS } from '../shared/object-actions';
+import { acceleratorOf, parseShortcut } from '../shared/shortcuts';
 
 export interface MenuActions {
   /** The editor window, which handles the commands for scenes. */
@@ -16,7 +17,11 @@ export interface MenuActions {
   openSettings: () => void;
 }
 
-export function buildMenu(actions: MenuActions): Menu {
+/** @param packageCommands What the packages of the open project add. */
+export function buildMenu(
+  actions: MenuActions,
+  packageCommands: readonly PackageCommand[] = [],
+): Menu {
   const send = (command: MenuCommand) => () => {
     actions.getWindow()?.webContents.send(IpcChannel.MenuCommand, command);
   };
@@ -219,7 +224,42 @@ export function buildMenu(actions: MenuActions): Menu {
         { id: 'view.reset-layout', label: 'Reset Layout', click: send({ kind: 'reset-layout' }) },
       ],
     },
+    ...packagesMenu(packageCommands, (id) => send({ kind: 'package-command', id }), isMac),
   ];
 
   return Menu.buildFromTemplate(template);
+}
+
+/** A menu with one for each package in it. There is none without commands. */
+export function packagesMenu(
+  commands: readonly PackageCommand[],
+  run: (id: string) => () => void,
+  isMac: boolean,
+): MenuItemConstructorOptions[] {
+  if (commands.length === 0) return [];
+  const entryOf = ({ id, title, shortcut }: PackageCommand): MenuItemConstructorOptions => ({
+    id: `package:${id}`,
+    label: literal(title),
+    // The editor handles the keys, so that they do not fire while typing in a field. On macOS the
+    // menu would take them anyway.
+    ...(shortcut && !isMac
+      ? { accelerator: acceleratorOf(parseShortcut(shortcut)), registerAccelerator: false }
+      : {}),
+    click: run(id),
+  });
+  const groups = [...new Set(commands.map(({ group }) => group))];
+  return [
+    {
+      label: 'Packages',
+      submenu: groups.map((group) => ({
+        label: literal(group),
+        submenu: commands.filter((command) => command.group === group).map(entryOf),
+      })),
+    },
+  ];
+}
+
+/** Keeps `&` from marking a letter in the label of a menu. */
+function literal(label: string): string {
+  return label.replaceAll('&', '&&');
 }

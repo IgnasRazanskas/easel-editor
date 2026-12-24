@@ -152,6 +152,8 @@ const bridge: EaselBridge = {
   createScript: (path) => ipcRenderer.invoke(IpcChannel.CreateScript, path) as Promise<FileChange>,
   createFile: (path, contents, atlas) =>
     ipcRenderer.invoke(IpcChannel.CreateFile, path, contents, atlas) as Promise<FileChange>,
+  writeAsset: (path, contents) =>
+    ipcRenderer.invoke(IpcChannel.WriteAsset, path, contents) as Promise<FileChange>,
   importFiles: (files, folder) => {
     const paths = files.map((file) => webUtils.getPathForFile(file as File));
     const onDisk = paths.filter((path) => path !== ''); // an image dragged from a page has none
@@ -182,6 +184,7 @@ const bridge: EaselBridge = {
   confirmDiscard: () => ipcRenderer.invoke(IpcChannel.ConfirmDiscard) as Promise<boolean>,
   confirmPrefabChanges: (name) =>
     ipcRenderer.invoke(IpcChannel.ConfirmPrefabChanges, name) as Promise<PrefabChangesChoice>,
+  setPackageCommands: (commands) => ipcRenderer.send(IpcChannel.SetPackageCommands, commands),
   onMenuCommand: (listener) => subscribe(IpcChannel.MenuCommand, listener),
 };
 

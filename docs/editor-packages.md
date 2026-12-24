@@ -1,0 +1,395 @@
+# Extending the editor
+
+A [package](packages.md) can add to Easel itself: panels, tools and a sidebar in the Scene view,
+sections in the Inspector, menu commands with shortcuts, and controls that look like those of Easel.
+It can also change the panels that are there. Everything works in each project that links the
+package, once the user [allows it](packages.md#extending-the-editor). None of it is in games.
+
+## Getting started
+
+1. In the Package Manager, choose **New Package…**, or select a package in a folder of your own.
+2. Choose **Add Editor Code**. It writes `editor/index.js`, which adds a section to the sidebar and
+   a command, and `editor/easel.d.ts`, the types of everything on this page. Later, **Update Types**
+   writes the types of a newer version of Easel.
+3. **Import** the package into a project to run it.
+4. Change the code, and go back to the window of Easel. The package starts again by itself.
+
+The module exports `activate`, which gets the API when a project is open:
+
+```js
+// editor/index.js
+// @ts-check
+/** @param {import('./easel').Easel} easel */
+export function activate(easel) {
+  easel.commands.add({ id: 'hello', title: 'Say Hello', run: () => easel.notify('Hello!') });
+}
+```
+
+Everything that is added goes away by itself when the package is changed, removed from the project
+or turned off. For things outside of the API, such as a timer or a listener on `window`, return a
+function from `activate`, or pass one to `easel.onStop(() => …)`. `activate` can be `async`; Easel
+does not wait for it.
+
+### Files and imports
+
+- The entry is `index` in `editor/`, with `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`, `.cts`, `.jsx` or
+  `.tsx`. There can be only one. TypeScript needs no build.
+- It can import files of the package, also JSON and `.css`. Style sheets are added to the window and
+  taken away with the package. Give classes a prefix, because they are shared with Easel.
+- `import { Vec3 } from 'playcanvas'` gives the engine of the editor itself. Never copy the engine
+  into the package: its objects would not fit those of the Scene view.
+- Other names cannot be imported, also if `node_modules` has them. Copy a library into the package
+  as one ES module instead.
+- `easel.package.url('images/tree.png')` is the address of a file in the package, for `<img>` and
+  `fetch`. `easel.package` also has `name`, `title` and `version`.
+
+### Errors
+
+An error in a package never stops Easel. It is shown once as a notification, and as **Package** in
+the [Console](editor.md#status-line-and-console) until the package starts again or is gone. After an
+error in `activate`, nothing of the package stays. A tool that throws is stopped, and a drawing that
+throws is removed. **View ▸ Toggle Developer Tools** has the stack of an error, and shows what
+`console.log` prints.
+
+An `id` has letters, digits, `-` and `_`, and is used once for each kind of thing in a package.
+
+## Panels
+
+```js
+const view = easel.views.add({
+  id: 'rooms',
+  title: 'Rooms',
+  beside: 'inspector',
+  mount(element) {
+    const list = document.createElement('ul');
+    const show = () =>
+      list.replaceChildren(
+        ...easel.scene
+          .objects()
+          .map(({ name }) => Object.assign(document.createElement('li'), { textContent: name })),
+      );
+    show();
+    element.append(list);
+    const listener = easel.scene.on('changed', show);
+    return () => listener.remove();
+  },
+});
+view.show();
+```
+
+`mount` fills the empty panel once, and can return a function to clean up. The panel is a tab like
+every other: users [move, close and reopen it](editor.md#arranging-the-panels) with **Add Tab**, and
+Easel remembers where it is. It opens by itself the first time, as a tab next to `beside`
+(`'inspector'` by default), unless `open` is `false`. `view.isShown` tells whether it can be seen
+now, and `view.remove()` takes it away.
+
+To change a panel of Easel:
+
+- `easel.views.extend('hierarchy', { place: 'bottom', mount })` adds a strip above (`'top'`, the
+  default) or below what is in the panel.
+- `easel.views.element('project')` is the element of a panel, for every other change. What is inside
+  it can be different in each version of Easel, so prefer the rest of the API.
+- `easel.views.addStyle('.tree-row { font-size: 13px }')` adds a style sheet to the window.
+- `easel.views.show('console')` brings a panel to the front.
+
+The names of the panels are `hierarchy`, `scene`, `inspector`, `project`, `animGraph`,
+`versionControl`, `claude` (AI Code), `serverConsole` and `console`.
+
+## Scene view
+
+### Sidebar
+
+```js
+easel.sceneView.addSection({
+  id: 'blocks',
+  title: 'Blocks',
+  mount(element) {
+    element.append(easel.ui.button('Add', () => addBlock()));
+  },
+});
+```
+
+The [sidebar](editor.md#sidebar-and-tools-of-packages) at the right of the Scene view has the
+sections of all packages. `N` or the arrow at its edge opens and closes it, and a click on the title
+folds a section. `open: false` folds it until the user opens it. The result has `show()` and
+`remove()`.
+
+### Tools
+
+A tool is a button at the left of the Scene view. While it is active it has the left mouse button to
+itself: nothing is selected, and the gizmos are hidden. Looking around, flying, orbiting with `Alt`
+and panning work as always.
+
+```js
+let from = null;
+let to = null;
+
+easel.sceneView.addTool({
+  id: 'measure',
+  title: 'Measure',
+  icon: 'scale',
+  shortcut: 'M',
+  hint: 'Drag from one point to another.',
+  pointerDown(pointer) {
+    from = to = pointer.hit()?.point ?? pointer.onGround();
+  },
+  pointerMove(pointer) {
+    if (pointer.isDown && from) to = pointer.hit()?.point ?? pointer.onGround() ?? to;
+  },
+  pointerUp() {
+    from = to = null;
+  },
+  cancel() {
+    from = to = null;
+  },
+  draw(draw) {
+    if (!from) return;
+    draw.line(from, to, '#ffcc00');
+    draw.label(to, `${Math.hypot(...to.map((v, i) => v - from[i])).toFixed(2)} m`);
+  },
+});
+```
+
+| Field                                                 | Meaning                                                                                                                       |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `icon`                                                | An [icon](#controls)                                                                                                          |
+| `hint`                                                | How to use it, at the bottom of the view while it is active                                                                   |
+| `shortcut`                                            | Starts and stops it, see [Shortcuts](#shortcuts)                                                                              |
+| `cursor`                                              | The CSS cursor over the view. `'crosshair'` by default                                                                        |
+| `activate()`, `deactivate()`                          | It started, or stopped: another tool, `Esc`, another scene, or the package stops                                              |
+| `pointerDown`, `pointerMove`, `pointerUp` `(pointer)` | The left mouse button and the mouse. While the button is held, also outside of the view                                       |
+| `cancel()`                                            | `Esc` was pressed during a drag, or it was cut short: forget what `pointerDown` started. `pointerUp` is not called after that |
+| `keyDown(event)`                                      | A key, except `Esc`. Return `true` to keep it from Easel                                                                      |
+| `draw(draw)`                                          | [Draws](#drawing) for each frame while the tool is active                                                                     |
+
+A `pointer` has:
+
+- `x` and `y` in pixels from the top left corner of the view, `isDown`, `shift` and `ctrl`
+- `ray`, with the `origin` and `direction` of the line from the camera through the mouse
+- `hit({ filter })`: the nearest face of an object, as `{ id, point, normal, distance }`, or `null`.
+  `filter(id)` leaves out objects for which it returns `false`. Skinned meshes, splats, particles and
+  UI are never hit.
+- `onPlane(point, normal)`: where the mouse is on a plane, or `null` if it does not point there
+- `onGround(height)`: the same for the level plane at a height, `0` by default
+
+The result of `addTool` has `isActive`, `activate()`, `deactivate()` and `remove()`.
+
+### Drawing
+
+`easel.sceneView.addDrawing((draw) => …)` draws with every frame, also without a tool. Nothing that
+is drawn stays for the next frame. All points are in the world, and lines are in front of the scene.
+
+| Call                               | Draws                                                                |
+| ---------------------------------- | -------------------------------------------------------------------- |
+| `draw.line(from, to, color)`       | A line of one pixel                                                  |
+| `draw.path(points, color, closed)` | Lines from each point to the next, and back to the first if `closed` |
+| `draw.box(min, max, color)`        | The 12 edges of a box between its lowest and highest corner          |
+| `draw.label(point, text)`          | Text next to a point                                                 |
+
+A color is `'#ff8000'` or `[1, 0.5, 0]`, and white if it is left out. Points are lists of three
+numbers.
+
+### More of the view
+
+- `sceneView.hit(x, y, options)`, like that of a pointer, and `sceneView.toScreen(point)`
+- `sceneView.frame(ids)` moves the camera to objects.
+- `sceneView.element` lies over the view for HTML of your own. Only elements in it take the mouse.
+- `sceneView.overlay` is a PlayCanvas entity for previews and help lines of your own. What is in it
+  is never saved, selected, or in a game: `overlay.addComponent('render', { type: 'sphere' })`.
+- `sceneView.entityOf(id)` is the entity that shows an object, `sceneView.app` the application and
+  `sceneView.camera` the camera component. Do not change objects through their entities: that is not
+  saved, and lost with the next change. Easel makes new entities at any time, so ask again each time.
+
+## The scene
+
+`easel.scene` is the open scene, or the prefab that is open in [prefab mode](editor.md#prefab-mode).
+
+```js
+const [room] = easel.scene.create([
+  {
+    name: 'Room',
+    tags: ['room'],
+    children: [
+      {
+        name: 'Wall',
+        position: [0, 1.5, 0],
+        scale: [4, 3, 0.2],
+        components: [{ type: 'mesh-renderer', mesh: 'builtin:cube' }, { type: 'collider' }],
+      },
+    ],
+  },
+]);
+easel.scene.update([{ id: room, position: [2, 0, 0] }]);
+easel.scene.select([room]);
+```
+
+| Call                                       | Does                                                                                                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `objects()`                                | All objects, parents before children                                                                                                              |
+| `get(id)`                                  | One object, or `null`                                                                                                                             |
+| `create(objects, parent)`                  | Adds objects, in the object with the id `parent` or at the top. Returns their ids, without those of `children`                                    |
+| `update(changes)`                          | Changes the given fields of objects by `id`. `components` adds components or changes the fields given, `removeComponents` lists types to take off |
+| `delete(ids)`                              | Deletes objects with everything in them                                                                                                           |
+| `selection`, `select(ids)`                 | The ids of the selected objects                                                                                                                   |
+| `toWorld(id, point)`, `toLocal(id, point)` | Go between the space of an object and the world                                                                                                   |
+| `on(event, listener)`                      | `'changed'` (once for all changes made in one go, also by undo), `'selected'`, or `'opened'`: another scene, so all ids from before are gone      |
+
+An object has `id`, `name`, `parent` and `children` (ids), `enabled`, `tags`, `position`,
+`rotation` (degrees) and `scale` relative to its parent, and `components` as they are in
+[scene files](scene-format.md#components), without the Transform and without fields that have their
+default. It is a copy: to change the scene, call `update`.
+
+New objects can have the same fields. `prefab: 'enemies/Orc.prefab.json'` adds an instance of a
+prefab, and `key: 'door'` lets components of objects in the same call use `'door'` where they need an
+id. Everything is checked, and an error says what is wrong. Nothing changes then.
+
+Every call is one step to undo. To make several one step, with a name:
+
+```js
+easel.scene.step('Build Room', () => {
+  const [room] = easel.scene.create([{ name: 'Room' }]);
+  easel.scene.create([{ name: 'Door' }], room);
+});
+```
+
+If the function throws, all of it is taken back. It cannot be `async`. For a drag, use
+`const step = easel.scene.beginStep('Resize')` in `pointerDown`, `step.end()` in `pointerUp` and
+`step.cancel()` in `cancel`, which takes back everything since then.
+
+## Inspector
+
+```js
+easel.inspector.addSection({
+  id: 'room',
+  title: 'Room',
+  when: (objects) => objects.length === 1 && objects[0].tags.includes('room'),
+  mount(element, [room]) {
+    element.append(easel.ui.note(`${room.children.length} walls`));
+  },
+});
+```
+
+The section is below the components of the selected objects. `mount` is called again each time the
+Inspector shows other objects, or theirs got or lost a component. For other changes, listen to
+`scene.on('changed')` and get the object again.
+
+## Commands
+
+```js
+easel.commands.add({
+  id: 'fill',
+  title: 'Fill Cutouts',
+  shortcut: 'Ctrl+Alt+F',
+  forObjects: true,
+  enabled: () => easel.scene.selection.length > 0,
+  run: () => fillCutouts(),
+});
+```
+
+The menu bar gets a **Packages** menu, with a menu for each package. `forObjects` also adds the
+command to the right-click menu of objects in the Scene view and the Hierarchy. The native menu does
+not grey out commands: one that is not `enabled` says **This command cannot be used now.**
+
+### Shortcuts
+
+Write them like `B`, `Shift+B`, `Ctrl+Alt+F5` or `Alt+ArrowUp`: any of `Ctrl`, `Shift` and `Alt`, and
+one letter, digit, `F1` to `F24`, arrow (`ArrowUp`…), `Enter`, `Tab`, `Backspace`, `Delete`,
+`Insert`, `Home`, `End`, `PageUp` or `PageDown`. `Ctrl` is `Cmd` on macOS, where menus do not show the
+shortcuts of packages. They do nothing while a text field, menu or dialog is open.
+
+[Shortcuts of Easel](editor.md#shortcuts) stay with Easel. Such a shortcut is left out, with a
+warning in the developer tools. If two packages use the same one, the one that started first has it.
+
+## Files
+
+Paths are relative to `public/`, like those in scenes.
+
+| Call                                 | Does                                                                                                             |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `await assets.read(path)`            | The bytes of a file. `readText` gives text                                                                       |
+| `assets.list()`                      | All files as `{ path, size }`, also those of linked packages in `__packages/<name>/assets/`                      |
+| `await assets.write(path, contents)` | Writes text or bytes, and makes folders. **It replaces the file that is there, and undo does not bring it back** |
+| `await assets.writeMesh(path, mesh)` | Writes a mesh for `mesh-renderer`. The path ends with `.mesh.glb`                                                |
+
+```js
+await easel.assets.writeMesh('maps/ramp.mesh.glb', {
+  positions: [0, 0, 0, 0, 0, 1, 1, 1, 0],
+  indices: [0, 1, 2],
+});
+easel.scene.create([
+  { name: 'Ramp', components: [{ type: 'mesh-renderer', mesh: 'maps/ramp.mesh.glb' }] },
+]);
+```
+
+The corners of a triangle go counterclockwise, seen from its front. Without `normals`, every triangle
+is flat. `uvs` are optional too. The mesh has one slot for a material.
+
+Files cannot be written outside of `public/`, in the folder for scripts, in linked packages, with
+hidden names, or over the scene or prefab that is open. There is no call to delete files.
+
+## Controls
+
+`easel.ui` makes the controls of the Inspector. Append their `element`:
+
+```js
+const height = easel.ui.number('Height', {
+  value: easel.storage.get('height', 3),
+  min: 0.1,
+  max: 10,
+  slider: true,
+  tip: 'Of new walls, in metres',
+  onChange: (value) => easel.storage.set('height', value),
+});
+element.append(height.element);
+```
+
+| Call                              | Makes                                                                                                |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `number(label, options)`          | A number, dragged by its label. `min`, `max`, `step`, and `slider` with both limits                  |
+| `text(label, options)`            | A line of text, with `placeholder`                                                                   |
+| `checkbox(label, options)`        | A checkbox                                                                                           |
+| `select(label, options)`          | A list to choose from: `items: [{ value: 'a', label: 'A' }]`                                         |
+| `color(label, options)`           | A color as `[r, g, b]` from 0 to 1, or `[r, g, b, a]`                                                |
+| `vector(label, options)`          | Two to four numbers in a row                                                                         |
+| `button(label, onClick, options)` | A button, with `icon`, `tip` and `primary`                                                           |
+| `buttons(...elements)`            | Buttons next to each other                                                                           |
+| `row(label, element)`             | A label with an element of your own                                                                  |
+| `group(title, ...elements)`       | Elements below a title that folds them                                                               |
+| `note(text)`                      | Dimmed text                                                                                          |
+| `icon(icon)`                      | An icon as an SVG element                                                                            |
+| `menu(x, y, items)`               | Opens a menu at a point of the window. Items have `label`, `run`, `disabled`, `separator` or `items` |
+
+The options of the first six have `value`, `tip` and `onChange(value)`, which is called while the user
+types or drags. The result has `element`, `value` (setting it does not call `onChange`) and
+`disabled`. Buttons and the last five are elements themselves.
+
+An icon is the name of one of Easel (`gameObject`, `prefab`, `file`, `scene`, `material`, `mesh`,
+`image`, `ui`, `move`, `rotate`, `scale`, `folder`, `camera`, `light`, `particles`, `sound`,
+`repeat`, `stop`, `pause`, `lock`, `back`, `more`), or the markup of an SVG of 16 by 16 that uses
+`currentColor`.
+
+For HTML of your own, use the colors of Easel, so that it fits: `var(--text)`, `var(--text-dim)`,
+`var(--bg-panel)`, `var(--bg-header)`, `var(--bg-button)`, `var(--bg-button-hover)`,
+`var(--bg-active)`, `var(--border)`, `var(--border-input)` and `var(--accent)`.
+
+`easel.notify('Done')` shows a message in the corner for a few seconds.
+`await easel.confirm('Delete all rooms?', { detail: 'This cannot be undone.', accept: 'Delete' })`
+asks in a dialog, and gives `true` or `false`.
+
+## Remembering values
+
+`easel.storage.get(key, fallback)` and `easel.storage.set(key, value)` keep anything that JSON can
+have, for this user and this project. `undefined` forgets a value. They are in `packages` of
+[`.easel/user.json`](projects.md#settings-in-easel), which is not in version control. For what
+others need too, write a file with `easel.assets.write`.
+
+## What is not possible yet
+
+- Types of components for scenes. Use a [script](scripts.md) of the package, whose attributes the
+  Inspector shows.
+- Entries in **Add Component**, the **+** menu of the Hierarchy or the menus of the Project panel
+- Previews or editors for types of files
+- Shortcuts that replace those of Easel
+- Editor code in Play windows, the launcher or the Settings window
+- Packages from npm, Node and files outside of `public/`
+- Running without a project, or in Build Game

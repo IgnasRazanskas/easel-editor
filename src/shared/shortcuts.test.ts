@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceleratorOf, isPressed, parseShortcut } from './shortcuts';
+import { acceleratorOf, isPressed, isTaken, parseShortcut } from './shortcuts';
 
 const event = (code: string, modifiers: object = {}): Parameters<typeof isPressed>[1] => ({
   code,
@@ -32,6 +32,13 @@ describe('shortcuts', () => {
     expect(isPressed(shortcut, event('KeyB'))).toBe(false);
     expect(isPressed(shortcut, event('KeyB', { shiftKey: true, altKey: true }))).toBe(false);
     expect(isPressed(parseShortcut('Ctrl+B'), event('KeyB', { metaKey: true }))).toBe(true);
+  });
+
+  it('knows the keys of Easel, however they are written', () => {
+    expect(isTaken(parseShortcut('shift+ctrl+b'))).toBe(true);
+    expect(isTaken(parseShortcut('w'))).toBe(true);
+    expect(isTaken(parseShortcut('V'))).toBe(true);
+    expect(isTaken(parseShortcut('Shift+B'))).toBe(false);
   });
 
   it('writes them for menus', () => {
