@@ -93,8 +93,9 @@ const bridge: EaselBridge = {
     onStop: (listener) => subscribe(IpcChannel.StopBuildStep, listener),
     answer: (id, answer) =>
       ipcRenderer.invoke(IpcChannel.AnswerBuildStep, id, answer) as Promise<void>,
-    progress: (id, message, part) =>
-      ipcRenderer.send(IpcChannel.BuildStepProgress, id, message, part),
+    progress: (id, message, part) => {
+      ipcRenderer.invoke(IpcChannel.BuildStepProgress, id, message, part).catch(console.error);
+    },
     list: (id, folder) =>
       ipcRenderer.invoke(IpcChannel.ListBuildFiles, id, folder) as Promise<ListedFile[]>,
     read: (id, folder, path) =>

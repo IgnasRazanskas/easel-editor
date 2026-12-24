@@ -68,9 +68,9 @@ function registerBuildSteps(requireSender: (event: IpcMainInvokeEvent) => Editor
     // Nobody waits for it after the build was cancelled.
     requireSender(event).buildSteps?.answer(text(id), answer);
   });
-  ipcMain.on(
+  ipcMain.handle(
     IpcChannel.BuildStepProgress,
-    (event: IpcMainInvokeEvent, id: unknown, message: unknown, part: unknown) => {
+    (event, id: unknown, message: unknown, part: unknown) => {
       const known = typeof part === 'number' ? part : null;
       requireSender(event).buildSteps?.tell(text(id), text(message), known);
     },
