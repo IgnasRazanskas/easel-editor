@@ -19,6 +19,7 @@ import type { SceneTools } from '../ui/scene-tools';
 import type { UserSettingsStore } from '../ui/user-settings';
 import type { Viewport } from '../viewport/viewport';
 import type { PackageCommands } from './commands';
+import { createConsoles, type PackageConsoles } from './consoles';
 import type {
   Added,
   Assets,
@@ -53,6 +54,7 @@ export interface EditorParts {
   inspector: Pick<InspectorSections, 'add'>;
   settings: Pick<UserSettingsStore, 'current' | 'update'>;
   programs: ProgramUpdates;
+  consoles: PackageConsoles;
   /** Undefined outside of the desktop app. */
   projectFiles: ProjectFilesBridge | undefined;
   /** Writes a file below `public`. Rejects with a message for the user. */
@@ -246,6 +248,7 @@ export function createEasel(
     assets,
     files,
     programs: createPrograms(name, scope, parts.programs, () => check('programs')),
+    consoles: createConsoles(title, parts.consoles, layout, add),
     ui: createUi(scope),
     storage,
     notify: (message) => notify(String(message)),

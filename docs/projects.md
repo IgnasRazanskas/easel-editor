@@ -832,7 +832,9 @@ the code editor cannot be started, the console says why. A game on a
 [phone](editor.md#test-on-a-phone) has no places, stacks or links.
 
 In a project with a multiplayer server, the open console also shows
-[what the server prints](multiplayer.md#server-output-in-the-play-window) on its right side.
+[what the server prints](multiplayer.md#server-output-in-the-play-window) on its right side. Packages
+can [show what they print](editor-packages.md#consoles) there too. Each has a button in the toolbar
+that hides and shows it, which is remembered for each player.
 
 The **Time** button in the open console's toolbar shows or hides when each message was printed, as
 local time of day before it, such as `14:03:07.042`. It is off at first and struck through while

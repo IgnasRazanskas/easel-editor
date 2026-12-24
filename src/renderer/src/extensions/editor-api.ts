@@ -47,6 +47,7 @@ export interface Easel {
   readonly assets: Assets;
   readonly files: Files;
   readonly programs: Programs;
+  readonly consoles: Consoles;
   readonly ui: Ui;
   readonly storage: Storage;
   /** Shows a message in the corner of the window for a few seconds. */
@@ -528,6 +529,46 @@ export interface Program {
   write(text: string): Promise<void>;
   /** Ends it, with all that it started. Resolves once it has ended. */
   stop(): Promise<void>;
+}
+
+// --- Consoles -------------------------------------------------------------------------------------
+
+export interface Consoles {
+  /**
+   * Adds a panel with text, such as what a program prints. It does not open by itself: users get it with
+   * **Add Tab**, or the package shows it.
+   */
+  add(options: ConsoleOptions): OutputConsole;
+}
+
+export interface ConsoleOptions {
+  /** Letters, digits, `-` and `_`. It is a panel, so no view of the package can have the same. */
+  id: string;
+  title: string;
+  /** Whether it is also beside the messages of the game in Play windows. False by default. */
+  inPlay?: boolean;
+}
+
+/** Text and errors, of which the last 50,000 characters stay. */
+export interface OutputConsole extends Added {
+  /** Adds text as it is, also a part of a line. */
+  write(text: string, isError?: boolean): void;
+  /** Adds a line. */
+  print(line: string, isError?: boolean): void;
+  clear(): void;
+  /**
+   * What is wrong now. It stays above the text, and in the Console of Easel, until it is null again.
+   * Games that show this console print it as an error.
+   */
+  problem: string | null;
+  /**
+   * Shows what a program in the background printed and prints, and `program.problem` when it ends.
+   * Only one at a time.
+   */
+  follow(program: Program): void;
+  /** Opens the panel, or brings it to the front. */
+  show(): void;
+  readonly isShown: boolean;
 }
 
 // --- Controls -------------------------------------------------------------------------------------

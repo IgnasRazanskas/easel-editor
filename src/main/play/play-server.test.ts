@@ -307,6 +307,18 @@ it('tells games what the multiplayer server does', async () => {
   expect(JSON.parse(await read(`${game.url}/server`))).toMatchObject({ port: 7777 });
 });
 
+it('tells games what packages print', async () => {
+  const game = await add();
+  const [, id] = /\/play\/([^/]+)$/.exec(game.url)!;
+  expect(await read(await entryOf(game))).toContain(`packagesUrl: "/__easel/play/${id}/packages"`);
+  const nothing = { problems: [], consoles: [] };
+  expect(JSON.parse(await read(`${game.url}/packages`))).toEqual(nothing);
+  server.showPackages({ ...nothing, problems: ['Bake: No tree'] });
+  expect(JSON.parse(await read(`${game.url}/packages`))).toMatchObject({
+    problems: ['Bake: No tree'],
+  });
+});
+
 it('gives concurrent players separate profiles and reuses holes in order', async () => {
   const [first, second] = await Promise.all([add(), add()]);
   expect(first.partition).toMatch(/^persist:play-\w+-1$/);

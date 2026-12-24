@@ -4,8 +4,8 @@ import { isSameStack, linkStack } from './stack.js';
  * The console of a play window. Collapsed, it is a bar at the bottom that counts what the game
  * printed; expanded, it lists the messages, which can be filtered by kind and text, and by the
  * script that printed them, with the time of each if asked for. Each message shows the line it comes
- * from and the calls that led there, which open in the code editor. In projects with a multiplayer
- * server, what that prints shows beside them, unless it is hidden. The console hides while the
+ * from and the calls that led there, which open in the code editor. What the multiplayer server of the
+ * project and packages print shows beside them, unless it is hidden. The console hides while the
  * developer tools are open, which have a console of their own, see `game-window.ts`. The tilde key
  * adds the frame rate next to the bar, then hides both, then brings back the bar. Vite serves this
  * file to the window, see `play-server.ts`.
@@ -29,6 +29,8 @@ const MAX_TEXT = 10_000;
 const MAX_DEPTH = 2;
 const MAX_ITEMS = 10;
 
+/** What the multiplayer server prints, as {@link installConsole} calls it. Packages have a slash. */
+const SERVER_PANE = 'server';
 const STORAGE_KEY = 'easel.console';
 const ROOT_ID = 'easel-console';
 const MIN_HEIGHT = 80;
@@ -85,6 +87,11 @@ const MAX_FRAMES = 20;
  * @property {number} time
  * @property {Frame[]} frames - Where it was printed, the innermost place first.
  *
+ * @typedef {object} PaneContent - Something that prints beside the messages.
+ * @property {string} title
+ * @property {string} status - The line above what it prints.
+ * @property {import('../../../shared/programs').ProgramOutput[]} output
+ *
  * @typedef {object} Filter
  * @property {string[]} hiddenTypes - Kinds not to show.
  * @property {string[]} only - Show only messages of these sources, unless it is empty.
@@ -125,8 +132,8 @@ export function installConsole({ target = console, win = window, storage } = {})
   let isRecording = false;
   /** @type {((message: Message) => void)[]} */
   const listeners = [];
-  /** @type {import('../../../shared/game-server').GameServerState | null} */
-  let server = null;
+  /** @type {Map<string, ReturnType<typeof createPane>>} What is beside the messages. */
+  const panes = new Map();
 
   const ui = createUi(doc, settings);
   doc.body.append(ui.root);
@@ -136,8 +143,8 @@ export function installConsole({ target = console, win = window, storage } = {})
   const filter = () => ({ ...settings, search });
   const save = () => {
     try {
-      const { hiddenTypes, only, hide, height, serverHidden, timestamps } = settings;
-      const saved = { hiddenTypes, only, hide, height, serverHidden, timestamps };
+      const { hiddenTypes, only, hide, height, hiddenPanes, timestamps } = settings;
+      const saved = { hiddenTypes, only, hide, height, hiddenPanes, timestamps };
       settingsStorage?.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
       // The console works without remembering its filters.
@@ -382,23 +389,57 @@ export function installConsole({ target = console, win = window, storage } = {})
     changeFilter();
   }
 
+  /**
+   * Shows something that prints beside the messages, or what is new of it.
+   * @param {string} key - Under which the user can hide it.
+   * @param {PaneContent | null} content - Null takes it away.
+   */
+  function showPane(key, content) {
+    let pane = panes.get(key);
+    if (!content) {
+      pane?.element.remove();
+      pane?.toggle.remove();
+      panes.delete(key);
+      return;
+    }
+    if (!pane) {
+      pane = createPane(doc, content.title);
+      panes.set(key, pane);
+      pane.toggle.addEventListener('click', () => {
+        const { hiddenPanes } = settings;
+        settings.hiddenPanes = hiddenPanes.includes(key)
+          ? hiddenPanes.filter((item) => item !== key)
+          : [...hiddenPanes, key];
+        save();
+        renderPane(key, true);
+      });
+      ui.timeToggle.after(pane.toggle);
+      ui.body.append(pane.element);
+    }
+    pane.content = content;
+    renderPane(key);
+  }
+
   /** @param {boolean} [toEnd] - Scrolls to what is newest, also if the user had scrolled up. */
-  function renderServer(toEnd = false) {
-    const exists = server?.exists ?? false;
-    const isShown = exists && !settings.serverHidden;
-    ui.serverToggle.hidden = !exists;
-    ui.serverToggle.classList.toggle('off', !isShown);
-    ui.serverToggle.setAttribute('aria-pressed', String(isShown));
-    ui.server.pane.hidden = !isShown;
+  function renderPane(key, toEnd = false) {
+    const { element: pane, toggle, status, output, content, shown } = panes.get(key);
+    const isShown = !settings.hiddenPanes.includes(key);
+    toggle.classList.toggle('off', !isShown);
+    toggle.setAttribute('aria-pressed', String(isShown));
+    pane.hidden = !isShown;
     if (!isShown || !settings.expanded) return;
-    const { status, output } = ui.server;
-    status.textContent = `Server · ${serverStatus(server)}`;
-    const text =
-      server.output ||
-      'The server has not printed anything. Start it with the server button next to Play.';
+    status.textContent = content.status;
     const isAtEnd = output.scrollHeight - output.scrollTop - output.clientHeight < 8;
     // Writing it again would drop what the user has selected.
-    if (output.textContent !== text) output.textContent = text;
+    const next = JSON.stringify(content.output);
+    if (next !== shown) {
+      panes.get(key).shown = next;
+      output.replaceChildren(
+        ...content.output.map(({ text, isError }) =>
+          element(doc, 'span', { className: isError ? 'error' : '', textContent: text }),
+        ),
+      );
+    }
     if (toEnd || isAtEnd) output.scrollTop = output.scrollHeight;
   }
 
@@ -414,7 +455,7 @@ export function installConsole({ target = console, win = window, storage } = {})
     if (isExpanded) {
       isListStale = true;
       render();
-      renderServer(true);
+      for (const key of panes.keys()) renderPane(key, true);
     } else if (ui.root.contains(doc.activeElement)) {
       doc.activeElement.blur(); // give the keys back to the game
     }
@@ -441,11 +482,7 @@ export function installConsole({ target = console, win = window, storage } = {})
   ui.bar.addEventListener('click', () => setExpanded(true));
   ui.collapse.addEventListener('click', () => setExpanded(false));
   ui.clear.addEventListener('click', clear);
-  ui.serverToggle.addEventListener('click', () => {
-    settings.serverHidden = !settings.serverHidden;
-    save();
-    renderServer(true);
-  });
+
   ui.timeToggle.addEventListener('click', () => {
     const { list } = ui;
     const isAtBottom = isListAtBottom();
@@ -556,8 +593,30 @@ export function installConsole({ target = console, win = window, storage } = {})
      * @param {import('../../../shared/game-server').GameServerState} state
      */
     showServer(state) {
-      server = state;
-      renderServer();
+      const nothing =
+        'The server has not printed anything. Start it with the server button next to Play.';
+      const content = {
+        title: 'Server',
+        status: `Server · ${serverStatus(state)}`,
+        output: [{ text: state.output || nothing, isError: false }],
+      };
+      showPane(SERVER_PANE, state.exists ? content : null);
+    },
+    /**
+     * Shows what packages print now.
+     * @param {import('../../../shared/package-play').ConsoleInPlay[]} consoles
+     */
+    showPackages(consoles) {
+      const keys = [SERVER_PANE, ...consoles.map(({ key }) => key)];
+      for (const key of [...panes.keys()]) if (!keys.includes(key)) showPane(key, null);
+      for (const { key, title, problem, output } of consoles) {
+        const nothing = [{ text: 'Nothing was printed yet.', isError: false }];
+        showPane(key, {
+          title,
+          status: problem === null ? title : `${title} · ${problem}`,
+          output: output.length > 0 ? output : nothing,
+        });
+      }
     },
     /**
      * Shows from now on which lines of the project messages come from, and opens them on a click.
@@ -927,7 +986,8 @@ function loadSettings(storage) {
     hiddenTypes: names(saved.hiddenTypes),
     only: names(saved.only),
     hide: names(saved.hide),
-    serverHidden: saved.serverHidden === true,
+    // The server had a setting of its own when nothing else could print there.
+    hiddenPanes: [...names(saved.hiddenPanes), ...(saved.serverHidden ? [SERVER_PANE] : [])],
     timestamps: saved.timestamps === true,
   };
 }
@@ -995,23 +1055,11 @@ function createUi(doc, settings) {
     title: 'Hide the console (Esc)',
   });
   const spacer = element(doc, 'span', { className: 'spacer' });
-  const serverToggle = element(doc, 'button', {
-    className: 'server-toggle',
-    textContent: 'Server',
-    title: 'Show or hide what the multiplayer server prints',
-    hidden: true,
-  });
-  const actions = [timeToggle, serverToggle, clear, collapse];
+  const actions = [timeToggle, clear, collapse];
   toolbar.append(kindGroup, search, only.group, hide.group, spacer, ...actions);
   const list = element(doc, 'div', { className: 'list' });
-  const server = {
-    pane: element(doc, 'div', { className: 'server', hidden: true }),
-    status: element(doc, 'div', { className: 'status' }),
-    output: element(doc, 'pre', { className: 'output' }),
-  };
-  server.pane.append(server.status, server.output);
   const body = element(doc, 'div', { className: 'body' });
-  body.append(list, server.pane);
+  body.append(list);
   panel.append(resizer, toolbar, body);
   root.append(dock, panel);
   return {
@@ -1029,8 +1077,30 @@ function createUi(doc, settings) {
     clear,
     collapse,
     list,
-    serverToggle,
-    server,
+    body,
+  };
+}
+
+/** Makes room for something that prints, with the button that shows and hides it. */
+function createPane(doc, title) {
+  const pane = element(doc, 'div', { className: 'pane' });
+  const status = element(doc, 'div', { className: 'status' });
+  const output = element(doc, 'pre', { className: 'output' });
+  pane.append(status, output);
+  const toggle = element(doc, 'button', {
+    className: 'pane-toggle',
+    textContent: title,
+    title: `Show or hide what ${title} prints`,
+  });
+  return {
+    element: pane,
+    toggle,
+    status,
+    output,
+    /** @type {PaneContent | null} */
+    content: null,
+    /** @type {string | null} The output that is on the page. */
+    shown: null,
   };
 }
 
@@ -1136,27 +1206,26 @@ const STYLE = `
 #${ROOT_ID} .kind.off { opacity: 0.45; text-decoration: line-through; }
 #${ROOT_ID} .search { width: 160px; }
 #${ROOT_ID} .spacer { flex: 1; }
-#${ROOT_ID} .server-toggle[hidden] { display: none; }
-#${ROOT_ID} .server-toggle.off, #${ROOT_ID} .time-toggle.off {
+#${ROOT_ID} .pane-toggle.off, #${ROOT_ID} .time-toggle.off {
   opacity: 0.45;
   text-decoration: line-through;
 }
 #${ROOT_ID} .body { flex: 1; display: flex; min-height: 0; }
 #${ROOT_ID} .list { flex: 1; min-width: 0; overflow: auto; }
-#${ROOT_ID} .server {
+#${ROOT_ID} .pane {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   border-left: 1px solid #444;
 }
-#${ROOT_ID} .server[hidden] { display: none; }
-#${ROOT_ID} .server .status {
+#${ROOT_ID} .pane[hidden] { display: none; }
+#${ROOT_ID} .pane .status {
   padding: 1px 8px;
   color: #888;
   border-bottom: 1px solid #2c2c2c;
 }
-#${ROOT_ID} .server .output {
+#${ROOT_ID} .pane .output {
   flex: 1;
   margin: 0;
   padding: 2px 8px;
@@ -1166,7 +1235,8 @@ const STYLE = `
   overflow-wrap: anywhere;
   user-select: text;
 }
-#${ROOT_ID} .list, #${ROOT_ID} .server .output {
+#${ROOT_ID} .pane .error { color: #ff9a9a; }
+#${ROOT_ID} .list, #${ROOT_ID} .pane .output {
   scrollbar-width: thin;
   scrollbar-color: #4a4a4a transparent;
 }

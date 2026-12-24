@@ -167,6 +167,9 @@ const bridge: EaselBridge = {
     install: (name, from, to) =>
       ipcRenderer.invoke(IpcChannel.InstallProjectFiles, name, from, to) as Promise<InstallResult>,
   },
+  showInPlay: (state) => {
+    ipcRenderer.invoke(IpcChannel.ShowInPlay, state).catch(console.error);
+  },
   getProject: () => ipcRenderer.invoke(IpcChannel.GetProject) as Promise<OpenProject | null>,
   onProjectChanged: (listener) => subscribe(IpcChannel.ProjectChanged, listener),
   openScene: () => ipcRenderer.invoke(IpcChannel.OpenScene) as Promise<OpenedFile | null>,

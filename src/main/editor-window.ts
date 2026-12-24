@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import type { BuildOptions, BuildResult } from '../shared/build';
 import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
 import { scriptPaths } from '../shared/game-settings';
+import { NOTHING_IN_PLAY, type PackagesInPlay } from '../shared/package-play';
 import type { CodePlace } from '../shared/problems';
 import { isRun } from '../shared/programs';
 import { PUBLIC_FOLDER } from '../shared/project';
@@ -166,6 +167,7 @@ export class EditorWindow {
     const forget = (): void => {
       this.claudeTools.reset();
       this.programs.drop(isRun).catch(console.error);
+      this.showInPlay(NOTHING_IN_PLAY);
     };
     win.webContents.on('did-navigate', forget);
     win.webContents.on('render-process-gone', forget);
@@ -231,6 +233,10 @@ export class EditorWindow {
     const changes = paused === null ? { scene } : { scene, paused };
     for (const player of games.flatMap(({ players }) => players)) player.update(changes);
     return games.length > 0;
+  }
+
+  showInPlay(state: PackagesInPlay): void {
+    this.playServer.showPackages(state);
   }
 
   private isInGame(): boolean {

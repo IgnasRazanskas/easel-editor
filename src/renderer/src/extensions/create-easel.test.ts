@@ -11,8 +11,9 @@ import { SceneSidebar } from '../ui/scene-sidebar';
 import { SceneTools, type SceneTool } from '../ui/scene-tools';
 import { UserSettingsStore } from '../ui/user-settings';
 import { PackageCommands } from './commands';
+import { PackageConsoles } from './consoles';
 import { createEasel } from './create-easel';
-import type { Easel, ToolPointer } from './editor-api';
+import type { Easel, Program, ToolPointer } from './editor-api';
 import { InspectorSections } from './inspector-sections';
 import { PackageScope } from './package-scope';
 import { ProgramUpdates } from './programs';
@@ -29,7 +30,10 @@ describe('the easel API', () => {
   let commands: PackageCommands;
   let shown: PackageCommand[];
   let inspector: HTMLElement;
+  let consoles: PackageConsoles;
   const report = vi.fn();
+  const onProblems = vi.fn();
+  const onPlay = vi.fn();
   const writeAsset = vi.fn<(path: string, contents: string | Uint8Array) => Promise<void>>();
   let code: PackageEditorCode;
   const projectFiles = {
@@ -70,6 +74,7 @@ describe('the easel API', () => {
       inspector: sections,
       settings,
       programs: new ProgramUpdates(undefined),
+      consoles: (consoles = new PackageConsoles(onProblems, onPlay)),
       projectFiles,
       writeAsset,
       notify: vi.fn(),
@@ -117,6 +122,88 @@ describe('the easel API', () => {
       new Error("Error invoking remote method 'x': Error: a.js could not be written."),
     );
     await expect(easel.files.install({ from: 'template' })).rejects.toThrow(/^a\.js could not/);
+  });
+
+  describe('consoles', () => {
+    const panel = (): HTMLElement => document.querySelector('.output-panel')!;
+    const text = (): string => panel().querySelector('.output-text')!.textContent;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      return () => vi.useRealTimers();
+    });
+
+    it('shows what is printed in a panel that opens when asked to', () => {
+      const cuts = easel.consoles.add({ id: 'cuts', title: 'Cuts' });
+      expect(document.querySelector('.output-panel')).toBeNull();
+      expect(cuts.isShown).toBe(false);
+      cuts.show();
+      expect(cuts.isShown).toBe(true);
+
+      cuts.write('Wall 1');
+      cuts.print('No door', true);
+      cuts.print('Done');
+      vi.runAllTimers();
+      expect(text()).toBe('Wall 1\nNo door\nDone\n');
+      expect(panel().querySelector('.error')?.textContent).toBe('\nNo door\n');
+      cuts.clear();
+      expect(text()).toBe('');
+      // Of very much, only the end stays.
+      for (let i = 0; i < 9; i++) cuts.write(String(i).repeat(10_000), i === 4);
+      vi.runAllTimers();
+      expect(text()).toHaveLength(50_000);
+      expect(text().startsWith('4')).toBe(true);
+      cuts.write('9');
+      vi.runAllTimers();
+      expect([text().length, text().at(-1)]).toEqual([50_000, '9']);
+
+      expect(() => easel.views.add({ id: 'cuts', title: '', mount: vi.fn() })).toThrow(
+        'already is',
+      );
+      scope.stop();
+      expect(document.querySelector('.output-panel')).toBeNull();
+      cuts.print('Late');
+      expect(report).not.toHaveBeenCalled();
+      expect(onPlay).not.toHaveBeenCalled(); // it is not for games
+    });
+
+    it('tells what is wrong, also to games', () => {
+      const cuts = easel.consoles.add({ id: 'cuts', title: 'Cuts', inPlay: true });
+      cuts.show();
+      const lines = new Set<(line: string, isError: boolean) => void>();
+      const ends = new Set<() => void>();
+      const to = <T>(all: Set<T>, one: T) => (all.add(one), { remove: () => all.delete(one) });
+      const program = {
+        problem: null as string | null,
+        output: [{ text: 'Cutting\n', isError: false }],
+        onOutput: (listener: (line: string, isError: boolean) => void) => to(lines, listener),
+        onEnd: (listener: () => void) => to(ends, listener),
+      };
+      cuts.follow(program as unknown as Program);
+      for (const print of lines) print('No saw\n', true);
+      expect(onProblems).not.toHaveBeenCalled();
+      program.problem = 'It ended with the code 1.';
+      for (const end of ends) end();
+
+      expect(consoles.problems).toEqual([
+        { title: 'Map Prototyper', text: 'Cuts: It ended with the code 1.' },
+      ]);
+      expect(panel().querySelector('.output-problem')?.textContent).toBe(program.problem);
+      expect(consoles.inPlay).toEqual([
+        {
+          ...{ key: 'maps/cuts', title: 'Cuts', problem: program.problem },
+          output: [
+            { text: 'Cutting\n', isError: false },
+            { text: 'No saw\n', isError: true },
+          ],
+        },
+      ]);
+      cuts.problem = null;
+      expect(consoles.problems).toEqual([]);
+      cuts.problem = 'Dull';
+      cuts.remove();
+      expect([consoles.problems, consoles.inPlay, lines.size]).toEqual([[], [], 0]);
+    });
   });
 
   describe('views', () => {

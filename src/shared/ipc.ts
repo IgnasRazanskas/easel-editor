@@ -20,6 +20,7 @@ import type {
 import type { TaskChange, TaskList } from './claude-tasks';
 import type { GameServerState } from './game-server';
 import type { ObjectAction } from './object-actions';
+import type { PackagesInPlay } from './package-play';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
 import type { CodeCheckState, CodePlace, GameMessage } from './problems';
 import type { ProgramCommand, ProgramState, ProgramUpdate } from './programs';
@@ -311,6 +312,8 @@ export interface EaselBridge {
   readonly packages: PackagesBridge;
   readonly programs: ProgramsBridge;
   readonly projectFiles: ProjectFilesBridge;
+  /** Shows something of packages in all Play windows, also those that open later. */
+  showInPlay(state: PackagesInPlay): void;
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
   readonly updates: UpdatesBridge;
@@ -459,6 +462,7 @@ export const IpcChannel = {
   WriteAnyProjectFile: 'easel:write-any-project-file',
   RemoveProjectFile: 'easel:remove-project-file',
   InstallProjectFiles: 'easel:install-project-files',
+  ShowInPlay: 'easel:show-in-play',
   ProjectChanged: 'easel:project-changed',
   OpenScene: 'easel:open-scene',
   OpenSceneFile: 'easel:open-scene-file',

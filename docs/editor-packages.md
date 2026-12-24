@@ -466,6 +466,37 @@ without a word: on Windows none can refuse, elsewhere they get `SIGTERM` and thr
 started also ends when the package stops or the window is loaded again. If Easel itself crashes, programs
 can go on.
 
+## Consoles
+
+A console is a panel with text, such as what a program prints:
+
+```js
+const log = easel.consoles.add({ id: 'bake', title: 'Tree Baker', inPlay: true });
+
+const { problem } = await easel.programs.run({ command: 'bake', onOutput: log.write });
+log.problem = problem;
+if (problem) log.show();
+```
+
+| Member                          | Does                                                                                                                                                                 |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `write(text, isError)`          | Adds text as it is, also a part of a line. It fits `onOutput` of a [program](#programs)                                                                              |
+| `print(line, isError)`          | Adds a line                                                                                                                                                          |
+| `clear()`                       | Empties it. The problem stays                                                                                                                                        |
+| `problem`                       | What is wrong now, or `null`. It stays above the text and in the [Console](editor.md#status-line-and-console) of Easel as **Package** until it is set to `null`      |
+| `follow(program)`               | Shows what a [program in the background](#programs-in-the-background) printed and prints from now on, and sets `problem` when it ends. The one from before is let go |
+| `show()`, `isShown`, `remove()` | Like those of a [panel](#panels)                                                                                                                                     |
+
+Errors are red. The last 50,000 characters stay. The panel follows new text, unless the user scrolled up. It
+never opens by itself: call `show()`, for example from a command, or users get it with **Add Tab**. Its `id`
+is shared with panels, so no panel of the package can have the same.
+
+With `inPlay: true`, [Play windows](projects.md#play-in-the-editor) show it too, beside the messages of the
+game, with a button in the toolbar that hides it. A `problem` is printed there as an error. Phones and
+finished games never show it. No permission is needed for any of this.
+
+For errors in the code of the package itself, throw: Easel [shows them](#errors).
+
 ## Controls
 
 `easel.ui` makes the controls of the Inspector. Append their `element`:

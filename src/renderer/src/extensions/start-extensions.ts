@@ -9,8 +9,10 @@ import { SceneTools } from '../ui/scene-tools';
 import type { UserSettingsStore } from '../ui/user-settings';
 import type { Viewport } from '../viewport/viewport';
 import { PackageCommands } from './commands';
+import { PackageConsoles } from './consoles';
 import { createEasel, type EditorParts } from './create-easel';
-import { ExtensionHost, type ExtensionHostOptions } from './extension-host';
+import { ExtensionHost, type ExtensionHostOptions, type PackageProblem } from './extension-host';
+import { PlayNews } from './play-news';
 import { ProgramUpdates } from './programs';
 import './extensions.css';
 
@@ -31,7 +33,11 @@ export interface ExtensionsOptions
   viewport: Viewport | null;
   settings: UserSettingsStore;
   bridge:
-    Pick<EaselBridge, 'packages' | 'programs' | 'projectFiles' | 'setPackageCommands'> | undefined;
+    | Pick<
+        EaselBridge,
+        'packages' | 'programs' | 'projectFiles' | 'showInPlay' | 'setPackageCommands'
+      >
+    | undefined;
 }
 
 /** Makes room for what packages add to the editor. They start with the {@link ExtensionHost}. */
@@ -49,14 +55,34 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
   });
   const commands = new PackageCommands((shown) => bridge?.setPackageCommands(shown));
   const programs = new ProgramUpdates(bridge?.programs);
-  const projectFiles = bridge?.projectFiles;
-  const parts: EditorParts = { ...options, sidebar, tools, commands, programs, projectFiles };
+  let problems: PackageProblem[] = [];
+  const showAllProblems = (): void => showProblems([...problems, ...consoles.problems]);
+  const playNews = new PlayNews(
+    () => {
+      const { inPlay } = consoles;
+      const wrong = inPlay.filter(({ problem }) => problem !== null);
+      return {
+        problems: wrong.map(({ title, problem }) => `${title}: ${problem}`),
+        consoles: inPlay,
+      };
+    },
+    (state) => bridge?.showInPlay(state),
+  );
+  const consoles: PackageConsoles = new PackageConsoles(showAllProblems, playNews.changed);
+  const parts: EditorParts = {
+    ...options,
+    ...{ sidebar, tools, commands, programs, consoles },
+    projectFiles: bridge?.projectFiles,
+  };
 
   const host = new ExtensionHost({
     createEasel: (about, scope) => createEasel(about, scope, parts),
     load: (url) => import(/* @vite-ignore */ url),
     ask: async (name) => bridge?.packages.change({ action: 'ask-editor', name }),
-    showProblems,
+    showProblems: (next) => {
+      problems = next;
+      showAllProblems();
+    },
     notify,
   });
 

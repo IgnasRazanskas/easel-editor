@@ -80,8 +80,8 @@ export class EditorLink {
   }
 }
 
-/** How often to ask while the server is built, in case the word that it is done got lost. */
-const SERVER_WAIT_MS = 1000;
+/** How often to ask while the game waits, in case the word that it can start got lost. */
+const WAIT_MS = 1000;
 
 /**
  * Follows the multiplayer server of the project. Like {@link EditorLink}, it asks for what it is
@@ -95,6 +95,23 @@ const SERVER_WAIT_MS = 1000;
  * @returns {Promise<void>} Resolves once it is not being built, so games can connect to it.
  */
 export function followServer({ serverUrl, listen }, onState) {
+  return follow(serverUrl, 'easel:server', listen, onState, ({ status }) => status === 'starting');
+}
+
+/**
+ * Follows what packages show in the games.
+ *
+ * @param {object} options
+ * @param {string} options.packagesUrl - Where the server of the page tells it.
+ * @param {(event: string, listener: () => void) => void} options.listen
+ * @param {(state: import('../../../shared/package-play').PackagesInPlay) => void} onState
+ */
+export function followPackages({ packagesUrl, listen }, onState) {
+  return follow(packagesUrl, 'easel:packages', listen, onState, () => false);
+}
+
+/** @returns {Promise<void>} Resolves once there is a state that the game need not wait for. */
+function follow(url, event, listen, onState, isWaiting) {
   let isOld = false;
   let isBusy = false;
   let timer;
@@ -109,19 +126,19 @@ export function followServer({ serverUrl, listen }, onState) {
     while (isOld) {
       isOld = false;
       try {
-        const response = await fetch(serverUrl, { cache: 'no-store' });
+        const response = await fetch(url, { cache: 'no-store' });
         state = response.ok ? await response.json() : null; // null when the window is closing
         if (state) onState(state);
       } catch (error) {
         state = null;
-        console.warn('Could not ask for the multiplayer server:', error);
+        console.warn('Could not ask the editor what is new:', error);
       }
     }
     isBusy = false;
-    if (state?.status === 'starting') timer = setTimeout(read, SERVER_WAIT_MS);
+    if (state && isWaiting(state)) timer = setTimeout(read, WAIT_MS);
     else settle();
   };
-  listen('easel:server', read);
+  listen(event, read);
   void read();
   return settled;
 }

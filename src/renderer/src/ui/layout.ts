@@ -69,6 +69,8 @@ export interface PackagePanel {
   beside: EaselPanelId;
   /** Whether it opens by itself when it is added for the first time ever. */
   opens: boolean;
+  /** Called each time it is opened, or comes to the front. */
+  onShow?: () => void;
 }
 
 /** Where the arrangement of the panels is remembered. It is the same for all projects. */
@@ -133,9 +135,11 @@ export function createLayout(root: HTMLElement): Layout {
     onShow: (id, listener) => panels[id].element.addEventListener(PANEL_SHOWN, listener),
     panels: () => dock.list(),
     panelElement: (id) => panels[id].element,
-    addPackagePanel(id, { title, beside, opens }) {
+    addPackagePanel(id, { title, beside, opens, onShow }) {
       const body = h('div', { class: 'panel-body package-panel' });
-      dock.add(id, { ...panel(id, title, body), beside });
+      const added = panel(id, title, body);
+      if (onShow) added.element.addEventListener(PANEL_SHOWN, onShow);
+      dock.add(id, { ...added, beside });
       const known = readKnownPanels();
       if (!known.includes(id)) {
         save(KNOWN_PANELS_KEY, [...known, id]);

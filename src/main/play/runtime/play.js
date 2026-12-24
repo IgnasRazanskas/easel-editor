@@ -3,7 +3,13 @@ import {
   readGameSettings,
   createApplication,
 } from '../../projects/template/src/easel/startup.js';
-import { createFileLinks, EditorLink, followServer, sendMessages } from './editor-link.js';
+import {
+  createFileLinks,
+  EditorLink,
+  followPackages,
+  followServer,
+  sendMessages,
+} from './editor-link.js';
 import { LiveScene } from './live.js';
 import { setPaused } from './pause.js';
 
@@ -25,6 +31,7 @@ import { setPaused } from './pause.js';
  *   their scripts who printed what.
  * @property {ConstructorParameters<typeof EditorLink>[0] & {
  *   serverUrl: string,
+ *   packagesUrl: string,
  *   send: (event: string, data: object) => void,
  * }} [editor] - Where changes in the editor come from, and messages for its Console panel go to, for
  *   games that follow it.
@@ -35,6 +42,8 @@ import { setPaused } from './pause.js';
  * @property {(path: string, types: Function[]) => void} addScriptFile
  * @property {(state: import('../../../shared/game-server').GameServerState) => void} showServer -
  *   Shows what the multiplayer server of the project prints.
+ * @property {(consoles: import('../../../shared/package-play').ConsoleInPlay[]) => void} showPackages -
+ *   Shows what packages print.
  *
  * @typedef {object} GameUi
  * @property {(app: Application) => void} mountUi
@@ -54,7 +63,10 @@ export async function play(game) {
   // It listens from the start, so no change is missed while the game loads.
   const editor = game.editor && new EditorLink(game.editor);
   try {
-    if (game.editor) await waitForServer(game.editor, game.console, message);
+    if (game.editor) {
+      showPackages(game.editor, game.console);
+      await waitForServer(game.editor, game.console, message);
+    }
     // The interface downloads with the settings, so its loading screen can show first.
     const loadingUi = loadUi(game);
     const settings = await readGameSettings();
@@ -100,6 +112,16 @@ async function waitForServer(link, gameConsole, message) {
   });
   isWaiting = false;
   message.textContent = 'Loading…';
+}
+
+/** Shows what packages print and what is wrong with them, from now on. */
+function showPackages(link, gameConsole) {
+  let known = [];
+  void followPackages(link, ({ problems, consoles }) => {
+    gameConsole?.showPackages(consoles);
+    for (const problem of problems) if (!known.includes(problem)) console.error(problem);
+    known = problems;
+  });
 }
 
 /** The game runs without its interface if that is broken. */
