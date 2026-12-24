@@ -8,9 +8,11 @@ import {
 } from 'node:fs';
 import { basename, isAbsolute, join, relative } from 'node:path';
 import type { PackageVersion } from '../../shared/packages';
+import { describeComponentChanges } from './component-changes';
 import { checkGameFiles, updateGameFiles, type OutdatedFiles } from './game-files';
 import { writeJson } from './json-file';
 import { checkNameIsFree, onlinePackage, rememberVersions } from './online-packages';
+import { componentTypesIn } from './package-components';
 import { PACKAGE_INFO_FILE, readPackageJson } from './package-info';
 import { checkFixedName, readPackageNeeds, type PackageNeeds } from './package-needs';
 import { listOf, questionAbout, type Question } from './package-question';
@@ -223,12 +225,14 @@ async function changePackages(
     const { packages, warnings } = await resolvePackages(current, chosen, sourceOf(root, open));
     const changed = [...packages.values()].filter((after) => !current.includes(after));
     const outdated = checkFiles(root, changed);
+    const components = await componentChanges(root, changed, open);
     const question = questionAbout({
       verb: existing ? 'Use' : 'Import',
       label: labelOf(chosen),
       others: changed
         .filter((after) => after !== chosen)
         .map((after) => describeChange(after, current)),
+      components,
       outdated,
     });
     if (question && (await host.ask(question)) !== 0) throw new Cancelled();
@@ -261,6 +265,29 @@ function sourceOf(root: string, open: OpenRepository): PackageSource {
     describe: (name, url, version) => stateOfVersion(open, name, url, version),
     folder: (name) => registeredState(root, name),
   };
+}
+
+/**
+ * What other versions change for components in scenes. Versions of packages without components are
+ * not downloaded for that.
+ */
+async function componentChanges(
+  root: string,
+  changed: readonly PackageState[],
+  open: OpenRepository,
+): Promise<string[]> {
+  const folders = new Map(packageList(root).map(({ name, folder }) => [name, folder]));
+  const changes: string[] = [];
+  for (const { name, url, pin } of changed) {
+    const folder = folders.get(name);
+    if (!folder || !url || !pin) continue;
+    // One that cannot be read has no components that a scene could use.
+    const before = await componentTypesIn(name, folder).catch(() => null);
+    if (!before?.types.length) continue;
+    const after = await componentTypesIn(name, await downloadVersion(open, url, pin));
+    changes.push(...describeComponentChanges(before.types, after.types));
+  }
+  return changes;
 }
 
 function describeChange(after: PackageState, current: readonly PackageState[]): string {

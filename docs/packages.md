@@ -166,6 +166,21 @@ It needs other packages:
   them. When you remove that one, Easel asks whether to remove them too: **Remove All**, or **Keep** if
   your game uses them itself.
 
+Before a project gets another version of a package, Easel compares the [types of components](#component-types)
+of both, and asks if something changes for scenes that use them:
+
+```text
+Use Inventory 2.0.0?
+
+It changes components that your scenes and prefabs may have:
+• Container ▸ Slots is 20 instead of 12 where it was left at its default.
+• Container ▸ Weight is gone. Values of it are kept, but do nothing.
+```
+
+It tells of types and fields that are gone, defaults and types of fields that are different, and another
+`property`. It does not look whether scenes have such a component, and says nothing about new types and
+fields, or about folders of your own.
+
 Easel refuses a change that does not work, says why, and changes nothing:
 
 | Problem                                   | What to do                                                                    |
@@ -246,6 +261,7 @@ The fields are like the [attributes of scripts](scripts.md#attribute-types):
 - To rename a field, put its old name in `was`. Without that, scenes keep the old value and it does nothing.
   Do not rename a type: scenes find it by `type`.
 - Changing a `default` changes every object that left the field alone, because scenes do not store it.
+  Easel [tells of that](#packages-that-need-others) before a project gets the new version.
 
 In the editor the components are like those of Easel. They are in **Add Component** and in the Inspector,
 which shows the fields above with the same controls as attributes of scripts. They can be copied, undone,

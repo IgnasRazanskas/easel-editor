@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { packageOfType, readComponentTypes } from '../../shared/component-types';
+import {
+  packageOfType,
+  readComponentTypes,
+  type ComponentTypes,
+} from '../../shared/component-types';
 import { EASEL_API, type LocalPackage } from '../../shared/packages';
 import { asRecord } from '../../shared/records';
 import { isTurnedOff } from './editor-trust';
@@ -28,12 +32,7 @@ export async function describeComponents(items: readonly LocalPackage[]): Promis
       if (isTurnedOff(item, realpathSync(folder))) item.off = true;
       if (api > EASEL_API) continue; // newer ones can have what looks wrong to this Easel
       if (api === 1) problems.push(...findUnread(name, folder));
-      const { components } = await packageFiles(folder);
-      const files = components.map((path) => ({
-        path,
-        contents: readFileSync(join(folder, path), 'utf8'),
-      }));
-      const { types, problems: mistakes } = readComponentTypes(name, files, readCondition);
+      const { types, problems: mistakes } = await componentTypesIn(name, folder);
       if (types.length > 0) item.components = types;
       problems.push(...mistakes);
     } catch {
@@ -53,6 +52,16 @@ export async function describeComponents(items: readonly LocalPackage[]): Promis
       item.problems = [...(item.problems ?? []), ...texts];
     }
   }
+}
+
+/** Reads the types of components that a package in a folder adds. */
+export async function componentTypesIn(name: string, folder: string): Promise<ComponentTypes> {
+  const { components } = await packageFiles(folder);
+  const files = components.map((path) => ({
+    path,
+    contents: readFileSync(join(folder, path), 'utf8'),
+  }));
+  return readComponentTypes(name, files, readCondition);
 }
 
 /** Files that look like types of components in a package that does not say it needs an API. */

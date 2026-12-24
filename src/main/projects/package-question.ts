@@ -15,17 +15,24 @@ export interface PackageChangePlan {
   label: string;
   /** What happens to other packages, in a sentence for each. */
   others?: string[];
+  /** What changes for scenes that use components of the packages, in a sentence for each. */
+  components?: string[];
   outdated: OutdatedFiles;
 }
 
 /** Asks about what the user did not choose themselves. Null if there is nothing like that. */
 export function questionAbout(plan: PackageChangePlan): Question | null {
-  const { verb, label, others = [], outdated } = plan;
+  const { verb, label, others = [], components = [], outdated } = plan;
   const { changed, hasRuntime } = outdated;
   const parts: string[] = [];
   if (others.length > 0) {
     parts.push(
       `It needs other packages:\n${listOf(others)}\n\nTheir code runs in your game too, so only go on if you trust who made them.`,
+    );
+  }
+  if (components.length > 0) {
+    parts.push(
+      `It changes components that your scenes and prefabs may have:\n${listOf(components)}`,
     );
   }
   if (hasRuntime) {
