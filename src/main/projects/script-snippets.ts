@@ -29,6 +29,8 @@ export const SCRIPT_SNIPPETS: readonly Snippet[] = [
   tag('attribute', '', 'Makes the property a field in the Inspector.'),
   tag('required', '', 'Has to be set in the Inspector: for entities, assets, texts and lists.'),
   tag('title', '${1:Title}', 'The label in the Inspector, instead of the name of the property.'),
+  tag('header', '${1:Header}', 'A bold heading above the field in the Inspector.'),
+  tag('space', '', 'An empty line above the field in the Inspector.'),
   tag('range', '[${1:0}, ${2:10}]', 'The minimum and maximum of a number.'),
   tag('step', '${1:0.1}', 'How much a number changes per step.'),
   tag('precision', '${1:2}', 'The number of decimals, when there is no @step.'),

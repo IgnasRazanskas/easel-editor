@@ -41,6 +41,7 @@ import {
   checkbox,
   checkboxField,
   colorField,
+  elementsOf,
   fieldRow,
   groupField,
   MIXED,
@@ -413,7 +414,7 @@ export class InspectorPanel {
     const body = h('div', { class: 'component-body' });
     for (const field of this.fieldsFor(components)) {
       this.fields.push(field);
-      body.appendChild(field.element);
+      body.append(...elementsOf(field));
       if (field.property) this.markOverrides(field.element, propertyKey(type, field.property));
     }
 

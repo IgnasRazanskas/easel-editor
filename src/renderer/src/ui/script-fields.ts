@@ -80,8 +80,18 @@ function attributeFields(
       : valueField(context, label, attribute, slot);
     if (attribute.description) field.element.title = attribute.description;
     const marked = withRequired(context, field, attribute, slot.get);
-    return withConditions(context, marked, attribute, attributes, group);
+    const headed = withHeading(marked, attribute);
+    return withConditions(context, headed, attribute, attributes, group);
   });
+}
+
+/** Adds the header and the empty line that an attribute asks for above its field. */
+function withHeading(field: Field, { header, space }: ScriptAttribute): Field {
+  if (!header && !space) return field;
+  const before = h('div', { class: 'attribute-heading' });
+  before.classList.toggle('spaced', space === true);
+  if (header) before.append(h('div', { class: 'attribute-header', text: header }));
+  return { ...field, before };
 }
 
 /** Marks a field while its `@required` attribute is not set on one of the objects. */
@@ -117,11 +127,14 @@ function withConditions(
     const stored = group.get(active);
     const values: JsonObject = {};
     for (const s of siblings) values[s.name] = resolveAttributeValue(s, stored[s.name]);
-    if (visibleIf) field.element.hidden = !isConditionMet(visibleIf, values);
+    if (visibleIf) {
+      field.element.hidden = !isConditionMet(visibleIf, values);
+      if (field.before) field.before.hidden = field.element.hidden;
+    }
     if (enabledIf) field.element.toggleAttribute('inert', !isConditionMet(enabledIf, values));
   };
   refresh();
-  return { element: field.element, refresh };
+  return { ...field, refresh };
 }
 
 function initialCurve(attribute: ScriptAttribute): CurveData {

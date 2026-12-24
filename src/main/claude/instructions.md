@@ -88,6 +88,8 @@ Script` with `static scriptName = 'turret'`. The component type is then `script:
   things, set one to a prefab path and call `this.enemy.instantiate()` (page `scripts`).
 - Use `@type {Asset}` with `@resource` for files. Group related attributes with an `@interface` class,
   use enums for choices, and `@visibleif` to hide what does not apply.
+- Say what each attribute does in its comment, shown on hover. When a script has several kinds of
+  values, group them with `@header` and, sparingly, `@space` (page `scripts`).
 - Mark `@required` on entities, files and lists that the script cannot work without, and set them on
   every object that has it. Not on what is optional or has a fallback in the code. The tag is not
   `@requires`, which does nothing.

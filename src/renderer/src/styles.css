@@ -1083,6 +1083,16 @@ body[data-component-drag='none'] * {
   white-space: nowrap;
 }
 
+/* `@header` and `@space` of script attributes. */
+.attribute-heading.spaced {
+  padding-top: 22px;
+}
+.attribute-header {
+  min-height: 22px;
+  line-height: 22px;
+  font-weight: 700;
+}
+
 .field-row[inert],
 .field-group[inert] {
   opacity: 0.5;

@@ -5,6 +5,8 @@ import { startPointerDrag } from './pointer-drag';
 
 export interface Field {
   readonly element: HTMLElement;
+  /** Shown above the element, such as the header of a script attribute. */
+  readonly before?: HTMLElement;
   /** Re-reads the values from the model. Fields being edited keep what the user typed. */
   readonly refresh: () => void;
   /** The property of the component it edits, such as `fov`. Used to show prefab overrides. */
@@ -58,7 +60,12 @@ export function groupField(label: string, fields: readonly Field[]): Field {
   const refresh = (): void => {
     for (const field of fields) field.refresh();
   };
-  return { element: fieldGroup(label, ...fields.map((f) => f.element)), refresh };
+  return { element: fieldGroup(label, ...fields.flatMap(elementsOf)), refresh };
+}
+
+/** What a field adds to a panel, from top to bottom. */
+export function elementsOf({ before, element }: Field): HTMLElement[] {
+  return before ? [before, element] : [element];
 }
 
 /** Hides a field while something about what is edited makes it useless. It can be nested. */

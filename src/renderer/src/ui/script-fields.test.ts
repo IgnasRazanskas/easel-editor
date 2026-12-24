@@ -354,6 +354,28 @@ describe('script attributes in the Inspector', () => {
     expect(row('Sound')?.hasAttribute('inert')).toBe(false);
   });
 
+  it('shows headers and spaces above fields, and hides them with their field', () => {
+    const inner = attribute('delay', 'number', 1, { header: 'Timing' });
+    addMover(
+      attribute('jump', 'boolean', false, { header: 'Movement' }),
+      attribute('height', 'number', 2, {
+        header: 'Air',
+        space: true,
+        visibleIf: { op: 'attribute', name: 'jump' },
+      }),
+      attribute('stop', 'json', { delay: 1 }, { schema: [inner] }),
+    );
+    const above = (label: string): HTMLElement =>
+      find(label).closest('.field-row')!.previousElementSibling as HTMLElement;
+    expect(above('Jump').textContent).toBe('Movement');
+    expect(above('Jump').classList).not.toContain('spaced');
+    expect(above('Delay').textContent).toBe('Timing');
+    expect(above('Height').classList).toContain('spaced');
+    expect(above('Height').hidden).toBe(true);
+    find('Jump').click();
+    expect(above('Height').hidden).toBe(false);
+  });
+
   it('edits the same script on several objects', () => {
     const first = addMover(attribute('speed', 'number', 1));
     const object = editor.createEmpty();

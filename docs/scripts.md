@@ -112,7 +112,7 @@ Spinner.prototype.update = function (dt) {
 ```
 
 The options read from `attributes.add` are `type`, `default`, `array`, `title`, `description`,
-`placeholder`, `assetType`, `min`, `max`, `step`, `precision`, `enum` and, for `json`, `schema` (a
+`header`, `space`, `placeholder`, `assetType`, `min`, `max`, `step`, `precision`, `enum` and, for `json`, `schema` (a
 list of options objects with a `name` each).
 
 A file with a syntax error, or an attribute whose type cannot be worked out, is reported to the
@@ -177,6 +177,8 @@ How each type is stored in a scene is in [Scenes and prefabs](scene-format.md#sc
 | `@type`               | `@type {Entity}`                    | Its type                                                  |
 | `@title`              | `@title Fire Rate`                  | The label in the Inspector, instead of the name as words  |
 | `@description`        | `@description Shots per second`     | The text shown on hover, instead of the comment           |
+| `@header`             | `@header Movement`                  | [A bold heading](#headers-and-spaces) above the field     |
+| `@space`              | `@space`                            | [An empty line](#headers-and-spaces) above the field      |
 | `@range`              | `@range [0, 20]`, `@range [0]`      | Minimum and maximum of a number                           |
 | `@step`               | `@step 0.5`                         | How much a number changes per step                        |
 | `@precision`          | `@precision 2`                      | Two decimals, so a step of 0.01, when there is no `@step` |
@@ -193,6 +195,59 @@ Conditions use the names of the other attributes of the same script or group, li
 
 Visual Studio Code and the editors built on it [complete these tags](projects.md#autocomplete) after
 `@` in a comment.
+
+## Headers and spaces
+
+Group the fields of a script with `@header` and `@space`, and explain each with a description:
+
+```js
+// Inside a Script class in src/scripts/player.mjs
+/**
+ * Units per second.
+ *
+ * @attribute
+ * @header Movement
+ */
+speed = 5;
+
+/**
+ * How high a jump goes, in units.
+ *
+ * @attribute
+ */
+jumpHeight = 1;
+
+/**
+ * Health at the start.
+ *
+ * @attribute
+ * @space
+ * @header Combat
+ */
+health = 100;
+```
+
+In classic scripts they are the options `header`, `space` and `description`:
+
+```js
+// After pc.createScript('spinner') in the same file
+Spinner.attributes.add('speed', {
+  type: 'number',
+  header: 'Movement',
+  space: true,
+  description: 'Degrees per second.',
+});
+```
+
+- The header is bold text above the field. It belongs to the attribute below it and has no
+  description of its own. Write the description of the attribute above the tags, because text on
+  the lines after `@header` becomes part of the header.
+- `@space` leaves one empty line above the field, above its header if it has one. There is never
+  more than one empty line: repeating `@space` adds nothing.
+- The description is not written in the panel; it appears when the mouse is over the field.
+- Both work on the fields of `json` groups too, and on lists (above the list, not its elements).
+- A field hidden by `@visibleif` takes its header and space with it. To keep a header, put it on
+  an attribute that is always shown.
 
 ## Required attributes
 

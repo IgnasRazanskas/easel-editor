@@ -304,6 +304,41 @@ describe('required attributes', () => {
   });
 });
 
+describe('headers and spaces', () => {
+  it('reads them from tags and from the options of attributes.add', () => {
+    const tagged = attributesOf({
+      'src/scripts/a.mjs': `
+        import { Script } from 'playcanvas';
+        export class A extends Script {
+          /**
+           * Units per second.
+           * @attribute
+           * @space
+           * @space
+           * @header Movement
+           */
+          speed = 1;
+          /** @attribute */
+          jump = 2;
+        }`,
+    });
+    expect(tagged.get('speed')).toMatchObject({
+      header: 'Movement',
+      space: true,
+      description: 'Units per second.',
+    });
+    expect(tagged.get('jump')).not.toHaveProperty('header');
+    expect(tagged.get('jump')).not.toHaveProperty('space');
+
+    const classic = attributesOf({
+      'public/scripts/b.js': `
+        var B = pc.createScript('b');
+        B.attributes.add('speed', { type: 'number', header: 'Movement', space: true });`,
+    });
+    expect(classic.get('speed')).toMatchObject({ header: 'Movement', space: true });
+  });
+});
+
 describe('classic scripts', () => {
   it('reads attributes.add calls', () => {
     const attributes = attributesOf({

@@ -52,6 +52,10 @@ export interface ScriptAttribute {
   default: JsonValue;
   title?: string;
   description?: string;
+  /** Bold heading above the field in the Inspector. */
+  header?: string;
+  /** An empty line above the field, and above its header. */
+  space?: boolean;
   placeholder?: string;
   min?: number;
   max?: number;
