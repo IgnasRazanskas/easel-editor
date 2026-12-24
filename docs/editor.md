@@ -1699,7 +1699,8 @@ are, how large they are and where, and **Show in Folder** opens the folder or sh
 Another line is for the server, which names the systems that have a program and whose folder **Show
 Server** opens. If the server could not be built for another system than this computer's, the build
 still finishes, and the window says which one and why. A build that fails says why there,
-such as the first error in the Rust code, and leaves an earlier build as it was. Stop a built server that still runs before you build into its folder again.
+such as the first error in the Rust code, and leaves an earlier build as it was. Stop a built server that
+still runs before you build into its folder again.
 
 Assets that the game does not use are left out of the build: images, models, sounds and other files
 that no scene in it, setting or script names. The project keeps them. After building, **Left out 12
@@ -1708,7 +1709,9 @@ one of them in a way that Easel cannot see, give the file a tag in the Inspector
 [Which assets are in a build](projects.md#which-assets-are-in-a-build).
 
 A folder that is built into has its contents replaced, apart from names that start with a dot,
-such as `.git`. So it has to be new, empty, `dist` of the project, or an earlier build, which has
+such as `.git`. The game, its server and the copy in the [history](#build-history) are replaced together at
+the very end. If one of them cannot be, for example because the server runs, all stay as they
+were. The folder has to be new, empty, `dist` of the project, or an earlier build, which has
 an `easel-build.json` file. It cannot be in `public/`, `src/`, `.easel/` or `node_modules/`, or
 have the project in it. The same goes for the folder of the server, which also cannot be `dist` with
 other files in it, in `server/`, or in the folder of the game, or the other way around. See

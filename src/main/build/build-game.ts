@@ -14,7 +14,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import type * as Vite from 'vite';
 import { BUILD_MARKER, START_SCENE_VARIABLE, type BuildResult } from '../../shared/build';
 import type {
@@ -32,6 +32,7 @@ import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../project
 import { findBuild, storeBuild } from './build-history';
 import type { ServerBuild, ServerProgram } from './build-server';
 import { KEEP_NAMES, minifyFiles } from './minify';
+import { FilePlacement, FolderPlacement, placeAll, type Placement } from './place-build';
 import { findUsedAssets } from './used-files';
 import { writeZip } from './zip';
 
@@ -171,25 +172,25 @@ export async function buildGame(job: BuildJob): Promise<BuildResult> {
       game: { files: files.length, bytes },
       server: server && { bytes: server.bytes, systems: server.systems },
     };
-    await storeBuild(root, stored, { game: output, server: server && staging }, async () => {
+    await storeBuild(root, stored, { game: output, server: server && staging }, async (keep) => {
+      const placements: Placement[] = [];
       // First, as it can fail: the program cannot be replaced while it runs.
       if (server && serverBuild) {
-        await placeServer(server.path, staging, serverBuild.programs, version);
+        const programs = serverBuild.programs.map(({ name }) => name);
+        await addMarker(staging, 'easel-server-build', { gameVersion: version, programs });
+        placements.push(new FolderPlacement('the server', server.path, staging));
       }
       if (job.format === 'zip') {
-        await mkdir(dirname(destination), { recursive: true });
         const entries = files.map((name) => ({ name, file: join(output, name) }));
-        bytes = await writeZip(destination, entries);
-        return;
+        const write = async (path: string): Promise<void> => {
+          bytes = await writeZip(path, entries);
+        };
+        placements.push(new FilePlacement(destination, write));
+      } else {
+        await addMarker(output, 'easel-build', { gameVersion: version, startScene, scenes });
+        placements.push(new FolderPlacement('the game', destination, output));
       }
-      const marker = {
-        format: 'easel-build',
-        version: 1,
-        gameVersion: version,
-        startScene,
-        scenes,
-      };
-      await replaceContents(destination, output, JSON.stringify(marker, null, 2) + '\n');
+      await placeAll(placements, keep);
     });
     return { stored, path: destination, files: files.length, bytes, unused, server };
   } finally {
@@ -245,25 +246,10 @@ async function stageServer(
   return sizeOf(staging, await listFiles(staging));
 }
 
-/** Fills the folder of the server with what {@link stageServer} made. */
-async function placeServer(
-  destination: string,
-  staging: string,
-  programs: readonly ServerProgram[],
-  gameVersion: string,
-): Promise<void> {
-  const names = programs.map(({ name }) => name);
-  const marker = { format: 'easel-server-build', version: 1, gameVersion, programs: names };
-  try {
-    await replaceContents(destination, staging, JSON.stringify(marker, null, 2) + '\n');
-  } catch (error) {
-    const { code } = error as NodeJS.ErrnoException;
-    if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'ETXTBSY') throw error;
-    throw new Error(
-      `Cannot replace the server in ${destination}. If it is running, stop it and build again.`,
-      { cause: error },
-    );
-  }
+/** Marks a folder as a build, which the next build may replace. */
+async function addMarker(folder: string, format: string, details: object): Promise<void> {
+  const marker = JSON.stringify({ format, version: 1, ...details }, null, 2) + '\n';
+  await writeFile(join(folder, BUILD_MARKER), marker, 'utf8');
 }
 
 async function sizeOf(folder: string, files: readonly string[]): Promise<number> {
@@ -496,18 +482,6 @@ async function checkDestination(
       `${destination} already has files in it that are not a build. Choose a new or empty folder.`,
     );
   }
-}
-
-/** Fills a folder with a build. Hidden entries, such as `.git`, stay. */
-async function replaceContents(folder: string, source: string, marker: string): Promise<void> {
-  await mkdir(folder, { recursive: true });
-  // First, so the folder can be built into again even if what follows fails.
-  await writeFile(join(folder, BUILD_MARKER), marker, 'utf8');
-  for (const name of await readdir(folder)) {
-    if (name.startsWith('.') || name === BUILD_MARKER) continue;
-    await rm(join(folder, name), { recursive: true, force: true, maxRetries: 5 });
-  }
-  await cp(source, folder, { recursive: true });
 }
 
 function isInside(folder: string, path: string): boolean {

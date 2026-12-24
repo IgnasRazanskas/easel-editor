@@ -17,7 +17,7 @@ export interface ZipEntry {
 }
 
 /**
- * Writes a zip file. One that is there already is only replaced once the new one is complete.
+ * Writes a zip file, which is complete once it has this path.
  * @returns The size of the zip file.
  */
 export async function writeZip(path: string, entries: readonly ZipEntry[]): Promise<number> {

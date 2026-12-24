@@ -34,7 +34,8 @@ const details = (version: string, date: number): StoredBuild => ({
   game: { files: 1, bytes: 4 },
   server: { bytes: 6, systems: ['Linux'] },
 });
-function store(build: StoredBuild, place = (): Promise<void> => Promise.resolve()): Promise<void> {
+type Keep = () => Promise<void>;
+function store(build: StoredBuild, place = (keep: Keep): Promise<void> => keep()): Promise<void> {
   const parts = {
     game: join(root, 'built/game'),
     server: build.server && join(root, 'built/server'),

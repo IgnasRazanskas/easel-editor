@@ -1,11 +1,11 @@
 // The builds that a project keeps, in `.easel/builds/<version>/`, to test an old one again later.
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
 import { isVersion, type StoredBuild } from '../../shared/build';
 import { asRecord } from '../../shared/records';
 import { createPrivateFolder, privateFolder } from '../claude/private-folder';
+import { move } from './move';
 
 const BUILDS_FOLDER = 'builds';
 /** What a build is, next to its `game` and `server` folders. */
@@ -58,13 +58,14 @@ export async function findBuild(root: string, version: string): Promise<StoredBu
 /**
  * Keeps a build, in place of one with the same version.
  * @param parts Folders with what was built, which are copied.
- * @param place Puts the build where the user wants it. If that fails, nothing is kept.
+ * @param place Puts the build where the user wants it, and calls back once it is there to keep it. If
+ *   either fails, nothing is kept, and it puts back what was there.
  */
 export async function storeBuild(
   root: string,
   build: StoredBuild,
   parts: { game: string; server: string | null },
-  place: () => Promise<void>,
+  place: (keep: () => Promise<void>) => Promise<void>,
 ): Promise<void> {
   const target = storedBuildFolder(root, build.version);
   createPrivateFolder(root, BUILDS_FOLDER);
@@ -87,15 +88,16 @@ export async function storeBuild(
       date: new Date(date).toISOString(),
     };
     await writeFile(join(partial, DETAILS_FILE), JSON.stringify(contents, null, 2) + '\n', 'utf8');
-    await place();
-    const isReplaced = existsSync(target);
-    if (isReplaced) await moveAway(target, old, `Cannot replace build ${build.version}.`);
-    try {
-      await move(partial, target);
-    } catch (error) {
-      if (isReplaced) await move(old, target);
-      throw error;
-    }
+    await place(async () => {
+      const isReplaced = existsSync(target);
+      if (isReplaced) await moveAway(target, old, `Cannot replace build ${build.version}.`);
+      try {
+        await move(partial, target);
+      } catch (error) {
+        if (isReplaced) await move(old, target);
+        throw error;
+      }
+    });
   } finally {
     await remove(partial);
   }
@@ -121,18 +123,6 @@ async function moveAway(from: string, to: string, problem: string): Promise<void
     throw new Error(`${problem} If its server is running or a file of it is open, close that.`, {
       cause: error,
     });
-  }
-}
-
-/** Renames a folder. On Windows, a virus scanner can hold on to new files for a moment. */
-async function move(from: string, to: string): Promise<void> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await rename(from, to);
-    } catch (error) {
-      if (attempt === 6) throw error;
-      await wait(attempt * 50);
-    }
   }
 }
 
