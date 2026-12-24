@@ -63,12 +63,14 @@ const ids = list({ type: 'string' }, 'Ids of objects.');
 const component: Schema = {
   type: 'object',
   properties: {
-    type: text('Such as "mesh-renderer", "camera", "light" or "script:playerController".'),
+    type: text(
+      'Such as "mesh-renderer", "camera", "light", "script:playerController" or "inventory:container" of a package.',
+    ),
   },
   required: ['type'],
   additionalProperties: true,
   description:
-    'A component as in scene files. Fields that are left out get their default, or keep their value when the object has the component already. Scripts have { "type": "script:<name>", "enabled", "attributes": { … } }.',
+    'A component as in scene files. Fields that are left out get their default, or keep their value when the object has the component already. Scripts have { "type": "script:<name>", "enabled", "attributes": { … } }. Those of packages have their fields next to "type" and "enabled".',
 };
 
 const placement = {
@@ -188,7 +190,7 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
     name: 'get_component_types',
     title: 'Look up components',
     description:
-      'The types of components there are. With types, every field of those with its default, and the attributes of scripts with their types and descriptions.',
+      'The types of components there are. With types, every field of those with its default, and the attributes of scripts and fields of package components with their types and descriptions.',
     inputSchema: input({ types: list({ type: 'string' }, 'Such as ["light", "script:rotate"].') }),
   },
   {

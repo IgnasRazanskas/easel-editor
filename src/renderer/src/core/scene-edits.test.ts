@@ -1,9 +1,12 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { LocalPackage } from '../../../shared/packages';
 import type { ScriptAttribute } from '../../../shared/scripts';
 import { LightComponent } from './components/light';
+import type { PackageComponent } from './components/package';
 import { ScriptComponent } from './components/script';
 import { Editor } from './editor';
 import type { GameObject } from './game-object';
+import { packageWith } from './package-types.test-helpers';
 import {
   cleanPath,
   createObjects,
@@ -201,4 +204,81 @@ it('takes paths from the project or from public', () => {
   expect(['public/a/b.json', '/a/b.json', 'a\\b.json'].map(cleanPath)).toEqual(
     Array(3).fill('a/b.json'),
   );
+});
+
+describe('components of packages', () => {
+  const type = 'inventory:container';
+  const inventory = packageWith('inventory', [
+    {
+      type,
+      title: 'Container',
+      description: 'Holds items.',
+      property: 'container',
+      fields: [
+        { name: 'slots', type: 'number', default: 12 },
+        { name: 'kind', type: 'string', options: ['box', 'bag'], default: 'box' },
+        { name: 'owner', type: 'entity' },
+      ],
+    },
+  ]);
+  const use = (...packages: LocalPackage[]): void => {
+    editor.library.setContents({ scripts: [], assets: [], packages });
+  };
+
+  beforeEach(() => use(inventory));
+
+  it('are described, added and changed', () => {
+    expect(describeComponentType(editor, type)).toEqual({
+      type,
+      title: 'Container',
+      description: 'Holds items.',
+      package: 'inventory',
+      inScripts: 'entity.container',
+      defaults: { enabled: true, slots: 12, kind: 'box', owner: null },
+      declared: inventory.components![0]!.fields,
+    });
+    const { result, notes } = create([
+      { name: 'Player', key: 'player' },
+      { name: 'Chest', components: [{ type, slots: 3, owner: 'player' }] },
+    ]);
+    const [player, chest] = result;
+    const saved = (): object => chest!.getComponentByType(type)!.toJSON();
+    expect(notes).toEqual([]);
+    expect(saved()).toEqual({ type, slots: 3, owner: player!.id });
+    update([{ id: chest!.id, components: [{ type, kind: 'bag', enabled: false }] }]);
+    expect(saved()).toEqual({ type, enabled: false, slots: 3, kind: 'bag', owner: player!.id });
+    update([{ id: chest!.id, removeComponents: [type] }]);
+    expect(chest!.hasComponent(type)).toBe(false);
+  });
+
+  it('refuse what does not fit, and say what would', () => {
+    const chest = create([{ name: 'Chest', components: [{ type }] }]).result[0]!;
+    const set = (values: object) => () =>
+      update([{ id: chest.id, components: [{ type, ...values }] }]);
+    expect(set({ slots: '3' })).toThrow('inventory:container.slots must be number, not "3".');
+    expect(set({ kind: 'sack' })).toThrow('.kind must be one of "box", "bag", not "sack".');
+    expect(set({ owner: 'nobody' })).toThrow('There is no object "nobody"');
+    expect(set({ size: 1 })).toThrow('has no field size. Fields: enabled, slots, kind, owner');
+    expect(set({ enabled: 'no' })).toThrow('"enabled" has to be true or false.');
+    expect(chest.getComponentByType(type)!.toJSON()).toEqual({ type });
+    expect(() => create([{ components: [{ type: 'inventory:key' }] }])).toThrow(
+      'has no component "inventory:key"',
+    );
+  });
+
+  it('stay as they are while the package is missing', () => {
+    const chest = create([{ name: 'Chest', components: [{ type, slots: 3 }] }]).result[0]!;
+    use({ ...inventory, off: true });
+    expect(outline(editor, [chest])).toBe(`- Chest [${chest.id}] ${type} (placeholder)`);
+    expect(() => update([{ id: chest.id, components: [{ type, slots: 4 }] }])).toThrow(
+      'The package inventory, which adds this component, is turned off in the editor.',
+    );
+    expect(chest.getComponentByType(type)!.toJSON()).toEqual({ type, slots: 3 });
+
+    // A value that is wrong in the file can be corrected.
+    use(inventory);
+    (chest.getComponentByType(type) as PackageComponent).replaceValues({ slots: 'many' });
+    update([{ id: chest.id, components: [{ type, slots: 4 }] }]);
+    expect(chest.getComponentByType(type)!.toJSON()).toEqual({ type, slots: 4 });
+  });
 });

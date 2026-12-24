@@ -7,8 +7,10 @@ import {
 } from '../../../shared/claude-tools';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import type { ObjectAction } from '../../../shared/object-actions';
+import { packageOfType } from '../../../shared/component-types';
 import { fileNameProblem, toProjectPath } from '../../../shared/project';
 import { isRecord } from '../../../shared/records';
+import { listPackageTypes } from '../core/components/package';
 import { listComponentDefinitions } from '../core/components/registry';
 import { scriptType } from '../core/components/script';
 import type { Editor } from '../core/editor';
@@ -158,8 +160,11 @@ const TOOLS: Record<string, (context: ToolContext, input: Input) => string | Pro
       return found.map((type) => JSON.stringify(type)).join('\n');
     }
     const builtIn = listComponentDefinitions().map((d) => `${d.type} (${d.displayName})`);
+    const packaged = listPackageTypes().map(
+      ({ type, title }) => `${type} (${title}, of the package ${packageOfType(type)})`,
+    );
     const scripts = editor.library.scripts.map((script) => scriptType(script.name));
-    return [...builtIn, ...scripts].join('\n');
+    return [...builtIn, ...packaged, ...scripts].join('\n');
   },
 
   create_objects({ editor }, { parent, objects }) {

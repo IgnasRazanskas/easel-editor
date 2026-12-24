@@ -9,6 +9,7 @@ import {
   parseSceneIcon,
   SCENE_ICONS,
 } from '../../../shared/object-looks';
+import { packageOfType, whyMissing, type ComponentType } from '../../../shared/component-types';
 import { isRecord } from '../../../shared/records';
 import {
   mapComponentReferences,
@@ -17,6 +18,7 @@ import {
   resolveItem,
   type ScriptAttribute,
 } from '../../../shared/scripts';
+import { findPackageType, listPackageTypes, PackageComponent } from './components/package';
 import { getComponentDefinition, listComponentDefinitions } from './components/registry';
 import { type ScriptComponent, scriptNameFromType, scriptType } from './components/script';
 import type { Editor } from './editor';
@@ -184,15 +186,20 @@ export function setComponent(
   if (typeof type !== 'string') throw new Error('A component needs a type.');
   const definition = getComponentDefinition(type);
   if (!definition) {
-    const known = listComponentDefinitions().map((d) => d.type);
+    const known = [...listComponentDefinitions(), ...listPackageTypes()].map((d) => d.type);
     throw new Error(
       `There is no component "${type}". Components: ${known.join(', ')}, script:<name>`,
     );
   }
+  const packaged = packageOfType(type) === null ? null : requirePackageType(editor, type);
   const existing = object.getComponentByType(type);
   const script = scriptNameFromType(type);
   const initial = script === null ? definition.create() : createScript(editor, script);
   checkFields(values, initial.propertyNames, type);
+  for (const field of packaged?.fields ?? []) {
+    const value = values[field.name];
+    if (value !== undefined) checkValue(editor, `${type}.${field.name}`, field, value);
+  }
   const before = (existing ?? initial).allProperties();
   const wanted =
     script !== null && values.attributes !== undefined
@@ -200,6 +207,9 @@ export function setComponent(
       : values;
 
   const next = definition.fromJSON({ ...before, ...cloneValue(wanted), type });
+  if (next instanceof PackageComponent && next.problem !== null) {
+    throw new Error(`${object.name}: ${type} cannot have these values. ${next.problem}`);
+  }
   const result = next.allProperties();
   for (const [field, value] of Object.entries(wanted)) {
     if (value === undefined || includesValue(result[field], value)) continue;
@@ -208,8 +218,19 @@ export function setComponent(
     );
   }
   noteMissingFiles(editor, object, type, wanted, notes);
-  if (existing) existing.applyValues(result);
+  if (existing instanceof PackageComponent) existing.replaceValues(result);
+  else if (existing) existing.applyValues(result);
   else object.addComponent(next);
+}
+
+/** A type of component that a package adds, which the editor has to know to change one. */
+function requirePackageType(editor: Editor, type: string): ComponentType {
+  const known = findPackageType(type);
+  if (known) return known;
+  const types = listPackageTypes().map((other) => other.type);
+  throw new Error(
+    `${whyMissing(editor.library.packages, type)} Components of packages: ${types.join(', ') || 'none'}`,
+  );
 }
 
 function createScript(editor: Editor, name: string): ScriptComponent {
@@ -232,22 +253,32 @@ function readAttributes(editor: Editor, script: string, values: unknown, before:
       const known = declared.map((a) => a.name).join(', ') || 'none';
       throw new Error(`script:${script} has no attribute "${name}". Attributes: ${known}`);
     }
-    if (!fits(attribute, value)) {
-      const list = attribute.array ? 'a list of ' : '';
-      const choices = attribute.options?.map((o) => JSON.stringify(o.value)).join(', ');
-      throw new Error(
-        `script:${script}.${name} must be ${list}${choices ? `one of ${choices}` : attribute.type}, not ${JSON.stringify(value)}.`,
-      );
-    }
-    if (attribute.type === 'entity') {
-      const prefabs = new Set<unknown>(editor.library.prefabs.all.map((prefab) => prefab.path));
-      for (const id of [value].flat()) {
-        if (id !== null && !prefabs.has(id)) requireObject(editor, id);
-      }
-    }
+    checkValue(editor, `script:${script}.${name}`, attribute, value);
     next[name] = resolveAttributeValue(attribute, value);
   }
   return next;
+}
+
+/** @throws If a value does not fit what a script or a package declares. */
+function checkValue(
+  editor: Editor,
+  place: string,
+  attribute: ScriptAttribute,
+  value: unknown,
+): void {
+  if (!fits(attribute, value)) {
+    const list = attribute.array ? 'a list of ' : '';
+    const choices = attribute.options?.map((o) => JSON.stringify(o.value)).join(', ');
+    throw new Error(
+      `${place} must be ${list}${choices ? `one of ${choices}` : attribute.type}, not ${JSON.stringify(value)}.`,
+    );
+  }
+  if (attribute.type === 'entity') {
+    const prefabs = new Set<unknown>(editor.library.prefabs.all.map((prefab) => prefab.path));
+    for (const id of [value].flat()) {
+      if (id !== null && !prefabs.has(id)) requireObject(editor, id);
+    }
+  }
 }
 
 function fits(attribute: ScriptAttribute, value: unknown): boolean {
@@ -374,7 +405,10 @@ export function outline(
 
 /** An object in one line: name, id, components and what else is special about it. */
 export function summarize(editor: Editor, object: GameObject): string {
-  const types = object.components.slice(1).map((c) => (c.enabled ? c.type : `${c.type} (off)`));
+  const types = object.components.slice(1).map((c) => {
+    if (c instanceof PackageComponent && c.problem !== null) return `${c.type} (placeholder)`;
+    return c.enabled ? c.type : `${c.type} (off)`;
+  });
   const isInstance =
     object.prefabLink !== null && object.parent?.prefabLink?.prefab !== object.prefabLink.prefab;
   const prefab = isInstance ? editor.prefabs.prefabOf(object) : undefined;
@@ -387,9 +421,23 @@ export function summarize(editor: Editor, object: GameObject): string {
   return `${object.name} [${object.id}]${details.length > 0 ? ` ${details.join('; ')}` : ''}`;
 }
 
-/** The fields of a type of component with their defaults, and what the attributes of scripts are. */
+/**
+ * The fields of a type of component with their defaults, and what the attributes of scripts and the
+ * fields of packages are.
+ */
 export function describeComponentType(editor: Editor, type: string): object {
   const name = scriptNameFromType(type);
+  if (packageOfType(type) !== null) {
+    const { title, description, property, fields } = requirePackageType(editor, type);
+    const defaults: Json = new PackageComponent(type).allProperties();
+    delete defaults.type;
+    return {
+      type,
+      ...{ title, description, package: packageOfType(type), inScripts: `entity.${property}` },
+      defaults,
+      declared: fields,
+    };
+  }
   if (name === null) {
     const definition = getComponentDefinition(type);
     if (!definition) throw new Error(`There is no component "${type}".`);

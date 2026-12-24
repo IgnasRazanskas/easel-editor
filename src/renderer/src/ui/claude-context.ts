@@ -1,5 +1,6 @@
 /** What Claude is told about the editor with each message, and what its tools list. */
 
+import { usableComponentTypes } from '../../../shared/component-types';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { packageTitle } from '../../../shared/packages';
 import { isInPackages, PREFAB_FILE_EXTENSION } from '../../../shared/project';
@@ -139,6 +140,8 @@ function listProject({ library }: Editor, kind: ProjectList): string[] {
             : isVersion
               ? ' (downloaded version, read-only)'
               : '';
+          const types = usableComponentTypes([p]).map(({ type }) => type);
+          if (types.length > 0) about.push(`Adds the components ${types.join(', ')}`);
           return `${p.name}${about.length > 0 ? `: ${about.join('. ')}` : ''}${note}`;
         });
   }

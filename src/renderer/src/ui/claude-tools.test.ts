@@ -3,6 +3,7 @@ import { CLAUDE_TOOLS, DESCRIBE_EDITOR, SAVE_AFTER_CHANGE } from '../../../share
 import type { ToolResult } from '../../../shared/claude';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
+import { packageWith } from '../core/package-types.test-helpers';
 import { Scene } from '../core/scene';
 import { sceneToJSON } from '../core/serialization';
 import { describeEditor, describeProject, openScenePath } from './claude-context';
@@ -214,6 +215,16 @@ it('lists what there is', async () => {
   expect(await ok('get_component_types')).toContain('script:rotate');
   expect(await ok('get_component_types', { types: ['light'] })).toContain('"intensity":1');
   expect(await fails('get_project', { kind: 'music' })).toContain('scenes, scripts');
+});
+
+it('lists the components that packages add', async () => {
+  const definition = { type: 'inventory:container', title: 'Container', property: 'container' };
+  const packages = [packageWith('inventory', [definition])];
+  editor.library.setContents({ scripts: [], assets: [], packages });
+  expect(await ok('get_component_types')).toContain(
+    'inventory:container (Container, of the package inventory)',
+  );
+  expect(describeProject(editor)).toContain('- inventory: Adds the components inventory:container');
 });
 
 it('describes the open scene, the selection and the project', () => {

@@ -235,6 +235,12 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   ask first. Downloaded versions are read-only: the user can choose **Edit a Copy…** in the **Package
   Manager**. That is also where the user links packages and chooses their versions, not in
   `.easel/packages.json`. They can drag packages from `https://easel.ignasr.com/packages/`.
+- **Components of packages** (page `packages`), such as `inventory:container`: `get_component_types`
+  lists them with their fields, which go next to `type` and not in `attributes`. Scripts use them as
+  `entity.<property>`. `(placeholder)` behind one means that its package is missing or turned off, or
+  that a value is wrong: do not remove it, tell the user what the tools say about it. To make a type,
+  write `components/<name>.json` and `game/index.js` in a package of the user with
+  `"easel": { "api": 2 }`. For something that only this game needs, write a script instead.
 - **Extending Easel** (page `editor-packages`): if the user wants a tool, panel, sidebar section or
   command in the editor itself, write it in `editor/index.js` of a package, never in the scripts of the
   game. The user makes the package with **New Package…** and **Add Editor Code** in the Package Manager,
