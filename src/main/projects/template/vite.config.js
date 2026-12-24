@@ -76,6 +76,9 @@ export default async function () {
     const { default: vue } = await import(plugin);
     plugins.push(vue());
   }
-  // Rust writes thousands of files there while it builds a multiplayer server.
-  return { plugins, server: { watch: { ignored: ['**/server/target/**'] } } };
+  // Rust writes thousands of files to the first, and Windows cannot rename a build that is watched.
+  return {
+    plugins,
+    server: { watch: { ignored: ['**/server/target/**', '**/.easel/builds/**'] } },
+  };
 }

@@ -247,8 +247,8 @@ export class PlayServer {
         // A phone is told the port each time, so there another one is better than none.
         strictPort: !this.isPublic,
         open: false,
-        // Rust writes thousands of files there while it builds a multiplayer server.
-        watch: { ignored: ['**/server/target/**'] },
+        // Rust writes thousands of files to the first, and Windows cannot rename a build that is watched.
+        watch: { ignored: ['**/server/target/**', '**/.easel/builds/**'] },
         fs: {
           allow: [
             vite.searchForWorkspaceRoot(root),

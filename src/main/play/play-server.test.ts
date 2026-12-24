@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { GameMessage } from '../../shared/problems';
+import { storeBuild } from '../build/build-history';
 import { PlayServer, type ServedGame } from './play-server';
 
 let root: string;
@@ -320,6 +322,25 @@ it('keeps the profile and storage origin across restarts, scoped by project fold
   mkdirSync(join(root, 'other'));
   server = new PlayServer(join(root, 'other'), join(root, 'cache'));
   expect((await add()).partition).not.toBe(first.partition);
+});
+
+it('lets a build finish, which Windows would not rename while it is watched', async () => {
+  await add();
+  write('built/index.html', '');
+  const project = join(root, 'game');
+  const build = {
+    version: '1.0.0',
+    date: 0,
+    minified: true,
+    scenes: [],
+    startScene: null,
+    game: { files: 1, bytes: 0 },
+    server: null,
+  };
+  const parts = { game: join(project, 'built'), server: null };
+  // Long enough for the server to notice the new folders.
+  await storeBuild(project, build, parts, () => wait(500));
+  expect(existsSync(join(project, '.easel/builds/1.0.0/game/index.html'))).toBe(true);
 });
 
 it('reports a broken Vite config, and works once that is fixed', async () => {
