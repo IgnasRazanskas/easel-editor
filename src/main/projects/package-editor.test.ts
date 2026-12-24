@@ -16,6 +16,7 @@ import { changePackage, isPackageChange } from '../package-actions';
 import { trustFile } from './editor-trust';
 import { packageCatalog } from './package-catalog';
 import { bundleEditorCode } from './package-editor';
+import type { Question } from './package-question';
 import { registerPackage } from './packages';
 import { link } from './packages.test-helpers';
 import { readEditorFile } from './read-asset';
@@ -25,7 +26,7 @@ let root: string;
 let game: string;
 let folder: string;
 let answer: boolean;
-const asked: [string, string][] = [];
+const asked: Question[] = [];
 
 beforeEach(async () => {
   root = mkdtempSync(join(realpathSync(tmpdir()), 'easel-package-editor-'));
@@ -54,8 +55,8 @@ const change = (request: PackageChange) => {
     trash: () => Promise.resolve(),
     projects: () => [game],
     ask: () => Promise.reject(new Error('Nobody asked')),
-    askAboutEditor: (title, source) => {
-      asked.push([title, source]);
+    askAboutEditor: (question) => {
+      asked.push(question);
       return Promise.resolve(answer);
     },
   });
@@ -82,7 +83,8 @@ it('runs nothing of a package before the user allowed it', async () => {
 
   answer = false;
   await change({ action: 'ask-editor', name: 'maps' });
-  expect(asked).toEqual([['Maps', folder]]);
+  expect(asked).toMatchObject([{ message: 'Let “Maps” extend the editor?' }]);
+  expect(asked[0]!.detail).toContain(`It comes from ${folder}`);
   expect((await scan()).editor).toMatchObject({ allowed: false });
   expect((await request(codeUrl)).status).toBe(403);
 
@@ -99,6 +101,66 @@ it('runs nothing of a package before the user allowed it', async () => {
 
   await change({ action: 'block-editor', name: 'maps' });
   expect((await request(codeUrl)).status).toBe(403);
+});
+
+it('asks about what a package does outside of the window, and again only about more', async () => {
+  const uses = (...uses: string[]): void =>
+    write('package.json', JSON.stringify({ name: 'maps', easel: { api: 2, uses } }));
+  write('editor/index.js', 'export function activate() {}');
+  // An answer from before packages could do more than that.
+  const old = { maps: { source: folder, allowed: true } };
+  writeFileSync(trustFile(), JSON.stringify({ version: 1, packages: old }));
+  expect((await scan()).editor).toEqual({ version: expect.any(String) as string, allowed: true });
+
+  uses('programs');
+  expect((await scan()).editor).toMatchObject({ allowed: true, uses: ['programs'], asks: true });
+  answer = true;
+  await change({ action: 'ask-editor', name: 'maps' });
+  expect(asked[0]!.message).toBe('Let “maps” do more in the editor?');
+  expect(asked[0]!.detail).toContain('• run programs on this computer');
+  expect(asked[0]!.detail).not.toContain('add panels');
+  const allowed = (await scan()).editor!;
+  expect(allowed).toMatchObject({ allowed: true, can: ['programs'] });
+  expect(allowed.asks).toBeUndefined();
+
+  // It goes on with what it can when the user wants no more, and does not ask each time.
+  uses('build', 'programs');
+  expect((await scan()).editor).toMatchObject({ can: ['programs'], asks: true });
+  answer = false;
+  await change({ action: 'ask-editor', name: 'maps' });
+  const refused = (await scan()).editor!;
+  expect(refused).toMatchObject({ allowed: true, uses: ['programs', 'build'], can: ['programs'] });
+  expect(refused.asks).toBeUndefined();
+  answer = true;
+  await change({ action: 'ask-editor', name: 'maps' }); // Allow in Editor…
+  expect(asked.at(-1)!.detail).toContain('• add to Build Game');
+  expect((await scan()).editor).toMatchObject({ can: ['programs', 'build'] });
+});
+
+it('asks once for a package and those that come with it', async () => {
+  const other = join(root, 'paint');
+  registerPackage(game, 'paint', other, 'create');
+  await link(game, 'paint');
+  const packageJson = (name: string, easel: object): string =>
+    JSON.stringify({ name, displayName: name.toUpperCase(), easel: { api: 2, ...easel } });
+  const paint = { url: 'https://packages.test/paint', version: '1.0.0' };
+  write('package.json', packageJson('maps', { dependencies: { paint } }));
+  write('editor/index.js', 'export function activate() {}');
+  mkdirSync(join(other, 'editor'));
+  writeFileSync(join(other, 'package.json'), packageJson('paint', { uses: ['files'] }));
+  writeFileSync(join(other, 'editor/index.js'), 'export function activate() {}');
+
+  answer = true;
+  await change({ action: 'ask-editor', name: 'maps' });
+  expect(asked).toHaveLength(1);
+  expect(asked[0]!.detail).toContain('“PAINT” comes with it, and wants to:');
+  expect(asked[0]!.detail).toContain('• change files of the project outside of public/');
+  expect(asked[0]!.detail).toContain(`• “MAPS” from ${folder}\n• “PAINT” from ${other}`);
+  const { packages } = await new ProjectSession({ path: game, name: 'game' }).contents();
+  expect(packages?.map(({ name, editor }) => [name, editor?.allowed, editor?.can])).toEqual([
+    ['maps', true, undefined],
+    ['paint', true, ['files']],
+  ]);
 });
 
 it('asks again for a package of the same name from another place', async () => {

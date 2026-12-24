@@ -373,39 +373,21 @@ function askForPackageFolder(
   });
 }
 
-/** Asks something about the packages of a project. The last button cancels. */
+/**
+ * Asks something about the packages of a project. The last button cancels.
+ * @param defaultId The button that Enter presses.
+ */
 async function askAboutPackages(
   parent: BrowserWindow,
   { message, detail, buttons }: Question,
+  defaultId = 0,
 ): Promise<number> {
   const cancelId = buttons.length - 1;
   const { response } = await dialog.showMessageBox(parent, {
     type: 'question',
-    ...{ buttons, message, detail, cancelId, defaultId: 0, noLink: true },
+    ...{ buttons, message, detail, cancelId, defaultId, noLink: true },
   });
   return response;
-}
-
-/** Asks whether a package may run code in Easel. @param source An address or a folder. */
-async function askAboutEditorCode(
-  parent: BrowserWindow,
-  title: string,
-  source: string,
-): Promise<boolean> {
-  const { response } = await dialog.showMessageBox(parent, {
-    type: 'question',
-    buttons: ['Allow', 'Don’t Allow'],
-    defaultId: 1,
-    cancelId: 1,
-    noLink: true,
-    message: `Let “${title}” extend the editor?`,
-    detail:
-      'This package has code that runs in Easel itself. It can add panels and tools, and it can ' +
-      'read and change your projects. Only allow packages from people you trust.\n\n' +
-      `It comes from ${source}\n\n` +
-      'You can change this later in the Package Manager. The package works in games either way.',
-  });
-  return response === 0;
 }
 
 function registerEditorIpc(): void {
@@ -418,6 +400,11 @@ function registerEditorIpc(): void {
       if (!isPackageChange(change)) throw new TypeError('changePackage expects a change');
       const sender = requireSender(event);
       const root = sender.session.project.path;
+      const ask = async (question: Question, defaultId?: number): Promise<number> => {
+        const answer = await askAboutPackages(sender.window, question, defaultId);
+        if (senderOf(event) !== sender) throw new Error('The project is no longer open');
+        return answer;
+      };
       const result = await changePackage(change, {
         root,
         chooseFolder: async (action, name) => {
@@ -426,16 +413,9 @@ function registerEditorIpc(): void {
         },
         trash: (path) => shell.trashItem(path),
         projects: () => registry.list().map(({ path }) => path),
-        ask: async (question) => {
-          const answer = await askAboutPackages(sender.window, question);
-          if (senderOf(event) !== sender) throw new Error('The project is no longer open');
-          return answer;
-        },
-        askAboutEditor: async (title, source) => {
-          const isAllowed = await askAboutEditorCode(sender.window, title, source);
-          if (senderOf(event) !== sender) throw new Error('The project is no longer open');
-          return isAllowed;
-        },
+        ask,
+        // Code should not get to run because someone pressed Enter.
+        askAboutEditor: async (question) => (await ask(question, 1)) === 0,
       });
       if (result && change.action !== 'check') await sender.reloadProject();
       return result;

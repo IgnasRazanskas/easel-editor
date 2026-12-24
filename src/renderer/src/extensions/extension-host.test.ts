@@ -102,6 +102,23 @@ describe('ExtensionHost', () => {
     expect(log).toEqual(['start maps', 'stop']);
   });
 
+  it('asks once about packages that come together, and runs one again that can do more', async () => {
+    const editor = { version: 'a', allowed: null };
+    const net = link({ name: 'net', editor });
+    const voice = link({ name: 'voice', editor, needs: [{ name: 'net', version: '1.0.0' }] });
+    const maps = link({ editor: { version: 'a', allowed: true, uses: ['files'], asks: true } });
+    host.update([net, voice, maps]);
+    host.start();
+    await host.settled();
+    expect(ask.mock.calls).toEqual([['voice'], ['maps']]);
+    expect(log).toEqual(['start maps']); // with what it was allowed before
+    host.update([
+      link({ editor: { version: 'a', allowed: true, uses: ['files'], can: ['files'] } }),
+    ]);
+    await host.settled();
+    expect(log).toEqual(['start maps', 'stop', 'start maps']);
+  });
+
   it('adds the imported style sheets first', async () => {
     modules['maps'] = { activate: () => void log.push('start'), __easelStyles: 'a{}' };
     host.update([link()]);

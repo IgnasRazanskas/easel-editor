@@ -1,6 +1,11 @@
 import { editorCodeUrl } from '../../../shared/asset-url';
 import { EDITOR_MODULES } from '../../../shared/editor-modules';
-import { packageTitle, type LocalPackage } from '../../../shared/packages';
+import {
+  packageTitle,
+  withNeeded,
+  type LocalPackage,
+  type PackageEditorCode,
+} from '../../../shared/packages';
 import { reasonOf } from '../ui/reason-of';
 import type { RunningPackage } from './create-easel';
 import type { Easel } from './editor-api';
@@ -27,8 +32,12 @@ export interface ExtensionHostOptions {
 /** A package that fails with every move of the mouse must not fill the Console. */
 const MAX_PROBLEMS = 20;
 
+/** Also starts again when it can do more, as it asked for what it can do when it started. */
+const stateOf = ({ version, can = [] }: PackageEditorCode): string => [version, ...can].join(' ');
+
 interface Running {
-  codeVersion: string;
+  /** See {@link stateOf}. */
+  state: string;
   title: string;
   scope: PackageScope;
   problems: string[];
@@ -75,9 +84,9 @@ export class ExtensionHost {
     const present = this.links.filter(({ linked, available }) => linked && available);
     const wanted = present.filter(({ editor }) => editor?.allowed);
     const changed = new Set<string>();
-    for (const [name, { codeVersion, scope }] of this.running) {
+    for (const [name, { state, scope }] of this.running) {
       const link = wanted.find((item) => item.name === name);
-      if (link?.editor?.version === codeVersion) continue;
+      if (link?.editor && stateOf(link.editor) === state) continue;
       if (link) changed.add(name);
       this.running.delete(name);
       scope.stop();
@@ -88,17 +97,25 @@ export class ExtensionHost {
       await this.run(link);
       if (changed.has(link.name)) this.options.notify(`${packageTitle(link)} reloaded`);
     }
-    for (const { name, editor } of present) {
-      if (editor?.allowed !== null || this.asked.has(name)) continue;
-      this.asked.add(name);
+    const waiting = present.filter(({ editor }) => editor?.allowed === null || editor?.asks);
+    const comesWithOther = (item: LocalPackage): boolean =>
+      waiting.some((other) => withNeeded(present, other.name).slice(1).includes(item));
+    // Those that come with another are part of the question about that one.
+    for (const { name } of [
+      ...waiting.filter((item) => !comesWithOther(item)),
+      ...waiting.filter(comesWithOther),
+    ]) {
+      if (this.asked.has(name)) continue;
+      for (const { name: other } of withNeeded(present, name)) this.asked.add(other);
       await this.options.ask(name);
     }
   }
 
   private async run(link: LocalPackage): Promise<void> {
     const { name, info, api } = link;
+    const editor = link.editor!;
     const title = packageTitle(link);
-    const codeVersion = link.editor!.version;
+    const codeVersion = editor.version;
     const problems: string[] = [];
     const scope = new PackageScope(name, (error) => {
       console.error(`${title}:`, error);
@@ -108,7 +125,7 @@ export class ExtensionHost {
       this.showProblems();
       this.options.notify(`${title}: ${text}`);
     });
-    this.running.set(name, { codeVersion, title, scope, problems });
+    this.running.set(name, { state: stateOf(editor), title, scope, problems });
     try {
       const url = editorCodeUrl(name, codeVersion, ++this.loads);
       const module = (await this.options.load(url)) as Record<string, unknown>;
@@ -116,7 +133,7 @@ export class ExtensionHost {
       if (typeof activate !== 'function') {
         throw new Error('Its editor code does not export a function named activate.');
       }
-      const about = { name, title, version: info?.version ?? '', codeVersion, api };
+      const about = { name, title, version: info?.version ?? '', codeVersion, api, editor };
       const easel = this.options.createEasel(about, scope);
       if (typeof styles === 'string' && styles !== '') easel.views.addStyle(styles);
       // Half of a package is of no use, so nothing of it stays when it cannot start.

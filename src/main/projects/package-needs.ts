@@ -1,4 +1,4 @@
-import { isVersionName } from '../../shared/packages';
+import { isVersionName, PACKAGE_USES, type PackageUse } from '../../shared/packages';
 import { isRecord } from '../../shared/records';
 import { repositoryUrl } from './repository-url';
 import { checkPackageName } from './template/easel-packages.mjs';
@@ -25,6 +25,8 @@ export interface PackageNeeds {
    */
   name?: string;
   dependencies: PackageDependency[];
+  /** What its code for the editor wants to do outside of the window. Left out if it is nothing. */
+  uses?: PackageUse[];
   /** What is wrong with the object, in words for the author of the package. */
   problems: string[];
 }
@@ -42,7 +44,7 @@ export function readPackageNeeds(data: Readonly<Record<string, unknown>>): Packa
     needs.problems.push('"easel" has to be an object.');
     return needs;
   }
-  const { api, dependencies } = easel;
+  const { api, dependencies, uses } = easel;
   if (typeof api === 'number' && Number.isInteger(api) && api >= 2) needs.api = api;
   else needs.problems.push('"easel.api" has to be a whole number of 2 or more.');
   const own = ownName(data);
@@ -51,6 +53,11 @@ export function readPackageNeeds(data: Readonly<Record<string, unknown>>): Packa
   } else if (isReserved(own)) {
     needs.problems.push(`The name "${own}" is reserved. Choose another "name".`);
   } else if (needs.api !== undefined) needs.name = own;
+  if (uses !== undefined) {
+    if (!Array.isArray(uses) || !uses.every(isUse)) {
+      needs.problems.push(`"easel.uses" has to be a list with ${PACKAGE_USES.join(', ')} in it.`);
+    } else if (uses.length > 0) needs.uses = PACKAGE_USES.filter((use) => uses.includes(use));
+  }
   if (dependencies === undefined) return needs;
   if (!isRecord(dependencies)) {
     needs.problems.push('"easel.dependencies" has to be an object.');
@@ -64,6 +71,10 @@ export function readPackageNeeds(data: Readonly<Record<string, unknown>>): Packa
     }
   }
   return needs;
+}
+
+function isUse(value: unknown): value is PackageUse {
+  return PACKAGE_USES.includes(value as PackageUse);
 }
 
 /** The name of a package without the scope that npm has. Null if it cannot be used in Easel. */

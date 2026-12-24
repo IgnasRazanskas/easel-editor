@@ -1,5 +1,10 @@
 import { dirname, join } from 'node:path';
-import type { LocalPackage } from '../../shared/packages';
+import {
+  PACKAGE_USES,
+  type LocalPackage,
+  type PackageEditorCode,
+  type PackageUse,
+} from '../../shared/packages';
 import { asRecord } from '../../shared/records';
 import { readJson, writeJson } from './json-file';
 import { findOnline, isDownload } from './online-packages';
@@ -31,18 +36,61 @@ export function packageSource({ name, url }: Origin, folder: string): string {
  * @param folder Its real path.
  */
 export function editorAllowed(item: Origin, folder: string): boolean | null {
-  const source = packageSource(item, folder);
-  const answer = answersFor(item.name).find(([, given]) => given.source === source);
-  return answer?.[1].allowed ?? null;
+  return givenAnswer(item, folder)?.allowed ?? null;
 }
 
-export function setEditorAllowed(item: Origin, folder: string, allowed: boolean): void {
-  answer(item, folder, { allowed });
+/**
+ * What the user decided about a package.
+ * @param uses What it wants to do now, which can be more than what they were asked about.
+ */
+export function editorPermission(
+  item: Origin,
+  folder: string,
+  uses: readonly PackageUse[] = [],
+): Omit<PackageEditorCode, 'version'> {
+  const given = givenAnswer(item, folder);
+  const can = given?.allowed ? uses.filter((use) => given.can.includes(use)) : [];
+  const isNew = (use: PackageUse): boolean => !can.includes(use) && !given?.refused.includes(use);
+  return {
+    allowed: given?.allowed ?? null,
+    ...(uses.length > 0 ? { uses: [...uses] } : {}),
+    ...(can.length > 0 ? { can } : {}),
+    // What was not allowed to run at all is left alone, whatever else it wants.
+    ...(given?.allowed && uses.some(isNew) ? { asks: true as const } : {}),
+  };
+}
+
+/**
+ * Remembers an answer. One about more than what was allowed before leaves that as it is.
+ * @param uses What the user was asked about, besides letting it run.
+ */
+export function setEditorAllowed(
+  item: Origin,
+  folder: string,
+  allowed: boolean,
+  uses: readonly PackageUse[] = [],
+): void {
+  const { allowed: isRunning = false, can = [] } = givenAnswer(item, folder) ?? {};
+  if (allowed) answer(item, folder, { allowed, can: [...uses], refused: [] });
+  else if (!isRunning) answer(item, folder, { allowed, can: [], refused: [] });
+  else {
+    const refused = uses.filter((use) => !can.includes(use));
+    answer(item, folder, { allowed: true, can, refused });
+  }
 }
 
 interface Answer {
   allowed: boolean;
+  /** What else it can do. */
+  can: PackageUse[];
+  /** What it wanted too, and did not get. Nobody is asked about that again. */
+  refused: PackageUse[];
   off?: boolean;
+}
+
+function givenAnswer(item: Origin, folder: string): Answer | undefined {
+  const source = packageSource(item, folder);
+  return answersFor(item.name).find(([, given]) => given.source === source)?.[1];
 }
 
 /** @param next Null to forget the answer. */
@@ -53,8 +101,15 @@ function answer(item: Origin, folder: string, next: Answer | null): void {
   // A project can use a folder of the user while others use the same package from its repository.
   const key = known?.[0] ?? (given.length === 0 ? item.name : `${item.name} ${source}`);
   const answers = readAnswers();
-  if (next) answers[key] = { source, ...next };
-  else delete answers[key];
+  if (next) {
+    const { allowed, can, refused, off } = next;
+    answers[key] = {
+      ...{ source, allowed },
+      ...(allowed ? { can: ['editor', ...can] } : {}),
+      ...(refused.length > 0 ? { refused } : {}),
+      ...(off ? { off } : {}),
+    };
+  } else delete answers[key];
   writeAnswers(answers);
 }
 
@@ -70,7 +125,7 @@ export function isTurnedOff(item: Origin, folder: string): boolean {
 
 /** Leaves out all that a package adds to the editor, until {@link turnOn} or another answer. */
 export function turnOff(item: Origin, folder: string): void {
-  answer(item, folder, { allowed: false, off: true });
+  answer(item, folder, { allowed: false, can: [], refused: [], off: true });
 }
 
 /** For a package without code for the editor, about which there is nothing to ask. */
@@ -89,11 +144,17 @@ export function forgetEditorAnswer(name: string): void {
 /** The first answer about a package has its name as the key, others also have the source. */
 function answersFor(name: string): [string, Answer & { source: string }][] {
   return Object.entries(readAnswers()).flatMap(([key, value]) => {
-    const { source, allowed, off } = asRecord(value);
+    const { source, allowed, can, refused, off } = asRecord(value);
     if (key !== name && !key.startsWith(`${name} `)) return [];
     if (typeof source !== 'string' || typeof allowed !== 'boolean') return [];
-    return [[key, { source, allowed, off: off === true }]];
+    // Without a list, it is an answer from before packages could do more than add to the window.
+    const lists = { can: usesIn(can), refused: usesIn(refused) };
+    return [[key, { source, allowed, ...lists, off: off === true }]];
   });
+}
+
+function usesIn(value: unknown): PackageUse[] {
+  return Array.isArray(value) ? PACKAGE_USES.filter((use) => value.includes(use)) : [];
 }
 
 /** Without a file, or with a damaged one, nothing is allowed. */

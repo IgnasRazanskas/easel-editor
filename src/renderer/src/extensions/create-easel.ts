@@ -1,7 +1,7 @@
 import type { Entity } from 'playcanvas';
 import { assetUrl, editorFileUrl } from '../../../shared/asset-url';
 import { writeMeshFile } from '../../../shared/models/mesh-file';
-import { EASEL_API } from '../../../shared/packages';
+import { EASEL_API, type PackageEditorCode } from '../../../shared/packages';
 import { isTaken, parseShortcut, type Shortcut } from '../../../shared/shortcuts';
 import type { Editor } from '../core/editor';
 import { cleanPath, requireObject } from '../core/scene-edits';
@@ -59,6 +59,8 @@ export interface RunningPackage {
   codeVersion: string;
   /** The version of the API that it needs, if it says so. */
   api?: number;
+  /** What the user lets it do. */
+  editor: PackageEditorCode;
 }
 
 const MESH_FILE = /([^/]+)\.mesh\.glb$/;

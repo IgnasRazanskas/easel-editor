@@ -45,7 +45,10 @@ describe('the easel API', () => {
     commands = new PackageCommands((next) => (shown = next));
     const tools = new SceneTools(layout.sceneView, editor, (next) => (tool = next));
     scope = new PackageScope('maps', report);
-    const about = { name: 'maps', title: 'Map Prototyper', version: '1.2.0', codeVersion: 'a' };
+    const about = {
+      ...{ name: 'maps', title: 'Map Prototyper', version: '1.2.0', codeVersion: 'a' },
+      editor: { version: 'a', allowed: true },
+    };
     easel = createEasel(about, scope, {
       editor,
       layout,

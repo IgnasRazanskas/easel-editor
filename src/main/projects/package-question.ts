@@ -1,3 +1,4 @@
+import { USE_TEXTS, type PackageUse } from '../../shared/packages';
 import type { OutdatedFiles } from './game-files';
 
 /** Something to ask the user in a window of the system. The last button cancels. */
@@ -56,6 +57,51 @@ export function questionAbout(plan: PackageChangePlan): Question | null {
     message: `${verb} ${label}?`,
     detail: parts.join('\n\n'),
     buttons: [accept, 'Cancel'],
+  };
+}
+
+/** A package whose code for the editor the user is asked about. */
+export interface EditorRequest {
+  title: string;
+  /** Where it comes from: the address of a repository, or a folder. */
+  source: string;
+  /** What it wants to do besides adding to the window. */
+  uses: readonly PackageUse[];
+  /** True if it runs already, and now wants to do this too. */
+  isMore: boolean;
+}
+
+/**
+ * Asks whether packages may run code in Easel, all with one answer: a package does not work without
+ * those that it needs, and nobody reads the third question in a row.
+ * @param requests The package that the user knows about, and then those that come with it.
+ */
+export function questionAboutEditor(requests: readonly EditorRequest[]): Question {
+  const [{ title, isMore }, ...others] = requests as [EditorRequest, ...EditorRequest[]];
+  const wishes = ({ uses, isMore }: EditorRequest): string =>
+    listOf([
+      ...(isMore ? [] : ['add panels, tools and commands to Easel']),
+      ...uses.map((use) => USE_TEXTS[use]),
+    ]);
+  const again = (item: EditorRequest): string => (item.isMore ? 'now also wants to' : 'wants to');
+  const isOutside = requests.some(({ uses }) => uses.length > 0);
+  const sources = requests.map((request) =>
+    others.length > 0 ? `“${request.title}” from ${request.source}` : request.source,
+  );
+  return {
+    message: isMore ? `Let “${title}” do more in the editor?` : `Let “${title}” extend the editor?`,
+    detail: [
+      `It ${again(requests[0]!)}:\n${wishes(requests[0]!)}`,
+      ...others.map(
+        (other) => `“${other.title}” comes with it, and ${again(other)}:\n${wishes(other)}`,
+      ),
+      `This code runs in Easel itself, so it can read and change ${isOutside ? 'everything on this computer that you can' : 'your projects'}. Only allow packages from people you trust.`,
+      others.length > 0 ? `They come from:\n${listOf(sources)}` : `It comes from ${sources[0]}`,
+      isMore
+        ? 'Without this, it goes on with what you allowed before.'
+        : 'You can change this later in the Package Manager. Packages work in games either way.',
+    ].join('\n\n'),
+    buttons: ['Allow', 'Don’t Allow'],
   };
 }
 

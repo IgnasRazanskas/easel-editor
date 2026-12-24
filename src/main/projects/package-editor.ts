@@ -6,9 +6,10 @@ import { stripVTControlCharacters } from 'node:util';
 import editorTypes from '../../renderer/src/extensions/editor-api.ts?raw';
 import { EDITOR_MODULES } from '../../shared/editor-modules';
 import type { LocalPackage, PackageEditorCode } from '../../shared/packages';
-import { editorAllowed } from './editor-trust';
+import { editorPermission } from './editor-trust';
 import starterCode from './editor-starter.js?raw';
-import { EDITOR_FOLDER, PACKAGE_INFO_FILE } from './package-info';
+import { EDITOR_FOLDER, PACKAGE_INFO_FILE, readPackageJson } from './package-info';
+import { readPackageNeeds } from './package-needs';
 import { resolveInside } from './paths';
 import { packageFiles } from './template/easel-packages.mjs';
 
@@ -35,7 +36,8 @@ export async function describeEditorCode(
   folder: string,
 ): Promise<PackageEditorCode | undefined> {
   if (editorEntry(folder) === null) return undefined;
-  return { version: await stampOf(folder), allowed: editorAllowed(item, folder) };
+  const { uses } = readPackageNeeds(readPackageJson(folder));
+  return { version: await stampOf(folder), ...editorPermission(item, folder, uses) };
 }
 
 /** Changes when the editor code does, or other code of the package, which it can import. */

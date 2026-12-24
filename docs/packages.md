@@ -95,7 +95,8 @@ object it works as described here, in every version of Easel.
     "dependencies": {
       "net": { "url": "https://github.com/ada/net", "version": "1.0.0" },
       "voice": { "url": "https://github.com/ada/voice", "version": "0.3.1", "optional": true }
-    }
+    },
+    "uses": ["programs"]
   }
 }
 ```
@@ -107,6 +108,9 @@ object it works as described here, in every version of Easel.
   with 3.
 - `dependencies` are the [other packages that it needs](#packages-that-need-others), by the names that
   code imports them by. Leave it out if there are none.
+- `uses` lists what its [editor code](editor-packages.md) does outside of the window: `programs`, `files`
+  and `build`. The user has to [allow each](#what-it-may-do-outside-of-the-window). Leave it out if there
+  is nothing.
 - With `easel`, `name` is required and is what everyone has to call the package, because scenes and
   other packages use that name. A scope such as `@ada/` is not part of it. `script` and names that
   start with `easel` are reserved.
@@ -487,8 +491,9 @@ use the arrow keys or **‹** and **›** for the others. Below it are these fac
   Updates are never downloaded by themselves.
 - **Locate…** selects the new location of a folder that moved, for every project that links the
   package without a version.
-- **Allow in Editor…** lets the package run code that [extends Easel](#extending-the-editor). Only for
-  packages that have some.
+- **Allow in Editor…** lets the package run code that [extends Easel](#extending-the-editor), or do more
+  there than you allowed before. Only for packages that have such code. The details list what it can do and
+  what it wants to do.
 - **Turn Off in Editor** takes away all that the package adds to Easel, including its
   [types of components](#component-types), in every project on this computer. Scenes keep the data of those
   components, and games work as before. **Turn On in Editor** or **Allow in Editor…** brings it back.
@@ -647,19 +652,47 @@ project is opened that links it. It says where the package comes from.
 
 The answer is for this computer only, and never part of a project. Easel asks again if a package
 of the same name comes from another repository or folder. To change the answer, use **Allow in
-Editor…** or **Turn Off in Editor** in the Package Manager. The answers are in
-`~/.easel/editor-packages.json`, next to the [registry](#registration-and-links):
+Editor…** or **Turn Off in Editor** in the Package Manager.
+
+One question is about a package and all that come with it because it [needs them](#packages-that-need-others).
+It names each of them, with what it wants to do and where it comes from. The answer is for all of them.
+
+### What it may do outside of the window
+
+Everything that a package adds to the window needs no more than that. What reaches further has to be in
+`easel.uses` of its `package.json`, and the question lists it:
+
+| `uses`     | The question says                              | For                                                                   |
+| ---------- | ---------------------------------------------- | --------------------------------------------------------------------- |
+| `programs` | run programs on this computer                  | [Programs](editor-packages.md#programs)                               |
+| `files`    | change files of the project outside of public/ | [Files outside of `public/`](editor-packages.md#files-of-the-project) |
+| `build`    | add to Build Game                              | [Steps of Build Game](editor-packages.md#build-game)                  |
+
+If a later version wants more than you allowed, Easel asks once: **Let “Map Prototyper” do more in the
+editor?** Until you answer, and after **Don't Allow**, the package goes on with what it had. **Allow in
+Editor…** asks again.
+
+**Allow means that you trust who made the package.** The list tells what a package is meant to do, and keeps
+it from doing more by mistake. It is no wall against bad code: that runs in Easel itself, and a program
+can do everything that you can on this computer.
+
+The answers are in `~/.easel/editor-packages.json`, next to the [registry](#registration-and-links):
 
 ```json
 {
   "version": 1,
   "packages": {
-    "map-prototyper": { "source": "https://github.com/ada/map-prototyper", "allowed": true }
+    "map-prototyper": {
+      "source": "https://github.com/ada/map-prototyper",
+      "allowed": true,
+      "can": ["editor", "programs"]
+    }
   }
 }
 ```
 
-`"off": true` in such an answer means **Turn Off in Editor**, which also leaves out the components.
+Without `can`, the package can only add to the window. `refused` lists what it wanted too and did not get.
+`"off": true` means **Turn Off in Editor**, which also leaves out the components.
 
 **Add Editor Code** in the Package Manager writes a first `editor/index.js` and
 `editor/easel.d.ts`, the types of everything it can use, to a package in a folder of your own. Code

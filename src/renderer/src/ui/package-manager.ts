@@ -4,11 +4,14 @@ import {
   packageTitle,
   packageUpdate,
   suggestedVersion,
+  USE_TEXTS,
   type CatalogPackage,
   type LocalPackage,
   type OnlinePackage,
   type PackageAction,
   type PackageChange,
+  type PackageEditorCode,
+  type PackageUse,
   type PackageVersion,
 } from '../../../shared/packages';
 import { h } from './dom';
@@ -376,8 +379,8 @@ export class PackageManager {
         actions.push(action('Edit a Copy…', tip, { action: 'edit-copy', name }));
       }
     }
-    if (item.editor && !item.editor.allowed) {
-      const tip = 'Let the package add panels, tools and commands to Easel';
+    if (item.editor && !isAllowed(item.editor)) {
+      const tip = 'Asks whether the package may do what it wants to do in Easel';
       actions.push(action('Allow in Editor…', tip, { action: 'ask-editor', name }));
     } else if (item.off) {
       const tip = 'Show the components of the package again';
@@ -583,6 +586,11 @@ const DONE: Readonly<Record<PackageAction, DoneText>> = {
       : `Moved ${versions} ${versions === 1 ? 'version' : 'versions'} to the trash.`,
 };
 
+/** Whether the editor code of a package can do all that it wants to. */
+function isAllowed({ allowed, uses = [], can = [] }: PackageEditorCode): boolean {
+  return allowed === true && uses.length === can.length;
+}
+
 /** A newer version for the open project. Null if there is none, or if it does not use a version. */
 function updateOf({ linked, online }: CatalogPackage): PackageVersion | null {
   return linked && online ? packageUpdate(online) : null;
@@ -660,9 +668,14 @@ function aboutPackage(item: CatalogPackage): Row[] {
   }
   if (info?.homepage) list.push(['Website', webLink(info.homepage)]);
   if (item.extendsEditor) {
-    const allowed = item.editor?.allowed;
+    const { allowed, uses = [], can = [] } = item.editor ?? {};
     const state = allowed === false ? 'Yes, but it is turned off' : 'Yes, if you allow it';
     list.push(['Extends the editor', allowed ? 'Yes' : state]);
+    const wants = uses.filter((use) => !can.includes(use));
+    const texts = (list: readonly PackageUse[]): string =>
+      list.map((use) => USE_TEXTS[use]).join(', ');
+    if (can.length > 0) list.push(['It can also', texts(can)]);
+    if (wants.length > 0) list.push(['It also wants to', texts(wants)]);
   }
   if (item.components) {
     const titles = item.components.map(({ title }) => title).join(', ');

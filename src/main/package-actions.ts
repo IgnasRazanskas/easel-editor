@@ -1,11 +1,12 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
-import type {
-  LocalPackage,
-  PackageAction,
-  PackageChange,
-  PackageChangeResult,
-  PackageInfo,
+import {
+  withNeeded,
+  type LocalPackage,
+  type PackageAction,
+  type PackageChange,
+  type PackageChangeResult,
+  type PackageInfo,
 } from '../shared/packages';
 import {
   addOnlinePackage,
@@ -17,6 +18,7 @@ import {
   unregisterPackage,
 } from './projects/online-packages';
 import {
+  editorPermission,
   forgetEditorAnswer,
   isTurnedOff,
   packageSource,
@@ -27,6 +29,12 @@ import {
 import { addEditorCode, editorEntry } from './projects/package-editor';
 import { readPackageInfo, readPackageJson } from './projects/package-info';
 import { readPackageNeeds } from './projects/package-needs';
+import { describeNeeds } from './projects/package-problems';
+import {
+  questionAboutEditor,
+  type EditorRequest,
+  type Question,
+} from './projects/package-question';
 import { findUnusedVersions, removeUnusedVersions } from './projects/package-versions';
 import {
   Cancelled,
@@ -54,11 +62,8 @@ export interface PackageHost extends LinkHost {
   projects: () => string[];
   /** Asks the user for the folder of a package. Null means cancelled. */
   chooseFolder: (action: FolderAction, name: string) => Promise<string | null>;
-  /**
-   * Asks the user whether a package may run code in the editor.
-   * @param source Where it comes from: the address of a repository, or a folder.
-   */
-  askAboutEditor: (title: string, source: string) => Promise<boolean>;
+  /** Asks the user whether packages may run code in the editor. */
+  askAboutEditor: (question: Question) => Promise<boolean>;
 }
 
 /** Does something in the Package Manager. Null means that the user cancelled it. */
@@ -78,7 +83,7 @@ async function apply(
   change: PackageChange,
   host: PackageHost,
 ): Promise<PackageChangeResult | null> {
-  const { root, chooseFolder, trash, askAboutEditor } = host;
+  const { root, chooseFolder, trash } = host;
   switch (change.action) {
     case 'add': {
       const { name, version } = change;
@@ -124,8 +129,7 @@ async function apply(
         turnOn(item, folder); // it has no code to ask about
         return { name };
       }
-      const title = describe(folder)?.title ?? name;
-      setEditorAllowed(item, folder, await askAboutEditor(title, packageSource(item, folder)));
+      await askAboutPackage(name, host);
       return { name };
     }
     case 'block-editor': {
@@ -160,6 +164,32 @@ async function apply(
     case 'clean':
       return cleanVersions(host);
   }
+}
+
+/** Asks about the editor code of a package, and of those that come with it, in one question. */
+async function askAboutPackage(name: string, { root, askAboutEditor }: PackageHost): Promise<void> {
+  const packages = packageList(root, true);
+  describeNeeds(root, packages);
+  const asked = withNeeded(packages, name).flatMap((item) => {
+    if (!item.available || !item.folder) return [];
+    const folder = realpathSync(item.folder);
+    // What is wrong with the package is told where its problems are.
+    const { uses = [] } = readPackageNeeds(infoOf(folder));
+    const { allowed, can = [], asks } = editorPermission(item, folder, uses);
+    const isOther = item.name !== name;
+    if (isOther && (editorEntry(folder) === null || isTurnedOff(item, folder))) return [];
+    if (allowed && (isOther ? !asks : can.length === uses.length)) return [];
+    return [{ item, folder, uses, isMore: allowed === true, can }];
+  });
+  if (asked.length === 0) return;
+  const requests = asked.map(({ item, folder, uses, isMore, can }): EditorRequest => ({
+    title: describe(folder)?.title ?? item.name,
+    source: packageSource(item, folder),
+    uses: uses.filter((use) => !can.includes(use)),
+    isMore,
+  }));
+  const isAllowed = await askAboutEditor(questionAboutEditor(requests));
+  for (const { item, folder, uses } of asked) setEditorAllowed(item, folder, isAllowed, uses);
 }
 
 /** Removes the versions of packages that no project uses anymore, after asking. */

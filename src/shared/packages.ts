@@ -38,12 +38,32 @@ export interface PackageInfo {
   screenshots?: PackageScreenshot[];
 }
 
+/**
+ * What the editor code of a package can do besides adding to the window of Easel, if its
+ * `package.json` lists it in `easel.uses` and the user allows it.
+ */
+export const PACKAGE_USES = ['programs', 'files', 'build'] as const;
+export type PackageUse = (typeof PACKAGE_USES)[number];
+
+/** In words that go on from "it can" and "it wants to". */
+export const USE_TEXTS: Readonly<Record<PackageUse, string>> = {
+  programs: 'run programs on this computer',
+  files: 'change files of the project outside of public/',
+  build: 'add to Build Game',
+};
+
 /** The code of a package that extends the editor, in its `editor/` folder. */
 export interface PackageEditorCode {
   /** Changes when its files do. */
   version: string;
   /** Whether the user lets it run on this computer. Null if they were not asked yet. */
   allowed: boolean | null;
+  /** What it wants to do besides that. Left out if there is nothing. */
+  uses?: PackageUse[];
+  /** The part of it that the user allowed. Left out if there is none. */
+  can?: PackageUse[];
+  /** True if it wants more than what the user was asked about. It runs without that until then. */
+  asks?: true;
 }
 
 /** Another package that a package needs. */
@@ -171,6 +191,43 @@ export interface PackageChangeResult {
   /** How many versions were removed. */
   count?: number;
   warning?: string;
+}
+
+/**
+ * A package and those that come with it because it needs them, also those that they need. The
+ * package itself is the first.
+ */
+export function withNeeded<T extends Pick<LocalPackage, 'name' | 'needs'>>(
+  packages: readonly T[],
+  name: string,
+): T[] {
+  const found: T[] = [];
+  const names = [name];
+  for (const next of names) {
+    const item = packages.find((other) => other.name === next);
+    if (!item) continue;
+    found.push(item);
+    for (const { name: needed, optional } of item.needs ?? []) {
+      if (!optional && !names.includes(needed)) names.push(needed);
+    }
+  }
+  return found;
+}
+
+/**
+ * Why the editor code of a package cannot do something. Null if it can.
+ * @param code Undefined if there is none that can be used.
+ */
+export function whyNotAllowed(
+  title: string,
+  code: Omit<PackageEditorCode, 'version'> | undefined,
+  use: PackageUse,
+): string | null {
+  if (!code?.allowed) return `${title} is not allowed to extend the editor.`;
+  if (code.can?.includes(use)) return null;
+  return code.uses?.includes(use)
+    ? `${title} is not allowed to ${USE_TEXTS[use]}. Allow in Editor… in the Package Manager asks about it.`
+    : `${title} has to list "${use}" in "easel.uses" of its package.json before it can ${USE_TEXTS[use]}.`;
 }
 
 /** What to call a package: its title, or else the name that code imports it by. */

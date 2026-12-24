@@ -36,6 +36,17 @@ it('reads the api version and what the package depends on', () => {
   });
 });
 
+it('reads what the editor code of a package does outside of the window', () => {
+  const read = (uses: unknown) => readPackageNeeds({ name: 'inventory', easel: { api: 2, uses } });
+  expect(read(['build', 'programs', 'build']).uses).toEqual(['programs', 'build']);
+  expect(read([]).uses).toBeUndefined();
+  for (const uses of ['programs', ['internet']]) {
+    expect(read(uses).problems).toEqual([
+      '"easel.uses" has to be a list with programs, files, build in it.',
+    ]);
+  }
+});
+
 it('needs a name that works everywhere', () => {
   const problemsOf = (name: unknown): string[] =>
     readPackageNeeds({ name, easel: { api: 2 } }).problems;
