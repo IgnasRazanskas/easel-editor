@@ -841,7 +841,8 @@ stored like the attributes of scripts above. A field that has its default is lef
 the same. The component is then a placeholder:
 
 - It is saved exactly as it was, with the same keys in the same order. Its object can be moved, copied,
-  deleted and put in a prefab, and the component can be removed. Its values cannot be changed.
+  deleted and put in a prefab, and the component can be removed. Its values cannot be changed in the
+  [Inspector](editor.md#inspector), which says why and shows them.
 - In an instance of a prefab it is not brought up to date, and the entries in `overrides` that start
   with its type stay as they are. Easel catches up on that when the package is back.
 - A value of another kind than its field, such as `"slots": "many"`, makes only that component a

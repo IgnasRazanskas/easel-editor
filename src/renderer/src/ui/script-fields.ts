@@ -9,6 +9,9 @@ import {
   type JsonValue,
   type ScriptAttribute,
 } from '../../../shared/scripts';
+import type { ComponentType } from '../../../shared/component-types';
+import type { Component } from '../core/component';
+import type { PackageComponent } from '../core/components/package';
 import type { ScriptComponent } from '../core/components/script';
 import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
@@ -33,21 +36,24 @@ import { icon } from './icons';
 import { objectField } from './object-field';
 
 /** Where a value is stored: an attribute, an element of a list or a field of a JSON attribute. */
-interface Slot {
-  get: (script: ScriptComponent) => JsonValue;
-  set: (script: ScriptComponent, value: JsonValue) => void;
+interface Slot<T> {
+  get: (target: T) => JsonValue;
+  set: (target: T, value: JsonValue) => void;
 }
 
-/** Attributes next to each other: those of a script, or the fields of a JSON attribute. */
-interface SlotGroup {
-  get: (script: ScriptComponent) => Readonly<Record<string, unknown>>;
-  set: (script: ScriptComponent, name: string, value: JsonValue) => void;
+/**
+ * Attributes next to each other: those of a script, the fields of a component of a package, or
+ * those of a JSON attribute.
+ */
+interface SlotGroup<T> {
+  get: (target: T) => Readonly<Record<string, unknown>>;
+  set: (target: T, name: string, value: JsonValue) => void;
 }
 
-interface Context {
+interface Context<T> {
   editor: Editor;
-  /** The same script on every selected object. */
-  targets: readonly ScriptComponent[];
+  /** The same script, or component of a package, on every selected object. */
+  targets: readonly T[];
 }
 
 /** Inspector fields for the attributes a script declares. */
@@ -64,16 +70,32 @@ export function scriptFields(
   return withProperties(fields, properties);
 }
 
-function attributeFields(
-  context: Context,
+/** Inspector fields for the fields of a component that a package adds. */
+export function packageFields(
+  editor: Editor,
+  { fields }: ComponentType,
+  targets: readonly PackageComponent[],
+): Field[] {
+  const made = attributeFields({ editor, targets }, fields, {
+    get: (component) => component.allProperties(),
+    set: (component, name, value) => component.setProperty(name, value),
+  });
+  return withProperties(
+    made,
+    fields.map((field) => field.name),
+  );
+}
+
+function attributeFields<T extends Component>(
+  context: Context<T>,
   attributes: readonly ScriptAttribute[],
-  group: SlotGroup,
+  group: SlotGroup<T>,
 ): Field[] {
   return attributes.map((attribute) => {
     const label = attribute.title ?? labelFromName(attribute.name);
-    const slot: Slot = {
-      get: (script) => resolveAttributeValue(attribute, group.get(script)[attribute.name]),
-      set: (script, value) => group.set(script, attribute.name, value),
+    const slot: Slot<T> = {
+      get: (target) => resolveAttributeValue(attribute, group.get(target)[attribute.name]),
+      set: (target, value) => group.set(target, attribute.name, value),
     };
     const field = attribute.array
       ? listField(context, label, attribute, slot)
@@ -95,11 +117,11 @@ function withHeading(field: Field, { header, space }: ScriptAttribute): Field {
 }
 
 /** Marks a field while its `@required` attribute is not set on one of the objects. */
-function withRequired(
-  { editor, targets }: Context,
+function withRequired<T>(
+  { editor, targets }: Context<T>,
   field: Field,
   attribute: ScriptAttribute,
-  get: Slot['get'],
+  get: Slot<T>['get'],
 ): Field {
   if (!attribute.required) return field;
   const refresh = (): void => {
@@ -112,12 +134,12 @@ function withRequired(
 }
 
 /** Hides or disables a field depending on the attributes next to it. */
-function withConditions(
-  { targets }: Context,
+function withConditions<T>(
+  { targets }: Context<T>,
   field: Field,
   { visibleIf, enabledIf }: ScriptAttribute,
   siblings: readonly ScriptAttribute[],
-  group: SlotGroup,
+  group: SlotGroup<T>,
 ): Field {
   if (!visibleIf && !enabledIf) return field;
   const refresh = (): void => {
@@ -142,11 +164,11 @@ function initialCurve(attribute: ScriptAttribute): CurveData {
 }
 
 /** The field for a single value of an attribute's type. */
-function valueField(
-  context: Context,
+function valueField<T extends Component>(
+  context: Context<T>,
   label: string,
   attribute: ScriptAttribute,
-  { get, set }: Slot,
+  { get, set }: Slot<T>,
 ): Field {
   const { editor, targets } = context;
   const { history } = editor;
@@ -157,23 +179,23 @@ function valueField(
       value: JSON.stringify(o.value),
       label: o.label,
     }));
-    const getOption = (script: ScriptComponent): string => JSON.stringify(get(script));
-    const setOption = (script: ScriptComponent, value: string): void =>
-      set(script, JSON.parse(value) as JsonValue);
+    const getOption = (target: T): string => JSON.stringify(get(target));
+    const setOption = (target: T, value: string): void =>
+      set(target, JSON.parse(value) as JsonValue);
     return selectField(label, options, targets, getOption, setOption, history);
   }
 
-  const getVector = (script: ScriptComponent): number[] => get(script) as number[];
+  const getVector = (target: T): number[] => get(target) as number[];
   switch (attribute.type) {
     case 'boolean':
-      return checkboxField(label, targets, (s) => get(s) as boolean, set, history);
+      return checkboxField(label, targets, (t) => get(t) as boolean, set, history);
     case 'number': {
       const { min, max, step } = attribute;
       const range = { min, max, step, slider: true };
-      return numberField(label, targets, (s) => get(s) as number, set, history, range);
+      return numberField(label, targets, (t) => get(t) as number, set, history, range);
     }
     case 'string': {
-      const getText = (script: ScriptComponent): string => get(script) as string;
+      const getText = (target: T): string => get(target) as string;
       return textField(label, targets, getText, set, history, attribute.placeholder);
     }
     case 'vec2':
@@ -186,16 +208,16 @@ function valueField(
     case 'rgba':
       return colorField(label, targets, getVector, set, history);
     case 'entity':
-      return objectField(label, editor, targets, (s) => get(s) as string | null, set, {
+      return objectField(label, editor, targets, (t) => get(t) as string | null, set, {
         prefabs: true,
       });
     case 'asset':
-      return scriptAssetField(context, label, attribute, { get, set });
+      return attributeAssetField(context, label, attribute, { get, set });
     case 'curve':
       return curveField(
         label,
         targets,
-        (s) => readCurve(get(s)) ?? initialCurve(attribute),
+        (t) => readCurve(get(t)) ?? initialCurve(attribute),
         set,
         history,
       );
@@ -205,38 +227,42 @@ function valueField(
 }
 
 /** A field for the project's files that fit an asset attribute. */
-function scriptAssetField(
-  { editor, targets }: Context,
+function attributeAssetField<T extends Component>(
+  { editor, targets }: Context<T>,
   label: string,
   { assetType }: ScriptAttribute,
-  { get, set }: Slot,
+  { get, set }: Slot<T>,
 ): Field {
   const assets = editor.library.assets.filter((a) => !assetType || a.type === assetType);
   const paths = assets.map((a) => a.path).sort((a, b) => a.localeCompare(b));
-  const getPath = (script: ScriptComponent): string | null =>
-    (get(script) as string | null) || null;
+  const getPath = (target: T): string | null => (get(target) as string | null) || null;
   return assetField(label, { paths, canShow: true }, editor, targets, getPath, set);
 }
 
 /** The fields of a JSON attribute, in a group that can be folded. */
-function jsonField(
-  context: Context,
+function jsonField<T extends Component>(
+  context: Context<T>,
   label: string,
   attribute: ScriptAttribute,
-  { get, set }: Slot,
+  { get, set }: Slot<T>,
 ): Field {
   const fields = attributeFields(context, attribute.schema ?? [], {
-    get: (script) => get(script) as JsonObject,
-    set: (script, name, value) => set(script, { ...(get(script) as JsonObject), [name]: value }),
+    get: (target) => get(target) as JsonObject,
+    set: (target, name, value) => set(target, { ...(get(target) as JsonObject), [name]: value }),
   });
   return groupField(label, fields);
 }
 
 /** A list of values: a field for each of them, with buttons to add and remove values. */
-function listField(context: Context, label: string, attribute: ScriptAttribute, slot: Slot): Field {
+function listField<T extends Component>(
+  context: Context<T>,
+  label: string,
+  attribute: ScriptAttribute,
+  slot: Slot<T>,
+): Field {
   const { targets } = context;
   const { history } = context.editor;
-  const valuesOf = (script: ScriptComponent): JsonValue[] => slot.get(script) as JsonValue[];
+  const valuesOf = (target: T): JsonValue[] => slot.get(target) as JsonValue[];
   const edit = (change: (values: JsonValue[]) => JsonValue[]): void => {
     history.transact(`Edit ${label}`, () => {
       for (const target of targets) slot.set(target, change(valuesOf(target)));
@@ -244,14 +270,14 @@ function listField(context: Context, label: string, attribute: ScriptAttribute, 
   };
 
   const buildItem = (index: number): Field => {
-    const item: Slot = {
-      get: (script) => {
-        const value = valuesOf(script)[index];
+    const item: Slot<T> = {
+      get: (target) => {
+        const value = valuesOf(target)[index];
         return resolveItem(attribute, value) ?? zeroValue(attribute);
       },
-      set: (script, value) => {
-        const values = valuesOf(script);
-        if (index < values.length) slot.set(script, values.with(index, value));
+      set: (target, value) => {
+        const values = valuesOf(target);
+        if (index < values.length) slot.set(target, values.with(index, value));
       },
     };
     const name = `Element ${index}`;

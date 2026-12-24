@@ -7,7 +7,7 @@ export interface AddItem {
   label: string;
   /** The folders it is in, from the outside in. None for what is at the top. */
   folders: readonly string[];
-  kind: 'component' | 'script';
+  kind: 'component' | 'package' | 'script';
   action: () => void;
 }
 
@@ -59,6 +59,7 @@ function inGroup(item: AddItem): AddItem {
 
 function itemIcon({ kind, label }: AddItem): IconName {
   if (kind === 'script') return 'script';
+  if (kind === 'package') return 'gameObject';
   return BUILT_INS.get(label)?.icon ?? 'gameObject';
 }
 

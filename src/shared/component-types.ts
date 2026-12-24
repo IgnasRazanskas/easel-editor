@@ -3,7 +3,7 @@
  * `components/` folder. That is data, not code, so scenes open and show it before anything runs.
  */
 
-import { EASEL_API, type LocalPackage } from './packages';
+import { EASEL_API, packageTitle, type LocalPackage } from './packages';
 import { isRecord } from './records';
 import {
   canBeEmpty,
@@ -52,6 +52,27 @@ export function usableComponentTypes(packages: readonly LocalPackage[]): Compone
   return packages.flatMap(({ linked, available, off, api = 1, components = [] }) =>
     linked && available && !off && api <= EASEL_API ? components : [],
   );
+}
+
+/**
+ * Why the editor cannot use a type of component, in words for the user. Null if it can.
+ * @param packages Those of the project.
+ */
+export function whyMissing(packages: readonly LocalPackage[], type: string): string | null {
+  if (usableComponentTypes(packages).some((other) => other.type === type)) return null;
+  const name = packageOfType(type) ?? type;
+  const item = packages.find((other) => other.name === name);
+  if (!item?.linked)
+    return `The project does not have the package ${name}, which adds this component.`;
+  const title = packageTitle(item);
+  if (!item.available)
+    return `The package ${title}, which adds this component, is not on this computer.`;
+  if (item.off)
+    return `The package ${title}, which adds this component, is turned off in the editor.`;
+  if ((item.api ?? 1) > EASEL_API) {
+    return `The package ${title}, which adds this component, needs a newer Easel.`;
+  }
+  return `The package ${title} has no component "${type}" in the version that is used, or its file has a mistake.`;
 }
 
 // --- Values ------------------------------------------------------------------------------------

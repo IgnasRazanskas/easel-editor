@@ -1,4 +1,6 @@
 import { LOOK_COLORS, sameSceneIcon, type SceneIcon } from '../../../shared/object-looks';
+import { packageOfType } from '../../../shared/component-types';
+import { packageTitle } from '../../../shared/packages';
 import { commonTags } from '../../../shared/tags';
 import type { Component } from '../core/component';
 import { AnimComponent } from '../core/components/anim';
@@ -22,6 +24,7 @@ import {
 import { characterFields, colliderFields, jointFields, rigidbodyFields } from './physics-fields';
 import { lightFields } from './light-fields';
 import { LightComponent } from '../core/components/light';
+import { findPackageType, listPackageTypes, PackageComponent } from '../core/components/package';
 import { getComponentDefinition, listComponentDefinitions } from '../core/components/registry';
 import { ScriptComponent, scriptType } from '../core/components/script';
 import { SoundComponent } from '../core/components/sound';
@@ -56,11 +59,13 @@ import {
 import { icon, meshIcon, sceneIconName } from './icons';
 import { animFields, meshRendererFields } from './model-fields';
 import { showNotification } from './notifications';
+import type { PackageManager } from './package-manager';
+import { placeholderField } from './package-placeholder';
 import { overrideEntries, overridesMenu } from './prefab-menus';
 import type { ProjectController } from './project-controller';
 import type { ProjectPanel } from './project-panel';
 import { showSceneIconPicker } from './scene-icon-picker';
-import { finishEditing, scriptFields } from './script-fields';
+import { finishEditing, packageFields, scriptFields } from './script-fields';
 import { soundFields } from './sound-fields';
 import { tagEditor } from './tag-editor';
 
@@ -101,6 +106,7 @@ export class InspectorPanel {
     private readonly project?: Pick<ProjectPanel, 'events' | 'describeSelection'>,
     private readonly files?: Pick<ProjectController, 'openInCodeEditor'>,
     private readonly packageSections?: Pick<InspectorSections, 'events' | 'render'>,
+    private readonly packageManager?: Pick<PackageManager, 'open'>,
   ) {
     this.element = h('div', { class: 'inspector' });
     packageSections?.events.on('changed', () => this.queue('render'));
@@ -437,6 +443,8 @@ export class InspectorPanel {
       if (field.property) this.markOverrides(field.element, propertyKey(type, field.property));
     }
 
+    this.watchPlaceholders(components);
+
     const scripts = components.filter((c) => c instanceof ScriptComponent);
     // Every component but the Transform can be switched off.
     const canDisable = components.every((c) => c.canBeDisabled);
@@ -479,6 +487,7 @@ export class InspectorPanel {
       if (source) header.title = source.path;
       else body.append(missingScriptNote(script.scriptName));
     }
+    if (packageOfType(type) !== null) header.title = this.describePackageType(type);
 
     const more = h('button', {
       class: 'icon-button',
@@ -498,6 +507,27 @@ export class InspectorPanel {
       showContextMenu(e.clientX, e.clientY, this.componentMenu(type, components));
     });
     return section;
+  }
+
+  /** Shows a component of a package anew once it becomes a placeholder, or can be used again. */
+  private watchPlaceholders(components: readonly Component[]): void {
+    const areUsable = (): boolean =>
+      components.every((c) => !(c instanceof PackageComponent) || c.problem === null);
+    const wereUsable = areUsable();
+    this.fields.push({
+      refresh: () => {
+        if (areUsable() !== wereUsable) this.queue('render');
+      },
+    });
+  }
+
+  /** What a component of a package is for, and which package it is from. */
+  private describePackageType(type: string): string {
+    const name = packageOfType(type);
+    const item = this.editor.library.packages.find((other) => other.name === name);
+    const from = `From the package ${item ? packageTitle(item) : name}`;
+    const description = findPackageType(type)?.description;
+    return description ? `${description}\n\n${from}` : from;
   }
 
   // --- Dragging --------------------------------------------------------------------------
@@ -691,6 +721,15 @@ export class InspectorPanel {
 
   private fieldsFor(components: Component[]): Field[] {
     const history = this.editor.history;
+    if (components.length > 0 && components.every((c) => c instanceof PackageComponent)) {
+      const type = findPackageType(components[0]!.type);
+      if (type && components.every((c) => c.problem === null)) {
+        return packageFields(this.editor, type, components);
+      }
+      const { packageManager } = this;
+      const open = packageManager && ((name: string) => packageManager.open(name));
+      return [placeholderField(this.editor.library.packages, components, open)];
+    }
     const transforms = components.filter((c) => c instanceof TransformComponent);
     if (transforms.length === components.length && transforms.length > 0) {
       const fields = [
@@ -914,12 +953,20 @@ export class InspectorPanel {
   }
 
   /**
-   * Built-in components and scripts that at least one selected object is missing. The scripts are
-   * in folders like those of the project, so that the menu does not list all of them at once.
+   * Built-in components, those of packages and scripts that at least one selected object is
+   * missing. The scripts are in folders like those of the project, so that the menu does not list
+   * all of them at once.
    */
   private addComponentItems(): AddItem[] {
     const { editor, targets } = this;
     const isMissing = (type: string): boolean => targets.some((t) => !t.hasComponent(type));
+
+    const add = (type: string): void =>
+      editor.history.transact('Add Component', () => {
+        for (const t of targets) {
+          if (!t.hasComponent(type)) editor.addComponent(t, getComponentDefinition(type)!.create());
+        }
+      });
 
     const builtIn = listComponentDefinitions()
       .filter((d) => d.addable && isMissing(d.type))
@@ -927,13 +974,15 @@ export class InspectorPanel {
         label: d.displayName,
         folders: [],
         kind: 'component',
-        action: () =>
-          editor.history.transact('Add Component', () => {
-            for (const t of targets) {
-              if (!t.hasComponent(d.type)) editor.addComponent(t, d.create());
-            }
-          }),
+        action: () => add(d.type),
       }));
+    const packaged = listPackageTypes()
+      .filter(({ type }) => isMissing(type))
+      .map(({ type, title, menu }): AddItem => {
+        const item = editor.library.packages.find((p) => p.name === packageOfType(type));
+        const folder = menu ?? (item ? packageTitle(item) : type);
+        return { label: title, folders: [folder], kind: 'package', action: () => add(type) };
+      });
     const scripts = editor.library.scripts
       .filter((s) => isMissing(scriptType(s.name)))
       .map((s): AddItem => ({
@@ -942,7 +991,7 @@ export class InspectorPanel {
         kind: 'script',
         action: () => editor.addScript(targets, s.name),
       }));
-    return [...builtIn, ...scripts];
+    return [...builtIn, ...packaged, ...scripts];
   }
 }
 

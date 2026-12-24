@@ -247,8 +247,13 @@ The fields are like the [attributes of scripts](scripts.md#attribute-types):
   Do not rename a type: scenes find it by `type`.
 - Changing a `default` changes every object that left the field alone, because scenes do not store it.
 
+In the editor the components are like those of Easel. They are in **Add Component** and in the Inspector,
+which shows the fields above with the same controls as attributes of scripts. They can be copied, undone,
+edited on several objects at once, overridden in instances of prefabs, compared and merged. In **Add
+Component** the type above is **Inventory ▸ Container** if the title of the package is `Inventory`.
+
 [Scenes and prefabs](scene-format.md#components-of-packages-packagename) describes how the components are
-stored, and what happens to them without the package.
+stored. Without the package they are [placeholders](editor.md#inspector), which keep what is saved.
 
 ## Code that runs when the game starts
 

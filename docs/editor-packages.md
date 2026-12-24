@@ -399,9 +399,11 @@ others need too, write a file with `easel.assets.write`.
 
 ## What is not possible yet
 
-- Types of components for scenes. Use a [script](scripts.md) of the package, whose attributes the
-  Inspector shows.
-- Entries in **Add Component**, the **+** menu of the Hierarchy or the menus of the Project panel
+- Types of components for scenes from the code of the editor. They are
+  [files in `components/`](packages.md#component-types), which also puts them in **Add Component**
+  and gives them fields in the Inspector. Those fields cannot have controls of your own; add a
+  [section](#inspector) instead.
+- Entries in the **+** menu of the Hierarchy or the menus of the Project panel
 - Previews or editors for types of files
 - Shortcuts that replace those of Easel
 - Editor code in Play windows, the launcher or the Settings window

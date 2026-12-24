@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readComponentTypes } from '../../../shared/component-types';
 import type { LocalPackage } from '../../../shared/packages';
 import type { ProjectFile } from '../../../shared/project';
 import type { PackageComponent } from './components/package';
 import { getComponentDefinition } from './components/registry';
 import { Editor } from './editor';
 import type { GameObject } from './game-object';
+import { packageWith } from './package-types.test-helpers';
 import { packageDocuments } from './prefabs/package-files';
 import type { GameObjectData, SceneData } from './serialization';
 
@@ -23,13 +23,8 @@ const DEFINITION = {
 };
 
 /** The package as the project has it. */
-function inventory(definition: object = DEFINITION): LocalPackage {
-  const file = { path: 'components/container.json', contents: JSON.stringify(definition) };
-  const { types, problems } = readComponentTypes('inventory', [file]);
-  expect(problems).toEqual([]);
-  const place = { folder: '/inventory', linked: true, available: true };
-  return { name: 'inventory', ...place, api: 2, components: types };
-}
+const inventory = (definition: object = DEFINITION): LocalPackage =>
+  packageWith('inventory', [definition]);
 
 const present = [inventory()];
 /** Each way in which a package can be gone. */

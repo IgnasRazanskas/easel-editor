@@ -207,7 +207,7 @@ export function startEditor(root: HTMLElement): void {
   const game = new PlayController(editor, bridge, notify, showStarting, settled);
   game.pauseWhileEditing = toolbar.pauseWhileEditing;
   const inspectorSections = new InspectorSections();
-  const inspector = new InspectorPanel(editor, project, controller, inspectorSections);
+  const inspector = new InspectorPanel(editor, project, controller, inspectorSections, packages);
   layout.mount({
     toolbar: toolbar.element,
     hierarchy: hierarchy.element,

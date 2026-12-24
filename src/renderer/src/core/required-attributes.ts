@@ -1,4 +1,7 @@
-/** What is left empty of the attributes that scripts mark as `@required`. */
+/**
+ * What is left empty of the attributes that scripts mark as `@required`, and of the fields that
+ * packages mark as `required`.
+ */
 
 import {
   isConditionMet,
@@ -7,6 +10,7 @@ import {
   type JsonValue,
   type ScriptAttribute,
 } from '../../../shared/scripts';
+import { findPackageType, PackageComponent } from './components/package';
 import { ScriptComponent } from './components/script';
 import type { Editor } from './editor';
 import type { GameObject } from './game-object';
@@ -54,8 +58,8 @@ export function missingRequired(editor: Editor): string[] {
 }
 
 /**
- * The empty required attributes of the scripts in a scene. Those that a condition hides or disables
- * do not count.
+ * The empty required attributes of the scripts, and fields of the components of packages, in a
+ * scene. Those that a condition hides or disables do not count.
  */
 export function findMissing(editor: Editor, scene: Scene): MissingAttribute[] {
   const missing: MissingAttribute[] = [];
@@ -83,6 +87,13 @@ export function findMissing(editor: Editor, scene: Scene): MissingAttribute[] {
   };
   for (const object of scene.objects()) {
     for (const component of object.components) {
+      if (component instanceof PackageComponent) {
+        const type = findPackageType(component.type);
+        if (!type || component.problem !== null) continue;
+        const path = `${object.name} ▸ ${type.title}`;
+        check(object, type.fields, component.allProperties(), path);
+        continue;
+      }
       if (!(component instanceof ScriptComponent)) continue;
       const script = editor.library.findScript(component.scriptName);
       if (!script) continue;

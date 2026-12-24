@@ -162,8 +162,10 @@ The Console lists one row for each problem and message, with its origin at the e
   is not valid.
 - **Code**: errors and likely mistakes in the code
   ([what is checked](projects.md#checking-the-code)).
-- **Scene**: in the open scene, [required attributes](scripts.md#required-attributes) that are not
-  set (`Required value is not set: Player ▸ Turret ▸ Bullet`) and scripts the project does not have.
+- **Scene**: in the open scene, [required attributes](scripts.md#required-attributes) of scripts and
+  `required` fields of [components of packages](packages.md#component-types) that are not set
+  (`Required value is not set: Player ▸ Turret ▸ Bullet`), scripts the project does not have, and
+  components whose package is missing or that have a value of the wrong kind.
 - **Prefab**: the same in the prefab that is open in [prefab mode](#prefab-mode).
 - **Package**: errors in packages that [extend the editor](editor-packages.md#errors), with the title
   of the package. They go away when its code changes, or when it is removed or turned off.
@@ -1035,10 +1037,12 @@ name, and a **⋮** button for the component menu) and its fields ([components](
     [**Particle System**](scene-format.md#particle-system) and [**Sprite**](scene-format.md#sprite)
   - **UI** includes [**Screen**, **Element**, **Button**, **Layout Group** and **Scroll View**](world-ui.md)
 
-  A **Scripts** folder has the project's scripts in their folders. **Camera**, **Light**,
+  Components that [packages](packages.md#component-types) add are in a folder with the title of their
+  package, or in the one that the package names, which can be one of those above. A **Scripts** folder
+  has the project's scripts in their folders. **Camera**, **Light**,
   **Sound**, **Audio Listener**, **Particle System**, **Sprite** and the **UI** components have
   the icons the [Hierarchy](#hierarchy) shows for objects with them, and the other built-in
-  components have the cube icon. Typing searches all folders, by the names of components and folders. A component is
+  components and those of packages have the cube icon. Typing searches all folders, by the names of components and folders. A component is
   offered while at least one selected object does not have it, and a group only while it has a
   component to offer.
 
@@ -1047,6 +1051,13 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   **Move Down** and **Remove Component**. The Transform stays first and cannot be removed.
   The menu of a script component starts with **Edit Script**, which opens its file in the code
   editor. Built-in components and missing scripts do not have it.
+- Hovering the header of a component that a package adds shows what it is for and the title of the
+  package. If the package is not in the project, not on this computer, turned off in the editor or
+  needs a newer Easel, or if the file has a value of the wrong kind, the component is a
+  **placeholder**: it has no checkbox and no fields, but says why, shows its saved values as JSON, and
+  has the button **Open Package Manager**. Those values stay in the file
+  [as they are](scene-format.md#components-of-packages-packagename). The fields are back as soon as the
+  package is.
 - Dragging a component header moves it among the others, or onto a row of the
   [Hierarchy](#hierarchy) to move or copy it to another object. Dragging a script from the Project
   panel between two components adds it there.

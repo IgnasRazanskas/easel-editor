@@ -7,6 +7,7 @@ import { CameraComponent } from './components/camera';
 import { SpriteComponent } from './components/sprite';
 import { LightComponent } from './components/light';
 import { MeshRendererComponent } from './components/mesh-renderer';
+import { PackageComponent } from './components/package';
 import { ParticleSystemComponent } from './components/particle-system';
 import { getComponentDefinition } from './components/registry';
 import { AudioListenerComponent, SoundComponent } from './components/sound';
@@ -952,7 +953,11 @@ export class Editor {
     const values: Record<string, unknown> = { ...data };
     delete values['type'];
     this.history.transact('Paste Component Values', () => {
-      for (const component of targets) component.applyValues(values);
+      for (const component of targets) {
+        // Also what a placeholder has in the place of the values, all at once.
+        if (component instanceof PackageComponent) component.replaceValues(values);
+        else component.applyValues(values);
+      }
     });
   }
 

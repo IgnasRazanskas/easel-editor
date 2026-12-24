@@ -1,3 +1,6 @@
+import { whyMissing } from '../../../shared/component-types';
+import { PackageComponent } from '../core/components/package';
+import { getComponentDefinition } from '../core/components/registry';
 import { ScriptComponent } from '../core/components/script';
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
@@ -41,7 +44,10 @@ export function watchSceneProblems(
   watch();
 }
 
-/** Scripts of a scene that cannot work: those that are gone, and empty `@required` attributes. */
+/**
+ * Scripts and components of packages of a scene that cannot work: those that are gone, values of
+ * another kind, and empty required ones.
+ */
 export function sceneProblems(editor: Editor, scene: Scene, origin: string): ConsoleEntry[] {
   // By key: an object can have the same script twice, with the same problem.
   const entries = new Map<string, ConsoleEntry>();
@@ -51,6 +57,12 @@ export function sceneProblems(editor: Editor, scene: Scene, origin: string): Con
   };
   for (const object of scene.objects()) {
     for (const component of object.components) {
+      if (component instanceof PackageComponent) {
+        const reason = whyPlaceholder(editor, component);
+        const title = getComponentDefinition(component.type)?.displayName ?? component.type;
+        if (reason !== null) add(`${title}: ${reason}`, object);
+        continue;
+      }
       if (!(component instanceof ScriptComponent)) continue;
       if (editor.library.findScript(component.scriptName)) continue;
       add(`The project has no script named "${component.scriptName}".`, object);
@@ -60,4 +72,13 @@ export function sceneProblems(editor: Editor, scene: Scene, origin: string): Con
     add(`Required value is not set: ${path}`, object);
   }
   return [...entries.values()];
+}
+
+/** Null for one that works, which it also does in games while its package is off in the editor. */
+function whyPlaceholder(editor: Editor, component: PackageComponent): string | null {
+  const { problem, type, packageName } = component;
+  if (problem === null) return null;
+  const { packages } = editor.library;
+  if (packages.some(({ name, off }) => name === packageName && off)) return null;
+  return whyMissing(packages, type) ?? `A value cannot be used: ${problem}`;
 }
