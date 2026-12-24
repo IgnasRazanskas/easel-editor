@@ -8,6 +8,7 @@ Keep it separate from the project, with neither folder inside the other.
 Tween library/
   package.json
   thumbnail.png
+  images/slide.png
   index.js
   scripts/Slide.ts
   assets/Slider.prefab.json
@@ -19,13 +20,14 @@ the files anywhere under `scripts/` can use `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`
 `.tsx`. Use ES module exports for script classes. Keep runtime files, including prefabs,
 under `assets/`. Treat that entire folder as public. Easel skips hidden names starting with
 a dot, symbolic links, `node_modules`, declaration files and minified scripts in `scripts/`.
-Files outside those two folders other than the index, `package.json` and the thumbnail are
-not discovered.
+Files outside those two folders other than the index, `package.json` and the images that it
+names are not discovered.
 
 ## Describing a package
 
-The optional `package.json` in the folder of the package says what it is. The file never
-becomes part of a game.
+The optional `package.json` in the folder of the package says what it is, for the Package
+Manager and for [websites that list packages](package-listing.md). The file and the images it
+names never become part of a game.
 
 ```json
 {
@@ -34,7 +36,11 @@ becomes part of a game.
   "description": "Moves, turns and scales objects over time.",
   "version": "1.2.0",
   "author": "Ada",
-  "thumbnail": "images/cover.png"
+  "license": "MIT",
+  "homepage": "https://ada.example/tween",
+  "keywords": ["animation", "motion"],
+  "thumbnail": "images/cover.png",
+  "screenshots": ["images/slide.png", { "image": "images/ease.png", "caption": "Every ease" }]
 }
 ```
 
@@ -44,9 +50,14 @@ becomes part of a game.
 | `description` | What it is for. Can have several lines, with `\n`.                                         | 2000         |
 | `version`     | Any text, for people to read.                                                              | 40           |
 | `author`      | A name, or an object with a `name` as npm has it.                                          | 120          |
+| `license`     | Any text, such as `MIT`.                                                                   | 60           |
+| `homepage`    | An address that starts with `https://`.                                                    | 500          |
+| `keywords`    | At most 20 words that Search in the Package Manager finds the package by.                  | 40 each      |
 | `thumbnail`   | An image inside the package: `.png`, `.jpg`, `.jpeg`, `.webp` or `.avif`, of at most 2 MB. | —            |
+| `screenshots` | At most 8 such images: paths, or objects with `image` and an optional `caption`.           | 200, caption |
 
-Longer text is cut off. Every field is optional. Other fields are ignored, also
+Longer text is cut off. Every field is optional. [Listing packages](package-listing.md#fields)
+has the exact rules. Other fields are ignored, also
 `dependencies`, except `types` for [autocomplete](#autocomplete). Without `thumbnail`, Easel
 uses `thumbnail.png`, `thumbnail.jpg` or `thumbnail.webp` next to `package.json`, the first that
 exists. A `package.json` that is not valid JSON is reported in a notification, and the package
@@ -64,8 +75,8 @@ Open **File ▸ Package Manager…** or click **Packages** beside Search in the 
 panel. The list on the left has the packages **In this project** first, then the others
 **On this computer**, and then the online ones that are **Not downloaded**. Each has its
 image, title and version, or what needs attention: `Update to v1.3.0`, `Not downloaded` or
-`Missing folder`. The Search field above it looks in titles and names. Click a package to
-see it on the right. Changes take effect immediately.
+`Missing folder`. The Search field above it looks in titles, names and keywords. Click a
+package to see it on the right. Changes take effect immediately.
 
 1. Get the package on the list with one of the buttons at the top. Each opens a form on the
    right.
@@ -86,8 +97,9 @@ see it on the right. Changes take effect immediately.
    of the package stay. Update code and asset references before removing a package that is
    in use.
 
-The right side shows the image, title, author and description from
-[`package.json`](#describing-a-package), and these facts:
+The right side shows the image, title, author, description and screenshots from
+[`package.json`](#describing-a-package). Click a screenshot to see it large with its caption, and
+use the arrow keys or **‹** and **›** for the others. Below it are these facts:
 
 | Fact                 | Meaning                                                                          |
 | -------------------- | -------------------------------------------------------------------------------- |
@@ -95,6 +107,10 @@ The right side shows the image, title, author and description from
 | **In this project**  | Whether the open project links it                                                |
 | **Downloaded**       | `Yes`, `No`, `Uses a folder of your own` or `Missing folder`                     |
 | **Version**          | The downloaded version, or else the one in `package.json`                        |
+| **Author**           | From `package.json`, like the next three. Each is left out if it is not in there |
+| **License**          | Such as `MIT`                                                                    |
+| **Keywords**         | What Search finds the package by                                                 |
+| **Website**          | `homepage`, which opens in the browser                                           |
 | **Last update**      | The date of the newest online version, or when a file in the folder last changed |
 | **Update available** | The newer version, or `No`. Only for downloads                                   |
 | **Last checked**     | When the versions were looked up. Only for online packages                       |
@@ -163,7 +179,7 @@ git push origin main v1.2.0
 - The default branch, such as `main`, is listed last and always has the latest changes. It
   is what is downloaded when there are no version tags.
 - The newest version without a suffix like `-beta.1` is the suggested one. Its
-  `package.json` and image describe the package until it is downloaded.
+  `package.json`, image and screenshots describe the package until it is downloaded.
 - `version` in `package.json` is only text to show. The tag decides, so keep them the same.
 - If the package gets no name when it is added, it is the `name` in `package.json` without
   an npm scope (`@ada/tween` gives `tween`), or else that of the repository.
@@ -198,7 +214,7 @@ These are next to the registry, in `~/.easel/`. Easel writes them and nobody has
 | -------------------------------------------- | --------------------------------------------------------------------- |
 | `online-packages.json`                       | The address, known versions and downloaded version of online packages |
 | `package-downloads/<name>/<version>-<code>/` | The downloaded files. The registry has this folder for the package.   |
-| `package-downloads/<name>/preview/`          | The description and image of the suggested version                    |
+| `package-downloads/<name>/preview/`          | The description and images of the suggested version                   |
 
 ## Imports, Play and builds
 

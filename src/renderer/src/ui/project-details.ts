@@ -25,7 +25,7 @@ import { h } from './dom';
 import { fieldRow, type Field } from './fields';
 import { icon, meshIcon } from './icons';
 import { materialFields } from './material-fields';
-import { packageThumbnail } from './package-thumbnail';
+import { packageThumbnail } from './package-images';
 import type { FileActions } from './project-controller';
 import { tagEditor } from './tag-editor';
 import { textureFields } from './texture-fields';

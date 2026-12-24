@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join, posix } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
+import { MAX_IMAGE_BYTES, readPackageListing } from '../../shared/package-listing';
 import {
   compareVersions,
   isVersionName,
@@ -10,12 +11,7 @@ import {
 } from '../../shared/packages';
 import { git } from './git';
 import { writeJson } from './json-file';
-import {
-  MAX_THUMBNAIL_BYTES,
-  PACKAGE_INFO_FILE,
-  parsePackageJson,
-  thumbnailPaths,
-} from './package-info';
+import { PACKAGE_INFO_FILE, parsePackageJson, readPackageJson } from './package-info';
 import { resolveInside } from './paths';
 import {
   checkPackageFolder,
@@ -180,9 +176,22 @@ export function checkNameIsFree(name: string): void {
 
 interface Repository {
   versions: PackageVersion[];
-  /** The `package.json` of the version to download. */
+  /** What the version to download says about itself. Null if that was looked up before. */
+  preview: Preview | null;
+}
+
+interface Preview {
+  commit: string;
+  /** The `package.json`. */
   info: Readonly<Record<string, unknown>>;
-  thumbnail: { extension: string; contents: Buffer } | null;
+  thumbnail: PreviewImage | null;
+  screenshots: (PreviewImage & { caption?: string })[];
+}
+
+interface PreviewImage {
+  /** With the dot. */
+  extension: string;
+  contents: Buffer;
 }
 
 /** Makes an empty folder for a while, next to those of the packages. */
@@ -200,8 +209,11 @@ async function remove(folder: string): Promise<void> {
   await rm(folder, { recursive: true, force: true, maxRetries: 5 }).catch(console.error);
 }
 
-/** Looks up the versions of a package and what it says about itself, without its other files. */
-function inspect(url: string): Promise<Repository> {
+/**
+ * Looks up the versions of a package and what it says about itself, without its other files.
+ * @param previewed The commit that was looked up before, which does not have to be read again.
+ */
+function inspect(url: string, previewed?: string): Promise<Repository> {
   return withFolder(async (folder) => {
     const cwd = downloadsFolder();
     const run = async (...args: string[]): Promise<string> =>
@@ -232,6 +244,7 @@ function inspect(url: string): Promise<Repository> {
     }
     const version = suggestedVersion(versions);
     if (!version) throw new Error('The repository is empty.');
+    if (version.commit === previewed) return { versions, preview: null };
 
     const show = (path: string, maxBytes?: number): Promise<Buffer> =>
       git(['-C', folder, 'show', `${version.commit}:${path}`], cwd, maxBytes);
@@ -239,7 +252,7 @@ function inspect(url: string): Promise<Repository> {
     if (!names.some((name) => /^(?:scripts|assets|index\.(?:[cm]?[jt]s|[jt]sx))$/.test(name))) {
       throw new Error(NOT_A_PACKAGE);
     }
-    let info: Repository['info'] = {};
+    let info: Preview['info'] = {};
     if (names.includes(PACKAGE_INFO_FILE)) {
       try {
         info = parsePackageJson((await show(PACKAGE_INFO_FILE)).toString('utf8'));
@@ -247,18 +260,22 @@ function inspect(url: string): Promise<Repository> {
         // The package still works without its description.
       }
     }
-    for (const path of thumbnailPaths(info)) {
-      const inside = posix.normalize(path.replaceAll('\\', '/'));
-      if (inside.startsWith('../') || posix.isAbsolute(inside)) continue;
-      if (!inside.includes('/') && !names.includes(inside)) continue;
+    const showImage = async (path: string): Promise<PreviewImage | null> => {
+      if (!path.includes('/') && !names.includes(path)) return null;
       try {
-        const contents = await show(inside, MAX_THUMBNAIL_BYTES);
-        return { versions, info, thumbnail: { extension: extname(inside), contents } };
+        return { extension: extname(path), contents: await show(path, MAX_IMAGE_BYTES) };
       } catch {
-        // There is no such file, or it is too large.
+        return null; // there is no such file, or it is too large
       }
+    };
+    const listing = readPackageListing(info);
+    const preview: Preview = { commit: version.commit, info, thumbnail: null, screenshots: [] };
+    for (const path of listing.thumbnails) preview.thumbnail ??= await showImage(path);
+    for (const { image, caption } of listing.screenshots) {
+      const shown = await showImage(image);
+      if (shown) preview.screenshots.push({ ...shown, caption });
     }
-    return { versions, info, thumbnail: null };
+    return { versions, preview };
   });
 }
 
@@ -266,16 +283,42 @@ const NOT_A_PACKAGE =
   'This repository is not a package. A package has index.js, scripts/ or assets/ at the top.';
 
 /** Keeps the description of a package under names of our own. */
-async function savePreview(name: string, { info, thumbnail }: Repository): Promise<void> {
+async function savePreview(name: string, preview: Preview): Promise<void> {
   const folder = previewFolder(name);
   await remove(folder);
   mkdirSync(folder, { recursive: true });
-  const { displayName, description, version, author } = info;
-  const image = thumbnail && `thumbnail${thumbnail.extension.toLowerCase()}`;
-  if (thumbnail && image) await writeFile(join(folder, image), thumbnail.contents);
+  const save = async (label: string, { extension, contents }: PreviewImage): Promise<string> => {
+    const image = label + extension.toLowerCase();
+    await writeFile(join(folder, image), contents);
+    return image;
+  };
+  const { displayName, description, version, author, license, homepage, keywords } = preview.info;
+  const text = { displayName, description, version, author, license, homepage, keywords };
   // Without an image, an empty name also keeps the default ones from being looked for.
-  const preview = { displayName, description, version, author, thumbnail: image ?? '' };
-  writeJson(join(folder, PACKAGE_INFO_FILE), preview);
+  const thumbnail = preview.thumbnail ? await save('thumbnail', preview.thumbnail) : '';
+  const screenshots = await Promise.all(
+    preview.screenshots.map(async (screenshot, i) => ({
+      image: await save(`screenshot-${i + 1}`, screenshot),
+      caption: screenshot.caption,
+    })),
+  );
+  // Written last, so that the commit is only in there if everything else is too.
+  const made = { format: PREVIEW_FORMAT, commit: preview.commit };
+  writeJson(join(folder, PACKAGE_INFO_FILE), { ...text, thumbnail, screenshots, preview: made });
+}
+
+/** Goes up when previews keep more than they did, so that those from before are made again. */
+const PREVIEW_FORMAT = 1;
+
+/** The commit that the preview of a package was made of, if there is one. */
+function previewedCommit(name: string): string | undefined {
+  try {
+    const { preview } = readPackageJson(previewFolder(name));
+    const { format, commit } = (preview ?? {}) as Record<string, unknown>;
+    return format === PREVIEW_FORMAT && typeof commit === 'string' ? commit : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 // --- What the Package Manager does --------------------------------------------------------------
@@ -288,11 +331,10 @@ async function savePreview(name: string, { info, thumbnail }: Repository): Promi
 export async function addOnlinePackage(address: string, name: string): Promise<string> {
   const url = repositoryUrl(address);
   if (name) checkNameIsFree(name);
-  const repository = await inspect(url);
-  const chosen = name || suggestName(repository.info, url);
+  const { versions, preview } = await inspect(url);
+  const chosen = name || suggestName(preview?.info ?? {}, url);
   checkNameIsFree(chosen);
-  await savePreview(chosen, repository);
-  const { versions } = repository;
+  if (preview) await savePreview(chosen, preview);
   updateOnline((records) => {
     records[chosen] = { url, versions, checked: new Date().toISOString(), downloaded: null };
   });
@@ -303,12 +345,11 @@ export async function addOnlinePackage(address: string, name: string): Promise<s
 export async function checkOnlinePackage(root: string, name: string): Promise<void> {
   const { url } = requireOnline(root, name);
   const wasListed = findOnline(name) !== undefined;
-  const repository = await inspect(url);
+  const { versions, preview } = await inspect(url, previewedCommit(name));
   if (wasListed && !findOnline(name)) return; // it was taken off the list in the meantime
-  await savePreview(name, repository);
+  if (preview) await savePreview(name, preview);
   updateOnline((records) => {
     const downloaded = findOnline(name, records)?.downloaded ?? null;
-    const { versions } = repository;
     records[name] = { url, versions, checked: new Date().toISOString(), downloaded };
   });
 }

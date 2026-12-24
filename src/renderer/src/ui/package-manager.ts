@@ -12,7 +12,7 @@ import {
 } from '../../../shared/packages';
 import { h } from './dom';
 import { icon } from './icons';
-import { packageThumbnail } from './package-thumbnail';
+import { packageScreenshots, packageThumbnail } from './package-images';
 import { rows, type Row } from './project-details';
 import { reasonOf } from './reason-of';
 import { button, field } from './settings-dialog';
@@ -146,7 +146,9 @@ export class PackageManager {
     const hadFocus = this.list.contains(document.activeElement);
     const words = this.search.value.trim().toLowerCase();
     const found = this.items.filter((item) =>
-      `${packageTitle(item)} ${item.name}`.toLowerCase().includes(words),
+      [packageTitle(item), item.name, ...(item.info?.keywords ?? [])].some((text) =>
+        text.toLowerCase().includes(words),
+      ),
     );
     const sections = groups(found).map(({ label, items }) => {
       const packages = items.map((item) => this.row(item));
@@ -206,6 +208,7 @@ export class PackageManager {
       ...(info?.description
         ? [h('p', { class: 'package-description', text: info.description })]
         : []),
+      packageScreenshots(item) ?? '',
       ...(online ? [this.versionActions(item, online)] : []),
       h('div', { class: 'package-actions' }, ...this.actions(item)),
       ...this.versionNotice(item),
@@ -494,6 +497,12 @@ function aboutPackage(item: CatalogPackage): Row[] {
   const version = downloaded ? versionLabel(downloaded) : info?.version;
   if (version) list.push(['Version', version]);
   if (info?.author) list.push(['Author', info.author]);
+  if (info?.license) list.push(['License', info.license]);
+  if (info?.keywords) {
+    const words = info.keywords.map((text) => h('span', { text }));
+    list.push(['Keywords', h('div', { class: 'package-keywords' }, ...words)]);
+  }
+  if (info?.homepage) list.push(['Website', webLink(info.homepage)]);
   if (online) {
     const latest = suggestedVersion(online.versions);
     const update = packageUpdate(online);
@@ -505,14 +514,18 @@ function aboutPackage(item: CatalogPackage): Row[] {
       list.push(['Update available', update ? versionLabel(update) : 'No']);
     }
     if (online.checked) list.push(['Last checked', formatDate(online.checked, true)]);
-    const link = h('a', { text: online.url, attrs: { href: online.url, target: '_blank' } });
-    list.push(['Source', link]);
+    list.push(['Source', webLink(online.url)]);
   } else {
     if (modified) list.push(['Last update', formatDate(modified, true)]);
     list.push(['Source', 'Folder on this computer']);
   }
   if (folder) list.push(['Folder', folder, folder]);
   return list;
+}
+
+/** Opens in the browser. */
+function webLink(url: string): HTMLElement {
+  return h('a', { text: url, attrs: { href: url, target: '_blank' } });
 }
 
 function formatDate(date: string | number, withTime = false): string {

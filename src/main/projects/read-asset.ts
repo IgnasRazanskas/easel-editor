@@ -3,7 +3,7 @@ import { extname } from 'node:path';
 import { assetPathOf } from '../../shared/asset-url';
 import { isPackageAsset, PUBLIC_FOLDER } from '../../shared/project';
 import { describedFolder } from './online-packages';
-import { packageThumbnail } from './package-info';
+import { packageImage } from './package-info';
 import { resolveInside } from './paths';
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
@@ -44,10 +44,10 @@ export async function readAsset(
   return answerWith(file, range);
 }
 
-/** Answers a request of the editor for the image of a package, downloaded or not. */
-export async function readThumbnail(name: string): Promise<Response> {
+/** Answers a request of the editor for an image in a package, downloaded or not. */
+export async function readPackageImage(name: string, image: string): Promise<Response> {
   const folder = describedFolder(name);
-  return answerWith(folder === null ? null : packageThumbnail(folder));
+  return answerWith(folder === null ? null : packageImage(folder, image));
 }
 
 async function answerWith(file: string | null, range?: string | null): Promise<Response> {

@@ -211,7 +211,12 @@ it('shows in the Inspector what a package says about itself', () => {
   };
   const inspector = document.querySelector('.inspector')!;
   const heading = () => inspector.querySelector('.details-title')?.textContent;
-  show({ title: 'Easy Tween', description: 'Moves things.', version: '1.2.0', thumbnail: 7 });
+  show({
+    title: 'Easy Tween',
+    description: 'Moves things.',
+    version: '1.2.0',
+    thumbnail: { image: 'a b.png', modified: 7 },
+  });
   const rows = [
     'Type: Package',
     'Name in code: tween',
@@ -229,7 +234,7 @@ it('shows in the Inspector what a package says about itself', () => {
   expect(heading()).toBe('Easy Tween');
   expect(details()).toEqual(rows);
   expect(inspector.querySelector('.details-description')?.textContent).toBe('Moves things.');
-  expect(inspector.querySelector('img')?.src).toBe('easel-asset://package/tween?v=7');
+  expect(inspector.querySelector('img')?.src).toBe('easel-asset://package/tween/a%20b.png?v=7');
 
   show();
   expect(heading()).toBe('tween');

@@ -14,13 +14,15 @@ const V1 = version('v1.0.0');
 const V2 = version('v2.0.0');
 const MAIN: PackageVersion = { ...version('main'), branch: true };
 
+const COVER = { image: 'cover.png', modified: 7 };
+
 const tween: CatalogPackage = {
   name: 'tween',
   folder: 'D:/Tween',
   linked: true,
   available: true,
   modified: Date.parse('2026-05-06T12:00:00Z'),
-  info: { title: 'Easy Tween', description: 'Moves things.', version: '1.2.0', thumbnail: 7 },
+  info: { title: 'Easy Tween', description: 'Moves things.', version: '1.2.0', thumbnail: COVER },
 };
 /** Online, and not downloaded. */
 const sparks = (change: Partial<CatalogPackage['online']> = {}): CatalogPackage => ({
@@ -105,7 +107,7 @@ it('lists packages by where they are, and shows the chosen one', async () => {
   ]);
   expect(details().querySelector('h3')?.textContent).toBe('Easy Tween');
   expect(details().textContent).toContain('Moves things.');
-  expect(details().querySelector('img')?.src).toBe('easel-asset://package/tween?v=7');
+  expect(details().querySelector('img')?.src).toBe('easel-asset://package/tween/cover.png?v=7');
   expect(facts()).toEqual([
     'Name in code: tween',
     'In this project: Yes',
@@ -235,4 +237,44 @@ it('does nothing when it is no time for a change', async () => {
   expect(beforeChange).toHaveBeenCalledWith('remove', 'tween');
   expect(issue()).toBe('Leave prefab mode first.');
   expect(change).not.toHaveBeenCalled();
+});
+
+it('shows the screenshots of a package, and one of them large', async () => {
+  const screenshots = [
+    { image: 'images/a.png', modified: 1, caption: 'Cutting a door' },
+    { image: 'images/b.png', modified: 2 },
+  ];
+  const info = { ...tween.info, keywords: ['motion'], license: 'MIT', screenshots };
+  list.mockResolvedValue([{ ...tween, info }, sparks()]);
+  manager.open('tween');
+  await settle();
+  expect(facts()).toEqual(expect.arrayContaining(['License: MIT', 'Keywords: motion']));
+  const small = [...details().querySelectorAll('.package-screenshots button')];
+  expect(small.map((b) => (b as HTMLElement).title)).toEqual(['Cutting a door', 'Screenshot 2']);
+
+  (small[0] as HTMLElement).click();
+  const viewer = document.querySelector<HTMLDialogElement>('.screenshot-viewer')!;
+  const shown = () => viewer.querySelector('img')!.src;
+  expect(shown()).toBe('easel-asset://package/tween/images/a.png?v=1');
+  expect(viewer.querySelector('figcaption')?.textContent).toBe('Cutting a door');
+  const press = (key: string): boolean =>
+    viewer.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  press('ArrowRight');
+  expect(shown()).toBe('easel-asset://package/tween/images/b.png?v=2');
+  expect(viewer.querySelector('figcaption')).toBeNull();
+  press('ArrowRight');
+  expect(shown()).toBe('easel-asset://package/tween/images/a.png?v=1');
+  buttons(viewer).at(-1)!.click();
+  expect(document.querySelector('.screenshot-viewer')).toBeNull();
+});
+
+it('finds packages by their keywords', async () => {
+  list.mockResolvedValue([sparks(), { ...tween, info: { ...tween.info, keywords: ['motion'] } }]);
+  manager.open();
+  await settle();
+  const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
+  search.value = 'Motion';
+  search.dispatchEvent(new Event('input'));
+  const found = [...dialog().querySelectorAll('nav strong')].map((title) => title.textContent);
+  expect(found).toEqual(['Easy Tween']);
 });

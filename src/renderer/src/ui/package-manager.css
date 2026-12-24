@@ -156,3 +156,84 @@
 .package-manager footer [role='alert']:not(:empty) + [role='status'] {
   display: none;
 }
+
+.package-screenshots {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding-bottom: 6px;
+  overflow-x: auto;
+}
+.package-screenshots button {
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-input);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.package-screenshots button:hover {
+  border-color: var(--text-dim);
+}
+.package-screenshots img {
+  display: block;
+  height: 108px;
+  max-width: 240px;
+  object-fit: cover;
+}
+.package-keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.package-keywords span {
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: var(--bg-button);
+}
+
+/* One screenshot of a package, as large as fits. */
+.screenshot-viewer {
+  max-width: 94vw;
+  max-height: 94vh;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel);
+  color: var(--text);
+}
+.screenshot-viewer::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+.screenshot-viewer figure {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  margin: 0;
+}
+.screenshot-viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(94vh - 110px);
+}
+.screenshot-viewer figcaption {
+  max-width: 80ch;
+  line-height: 1.5;
+  text-align: center;
+}
+.screenshot-viewer footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+}
+.screenshot-viewer footer button {
+  padding: 4px 12px;
+  border-radius: 4px;
+  background: var(--bg-button);
+}
+.screenshot-viewer footer button:hover {
+  background: var(--bg-button-hover);
+}

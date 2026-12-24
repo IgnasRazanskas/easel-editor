@@ -2,10 +2,10 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { packageOfThumbnail, packageThumbnailUrl } from '../../shared/asset-url';
-import { packageThumbnail, readPackageInfo } from './package-info';
+import { packageImageOf, packageImageUrl } from '../../shared/asset-url';
+import { packageImage, readPackageInfo } from './package-info';
 import { linkPackage, registerPackage } from './packages';
-import { readThumbnail } from './read-asset';
+import { readPackageImage } from './read-asset';
 import { ProjectSession } from './session';
 
 let root: string;
@@ -24,7 +24,8 @@ afterEach(() => {
 const describePackage = (info: unknown): void =>
   writeFileSync(join(folder, 'package.json'), '\uFEFF' + JSON.stringify(info));
 
-it('reads the title, description, version, author and image of a package', () => {
+it('reads what a package says about itself, with the images that exist', () => {
+  const modified = expect.any(Number) as number;
   mkdirSync(join(folder, 'images'), { recursive: true });
   expect(readPackageInfo(folder)).toBeUndefined();
   writeFileSync(join(folder, 'images/cover.webp'), 'cover');
@@ -34,32 +35,35 @@ it('reads the title, description, version, author and image of a package', () =>
     description: 'Moves things.',
     version: '1.2.0',
     author: { name: 'Ada', email: 'ada@example.com' },
+    keywords: ['Motion'],
     thumbnail: 'images/cover.webp',
+    screenshots: ['gone.png', { image: './thumbnail.png', caption: 'A slide' }],
   });
   expect(readPackageInfo(folder)).toEqual({
     title: 'Easy Tween',
     description: 'Moves things.',
     version: '1.2.0',
     author: 'Ada',
-    thumbnail: expect.any(Number) as number,
+    keywords: ['motion'],
+    thumbnail: { image: 'images/cover.webp', modified },
+    screenshots: [{ image: 'thumbnail.png', modified, caption: 'A slide' }],
   });
-  expect(packageThumbnail(folder)).toBe(join(folder, 'images/cover.webp'));
 
   describePackage({ displayName: 5, description: '', author: 'Ada' });
   expect(readPackageInfo(folder)).toEqual({
     author: 'Ada',
-    thumbnail: expect.any(Number) as number,
+    thumbnail: { image: 'thumbnail.png', modified },
   });
-  expect(packageThumbnail(folder)).toBe(join(folder, 'thumbnail.png'));
 });
 
 it('only shows images that are inside the package', () => {
   mkdirSync(folder);
   writeFileSync(join(root, 'secret.png'), 'secret');
   writeFileSync(join(folder, 'index.js'), 'code');
-  for (const thumbnail of ['../secret.png', join(root, 'secret.png'), 'index.js', 'gone.png']) {
-    describePackage({ thumbnail });
-    expect(packageThumbnail(folder), thumbnail).toBeNull();
+  for (const image of ['../secret.png', join(root, 'secret.png'), 'index.js', 'gone.png']) {
+    describePackage({ thumbnail: image, screenshots: [image] });
+    expect(readPackageInfo(folder), image).toBeUndefined();
+    expect(packageImage(folder, image), image).toBeNull();
   }
 });
 
@@ -72,13 +76,16 @@ it('describes the packages of a project, and serves their images by name', async
   expect((await session.contents()).packages).toMatchObject([
     { name: 'tween-kit', info: { title: 'Tween Kit', version: '0.1.0' } },
   ]);
-  expect((await readThumbnail('tween-kit')).ok).toBe(false);
-  writeFileSync(join(folder, 'thumbnail.png'), 'pixels');
-  const url = packageThumbnailUrl('tween-kit', 5);
-  const response = await readThumbnail(packageOfThumbnail(url)!);
+  const shown = { image: 'images/a b.png', modified: 5 };
+  expect((await readPackageImage('tween-kit', shown.image)).ok).toBe(false);
+  mkdirSync(join(folder, 'images'));
+  writeFileSync(join(folder, shown.image), 'pixels');
+  const url = packageImageUrl('tween-kit', shown);
+  const { name, image } = packageImageOf(url)!;
+  const response = await readPackageImage(name, image);
   expect(response.headers.get('Content-Type')).toBe('image/png');
   expect(await response.text()).toBe('pixels');
-  expect((await readThumbnail('../tween-kit')).ok).toBe(false);
+  expect((await readPackageImage('../tween-kit', image)).ok).toBe(false);
 
   // A mistake in the description does not take the package away.
   writeFileSync(join(folder, 'package.json'), '{');

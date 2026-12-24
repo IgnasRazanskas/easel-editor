@@ -18,7 +18,7 @@ import type { CatalogPackage, PackageChange } from '../../shared/packages';
 import { changePackage, isPackageChange } from '../package-actions';
 import { downloadsFolder, repositoryUrl, suggestName } from './online-packages';
 import { packageCatalog } from './package-catalog';
-import { readThumbnail } from './read-asset';
+import { readPackageImage } from './read-asset';
 import { packageManifest, readRegistry, registryFile } from './template/easel-packages.mjs';
 
 // Each step starts Git a few times, which is slow on some computers.
@@ -76,11 +76,18 @@ function publish(files: Record<string, string>, tag?: string): void {
 }
 
 function publishVersion(version: string): void {
-  const info = { name: '@ada/tween', displayName: 'Easy Tween', version, thumbnail: 'art/a.png' };
+  const info = {
+    name: '@ada/tween',
+    displayName: 'Easy Tween',
+    version,
+    thumbnail: 'art/a.png',
+    screenshots: ['gone.png', { image: 'art/b.webp', caption: 'A slide' }],
+  };
   publish(
     {
       'package.json': JSON.stringify(info),
       'art/a.png': `image ${version}`,
+      'art/b.webp': `screenshot ${version}`,
       'index.js': `export const version = '${version}';`,
       'assets/data.json': '{}\n',
     },
@@ -137,10 +144,25 @@ it('lists a repository with its versions and description before anything is down
   expect(versions.at(-1)).toMatchObject({ branch: true, commit: inRemote('rev-parse', 'HEAD') });
   expect(versions[1]!.commit).toBe(inRemote('rev-parse', 'v1.10.0^{commit}'));
   expect(Date.now() - Date.parse(versions[1]!.date)).toBeLessThan(600_000);
-  expect(await (await readThumbnail('tween')).text()).toBe('image 1.10.0');
+  const imageText = async (image: string): Promise<string> =>
+    (await readPackageImage('tween', image)).text();
+  const modified = expect.any(Number) as number;
+  expect(item.info?.thumbnail).toEqual({ image: 'thumbnail.png', modified });
+  expect(item.info?.screenshots).toEqual([
+    { image: 'screenshot-1.webp', modified, caption: 'A slide' },
+  ]);
+  expect(await imageText('thumbnail.png')).toBe('image 1.10.0');
+  expect(await imageText('screenshot-1.webp')).toBe('screenshot 1.10.0');
   expect(readdirSync(downloadsFolder())).toEqual(['tween']); // nothing temporary stays behind
   await expect(add()).rejects.toThrow(/listed already/);
   await expect(change({ action: 'add', name: 'tween' })).rejects.toThrow(/Download/);
+
+  // The same version is not looked at twice, but a newer one is.
+  await change({ action: 'check', names: ['tween'] });
+  expect((await listed()).info).toEqual(item.info);
+  publishVersion('1.11.0');
+  await change({ action: 'check', names: ['tween'] });
+  expect(await imageText('screenshot-1.webp')).toBe('screenshot 1.11.0');
 });
 
 it('downloads a version, links it, and replaces it by another one', async () => {

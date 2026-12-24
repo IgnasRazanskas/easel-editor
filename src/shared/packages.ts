@@ -1,12 +1,31 @@
-/** What a package says about itself, in the `package.json` of its folder. */
+/** An image in the folder of a package. */
+export interface PackageImage {
+  /** Its path inside the package, with forward slashes. */
+  image: string;
+  /** When it was last changed, in milliseconds since 1970. */
+  modified: number;
+}
+
+export interface PackageScreenshot extends PackageImage {
+  caption?: string;
+}
+
+/**
+ * What a package says about itself, in the `package.json` of its folder. Images are only in here if
+ * they exist and can be shown.
+ */
 export interface PackageInfo {
   /** `displayName` in the file. */
   title?: string;
   description?: string;
   version?: string;
   author?: string;
-  /** When its image was last changed, in milliseconds since 1970. Left out if it has none. */
-  thumbnail?: number;
+  license?: string;
+  /** An `https` address. */
+  homepage?: string;
+  keywords?: string[];
+  thumbnail?: PackageImage;
+  screenshots?: PackageScreenshot[];
 }
 
 /** A package that projects can link by its name. */
