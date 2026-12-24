@@ -996,7 +996,8 @@ name, and a **⋮** button for the component menu) and its fields ([components](
 For a file it shows: for a folder, its size and number of files; for a file, its type, size and
 date; for a mesh, also its dimensions, the names of its material slots and the number of bones; for an
 animation graph, its states and parameters; for a prefab, its objects and components; for a script,
-its attributes. A [material](assets.md#materials) also has fields for how it looks, and an image its
+its attributes, each with its type, then `required` if the attribute is [marked `@required`](scripts.md#required-attributes),
+then its default value if it has one (`Entity, required` or `Number, required, 5`). A [material](assets.md#materials) also has fields for how it looks, and an image its
 [texture settings](assets.md#texture-settings); both are saved as soon as they are
 changed, and can be undone with `Ctrl+Z`. With several materials or several images selected, a field
 changes all of them. Files and prefabs (not scenes, scripts or folders) also have **Tags**, edited
