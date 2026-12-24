@@ -1,4 +1,6 @@
+import type { ComponentType } from '../../../../shared/component-types';
 import { isPackageAsset, type ProjectFile } from '../../../../shared/project';
+import { setPackageTypes } from '../components/package';
 import type { ScriptSchema } from '../project-library';
 import type { SceneData } from '../serialization';
 import { refreshSceneFile } from './instances';
@@ -6,8 +8,13 @@ import { prefabToJSON } from './prefab';
 import { PrefabLibrary } from './prefab-library';
 
 /** A game's public documents may contain instances saved before another project
- * edited a shared prefab. Return replacement contents just for affected files. */
-export function packageDocuments(files: ProjectFile[]): Map<string, string> {
+ * edited a shared prefab. Return replacement contents just for affected files.
+ * @param types The components that the packages of the game add. */
+export function packageDocuments(
+  files: ProjectFile[],
+  types: readonly ComponentType[] = [],
+): Map<string, string> {
+  setPackageTypes(types);
   const updates = new Map<string, string>();
   const library = new PrefabLibrary();
   const sources = files.filter(({ path }) => path.endsWith('.prefab.json'));

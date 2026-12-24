@@ -1,6 +1,7 @@
 import { parseSceneIcon } from '../../../../shared/object-looks';
 import { remapComponentIds, type Component, type ComponentData } from '../component';
-import { getComponentDefinition, withDefaults } from '../components/registry';
+import { namesOfField, PackageComponent } from '../components/package';
+import { getComponentDefinition } from '../components/registry';
 import { createId, type GameObject } from '../game-object';
 import type { ScriptSchema } from '../project-library';
 import { Scene } from '../scene';
@@ -14,12 +15,13 @@ import {
 } from '../serialization';
 import {
   describeLinks,
+  findOverrides,
   instanceObjects,
   isInstanceRoot,
   isPlacement,
   KeptOverrides,
   propertyKey,
-  readProperties,
+  readBoth,
   writeProperties,
   type SavedLinks,
 } from './overrides';
@@ -45,7 +47,16 @@ export function unpackOnce(top: GameObject, prefabs: PrefabLookup): void {
   const prefab = top.prefabLink && prefabs(top.prefabLink.prefab);
   for (const [id, object] of instanceObjects(top)) {
     const inner = prefab?.find(id)?.prefab;
-    object.setPrefabLink(inner ? { prefab: inner.id, object: inner.object } : null);
+    connect(object, inner ? { prefab: inner.id, object: inner.object } : null);
+  }
+}
+
+/** Connects an object to another object of a prefab, or to none. */
+export function connect(object: GameObject, link: GameObject['prefabLink']): void {
+  object.setPrefabLink(link);
+  for (const component of object.components) {
+    // They were about the prefab of before. From now on, all that is different counts.
+    if (component instanceof PackageComponent) component.setSavedOverrides(null);
   }
 }
 
@@ -120,6 +131,22 @@ export function refreshInstances(scene: Scene, links: SavedLinks, prefabs: Prefa
   for (const root of [...scene.objects()].filter(isInstanceRoot)) {
     const prefab = root.prefabLink && prefabs(root.prefabLink.prefab);
     if (prefab) syncInstance(scene, root, prefab, KeptOverrides.fromSaved(root, links));
+  }
+}
+
+/**
+ * Brings the components up to date that were placeholders when the scene was opened, and are not
+ * anymore, because their package is there now.
+ */
+export function syncFormerPlaceholders(scene: Scene, prefabs: PrefabLookup): void {
+  const isWaiting = (component: Component): boolean =>
+    component instanceof PackageComponent && !!component.savedOverrides && !component.problem;
+  for (const root of [...scene.objects()].filter(isInstanceRoot)) {
+    const prefab = root.prefabLink && prefabs(root.prefabLink.prefab);
+    if (!prefab || root.scene !== scene) continue;
+    const objects = [...instanceObjects(root).values()];
+    if (!objects.some((object) => object.components.some(isWaiting))) continue;
+    syncInstance(scene, root, prefab, KeptOverrides.from(findOverrides(root, prefab)));
   }
 }
 
@@ -201,10 +228,14 @@ function syncObject(
       object.addComponent(buildComponent(expected), index);
       return;
     }
+    // What the instance changed is only known from its file, so it stays as it is until then.
+    if (component instanceof PackageComponent && component.savedOverrides && component.problem) {
+      return;
+    }
     const isKept = (property: string): boolean =>
-      (isRoot && isPlacement(type, property)) || kept.has(data.id, propertyKey(type, property));
-    const own = readProperties(component.allProperties());
-    const target = readProperties(withDefaults(expected));
+      (isRoot && isPlacement(type, property)) ||
+      namesOfField(type, property).some((name) => kept.has(data.id, propertyKey(type, name)));
+    const [own, target] = readBoth(component, expected);
     const values = new Map<string, unknown>();
     for (const property of new Set([...target.keys(), ...own.keys()])) {
       const source = isKept(property) ? own : target;
@@ -227,7 +258,7 @@ export function buildComponent(data: ComponentData): Component {
 function dropObject(scene: Scene, object: GameObject): void {
   const objects = new Set(instanceObjects(object).values());
   if ([...object.walk()].every((o) => objects.has(o))) scene.remove(object);
-  else for (const o of objects) o.setPrefabLink(null);
+  else for (const o of objects) connect(o, null);
 }
 
 // --- Saved files -------------------------------------------------------------------------------

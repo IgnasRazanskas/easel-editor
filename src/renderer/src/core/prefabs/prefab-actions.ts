@@ -1,5 +1,6 @@
 import { PREFAB_FILE_EXTENSION, type ProjectFile } from '../../../../shared/project';
 import { remapComponentIds } from '../component';
+import { PackageComponent } from '../components/package';
 import { TransformComponent } from '../components/transform';
 import type { Editor } from '../editor';
 import { createId, type GameObject } from '../game-object';
@@ -7,7 +8,15 @@ import type { Vec3 } from '../math';
 import { Scene } from '../scene';
 import { instantiate, serializeSubtree, type GameObjectData } from '../serialization';
 import { worldPointToLocal } from '../world-transform';
-import { buildComponent, copyObjects, createInstance, syncInstance, unpackOnce } from './instances';
+import {
+  buildComponent,
+  connect,
+  copyObjects,
+  createInstance,
+  syncFormerPlaceholders,
+  syncInstance,
+  unpackOnce,
+} from './instances';
 import {
   compareObject,
   describeLinks,
@@ -45,11 +54,14 @@ export class PrefabActions {
     return object.prefabLink ? this.library.find(object.prefabLink.prefab) : undefined;
   }
 
-  /** Everything changed on the prefab instance that `object` is part of. */
+  /**
+   * Everything changed on the prefab instance that `object` is part of, apart from what is only known
+   * from its file, because the package of a component is missing. That stays as it is.
+   */
   overridesOf(object: GameObject): Override[] {
     const root = instanceRoot(object);
     const prefab = this.prefabOf(object);
-    return root && prefab ? findOverrides(root, prefab) : [];
+    return root && prefab ? findOverrides(root, prefab).filter(isComparable) : [];
   }
 
   /** What a single object overrides, as keys like `name` and `camera.fov`. */
@@ -62,7 +74,7 @@ export class PrefabActions {
     const root = instanceRoot(object);
     const data = object.prefabLink && this.prefabOf(object)?.find(object.prefabLink.object);
     if (!root || !data) return [];
-    return compareObject(object, data, toInstanceIds(instanceObjects(root)));
+    return compareObject(object, data, toInstanceIds(instanceObjects(root))).filter(isComparable);
   }
 
   // --- Prefab files ----------------------------------------------------------------------
@@ -74,7 +86,10 @@ export class PrefabActions {
   load(files: readonly ProjectFile[]): string[] {
     const { changes, problems } = this.library.load(files);
     for (const [scene, history] of this.editor.openScenes()) {
-      history.transact('Update Prefabs', () => this.syncScene(changes, scene));
+      history.transact('Update Prefabs', () => {
+        this.syncScene(changes, scene);
+        syncFormerPlaceholders(scene, this.library.find);
+      });
     }
     const focus = this.editor.focus;
     if (focus && !this.library.find(focus.prefab)) {
@@ -479,7 +494,14 @@ function copyOverride(
 
 /** Connects objects to the objects of a prefab with these ids. */
 function link(prefab: Prefab, ids: ReadonlyMap<GameObject, string>): void {
-  for (const [object, id] of ids) object.setPrefabLink({ prefab: prefab.id, object: id });
+  for (const [object, id] of ids) connect(object, { prefab: prefab.id, object: id });
+}
+
+/** False for a change of a placeholder that nobody can compare with the prefab. */
+function isComparable(override: Override): boolean {
+  if (override.kind !== 'property') return true;
+  const component = override.object.getComponentByType(override.component);
+  return !(component instanceof PackageComponent && component.savedOverrides);
 }
 
 /** Tells overrides apart, also when they were looked up at different times. */

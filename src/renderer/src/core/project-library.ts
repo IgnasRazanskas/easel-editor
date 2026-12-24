@@ -6,6 +6,7 @@ import {
 } from '../../../shared/anim-graph';
 import { gameSettings, scriptPaths, type GameSettings } from '../../../shared/game-settings';
 import type { AssetTags } from '../../../shared/asset-tags';
+import { usableComponentTypes } from '../../../shared/component-types';
 import {
   frameRef,
   isSpritePath,
@@ -38,6 +39,7 @@ import {
   type TextureSettings,
   type TextureSettingsByPath,
 } from '../../../shared/texture-settings';
+import { setPackageTypes } from './components/package';
 import { ScriptComponent, scriptNameFromType } from './components/script';
 import { DocumentStore } from './document-store';
 import { Emitter } from './events';
@@ -303,6 +305,7 @@ export class ProjectLibrary {
     this._assetTags = assetTags;
     this._meshes = meshes;
     this._packages = packages;
+    setPackageTypes(usableComponentTypes(packages));
     this.filesByPath = new Map(files.map((file) => [file.path, file]));
     this.setTextureSettings(textureSettings);
     const problems = [

@@ -1,3 +1,5 @@
+import type { ComponentType } from './component-types';
+
 /**
  * The version of the API for packages: what is in their `package.json`, what their code for the
  * editor can use, and the files that a game has from Easel. It goes up by one in a release of Easel
@@ -71,6 +73,10 @@ export interface LocalPackage {
   info?: PackageInfo;
   /** Left out if the package does not extend the editor, or is not on this computer. */
   editor?: PackageEditorCode;
+  /** The types of components that it adds. Left out if there are none. */
+  components?: ComponentType[];
+  /** True if the user turned off what it adds to the editor. It still works in games. */
+  off?: true;
   /** The version of the API that the package needs. Left out if it says none. */
   api?: number;
   /** The other packages that it needs. */

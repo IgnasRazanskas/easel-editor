@@ -826,6 +826,30 @@ error, and shows them again when the script is back.
 Inspector: the title is the script's name as words (`playerController` → **Player Controller**),
 with a checkbox for `enabled` and a field for each attribute ([Scripts](scripts.md#in-the-inspector)).
 
+### Components of packages: `<package>:<name>`
+
+```json
+{ "type": "inventory:container", "slots": 20, "items": ["key"] }
+```
+
+A [linked package](packages.md) can add types of components. `inventory:container` is the type
+`container` of the package `inventory`. Its fields are next to `type`, not in `attributes`, and are
+stored like the attributes of scripts above. A field that has its default is left out, and so is
+`enabled` while it is `true`. Types without a package in front are only those of Easel.
+
+**Without its package**, or with one that is turned off or needs a newer Easel, the scene opens all
+the same. The component is then a placeholder:
+
+- It is saved exactly as it was, with the same keys in the same order. Its object can be moved, copied,
+  deleted and put in a prefab, and the component can be removed. Its values cannot be changed.
+- In an instance of a prefab it is not brought up to date, and the entries in `overrides` that start
+  with its type stay as they are. Easel catches up on that when the package is back.
+- A value of another kind than its field, such as `"slots": "many"`, makes only that component a
+  placeholder. Correct the value in the file, or remove the component.
+
+A field that the type does not have, for example because it is from a newer version of the package, is
+kept in the file. It is not shown.
+
 ## The `scripts` key
 
 The game needs to know the type of each attribute to turn `[0, 1, 0]` into a `Vec3`, an id into an
@@ -946,6 +970,7 @@ Overrides are written as:
 | `camera.enabled`                | Whether a component is enabled differs                    |
 | `script:enemy.enabled`          | Whether a script is enabled differs                       |
 | `script:enemy.attributes.speed` | One attribute of a script differs                         |
+| `inventory:container.slots`     | One field of a component of a package differs             |
 | `camera`, `script:enemy`        | Only one of the two has that component (added or removed) |
 
 The name, whether it is enabled, position and rotation of the root of an instance are never
@@ -982,8 +1007,9 @@ Opening a file fails with a message if any of these is broken:
   `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
 - Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera`, `light`,
   `sound`, `audio-listener`, `particle-system`, `sprite`, `gsplat`, `collider`, `rigidbody`, `joint`,
-  `character-controller`, `network-object` or starts
-  with `script:`. No type is on an object twice.
+  `character-controller`, `network-object`, starts
+  with `script:`, or is one of a package such as `inventory:container`, whether the project has that
+  package or not. No type is on an object twice.
 - Transform fields are lists of three numbers. `mesh-renderer.mesh` is a non-empty string,
   `materials` a list of strings and nulls, `rootBone` a string or null, and `bounds` null or an
   object with `center` and `halfExtents`, lists of three numbers, the latter not negative. `clip` and

@@ -1,3 +1,4 @@
+import { packageOfType } from '../../../../shared/component-types';
 import type { Component, ComponentData } from '../component';
 import { labelFromName } from '../naming';
 import { AnimComponent } from './anim';
@@ -6,6 +7,7 @@ import { GSplatComponent } from './gsplat';
 import { LightComponent } from './light';
 import { MeshRendererComponent } from './mesh-renderer';
 import { NetworkObjectComponent } from './network';
+import { findPackageType, listPackageTypes, PackageComponent } from './package';
 import { ParticleSystemComponent } from './particle-system';
 import {
   CharacterControllerComponent,
@@ -164,7 +166,7 @@ const definitions: ComponentDefinition[] = [
 const byType = new Map(definitions.map((d) => [d.type, d]));
 
 export function getComponentDefinition(type: string): ComponentDefinition | undefined {
-  return byType.get(type) ?? scriptDefinition(type);
+  return byType.get(type) ?? scriptDefinition(type) ?? packageDefinition(type);
 }
 
 /** Any `script:…` type is valid, whether or not the project has that script right now. */
@@ -181,6 +183,20 @@ function scriptDefinition(type: string): ComponentDefinition | undefined {
   };
 }
 
+/** Any type of a package is valid, whether or not the project has that package right now. */
+function packageDefinition(type: string): ComponentDefinition | undefined {
+  if (packageOfType(type) === null) return undefined;
+  const known = findPackageType(type);
+  return {
+    type,
+    displayName: known?.title ?? labelFromName(type.slice(type.indexOf(':') + 1)),
+    removable: true,
+    addable: known !== undefined,
+    create: () => new PackageComponent(type),
+    fromJSON: (data) => PackageComponent.fromJSON(data),
+  };
+}
+
 /** A saved component with the properties that were left out because they have their default. */
 export function withDefaults(data: ComponentData): ComponentData {
   try {
@@ -193,4 +209,9 @@ export function withDefaults(data: ComponentData): ComponentData {
 /** The built-in components. Scripts of the project are listed by the project library. */
 export function listComponentDefinitions(): readonly ComponentDefinition[] {
   return definitions;
+}
+
+/** The components of the packages of the project. */
+export function listPackageDefinitions(): ComponentDefinition[] {
+  return listPackageTypes().flatMap(({ type }) => packageDefinition(type) ?? []);
 }

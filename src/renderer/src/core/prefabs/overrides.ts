@@ -1,8 +1,9 @@
 import { parseSceneIcon, sameSceneIcon } from '../../../../shared/object-looks';
 import { sameTags } from '../../../../shared/tags';
 import { remapComponentIds, type Component, type ComponentData } from '../component';
+import { isPlaceholder, PackageComponent } from '../components/package';
 import { withDefaults } from '../components/registry';
-import { ScriptComponent } from '../components/script';
+import { ScriptComponent, scriptNameFromType } from '../components/script';
 import { TransformComponent } from '../components/transform';
 import type { GameObject } from '../game-object';
 import type { GameObjectData } from '../serialization';
@@ -79,9 +80,10 @@ export function attributeProperty(name: string): string {
  */
 export function readProperties(data: ComponentData): Map<string, unknown> {
   const properties = new Map<string, unknown>();
+  const isScript = scriptNameFromType(data.type) !== null;
   for (const [name, value] of Object.entries(data)) {
     if (name === 'type') continue;
-    if (name === 'attributes' && typeof value === 'object' && value !== null) {
+    if (isScript && name === 'attributes' && typeof value === 'object' && value !== null) {
       for (const [k, v] of Object.entries(value)) properties.set(attributeProperty(k), v);
     } else {
       properties.set(name, value);
@@ -93,11 +95,33 @@ export function readProperties(data: ComponentData): Map<string, unknown> {
   return properties;
 }
 
-/** The opposite of {@link readProperties}. Script attributes that are left out are removed. */
+/**
+ * The values of a component of an instance, and those that it has in the prefab. They are as in the
+ * files if one of them is only a placeholder, because nobody knows the defaults then.
+ */
+export function readBoth(
+  component: Component,
+  theirs: ComponentData,
+): [own: Map<string, unknown>, expected: Map<string, unknown>] {
+  if (component instanceof PackageComponent && (component.problem || isPlaceholder(theirs))) {
+    const own = { ...component.saved, type: component.type };
+    return [readProperties(own), readProperties(theirs)];
+  }
+  return [readProperties(component.allProperties()), readProperties(withDefaults(theirs))];
+}
+
+/**
+ * The opposite of {@link readProperties}. Script attributes and fields of packages that are left
+ * out are removed.
+ */
 export function writeProperties(
   component: Component,
   properties: ReadonlyMap<string, unknown>,
 ): void {
+  if (component instanceof PackageComponent) {
+    component.replaceValues(Object.fromEntries(properties));
+    return;
+  }
   const values: Record<string, unknown> = {};
   const attributes: Record<string, unknown> = {};
   for (const [name, value] of properties) {
@@ -186,8 +210,13 @@ export function compareObject(
       overrides.push({ kind: 'component-added', object, component: type });
       continue;
     }
-    const own = readProperties(component.allProperties());
-    const expected = readProperties(withDefaults(remapComponentIds(theirs, toInstance)));
+    if (component instanceof PackageComponent && component.savedOverrides) {
+      for (const property of component.savedOverrides) {
+        overrides.push({ kind: 'property', object, component: type, property });
+      }
+      continue;
+    }
+    const [own, expected] = readBoth(component, remapComponentIds(theirs, toInstance));
     for (const property of new Set([...own.keys(), ...expected.keys()])) {
       if (isRoot && isPlacement(type, property)) continue;
       if (valuesEqual(own.get(property), expected.get(property))) continue;

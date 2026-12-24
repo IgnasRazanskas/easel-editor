@@ -5,6 +5,7 @@ import {
   type SceneIcon,
 } from '../../../shared/object-looks';
 import type { ComponentData } from './component';
+import { PackageComponent } from './components/package';
 import { getComponentDefinition } from './components/registry';
 import { TransformComponent } from './components/transform';
 import { createId, GameObject } from './game-object';
@@ -175,7 +176,10 @@ export function instantiate(
       const definition = getComponentDefinition(c.type);
       if (!definition) throw new SceneFormatError(`${where}: unknown component type "${c.type}"`);
       try {
-        object.addComponent(definition.fromJSON(c));
+        const component = object.addComponent(definition.fromJSON(c));
+        if (component instanceof PackageComponent && component.problem !== null) {
+          component.setSavedOverrides(overriddenFields(prefab?.overrides, c.type));
+        }
       } catch (error) {
         throw new SceneFormatError(`${where}: ${(error as Error).message}`);
       }
@@ -227,6 +231,13 @@ export function deserializeScene(input: unknown, links?: Map<GameObject, PrefabL
   const scene = new Scene(name, data['settings']);
   for (const root of instantiate(data['objects'], { links })) scene.add(root);
   return scene;
+}
+
+/** The fields of a component that an instance of a prefab changed. Null if nothing says so. */
+function overriddenFields(overrides: readonly string[] | undefined, type: string): string[] | null {
+  const start = `${type}.`;
+  const keys = overrides?.filter((key) => key.startsWith(start));
+  return keys?.map((key) => key.slice(start.length)) ?? null;
 }
 
 function isPrefabLink(value: unknown): value is PrefabLinkData {
