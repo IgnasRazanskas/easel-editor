@@ -22,6 +22,18 @@ Windows and macOS. A pull request can be merged only when the **CI passed** chec
   tested in Node.
 - Add an end-to-end test in `e2e/` for behaviour you can only see in the running editor.
 
+## Files that games get from Easel
+
+A game has copies of files of `src/main/projects/template/`, and Easel replaces older ones when a game
+needs that. It only does so without asking if nobody changed them, which it knows from the list in
+`src/main/projects/game-files-history.json`. After a change to these files, add them to the list:
+
+```sh
+node scripts/game-files-history.mjs
+```
+
+A test fails if they are missing.
+
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org):
