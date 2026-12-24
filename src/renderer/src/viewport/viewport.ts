@@ -937,6 +937,8 @@ export class Viewport {
   private onPointerDown(e: PointerEvent): void {
     this.canvas.focus();
     if (e.button !== 0 || e.altKey || this.packages.tool) return;
+    // What lies over the scene, such as the buttons of packages, takes the press for itself.
+    if (e.target !== this.canvas) return;
     this.pressed = { pointerId: e.pointerId, ...this.localPoint(e) };
   }
 

@@ -3837,6 +3837,12 @@ test('lets a package add tools, panels and commands to the editor', async () => 
   await expect(hint).toBeHidden();
   await expect(hierarchyRows()).toHaveCount(2);
 
+  // A press on the button of a tool is not also a click on the scene behind it, which is empty.
+  await page.getByRole('button', { name: 'House', exact: true }).dblclick();
+  await expect(hint).toBeHidden();
+  await page.waitForTimeout(300); // What is under a click is found a few frames later.
+  await expect(inspector().locator('[data-section="town/about"]')).toContainText('Selected: 1');
+
   // Commands are in the menu of the window, and can be undone.
   await clickMenu('package:town/clear');
   await expect(hierarchyRows()).toHaveCount(0);

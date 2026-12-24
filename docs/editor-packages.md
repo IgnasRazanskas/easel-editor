@@ -198,7 +198,8 @@ numbers.
 
 - `sceneView.hit(x, y, options)`, like that of a pointer, and `sceneView.toScreen(point)`
 - `sceneView.frame(ids)` moves the camera to objects.
-- `sceneView.element` lies over the view for HTML of your own. Only elements in it take the mouse.
+- `sceneView.element` lies over the view for HTML of your own. Only elements in it take the mouse, and
+  a click on one does not select what is behind it.
 - `sceneView.overlay` is a PlayCanvas entity for previews and help lines of your own. What is in it
   is never saved, selected, or in a game: `overlay.addComponent('render', { type: 'sphere' })`.
 - `sceneView.entityOf(id)` is the entity that shows an object, `sceneView.app` the application and
