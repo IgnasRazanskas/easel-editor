@@ -44,12 +44,13 @@ export class Toolbar {
 
     const update = (): void => {
       for (const { button, mode } of buttons) {
-        const active = mode === editor.tool;
+        const active = mode === editor.tool && editor.packageTool === null;
         button.classList.toggle('active', active);
         button.setAttribute('aria-checked', String(active));
       }
     };
     editor.events.on('tool-changed', update);
+    editor.events.on('package-tool-changed', update);
     update();
 
     const space = new SpaceMenu(editor);

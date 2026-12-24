@@ -25,6 +25,7 @@ import {
   TransformGizmo,
   Vec2,
   Vec3 as PcVec3,
+  type CameraComponent as PcCameraComponent,
 } from 'playcanvas';
 import { CameraComponent } from '../core/components/camera';
 import type { Editor, PrefabFocus, ToolMode } from '../core/editor';
@@ -43,6 +44,7 @@ import { emitterLines, emitterMatrix } from './emitter-shape';
 import { EmitterShapeTool } from './emitter-shape-tool';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { MoveSnap } from './move-snap';
+import { PackageView } from './package-view';
 import { pickWorldPoint } from './picker-depth';
 import { ParticleControls } from './particle-controls';
 import { placementAround } from './prefab-context';
@@ -159,6 +161,8 @@ export class Viewport {
   /** The bottom right corner of the view, where its boxes are stacked. */
   private readonly corner = document.createElement('div');
   private readonly particleControls: ParticleControls;
+  /** What packages can do in the scene view. */
+  readonly packages: PackageView;
   /** What the selected camera shows in the game. */
   private readonly cameraPreview: CameraPreview;
   /** Rectangle shown while drag-selecting. */
@@ -326,6 +330,16 @@ export class Viewport {
       source: this,
       snaps: () => this.snaps,
     });
+    this.packages = new PackageView({
+      editor,
+      app,
+      view,
+      meshes,
+      canvas: this.canvas,
+      container,
+      layer: this.gizmoLayer,
+      isNavigating: () => this.isNavigating,
+    });
     this.corner.className = 'scene-corner';
     container.appendChild(this.corner);
     this.particleControls = new ParticleControls(this.corner, {
@@ -365,6 +379,7 @@ export class Viewport {
       this.emitterGizmo.attach(this.emitterGizmoTarget());
       this.emitterGizmo.update();
       this.particleControls.show(this.sync.particleStatus());
+      this.packages.update();
       const { yaw, pitch } = this.editorCamera.view;
       this.viewGizmo.update(yaw, pitch, this.editorCamera.orthographic);
     });
@@ -447,6 +462,20 @@ export class Viewport {
     return this.editorCamera.isFlying;
   }
 
+  /** For packages, which can use everything of PlayCanvas. */
+  get application(): Application {
+    return this.app;
+  }
+
+  get camera(): PcCameraComponent {
+    return this.editorCamera.camera;
+  }
+
+  /** The entity that shows an object, until the object is drawn anew. */
+  entityFor(object: GameObject): Entity | null {
+    return this.sync.entityFor(object) ?? null;
+  }
+
   /** Where the camera is, and how it is turned, in Euler degrees. */
   cameraPose(): { position: Vec3; rotation: Vec3 } {
     const { yaw, pitch } = this.editorCamera.view;
@@ -472,6 +501,7 @@ export class Viewport {
     this.abort.abort();
     for (const dispose of this.disposers) dispose();
     this.unwatchScene();
+    this.packages.dispose();
     this.resizeObserver.disconnect();
     this.editorCamera.dispose();
     this.selectionOutlines.dispose();
@@ -547,6 +577,7 @@ export class Viewport {
         this.updateGizmo();
       }),
       editor.events.on('tool-changed', () => this.updateGizmo()),
+      editor.events.on('package-tool-changed', () => this.updateGizmo()),
       editor.events.on('space-changed', () => this.applySpace()),
       editor.events.on('snap-changed', () => this.applySnap()),
       editor.events.on('frame-requested', (objects) => this.frame(objects)),
@@ -852,7 +883,8 @@ export class Viewport {
   private emitterGizmoTarget(): GameObject | null {
     const { selection } = this.editor;
     const [object] = selection;
-    return this.showsGizmo('particleShapes') && selection.length === 1 ? (object ?? null) : null;
+    const shows = this.showsGizmo('particleShapes') && this.editor.packageTool === null;
+    return shows && selection.length === 1 ? (object ?? null) : null;
   }
 
   // --- Component icons and fields of view ------------------------------------------------
@@ -904,7 +936,7 @@ export class Viewport {
 
   private onPointerDown(e: PointerEvent): void {
     this.canvas.focus();
-    if (e.button !== 0 || e.altKey) return;
+    if (e.button !== 0 || e.altKey || this.packages.tool) return;
     this.pressed = { pointerId: e.pointerId, ...this.localPoint(e) };
   }
 
@@ -1049,7 +1081,7 @@ export class Viewport {
 
   private updateGizmo(): void {
     for (const gizmo of Object.values(this.gizmos)) gizmo.detach();
-    const shows = this.showsGizmo('transformGizmos');
+    const shows = this.showsGizmo('transformGizmos') && this.editor.packageTool === null;
     const rectTarget = shows ? this.rectGizmoTarget() : null;
     // Left attached while it stays the target, so a drag under way goes on.
     this.rectGizmo.attach(rectTarget);

@@ -11,6 +11,7 @@ import { TRANSFORM_SPACES, type ToolMode, type TransformSpace } from '../core/ed
 import { Emitter } from '../core/events';
 import { DEFAULT_SNAP, parseSnapSettings, type SnapSettings } from '../core/snapping';
 import { valuesEqual } from '../core/values';
+import { clampSidebarWidth, DEFAULT_SIDEBAR, type SidebarView } from './scene-sidebar';
 import { clampSpeed, parseOrbit, type OrbitState } from '../viewport/camera-math';
 import { DEFAULT_VIEW_OPTIONS, type DrawMode, type ViewOptions } from '../viewport/view-options';
 import {
@@ -52,6 +53,10 @@ export interface UserSettings {
   scenes: Record<string, SceneView>;
   /** Where Build Game puts its builds, relative to the project or absolute. Empty by default. */
   buildDestinations: BuildDestinations;
+  /** The sidebar of the Scene view, with the sections of packages. */
+  sceneSidebar: SidebarView;
+  /** What packages that extend the editor remember, by the name of the package and their keys. */
+  packages: Record<string, Record<string, unknown>>;
 }
 
 export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
@@ -66,6 +71,8 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   pausePlayWhileEditing: true,
   scenes: {},
   buildDestinations: { folder: '', zip: '', server: '' },
+  sceneSidebar: DEFAULT_SIDEBAR,
+  packages: {},
 };
 
 const TOOLS: readonly ToolMode[] = ['translate', 'rotate', 'scale'];
@@ -145,8 +152,11 @@ export function parseUserSettings(value: unknown): UserSettings {
     pausePlayWhileEditing,
     scenes,
     buildDestinations,
+    sceneSidebar,
+    packages,
   } = asRecord(value);
   const { folder, zip, server } = asRecord(buildDestinations);
+  const sidebar = asRecord(sceneSidebar);
   const {
     drawMode,
     shadows,
@@ -220,6 +230,22 @@ export function parseUserSettings(value: unknown): UserSettings {
       zip: typeof zip === 'string' ? zip : defaults.buildDestinations.zip,
       server: typeof server === 'string' ? server : defaults.buildDestinations.server,
     },
+    sceneSidebar: {
+      open: booleanOr(sidebar.open, defaults.sceneSidebar.open),
+      width:
+        typeof sidebar.width === 'number' && Number.isFinite(sidebar.width)
+          ? clampSidebarWidth(sidebar.width)
+          : defaults.sceneSidebar.width,
+      sections: Object.fromEntries(
+        Object.entries(asRecord(sidebar.sections)).filter(
+          (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+        ),
+      ),
+    },
+    // Only the packages know what they are.
+    packages: Object.fromEntries(
+      Object.entries(asRecord(packages)).map(([name, values]) => [name, asRecord(values)]),
+    ),
   };
 }
 

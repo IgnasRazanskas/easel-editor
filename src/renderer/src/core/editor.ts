@@ -138,6 +138,8 @@ export interface EditorEvents {
   'selection-changed': readonly GameObject[];
   'inspected-changed': Inspected;
   'tool-changed': ToolMode;
+  /** The tool of a package was started, which replaces the others, or stopped. */
+  'package-tool-changed': string | null;
   'space-changed': TransformSpace;
   /** Snapping was switched on or off, or how it works changed. */
   'snap-changed': Readonly<SnapSettings>;
@@ -174,6 +176,7 @@ export class Editor {
   private _selection: GameObject[] = [];
   private _inspected: Inspected = 'objects';
   private _tool: ToolMode = 'translate';
+  private _packageTool: string | null = null;
   private _space: TransformSpace = 'world';
   private _otherSpace: Exclude<TransformSpace, 'world'> = 'local';
   private _snap: Readonly<SnapSettings> = DEFAULT_SNAP;
@@ -587,7 +590,19 @@ export class Editor {
     });
   }
 
+  /** The tool of a package that is active instead of {@link tool}, by its id. Null if none is. */
+  get packageTool(): string | null {
+    return this._packageTool;
+  }
+
+  setPackageTool(id: string | null): void {
+    if (id === this._packageTool) return;
+    this._packageTool = id;
+    this.events.emit('package-tool-changed', id);
+  }
+
   setTool(tool: ToolMode): void {
+    this.setPackageTool(null);
     if (tool === this._tool) return;
     this._tool = tool;
     this.events.emit('tool-changed', tool);

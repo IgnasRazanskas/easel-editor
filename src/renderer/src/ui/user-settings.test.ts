@@ -55,6 +55,8 @@ describe('parseUserSettings', () => {
       pausePlayWhileEditing: false,
       scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'], hidden: ['lamp'] } },
       buildDestinations: { folder: 'site', zip: '', server: 'D:/server' },
+      sceneSidebar: { open: false, width: 320, sections: { 'maps/blocks': false } },
+      packages: { maps: { grid: 0.5, colors: ['#fff'] } },
     };
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
   });
@@ -95,6 +97,8 @@ describe('parseUserSettings', () => {
       playInstances: 3,
       pausePlayWhileEditing: 'no',
       buildDestinations: { folder: 5, zip: 'game.zip' },
+      sceneSidebar: { open: 1, width: 9000, sections: { 'maps/blocks': 'yes', 'maps/cuts': true } },
+      packages: { maps: 7 },
       scenes: {
         broken: { camera: { ...camera, pivot: [1, 2] } },
         far: { camera: { ...camera, pitch: 400, distance: -1 }, hidden: ['lamp', 7] },
@@ -124,6 +128,8 @@ describe('parseUserSettings', () => {
         },
       },
       buildDestinations: { folder: '', zip: 'game.zip', server: '' },
+      sceneSidebar: { open: true, width: 600, sections: { 'maps/cuts': true } },
+      packages: { maps: {} },
     });
   });
 
