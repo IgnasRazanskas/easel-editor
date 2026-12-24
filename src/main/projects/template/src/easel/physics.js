@@ -194,8 +194,9 @@ class PhysicsBody {
   }
 
   /**
-   * While it is remote, the body only follows its entity, which moves as another computer says.
-   * It still pushes the bodies that are simulated here.
+   * While it is remote, physics does not move the entity. The body follows it instead, for example
+   * where another computer or the prediction of a package puts it, and still pushes the bodies that
+   * are simulated here.
    */
   setRemote(remote) {
     if (this.remote === remote) return;
@@ -290,6 +291,11 @@ class Physics {
       entity.once('destroy', entry.remove);
       // The editor can make the body of a running game again.
       if (entity.network?.isRemote) entry.setRemote(true);
+      try {
+        this.app.fire('physics:body', entity, entry);
+      } catch (error) {
+        console.error(`Could not prepare the body of "${entity.name}":`, error); // the scene goes on
+      }
     }
   }
 
@@ -376,7 +382,10 @@ class Physics {
       this.step();
       this.elapsed -= STEP;
     }
-    for (const entry of this.bodies) entry.interpolate(this.elapsed / STEP);
+    const alpha = this.elapsed / STEP;
+    for (const entry of this.bodies) entry.interpolate(alpha);
+    // Everything is in place now. `alpha` is how far this frame is from the last step to the next.
+    this.app.fire('physics:frame', alpha, dt);
   }
 
   raycast(origin, direction, distance = Infinity, exclude) {

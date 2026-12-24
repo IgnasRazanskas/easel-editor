@@ -374,3 +374,51 @@ it('follows a kinematic entity through a static sensor and ends the overlap on r
   (app.root.findByName('Area') as Entity).destroy();
   expect(leave).toHaveBeenCalledTimes(2);
 });
+
+it('lets code move a body itself in each frame, after physics placed everything', async () => {
+  const log: string[] = [];
+  // Like the prediction of a package: it says where the player is, and physics follows.
+  app.on('physics:body', (entity: Entity, body: PhysicsBody) => {
+    expect(entity.physics).toBe(body);
+    log.push(`body ${entity.name}`);
+    if (entity.name === 'Player') body.setRemote(true);
+    if (entity.name === 'Broken') throw new Error('Not this one');
+  });
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const box: EaselComponent = { type: 'collider', shape: 'box', size: [1, 1, 1] };
+  await scene(
+    object('Player', box, { type: 'character-controller' }),
+    object(
+      'Crate',
+      { type: 'transform', position: [1.2, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      { type: 'rigidbody', bodyType: 'dynamic' },
+      box,
+    ),
+    object('Broken', box, { type: 'transform', position: [0, 50, 0] } as never),
+    object('Empty'),
+  );
+  expect(log.splice(0)).toEqual(['body Player', 'body Crate', 'body Broken']);
+  expect(error).toHaveBeenCalledTimes(1);
+  error.mockRestore();
+  const player = app.root.findByName('Player') as Entity;
+  const crate = app.root.findByName('Crate') as Entity;
+  const frames: number[][] = [];
+  app.on('physics:step', () => log.push('step'));
+  app.on('physics:frame', (alpha: number, dt: number) => {
+    log.push('frame');
+    frames.push([alpha, dt]);
+    player.translate(0.05, 0, 0);
+  });
+  app.fire('update', 2.5 / 60);
+  app.fire('update', 0.25 / 60);
+  expect(log).toEqual(['step', 'step', 'frame', 'frame']);
+  expect(frames[0]![0]).toBeCloseTo(0.5);
+  expect(frames[0]![1]).toBeCloseTo(2.5 / 60);
+  expect(frames[1]![0]).toBeCloseTo(0.75);
+  tick(18);
+  // Physics did not take the player back or let it fall, and it pushed the crate.
+  expect(player.getPosition().x).toBeCloseTo(1);
+  expect(crate.getPosition().x).toBeGreaterThan(1.8);
+  player.physics!.setRemote(false);
+  expect(player.physics!.remote).toBe(false);
+});

@@ -202,6 +202,32 @@ frame. It drops excess time after a stall. Listen for `this.app.on('physics:step
 to run before each step. The argument is the fixed duration in seconds (1/60).
 Easel frees the world when the app is destroyed.
 
+These events of `app` are for scripts and for the [`game/` code of packages](packages.md#code-that-runs-when-the-game-starts):
+
+| Event           | Arguments        | When                                                                                    |
+| --------------- | ---------------- | --------------------------------------------------------------------------------------- |
+| `physics:body`  | `entity`, `body` | A body was made, as `entity.physics`. In Play also again when its components are edited |
+| `physics:step`  | `dt`             | Before each step. `dt` is always 1/60                                                   |
+| `physics:frame` | `alpha`, `dt`    | Once in each frame, after the steps, when physics has placed all entities               |
+
+- A frame can have no step or several, so what has to happen in each step belongs in `physics:step`, and what
+  is only shown in `physics:frame`. There is no event after each single step.
+- `alpha` is how far the frame is from the last step to the next, from 0 to 1. Physics shows its bodies that
+  far between their last two places. `dt` is the seconds since the last frame, like in `update`.
+
+`entity.physics.setRemote(true)` is for an object that your code moves in every frame instead of physics, for
+example with prediction. Physics no longer moves the entity: the body follows it, still pushes other bodies,
+and a Character Controller no longer walks or falls. Move the entity in `physics:frame`.
+`setRemote(false)` gives it back to physics, at rest where it is now, and `entity.physics.remote` tells which
+it is. Do not use it on an object with a [Network Object](multiplayer.md), which does that itself.
+
+```js
+// Follows a point that other code calculates, and pushes what is in the way.
+this.entity.physics.setRemote(true);
+const frame = this.app.on('physics:frame', () => this.entity.setPosition(this.target));
+this.on('destroy', () => frame.off());
+```
+
 `this.app.physics.raycast(origin, direction, distance, exclude)` takes world-space vectors
 with `x`, `y`, `z` and an optional maximum distance in metres (default unlimited).
 It normalizes the direction and returns the nearest hit, including sensors, or `null`.
