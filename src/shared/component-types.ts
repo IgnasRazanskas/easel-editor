@@ -304,6 +304,8 @@ function readField(
     else if (readCondition || typeof text !== 'string') {
       throw new Mistake(`"${where}${key}" has to be a condition such as "count > 1".`);
     }
+    // Then nobody can tell whether it is needed, like for the attributes of scripts in a scene.
+    else delete field.required;
   }
   // Numbers and the like always have a value.
   if (field.required && !canBeEmpty(field)) {

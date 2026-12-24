@@ -150,9 +150,9 @@ export type PackageChange =
   | { action: 'use-folder'; name: string }
   /** Clones the version to a folder that the user chooses, which the open project then uses. */
   | { action: 'edit-copy'; name: string }
-  /** Asks the user whether the package may extend the editor. */
+  /** Turns on what the package adds to the editor, and asks whether it may run code there. */
   | { action: 'ask-editor'; name: string }
-  /** Keeps the package from extending the editor. */
+  /** Leaves out all that the package adds to the editor, also its components. */
   | { action: 'block-editor'; name: string }
   /** Writes what is needed to extend the editor to a package in a folder of the user. */
   | { action: 'add-editor'; name: string }

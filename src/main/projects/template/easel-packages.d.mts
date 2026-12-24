@@ -1,12 +1,27 @@
 import type { Plugin } from 'vite';
 
+interface SourceFile {
+  path: string;
+  contents: string;
+}
+/** A type of component of a package, as Easel reads it. */
+interface ComponentType {
+  type: string;
+  property: string;
+  fields: object[];
+}
+
 export const packageManifest: string;
 export const packageMount: '__packages';
 export const packageApi: number;
 export function gameApi(root: string): number;
 export function linkedPackages(
   play?: () => Promise<{
-    packageDocuments(files: { path: string; contents: string }[]): Map<string, string>;
+    packageDocuments(files: SourceFile[], types?: ComponentType[]): Map<string, string>;
+    readComponentTypes(
+      name: string,
+      files: SourceFile[],
+    ): { types: ComponentType[]; problems: string[] };
   }>,
 ): Plugin;
 export function registryFile(): string;
@@ -55,5 +70,11 @@ export function packageFiles(folder: string): Promise<{
   entry?: string;
   scripts: string[];
   assets: string[];
+  /** Those with scripts and assets. */
   folders: string[];
+  /** The files that describe types of components. */
+  components: string[];
+  /** The module that runs when a game starts, and all that it can import from its folder. */
+  gameEntry?: string;
+  gameScripts: string[];
 }>;

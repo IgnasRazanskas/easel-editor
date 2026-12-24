@@ -389,6 +389,23 @@ it('lets a package extend the editor, and turns that off', async () => {
   expect(facts()).toContain('Extends the editor: Yes, but it is turned off');
 });
 
+it('shows the components of a package, and turns them off and on', async () => {
+  const container = { type: 'tween:box', title: 'Box', property: 'box', fields: [] };
+  const boxes: CatalogPackage = { ...tween, components: [container] };
+  await open(boxes);
+  expect(facts()).toContain('Adds components: Box');
+  expect(labels()).toEqual(['Remove', 'Locate…', 'Turn Off in Editor', 'Add Editor Code']);
+  change.mockResolvedValue({ name: 'tween' });
+  list.mockResolvedValue([{ ...boxes, off: true }]);
+  await click('Turn Off in Editor');
+  expect(status()).toContain('It still works in games, and scenes keep its components.');
+  expect(facts()).toContain('Adds components: Box (turned off)');
+  list.mockResolvedValue([boxes]);
+  await click('Turn On in Editor');
+  expect(change).toHaveBeenLastCalledWith({ action: 'ask-editor', name: 'tween' });
+  expect(status()).toBe('"tween" can extend the editor.');
+});
+
 it('adds and imports a package that was dragged from the website', async () => {
   list.mockResolvedValue([tween]);
   change.mockImplementation((made) => {

@@ -160,38 +160,57 @@ export function packageList(root, includeUnused = false) {
   });
 }
 
-// Only the entry module, scripts and assets belong to a game. Never traverse
-// symlinks, hidden paths or dependency installs in a registered folder.
+const isIndex = (name) => /^index\.(?:[cm]?[jt]s|[jt]sx)$/.test(name);
+const isCode = (path) =>
+  /\.(?:[cm]?[jt]s|[jt]sx)$/.test(path) && !/\.(?:d\.[cm]?ts|min\.[cm]?js)$/.test(path);
+
+// Only the entry module, scripts, assets, components and game code belong to a game. Never
+// traverse symlinks, hidden paths or dependency installs in a registered folder.
 export async function packageFiles(folder) {
   const scripts = [];
   const assets = [];
   const folders = [];
+  const components = [];
+  const gameScripts = [];
   let entry;
+  let gameEntry;
+  // Packages from before there was an API can have folders of these names for something else.
+  const hasParts = packageNeeds('', folder).api > 1;
   const visit = async (prefix) => {
     for (const item of await readdir(join(folder, prefix), { withFileTypes: true })) {
       const { name } = item;
       if (name.startsWith('.') || name === 'node_modules' || /[\\:]/.test(name)) continue;
       const path = prefix + name;
-      if (item.isDirectory() && (prefix || name === 'scripts' || name === 'assets')) {
-        folders.push(path);
-        await visit(path + '/');
+      const [part] = path.split('/');
+      const isShown = part === 'scripts' || part === 'assets';
+      if (item.isDirectory()) {
+        if (isShown) folders.push(path);
+        if (isShown || (hasParts && (path === 'components' || part === 'game'))) {
+          await visit(path + '/');
+        }
       } else if (item.isFile()) {
-        if (path.startsWith('assets/')) assets.push(path);
-        else if (/^index\.(?:[cm]?[jt]s|[jt]sx)$/.test(path)) {
+        if (part === 'assets') assets.push(path);
+        else if (path.startsWith('scripts/')) {
+          if (isCode(path)) scripts.push(path);
+        } else if (path.startsWith('components/')) {
+          if (name.endsWith('.json')) components.push(path);
+        } else if (path.startsWith('game/')) {
+          if (isCode(path)) gameScripts.push(path);
+          if (prefix === 'game/' && isIndex(name)) {
+            if (gameEntry) throw new Error('Keep just one index module in ' + join(folder, 'game'));
+            gameEntry = path;
+          }
+        } else if (isIndex(path)) {
           if (entry) throw new Error('Keep just one index module in ' + folder);
           entry = path;
-          scripts.push(path);
-        } else if (
-          /^scripts\/.+\.(?:[cm]?[jt]s|[jt]sx)$/.test(path) &&
-          !/\.(?:d\.[cm]?ts|min\.[cm]?js)$/.test(path)
-        ) {
           scripts.push(path);
         }
       }
     }
   };
   await visit('');
-  return { entry, scripts: scripts.sort(), assets: assets.sort(), folders: folders.sort() };
+  for (const list of [scripts, assets, folders, components, gameScripts]) list.sort();
+  return { entry, scripts, assets, folders, components, gameEntry, gameScripts };
 }
 
 function readJson(file) {
@@ -211,13 +230,31 @@ export function gameApi(root) {
 function packageNeeds(name, folder) {
   const info = readJson(join(folder, 'package.json'));
   const { api, dependencies } = record(info?.easel) ? info.easel : {};
+  const needs = Object.entries(record(dependencies) ? dependencies : {}).filter(([, need]) =>
+    record(need),
+  );
   return {
     title: typeof info?.displayName === 'string' ? info.displayName : name,
+    version: typeof info?.version === 'string' ? info.version : '',
     api: Number(api) || 1,
-    packages: Object.entries(record(dependencies) ? dependencies : {})
-      .filter(([, need]) => record(need) && need.optional !== true)
-      .map(([other]) => other),
+    packages: needs.filter(([, need]) => need.optional !== true).map(([other]) => other),
+    /** Those too that it only works with. */
+    others: needs.map(([other]) => other),
   };
+}
+
+/** Packages start after those that they need or work with, and otherwise by name. */
+function inStartOrder(packages) {
+  const sorted = new Set();
+  const visited = new Set(); // Easel refuses packages that need each other, but lists can be edited
+  const visit = (item) => {
+    if (!item || visited.has(item)) return;
+    visited.add(item);
+    for (const name of [...item.needs].sort()) visit(packages.find((other) => other.name === name));
+    sorted.add(item);
+  };
+  for (const item of [...packages].sort((a, b) => (a.name < b.name ? -1 : 1))) visit(item);
+  return [...sorted];
 }
 
 const virtual = 'virtual:easel-packages';
@@ -242,12 +279,37 @@ const fsUrl = (file) => '@fs/' + encodeURI(file).replaceAll('#', '%23').replaceA
 
 const isDocument = (path) => /\.(?:prefab|scene)\.json$/.test(path);
 
+/** The rules of the editor. They bring the engine with them, so only load them if needed. */
+function loadRules(root, play) {
+  return play ? play() : import(pathToFileURL(join(root, '.easel/refresh-prefabs.mjs')).href);
+}
+
+/** Reads the types of components of a package, with only what a game needs of them. */
+async function readTypes(name, path, files, root, play) {
+  if (!files.length) return { types: [], problems: [] };
+  const { readComponentTypes } = await loadRules(root, play);
+  const { types, problems } = readComponentTypes(
+    name,
+    await Promise.all(
+      files.map(async (file) => ({
+        path: file,
+        contents: await readFile(join(path, file), 'utf8'),
+      })),
+    ),
+  );
+  return { types, problems };
+}
+
+const forGame = ({ name, type, array, default: value, was, required, schema }) => ({
+  ...{ name, type, array, default: value, was, required },
+  schema: schema?.map(forGame),
+});
+
 // Scenes store full instances. Apply the same rules as opening the project in
 // Easel, in memory, so a change elsewhere never requires resaving every game.
-async function refreshPrefabs(root, assets, play) {
+async function refreshPrefabs(root, assets, types, play) {
   if (![...assets.keys()].some((path) => path.endsWith('.prefab.json'))) return new Map();
-  const helper = pathToFileURL(join(root, '.easel/refresh-prefabs.mjs')).href;
-  const { packageDocuments } = await (play ? play() : import(helper));
+  const { packageDocuments } = await loadRules(root, play);
   const files = [];
   for (const [path, file] of assets) {
     if (isDocument(path)) files.push({ path, contents: await readFile(file, 'utf8') });
@@ -262,7 +324,7 @@ async function refreshPrefabs(root, assets, play) {
       files.push({ path, contents: await readFile(file, 'utf8') });
     }
   }
-  return packageDocuments(files);
+  return packageDocuments(files, types);
 }
 
 /** The same Vite plugin in Play, npm run dev and vite build. */
@@ -270,10 +332,16 @@ export function linkedPackages(play) {
   const modules = new Map();
   const assets = new Map();
   const entries = new Map();
+  /** The code that runs when the game starts, and what it can import. */
+  const gameModules = new Map();
   const folders = [];
+  /** Those with components or code that runs when the game starts, in the order to start them. */
+  let started = [];
+  let warnings = [];
   let root;
   let base;
   let building;
+  const allTypes = () => started.flatMap(({ types }) => types);
   return {
     name: 'easel-linked-packages',
     enforce: 'pre',
@@ -288,7 +356,10 @@ export function linkedPackages(play) {
       modules.clear();
       assets.clear();
       entries.clear();
+      gameModules.clear();
       folders.length = 0;
+      started = [];
+      warnings = [];
       const packages = packageList(root);
       if (!packages.length) return;
       if (existsSync(join(root, 'public', packageMount))) {
@@ -304,7 +375,7 @@ export function linkedPackages(play) {
           );
         }
         const path = normalize(realpathSync(folder));
-        const { title, api, packages: needed } = packageNeeds(name, path);
+        const { title, version, api, packages: needed, others } = packageNeeds(name, path);
         const missing = needed.find((other) => !packages.some((item) => item.name === other));
         if (missing) {
           throw new Error(
@@ -327,7 +398,15 @@ export function linkedPackages(play) {
         for (const file of files.scripts) modules.set(prefix + file, path + '/' + file);
         for (const file of files.assets) assets.set(prefix + file, path + '/' + file);
         if (files.entry) entries.set(name, path + '/' + files.entry);
+        for (const file of files.gameScripts) gameModules.set(prefix + file, path + '/' + file);
+        const { types, problems } = await readTypes(name, path, files.components, root, play);
+        warnings.push(...problems.map((problem) => title + ': ' + problem));
+        if (types.length || files.gameEntry) {
+          const entry = files.gameEntry && prefix + files.gameEntry;
+          started.push({ name, title, version, needs: others, types, entry });
+        }
       }
+      started = inStartOrder(started);
       return {
         resolve: { dedupe: ['playcanvas'] },
         optimizeDeps: { exclude: [...entries.keys()] },
@@ -336,7 +415,8 @@ export function linkedPackages(play) {
     configResolved(config) {
       base = config.base;
       // Grant access to individual files, never a common ancestor of different drives.
-      config.server.fs.allow.push(...modules.values());
+      config.server.fs.allow.push(...modules.values(), ...gameModules.values());
+      for (const warning of warnings) config.logger.warn(warning);
     },
     configureServer(server) {
       const lists = [join(root, packageManifest), registryFile(), ownFoldersFile()].map(normalize);
@@ -345,10 +425,12 @@ export function linkedPackages(play) {
       server.watcher.on('all', (event, file) => {
         const path = normalize(file);
         if (isDocument(path)) refreshed = undefined;
+        const folder = folders.find((folder) => path.startsWith(folder + '/'));
+        const inside = folder && path.slice(folder.length + 1);
         if (
           lists.includes(path) ||
-          (['add', 'unlink'].includes(event) &&
-            folders.some((folder) => path.startsWith(folder + '/')))
+          (folder && ['add', 'unlink'].includes(event)) ||
+          /^(?:package|components\/[^/]+)\.json$/.test(inside)
         ) {
           void server.restart();
         }
@@ -366,7 +448,7 @@ export function linkedPackages(play) {
         if (isDocument(key)) {
           let updates;
           try {
-            refreshed ??= refreshPrefabs(root, assets, play);
+            refreshed ??= refreshPrefabs(root, assets, allTypes(), play);
             updates = await refreshed;
           } catch (error) {
             return next(error);
@@ -401,11 +483,11 @@ export function linkedPackages(play) {
     },
     resolveId(id) {
       if (id === virtual) return id;
-      return entries.get(id) ?? modules.get(id);
+      return entries.get(id) ?? modules.get(id) ?? gameModules.get(id);
     },
     async buildStart() {
       if (!building) return;
-      const refreshed = await refreshPrefabs(root, assets);
+      const refreshed = await refreshPrefabs(root, assets, allTypes());
       for (const [fileName, source] of refreshed) {
         this.emitFile({ type: 'asset', fileName, source });
       }
@@ -436,6 +518,22 @@ export function linkedPackages(play) {
           JSON.stringify(path) +
           ') }',
       );
+      // Not scripts: with `package`, these are for src/easel/package-runtime.js.
+      for (const { name, title, version, needs, types, entry } of started) {
+        const components = types.map(({ type, property, fields }) => {
+          return { type, property, fields: fields.map(forGame) };
+        });
+        const about = { package: { name, title, version }, needs, components };
+        const path = 'public/' + (entry ?? packageMount + '/' + name + '/components');
+        scripts.push(
+          '{ path: ' +
+            JSON.stringify(path) +
+            ', ...' +
+            JSON.stringify(about) +
+            (entry ? ', load: () => import(' + JSON.stringify(entry) + ')' : '') +
+            ' }',
+        );
+      }
       return (
         'export const packageImports = ' +
         JSON.stringify(imports) +

@@ -17,7 +17,7 @@ import {
  */
 
 export const NOT_A_PACKAGE =
-  'This repository is not a package. A package has index.js, scripts/, assets/ or editor/ at the top.';
+  'This repository is not a package. A package has index.js, scripts/, assets/, components/, game/ or editor/ at the top.';
 
 /** Starts the names of folders that are being filled. */
 const UNFINISHED = '.new-';
@@ -44,9 +44,9 @@ export async function downloadVersion(
   const unfinished = mkdtempSync(join(versionsFolder(), UNFINISHED));
   try {
     await repository.checkOut(commit, unfinished);
-    const { scripts, assets } = await packageFiles(unfinished);
-    const isPackage =
-      scripts.length + assets.length > 0 || existsSync(join(unfinished, EDITOR_FOLDER));
+    const { scripts, assets, components, gameScripts } = await packageFiles(unfinished);
+    const count = scripts.length + assets.length + components.length + gameScripts.length;
+    const isPackage = count > 0 || existsSync(join(unfinished, EDITOR_FOLDER));
     if (!isPackage) throw new Error(NOT_A_PACKAGE);
     await setFilesWritable(unfinished, false);
     mkdirSync(dirname(folder), { recursive: true });

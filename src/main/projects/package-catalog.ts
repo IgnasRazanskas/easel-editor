@@ -18,6 +18,7 @@ import {
   previewExtendsEditor,
   readOnline,
 } from './online-packages';
+import { describeComponents } from './package-components';
 import { describeEditorCode } from './package-editor';
 import { EDITOR_FOLDER, PACKAGE_INFO_FILE, readPackageInfo } from './package-info';
 import { describeNeeds, listNeeds } from './package-problems';
@@ -40,6 +41,7 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
   }
   const links = readLinks(root).packages;
   describeNeeds(root, items);
+  await describeComponents(items);
   return Promise.all(
     items.map(async (item): Promise<CatalogPackage> => {
       const { name, folder, linked, available } = item;
@@ -108,8 +110,10 @@ function needsOf(root: string, name: string): PackageNeed[] {
 /** When a file of a package was last changed. Undefined if that cannot be read. */
 async function newestChange(folder: string): Promise<number | undefined> {
   try {
-    const { scripts, assets } = await packageFiles(folder);
-    const files = [...scripts, ...assets, PACKAGE_INFO_FILE].map((path) => join(folder, path));
+    const { scripts, assets, components, gameScripts } = await packageFiles(folder);
+    const files = [...scripts, ...assets, ...components, ...gameScripts, PACKAGE_INFO_FILE].map(
+      (path) => join(folder, path),
+    );
     const inside = join(folder, EDITOR_FOLDER);
     if (existsSync(inside)) files.push(...readdirSync(inside).map((name) => join(inside, name)));
     const existing = files.filter((file) => existsSync(file));

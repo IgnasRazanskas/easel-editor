@@ -91,6 +91,8 @@ it('registers existing code and assets without writing to them or including priv
     scripts: ['index.ts', 'scripts/Walk.mjs'],
     assets: ['assets/One.prefab.json'],
     folders: ['assets', 'scripts'],
+    components: [],
+    gameScripts: [],
   });
   expect(readFileSync(join(folder, 'index.ts'), 'utf8')).toBe('existing');
   expect(() => registerPackage(game, 'tween', game, 'register')).toThrow(/registered/);

@@ -16,7 +16,14 @@ import {
   suggestName,
   unregisterPackage,
 } from './projects/online-packages';
-import { forgetEditorAnswer, packageSource, setEditorAllowed } from './projects/editor-trust';
+import {
+  forgetEditorAnswer,
+  isTurnedOff,
+  packageSource,
+  setEditorAllowed,
+  turnOff,
+  turnOn,
+} from './projects/editor-trust';
 import { addEditorCode, editorEntry } from './projects/package-editor';
 import { readPackageInfo, readPackageJson } from './projects/package-info';
 import { readPackageNeeds } from './projects/package-needs';
@@ -112,14 +119,18 @@ async function apply(
     case 'ask-editor': {
       const { name } = change;
       const { item, folder } = findPackage(root, name);
-      if (editorEntry(folder) === null) throw new Error(`"${name}" does not extend the editor.`);
+      if (editorEntry(folder) === null) {
+        if (!isTurnedOff(item, folder)) throw new Error(`"${name}" does not extend the editor.`);
+        turnOn(item, folder); // it has no code to ask about
+        return { name };
+      }
       const title = describe(folder)?.title ?? name;
       setEditorAllowed(item, folder, await askAboutEditor(title, packageSource(item, folder)));
       return { name };
     }
     case 'block-editor': {
       const { item, folder } = findPackage(root, change.name);
-      setEditorAllowed(item, folder, false);
+      turnOff(item, folder);
       return { name: change.name };
     }
     case 'add-editor': {

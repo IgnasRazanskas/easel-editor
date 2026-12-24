@@ -37,12 +37,45 @@ export function editorAllowed(item: Origin, folder: string): boolean | null {
 }
 
 export function setEditorAllowed(item: Origin, folder: string, allowed: boolean): void {
+  answer(item, folder, { allowed });
+}
+
+interface Answer {
+  allowed: boolean;
+  off?: boolean;
+}
+
+/** @param next Null to forget the answer. */
+function answer(item: Origin, folder: string, next: Answer | null): void {
   const source = packageSource(item, folder);
   const given = answersFor(item.name);
   const known = given.find(([, answer]) => answer.source === source);
   // A project can use a folder of the user while others use the same package from its repository.
   const key = known?.[0] ?? (given.length === 0 ? item.name : `${item.name} ${source}`);
-  writeAnswers({ ...readAnswers(), [key]: { source, allowed } });
+  const answers = readAnswers();
+  if (next) answers[key] = { source, ...next };
+  else delete answers[key];
+  writeAnswers(answers);
+}
+
+/**
+ * Whether the user turned off all that a package adds to the editor. That is more than not letting it
+ * run code: what it describes in files, such as components, is left out too.
+ * @param folder Its real path.
+ */
+export function isTurnedOff(item: Origin, folder: string): boolean {
+  const source = packageSource(item, folder);
+  return answersFor(item.name).some(([, given]) => given.source === source && given.off === true);
+}
+
+/** Leaves out all that a package adds to the editor, until {@link turnOn} or another answer. */
+export function turnOff(item: Origin, folder: string): void {
+  answer(item, folder, { allowed: false, off: true });
+}
+
+/** For a package without code for the editor, about which there is nothing to ask. */
+export function turnOn(item: Origin, folder: string): void {
+  answer(item, folder, null);
 }
 
 /** Asks again if a package of this name is added later. */
@@ -54,12 +87,12 @@ export function forgetEditorAnswer(name: string): void {
 }
 
 /** The first answer about a package has its name as the key, others also have the source. */
-function answersFor(name: string): [string, { source: string; allowed: boolean }][] {
+function answersFor(name: string): [string, Answer & { source: string }][] {
   return Object.entries(readAnswers()).flatMap(([key, value]) => {
-    const { source, allowed } = asRecord(value);
+    const { source, allowed, off } = asRecord(value);
     if (key !== name && !key.startsWith(`${name} `)) return [];
     if (typeof source !== 'string' || typeof allowed !== 'boolean') return [];
-    return [[key, { source, allowed }]];
+    return [[key, { source, allowed, off: off === true }]];
   });
 }
 

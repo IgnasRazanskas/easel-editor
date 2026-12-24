@@ -216,7 +216,7 @@ interface PreviewImage {
 async function previewOf(repository: Repository): Promise<Preview> {
   const { commit } = repository.suggested;
   const names = await repository.names(commit);
-  const parts = /^(?:scripts|assets|editor|index\.(?:[cm]?[jt]s|[jt]sx))$/;
+  const parts = /^(?:scripts|assets|components|game|editor|index\.(?:[cm]?[jt]s|[jt]sx))$/;
   if (!names.some((name) => parts.test(name))) throw new Error(NOT_A_PACKAGE);
   let info: Preview['info'] = {};
   if (names.includes(PACKAGE_INFO_FILE)) {

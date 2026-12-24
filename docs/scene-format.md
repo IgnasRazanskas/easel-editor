@@ -832,7 +832,7 @@ with a checkbox for `enabled` and a field for each attribute ([Scripts](scripts.
 { "type": "inventory:container", "slots": 20, "items": ["key"] }
 ```
 
-A [linked package](packages.md) can add types of components. `inventory:container` is the type
+A [linked package](packages.md#component-types) can add types of components. `inventory:container` is the type
 `container` of the package `inventory`. Its fields are next to `type`, not in `attributes`, and are
 stored like the attributes of scripts above. A field that has its default is left out, and so is
 `enabled` while it is `true`. Types without a package in front are only those of Easel.

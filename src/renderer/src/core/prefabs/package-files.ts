@@ -7,6 +7,8 @@ import { refreshSceneFile } from './instances';
 import { prefabToJSON } from './prefab';
 import { PrefabLibrary } from './prefab-library';
 
+export { readComponentTypes } from '../../../../shared/component-types';
+
 /** A game's public documents may contain instances saved before another project
  * edited a shared prefab. Return replacement contents just for affected files.
  * @param types The components that the packages of the game add. */

@@ -298,6 +298,11 @@ const CONDITION_OPERATORS: ReadonlyMap<ts.SyntaxKind, BinaryOperator> = new Map(
 
 const MODULE_EXTENSIONS = ['', '.ts', '.js', '.mjs', '.mts', '.tsx', '.jsx', '.cjs', '.cts'];
 
+/** Reads a condition like those of `@visibleif`, without the braces. Undefined if it is not one. */
+export function readCondition(text: string): Condition | undefined {
+  return new Linker([]).parseCondition(indexScriptFile('condition.js', ''), `{${text}}`);
+}
+
 /** Stops runaway lookups in code that refers to itself. */
 const MAX_DEPTH = 20;
 
@@ -727,7 +732,7 @@ class Linker {
     return VECTOR_CONSTANTS.get(`${this.engineName(file, owner)}.${node.name.text}`);
   }
 
-  private parseCondition(file: ScriptFile, text: string | undefined): Condition | undefined {
+  parseCondition(file: ScriptFile, text: string | undefined): Condition | undefined {
     const expression = text && /^\{([\s\S]*)\}$/.exec(text)?.[1];
     if (!expression) return undefined;
     const source = ts.createSourceFile('if.js', `(${expression})`, ts.ScriptTarget.Latest, true);
@@ -738,7 +743,10 @@ class Linker {
 
   private toCondition(file: ScriptFile, expression: ts.Expression): Condition | undefined {
     const node = unwrap(expression);
-    if (ts.isIdentifier(node)) return { op: 'attribute', name: node.text };
+    if (ts.isIdentifier(node)) {
+      // Without a text, something is missing, as in `count >`.
+      return node.text === '' ? undefined : { op: 'attribute', name: node.text };
+    }
     if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
       const of = this.toCondition(file, node.operand);
       return of && { op: '!', of };

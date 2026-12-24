@@ -376,12 +376,16 @@ export class PackageManager {
         actions.push(action('Edit a Copy…', tip, { action: 'edit-copy', name }));
       }
     }
-    if (item.editor?.allowed) {
-      const tip = 'Take away what the package adds to Easel. It still works in games';
-      actions.push(action('Turn Off in Editor', tip, { action: 'block-editor', name }));
-    } else if (item.editor) {
+    if (item.editor && !item.editor.allowed) {
       const tip = 'Let the package add panels, tools and commands to Easel';
       actions.push(action('Allow in Editor…', tip, { action: 'ask-editor', name }));
+    } else if (item.off) {
+      const tip = 'Show the components of the package again';
+      actions.push(action('Turn On in Editor', tip, { action: 'ask-editor', name }));
+    }
+    if (!item.off && (item.editor?.allowed || item.components)) {
+      const tip = 'Take away what the package adds to Easel. It still works in games';
+      actions.push(action('Turn Off in Editor', tip, { action: 'block-editor', name }));
     }
     if (available && !downloaded) {
       const tip = item.editor
@@ -525,7 +529,7 @@ const FORMS: Readonly<Record<AddForm, { title: string; text: string; submit: str
   },
   register: {
     title: 'Add from Folder',
-    text: 'Choose a folder with index.js, scripts/, assets/ or editor/. Its files stay where they are, and changes to them affect every project that uses the package.',
+    text: 'Choose the folder of a package, with index.js, scripts/, assets/, components/, game/ or editor/. Its files stay where they are, and changes to them affect every project that uses the package.',
     submit: 'Choose Folder…',
   },
   create: {
@@ -561,10 +565,11 @@ const DONE: Readonly<Record<PackageAction, DoneText>> = {
   'use-folder': (name) => `This project uses your folder of "${name}".`,
   'edit-copy': (name) => `This project uses your copy of "${name}", which you can change.`,
   'ask-editor': (name, _count, item) =>
-    item?.editor?.allowed
-      ? `"${name}" can extend the editor.`
-      : `"${name}" cannot extend the editor. It still works in games.`,
-  'block-editor': (name) => `"${name}" does not extend the editor anymore.`,
+    item?.editor && !item.editor.allowed
+      ? `"${name}" cannot extend the editor. It still works in games.`
+      : `"${name}" can extend the editor.`,
+  'block-editor': (name) =>
+    `"${name}" is turned off in the editor. It still works in games, and scenes keep its components.`,
   'add-editor': () => 'Wrote the editor/ folder of the package. Import the package to run it.',
   unregister: (name) => `Took "${name}" off the list.`,
   'add-url': (name) => `Added "${name}". Choose a version and import it.`,
@@ -658,6 +663,10 @@ function aboutPackage(item: CatalogPackage): Row[] {
     const allowed = item.editor?.allowed;
     const state = allowed === false ? 'Yes, but it is turned off' : 'Yes, if you allow it';
     list.push(['Extends the editor', allowed ? 'Yes' : state]);
+  }
+  if (item.components) {
+    const titles = item.components.map(({ title }) => title).join(', ');
+    list.push(['Adds components', item.off ? `${titles} (turned off)` : titles]);
   }
   if (online) {
     const latest = suggestedVersion(online.versions);

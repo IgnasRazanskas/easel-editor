@@ -14,6 +14,7 @@ Tween library/
   scripts/Slide.ts
   assets/Slider.prefab.json
   assets/track.png
+  components/mover.json
   editor/index.js
 ```
 
@@ -22,8 +23,11 @@ the files anywhere under `scripts/` can use `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`
 `.tsx`. Use ES module exports for script classes. Keep runtime files, including prefabs,
 under `assets/`. Treat that entire folder as public. Easel skips hidden names starting with
 a dot, symbolic links, `node_modules`, declaration files and minified scripts in `scripts/`.
-Files outside those two folders other than the index, `package.json` and the images that it
+Files outside the folders on this page other than the index, `package.json` and the images that it
 names are not discovered.
+
+The optional `components/` folder adds [types of components](#component-types) to **Add Component**,
+scenes and prefabs.
 
 The optional `editor/` folder [extends Easel itself](#extending-the-editor). It never becomes part
 of a game.
@@ -179,6 +183,72 @@ The Package Manager shows what a package **Needs**, what it **Also works with** 
 If a needed package is missing in a project, for example after a merge, the project opens and
 **Get What It Needs…** adds it. Until then, `npm run dev`, Play and builds stop with a message.
 
+## Component types
+
+A package can add types of components. Each is a JSON file directly in its `components/` folder, with any
+name. It is data and not code: scenes open and show the component before anything of the package runs, and
+nobody has to allow it. This needs `"easel": { "api": 2 }` in [`package.json`](#what-a-package-needs), or the
+folder is ignored.
+
+```json
+{
+  "type": "inventory:container",
+  "title": "Container",
+  "description": "Holds items that players can take.",
+  "property": "container",
+  "fields": [
+    { "name": "slots", "type": "number", "default": 12, "min": 1, "max": 100, "step": 1 },
+    { "name": "items", "type": "string", "array": true, "was": ["loot"] },
+    {
+      "name": "mode",
+      "type": "string",
+      "options": ["open", { "value": "key", "label": "Needs a key" }]
+    },
+    { "name": "key", "type": "asset", "assetType": "json", "visibleIf": "mode === 'key'" }
+  ]
+}
+```
+
+| Key           | Meaning                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `type`        | The `name` of the package, `:` and 1–64 lowercase letters, digits, `-` or `_`, a letter first. Required      |
+| `title`       | What people call it. Required                                                                                |
+| `property`    | What scripts find it by, here `entity.container`: letters and digits, starting in lower case. Required       |
+| `menu`        | Its group in **Add Component**. Without it, that is the title of the package                                 |
+| `description` | What it is for, in a sentence                                                                                |
+| `fields`      | A list of its fields, in the order of the Inspector. Every component also has `enabled`, which is not listed |
+
+The fields are like the [attributes of scripts](scripts.md#attribute-types):
+
+| Key                      | Meaning                                                                                                                                                                          |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | Letters, digits and underscores, a letter first. Not `type` or `enabled`. Required                                                                                               |
+| `type`                   | `boolean`, `number`, `string`, `vec2`, `vec3`, `vec4`, `rgb`, `rgba`, `entity`, `asset`, `curve` or `json` (a group). Required                                                   |
+| `array`                  | `true` for a list of such values                                                                                                                                                 |
+| `default`                | As it is [stored in a scene](scene-format.md#scripts-scriptname). Without it: `false`, `0`, `""`, zeros, white, `null`, `[]`, a curve from 0 to 1, or the first of the `options` |
+| `title`, `description`   | The label, instead of the name as words, and the text on hover                                                                                                                   |
+| `header`, `space`        | A bold heading above the field, and `true` for an empty line above it                                                                                                            |
+| `min`, `max`, `step`     | Limits of a number in the Inspector, and how much it changes per step                                                                                                            |
+| `placeholder`            | Grey text in an empty text field                                                                                                                                                 |
+| `options`                | Fixed choices for a `string` or `number`: values, or objects with a `value` and a `label`                                                                                        |
+| `assetType`              | The kind of asset that fits, such as `texture`, `material`, `audio` or `json`                                                                                                    |
+| `schema`                 | For `json`: the fields of the group, each like the ones here                                                                                                                     |
+| `required`               | `true` if it has to be [set](scripts.md#required-attributes). For `string`, `entity`, `asset` and lists                                                                          |
+| `visibleIf`, `enabledIf` | A condition as a text, with the names of the fields next to it, such as `"count > 1 && !locked"`. The operators are those of [`@visibleif`](scripts.md#tags)                     |
+| `was`                    | Earlier names of the field. Scenes with such a name still work, and get the new one when they are saved                                                                          |
+
+- A default of `entity` can only be `null`, as each scene has its own objects.
+- An object has each type at most once.
+- A key that is not in these tables is a mistake. A file with a mistake is left out, and the Console and
+  the Package Manager say what is wrong with it.
+- A game cannot use two packages whose types have the same `property`. Easel shows that as a problem.
+- To rename a field, put its old name in `was`. Without that, scenes keep the old value and it does nothing.
+  Do not rename a type: scenes find it by `type`.
+- Changing a `default` changes every object that left the field alone, because scenes do not store it.
+
+[Scenes and prefabs](scene-format.md#components-of-packages-packagename) describes how the components are
+stored, and what happens to them without the package.
+
 ## Registration and links
 
 Open **File ▸ Package Manager…** or click **Packages** beside Search in the Project
@@ -226,6 +296,7 @@ use the arrow keys or **‹** and **›** for the others. Below it are these fac
 | **Keywords**           | What Search finds the package by                                                 |
 | **Website**            | `homepage`, which opens in the browser                                           |
 | **Extends the editor** | Whether it [does](#extending-the-editor), and may. Left out if it does not       |
+| **Adds components**    | The titles of its [types of components](#component-types). Left out without any  |
 | **Last update**        | The date of the newest online version, or when a file in the folder last changed |
 | **Update available**   | A newer version for this project, or `No`. Only if it uses a version             |
 | **Last checked**       | When the versions were looked up. Only for online packages                       |
@@ -248,8 +319,11 @@ use the arrow keys or **‹** and **›** for the others. Below it are these fac
   Updates are never downloaded by themselves.
 - **Locate…** selects the new location of a folder that moved, for every project that links the
   package without a version.
-- **Allow in Editor…** and **Turn Off in Editor** decide whether the package may
-  [extend Easel](#extending-the-editor). Only for packages that can.
+- **Allow in Editor…** lets the package run code that [extends Easel](#extending-the-editor). Only for
+  packages that have some.
+- **Turn Off in Editor** takes away all that the package adds to Easel, including its
+  [types of components](#component-types), in every project on this computer. Scenes keep the data of those
+  components, and games work as before. **Turn On in Editor** or **Allow in Editor…** brings it back.
 - **Add Editor Code** writes the first files for that to a package in a folder of your own. If it
   has them, **Update Types** writes `editor/easel.d.ts` again.
 - **Unregister** takes a package that this project does not link off the list and keeps its
@@ -290,7 +364,7 @@ version it uses, and Easel downloads that once per computer. This needs
 [Git](https://git-scm.com) on the computer.
 
 To publish a package, put its files at the top of a repository of its own: `index.js`,
-`scripts/`, `assets/` or `editor/`, and a [`package.json`](#describing-a-package). Then give
+`scripts/`, `assets/`, `components/` or `editor/`, and a [`package.json`](#describing-a-package). Then give
 each version a tag and push it.
 
 ```sh
@@ -400,7 +474,8 @@ Prototyper” extend the editor?** The question comes when the package is import
 project is opened that links it. It says where the package comes from.
 
 - **Allow** runs it, in every project that links the package, and also its later versions.
-- **Don't Allow** leaves it out. The scripts and assets of the package work either way.
+- **Don't Allow** leaves it out. The scripts, assets and [components](#component-types) of the package work
+  either way.
 
 The answer is for this computer only, and never part of a project. Easel asks again if a package
 of the same name comes from another repository or folder. To change the answer, use **Allow in
@@ -415,6 +490,8 @@ Editor…** or **Turn Off in Editor** in the Package Manager. The answers are in
   }
 }
 ```
+
+`"off": true` in such an answer means **Turn Off in Editor**, which also leaves out the components.
 
 **Add Editor Code** in the Package Manager writes a first `editor/index.js` and
 `editor/easel.d.ts`, the types of everything it can use, to a package in a folder of your own. Code

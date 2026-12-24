@@ -7,6 +7,7 @@ import {
   PUBLIC_FOLDER,
 } from '../../shared/project';
 import { downloadedProblem, EASEL_API, type LocalPackage } from '../../shared/packages';
+import { describeComponents } from './package-components';
 import { describeEditorCode } from './package-editor';
 import { readPackageInfo } from './package-info';
 import { describeNeeds } from './package-problems';
@@ -28,6 +29,7 @@ export class PackageIndex {
       if (existsSync(join(root, prefix)))
         throw new Error('Move public/__packages before using linked packages.');
       describeNeeds(root, this.packages);
+      await describeComponents(this.packages);
       for (const item of this.packages) {
         const { name, folder, available } = item;
         if (!available || !folder) continue;
