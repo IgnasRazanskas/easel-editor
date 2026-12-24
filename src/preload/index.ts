@@ -21,6 +21,7 @@ import type { TaskList } from '../shared/claude-tasks';
 import type { GameServerState } from '../shared/game-server';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type { CodeCheckState } from '../shared/problems';
+import type { ProgramState } from '../shared/programs';
 import type {
   CopyResult,
   FileChange,
@@ -140,6 +141,18 @@ const bridge: EaselBridge = {
     list: () => ipcRenderer.invoke(IpcChannel.ListPackages) as Promise<CatalogPackage[]>,
     change: (change) =>
       ipcRenderer.invoke(IpcChannel.ChangePackage, change) as Promise<PackageChangeResult | null>,
+  },
+  programs: {
+    find: (name, command) =>
+      ipcRenderer.invoke(IpcChannel.FindProgram, name, command) as Promise<string | null>,
+    start: (name, id, command) =>
+      ipcRenderer.invoke(IpcChannel.StartProgram, name, id, command) as Promise<void>,
+    read: (name, id) =>
+      ipcRenderer.invoke(IpcChannel.ReadProgram, name, id) as Promise<ProgramState | null>,
+    write: (name, id, text) =>
+      ipcRenderer.invoke(IpcChannel.WriteProgram, name, id, text) as Promise<void>,
+    stop: (name, id) => ipcRenderer.invoke(IpcChannel.StopProgram, name, id) as Promise<void>,
+    onUpdate: (listener) => subscribe(IpcChannel.ProgramUpdated, listener),
   },
   getProject: () => ipcRenderer.invoke(IpcChannel.GetProject) as Promise<OpenProject | null>,
   onProjectChanged: (listener) => subscribe(IpcChannel.ProjectChanged, listener),

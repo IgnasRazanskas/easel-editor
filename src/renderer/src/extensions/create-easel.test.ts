@@ -14,6 +14,7 @@ import { createEasel } from './create-easel';
 import type { Easel, ToolPointer } from './editor-api';
 import { InspectorSections } from './inspector-sections';
 import { PackageScope } from './package-scope';
+import { ProgramUpdates } from './programs';
 
 const CUBE = { type: 'mesh-renderer', mesh: 'builtin:cube' };
 
@@ -47,7 +48,7 @@ describe('the easel API', () => {
     scope = new PackageScope('maps', report);
     const about = {
       ...{ name: 'maps', title: 'Map Prototyper', version: '1.2.0', codeVersion: 'a' },
-      editor: { version: 'a', allowed: true },
+      ...{ folder: 'D:\\maps', editor: { version: 'a', allowed: true } },
     };
     easel = createEasel(about, scope, {
       editor,
@@ -58,6 +59,7 @@ describe('the easel API', () => {
       commands,
       inspector: sections,
       settings,
+      programs: new ProgramUpdates(undefined),
       writeAsset,
       notify: vi.fn(),
     });
@@ -72,6 +74,13 @@ describe('the easel API', () => {
     });
     expect(easel.package.url('editor/a b.png')).toBe(
       'easel-asset://editor/maps/editor/a%20b.png?v=a',
+    );
+    expect(easel.package.file('./tools/cut.mjs')).toBe('D:/maps/tools/cut.mjs');
+  });
+
+  it('needs to list what it does outside of the window', async () => {
+    await expect(easel.programs.find('node')).rejects.toThrow(
+      'Map Prototyper has to list "programs" in "easel.uses" of its package.json',
     );
   });
 

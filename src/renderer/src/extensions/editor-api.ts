@@ -45,6 +45,7 @@ export interface Easel {
   readonly inspector: InspectorAccess;
   readonly commands: Commands;
   readonly assets: Assets;
+  readonly programs: Programs;
   readonly ui: Ui;
   readonly storage: Storage;
   /** Shows a message in the corner of the window for a few seconds. */
@@ -63,6 +64,8 @@ export interface PackageAbout {
   readonly version: string;
   /** The address of a file in the package, for images, `fetch` and so on. */
   url(path: string): string;
+  /** Where a file of the package is on this computer, for a program that reads or runs it. */
+  file(path: string): string;
 }
 
 // --- Panels ---------------------------------------------------------------------------------------
@@ -402,6 +405,90 @@ export interface MeshData {
    * slot by default.
    */
   slots?: ArrayLike<number>;
+}
+
+// --- Programs -------------------------------------------------------------------------------------
+
+/**
+ * Runs programs on the computer of the user. It needs `"programs"` in `easel.uses` of the
+ * `package.json`, which the user has to allow.
+ */
+export interface Programs {
+  /**
+   * Where a program such as `cargo` is, on the PATH or where installers put it. Null if it is not on
+   * this computer.
+   */
+  find(name: string): Promise<string | null>;
+  /**
+   * Runs a program to its end. Rejects if it cannot be started or was stopped with `signal`, but not
+   * if it fails: `problem` tells that.
+   */
+  run(options: RunOptions): Promise<RunResult>;
+  /**
+   * Starts a program that goes on in the background, also when the code of the package or the window
+   * starts again. It ends when the project or Easel is closed, or the package is removed or turned
+   * off, with every program that it started itself.
+   */
+  start(options: StartOptions): Promise<Program>;
+  /** A program that was started before, also if it has ended by now. */
+  get(id: string): Promise<Program | null>;
+}
+
+export interface ProgramOptions {
+  /**
+   * The name of a program on the PATH, or a path: absolute, or relative to the project with a slash in
+   * it. Never a command line.
+   */
+  command: string;
+  /** Each reaches the program as it is, also with spaces and quotes in it. */
+  args?: readonly string[];
+  /** The folder it runs in, relative to the project or absolute. The project by default. */
+  folder?: string;
+  /** Added to the environment. */
+  env?: Readonly<Record<string, string>>;
+  /** Called with what it prints, a few times a second at most. */
+  onOutput?: (text: string, isError: boolean) => void;
+}
+
+export interface RunOptions extends ProgramOptions {
+  /** What it can read from its input. Nothing by default. */
+  input?: string;
+  /** Stops it. */
+  signal?: AbortSignal;
+}
+
+export interface RunResult {
+  /** 0 if it succeeded, as programs have it. Null if something else ended it. */
+  readonly exitCode: number | null;
+  /** Why it did not succeed, such as `It ended with the code 1.` Null if it did. */
+  readonly problem: string | null;
+  /** What it printed, without what it printed as errors. */
+  readonly output: string;
+  readonly errors: string;
+}
+
+export interface StartOptions extends ProgramOptions {
+  /** Letters, digits, `-` and `_`. Only one with this id can run at a time. */
+  id: string;
+}
+
+export interface Program {
+  readonly id: string;
+  readonly isRunning: boolean;
+  /** Null while it runs, and if it was stopped. */
+  readonly exitCode: number | null;
+  /** Why it ended by itself. Null while it runs, if it was stopped, and if it succeeded. */
+  readonly problem: string | null;
+  /** The last 50,000 characters that it printed. */
+  readonly output: readonly { readonly text: string; readonly isError: boolean }[];
+  /** Called with what it prints from now on. */
+  onOutput(listener: (text: string, isError: boolean) => void): Added;
+  /** Called when it ends, also if it is stopped. */
+  onEnd(listener: () => void): Added;
+  /** Writes to its input. */
+  write(text: string): Promise<void>;
+  /** Ends it, with all that it started. Resolves once it has ended. */
+  stop(): Promise<void>;
 }
 
 // --- Controls -------------------------------------------------------------------------------------

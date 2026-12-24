@@ -4,6 +4,7 @@ import type { BuildOptions, BuildResult } from '../shared/build';
 import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
 import { scriptPaths } from '../shared/game-settings';
 import type { CodePlace } from '../shared/problems';
+import { isRun } from '../shared/programs';
 import { PUBLIC_FOLDER } from '../shared/project';
 import { isBareAltKey } from './alt-key';
 import { checkBuild } from './build/build-game';
@@ -22,7 +23,9 @@ import { appIconFile, favicon } from './projects/app-icon';
 import startCodeCheck from './projects/check-code-worker?nodeWorker';
 import { CodeCheck } from './projects/code-check';
 import { belowPublic } from './projects/paths';
+import { packageCan } from './projects/package-permission';
 import type { ProjectSession } from './projects/session';
+import { PackagePrograms } from './programs/package-programs';
 import { createWindow } from './window';
 
 /** The editor, with the project that is open in it. */
@@ -35,6 +38,8 @@ export class EditorWindow {
   private readonly phoneServer: PhoneServer;
   /** The multiplayer server of the project, if it has one. */
   readonly gameServer: GameServer;
+  /** The programs that packages run. */
+  readonly programs: PackagePrograms;
   /** Finds what is wrong in the code of the project. */
   readonly codeCheck: CodeCheck;
   /** Windows that play the game, in the order they were opened. */
@@ -83,6 +88,7 @@ export class EditorWindow {
       this.playServer.showGameServer(state);
     });
     this.playServer.showGameServer(this.gameServer.read());
+    this.programs = new PackagePrograms(path, (update) => send(IpcChannel.ProgramUpdated, update));
     this.claudeTools = new EditorTools({
       send: (call) => send(IpcChannel.ClaudeTool, call),
       reloadProject: () => this.reloadProject(),
@@ -145,6 +151,7 @@ export class EditorWindow {
       this.playServer.close().catch(console.error);
       this.stopPhoneTest().catch(console.error);
       this.gameServer.stop().catch(console.error);
+      this.programs.close().catch(console.error);
       this.building?.abort();
     });
 
@@ -152,9 +159,14 @@ export class EditorWindow {
     const stopPhoneTest = (): void => void this.stopPhoneTest().catch(console.error);
     win.webContents.on('did-navigate', stopPhoneTest);
     win.webContents.on('render-process-gone', stopPhoneTest);
-    // It does not know what Claude asked it either, which would wait forever.
-    win.webContents.on('did-navigate', () => this.claudeTools.reset());
-    win.webContents.on('render-process-gone', () => this.claudeTools.reset());
+    // It does not know what Claude asked it either, which would wait forever. Nobody waits for the
+    // programs either that packages ran to their end. Those that go on by themselves do so.
+    const forget = (): void => {
+      this.claudeTools.reset();
+      this.programs.drop(isRun).catch(console.error);
+    };
+    win.webContents.on('did-navigate', forget);
+    win.webContents.on('render-process-gone', forget);
   }
 
   /**
@@ -332,6 +344,10 @@ export class EditorWindow {
     this.gameServer.refresh();
     this.codeCheck.request();
     const contents = await this.session.refresh();
+    // Those of packages that are gone, turned off, or not allowed to anymore.
+    const { packages } = this.session;
+    const isLeft = (key: string): boolean => !packageCan(packages, key.split('/')[0]!, 'programs');
+    this.programs.drop(isLeft).catch(console.error);
     if (!contents || this.window.isDestroyed()) return;
     this.window.webContents.send(IpcChannel.ProjectChanged, contents);
   }

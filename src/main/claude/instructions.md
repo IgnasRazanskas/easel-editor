@@ -247,7 +247,8 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   command in the editor itself, write it in `editor/index.js` of a package, never in the scripts of the
   game. The user makes the package with **New Package…** and **Add Editor Code** in the Package Manager,
   which also allows it to run. Read the page first: use only what it lists, and what it makes in scenes
-  must work without the package. If it imports another package, name that in `easel.dependencies` of its
+  must work without the package. Running a program on the computer needs `"programs"` in `easel.uses` of
+  its `package.json`, which the user has to allow. If it imports another package, name that in `easel.dependencies` of its
   `package.json` (page `packages`).
 - **Asset tags** in `public/asset-tags.json`, for `app.assets.findByTag`.
 - **Version control** (page `version-control`): the user commits and merges in the **Version Control**

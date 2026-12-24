@@ -22,6 +22,7 @@ import type { GameServerState } from './game-server';
 import type { ObjectAction } from './object-actions';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
 import type { CodeCheckState, CodePlace, GameMessage } from './problems';
+import type { ProgramCommand, ProgramState, ProgramUpdate } from './programs';
 import type {
   CopyResult,
   FileChange,
@@ -169,6 +170,23 @@ export interface PackagesBridge {
   change(change: PackageChange): Promise<PackageChangeResult | null>;
 }
 
+/**
+ * Programs that packages run. Each call names the package, which has to be allowed to, and its own
+ * name for the program. All reject with a message for the author of the package.
+ */
+export interface ProgramsBridge {
+  /** Where a program is. Null if it is not on this computer. */
+  find(name: string, command: string): Promise<string | null>;
+  /** Resolves once it was started. {@link onUpdate} tells how it goes on. */
+  start(name: string, id: string, command: ProgramCommand): Promise<void>;
+  /** Null if there is no such program, or if it was started with `RUN_PREFIX` and has ended. */
+  read(name: string, id: string): Promise<ProgramState | null>;
+  write(name: string, id: string, text: string): Promise<void>;
+  /** Resolves when it has ended. */
+  stop(name: string, id: string): Promise<void>;
+  onUpdate(listener: (update: ProgramUpdate) => void): () => void;
+}
+
 /** Build Game: finished web builds of the open project. */
 export interface BuildBridge {
   /** The scenes there are, and the choices of the last build. */
@@ -275,6 +293,7 @@ export interface EaselBridge {
   readonly gameServer: GameServerBridge;
   readonly versions: VersionControlBridge;
   readonly packages: PackagesBridge;
+  readonly programs: ProgramsBridge;
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
   readonly updates: UpdatesBridge;
@@ -412,6 +431,12 @@ export const IpcChannel = {
   GetProject: 'easel:get-project',
   ListPackages: 'easel:list-packages',
   ChangePackage: 'easel:change-package',
+  FindProgram: 'easel:find-program',
+  StartProgram: 'easel:start-program',
+  ReadProgram: 'easel:read-program',
+  WriteProgram: 'easel:write-program',
+  StopProgram: 'easel:stop-program',
+  ProgramUpdated: 'easel:program-updated',
   ProjectChanged: 'easel:project-changed',
   OpenScene: 'easel:open-scene',
   OpenSceneFile: 'easel:open-scene-file',

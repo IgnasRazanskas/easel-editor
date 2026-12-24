@@ -11,6 +11,7 @@ import type { Viewport } from '../viewport/viewport';
 import { PackageCommands } from './commands';
 import { createEasel, type EditorParts } from './create-easel';
 import { ExtensionHost, type ExtensionHostOptions } from './extension-host';
+import { ProgramUpdates } from './programs';
 import './extensions.css';
 
 export interface Extensions {
@@ -29,7 +30,7 @@ export interface ExtensionsOptions
   layout: Layout;
   viewport: Viewport | null;
   settings: UserSettingsStore;
-  bridge: Pick<EaselBridge, 'packages' | 'setPackageCommands'> | undefined;
+  bridge: Pick<EaselBridge, 'packages' | 'programs' | 'setPackageCommands'> | undefined;
 }
 
 /** Makes room for what packages add to the editor. They start with the {@link ExtensionHost}. */
@@ -46,7 +47,8 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
     if (viewport) viewport.packages.tool = tool;
   });
   const commands = new PackageCommands((shown) => bridge?.setPackageCommands(shown));
-  const parts: EditorParts = { ...options, sidebar, tools, commands };
+  const programs = new ProgramUpdates(bridge?.programs);
+  const parts: EditorParts = { ...options, sidebar, tools, commands, programs };
 
   const host = new ExtensionHost({
     createEasel: (about, scope) => createEasel(about, scope, parts),

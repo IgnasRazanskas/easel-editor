@@ -133,7 +133,10 @@ export class ExtensionHost {
       if (typeof activate !== 'function') {
         throw new Error('Its editor code does not export a function named activate.');
       }
-      const about = { name, title, version: info?.version ?? '', codeVersion, api, editor };
+      const about = {
+        ...{ name, title, version: info?.version ?? '', codeVersion, api, editor },
+        folder: link.folder ?? '',
+      };
       const easel = this.options.createEasel(about, scope);
       if (typeof styles === 'string' && styles !== '') easel.views.addStyle(styles);
       // Half of a package is of no use, so nothing of it stays when it cannot start.

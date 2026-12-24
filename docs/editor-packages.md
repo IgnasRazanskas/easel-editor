@@ -44,7 +44,22 @@ that [says which it needs](packages.md#what-a-package-needs), and 1 for others.
 - Other names cannot be imported, also if `node_modules` has them. Copy a library into the package
   as one ES module instead.
 - `easel.package.url('images/tree.png')` is the address of a file in the package, for `<img>` and
-  `fetch`. `easel.package` also has `name`, `title` and `version`.
+  `fetch`. `easel.package.file('tools/bake.mjs')` is where it is on this computer, for
+  [programs](#programs). `easel.package` also has `name`, `title` and `version`.
+
+### Outside of the window
+
+Three parts of the API reach further than the window of Easel: [programs](#programs),
+[files of the project](#files-of-the-project) and [Build Game](#build-game). A package lists which it uses
+in its `package.json`:
+
+```json
+{ "name": "tree-baker", "easel": { "api": 2, "uses": ["programs", "files", "build"] } }
+```
+
+The user is asked about [what is on the list](packages.md#what-it-may-do-outside-of-the-window). A call
+that is not on it, or that the user did not allow, throws an error that says so. If you add something to
+the list, Easel asks again, and starts the package again once it may.
 
 ### Errors
 
@@ -341,6 +356,71 @@ Without `slots`, all triangles are in slot 0.
 Files cannot be written outside of `public/`, in the folder for scripts, in linked packages, with
 hidden names, or over the scene or prefab that is open. There is no call to delete files.
 
+## Programs
+
+`easel.programs` runs programs on the computer of the user. It needs `"programs"` in
+[`easel.uses`](#outside-of-the-window).
+
+```js
+const node = await easel.programs.find('node');
+if (!node) return easel.notify('This needs Node.js. Install it from nodejs.org.');
+const { problem, output, errors } = await easel.programs.run({
+  command: node,
+  args: [easel.package.file('tools/bake.mjs'), '--size', '512'],
+  folder: 'art',
+});
+if (problem) throw new Error(`Could not bake the trees. ${problem}\n${errors}`);
+```
+
+| Call                              | Does                                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `await programs.find(name)`       | The path of a program on the PATH, or where installers put it, such as `~/.cargo/bin`. Or `null` |
+| `await programs.run(options)`     | Runs a program to its end. Gives `exitCode`, `problem`, `output` and `errors`                    |
+| `await programs.start({ id, … })` | Starts a program in the background, and gives a [program](#programs-in-the-background)           |
+| `await programs.get(id)`          | A background program that was started before, also one that ended. Or `null`                     |
+
+| Option                    | Meaning                                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `command`                 | The name of a program, or a path: absolute, or relative to the project with a slash in it, `./tools/bake` |
+| `args`                    | A list of texts. Each reaches the program as it is, so never put quotes around one                        |
+| `folder`                  | Where it runs, relative to the project or absolute. The project by default                                |
+| `env`                     | Variables to add to its environment                                                                       |
+| `onOutput(text, isError)` | Called with what it prints, up to ten times a second. A text can end in the middle of a line              |
+| `input`                   | Only for `run`: what the program can read from its input. Empty by default                                |
+| `signal`                  | Only for `run`: an `AbortSignal` that stops it. `run` then rejects                                        |
+
+- `run` rejects if there is no such program or folder. A program that fails does not make it reject: look at
+  `problem`, which is `null` after the exit code 0.
+- There is no shell, so `command` is never a command line, and `|`, `>`, `*` and `$HOME` mean nothing. On
+  Windows, scripts such as `npm.cmd` are found by their name too. Their arguments cannot have quotes, percent
+  signs or line breaks.
+- A program does not see a terminal, so many leave out colors and progress.
+- Easel comes with no programs of its own, also not with Node.js. Tell the user what to install.
+
+### Programs in the background
+
+```js
+const watch =
+  (await easel.programs.get('watch')) ??
+  (await easel.programs.start({ id: 'watch', command: 'bake', args: ['--watch'] }));
+watch.onEnd(() => {
+  if (watch.problem) easel.notify(`The baker stopped. ${watch.problem}`);
+});
+```
+
+A program that was started has `isRunning`, `exitCode`, `problem`, `output` (the last 50,000 characters, as
+a list of `{ text, isError }`), `onOutput(listener)`, `onEnd(listener)`, `write(text)` for its input, and
+`stop()`, which resolves once it has ended. After `stop()`, `exitCode` and `problem` are `null`.
+
+It goes on when the window is loaded again and when the code of the package changes, which starts the package
+anew. So look for it with `get` first. `start` throws while a program with the same id of the package runs.
+
+**Everything ends by itself** when the project or Easel is closed, and when the package is removed, turned
+off or not allowed to run programs anymore. All programs that it started itself end too, right away and
+without a word: on Windows none can refuse, elsewhere they get `SIGTERM` and three seconds. What `run`
+started also ends when the package stops or the window is loaded again. If Easel itself crashes, programs
+can go on.
+
 ## Controls
 
 `easel.ui` makes the controls of the Inspector. Append their `element`:
@@ -407,5 +487,6 @@ others need too, write a file with `easel.assets.write`.
 - Previews or editors for types of files
 - Shortcuts that replace those of Easel
 - Editor code in Play windows, the launcher or the Settings window
-- Packages from npm, Node and files outside of `public/`
+- Packages from npm, and the modules of Node. A [program](#programs) can use them
+- A terminal, in which users can type
 - Running without a project, or in Build Game

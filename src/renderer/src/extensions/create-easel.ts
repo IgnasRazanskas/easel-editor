@@ -1,7 +1,12 @@
 import type { Entity } from 'playcanvas';
 import { assetUrl, editorFileUrl } from '../../../shared/asset-url';
 import { writeMeshFile } from '../../../shared/models/mesh-file';
-import { EASEL_API, type PackageEditorCode } from '../../../shared/packages';
+import {
+  EASEL_API,
+  whyNotAllowed,
+  type PackageEditorCode,
+  type PackageUse,
+} from '../../../shared/packages';
 import { isTaken, parseShortcut, type Shortcut } from '../../../shared/shortcuts';
 import type { Editor } from '../core/editor';
 import { cleanPath, requireObject } from '../core/scene-edits';
@@ -26,6 +31,7 @@ import type {
 } from './editor-api';
 import type { InspectorSections } from './inspector-sections';
 import type { PackageScope } from './package-scope';
+import { createPrograms, type ProgramUpdates } from './programs';
 import { askQuestion } from './question';
 import { createSceneAccess } from './scene-access';
 import { createUi, pictureOf } from './ui-kit';
@@ -44,6 +50,7 @@ export interface EditorParts {
   commands: Pick<PackageCommands, 'add'>;
   inspector: Pick<InspectorSections, 'add'>;
   settings: Pick<UserSettingsStore, 'current' | 'update'>;
+  programs: ProgramUpdates;
   /** Writes a file below `public`. Rejects with a message for the user. */
   writeAsset(path: string, contents: string | Uint8Array): Promise<void>;
   notify: (message: string) => void;
@@ -59,6 +66,8 @@ export interface RunningPackage {
   codeVersion: string;
   /** The version of the API that it needs, if it says so. */
   api?: number;
+  /** Its folder on this computer. */
+  folder: string;
   /** What the user lets it do. */
   editor: PackageEditorCode;
 }
@@ -67,12 +76,16 @@ const MESH_FILE = /([^/]+)\.mesh\.glb$/;
 
 /** Makes what a package gets to extend the editor with. Everything it adds is in its scope. */
 export function createEasel(
-  { name, title, version, codeVersion, api }: RunningPackage,
+  { name, title, version, codeVersion, api, folder, editor: code }: RunningPackage,
   scope: PackageScope,
   parts: EditorParts,
 ): Easel {
   const { editor, layout, viewport, notify } = parts;
   const taken = new Set<string>();
+  const check = (use: PackageUse): void => {
+    const problem = whyNotAllowed(title, code, use);
+    if (problem !== null) throw new Error(problem);
+  };
 
   /** Adds something under an id that nothing else of its kind has in this package. */
   const add = (kind: string, id: string, cleanup: (id: string) => () => void): Added => {
@@ -198,7 +211,11 @@ export function createEasel(
 
   return {
     apiVersion: api === undefined ? 1 : EASEL_API,
-    package: { name, title, version, url: (path) => editorFileUrl(name, path, codeVersion) },
+    package: {
+      ...{ name, title, version },
+      url: (path) => editorFileUrl(name, path, codeVersion),
+      file: (path) => `${folder.replaceAll('\\', '/')}/${path.replace(/^(?:\.?\/)+/, '')}`,
+    },
     views,
     sceneView: createSceneView(),
     scene: createSceneAccess(editor, scope),
@@ -208,6 +225,7 @@ export function createEasel(
     },
     commands,
     assets,
+    programs: createPrograms(name, scope, parts.programs, () => check('programs')),
     ui: createUi(scope),
     storage,
     notify: (message) => notify(String(message)),

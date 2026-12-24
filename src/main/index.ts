@@ -63,6 +63,7 @@ import { askToOpen, askToSave, showError } from './dialogs';
 import { EditorWindow } from './editor-window';
 import { buildMenu, menuActions, runMenuAction, type MenuActions } from './menu';
 import { changePackage, isPackageChange, type FolderAction } from './package-actions';
+import { registerPackageHooks } from './package-hooks';
 import { readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
 import { packageCatalog } from './projects/package-catalog';
@@ -925,6 +926,7 @@ function withIcon(project: RecentProject): RecentProject {
 void app.whenReady().then(() => {
   registerLauncherIpc();
   registerEditorIpc();
+  registerPackageHooks(requireSender);
   registerSettingsIpc();
   registerVersionControlIpc();
   registerClaudeIpc();

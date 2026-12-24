@@ -1,9 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { GameServerState } from '../../shared/game-server';
-import { findProgram } from '../code-editor';
 import { killTree } from '../kill-tree';
+import { findInstalled } from '../programs/find-program';
 import { hasServer, SERVER_FOLDER } from '../projects/add-server';
 
 /** How to start a program. */
@@ -168,18 +167,12 @@ export class GameServer {
 
 /** Finds Cargo: on the PATH, or where rustup puts it, as the PATH may be from before that. */
 export function findCargo(): string | null {
-  return findRustProgram('cargo');
+  return findInstalled('cargo');
 }
 
 /** Finds rustup, which installs what Rust needs to build for other systems. */
 export function findRustup(): string | null {
-  return findRustProgram('rustup');
-}
-
-function findRustProgram(name: string): string | null {
-  const folder = process.env['CARGO_HOME'] ?? join(homedir(), '.cargo');
-  const program = process.platform === 'win32' ? `${name}.exe` : name;
-  return findProgram(name) ?? findProgram(join(folder, 'bin', program));
+  return findInstalled('rustup');
 }
 
 function cargoRun(): Command | null {
