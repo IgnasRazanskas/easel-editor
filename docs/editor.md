@@ -55,11 +55,12 @@ their commit on GitHub. Click a version to open or close it. The version that is
   back. Easel remembers that for the next time (in its local storage, not in a file). The strip still
   shows the bubble.
 - Easel looks for new versions when this window opens, when the window gets the focus an hour or more
-  after that, and with the round arrow (**Check for updates**). It reads the tags of
-  `https://github.com/IgnasRazanskas/easel-editor` with the Git of the user, which must be installed.
-  While that repository is private, Git must also be signed in to an account with access. If it
-  cannot look, it says why in red, and shows the versions it found before, which it keeps in
-  `releases.json` next to [`preferences.json`](projects.md#code-editor).
+  after that, and with the round arrow (**Check for updates**). It reads the list of releases of
+  `https://github.com/IgnasRazanskas/easel-editor` over the internet, so an installed Easel needs no
+  Git, account or copy of the source for it. Only while that repository is private, Easel reads its
+  tags with the Git of the user instead, which must be installed and signed in to an account with
+  access. If it cannot look, it says why in red, and shows the versions it found before, which it
+  keeps in `releases.json` next to [`preferences.json`](projects.md#code-editor).
 
 The editor window does not show the version of Easel or whether there is an update.
 

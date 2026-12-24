@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  net,
   shell,
   type IpcMainEvent,
 } from 'electron';
@@ -93,6 +94,7 @@ const updates = new Updates(
   app.getVersion(),
   // Lets tests look for versions in a repository of their own.
   process.env['EASEL_REPOSITORY'] ?? REPOSITORY,
+  (url, init) => net.fetch(url, init),
 );
 
 const settingsWindow = new SettingsWindowHolder();

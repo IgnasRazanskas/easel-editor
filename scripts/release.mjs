@@ -3,7 +3,7 @@
  *
  * It names the version, writes the changelog from the commits since the last release into a tag, and
  * pushes that. The tag starts .github/workflows/release.yml, which builds the editor and adds it to
- * the releases on GitHub. Easel itself reads the changelogs from the tags, see src/main/updates.ts.
+ * the releases on GitHub, where Easel itself reads the changelogs, see src/main/updates.ts.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';

@@ -59,8 +59,9 @@ the `feat` and `fix` commits since the last release. The first release has the v
 After a yes, it commits the version, puts the changelog in the message of a tag such as `v0.2.0`, and
 pushes `master` and the tag. The tag starts the [Release](.github/workflows/release.yml) action, which
 builds the installers for Windows, macOS and Linux and adds them to the releases with the changelog.
-Easel reads the same tags to tell users about an update, so they can see it a few minutes before the
-installers are there.
+Easel reads that list of releases to tell users about an update. While the repository is private, only
+people with access can download the installers or see updates: Easel then reads the tags with their
+Git, which can be a few minutes before the installers are there.
 
 If a build fails for a reason outside the code, choose **Re-run failed jobs** on the page of the
 action. Otherwise fix it and release again. To try the installers without a release, start the action
