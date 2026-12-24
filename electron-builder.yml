@@ -1,0 +1,33 @@
+# How `npm run package` turns the built editor into an installer, in dist/.
+appId: io.github.ignasrazanskas.easel
+productName: Easel
+directories:
+  output: dist
+  buildResources: resources
+icon: resources/icon.png
+
+files:
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+
+# Vite's bundler and the minifiers are native programs. They read PlayCanvas and the other packages
+# themselves, which they cannot do inside of an asar archive.
+asar: false
+# These programs come ready-made for each system.
+npmRebuild: false
+
+win:
+  target: { target: nsis, arch: x64 }
+  artifactName: Easel-${version}-windows-setup.${ext}
+mac:
+  target: { target: dmg, arch: arm64 }
+  artifactName: Easel-${version}-mac-${arch}.${ext}
+  category: public.app-category.developer-tools
+  # There is no certificate. Macs with an Apple chip need a signature, but it can be a local one.
+  identity: '-'
+  hardenedRuntime: false
+linux:
+  target: { target: AppImage, arch: x64 }
+  artifactName: Easel-${version}-linux.${ext}
+  category: Development
