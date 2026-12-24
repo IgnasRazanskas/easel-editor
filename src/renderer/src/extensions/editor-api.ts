@@ -364,7 +364,7 @@ export interface InspectorSectionOptions {
 // --- Commands -------------------------------------------------------------------------------------
 
 export interface Commands {
-  /** Adds a command to the Packages menu of the window. */
+  /** Adds a command to a menu, and to Find Action. */
   add(command: CommandOptions): Added;
 }
 
@@ -373,11 +373,28 @@ export interface CommandOptions {
   title: string;
   /** Such as `'Ctrl+Alt+B'`. Ctrl is Cmd on macOS. Shortcuts of Easel itself go first. */
   shortcut?: string;
+  /**
+   * Where it is: in the **Packages** menu of the window, which is the default, in its **File** menu, or
+   * in the **+** menu of the Hierarchy for what adds objects to the scene.
+   */
+  menu?: 'packages' | 'file' | 'create';
   /** Also adds it to the menu of a right-click on objects, in the Scene view and the Hierarchy. */
   forObjects?: boolean;
+  /** Also adds a button with the icon to the toolbar, beside Play. */
+  toolbar?: boolean;
+  /** For the **+** menu and the toolbar. `gameObject` by default. */
+  icon?: Icon;
   /** Whether it can be used now. Always by default. */
   enabled?(): boolean;
-  run(): void | Promise<void>;
+  run(target: CommandTarget): void | Promise<void>;
+}
+
+export interface CommandTarget {
+  /**
+   * The id of the object that a new one goes into, if the user right-clicked one and chose the command
+   * among what adds objects. Null everywhere else.
+   */
+  readonly parent: string | null;
 }
 
 // --- Files ----------------------------------------------------------------------------------------

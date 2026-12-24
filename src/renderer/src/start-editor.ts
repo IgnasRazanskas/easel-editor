@@ -119,6 +119,7 @@ export function startEditor(root: HTMLElement): void {
     documents,
     () => viewport,
     () => extensions.commands.objectEntries(),
+    (parent) => extensions.commands.createEntries(parent),
   );
   const project = new ProjectPanel(editor, controller, documents);
   if (packages) project.toolbar.append(packages.button);
@@ -259,6 +260,7 @@ export function startEditor(root: HTMLElement): void {
     viewport,
     settings,
     bridge,
+    toolbar,
     inspector: inspectorSections,
     writeAsset: (path, contents) => controller!.writeAsset(path, contents),
     showProblems: (problems) =>

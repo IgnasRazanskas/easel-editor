@@ -9,9 +9,9 @@ export type MenuEntry =
       /** Only says something, so the list of all actions leaves it out. */
       isNote?: boolean;
       shortcut?: string;
-      icon?: () => SVGSVGElement;
+      icon?: () => SVGElement;
     }
-  | { label: string; submenu: MenuEntry[]; icon?: () => SVGSVGElement }
+  | { label: string; submenu: MenuEntry[]; icon?: () => SVGElement }
   | { separator: true };
 
 let open: { root: HTMLElement; abort: AbortController } | null = null;

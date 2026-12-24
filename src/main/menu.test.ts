@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ListedItem } from './menu';
 
 vi.mock('electron', () => ({ Menu: {} }));
-const { menuActions, packagesMenu, runMenuAction } = await import('./menu');
+const { menuActions, packageItems, packagesMenu, runMenuAction } = await import('./menu');
 
 const item = (label: string, more: object = {}): ListedItem => ({
   id: '',
@@ -14,7 +14,11 @@ const item = (label: string, more: object = {}): ListedItem => ({
   ...more,
 });
 
-const command = { id: 'maps/fill', title: 'Fill & Close', group: 'Maps', shortcut: 'Ctrl+Alt+F' };
+const menu = 'packages' as const;
+const command = {
+  ...{ id: 'maps/fill', title: 'Fill & Close', group: 'Maps', shortcut: 'Ctrl+Alt+F' },
+  menu,
+};
 
 describe('menuActions', () => {
   const click = vi.fn();
@@ -56,12 +60,16 @@ describe('menuActions', () => {
 
 describe('packagesMenu', () => {
   it('has a menu for each package, and is not there without commands', () => {
-    expect(packagesMenu([], () => () => undefined, false)).toEqual([]);
     const run = vi.fn();
-    const other = { id: 'trees/plant', title: 'Plant', group: 'Trees', shortcut: '' };
-    const again = { id: 'maps/clear', title: 'Clear', group: 'Maps', shortcut: '' };
-    const [menu] = packagesMenu([command, other, again], (id) => () => void run(id), false);
-    const submenu = menu!.submenu as { label: string; submenu: { label: string }[] }[];
+    const runId = (id: string) => () => void run(id);
+    const inFile = { ...command, id: 'maps/save', title: 'Save Map', menu: 'file' as const };
+    expect(packagesMenu([inFile], runId, false)).toEqual([]);
+    const other = { id: 'trees/plant', title: 'Plant', group: 'Trees', shortcut: '', menu };
+    const again = { id: 'maps/clear', title: 'Clear', group: 'Maps', shortcut: '', menu };
+    const all = [command, inFile, other, again];
+    expect(packageItems(all, 'file', runId, false)).toMatchObject([{ label: 'Save Map' }]);
+    const [packages] = packagesMenu(all, runId, false);
+    const submenu = packages!.submenu as { label: string; submenu: { label: string }[] }[];
     expect(submenu.map(({ label, submenu }) => [label, submenu.map((e) => e.label)])).toEqual([
       ['Maps', ['Fill && Close', 'Clear']],
       ['Trees', ['Plant']],

@@ -16,6 +16,7 @@ import { h } from '../ui/dom';
 import type { Layout } from '../ui/layout';
 import type { SceneSidebar } from '../ui/scene-sidebar';
 import type { SceneTools } from '../ui/scene-tools';
+import type { Toolbar } from '../ui/toolbar';
 import type { UserSettingsStore } from '../ui/user-settings';
 import type { Viewport } from '../viewport/viewport';
 import type { PackageBuild } from './build';
@@ -53,6 +54,9 @@ export interface EditorParts {
   sidebar: Pick<SceneSidebar, 'addSection'>;
   tools: Pick<SceneTools, 'add'>;
   commands: Pick<PackageCommands, 'add'>;
+  /** Runs one of them, or tells the user that it cannot be used now. */
+  runCommand(id: string): void;
+  toolbar: Pick<Toolbar, 'addButton'>;
   inspector: Pick<InspectorSections, 'add'>;
   settings: Pick<UserSettingsStore, 'current' | 'update'>;
   programs: ProgramUpdates;
@@ -170,17 +174,27 @@ export function createEasel(
 
   const commands: Commands = {
     add: (command) =>
-      add('command', command.id, (id) =>
-        parts.commands.add({
-          id,
-          title: command.title,
-          group: title,
-          ...readShortcut(command.shortcut),
-          forObjects: command.forObjects ?? false,
+      add('command', command.id, (id) => {
+        const { menu = 'packages', forObjects = false, toolbar = false } = command;
+        if (!['packages', 'file', 'create'].includes(menu)) {
+          throw new Error(`There is no menu "${menu}" for commands.`);
+        }
+        const keys = readShortcut(command.shortcut);
+        const icon = (): SVGElement => pictureOf(command.icon ?? 'gameObject');
+        const removeCommand = parts.commands.add({
+          ...{ id, title: command.title, group: title, menu, forObjects, icon },
+          ...keys,
           isEnabled: () => scope.run(() => command.enabled?.() ?? true) ?? false,
-          run: () => void scope.run(() => command.run()),
-        }),
-      ),
+          run: (parent) => void scope.run(() => command.run({ parent: parent?.id ?? null })),
+        });
+        if (!toolbar) return removeCommand;
+        const name = keys.shortcut ? `${command.title} (${keys.shortcut})` : command.title;
+        const removeButton = parts.toolbar.addButton(icon(), name, () => parts.runCommand(id));
+        return () => {
+          removeCommand();
+          removeButton();
+        };
+      }),
   };
 
   const assets: Assets = {

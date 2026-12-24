@@ -1,23 +1,28 @@
 import type { PackageCommand } from '../../../shared/ipc';
 import { isPressed, type Shortcut } from '../../../shared/shortcuts';
+import type { GameObject } from '../core/game-object';
 import type { MenuEntry } from '../ui/context-menu';
 
-export interface EditorCommand extends PackageCommand {
+export interface EditorCommand extends Omit<PackageCommand, 'menu'> {
+  /** Where it is. `create` is what adds objects, in the Hierarchy. */
+  readonly menu: PackageCommand['menu'] | 'create';
+  readonly icon: () => SVGElement;
   /** What `shortcut` says, or null if that is empty. */
   readonly keys: Shortcut | null;
   /** Whether it is in the menu of the selected objects too. */
   readonly forObjects: boolean;
   /** Neither of these throws. */
   readonly isEnabled: () => boolean;
-  readonly run: () => void;
+  /** @param parent The object that a new one goes into. */
+  readonly run: (parent: GameObject | null) => void;
 }
 
-/** The commands that packages add: in the Packages menu, in menus of objects and with keys. */
+/** The commands that packages add: in menus of the window and of objects, and with keys. */
 export class PackageCommands {
   private readonly commands = new Map<string, EditorCommand>();
   private isWaiting = false;
 
-  /** @param show Updates the Packages menu of the window. */
+  /** @param show Updates the menus of the window. */
   constructor(private readonly show: (commands: PackageCommand[]) => void) {}
 
   /** @returns What takes it away. */
@@ -36,7 +41,7 @@ export class PackageCommands {
   run(id: string): boolean {
     const command = this.commands.get(id);
     if (!command?.isEnabled()) return false;
-    command.run();
+    command.run(null);
     return true;
   }
 
@@ -44,7 +49,7 @@ export class PackageCommands {
   handleShortcut(e: KeyboardEvent): boolean {
     for (const { keys, isEnabled, run } of this.commands.values()) {
       if (!keys || !isPressed(keys, e) || !isEnabled()) continue;
-      if (!e.repeat) run();
+      if (!e.repeat) run(null);
       return true;
     }
     return false;
@@ -55,7 +60,17 @@ export class PackageCommands {
     const entries = [...this.commands.values()]
       .filter((command) => command.forObjects)
       .map(({ title, shortcut, isEnabled, run }): MenuEntry => {
-        return { label: title, shortcut, disabled: !isEnabled(), action: run };
+        return { label: title, shortcut, disabled: !isEnabled(), action: () => run(null) };
+      });
+    return entries.length > 0 ? [{ separator: true }, ...entries] : [];
+  }
+
+  /** Entries for the menu that creates objects, with a line before them. */
+  createEntries(parent: GameObject | null): MenuEntry[] {
+    const entries = [...this.commands.values()]
+      .filter(({ menu }) => menu === 'create')
+      .map(({ title, icon, isEnabled, run }): MenuEntry => {
+        return { label: title, icon, disabled: !isEnabled(), action: () => run(parent) };
       });
     return entries.length > 0 ? [{ separator: true }, ...entries] : [];
   }
@@ -67,9 +82,9 @@ export class PackageCommands {
     queueMicrotask(() => {
       this.isWaiting = false;
       this.show(
-        [...this.commands.values()].map(({ id, title, group, shortcut }) => {
-          return { id, title, group, shortcut };
-        }),
+        [...this.commands.values()].flatMap(({ id, title, group, shortcut, menu }) =>
+          menu === 'create' ? [] : [{ id, title, group, shortcut, menu }],
+        ),
       );
     });
   }

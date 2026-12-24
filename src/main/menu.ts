@@ -32,6 +32,7 @@ export function buildMenu(
     actions.getWindow()?.webContents.send(IpcChannel.MenuCommand, command);
   };
   const isMac = process.platform === 'darwin';
+  const runCommand = (id: string): (() => void) => send({ kind: 'package-command', id });
 
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' as const }] : []),
@@ -69,6 +70,7 @@ export function buildMenu(
         { id: 'file.projects', label: 'All Projects…', click: actions.showProjects },
         { id: 'file.packages', label: 'Package Manager…', click: send({ kind: 'packages' }) },
         { id: 'file.add-server', label: 'Add Multiplayer Server…', click: actions.addServer },
+        ...packageItems(packageCommands, 'file', runCommand, isMac),
         { type: 'separator' },
         {
           id: 'file.build',
@@ -237,37 +239,49 @@ export function buildMenu(
         { id: 'view.reset-layout', label: 'Reset Layout', click: send({ kind: 'reset-layout' }) },
       ],
     },
-    ...packagesMenu(packageCommands, (id) => send({ kind: 'package-command', id }), isMac),
+    ...packagesMenu(packageCommands, runCommand, isMac),
   ];
 
   return Menu.buildFromTemplate(template);
 }
 
-/** A menu with one for each package in it. There is none without commands. */
+/** The items for the commands of packages in one of the menus. */
+export function packageItems(
+  commands: readonly PackageCommand[],
+  menu: PackageCommand['menu'],
+  run: (id: string) => () => void,
+  isMac: boolean,
+): MenuItemConstructorOptions[] {
+  return commands
+    .filter((command) => command.menu === menu)
+    .map(({ id, title, shortcut }) => ({
+      id: `package:${id}`,
+      label: literal(title),
+      // The editor handles the keys, so that they do not fire while typing in a field. On macOS the
+      // menu would take them anyway.
+      ...(shortcut && !isMac
+        ? { accelerator: acceleratorOf(parseShortcut(shortcut)), registerAccelerator: false }
+        : {}),
+      click: run(id),
+    }));
+}
+
+/** A menu with one for each package in it. There is none without commands for it. */
 export function packagesMenu(
   commands: readonly PackageCommand[],
   run: (id: string) => () => void,
   isMac: boolean,
 ): MenuItemConstructorOptions[] {
-  if (commands.length === 0) return [];
-  const entryOf = ({ id, title, shortcut }: PackageCommand): MenuItemConstructorOptions => ({
-    id: `package:${id}`,
-    label: literal(title),
-    // The editor handles the keys, so that they do not fire while typing in a field. On macOS the
-    // menu would take them anyway.
-    ...(shortcut && !isMac
-      ? { accelerator: acceleratorOf(parseShortcut(shortcut)), registerAccelerator: false }
-      : {}),
-    click: run(id),
-  });
-  const groups = [...new Set(commands.map(({ group }) => group))];
+  const shown = commands.filter(({ menu }) => menu === 'packages');
+  if (shown.length === 0) return [];
+  const groups = [...new Set(shown.map(({ group }) => group))];
   return [
     {
       label: 'Packages',
-      submenu: groups.map((group) => ({
-        label: literal(group),
-        submenu: commands.filter((command) => command.group === group).map(entryOf),
-      })),
+      submenu: groups.map((group) => {
+        const own = shown.filter((command) => command.group === group);
+        return { label: literal(group), submenu: packageItems(own, 'packages', run, isMac) };
+      }),
     },
   ];
 }

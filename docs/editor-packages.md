@@ -310,9 +310,30 @@ easel.commands.add({
 });
 ```
 
-The menu bar gets a **Packages** menu, with a menu for each package. `forObjects` also adds the
-command to the right-click menu of objects in the Scene view and the Hierarchy. The native menu does
-not grey out commands: one that is not `enabled` says **This command cannot be used now.**
+The menu bar gets a **Packages** menu, with a menu for each package. These fields put a command elsewhere:
+
+| Field        | Does                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `menu`       | `'packages'` by default. `'file'` puts it in the **File** menu instead, above **Build Game…**, and `'create'` in the **+** menu of the Hierarchy and the right-click menu there, for what adds objects |
+| `forObjects` | `true` also adds it to the right-click menu of objects in the Scene view and the Hierarchy                                                                                                             |
+| `toolbar`    | `true` also adds a button beside **Play**, with the title when the mouse is over it                                                                                                                    |
+| `icon`       | The [icon](#controls) for the **+** menu and the toolbar. `'gameObject'` by default                                                                                                                    |
+
+`run` gets `{ parent }`: the `id` of the object to put a new one into, if a command with `menu: 'create'` was
+chosen in the right-click menu of an object, and `null` otherwise:
+
+```js
+easel.commands.add({
+  id: 'tree',
+  title: 'Tree',
+  menu: 'create',
+  icon: 'prefab',
+  run: ({ parent }) => plantTree(parent),
+});
+```
+
+In a menu of the window and in the toolbar, commands are not greyed out: one that is not `enabled` says
+**This command cannot be used now.**
 [Find Action](editor.md#finding-actions) (`Ctrl+T`) finds commands by their title and that of the
 package, and also tools, and the buttons and checkboxes in panels and sections that are shown. A
 button without text needs an `aria-label` or a `title` for that.
@@ -707,7 +728,7 @@ others need too, write a file with `easel.assets.write`.
   [files in `components/`](packages.md#component-types), which also puts them in **Add Component**
   and gives them fields in the Inspector. Those fields cannot have controls of your own; add a
   [section](#inspector) instead.
-- Entries in the **+** menu of the Hierarchy or the menus of the Project panel
+- Entries in the menus of the Project panel
 - Previews or editors for types of files
 - Shortcuts that replace those of Easel
 - Editor code in Play windows, the launcher or the Settings window

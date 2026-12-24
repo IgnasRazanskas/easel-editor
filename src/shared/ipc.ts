@@ -108,6 +108,8 @@ export interface PackageCommand {
   group: string;
   /** Such as `Ctrl+Alt+B`. Empty without one. */
   shortcut: string;
+  /** The menu of the window that it is in. */
+  menu: 'packages' | 'file';
 }
 
 export interface OpenedFile {

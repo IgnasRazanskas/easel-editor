@@ -9,6 +9,7 @@ import { createLayout, type Layout } from '../ui/layout';
 import { h } from '../ui/dom';
 import { SceneSidebar } from '../ui/scene-sidebar';
 import { SceneTools, type SceneTool } from '../ui/scene-tools';
+import { Toolbar } from '../ui/toolbar';
 import { UserSettingsStore } from '../ui/user-settings';
 import { PackageBuild } from './build';
 import { PackageCommands } from './commands';
@@ -31,6 +32,7 @@ describe('the easel API', () => {
   let settings: UserSettingsStore;
   let commands: PackageCommands;
   let shown: PackageCommand[];
+  let toolbar: Toolbar;
   let inspector: HTMLElement;
   let consoles: PackageConsoles;
   const report = vi.fn();
@@ -59,6 +61,7 @@ describe('the easel API', () => {
     const sections = new InspectorSections();
     inspector = new InspectorPanel(editor, undefined, undefined, sections).element;
     commands = new PackageCommands((next) => (shown = next));
+    toolbar = new Toolbar(editor, () => undefined);
     const tools = new SceneTools(layout.sceneView, editor, (next) => (tool = next));
     scope = new PackageScope('maps', report);
     code = { version: 'a', allowed: true };
@@ -73,6 +76,8 @@ describe('the easel API', () => {
       sidebar: new SceneSidebar(layout.sceneView, () => undefined),
       tools,
       commands,
+      runCommand: (id) => void commands.run(id),
+      toolbar,
       inspector: sections,
       settings,
       programs: new ProgramUpdates(undefined),
@@ -443,7 +448,10 @@ describe('the easel API', () => {
       const added = easel.commands.add({ ...command, enabled: () => isEnabled });
       await Promise.resolve();
       expect(shown).toEqual([
-        { id: 'maps/fill', title: 'Fill', group: 'Map Prototyper', shortcut: 'Ctrl+Alt+F' },
+        {
+          ...{ id: 'maps/fill', title: 'Fill', group: 'Map Prototyper', shortcut: 'Ctrl+Alt+F' },
+          menu: 'packages',
+        },
       ]);
       const press = (): boolean =>
         commands.handleShortcut(
@@ -462,6 +470,33 @@ describe('the easel API', () => {
       await Promise.resolve();
       expect(shown).toEqual([]);
       expect(commands.objectEntries()).toEqual([]);
+    });
+
+    it('can be in the File menu, the menu that creates objects and the toolbar', async () => {
+      const run = vi.fn();
+      easel.commands.add({ id: 'export', title: 'Export Map…', menu: 'file', run });
+      const tower = editor.createEmpty();
+      const added = easel.commands.add({
+        ...{ id: 'room', title: 'Room', menu: 'create', shortcut: 'Alt+R', run },
+        ...{ toolbar: true, icon: 'mesh' },
+      });
+      await Promise.resolve();
+      expect(shown).toMatchObject([{ id: 'maps/export', menu: 'file' }]);
+      const [, entry] = commands.createEntries(tower);
+      expect(entry).toMatchObject({ label: 'Room', disabled: false });
+      (entry as { action: () => void }).action();
+      expect(run).toHaveBeenLastCalledWith({ parent: tower.id });
+      const button = (): HTMLElement | null => toolbar.element.querySelector('[title^="Room"]');
+      expect(button()!.title).toBe('Room (Alt+R)');
+      button()!.click();
+      expect(run).toHaveBeenLastCalledWith({ parent: null });
+      added.remove();
+      expect(button()).toBeNull();
+      expect(commands.createEntries(null)).toEqual([]);
+      const menu = 'edit' as 'file';
+      expect(() => easel.commands.add({ id: 'a', title: 'A', menu, run })).toThrow(
+        'no menu "edit"',
+      );
     });
 
     it('report what goes wrong, also later', async () => {

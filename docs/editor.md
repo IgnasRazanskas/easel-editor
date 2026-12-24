@@ -1424,7 +1424,8 @@ and dragging clips into the graph are unsupported.
 | View       | [Find Action…](#finding-actions) (`Ctrl+T`), Reload, Toggle Developer Tools, Actual Size, Zoom In, Zoom Out, Toggle Full Screen, [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout |
 
 If linked packages [add commands](editor-packages.md#commands), there is a fifth menu, **Packages**,
-with a menu for each of these packages.
+with a menu for each of these packages. Some of their commands can be in the **File** menu, below **Add
+Multiplayer Server…**, in the **+** menu of the [Hierarchy](#hierarchy), or as a button beside **Play**.
 
 ### Finding actions
 

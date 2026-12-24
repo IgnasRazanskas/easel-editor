@@ -251,7 +251,7 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   its `package.json`, and files of the project outside of `public/` need `"files"`, which the user has to
   allow. Copy template files with `easel.files.install`, which keeps what the user changed. Show what
   programs print in a console of `easel.consoles`, not in notifications. What has to be ready before a game
-  starts goes in `easel.play.before`. What each finished build needs is a step with `easel.build.addStep`
+  starts goes in `easel.play.before`. A command that adds objects has `menu: 'create'`, for the **+** menu. What each finished build needs is a step with `easel.build.addStep`
   and `"build"` in `easel.uses`; it writes to its `output`, never into the folder of a build. If it imports
   another package, name that in `easel.dependencies` of its `package.json` (page `packages`).
 - **Asset tags** in `public/asset-tags.json`, for `app.assets.findByTag`.

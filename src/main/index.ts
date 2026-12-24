@@ -894,8 +894,9 @@ function isTextList(value: unknown): value is string[] {
 }
 
 function isPackageCommand(value: unknown): value is PackageCommand {
-  const { id, title, group, shortcut } = asRecord(value);
-  return [id, title, group, shortcut].every((text) => typeof text === 'string');
+  const { id, title, group, shortcut, menu } = asRecord(value);
+  const isInMenu = menu === 'packages' || menu === 'file';
+  return isInMenu && [id, title, group, shortcut].every((text) => typeof text === 'string');
 }
 
 function isFileMove(value: unknown): value is FileMove {

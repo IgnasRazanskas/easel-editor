@@ -2,7 +2,7 @@ import type { EaselBridge } from '../../../shared/ipc';
 import type { Editor } from '../core/editor';
 import { buttonActions, menuEntryActions, uniqueActions, type Action } from './actions';
 import type { MenuEntry } from './context-menu';
-import { createMenuEntries } from './create-menu';
+
 import type { Layout } from './layout';
 import { objectActionEntries, type ActionView } from './object-actions';
 
@@ -14,7 +14,7 @@ export interface ActionSources {
   view: ActionView | null;
   bridge: Pick<EaselBridge, 'readMenu' | 'runMenuAction'> | undefined;
   toolbar: HTMLElement;
-  hierarchy: { menuEntries(): MenuEntry[] };
+  hierarchy: { menuEntries(): MenuEntry[]; createEntries(parent: null): MenuEntry[] };
   project: { menuEntries(): MenuEntry[] };
   inspector: { menuEntries(): MenuEntry[] };
   renameSelected(): void;
@@ -53,7 +53,7 @@ export async function editorActions(sources: ActionSources): Promise<Action[]> {
     ...menuEntryActions(objectActionEntries(editor, view), ['GameObject', 'Transform']),
     // These act on what was used last, such as files in the Project panel.
     ...menu.map(({ id, ...item }) => ({ ...item, run: () => void bridge?.runMenuAction(id) })),
-    ...menuEntryActions(createMenuEntries(editor, null), ['GameObject']),
+    ...menuEntryActions(sources.hierarchy.createEntries(null), ['GameObject']),
     ...layout.panels().map(({ id, title }) => ({
       label: title,
       path: ['View'],

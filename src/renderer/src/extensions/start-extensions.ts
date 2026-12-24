@@ -25,7 +25,7 @@ export interface Extensions {
   play: PackagePlay;
   /** What they add to Build Game. */
   readonly build: PackageBuild;
-  /** Runs a command from the Packages menu. */
+  /** Runs a command from a menu of the window. */
   runCommand(id: string): void;
   /** @returns Whether the keys are for packages, or for the sidebar with their sections. */
   handleShortcut(e: KeyboardEvent): boolean;
@@ -33,7 +33,7 @@ export interface Extensions {
 
 export interface ExtensionsOptions
   extends
-    Pick<EditorParts, 'editor' | 'inspector' | 'writeAsset' | 'notify'>,
+    Pick<EditorParts, 'editor' | 'toolbar' | 'inspector' | 'writeAsset' | 'notify'>,
     Pick<ExtensionHostOptions, 'showProblems'> {
   layout: Layout;
   viewport: Viewport | null;
@@ -92,9 +92,12 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
     .catch(console.error);
   const consoles: PackageConsoles = new PackageConsoles(showAllProblems, playNews.changed);
   const build = new PackageBuild(bridge?.buildSteps);
+  const runCommand = (id: string): void => {
+    if (!commands.run(id)) notify('This command cannot be used now.');
+  };
   const parts: EditorParts = {
     ...options,
-    ...{ sidebar, tools, commands, programs, consoles, play, build },
+    ...{ sidebar, tools, commands, runCommand, programs, consoles, play, build },
     projectFiles: bridge?.projectFiles,
   };
 
@@ -114,9 +117,7 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
     commands,
     play,
     build,
-    runCommand: (id) => {
-      if (!commands.run(id)) notify('This command cannot be used now.');
-    },
+    runCommand,
     handleShortcut: (e) => {
       if (e.defaultPrevented || isTyping(e.target) || viewport?.isNavigating) return false;
       if (document.querySelector('dialog[open]') || isMenuOpen()) return false;

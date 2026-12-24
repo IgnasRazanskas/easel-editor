@@ -249,6 +249,10 @@ svg {
   overflow: hidden;
 }
 
+.tool-group[hidden] {
+  display: none;
+}
+
 .tool-button {
   display: flex;
   align-items: center;

@@ -116,6 +116,8 @@ export class HierarchyPanel {
     private readonly actionView: () => ActionView | null = () => null,
     /** What packages add to the menu of the selected objects. */
     private readonly packageEntries: () => MenuEntry[] = () => [],
+    /** What they add to the menu that creates objects. */
+    private readonly packageObjects: (parent: GameObject | null) => MenuEntry[] = () => [],
   ) {
     const addButton = h('button', {
       class: 'icon-button',
@@ -125,7 +127,7 @@ export class HierarchyPanel {
     addButton.append(icon('plus'), icon('caretDown'));
     addButton.addEventListener('click', () => {
       const rect = addButton.getBoundingClientRect();
-      showContextMenu(rect.left, rect.bottom + 2, createMenuEntries(editor, null));
+      showContextMenu(rect.left, rect.bottom + 2, this.createEntries(null));
     });
 
     this.searchField = h('input', {
@@ -179,6 +181,11 @@ export class HierarchyPanel {
   renameSelected(): void {
     const active = this.editor.activeObject;
     if (active) this.startRename(active);
+  }
+
+  /** Everything that adds an object. @param parent The one it goes into. */
+  createEntries(parent: GameObject | null): MenuEntry[] {
+    return [...createMenuEntries(this.editor, parent), ...this.packageObjects(parent)];
   }
 
   /** What the menu of the selected objects has, without what packages add. */
@@ -612,7 +619,7 @@ export class HierarchyPanel {
       // Right-clicking outside the selection selects just that row, like Unity.
       if (!object) this.editor.select(null);
       else if (!this.editor.isSelected(object)) this.editor.select(object);
-      const entries: MenuEntry[] = [...createMenuEntries(this.editor, object)];
+      const entries = this.createEntries(object);
       const canPaste = this.editor.hasCopiedObjects;
       if (!object) {
         entries.push(

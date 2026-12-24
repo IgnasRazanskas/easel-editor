@@ -17,6 +17,8 @@ export class Toolbar {
   readonly element: HTMLElement;
   private readonly playButton: HTMLButtonElement;
   private readonly instances: PlayMenu;
+  /** What packages add beside Play. */
+  private readonly packageButtons = h('div', { class: 'tool-group' });
 
   /** @param playControls Buttons to show next to Play. */
   constructor(
@@ -79,7 +81,9 @@ export class Toolbar {
         this.instances.menu,
       ),
       ...playControls,
+      this.packageButtons,
     );
+    this.packageButtons.hidden = true;
 
     const snap = new SnapControls(editor);
 
@@ -100,6 +104,22 @@ export class Toolbar {
 
   set pauseWhileEditing(pauses: boolean) {
     this.instances.pauseWhileEditing = pauses;
+  }
+
+  /** Adds a button beside Play. @returns What takes it away. */
+  addButton(picture: SVGElement, name: string, action: () => void): () => void {
+    const attrs = { type: 'button', 'aria-label': name };
+    const button = h('button', { class: 'tool-button', title: name, attrs }, picture);
+    button.addEventListener('click', action);
+    const update = (): void => {
+      this.packageButtons.hidden = this.packageButtons.childElementCount === 0;
+    };
+    this.packageButtons.append(button);
+    update();
+    return () => {
+      button.remove();
+      update();
+    };
   }
 
   /** Shows that a game is starting. The button still works, to start another one. */
