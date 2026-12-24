@@ -57,6 +57,13 @@ console.log(JSON.stringify({ reason: 'compiler-artifact', target: { kind: ['bin'
   expect(readable.programs[0]!.name).toBe('lto-undefined');
 });
 
+it('puts the C library into the program for Windows', async () => {
+  const script = `const flags = process.env.CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS ?? '';
+const name = '/out/static-' + flags.includes('+crt-static');
+console.log(JSON.stringify({ reason: 'compiler-artifact', target: { kind: ['bin'] }, executable: name }));`;
+  expect((await build(script)).programs[0]!.name).toBe('static-true');
+});
+
 it('keeps those of macOS and Linux apart', async () => {
   const { programs } = await build(compiler, undefined, 'darwin');
   expect(programs.map(({ name }) => name)).toEqual([

@@ -43,6 +43,11 @@ interface Target {
   env?: NodeJS.ProcessEnv;
 }
 
+// With the C library of Microsoft in it, which not every Windows has.
+const THIS_WINDOWS: Target = {
+  system: 'Windows',
+  env: { CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static' },
+};
 // Linked statically with the linker of Rust, so it needs nothing installed and runs on any Linux.
 const LINUX: Target = {
   system: 'Linux',
@@ -64,7 +69,7 @@ const SMALL_PROGRAM: NodeJS.ProcessEnv = {
 
 /** The first is that of this computer, where mistakes in the code show up. */
 function targets(platform: NodeJS.Platform): Target[] {
-  if (platform === 'win32') return [{ system: 'Windows' }, LINUX];
+  if (platform === 'win32') return [THIS_WINDOWS, LINUX];
   if (platform === 'darwin') return [{ system: 'macOS' }, LINUX, WINDOWS];
   return [{ system: 'Linux' }, WINDOWS];
 }
