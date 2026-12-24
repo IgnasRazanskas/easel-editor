@@ -31,6 +31,25 @@
         white-space: pre-wrap;
         pointer-events: none;
       }
+      #start-now {
+        position: fixed;
+        top: calc(50% + 48px);
+        left: 50%;
+        padding: 6px 14px;
+        border: 1px solid #555;
+        border-radius: 6px;
+        background: #2b2b2b;
+        color: #ddd;
+        font: 13px/1.4 system-ui;
+        transform: translateX(-50%);
+        cursor: pointer;
+      }
+      #start-now:hover {
+        background: #3a3a3a;
+      }
+      #start-now[hidden] {
+        display: none;
+      }
       #paused {
         position: fixed;
         top: 12px;
@@ -63,6 +82,7 @@
   <body>
     <canvas id="game" tabindex="0"></canvas>
     <div id="message">Loading…</div>
+    <button id="start-now" type="button" hidden>Start Without Waiting</button>
     <div id="paused" role="status" hidden>Paused while you edit. Click the game to continue.</div>
   </body>
 </html>

@@ -204,6 +204,17 @@ export interface ProjectFilesBridge {
   install(name: string, from: string, to: string): Promise<InstallResult>;
 }
 
+/** Lets packages take part in Play. */
+export interface PackagePlayBridge {
+  /** Shows something of packages in all Play windows, also those that open later. */
+  show(state: PackagesInPlay): void;
+  /** How many Play windows there are. */
+  countWindows(): Promise<number>;
+  onWindows(listener: (count: number) => void): () => void;
+  /** Called when the user starts a game that waits for packages. */
+  onSkip(listener: () => void): () => void;
+}
+
 /** Build Game: finished web builds of the open project. */
 export interface BuildBridge {
   /** The scenes there are, and the choices of the last build. */
@@ -312,8 +323,7 @@ export interface EaselBridge {
   readonly packages: PackagesBridge;
   readonly programs: ProgramsBridge;
   readonly projectFiles: ProjectFilesBridge;
-  /** Shows something of packages in all Play windows, also those that open later. */
-  showInPlay(state: PackagesInPlay): void;
+  readonly packagePlay: PackagePlayBridge;
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
   readonly updates: UpdatesBridge;
@@ -463,6 +473,9 @@ export const IpcChannel = {
   RemoveProjectFile: 'easel:remove-project-file',
   InstallProjectFiles: 'easel:install-project-files',
   ShowInPlay: 'easel:show-in-play',
+  CountPlayWindows: 'easel:count-play-windows',
+  PlayWindowsChanged: 'easel:play-windows-changed',
+  PlaySkipped: 'easel:play-skipped',
   ProjectChanged: 'easel:project-changed',
   OpenScene: 'easel:open-scene',
   OpenSceneFile: 'easel:open-scene-file',

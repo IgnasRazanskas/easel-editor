@@ -205,7 +205,9 @@ export function startEditor(root: HTMLElement): void {
     if (isStarting) log.clearGame();
     toolbar.setStarting(isStarting);
   };
-  const game = new PlayController(editor, bridge, notify, showStarting, settled);
+  const game = new PlayController(editor, bridge, notify, showStarting, settled, (openWindow) =>
+    extensions.play.open(openWindow),
+  );
   game.pauseWhileEditing = toolbar.pauseWhileEditing;
   const inspectorSections = new InspectorSections();
   const inspector = new InspectorPanel(editor, project, controller, inspectorSections, packages);

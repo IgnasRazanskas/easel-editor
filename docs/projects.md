@@ -804,6 +804,8 @@ A play window is not the game's own page:
 - Editing a script reloads running games. They start over with the scene as it is in the editor by
   then, and so does `F5`.
 - Without an enabled camera the window says "No camera is rendering. Add a Camera to the scene."
+- Before its game starts, a window can wait for a [package that prepares something](editor-packages.md#play).
+  It says for which, and **Start Without Waiting** starts all games that wait right away.
 
 Click a game to focus it. `F5` starts just that game over. `F12` or `Ctrl+Shift+I`
 (`Cmd+Option+I` on macOS) toggles its developer tools. The same shortcuts with `J` or `C`

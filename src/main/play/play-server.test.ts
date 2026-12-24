@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameMessage } from '../../shared/problems';
 import { storeBuild } from '../build/build-history';
 import { PlayServer, type ServedGame } from './play-server';
@@ -199,7 +199,9 @@ it('passes on what games print, with the lines of the files', async () => {
   write('public/old.js', 'pc;');
   const received: GameMessage[] = [];
   const opened: object[] = [];
+  const onSkip = vi.fn();
   server = new PlayServer(join(root, 'game'), join(root, 'cache'), false, {
+    onSkip,
     onMessages: (messages) => received.push(...messages),
     openFile: (position) => {
       opened.push(position);
@@ -275,6 +277,9 @@ it('passes on what games print, with the lines of the files', async () => {
     data: { message: 'No code editor' },
   });
   expect(opened).toEqual([place]);
+  ask('easel:skip', { id: 'unknown' });
+  ask('easel:skip', { id });
+  await expect.poll(() => onSkip.mock.calls.length).toBe(1);
   socket.close();
   expect(received).toEqual([
     {
@@ -311,7 +316,7 @@ it('tells games what packages print', async () => {
   const game = await add();
   const [, id] = /\/play\/([^/]+)$/.exec(game.url)!;
   expect(await read(await entryOf(game))).toContain(`packagesUrl: "/__easel/play/${id}/packages"`);
-  const nothing = { problems: [], consoles: [] };
+  const nothing = { waiting: null, problems: [], consoles: [] };
   expect(JSON.parse(await read(`${game.url}/packages`))).toEqual(nothing);
   server.showPackages({ ...nothing, problems: ['Bake: No tree'] });
   expect(JSON.parse(await read(`${game.url}/packages`))).toMatchObject({

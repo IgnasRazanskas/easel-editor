@@ -64,8 +64,8 @@ export async function play(game) {
   const editor = game.editor && new EditorLink(game.editor);
   try {
     if (game.editor) {
-      showPackages(game.editor, game.console);
-      await waitForServer(game.editor, game.console, message);
+      const button = document.getElementById('start-now');
+      await waitForEditor(game.editor, game.console, message, button);
     }
     // The interface downloads with the settings, so its loading screen can show first.
     const loadingUi = loadUi(game);
@@ -93,35 +93,57 @@ export async function play(game) {
 }
 
 /**
- * Waits while the multiplayer server is built, as scripts connect to it when the game starts. From
- * then on, the console shows what it prints.
+ * Waits while packages get ready for the game, and while the multiplayer server is built, as scripts
+ * connect to it when the game starts. From then on, the console shows what they print.
+ * @param {Game['editor']} link
+ * @param {GameConsole | undefined} gameConsole
+ * @param {HTMLElement} message - Shows what the game waits for.
+ * @param {HTMLElement} button - Starts the game without waiting for the packages.
  */
-async function waitForServer(link, gameConsole, message) {
+export async function waitForEditor(link, gameConsole, message, button) {
   let isWaiting = true;
+  let packages = null;
+  let server = null;
+  const show = () => {
+    if (!isWaiting) return;
+    message.textContent = [packages, server].filter(Boolean).join('\n\n') || 'Loading…';
+    button.hidden = !packages;
+  };
+
+  const skipped = new Promise((resolve) => {
+    button.addEventListener('click', () => {
+      link.send('easel:skip', { id: link.id });
+      resolve();
+    });
+  });
+  let known = [];
+  const ready = followPackages(link, ({ waiting, problems, consoles }) => {
+    gameConsole?.showPackages(consoles);
+    for (const problem of problems) if (!known.includes(problem)) console.error(problem);
+    known = problems;
+    packages = waiting;
+    show();
+  });
   let problem = null;
-  await followServer(link, (state) => {
+  const built = followServer(link, (state) => {
     gameConsole?.showServer(state);
-    if (isWaiting && state.status === 'starting') {
-      message.textContent =
-        'Waiting for the multiplayer server to be built…\nThe console below shows what it prints.';
-    }
     if (state.problem && state.problem !== problem) {
       console.error(`The multiplayer server stopped. ${state.problem}`);
     }
     problem = state.problem;
+    const text =
+      'Waiting for the multiplayer server to be built…\nThe console below shows what it prints.';
+    server = state.status === 'starting' ? text : null;
+    show();
   });
-  isWaiting = false;
-  message.textContent = 'Loading…';
-}
 
-/** Shows what packages print and what is wrong with them, from now on. */
-function showPackages(link, gameConsole) {
-  let known = [];
-  void followPackages(link, ({ problems, consoles }) => {
-    gameConsole?.showPackages(consoles);
-    for (const problem of problems) if (!known.includes(problem)) console.error(problem);
-    known = problems;
-  });
+  await Promise.race([ready, skipped]);
+  packages = null;
+  show();
+  await built;
+  isWaiting = false;
+  button.hidden = true;
+  message.textContent = 'Loading…';
 }
 
 /** The game runs without its interface if that is broken. */

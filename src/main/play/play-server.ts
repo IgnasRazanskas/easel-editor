@@ -110,12 +110,14 @@ export interface ServedGame {
   remove: () => void;
 }
 
-/** What the consoles of the games need from the editor. */
+/** What the pages of the games need from the editor. */
 export interface PlayConsole {
   /** Called with what the games print, a few times a second at most. */
   onMessages: (messages: GameMessage[]) => void;
   /** Shows a line of the project in the code editor. The path can be anything. */
   openFile: (position: CodePosition) => Promise<void>;
+  /** The user does not want to wait for packages. */
+  onSkip: () => void;
 }
 
 /**
@@ -291,7 +293,7 @@ export class PlayServer {
   private connectConsoles(
     server: Vite.ViteDevServer,
     root: string,
-    { onMessages, openFile }: PlayConsole,
+    { onMessages, openFile, onSkip }: PlayConsole,
   ): void {
     const gameOf = (data: unknown): RunningGame | undefined => {
       const { id } = asRecord(data);
@@ -305,6 +307,9 @@ export class PlayServer {
       previous = previous
         .then(async () => onMessages(await readMessages(server, root, player, data)))
         .catch(console.error);
+    });
+    server.ws.on('easel:skip', (data: unknown) => {
+      if (gameOf(data)) onSkip();
     });
     server.ws.on('easel:locate', (data: unknown, client: Vite.WebSocketClient) => {
       if (!gameOf(data)) return;

@@ -48,6 +48,7 @@ export interface Easel {
   readonly files: Files;
   readonly programs: Programs;
   readonly consoles: Consoles;
+  readonly play: Play;
   readonly ui: Ui;
   readonly storage: Storage;
   /** Shows a message in the corner of the window for a few seconds. */
@@ -551,10 +552,10 @@ export interface ConsoleOptions {
 
 /** Text and errors, of which the last 50,000 characters stay. */
 export interface OutputConsole extends Added {
-  /** Adds text as it is, also a part of a line. */
-  write(text: string, isError?: boolean): void;
+  /** Adds text as it is, also a part of a line. It can be passed on as `onOutput` of a program. */
+  readonly write: (text: string, isError?: boolean) => void;
   /** Adds a line. */
-  print(line: string, isError?: boolean): void;
+  readonly print: (line: string, isError?: boolean) => void;
   clear(): void;
   /**
    * What is wrong now. It stays above the text, and in the Console of Easel, until it is null again.
@@ -569,6 +570,34 @@ export interface OutputConsole extends Added {
   /** Opens the panel, or brings it to the front. */
   show(): void;
   readonly isShown: boolean;
+}
+
+// --- Play -----------------------------------------------------------------------------------------
+
+/** Takes part when the user presses Play. */
+export interface Play {
+  /** Whether a Play window is open. */
+  readonly isPlaying: boolean;
+  /**
+   * Called each time the user presses Play. The window opens at once, and its game starts when what
+   * this returns has resolved, or right away if the user does not want to wait. It also starts after
+   * an error, which it prints. Those of several packages run one after the other.
+   */
+  before(prepare: (start: PlayStart) => void | Promise<void>): Added;
+  /** Called when a Play window opens while there is no other, also if its game still waits. */
+  onStart(listener: () => void): Added;
+  /** Called when the last Play window is closed. */
+  onStop(listener: () => void): Added;
+}
+
+export interface PlayStart {
+  /**
+   * Aborted when nobody waits anymore: the user started the game without waiting, closed it, or pressed
+   * Play again, which calls `prepare` again once this one is over.
+   */
+  readonly signal: AbortSignal;
+  /** Shows in the window what it waits for, such as `Compiling…`. */
+  readonly message: (text: string) => void;
 }
 
 // --- Controls -------------------------------------------------------------------------------------

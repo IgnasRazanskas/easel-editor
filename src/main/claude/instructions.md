@@ -250,7 +250,8 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   must work without the package. Running a program on the computer needs `"programs"` in `easel.uses` of
   its `package.json`, and files of the project outside of `public/` need `"files"`, which the user has to
   allow. Copy template files with `easel.files.install`, which keeps what the user changed. Show what
-  programs print in a console of `easel.consoles`, not in notifications. If it imports
+  programs print in a console of `easel.consoles`, not in notifications. What has to be ready before a game
+  starts goes in `easel.play.before`. If it imports
   another package, name that in `easel.dependencies` of its `package.json` (page `packages`).
 - **Asset tags** in `public/asset-tags.json`, for `app.assets.findByTag`.
 - **Version control** (page `version-control`): the user commits and merges in the **Version Control**

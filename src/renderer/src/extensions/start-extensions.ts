@@ -12,6 +12,7 @@ import { PackageCommands } from './commands';
 import { PackageConsoles } from './consoles';
 import { createEasel, type EditorParts } from './create-easel';
 import { ExtensionHost, type ExtensionHostOptions, type PackageProblem } from './extension-host';
+import { PackagePlay } from './play';
 import { PlayNews } from './play-news';
 import { ProgramUpdates } from './programs';
 import './extensions.css';
@@ -19,6 +20,8 @@ import './extensions.css';
 export interface Extensions {
   readonly host: ExtensionHost;
   readonly commands: PackageCommands;
+  /** What they do when the user presses Play. */
+  play: PackagePlay;
   /** Runs a command from the Packages menu. */
   runCommand(id: string): void;
   /** @returns Whether the keys are for packages, or for the sidebar with their sections. */
@@ -35,7 +38,7 @@ export interface ExtensionsOptions
   bridge:
     | Pick<
         EaselBridge,
-        'packages' | 'programs' | 'projectFiles' | 'showInPlay' | 'setPackageCommands'
+        'packages' | 'programs' | 'projectFiles' | 'packagePlay' | 'setPackageCommands'
       >
     | undefined;
 }
@@ -61,17 +64,28 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
     () => {
       const { inPlay } = consoles;
       const wrong = inPlay.filter(({ problem }) => problem !== null);
+      const problems = wrong.map(({ title, problem }) => `${title}: ${problem}`);
       return {
-        problems: wrong.map(({ title, problem }) => `${title}: ${problem}`),
+        waiting: play.waiting,
+        problems: [...play.failures, ...problems],
         consoles: inPlay,
       };
     },
-    (state) => bridge?.showInPlay(state),
+    (state) => bridge?.packagePlay.show(state),
   );
+  // At once, as the window that has to wait opens right after.
+  const play: PackagePlay = new PackagePlay(() => playNews.flush());
+  bridge?.packagePlay.onSkip(() => play.skip());
+  bridge?.packagePlay.onWindows((count) => play.setWindows(count));
+  // The windows stay open when the editor is loaded again.
+  bridge?.packagePlay
+    .countWindows()
+    .then((count) => play.setWindows(count))
+    .catch(console.error);
   const consoles: PackageConsoles = new PackageConsoles(showAllProblems, playNews.changed);
   const parts: EditorParts = {
     ...options,
-    ...{ sidebar, tools, commands, programs, consoles },
+    ...{ sidebar, tools, commands, programs, consoles, play },
     projectFiles: bridge?.projectFiles,
   };
 
@@ -89,6 +103,7 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
   return {
     host,
     commands,
+    play,
     runCommand: (id) => {
       if (!commands.run(id)) notify('This command cannot be used now.');
     },

@@ -16,7 +16,7 @@ import {
   type AppBase,
   type Entity,
 } from 'playcanvas';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { gameSettings, type GameSettings } from '../../../shared/game-settings';
 import type { Physics } from '../../projects/template/src/easel/physics.js';
@@ -29,6 +29,18 @@ interface ScriptFile {
 type AddScene = (app: AppBase, scene: object) => Promise<Entity>;
 
 interface Runtime {
+  waitForEditor: (
+    link: {
+      id: string;
+      serverUrl: string;
+      packagesUrl: string;
+      listen: (event: string, listener: () => void) => void;
+      send: (event: string, data: object) => void;
+    },
+    gameConsole: { showServer: () => void; showPackages: (consoles: object[]) => void },
+    message: HTMLElement,
+    button: HTMLElement,
+  ) => Promise<void>;
   startGame: (
     app: AppBase,
     game: { addScene: AddScene; scene: object; scripts: ScriptFile[]; settings: GameSettings },
@@ -367,6 +379,75 @@ it('ends loading with the error that stopped the game', async () => {
   await expect(runtime!.startGame(app, game, message)).rejects.toBe(error);
   expect(end.mock.calls.map(([first]: unknown[]) => first)).toEqual([error]);
   expect(document.getElementById('loading-screen')).toBeNull();
+});
+
+describe('waiting for the editor', () => {
+  const files: Record<string, object> = {};
+  const listeners = new Map<string, () => void>();
+  const send = vi.fn();
+  const showPackages = vi.fn();
+  const button = document.createElement('button');
+  const error = vi.fn();
+  let isReady: boolean;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', (url: string) =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve(files[url]) }),
+    );
+    vi.spyOn(console, 'error').mockImplementation(error);
+    files['/server'] = { status: 'stopped', problem: null };
+    isReady = false;
+    return () => vi.unstubAllGlobals();
+  });
+
+  const wait = (): void => {
+    const link = {
+      ...{ id: 'a', serverUrl: '/server', packagesUrl: '/packages', send },
+      listen: (event: string, listener: () => void) => void listeners.set(event, listener),
+    };
+    const gameConsole = { showServer: () => undefined, showPackages };
+    void runtime!.waitForEditor(link, gameConsole, message, button).then(() => (isReady = true));
+  };
+  const change = (event: 'server' | 'packages', state: object): void => {
+    files[`/${event}`] = { ...files[`/${event}`], ...state };
+    listeners.get(`easel:${event}`)!();
+  };
+
+  it('starts when the packages and the server are ready', async () => {
+    const consoles = [{ key: 'trees/bake' }];
+    files['/packages'] = { waiting: 'Waiting for Trees…', problems: [], consoles };
+    files['/server'] = { status: 'starting', problem: null };
+    wait();
+    await expect
+      .poll(() => message.textContent)
+      .toMatch(/^Waiting for Trees…\n\nWaiting for the m/);
+    expect(button.hidden).toBe(false);
+    expect(showPackages).toHaveBeenLastCalledWith(consoles);
+    change('packages', { waiting: null, problems: ['Trees: No oven'] });
+    await expect.poll(() => message.textContent).toMatch(/^Waiting for the multiplayer/);
+    expect([button.hidden, isReady]).toEqual([true, false]);
+    change('server', { status: 'running' });
+    await expect.poll(() => isReady).toBe(true);
+    expect(message.textContent).toBe('Loading…');
+
+    // What packages do for the next window does not matter to this one, but their problems do.
+    change('packages', { waiting: 'Waiting for Trees…', problems: ['Trees: No oven', 'No sun'] });
+    await expect.poll(() => error.mock.calls).toEqual([['Trees: No oven'], ['No sun']]);
+    expect(message.textContent).toBe('Loading…');
+    change('packages', { waiting: null }); // so it does not ask anymore
+  });
+
+  it('starts without waiting for packages if the user wants to', async () => {
+    files['/packages'] = { waiting: 'Waiting for Trees…', problems: [], consoles: [] };
+    wait();
+    await expect.poll(() => button.hidden).toBe(false);
+    button.click();
+    await expect.poll(() => isReady).toBe(true);
+    expect([message.textContent, button.hidden]).toEqual(['Loading…', true]);
+    expect(send).toHaveBeenCalledWith('easel:skip', { id: 'a' });
+    change('packages', { waiting: null });
+  });
 });
 
 it('keeps going when a script cannot be loaded', async () => {

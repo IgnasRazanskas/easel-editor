@@ -105,9 +105,10 @@ export function followServer({ serverUrl, listen }, onState) {
  * @param {string} options.packagesUrl - Where the server of the page tells it.
  * @param {(event: string, listener: () => void) => void} options.listen
  * @param {(state: import('../../../shared/package-play').PackagesInPlay) => void} onState
+ * @returns {Promise<void>} Resolves once they are ready for the game.
  */
 export function followPackages({ packagesUrl, listen }, onState) {
-  return follow(packagesUrl, 'easel:packages', listen, onState, () => false);
+  return follow(packagesUrl, 'easel:packages', listen, onState, ({ waiting }) => waiting !== null);
 }
 
 /** @returns {Promise<void>} Resolves once there is a state that the game need not wait for. */

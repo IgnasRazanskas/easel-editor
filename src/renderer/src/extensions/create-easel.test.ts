@@ -16,6 +16,7 @@ import { createEasel } from './create-easel';
 import type { Easel, Program, ToolPointer } from './editor-api';
 import { InspectorSections } from './inspector-sections';
 import { PackageScope } from './package-scope';
+import { PackagePlay } from './play';
 import { ProgramUpdates } from './programs';
 
 const CUBE = { type: 'mesh-renderer', mesh: 'builtin:cube' };
@@ -75,6 +76,7 @@ describe('the easel API', () => {
       settings,
       programs: new ProgramUpdates(undefined),
       consoles: (consoles = new PackageConsoles(onProblems, onPlay)),
+      play: new PackagePlay(onPlay),
       projectFiles,
       writeAsset,
       notify: vi.fn(),

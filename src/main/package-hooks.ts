@@ -33,6 +33,7 @@ export function registerPackageHooks(
     if (!isPackagesInPlay(state)) throw new TypeError('Expected what packages show in games');
     requireSender(event).showInPlay(state);
   });
+  ipcMain.handle(IpcChannel.CountPlayWindows, (event) => requireSender(event).playWindows);
 }
 
 type Handle = <T extends unknown[]>(

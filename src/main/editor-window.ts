@@ -73,6 +73,7 @@ export class EditorWindow {
         // Only for a click: a script could ask for it too, but not while the user is elsewhere.
         if (this.isInGame()) await openFile(path, { line, column });
       },
+      onSkip: () => send(IpcChannel.PlaySkipped, undefined),
     });
     this.phoneServer = new PhoneServer(path, playCache);
 
@@ -206,10 +207,16 @@ export class EditorWindow {
       throw error;
     }
     const { win } = game;
+    const tellWindows = (): void => {
+      if (this.window.isDestroyed()) return;
+      this.window.webContents.send(IpcChannel.PlayWindowsChanged, this.playWindows);
+    };
     this.games.set(win, { players, document, pages: game.pages.map(playedGame) });
+    tellWindows();
     win.on('closed', () => {
       this.games.delete(win);
       remove();
+      tellWindows();
     });
     // Whoever turns to a game wants to play. All go on, as they can be players of one match.
     win.on('focus', () => {
@@ -235,6 +242,12 @@ export class EditorWindow {
     return games.length > 0;
   }
 
+  /** How many windows play a game. */
+  get playWindows(): number {
+    return this.games.size;
+  }
+
+  /** Shows something of packages in the games, or has them wait. */
   showInPlay(state: PackagesInPlay): void {
     this.playServer.showPackages(state);
   }

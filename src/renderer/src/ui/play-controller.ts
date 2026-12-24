@@ -31,6 +31,7 @@ export class PlayController {
   /**
    * @param onStartingChange Called when the first game starts loading and the last is done.
    * @param settled Waits until the materials and other files that the game loads are written.
+   * @param open Opens the window with a function. Packages take part in that.
    */
   constructor(
     private readonly editor: Editor,
@@ -38,6 +39,7 @@ export class PlayController {
     private readonly notify: (message: string) => void,
     private readonly onStartingChange: (isStarting: boolean) => void = () => undefined,
     private readonly settled: () => Promise<void> = () => Promise.resolve(),
+    private readonly open = (openWindow: () => Promise<void>): Promise<void> => openWindow(),
   ) {
     editor.events.on('scene-replaced', () => this.watch());
     // The main process shows materials in the games when it writes them.
@@ -67,7 +69,8 @@ export class PlayController {
 
   /** Resolves to true once the window is open. If it cannot be opened, the user was told why. */
   async play(instances: PlayInstances = 1): Promise<boolean> {
-    if (!this.bridge) {
+    const { bridge } = this;
+    if (!bridge) {
       this.notify('Playing the game needs the desktop app.');
       return false;
     }
@@ -78,7 +81,7 @@ export class PlayController {
       const { path } = this.editor.document;
       this.reportMissing();
       await this.settled();
-      await this.bridge.play(scene, instances, document, path);
+      await this.open(() => bridge.play(scene, instances, document, path));
       if (document === this.document) {
         if (!this.isPlaying) this.sent = scene;
         this.isPlaying = true;

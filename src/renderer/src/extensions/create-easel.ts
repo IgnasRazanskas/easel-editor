@@ -34,6 +34,7 @@ import type {
 } from './editor-api';
 import type { InspectorSections } from './inspector-sections';
 import type { PackageScope } from './package-scope';
+import type { PackagePlay } from './play';
 import { createPrograms, plainly, type ProgramUpdates } from './programs';
 import { askQuestion } from './question';
 import { createSceneAccess } from './scene-access';
@@ -55,6 +56,7 @@ export interface EditorParts {
   settings: Pick<UserSettingsStore, 'current' | 'update'>;
   programs: ProgramUpdates;
   consoles: PackageConsoles;
+  play: PackagePlay;
   /** Undefined outside of the desktop app. */
   projectFiles: ProjectFilesBridge | undefined;
   /** Writes a file below `public`. Rejects with a message for the user. */
@@ -249,6 +251,7 @@ export function createEasel(
     files,
     programs: createPrograms(name, scope, parts.programs, () => check('programs')),
     consoles: createConsoles(title, parts.consoles, layout, add),
+    play: parts.play.createPlay(title, scope),
     ui: createUi(scope),
     storage,
     notify: (message) => notify(String(message)),

@@ -497,6 +497,44 @@ finished games never show it. No permission is needed for any of this.
 
 For errors in the code of the package itself, throw: Easel [shows them](#errors).
 
+## Play
+
+`easel.play` takes part when the user presses [**Play**](editor.md#play):
+
+```js
+easel.play.before(async ({ signal, message }) => {
+  message('Baking trees…');
+  const { problem } = await easel.programs.run({ command: 'bake', signal, onOutput: log.write });
+  if (problem) throw new Error(`Could not bake the trees. ${problem}`);
+});
+easel.play.onStop(() => easel.notify('Good game!'));
+```
+
+| Member              | Does                                                                                          |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| `before(prepare)`   | Calls `prepare` each time that Play is pressed. The game starts once what it returns resolves |
+| `onStart(listener)` | Calls back when a Play window opens while there is no other, also if its game still waits     |
+| `onStop(listener)`  | Calls back when the last Play window is closed                                                |
+| `isPlaying`         | Whether a Play window is open                                                                 |
+
+- The window opens at once, and says **Waiting for Tree Baker…** with the title of the package, or what
+  `message` gives it: **Tree Baker: Baking trees…** The **Play** button is busy meanwhile.
+- Several packages get ready one after the other. The multiplayer server of the project is built at the same
+  time.
+- After an **error**, the game starts all the same and prints it, and Easel [shows it](#errors). Nothing can
+  keep a game from starting for good.
+- `signal` is aborted when nobody waits anymore: the user clicked **Start Without Waiting**, closed the last
+  window, or pressed Play again. After the last, `prepare` is called again once the call before is over, and
+  all windows that wait do so for the new one. Pass `signal` on, so that the user does not have to wait for work
+  that nobody needs.
+- The game reads its files after the wait, so it has those that `prepare` wrote. Changes of the
+  [scene](#the-scene) get to the game as they do while it runs. New script files are in the game from the next
+  Play on.
+
+A package cannot open or close Play windows, or change what the game gets. It hears nothing of
+[Test on a phone](editor.md#test-on-a-phone), which waits for nothing, and nothing of finished games. For code
+in the game itself, write [`game/index.js`](packages.md).
+
 ## Controls
 
 `easel.ui` makes the controls of the Inspector. Append their `element`:
