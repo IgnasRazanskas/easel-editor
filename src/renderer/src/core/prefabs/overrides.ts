@@ -6,7 +6,7 @@ import { withDefaults } from '../components/registry';
 import { ScriptComponent, scriptNameFromType } from '../components/script';
 import { TransformComponent } from '../components/transform';
 import type { GameObject } from '../game-object';
-import type { GameObjectData } from '../serialization';
+import { serializeGameObject, type GameObjectData } from '../serialization';
 import { valuesEqual } from '../values';
 import type { Prefab, PrefabLinkData, PrefabLookup } from './prefab';
 
@@ -253,7 +253,51 @@ export function propertyKey(component: string, property: string): string {
 /** Links of objects as they were saved, with the overrides known at that time. */
 export type SavedLinks = ReadonlyMap<GameObject, PrefabLinkData>;
 
-/** The links to save for `objects`. Overrides are only known for instances that are complete. */
+/** What an object of an instance was like when its prefab was last known. */
+interface LastKnown {
+  link: PrefabLinkData;
+  data: GameObjectData;
+  /** For the root: the ids of the instance's objects in the prefab. */
+  members?: readonly string[];
+}
+
+/** For the objects of instances whose prefab is missing, as nothing can be compared with it. */
+const lastKnown = new WeakMap<GameObject, LastKnown>();
+
+/** Remembers what an instance overrides while its prefab is missing. */
+export function rememberInstance(root: GameObject, links: SavedLinks): void {
+  const objects = instanceObjects(root);
+  for (const object of objects.values()) {
+    const link = links.get(object);
+    if (!link) continue;
+    const members = object === root ? { members: [...objects.keys()] } : {};
+    lastKnown.set(object, { link, data: serializeGameObject(object), ...members });
+  }
+}
+
+/** The links of an instance whose prefab is missing: as they were, and with what changed since. */
+export function recallLinks(root: GameObject): Map<GameObject, PrefabLinkData> {
+  const links = new Map<GameObject, PrefabLinkData>();
+  const objects = instanceObjects(root);
+  for (const [id, object] of objects) {
+    const known = lastKnown.get(object);
+    if (known?.link.id !== root.prefabLink?.prefab || known?.link.object !== id) continue;
+    const { link, data, members = [] } = known;
+    const { overrides } = link;
+    const changes = compareObject(object, data, (text) => text).map(overrideKey);
+    const gone = members.filter((member) => !objects.has(member));
+    const removed = [...new Set([...(link.removed ?? []), ...gone])];
+    links.set(object, {
+      id: link.id,
+      object: id,
+      ...(overrides ? { overrides: [...new Set([...overrides, ...changes])] } : {}),
+      ...(removed.length > 0 ? { removed } : {}),
+    });
+  }
+  return links;
+}
+
+/** The links to save for `objects`. */
 export function describeLinks(
   objects: Iterable<GameObject>,
   prefabs: PrefabLookup,
@@ -264,8 +308,13 @@ export function describeLinks(
     if (link) links.set(object, { id: link.prefab, object: link.object });
   }
   for (const [root, rootLink] of links) {
-    const prefab = isInstanceRoot(root) ? prefabs(rootLink.id) : undefined;
-    if (!prefab) continue;
+    if (!isInstanceRoot(root)) continue;
+    const prefab = prefabs(rootLink.id);
+    if (!prefab) {
+      for (const [object, link] of recallLinks(root))
+        if (links.has(object)) links.set(object, link);
+      continue;
+    }
     for (const object of instanceObjects(root).values()) {
       const link = links.get(object);
       if (link) link.overrides = [];

@@ -19,8 +19,8 @@ export interface PrefabLinkData {
   object: string;
   /**
    * What differs from the prefab: `name`, a property such as `camera.fov`, or a component such
-   * as `camera` that only one of them has. Left out if the prefab was missing when it was saved;
-   * then everything counts as different.
+   * as `camera` that only one of them has. Left out if nobody knew it when it was saved; then
+   * everything counts as different.
    */
   overrides?: string[];
   /** On the root: ids of the prefab's objects that were deleted from the instance. */

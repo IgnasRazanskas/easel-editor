@@ -526,6 +526,52 @@ describe('saved scenes', () => {
     expect(overridesOf(editor.scene.roots[0]!)).toEqual(['Body mesh-renderer.mesh', '-Gun']);
   });
 
+  it('keep their overrides while the prefab is missing and changes meanwhile', () => {
+    const { a, b } = createEnemyPrefab();
+    setMesh(child(a, 'Body'), 'builtin:sphere');
+    editor.delete([child(b, 'Gun')]);
+    const saved = editor.serialize();
+    const without = new Editor();
+    without.openScene(saved, null);
+    expect(without.serialize()).toBe(saved);
+
+    // What is changed now is an override too, also after a copy, a deletion and undo.
+    const [first, second] = without.scene.roots;
+    child(first!, 'Gun').transform.setScale([3, 3, 3]);
+    without.duplicate([first!]);
+    without.delete([child(second!, 'Body')]);
+    without.delete([first!]);
+    without.undo();
+    const edited = without.serialize();
+
+    const other = editor.prefabs.instantiate(editor.library.prefabs.all[0]!);
+    setMesh(child(other, 'Gun'), 'builtin:cone');
+    child(other, 'Body').transform.setScale([2, 2, 2]);
+    editor.prefabs.apply(other);
+    const check = (scene: Editor): void => {
+      const [one, two, copy] = [0, 2, 1].map((i) => scene.scene.roots[i]!);
+      for (const root of [one!, copy!]) {
+        expect(meshOf(child(root, 'Body'))).toBe('builtin:sphere');
+        expect(child(root, 'Body').transform.scale).toEqual([2, 2, 2]);
+        expect(meshOf(child(root, 'Gun'))).toBe('builtin:cone');
+        expect(child(root, 'Gun').transform.scale).toEqual([3, 3, 3]);
+      }
+      expect(two!.children).toEqual([]);
+    };
+    const reopened = createEditor();
+    reopened.openScene(edited, null);
+    check(reopened);
+
+    // The same if it is back while the scene is open, and goes and comes again.
+    expect(without.prefabs.load(projectFiles())).toEqual([]);
+    check(without);
+    const complete = without.serialize();
+    expect(without.prefabs.load([])).toEqual([]);
+    expect(without.serialize()).toBe(complete);
+    without.prefabs.load(projectFiles());
+    expect(without.serialize()).toBe(complete);
+  });
+
   it('are updated without opening them, so undoing that is safe for their overrides', () => {
     const { a, b } = createEnemyPrefab();
     setMesh(child(b, 'Body'), 'builtin:sphere');

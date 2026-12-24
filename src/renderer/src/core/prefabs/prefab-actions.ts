@@ -26,6 +26,8 @@ import {
   isInstanceRoot,
   KeptOverrides,
   overrideKey,
+  recallLinks,
+  rememberInstance,
   readProperties,
   toInstanceIds,
   writeProperties,
@@ -330,11 +332,22 @@ export class PrefabActions {
   private syncScene(changes: readonly PrefabChange[], scene: Scene, upToDate?: GameObject): void {
     const roots = [...scene.objects()].filter((o) => isInstanceRoot(o) && o !== upToDate);
     for (const { before, after } of changes) {
-      if (!before || !after) continue;
       for (const root of roots) {
         // An update can remove an instance that was inside another one.
-        if (root.prefabLink?.prefab !== after.id || root.scene !== scene) continue;
-        syncInstance(scene, root, after, KeptOverrides.from(findOverrides(root, before)));
+        if (root.prefabLink?.prefab !== (after ?? before)?.id || root.scene !== scene) continue;
+        if (before && after) {
+          syncInstance(scene, root, after, KeptOverrides.from(findOverrides(root, before)));
+        } else if (before) {
+          rememberInstance(
+            root,
+            describeLinks(instanceObjects(root).values(), () => before),
+          );
+        } else if (after) {
+          // It is back, for example because its package is.
+          const links = recallLinks(root);
+          if (links.has(root))
+            syncInstance(scene, root, after, KeptOverrides.fromSaved(root, links));
+        }
       }
     }
   }

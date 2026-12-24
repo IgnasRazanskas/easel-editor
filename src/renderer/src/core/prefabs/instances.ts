@@ -22,6 +22,7 @@ import {
   KeptOverrides,
   propertyKey,
   readBoth,
+  rememberInstance,
   writeProperties,
   type SavedLinks,
 } from './overrides';
@@ -125,12 +126,13 @@ export function syncInstance(
 
 /**
  * Brings all instances up to date with prefabs that may have changed since they were saved.
- * Instances whose prefab is missing stay as they are.
+ * Instances whose prefab is missing stay as they are, and so do their overrides.
  */
 export function refreshInstances(scene: Scene, links: SavedLinks, prefabs: PrefabLookup): void {
   for (const root of [...scene.objects()].filter(isInstanceRoot)) {
     const prefab = root.prefabLink && prefabs(root.prefabLink.prefab);
     if (prefab) syncInstance(scene, root, prefab, KeptOverrides.fromSaved(root, links));
+    else rememberInstance(root, links);
   }
 }
 

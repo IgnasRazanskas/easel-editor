@@ -982,7 +982,8 @@ instance themselves.
 When the editor opens a scene, it brings each instance up to date with its prefab: everything that
 is not an override is taken from the prefab, objects added to the prefab appear, and objects listed
 in `removed` stay away. If `overrides` is left out, everything counts as an override and the object
-is kept as it is. When a prefab changes in the editor, Easel updates every scene and prefab of the
+is kept as it is. While the prefab is missing, for example with its package, the instance stays as it is.
+Easel keeps `overrides` and `removed` then, and adds what is changed or deleted in the meantime. When a prefab changes in the editor, Easel updates every scene and prefab of the
 project that has instances of it, and writes those files right away.
 For [linked packages](packages.md), Vite also refreshes instances in the game it
 serves or builds, so changes from other projects reach previously saved scenes.
