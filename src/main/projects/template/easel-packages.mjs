@@ -273,6 +273,7 @@ const mime = {
   '.ttf': 'font/ttf',
   '.css': 'text/css',
   '.txt': 'text/plain',
+  '.wasm': 'application/wasm',
 };
 const normalize = (path) => path.replaceAll('\\', '/');
 const fsUrl = (file) => '@fs/' + encodeURI(file).replaceAll('#', '%23').replaceAll('?', '%3F');

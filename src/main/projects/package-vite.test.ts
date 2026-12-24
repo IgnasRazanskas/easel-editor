@@ -143,6 +143,7 @@ async function checkServer(origin: string): Promise<void> {
 }
 
 it('serves linked modules and raw assets through the generated Vite config', async () => {
+  write(folder, 'assets/rules.wasm', 'code');
   const server = await createServer({
     root: game,
     server: { port: 0 },
@@ -151,7 +152,10 @@ it('serves linked modules and raw assets through the generated Vite config', asy
   });
   try {
     await server.listen();
-    await checkServer(server.resolvedUrls!.local[0]!);
+    const origin = server.resolvedUrls!.local[0]!;
+    await checkServer(origin);
+    const { headers } = await fetch(new URL('/__packages/tween/assets/rules.wasm', origin));
+    expect(headers.get('content-type')).toBe('application/wasm'); // or browsers cannot stream it
   } finally {
     await server.close();
   }
