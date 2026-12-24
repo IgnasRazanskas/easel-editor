@@ -47,6 +47,8 @@ export class EditorWindow {
     BaseWindow,
     { players: ServedGame[]; document: string; pages: PlayedGame[] }
   >();
+  /** Waits for more changes before the project is read again. */
+  private reloading: NodeJS.Timeout | undefined;
   /** Stops the build that is running, if one is. */
   private building: AbortController | null = null;
   /** The chats of the AI Code panel, with Claude and ChatGPT. */
@@ -338,6 +340,14 @@ export class EditorWindow {
       detail: `This moves ${files} to the ${trash}. Undo in the editor does not bring them back.`,
     });
     return response === 0;
+  }
+
+  /** Call after a package changed files, which can be many in a row. */
+  reloadSoon(): void {
+    clearTimeout(this.reloading);
+    this.reloading = setTimeout(() => {
+      if (!this.window.isDestroyed()) this.reloadProject().catch(console.error);
+    }, 200);
   }
 
   async reloadProject(): Promise<void> {

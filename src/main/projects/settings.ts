@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isVersion, type BuildFormat } from '../../shared/build';
 import { movedPath, toAssetPath, toProjectPath, type FileMove } from '../../shared/project';
-import { isRecord } from '../../shared/records';
+import { asRecord, isRecord } from '../../shared/records';
 import { readJson, writeJson } from './json-file';
 
 /** The folder in a project for what Easel itself remembers about it. The game never uses it. */
@@ -10,6 +10,12 @@ export const SETTINGS_FOLDER = '.easel';
 
 /** Settings that everyone who works on the project shares, so they belong in version control. */
 export const PROJECT_SETTINGS_FILE = `${SETTINGS_FOLDER}/project.json`;
+
+/**
+ * What packages put into the project, by package and path, to tell later whether someone changed it.
+ * Shared like the files themselves.
+ */
+export const INSTALLED_FILE = `${SETTINGS_FOLDER}/installed.json`;
 
 /** How one user left the editor. {@link IGNORE_FILE} keeps it out of version control. */
 export const USER_SETTINGS_FILE = `${SETTINGS_FOLDER}/user.json`;
@@ -114,6 +120,22 @@ export class ProjectSettings {
     this.writeFile(PROJECT_SETTINGS_FILE, next);
   }
 
+  /** The files that a package put into the project, with a code for the contents of each. */
+  readInstalled(packageName: string): Record<string, string> {
+    const packages = asRecord(asRecord(readJson(join(this.root, INSTALLED_FILE)))['packages']);
+    const files = Object.entries(asRecord(packages[packageName]));
+    return Object.fromEntries(files.filter((file): file is [string, string] => isText(file[1])));
+  }
+
+  /** Remembers them. A project that cannot be written to has none that are new. */
+  setInstalled(packageName: string, files: Readonly<Record<string, string>>): void {
+    const packages = asRecord(asRecord(readJson(join(this.root, INSTALLED_FILE)))['packages']);
+    if (JSON.stringify(packages[packageName] ?? {}) === JSON.stringify(files)) return;
+    // In order, so that Git shows only what changed.
+    const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
+    this.write(INSTALLED_FILE, { version: 1, packages: { ...packages, [packageName]: sorted } });
+  }
+
   /**
    * What was saved by {@link saveUser}, and the `playSplit` of {@link savePlaySplit}. The editor
    * knows what it means, and checks it.
@@ -183,4 +205,8 @@ export class ProjectSettings {
     if (!existsSync(ignore)) writeFileSync(ignore, IGNORED, 'utf8');
     writeJson(join(this.root, file), data);
   }
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string';
 }

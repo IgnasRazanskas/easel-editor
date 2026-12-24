@@ -22,6 +22,7 @@ import type { GameServerState } from '../shared/game-server';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type { CodeCheckState } from '../shared/problems';
 import type { ProgramState } from '../shared/programs';
+import type { InstallResult, ListedFile } from '../shared/project-files';
 import type {
   CopyResult,
   FileChange,
@@ -153,6 +154,18 @@ const bridge: EaselBridge = {
       ipcRenderer.invoke(IpcChannel.WriteProgram, name, id, text) as Promise<void>,
     stop: (name, id) => ipcRenderer.invoke(IpcChannel.StopProgram, name, id) as Promise<void>,
     onUpdate: (listener) => subscribe(IpcChannel.ProgramUpdated, listener),
+  },
+  projectFiles: {
+    list: (name, folder) =>
+      ipcRenderer.invoke(IpcChannel.ListProjectFiles, name, folder) as Promise<ListedFile[]>,
+    read: (name, path) =>
+      ipcRenderer.invoke(IpcChannel.ReadProjectFile, name, path) as Promise<Uint8Array>,
+    write: (name, path, contents) =>
+      ipcRenderer.invoke(IpcChannel.WriteAnyProjectFile, name, path, contents) as Promise<void>,
+    remove: (name, path) =>
+      ipcRenderer.invoke(IpcChannel.RemoveProjectFile, name, path) as Promise<void>,
+    install: (name, from, to) =>
+      ipcRenderer.invoke(IpcChannel.InstallProjectFiles, name, from, to) as Promise<InstallResult>,
   },
   getProject: () => ipcRenderer.invoke(IpcChannel.GetProject) as Promise<OpenProject | null>,
   onProjectChanged: (listener) => subscribe(IpcChannel.ProjectChanged, listener),

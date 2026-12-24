@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PackageCommand } from '../../../shared/ipc';
+import type { PackageCommand, ProjectFilesBridge } from '../../../shared/ipc';
+import type { PackageEditorCode } from '../../../shared/packages';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { Editor } from '../core/editor';
 import { InspectorPanel } from '../ui/inspector-panel';
@@ -30,6 +31,14 @@ describe('the easel API', () => {
   let inspector: HTMLElement;
   const report = vi.fn();
   const writeAsset = vi.fn<(path: string, contents: string | Uint8Array) => Promise<void>>();
+  let code: PackageEditorCode;
+  const projectFiles = {
+    list: vi.fn(() => Promise.resolve([{ path: 'art/bake.json', size: 2 }])),
+    read: vi.fn(() => Promise.resolve(new TextEncoder().encode('Grün'))),
+    write: vi.fn(() => Promise.resolve()),
+    remove: vi.fn(() => Promise.resolve()),
+    install: vi.fn<ProjectFilesBridge['install']>(),
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -46,9 +55,10 @@ describe('the easel API', () => {
     commands = new PackageCommands((next) => (shown = next));
     const tools = new SceneTools(layout.sceneView, editor, (next) => (tool = next));
     scope = new PackageScope('maps', report);
+    code = { version: 'a', allowed: true };
     const about = {
       ...{ name: 'maps', title: 'Map Prototyper', version: '1.2.0', codeVersion: 'a' },
-      ...{ folder: 'D:\\maps', editor: { version: 'a', allowed: true } },
+      ...{ folder: 'D:\\maps', editor: code },
     };
     easel = createEasel(about, scope, {
       editor,
@@ -60,6 +70,7 @@ describe('the easel API', () => {
       inspector: sections,
       settings,
       programs: new ProgramUpdates(undefined),
+      projectFiles,
       writeAsset,
       notify: vi.fn(),
     });
@@ -82,6 +93,30 @@ describe('the easel API', () => {
     await expect(easel.programs.find('node')).rejects.toThrow(
       'Map Prototyper has to list "programs" in "easel.uses" of its package.json',
     );
+  });
+
+  it('uses files of the project if the user allows it', async () => {
+    code.uses = ['files'];
+    await expect(easel.files.list()).rejects.toThrow('Map Prototyper is not allowed to');
+    expect(projectFiles.list).not.toHaveBeenCalled();
+
+    code.can = ['files'];
+    expect(await easel.files.list()).toEqual([{ path: 'art/bake.json', size: 2 }]);
+    expect(projectFiles.list).toHaveBeenLastCalledWith('maps', '');
+    expect(await easel.files.readText('art/bake.json')).toBe('Grün');
+    await easel.files.write('art/bake.json', '{}');
+    expect(projectFiles.write).toHaveBeenLastCalledWith('maps', 'art/bake.json', '{}');
+    await easel.files.remove('art');
+    expect(projectFiles.remove).toHaveBeenLastCalledWith('maps', 'art');
+
+    const result = { added: ['bake.json'], updated: [], kept: [] };
+    projectFiles.install.mockResolvedValueOnce(result);
+    expect(await easel.files.install({ from: 'template' })).toEqual(result);
+    expect(projectFiles.install).toHaveBeenLastCalledWith('maps', 'template', '');
+    projectFiles.install.mockRejectedValueOnce(
+      new Error("Error invoking remote method 'x': Error: a.js could not be written."),
+    );
+    await expect(easel.files.install({ from: 'template' })).rejects.toThrow(/^a\.js could not/);
   });
 
   describe('views', () => {

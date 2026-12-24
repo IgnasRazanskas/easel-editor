@@ -1,10 +1,12 @@
 // What packages that extend the editor ask of the main process, for the calls in `editor-api.ts`.
-import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { IpcChannel } from '../shared/ipc';
 import type { PackageUse } from '../shared/packages';
 import { isProgramCommand } from '../shared/programs';
 import type { EditorWindow } from './editor-window';
 import { requirePackage, type RunningPackage } from './projects/package-permission';
+import { resolveInside } from './projects/paths';
+import { ProjectFiles } from './projects/project-files';
 
 /** @param requireSender Finds the editor that a message came from, or throws. */
 export function registerPackageHooks(
@@ -24,6 +26,7 @@ export function registerPackageHooks(
   };
 
   registerPrograms(handle);
+  registerFiles(handle);
 }
 
 type Handle = <T extends unknown[]>(
@@ -35,6 +38,54 @@ type Handle = <T extends unknown[]>(
 function text(value: unknown): string {
   if (typeof value !== 'string') throw new TypeError('Expected a text');
   return value;
+}
+
+function registerFiles(handle: Handle): void {
+  const filesOf = ({ session }: EditorWindow): ProjectFiles =>
+    new ProjectFiles(session.project.path);
+  /** Changes files while nothing else reads them, and then shows the project as it is. */
+  const change = async <T>(sender: EditorWindow, action: () => Promise<T>): Promise<T> => {
+    try {
+      return await sender.session.inTurn(action);
+    } finally {
+      sender.reloadSoon();
+    }
+  };
+
+  handle(IpcChannel.ListProjectFiles, 'files', (sender, _item, folder: unknown) =>
+    filesOf(sender).list(text(folder)),
+  );
+  handle(IpcChannel.ReadProjectFile, 'files', (sender, _item, path: unknown) =>
+    filesOf(sender).read(text(path)),
+  );
+  handle(
+    IpcChannel.WriteAnyProjectFile,
+    'files',
+    (sender, _item, path: unknown, contents: unknown) => {
+      const written = contents instanceof Uint8Array ? contents : text(contents);
+      return change(sender, () => filesOf(sender).write(text(path), written));
+    },
+  );
+  handle(IpcChannel.RemoveProjectFile, 'files', (sender, _item, path: unknown) =>
+    change(sender, () => shell.trashItem(filesOf(sender).locateToRemove(text(path)))),
+  );
+  handle(
+    IpcChannel.InstallProjectFiles,
+    'files',
+    (sender, { name, folder }, from: unknown, to: unknown) => {
+      const source = resolveInside(folder, text(from));
+      if (source === null) throw new Error(`${text(from)} is not in the package.`);
+      const { settings } = sender.session;
+      return change(sender, async () => {
+        const known = settings.readInstalled(name);
+        try {
+          return await filesOf(sender).install(source, text(to), known);
+        } finally {
+          settings.setInstalled(name, known);
+        }
+      });
+    },
+  );
 }
 
 function registerPrograms(handle: Handle): void {

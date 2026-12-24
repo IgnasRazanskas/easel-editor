@@ -1,6 +1,7 @@
 import type { Entity } from 'playcanvas';
 import { assetUrl, editorFileUrl } from '../../../shared/asset-url';
 import { writeMeshFile } from '../../../shared/models/mesh-file';
+import type { ProjectFilesBridge } from '../../../shared/ipc';
 import {
   EASEL_API,
   whyNotAllowed,
@@ -23,6 +24,7 @@ import type {
   Assets,
   Commands,
   Easel,
+  Files,
   PanelName,
   SceneView,
   Storage,
@@ -31,7 +33,7 @@ import type {
 } from './editor-api';
 import type { InspectorSections } from './inspector-sections';
 import type { PackageScope } from './package-scope';
-import { createPrograms, type ProgramUpdates } from './programs';
+import { createPrograms, plainly, type ProgramUpdates } from './programs';
 import { askQuestion } from './question';
 import { createSceneAccess } from './scene-access';
 import { createUi, pictureOf } from './ui-kit';
@@ -51,6 +53,8 @@ export interface EditorParts {
   inspector: Pick<InspectorSections, 'add'>;
   settings: Pick<UserSettingsStore, 'current' | 'update'>;
   programs: ProgramUpdates;
+  /** Undefined outside of the desktop app. */
+  projectFiles: ProjectFilesBridge | undefined;
   /** Writes a file below `public`. Rejects with a message for the user. */
   writeAsset(path: string, contents: string | Uint8Array): Promise<void>;
   notify: (message: string) => void;
@@ -193,6 +197,21 @@ export function createEasel(
     throw new Error(`There is no file ${file} in public/, or it cannot be read.`);
   };
 
+  /** Asks the main process for something with files of the project. */
+  const withFiles = async <T>(call: (bridge: ProjectFilesBridge) => Promise<T>): Promise<T> => {
+    check('files');
+    if (!parts.projectFiles) throw new Error('Files of the project need the desktop app.');
+    return plainly(call(parts.projectFiles));
+  };
+  const files: Files = {
+    list: (inside = '') => withFiles((bridge) => bridge.list(name, inside)),
+    read: (path) => withFiles((bridge) => bridge.read(name, path)),
+    readText: async (path) => new TextDecoder().decode(await files.read(path)),
+    write: (path, contents) => withFiles((bridge) => bridge.write(name, path, contents)),
+    remove: (path) => withFiles((bridge) => bridge.remove(name, path)),
+    install: ({ from, to = '' }) => withFiles((bridge) => bridge.install(name, from, to)),
+  };
+
   const storage: Storage = {
     get: <T>(key: string, fallback: T): T => {
       const values = parts.settings.current.packages[name] ?? {};
@@ -225,6 +244,7 @@ export function createEasel(
     },
     commands,
     assets,
+    files,
     programs: createPrograms(name, scope, parts.programs, () => check('programs')),
     ui: createUi(scope),
     storage,

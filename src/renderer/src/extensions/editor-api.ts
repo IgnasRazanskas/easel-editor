@@ -45,6 +45,7 @@ export interface Easel {
   readonly inspector: InspectorAccess;
   readonly commands: Commands;
   readonly assets: Assets;
+  readonly files: Files;
   readonly programs: Programs;
   readonly ui: Ui;
   readonly storage: Storage;
@@ -405,6 +406,44 @@ export interface MeshData {
    * slot by default.
    */
   slots?: ArrayLike<number>;
+}
+
+/**
+ * Files of the project outside of `public/`, such as settings of a tool, or a template that a package
+ * comes with. Paths are relative to the project. It needs `"files"` in `easel.uses` of the
+ * `package.json`, which the user has to allow.
+ */
+export interface Files {
+  /** Every file in a folder and in those in it, without `node_modules`. The project by default. */
+  list(folder?: string): Promise<{ readonly path: string; readonly size: number }[]>;
+  read(path: string): Promise<Uint8Array>;
+  readText(path: string): Promise<string>;
+  /** Writes a file, and its folders. Undo does not take it back. */
+  write(path: string, contents: string | Uint8Array): Promise<void>;
+  /** Moves a file or folder to the Recycle Bin or Trash. */
+  remove(path: string): Promise<void>;
+  /**
+   * Copies a folder of the package to the project. Files that someone made or changed stay as they are,
+   * so it can be called again to get those of a newer version of the package.
+   */
+  install(options: InstallOptions): Promise<InstallResult>;
+}
+
+export interface InstallOptions {
+  /** The folder in the package. */
+  from: string;
+  /** The folder in the project, which is made if needed. The project itself by default. */
+  to?: string;
+}
+
+/** Paths in the project. Files that were the same already are in none of the lists. */
+export interface InstallResult {
+  /** Those that were not there. */
+  readonly added: readonly string[];
+  /** Those that nobody changed since the package put them there, and that are newer now. */
+  readonly updated: readonly string[];
+  /** Those that were left alone, because someone made or changed them. */
+  readonly kept: readonly string[];
 }
 
 // --- Programs -------------------------------------------------------------------------------------

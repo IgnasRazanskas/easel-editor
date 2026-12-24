@@ -23,6 +23,7 @@ import type { ObjectAction } from './object-actions';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
 import type { CodeCheckState, CodePlace, GameMessage } from './problems';
 import type { ProgramCommand, ProgramState, ProgramUpdate } from './programs';
+import type { InstallResult, ListedFile } from './project-files';
 import type {
   CopyResult,
   FileChange,
@@ -187,6 +188,21 @@ export interface ProgramsBridge {
   onUpdate(listener: (update: ProgramUpdate) => void): () => void;
 }
 
+/**
+ * Files of the project outside of `public/`, for packages. Each call names the package, which has to be
+ * allowed to, and paths are relative to the project. All reject with a message for the author of the
+ * package.
+ */
+export interface ProjectFilesBridge {
+  list(name: string, folder: string): Promise<ListedFile[]>;
+  read(name: string, path: string): Promise<Uint8Array>;
+  write(name: string, path: string, contents: string | Uint8Array): Promise<void>;
+  /** Moves a file or folder to the Recycle Bin or Trash. */
+  remove(name: string, path: string): Promise<void>;
+  /** Copies a folder of the package to the project. */
+  install(name: string, from: string, to: string): Promise<InstallResult>;
+}
+
 /** Build Game: finished web builds of the open project. */
 export interface BuildBridge {
   /** The scenes there are, and the choices of the last build. */
@@ -294,6 +310,7 @@ export interface EaselBridge {
   readonly versions: VersionControlBridge;
   readonly packages: PackagesBridge;
   readonly programs: ProgramsBridge;
+  readonly projectFiles: ProjectFilesBridge;
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
   readonly updates: UpdatesBridge;
@@ -437,6 +454,11 @@ export const IpcChannel = {
   WriteProgram: 'easel:write-program',
   StopProgram: 'easel:stop-program',
   ProgramUpdated: 'easel:program-updated',
+  ListProjectFiles: 'easel:list-project-files',
+  ReadProjectFile: 'easel:read-project-file',
+  WriteAnyProjectFile: 'easel:write-any-project-file',
+  RemoveProjectFile: 'easel:remove-project-file',
+  InstallProjectFiles: 'easel:install-project-files',
   ProjectChanged: 'easel:project-changed',
   OpenScene: 'easel:open-scene',
   OpenSceneFile: 'easel:open-scene-file',

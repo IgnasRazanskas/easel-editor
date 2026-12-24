@@ -354,7 +354,52 @@ entry of `materials` of the Mesh Renderer that it gets. The numbers start at 0 a
 Without `slots`, all triangles are in slot 0.
 
 Files cannot be written outside of `public/`, in the folder for scripts, in linked packages, with
-hidden names, or over the scene or prefab that is open. There is no call to delete files.
+hidden names, or over the scene or prefab that is open. There is no call to delete files. For the rest of
+the project there is [`easel.files`](#files-of-the-project).
+
+## Files of the project
+
+`easel.files` is for everything else in the folder of the project, such as settings of a tool, scripts in
+`src/scripts/` or a template that the package comes with. It needs `"files"` in
+[`easel.uses`](#outside-of-the-window). Paths are relative to the project.
+
+| Call                                | Does                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `await files.list(folder)`          | All files in a folder and in those in it, as `{ path, size }`. The project itself without a folder      |
+| `await files.read(path)`            | The bytes of a file. `readText` gives text. Rejects if there is no such file                            |
+| `await files.write(path, contents)` | Writes text or bytes, and makes folders. **It replaces the file that is there**                         |
+| `await files.remove(path)`          | Moves a file or folder to the Recycle Bin or Trash, without a question. Ask with `easel.confirm` before |
+| `await files.install({ from, to })` | Copies a folder of the package to one of the project, which is the project itself by default            |
+
+Not possible: files in `public/`, which are for [`easel.assets`](#files); anything in a folder `.git`,
+`.easel` or `node_modules`; other places on the computer, also through links; and changing what Easel
+updates itself, `easel-packages.mjs` and `src/easel/`. Undo in Easel does not take these changes back.
+
+### Template files
+
+`install` is made to be called again, for example by a command **Add Bake Settings** and after an update of
+the package:
+
+```js
+const { added, updated, kept } = await easel.files.install({ from: 'template', to: 'tools/bake' });
+easel.notify(`Added ${added.length} files, updated ${updated.length}.`);
+if (kept.length > 0)
+  console.warn(`You changed these, so they stay as they are: ${kept.join(', ')}`);
+```
+
+- A file that is not in the project is added, also if the user deleted it before.
+- A file that nobody changed since the package put it there gets the contents of now. Other line endings are
+  no change.
+- Every other file **stays as it is**, and is in `kept`.
+- A file that a newer version of the package does not have anymore stays in the project.
+
+All paths are checked before the first file is written. If one cannot be written after that, `install`
+rejects with its name, and those before it stay: call it again to go on. Links, `.git` and `node_modules` in
+the folder are left out.
+
+Easel remembers in [`.easel/installed.json`](projects.md#settings-in-easel) what each package put where.
+Commit it with the files, so that this works for everyone on the project. A template belongs in a folder
+of its own: `game/`, `assets/`, `components/` and `editor/` of a package [have a meaning](packages.md).
 
 ## Programs
 
