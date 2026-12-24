@@ -388,6 +388,11 @@ export interface MeshData {
   normals?: ArrayLike<number>;
   /** Two numbers for each vertex. */
   uvs?: ArrayLike<number>;
+  /**
+   * The slot for a material of each triangle, counted from 0 without leaving one out. All are in one
+   * slot by default.
+   */
+  slots?: ArrayLike<number>;
 }
 
 // --- Controls -------------------------------------------------------------------------------------

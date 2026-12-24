@@ -10,13 +10,19 @@ export interface MeshTriangles {
   normals?: ArrayLike<number>;
   /** Two numbers for each vertex. */
   uvs?: ArrayLike<number>;
+  /**
+   * The slot for a material of each triangle, counted from 0 without leaving one out. All are in one
+   * slot by default.
+   */
+  slots?: ArrayLike<number>;
 }
 
 const FLOAT = 5126;
 const UNSIGNED_INT = 5125;
 
 /**
- * Writes a file like those that splitting a model makes: one mesh with one slot for a material.
+ * Writes a file like those that splitting a model makes: one mesh, with a part for each slot for a
+ * material.
  * Throws an error that says what is wrong with the triangles.
  */
 export function writeMeshFile(name: string, mesh: MeshTriangles): Uint8Array {
@@ -50,17 +56,23 @@ export function writeMeshFile(name: string, mesh: MeshTriangles): Uint8Array {
     NORMAL: floats(normals!, 3),
     ...(uvs ? { TEXCOORD_0: floats(uvs, 2) } : {}),
   };
-  const triangles = add(
-    Uint32Array.from(indices),
-    { componentType: UNSIGNED_INT, type: 'SCALAR' },
-    1,
-  );
+  const slots = Array.from({ length: indices.length / 3 }, (_, i) => mesh.slots?.[i] ?? 0);
+  const primitives = [...new Set(slots)]
+    .sort((a, b) => a - b)
+    .map((slot) => ({
+      attributes,
+      indices: add(
+        Uint32Array.from(Array.from(indices).filter((_, i) => slots[Math.floor(i / 3)] === slot)),
+        { componentType: UNSIGNED_INT, type: 'SCALAR' },
+        1,
+      ),
+    }));
   return writeGlb(
     {
       scene: 0,
       scenes: [{ nodes: [0] }],
       nodes: [{ name, mesh: 0 }],
-      meshes: [{ name, primitives: [{ attributes, indices: triangles }] }],
+      meshes: [{ name, primitives }],
       accessors,
       bufferViews,
     },
@@ -68,7 +80,7 @@ export function writeMeshFile(name: string, mesh: MeshTriangles): Uint8Array {
   );
 }
 
-function check({ positions, indices, normals, uvs }: MeshTriangles): void {
+function check({ positions, indices, normals, uvs, slots }: MeshTriangles): void {
   const vertices = positions.length / 3;
   if (vertices === 0 || indices.length === 0) throw new Error('A mesh needs a triangle.');
   if (!Number.isInteger(vertices)) throw new Error('A mesh needs 3 numbers for each position.');
@@ -78,6 +90,16 @@ function check({ positions, indices, normals, uvs }: MeshTriangles): void {
   }
   if (uvs && uvs.length !== vertices * 2) {
     throw new Error('A mesh needs 2 numbers of uvs for each position.');
+  }
+  if (slots) {
+    if (slots.length !== indices.length / 3) {
+      throw new Error('A mesh needs a number of slots for each triangle.');
+    }
+    // The materials of a Mesh Renderer are found by counting the parts of the mesh.
+    const used = new Set(Array.from(slots));
+    for (let slot = 0; slot < used.size; slot++) {
+      if (!used.has(slot)) throw new Error(`A mesh needs a triangle in slot ${slot}.`);
+    }
   }
   for (const list of [positions, normals, uvs]) {
     if (list && !Array.from(list).every(Number.isFinite)) {

@@ -48,6 +48,16 @@ describe('writeMeshFile', () => {
     expect(values(indices!)).toEqual(square.indices);
   });
 
+  it('makes a part for each slot, in their order', () => {
+    const { json, values } = read(writeMeshFile('Floor', { ...square, slots: [1, 0] }));
+    const { primitives } = json.meshes![0]!;
+    expect(primitives.map(({ indices }) => values(indices!))).toEqual([
+      [3, 4, 5],
+      [0, 1, 2],
+    ]);
+    expect(meshInfo(json).slots).toEqual(['Slot 1', 'Slot 2']);
+  });
+
   it.each([
     [{ positions: [], indices: [] }, 'needs a triangle'],
     [{ positions: [0, 0], indices: [0, 0, 0] }, '3 numbers for each position'],
@@ -55,6 +65,8 @@ describe('writeMeshFile', () => {
     [{ ...square, indices: [0, 1, 4] }, 'does not have'],
     [{ ...square, normals: [0, 1, 0] }, 'normals'],
     [{ ...square, uvs: [0] }, 'uvs'],
+    [{ ...square, slots: [0] }, 'slots for each'],
+    [{ ...square, slots: [0, 2] }, 'in slot 1'],
     [{ ...square, positions: square.positions.with(3, NaN) }, 'not finite'],
   ])('refuses triangles that cannot be drawn (%#)', (mesh, reason) => {
     expect(() => writeMeshFile('Floor', mesh)).toThrow(reason);

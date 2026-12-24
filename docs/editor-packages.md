@@ -326,7 +326,9 @@ easel.scene.create([
 ```
 
 The corners of a triangle go counterclockwise, seen from its front. Without `normals`, every triangle
-is flat. `uvs` are optional too. The mesh has one slot for a material.
+is flat. `uvs` are optional too. `slots` has a number for each triangle, such as `slots: [0, 1]`: the
+entry of `materials` of the Mesh Renderer that it gets. The numbers start at 0 and leave none out.
+Without `slots`, all triangles are in slot 0.
 
 Files cannot be written outside of `public/`, in the folder for scripts, in linked packages, with
 hidden names, or over the scene or prefab that is open. There is no call to delete files.
