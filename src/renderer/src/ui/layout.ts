@@ -1,5 +1,12 @@
 import { Dock, PANEL_SHOWN, type DockPanel } from './dock';
-import { defaultTree, parseTree, type DockNode, type PanelId } from './dock-tree';
+import {
+  defaultTree,
+  parseTree,
+  type DockNode,
+  type EaselPanelId,
+  type PackagePanelId,
+  type PanelId,
+} from './dock-tree';
 import { h } from './dom';
 import { areaOf } from './focus-area';
 
@@ -28,7 +35,15 @@ export interface Layout {
   /** Along the bottom of the window, below the panels. */
   statusBar: HTMLElement;
   /** Calls back each time a panel is opened, or comes to the front. */
-  onShow(panel: PanelId, listener: () => void): void;
+  onShow(panel: EaselPanelId, listener: () => void): void;
+  /** The element of a panel of Easel, which stays the same wherever it is moved. */
+  panelElement(panel: EaselPanelId): HTMLElement;
+  /**
+   * Adds a panel of a package where it was the last time, unless it was closed then.
+   * @returns The empty body of the panel.
+   */
+  addPackagePanel(id: PackagePanelId, panel: PackagePanel): HTMLElement;
+  removePackagePanel(id: PackagePanelId): void;
   mount(panels: LayoutPanels): void;
   /** Makes sure a panel can be seen, also if it is behind another one. */
   show(panel: PanelId): void;
@@ -46,8 +61,19 @@ export interface Layout {
   reset(): void;
 }
 
+export interface PackagePanel {
+  title: string;
+  /** The panel that it opens beside. */
+  beside: EaselPanelId;
+  /** Whether it opens by itself when it is added for the first time ever. */
+  opens: boolean;
+}
+
 /** Where the arrangement of the panels is remembered. It is the same for all projects. */
 export const LAYOUT_KEY = 'easel.layout';
+
+/** The panels of packages that were there before, so that those the user closed stay closed. */
+const KNOWN_PANELS_KEY = 'easel.layout.packages';
 
 /** Space is held, rather than pressed, if it is down for this long. */
 const HOLD_MS = 500;
@@ -103,6 +129,23 @@ export function createLayout(root: HTMLElement): Layout {
     consoleView,
     statusBar,
     onShow: (id, listener) => panels[id].element.addEventListener(PANEL_SHOWN, listener),
+    panelElement: (id) => panels[id].element,
+    addPackagePanel(id, { title, beside, opens }) {
+      const body = h('div', { class: 'panel-body package-panel' });
+      dock.add(id, { ...panel(id, title, body), beside });
+      const known = readKnownPanels();
+      if (!known.includes(id)) {
+        save(KNOWN_PANELS_KEY, [...known, id]);
+        if (opens && !dock.hasPlaceFor(id)) {
+          const focused = document.activeElement;
+          dock.open(id);
+          // Nobody asked for the panel just now, so they can go on with what they were doing.
+          if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+        }
+      }
+      return body;
+    },
+    removePackagePanel: (id) => dock.remove(id),
     mount(contents) {
       toolbarSlot.replaceChildren(contents.toolbar);
       hierarchyBody.replaceChildren(contents.hierarchy);
@@ -163,8 +206,21 @@ function loadTree(): DockNode | null {
 }
 
 function saveTree(tree: DockNode): void {
+  save(LAYOUT_KEY, tree);
+}
+
+function readKnownPanels(): string[] {
   try {
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(tree));
+    const known: unknown = JSON.parse(localStorage.getItem(KNOWN_PANELS_KEY) ?? '[]');
+    return Array.isArray(known) ? known.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function save(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
     console.error('The layout could not be saved', error);
   }

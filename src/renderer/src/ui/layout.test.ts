@@ -240,3 +240,72 @@ describe('fullscreen', () => {
     expect(filling()).toBeNull();
   });
 });
+
+describe('panels of packages', () => {
+  const MAPS = 'package:maps/library';
+  const addMaps = (opens = true) =>
+    layout.addPackagePanel(MAPS, { title: 'Maps', beside: 'inspector', opens });
+
+  it('opens a panel the first time, and later only if the user left it open', () => {
+    const body = addMaps();
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector+Maps']);
+    expect(layout.isActive(MAPS)).toBe(true);
+    expect(body.closest('.panel')!.classList.contains('active')).toBe(true);
+    layout.close(MAPS);
+    layout.removePackagePanel(MAPS);
+    create();
+    addMaps();
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector']);
+    layout.show(MAPS);
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector+Maps']);
+  });
+
+  it('keeps the place of a panel while its package is not there', () => {
+    addMaps();
+    create();
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector']);
+    expect(layout.isActive('inspector')).toBe(true);
+    tab('inspector').click();
+    addMaps();
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector+Maps']);
+    expect(layout.isActive('inspector')).toBe(true);
+    layout.removePackagePanel(MAPS);
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector']);
+  });
+
+  it('leaves no empty area and no bar beside it when a package goes', () => {
+    const tree = movePanel(movePanel(defaultTree(), MAPS, IN_TABS), MAPS, ALONG_LEFT);
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(tree));
+    create();
+    const bars = document.querySelectorAll('.splitter').length;
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector']);
+    addMaps();
+    expect(areas()).toEqual(['Maps', 'Hierarchy', 'Scene', 'Project', 'Inspector']);
+    expect(document.querySelectorAll('.splitter')).toHaveLength(bars + 1);
+    layout.removePackagePanel(MAPS);
+    expect(document.querySelectorAll('.splitter')).toHaveLength(bars);
+  });
+
+  it('always shows something', () => {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(group(1, MAPS)));
+    create();
+    expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector']);
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(group(1, MAPS, 'scene')));
+    create();
+    layout.close('scene');
+    expect(areas()).toEqual(['Scene']);
+  });
+
+  it('gives the window back when a panel that fills it goes', () => {
+    addMaps();
+    document.elementFromPoint = () => document.querySelector('.package-panel');
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 5, clientY: 5 }));
+    layout.toggleFullscreen();
+    expect(layout.fullscreen).toBe(MAPS);
+    layout.removePackagePanel(MAPS);
+    expect(layout.fullscreen).toBeNull();
+  });
+});
+
+const IN_TABS = { kind: 'tab', beside: 'inspector', index: 1 } as const;
+const ALONG_LEFT = { kind: 'split', beside: null, side: 'left', extent: 1000 } as const;

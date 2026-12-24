@@ -1,4 +1,4 @@
-import { PANEL_IDS, type PanelId } from './dock-tree';
+import { isPanelId, type PanelId } from './dock-tree';
 
 /** The parts of the editor that keyboard commands such as Select All act on. */
 export type FocusArea = PanelId;
@@ -10,7 +10,7 @@ export type FocusArea = PanelId;
 export function areaOf(target: EventTarget | null): FocusArea | null {
   if (!(target instanceof Element)) return null;
   const name = target.closest<HTMLElement>('[data-panel]')?.dataset['panel'];
-  return PANEL_IDS.find((id) => id === name) ?? null;
+  return isPanelId(name) ? name : null;
 }
 
 /**

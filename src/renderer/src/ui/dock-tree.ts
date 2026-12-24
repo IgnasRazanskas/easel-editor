@@ -11,7 +11,16 @@ export const PANEL_IDS = [
   'serverConsole',
   'console',
 ] as const;
-export type PanelId = (typeof PANEL_IDS)[number];
+export type EaselPanelId = (typeof PANEL_IDS)[number];
+
+/** A panel of a package, by the name of the package and its own: `package:maps/library`. */
+export type PackagePanelId = `package:${string}`;
+export type PanelId = EaselPanelId | PackagePanelId;
+
+export function isPanelId(value: unknown): value is PanelId {
+  if ((PANEL_IDS as readonly unknown[]).includes(value)) return true;
+  return typeof value === 'string' && /^package:[a-z][a-z0-9_-]*\/[\w-]+$/.test(value);
+}
 
 /** `x` puts things next to each other, `y` above each other. */
 export type Axis = 'x' | 'y';
@@ -146,7 +155,10 @@ function tidy(node: DockSplit): DockNode {
   return { ...node, children };
 }
 
-/** Closed panels are absent from the saved arrangement. Each open panel can occur only once. */
+/**
+ * Closed panels are absent from the saved arrangement. Each open panel can occur only once. It can
+ * have panels of packages that are not there now, which get their places back when they are.
+ */
 export function parseTree(value: unknown): DockNode | null {
   const root = parseNode(value);
   if (!root) return null;
@@ -168,8 +180,4 @@ function parseNode(value: unknown): DockNode | null {
     return isValid ? tidy({ kind, axis, children: nodes, size }) : null;
   }
   return null;
-}
-
-function isPanelId(value: unknown): value is PanelId {
-  return (PANEL_IDS as readonly unknown[]).includes(value);
 }

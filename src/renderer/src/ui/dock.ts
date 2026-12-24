@@ -3,15 +3,16 @@ import { showContextMenu, type MenuEntry } from './context-menu';
 import { dropZoneAt, startTabDrag, type GroupBox } from './dock-drag';
 import {
   closePanel,
+  defaultTree,
   flexOf,
   groupsOf,
   groupWith,
   movePanel,
-  PANEL_IDS,
   type DockGroup,
   type DockNode,
   type DockSplit,
   type DockTarget,
+  type EaselPanelId,
   type PanelId,
 } from './dock-tree';
 import { h } from './dom';
@@ -21,6 +22,8 @@ export interface DockPanel {
   title: string;
   /** Stays the same element wherever the panel is moved. */
   element: HTMLElement;
+  /** The panel that it opens beside, if that is open. */
+  beside?: PanelId;
 }
 
 /** The event that the element of a panel gets when it was closed or behind another, and is not now. */
@@ -49,15 +52,39 @@ export class Dock {
   private _fullscreen: PanelId | null = null;
   /** The element of every area and split that is shown. */
   private readonly elements = new Map<DockNode, HTMLElement>();
+  /** The panels there are, in the order of the Add Tab menu. Those of packages come and go. */
+  private readonly panels: Map<PanelId, DockPanel>;
 
   /** @param onChange The user arranged things differently. */
   constructor(
-    private readonly panels: Readonly<Record<PanelId, DockPanel>>,
+    panels: Readonly<Record<EaselPanelId, DockPanel>>,
     tree: DockNode,
     private readonly onChange: (tree: DockNode) => void,
   ) {
+    this.panels = new Map(Object.entries(panels) as [EaselPanelId, DockPanel][]);
     this.tree = tree;
     this.render();
+  }
+
+  /** Adds a panel. It is shown if the arrangement has a place for it, and otherwise closed. */
+  add(id: PanelId, panel: DockPanel): void {
+    this.measure();
+    this.panels.set(id, panel);
+    this.render();
+  }
+
+  /** Takes a panel away. The arrangement keeps its place, for when it is added again. */
+  remove(id: PanelId): void {
+    if (this._fullscreen === id) this.setFullscreen(null);
+    this.measure();
+    this.panels.get(id)?.element.classList.remove('active');
+    this.panels.delete(id);
+    this.render();
+  }
+
+  /** Whether the panel has a place, also if it is not there now. */
+  hasPlaceFor(id: PanelId): boolean {
+    return groupWith(this.tree, id) !== undefined;
   }
 
   /** The panel that fills the window, if one does. */
@@ -69,7 +96,7 @@ export class Dock {
   setFullscreen(panel: PanelId | null): void {
     if (panel) this.open(panel);
     this._fullscreen = panel;
-    for (const [id, { element }] of Object.entries(this.panels)) {
+    for (const [id, { element }] of this.panels) {
       element.classList.toggle('fullscreen', id === panel);
     }
   }
@@ -88,13 +115,15 @@ export class Dock {
    * sight.
    */
   open(panel: PanelId): void {
+    const known = this.panels.get(panel);
+    if (!known) return;
     if (this._fullscreen && this._fullscreen !== panel) this.setFullscreen(null);
     const group = groupWith(this.tree, panel);
     if (!group) {
-      const neighbour = OPENS_BESIDE[panel];
+      const neighbour = known.beside ?? OPENS_BESIDE[panel];
       const beside = neighbour && groupWith(this.tree, neighbour);
       const scene = groupWith(this.tree, 'scene');
-      this.addTab(beside ?? scene ?? groupsOf(this.tree)[0]!, panel);
+      this.addTab(beside ?? scene ?? this.shownGroups()[0]!, panel);
       return;
     }
     if (group.active === panel) return;
@@ -108,6 +137,14 @@ export class Dock {
     this.arrange(movePanel(this.tree, panel, target));
   }
 
+  /** Moves a panel to where a tab was dropped, which only knows the tabs that are shown. */
+  private drop(panel: PanelId, target: DockTarget): void {
+    if (target.kind === 'split') return this.move(panel, target);
+    const tabs = groupWith(this.tree, target.beside)?.tabs.filter((id) => id !== panel) ?? [];
+    const next = tabs.filter((id) => this.panels.has(id))[target.index];
+    this.move(panel, { ...target, index: next ? tabs.indexOf(next) : tabs.length });
+  }
+
   private addTab(group: DockGroup, panel: PanelId): void {
     this.move(panel, { kind: 'tab', beside: group.active, index: group.tabs.length });
     this.element.querySelector<HTMLElement>(`.panel-tab[data-panel="${panel}"]`)?.focus();
@@ -115,18 +152,46 @@ export class Dock {
 
   isActive(panel: PanelId): boolean {
     if (this._fullscreen) return this._fullscreen === panel;
-    return groupWith(this.tree, panel)?.active === panel;
+    const group = groupWith(this.tree, panel);
+    return group !== undefined && this.activeOf(group) === panel;
+  }
+
+  // --- What is shown: the arrangement without the panels that are not there ----------------
+
+  private tabsOf(group: DockGroup): PanelId[] {
+    return group.tabs.filter((id) => this.panels.has(id));
+  }
+
+  private activeOf(group: DockGroup): PanelId | undefined {
+    return this.panels.has(group.active) ? group.active : this.tabsOf(group)[0];
+  }
+
+  private isShown(node: DockNode): boolean {
+    return groupsOf(node).some((group) => this.tabsOf(group).length > 0);
+  }
+
+  private childrenOf(split: DockSplit): DockNode[] {
+    return split.children.filter((child) => this.isShown(child));
+  }
+
+  private shownGroups(): DockGroup[] {
+    return groupsOf(this.tree).filter((group) => this.isShown(group));
+  }
+
+  /** The window always keeps one panel. */
+  private isLast(group: DockGroup): boolean {
+    return this.shownGroups().length === 1 && this.tabsOf(group).length === 1;
   }
 
   close(panel: PanelId): void {
     const group = groupWith(this.tree, panel);
-    if (!group) return;
+    if (!group || !this.panels.has(panel) || this.isLast(group)) return;
     this.measure();
     const tree = closePanel(this.tree, panel);
     if (!tree) return;
     this.arrange(tree);
     // Keep keyboard commands in the same area if it still exists.
-    const remaining = group.tabs.find((id) => id !== panel);
+    const remaining = this.tabsOf(group).find((id) => id !== panel);
     const area = remaining && groupWith(tree, remaining);
     const root = (area && this.elements.get(area)) ?? this.element;
     root.querySelector<HTMLElement>('.panel-tab.active')?.focus();
@@ -137,14 +202,14 @@ export class Dock {
     if (panel) {
       entries.push({
         label: 'Close Tab',
-        disabled: group === this.tree && group.tabs.length === 1,
+        disabled: this.isLast(group),
         action: () => this.close(panel),
       });
     }
     entries.push({
       label: 'Add Tab',
-      submenu: PANEL_IDS.map((id) => ({
-        label: this.panels[id].title,
+      submenu: [...this.panels].map(([id, { title }]) => ({
+        label: title,
         disabled: groupWith(this.tree, id) !== undefined, // one tab each, wherever it is
         action: () => this.addTab(group, id),
       })),
@@ -157,9 +222,11 @@ export class Dock {
   private render(): void {
     const restoreScroll = rememberScroll(this.element);
     this.elements.clear();
+    // The only open panels can be of a package that is not there.
+    if (!this.isShown(this.tree)) this.tree = defaultTree();
     this.element.replaceChildren(this.renderNode(this.tree));
-    for (const panel of PANEL_IDS) {
-      if (!groupWith(this.tree, panel)) this.panels[panel].element.classList.remove('active');
+    for (const [id, { element }] of this.panels) {
+      if (!groupWith(this.tree, id)) element.classList.remove('active');
     }
     restoreScroll();
   }
@@ -172,8 +239,10 @@ export class Dock {
 
   private renderSplit(split: DockSplit): HTMLElement {
     const element = h('div', { class: `dock-split dock-split-${split.axis}` });
-    split.children.forEach((child, i) => {
-      if (i > 0) element.append(this.splitter(split, i));
+    const children = this.childrenOf(split);
+    children.forEach((child, i) => {
+      const before = children[i - 1];
+      if (before) element.append(this.splitter(split, before, child));
       element.append(this.renderNode(child));
     });
     this.applySizes(split);
@@ -188,9 +257,11 @@ export class Dock {
       showContextMenu(e.clientX, e.clientY, this.tabMenu(group, panel));
     });
     const content = h('div', { class: 'dock-content' });
-    for (const panel of group.tabs) {
-      bar.append(this.tab(panel));
-      content.append(this.panels[panel].element);
+    for (const id of group.tabs) {
+      const panel = this.panels.get(id);
+      if (!panel) continue;
+      bar.append(this.tab(id, panel.title));
+      content.append(panel.element);
     }
     const element = h('div', { class: 'dock-group' }, bar, content);
     this.elements.set(group, element);
@@ -198,10 +269,10 @@ export class Dock {
     return element;
   }
 
-  private tab(panel: PanelId): HTMLElement {
+  private tab(panel: PanelId, title: string): HTMLElement {
     const tab = h('button', {
       class: 'panel-tab',
-      text: this.panels[panel].title,
+      text: title,
       dataset: { panel },
       attrs: { type: 'button', role: 'tab' },
     });
@@ -212,7 +283,7 @@ export class Dock {
       startTabDrag(tab, e, {
         dock: this.element,
         zoneAt: (x, y) => dropZoneAt(panel, x, y, rectOf(this.element), this.groupBoxes()),
-        drop: (target) => this.move(panel, target),
+        drop: (target) => this.drop(panel, target),
       });
     });
 
@@ -230,26 +301,28 @@ export class Dock {
 
   private showActive(group: DockGroup): void {
     const bar = this.elements.get(group)?.querySelector<HTMLElement>('.panel-tabs');
-    if (!bar) return;
-    bar.dataset['panel'] = group.active;
+    const active = this.activeOf(group);
+    if (!bar || !active) return;
+    bar.dataset['panel'] = active;
     for (const tab of bar.querySelectorAll<HTMLElement>('.panel-tab')) {
-      const isActive = tab.dataset['panel'] === group.active;
+      const isActive = tab.dataset['panel'] === active;
       tab.classList.toggle('active', isActive);
       tab.setAttribute('aria-selected', String(isActive));
     }
-    for (const panel of group.tabs) {
-      const { element } = this.panels[panel];
+    for (const panel of this.tabsOf(group)) {
+      const { element } = this.panels.get(panel)!;
       const wasActive = element.classList.contains('active');
-      element.classList.toggle('active', panel === group.active);
-      if (panel === group.active && !wasActive) element.dispatchEvent(new Event(PANEL_SHOWN));
+      element.classList.toggle('active', panel === active);
+      if (panel === active && !wasActive) element.dispatchEvent(new Event(PANEL_SHOWN));
     }
   }
 
   // --- Sizes -----------------------------------------------------------------------------
 
   private applySizes(split: DockSplit): void {
-    const flex = flexOf(split.children);
-    split.children.forEach((child, i) => {
+    const children = this.childrenOf(split);
+    const flex = flexOf(children);
+    children.forEach((child, i) => {
       const element = this.elements.get(child);
       if (element) element.style.flex = flex[i]!;
     });
@@ -266,16 +339,15 @@ export class Dock {
     }
   }
 
-  /** The bar before child `index` of a split. Dragging it resizes the areas on both sides. */
-  private splitter(split: DockSplit, index: number): HTMLElement {
+  /** The bar between two children of a split. Dragging it resizes both. */
+  private splitter(split: DockSplit, before: DockNode, after: DockNode): HTMLElement {
     const { axis } = split;
     const el = h('div', {
       class: `splitter splitter-${axis}`,
       attrs: { role: 'separator', 'aria-orientation': axis === 'x' ? 'vertical' : 'horizontal' },
     });
     el.addEventListener('pointerdown', (e) => {
-      const [before, after] = split.children.slice(index - 1, index + 1);
-      if (e.button !== 0 || !before || !after) return;
+      if (e.button !== 0) return;
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
       el.classList.add('dragging');
@@ -307,7 +379,8 @@ export class Dock {
       const bar = element.querySelector('.panel-tabs');
       const content = element.querySelector('.dock-content');
       if (node.kind !== 'group' || !bar || !content) return [];
-      const tabs = [...bar.children].map((tab, i) => ({ panel: node.tabs[i]!, rect: rectOf(tab) }));
+      const shown = this.tabsOf(node);
+      const tabs = [...bar.children].map((tab, i) => ({ panel: shown[i]!, rect: rectOf(tab) }));
       return [{ tabs, bar: rectOf(bar), content: rectOf(content) }];
     });
   }
