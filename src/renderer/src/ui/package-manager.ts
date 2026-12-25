@@ -99,6 +99,7 @@ export class PackageManager {
       ),
     );
     this.dialog.addEventListener('close', () => {
+      if (this.dialog.open) return; // the event comes a moment later, and it was opened again since
       this.dialog.remove();
       this.answerOffer(false);
     });

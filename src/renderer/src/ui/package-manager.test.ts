@@ -455,6 +455,21 @@ it('does nothing with a dragged package that is not wanted, and asks for another
   expect(change).toHaveBeenCalledOnce();
 });
 
+it('stays open when it is opened again right after it was closed', async () => {
+  // Browsers send the event a moment after the window was closed.
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    setTimeout(() => this.dispatchEvent(new Event('close')));
+  };
+  await open(tween);
+  dialog().close();
+  let answer: boolean | null = null;
+  void manager.offer(URL).then((isAdded) => (answer = isAdded));
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(dialog()?.open).toBe(true);
+  expect(answer).toBeNull();
+});
+
 it('tells whether a package that the project needs was added, and closes then', async () => {
   const about = { title: 'This project needs Sparks', text: 'It was a part of Easel.' };
   const refused = manager.offer(URL, about);
