@@ -457,26 +457,26 @@ The right side shows the image, title, author, description and screenshots from
 [`package.json`](#describing-a-package). Click a screenshot to see it large with its caption, and
 use the arrow keys or **‹** and **›** for the others. Below it are these facts:
 
-| Fact                   | Meaning                                                                                                                                                                                                                           |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Name in code**       | The name to import it by                                                                                                                                                                                                          |
-| **In this project**    | Whether the open project links it                                                                                                                                                                                                 |
-| **Downloaded**         | `Yes`, `No`, the versions on this computer, or which folder is used                                                                                                                                                               |
-| **Version**            | The version that this project uses, or else the one in `package.json`                                                                                                                                                             |
-| **Needs**              | The [other packages](#packages-that-need-others) it cannot work without                                                                                                                                                           |
-| **Also works with**    | Those that are optional                                                                                                                                                                                                           |
-| **Needed by**          | The packages of this project that need it                                                                                                                                                                                         |
-| **Author**             | From `package.json`, like the next three. Each is left out if it is not in there                                                                                                                                                  |
-| **License**            | Such as `MIT`                                                                                                                                                                                                                     |
-| **Keywords**           | What Search finds the package by                                                                                                                                                                                                  |
-| **Website**            | `homepage`, which opens in the browser                                                                                                                                                                                            |
-| **Extends the editor** | Whether it [does](#extending-the-editor), and may. Left out if it does not. For a package without editor code that only has [instructions for the AI](#telling-the-ai-how-to-use-a-package), it is **Tells the AI how to use it** |
-| **Adds components**    | The titles of its [types of components](#component-types). Left out without any                                                                                                                                                   |
-| **Last update**        | The date of the newest online version, or when a file in the folder last changed                                                                                                                                                  |
-| **Update available**   | A newer version for this project, or `No`. Only if it uses a version                                                                                                                                                              |
-| **Last checked**       | When the versions were looked up. Only for online packages                                                                                                                                                                        |
-| **Source**             | The address of the repository, which opens in the browser, or a folder                                                                                                                                                            |
-| **Folder**             | Where it is on this computer                                                                                                                                                                                                      |
+| Fact                   | Meaning                                                                                                                                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Name in code**       | The name to import it by                                                                                                                                                                                                 |
+| **In this project**    | Whether the open project links it                                                                                                                                                                                        |
+| **Downloaded**         | `Yes`, `No`, the versions on this computer, or which folder is used                                                                                                                                                      |
+| **Version**            | The version that this project uses, or else the one in `package.json`                                                                                                                                                    |
+| **Needs**              | The [other packages](#packages-that-need-others) it cannot work without                                                                                                                                                  |
+| **Also works with**    | Those that are optional                                                                                                                                                                                                  |
+| **Needed by**          | The packages of this project that need it                                                                                                                                                                                |
+| **Author**             | From `package.json`, like the next three. Each is left out if it is not in there                                                                                                                                         |
+| **License**            | Such as `MIT`                                                                                                                                                                                                            |
+| **Keywords**           | What Search finds the package by                                                                                                                                                                                         |
+| **Website**            | `homepage`, which opens in the browser                                                                                                                                                                                   |
+| **Extends the editor** | Whether it [does](#extending-the-editor), and may. Left out if it does not. A package without editor code has **It can** and **It wants to** instead, with what it [does without](#what-it-may-do-outside-of-the-window) |
+| **Adds components**    | The titles of its [types of components](#component-types). Left out without any                                                                                                                                          |
+| **Last update**        | The date of the newest online version, or when a file in the folder last changed                                                                                                                                         |
+| **Update available**   | A newer version for this project, or `No`. Only if it uses a version                                                                                                                                                     |
+| **Last checked**       | When the versions were looked up. Only for online packages                                                                                                                                                               |
+| **Source**             | The address of the repository, which opens in the browser, or a folder                                                                                                                                                   |
+| **Folder**             | Where it is on this computer                                                                                                                                                                                             |
 
 - **Update** changes this project to the newest version, and **Use This Version** to any other
   one in the menu. Other projects keep the version that they use. See
@@ -672,6 +672,13 @@ Everything that a package adds to the window needs no more than that. What reach
 | `build`    | add to Build Game                                   | [Steps of Build Game](editor-packages.md#build-game)                  |
 | `ai`       | give the AI Code panel instructions, docs and tools | [Instructions and docs](#telling-the-ai-how-to-use-a-package)         |
 
+A package without editor code can use two of them. The others do nothing then, and are not asked about:
+
+- `ai` for its instructions and docs: **give the AI Code panel instructions and docs**.
+- `programs` for code that another package compiles or runs, such as
+  [code for a game server](#code-for-the-server-in-a-package): **add code to programs that run on this computer,
+  such as a game server**. The question is **Let “Inventory” run code on this computer?**
+
 If a later version wants more than you allowed, Easel asks once: **Let “Map Prototyper” do more in the
 editor?** Until you answer, and after **Don't Allow**, the package goes on with what it had. **Allow in
 Editor…** asks again.
@@ -740,6 +747,18 @@ Instructions longer than 2,000 characters are left out as a whole, and the Packa
 so. All packages of a project have 8,000 characters together, with the names of their pages: at most ten for
 each, and `read_docs` lists the others. Those that others need come first, and then they go by name; those for
 which there is no room are left out. Files that the package changes count from the next message.
+
+## Code for the server in a package
+
+The server of a game with several players comes from the package [Multiplayer](#multiplayer), and other packages
+can bring code for it: an inventory in which the server decides who gets an item, for example. Their code is in
+Rust, in `server/` of the package, and is compiled into the server of each game that links the package. How to
+write it is in the docs of Multiplayer, in `docs/server-code.md`: page `easel-net/server-code` for the AI.
+The package needs `easel-net` in `easel.dependencies` and `"programs"` in `easel.uses`, which the user has to
+allow, as code for a server can do everything on the computer that it runs on.
+
+Easel itself knows nothing about it. A package that others build on finds them with
+[`easel.packages`](editor-packages.md#other-packages-of-the-project).
 
 ## Multiplayer
 

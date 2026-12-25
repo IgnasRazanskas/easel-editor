@@ -16,6 +16,7 @@ import { changePackage, isPackageChange } from '../package-actions';
 import { trustFile } from './editor-trust';
 import { packageCatalog } from './package-catalog';
 import { bundleEditorCode } from './package-editor';
+import { requirePackage } from './package-permission';
 import type { Question } from './package-question';
 import { registerPackage } from './packages';
 import { link } from './packages.test-helpers';
@@ -141,7 +142,7 @@ it('asks about instructions for the AI, and again when code comes with them', as
   write('package.json', JSON.stringify({ name: 'maps', easel: { api: 2, uses: ['ai', 'files'] } }));
   expect((await scan()).editor).toEqual({
     version: '',
-    onlyAi: true,
+    noCode: true,
     allowed: null,
     uses: ['ai'],
     asks: undefined,
@@ -151,7 +152,7 @@ it('asks about instructions for the AI, and again when code comes with them', as
   expect(asked[0]!.message).toBe('Let “maps” give instructions to the AI?');
   expect(asked[0]!.detail).toContain('• give the AI Code panel instructions and docs');
   expect(asked[0]!.detail).not.toContain('This code runs in Easel');
-  expect((await scan()).editor).toMatchObject({ onlyAi: true, allowed: true, can: ['ai'] });
+  expect((await scan()).editor).toMatchObject({ noCode: true, allowed: true, can: ['ai'] });
 
   // Nobody said that code may run.
   write('editor/index.js', 'export function activate() {}');
@@ -165,6 +166,27 @@ it('asks about instructions for the AI, and again when code comes with them', as
   expect((await request(codeUrl)).status).toBe(200);
 });
 
+it('asks about code for other programs without code for the editor', async () => {
+  const uses = (...list: string[]): void =>
+    write('package.json', JSON.stringify({ name: 'maps', easel: { api: 2, uses: list } }));
+  uses('ai');
+  answer = true;
+  await change({ action: 'ask-editor', name: 'maps' });
+  uses('ai', 'programs', 'build');
+  // Only code of its own could add to a build.
+  expect((await scan()).editor).toMatchObject({
+    ...{ noCode: true, uses: ['programs', 'ai'], can: ['ai'], asks: true },
+  });
+  await change({ action: 'ask-editor', name: 'maps' });
+  expect(asked[1]!.message).toBe('Let “maps” run code on this computer?');
+  expect(asked[1]!.detail).toContain('• add code to programs that run on this computer');
+  expect(asked[1]!.detail).toContain('it can read and change everything on this computer');
+  const { editor, session } = await scan();
+  expect(editor).toMatchObject({ allowed: true, can: ['programs', 'ai'] });
+  expect(requirePackage(session.packages, 'maps', 'programs').name).toBe('maps');
+  expect(() => requirePackage(session.packages, 'maps', 'files')).toThrow('not allowed');
+});
+
 it('goes on telling the AI something after Easel wrote code to the package', async () => {
   write('package.json', JSON.stringify({ name: 'maps', easel: { api: 2, uses: ['ai'] } }));
   answer = true;
@@ -172,7 +194,7 @@ it('goes on telling the AI something after Easel wrote code to the package', asy
   await change({ action: 'add-editor', name: 'maps' });
   const { editor } = await scan();
   expect(editor).toMatchObject({ allowed: true, can: ['ai'] });
-  expect(editor).not.toHaveProperty('onlyAi');
+  expect(editor).not.toHaveProperty('noCode');
 });
 
 it('asks once for a package and those that come with it', async () => {

@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import editorTypes from '../../renderer/src/extensions/editor-api.ts?raw';
 import { EDITOR_MODULES } from '../../shared/editor-modules';
-import type { LocalPackage, PackageEditorCode, PackageUse } from '../../shared/packages';
+import {
+  USES_WITHOUT_CODE,
+  type LocalPackage,
+  type PackageEditorCode,
+  type PackageUse,
+} from '../../shared/packages';
 import { editorPermission } from './editor-trust';
 import starterCode from './editor-starter.js?raw';
 import { EDITOR_FOLDER, PACKAGE_INFO_FILE, readPackageJson } from './package-info';
@@ -36,16 +41,16 @@ export function editorWishes(folder: string): { hasCode: boolean; uses: PackageU
     const { uses = [] } = readPackageNeeds(readPackageJson(folder));
     return { hasCode: true, uses };
   }
-  // Everything else is something that only code can do.
-  return usesAi(folder) ? { hasCode: false, uses: ['ai'] } : null;
+  const uses = usesOf(folder).filter((use) => USES_WITHOUT_CODE.includes(use));
+  return uses.length > 0 ? { hasCode: false, uses } : null;
 }
 
-/** Whether a package wants to tell the AI something. A damaged one does not say so. */
-export function usesAi(folder: string): boolean {
+/** What a package lists in `easel.uses`. Nothing for a damaged one. */
+export function usesOf(folder: string): PackageUse[] {
   try {
-    return readPackageNeeds(readPackageJson(folder)).uses?.includes('ai') ?? false;
+    return readPackageNeeds(readPackageJson(folder)).uses ?? [];
   } catch {
-    return false;
+    return [];
   }
 }
 
@@ -57,7 +62,7 @@ export async function describeEditorCode(
   const wishes = editorWishes(folder);
   if (!wishes) return undefined;
   const permission = editorPermission(item, folder, wishes.uses, wishes.hasCode);
-  if (!wishes.hasCode) return { version: '', onlyAi: true, ...permission };
+  if (!wishes.hasCode) return { version: '', noCode: true, ...permission };
   return { version: await stampOf(folder), ...permission };
 }
 

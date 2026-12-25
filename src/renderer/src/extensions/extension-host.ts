@@ -82,7 +82,7 @@ export class ExtensionHost {
 
   private async apply(): Promise<void> {
     const present = this.links.filter(({ linked, available }) => linked && available);
-    const wanted = present.filter(({ editor }) => editor?.allowed && !editor.onlyAi);
+    const wanted = present.filter(({ editor }) => editor?.allowed && !editor.noCode);
     const changed = new Set<string>();
     for (const [name, { state, scope }] of this.running) {
       const link = wanted.find((item) => item.name === name);

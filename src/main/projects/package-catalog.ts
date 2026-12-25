@@ -57,7 +57,7 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
           ? await describeEditorCode(item, realpathSync(folder)).catch(() => undefined)
           : undefined;
       const extendsEditor = available
-        ? editor !== undefined && !editor.onlyAi
+        ? editor !== undefined && !editor.noCode
         : previewExtendsEditor(name);
       const needs = item.needs ?? (linked ? [] : needsOf(root, name));
       return {

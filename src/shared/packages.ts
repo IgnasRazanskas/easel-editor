@@ -40,10 +40,16 @@ export interface PackageInfo {
 
 /**
  * What a package can do besides adding to the window of Easel, if its `package.json` lists it in
- * `easel.uses` and the user allows it. All but `ai` take code for the editor.
+ * `easel.uses` and the user allows it. All but {@link USES_WITHOUT_CODE} take code for the editor.
  */
 export const PACKAGE_USES = ['programs', 'files', 'build', 'ai'] as const;
 export type PackageUse = (typeof PACKAGE_USES)[number];
+
+/**
+ * What a package can also do without code for the editor: tell the AI something in files, and bring
+ * code that the programs of another package compile or run, such as a game server.
+ */
+export const USES_WITHOUT_CODE: readonly PackageUse[] = ['programs', 'ai'];
 
 /** In words that go on from "it can" and "it wants to". */
 export const USE_TEXTS: Readonly<Record<PackageUse, string>> = {
@@ -53,12 +59,23 @@ export const USE_TEXTS: Readonly<Record<PackageUse, string>> = {
   ai: 'give the AI Code panel instructions, docs and tools',
 };
 
+/** What {@link USES_WITHOUT_CODE} mean for a package without code for the editor. */
+const TEXTS_WITHOUT_CODE: Readonly<Partial<Record<PackageUse, string>>> = {
+  programs: 'add code to programs that run on this computer, such as a game server',
+  ai: 'give the AI Code panel instructions and docs',
+};
+
+/** Tells what a package can do or wants to do. */
+export function describeUse(use: PackageUse, hasCode: boolean): string {
+  return (hasCode ? undefined : TEXTS_WITHOUT_CODE[use]) ?? USE_TEXTS[use];
+}
+
 /** What a package brings to the editor that the user has to allow, such as its code in `editor/`. */
 export interface PackageEditorCode {
   /** Changes when its files do. Empty without code. */
   version: string;
-  /** True for a package without code, which only has instructions and docs for the AI. */
-  onlyAi?: true;
+  /** True for a package without code for the editor, which has something of {@link USES_WITHOUT_CODE}. */
+  noCode?: true;
   /** Whether the user lets it run on this computer. Null if they were not asked yet. */
   allowed: boolean | null;
   /** What it wants to do besides that. Left out if there is nothing. */
@@ -217,6 +234,26 @@ export function withNeeded<T extends Pick<LocalPackage, 'name' | 'needs'>>(
   return found;
 }
 
+/** All packages, each after those that it needs, and by name otherwise. */
+export function neededFirst<T extends Pick<LocalPackage, 'name' | 'needs'>>(
+  packages: readonly T[],
+): T[] {
+  const sorted = [...packages].sort((a, b) => (a.name < b.name ? -1 : 1));
+  const ordered = new Set<T>();
+  const open = new Set<T>();
+  const add = (item: T): void => {
+    if (open.has(item)) return;
+    open.add(item);
+    for (const need of item.needs ?? []) {
+      const other = sorted.find(({ name }) => name === need.name);
+      if (other) add(other);
+    }
+    ordered.add(item);
+  };
+  sorted.forEach(add);
+  return [...ordered];
+}
+
 /**
  * Why the editor code of a package cannot do something. Null if it can.
  * @param code Undefined if there is none that can be used.
@@ -226,7 +263,7 @@ export function whyNotAllowed(
   code: Omit<PackageEditorCode, 'version'> | undefined,
   use: PackageUse,
 ): string | null {
-  if (!code?.allowed || (code.onlyAi && use !== 'ai')) {
+  if (!code?.allowed || (code.noCode && !USES_WITHOUT_CODE.includes(use))) {
     return `${title} is not allowed to extend the editor.`;
   }
   if (code.can?.includes(use)) return null;

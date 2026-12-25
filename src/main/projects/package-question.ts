@@ -1,4 +1,4 @@
-import { USE_TEXTS, type PackageUse } from '../../shared/packages';
+import { describeUse, type PackageUse } from '../../shared/packages';
 import type { OutdatedFiles } from './game-files';
 
 /** Something to ask the user in a window of the system. The last button cancels. */
@@ -67,7 +67,7 @@ export interface EditorRequest {
   source: string;
   /** What it wants to do besides adding to the window. */
   uses: readonly PackageUse[];
-  /** False for a package that only wants to tell the AI something. */
+  /** False for a package without code for the editor. */
   hasCode: boolean;
   /** True if it runs already, and now wants to do this too. */
   isMore: boolean;
@@ -79,32 +79,41 @@ export interface EditorRequest {
  * @param requests The package that the user knows about, and then those that come with it.
  */
 export function questionAboutEditor(requests: readonly EditorRequest[]): Question {
-  const [{ title, hasCode, isMore }, ...others] = requests as [EditorRequest, ...EditorRequest[]];
-  const textOf = (use: PackageUse, hasCode: boolean): string =>
-    use === 'ai' && !hasCode ? 'give the AI Code panel instructions and docs' : USE_TEXTS[use];
+  const [{ title, hasCode, isMore, uses }, ...others] = requests as [
+    EditorRequest,
+    ...EditorRequest[],
+  ];
   const wishes = ({ uses, hasCode, isMore }: EditorRequest): string =>
     listOf([
       ...(isMore || !hasCode ? [] : ['add panels, tools and commands to Easel']),
-      ...uses.map((use) => textOf(use, hasCode)),
+      ...uses.map((use) => describeUse(use, hasCode)),
     ]);
   const again = (item: EditorRequest): string => (item.isMore ? 'now also wants to' : 'wants to');
+  const isInEasel = requests.some(({ hasCode }) => hasCode);
   const isOutside = requests.some(({ uses }) => uses.some((use) => use !== 'ai'));
+  const reach = isOutside ? 'everything on this computer that you can' : 'your projects';
   const risks = [
-    ...(requests.some(({ hasCode }) => hasCode)
+    ...(isInEasel || isOutside
       ? [
-          `This code runs in Easel itself, so it can read and change ${isOutside ? 'everything on this computer that you can' : 'your projects'}.`,
+          `This code runs ${isInEasel ? 'in Easel itself' : 'on this computer'}, so it can read and change ${reach}.`,
         ]
       : []),
     ...(requests.some(({ uses }) => uses.includes('ai'))
       ? ['Claude or ChatGPT follows the instructions in every chat of this project.']
       : []),
   ];
-  const what = hasCode ? 'extend the editor' : 'give instructions to the AI';
+  const what = hasCode
+    ? 'extend the editor'
+    : uses.includes('programs')
+      ? 'run code on this computer'
+      : 'give instructions to the AI';
+  const addsToPrograms = requests.some((item) => !item.hasCode && item.uses.includes('programs'));
   const sources = requests.map((request) =>
     others.length > 0 ? `“${request.title}” from ${request.source}` : request.source,
   );
   return {
-    message: isMore ? `Let “${title}” do more in the editor?` : `Let “${title}” ${what}?`,
+    message:
+      isMore && hasCode ? `Let “${title}” do more in the editor?` : `Let “${title}” ${what}?`,
     detail: [
       `It ${again(requests[0]!)}:\n${wishes(requests[0]!)}`,
       ...others.map(
@@ -114,7 +123,7 @@ export function questionAboutEditor(requests: readonly EditorRequest[]): Questio
       others.length > 0 ? `They come from:\n${listOf(sources)}` : `It comes from ${sources[0]}`,
       isMore
         ? 'Without this, it goes on with what you allowed before.'
-        : 'You can change this later in the Package Manager. Packages work in games either way.',
+        : `You can change this later in the Package Manager. Packages work in games either way${addsToPrograms ? ', but without their code for a server' : ''}.`,
     ].join('\n\n'),
     buttons: ['Allow', 'Don’t Allow'],
   };

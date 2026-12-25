@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EASEL_API, packageTitle, type LocalPackage } from '../../shared/packages';
-import { usesAi } from './package-editor';
+import { EASEL_API, neededFirst, packageTitle, type LocalPackage } from '../../shared/packages';
+import { usesOf } from './package-editor';
 import { findPackageFile } from './package-info';
 import { packageCan } from './package-permission';
 
@@ -77,7 +77,8 @@ function problemOf(item: LocalPackage, folder: string): string | null {
   const { length } = readText(folder, INSTRUCTIONS_FILE);
   if (length === 0) return null;
   const about = `The AI does not get ${INSTRUCTIONS_FILE} of ${packageTitle(item)}.`;
-  if (!usesAi(folder)) return `${about} Its package.json has to list "ai" in "easel.uses".`;
+  if (!usesOf(folder).includes('ai'))
+    return `${about} Its package.json has to list "ai" in "easel.uses".`;
   return length > MAX_INSTRUCTIONS
     ? `${about} It has ${length} characters, and can have ${MAX_INSTRUCTIONS}. Move the details to pages in ${DOCS_FOLDER}/.`
     : null;
@@ -123,24 +124,8 @@ export function withoutTags(text: string): string {
   return text.replace(/<(?=\s*\/?\s*(?:package|easel-context)\b)/gi, '&lt;');
 }
 
-/** Packages come after those that they need, and by name otherwise. */
 function allowedPackages(packages: readonly LocalPackage[]): LocalPackage[] {
-  const allowed = packages
-    .filter(({ name }) => packageCan(packages, name, 'ai'))
-    .sort((a, b) => (a.name < b.name ? -1 : 1));
-  const ordered = new Set<LocalPackage>();
-  const open = new Set<LocalPackage>();
-  const add = (item: LocalPackage): void => {
-    if (open.has(item)) return;
-    open.add(item);
-    for (const need of item.needs ?? []) {
-      const other = allowed.find(({ name }) => name === need.name);
-      if (other) add(other);
-    }
-    ordered.add(item);
-  };
-  allowed.forEach(add);
-  return [...ordered];
+  return neededFirst(packages.filter(({ name }) => packageCan(packages, name, 'ai')));
 }
 
 function pageNames(folder: string): string[] {

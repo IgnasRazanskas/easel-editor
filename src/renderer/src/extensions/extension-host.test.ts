@@ -62,7 +62,7 @@ describe('ExtensionHost', () => {
   });
 
   it('asks about a package without code, and does not run it', async () => {
-    const editor = { version: '', onlyAi: true } as const;
+    const editor = { version: '', noCode: true } as const;
     host.update([link({ editor: { ...editor, allowed: null } })]);
     host.start();
     await host.settled();

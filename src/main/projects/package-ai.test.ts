@@ -28,7 +28,7 @@ function make(
     mkdirSync(join(folder, path, '..'), { recursive: true });
     writeFileSync(join(folder, path), text);
   }
-  const editor = { version: '', onlyAi: true, allowed: true, uses: ['ai'], can: ['ai'] } as const;
+  const editor = { version: '', noCode: true, allowed: true, uses: ['ai'], can: ['ai'] } as const;
   const { uses, can, ...rest } = editor;
   return {
     ...{ name, folder, linked: true, available: true, api: 2 },
