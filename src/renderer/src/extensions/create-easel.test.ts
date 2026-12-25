@@ -509,6 +509,43 @@ describe('the easel API', () => {
       );
     });
 
+    it('can change, and be only in the toolbar', async () => {
+      const run = vi.fn();
+      const options = { menu: 'none', toolbar: true, icon: 'server', tip: 'It bakes.' } as const;
+      const bake = easel.commands.add({ id: 'bake', title: 'Bake', ...options, run });
+      const log = easel.commands.add({ id: 'log', title: 'Log', toolbar: true, run });
+      const buttons = (): HTMLElement[] => [
+        ...toolbar.element.querySelectorAll<HTMLElement>('.package-tools button'),
+      ];
+      await Promise.resolve();
+      expect(shown.map(({ title }) => title)).toEqual(['Log']);
+      expect(buttons().map(({ title }) => title)).toEqual(['Bake. It bakes.', 'Log']);
+      expect(buttons()[0]!.parentElement).toBe(buttons()[1]!.parentElement);
+      expect(buttons()[0]!.hasAttribute('aria-pressed')).toBe(false);
+
+      Object.assign(bake, { title: 'Stop Baking', tip: '', isActive: true, isBusy: true });
+      const button = buttons()[0]!;
+      expect([button.title, button.getAttribute('aria-label')]).toEqual(
+        Array(2).fill('Stop Baking'),
+      );
+      expect(button.classList.contains('active')).toBe(true);
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+      expect(button.getAttribute('aria-busy')).toBe('true');
+
+      bake.isHidden = true;
+      log.isHidden = true;
+      await Promise.resolve();
+      expect(shown).toEqual([]);
+      expect(toolbar.element.querySelector('.package-tools')!.childElementCount).toBe(0);
+      expect(commands.run('maps/bake')).toBe(false);
+      log.isHidden = false;
+      bake.isHidden = false;
+      expect(buttons().map(({ title }) => title)).toEqual(['Stop Baking', 'Log']);
+      bake.remove();
+      bake.title = 'Bake';
+      expect(buttons().map(({ title }) => title)).toEqual(['Log']);
+    });
+
     it('report what goes wrong, also later', async () => {
       const run = (): Promise<void> => Promise.reject(new Error('No map'));
       easel.commands.add({ id: 'fill', title: 'Fill', run });

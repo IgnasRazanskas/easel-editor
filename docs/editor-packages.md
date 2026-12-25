@@ -315,12 +315,13 @@ easel.commands.add({
 
 The menu bar gets a **Packages** menu, with a menu for each package. These fields put a command elsewhere:
 
-| Field        | Does                                                                                                                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `menu`       | `'packages'` by default. `'file'` puts it in the **File** menu instead, above **Build Game…**, and `'create'` in the **+** menu of the Hierarchy and the right-click menu there, for what adds objects |
-| `forObjects` | `true` also adds it to the right-click menu of objects in the Scene view and the Hierarchy                                                                                                             |
-| `toolbar`    | `true` also adds a button beside **Play**, with the title when the mouse is over it                                                                                                                    |
-| `icon`       | The [icon](#controls) for the **+** menu and the toolbar. `'gameObject'` by default                                                                                                                    |
+| Field        | Does                                                                                                                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `menu`       | `'packages'` by default. `'file'` puts it in the **File** menu instead, above **Build Game…**, and `'create'` in the **+** menu of the Hierarchy and the right-click menu there, for what adds objects. `'none'` is for a button in the toolbar that needs no menu |
+| `forObjects` | `true` also adds it to the right-click menu of objects in the Scene view and the Hierarchy                                                                                                                                                                         |
+| `toolbar`    | `true` also adds a button beside **Play**, with the title when the mouse is over it. The buttons of one package are joined                                                                                                                                         |
+| `tip`        | More about it, which follows the title while the mouse is over the button                                                                                                                                                                                          |
+| `icon`       | The [icon](#controls) for the **+** menu and the toolbar. `'gameObject'` by default                                                                                                                                                                                |
 
 `run` gets `{ parent }`: the `id` of the object to put a new one into, if a command with `menu: 'create'` was
 chosen in the right-click menu of an object, and `null` otherwise:
@@ -334,6 +335,22 @@ easel.commands.add({
   run: ({ parent }) => plantTree(parent),
 });
 ```
+
+`add` returns the command, which can change at any time:
+
+```js
+const server = easel.commands.add({ id: 'server', title: 'Start Server', toolbar: true, run });
+server.title = 'Stop Server';
+server.isActive = true;
+```
+
+| Member         | Does                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `title`, `tip` | What it is called, and more about it                                                         |
+| `isActive`     | Whether what it switches is on. Its button is highlighted then                               |
+| `isBusy`       | Whether it does something that takes a while. Its button is dimmed, but can still be clicked |
+| `isHidden`     | Whether it is left out of menus and the toolbar, while there is nothing to use it for        |
+| `remove()`     | Takes it away for good                                                                       |
 
 In a menu of the window and in the toolbar, commands are not greyed out: one that is not `enabled` says
 **This command cannot be used now.**
@@ -754,7 +771,7 @@ types or drags. The result has `element`, `value` (setting it does not call `onC
 
 An icon is the name of one of Easel (`gameObject`, `prefab`, `file`, `scene`, `material`, `mesh`,
 `image`, `ui`, `move`, `rotate`, `scale`, `folder`, `camera`, `light`, `particles`, `sound`,
-`repeat`, `stop`, `pause`, `lock`, `back`, `more`), or the markup of an SVG of 16 by 16 that uses
+`repeat`, `stop`, `pause`, `lock`, `back`, `more`, `server`, `output`), or the markup of an SVG of 16 by 16 that uses
 `currentColor`.
 
 For HTML of your own, use the colors of Easel, so that it fits: `var(--text)`, `var(--text-dim)`,

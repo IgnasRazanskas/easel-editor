@@ -274,6 +274,9 @@ svg {
   background: var(--bg-active);
   color: #fff;
 }
+.tool-button[aria-busy='true'] {
+  opacity: 0.6;
+}
 .tool-button svg {
   width: 16px;
   height: 16px;
@@ -3045,6 +3048,10 @@ body[data-component-drag='none'] * {
   display: flex;
   gap: 6px;
   transform: translateX(-50%);
+}
+/* Only there to keep the groups in order. */
+.package-tools {
+  display: contents;
 }
 .play-button {
   width: 36px;

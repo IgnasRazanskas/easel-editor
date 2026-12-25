@@ -12,13 +12,32 @@ const TOOLS: { mode: ToolMode; label: string; key: string; icon: IconName }[] = 
   { mode: 'scale', label: 'Scale', key: 'R', icon: 'scale' },
 ];
 
+/** How a button that a package adds looks now. */
+export interface ToolbarButtonState {
+  /** What it is called. */
+  name: string;
+  /** Shown while the mouse is over it. */
+  title: string;
+  /** Whether what it switches is on. Undefined if it switches nothing. */
+  isActive?: boolean | undefined;
+  isBusy: boolean;
+  isHidden: boolean;
+}
+
+/** A button that {@link Toolbar.addButton} added. */
+export interface ToolbarButton {
+  update(state: ToolbarButtonState): void;
+  remove(): void;
+}
+
 /** The strip above the panels: transform tools, the gizmo space, snapping and Play. */
 export class Toolbar {
   readonly element: HTMLElement;
   private readonly playButton: HTMLButtonElement;
   private readonly instances: PlayMenu;
-  /** What packages add beside Play. */
-  private readonly packageButtons = h('div', { class: 'tool-group' });
+  /** What packages add beside Play: a group of buttons for each of them. */
+  private readonly packageButtons = h('div', { class: 'package-tools' });
+  private readonly packageGroups = new Map<string, HTMLElement>();
 
   /** @param playControls Buttons to show next to Play. */
   constructor(
@@ -80,10 +99,9 @@ export class Toolbar {
         this.instances.button,
         this.instances.menu,
       ),
-      ...playControls,
       this.packageButtons,
+      ...playControls,
     );
-    this.packageButtons.hidden = true;
 
     const snap = new SnapControls(editor);
 
@@ -106,19 +124,42 @@ export class Toolbar {
     this.instances.pauseWhileEditing = pauses;
   }
 
-  /** Adds a button beside Play. @returns What takes it away. */
-  addButton(picture: SVGElement, name: string, action: () => void): () => void {
-    const attrs = { type: 'button', 'aria-label': name };
-    const button = h('button', { class: 'tool-button', title: name, attrs }, picture);
+  /**
+   * Adds a button beside Play. It shows with the first {@link ToolbarButton.update}.
+   * @param owner The package. The buttons of one are joined, in the order they were added.
+   */
+  addButton(owner: string, picture: SVGElement, action: () => void): ToolbarButton {
+    const group = this.packageGroups.get(owner) ?? h('div', { class: 'tool-group' });
+    this.packageGroups.set(owner, group);
+    const button = h('button', { class: 'tool-button', attrs: { type: 'button' } }, picture);
     button.addEventListener('click', action);
-    const update = (): void => {
-      this.packageButtons.hidden = this.packageButtons.childElementCount === 0;
+    // Keeps its place while the button is hidden, as the borders are between those that show.
+    const place = document.createComment('');
+    group.append(place);
+    const showGroup = (): void => {
+      if (group.childElementCount === 0) group.remove();
+      else if (!group.isConnected) {
+        const shown = [...this.packageGroups.values()].filter((g) => g.childElementCount > 0);
+        this.packageButtons.replaceChildren(...shown);
+      }
     };
-    this.packageButtons.append(button);
-    update();
-    return () => {
-      button.remove();
-      update();
+    return {
+      update: ({ name, title, isActive, isBusy, isHidden }) => {
+        button.title = title;
+        button.setAttribute('aria-label', name);
+        button.setAttribute('aria-busy', String(isBusy));
+        button.classList.toggle('active', isActive === true);
+        if (isActive !== undefined) button.setAttribute('aria-pressed', String(isActive));
+        if (isHidden) button.remove();
+        else if (!button.isConnected) place.after(button);
+        showGroup();
+      },
+      remove: () => {
+        button.remove();
+        place.remove();
+        showGroup();
+        if (group.childNodes.length === 0) this.packageGroups.delete(owner);
+      },
     };
   }
 

@@ -5,7 +5,9 @@ import type { MenuEntry } from '../ui/context-menu';
 
 export interface EditorCommand extends Omit<PackageCommand, 'menu'> {
   /** Where it is. `create` is what adds objects, in the Hierarchy. */
-  readonly menu: PackageCommand['menu'] | 'create';
+  readonly menu: PackageCommand['menu'] | 'create' | 'none';
+  /** Whether it is left out everywhere for now. */
+  readonly isHidden: boolean;
   readonly icon: () => SVGElement;
   /** What `shortcut` says, or null if that is empty. */
   readonly keys: Shortcut | null;
@@ -40,14 +42,14 @@ export class PackageCommands {
   /** @returns False if there is no such command now, or it cannot be used. */
   run(id: string): boolean {
     const command = this.commands.get(id);
-    if (!command?.isEnabled()) return false;
+    if (!command || command.isHidden || !command.isEnabled()) return false;
     command.run(null);
     return true;
   }
 
   /** @returns Whether the keys are those of a command. */
   handleShortcut(e: KeyboardEvent): boolean {
-    for (const { keys, isEnabled, run } of this.commands.values()) {
+    for (const { keys, isEnabled, run } of this.shown) {
       if (!keys || !isPressed(keys, e) || !isEnabled()) continue;
       if (!e.repeat) run(null);
       return true;
@@ -57,7 +59,7 @@ export class PackageCommands {
 
   /** Entries for the menu of the selected objects, with a line before them. */
   objectEntries(): MenuEntry[] {
-    const entries = [...this.commands.values()]
+    const entries = this.shown
       .filter((command) => command.forObjects)
       .map(({ title, shortcut, isEnabled, run }): MenuEntry => {
         return { label: title, shortcut, disabled: !isEnabled(), action: () => run(null) };
@@ -67,7 +69,7 @@ export class PackageCommands {
 
   /** Entries for the menu that creates objects, with a line before them. */
   createEntries(parent: GameObject | null): MenuEntry[] {
-    const entries = [...this.commands.values()]
+    const entries = this.shown
       .filter(({ menu }) => menu === 'create')
       .map(({ title, icon, isEnabled, run }): MenuEntry => {
         return { label: title, icon, disabled: !isEnabled(), action: () => run(parent) };
@@ -75,15 +77,19 @@ export class PackageCommands {
     return entries.length > 0 ? [{ separator: true }, ...entries] : [];
   }
 
-  /** Once for all commands that a package adds in one go. */
-  private update(): void {
+  private get shown(): EditorCommand[] {
+    return [...this.commands.values()].filter(({ isHidden }) => !isHidden);
+  }
+
+  /** Call when a command has another title, or is hidden. Once for all changes in one go. */
+  update(): void {
     if (this.isWaiting) return;
     this.isWaiting = true;
     queueMicrotask(() => {
       this.isWaiting = false;
       this.show(
-        [...this.commands.values()].flatMap(({ id, title, group, shortcut, menu }) =>
-          menu === 'create' ? [] : [{ id, title, group, shortcut, menu }],
+        this.shown.flatMap(({ id, title, group, shortcut, menu }) =>
+          menu === 'create' || menu === 'none' ? [] : [{ id, title, group, shortcut, menu }],
         ),
       );
     });

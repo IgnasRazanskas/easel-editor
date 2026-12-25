@@ -365,8 +365,20 @@ export interface InspectorSectionOptions {
 // --- Commands -------------------------------------------------------------------------------------
 
 export interface Commands {
-  /** Adds a command to a menu, and to Find Action. */
-  add(command: CommandOptions): Added;
+  /** Adds a command to a menu, and to Find Action. What it returns can change it later. */
+  add(command: CommandOptions): Command;
+}
+
+/** A command that was added. Everything here can be set at any time, and shows right away. */
+export interface Command extends Added {
+  title: string;
+  tip: string;
+  /** For a command that switches something: whether it is on, which its button in the toolbar shows. */
+  isActive: boolean;
+  /** Whether it does something that takes a while, which its button in the toolbar shows. */
+  isBusy: boolean;
+  /** Whether it is left out of menus and the toolbar, while there is nothing to use it for. */
+  isHidden: boolean;
 }
 
 export interface CommandOptions {
@@ -376,13 +388,16 @@ export interface CommandOptions {
   shortcut?: string;
   /**
    * Where it is: in the **Packages** menu of the window, which is the default, in its **File** menu, or
-   * in the **+** menu of the Hierarchy for what adds objects to the scene.
+   * in the **+** menu of the Hierarchy for what adds objects to the scene. `'none'` is for a button in
+   * the toolbar that needs no menu.
    */
-  menu?: 'packages' | 'file' | 'create';
+  menu?: 'packages' | 'file' | 'create' | 'none';
   /** Also adds it to the menu of a right-click on objects, in the Scene view and the Hierarchy. */
   forObjects?: boolean;
-  /** Also adds a button with the icon to the toolbar, beside Play. */
+  /** Also adds a button with the icon to the toolbar, beside Play. Those of one package are joined. */
   toolbar?: boolean;
+  /** More about it, shown while the mouse is over its button in the toolbar. */
+  tip?: string;
   /** For the **+** menu and the toolbar. `gameObject` by default. */
   icon?: Icon;
   /** Whether it can be used now. Always by default. */
@@ -804,7 +819,9 @@ export type IconName =
   | 'pause'
   | 'lock'
   | 'back'
-  | 'more';
+  | 'more'
+  | 'server'
+  | 'output';
 
 /** An input with its label. */
 export interface Control<T> {

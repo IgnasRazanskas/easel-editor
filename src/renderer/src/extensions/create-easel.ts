@@ -26,6 +26,7 @@ import { createConsoles, type PackageConsoles } from './consoles';
 import type {
   Added,
   Assets,
+  Command,
   Commands,
   Easel,
   Files,
@@ -54,7 +55,7 @@ export interface EditorParts {
   viewport: Pick<Viewport, 'packages' | 'application' | 'camera' | 'entityFor'> | null;
   sidebar: Pick<SceneSidebar, 'addSection'>;
   tools: Pick<SceneTools, 'add'>;
-  commands: Pick<PackageCommands, 'add'>;
+  commands: Pick<PackageCommands, 'add' | 'update'>;
   /** Runs one of them, or tells the user that it cannot be used now. */
   runCommand(id: string): void;
   toolbar: Pick<Toolbar, 'addButton'>;
@@ -175,28 +176,94 @@ export function createEasel(
   };
 
   const commands: Commands = {
-    add: (command) =>
-      add('command', command.id, (id) => {
-        const { menu = 'packages', forObjects = false, toolbar = false } = command;
-        if (!['packages', 'file', 'create'].includes(menu)) {
-          throw new Error(`There is no menu "${menu}" for commands.`);
-        }
-        const keys = readShortcut(command.shortcut);
+    add: (command) => {
+      const { menu = 'packages', forObjects = false, toolbar = false } = command;
+      if (!['packages', 'file', 'create', 'none'].includes(menu)) {
+        throw new Error(`There is no menu "${menu}" for commands.`);
+      }
+      const state: Omit<Command, 'remove'> = {
+        ...{ title: command.title, tip: command.tip ?? '' },
+        ...{ isActive: false, isBusy: false, isHidden: false },
+      };
+      /** Only a command that says so is a switch. */
+      let isSwitch = false;
+      let update = (): void => undefined;
+      const added = add('command', command.id, (id) => {
+        const { shortcut, keys } = readShortcut(command.shortcut);
         const icon = (): SVGElement => pictureOf(command.icon ?? 'gameObject');
         const removeCommand = parts.commands.add({
-          ...{ id, title: command.title, group: title, menu, forObjects, icon },
-          ...keys,
+          ...{ id, group: title, menu, forObjects, icon, shortcut, keys },
+          get title() {
+            return state.title;
+          },
+          get isHidden() {
+            return state.isHidden;
+          },
           isEnabled: () => scope.run(() => command.enabled?.() ?? true) ?? false,
           run: (parent) => void scope.run(() => command.run({ parent: parent?.id ?? null })),
         });
-        if (!toolbar) return removeCommand;
-        const name = keys.shortcut ? `${command.title} (${keys.shortcut})` : command.title;
-        const removeButton = parts.toolbar.addButton(icon(), name, () => parts.runCommand(id));
-        return () => {
-          removeCommand();
-          removeButton();
+        const button = toolbar
+          ? parts.toolbar.addButton(name, icon(), () => parts.runCommand(id))
+          : null;
+        const show = (): void => {
+          const { title, tip, isActive, isBusy, isHidden } = state;
+          const text = shortcut ? `${title} (${shortcut})` : title;
+          button?.update({
+            ...{ name: title, title: tip ? `${text}. ${tip}` : text },
+            ...{ isActive: isSwitch ? isActive : undefined, isBusy, isHidden },
+          });
         };
-      }),
+        show();
+        update = () => {
+          show();
+          parts.commands.update();
+        };
+        return () => {
+          update = () => undefined;
+          removeCommand();
+          button?.remove();
+        };
+      });
+      const change = <K extends keyof typeof state>(key: K, value: (typeof state)[K]): void => {
+        if (state[key] === value && (key !== 'isActive' || isSwitch)) return;
+        if (key === 'isActive') isSwitch = true;
+        state[key] = value;
+        update();
+      };
+      return {
+        remove: () => added.remove(),
+        get title() {
+          return state.title;
+        },
+        set title(value) {
+          change('title', String(value));
+        },
+        get tip() {
+          return state.tip;
+        },
+        set tip(value) {
+          change('tip', String(value));
+        },
+        get isActive() {
+          return state.isActive;
+        },
+        set isActive(value) {
+          change('isActive', value === true);
+        },
+        get isBusy() {
+          return state.isBusy;
+        },
+        set isBusy(value) {
+          change('isBusy', value === true);
+        },
+        get isHidden() {
+          return state.isHidden;
+        },
+        set isHidden(value) {
+          change('isHidden', value === true);
+        },
+      };
+    },
   };
 
   const assets: Assets = {
