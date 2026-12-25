@@ -2,8 +2,10 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
 import { FORMER_PARTS } from '../../shared/former-parts';
+import { CodeChecker } from './check-code';
 import { createProject } from './create-project';
 import { findFormerUse } from './former-use';
+import { ensurePackageTypings } from './package-typings';
 import { useTestComputer, write } from './packages.test-helpers';
 
 const computer = useTestComputer();
@@ -82,6 +84,38 @@ it('takes the part out of the files of Easel in a game that gets the package', a
   await add(net!.package);
   expect(() => read('src/easel/network.js')).toThrow();
 });
+
+it(
+  'knows the types of what scripts still import from the old file',
+  { timeout: 30_000 },
+  async () => {
+    write(game, {
+      'src/easel/network.js': 'export class Network {}\n',
+      'src/easel/network.d.ts': 'export class Network { connect(): void }\n',
+      'src/scripts/js.mjs':
+        "import { Network } from '../easel/network.js';\nnew Network().connect();\n",
+      'src/scripts/ts.ts':
+        "import { Network, Player } from '../easel/network.js';\nnew Network().connect(1);\n",
+    });
+    const folder = computer().project(net!.package);
+    write(folder, {
+      'package.json': JSON.stringify({ name: net!.package, easel: { api: 2 } }),
+      'index.js': 'export class Network {}\n',
+      'index.d.ts': 'export class Network { connect(): void }\n',
+    });
+    computer().chosenFolder = folder;
+    computer().answer = 0;
+    await computer().change({ action: 'register', name: net!.package });
+    await add(net!.package);
+    ensurePackageTypings(game);
+    expect(new CodeChecker(game).check().map(({ path, message }) => `${path}: ${message}`)).toEqual(
+      [
+        `src/scripts/ts.ts: Module '"../easel/network.js"' has no exported member 'Player'.`,
+        'src/scripts/ts.ts: Expected 0 arguments, but got 1.',
+      ],
+    );
+  },
+);
 
 it('does not take the part away from a game for another package', async () => {
   write(game, {

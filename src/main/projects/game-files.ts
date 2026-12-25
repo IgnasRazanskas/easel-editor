@@ -148,7 +148,11 @@ function contentsOf(path: string): string {
   const former = FORMER_PARTS.find(({ modules }) => modules.includes(path));
   if (former) {
     const { package: name, title } = former;
-    return `// ${title} is a package now. Import it from '${name}' in new code.\nexport * from '${name}';\n`;
+    // The types of a package are declared with `export =`, which `export *` would pass nothing on of.
+    const code = path.endsWith('.d.ts')
+      ? `import all = require('${name}');\nexport = all;\n`
+      : `export * from '${name}';\n`;
+    return `// ${title} is a package now. Import it from '${name}' in new code.\n${code}`;
   }
   return templateFiles[TEMPLATE + path] ?? '';
 }
