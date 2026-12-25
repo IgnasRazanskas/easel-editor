@@ -29,6 +29,7 @@ export function ownFoldersFile(): string;
 export function versionsFolder(): string;
 export function versionFolder(url: string, commit: string): string;
 export function checkPackageName(name: string): void;
+export function isPrepareModule(path: unknown): path is string;
 export function checkPackageFolder(root: string, folder: string): void;
 export function readRegistry(): { version: number; packages: Record<string, string> };
 export interface PackageLink {

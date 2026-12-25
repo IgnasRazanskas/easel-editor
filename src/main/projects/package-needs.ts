@@ -2,7 +2,7 @@ import { FORMER_PARTS } from '../../shared/former-parts';
 import { isVersionName, PACKAGE_USES, type PackageUse } from '../../shared/packages';
 import { isRecord } from '../../shared/records';
 import { repositoryUrl } from './repository-url';
-import { checkPackageName } from './template/easel-packages.mjs';
+import { checkPackageName, isPrepareModule } from './template/easel-packages.mjs';
 
 /** Another package that a package uses. */
 export interface PackageDependency {
@@ -45,7 +45,7 @@ export function readPackageNeeds(data: Readonly<Record<string, unknown>>): Packa
     needs.problems.push('"easel" has to be an object.');
     return needs;
   }
-  const { api, dependencies, uses } = easel;
+  const { api, dependencies, prepare, uses } = easel;
   if (typeof api === 'number' && Number.isInteger(api) && api >= 2) needs.api = api;
   else needs.problems.push('"easel.api" has to be a whole number of 2 or more.');
   const own = ownName(data);
@@ -58,6 +58,15 @@ export function readPackageNeeds(data: Readonly<Record<string, unknown>>): Packa
     if (!Array.isArray(uses) || !uses.every(isUse)) {
       needs.problems.push(`"easel.uses" has to be a list with ${PACKAGE_USES.join(', ')} in it.`);
     } else if (uses.length > 0) needs.uses = PACKAGE_USES.filter((use) => uses.includes(use));
+  }
+  if (prepare !== undefined) {
+    if (!isPrepareModule(prepare)) {
+      needs.problems.push(
+        '"easel.prepare" has to be a module of the package, such as "prepare.js".',
+      );
+    } else if (!needs.uses?.includes('programs')) {
+      needs.problems.push('"easel.prepare" only runs with "programs" in "easel.uses".');
+    }
   }
   if (dependencies === undefined) return needs;
   if (!isRecord(dependencies)) {

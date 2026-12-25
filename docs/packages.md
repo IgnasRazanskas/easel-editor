@@ -114,6 +114,8 @@ object it works as described here, in every version of Easel.
 - `uses` lists what its [editor code](editor-packages.md) does outside of the window: `programs`, `files`
   and `build`, and `ai` if the package [tells the AI something](#telling-the-ai-how-to-use-a-package). The
   user has to [allow each](#what-it-may-do-outside-of-the-window). Leave it out if there is nothing.
+- `prepare` is a module that [runs before `npm run dev` and builds](#files-that-are-made-before-a-build),
+  such as `"prepare.mjs"`. It needs `programs` in `uses`. Leave it out if there is none.
 - With `easel`, `name` is required and is what everyone has to call the package, because scenes and
   other packages use that name. A scope such as `@ada/` is not part of it. `script` and names that
   start with `easel` are reserved, apart from `easel-net` for [Multiplayer](#multiplayer).
@@ -681,7 +683,8 @@ A package without editor code can use two of them. The others do nothing then, a
 - `ai` for its instructions and docs: **give the AI Code panel instructions and docs**.
 - `programs` for code that another package compiles or runs, such as
   [code for a game server](#code-for-the-server-in-a-package): **add code to programs that run on this computer,
-  such as a game server**. The question is **Let “Inventory” run code on this computer?**
+  such as a game server**. The question is **Let “Inventory” run code on this computer?** It is also for the
+  module that [prepares builds](#files-that-are-made-before-a-build).
 
 If a later version wants more than you allowed, Easel asks once: **Let “Map Prototyper” do more in the
 editor?** Until you answer, and after **Don't Allow**, the package goes on with what it had. **Allow in
@@ -847,6 +850,47 @@ references inside a package, including texture paths in materials. Keep the proj
 to `dist/__packages/<name>/assets/`, including files loaded by path at runtime.
 [Build Game](projects.md#which-assets-are-in-a-build) then leaves out those that the game does
 not use. The built game runs without the registry or original folders.
+
+### Files that are made before a build
+
+A package can make files that a game needs, such as compiled code or packed levels, each time before
+`npm run dev`, `npm run build` and Build Game read the project. `easel.prepare` in its `package.json` names
+a module of the package, relative to it and with `/`, that ends with `.mjs` or `.js`:
+
+```json
+{ "name": "tree-baker", "easel": { "api": 2, "uses": ["programs"], "prepare": "prepare.mjs" } }
+```
+
+```js
+import { execFileSync } from 'node:child_process';
+
+export async function prepare({ root, command, packages, log, warn }) {
+  log('Baking trees…');
+  execFileSync('tree-baker', ['--out', 'public/trees.json'], { cwd: root });
+}
+```
+
+| It gets    | What it is                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| `root`     | The folder of the project                                                                    |
+| `command`  | `"serve"` for `npm run dev`, `"build"` for `npm run build` and Build Game                    |
+| `packages` | The packages of the project, each with `name` and `folder`, in the order in which they start |
+| `log`      | Prints a message                                                                             |
+| `warn`     | Prints one about something that did not work                                                 |
+
+- The module runs in Node and can use all of it. It is not part of the game.
+- Everything waits until `prepare` resolves. Look first whether anything changed, as it also runs when
+  `npm run dev` starts again by itself.
+- An error stops a build with its message. `npm run dev` prints it and goes on.
+- It only runs if the user [allowed](#what-it-may-do-outside-of-the-window) the package to run programs on this
+  computer. Otherwise a warning says so, and the build goes on without what it makes. A computer
+  without Easel, such as one that only builds, needs the answer in `~/.easel/editor-packages.json`.
+- **Play does not run it.** Do the same there with [`easel.play.before`](editor-packages.md#play) of the editor
+  code, and in Build Game with [`prepare` of a step](editor-packages.md#build-game) if the user should see its progress.
+- Files that it writes to `public/` are part of the game if the game [uses them](projects.md#which-assets-are-in-a-build).
+  Put a `.gitignore` next to them if they should not be in version control.
+- A game from before this has an `easel-packages.mjs` that ignores `easel.prepare`. Importing the package or
+  **Get What It Needs…** in the Package Manager replaces that file.
 
 ## Autocomplete
 

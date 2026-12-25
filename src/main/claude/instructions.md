@@ -245,7 +245,8 @@ With their next message, you have its docs and tools.
   print in a console of `easel.consoles`, not in notifications. What has to be ready before a game starts
   goes in `easel.play.before`. A command that adds objects has `menu: 'create'`, for the **+** menu. What
   each finished build needs is a step with `easel.build.addStep`, which writes to its `output`, never into
-  the folder of a build. Name packages that it imports in `easel.dependencies` (page `packages`).
+  the folder of a build. For files that `npm run dev` and `npm run build` have to make too, add a module as
+  `easel.prepare` (page `packages`). Name packages that it imports in `easel.dependencies` (page `packages`).
 - **Asset tags** in `public/asset-tags.json`, for `app.assets.findByTag`.
 - **Version control** (page `version-control`): the user commits and merges in the **Version Control**
   panel. Do not commit, switch branches or discard changes unless they ask.

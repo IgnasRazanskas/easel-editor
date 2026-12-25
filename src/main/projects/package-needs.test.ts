@@ -48,6 +48,23 @@ it('reads what the editor code of a package does outside of the window', () => {
   }
 });
 
+it('only takes a module of the package that prepares builds', () => {
+  const problemsOf = (prepare: unknown, uses = ['programs']): string[] =>
+    readPackageNeeds({ name: 'inventory', easel: { api: 2, prepare, uses } }).problems;
+  expect(problemsOf('build/prepare.mjs')).toEqual([]);
+  expect(problemsOf('prepare.js', [])).toEqual([expect.stringContaining('"programs"')]);
+  for (const path of [
+    '../other.js',
+    '/prepare.js',
+    'C:/prepare.js',
+    'prepare.ts',
+    'a/../b.js',
+    5,
+  ]) {
+    expect(problemsOf(path)).toEqual([expect.stringContaining('has to be a module')]);
+  }
+});
+
 it('needs a name that works everywhere', () => {
   const problemsOf = (name: unknown): string[] =>
     readPackageNeeds({ name, easel: { api: 2 } }).problems;

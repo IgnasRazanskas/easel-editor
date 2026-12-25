@@ -217,3 +217,57 @@ it('builds a standalone graph using the project engine and includes only runtime
     /Missing package "tween".*Locate/,
   );
 });
+
+it('lets a package that may run programs prepare the game, but not in Play', async () => {
+  const easel = { api: 2, uses: ['programs'], prepare: 'tools/prepare.js' };
+  write(folder, 'package.json', JSON.stringify({ name: 'tween', version: '1.0.0', easel }));
+  write(
+    folder,
+    'tools/prepare.js',
+    `import { writeFileSync } from 'node:fs';
+     export async function prepare({ root, command, packages, warn }) {
+       if (command === 'build' && process.env.EASEL_TEST_FAILS) throw new Error('No compiler.');
+       writeFileSync(root + '/public/made.json', JSON.stringify({ command, packages }));
+       warn('It took a while.');
+     }`,
+  );
+  const made = join(game, 'public/made.json');
+  const warnings: string[] = [];
+  const nothing = (): void => undefined;
+  const customLogger = {
+    ...{ hasWarned: false, info: nothing, warnOnce: nothing, error: nothing },
+    ...{ clearScreen: nothing, hasErrorLogged: () => false },
+    warn: (text: string) => void warnings.push(text),
+  };
+  const serve = async (): Promise<void> => {
+    const server = await createServer({ root: game, server: { port: 0 }, customLogger });
+    await server.close();
+  };
+  await serve();
+  expect(existsSync(made)).toBe(false);
+  expect(warnings).toEqual([expect.stringContaining('may not run programs')]);
+
+  const answer = (source: string): void => {
+    const packages = { tween: { source, allowed: true, can: ['editor', 'programs'] } };
+    write(root, 'registry/editor-packages.json', JSON.stringify({ version: 1, packages }));
+  };
+  answer('https://github.com/ada/tween'); // that was another one
+  await serve();
+  expect(existsSync(made)).toBe(false);
+
+  answer(realpathSync(folder));
+  warnings.length = 0;
+  await serve();
+  const packages = [{ name: 'tween', folder: realpathSync(folder).replaceAll('\\', '/') }];
+  expect(JSON.parse(readFileSync(made, 'utf8'))).toEqual({ command: 'serve', packages });
+  expect(warnings).toEqual(['tween: It took a while.']);
+
+  rmSync(made);
+  const play = new PlayServer(game, join(root, 'cache'));
+  await play.add({ project: 'game', scene: '{}', scripts: [] });
+  await play.close();
+  expect(existsSync(made)).toBe(false);
+
+  vi.stubEnv('EASEL_TEST_FAILS', '1');
+  await expect(build({ root: game, logLevel: 'silent' })).rejects.toThrow('tween: No compiler.');
+});

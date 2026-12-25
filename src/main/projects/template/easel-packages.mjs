@@ -229,7 +229,7 @@ export function gameApi(root) {
 /** What a package needs. Easel tells its author about mistakes, which are left out here. */
 function packageNeeds(name, folder) {
   const info = readJson(join(folder, 'package.json'));
-  const { api, dependencies } = record(info?.easel) ? info.easel : {};
+  const { api, dependencies, prepare } = record(info?.easel) ? info.easel : {};
   const needs = Object.entries(record(dependencies) ? dependencies : {}).filter(([, need]) =>
     record(need),
   );
@@ -240,7 +240,80 @@ function packageNeeds(name, folder) {
     packages: needs.filter(([, need]) => need.optional !== true).map(([other]) => other),
     /** Those too that it only works with. */
     others: needs.map(([other]) => other),
+    /** Its module that runs before npm run dev and builds. */
+    prepare: isPrepareModule(prepare) ? prepare : undefined,
   };
+}
+
+/** A path in the package, such as `prepare.js`. */
+export function isPrepareModule(path) {
+  return (
+    typeof path === 'string' &&
+    /^(?!\.\.?\/)[\w-][\w./-]*\.m?js$/.test(path) &&
+    !path.includes('..')
+  );
+}
+
+/**
+ * Whether the user lets a package run programs on this computer. Easel asks about that when the package
+ * is imported, and remembers where it came from: see docs/packages.md of Easel.
+ * @param folder Its real path.
+ */
+function mayRunPrograms(name, url, folder) {
+  const user = dirname(registryFile());
+  const read = (file) => {
+    const { packages } = readJson(join(user, file)) ?? {};
+    return record(packages) ? packages : {};
+  };
+  const sources = [url];
+  if (!url) {
+    sources.push(folder);
+    // The one copy of an online package that this computer has.
+    const downloads = join(user, 'package-downloads');
+    if (existsSync(downloads) && contains(realpathSync(downloads), folder)) {
+      sources.push(read('online-packages.json')[name]?.url);
+    }
+  }
+  return Object.entries(read('editor-packages.json')).some(
+    ([key, given]) =>
+      (key === name || key.startsWith(name + ' ')) &&
+      given?.allowed === true &&
+      Array.isArray(given.can) &&
+      given.can.includes('programs') &&
+      typeof given.source === 'string' &&
+      sources.includes(given.source),
+  );
+}
+
+/**
+ * Lets packages make files that the game needs, such as compiled code. Play does not call this, as
+ * they do it with their code for the editor there.
+ */
+async function preparePackages(packages, { root, command, log, warn }) {
+  const all = packages.map(({ name, path }) => ({ name, folder: path }));
+  for (const { name, title, url, path, module } of packages) {
+    if (!module) continue;
+    if (!mayRunPrograms(name, url, realpathSync(path))) {
+      warn(
+        title +
+          ' did not prepare anything, because it may not run programs on this computer. Allow in Editor… in Easel’s Package Manager changes that.',
+      );
+      continue;
+    }
+    try {
+      const { prepare } = await import(pathToFileURL(join(path, module)).href);
+      const say = (message) => title + ': ' + message;
+      await prepare({
+        ...{ root, command, packages: all },
+        log: (message) => log(say(message)),
+        warn: (message) => warn(say(message)),
+      });
+    } catch (error) {
+      const message = title + ': ' + (error?.message ?? error);
+      if (command === 'build') throw new Error(message, { cause: error });
+      warn(message); // the rest of the game still works
+    }
+  }
 }
 
 /** Packages start after those that they need or work with, and otherwise by name. */
@@ -369,11 +442,12 @@ export function linkedPackages(play) {
       warnings = [];
       const packages = packageList(root);
       const order = [];
+      const prepared = [];
       if (!packages.length) return;
       if (existsSync(join(root, 'public', packageMount))) {
         throw new Error('Move public/' + packageMount + ' before using linked packages.');
       }
-      for (const { name, folder, available } of packages) {
+      for (const { name, folder, available, url } of packages) {
         if (!available) {
           const { version = '' } = readLinks(root).packages[name];
           throw new Error(
@@ -383,7 +457,8 @@ export function linkedPackages(play) {
           );
         }
         const path = normalize(realpathSync(folder));
-        const { title, version, api, packages: needed, others } = packageNeeds(name, path);
+        const about = packageNeeds(name, path);
+        const { title, version, api, packages: needed, others } = about;
         const missing = needed.find((other) => !packages.some((item) => item.name === other));
         if (missing) {
           throw new Error(
@@ -414,8 +489,18 @@ export function linkedPackages(play) {
           started.push({ name, title, version, needs: needed, types, entry });
         }
         order.push({ name, needs: others });
+        prepared.push({ name, title, url, path, module: about.prepare });
       }
       const names = inStartOrder(order).map((item) => item.name);
+      if (!play) {
+        const isQuiet = config.logLevel && config.logLevel !== 'info';
+        prepared.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
+        await preparePackages(prepared, {
+          ...{ root, command },
+          log: (message) => !isQuiet && console.log(message),
+          warn: (message) => warnings.push(message),
+        });
+      }
       started.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
       return {
         resolve: { dedupe: ['playcanvas'] },

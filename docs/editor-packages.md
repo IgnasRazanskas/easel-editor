@@ -903,4 +903,5 @@ others need too, write a file with `easel.assets.write`.
 - Editor code in Play windows, the launcher or the Settings window
 - Packages from npm, and the modules of Node. A [program](#programs) can use them
 - A terminal, in which users can type
-- Running without a project, or in builds with `npm run build`
+- Running without a project, or in builds with `npm run build`. A module of the package can
+  [prepare files](packages.md#files-that-are-made-before-a-build) for those
