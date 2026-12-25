@@ -304,6 +304,7 @@ export function createEasel(
     remove: (path) => withFiles((bridge) => bridge.remove(name, path)),
     install: ({ from, to = '', replace = false, package: source = name }) =>
       withFiles((bridge) => bridge.install(name, source, from, to, replace)),
+    bundleScripts: (options) => withFiles((bridge) => bridge.bundleScripts(name, options)),
     onChange: (listener) => {
       check('files');
       return scope.add(parts.projectFiles?.onRead(() => scope.run(listener)) ?? (() => undefined));

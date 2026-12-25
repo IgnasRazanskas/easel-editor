@@ -22,6 +22,7 @@ import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type { CodeCheckState } from '../shared/problems';
 import type { ProgramState } from '../shared/programs';
 import type { InstallResult, ListedFile } from '../shared/project-files';
+import type { ScriptBundle } from '../shared/script-bundle';
 import type {
   CopyResult,
   FileChange,
@@ -186,6 +187,8 @@ const bridge: EaselBridge = {
       ipcRenderer.invoke(IpcChannel.ReadPackageFile, ...options) as Promise<Uint8Array>,
     install: (...options) =>
       ipcRenderer.invoke(IpcChannel.InstallProjectFiles, ...options) as Promise<InstallResult>,
+    bundleScripts: (name, options) =>
+      ipcRenderer.invoke(IpcChannel.BundleScripts, name, options) as Promise<ScriptBundle>,
     onRead: (listener) => subscribe(IpcChannel.ProjectRead, listener),
   },
   packagePlay: {

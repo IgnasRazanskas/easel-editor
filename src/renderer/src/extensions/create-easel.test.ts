@@ -52,6 +52,7 @@ describe('the easel API', () => {
     listPackage: vi.fn(() => Promise.resolve([{ path: 'server/a.rs', size: 2 }])),
     readPackage: vi.fn(() => Promise.resolve(new TextEncoder().encode('fn'))),
     install: vi.fn<ProjectFilesBridge['install']>(),
+    bundleScripts: vi.fn<ProjectFilesBridge['bundleScripts']>(),
     onRead: vi.fn((listener: () => void) => {
       read.add(listener);
       return () => void read.delete(listener);
@@ -164,6 +165,12 @@ describe('the easel API', () => {
     const again = easel.files.install({ from: 'template', replace: true });
     await expect(again).rejects.toThrow(/^a\.js could not/);
     expect(projectFiles.install).toHaveBeenLastCalledWith('maps', 'maps', 'template', '', true);
+
+    const bundle = { code: 'start();', map: '{}', file: 'C:/maps.js', scripts: [] };
+    projectFiles.bundleScripts.mockResolvedValueOnce(bundle);
+    const options = { entry: 'bots/start.js', extends: 'Bot' };
+    expect(await easel.files.bundleScripts(options)).toEqual(bundle);
+    expect(projectFiles.bundleScripts).toHaveBeenLastCalledWith('maps', options);
   });
 
   it('knows the packages of the project, and uses their files', async () => {

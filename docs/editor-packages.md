@@ -452,18 +452,62 @@ the project there is [`easel.files`](#files-of-the-project).
 `src/scripts/` or a template that the package comes with. It needs `"files"` in
 [`easel.uses`](#outside-of-the-window). Paths are relative to the project.
 
-| Call                                | Does                                                                                                                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `await files.list(folder)`          | All files in a folder and in those in it, as `{ path, size }`. The project itself without a folder. `list(folder, { deep: false })` leaves out those in the folders in it |
-| `await files.read(path)`            | The bytes of a file. `readText` gives text. Rejects if there is no such file                                                                                              |
-| `await files.write(path, contents)` | Writes text or bytes, and makes folders. **It replaces the file that is there**                                                                                           |
-| `await files.remove(path)`          | Moves a file or folder to the Recycle Bin or Trash, without a question. Ask with `easel.confirm` before                                                                   |
-| `await files.install({ from, to })` | Copies a folder of the package to one of the project, which is the project itself by default. With `package`, that of [another package](#other-packages-of-the-project)   |
-| `files.onChange(listener)`          | Calls back each time that Easel has read the project again, see [below](#when-files-change)                                                                               |
+| Call                                 | Does                                                                                                                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `await files.list(folder)`           | All files in a folder and in those in it, as `{ path, size }`. The project itself without a folder. `list(folder, { deep: false })` leaves out those in the folders in it |
+| `await files.read(path)`             | The bytes of a file. `readText` gives text. Rejects if there is no such file                                                                                              |
+| `await files.write(path, contents)`  | Writes text or bytes, and makes folders. **It replaces the file that is there**                                                                                           |
+| `await files.remove(path)`           | Moves a file or folder to the Recycle Bin or Trash, without a question. Ask with `easel.confirm` before                                                                   |
+| `await files.install({ from, to })`  | Copies a folder of the package to one of the project, which is the project itself by default. With `package`, that of [another package](#other-packages-of-the-project)   |
+| `await files.bundleScripts(options)` | Makes one file of scripts of the game for [a program without a page](#scripts-for-a-program-without-a-page)                                                               |
+| `files.onChange(listener)`           | Calls back each time that Easel has read the project again, see [below](#when-files-change)                                                                               |
 
 Not possible: files in `public/`, which are for [`easel.assets`](#files); anything in a folder `.git`,
 `.easel` or `node_modules`; other places on the computer, also through links; and changing what Easel
 updates itself, `easel-packages.mjs` and `src/easel/`. Undo in Easel does not take these changes back.
+
+### Scripts for a program without a page
+
+A package can have a program that runs scripts of the game itself, such as a server with a JavaScript engine or a test with
+bots. `files.bundleScripts` puts the scripts that are for it into one file, with everything that they import:
+
+```js
+const { file, scripts } = await easel.files.bundleScripts({
+  entry: 'robot/start.js', // a module of the package
+  extends: 'Bot', // a class that the package exports
+  without: ['update', '*Changed', '@shown'],
+});
+await easel.programs.start({
+  id: 'bots',
+  command: easel.package.file('robot/bots.exe'),
+  args: [file],
+});
+```
+
+```js
+// robot/start.js of the package
+export class Bot {} // what the scripts import from the package here
+export function start(classes) {
+  for (const type of classes) console.log(type.name); // Guard, Boss
+}
+```
+
+| Option    | Default   | Meaning                                                                                                                                                                                                                                                  |
+| --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entry`   |           | The module that starts them. It exports `start(classes)`, which is called once their files ran. Scripts that import the package get this module instead of its `index`                                                                                   |
+| `extends` |           | The name of a class of the package. Only scripts that extend it are in the file, also through other scripts and in linked packages. They have to be exported at the top level of a file in `src/scripts/` or in `scripts/` of a package                  |
+| `without` | `[]`      | Functions of these scripts that the program does not run. What is in them is left out, so their imports are too. `'update'` is one name, `'*Changed'` all that end so, and `'@shown'` those with that [tag](packages.md#tags-in-the-comments-of-scripts) |
+| `mode`    | `'build'` | `'play'` makes `import.meta.env.DEV` true                                                                                                                                                                                                                |
+
+It gives `{ code, map, file, scripts }`: the code as one classic script in the JavaScript of today, its source map as a text, where Easel put both
+on this computer (`file`, and `file` with `.map` after it), and a list of the classes as `{ name, path }`. The next call of the package
+replaces the files, so copy them if they have to stay, for example with `output.write('scripts.js', code)` in a [step of a build](#build-game).
+
+- PlayCanvas is there as far as scripts use it, for example `Vec3`. Files of the interface such as `.vue` and `.css` are empty.
+- Names of the **import map** cannot be in it, because only pages load them. The call says which one, if something that stays uses it.
+- `document`, `window` and so on are not there, unless the program has them. A module that needs them while it loads can only be used in functions of `without`.
+- In the source map, `ignoreList` has the numbers of the files that are not of the game, as in browsers.
+- It rejects with what is wrong if a script has a mistake.
 
 ### When files change
 

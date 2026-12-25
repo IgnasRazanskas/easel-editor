@@ -28,6 +28,7 @@ import type {
 } from './claude';
 import type { TaskChange, TaskList } from './claude-tasks';
 import type { ObjectAction } from './object-actions';
+import type { ScriptBundle, ScriptBundleOptions } from './script-bundle';
 import type { PackagesInPlay } from './package-play';
 import type { PackageTool } from './package-tools';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
@@ -229,6 +230,8 @@ export interface ProjectFilesBridge {
     to: string,
     replaces: boolean,
   ): Promise<InstallResult>;
+  /** Puts scripts of the project together for a program of the package. */
+  bundleScripts(name: string, options: ScriptBundleOptions): Promise<ScriptBundle>;
   /** Called each time the project was read again. Its files outside of `public` can be others then. */
   onRead(listener: () => void): () => void;
 }
@@ -519,6 +522,7 @@ export const IpcChannel = {
   ListPackageFiles: 'easel:list-package-files',
   ReadPackageFile: 'easel:read-package-file',
   InstallProjectFiles: 'easel:install-project-files',
+  BundleScripts: 'easel:bundle-scripts',
   SetPackageTools: 'easel:set-package-tools',
   ShowInPlay: 'easel:show-in-play',
   CountPlayWindows: 'easel:count-play-windows',

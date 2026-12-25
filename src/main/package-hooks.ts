@@ -1,10 +1,12 @@
 // What packages that extend the editor ask of the main process, for the calls in `editor-api.ts`.
-import { ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import { join } from 'node:path';
 import { IpcChannel } from '../shared/ipc';
 import { isPackagesInPlay } from '../shared/package-play';
 import { isPackageTools } from '../shared/package-tools';
 import type { PackageUse } from '../shared/packages';
 import { isProgramCommand } from '../shared/programs';
+import { isScriptBundleOptions } from '../shared/script-bundle';
 import type { StepFolder } from '../shared/build';
 import { isStepAnswer } from './build/build-actions';
 import type { BuildSteps } from './build/build-steps';
@@ -152,6 +154,13 @@ function registerFiles(handle: Handle): void {
       });
     },
   );
+  handle(IpcChannel.BundleScripts, 'files', async ({ session }, { name }, options: unknown) => {
+    if (!isScriptBundleOptions(options)) throw new TypeError('Expected what to make of scripts');
+    const folder = join(app.getPath('userData'), 'script-bundles');
+    // It brings Vite with it, which Easel does not need to start.
+    const { bundleScripts } = await import('./build/bundle-scripts');
+    return bundleScripts(session.project.path, name, options, folder);
+  });
 }
 
 function registerPrograms(handle: Handle): void {

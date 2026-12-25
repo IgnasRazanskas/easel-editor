@@ -533,6 +533,40 @@ export interface Files {
    * Links, `node_modules` and folders with a `CACHEDIR.TAG`, such as the `target` of Cargo, are left out.
    */
   install(options: InstallOptions): Promise<InstallResult>;
+  /**
+   * Makes one file of the scripts of the game that a program of the package runs without a page, such as a
+   * server. Everything that they import is in it, also from npm and of PlayCanvas, but only what they use.
+   */
+  bundleScripts(options: ScriptBundleOptions): Promise<ScriptBundle>;
+}
+
+export interface ScriptBundleOptions {
+  /**
+   * A module of the package, such as `robot/start.js`. It exports `start(classes)`, which gets the classes
+   * once their files ran. For the scripts, it is what they import from the package.
+   */
+  entry: string;
+  /** The name of a class that the package exports. Only scripts that extend it are in the file. */
+  extends: string;
+  /**
+   * Functions of these scripts that the program does not run. What is in them is left out, with the imports
+   * that only they use. `'update'` is one name, `'*Changed'` many, and `'@shown'` those with that
+   * tag of `easel.scriptTags` in their comment.
+   */
+  without?: readonly string[];
+  /** `'play'` makes `import.meta.env.DEV` true, as in Play. `'build'` by default. */
+  mode?: 'play' | 'build';
+}
+
+export interface ScriptBundle {
+  /** A classic script for an engine that knows today's JavaScript. */
+  readonly code: string;
+  /** Its source map as JSON. The files are named from the project, and `ignoreList` has those of the package. */
+  readonly map: string;
+  /** Where Easel put it on this computer, with `.map` next to it, until the package asks again. */
+  readonly file: string;
+  /** The classes in it, with their files. */
+  readonly scripts: readonly { readonly name: string; readonly path: string }[];
 }
 
 export interface InstallOptions {
