@@ -305,7 +305,8 @@
 .field[inert] {
   opacity: 0.5;
 }
-.package-question {
+/* Both classes, as the other one has a width and no padding, and can come later in a build. */
+.game-settings.package-question {
   width: min(420px, 90vw);
   padding: 16px;
 }
