@@ -30,6 +30,7 @@ import type { TaskChange, TaskList } from './claude-tasks';
 import type { GameServerState } from './game-server';
 import type { ObjectAction } from './object-actions';
 import type { PackagesInPlay } from './package-play';
+import type { PackageTool } from './package-tools';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
 import type { CodeCheckState, CodePlace, GameMessage } from './problems';
 import type { ProgramCommand, ProgramState, ProgramUpdate } from './programs';
@@ -475,6 +476,8 @@ export interface EaselBridge {
   confirmPrefabChanges(name: string): Promise<PrefabChangesChoice>;
   /** Shows the commands of packages in the native menu, instead of those from before. */
   setPackageCommands(commands: PackageCommand[]): void;
+  /** Tells which tools packages have for the AI of the AI Code panel, each time there are others. */
+  setPackageTools(tools: PackageTool[]): void;
   /** What the native menu has now, without the item that opens the list of all actions. */
   readMenu(): Promise<MenuAction[]>;
   /** Does what a click on an item of {@link readMenu} does. */
@@ -510,6 +513,7 @@ export const IpcChannel = {
   WriteAnyProjectFile: 'easel:write-any-project-file',
   RemoveProjectFile: 'easel:remove-project-file',
   InstallProjectFiles: 'easel:install-project-files',
+  SetPackageTools: 'easel:set-package-tools',
   ShowInPlay: 'easel:show-in-play',
   CountPlayWindows: 'easel:count-play-windows',
   PlayWindowsChanged: 'easel:play-windows-changed',

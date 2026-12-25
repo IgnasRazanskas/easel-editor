@@ -124,7 +124,9 @@ export function toolIcon(name: string): SVGSVGElement {
 
 function renderTool(item: ToolItem, context: MessageContext): HTMLElement {
   const { name, input, state, output } = item;
-  const { title, subject } = nameTool(name, input, context.folder);
+  const named = nameTool(name, input, context.folder);
+  // Those of packages have one, as only the main process knew them.
+  const { title, subject } = item.title ? { title: item.title, subject: valuesOf(input) } : named;
   const label = STATES[state];
   const stateIcon = icon(STATE_ICONS[state]);
   if (state === 'running') stateIcon.classList.add('claude-spin');
@@ -135,7 +137,7 @@ function renderTool(item: ToolItem, context: MessageContext): HTMLElement {
   );
   mark.setAttribute('aria-label', label);
   const summary = [
-    h('span', { class: `claude-tool-icon ${state}` }, toolIcon(name)),
+    h('span', { class: `claude-tool-icon ${state}` }, item.title ? icon('puzzle') : toolIcon(name)),
     h('span', { class: 'claude-tool-title', text: title }),
     h('span', { class: 'claude-tool-subject', text: subject, title: subject }),
     mark,
@@ -246,6 +248,14 @@ function subjectOf(input: Input): string {
   }
   if (Array.isArray(ids)) return ids.length === 1 ? '1 object' : `${ids.length} objects`;
   return [page, path, template, kind, search].filter((v) => typeof v === 'string').join(' ');
+}
+
+/** The texts and numbers that the tool of a package was called with. */
+function valuesOf(input: Input): string {
+  return Object.values(input)
+    .flat()
+    .filter((value) => typeof value === 'string' || typeof value === 'number')
+    .join(' ');
 }
 
 /** What a tool is about to do, or did: the change of a file, the command and the like. */

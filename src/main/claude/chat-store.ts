@@ -93,13 +93,14 @@ function readItem(value: unknown): ChatItem | null {
   if (!isRecord(value) || typeof value.id !== 'string') return null;
   const { id, kind, text } = value;
   if (kind === 'tool') {
-    const { name, input, state, output } = value;
+    const { name, title, input, state, output } = value;
     if (typeof name !== 'string' || !isRecord(input)) return null;
     const isDone = state === 'done' || state === 'failed';
     return {
       id,
       kind,
       name,
+      ...(typeof title === 'string' ? { title } : {}),
       input,
       state: isDone ? state : 'stopped', // it was running when Easel ended
       output: typeof output === 'string' ? output : '',

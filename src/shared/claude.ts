@@ -87,6 +87,8 @@ export interface ToolItem {
   id: string;
   kind: 'tool';
   name: string;
+  /** What to call a tool of a package, which can be gone when the chat is shown again. */
+  title?: string;
   input: Record<string, unknown>;
   state: 'running' | 'done' | 'failed' | 'stopped';
   /** What came of it, as text. Long texts are cut off. */

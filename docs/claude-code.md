@@ -353,9 +353,17 @@ ChatGPT reads that one instead.
 that the text is from their authors. `read_docs` lists their pages after those of Easel, such as
 `inventory/guide`, and also searches in them.
 
-When that text changes, such as when a package is imported, the next message in a chat starts its program
-again with the new text, and goes on with the same conversation. Codex keeps the instructions that a
+Packages can add [tools](editor-packages.md#tools-for-the-ai) in the same way. Chats show them with the title of
+the package, such as **Inventory: Add an item**, and a puzzle piece. They need no permission, like the tools of
+Easel. After those that change something, the editor saves and clears the undo history. Stopping the AI
+does not stop the tool of a package that is running.
+
+When any of that changes, such as when a package is imported, the next message in a chat starts its program
+again with it, and goes on with the same conversation. Codex keeps the instructions that a
 conversation began with, so ChatGPT gets the new ones with that message.
+
+What packages add is a part of every chat, so it is limited: 2,000 characters of instructions and 4,000 for the
+tools of a package, and 8,000 and 12,000 for all packages of a project.
 
 ## Where chats are saved
 

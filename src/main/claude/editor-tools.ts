@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ClaudeToolCall, ToolResult } from '../../shared/claude';
 import { CLAUDE_TOOLS, DESCRIBE_EDITOR, SAVE_AFTER_CHANGE } from '../../shared/claude-tools';
+import type { PackageTool } from '../../shared/package-tools';
 import { asRecord } from '../../shared/records';
 import type { PackagePage } from '../projects/package-ai';
 import { readDocs } from './easel-docs';
@@ -24,6 +25,8 @@ export interface EditorToolsHost {
   addServer(): Promise<boolean>;
   /** The docs of the packages that may tell the AI something. */
   packagePages(): PackagePage[];
+  /** The tools that packages add, which run in the editor UI. */
+  packageTools(): readonly PackageTool[];
 }
 
 const DEFAULT_SECONDS = 5;
@@ -53,10 +56,15 @@ export class EditorTools {
       case 'add_server':
         return this.addServer();
     }
-    if (!CLAUDE_TOOLS.some((tool) => tool.name === name && !tool.inMain)) {
-      return { text: `There is no tool ${name}.`, isError: true };
+    if (CLAUDE_TOOLS.some((tool) => tool.name === name && !tool.inMain)) {
+      return this.runInEditor(name, input);
     }
-    return this.runInEditor(name, input);
+    const packaged = this.host.packageTools().find((tool) => tool.name === name);
+    if (!packaged) return { text: `There is no tool ${name}.`, isError: true };
+    const result = await this.runInEditor(name, input);
+    // It can write files with a program, which the editor does not know of.
+    if (packaged.changes) await this.host.reloadProject();
+    return result;
   }
 
   /** Call after Claude changed files without the editor UI, which then saves what it has open. */

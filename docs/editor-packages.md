@@ -57,8 +57,8 @@ in its `package.json`:
 { "name": "tree-baker", "easel": { "api": 2, "uses": ["programs", "files", "build"] } }
 ```
 
-`"ai"` can be on the list too, for a package that
-[tells the AI Code panel something](packages.md#telling-the-ai-how-to-use-a-package). That needs no code.
+`"ai"` can be on the list too. It is for [tools for the AI](#tools-for-the-ai), and for
+[instructions and docs](packages.md#telling-the-ai-how-to-use-a-package), which need no code.
 
 The user is asked about [what is on the list](packages.md#what-it-may-do-outside-of-the-window). A call
 that is not on it, or that the user did not allow, throws an error that says so. If you add something to
@@ -340,6 +340,54 @@ In a menu of the window and in the toolbar, commands are not greyed out: one tha
 [Find Action](editor.md#finding-actions) (`Ctrl+T`) finds commands by their title and that of the
 package, and also tools, and the buttons and checkboxes in panels and sections that are shown. A
 button without text needs an `aria-label` or a `title` for that.
+
+### Tools for the AI
+
+`easel.ai.addTool` gives Claude and ChatGPT in the [AI Code panel](claude-code.md) something to do, next to the
+[tools of Easel](claude-code.md#what-the-ai-can-do-in-the-editor). It needs `"ai"` in
+[`easel.uses`](#outside-of-the-window).
+
+```js
+easel.ai.addTool({
+  name: 'add_item',
+  title: 'Add an item',
+  description: 'Adds an item to public/items.json. Use it instead of writing that file.',
+  input: [
+    { name: 'id', type: 'string', description: 'A unique id, such as "oak-log".' },
+    { name: 'kind', type: 'string', description: 'What it is.', options: ['tool', 'food'] },
+    {
+      name: 'tags',
+      type: 'string',
+      description: 'Words to find it by.',
+      array: true,
+      optional: true,
+    },
+  ],
+  run: async ({ id, kind, tags = [] }) => {
+    const items = JSON.parse(await easel.assets.readText('items.json'));
+    if (items.some((item) => item.id === id)) throw new Error(`There is an item "${id}" already.`);
+    await easel.assets.write('items.json', JSON.stringify([...items, { id, kind, tags }], null, 2));
+    return `Added ${id}. There are ${items.length + 1} items now.`;
+  },
+});
+```
+
+| Field         | Meaning                                                                                                                                                                                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | Lowercase letters, digits and `_`. The AI calls it with the package before it, such as `inventory_add_item`, which can have 52 characters                                                                                                                                          |
+| `title`       | What the chat calls it, after the title of the package: **Inventory: Add an item**                                                                                                                                                                                                 |
+| `description` | Tells the AI what it does and when to use it                                                                                                                                                                                                                                       |
+| `input`       | What it is called with: a list of `{ name, type, description }`, with the type `'string'`, `'number'` or `'boolean'`. `array: true` makes it a list, `optional: true` one that can be left out. `options` are the only texts there are, and `min` and `max` the limits of a number |
+| `readOnly`    | `true` for a tool that only looks. After others, Easel saves the open scene and prefab and [clears the undo history](claude-code.md#saving-and-undo), as after its own tools                                                                                                       |
+| `run`         | Does it. Gets the values by name, which Easel checked, and `{ signal }`, which is aborted when nobody waits anymore                                                                                                                                                                |
+
+What `run` returns goes to the AI: a text, or anything else as JSON, up to 40,000 characters. So does the message
+of an error, which should say what to do instead; the user is not told about it. A tool has five minutes, and
+all other tools wait for it. It runs without a question to the user, who allowed the package.
+
+The names, titles, descriptions and inputs of all tools of a package can have **4,000 characters** together, as
+they are a part of every chat; `addTool` throws if they have more. All packages of a project can have 12,000. The
+tools that were added after that are left out, which the Console tells. Chats get new tools with their next message.
 
 ### Shortcuts
 

@@ -19,10 +19,14 @@ export class Transcript {
   /** Texts that arrived in parts, and will be repeated as a whole. */
   private unconfirmed: TextItem[] = [];
 
-  /** @param onChange Called with an item that is new or was changed. */
+  /**
+   * @param onChange Called with an item that is new or was changed.
+   * @param titleOf Says what to call a tool that the editor UI does not know itself.
+   */
   constructor(
     readonly items: ChatItem[],
     private readonly onChange: (item: ChatItem) => void,
+    private readonly titleOf: (name: string) => string | undefined = () => undefined,
   ) {}
 
   addUser(text: string): void {
@@ -114,7 +118,9 @@ export class Transcript {
         return;
       }
       const name = String(block.name);
-      this.add({ id, kind: 'tool', name, input, state: 'running', output: '' });
+      const title = this.titleOf(name);
+      const about = { name, ...(title === undefined ? {} : { title }) };
+      this.add({ id, kind: 'tool', ...about, input, state: 'running', output: '' });
       return;
     }
     const [kind, text] =

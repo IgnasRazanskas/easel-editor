@@ -2,6 +2,7 @@
 import { ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { IpcChannel } from '../shared/ipc';
 import { isPackagesInPlay } from '../shared/package-play';
+import { isPackageTools } from '../shared/package-tools';
 import type { PackageUse } from '../shared/packages';
 import { isProgramCommand } from '../shared/programs';
 import type { StepFolder } from '../shared/build';
@@ -36,6 +37,11 @@ export function registerPackageHooks(
   ipcMain.handle(IpcChannel.ShowInPlay, (event, state: unknown) => {
     if (!isPackagesInPlay(state)) throw new TypeError('Expected what packages show in games');
     requireSender(event).showInPlay(state);
+  });
+  // The chats only get those of packages that may do that.
+  ipcMain.handle(IpcChannel.SetPackageTools, (event, tools: unknown) => {
+    if (!isPackageTools(tools)) throw new TypeError('Expected tools of packages');
+    requireSender(event).setPackageTools(tools);
   });
   ipcMain.handle(IpcChannel.CountPlayWindows, (event) => requireSender(event).playWindows);
 }

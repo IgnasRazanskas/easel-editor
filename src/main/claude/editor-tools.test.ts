@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ClaudeToolCall } from '../../shared/claude';
+import type { PackageTool } from '../../shared/package-tools';
 import { readDocs } from './easel-docs';
 import { EditorTools, type PlayWindow } from './editor-tools';
 import { describeGame } from './game-messages';
@@ -16,18 +17,23 @@ let windows: PlayWindow[];
 let calls: ClaudeToolCall[];
 let tools: EditorTools;
 let addServer: () => Promise<boolean>;
+let packageTools: PackageTool[];
+const reloadProject = vi.fn(() => Promise.resolve());
 
 beforeEach(() => {
   addServer = () => Promise.resolve(true);
   vi.useFakeTimers();
   windows = [];
   calls = [];
+  packageTools = [];
+  reloadProject.mockClear();
   tools = new EditorTools({
     send: (call) => calls.push(call),
-    reloadProject: () => Promise.resolve(),
+    reloadProject,
     playWindows: () => windows,
     addServer: () => addServer(),
     packagePages: () => [{ name: 'inventory/guide', title: 'Inventory', text: '# Guide' }],
+    packageTools: () => packageTools,
   });
 });
 afterEach(() => void vi.useRealTimers());
@@ -48,6 +54,21 @@ it('asks the editor, and passes on its answer', async () => {
   expect(calls).toMatchObject([{ name: 'get_scene', input: { object: 'a' } }]);
   tools.answer(calls[0]!.id, { text: 'nothing' });
   expect(await result).toEqual({ text: 'nothing' });
+});
+
+it('runs the tools of packages in the editor, and looks for files after a change', async () => {
+  expect(await tools.call('maps_plant', {})).toMatchObject({ isError: true });
+  const about = { package: 'maps', title: 'Maps: Plant', description: 'Plants.', inputSchema: {} };
+  for (const changes of [false, true]) {
+    packageTools = [{ ...about, name: 'maps_plant', changes }];
+    reloadProject.mockClear();
+    const result = tools.call('maps_plant', { name: 'Oak' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.at(-1)).toMatchObject({ name: 'maps_plant', input: { name: 'Oak' } });
+    tools.answer(calls.at(-1)!.id, { text: 'Planted.' });
+    expect(await result).toEqual({ text: 'Planted.' });
+    expect(reloadProject).toHaveBeenCalledTimes(changes ? 2 : 1);
+  }
 });
 
 it('does not wait for an editor that started over', async () => {

@@ -9,6 +9,7 @@ import {
   type ChatUpdate,
   type PermissionRequest,
 } from '../../shared/claude';
+import type { PackageTool } from '../../shared/package-tools';
 import { claudeArguments, ClaudeService } from './claude-service';
 
 const FAKE_CODEX = join(import.meta.dirname, 'fake-codex.mjs');
@@ -81,6 +82,15 @@ async function run(content) {
       subtype: 'mcp_message', server_name: 'easel', message: { jsonrpc: '2.0', id: 7, method, params },
     });
     const list = await call('tools/list');
+    const packaged = list.mcp_response.result.tools.find(({ name }) => name.startsWith('maps_'));
+    if (packaged) {
+      const name = 'mcp__easel__' + packaged.name;
+      const input = { name: 'Oak' };
+      use('tool-9', name, input);
+      const { behavior } = await ask({ subtype: 'can_use_tool', tool_name: name, input });
+      const done = await call('tools/call', { name: packaged.name, arguments: input });
+      used('tool-9', behavior + ' ' + done.mcp_response.result.content[0].text);
+    }
     const good = await call('tools/call', { name: 'get_scene', arguments: { object: 'x' } });
     const bad = await call('tools/call', { name: 'explode', arguments: {} });
     speak(JSON.stringify([list.mcp_response.result.tools.length > 10, good.mcp_response, bad.mcp_response]));
@@ -118,6 +128,7 @@ let root: string;
 let service: ClaudeService;
 let updates: ChatUpdate[];
 let packageInstructions: string;
+let packageTools: PackageTool[];
 const callTool = vi.fn(() => Promise.resolve({ text: 'the scene' }));
 const reloadProject = vi.fn();
 const saveProject = vi.fn(() => Promise.resolve());
@@ -131,6 +142,7 @@ function start(): ClaudeService {
     folder: join(root, '.program files'),
     instructions: 'Be nice.',
     packageInstructions: () => packageInstructions,
+    packageTools: () => packageTools,
     home: root,
     send: (update) => updates.push(structuredClone(update)),
     callTool,
@@ -152,6 +164,7 @@ beforeEach(() => {
   writeFileSync(join(root, 'claude.mjs'), FAKE);
   updates = [];
   packageInstructions = '';
+  packageTools = [];
   vi.clearAllMocks();
   service = start();
 });
@@ -410,6 +423,34 @@ it('gives Claude the instructions of packages, also in a chat that goes on', asy
   expect(instructionsOf(await say('args', first.id))).toBe('Be nice.');
 });
 
+it.each([DEFAULT_CHAT_OPTIONS, CHATGPT])(
+  'gives $agent the tools of packages, also in a chat that goes on',
+  async (options) => {
+    const { id, items } = await finished(send('tools', null, options));
+    expect(shown(items).join()).not.toContain('maps');
+    const inputSchema = { type: 'object', properties: {} };
+    const about = { package: 'maps', title: 'Maps: Plant', description: 'Plants.', inputSchema };
+    packageTools = [{ ...about, name: 'maps_plant', changes: true }];
+    callTool.mockClear();
+    saveProject.mockClear();
+    const chat = await finished(send('tools', id, options));
+    expect(callTool).toHaveBeenCalledWith('maps_plant', { name: 'Oak' });
+    // The editor saved it already, like after the tools of Easel.
+    expect(saveProject).not.toHaveBeenCalled();
+    const planted = { name: 'mcp__easel__maps_plant', title: 'Maps: Plant', state: 'done' };
+    expect(chat.items.findLast(({ kind }) => kind === 'tool')).toMatchObject(planted);
+    service.dispose();
+    packageTools = [];
+    service = start();
+    expect(service.open(id).items).toContainEqual(expect.objectContaining(planted));
+    expect(
+      shown((await finished(send('tools', id, options))).items)
+        .slice(-2)
+        .join(),
+    ).not.toContain('maps');
+  },
+);
+
 it('tells ChatGPT about other instructions of packages once, as it keeps the first', async () => {
   const calls = (method: string): Record<string, unknown>[] =>
     readFileSync(join(root, 'codex-calls.jsonl'), 'utf8')
@@ -523,6 +564,7 @@ it('says when the program is not there', async () => {
     folder: root,
     instructions: '',
     packageInstructions: () => '',
+    packageTools: () => [],
     home: root,
     send: () => undefined,
     callTool,

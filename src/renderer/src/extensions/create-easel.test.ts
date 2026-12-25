@@ -11,6 +11,7 @@ import { SceneSidebar } from '../ui/scene-sidebar';
 import { SceneTools, type SceneTool } from '../ui/scene-tools';
 import { Toolbar } from '../ui/toolbar';
 import { UserSettingsStore } from '../ui/user-settings';
+import { PackageAi } from './ai';
 import { PackageBuild } from './build';
 import { PackageCommands } from './commands';
 import { PackageConsoles } from './consoles';
@@ -84,6 +85,7 @@ describe('the easel API', () => {
       consoles: (consoles = new PackageConsoles(onProblems, onPlay)),
       play: new PackagePlay(onPlay),
       build: new PackageBuild(undefined),
+      ai: new PackageAi(() => undefined),
       projectFiles,
       writeAsset,
       notify: vi.fn(),
@@ -101,6 +103,14 @@ describe('the easel API', () => {
       'easel-asset://editor/maps/editor/a%20b.png?v=a',
     );
     expect(easel.package.file('./tools/cut.mjs')).toBe('D:/maps/tools/cut.mjs');
+  });
+
+  it('needs to list that it gives the AI tools', () => {
+    const tool = { name: 'cut', title: 'Cut', description: 'Cuts a wall.', run: () => undefined };
+    expect(() => easel.ai.addTool(tool)).toThrow('has to list "ai" in "easel.uses"');
+    Object.assign(code, { uses: ['ai'], can: ['ai'] });
+    easel.ai.addTool(tool);
+    expect(() => easel.ai.addTool(tool)).toThrow('There already is a tool for the AI');
   });
 
   it('needs to list what it does outside of the window', async () => {

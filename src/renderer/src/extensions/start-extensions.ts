@@ -8,6 +8,7 @@ import { SceneSidebar } from '../ui/scene-sidebar';
 import { SceneTools } from '../ui/scene-tools';
 import type { UserSettingsStore } from '../ui/user-settings';
 import type { Viewport } from '../viewport/viewport';
+import { PackageAi } from './ai';
 import { PackageBuild } from './build';
 import { PackageCommands } from './commands';
 import { PackageConsoles } from './consoles';
@@ -25,6 +26,8 @@ export interface Extensions {
   play: PackagePlay;
   /** What they add to Build Game. */
   readonly build: PackageBuild;
+  /** The tools that they give the AI. */
+  readonly ai: PackageAi;
   /** Runs a command from a menu of the window. */
   runCommand(id: string): void;
   /** @returns Whether the keys are for packages, or for the sidebar with their sections. */
@@ -47,6 +50,7 @@ export interface ExtensionsOptions
         | 'packagePlay'
         | 'buildSteps'
         | 'setPackageCommands'
+        | 'setPackageTools'
       >
     | undefined;
 }
@@ -92,12 +96,13 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
     .catch(console.error);
   const consoles: PackageConsoles = new PackageConsoles(showAllProblems, playNews.changed);
   const build = new PackageBuild(bridge?.buildSteps);
+  const ai = new PackageAi((tools) => bridge?.setPackageTools(tools));
   const runCommand = (id: string): void => {
     if (!commands.run(id)) notify('This command cannot be used now.');
   };
   const parts: EditorParts = {
     ...options,
-    ...{ sidebar, tools, commands, runCommand, programs, consoles, play, build },
+    ...{ sidebar, tools, commands, runCommand, programs, consoles, play, build, ai },
     projectFiles: bridge?.projectFiles,
   };
 
@@ -117,6 +122,7 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
     commands,
     play,
     build,
+    ai,
     runCommand,
     handleShortcut: (e) => {
       if (e.defaultPrevented || isTyping(e.target) || viewport?.isNavigating) return false;

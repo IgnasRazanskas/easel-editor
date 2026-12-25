@@ -5,6 +5,7 @@ import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../sha
 import { scriptPaths } from '../shared/game-settings';
 import { packageTitle } from '../shared/packages';
 import { NOTHING_IN_PLAY, type PackagesInPlay } from '../shared/package-play';
+import type { PackageTool } from '../shared/package-tools';
 import type { CodePlace } from '../shared/problems';
 import { isRun } from '../shared/programs';
 import { PUBLIC_FOLDER } from '../shared/project';
@@ -63,6 +64,8 @@ export class EditorWindow {
   readonly claude: ClaudeService;
   /** What they can do in the editor. */
   readonly claudeTools: EditorTools;
+  /** What packages add to that, as the editor UI told. */
+  private addedTools: PackageTool[] = [];
 
   /** @param openFile Shows a place in a file of the project in the user's code editor. */
   constructor(
@@ -116,6 +119,7 @@ export class EditorWindow {
         return true;
       },
       packagePages: () => packagePages(session.packages),
+      packageTools: () => this.packageTools,
     });
     this.claude = new ClaudeService({
       root: path,
@@ -123,6 +127,7 @@ export class EditorWindow {
       home: app.getPath('home'),
       instructions: claudeInstructions,
       packageInstructions: () => packageInstructions(session.packages),
+      packageTools: () => this.packageTools,
       send: (update) => send(IpcChannel.ChatUpdated, update),
       callTool: (name, input) => this.claudeTools.call(name, input),
       reloadProject: () => void this.reloadProject().catch(console.error),
@@ -178,6 +183,7 @@ export class EditorWindow {
       this.claudeTools.reset();
       this.programs.drop(isRun).catch(console.error);
       this.showInPlay(NOTHING_IN_PLAY);
+      this.setPackageTools([]);
       this.cancelBuild(); // nobody could anymore
     };
     win.webContents.on('did-navigate', forget);
@@ -260,6 +266,16 @@ export class EditorWindow {
   /** Shows something of packages in the games, or has them wait. */
   showInPlay(state: PackagesInPlay): void {
     this.playServer.showPackages(state);
+  }
+
+  setPackageTools(tools: PackageTool[]): void {
+    this.addedTools = tools;
+  }
+
+  /** The tools for the AI of the packages that may have some. */
+  private get packageTools(): PackageTool[] {
+    const { packages } = this.session;
+    return this.addedTools.filter((tool) => packageCan(packages, tool.package, 'ai'));
   }
 
   private isInGame(): boolean {

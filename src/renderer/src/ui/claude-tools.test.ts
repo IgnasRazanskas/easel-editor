@@ -64,6 +64,7 @@ beforeEach(() => {
     view: null,
     settled: () => Promise.resolve(),
     play: vi.fn(() => Promise.resolve(true)),
+    packageTool: () => undefined,
   };
 });
 
@@ -84,6 +85,30 @@ async function fails(name: string, input: Record<string, unknown> = {}): Promise
 
 const find = (name: string): GameObject =>
   [...editor.scene.objects()].find((object) => object.name === name)!;
+
+it('runs the tools of packages, and saves after those that change something', async () => {
+  let changes = false;
+  context.packageTool = (name) =>
+    name === 'maps_plant'
+      ? {
+          changes,
+          run: ({ name }) => {
+            if (name === undefined) return Promise.reject(new Error('Which name?'));
+            editor.createEmpty();
+            return Promise.resolve(`Planted ${JSON.stringify(name)}.`);
+          },
+        }
+      : undefined;
+  expect(await ok('maps_plant', { name: 'Oak' })).toBe('Planted "Oak".');
+  expect(editor.document.dirty).toBe(true);
+  expect(editor.history.canUndo).toBe(true);
+  changes = true;
+  await ok('maps_plant', { name: 'Fir' });
+  expect(editor.document.dirty).toBe(false);
+  expect(editor.history.canUndo).toBe(false);
+  expect(await fails('maps_plant')).toBe('Which name?');
+  expect(await fails('maps_cut')).toBe('There is no tool maps_cut.');
+});
 
 it('describes the editor for the task list, and saves first only when asked to', async () => {
   editor.createEmpty();

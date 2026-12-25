@@ -50,6 +50,7 @@ export interface Easel {
   readonly consoles: Consoles;
   readonly play: Play;
   readonly build: Build;
+  readonly ai: Ai;
   readonly ui: Ui;
   readonly storage: Storage;
   /** Shows a message in the corner of the window for a few seconds. */
@@ -617,6 +618,61 @@ export interface PlayStart {
   /** Shows in the window what it waits for, such as `Compiling…`. */
   readonly message: (text: string) => void;
 }
+
+// --- The AI Code panel ----------------------------------------------------------------------------
+
+/**
+ * Gives the AI of the **AI Code** panel tools, next to those of Easel. It needs `"ai"` in `easel.uses`
+ * of the `package.json`, which the user has to allow.
+ */
+export interface Ai {
+  /**
+   * Adds a tool, which chats get from their next message on. What all tools of the package say about
+   * themselves can have 4,000 characters together, as it is a part of every chat.
+   */
+  addTool(tool: AiTool): Added;
+}
+
+export interface AiTool {
+  /** Lowercase letters, digits and `_`, such as `add_item`. The AI sees the package before it. */
+  name: string;
+  /** What the chat calls it for the user, such as `Add an item`. */
+  title: string;
+  /** Tells the AI what it does and when to use it. */
+  description: string;
+  /** What it is called with. Easel checks it before `run`. */
+  input?: readonly AiToolInput[];
+  /**
+   * True for a tool that changes nothing. After others, Easel saves the open scene and prefab and
+   * clears the undo history, as after its own tools.
+   */
+  readOnly?: boolean;
+  /**
+   * Does it. What it returns goes to the AI: a text, or anything else as JSON. The message of an error
+   * does too, so it should say what to do instead. It has five minutes, and other tools wait for it.
+   * @param options.signal Aborted when nobody waits for the result anymore.
+   */
+  run: (input: AiToolValues, options: { readonly signal: AbortSignal }) => unknown;
+}
+
+export interface AiToolInput {
+  name: string;
+  type: 'string' | 'number' | 'boolean';
+  /** Tells the AI what it is. */
+  description: string;
+  /** True for a list of these. */
+  array?: boolean;
+  /** The only texts there are. */
+  options?: readonly string[];
+  min?: number;
+  max?: number;
+  /** True if it can be left out. It is not in the values then. */
+  optional?: boolean;
+}
+
+/** By the names in `input`. Their types were checked, so use them as what they are. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AiToolValues = Readonly<Record<string, any>>;
 
 // --- Build Game -----------------------------------------------------------------------------------
 

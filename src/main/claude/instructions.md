@@ -243,8 +243,9 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   with `game.onEntities` and load own files with `game.assetUrl`. For only this game, write a script
   instead.
 - **What the AI must know to use a package** of the user goes in its `ai/instructions.md`, at most 2,000
-  characters, with details in `docs/*.md` and `"ai"` in `easel.uses` (page `packages`).
-- **Extending Easel** (page `editor-packages`): if the user wants a tool, panel, sidebar section or
+  characters, with details in `docs/*.md` and `"ai"` in `easel.uses` (page `packages`). Its editor code adds
+  tools for the AI with `easel.ai.addTool`.
+- **Extending Easel** (page `editor-packages`): for a tool, panel, sidebar section or
   command in the editor itself, write it in `editor/index.js` of a package, never in the scripts of the
   game. The user makes the package with **New Package…** and **Add Editor Code** in the Package Manager,
   which also allows it to run. Read the page first: use only what it lists, and what it makes in scenes
@@ -260,10 +261,10 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   panel. Do not commit, switch branches or discard changes unless they ask.
 - **Build Game** makes the finished web build, and **Test on a phone** serves the game to phones; both
   are buttons for the user. `npm run build` works too, but only Build Game also makes the finished
-  multiplayer server, with a program for Windows and one for Linux (page `multiplayer`). It leaves
+  multiplayer server, for Windows and Linux (page `multiplayer`). It leaves
   out assets that no scene, setting or code names, so write paths out in scripts
   (`'levels/' + n + '.json'` is fine), and tag assets whose paths scripts get in another way (page
-  `projects`). It minifies everything and removes comments, so do not minify files by hand, and do not
+  `projects`). It minifies everything and removes comments, so do not minify files by hand, or
   write code that reads its own source or names of functions. Builds are kept in
   `.easel/builds/<version>/`, with a `build.json` about each; the user deletes them in the **History**
   of Build Game.

@@ -57,6 +57,13 @@ export interface ToolContext {
   settled: () => Promise<void>;
   /** Opens a Play window. Resolves to false if that failed. */
   play: () => Promise<boolean>;
+  /** Finds a tool that a package added. */
+  packageTool: (name: string) => PackageToolRunner | undefined;
+}
+
+interface PackageToolRunner {
+  changes: boolean;
+  run(input: Input): Promise<string>;
 }
 
 /** How often to look whether the user let go of a gizmo. */
@@ -86,7 +93,11 @@ export function runClaudeTool(
 
 /** Never rejects, so that the next call runs too. */
 async function runNow(context: ToolContext, name: string, input: Input): Promise<ToolResult> {
-  const run = name === DESCRIBE_EDITOR ? describeAll : TOOLS[name];
+  const packaged = context.packageTool(name);
+  const run =
+    name === DESCRIBE_EDITOR
+      ? describeAll
+      : (TOOLS[name] ?? (packaged && ((_: ToolContext, input: Input) => packaged.run(input))));
   const isSave = name === SAVE_AFTER_CHANGE;
   if (!run && !isSave) return { text: `There is no tool ${name}.`, isError: true };
   try {
@@ -95,7 +106,10 @@ async function runNow(context: ToolContext, name: string, input: Input): Promise
       await new Promise((resolve) => setTimeout(resolve, EDIT_WAIT_MS));
     }
     const text = run ? await run(context, input) : '';
-    const changes = isSave || CLAUDE_TOOLS.some((tool) => tool.name === name && tool.changes);
+    const changes =
+      isSave ||
+      packaged?.changes ||
+      CLAUDE_TOOLS.some((tool) => tool.name === name && tool.changes);
     if (!changes || (await saveAndForget(context))) return { text };
     return { text: `${text}\n\n${NOT_SAVED}` };
   } catch (error) {

@@ -1,4 +1,4 @@
-import { findEaselTool } from '../../shared/claude-tools';
+import { findEaselTool, findTool, isEaselTool } from '../../shared/claude-tools';
 import {
   AGENT_NAMES,
   isEffort,
@@ -16,6 +16,7 @@ import {
   type ToolItem,
   type ToolResult,
 } from '../../shared/claude';
+import type { PackageTool } from '../../shared/package-tools';
 import { asRecord, isRecord } from '../../shared/records';
 import type { AgentProcess, Message, ProcessListener } from './claude-process';
 import type { StoredChat } from './chat-store';
@@ -43,6 +44,8 @@ export interface ChatHost {
   ): AgentProcess;
   /** What the packages of the project add to the instructions now. Empty if it is nothing. */
   packageInstructions(): string;
+  /** What they add to the tools of Easel now. */
+  packageTools(): readonly PackageTool[];
   /** Runs one of the tools of Easel. */
   callTool(name: string, input: Record<string, unknown>): Promise<ToolResult>;
   /**
@@ -125,6 +128,8 @@ export class ChatRunner {
   private turn: Turn | null = null;
   /** What packages added to the instructions of the program. */
   private added = '';
+  /** The tools of packages that the program was started with. */
+  private packageTools: readonly PackageTool[] = [];
   /** What the program was told about the project last. */
   private knownProject: string | null = null;
   private readonly changedItems = new Map<string, ChatItem>();
@@ -135,10 +140,14 @@ export class ChatRunner {
     readonly stored: StoredChat,
     private readonly host: ChatHost,
   ) {
-    this.transcript = new Transcript(stored.items, (item) => {
-      this.changedItems.set(item.id, item);
-      this.updateSoon();
-    });
+    this.transcript = new Transcript(
+      stored.items,
+      (item) => {
+        this.changedItems.set(item.id, item);
+        this.updateSoon();
+      },
+      (name) => findTool(this.packageTools, name)?.title,
+    );
   }
 
   get id(): string {
@@ -277,7 +286,8 @@ export class ChatRunner {
   private async ready(): Promise<AgentProcess> {
     const { options, sessionId } = this.stored;
     const added = this.host.packageInstructions();
-    const wanted = JSON.stringify([options, added]);
+    const packageTools = this.host.packageTools();
+    const wanted = JSON.stringify([options, added, packageTools]);
     if (this.process?.isRunning && this.startedWith === wanted) return this.process;
     this.process?.close();
     this.process = null;
@@ -297,6 +307,7 @@ export class ChatRunner {
     this.process = process;
     this.startedWith = wanted;
     this.added = added;
+    this.packageTools = packageTools;
     // Claude Code uses the instructions that it starts with, also for an earlier conversation.
     if (sessionId === null || this.agent === 'claude') this.toldPackages();
     try {
@@ -347,7 +358,7 @@ export class ChatRunner {
     }
     if (this.turn) this.turn.limit = nextUsageLimit(this.turn.limit, message);
     const finished = this.transcript.receive(message);
-    if (finished.some(({ name }) => !READING_TOOLS.includes(name) && !findEaselTool(name))) {
+    if (finished.some(({ name }) => !READING_TOOLS.includes(name) && !isEaselTool(name))) {
       this.host.changedFiles();
     }
     if (finished.some(changedWithoutEditor)) this.host.saveProject();
@@ -468,7 +479,9 @@ export class ChatRunner {
         return this.askToUse(id, request);
       case 'mcp_message': {
         const call = this.host.callTool.bind(this.host);
-        return { mcp_response: await answerToolServer(asRecord(request.message), call) };
+        return {
+          mcp_response: await answerToolServer(asRecord(request.message), this.packageTools, call),
+        };
       }
     }
     throw new Error(`Easel does not support ${String(request.subtype)}.`);
@@ -478,7 +491,7 @@ export class ChatRunner {
     const tool = String(request.tool_name);
     const input = asRecord(request.input);
     // They work through the editor, which refuses what would lose changes.
-    if (findEaselTool(tool)) return Promise.resolve({ behavior: 'allow', updatedInput: input });
+    if (isEaselTool(tool)) return Promise.resolve({ behavior: 'allow', updatedInput: input });
     if (this.turn?.isStopping) {
       return Promise.resolve({ behavior: 'deny', message: 'The user stopped this.' });
     }
@@ -526,8 +539,10 @@ export class ChatRunner {
 /** The editor saves by itself after the tools of Easel that run in it. */
 function changedWithoutEditor({ name, state }: ToolItem): boolean {
   if (state !== 'done') return false;
-  const tool = findEaselTool(name);
-  if (tool) return Boolean(tool.inMain && tool.changes);
+  if (isEaselTool(name)) {
+    const tool = findEaselTool(name);
+    return Boolean(tool?.inMain && tool.changes);
+  }
   return !READING_TOOLS.includes(name);
 }
 

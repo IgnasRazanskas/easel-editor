@@ -247,6 +247,9 @@ const bridge: EaselBridge = {
   confirmPrefabChanges: (name) =>
     ipcRenderer.invoke(IpcChannel.ConfirmPrefabChanges, name) as Promise<PrefabChangesChoice>,
   setPackageCommands: (commands) => ipcRenderer.send(IpcChannel.SetPackageCommands, commands),
+  setPackageTools: (tools) => {
+    ipcRenderer.invoke(IpcChannel.SetPackageTools, tools).catch(console.error);
+  },
   readMenu: () => ipcRenderer.invoke(IpcChannel.ReadMenu) as Promise<MenuAction[]>,
   runMenuAction: (id) => ipcRenderer.invoke(IpcChannel.RunMenuAction, id) as Promise<void>,
   onMenuCommand: (listener) => subscribe(IpcChannel.MenuCommand, listener),

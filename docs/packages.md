@@ -726,6 +726,8 @@ Items are described in `public/items.json`, never in scripts. Add one with a uni
 the component `inventory:container` with that id in `items`. Read `inventory/guide` before you change slots.
 ```
 
+Editor code can also give the AI [tools](editor-packages.md#tools-for-the-ai), such as one that adds an item.
+
 The page `docs/guide.md` of the package `inventory` is `inventory/guide` for the AI. Links between pages can be
 as usual, such as `[Slots](slots.md)`.
 

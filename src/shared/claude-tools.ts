@@ -409,8 +409,21 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   },
 ];
 
+/** Whether Claude calls a tool of Easel or of a package by this name. */
+export function isEaselTool(name: string): boolean {
+  return name.startsWith(PREFIX);
+}
+
 /** The tool of Easel that Claude calls by this name. Undefined for all others. */
 export function findEaselTool(name: string): ClaudeTool | undefined {
-  if (!name.startsWith(PREFIX)) return undefined;
-  return CLAUDE_TOOLS.find((tool) => tool.name === name.slice(PREFIX.length));
+  return findTool(CLAUDE_TOOLS, name);
+}
+
+/** The one of these tools that Claude calls by this name. */
+export function findTool<T extends { name: string }>(
+  tools: readonly T[],
+  name: string,
+): T | undefined {
+  if (!isEaselTool(name)) return undefined;
+  return tools.find((tool) => tool.name === name.slice(PREFIX.length));
 }

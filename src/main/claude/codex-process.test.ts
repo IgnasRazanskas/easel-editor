@@ -43,7 +43,7 @@ function start(options: Partial<CodexOptions> = {}): CodexProcess {
       request: async (_id, request) => {
         if (request.subtype !== 'mcp_message') return decide(request);
         const call = () => Promise.resolve({ text: 'the scene' });
-        return { mcp_response: await answerToolServer(asRecord(request.message), call) };
+        return { mcp_response: await answerToolServer(asRecord(request.message), [], call) };
       },
       cancelled: () => undefined,
       ended: (errors) => (ended = errors),

@@ -83,6 +83,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     confirmDiscard: unused,
     confirmPrefabChanges: unused,
     setPackageCommands: () => undefined,
+    setPackageTools: () => undefined,
     readMenu: () => Promise.resolve([]),
     runMenuAction: () => Promise.resolve(),
     onMenuCommand: () => () => undefined,

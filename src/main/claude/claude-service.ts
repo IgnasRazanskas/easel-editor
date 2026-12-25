@@ -23,6 +23,7 @@ import {
   type ToolResult,
 } from '../../shared/claude';
 import type { TaskGroup, TaskList } from '../../shared/claude-tasks';
+import type { PackageTool } from '../../shared/package-tools';
 import { ChatRunner, readModels, type ChatHost, type TurnResult } from './chat';
 import { ChatStore, newChat } from './chat-store';
 import { ClaudeProcess, type AgentProcess, type ProcessListener } from './claude-process';
@@ -50,6 +51,8 @@ export interface ClaudeServiceOptions {
   instructions: string;
   /** What the packages of the project add to that now. Empty if it is nothing. */
   packageInstructions(): string;
+  /** What packages add to the tools of Easel now. */
+  packageTools(): readonly PackageTool[];
   home: string;
   /** Tells the editor UI. */
   send(update: ChatUpdate): void;
@@ -248,6 +251,10 @@ export class ClaudeService implements ChatHost, TaskHost {
 
   packageInstructions(): string {
     return this.options.packageInstructions();
+  }
+
+  packageTools(): readonly PackageTool[] {
+    return this.options.packageTools();
   }
 
   start(

@@ -19,6 +19,7 @@ import type { SceneTools } from '../ui/scene-tools';
 import type { Toolbar } from '../ui/toolbar';
 import type { UserSettingsStore } from '../ui/user-settings';
 import type { Viewport } from '../viewport/viewport';
+import type { PackageAi } from './ai';
 import type { PackageBuild } from './build';
 import type { PackageCommands } from './commands';
 import { createConsoles, type PackageConsoles } from './consoles';
@@ -63,6 +64,7 @@ export interface EditorParts {
   consoles: PackageConsoles;
   play: PackagePlay;
   build: PackageBuild;
+  ai: PackageAi;
   /** Undefined outside of the desktop app. */
   projectFiles: ProjectFilesBridge | undefined;
   /** Writes a file below `public`. Rejects with a message for the user. */
@@ -269,6 +271,7 @@ export function createEasel(
     consoles: createConsoles(title, parts.consoles, layout, add),
     play: parts.play.createPlay(title, scope),
     build: parts.build.createBuild(title, add, () => check('build')),
+    ai: parts.ai.createAi(title, scope, add, () => check('ai')),
     ui: createUi(scope),
     storage,
     notify: (message) => notify(String(message)),

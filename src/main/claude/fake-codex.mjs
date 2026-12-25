@@ -47,6 +47,14 @@ async function useTools({ url }) {
   };
   const params = { name: 'get_scene', arguments: { object: 'x' } };
   const { result } = await post({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
+  const list = await post({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
+  const packaged = list.result.tools.find(({ name }) => name.startsWith('maps_'));
+  if (packaged) {
+    const params = { name: packaged.name, arguments: { name: 'Oak' } };
+    const { result } = await post({ jsonrpc: '2.0', id: 4, method: 'tools/call', params });
+    const item = { type: 'mcpToolCall', id: 'tool-2', server: 'easel', tool: packaged.name };
+    completed({ ...item, arguments: params.arguments, status: 'completed', result });
+  }
   const item = { type: 'mcpToolCall', id: 'tool-1', server: 'easel', tool: 'get_scene' };
   started({ ...item, arguments: params.arguments, status: 'inProgress' });
   completed({ ...item, arguments: params.arguments, status: 'completed', result });
