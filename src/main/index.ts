@@ -905,11 +905,16 @@ function isFileMove(value: unknown): value is FileMove {
 
 /** Shows the menu of the application, with the commands of the packages in the open project. */
 function showMenu(packageCommands: readonly PackageCommand[] = []): void {
+  // Switching replaces the menu and destroys the window it is in. During the click, Electron still
+  // uses both, which can crash the app.
+  const switchAfterClick = (command: () => Promise<void>) => (): void => {
+    setImmediate(() => void switchProject(command));
+  };
   const actions: MenuActions = {
     getWindow: () => editor?.window ?? null,
-    newProject: () => void switchProject(chooseNewProject),
-    openProject: () => void switchProject(chooseProject),
-    showProjects: () => void switchProject(leaveProject),
+    newProject: switchAfterClick(chooseNewProject),
+    openProject: switchAfterClick(chooseProject),
+    showProjects: switchAfterClick(leaveProject),
     openSettings: () => settingsWindow.open(currentWindow()),
   };
   Menu.setApplicationMenu(buildMenu(actions, packageCommands));
