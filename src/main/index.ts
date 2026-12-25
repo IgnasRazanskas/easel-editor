@@ -77,7 +77,6 @@ import { ensurePackageTypings } from './projects/package-typings';
 import { ensureScriptSnippets } from './projects/script-snippets';
 import { ensureTypings } from './projects/typings';
 import type { ProjectSession } from './projects/session';
-import { addServerFromMenu } from './server-actions';
 import { SettingsWindowHolder } from './settings-window';
 import { REPOSITORY, Updates } from './updates';
 import { createLauncherWindow } from './window';
@@ -750,10 +749,6 @@ function registerEditorIpc(): void {
 
   ipcMain.handle(IpcChannel.StopPhoneTest, (event) => senderOf(event)?.stopPhoneTest());
 
-  ipcMain.handle(IpcChannel.ReadGameServer, (event) => requireSender(event).gameServer.read());
-  ipcMain.handle(IpcChannel.StartGameServer, (event) => requireSender(event).gameServer.start());
-  ipcMain.handle(IpcChannel.StopGameServer, (event) => senderOf(event)?.gameServer.stop());
-
   ipcMain.on(IpcChannel.SetDocumentState, (event, state: unknown) => {
     if (typeof state !== 'object' || state === null) return;
     const { title, dirty } = state as { title?: unknown; dirty?: unknown };
@@ -915,9 +910,6 @@ function showMenu(packageCommands: readonly PackageCommand[] = []): void {
     newProject: () => void switchProject(chooseNewProject),
     openProject: () => void switchProject(chooseProject),
     showProjects: () => void switchProject(leaveProject),
-    addServer: () => {
-      if (editor) void addServerFromMenu(editor);
-    },
     openSettings: () => settingsWindow.open(currentWindow()),
   };
   Menu.setApplicationMenu(buildMenu(actions, packageCommands));

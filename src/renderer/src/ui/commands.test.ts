@@ -4,6 +4,7 @@ import { Editor } from '../core/editor';
 import { handleShortcut, runCommand, type CommandContext } from './commands';
 import type { DocumentController } from './document-controller';
 import { FocusTracker, type FocusArea } from './focus-area';
+import { OutputView } from './output-view';
 
 let editor: Editor;
 let area: FocusArea | null;
@@ -78,9 +79,13 @@ function press(code: string, init: KeyboardEventInit = {}, target: EventTarget =
   return handleShortcut(ctx, event);
 }
 
-it.each<FocusArea>(['versionControl', 'claude', 'serverConsole', 'console'])(
+it.each<FocusArea>(['versionControl', 'claude', 'console', 'package:trees/log'])(
   'leaves the selection alone in %s',
   (panel) => {
+    // Packages can have panels for objects too, but not their consoles.
+    const view = new OutputView('');
+    document.body.append(view.element);
+    if (panel.startsWith('package:')) view.element.querySelector('pre')!.focus();
     editor.createEmpty();
     area = panel;
     for (const code of ['KeyX', 'KeyC', 'KeyV', 'KeyD']) expect(press(code)).toBe(false);
@@ -90,6 +95,7 @@ it.each<FocusArea>(['versionControl', 'claude', 'serverConsole', 'console'])(
     expect(editor.scene.roots).toHaveLength(1);
     expect(editor.hasCopiedObjects).toBe(false);
     expect(renameSelected).not.toHaveBeenCalled();
+    view.element.remove();
   },
 );
 

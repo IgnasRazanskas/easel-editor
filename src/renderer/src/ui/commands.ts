@@ -62,9 +62,9 @@ function selectAll(ctx: CommandContext): void {
 
 /** Panels with text and files, where Copy and the like cannot be meant for the selected objects. */
 function isAboutText(area: FocusArea | null): boolean {
-  return (
-    area === 'versionControl' || area === 'claude' || area === 'serverConsole' || area === 'console'
-  );
+  if (area === 'versionControl' || area === 'claude' || area === 'console') return true;
+  // The consoles of packages.
+  return Boolean(document.activeElement?.closest('.output-view'));
 }
 
 /** Runs a command from the native menu. */

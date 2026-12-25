@@ -194,15 +194,7 @@ describe('adding components in the Inspector', () => {
     openList();
     expect(document.activeElement).toBe(document.querySelector('.add-search'));
     // What the object has already is left out.
-    expect(rows()).toEqual([
-      'Animation',
-      'Audio',
-      'Network',
-      'Physics',
-      'Rendering',
-      'Scripts',
-      'UI',
-    ]);
+    expect(rows()).toEqual(['Animation', 'Audio', 'Physics', 'Rendering', 'Scripts', 'UI']);
     click('Rendering');
     expect(rows()).toEqual(['GSplat', 'Light', 'Particle System', 'Sprite']);
     document.querySelector<HTMLElement>('.add-back')!.click();
@@ -245,20 +237,6 @@ describe('adding components in the Inspector', () => {
     editor.undo();
     expect(object.getComponentByType('rigidbody')!.toJSON()).toEqual({ type: 'rigidbody' });
     expect(second.getComponentByType('rigidbody')!.toJSON()).toEqual({ type: 'rigidbody' });
-  });
-
-  it('gives the owner of a network object its authority, as one undo step', () => {
-    openList();
-    click('Network');
-    click('Network Object');
-    const authority = section('Network Object').querySelector('select')!;
-    authority.value = 'owner';
-    authority.dispatchEvent(new Event('change'));
-    inspector.querySelector<HTMLInputElement>('[aria-label="Sync Scale"]')!.click();
-    const saved = () => object.getComponentByType('network-object')!.toJSON();
-    expect(saved()).toEqual({ type: 'network-object', authority: 'owner', syncScale: true });
-    editor.undo();
-    expect(saved()).toEqual({ type: 'network-object', authority: 'owner' });
   });
 
   it('edits aligned RGB stops across particle systems and undoes the changes together', () => {

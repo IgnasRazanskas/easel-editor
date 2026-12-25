@@ -114,7 +114,7 @@ To change a panel of Easel:
 - `easel.views.show('console')` brings a panel to the front.
 
 The names of the panels are `hierarchy`, `scene`, `inspector`, `project`, `animGraph`,
-`versionControl`, `claude` (AI Code), `serverConsole` and `console`.
+`versionControl`, `claude` (AI Code) and `console`.
 
 ## Scene view
 
@@ -630,8 +630,7 @@ easel.play.onStop(() => easel.notify('Good game!'));
 
 - The window opens at once, and says **Waiting for Tree Baker…** with the title of the package, or what
   `message` gives it: **Tree Baker: Baking trees…** The **Play** button is busy meanwhile.
-- Several packages get ready one after the other. The multiplayer server of the project is built at the same
-  time.
+- Several packages get ready one after the other.
 - After an **error**, the game starts all the same and prints it, and Easel [shows it](#errors). Nothing can
   keep a game from starting for good.
 - `signal` is aborted when nobody waits anymore: the user clicked **Start Without Waiting**, closed the last
@@ -712,10 +711,10 @@ A build with steps goes like this:
 
 1. Easel checks all choices, so that a wrong folder is found before anything runs.
 2. Every step that is on gets ready with `prepare`, one after the other, in the order they were added.
-3. Easel compiles the server if there is one, and builds the game without the files that it does not use.
+3. Easel builds the game without the files that it does not use.
 4. Every step runs with `run`, in the same order. Those without a `folder` add their files to the game, also
    to a zip file. A step does not see what the others add in this build.
-5. Easel replaces the last game, server and folders of steps, all together, and keeps a
+5. Easel replaces the last game and folders of steps, all together, and keeps a
    [copy of each](projects.md#stored-builds).
 
 - **Files the game needs**: write them into `public/` in `prepare`, with [`easel.assets`](#files). Easel

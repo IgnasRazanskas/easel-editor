@@ -33,7 +33,6 @@ const BUILT_INS = new Map<string, { folder: string; icon?: IconName }>([
   ['Anim', { folder: 'Animation' }],
   ['Audio Listener', { folder: 'Audio', icon: 'audioListener' }],
   ['Sound', { folder: 'Audio', icon: 'sound' }],
-  ['Network Object', { folder: 'Network' }],
   ['Character Controller', { folder: 'Physics' }],
   ['Collider', { folder: 'Physics' }],
   ['Joint', { folder: 'Physics' }],

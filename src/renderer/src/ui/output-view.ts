@@ -1,7 +1,7 @@
 import { lastOf, joined, type ProgramOutput } from '../../../shared/programs';
 import { h } from './dom';
 
-/** How much output is kept, in characters, as of the multiplayer server. */
+/** How much output is kept, in characters. */
 const MAX_OUTPUT = 50_000;
 /** How long new output waits for more, in milliseconds. */
 const WAIT_MS = 50;

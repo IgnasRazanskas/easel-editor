@@ -38,7 +38,6 @@ const OPEN_TAB_DELAY_MS = 500;
 /** The panels that reopen beside another one than the Scene. */
 const OPENS_BESIDE: Partial<Record<PanelId, PanelId>> = {
   claude: 'inspector',
-  serverConsole: 'project',
   console: 'project',
 };
 
@@ -126,9 +125,10 @@ export class Dock {
     const group = groupWith(this.tree, panel);
     if (!group) {
       const neighbour = known.beside ?? OPENS_BESIDE[panel];
-      const beside = neighbour && groupWith(this.tree, neighbour);
-      const scene = groupWith(this.tree, 'scene');
-      this.addTab(beside ?? scene ?? this.shownGroups()[0]!, panel);
+      // Where the neighbour would open, if that is closed too.
+      const near = [neighbour, neighbour && OPENS_BESIDE[neighbour], 'scene'] as const;
+      const [beside] = near.flatMap((id) => (id && groupWith(this.tree, id)) || []);
+      this.addTab(beside ?? this.shownGroups()[0]!, panel);
       return;
     }
     if (group.active === panel) return;

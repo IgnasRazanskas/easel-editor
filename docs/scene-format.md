@@ -314,10 +314,10 @@ See [Physics](physics.md) for all fields, defaults, limits and script controls.
 
 ### `network-object`
 
-Shares the object with all players of a multiplayer game. `{ "type": "network-object" }` lets the
-server decide where it is; `"authority": "owner"` leaves that to the player it belongs to. See
-[Network Object](multiplayer.md#network-object) for its fields. It does nothing while the game is
-not connected to a server.
+The component of the package [Multiplayer](packages.md#multiplayer), whose page `multiplayer` has its
+fields. It is the only component of a package without the name of the package in front. In a project
+without the package it stays as it is and does nothing, like
+[every component of a missing package](packages.md#component-types).
 
 ### `light`
 

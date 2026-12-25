@@ -34,10 +34,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
 - **Build** a finished web version of the game into a folder or zip file, with the scenes and start
   scene you choose. Each build gets a version and is kept, so you can test an old one again
   ([the docs](docs/editor.md#build-game)).
-- **Multiplayer**: add a server written in Rust to a project from the File menu, and start it with the
-  button next to Play. It runs the same scenes and physics without PlayCanvas, on a dedicated machine
-  or in the background of the game that hosts, which others can join over the relays of Steam
-  ([the docs](docs/multiplayer.md)).
+- **Multiplayer** is a [package](https://github.com/IgnasRazanskas/easel-multiplayer) with a server in
+  Rust that runs the same scenes and physics ([the docs](docs/packages.md#multiplayer)).
 - **Packages** share scripts, prefabs and assets between projects ([the docs](docs/packages.md)). Drag
   those of others from [easel.ignasr.com](https://easel.ignasr.com/packages/) into the editor. They
   can also [extend the editor](docs/editor-packages.md) with panels, tools and a sidebar in the Scene

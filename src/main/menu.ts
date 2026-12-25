@@ -17,8 +17,6 @@ export interface MenuActions {
   openProject: () => void;
   /** Goes back to the launcher. */
   showProjects: () => void;
-  /** Adds a multiplayer server to the open project, or updates it. */
-  addServer: () => void;
   /** Opens the Settings window. */
   openSettings: () => void;
 }
@@ -69,7 +67,6 @@ export function buildMenu(
         { id: 'file.open-project', label: 'Open Project…', click: actions.openProject },
         { id: 'file.projects', label: 'All Projects…', click: actions.showProjects },
         { id: 'file.packages', label: 'Package Manager…', click: send({ kind: 'packages' }) },
-        { id: 'file.add-server', label: 'Add Multiplayer Server…', click: actions.addServer },
         ...packageItems(packageCommands, 'file', runCommand, isMac),
         { type: 'separator' },
         {

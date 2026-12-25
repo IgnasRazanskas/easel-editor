@@ -38,9 +38,6 @@ MyGame/
     easel/physics.js        Rapier simulation and queries, with physics.d.ts for types
     easel/physics-settings.js Physics defaults and limits, with physics-settings.d.ts
     easel/physics-shapes.js Collider construction, with physics-shapes.d.ts
-    easel/network.js        The connection to a multiplayer server, with network.d.ts for types
-    easel/network-protocol.js Packets between games and servers, with network-protocol.d.ts
-    easel/network-settings.js Network Object defaults, with network-settings.d.ts
     easel/load-scene.js     Turns scene and prefab files into entities
     easel/package-runtime.js Starts linked packages and adds their components to entities
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
@@ -204,8 +201,7 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 ```
 
 `build` holds the last choices of [Build Game](editor.md#build-game), written each time it builds:
-the scenes left out, the scene the built game starts with, `"folder"` or `"zip"`, in a project
-with a [multiplayer server](multiplayer.md#the-server) whether that is built too, and whether the
+the scenes left out, the scene the built game starts with, `"folder"` or `"zip"`, and whether the
 build is [minified](#minified-builds). It is left
 out until the first build, and missing fields mean no scene is left out, the `startScene` of the
 project, a folder, and minified. `version` is that of the last build that succeeded,
@@ -238,7 +234,7 @@ whether a section that the user folded or unfolded is open, such as `"map-protot
 [packages remember](editor-packages.md#remembering-values) (`packages`: an object of values for each
 package, by its name), where
 [Build Game](editor.md#build-game) builds to (`buildDestinations`:
-`{ "folder": "", "zip": "", "server": "" }`, relative to the project or full paths, empty for the default) and
+`{ "folder": "", "zip": "" }`, relative to the project or full paths, empty for the default) and
 steps of packages do (`buildStepDestinations`, such as `{ "tree-baker/file-list": "D:/lists" }`, only those that
 were changed), and for each scene (by its path in the project) where the view camera was, which
 objects are collapsed in the Hierarchy and which objects are hidden in the Scene view with their
@@ -420,7 +416,7 @@ setup and changes no files. It follows the project's `tsconfig.json` or `jsconfi
 
 `// @ts-ignore` above a line hides its problem, and `// @ts-nocheck` at the top those of a JavaScript
 or TypeScript file, except the warning for `@requires`. At most 500 problems are listed. Not checked:
-the contents of `.vue` files, shaders, HTML and CSS, linked packages, the server's code, and ESLint
+the contents of `.vue` files, shaders, HTML and CSS, linked packages, code outside of `src/` and `public/`, and ESLint
 rules. Files in `src/easel/` only get errors, no warnings about likely mistakes.
 
 ### Bringing the editor to the front
@@ -678,7 +674,7 @@ Each build that succeeds is also kept in the project, to test it again later. Th
 }
 ```
 
-A folder without a readable `build.json`, or whose name is not a
+Builds from when multiplayer was a part of Easel have the server in `server/`. A folder without a readable `build.json`, or whose name is not a
 version, is not listed. Deleting the folder of a build by hand is fine too. `npm run build` stores
 nothing.
 
@@ -687,13 +683,12 @@ nothing.
 With **Minify** on, which is the default, a build has no comments and no white space that it does not
 need. What the game does and how fast it runs stay the same:
 
-| Files                                                                          | What happens                                                                                                            |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Code that Vite bundles, and `.js`, `.mjs`, `.cjs` in `public/` and in packages | Minified, with short names for variables. Classes keep their names, which scripts without a `scriptName` are found by   |
-| `.css`, `.html`, `.htm`                                                        | Minified. White space in `<pre>` and `<textarea>` stays                                                                 |
-| `.json`, `.gltf`, `.webmanifest`, so also scenes, prefabs and materials        | White space is removed. Values stay as they are written                                                                 |
-| `.glsl`, `.vert`, `.frag`, `.wgsl`, `.svg`                                     | Comments are removed, and in shaders the white space around lines                                                       |
-| The programs of the server                                                     | Compiled as one piece (`lto = "fat"`, `codegen-units = 1`, `strip = "symbols"`), for speed as before. This takes longer |
+| Files                                                                          | What happens                                                                                                          |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Code that Vite bundles, and `.js`, `.mjs`, `.cjs` in `public/` and in packages | Minified, with short names for variables. Classes keep their names, which scripts without a `scriptName` are found by |
+| `.css`, `.html`, `.htm`                                                        | Minified. White space in `<pre>` and `<textarea>` stays                                                               |
+| `.json`, `.gltf`, `.webmanifest`, so also scenes, prefabs and materials        | White space is removed. Values stay as they are written                                                               |
+| `.glsl`, `.vert`, `.frag`, `.wgsl`, `.svg`                                     | Comments are removed, and in shaders the white space around lines                                                     |
 
 Everything else, such as images, models and `.txt` files, stays as it is, and so does a file that
 cannot be read as what its name says, such as `.json` with comments. Texts in code stay too, also shaders with comments in them. Comments
@@ -819,7 +814,7 @@ also work. Right-click a game and choose **Inspect** to inspect the element unde
 The **Console** along the bottom of each game counts what the game printed: grey logs, blue
 info, yellow warnings, red errors. Clicking it shows the messages. Each kind can be shown or
 hidden, text can be searched, and scripts can be chosen to show only (**Only**) or hide
-(**Hide**). The message list scrolls with a thin dark scrollbar, as does the server output. Clicking the script name next to a message shows only that script; `Alt`+click hides
+(**Hide**). The message list scrolls with a thin dark scrollbar, as does what packages print. Clicking the script name next to a message shows only that script; `Alt`+click hides
 it. Messages of the engine come from **engine**. The filters stay when the game starts over. The
 console hides while that game's developer tools are open. The other game's console stays visible.
 Errors, warnings and logs also go to the [Console of the editor](editor.md#status-line-and-console),
@@ -837,15 +832,13 @@ be told apart. [What a stack has](editor.md#status-line-and-console) is the same
 the code editor cannot be started, the console says why. A game on a
 [phone](editor.md#test-on-a-phone) has no places, stacks or links.
 
-In a project with a multiplayer server, the open console also shows
-[what the server prints](multiplayer.md#server-output-in-the-play-window) on its right side. Packages
-can [show what they print](editor-packages.md#consoles) there too. Each has a button in the toolbar
+Packages can [show what they print](editor-packages.md#consoles) on the right side of the open console. Each has a button in the toolbar
 that hides and shows it, which is remembered for each player.
 
 The **Time** button in the open console's toolbar shows or hides when each message was printed, as
 local time of day before it, such as `14:03:07.042`. It is off at first and struck through while
 off, and the choice is remembered. Messages printed while it was off have their time too. A
-message repeated in a row shows the time of the last repeat. The server output has no times.
+message repeated in a row shows the time of the last repeat. What packages print has no times.
 
 The tilde key (`` ` `` / `~`, left of `1` on a US keyboard) cycles what the game window shows:
 

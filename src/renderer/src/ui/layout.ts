@@ -28,8 +28,6 @@ export interface Layout {
   versionControlView: HTMLElement;
   /** Hosts the AI Code panel, like {@link animGraphView}. */
   claudeView: HTMLElement;
-  /** Hosts what the multiplayer server prints, like {@link animGraphView}. */
-  serverConsoleView: HTMLElement;
   /** Hosts the problems and the messages of games, like {@link animGraphView}. */
   consoleView: HTMLElement;
   /** Along the bottom of the window, below the panels. */
@@ -93,7 +91,6 @@ export function createLayout(root: HTMLElement): Layout {
   const animGraphView = h('div', { class: 'panel-body' });
   const versionControlView = h('div', { class: 'panel-body' });
   const claudeView = h('div', { class: 'panel-body' });
-  const serverConsoleView = h('div', { class: 'panel-body' });
   const consoleView = h('div', { class: 'panel-body' });
   const statusBar = h('div', { class: 'status-bar' });
 
@@ -114,7 +111,6 @@ export function createLayout(root: HTMLElement): Layout {
     versionControl: panel('versionControl', 'Version Control', versionControlView),
     // Its id is from when it only had Claude. Saved arrangements have it.
     claude: panel('claude', 'AI Code', claudeView),
-    serverConsole: panel('serverConsole', 'Server Console', serverConsoleView),
     console: panel('console', 'Console', consoleView),
   };
   const dock = new Dock(panels, loadTree() ?? defaultTree(), saveTree);
@@ -129,7 +125,6 @@ export function createLayout(root: HTMLElement): Layout {
     animGraphView,
     versionControlView,
     claudeView,
-    serverConsoleView,
     consoleView,
     statusBar,
     onShow: (id, listener) => panels[id].element.addEventListener(PANEL_SHOWN, listener),

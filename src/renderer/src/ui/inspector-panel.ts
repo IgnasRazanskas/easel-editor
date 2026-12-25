@@ -11,8 +11,6 @@ import { spriteFields } from './sprite-fields';
 import { WorldUiComponent } from '../core/components/world-ui';
 import { worldUiFields } from './world-ui-fields';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
-import { NetworkObjectComponent } from '../core/components/network';
-import { networkFields } from './network-fields';
 import { ParticleSystemComponent } from '../core/components/particle-system';
 import { particleFields } from './particle-fields';
 import {
@@ -799,8 +797,6 @@ export class InspectorPanel {
       return jointFields(this.editor, components);
     if (components.every((c) => c instanceof CharacterControllerComponent))
       return characterFields(this.editor, components);
-    if (components.every((c) => c instanceof NetworkObjectComponent))
-      return networkFields(this.editor, components);
     const particles = components.filter((c) => c instanceof ParticleSystemComponent);
     if (particles.length && particles.length === components.length)
       return [...particleFields(this.editor, particles), layerField(this.editor, particles)];

@@ -26,8 +26,6 @@ import { startExtensions } from './extensions/start-extensions';
 import { openSceneSettings } from './ui/scene-settings';
 import { openGameSettings } from './ui/game-settings';
 import './ui/game-settings.css';
-import { GameServerControls } from './ui/game-server';
-import './ui/game-server.css';
 import { InspectorSections } from './extensions/inspector-sections';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
@@ -133,17 +131,11 @@ export function startEditor(root: HTMLElement): void {
     await settled();
     return { scene, path };
   };
-  const server = new GameServerControls(bridge?.gameServer, notify, () =>
-    layout.show('serverConsole'),
-  );
-  layout.serverConsoleView.replaceChildren(server.console);
-  // Once the panel is on the page again.
-  layout.onShow('serverConsole', () => queueMicrotask(() => server.followOutput()));
   const toolbar = new Toolbar(
     editor,
     play,
     (playInstances) => settings.update({ playInstances }),
-    [server.element, new PhoneTest(bridge, readScene, notify).element],
+    [new PhoneTest(bridge, readScene, notify).element],
     (pausePlayWhileEditing) => {
       game.pauseWhileEditing = pausePlayWhileEditing;
       settings.update({ pausePlayWhileEditing });

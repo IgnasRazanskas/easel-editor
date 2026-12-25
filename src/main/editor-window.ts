@@ -18,10 +18,8 @@ import { EditorTools } from './claude/editor-tools';
 import { playedGame, type PlayedGame } from './claude/game-messages';
 import claudeInstructions from './claude/instructions.md?raw';
 import { createGameWindow, type GameWindow } from './play/game-window';
-import { GameServer } from './play/game-server';
 import { PhoneServer } from './play/phone-server';
 import { PlayServer, type Game, type ServedGame } from './play/play-server';
-import { addServer, hasServer } from './projects/add-server';
 import { appIconFile, favicon } from './projects/app-icon';
 import startCodeCheck from './projects/check-code-worker?nodeWorker';
 import { CodeCheck } from './projects/code-check';
@@ -40,8 +38,6 @@ export class EditorWindow {
   private documentDirty = false;
   private readonly playServer: PlayServer;
   private readonly phoneServer: PhoneServer;
-  /** The multiplayer server of the project, if it has one. */
-  readonly gameServer: GameServer;
   /** The programs that packages run. */
   readonly programs: PackagePrograms;
   /** Finds what is wrong in the code of the project. */
@@ -156,7 +152,6 @@ export class EditorWindow {
       for (const game of [...this.games.keys()]) game.destroy();
       this.playServer.close().catch(console.error);
       this.stopPhoneTest().catch(console.error);
-      this.gameServer.stop().catch(console.error);
       this.programs.close().catch(console.error);
       this.cancelBuild();
     });
@@ -426,7 +421,6 @@ export class EditorWindow {
   }
 
   async reloadProject(): Promise<void> {
-    this.gameServer.refresh();
     this.codeCheck.request();
     const contents = await this.session.refresh();
     // Those of packages that are gone, turned off, or not allowed to anymore.

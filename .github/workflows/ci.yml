@@ -62,24 +62,12 @@ jobs:
             test-results/
           retention-days: 7
 
-  server:
-    name: Multiplayer server
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: src/main/projects/server-template
-    steps:
-      - uses: actions/checkout@v7
-      - run: cargo test --workspace
-      - run: cargo check --features steam
-
   # One stable check to mark as required in branch protection, so pull requests can only be
   # merged when every job above passed.
   ci-success:
     name: CI passed
     if: always()
-    needs: [check, e2e, server]
+    needs: [check, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any job failed or was cancelled

@@ -27,7 +27,6 @@ import type {
   ToolResult,
 } from './claude';
 import type { TaskChange, TaskList } from './claude-tasks';
-import type { GameServerState } from './game-server';
 import type { ObjectAction } from './object-actions';
 import type { PackagesInPlay } from './package-play';
 import type { PackageTool } from './package-tools';
@@ -337,19 +336,6 @@ export interface ClaudeBridge {
   runTools(run: (name: string, input: Record<string, unknown>) => Promise<ToolResult>): () => void;
 }
 
-/** The multiplayer server of the project, which is built and run on this computer. */
-export interface GameServerBridge {
-  read(): Promise<GameServerState>;
-  /**
-   * Builds and starts it. Resolves right away; {@link onChange} tells how it goes on. Rejects with a
-   * message for the user if there is nothing to start.
-   */
-  start(): Promise<void>;
-  /** Resolves when it has ended. */
-  stop(): Promise<void>;
-  onChange(listener: (state: GameServerState) => void): () => void;
-}
-
 /** What is wrong in the project's code, and what its games print, for the Console panel. */
 export interface ProblemsBridge {
   /** What is known now about the code. It is checked by itself, also when a file is saved. */
@@ -364,7 +350,6 @@ export interface EaselBridge {
   readonly problems: ProblemsBridge;
   readonly claude: ClaudeBridge;
   readonly build: BuildBridge;
-  readonly gameServer: GameServerBridge;
   readonly versions: VersionControlBridge;
   readonly packages: PackagesBridge;
   readonly programs: ProgramsBridge;
@@ -594,10 +579,6 @@ export const IpcChannel = {
   ClaudeToolResult: 'easel:claude-tool-result',
   StartPhoneTest: 'easel:start-phone-test',
   StopPhoneTest: 'easel:stop-phone-test',
-  ReadGameServer: 'easel:read-game-server',
-  StartGameServer: 'easel:start-game-server',
-  StopGameServer: 'easel:stop-game-server',
-  GameServerChanged: 'easel:game-server-changed',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',
   ConfirmPrefabChanges: 'easel:confirm-prefab-changes',

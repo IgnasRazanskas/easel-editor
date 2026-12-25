@@ -18,7 +18,6 @@ import type {
   ProjectHistory,
 } from '../shared/claude';
 import type { TaskList } from '../shared/claude-tasks';
-import type { GameServerState } from '../shared/game-server';
 import type { CatalogPackage, PackageChangeResult } from '../shared/packages';
 import type { CodeCheckState } from '../shared/problems';
 import type { ProgramState } from '../shared/programs';
@@ -106,12 +105,6 @@ const bridge: EaselBridge = {
       ipcRenderer.invoke(IpcChannel.WriteBuildFile, id, path, contents) as Promise<void>,
     copy: (id, from, to) =>
       ipcRenderer.invoke(IpcChannel.CopyBuildFile, id, from, to) as Promise<void>,
-  },
-  gameServer: {
-    read: () => ipcRenderer.invoke(IpcChannel.ReadGameServer) as Promise<GameServerState>,
-    start: () => ipcRenderer.invoke(IpcChannel.StartGameServer) as Promise<void>,
-    stop: () => ipcRenderer.invoke(IpcChannel.StopGameServer) as Promise<void>,
-    onChange: (listener) => subscribe(IpcChannel.GameServerChanged, listener),
   },
   problems: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadCodeProblems) as Promise<CodeCheckState>,

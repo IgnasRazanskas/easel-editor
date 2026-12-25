@@ -83,11 +83,18 @@ it('opens AI Code beside the Inspector, so the scene stays in sight', () => {
   expect(areas()).toEqual(['Hierarchy', 'Scene+AI Code', 'Project']);
 });
 
-it('opens the server console beside the Project panel, and remembers it', () => {
-  layout.show('serverConsole');
-  expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project+Server Console', 'Inspector']);
+it('keeps the place of a panel that is one of a package now', () => {
+  const group = (size: number, ...tabs: string[]): object => {
+    return { kind: 'group', tabs, active: tabs.at(-1), size };
+  };
+  const children = [group(800, 'scene'), group(200, 'project', 'serverConsole')];
+  localStorage.setItem(LAYOUT_KEY, JSON.stringify({ kind: 'split', axis: 'y', children, size: 0 }));
   create();
-  expect(inFront()).toContain('serverConsole');
+  expect(areas()).toEqual(['Scene', 'Project']);
+  const panel = { title: 'Server Console', beside: 'console', opens: false } as const;
+  layout.addPackagePanel('package:easel-net/server', panel);
+  expect(areas()).toEqual(['Scene', 'Project+Server Console']);
+  expect(inFront()).toContain('package:easel-net/server');
 });
 
 it('opens the console beside the Project panel, above the status bar', () => {

@@ -113,7 +113,6 @@ those two, and the Inspector on the right at full height. Drag the borders to re
 Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
 **Inspector**, **Project**, [**Animation Graph**](#animation-graph-panel),
 [**Version Control**](version-control.md), [**AI Code**](claude-code.md),
-[**Server Console**](multiplayer.md#server-console),
 [**Console**](#status-line-and-console) or a [panel of a package](editor-packages.md#panels).
 The panel opens at
 the end of that bar and becomes active. Each panel has one tab, so panels that are already open,
@@ -124,7 +123,7 @@ active. Closing the active tab selects the tab to its right, or the one to its l
 last on the bar. Empty areas disappear. The last tab in the window cannot be closed. Commands
 that need a closed panel, such as `F2` to rename a selected object in the Hierarchy, reopen it
 on the Scene bar or the first remaining bar if Scene is closed. AI Code opens on the Inspector
-bar instead, if there is one, and Server Console and Console on the Project bar.
+bar instead, if there is one, and the Console and the consoles of packages on the Project bar.
 
 Drag a panel by its tab to move it. The highlight shows where it goes.
 
@@ -142,7 +141,7 @@ drag, a text field and a chat that is working in AI Code take `Esc` first.
 Easel remembers the arrangement, including closed panels and active tabs, across all projects
 in local storage under `easel.layout`. No project files change. **View ▸ Reset Layout** restores
 the four default panels in their original positions and closes the Animation Graph, Version
-Control, AI Code, Server Console and Console tabs.
+Control, AI Code and Console tabs.
 
 A panel of a package opens by itself the first time. After that it is where the user left it, also
 if that is closed, in every project that links the package. `easel.layout.packages` in local storage
@@ -1031,7 +1030,6 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   are in group folders:
   - **Animation**: **Anim**
   - **Audio**: [**Audio Listener** and **Sound**](scene-format.md#sound)
-  - **Network**: [**Network Object**](multiplayer.md#network-object)
   - **Physics**: [**Character Controller**, **Collider**, **Joint** and **Rigidbody**](physics.md)
   - **Rendering**: **Camera**, [**GSplat**](scene-format.md#gsplat), **Light**, **Mesh Renderer**,
     [**Particle System**](scene-format.md#particle-system) and [**Sprite**](scene-format.md#sprite)
@@ -1424,8 +1422,8 @@ and dragging clips into the graph are unsupported.
 | View       | [Find Action…](#finding-actions) (`Ctrl+T`), Reload, Toggle Developer Tools, Actual Size, Zoom In, Zoom Out, Toggle Full Screen, [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout |
 
 If linked packages [add commands](editor-packages.md#commands), there is a fifth menu, **Packages**,
-with a menu for each of these packages. Some of their commands can be in the **File** menu, below **Add
-Multiplayer Server…**, in the **+** menu of the [Hierarchy](#hierarchy), or as a button beside **Play**.
+with a menu for each of these packages. Some of their commands can be in the **File** menu, below
+**Package Manager…**, in the **+** menu of the [Hierarchy](#hierarchy), or as a button beside **Play**.
 
 ### Finding actions
 
@@ -1601,19 +1599,9 @@ Click either game before pressing `F12` to inspect just that instance, or right-
 and choose **Inspect**. For player profiles, keys and consoles see
 [Play in the editor](projects.md#play-in-the-editor).
 
-### Start the multiplayer server
-
-If the project has a [multiplayer server](multiplayer.md#the-server), two joined buttons right of Play
-start and stop it (**Start Server**, **Stop Server**) and open the
-[**Server Console**](multiplayer.md#server-console) panel with what it prints (**Show Server
-Console**).
-While it is started, every **Play** restarts it, so it has the saved changes. The console of a Play
-window [shows its output too](multiplayer.md#server-output-in-the-play-window). See
-[Start Server](multiplayer.md#start-server).
-
 ### Test on a phone
 
-Next to those are two joined buttons, a phone and a QR code:
+Right of Play are two joined buttons, a phone and a QR code:
 
 - The **phone** starts a server with the open scene, unsaved changes included, and opens the
   **Test on Phone** window. The button is blue while the server is on. Click it again to stop the
