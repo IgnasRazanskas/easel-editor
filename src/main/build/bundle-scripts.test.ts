@@ -80,6 +80,14 @@ export class Guard extends Base {
     `import { Guard } from '../guard'; class Guard2 extends Guard { think() { return 5; } }
      export { Guard2 as Boss };`,
   );
+  // The code of a component, next to what describes it.
+  write(folder, 'components/wing.json', '{ "type": "bots:wing", "property": "wing" }');
+  write(
+    folder,
+    'game/wing.ts',
+    `import { Bot } from 'bots'; import about from '../components/wing.json';
+     export class Wing extends Bot { static kind: string = about.type; }`,
+  );
   write(
     game,
     'src/scripts/player.ts',
@@ -95,12 +103,14 @@ export class Guard extends Base {
   );
   expect([readFileSync(file, 'utf8'), readFileSync(`${file}.map`, 'utf8')]).toEqual([code, map]);
   expect(scripts).toEqual([
+    { name: 'Wing', path: '../bots/game/wing.ts' },
     { name: 'Guard2', path: 'src/scripts/enemies/boss.js' },
     { name: 'Guard', path: 'src/scripts/guard.ts' },
   ]);
   const page: { types?: (new (name: string) => Bot)[] } = {};
   runInNewContext(code, page);
-  const [Boss, Guard] = page.types!;
+  const [Wing, Boss, Guard] = page.types!;
+  expect((Wing as unknown as Bot)['kind']).toBe('bots:wing');
   expect([Boss!.name, Guard!.name]).toEqual(['Guard2', 'Guard']);
   const guard = new Guard!('Ada') as Bot & Record<string, (value?: unknown) => unknown>;
   expect([guard.name, guard.think!(), guard.changed!()]).toEqual(['Ada', 0.5, 'keptruns']);

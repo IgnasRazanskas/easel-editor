@@ -373,7 +373,7 @@ it. It can return a function, which is called when the app is destroyed. `app` i
 - If `setup` throws, the Console says which package failed. The game starts without it and the packages that
   need it. If `add` throws, only that component is missing.
 - A component whose package is not in the game is left out, with one warning for its type.
-- `game/index.js` can import other files in `game/`, the index and `scripts/` of its package, `playcanvas` and
+- `game/index.js` can import other files in `game/`, the index, `scripts/` and `components/` of its package, `playcanvas` and
   other linked packages. It cannot import `src/easel/` of the game, so use `game.loadPrefab` and `game.addPrefab`.
 - Not possible: `entity.clone()` with such components. Add a prefab again instead.
 
@@ -759,12 +759,16 @@ which there is no room are left out. Files that the package changes count from t
 
 ## Code for the server in a package
 
-The server of a game with several players comes from the package [Multiplayer](#multiplayer), and other packages
-can bring code for it: an inventory in which the server decides who gets an item, for example. Their code is in
-Rust, in `server/` of the package, and is compiled into the server of each game that links the package. How to
-write it is in the docs of Multiplayer, in `docs/server-code.md`: page `easel-net/server-code` for the AI.
-The package needs `easel-net` in `easel.dependencies` and `"programs"` in `easel.uses`, which the user has to
-allow, as code for a server can do everything on the computer that it runs on.
+What decides something for all players of a game, such as who gets an item, are **rules**. The package
+[Multiplayer](#multiplayer) runs them, on its server or in the game of someone who plays alone, and other packages can bring
+them for their scripts and components, in JavaScript or TypeScript. The package only needs `easel-net` in `easel.dependencies`,
+and the user has to allow nothing for it. How to write rules is in the docs of Multiplayer, in `docs/scripts.md` under **In a package**:
+page `easel-net/scripts` for the AI.
+
+A package can also bring code in Rust, in `server/`, for what scripts are too slow for. It is compiled into the server of each game
+that links the package, so those who make the game need Rust. See `docs/server-code.md` of Multiplayer, page `easel-net/server-code`.
+That needs `"programs"` in `easel.uses` too, which the user has to allow, as such code can do everything on the
+computer that it runs on.
 
 Easel itself knows nothing about it. A package that others build on finds them with
 [`easel.packages`](editor-packages.md#other-packages-of-the-project).
@@ -908,7 +912,7 @@ export async function prepare({ command }) {
 ```
 
 - `extends` names a class that the package exports. It is about all classes that extend it, directly or through others, at the top level of
-  files in `src/scripts/` and in `scripts/` of packages. `without` names their functions as for
+  files in `src/scripts/` and in `scripts/` and `game/` of packages. `without` names their functions as for
   [`files.bundleScripts`](editor-packages.md#scripts-for-a-program-without-a-page): by name, with `*` for any text, or by a
   [tag](#tags-in-the-comments-of-scripts).
 - The functions stay and do nothing. Easel writes `static leftOut = ["think", "*Secret", "@hidden"];` into each of these classes, so the

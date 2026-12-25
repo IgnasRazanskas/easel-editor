@@ -300,6 +300,10 @@ it('leaves out functions that a package wants to keep out of the game', SLOW, as
     'prepare.mjs': `export const prepare = ({ command }) => (command === 'build' ? ${JSON.stringify(answer)} : undefined);`,
     'scripts/helper.mjs':
       "import { Bot } from 'bots'; export class Helper extends Bot { static scriptName = 'helper'; think() { return 'secret helper'; } }",
+    'game/index.js':
+      "import { Wing } from './wing.js'; export const setup = (app) => { app.wing = Wing; };",
+    'game/wing.js':
+      "import { Bot } from 'bots'; export class Wing extends Bot { think() { return 'secret wing'; } }",
   };
   for (const [path, contents] of Object.entries(files)) {
     mkdirSync(dirname(join(bots, path)), { recursive: true });

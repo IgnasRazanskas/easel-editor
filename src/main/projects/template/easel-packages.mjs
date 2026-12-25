@@ -447,8 +447,8 @@ export async function listScripts(root) {
   const paths = [];
   for (const { folder, available } of packageList(root)) {
     if (!available || !folder) continue;
-    const { scripts } = await packageFiles(folder);
-    paths.push(...scripts.map((path) => join(folder, path)));
+    const { scripts, gameScripts } = await packageFiles(folder);
+    paths.push(...[...scripts, ...gameScripts].map((path) => join(folder, path)));
   }
   const folder = join(root, 'src/scripts');
   const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []);
