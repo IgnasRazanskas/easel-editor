@@ -927,6 +927,9 @@ The `id` of the root is the id of the prefab. It stays the same when the file is
 which is how scenes find their prefabs, so give every prefab a root id of its own. Entity
 attributes in a prefab can point to objects of the same prefab.
 
+Make ids long, such as a UUID. When a game adds a prefab, every object gets a new id, and so does each text in its components
+that is equal to an id of the prefab. If an object of it has the id `key`, then an attribute with the text `"key"` changes too.
+
 ### Prefab instances
 
 An instance of a prefab in a scene (or in another prefab) is saved in full, with ids of its own, so

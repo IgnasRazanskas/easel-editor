@@ -117,6 +117,7 @@ object it works as described here, in every version of Easel.
 - With `easel`, `name` is required and is what everyone has to call the package, because scenes and
   other packages use that name. A scope such as `@ada/` is not part of it. `script` and names that
   start with `easel` are reserved, apart from `easel-net` for [Multiplayer](#multiplayer).
+  Never change the name once others use the package: it is in their scenes and code. `displayName` can change.
 - Only add `easel` if the package needs it. Older versions of Easel ignore the object, and import the
   package without a warning and without what it needs.
 
@@ -513,7 +514,10 @@ use the arrow keys or **‹** and **›** for the others. Below it are these fac
 
 The registry shared by all projects is `~/.easel/packages.json` in the user's home folder
 (`%USERPROFILE%\.easel\packages.json` on Windows). If `EASEL_USER_DATA_DIR` is set, the
-registry is `packages.json` in that directory instead. Easel records the absolute path
+registry is `packages.json` in that directory instead. Easel then keeps all else there too: its list of projects,
+settings, answers and downloads. So a package can be tried without a change to yours:
+start Easel from a terminal in which the variable is set. Set it there for `npm run dev` and `npm run build` of the game as well.
+Easel records the absolute path
 of each folder after resolving links. A folder can only be registered under one name.
 
 ```json
