@@ -293,7 +293,8 @@ export function createEasel(
     return plainly(call(parts.projectFiles));
   };
   const files: Files = {
-    list: (inside = '') => withFiles((bridge) => bridge.list(name, inside)),
+    list: (inside = '', { deep = true } = {}) =>
+      withFiles((bridge) => bridge.list(name, inside, deep)),
     read: (path) => withFiles((bridge) => bridge.read(name, path)),
     readText: async (path) => new TextDecoder().decode(await files.read(path)),
     write: (path, contents) => withFiles((bridge) => bridge.write(name, path, contents)),

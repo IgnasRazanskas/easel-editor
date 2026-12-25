@@ -452,8 +452,14 @@ export interface MeshData {
  * `package.json`, which the user has to allow.
  */
 export interface Files {
-  /** Every file in a folder and in those in it, without `node_modules`. The project by default. */
-  list(folder?: string): Promise<{ readonly path: string; readonly size: number }[]>;
+  /**
+   * Every file in a folder and in those in it, without `node_modules`. The project by default.
+   * @param options.deep False for only the files right in the folder.
+   */
+  list(
+    folder?: string,
+    options?: { deep?: boolean },
+  ): Promise<{ readonly path: string; readonly size: number }[]>;
   read(path: string): Promise<Uint8Array>;
   readText(path: string): Promise<string>;
   /** Writes a file, and its folders. Undo does not take it back. */

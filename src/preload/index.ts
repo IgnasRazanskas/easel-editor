@@ -178,8 +178,8 @@ const bridge: EaselBridge = {
     onUpdate: (listener) => subscribe(IpcChannel.ProgramUpdated, listener),
   },
   projectFiles: {
-    list: (name, folder) =>
-      ipcRenderer.invoke(IpcChannel.ListProjectFiles, name, folder) as Promise<ListedFile[]>,
+    list: (...options) =>
+      ipcRenderer.invoke(IpcChannel.ListProjectFiles, ...options) as Promise<ListedFile[]>,
     read: (name, path) =>
       ipcRenderer.invoke(IpcChannel.ReadProjectFile, name, path) as Promise<Uint8Array>,
     write: (name, path, contents) =>

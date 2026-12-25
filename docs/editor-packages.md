@@ -452,14 +452,14 @@ the project there is [`easel.files`](#files-of-the-project).
 `src/scripts/` or a template that the package comes with. It needs `"files"` in
 [`easel.uses`](#outside-of-the-window). Paths are relative to the project.
 
-| Call                                | Does                                                                                                    |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `await files.list(folder)`          | All files in a folder and in those in it, as `{ path, size }`. The project itself without a folder      |
-| `await files.read(path)`            | The bytes of a file. `readText` gives text. Rejects if there is no such file                            |
-| `await files.write(path, contents)` | Writes text or bytes, and makes folders. **It replaces the file that is there**                         |
-| `await files.remove(path)`          | Moves a file or folder to the Recycle Bin or Trash, without a question. Ask with `easel.confirm` before |
-| `await files.install({ from, to })` | Copies a folder of the package to one of the project, which is the project itself by default            |
-| `files.onChange(listener)`          | Calls back each time that Easel has read the project again, see [below](#when-files-change)             |
+| Call                                | Does                                                                                                                                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `await files.list(folder)`          | All files in a folder and in those in it, as `{ path, size }`. The project itself without a folder. `list(folder, { deep: false })` leaves out those in the folders in it |
+| `await files.read(path)`            | The bytes of a file. `readText` gives text. Rejects if there is no such file                                                                                              |
+| `await files.write(path, contents)` | Writes text or bytes, and makes folders. **It replaces the file that is there**                                                                                           |
+| `await files.remove(path)`          | Moves a file or folder to the Recycle Bin or Trash, without a question. Ask with `easel.confirm` before                                                                   |
+| `await files.install({ from, to })` | Copies a folder of the package to one of the project, which is the project itself by default                                                                              |
+| `files.onChange(listener)`          | Calls back each time that Easel has read the project again, see [below](#when-files-change)                                                                               |
 
 Not possible: files in `public/`, which are for [`easel.assets`](#files); anything in a folder `.git`,
 `.easel` or `node_modules`; other places on the computer, also through links; and changing what Easel
@@ -721,7 +721,7 @@ A build with steps goes like this:
 - **Files the game needs**: write them into `public/` in `prepare`, with [`easel.assets`](#files). Easel
   leaves out the ones that nothing [names](projects.md#which-assets-are-in-a-build), so return their names from
   `prepare` unless the game has them in its code: `return ['levels/map.bin']`. A text is read like one in the
-  code of a game, so `'levels/'` keeps all that is in there.
+  code of a game, so `'levels/'` keeps all that is in there. The character `'\uffff'` stands for any part: `'levels/\uffff.json'`.
 - **What it made**: the result and the [history](projects.md#stored-builds) show the number and size of its
   files. `run` can return a few words to show instead of the number: `return 'For Windows and Linux'`.
 - **Errors**: throw one if the build is no good without the step. The build stops there, and the window says

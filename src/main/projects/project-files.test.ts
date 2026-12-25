@@ -48,6 +48,8 @@ it('reads, writes and lists files outside of public', async () => {
   expect((await files.list('')).map(({ path }) => path)).toContain('src/main.js');
   expect((await files.list('')).some(({ path }) => /public|git|modules/.test(path))).toBe(false);
   expect(await files.list('gone')).toEqual([]);
+  // Only what is right in there, as other folders can have very many files.
+  expect((await files.list('', false)).every(({ path }) => !path.includes('/'))).toBe(true);
   expect(files.locateToRemove('art/trees')).toBe(join(game, 'art/trees'));
   await expect(files.read('art/gone.txt')).rejects.toThrow('There is no file art/gone.txt');
   expect(() => files.locateToRemove('art/gone.txt')).toThrow('There is no file');

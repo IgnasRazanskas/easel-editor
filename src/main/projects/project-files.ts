@@ -37,15 +37,17 @@ export class ProjectFiles {
   }
 
   /**
-   * All files in a folder and in those in it. None if there is no such folder.
+   * The files in a folder. None if there is no such folder.
    * @param folder Empty for the project itself.
+   * @param isDeep Whether those in the folders in it belong to them.
    */
-  async list(folder: string): Promise<ListedFile[]> {
+  async list(folder: string, isDeep = true): Promise<ListedFile[]> {
     const start = this.locate(folder, true);
-    return listFiles(start, async (file) => {
+    const describe = async (file: string): Promise<ListedFile | null> => {
       const path = this.pathOf(file);
       return isClosed(path) || isPublic(path) ? null : { path, size: (await stat(file)).size };
-    });
+    };
+    return listFiles(start, describe, isDeep);
   }
 
   /** The absolute path of a file or folder that can be deleted. */
@@ -163,10 +165,11 @@ function isClosed(path: string): boolean {
   return path.split('/').some((name) => CLOSED_FOLDERS.includes(name.toLowerCase()));
 }
 
-/** Describes the files below a folder in the order of their names. Links are left out. */
+/** Describes the files in a folder, in the order of their names. Links are left out. */
 async function listFiles<T>(
   folder: string,
   describe: (file: string) => Promise<T | null>,
+  isDeep = true,
 ): Promise<T[]> {
   if (!existsSync(folder)) return [];
   const found: T[] = [];
@@ -175,7 +178,7 @@ async function listFiles<T>(
     const path = join(folder, entry.name);
     if (entry.isDirectory()) {
       // They can have very many files, and none that a package can use.
-      if (!isClosed(entry.name)) found.push(...(await listFiles(path, describe)));
+      if (isDeep && !isClosed(entry.name)) found.push(...(await listFiles(path, describe)));
     } else if (entry.isFile()) {
       const item = await describe(path);
       if (item !== null) found.push(item);

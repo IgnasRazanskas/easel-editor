@@ -140,7 +140,9 @@ describe('the easel API', () => {
 
     code.can = ['files'];
     expect(await easel.files.list()).toEqual([{ path: 'art/bake.json', size: 2 }]);
-    expect(projectFiles.list).toHaveBeenLastCalledWith('maps', '');
+    expect(projectFiles.list).toHaveBeenLastCalledWith('maps', '', true);
+    await easel.files.list('art', { deep: false });
+    expect(projectFiles.list).toHaveBeenLastCalledWith('maps', 'art', false);
     expect(await easel.files.readText('art/bake.json')).toBe('Grün');
     await easel.files.write('art/bake.json', '{}');
     expect(projectFiles.write).toHaveBeenLastCalledWith('maps', 'art/bake.json', '{}');

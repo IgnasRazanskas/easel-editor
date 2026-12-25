@@ -207,7 +207,8 @@ export interface ProgramsBridge {
  * package.
  */
 export interface ProjectFilesBridge {
-  list(name: string, folder: string): Promise<ListedFile[]>;
+  /** @param isDeep Whether files in the folders of that one are listed too. */
+  list(name: string, folder: string, isDeep: boolean): Promise<ListedFile[]>;
   read(name: string, path: string): Promise<Uint8Array>;
   write(name: string, path: string, contents: string | Uint8Array): Promise<void>;
   /** Moves a file or folder to the Recycle Bin or Trash. */

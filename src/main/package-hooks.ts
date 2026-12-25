@@ -111,8 +111,8 @@ function registerFiles(handle: Handle): void {
     }
   };
 
-  handle(IpcChannel.ListProjectFiles, 'files', (sender, _item, folder: unknown) =>
-    filesOf(sender).list(text(folder)),
+  handle(IpcChannel.ListProjectFiles, 'files', (sender, _item, folder: unknown, isDeep) =>
+    filesOf(sender).list(text(folder), isDeep !== false),
   );
   handle(IpcChannel.ReadProjectFile, 'files', (sender, _item, path: unknown) =>
     filesOf(sender).read(text(path)),
