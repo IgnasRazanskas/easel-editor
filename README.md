@@ -484,3 +484,7 @@ prefab (`core/prefabs/overrides.ts`), so editing code does not need to know abou
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)

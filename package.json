@@ -1,6 +1,7 @@
 {
   "name": "easel-editor",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "A Unity-style desktop scene editor for the PlayCanvas engine.",
   "private": true,
   "main": "./out/main/index.js",
