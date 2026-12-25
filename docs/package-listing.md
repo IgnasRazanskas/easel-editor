@@ -133,6 +133,11 @@ export async function extendsEditor(repository, tag) {
 }
 ```
 
+What a package does beyond that is in `easel.uses` of its `package.json`: it [runs programs, changes files of the
+project](packages.md#what-it-may-do-outside-of-the-window) and more. A package without `editor/` can have it too, such as one with
+[code for a game server](packages.md#code-for-the-server-in-a-package). The [reader](#the-reader) leaves out `easel`, so read it yourself, and
+do not rely on it being right.
+
 To find packages by themselves, give repositories the topic `easel-package` on GitHub and search
 for it: `https://api.github.com/search/repositories?q=topic:easel-package`. This is an agreement for
 websites. Easel and [its own website](#on-the-website-of-easel) do not look at topics.
