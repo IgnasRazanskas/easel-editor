@@ -21,6 +21,7 @@ import { editorActions } from './ui/editor-actions';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { h } from './ui/dom';
+import { FormerParts } from './extensions/former-parts';
 import { startExtensions } from './extensions/start-extensions';
 import { openSceneSettings } from './ui/scene-settings';
 import { openGameSettings } from './ui/game-settings';
@@ -84,6 +85,7 @@ export function startEditor(root: HTMLElement): void {
       settings,
       (links) => {
         packages?.update(links);
+        formerParts?.update(links);
         extensions.host.update(links);
       },
       (problems) => log.setProject(problems),
@@ -269,6 +271,14 @@ export function startEditor(root: HTMLElement): void {
       ),
     notify,
   });
+  const formerParts =
+    bridge &&
+    packages &&
+    new FormerParts({
+      commands: extensions.commands,
+      find: () => bridge.packages.findFormer(),
+      offer: (url, about) => packages.offer(url, about),
+    });
 
   // Where the radial menu opens.
   const pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
@@ -425,7 +435,11 @@ export function startEditor(root: HTMLElement): void {
       ),
     );
   }
-  void controller?.load().then(() => extensions.host.start());
+  void controller
+    ?.load()
+    .then(() => formerParts?.askForMissing())
+    .catch(console.error)
+    .then(() => extensions.host.start());
   window.addEventListener(
     'pointerdown',
     (e) => {

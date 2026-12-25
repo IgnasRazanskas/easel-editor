@@ -3,6 +3,7 @@
  * `components/` folder. That is data, not code, so scenes open and show it before anything runs.
  */
 
+import { formerOwner } from './former-parts';
 import { EASEL_API, packageTitle, type LocalPackage } from './packages';
 import { isRecord } from './records';
 import {
@@ -25,7 +26,7 @@ export interface ComponentField extends ScriptAttribute {
 }
 
 export interface ComponentType {
-  /** `<package>:<name>`, as in saved scenes. */
+  /** `<package>:<name>`, as in saved scenes. Parts that Easel had before kept their names. */
   type: string;
   title: string;
   /** Its group in **Add Component**. Left out for that of the package. */
@@ -43,8 +44,8 @@ const PACKAGE_TYPE = /^([a-z][a-z0-9_-]{0,63}):[a-z][a-z0-9_-]{0,63}$/;
 
 /** The package that a type of component comes from. Null for those of Easel and for scripts. */
 export function packageOfType(type: string): string | null {
-  const name = PACKAGE_TYPE.exec(type)?.[1];
-  return name === undefined || name === 'script' ? null : name;
+  const name = PACKAGE_TYPE.exec(type)?.[1] ?? formerOwner(type);
+  return name === 'script' ? null : name;
 }
 
 /** The types that a project can use in the editor, from the packages that work there. */

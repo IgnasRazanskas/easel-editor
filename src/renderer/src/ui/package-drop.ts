@@ -12,7 +12,7 @@ const LINK_DRAG_TYPE = 'text/uri-list';
  */
 export function acceptPackageLinks(
   target: Window,
-  offer: (repository: string) => void,
+  offer: (repository: string) => unknown,
   notify: (message: string) => void,
 ): void {
   const hint = h(

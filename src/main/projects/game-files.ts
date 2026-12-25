@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import prefabSupport from 'virtual:easel-prefab-bundle';
 import manifest from '../../../package.json';
+import { FORMER_PARTS } from '../../shared/former-parts';
 import { isRecord } from '../../shared/records';
 import history from './game-files-history.json';
 import { readJson, writeJson } from './json-file';
@@ -27,6 +28,8 @@ const HELPER_TYPES = 'easel-packages.d.mts';
 const PREFAB_HELPER = '.easel/refresh-prefabs.mjs';
 /** Has the version of the API for packages that the files next to it are for. */
 const API_FILE = 'src/easel/api.json';
+/** Starts the parts of the runtime. */
+const STARTUP_FILE = 'src/easel/startup.js';
 const RUNTIME = Object.keys(templateFiles)
   .map((path) => path.slice(TEMPLATE.length))
   .filter((path) => path.startsWith('src/easel/') && path !== API_FILE);
@@ -45,12 +48,32 @@ export interface OutdatedFiles {
 /**
  * Finds out which files of a game a package needs newer.
  * @param api The version of the API that the package needs. Without one, any runtime will do.
+ * @param packages The names of the packages that the game gets. A runtime from when one of them was a
+ *   part of it would do the same a second time.
  */
-export function checkGameFiles(root: string, api = 1): OutdatedFiles {
-  if (api <= gameApi(root)) return checkPackageHelper(root);
+export function checkGameFiles(
+  root: string,
+  api = 1,
+  packages: readonly string[] = [],
+): OutdatedFiles {
+  const parts = FORMER_PARTS.filter((part) => packages.includes(part.package));
+  // Scripts can import these. The others that the part had are not used by anything then.
+  const modules = parts.flatMap((part) =>
+    part.modules.filter((path) => existsSync(join(root, path))),
+  );
+  const startup = read(join(root, STARTUP_FILE)) ?? '';
+  if (api <= gameApi(root) && !parts.some((part) => startup.includes(part.startup))) {
+    const helpers = checkPackageHelper(root);
+    const { files, changed } = check(root, modules);
+    return {
+      files: [...helpers.files, ...files],
+      changed: [...helpers.changed, ...changed],
+      hasRuntime: false,
+    };
+  }
   const helpers = [PACKAGE_HELPER, HELPER_TYPES, PREFAB_HELPER];
   // The number comes last, so that it is only there if everything else is.
-  return { ...check(root, [...helpers, ...RUNTIME, API_FILE]), hasRuntime: true };
+  return { ...check(root, [...helpers, ...RUNTIME, ...modules, API_FILE]), hasRuntime: true };
 }
 
 /** Finds out whether a game reads its packages like this Easel does. */
@@ -121,7 +144,13 @@ function addDependencies(root: string): string[] {
 }
 
 function contentsOf(path: string): string {
-  return path === PREFAB_HELPER ? prefabSupport : (templateFiles[TEMPLATE + path] ?? '');
+  if (path === PREFAB_HELPER) return prefabSupport;
+  const former = FORMER_PARTS.find(({ modules }) => modules.includes(path));
+  if (former) {
+    const { package: name, title } = former;
+    return `// ${title} is a package now. Import it from '${name}' in new code.\nexport * from '${name}';\n`;
+  }
+  return templateFiles[TEMPLATE + path] ?? '';
 }
 
 function read(file: string): string | null {

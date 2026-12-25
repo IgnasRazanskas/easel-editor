@@ -164,6 +164,7 @@ const bridge: EaselBridge = {
     list: () => ipcRenderer.invoke(IpcChannel.ListPackages) as Promise<CatalogPackage[]>,
     change: (change) =>
       ipcRenderer.invoke(IpcChannel.ChangePackage, change) as Promise<PackageChangeResult | null>,
+    findFormer: () => ipcRenderer.invoke(IpcChannel.FindFormerParts) as Promise<string[]>,
   },
   programs: {
     find: (name, command) =>

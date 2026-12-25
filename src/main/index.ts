@@ -66,6 +66,7 @@ import { changePackage, isPackageChange, type FolderAction } from './package-act
 import { registerPackageHooks } from './package-hooks';
 import { readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
+import { findFormerUse } from './projects/former-use';
 import { packageCatalog } from './projects/package-catalog';
 import type { Question } from './projects/package-question';
 import { resolveInside } from './projects/paths';
@@ -395,6 +396,10 @@ function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.ListPackages, (event) =>
     packageCatalog(requireSender(event).session.project.path),
   );
+  ipcMain.handle(IpcChannel.FindFormerParts, async (event): Promise<string[]> => {
+    const parts = await findFormerUse(requireSender(event).session.project.path);
+    return parts.map((part) => part.package);
+  });
   ipcMain.handle(
     IpcChannel.ChangePackage,
     async (event, change: unknown): Promise<PackageChangeResult | null> => {

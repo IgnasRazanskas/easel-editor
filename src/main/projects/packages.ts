@@ -9,6 +9,7 @@ import {
 import { basename, isAbsolute, join, relative } from 'node:path';
 import type { PackageVersion } from '../../shared/packages';
 import { describeComponentChanges } from './component-changes';
+import { findFormerUse } from './former-use';
 import { checkGameFiles, updateGameFiles, type OutdatedFiles } from './game-files';
 import { writeJson } from './json-file';
 import { checkNameIsFree, onlinePackage, rememberVersions } from './online-packages';
@@ -225,6 +226,7 @@ async function changePackages(
     const { packages, warnings } = await resolvePackages(current, chosen, sourceOf(root, open));
     const changed = [...packages.values()].filter((after) => !current.includes(after));
     const outdated = checkFiles(root, changed);
+    if (outdated.hasRuntime) await checkFormerUse(root, [...packages.keys()]);
     const components = await componentChanges(root, changed, open);
     const question = questionAbout({
       verb: existing ? 'Use' : 'Import',
@@ -340,7 +342,20 @@ async function findVersion(
 function checkFiles(root: string, changed: readonly PackageState[]): OutdatedFiles {
   const isPlain = changed.every(({ pin, needs }) => pin === undefined && needs.api === undefined);
   if (isPlain) return NOTHING_OUTDATED;
-  return checkGameFiles(root, Math.max(...changed.map(({ needs }) => needs.api ?? 1)));
+  return checkGameFiles(
+    root,
+    Math.max(...changed.map(({ needs }) => needs.api ?? 1)),
+    changed.map(({ name }) => name),
+  );
+}
+
+/** Newer files of Easel lack what is a package now, which the game would miss. */
+async function checkFormerUse(root: string, linked: string[]): Promise<void> {
+  const [part] = await findFormerUse(root, linked);
+  if (!part) return;
+  throw new Error(
+    `This project uses ${part.title}, which was a part of the files of Easel that this replaces and is a package now. Choose File ▸ ${part.menuItem} to import that package first. Nothing was changed.`,
+  );
 }
 
 /** For folders of the user that work like before there were versions. */

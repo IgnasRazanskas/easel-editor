@@ -1,3 +1,4 @@
+import { FORMER_PARTS } from '../../shared/former-parts';
 import { isVersionName, PACKAGE_USES, type PackageUse } from '../../shared/packages';
 import { isRecord } from '../../shared/records';
 import { repositoryUrl } from './repository-url';
@@ -90,8 +91,9 @@ export function ownName(data: Readonly<Record<string, unknown>>): string | null 
   }
 }
 
-/** Names that packages of Easel itself get, and what its own component types start with. */
+/** Names that only packages of Easel itself get, and what its own component types start with. */
 function isReserved(name: string): boolean {
+  if (FORMER_PARTS.some((part) => part.package === name)) return false;
   return name === 'script' || name.startsWith('easel');
 }
 

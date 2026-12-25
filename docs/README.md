@@ -22,7 +22,7 @@ reads its scripts.
 | [Assets](assets.md)                        | Meshes, materials, textures, sprites, animation clips and animation graphs     |
 | [Scripts](scripts.md)                      | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
 | [Physics](physics.md)                      | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
-| [Multiplayer](multiplayer.md)              | Network objects, `app.network`, and the Rust server: its code, hosting         |
+| [Multiplayer](packages.md#multiplayer)     | Which package it needs, and projects from when it was a part of Easel          |
 | [The editor](editor.md)                    | The window, every panel, menu, button and shortcut, Play and Build Game        |
 | [Version control](version-control.md)      | Commits, branches and history with Git; comparing and merging scenes by object |
 | [AI Code](claude-code.md)                  | The panel in which an AI works on the project, task list, chats, going back    |

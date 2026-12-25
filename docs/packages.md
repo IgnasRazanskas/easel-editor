@@ -116,7 +116,7 @@ object it works as described here, in every version of Easel.
   user has to [allow each](#what-it-may-do-outside-of-the-window). Leave it out if there is nothing.
 - With `easel`, `name` is required and is what everyone has to call the package, because scenes and
   other packages use that name. A scope such as `@ada/` is not part of it. `script` and names that
-  start with `easel` are reserved.
+  start with `easel` are reserved, apart from `easel-net` for [Multiplayer](#multiplayer).
 - Only add `easel` if the package needs it. Older versions of Easel ignore the object, and import the
   package without a warning and without what it needs.
 
@@ -740,6 +740,49 @@ Instructions longer than 2,000 characters are left out as a whole, and the Packa
 so. All packages of a project have 8,000 characters together, with the names of their pages: at most ten for
 each, and `read_docs` lists the others. Those that others need come first, and then they go by name; those for
 which there is no room are left out. Files that the package changes count from the next message.
+
+## Multiplayer
+
+Games with several players need the package **Multiplayer**, `easel-net`, from
+`https://github.com/IgnasRazanskas/easel-multiplayer`. It adds the component **Network Object**,
+`app.network` and `entity.network` for scripts, a server in Rust with **Start Server** and the
+**Server Console**, and a step in Build Game that makes the server for others to run. How to use all of
+that is in the package, in `docs/multiplayer.md`: page `easel-net/multiplayer` for the AI. Easel itself
+has nothing for connecting games, and a new game without the package has no code for it.
+
+**File ▸ Add Multiplayer Server…** is there without the package too. It then asks whether to add it. Once
+the package runs in the editor, the item adds the server to the project.
+
+### Projects from before it was a package
+
+Multiplayer was a part of Easel at first. A project from then needs the package now, and keeps all of its
+files and names. When such a project is opened without the package, the Package Manager asks: **This
+project needs the package Multiplayer**.
+
+- **Add to This Project** downloads the package and links it, or links your folder with it if you have one.
+- **Not Now** leaves the project as it is. Easel asks again the next time that it is opened. Until then the
+  components and scripts stay, but games are not connected in Play, and Easel neither runs nor builds the
+  server. `npm run dev` goes on working, with the old files in `src/easel/`.
+
+Easel asks if a scene or prefab in `public/` has a `network-object`, a script in `src/` or `public/` uses
+`app.network`, `entity.network` or `src/easel/network.js`, or there is `server/crates/easel-net/`.
+
+| In the project                            | With the package                                                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `{ "type": "network-object" }` in scenes  | Stays. No other package has a type without its own name in front                                            |
+| `app.network`, `entity.network`           | Stay                                                                                                        |
+| `import … from '../easel/network.js'`     | Stays. `src/easel/network.js` and `network.d.ts` pass on what `easel-net` exports. New code imports that    |
+| `src/easel/network-*.js`                  | Not used anymore. Delete them if you like                                                                   |
+| `server/`                                 | Stays, with your code and `server.json`                                                                     |
+| Choices of Build Game and the open panels | The step **Multiplayer server** and the panel **Server Console** take over what was chosen for the old ones |
+
+Adding the package also updates the other [files of Easel in the game](#what-a-package-needs), which
+connected it themselves before. If another package needs newer ones first, Easel refuses to import it and
+asks for Multiplayer, because the game would lose its connection.
+
+A game that does not use multiplayer, but was made when it was a part of Easel, has the old
+`src/easel/network*.js` and they go into its builds, though they do nothing. Update its files to get rid of
+them, see [The game](projects.md#the-game).
 
 ## Imports, Play and builds
 

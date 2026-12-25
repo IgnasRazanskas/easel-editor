@@ -1,3 +1,4 @@
+import { FORMER_PARTS } from '../../../shared/former-parts';
 import type { PackagesBridge } from '../../../shared/ipc';
 import {
   describeNeed,
@@ -25,6 +26,12 @@ import { button, field } from './settings-dialog';
 const CHECK_INTERVAL = 60 * 60_000;
 
 const TRUST = 'Only add packages you trust: their scripts run in your game and in Play.';
+
+/** Why the user is asked about a package that they did not choose. */
+export interface PackageOffer {
+  title: string;
+  text: string;
+}
 
 /** The ways to add a package, each with a form that takes the place of the details. */
 type AddForm = 'add-url' | 'register' | 'create';
@@ -59,6 +66,8 @@ export class PackageManager {
   private busy = false;
   private checking = false;
   private refreshes = 0;
+  /** Tells whoever offered a package how that went. */
+  private answerOffer: (isAdded: boolean) => void = () => undefined;
 
   /** @param beforeChange Rejects with a message for the user if this is no time for the change. */
   constructor(
@@ -89,7 +98,10 @@ export class PackageManager {
         button('Close', () => this.dialog.close()),
       ),
     );
-    this.dialog.addEventListener('close', () => this.dialog.remove());
+    this.dialog.addEventListener('close', () => {
+      this.dialog.remove();
+      this.answerOffer(false);
+    });
   }
 
   /** Takes over the packages of the project. Opens by itself for one that just went missing. */
@@ -117,39 +129,67 @@ export class PackageManager {
     void this.refresh().then(() => this.checkOutdated());
   }
 
-  /** Asks whether to add the package from this repository, which was dragged from the website. */
-  offer(url: string): void {
-    if (this.busy) return;
+  /**
+   * Asks whether to add the package from this repository, such as one that was dragged from the website.
+   * @param about Says why, if the user did not choose the package.
+   * @returns Whether the project has it now. Resolves once the user added it or closed the question.
+   */
+  offer(url: string, about?: PackageOffer): Promise<boolean> {
+    if (this.busy) return Promise.resolve(false);
+    this.answerOffer(false);
     this.open();
     this.form = 'offer';
     this.report('');
     this.renderList();
-    const add = button('Add to This Project', () => void this.install(url));
+    const add = button('Add to This Project', () => {
+      void this.install(url).then(() => {
+        if (!this.find(url)?.linked) return;
+        this.answerOffer(true);
+        if (about) this.dialog.close();
+      });
+    });
     add.className = 'primary';
     const content = h(
       'div',
       { class: 'package-form' },
-      h('h3', { text: 'Add this package?' }),
+      h('h3', { text: about?.title ?? 'Add this package?' }),
+      about && h('p', { text: about.text }),
       h('p', {}, webLink(url)),
-      h('p', { text: 'Downloads its newest version and links it to this project.' }),
+      h('p', {
+        text: 'Downloads its newest version, unless you have the package already, and links it to this project.',
+      }),
       h(
         'div',
         { class: 'package-actions' },
         add,
-        button('Cancel', () => this.closeForm()),
+        button(about ? 'Not Now' : 'Cancel', () => {
+          this.closeForm();
+          this.answerOffer(false);
+          if (about) this.dialog.close();
+        }),
       ),
       h('p', { text: TRUST }),
     );
     this.details.replaceChildren(content);
     add.focus();
+    return new Promise((resolve) => (this.answerOffer = resolve));
+  }
+
+  /** The package from this repository. A folder of the user can have it without saying where it is from. */
+  private find(url: string): CatalogPackage | undefined {
+    const isSame = (other: string | undefined): boolean =>
+      other?.toLowerCase() === url.toLowerCase();
+    const former = FORMER_PARTS.find((part) => isSame(part.url))?.package;
+    return (
+      this.items.find(({ online }) => isSame(online?.url)) ??
+      this.items.find(({ name }) => name === former)
+    );
   }
 
   /** Lists, downloads and imports a package, as far as that was not done before. */
   private async install(url: string): Promise<void> {
     await this.refresh();
-    const isIt = ({ online }: CatalogPackage): boolean =>
-      online?.url.toLowerCase() === url.toLowerCase();
-    let item = this.items.find(isIt);
+    let item = this.find(url);
     if (!item) {
       if (!(await this.change({ action: 'add-url', url, name: '' }))) {
         // Its name can be taken, so let the user choose another.
@@ -157,7 +197,7 @@ export class PackageManager {
         this.openForm('add-url', url);
         return this.report('', textContent);
       }
-      item = this.items.find(isIt);
+      item = this.find(url);
     }
     if (!item) return;
     const { name, linked, available } = item;

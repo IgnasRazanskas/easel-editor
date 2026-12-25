@@ -182,6 +182,8 @@ export interface PackagesBridge {
   list(): Promise<CatalogPackage[]>;
   /** Folder selection stays in the main process. Null means cancelled. */
   change(change: PackageChange): Promise<PackageChangeResult | null>;
+  /** The names of the packages that the project lacks for what it uses of Easel as it was before. */
+  findFormer(): Promise<string[]>;
 }
 
 /**
@@ -508,6 +510,7 @@ export const IpcChannel = {
   GetProject: 'easel:get-project',
   ListPackages: 'easel:list-packages',
   ChangePackage: 'easel:change-package',
+  FindFormerParts: 'easel:find-former-parts',
   FindProgram: 'easel:find-program',
   StartProgram: 'easel:start-program',
   ReadProgram: 'easel:read-program',
