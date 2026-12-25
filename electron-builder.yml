@@ -10,6 +10,7 @@ files:
   - out/main/**
   - out/preload/**
   - out/renderer/**
+  - LICENSE
 
 # Vite's bundler and the minifiers are native programs. They read PlayCanvas and the other packages
 # themselves, which they cannot do inside of an asar archive.
