@@ -79,8 +79,8 @@ export function whyMissing(packages: readonly LocalPackage[], type: string): str
 
 /**
  * The values of a saved component, each under the name of now, and with those that were left out
- * because they have their default. What the type does not have comes last, as it was: a newer version
- * of the package may know it.
+ * because they have their default. What the type does not have comes after them, as it was: a newer
+ * version of the package may know it. `enabled` is last, as in the components of Easel.
  * @throws If a value is of another kind than its field.
  */
 export function readComponentValues(
@@ -91,7 +91,7 @@ export function readComponentValues(
   const values: Record<string, unknown> = rest;
   delete values['type'];
   if (typeof enabled !== 'boolean') throw new Mistake('"enabled" has to be true or false.');
-  return { enabled, ...readFields(fields, values, '') };
+  return { ...readFields(fields, values, ''), enabled };
 }
 
 function readFields(

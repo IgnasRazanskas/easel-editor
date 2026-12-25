@@ -140,6 +140,8 @@ describe('values of components', () => {
       lock: { key: 'red', level: 3, x: 1 },
       future: { a: 1 },
     });
+    // As the components of Easel are saved.
+    expect(Object.keys(readComponentValues(type, saved)).at(-1)).toBe('enabled');
     // The newer name counts.
     expect(readComponentValues(type, { items: ['a'], loot: ['b'] })).toMatchObject({
       items: ['a'],
