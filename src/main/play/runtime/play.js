@@ -3,13 +3,7 @@ import {
   readGameSettings,
   createApplication,
 } from '../../projects/template/src/easel/startup.js';
-import {
-  createFileLinks,
-  EditorLink,
-  followPackages,
-  followServer,
-  sendMessages,
-} from './editor-link.js';
+import { createFileLinks, EditorLink, followPackages, sendMessages } from './editor-link.js';
 import { LiveScene } from './live.js';
 import { setPaused } from './pause.js';
 
@@ -30,7 +24,6 @@ import { setPaused } from './pause.js';
  * @property {GameConsole} [console] - The console of the window, see `console.js`, which tells by
  *   their scripts who printed what.
  * @property {ConstructorParameters<typeof EditorLink>[0] & {
- *   serverUrl: string,
  *   packagesUrl: string,
  *   send: (event: string, data: object) => void,
  * }} [editor] - Where changes in the editor come from, and messages for its Console panel go to, for
@@ -40,8 +33,6 @@ import { setPaused } from './pause.js';
  * @property {(listener: (message: import('./console.js').Message) => void) => void} onMessage
  * @property {(links: import('./console.js').FileLinks) => void} linkFiles
  * @property {(path: string, types: Function[]) => void} addScriptFile
- * @property {(state: import('../../../shared/game-server').GameServerState) => void} showServer -
- *   Shows what the multiplayer server of the project prints.
  * @property {(consoles: import('../../../shared/package-play').ConsoleInPlay[]) => void} showPackages -
  *   Shows what packages print.
  *
@@ -93,21 +84,18 @@ export async function play(game) {
 }
 
 /**
- * Waits while packages get ready for the game, and while the multiplayer server is built, as scripts
- * connect to it when the game starts. From then on, the console shows what they print.
+ * Waits while packages get ready for the game. From then on, the console shows what they print.
  * @param {Game['editor']} link
  * @param {GameConsole | undefined} gameConsole
  * @param {HTMLElement} message - Shows what the game waits for.
- * @param {HTMLElement} button - Starts the game without waiting for the packages.
+ * @param {HTMLElement} button - Starts the game without waiting.
  */
 export async function waitForEditor(link, gameConsole, message, button) {
   let isWaiting = true;
-  let packages = null;
-  let server = null;
-  const show = () => {
+  const show = (waiting) => {
     if (!isWaiting) return;
-    message.textContent = [packages, server].filter(Boolean).join('\n\n') || 'Loading…';
-    button.hidden = !packages;
+    message.textContent = waiting ?? 'Loading…';
+    button.hidden = waiting === null;
   };
 
   const skipped = new Promise((resolve) => {
@@ -121,29 +109,12 @@ export async function waitForEditor(link, gameConsole, message, button) {
     gameConsole?.showPackages(consoles);
     for (const problem of problems) if (!known.includes(problem)) console.error(problem);
     known = problems;
-    packages = waiting;
-    show();
-  });
-  let problem = null;
-  const built = followServer(link, (state) => {
-    gameConsole?.showServer(state);
-    if (state.problem && state.problem !== problem) {
-      console.error(`The multiplayer server stopped. ${state.problem}`);
-    }
-    problem = state.problem;
-    const text =
-      'Waiting for the multiplayer server to be built…\nThe console below shows what it prints.';
-    server = state.status === 'starting' ? text : null;
-    show();
+    show(waiting);
   });
 
   await Promise.race([ready, skipped]);
-  packages = null;
-  show();
-  await built;
+  show(null);
   isWaiting = false;
-  button.hidden = true;
-  message.textContent = 'Loading…';
 }
 
 /** The game runs without its interface if that is broken. */

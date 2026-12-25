@@ -300,18 +300,6 @@ it('passes on what games print, with the lines of the files', async () => {
   ]);
 });
 
-it('tells games what the multiplayer server does', async () => {
-  const state = { exists: true, status: 'starting', port: null, problem: null, output: 'a' };
-  server.showGameServer({ ...state, status: 'starting' });
-  const game = await add();
-  const [, id] = /\/play\/([^/]+)$/.exec(game.url)!;
-  expect(await read(await entryOf(game))).toContain(`serverUrl: "/__easel/play/${id}/server"`);
-  expect(JSON.parse(await read(`${game.url}/server`))).toEqual(state);
-
-  server.showGameServer({ ...state, status: 'running', port: 7777 });
-  expect(JSON.parse(await read(`${game.url}/server`))).toMatchObject({ port: 7777 });
-});
-
 it('tells games what packages print', async () => {
   const game = await add();
   const [, id] = /\/play\/([^/]+)$/.exec(game.url)!;
@@ -359,10 +347,9 @@ it('lets a build finish, which Windows would not rename while it is watched', as
     scenes: [],
     startScene: null,
     game: { files: 1, bytes: 0 },
-    server: null,
     steps: [],
   };
-  const parts = { game: join(project, 'built'), server: null, steps: [] };
+  const parts = { game: join(project, 'built'), steps: [] };
   // Long enough for the server to notice the new folders.
   await storeBuild(project, build, parts, async (keep) => {
     await wait(500);

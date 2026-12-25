@@ -96,11 +96,6 @@ export class EditorWindow {
       (state) => send(IpcChannel.CodeChecked, state),
     );
     this.codeCheck.request();
-    this.gameServer = new GameServer(path, (state) => {
-      send(IpcChannel.GameServerChanged, state);
-      this.playServer.showGameServer(state);
-    });
-    this.playServer.showGameServer(this.gameServer.read());
     this.programs = new PackagePrograms(path, (update) => send(IpcChannel.ProgramUpdated, update));
     this.claudeTools = new EditorTools({
       send: (call) => send(IpcChannel.ClaudeTool, call),
@@ -197,9 +192,6 @@ export class EditorWindow {
   ): Promise<void> {
     const snapshot = await this.snapshot(scene, path);
     if (this.window.isDestroyed()) return;
-    // A server that was started gets the changes of now. The games wait for it before they start,
-    // as they connect then, and their consoles show meanwhile what it prints.
-    const restarted = this.gameServer.restart().catch(console.error);
     const players = await Promise.all(
       Array.from({ length: instances }, () => this.playServer.add(snapshot)),
     );
@@ -233,8 +225,6 @@ export class EditorWindow {
         for (const player of players) player.update({ paused: false });
       }
     });
-    // So Play is busy while the server is built, and Claude reads the game only after that.
-    await restarted;
   }
 
   /**

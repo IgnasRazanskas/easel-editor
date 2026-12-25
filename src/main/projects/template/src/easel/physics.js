@@ -289,8 +289,7 @@ class Physics {
       entity.physics = entry;
       entry.remove = () => this.removeBody(entry);
       entity.once('destroy', entry.remove);
-      // The editor can make the body of a running game again.
-      if (entity.network?.isRemote) entry.setRemote(true);
+      // Also when the editor makes the body of a running game again.
       try {
         this.app.fire('physics:body', entity, entry);
       } catch (error) {

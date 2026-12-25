@@ -2,7 +2,6 @@ import * as pc from 'playcanvas';
 import { gameSettings } from './game-settings.js';
 import { projectAssets } from './load-assets.js';
 import { configureBatches } from './load-scene.js';
-import { initNetwork } from './network.js';
 import { startPackages } from './package-runtime.js';
 import { initPhysics } from './physics.js';
 
@@ -75,8 +74,7 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
   const loading = reportLoading(app, settings.loadingScreen, total);
   try {
     const assets = projectAssets(app);
-    // Before physics, so objects of other players move before the bodies that follow them.
-    initNetwork(app);
+    // Before physics, so what packages move is there before the bodies that follow it.
     await startPackages(app, packages, settings);
     await Promise.all([assets.prepare(), initPhysics(app)]);
     await Promise.all(

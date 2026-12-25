@@ -7,7 +7,6 @@
 
 import type { Entity, Vec3 } from 'playcanvas';
 import type { LightSettings, SceneSettings } from './lighting.js';
-import type { NetworkSettings } from './network-settings.js';
 import type { ParticleSettings } from './particles.js';
 import type { SpriteSettings } from './sprites.js';
 import type { UiSettings } from './world-ui.js';
@@ -168,10 +167,11 @@ export interface EaselScript {
 
 /**
  * A component that a linked package adds, such as `inventory:container`. Its fields are next to
- * `type`, stored like the attributes of scripts. Those that have their default are left out.
+ * `type`, stored like the attributes of scripts. Those that have their default are left out. The
+ * types that were a part of Easel before they were in a package have no name in front.
  */
 export interface EaselPackageComponent {
-  type: `${string}:${string}`;
+  type: `${string}:${string}` | 'network-object';
   enabled?: boolean;
   [field: string]: unknown;
 }
@@ -187,7 +187,6 @@ export type EaselComponent =
   | ({ type: 'rigidbody'; enabled?: boolean } & Partial<RigidbodySettings>)
   | ({ type: 'joint'; enabled?: boolean } & Partial<JointSettings>)
   | ({ type: 'character-controller'; enabled?: boolean } & Partial<CharacterSettings>)
-  | ({ type: 'network-object'; enabled?: boolean } & Partial<NetworkSettings>)
   | EaselTransform
   | EaselMeshRenderer
   | EaselAnim

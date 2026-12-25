@@ -219,7 +219,7 @@ These events of `app` are for scripts and for the [`game/` code of packages](pac
 example with prediction. Physics no longer moves the entity: the body follows it, still pushes other bodies,
 and a Character Controller no longer walks or falls. Move the entity in `physics:frame`.
 `setRemote(false)` gives it back to physics, at rest where it is now, and `entity.physics.remote` tells which
-it is. Do not use it on an object with a [Network Object](multiplayer.md), which does that itself.
+it is. Do not use it on an object with a Network Object of the package [Multiplayer](packages.md#multiplayer), which does that itself.
 
 ```js
 // Follows a point that other code calculates, and pushes what is in the way.

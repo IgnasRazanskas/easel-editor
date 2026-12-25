@@ -84,22 +84,8 @@ export class EditorLink {
 const WAIT_MS = 1000;
 
 /**
- * Follows the multiplayer server of the project. Like {@link EditorLink}, it asks for what it is
- * now whenever the editor says that it changed.
- *
- * @param {object} options
- * @param {string} options.serverUrl - Where the server of the page tells the state of it.
- * @param {(event: string, listener: () => void) => void} options.listen
- * @param {(state: import('../../../shared/game-server').GameServerState) => void} onState - Also
- *   called for projects without a multiplayer server.
- * @returns {Promise<void>} Resolves once it is not being built, so games can connect to it.
- */
-export function followServer({ serverUrl, listen }, onState) {
-  return follow(serverUrl, 'easel:server', listen, onState, ({ status }) => status === 'starting');
-}
-
-/**
- * Follows what packages show in the games.
+ * Follows what packages show in the games. Like {@link EditorLink}, it asks for what that is now
+ * whenever the editor says that it changed.
  *
  * @param {object} options
  * @param {string} options.packagesUrl - Where the server of the page tells it.
@@ -108,11 +94,6 @@ export function followServer({ serverUrl, listen }, onState) {
  * @returns {Promise<void>} Resolves once they are ready for the game.
  */
 export function followPackages({ packagesUrl, listen }, onState) {
-  return follow(packagesUrl, 'easel:packages', listen, onState, ({ waiting }) => waiting !== null);
-}
-
-/** @returns {Promise<void>} Resolves once there is a state that the game need not wait for. */
-function follow(url, event, listen, onState, isWaiting) {
   let isOld = false;
   let isBusy = false;
   let timer;
@@ -127,7 +108,7 @@ function follow(url, event, listen, onState, isWaiting) {
     while (isOld) {
       isOld = false;
       try {
-        const response = await fetch(url, { cache: 'no-store' });
+        const response = await fetch(packagesUrl, { cache: 'no-store' });
         state = response.ok ? await response.json() : null; // null when the window is closing
         if (state) onState(state);
       } catch (error) {
@@ -136,10 +117,10 @@ function follow(url, event, listen, onState, isWaiting) {
       }
     }
     isBusy = false;
-    if (state && isWaiting(state)) timer = setTimeout(read, WAIT_MS);
+    if (state && state.waiting !== null) timer = setTimeout(read, WAIT_MS);
     else settle();
   };
-  listen(event, read);
+  listen('easel:packages', read);
   void read();
   return settled;
 }

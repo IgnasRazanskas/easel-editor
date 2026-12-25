@@ -350,7 +350,7 @@ In TypeScript, cast it: `this.enemy as EaselPrefabReference`, a type in `src/eas
 in a prefab can name other prefabs, also their own. Changes to a prefab reach a reference with the
 next Play. A project made before this needs the `src/easel/` of a current Easel for Build Game and
 `npm run dev`, see [Loading scenes](projects.md#loading-scenes-in-code); without it the attribute is
-empty there, though Play works. The multiplayer server does not run scripts.
+empty there, though Play works.
 
 ## Curves
 

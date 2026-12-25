@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs';
 import { mkdir, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type * as Vite from 'vite';
-import type { GameServerState } from '../../shared/game-server';
 import { NOTHING_IN_PLAY, type PackagesInPlay } from '../../shared/package-play';
 import { isCodePlace, type CodePosition, type GameMessage } from '../../shared/problems';
 import { asRecord } from '../../shared/records';
@@ -27,9 +26,6 @@ import packageRuntimeSource from '../projects/template/src/easel/package-runtime
 import physicsSource from '../projects/template/src/easel/physics.js?raw';
 import physicsSettingsSource from '../projects/template/src/easel/physics-settings.js?raw';
 import physicsShapesSource from '../projects/template/src/easel/physics-shapes.js?raw';
-import networkSource from '../projects/template/src/easel/network.js?raw';
-import networkProtocolSource from '../projects/template/src/easel/network-protocol.js?raw';
-import networkSettingsSource from '../projects/template/src/easel/network-settings.js?raw';
 import settingsSource from '../projects/template/src/easel/game-settings.js?raw';
 import startupSource from '../projects/template/src/easel/startup.js?raw';
 import consoleSource from './runtime/console.js?raw';
@@ -45,8 +41,6 @@ import stackSource from './runtime/stack.js?raw';
 const PAGE_PATH = '/__easel/play/';
 /** After the address of a page: what the game that runs in it should show now. */
 const STATE_PATH = '/state';
-/** After the address of a page: what the multiplayer server of the project does. */
-const SERVER_PATH = '/server';
 /** After the address of a page: what packages show in the games. */
 const PACKAGES_PATH = '/packages';
 const MODULE_PREFIX = 'virtual:easel/';
@@ -73,9 +67,6 @@ const MODULES: Record<string, string> = {
   physics: physicsSource,
   'physics-settings': physicsSettingsSource,
   'physics-shapes': physicsShapesSource,
-  network: networkSource,
-  'network-protocol': networkProtocolSource,
-  'network-settings': networkSettingsSource,
   'load-scene': loadSceneSource,
   'load-assets': loadAssetsSource,
   playcanvas: `export * from 'playcanvas';`,
@@ -131,7 +122,6 @@ export class PlayServer {
   private readonly projectId: string;
   private readonly games = new Map<string, RunningGame>();
   private server: Promise<Vite.ViteDevServer> | null = null;
-  private gameServer: GameServerState | null = null;
   private packages = NOTHING_IN_PLAY;
 
   /**
@@ -195,22 +185,12 @@ export class PlayServer {
     server?.ws.send('easel:material', { path });
   }
 
-  /** Call with every change of the multiplayer server, for the consoles of the games. */
-  showGameServer(state: GameServerState): void {
-    this.gameServer = state;
-    this.tell('easel:server');
-  }
-
   /** Call with every change of what packages show in the games. */
   showPackages(state: PackagesInPlay): void {
     this.packages = state;
-    this.tell('easel:packages');
-  }
-
-  /** Tells the pages that they should ask again for what they show. */
-  private tell(event: string): void {
+    // The pages then ask for it.
     this.server?.then(
-      (server) => server.ws.send(event),
+      (server) => server.ws.send('easel:packages'),
       () => undefined, // whoever added the game hears about that
     );
   }
@@ -344,7 +324,7 @@ export class PlayServer {
           const path = req.url?.split('?')[0] ?? '';
           const isLatest = this.isPublic && path === '/';
           if (!isLatest && !path.startsWith(PAGE_PATH)) return next();
-          const suffix = [STATE_PATH, SERVER_PATH, PACKAGES_PATH].find((end) => path.endsWith(end));
+          const suffix = [STATE_PATH, PACKAGES_PATH].find((end) => path.endsWith(end));
           const id = isLatest
             ? ([...this.games.keys()].at(-1) ?? '')
             : path.slice(PAGE_PATH.length, suffix ? -suffix.length : undefined);
@@ -354,7 +334,6 @@ export class PlayServer {
           res.setHeader('Content-Type', `${type}; charset=utf-8`);
           res.setHeader('Cache-Control', 'no-store');
           if (!game) res.end('This game was closed.');
-          else if (suffix === SERVER_PATH) res.end(JSON.stringify(this.gameServer));
           else if (suffix === PACKAGES_PATH) res.end(JSON.stringify(this.packages));
           else res.end(suffix ? stateOf(game) : pageSource.replace('{{id}}', id));
         });
@@ -401,7 +380,6 @@ function gameModule(
   const editor = `editor: {
     id: ${JSON.stringify(editorId)},
     url: ${JSON.stringify(PAGE_PATH + editorId + STATE_PATH)},
-    serverUrl: ${JSON.stringify(PAGE_PATH + editorId + SERVER_PATH)},
     packagesUrl: ${JSON.stringify(PAGE_PATH + editorId + PACKAGES_PATH)},
     listen: (event, listener) => import.meta.hot?.on(event, listener),
     send: (event, data) => import.meta.hot?.send(event, data),

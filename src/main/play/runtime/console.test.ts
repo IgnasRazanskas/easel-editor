@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
-import type { GameServerState } from '../../../shared/game-server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConsoleInPlay } from '../../../shared/package-play';
 
 interface Entry {
@@ -42,7 +41,6 @@ interface GameConsole {
   readonly element: HTMLElement;
   flush: () => void;
   expand: () => void;
-  showServer: (state: GameServerState) => void;
   showPackages: (consoles: ConsoleInPlay[]) => void;
 }
 
@@ -84,10 +82,6 @@ function find<T extends Element>(game: GameConsole, selector: string): T {
 function rowTexts(game: GameConsole): string[] {
   const rows = game.element.querySelectorAll('.row .text');
   return Array.from(rows, (row) => row.textContent ?? '');
-}
-
-function serverState(changes: Partial<GameServerState>): GameServerState {
-  return { exists: true, status: 'stopped', port: null, problem: null, output: '', ...changes };
 }
 
 /** An error thrown in a script that the server serves at this path. */
@@ -410,41 +404,7 @@ it('does not pass what is typed in the search to the game', () => {
   expect(onKey).toHaveBeenCalledTimes(1);
 });
 
-it('shows what the multiplayer server prints beside the messages, unless it is hidden', () => {
-  const storage = memoryStorage();
-  const { game } = install(storage);
-  game.expand();
-  // A project without a server has nothing about it.
-  game.showServer(serverState({ exists: false }));
-  expect(game.element.querySelector('.pane, .pane-toggle')).toBeNull();
-
-  game.showServer(serverState({ status: 'running', port: 7777, output: 'Ada joined\n' }));
-  const pane = find<HTMLElement>(game, '.pane');
-  const toggle = find<HTMLButtonElement>(game, '.pane-toggle');
-  expect(pane.hidden).toBe(false);
-  expect(find(game, '.pane .status').textContent).toBe('Server · running on port 7777');
-  expect(find(game, '.pane .output').textContent).toBe('Ada joined\n');
-  // It is not a message of the game.
-  expect(game.entries).toEqual([]);
-
-  toggle.click();
-  expect(pane.hidden).toBe(true);
-  expect(toggle.getAttribute('aria-pressed')).toBe('false');
-  // Hidden stays hidden when the game starts over, and shows what came in between.
-  document.body.replaceChildren();
-  const again = install(storage).game;
-  again.showServer(serverState({ problem: 'Port in use', output: 'error' }));
-  again.expand();
-  expect(find<HTMLElement>(again, '.pane').hidden).toBe(true);
-  find<HTMLButtonElement>(again, '.pane-toggle').click();
-  expect(find(again, '.pane .status').textContent).toBe('Server · stopped: Port in use');
-  expect(find(again, '.pane .output').textContent).toBe('error');
-});
-
-it('shows what packages print beside the messages, while they do', () => {
-  const { game } = install();
-  game.expand();
-  game.showServer(serverState({ output: 'Ada joined\n' }));
+describe('what packages print', () => {
   const baker = {
     ...{ key: 'trees/bake', title: 'Tree Baker', status: null, problem: null, empty: 'No trees.' },
     output: [
@@ -452,18 +412,45 @@ it('shows what packages print beside the messages, while they do', () => {
       { text: 'No bark\n', isError: true },
     ],
   };
-  game.showPackages([baker]);
-  const texts = (selector: string): (string | null)[] =>
-    Array.from(game.element.querySelectorAll(selector), (found) => found.textContent);
-  expect(texts('.pane .status')).toEqual(['Server · not running', 'Tree Baker']);
-  expect(texts('.pane-toggle').sort()).toEqual(['Server', 'Tree Baker']);
-  expect(texts('.pane .error')).toEqual(['No bark\n']);
+  const oven = { ...baker, key: 'trees/oven', title: 'Oven', output: [], empty: 'Cold.' };
 
-  game.showPackages([{ ...baker, problem: 'It ended with the code 1.' }]);
-  expect(texts('.pane .status')[1]).toBe('Tree Baker · It ended with the code 1.');
-  game.showPackages([{ ...baker, status: 'baking', problem: 'Old', output: [] }]);
-  expect(texts('.pane .status')[1]).toBe('Tree Baker · baking');
-  expect(texts('.pane .output')[1]).toBe('No trees.');
-  game.showPackages([]);
-  expect(texts('.pane .status')).toEqual(['Server · not running']);
+  it('shows beside the messages, while they do', () => {
+    const { game } = install();
+    game.expand();
+    const texts = (selector: string): (string | null)[] =>
+      Array.from(game.element.querySelectorAll(selector), (found) => found.textContent);
+    game.showPackages([]);
+    expect(texts('.pane, .pane-toggle')).toEqual([]);
+
+    game.showPackages([oven, { ...baker, status: 'baking', problem: 'Old' }]);
+    expect(texts('.pane .status')).toEqual(['Oven', 'Tree Baker · baking']);
+    expect(texts('.pane .output')).toEqual(['Cold.', 'Oak\nNo bark\n']);
+    expect(texts('.pane-toggle').sort()).toEqual(['Oven', 'Tree Baker']);
+    expect(texts('.pane .error')).toEqual(['No bark\n']);
+    // They are not messages of the game.
+    expect(game.entries).toEqual([]);
+
+    game.showPackages([{ ...baker, problem: 'It ended with the code 1.' }]);
+    expect(texts('.pane .status')).toEqual(['Tree Baker · It ended with the code 1.']);
+  });
+
+  it('stays hidden when the game starts over, and shows what came in between', () => {
+    const storage = memoryStorage();
+    const { game } = install(storage);
+    game.expand();
+    game.showPackages([baker]);
+    const pane = find<HTMLElement>(game, '.pane');
+    const toggle = find<HTMLButtonElement>(game, '.pane-toggle');
+    expect(pane.hidden).toBe(false);
+    toggle.click();
+    expect([pane.hidden, toggle.getAttribute('aria-pressed')]).toEqual([true, 'false']);
+
+    document.body.replaceChildren();
+    const again = install(storage).game;
+    again.showPackages([{ ...baker, output: [{ text: 'Ash\n', isError: false }] }]);
+    again.expand();
+    expect(find<HTMLElement>(again, '.pane').hidden).toBe(true);
+    find<HTMLButtonElement>(again, '.pane-toggle').click();
+    expect(find(again, '.pane .output').textContent).toBe('Ash\n');
+  });
 });

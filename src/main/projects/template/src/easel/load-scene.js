@@ -90,7 +90,6 @@ export async function addScene(app, scene, path = null) {
   const entities = new Map();
   const root = await createEntities(app, scene, scene.name, app.root, undefined, entities);
   const { objects } = scene;
-  app.network?.addSceneEntities(objects, entities);
   reportEntities(app, { kind: 'scene', path, root, objects, entities });
   root.enabled = true;
   return root;
@@ -239,7 +238,6 @@ export async function createEntities(
     }
   }
   app.physics.addEntities(objects, entities);
-  app.network?.addEntities(objects, entities);
   await addPackageComponents(app, objects, entities);
   return root;
 }

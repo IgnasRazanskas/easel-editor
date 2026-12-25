@@ -14,8 +14,8 @@ interface Runtime {
     url: string;
     listen: (event: string, listener: (data: object) => void) => void;
   }) => { start: (game: Game) => Promise<void> };
-  followServer: (
-    options: { serverUrl: string; listen: (event: string, listener: () => void) => void },
+  followPackages: (
+    options: { packagesUrl: string; listen: (event: string, listener: () => void) => void },
     onState: (state: object) => void,
   ) => Promise<void>;
   sendMessages: (
@@ -222,22 +222,24 @@ it('changes materials that the game uses in place', async () => {
   expect(app.assets.find('Unused.material.json')).toBeNull();
 });
 
-it('follows the multiplayer server, and says once it is not being built anymore', async () => {
+it('follows packages, and says once the game need not wait for them anymore', async () => {
   const states: object[] = [];
   let isSettled = false;
-  files['/server'] = { status: 'starting' };
+  files['/packages'] = { waiting: 'Baking…' };
   const listeners = new Map<string, () => void>();
   const listen = (event: string, listener: () => void) => void listeners.set(event, listener);
   void runtime!
-    .followServer({ serverUrl: '/server', listen }, (state) => states.push(state))
+    .followPackages({ packagesUrl: '/packages', listen }, (state) => states.push(state))
     .then(() => (isSettled = true));
-  await expect.poll(() => states).toEqual([{ status: 'starting' }]);
+  await expect.poll(() => states).toEqual([{ waiting: 'Baking…' }]);
   expect(isSettled).toBe(false);
 
-  files['/server'] = { status: 'running' };
-  listeners.get('easel:server')!();
+  files['/packages'] = { waiting: null };
+  listeners.get('easel:packages')!();
   await expect.poll(() => isSettled).toBe(true);
-  files['/server'] = { status: 'stopped' };
-  listeners.get('easel:server')!();
-  await expect.poll(() => states.at(-1)).toEqual({ status: 'stopped' });
+  files['/packages'] = { waiting: 'Again…' };
+  listeners.get('easel:packages')!();
+  await expect.poll(() => states.at(-1)).toEqual({ waiting: 'Again…' });
+  files['/packages'] = { waiting: null }; // so it does not ask anymore
+  listeners.get('easel:packages')!();
 });

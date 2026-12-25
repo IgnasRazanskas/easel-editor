@@ -32,12 +32,11 @@ interface Runtime {
   waitForEditor: (
     link: {
       id: string;
-      serverUrl: string;
       packagesUrl: string;
       listen: (event: string, listener: () => void) => void;
       send: (event: string, data: object) => void;
     },
-    gameConsole: { showServer: () => void; showPackages: (consoles: object[]) => void },
+    gameConsole: { showPackages: (consoles: object[]) => void },
     message: HTMLElement,
     button: HTMLElement,
   ) => Promise<void>;
@@ -396,46 +395,40 @@ describe('waiting for the editor', () => {
       Promise.resolve({ ok: true, json: () => Promise.resolve(files[url]) }),
     );
     vi.spyOn(console, 'error').mockImplementation(error);
-    files['/server'] = { status: 'stopped', problem: null };
     isReady = false;
     return () => vi.unstubAllGlobals();
   });
 
   const wait = (): void => {
     const link = {
-      ...{ id: 'a', serverUrl: '/server', packagesUrl: '/packages', send },
+      ...{ id: 'a', packagesUrl: '/packages', send },
       listen: (event: string, listener: () => void) => void listeners.set(event, listener),
     };
-    const gameConsole = { showServer: () => undefined, showPackages };
-    void runtime!.waitForEditor(link, gameConsole, message, button).then(() => (isReady = true));
+    void runtime!
+      .waitForEditor(link, { showPackages }, message, button)
+      .then(() => (isReady = true));
   };
-  const change = (event: 'server' | 'packages', state: object): void => {
-    files[`/${event}`] = { ...files[`/${event}`], ...state };
-    listeners.get(`easel:${event}`)!();
+  const change = (state: object): void => {
+    files['/packages'] = { ...files['/packages'], ...state };
+    listeners.get('easel:packages')!();
   };
 
-  it('starts when the packages and the server are ready', async () => {
+  it('starts when the packages are ready', async () => {
     const consoles = [{ key: 'trees/bake' }];
     files['/packages'] = { waiting: 'Waiting for Trees…', problems: [], consoles };
-    files['/server'] = { status: 'starting', problem: null };
     wait();
-    await expect
-      .poll(() => message.textContent)
-      .toMatch(/^Waiting for Trees…\n\nWaiting for the m/);
-    expect(button.hidden).toBe(false);
+    await expect.poll(() => message.textContent).toBe('Waiting for Trees…');
+    expect([button.hidden, isReady]).toEqual([false, false]);
     expect(showPackages).toHaveBeenLastCalledWith(consoles);
-    change('packages', { waiting: null, problems: ['Trees: No oven'] });
-    await expect.poll(() => message.textContent).toMatch(/^Waiting for the multiplayer/);
-    expect([button.hidden, isReady]).toEqual([true, false]);
-    change('server', { status: 'running' });
+    change({ waiting: null, problems: ['Trees: No oven'] });
     await expect.poll(() => isReady).toBe(true);
-    expect(message.textContent).toBe('Loading…');
+    expect([message.textContent, button.hidden]).toEqual(['Loading…', true]);
 
     // What packages do for the next window does not matter to this one, but their problems do.
-    change('packages', { waiting: 'Waiting for Trees…', problems: ['Trees: No oven', 'No sun'] });
+    change({ waiting: 'Waiting for Trees…', problems: ['Trees: No oven', 'No sun'] });
     await expect.poll(() => error.mock.calls).toEqual([['Trees: No oven'], ['No sun']]);
     expect(message.textContent).toBe('Loading…');
-    change('packages', { waiting: null }); // so it does not ask anymore
+    change({ waiting: null }); // so it does not ask anymore
   });
 
   it('starts without waiting for packages if the user wants to', async () => {
@@ -446,7 +439,7 @@ describe('waiting for the editor', () => {
     await expect.poll(() => isReady).toBe(true);
     expect([message.textContent, button.hidden]).toEqual(['Loading…', true]);
     expect(send).toHaveBeenCalledWith('easel:skip', { id: 'a' });
-    change('packages', { waiting: null });
+    change({ waiting: null });
   });
 });
 

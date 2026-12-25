@@ -62,7 +62,7 @@ import { addPrefab, loadPrefab, prefabReference, reportUnset } from './load-scen
  */
 
 /** What Easel itself gives to the app and to some entities. */
-const EASEL_PROPERTIES = ['network', 'physics'];
+const EASEL_PROPERTIES = ['physics'];
 
 const runtimes = new WeakMap();
 
@@ -81,9 +81,9 @@ function runtimeOf(app) {
   return runtimes.get(app);
 }
 
-/** True for a type like `inventory:container`. */
-export function isPackageType(type) {
-  return type.includes(':') && !type.startsWith('script:');
+/** True for a type like `inventory:container`, and for older ones that a package of the app has. */
+export function isPackageType(app, type) {
+  return runtimeOf(app).types.has(type) || (type.includes(':') && !type.startsWith('script:'));
 }
 
 /**
@@ -224,7 +224,7 @@ export async function addPackageComponents(app, objects, entities) {
   const runtime = runtimeOf(app);
   const found = objects.flatMap(({ id, components }) =>
     components.flatMap((data) => {
-      const type = isPackageType(data.type) && usableType(runtime, data.type);
+      const type = isPackageType(app, data.type) && usableType(runtime, data.type);
       return type && data.enabled !== false ? [{ entity: entities.get(id), type, data }] : [];
     }),
   );
@@ -304,7 +304,7 @@ function usableType(runtime, name) {
   if (runtime.reported.has(name)) return undefined;
   runtime.reported.add(name);
   const [packageName] = name.split(':');
-  const about = runtime.packages.get(packageName);
+  const about = type?.package ?? runtime.packages.get(packageName);
   if (about?.failed) return undefined; // the console says that already
   const reason = about
     ? `${about.title} does not call game.addComponent('${name}', …) in its game/ folder`

@@ -89,7 +89,7 @@ export async function updateComponents(context, entity, before, after) {
     if (type.startsWith(SCRIPT_PREFIX)) {
       await updateScript(context, entity, type.slice(SCRIPT_PREFIX.length), from, to);
     } else if (type in ENGINE_NAMES) await updateComponent(context, entity, from, to);
-    else if (isPackageType(type)) {
+    else if (isPackageType(context.app, type)) {
       await updatePackageComponent(context.app, entity, type, to, context.entities);
     }
   }

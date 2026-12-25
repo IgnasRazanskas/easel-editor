@@ -4,11 +4,10 @@ import { isSameStack, linkStack } from './stack.js';
  * The console of a play window. Collapsed, it is a bar at the bottom that counts what the game
  * printed; expanded, it lists the messages, which can be filtered by kind and text, and by the
  * script that printed them, with the time of each if asked for. Each message shows the line it comes
- * from and the calls that led there, which open in the code editor. What the multiplayer server of the
- * project and packages print shows beside them, unless it is hidden. The console hides while the
- * developer tools are open, which have a console of their own, see `game-window.ts`. The tilde key
- * adds the frame rate next to the bar, then hides both, then brings back the bar. Vite serves this
- * file to the window, see `play-server.ts`.
+ * from and the calls that led there, which open in the code editor. What packages print
+ * shows beside them, unless it is hidden. The console hides while the developer tools are open, which
+ * have a console of their own, see `game-window.ts`. The tilde key adds the frame rate next to the bar,
+ * then hides both, then brings back the bar. Vite serves this file to the window, see `play-server.ts`.
  */
 
 /** The kinds of message, in the order the console shows them. */
@@ -29,8 +28,6 @@ const MAX_TEXT = 10_000;
 const MAX_DEPTH = 2;
 const MAX_ITEMS = 10;
 
-/** What the multiplayer server prints, as {@link installConsole} calls it. Packages have a slash. */
-const SERVER_PANE = 'server';
 const STORAGE_KEY = 'easel.console';
 const ROOT_ID = 'easel-console';
 const MIN_HEIGHT = 80;
@@ -589,25 +586,11 @@ export function installConsole({ target = console, win = window, storage } = {})
       renderSourceLists();
     },
     /**
-     * Shows what the multiplayer server of the project does now.
-     * @param {import('../../../shared/game-server').GameServerState} state
-     */
-    showServer(state) {
-      const nothing =
-        'The server has not printed anything. Start it with the server button next to Play.';
-      const content = {
-        title: 'Server',
-        status: `Server · ${serverStatus(state)}`,
-        output: [{ text: state.output || nothing, isError: false }],
-      };
-      showPane(SERVER_PANE, state.exists ? content : null);
-    },
-    /**
      * Shows what packages print now.
      * @param {import('../../../shared/package-play').ConsoleInPlay[]} consoles
      */
     showPackages(consoles) {
-      const keys = [SERVER_PANE, ...consoles.map(({ key }) => key)];
+      const keys = consoles.map(({ key }) => key);
       for (const key of [...panes.keys()]) if (!keys.includes(key)) showPane(key, null);
       for (const { key, title, status, problem, empty, output } of consoles) {
         const nothing = [{ text: empty, isError: false }];
@@ -648,13 +631,6 @@ export function installConsole({ target = console, win = window, storage } = {})
   };
   Object.defineProperty(target, INSTALLED, { value: controller, configurable: true });
   return controller;
-}
-
-/** @param {import('../../../shared/game-server').GameServerState} state */
-function serverStatus({ status, port, problem }) {
-  if (status === 'running') return `running on port ${port}`;
-  if (status === 'starting') return 'being built…';
-  return problem === null ? 'not running' : `stopped: ${problem}`;
 }
 
 /** True for a field in which the key writes a character. */
@@ -987,8 +963,7 @@ function loadSettings(storage) {
     hiddenTypes: names(saved.hiddenTypes),
     only: names(saved.only),
     hide: names(saved.hide),
-    // The server had a setting of its own when nothing else could print there.
-    hiddenPanes: [...names(saved.hiddenPanes), ...(saved.serverHidden ? [SERVER_PANE] : [])],
+    hiddenPanes: names(saved.hiddenPanes),
     timestamps: saved.timestamps === true,
   };
 }

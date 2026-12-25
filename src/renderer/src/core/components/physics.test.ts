@@ -50,8 +50,6 @@ it.each([
   { type: 'rigidbody', mass: -2 },
   { type: 'rigidbody', linearDamping: Infinity },
   { type: 'rigidbody', bodyType: 'moving' },
-  { type: 'network-object', authority: 'client' },
-  { type: 'network-object', syncScale: 1 },
 ])('rejects invalid data %j', (data) => {
   expect(() => getComponentDefinition(data.type)!.fromJSON(data)).toThrow(TypeError);
 });
