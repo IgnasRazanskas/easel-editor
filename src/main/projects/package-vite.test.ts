@@ -218,6 +218,115 @@ it('builds a standalone graph using the project engine and includes only runtime
   );
 });
 
+it('tells a package what scripts say with its tags, in npm run dev, Play and builds', async () => {
+  const easel = { api: 2, scriptTags: ['server', 'synced'] };
+  write(folder, 'package.json', JSON.stringify({ name: 'tween', version: '1.0.0', easel }));
+  const code = `// Sessel 🪑
+    import { engine } from 'playcanvas';
+    class Base {}
+    export class Chair extends Base {
+      /** Who sits here. @server is not meant. */
+      seats = 2;
+      /** @synced */
+      sitter = -1;
+      /**
+       * Sits down.
+       * @server anyone @synced
+       */
+      sit(seat: number, name?: string, force = false, ...more: { a: 1 }[]): void {}
+      // @server
+      stand() {}
+      /** @other */
+      jump() {}
+      /**
+       * @param {number} seat
+       * @param {string} [name]
+       * @server
+       */
+      static #old(seat, name) {}
+    }
+    export class Empty extends Base {}
+    export class Alone {
+      /** @server */
+      run() {}
+    }`;
+  write(folder, 'scripts/Slide.ts', code);
+  const members = [
+    { name: 'sitter', kind: 'field', tags: { synced: '' } },
+    {
+      name: 'sit',
+      kind: 'function',
+      tags: { server: 'anyone', synced: '' },
+      parameters: [
+        { name: 'seat', type: 'number' },
+        { name: 'name', type: 'string', optional: true },
+        { name: 'force', type: 'boolean', optional: true },
+        { name: 'more', type: '{ a: 1 }[]', rest: true },
+      ],
+    },
+    {
+      name: '#old',
+      kind: 'function',
+      static: true,
+      tags: { server: '' },
+      parameters: [
+        { name: 'seat', type: 'number' },
+        { name: 'name', type: 'string', optional: true },
+      ],
+    },
+  ];
+  write(
+    game,
+    'src/main.js',
+    `import { packageScripts } from 'virtual:easel-packages';
+     export const load = () => packageScripts.find(s => s.path.endsWith('Slide.ts')).load();`,
+  );
+  interface Loaded {
+    Chair: { scriptTags: unknown };
+    Empty: { scriptTags: unknown };
+    Alone: object;
+  }
+  const check = ({ Chair, Empty, Alone }: Loaded): void => {
+    expect(Chair.scriptTags).toEqual(members);
+    expect(Empty.scriptTags).toEqual([]);
+    expect(Alone).not.toHaveProperty('scriptTags');
+  };
+
+  const dev = await createServer({ root: game, server: { port: 0 }, logLevel: 'error' });
+  try {
+    const slide = join(folder, 'scripts/Slide.ts').replaceAll('\\', '/');
+    check((await dev.ssrLoadModule(slide)) as Loaded);
+  } finally {
+    await dev.close();
+  }
+
+  const play = new PlayServer(game, join(root, 'cache'));
+  try {
+    const { url } = await play.add({ project: 'game', scene: '{}', scripts: [] });
+    const startup = await (await fetch(new URL('/@id/virtual:easel-packages', url))).text();
+    const slide = /import\("([^"]*Slide.ts[^"]*)"\)/.exec(startup)![1]!;
+    expect(await (await fetch(new URL(slide, url))).text()).toContain('static scriptTags = [');
+  } finally {
+    await play.close();
+  }
+
+  await build({
+    ...{ root: game, logLevel: 'error' },
+    build: {
+      modulePreload: false,
+      rolldownOptions: {
+        input: join(game, 'src/main.js'),
+        preserveEntrySignatures: 'strict',
+        output: { entryFileNames: 'app.js' },
+      },
+    },
+  });
+  const built = (await import(
+    /* @vite-ignore */ pathToFileURL(join(game, 'dist/app.js')).href
+  )) as { load(): Promise<Loaded> };
+  check(await built.load());
+});
+
 it('lets a package that may run programs prepare the game, but not in Play', async () => {
   const easel = { api: 2, uses: ['programs'], prepare: 'tools/prepare.js' };
   write(folder, 'package.json', JSON.stringify({ name: 'tween', version: '1.0.0', easel }));

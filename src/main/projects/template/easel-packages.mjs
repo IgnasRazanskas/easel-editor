@@ -229,7 +229,7 @@ export function gameApi(root) {
 /** What a package needs. Easel tells its author about mistakes, which are left out here. */
 function packageNeeds(name, folder) {
   const info = readJson(join(folder, 'package.json'));
-  const { api, dependencies, prepare } = record(info?.easel) ? info.easel : {};
+  const { api, dependencies, prepare, scriptTags } = record(info?.easel) ? info.easel : {};
   const needs = Object.entries(record(dependencies) ? dependencies : {}).filter(([, need]) =>
     record(need),
   );
@@ -242,7 +242,17 @@ function packageNeeds(name, folder) {
     others: needs.map(([other]) => other),
     /** Its module that runs before npm run dev and builds. */
     prepare: isPrepareModule(prepare) ? prepare : undefined,
+    scriptTags: Array.isArray(scriptTags) ? scriptTags.filter(isScriptTag) : [],
   };
+}
+
+/** What a package can look for in the comments of scripts, such as `server` for `@server`. */
+export function isScriptTag(name) {
+  return (
+    typeof name === 'string' &&
+    /^[a-z][a-zA-Z0-9-]{0,31}$/.test(name) &&
+    !['attribute', 'interface', 'param', 'type'].includes(name)
+  );
 }
 
 /** A path in the package, such as `prepare.js`. */
@@ -330,6 +340,88 @@ function inStartOrder(packages) {
   return [...sorted];
 }
 
+/**
+ * Writes what the comments of scripts say with the tags of packages into their classes, as
+ * `static scriptTags`, so that packages can read it while the game runs. The lines stay the same.
+ * @param {ReadonlySet<string>} known The tags to look for.
+ */
+function addScriptTags(code, known, parse) {
+  if (!/\bclass\b[^{]*\bextends\b/.test(code)) return;
+  let program;
+  try {
+    program = parse(code);
+  } catch {
+    return; // Vite says it better
+  }
+  let result = '';
+  let end = 0;
+  for (const node of program.body) {
+    const type = node.declaration ?? node;
+    if (type.type !== 'ClassDeclaration' || !type.superClass) continue;
+    const members = [];
+    let last = type.body.start + 1;
+    for (const member of type.body.body) {
+      // The parser leaves comments out, but there is nothing else between two members.
+      const comments = code.slice(last, member.start).match(/\/\*[^]*?\*\/|\/\/.*/g) ?? [];
+      const lines = comments
+        .filter((text) => text.startsWith('/**'))
+        .map((text) => text.slice(2, -2));
+      last = member.end;
+      const found = readMember(member, lines.join('\n'), code, known);
+      if (found) members.push(found);
+    }
+    const at = type.body.start + 1;
+    result += code.slice(end, at) + ' static scriptTags = ' + JSON.stringify(members) + ';';
+    end = at;
+  }
+  return end ? result + code.slice(end) : undefined;
+}
+
+/** What a member of a class says with tags, or nothing if it has none. */
+function readMember(member, comment, code, known) {
+  const tags = {};
+  for (const line of comment.split('\n')) {
+    const [, text = ''] = /^[\s*]*(@.*)$/.exec(line) ?? [];
+    for (const part of text.split(/\s(?=@\w)/)) {
+      const [, tag, value] = /^@([\w-]+)\s*(.*)$/.exec(part.trim()) ?? [];
+      if (known.has(tag)) tags[tag] = value;
+    }
+  }
+  const { type, key, value, computed } = member;
+  if (!Object.keys(tags).length || !key || computed) return;
+  if (value?.type === 'TSEmptyBodyFunctionExpression') return; // another way to call the next one
+  const isFunction = type === 'MethodDefinition' && member.kind === 'method';
+  return {
+    name: (key.type === 'PrivateIdentifier' ? '#' : '') + (key.name ?? key.value),
+    kind: isFunction ? 'function' : type === 'PropertyDefinition' ? 'field' : 'accessor',
+    ...(member.static && { static: true }),
+    tags,
+    ...(isFunction && { parameters: readParameters(value.params, comment, code) }),
+  };
+}
+
+const literalType = (node) =>
+  node?.type === 'UnaryExpression' ? literalType(node.argument) : typeof node?.value;
+
+/** What a function takes, by its types in TypeScript or by `@param {number} seat`. */
+function readParameters(params, comment, code) {
+  return params.map((param) => {
+    const rest = param.type === 'RestElement';
+    const target = param.argument ?? param.left ?? param;
+    const { name = '' } = target; // a pattern such as { x, y } has none
+    const annotation = (rest ? param : target).typeAnnotation?.typeAnnotation;
+    const named =
+      '@param\\s+\\{(.*?)(=?)\\}\\s+(\\[?)' + name.replaceAll('$', '\\$') + '(?![\\w$])';
+    const documented = name && new RegExp(named).exec(comment);
+    let type = annotation && code.slice(annotation.start, annotation.end).replace(/\s+/g, ' ');
+    type ??= documented?.[1];
+    const given = literalType(param.right);
+    if (['number', 'string', 'boolean'].includes(given)) type ??= given;
+    const optional = !!(param.right || target.optional || documented?.[2] || documented?.[3]);
+    return { name, type, ...(optional && { optional }), ...(rest && { rest }) };
+  });
+}
+
 const virtual = 'virtual:easel-packages';
 const mime = {
   '.json': 'application/json',
@@ -412,6 +504,7 @@ export function linkedPackages(play) {
   /** The code that runs when the game starts, and what it can import. */
   const gameModules = new Map();
   const folders = [];
+  const scriptTags = new Set();
   /** Those with components or code that runs when the game starts, in the order to start them. */
   let started = [];
   let warnings = [];
@@ -437,6 +530,7 @@ export function linkedPackages(play) {
       assets.clear();
       entries.clear();
       gameModules.clear();
+      scriptTags.clear();
       folders.length = 0;
       started = [];
       warnings = [];
@@ -490,6 +584,7 @@ export function linkedPackages(play) {
         }
         order.push({ name, needs: others });
         prepared.push({ name, title, url, path, module: about.prepare });
+        for (const tag of about.scriptTags) scriptTags.add(tag);
       }
       const names = inStartOrder(order).map((item) => item.name);
       if (!play) {
@@ -596,6 +691,13 @@ export function linkedPackages(play) {
         const fileName = packageMount + '/' + name + '/index.js';
         this.emitFile({ type: 'chunk', id, fileName, preserveSignature: 'strict' });
       }
+    },
+    transform(code, id) {
+      const [file] = id.split('?');
+      if (!scriptTags.size || !/\.m?[jt]s$/.test(file) || file.includes('/node_modules/')) return;
+      const lang = file.endsWith('ts') ? 'ts' : 'js';
+      const changed = addScriptTags(code, scriptTags, (text) => this.parse(text, { lang }));
+      return changed && { code: changed, map: null };
     },
     load(id) {
       if (id !== virtual) return;

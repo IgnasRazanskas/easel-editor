@@ -116,6 +116,8 @@ object it works as described here, in every version of Easel.
   user has to [allow each](#what-it-may-do-outside-of-the-window). Leave it out if there is nothing.
 - `prepare` is a module that [runs before `npm run dev` and builds](#files-that-are-made-before-a-build),
   such as `"prepare.mjs"`. It needs `programs` in `uses`. Leave it out if there is none.
+- `scriptTags` lists [tags in the comments of scripts](#tags-in-the-comments-of-scripts) that the package
+  reads, such as `["server"]` for `@server`. Leave it out if there are none.
 - With `easel`, `name` is required and is what everyone has to call the package, because scenes and
   other packages use that name. A scope such as `@ada/` is not part of it. `script` and names that
   start with `easel` are reserved, apart from `easel-net` for [Multiplayer](#multiplayer).
@@ -891,6 +893,74 @@ export async function prepare({ root, command, packages, log, warn }) {
   Put a `.gitignore` next to them if they should not be in version control.
 - A game from before this has an `easel-packages.mjs` that ignores `easel.prepare`. Importing the package or
   **Get What It Needs…** in the Package Manager replaces that file.
+
+### Tags in the comments of scripts
+
+A package can let scripts mark their fields and functions, like `@attribute` does for Easel. List the
+tags without the `@` as `easel.scriptTags` in `package.json`. Easel then writes what it finds into the class,
+as `static scriptTags`, where the code of the package can read it while the game runs. No code of the package runs
+for that, so the user does not have to allow anything.
+
+```json
+{ "name": "cheats", "easel": { "api": 2, "scriptTags": ["cheat"] } }
+```
+
+```ts
+import { Script } from 'playcanvas';
+
+export class Player extends Script {
+  static scriptName = 'player';
+
+  /** @cheat */
+  lives = 3;
+
+  /**
+   * Moves the player at once.
+   * @cheat t
+   */
+  teleport(x: number, z: number, name?: string) {}
+}
+```
+
+`Player.scriptTags` is now:
+
+```json
+[
+  { "name": "lives", "kind": "field", "tags": { "cheat": "" } },
+  {
+    "name": "teleport",
+    "kind": "function",
+    "tags": { "cheat": "t" },
+    "parameters": [
+      { "name": "x", "type": "number" },
+      { "name": "z", "type": "number" },
+      { "name": "name", "type": "string", "optional": true }
+    ]
+  }
+]
+```
+
+| Field        | What it is                                                                                            |
+| ------------ | ----------------------------------------------------------------------------------------------------- |
+| `name`       | The name of the member. Private ones start with `#`                                                   |
+| `kind`       | `"field"`, `"function"`, or `"accessor"` for `get` and `set`                                          |
+| `static`     | `true` for static members, otherwise left out                                                         |
+| `tags`       | The tags of packages that are on it, each with the text behind it on the same line                    |
+| `parameters` | Only for functions. What each takes, with `name`, `type`, and `optional` or `rest` if they are `true` |
+
+- `type` is the text in the script: from TypeScript, from `@param {number} x`, or from a default such as `x = 0`.
+  It is left out if the script does not say it. The browser does not check it.
+- It works in every class with `extends` at the top level of a file, in JavaScript and TypeScript, in the
+  scripts of the game and of linked packages. Such a class without any tags gets an empty list. Classes in
+  `const Player = class …` are not read.
+- Only comments with `/** … */` right above a member count, and tags at the start of a line or behind another tag.
+- A class has only its own members. For those of the class that it extends, look at that one's list too.
+- Files in `public/`, such as `public/scripts/`, are not changed. A class without `scriptTags` is from there, or
+  the game has an `easel-packages.mjs` from before this. **Get What It Needs…** in the Package Manager
+  replaces that file. Tell the user if your package needs the tags.
+- Tags start with a lowercase letter and have up to 32 letters, digits and hyphens. `attribute`, `interface`,
+  `param` and `type` are taken. If several packages list the same tag, each sees it.
+- The editor does not show the tags.
 
 ## Autocomplete
 

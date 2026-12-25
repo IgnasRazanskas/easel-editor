@@ -65,6 +65,15 @@ it('only takes a module of the package that prepares builds', () => {
   }
 });
 
+it('only takes tags for scripts that Easel does not read itself', () => {
+  const problemsOf = (scriptTags: unknown): string[] =>
+    readPackageNeeds({ name: 'inventory', easel: { api: 2, scriptTags } }).problems;
+  expect(problemsOf(['server', 'my-tag'])).toEqual([]);
+  for (const tags of ['server', ['@server'], ['attribute'], [5]]) {
+    expect(problemsOf(tags)).toEqual([expect.stringContaining('has to be a list of names')]);
+  }
+});
+
 it('needs a name that works everywhere', () => {
   const problemsOf = (name: unknown): string[] =>
     readPackageNeeds({ name, easel: { api: 2 } }).problems;
