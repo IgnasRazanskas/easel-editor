@@ -253,10 +253,15 @@ it('asks for permission', async () => {
   const denied = { allow: false, message: 'Use what is there' };
   expect(bridge.answer).toHaveBeenLastCalledWith('new', 'r', denied);
   say([], { state: 'waiting', requests: [request({ id: 's', canRemember: false })] });
-  expect(() => buttonOf('Allow for This Chat')).toThrow();
+  expect(() => buttonOf('Allow Similar')).toThrow();
   await click('Allow');
   expect(bridge.answer).toHaveBeenLastCalledWith('new', 's', { allow: true });
-  say([]);
+  say([], { state: 'waiting', requests: [request({ id: 't' })] });
+  await click('Allow All in This Chat');
+  const everything = { allow: true, everything: true };
+  expect(bridge.answer).toHaveBeenLastCalledWith('new', 't', everything);
+  say([], { options: { ...DEFAULT_CHAT_OPTIONS, edits: 'all' } });
+  expect(find<HTMLSelectElement>('[aria-label="Permissions"]').value).toBe('all');
   expect(isVisible(find('.claude-requests'))).toBe(false);
 });
 
@@ -296,7 +301,7 @@ it('lists, continues and deletes the chats of the project', async () => {
   expect(find('.claude-start').textContent).toContain('Make a door');
   await click('Make a door');
   expect(find('.claude-user').textContent).toBe('Make a door');
-  await choose('Changes of files', 'accept');
+  await choose('Permissions', 'accept');
   const options = { agent: 'claude', model: null, effort: null, edits: 'accept' };
   expect(bridge.configure).toHaveBeenCalledWith('one', options);
   await write('And a window');
@@ -315,12 +320,12 @@ it('lists, continues and deletes the chats of the project', async () => {
   expect(titles()).toEqual(['Old one']);
   await click('New Chat');
   expect(find('h2').textContent).toBe('New chat');
-  expect(find<HTMLSelectElement>('[aria-label="Changes of files"]').value).toBe('ask');
+  expect(find<HTMLSelectElement>('[aria-label="Permissions"]').value).toBe('ask');
 });
 
 it('remembers the model for new chats, but not that it can edit without asking', async () => {
   await choose('Model', 'sonnet');
-  await choose('Changes of files', 'accept');
+  await choose('Permissions', 'accept');
   expect(JSON.parse(localStorage.getItem(OPTIONS_KEY)!)).toEqual({
     agent: 'claude',
     claude: { model: 'sonnet', effort: null },

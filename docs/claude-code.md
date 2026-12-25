@@ -50,7 +50,8 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
 ├────────────────────────────────────────────────┤
 │ Claude asks for permission: Run npm install    │
 │ [If not, what should Claude do instead?      ] │
-│ [Allow] [Allow for This Chat] [Deny]           │
+│ [Allow] [Allow Similar]                        │
+│ [Allow All in This Chat] [Deny]                │
 ├────────────────────────────────────────────────┤
 │ ◎ Main · Player                                │
 │ [What should Claude do?                      ] │
@@ -103,15 +104,16 @@ green knot for ChatGPT. It is next to each chat in **Chats** and below **Recent 
 message in **History**, and at the top of the open chat. In **History** it is missing if the chat was
 deleted.
 
-### Model, effort and edits
+### Model, effort and permissions
 
-The other lists below the message are for the open chat too. A change counts from the next message.
+The other lists below the message are for the open chat too. A change counts from the next message;
+only **Allow everything** counts at once.
 
-| List   | Choices                                                                                                                   |
-| ------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Model  | **Default model**, or a model of the plan. For Claude, until the first message: Fable, Opus, Sonnet and Haiku             |
-| Effort | **Default effort**, **Minimal**, **Low**, **Medium**, **High**, **Extra high** or **Maximum effort**; those the model has |
-| Edits  | **Ask before edits** (at first) or **Edit without asking**, for files such as scripts                                     |
+| List        | Choices                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Model       | **Default model**, or a model of the plan. For Claude, until the first message: Fable, Opus, Sonnet and Haiku                              |
+| Effort      | **Default effort**, **Minimal**, **Low**, **Medium**, **High**, **Extra high** or **Maximum effort**; those the model has                  |
+| Permissions | **Ask before edits** (at first), **Edit without asking**, for files such as scripts, or [**Allow everything**](#permissions-and-questions) |
 
 The default model and effort are those of the user's settings of Claude Code or Codex. The models of
 ChatGPT are asked from Codex when ChatGPT is chosen, which needs the user to be signed in; the panel
@@ -134,10 +136,17 @@ The AI asks above the message before it runs a command, opens a web page or, wit
 edits**, changes a file. The request shows the command or the change.
 
 - **Allow** allows it once.
-- **Allow for This Chat** also allows the like until the program of the chat ends: when the editor
-  closes, when another chat gets a message, or after a change of the model, effort, edits or
+- **Allow Similar** also allows the like until the program of the chat ends: when the editor
+  closes, when another chat gets a message, or after a change of the model, effort, permissions or
   [what packages add](#what-packages-add).
+- **Allow All in This Chat** allows this and everything after it in the chat: commands, web pages and
+  changes of files, also outside of the project, which **History** cannot take back. It is saved with the
+  chat, so it also counts after a restart of Easel. It is the same as **Allow everything** in the list of
+  permissions below the message, where the user can take it back. Other chats and new ones still ask.
 - **Deny** does not. What is written in the field above the buttons tells the AI what to do instead.
+
+With everything allowed, the AI still asks its questions, still cannot edit files of scenes, and what the
+settings of Claude Code deny stays denied.
 
 Reading files and the [tools of Easel](#what-the-ai-can-do-in-the-editor) need no permission. When
 the AI has a question, it is shown with its choices and a field for another answer. If the panel is
@@ -150,7 +159,7 @@ With ChatGPT, some of this is different:
   Commands that Codex knows to only read files run without a question.
 - **Edit without asking** is for files inside the project. Changes outside of it, and in folders named
   `.git`, `.codex`, `.agents` or `.claude`, are asked about anyway.
-- Changes of files have no **Allow for This Chat**; use **Edit without asking** instead.
+- Changes of files have no **Allow Similar**; use **Edit without asking** instead.
 - One request can be about several files, which are listed with their changes.
 
 The settings of the program count too, with their permission rules, hooks and MCP servers. So send
@@ -223,7 +232,7 @@ messages.
 - **Stop** stops the task that is worked on. **Start** goes on with it in the same chat.
 - **Ask before edits** (at first) or **Edit without asking** is for all tasks of the project, and saved
   with the list. The AI asks for commands and web pages either way, in the chat of the group, and the
-  list waits for the answer. What was allowed for a chat does not count for the next group. If the
+  list waits for the answer. What was allowed in a chat, also **Allow All in This Chat**, does not count for the next group. If the
   panel cannot be seen, a notification tells about the question, and also when the list has ended.
 - When the **usage limit** of the Claude or ChatGPT plan is reached, the list waits until it resets, and
   then goes on by itself in the same chat. The panel shows when, and which plan it is. If the time is

@@ -151,7 +151,7 @@ export class CodexProcess implements AgentProcess {
       ...(chat.model === null ? {} : { model: chat.model }),
       // `untrusted` asks before all but commands that are known to only read.
       approvalPolicy: isPlanner ? 'never' : 'untrusted',
-      sandbox: !isPlanner && chat.edits === 'accept' ? 'workspace-write' : 'read-only',
+      sandbox: !isPlanner && chat.edits !== 'ask' ? 'workspace-write' : 'read-only',
       developerInstructions: instructions,
       ...(this.tools ? { config: await this.configure(this.tools) } : {}),
     };
@@ -508,7 +508,7 @@ export class CodexProcess implements AgentProcess {
     if (changes.some(isSceneChange)) return { decision: this.refuse(SCENE_REFUSED) };
     const { cwd, chat } = this.options;
     const isOrdinary = changes.length > 0 && changes.every((c) => isOrdinaryChange(c, cwd));
-    if (chat.edits === 'accept' && isOrdinary) return { decision: 'accept' };
+    if (chat.edits !== 'ask' && isOrdinary) return { decision: 'accept' };
     // Allowed for the chat, a scene could be changed in it later without asking here.
     return this.askUser(id, toolOfChanges(changes), params.reason, false);
   }

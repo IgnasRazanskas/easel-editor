@@ -103,9 +103,11 @@ const NEW_PACKAGE_TEXT =
 const NO_SESSION = /no conversation found/i;
 /** The only command of Codex that works in a chat. */
 const COMPACT = '/compact';
+/** Asks the user something, which is not about a permission. */
+const QUESTION_TOOL = 'AskUserQuestion';
 /** Tools that leave the files of the project as they are. */
 const READING_TOOLS = [
-  'AskUserQuestion',
+  QUESTION_TOOL,
   'BashOutput',
   'Glob',
   'Grep',
@@ -192,12 +194,17 @@ export class ChatRunner {
     return { ...this.summary, items: this.stored.items, requests: this.openRequests };
   }
 
-  /** Changes the model and such, from the next message on. */
+  /** Changes the model and such, from the next message on. Only that all is allowed counts at once. */
   configure(options: ChatOptions): void {
     if (options.agent !== this.agent) {
       throw new Error(`This chat is with ${this.name}. Start a new one for another AI.`);
     }
     this.stored.options = options;
+    if (options.edits === 'all') {
+      for (const request of [...this.requests.values()]) {
+        if (request.tool !== QUESTION_TOOL) request.answer({ allow: true });
+      }
+    }
     this.update();
   }
 
@@ -223,6 +230,9 @@ export class ChatRunner {
   }
 
   answer(id: string, answer: PermissionAnswer): void {
+    if (answer.allow && answer.everything) {
+      this.configure({ ...this.stored.options, edits: 'all' });
+    }
     this.requests.get(id)?.answer(answer);
   }
 
@@ -496,6 +506,9 @@ export class ChatRunner {
     if (this.turn?.isStopping) {
       return Promise.resolve({ behavior: 'deny', message: 'The user stopped this.' });
     }
+    if (this.stored.options.edits === 'all' && tool !== QUESTION_TOOL) {
+      return Promise.resolve({ behavior: 'allow', updatedInput: input });
+    }
     const suggestions = Array.isArray(request.permission_suggestions)
       ? request.permission_suggestions.filter(isRecord)
       : [];
@@ -506,7 +519,7 @@ export class ChatRunner {
         tool,
         input,
         ...(typeof reason === 'string' && reason !== '' ? { reason } : {}),
-        canRemember: suggestions.length > 0 && tool !== 'AskUserQuestion',
+        canRemember: suggestions.length > 0 && tool !== QUESTION_TOOL,
         suggestions,
         answer: (answer) => {
           this.requests.delete(id);

@@ -65,8 +65,18 @@ function permissionForm(
       canRemember &&
         withIcon(
           'repeat',
-          button('Allow for This Chat', () => answer({ allow: true, remember: true })),
+          titled(
+            button('Allow Similar', () => answer({ allow: true, remember: true })),
+            'Also allows the like in this chat, until its program ends',
+          ),
         ),
+      withIcon(
+        'shield',
+        titled(
+          button('Allow All in This Chat', () => answer({ allow: true, everything: true })),
+          `${name} no longer asks before it runs commands, opens web pages or changes files in this chat, also outside of the project`,
+        ),
+      ),
       withIcon('close', button('Deny', deny)),
     ),
   );
@@ -76,6 +86,11 @@ function permissionForm(
     if (instead.value.trim() !== '') deny();
   });
   return form;
+}
+
+function titled(element: HTMLButtonElement, title: string): HTMLButtonElement {
+  element.title = title;
+  return element;
 }
 
 function withIcon(name: IconName, element: HTMLButtonElement): HTMLButtonElement {

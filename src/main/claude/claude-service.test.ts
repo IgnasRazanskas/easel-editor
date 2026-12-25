@@ -301,6 +301,36 @@ it('waits for a permission, and remembers it only for the chat', async () => {
   expect(saveProject).toHaveBeenCalledOnce();
 });
 
+it('no longer asks once everything is allowed in a chat, also after a restart', async () => {
+  const id = send('write');
+  service.answer(id, (await request(id)).id, { allow: true, everything: true });
+  expect((await finished(id)).options.edits).toBe('all');
+  await wait(() => expect(updates.filter(({ history }) => history)).toHaveLength(2));
+  service.dispose();
+  service = start();
+  updates = [];
+  const { options } = service.open(id);
+  await finished(send('write', id, options));
+  expect(updates.some(({ requests }) => requests.length > 0)).toBe(false);
+  expect(shown(service.open(id).items)).toContain('Write done');
+
+  // The task list has a choice of its own, which does not take it back.
+  const message = { text: 'hello', editor: '', project: '' };
+  service.sendTask(id, '', message, DEFAULT_CHAT_OPTIONS);
+  expect((await finished(id)).options.edits).toBe('all');
+  expect((await say('hello')).options.edits).toBe('ask');
+});
+
+it('allows what is asked already, but still asks the questions of the AI', async () => {
+  const id = send('command', null, CHATGPT);
+  await request(id);
+  const all = { ...CHATGPT, edits: 'all' } as const;
+  service.configure(id, all);
+  expect(shown((await finished(id)).items).at(-1)).toBe('accept');
+  send('question', id, all);
+  expect((await request(id)).tool).toBe('AskUserQuestion');
+});
+
 it('passes on why something is not allowed', async () => {
   const id = send('write');
   service.answer(id, (await request(id)).id, { allow: false, message: 'Use b.txt' });

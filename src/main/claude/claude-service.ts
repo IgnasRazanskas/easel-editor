@@ -379,7 +379,9 @@ export class ClaudeService implements ChatHost, TaskHost {
 
   sendTask(id: string | null, title: string, message: ChatMessage, options: ChatOptions): string {
     const chat = id === null ? new ChatRunner(newChat(options, title), this) : this.require(id);
-    return this.sendIn(chat, message, options).id;
+    // What the user allowed in the chat itself stays allowed in it.
+    const { edits } = chat.stored.options;
+    return this.sendIn(chat, message, edits === 'all' ? { ...options, edits } : options).id;
   }
 
   hasChat(id: string): boolean {
@@ -483,7 +485,8 @@ export function claudeArguments(
     // Would be lost, or lose changes that are not saved: the editor has the scene open.
     ...['--disallowedTools', 'Edit(**/*.scene.json)'],
     ...['--append-system-prompt-file', files.instructions],
-    ...(edits === 'accept' ? ['--permission-mode', 'acceptEdits'] : []),
+    // It still asks for the rest, which the chat allows if the user allowed everything in it.
+    ...(edits === 'ask' ? [] : ['--permission-mode', 'acceptEdits']),
     ...(model === null ? [] : ['--model', model]),
     ...(effort === null ? [] : ['--effort', effort]),
     ...(session === null ? [] : ['--resume', session]),

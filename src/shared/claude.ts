@@ -44,13 +44,17 @@ export const AGENT_EFFORTS: Readonly<Record<AgentId, readonly ClaudeEffort[]>> =
 export const EDIT_PERMISSIONS = ['ask', 'accept'] as const;
 export type EditPermission = (typeof EDIT_PERMISSIONS)[number];
 
+/** For a chat, the user can also allow everything. Only its questions are asked then. */
+export const CHAT_PERMISSIONS = [...EDIT_PERMISSIONS, 'all'] as const;
+export type ChatPermission = (typeof CHAT_PERMISSIONS)[number];
+
 /** What the user chooses for each chat. Null leaves it to the settings of the program. */
 export interface ChatOptions {
   /** Stays the same: no other program has what was said. */
   agent: AgentId;
   model: string | null;
   effort: ClaudeEffort | null;
-  edits: EditPermission;
+  edits: ChatPermission;
 }
 
 export const DEFAULT_CHAT_OPTIONS: Readonly<ChatOptions> = {
@@ -125,8 +129,16 @@ export interface PermissionRequest {
 }
 
 export type PermissionAnswer =
-  /** The answers are for the questions of the `AskUserQuestion` tool, by their text. */
-  | { allow: true; remember?: boolean; answers?: Record<string, string> }
+  /**
+   * With `remember` the like is allowed too, and with `everything` all that the chat asks for from
+   * then on. The answers are for the questions of the `AskUserQuestion` tool, by their text.
+   */
+  | {
+      allow: true;
+      remember?: boolean;
+      everything?: boolean;
+      answers?: Record<string, string>;
+    }
   /** The message tells Claude what to do instead. */
   | { allow: false; message?: string };
 
@@ -282,11 +294,11 @@ export function isHistoryLimit(value: unknown): value is number {
 
 export function isPermissionAnswer(value: unknown): value is PermissionAnswer {
   if (!isRecord(value)) return false;
-  const { allow, remember, answers = {}, message } = value;
-  const isFlag = remember === undefined || typeof remember === 'boolean';
+  const { allow, remember, everything, answers = {}, message } = value;
+  const areFlags = [remember, everything].every((f) => f === undefined || typeof f === 'boolean');
   const isText = message === undefined || typeof message === 'string';
   const hasTexts = isRecord(answers) && Object.values(answers).every((a) => typeof a === 'string');
-  return typeof allow === 'boolean' && isFlag && isText && hasTexts;
+  return typeof allow === 'boolean' && areFlags && isText && hasTexts;
 }
 
 export function isAgent(value: unknown): value is AgentId {
@@ -309,6 +321,6 @@ export function readChatOptions(value: unknown): ChatOptions {
     agent: isAgent(agent) ? agent : 'claude', // chats from before there was a choice
     model: isModelName(model) ? model : null,
     effort: isEffort(effort) ? effort : null,
-    edits: edits === 'accept' ? 'accept' : 'ask',
+    edits: CHAT_PERMISSIONS.find((permission) => permission === edits) ?? 'ask',
   };
 }

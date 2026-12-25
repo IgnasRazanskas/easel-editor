@@ -11,6 +11,7 @@ import {
   type ChatItem,
   type ChatMessage,
   type ChatOptions,
+  type ChatPermission,
   type ChatState,
   type ChatSummary,
   type ChatUpdate,
@@ -164,8 +165,8 @@ export class ClaudePanel {
     attrs: { 'aria-label': 'Effort' },
   });
   private readonly edits = h('select', {
-    title: 'Whether the AI asks before it changes files, such as scripts',
-    attrs: { 'aria-label': 'Changes of files' },
+    title: 'What the AI has to ask you for in this chat',
+    attrs: { 'aria-label': 'Permissions' },
   });
   private readonly sendButton = h('button', {
     class: 'primary claude-send',
@@ -211,6 +212,7 @@ export class ClaudePanel {
     this.newButton.prepend(icon('plus'));
     this.edits.add(new Option('Ask before edits', 'ask'));
     this.edits.add(new Option('Edit without asking', 'accept'));
+    this.edits.add(new Option('Allow everything', 'all'));
     this.listenToControls();
     this.element.append(
       h(
@@ -271,7 +273,7 @@ export class ClaudePanel {
       void this.changeOptions({ effort: (this.effort.value || null) as ClaudeEffort | null });
     });
     this.edits.addEventListener('change', () => {
-      void this.changeOptions({ edits: this.edits.value === 'accept' ? 'accept' : 'ask' });
+      void this.changeOptions({ edits: this.edits.value as ChatPermission });
     });
   }
 
@@ -546,7 +548,10 @@ export class ClaudePanel {
       if (!open && !isListed) this.render();
       return;
     }
+    const { edits } = open.options;
     Object.assign(open, chat, { requests });
+    // The user can also allow everything where the chat asks for something.
+    if (edits !== chat.options.edits) this.renderOptions();
     for (const item of items) {
       const index = open.items.findLastIndex(({ id }) => id === item.id);
       if (index < 0) open.items.push(item);
