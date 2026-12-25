@@ -40,7 +40,7 @@ import type { InspectorSections } from './inspector-sections';
 import type { PackageScope } from './package-scope';
 import type { PackagePlay } from './play';
 import { createPrograms, plainly, type ProgramUpdates } from './programs';
-import { askQuestion } from './question';
+import { askQuestion, showMessage } from './question';
 import { createSceneAccess } from './scene-access';
 import { createUi, pictureOf } from './ui-kit';
 
@@ -298,7 +298,12 @@ export function createEasel(
     readText: async (path) => new TextDecoder().decode(await files.read(path)),
     write: (path, contents) => withFiles((bridge) => bridge.write(name, path, contents)),
     remove: (path) => withFiles((bridge) => bridge.remove(name, path)),
-    install: ({ from, to = '' }) => withFiles((bridge) => bridge.install(name, from, to)),
+    install: ({ from, to = '', replace = false }) =>
+      withFiles((bridge) => bridge.install(name, from, to, replace)),
+    onChange: (listener) => {
+      check('files');
+      return scope.add(parts.projectFiles?.onRead(() => scope.run(listener)) ?? (() => undefined));
+    },
   };
 
   const storage: Storage = {
@@ -342,6 +347,7 @@ export function createEasel(
     ui: createUi(scope),
     storage,
     notify: (message) => notify(String(message)),
+    alert: showMessage,
     confirm: askQuestion,
     onStop: (cleanup) => void scope.add(cleanup),
   };

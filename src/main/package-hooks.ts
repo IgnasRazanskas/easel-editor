@@ -131,14 +131,14 @@ function registerFiles(handle: Handle): void {
   handle(
     IpcChannel.InstallProjectFiles,
     'files',
-    (sender, { name, folder }, from: unknown, to: unknown) => {
+    (sender, { name, folder }, from: unknown, to: unknown, replaces: unknown) => {
       const source = resolveInside(folder, text(from));
       if (source === null) throw new Error(`${text(from)} is not in the package.`);
       const { settings } = sender.session;
       return change(sender, async () => {
         const known = settings.readInstalled(name);
         try {
-          return await filesOf(sender).install(source, text(to), known);
+          return await filesOf(sender).install(source, text(to), known, replaces === true);
         } finally {
           settings.setInstalled(name, known);
         }

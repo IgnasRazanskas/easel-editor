@@ -10,7 +10,7 @@ export interface ListedFile {
 export interface InstallResult {
   /** Files that were not there. All are relative to the project. */
   added: string[];
-  /** Files that nobody changed since the package put them there, and that are newer now. */
+  /** Files that are newer now: nobody changed them, or the package replaces them anyway. */
   updated: string[];
   /** Files that were left alone, because someone made or changed them. */
   kept: string[];

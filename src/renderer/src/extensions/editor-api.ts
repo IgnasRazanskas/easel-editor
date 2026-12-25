@@ -55,6 +55,8 @@ export interface Easel {
   readonly storage: Storage;
   /** Shows a message in the corner of the window for a few seconds. */
   notify(message: string): void;
+  /** Says something in a dialog. Resolves once the user closed it. */
+  alert(message: string, options?: { detail?: string }): Promise<void>;
   /** Asks a question in a dialog. Resolves to true if the user agrees. */
   confirm(question: string, options?: { detail?: string; accept?: string }): Promise<boolean>;
   /** Calls back when the package stops, for what it did outside of this API. */
@@ -459,8 +461,14 @@ export interface Files {
   /** Moves a file or folder to the Recycle Bin or Trash. */
   remove(path: string): Promise<void>;
   /**
+   * Called each time Easel has read the project again, as any file can be another one then: when the user
+   * comes back to its window, and after Git, the AI or a package changed something. It does not tell
+   * which files changed, if any, so look only at those that matter.
+   */
+  onChange(listener: () => void): Added;
+  /**
    * Copies a folder of the package to the project. Files that someone made or changed stay as they are,
-   * so it can be called again to get those of a newer version of the package.
+   * unless `replace` is true, so it can be called again to get those of a newer version of the package.
    */
   install(options: InstallOptions): Promise<InstallResult>;
 }
@@ -470,13 +478,15 @@ export interface InstallOptions {
   from: string;
   /** The folder in the project, which is made if needed. The project itself by default. */
   to?: string;
+  /** Also replaces files that someone made or changed. Only for folders that nobody should change. */
+  replace?: boolean;
 }
 
 /** Paths in the project. Files that were the same already are in none of the lists. */
 export interface InstallResult {
   /** Those that were not there. */
   readonly added: readonly string[];
-  /** Those that nobody changed since the package put them there, and that are newer now. */
+  /** Those that are newer now: nobody changed them, or `replace` was true. */
   readonly updated: readonly string[];
   /** Those that were left alone, because someone made or changed them. */
   readonly kept: readonly string[];

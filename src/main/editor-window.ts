@@ -454,8 +454,9 @@ export class EditorWindow {
     const { packages } = this.session;
     const isLeft = (key: string): boolean => !packageCan(packages, key.split('/')[0]!, 'programs');
     this.programs.drop(isLeft).catch(console.error);
-    if (!contents || this.window.isDestroyed()) return;
-    this.window.webContents.send(IpcChannel.ProjectChanged, contents);
+    if (this.window.isDestroyed()) return;
+    if (contents) this.window.webContents.send(IpcChannel.ProjectChanged, contents);
+    this.window.webContents.send(IpcChannel.ProjectRead);
   }
 }
 

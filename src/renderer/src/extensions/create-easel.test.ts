@@ -41,12 +41,17 @@ describe('the easel API', () => {
   const onPlay = vi.fn();
   const writeAsset = vi.fn<(path: string, contents: string | Uint8Array) => Promise<void>>();
   let code: PackageEditorCode;
+  const read = new Set<() => void>();
   const projectFiles = {
     list: vi.fn(() => Promise.resolve([{ path: 'art/bake.json', size: 2 }])),
     read: vi.fn(() => Promise.resolve(new TextEncoder().encode('Grün'))),
     write: vi.fn(() => Promise.resolve()),
     remove: vi.fn(() => Promise.resolve()),
     install: vi.fn<ProjectFilesBridge['install']>(),
+    onRead: vi.fn((listener: () => void) => {
+      read.add(listener);
+      return () => void read.delete(listener);
+    }),
   };
 
   beforeEach(() => {
@@ -145,11 +150,40 @@ describe('the easel API', () => {
     const result = { added: ['bake.json'], updated: [], kept: [] };
     projectFiles.install.mockResolvedValueOnce(result);
     expect(await easel.files.install({ from: 'template' })).toEqual(result);
-    expect(projectFiles.install).toHaveBeenLastCalledWith('maps', 'template', '');
+    expect(projectFiles.install).toHaveBeenLastCalledWith('maps', 'template', '', false);
     projectFiles.install.mockRejectedValueOnce(
       new Error("Error invoking remote method 'x': Error: a.js could not be written."),
     );
-    await expect(easel.files.install({ from: 'template' })).rejects.toThrow(/^a\.js could not/);
+    const again = easel.files.install({ from: 'template', replace: true });
+    await expect(again).rejects.toThrow(/^a\.js could not/);
+    expect(projectFiles.install).toHaveBeenLastCalledWith('maps', 'template', '', true);
+  });
+
+  it('tells that files of the project may have changed', () => {
+    const changed = vi.fn();
+    code.uses = ['files'];
+    expect(() => easel.files.onChange(changed)).toThrow('Map Prototyper is not allowed to');
+    code.can = ['files'];
+    easel.files.onChange(changed);
+    for (const listener of read) listener();
+    expect(changed).toHaveBeenCalledOnce();
+    scope.stop();
+    expect(read.size).toBe(0);
+  });
+
+  it('says something in a dialog', async () => {
+    // jsdom has no dialogs.
+    HTMLDialogElement.prototype.showModal = () => undefined;
+    HTMLDialogElement.prototype.close = function (value) {
+      this.returnValue = value ?? '';
+      this.dispatchEvent(new Event('close'));
+    };
+    const said = easel.alert('Added', { detail: 'To the project.' });
+    const dialog = document.querySelector('dialog')!;
+    expect(dialog.textContent).toBe('AddedTo the project.OK');
+    dialog.querySelector('button')!.click();
+    await said;
+    expect(document.querySelector('dialog')).toBeNull();
   });
 
   describe('consoles', () => {

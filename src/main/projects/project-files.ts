@@ -61,8 +61,14 @@ export class ProjectFiles {
    * @param to Empty for the project itself.
    * @param known What the package put there before: a code for the contents, by path. What it puts
    *   there now is added to it, also if it is only a part because of an error.
+   * @param replaces Whether files that someone made or changed are replaced too.
    */
-  async install(from: string, to: string, known: Record<string, string>): Promise<InstallResult> {
+  async install(
+    from: string,
+    to: string,
+    known: Record<string, string>,
+    replaces = false,
+  ): Promise<InstallResult> {
     const files = await listFiles(from, (file) =>
       Promise.resolve({ file, path: slashed(join(to, relative(from, file))) }),
     );
@@ -76,7 +82,8 @@ export class ProjectFiles {
         const contents = await readFile(file);
         const code = codeOf(contents);
         const present = existsSync(target) ? codeOf(await readFile(target)) : null;
-        if (present !== null && present !== code && present !== known[path]) {
+        const isKept = present !== null && present !== code && present !== known[path];
+        if (isKept && !replaces) {
           result.kept.push(path);
           continue;
         }

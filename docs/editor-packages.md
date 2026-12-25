@@ -459,10 +459,28 @@ the project there is [`easel.files`](#files-of-the-project).
 | `await files.write(path, contents)` | Writes text or bytes, and makes folders. **It replaces the file that is there**                         |
 | `await files.remove(path)`          | Moves a file or folder to the Recycle Bin or Trash, without a question. Ask with `easel.confirm` before |
 | `await files.install({ from, to })` | Copies a folder of the package to one of the project, which is the project itself by default            |
+| `files.onChange(listener)`          | Calls back each time that Easel has read the project again, see [below](#when-files-change)             |
 
 Not possible: files in `public/`, which are for [`easel.assets`](#files); anything in a folder `.git`,
 `.easel` or `node_modules`; other places on the computer, also through links; and changing what Easel
 updates itself, `easel-packages.mjs` and `src/easel/`. Undo in Easel does not take these changes back.
+
+### When files change
+
+`files.onChange` calls back when the user returns to the window of Easel, and after version control, the AI
+or a package changed something. It does not say which files are others now, or whether any are. So look only at
+those that matter, as with `files.read`, which is much faster than a `list` of a large folder:
+
+```js
+const exists = (path) =>
+  easel.files.read(path).then(
+    () => true,
+    () => false,
+  );
+const update = async () => (bake.isHidden = !(await exists('tools/bake/bake.json')));
+easel.files.onChange(update);
+await update();
+```
 
 ### Template files
 
@@ -479,7 +497,8 @@ if (kept.length > 0)
 - A file that is not in the project is added, also if the user deleted it before.
 - A file that nobody changed since the package put it there gets the contents of now. Other line endings are
   no change.
-- Every other file **stays as it is**, and is in `kept`.
+- Every other file **stays as it is**, and is in `kept`. With `replace: true`, it is replaced too, and is in
+  `updated`. That is for a folder of its own with files that nobody should change, such as a library.
 - A file that a newer version of the package does not have anymore stays in the project.
 
 All paths are checked before the first file is written. If one cannot be written after that, `install`
@@ -787,6 +806,8 @@ For HTML of your own, use the colors of Easel, so that it fits: `var(--text)`, `
 `easel.notify('Done')` shows a message in the corner for a few seconds.
 `await easel.confirm('Delete all rooms?', { detail: 'This cannot be undone.', accept: 'Delete' })`
 asks in a dialog, and gives `true` or `false`.
+`await easel.alert('Added the bake settings', { detail: 'They are in tools/bake/.' })` only says something, in a
+dialog that stays until the user closes it.
 
 ## Remembering values
 

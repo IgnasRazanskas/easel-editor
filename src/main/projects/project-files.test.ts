@@ -120,6 +120,14 @@ it('installs a folder again without losing what someone changed', async () => {
     'art/notes/how.md',
   ]);
   expect(settings.readInstalled('maps')).toEqual({});
+
+  // For what nobody should change, also without knowing what was there before.
+  expect(await files.install(template, 'art', {}, true)).toEqual({
+    added: [],
+    updated: ['art/palette.txt'],
+    kept: [],
+  });
+  expect(read('art/palette.txt')).toBe('green\n');
 });
 
 it('says how far it came if a file cannot be written, and goes on the next time', async () => {

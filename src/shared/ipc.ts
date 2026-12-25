@@ -212,8 +212,13 @@ export interface ProjectFilesBridge {
   write(name: string, path: string, contents: string | Uint8Array): Promise<void>;
   /** Moves a file or folder to the Recycle Bin or Trash. */
   remove(name: string, path: string): Promise<void>;
-  /** Copies a folder of the package to the project. */
-  install(name: string, from: string, to: string): Promise<InstallResult>;
+  /**
+   * Copies a folder of the package to the project.
+   * @param replaces Whether files that someone made or changed are replaced too.
+   */
+  install(name: string, from: string, to: string, replaces: boolean): Promise<InstallResult>;
+  /** Called each time the project was read again. Its files outside of `public` can be others then. */
+  onRead(listener: () => void): () => void;
 }
 
 /** Lets packages take part in Play. */
@@ -519,6 +524,7 @@ export const IpcChannel = {
   PlayWindowsChanged: 'easel:play-windows-changed',
   PlaySkipped: 'easel:play-skipped',
   ProjectChanged: 'easel:project-changed',
+  ProjectRead: 'easel:project-read',
   OpenScene: 'easel:open-scene',
   OpenSceneFile: 'easel:open-scene-file',
   SaveScene: 'easel:save-scene',
