@@ -11,7 +11,7 @@ import { ClaudePanel } from './ui/claude-panel';
 import './ui/claude-panel.css';
 import { runClaudeTool } from './ui/claude-tools';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
-import { ConsoleLog, standingEntry, type ConsoleEntry } from './ui/console-log';
+import { ConsoleLog, packageEntry, type ConsoleEntry } from './ui/console-log';
 import { ConsolePanel, StatusLine } from './ui/console-panel';
 import './ui/console-panel.css';
 import { closeContextMenu } from './ui/context-menu';
@@ -257,10 +257,9 @@ export function startEditor(root: HTMLElement): void {
     toolbar,
     inspector: inspectorSections,
     writeAsset: (path, contents) => controller!.writeAsset(path, contents),
+    openCode: (place) => void controller?.openInCodeEditor(place.path, place),
     showProblems: (problems) =>
-      log.setPackages(
-        problems.map(({ title, text }) => standingEntry('Package', 'error', text, title, null)),
-      ),
+      log.setPackages(problems.map(({ title, text }) => packageEntry(title, text))),
     notify,
   });
   const formerParts =

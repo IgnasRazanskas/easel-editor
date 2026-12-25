@@ -5,6 +5,7 @@ import type {
   GameMessage,
   StackFrame,
 } from '../../../shared/problems';
+import { placesIn } from '../../../main/play/runtime/stack.js';
 import { Emitter } from '../core/events';
 import type { GameObject } from '../core/game-object';
 
@@ -162,6 +163,14 @@ export class ConsoleLog {
       return [standingEntry('Project', 'error', text, `${path}:${line}`, target)];
     });
   }
+}
+
+/** What is wrong in a package. Goes to the first line of a script that it names. */
+export function packageEntry(title: string, text: string): ConsoleEntry {
+  const places = placesIn(text);
+  const [first] = places;
+  const place = first ? placeOf(first) : title;
+  return { ...standingEntry('Package', 'error', text, place, first ?? null), stack: places };
 }
 
 /** A problem that is listed until it is solved. */

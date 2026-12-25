@@ -168,7 +168,9 @@ The Console lists one row for each problem and message, with its origin at the e
   components whose package is missing or that have a value of the wrong kind.
 - **Prefab**: the same in the prefab that is open in [prefab mode](#prefab-mode).
 - **Package**: errors in packages that [extend the editor](editor-packages.md#errors), with the title
-  of the package. They go away when its code changes, or when it is removed or turned off.
+  of the package, or the place in a script that they name. They go away when its code changes, or when
+  it is removed or turned off. Also what is wrong now in a [console of a package](editor-packages.md#consoles),
+  such as an error in a rule of a multiplayer game.
 - **Game 1**, **Game 2**: what the games in Play windows print, with the time. The number is that of
   the player. A message repeated in a row by the same calls is one row with a count. The last 1000
   rows are kept.

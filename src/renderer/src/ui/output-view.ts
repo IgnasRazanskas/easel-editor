@@ -1,3 +1,5 @@
+import { linkStack, placesIn } from '../../../main/play/runtime/stack.js';
+import type { CodePosition } from '../../../shared/problems';
 import { lastOf, joined, type ProgramOutput } from '../../../shared/programs';
 import { h } from './dom';
 
@@ -7,8 +9,8 @@ const MAX_OUTPUT = 50_000;
 const WAIT_MS = 50;
 
 /**
- * What a program or a package prints, with errors in another color. It follows what is new, unless
- * the user scrolled up to read.
+ * What a program or a package prints, with errors in another color and links to the lines of scripts
+ * that it names. It follows what is new, unless the user scrolled up to read.
  */
 export class OutputView {
   readonly element = h('div', { class: 'output-view' });
@@ -20,7 +22,11 @@ export class OutputView {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private isFollowing = true;
 
-  constructor(emptyText: string) {
+  /** @param open Shows a place in the code editor. */
+  constructor(
+    emptyText: string,
+    private readonly open: (place: CodePosition) => void,
+  ) {
     this.emptyText = emptyText;
     this.problemLine.hidden = true;
     this.element.append(this.problemLine, this.text);
@@ -47,7 +53,7 @@ export class OutputView {
   }
 
   showProblem(problem: string | null): void {
-    this.problemLine.textContent = problem ?? '';
+    this.problemLine.replaceChildren(...this.linked(problem ?? ''));
     this.problemLine.hidden = problem === null;
   }
 
@@ -62,21 +68,39 @@ export class OutputView {
     this.timer = undefined;
     for (const { text, isError } of lastOf(joined(this.fresh), MAX_OUTPUT)) {
       const last = this.text.lastElementChild;
-      if (last && last.classList.contains('error') === isError) last.append(text);
-      else this.text.append(h('span', { class: isError ? 'error' : '', text }));
+      const nodes = this.linked(text);
+      if (last && last.classList.contains('error') === isError) last.append(...nodes);
+      else this.text.append(h('span', { class: isError ? 'error' : '' }, ...nodes));
       this.length += text.length;
     }
     this.fresh = [];
     while (this.length > MAX_OUTPUT) {
       const first = this.text.firstElementChild!;
-      const node = first.firstChild as Text;
-      const extra = Math.min(node.length, this.length - MAX_OUTPUT);
-      if (extra < node.length) node.deleteData(0, extra);
+      const node = first.firstChild!;
+      const { length } = node.textContent!;
+      // A link goes as a whole.
+      const extra = node instanceof Text ? Math.min(length, this.length - MAX_OUTPUT) : length;
+      if (extra < length) (node as Text).deleteData(0, extra);
       else node.remove();
       if (!first.firstChild) first.remove();
       this.length -= extra;
     }
     this.followOutput();
+  }
+
+  private linked(text: string): (string | HTMLElement)[] {
+    return linkStack(text, placesIn(text)).text.map((part) => {
+      if (typeof part === 'string') return part;
+      const { path, line, column } = part.frame;
+      const open = (): void => this.open({ path, line, column });
+      const link = h('span', { class: 'output-link', text: part.text });
+      Object.assign(link, { tabIndex: 0, title: 'Open in the code editor', onclick: open });
+      link.setAttribute('role', 'link');
+      link.onkeydown = (e) => {
+        if (e.key === 'Enter') open();
+      };
+      return link;
+    });
   }
 
   dispose(): void {

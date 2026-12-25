@@ -237,8 +237,10 @@ it('passes on what games print, with the lines of the files', async () => {
     { ...message, type: 'warn', frames: [{ path: '/old.js', line: 1, column: 2 }] },
     { type: 'bad' },
     { ...message, type: 'info', frames: [{ path: '/../cache/x', line: 1, column: 2 }] },
+    // From a package, which names files by their paths.
+    { ...message, text: 'At src/gone.ts:1:1 and f (src/f.ts:4:1)' },
   );
-  await expect.poll(() => received.length).toBe(3);
+  await expect.poll(() => received.length).toBe(4);
 
   // The console of the game itself asks for the same, and opens a place.
   const answers: { event?: string; data?: object }[] = [];
@@ -297,6 +299,10 @@ it('passes on what games print, with the lines of the files', async () => {
       position: { path: 'public/old.js', line: 1, column: 2 },
     }),
     expect.objectContaining({ severity: 'log', position: null }),
+    expect.objectContaining({
+      position: { path: 'src/f.ts', line: 4, column: 1 },
+      stack: [{ path: 'src/f.ts', line: 4, column: 1, name: '' }],
+    }),
   ]);
 });
 

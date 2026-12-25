@@ -9,6 +9,7 @@ import {
   type StackFrame,
 } from '../../shared/problems';
 import { asRecord } from '../../shared/records';
+import { placesIn } from './runtime/stack.js';
 
 /*
  * Reads what games send for the Console panel, and tells their own consoles which lines of the files
@@ -87,7 +88,9 @@ async function locateMessage(
   text: string,
   frames: unknown,
 ): Promise<LocatedMessage> {
-  const stack = await findStack(server, root, frames);
+  const found = await findStack(server, root, frames);
+  // What a package prints comes from no script, but its text can say where something is.
+  const stack = found.length > 0 ? found : namedPlaces(root, text.slice(0, MAX_TEXT));
   const [first] = stack;
   return {
     text: await nameFiles(server, root, text.slice(0, MAX_TEXT)),
@@ -115,6 +118,12 @@ async function findStack(
   const all = [...stack.values()];
   const own = all.filter(({ path }) => !path.startsWith(RUNTIME_FOLDER));
   return own.length > 0 ? own : all;
+}
+
+function namedPlaces(root: string, text: string): StackFrame[] {
+  const isThere = ({ path }: StackFrame): boolean =>
+    !path.split('/').includes('..') && existsSync(join(root, path));
+  return placesIn(text).slice(0, MAX_FRAMES).filter(isThere);
 }
 
 /** Replaces the addresses in a stack trace by the files, with the lines they have there. */

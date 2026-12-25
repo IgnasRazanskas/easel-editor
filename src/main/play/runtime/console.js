@@ -1,4 +1,4 @@
-import { isSameStack, linkStack } from './stack.js';
+import { isSameStack, linkStack, placesIn } from './stack.js';
 
 /**
  * The console of a play window. Collapsed, it is a bar at the bottom that counts what the game
@@ -303,7 +303,7 @@ export function installConsole({ target = console, win = window, storage } = {})
       });
       toggle.setAttribute('aria-expanded', 'false');
       row.append(toggle);
-      if (entry.frames.length > 0) unlocated.push(entry);
+      if (entry.frames.length > 0 || placesIn(entry.text).length > 0) unlocated.push(entry);
     }
     row.append(main);
     if (entry.source) {

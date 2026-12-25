@@ -37,7 +37,7 @@ export interface Extensions {
 
 export interface ExtensionsOptions
   extends
-    Pick<EditorParts, 'editor' | 'toolbar' | 'inspector' | 'writeAsset' | 'notify'>,
+    Pick<EditorParts, 'editor' | 'toolbar' | 'inspector' | 'writeAsset' | 'openCode' | 'notify'>,
     Pick<ExtensionHostOptions, 'showProblems'> {
   layout: Layout;
   viewport: Viewport | null;

@@ -6,6 +6,17 @@
 /** Longer names of functions do not push the places of the others to the right. */
 const MAX_NAME_WIDTH = 40;
 
+/** Such as `src/scripts/door.ts:12:5`, but not in a longer path, which is from somewhere else. */
+const PLACE =
+  /(?<![\w/\\.:-])((?:src|public)\/[^\s():"'“”][^():"\n]*?\.(?:[cm]?[jt]s|vue)):([1-9]\d*):([1-9]\d*)(?!\d)/g;
+
+/** The places in scripts of the project that a text names, such as the error of a program. */
+export function placesIn(text) {
+  return [...text.matchAll(PLACE)].map(([, path, line, column]) => {
+    return { path, line: Number(line), column: Number(column), name: '' };
+  });
+}
+
 /** Whether two stacks go through the same places. */
 export function isSameStack(a, b) {
   return (

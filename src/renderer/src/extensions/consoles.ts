@@ -1,4 +1,5 @@
 import type { ConsoleInPlay } from '../../../shared/package-play';
+import type { CodePosition } from '../../../shared/problems';
 import { joined, lastOf, type ProgramOutput } from '../../../shared/programs';
 import type { Layout } from '../ui/layout';
 import { OutputView } from '../ui/output-view';
@@ -131,17 +132,19 @@ export class PackageConsoles {
 
 /**
  * Makes the consoles of one package.
+ * @param open Shows a place in the code editor.
  * @param add Adds something with an id to the package, and gives the id among those of all packages.
  */
 export function createConsoles(
   packageTitle: string,
   all: PackageConsoles,
   layout: Pick<Layout, 'addPackagePanel' | 'removePackagePanel' | 'show' | 'isActive'>,
+  open: (place: CodePosition) => void,
   add: (kind: string, id: string, cleanup: (id: string) => () => void) => Added,
 ): Consoles {
   return {
     add({ id, title, inPlay = false, empty = NOTHING }: ConsoleOptions): OutputConsole {
-      const view = new OutputView(empty);
+      const view = new OutputView(empty, open);
       const entry = new ConsoleEntry(packageTitle, title, all);
       Object.assign(entry, { inPlay, empty });
       const panel = (): `package:${string}` => `package:${entry.key}`;

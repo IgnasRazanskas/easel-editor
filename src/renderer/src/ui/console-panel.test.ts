@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CodeProblem, GameMessage } from '../../../shared/problems';
 import { ScriptComponent } from '../core/components/script';
 import { Editor } from '../core/editor';
-import { ConsoleLog, type ConsoleEntry } from './console-log';
+import { ConsoleLog, packageEntry, type ConsoleEntry } from './console-log';
 import { ConsolePanel, StatusLine } from './console-panel';
 import { watchSceneProblems } from './scene-problems';
 
@@ -182,6 +182,18 @@ describe('console log', () => {
       ['No main scene', ''],
       ['Expected ;', 'src/fly.mjs:3'],
     ]);
+  });
+
+  it('gives errors of packages the place that they name', () => {
+    log.setPackages([
+      packageEntry('Trees', 'Bark failed.\n    at cut (src/cut.ts:3:7)\n    at src/main.ts:9:1'),
+      packageEntry('Trees', 'No saw in C:/saws/src/saw.ts:1:1'),
+    ]);
+    const [cut, saw] = log.entries;
+    expect(cut).toMatchObject({ origin: 'Package', place: 'src/cut.ts:3' });
+    expect(cut!.target).toMatchObject({ path: 'src/cut.ts', line: 3, column: 7 });
+    expect(cut!.stack.map(({ path }) => path)).toEqual(['src/cut.ts', 'src/main.ts']);
+    expect(saw).toMatchObject({ place: 'Trees', target: null, stack: [] });
   });
 
   it('lists one problem of each line of code, an error if it has one', () => {

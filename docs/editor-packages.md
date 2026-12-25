@@ -754,7 +754,9 @@ if (problem) log.show();
 | `follow(program)`               | Shows what a [program in the background](#programs-in-the-background) printed and prints from now on, and sets `problem` when it ends. The one from before is let go |
 | `show()`, `isShown`, `remove()` | Like those of a [panel](#panels)                                                                                                                                     |
 
-Errors are red. The last 50,000 characters stay. The panel follows new text, unless the user scrolled up. It
+Errors are red. The place of a script in the text is a link that opens the line in the code editor, if it is written as in the errors of
+JavaScript: `src/scripts/door.ts:12:5`, from the folder of the project and with the column. In a `problem`, the
+Console of Easel and that of Play windows have such links too. The last 50,000 characters stay. The panel follows new text, unless the user scrolled up. It
 never opens by itself: call `show()`, for example from a command, or users get it with **Add Tab**. Its `id`
 is shared with panels, so no panel of the package can have the same.
 

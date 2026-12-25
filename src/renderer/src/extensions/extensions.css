@@ -242,6 +242,15 @@
 .output-text .error {
   color: var(--missing);
 }
+.output-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.output-link:hover,
+.output-link:focus-visible {
+  color: var(--text);
+}
 .package-strip {
   flex: none;
   padding: 4px 8px;

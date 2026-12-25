@@ -2,6 +2,7 @@ import type { Entity } from 'playcanvas';
 import { assetUrl, editorFileUrl } from '../../../shared/asset-url';
 import { writeMeshFile } from '../../../shared/models/mesh-file';
 import type { ProjectFilesBridge } from '../../../shared/ipc';
+import type { CodePosition } from '../../../shared/problems';
 import {
   EASEL_API,
   whyNotAllowed,
@@ -73,6 +74,8 @@ export interface EditorParts {
   projectFiles: ProjectFilesBridge | undefined;
   /** Writes a file below `public`. Rejects with a message for the user. */
   writeAsset(path: string, contents: string | Uint8Array): Promise<void>;
+  /** Shows a place of the project in the code editor. */
+  openCode: (place: CodePosition) => void;
   notify: (message: string) => void;
 }
 
@@ -354,7 +357,7 @@ export function createEasel(
     assets,
     files,
     programs: createPrograms(name, scope, parts.programs, () => check('programs')),
-    consoles: createConsoles(title, parts.consoles, layout, add),
+    consoles: createConsoles(title, parts.consoles, layout, parts.openCode, add),
     play: parts.play.createPlay(title, scope),
     build: parts.build.createBuild(title, add, () => check('build')),
     ai: parts.ai.createAi(title, scope, add, () => check('ai')),

@@ -40,6 +40,7 @@ describe('the easel API', () => {
   const report = vi.fn();
   const onProblems = vi.fn();
   const onPlay = vi.fn();
+  const openCode = vi.fn();
   const writeAsset = vi.fn<(path: string, contents: string | Uint8Array) => Promise<void>>();
   let code: PackageEditorCode;
   let packages: LinkedPackages;
@@ -99,6 +100,7 @@ describe('the easel API', () => {
       ai: new PackageAi(() => undefined),
       projectFiles,
       writeAsset,
+      openCode,
       notify: vi.fn(),
     });
   });
@@ -284,6 +286,18 @@ describe('the easel API', () => {
       cuts.write('9');
       vi.runAllTimers();
       expect([text().length, text().at(-1)]).toEqual([50_000, '9']);
+
+      // A place in a script is a link, but not in what only looks like one. It goes with its text.
+      cuts.write('\nNo saw (src/cut.ts:3:7), D:/x/src/cut.ts:1:1\n', true);
+      vi.runAllTimers();
+      const links = panel().querySelectorAll<HTMLElement>('.output-link');
+      expect(Array.from(links, (link) => link.textContent)).toEqual(['src/cut.ts:3:7']);
+      links[0]!.click();
+      expect(openCode).toHaveBeenLastCalledWith({ path: 'src/cut.ts', line: 3, column: 7 });
+      cuts.write('.'.repeat(50_000 - 25));
+      vi.runAllTimers();
+      expect(panel().querySelector('.output-link')).toBeNull();
+      expect(text().length).toBeLessThanOrEqual(50_000);
 
       expect(() => easel.views.add({ id: 'cuts', title: '', mount: vi.fn() })).toThrow(
         'already is',

@@ -83,7 +83,7 @@ it.each<FocusArea>(['versionControl', 'claude', 'console', 'package:trees/log'])
   'leaves the selection alone in %s',
   (panel) => {
     // Packages can have panels for objects too, but not their consoles.
-    const view = new OutputView('');
+    const view = new OutputView('', () => undefined);
     document.body.append(view.element);
     if (panel.startsWith('package:')) view.element.querySelector('pre')!.focus();
     editor.createEmpty();

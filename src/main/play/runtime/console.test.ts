@@ -167,6 +167,20 @@ it('shows where messages come from, and opens the calls that led there', async (
   expect(toggleOf(unknown!).disabled).toBe(true);
 });
 
+it('also asks for places that are only in the text, as in errors of packages', async () => {
+  const { target, game } = install();
+  const locate = vi.fn((_: object[]) => Promise.resolve([]));
+  game.linkFiles({ locate, open: vi.fn() });
+  // Only Easel itself is in the stack then, which does not count.
+  vi.stubGlobal('Error', class {});
+  target.error('Bark failed at src/cut.ts:3:7');
+  target.error('Bark failed');
+  vi.unstubAllGlobals();
+  game.expand();
+  await expect.poll(() => locate.mock.calls.length).toBe(1);
+  expect(locate).toHaveBeenCalledWith([{ text: 'Bark failed at src/cut.ts:3:7', frames: [] }]);
+});
+
 it('counts what the game prints in the collapsed bar, and still prints it', () => {
   const { target, spies, game } = install();
   target.log('a');
