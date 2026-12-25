@@ -148,6 +148,42 @@ export class ProjectFiles {
   }
 }
 
+/** The files of a linked package, for packages that others build on. They are only read. */
+export class PackageFiles {
+  constructor(
+    private readonly name: string,
+    private readonly root: string,
+  ) {}
+
+  /** The files in a folder and in those in it. None if there is no such folder. */
+  async list(folder: string): Promise<ListedFile[]> {
+    const start = this.locate(folder);
+    return listFiles(start, async (file) => ({
+      path: slashed(relative(this.root, file)),
+      size: (await stat(file)).size,
+    }));
+  }
+
+  async read(path: string): Promise<Uint8Array> {
+    const file = this.locate(path);
+    try {
+      return new Uint8Array(await readFile(file));
+    } catch (error) {
+      throw new Error(`There is no file ${path} in the package ${this.name}.`, { cause: error });
+    }
+  }
+
+  /** The absolute path of something in the package, also if it is not there. */
+  locate(path: string): string {
+    const file = resolveInside(this.root, path);
+    const isInside =
+      file !== null &&
+      (!existsSync(file) || resolveInside(realpathSync(this.root), realpathSync(file)) !== null);
+    if (!isInside) throw new Error(`${path} is not in the package ${this.name}.`);
+    return file;
+  }
+}
+
 function slashed(path: string): string {
   return path.replaceAll('\\', '/');
 }
@@ -165,7 +201,13 @@ function isClosed(path: string): boolean {
   return path.split('/').some((name) => CLOSED_FOLDERS.includes(name.toLowerCase()));
 }
 
-/** Describes the files in a folder, in the order of their names. Links are left out. */
+/** Marks a folder that a tool can make again, such as the `target` of Cargo. */
+const CACHE_MARK = 'CACHEDIR.TAG';
+
+/**
+ * Describes the files in a folder, in the order of their names. Links are left out, and folders with
+ * {@link CACHE_MARK}, which have very many files that nobody made.
+ */
 async function listFiles<T>(
   folder: string,
   describe: (file: string) => Promise<T | null>,
@@ -174,6 +216,7 @@ async function listFiles<T>(
   if (!existsSync(folder)) return [];
   const found: T[] = [];
   const entries = await readdir(folder, { withFileTypes: true });
+  if (entries.some(({ name }) => name === CACHE_MARK)) return [];
   for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
     const path = join(folder, entry.name);
     if (entry.isDirectory()) {

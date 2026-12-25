@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PackageCommand, ProjectFilesBridge } from '../../../shared/ipc';
-import type { PackageEditorCode } from '../../../shared/packages';
+import type { LocalPackage, PackageEditorCode } from '../../../shared/packages';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { Editor } from '../core/editor';
 import { InspectorPanel } from '../ui/inspector-panel';
@@ -18,6 +18,7 @@ import { PackageConsoles } from './consoles';
 import { createEasel } from './create-easel';
 import type { Easel, Program, ToolPointer } from './editor-api';
 import { InspectorSections } from './inspector-sections';
+import { LinkedPackages } from './linked-packages';
 import { PackageScope } from './package-scope';
 import { PackagePlay } from './play';
 import { ProgramUpdates } from './programs';
@@ -41,12 +42,15 @@ describe('the easel API', () => {
   const onPlay = vi.fn();
   const writeAsset = vi.fn<(path: string, contents: string | Uint8Array) => Promise<void>>();
   let code: PackageEditorCode;
+  let packages: LinkedPackages;
   const read = new Set<() => void>();
   const projectFiles = {
     list: vi.fn(() => Promise.resolve([{ path: 'art/bake.json', size: 2 }])),
     read: vi.fn(() => Promise.resolve(new TextEncoder().encode('Grün'))),
     write: vi.fn(() => Promise.resolve()),
     remove: vi.fn(() => Promise.resolve()),
+    listPackage: vi.fn(() => Promise.resolve([{ path: 'server/a.rs', size: 2 }])),
+    readPackage: vi.fn(() => Promise.resolve(new TextEncoder().encode('fn'))),
     install: vi.fn<ProjectFilesBridge['install']>(),
     onRead: vi.fn((listener: () => void) => {
       read.add(listener);
@@ -86,6 +90,7 @@ describe('the easel API', () => {
       toolbar,
       inspector: sections,
       settings,
+      packages: (packages = new LinkedPackages()),
       programs: new ProgramUpdates(undefined),
       consoles: (consoles = new PackageConsoles(onProblems, onPlay)),
       play: new PackagePlay(onPlay),
@@ -152,13 +157,65 @@ describe('the easel API', () => {
     const result = { added: ['bake.json'], updated: [], kept: [] };
     projectFiles.install.mockResolvedValueOnce(result);
     expect(await easel.files.install({ from: 'template' })).toEqual(result);
-    expect(projectFiles.install).toHaveBeenLastCalledWith('maps', 'template', '', false);
+    expect(projectFiles.install).toHaveBeenLastCalledWith('maps', 'maps', 'template', '', false);
     projectFiles.install.mockRejectedValueOnce(
       new Error("Error invoking remote method 'x': Error: a.js could not be written."),
     );
     const again = easel.files.install({ from: 'template', replace: true });
     await expect(again).rejects.toThrow(/^a\.js could not/);
-    expect(projectFiles.install).toHaveBeenLastCalledWith('maps', 'template', '', true);
+    expect(projectFiles.install).toHaveBeenLastCalledWith('maps', 'maps', 'template', '', true);
+  });
+
+  it('knows the packages of the project, and uses their files', async () => {
+    const changed = vi.fn();
+    easel.packages.onChange(changed);
+    const maps: LocalPackage = {
+      ...{ name: 'maps', folder: 'D:\\maps', linked: true, available: true },
+    };
+    const doors = {
+      ...{ name: 'doors', folder: null, linked: true, available: false },
+      info: { title: 'Doors', version: '1.1.0' },
+      needs: [{ name: 'maps', version: '1.0.0', optional: true as const }],
+      editor: { version: '', noCode: true as const, allowed: true },
+    };
+    const links: LocalPackage[] = [
+      { ...doors, editor: { ...doors.editor, uses: ['programs' as const, 'ai' as const] } },
+      { ...maps, name: 'other', linked: false },
+      maps,
+    ];
+    packages.update(links);
+    packages.update(structuredClone(links));
+    expect(changed).toHaveBeenCalledOnce();
+    // Those that others need first.
+    expect(easel.packages.linked()).toEqual([
+      {
+        ...{ name: 'maps', title: 'maps', version: '', folder: 'D:/maps' },
+        ...{ needs: [], can: [], wants: [], components: [] },
+      },
+      {
+        ...{ name: 'doors', title: 'Doors', version: '1.1.0', folder: null },
+        ...{ needs: ['maps'], can: [], wants: ['programs', 'ai'], components: [] },
+      },
+    ]);
+    Object.assign(links[0]!.editor!, { can: ['programs'] });
+    packages.update(links);
+    expect(easel.packages.linked()[1]).toMatchObject({ can: ['programs'], wants: ['ai'] });
+
+    await expect(easel.packages.list('doors')).rejects.toThrow('has to list "files"');
+    Object.assign(code, { uses: ['files'], can: ['files'] });
+    expect(await easel.packages.list('doors', 'server')).toEqual([
+      { path: 'server/a.rs', size: 2 },
+    ]);
+    expect(projectFiles.listPackage).toHaveBeenLastCalledWith('maps', 'doors', 'server');
+    expect(await easel.packages.readText('doors', 'server/a.rs')).toBe('fn');
+    projectFiles.install.mockResolvedValueOnce({ added: [], updated: [], kept: [] });
+    await easel.files.install({ package: 'doors', from: 'server', to: 'server' });
+    expect(projectFiles.install).toHaveBeenLastCalledWith(
+      ...(['maps', 'doors', 'server', 'server', false] as const),
+    );
+    scope.stop();
+    packages.update([]);
+    expect(changed).toHaveBeenCalledTimes(2);
   });
 
   it('tells that files of the project may have changed', () => {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalPackage } from '../../../shared/packages';
 import type { Easel } from './editor-api';
 import { ExtensionHost, type PackageProblem } from './extension-host';
+import { LinkedPackages } from './linked-packages';
 import type { PackageScope } from './package-scope';
 
 const link = (changes: Partial<LocalPackage> = {}): LocalPackage => ({
@@ -46,7 +47,8 @@ describe('ExtensionHost', () => {
       return { package: about, views, onStop } as unknown as Easel;
     };
     const showProblems = (next: PackageProblem[]): void => void (problems = next);
-    host = new ExtensionHost({ createEasel, load, ask, notify, showProblems });
+    const packages = new LinkedPackages();
+    host = new ExtensionHost({ createEasel, packages, load, ask, notify, showProblems });
   });
   afterEach(() => vi.restoreAllMocks());
 

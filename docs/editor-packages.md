@@ -458,7 +458,7 @@ the project there is [`easel.files`](#files-of-the-project).
 | `await files.read(path)`            | The bytes of a file. `readText` gives text. Rejects if there is no such file                                                                                              |
 | `await files.write(path, contents)` | Writes text or bytes, and makes folders. **It replaces the file that is there**                                                                                           |
 | `await files.remove(path)`          | Moves a file or folder to the Recycle Bin or Trash, without a question. Ask with `easel.confirm` before                                                                   |
-| `await files.install({ from, to })` | Copies a folder of the package to one of the project, which is the project itself by default                                                                              |
+| `await files.install({ from, to })` | Copies a folder of the package to one of the project, which is the project itself by default. With `package`, that of [another package](#other-packages-of-the-project)   |
 | `files.onChange(listener)`          | Calls back each time that Easel has read the project again, see [below](#when-files-change)                                                                               |
 
 Not possible: files in `public/`, which are for [`easel.assets`](#files); anything in a folder `.git`,
@@ -502,12 +502,88 @@ if (kept.length > 0)
 - A file that a newer version of the package does not have anymore stays in the project.
 
 All paths are checked before the first file is written. If one cannot be written after that, `install`
-rejects with its name, and those before it stay: call it again to go on. Links, `.git` and `node_modules` in
-the folder are left out.
+rejects with its name, and those before it stay: call it again to go on. Links, `.git`, `node_modules` and
+folders with a file `CACHEDIR.TAG`, such as the `target` of Cargo, are left out. `files.list` leaves them out too.
 
 Easel remembers in [`.easel/installed.json`](projects.md#settings-in-easel) what each package put where.
 Commit it with the files, so that this works for everyone on the project. A template belongs in a folder
 of its own: `game/`, `assets/`, `components/` and `editor/` of a package [have a meaning](packages.md).
+
+## Other packages of the project
+
+A package can be made for others to build on, such as one with a server that they add code to. `easel.packages`
+tells what the project links, so that it finds what they bring without knowing them:
+
+| Call                                  | Does                                                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `packages.linked()`                   | The packages that the project links, this one too. Each comes after those that it needs                    |
+| `packages.onChange(listener)`         | Calls back when something in `linked()` is different. Changes of other files in a package are not told     |
+| `await packages.list(name, folder)`   | All files in a folder of a package, as `{ path, size }` with paths in the package. Empty if there are none |
+| `await packages.readText(name, path)` | The text of a file in a package. Rejects if there is no such file                                          |
+
+`list` and `readText` need `"files"` in [`easel.uses`](#outside-of-the-window), like `easel.files`. Files of other
+packages can only be read, or copied to the project with `files.install`.
+
+| In `linked()`              | Is                                                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `name`, `title`, `version` | From its `package.json`. The title is the name, and the version empty, if it does not say                         |
+| `folder`                   | Where it is on this computer, with `/`. `null` if it is not there: the project links it, but nobody downloaded it |
+| `needs`                    | The names of the packages in its `easel.dependencies`, also the optional ones                                     |
+| `can`, `wants`             | What of its `easel.uses` the user allowed, and the rest of it                                                     |
+| `components`               | Its [types of components](packages.md#component-types), with `type`, `title`, `property` and `fields`             |
+
+This copies the plug-ins that other packages have for a tool in `tools/bake`, and runs again when there are
+others:
+
+```js
+const own = easel.package.name;
+const update = async () => {
+  for (const { name, title, folder, needs, can } of easel.packages.linked()) {
+    if (!needs.includes(own) || folder === null) continue;
+    if ((await easel.packages.list(name, 'bake-plugin')).length === 0) continue;
+    if (!can.includes('programs')) {
+      console.warn(`Allow ${title} in the Package Manager to bake with it.`);
+      continue;
+    }
+    await easel.files.install({
+      package: name,
+      from: 'bake-plugin',
+      to: `tools/bake/plugins/${name}`,
+    });
+  }
+};
+easel.packages.onChange(() => update().catch(console.error));
+await update();
+```
+
+**Look for `programs` in `can` before you compile or run code of another package.** It is what the user allows
+for that, see [below](#code-for-programs-of-another-package). `files.install` does not look.
+
+Files that came from another package count as put there by the one that called `install`. What a package
+brought stays when it is removed: compare the folders with `linked()`, and take them away with
+`files.remove`.
+
+### Code for programs of another package
+
+A package with such a plug-in needs no code for the editor. It lists `"programs"` in `easel.uses`, and names
+the package that runs it in `easel.dependencies`:
+
+```json
+{
+  "name": "bake-moss",
+  "version": "1.0.0",
+  "easel": {
+    "api": 2,
+    "dependencies": {
+      "tree-baker": { "url": "https://github.com/ada/tree-baker", "version": "1.0.0" }
+    },
+    "uses": ["programs"]
+  }
+}
+```
+
+Easel then asks **Let “bake-moss” run code on this computer?**, or as a part of the question about the
+package that it comes with. Without that, its scripts, assets and components work as before.
 
 ## Programs
 

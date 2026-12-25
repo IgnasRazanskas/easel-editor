@@ -30,6 +30,7 @@ import type {
   Commands,
   Easel,
   Files,
+  Packages,
   PanelName,
   SceneView,
   Storage,
@@ -37,6 +38,7 @@ import type {
   Views,
 } from './editor-api';
 import type { InspectorSections } from './inspector-sections';
+import type { LinkedPackages } from './linked-packages';
 import type { PackageScope } from './package-scope';
 import type { PackagePlay } from './play';
 import { createPrograms, plainly, type ProgramUpdates } from './programs';
@@ -61,6 +63,7 @@ export interface EditorParts {
   toolbar: Pick<Toolbar, 'addButton'>;
   inspector: Pick<InspectorSections, 'add'>;
   settings: Pick<UserSettingsStore, 'current' | 'update'>;
+  packages: LinkedPackages;
   programs: ProgramUpdates;
   consoles: PackageConsoles;
   play: PackagePlay;
@@ -299,12 +302,20 @@ export function createEasel(
     readText: async (path) => new TextDecoder().decode(await files.read(path)),
     write: (path, contents) => withFiles((bridge) => bridge.write(name, path, contents)),
     remove: (path) => withFiles((bridge) => bridge.remove(name, path)),
-    install: ({ from, to = '', replace = false }) =>
-      withFiles((bridge) => bridge.install(name, from, to, replace)),
+    install: ({ from, to = '', replace = false, package: source = name }) =>
+      withFiles((bridge) => bridge.install(name, source, from, to, replace)),
     onChange: (listener) => {
       check('files');
       return scope.add(parts.projectFiles?.onRead(() => scope.run(listener)) ?? (() => undefined));
     },
+  };
+
+  const packages: Packages = {
+    linked: () => parts.packages.list(),
+    onChange: (listener) => scope.add(parts.packages.onChange(() => scope.run(listener))),
+    list: (other, folder = '') => withFiles((bridge) => bridge.listPackage(name, other, folder)),
+    readText: async (other, path) =>
+      new TextDecoder().decode(await withFiles((bridge) => bridge.readPackage(name, other, path))),
   };
 
   const storage: Storage = {
@@ -330,6 +341,7 @@ export function createEasel(
       url: (path) => editorFileUrl(name, path, codeVersion),
       file: (path) => `${folder.replaceAll('\\', '/')}/${path.replace(/^(?:\.?\/)+/, '')}`,
     },
+    packages,
     views,
     sceneView: createSceneView(),
     scene: createSceneAccess(editor, scope),

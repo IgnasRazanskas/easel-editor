@@ -214,11 +214,21 @@ export interface ProjectFilesBridge {
   write(name: string, path: string, contents: string | Uint8Array): Promise<void>;
   /** Moves a file or folder to the Recycle Bin or Trash. */
   remove(name: string, path: string): Promise<void>;
+  /** The files in a folder of a package that the project links, relative to that package. */
+  listPackage(name: string, other: string, folder: string): Promise<ListedFile[]>;
+  readPackage(name: string, other: string, path: string): Promise<Uint8Array>;
   /**
-   * Copies a folder of the package to the project.
+   * Copies a folder of a package to the project.
+   * @param source The package that has it: the one that asks, or another that the project links.
    * @param replaces Whether files that someone made or changed are replaced too.
    */
-  install(name: string, from: string, to: string, replaces: boolean): Promise<InstallResult>;
+  install(
+    name: string,
+    source: string,
+    from: string,
+    to: string,
+    replaces: boolean,
+  ): Promise<InstallResult>;
   /** Called each time the project was read again. Its files outside of `public` can be others then. */
   onRead(listener: () => void): () => void;
 }
@@ -506,6 +516,8 @@ export const IpcChannel = {
   ReadProjectFile: 'easel:read-project-file',
   WriteAnyProjectFile: 'easel:write-any-project-file',
   RemoveProjectFile: 'easel:remove-project-file',
+  ListPackageFiles: 'easel:list-package-files',
+  ReadPackageFile: 'easel:read-package-file',
   InstallProjectFiles: 'easel:install-project-files',
   SetPackageTools: 'easel:set-package-tools',
   ShowInPlay: 'easel:show-in-play',

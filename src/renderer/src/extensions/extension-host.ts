@@ -9,6 +9,7 @@ import {
 import { reasonOf } from '../ui/reason-of';
 import type { RunningPackage } from './create-easel';
 import type { Easel } from './editor-api';
+import type { LinkedPackages } from './linked-packages';
 import { PackageScope } from './package-scope';
 
 /** Something that went wrong in the editor code of a package. */
@@ -20,6 +21,8 @@ export interface PackageProblem {
 
 export interface ExtensionHostOptions {
   createEasel(about: RunningPackage, scope: PackageScope): Easel;
+  /** Gets to know the packages of the project before those start or stop. */
+  packages: Pick<LinkedPackages, 'update'>;
   /** Imports a module. */
   load(url: string): Promise<unknown>;
   /** Asks the user whether a package may extend the editor. {@link ExtensionHost.update} tells. */
@@ -62,6 +65,7 @@ export class ExtensionHost {
   /** Call when the packages of the project may have changed. */
   update(links: readonly LocalPackage[]): void {
     this.links = links;
+    this.options.packages.update(links);
     if (this.isReady) this.sync();
   }
 

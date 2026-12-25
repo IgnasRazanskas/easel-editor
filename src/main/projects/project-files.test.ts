@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { write } from './packages.test-helpers';
-import { ProjectFiles } from './project-files';
+import { PackageFiles, ProjectFiles } from './project-files';
 import { ProjectSettings } from './settings';
 
 let root: string;
@@ -147,4 +147,25 @@ it('says how far it came if a file cannot be written, and goes on the next time'
   await expect(files.install(template, '', {})).rejects.toThrow('belongs to Easel');
   expect(existsSync(join(game, 'a.txt'))).toBe(false);
   await expect(files.install(join(root, 'nothing'), '', {})).rejects.toThrow('no files');
+});
+
+it('reads the files of a package, but not those around it or what tools made', async () => {
+  const folder = join(root, 'package');
+  write(folder, {
+    'server/door/src/lib.rs': 'fn',
+    'server/door/target/CACHEDIR.TAG': 'Signature',
+    'server/door/target/debug/door.exe': '',
+    'server/node_modules/x.js': '',
+  });
+  symlinkSync(game, join(folder, 'link'), 'junction');
+  const own = new PackageFiles('doors', folder);
+  expect(await own.list('server')).toEqual([{ path: 'server/door/src/lib.rs', size: 2 }]);
+  expect(await own.list('gone')).toEqual([]);
+  expect(new TextDecoder().decode(await own.read('server/door/src/lib.rs'))).toBe('fn');
+  await expect(own.read('gone.txt')).rejects.toThrow('no file gone.txt in the package doors');
+  for (const path of ['../game/src/main.js', 'link/src/main.js', game]) {
+    await expect(own.read(path)).rejects.toThrow('is not in the package doors');
+  }
+  const result = await files.install(own.locate('server/door'), 'server/door', {});
+  expect(result.added).toEqual(['server/door/src/lib.rs']);
 });

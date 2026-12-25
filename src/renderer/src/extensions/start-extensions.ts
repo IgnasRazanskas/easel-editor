@@ -14,6 +14,7 @@ import { PackageCommands } from './commands';
 import { PackageConsoles } from './consoles';
 import { createEasel, type EditorParts } from './create-easel';
 import { ExtensionHost, type ExtensionHostOptions, type PackageProblem } from './extension-host';
+import { LinkedPackages } from './linked-packages';
 import { PackagePlay } from './play';
 import { PlayNews } from './play-news';
 import { ProgramUpdates } from './programs';
@@ -69,6 +70,7 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
     if (viewport) viewport.packages.tool = tool;
   });
   const commands = new PackageCommands((shown) => bridge?.setPackageCommands(shown));
+  const packages = new LinkedPackages();
   const programs = new ProgramUpdates(bridge?.programs);
   let problems: PackageProblem[] = [];
   const showAllProblems = (): void => showProblems([...problems, ...consoles.problems]);
@@ -102,12 +104,13 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
   };
   const parts: EditorParts = {
     ...options,
-    ...{ sidebar, tools, commands, runCommand, programs, consoles, play, build, ai },
+    ...{ sidebar, tools, commands, runCommand, packages, programs, consoles, play, build, ai },
     projectFiles: bridge?.projectFiles,
   };
 
   const host = new ExtensionHost({
     createEasel: (about, scope) => createEasel(about, scope, parts),
+    packages,
     load: (url) => import(/* @vite-ignore */ url),
     ask: async (name) => bridge?.packages.change({ action: 'ask-editor', name }),
     showProblems: (next) => {

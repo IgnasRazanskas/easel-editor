@@ -9,9 +9,8 @@ import type { StepFolder } from '../shared/build';
 import { isStepAnswer } from './build/build-actions';
 import type { BuildSteps } from './build/build-steps';
 import type { EditorWindow } from './editor-window';
-import { requirePackage, type RunningPackage } from './projects/package-permission';
-import { resolveInside } from './projects/paths';
-import { ProjectFiles } from './projects/project-files';
+import { linkedFolder, requirePackage, type RunningPackage } from './projects/package-permission';
+import { PackageFiles, ProjectFiles } from './projects/project-files';
 
 /** @param requireSender Finds the editor that a message came from, or throws. */
 export function registerPackageHooks(
@@ -128,12 +127,20 @@ function registerFiles(handle: Handle): void {
   handle(IpcChannel.RemoveProjectFile, 'files', (sender, _item, path: unknown) =>
     change(sender, () => shell.trashItem(filesOf(sender).locateToRemove(text(path)))),
   );
+  /** The files of a package that the project links, which needs nothing itself to be read. */
+  const packageOf = ({ session }: EditorWindow, name: unknown): PackageFiles =>
+    new PackageFiles(text(name), linkedFolder(session.packages, text(name)));
+  handle(IpcChannel.ListPackageFiles, 'files', (sender, _item, name: unknown, folder: unknown) =>
+    packageOf(sender, name).list(text(folder)),
+  );
+  handle(IpcChannel.ReadPackageFile, 'files', (sender, _item, name: unknown, path: unknown) =>
+    packageOf(sender, name).read(text(path)),
+  );
   handle(
     IpcChannel.InstallProjectFiles,
     'files',
-    (sender, { name, folder }, from: unknown, to: unknown, replaces: unknown) => {
-      const source = resolveInside(folder, text(from));
-      if (source === null) throw new Error(`${text(from)} is not in the package.`);
+    (sender, { name }, other: unknown, from: unknown, to: unknown, replaces: unknown) => {
+      const source = packageOf(sender, other).locate(text(from));
       const { settings } = sender.session;
       return change(sender, async () => {
         const known = settings.readInstalled(name);

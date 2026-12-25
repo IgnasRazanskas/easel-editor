@@ -180,6 +180,10 @@ const bridge: EaselBridge = {
       ipcRenderer.invoke(IpcChannel.WriteAnyProjectFile, name, path, contents) as Promise<void>,
     remove: (name, path) =>
       ipcRenderer.invoke(IpcChannel.RemoveProjectFile, name, path) as Promise<void>,
+    listPackage: (...options) =>
+      ipcRenderer.invoke(IpcChannel.ListPackageFiles, ...options) as Promise<ListedFile[]>,
+    readPackage: (...options) =>
+      ipcRenderer.invoke(IpcChannel.ReadPackageFile, ...options) as Promise<Uint8Array>,
     install: (...options) =>
       ipcRenderer.invoke(IpcChannel.InstallProjectFiles, ...options) as Promise<InstallResult>,
     onRead: (listener) => subscribe(IpcChannel.ProjectRead, listener),

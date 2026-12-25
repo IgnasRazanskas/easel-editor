@@ -30,6 +30,19 @@ export function requirePackage(
   return { ...item, folder };
 }
 
+/**
+ * The folder of a package that the project links, whatever that package itself may do.
+ * @throws A message for the author of the package that asks.
+ */
+export function linkedFolder(packages: readonly LocalPackage[], name: string): string {
+  const item = packages.find((other) => other.name === name);
+  if (!item?.linked) throw new Error(`The project does not link the package ${name}.`);
+  if (!item.available || !item.folder) {
+    throw new Error(`The package ${packageTitle(item)} is not on this computer.`);
+  }
+  return item.folder;
+}
+
 /** Whether a package may do something outside of the window. */
 export function packageCan(
   packages: readonly LocalPackage[],
