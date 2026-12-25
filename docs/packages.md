@@ -118,6 +118,7 @@ object it works as described here, in every version of Easel.
   such as `"prepare.mjs"`. It needs `programs` in `uses`. Leave it out if there is none.
 - `scriptTags` lists [tags in the comments of scripts](#tags-in-the-comments-of-scripts) that the package
   reads, such as `["server"]` for `@server`. Leave it out if there are none.
+- `scriptTemplates` lists [templates for scripts](#templates-for-scripts). Leave it out if there are none.
 - With `easel`, `name` is required and is what everyone has to call the package, because scenes and
   other packages use that name. A scope such as `@ada/` is not part of it. `script` and names that
   start with `easel` are reserved, apart from `easel-net` for [Multiplayer](#multiplayer).
@@ -991,6 +992,37 @@ export class Player extends Script {
 - The editor does not show the tags.
 - Tests of a package that run its files without a game can do the same with `addScriptTags(code, new Set(['cheat']), parse)` of the
   `easel-packages.mjs` in any game. `parse` gives the program in the code, as `this.parse` of a Vite plugin does.
+
+### Templates for scripts
+
+A package can offer scripts to start from. They are below **New Script** in the menus of the Project panel, as **New** and their title.
+List them as `easel.scriptTemplates` in `package.json`:
+
+```json
+{
+  "name": "bots",
+  "easel": { "api": 2, "scriptTemplates": [{ "title": "Bot", "file": "templates/bot.ts" }] }
+}
+```
+
+```ts
+// templates/bot.ts
+import { Bot } from 'bots';
+
+/** Describe what this bot does. */
+export class NewScript extends Bot {
+  static scriptName = 'newScript';
+
+  /** Runs ten times a second. */
+  think() {}
+}
+```
+
+- The user types a name, and Easel copies the file to `src/scripts/` under it. The words `NewScript` and `newScript` become the names for the new
+  file, such as `NightGuard` and `nightGuard` in `night-guard.ts`. The rest stays as it is, so the template can be a script that works.
+- `file` is a path in the package that ends in `.ts`, `.mts`, `.js` or `.mjs`. New scripts get the same ending. A folder such as `templates/` keeps it out
+  of games. In `scripts/`, it would be a script of the package itself.
+- No code of the package runs for that, so the user does not have to allow anything. Templates are gone while the package is turned off.
 
 ## Autocomplete
 

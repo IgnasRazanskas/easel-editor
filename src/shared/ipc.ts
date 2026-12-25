@@ -31,7 +31,12 @@ import type { ObjectAction } from './object-actions';
 import type { ScriptBundle, ScriptBundleOptions } from './script-bundle';
 import type { PackagesInPlay } from './package-play';
 import type { PackageTool } from './package-tools';
-import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
+import type {
+  CatalogPackage,
+  NewScriptTemplate,
+  PackageChange,
+  PackageChangeResult,
+} from './packages';
 import type { CodeCheckState, CodePlace, GameMessage } from './problems';
 import type { ProgramDownload, ProgramFiles } from './program-files';
 import type { ProgramCommand, ProgramState, ProgramUpdate } from './programs';
@@ -407,10 +412,10 @@ export interface EaselBridge {
   /** Creates a folder. Its path, like the others here, is relative to the `public` folder. */
   createFolder(path: string): Promise<FileChange>;
   /**
-   * Creates a script from the template. Its path is relative to the `public` folder like the
-   * others, and in the scripts folder.
+   * Creates a script from the template of Easel, or from one of a package. Its path is relative to the
+   * `public` folder like the others, and in the scripts folder.
    */
-  createScript(path: string): Promise<FileChange>;
+  createScript(path: string, from?: NewScriptTemplate): Promise<FileChange>;
   /**
    * Writes a new document below public. A new sprite can include a matching PNG atlas.
    */

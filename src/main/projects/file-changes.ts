@@ -1,5 +1,5 @@
-import { cp, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { cp, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ANIM_GRAPH_FILE_EXTENSION } from '../../shared/anim-graph';
 import { isSpritePath, parseSprite, SPRITE_FILE_EXTENSION } from '../../shared/sprites';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
@@ -11,8 +11,15 @@ import {
   SCRIPTS_FOLDER,
   type FileMove,
 } from '../../shared/project';
-import { scriptTemplate } from '../../shared/script-template';
+import type { NewScriptTemplate } from '../../shared/packages';
+import {
+  fillScriptTemplate,
+  scriptNameProblem,
+  scriptTemplate,
+} from '../../shared/script-template';
 import { mapComponentReferences, mapTexts } from '../../shared/scripts';
+import { stateOfFolder } from './package-states';
+import { packageList } from './template/easel-packages.mjs';
 
 /*
  * What the Project panel can do with files. All paths are relative to `root`, the `public` folder of
@@ -36,20 +43,41 @@ export async function createFolder(root: string, path: string): Promise<void> {
   await mkdir(folder, { recursive: true });
 }
 
-/** Writes a new script from the template, in the scripts folder or a folder in it. */
-export async function createScript(root: string, path: string): Promise<void> {
+/**
+ * Writes a new script from a template, in the scripts folder or a folder in it.
+ * @param from The template of a package. Without one, it is that of Easel.
+ */
+export async function createScript(
+  root: string,
+  path: string,
+  from?: NewScriptTemplate,
+): Promise<void> {
   const file = inside(root, path);
   checkName(path);
   if (!isInside(resolve(root, SCRIPTS_FOLDER), file)) {
     throw new Error('Scripts can only be created in the scripts folder.');
   }
-  const contents = scriptTemplate(basename(file));
-  if (contents === null) {
-    throw new Error(`${basename(file)} cannot be a script: its name needs a letter or a digit.`);
-  }
+  const problem = scriptNameProblem(basename(file), from?.file);
+  if (problem !== null) throw new Error(`${basename(file)} cannot be a script. ${problem}`);
+  const contents = from
+    ? fillScriptTemplate(await readTemplate(dirname(root), from), basename(file))
+    : scriptTemplate(basename(file));
+  if (contents === null) throw new Error(`${basename(file)} is not the name of a script.`);
   if (await identify(file)) throw new Error(`There already is a ${shown(path)}.`);
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, contents, { encoding: 'utf8', flag: 'wx' });
+}
+
+/** Only files that a package of the project offers for that. */
+async function readTemplate(project: string, from: NewScriptTemplate): Promise<string> {
+  const item = packageList(project).find(
+    ({ name, available }) => available && name === from.package,
+  );
+  const { scriptTemplates = [] } = item?.folder ? stateOfFolder(item.name, item.folder).needs : {};
+  if (!item?.folder || !scriptTemplates.some(({ file }) => file === from.file)) {
+    throw new Error(`The package ${from.package} has no template ${from.file} anymore.`);
+  }
+  return readFile(join(item.folder, from.file), 'utf8');
 }
 
 /** The kinds of files that {@link createFile} writes. */

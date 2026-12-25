@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build, createServer } from 'vite';
 import { beforeEach, expect, it } from 'vitest';
@@ -72,6 +72,29 @@ it('only reads the folders of packages that need the API that has them', async (
   expect(problems).toEqual([expect.stringContaining('until its package.json has "easel"')]);
   write(folder, { 'components/container.json': '{ "type": "button", "x": 1 }' });
   expect((await open()).problems).toEqual([]);
+});
+
+it('makes scripts from the templates that a package has', async () => {
+  const scriptTemplates = [{ title: 'Loot', file: 'templates/loot.ts' }];
+  const about = { name: 'inventory', easel: { api: 2, scriptTemplates } };
+  write(folder, { 'package.json': JSON.stringify(about) });
+  expect((await open()).problems).toEqual([
+    'inventory: The template "Loot" for scripts has no file templates/loot.ts.',
+  ]);
+  write(folder, { 'templates/loot.ts': 'export class NewScript extends Script {}' });
+  const { packages, problems } = await open();
+  expect([packages[0]!.scriptTemplates, problems]).toEqual([scriptTemplates, []]);
+
+  const session = new ProjectSession({ path: computer().game, name: 'game' });
+  const make = async (file: string, name: string) =>
+    (await session.createScript(`../src/scripts/${name}`, { package: 'inventory', file })).problem;
+  expect(await make('templates/loot.ts', 'gold-coin.ts')).toBeNull();
+  const made = readFileSync(join(computer().game, 'src/scripts/gold-coin.ts'), 'utf8');
+  expect(made).toBe('export class GoldCoin extends Script {}');
+  expect(await make('templates/loot.ts', 'gem.mjs')).toContain('has to end in .ts');
+  expect(await make('index.ts', 'gem.ts')).toContain('no template index.ts');
+  await computer().change({ action: 'block-editor', name: 'inventory' });
+  expect((await open()).packages[0]!.scriptTemplates).toBeUndefined();
 });
 
 it('turns a package off and on, also one without code for the editor', async () => {

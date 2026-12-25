@@ -514,10 +514,19 @@ function registerEditorIpc(): void {
     return requireSender(event).session.createFolder(path);
   });
 
-  ipcMain.handle(IpcChannel.CreateScript, (event, path: unknown): Promise<FileChange> => {
-    if (typeof path !== 'string') throw new TypeError('createScript expects a path');
-    return requireSender(event).session.createScript(path);
-  });
+  ipcMain.handle(
+    IpcChannel.CreateScript,
+    (event, path: unknown, from: unknown): Promise<FileChange> => {
+      if (typeof path !== 'string') throw new TypeError('createScript expects a path');
+      const { session } = requireSender(event);
+      if (from === undefined) return session.createScript(path);
+      const { package: name, file } = asRecord(from);
+      if (typeof name !== 'string' || typeof file !== 'string') {
+        throw new TypeError('createScript expects a package and a file of it, or neither');
+      }
+      return session.createScript(path, { package: name, file });
+    },
+  );
 
   ipcMain.handle(
     IpcChannel.CreateFile,

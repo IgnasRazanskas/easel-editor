@@ -74,6 +74,24 @@ it('only takes tags for scripts that Easel does not read itself', () => {
   }
 });
 
+it('takes templates for scripts that are scripts of the package', () => {
+  const read = (scriptTemplates: unknown) =>
+    readPackageNeeds({ name: 'bots', easel: { api: 2, scriptTemplates } });
+  const bot = { title: 'Bot', file: 'templates/bot.ts' };
+  expect(read([{ ...bot, more: 1 }])).toMatchObject({ scriptTemplates: [bot], problems: [] });
+  for (const wrong of [
+    'templates/bot.ts',
+    [{ file: 'templates/bot.ts' }],
+    ...['../bot.ts', '/bot.ts', 'C:/bot.ts', 'a/../bot.ts', 'bot.d.ts', 'bot.json'].map((file) => [
+      { ...bot, file },
+    ]),
+  ]) {
+    const { scriptTemplates, problems } = read(wrong);
+    expect(scriptTemplates).toBeUndefined();
+    expect(problems).toEqual([expect.stringContaining('"easel.scriptTemplates" has to be')]);
+  }
+});
+
 it('needs a name that works everywhere', () => {
   const problemsOf = (name: unknown): string[] =>
     readPackageNeeds({ name, easel: { api: 2 } }).problems;

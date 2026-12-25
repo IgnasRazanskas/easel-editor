@@ -19,7 +19,8 @@ import { isCodeFile } from '../../../shared/code-files';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { isMaterialPath, MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
 import { isMeshPath, isModelPath } from '../../../shared/models/model-files';
-import { scriptClassName, scriptFileName } from '../../../shared/script-template';
+import type { NewScriptTemplate } from '../../../shared/packages';
+import { scriptFileName, scriptNameProblem } from '../../../shared/script-template';
 import type { Editor } from '../core/editor';
 import { Emitter } from '../core/events';
 import type { GameObject } from '../core/game-object';
@@ -1206,6 +1207,11 @@ export class ProjectPanel {
         icon: () => icon('script'),
         action: () => this.startNewScript(folder),
       },
+      ...(files?.scriptTemplates ?? []).map(({ title, package: name, file }) => ({
+        label: `New ${title}`,
+        icon: () => icon('script'),
+        action: () => this.startNewScript(folder, { package: name, file }),
+      })),
       // The game loads the others as they are, which the scripts folder does not allow.
       ...(isInScripts(folder)
         ? []
@@ -1338,8 +1344,9 @@ export class ProjectPanel {
    * Lets the user name a new script where it will be, then writes it from the template. Scripts
    * are only built in the scripts folder, so elsewhere they are made in the top of that one.
    * @param folder Where the menu was opened.
+   * @param from The template of a package. Without one, it is that of Easel.
    */
-  private startNewScript(folder: string): void {
+  private startNewScript(folder: string, from?: NewScriptTemplate): void {
     if (!this.files) return;
     const target = isInScripts(folder) ? folder : SCRIPTS_FOLDER;
     this.show(target, []);
@@ -1361,21 +1368,23 @@ export class ProjectPanel {
       this.isRenaming = false;
       tile.remove();
       this.render();
-      if (typed?.trim()) void this.createScript(target, typed);
+      if (typed?.trim()) void this.createScript(target, typed, from);
     });
   }
 
-  private async createScript(folder: string, typed: string): Promise<void> {
-    const name = scriptFileName(typed);
-    const problem =
-      fileNameProblem(name) ??
-      (scriptClassName(name) === null ? 'A script name needs a letter or a digit.' : null);
+  private async createScript(
+    folder: string,
+    typed: string,
+    from?: NewScriptTemplate,
+  ): Promise<void> {
+    const name = scriptFileName(typed, from?.file);
+    const problem = fileNameProblem(name) ?? scriptNameProblem(name, from?.file);
     if (problem !== null) {
       showNotification(problem);
       return;
     }
     const path = joinPath(folder, name);
-    if (await this.files?.createScript(path)) this.show(folder, [path]);
+    if (await this.files?.createScript(path, from)) this.show(folder, [path]);
   }
 
   /** Brings in files from the desktop and selects them. */

@@ -78,9 +78,12 @@ class FakeDisk implements FileActions {
     return this.createMaterial(path);
   }
 
+  scriptTemplates: FileActions['scriptTemplates'] = [];
   readonly createdScripts: string[] = [];
-  createScript(path: string): Promise<boolean> {
+  readonly usedTemplates: unknown[] = [];
+  createScript(path: string, from?: object): Promise<boolean> {
     this.createdScripts.push(path);
+    if (from) this.usedTemplates.push(from);
     const { folders, files, scripts } = editor.library;
     const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
     const info: ScriptInfo = { name, path: toProjectPath(path), attributes: [] };
@@ -1280,6 +1283,21 @@ describe('New Script in the Project panel', () => {
     await typeName('ignored', 'Escape');
     expect(disk.createdScripts).toEqual(['../src/scripts/Boss.ts', '../src/scripts/NewScript.mjs']);
     expect(tiles()).toEqual(['Boss.ts', 'NewScript.mjs']);
+  });
+
+  it('offers the templates of packages too, in the language that they are written in', async () => {
+    const template = { package: 'bots', file: 'templates/bot.ts' };
+    disk.scriptTemplates = [{ ...template, title: 'Bot' }];
+    folder('scripts').click();
+    rightClick(grid());
+    choose('New Bot');
+    await typeName('guard.mjs');
+    expect(document.querySelector('.notification')!.textContent).toContain('has to end in .ts');
+    rightClick(grid());
+    choose('New Bot');
+    await typeName('guard');
+    expect(disk.createdScripts).toEqual(['../src/scripts/guard.ts']);
+    expect(disk.usedTemplates).toEqual([template]);
   });
 
   it('makes it in the scripts folder, or in the folder of scripts that is open', async () => {

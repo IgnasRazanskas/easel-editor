@@ -53,6 +53,10 @@ export class EnemySpawner extends Script {
   with a lower-case first letter.
 - A name needs a letter or a digit, must be a valid file name, and must not be taken. Otherwise
   nothing is written and the user is told why.
+- Packages that the project uses can offer other templates, such as **New Network Script** of
+  [Multiplayer](packages.md#multiplayer), for a script with rules for all players. They are below **New Script** in the same menus and work
+  the same, but the name ends as the template does, such as in `.ts`. If the class would be called like
+  something else in the template, it gets `Custom` in front.
 - The script is a component right away. With the script's folder already open in Project, select an
   object, then right-click the script and choose **Add to Selected Objects**, or drag the script
   tile straight to the object's Inspector. You can also add it through **Add Component**.

@@ -252,7 +252,8 @@ With their next message, you have its docs and tools.
   `needs`. For files that `npm run dev` and `npm run build` have to make too, add a module as
   `easel.prepare` (page `packages`). Name packages that it imports in `easel.dependencies` (page `packages`).
   If scripts should mark fields or functions for the package, like `@attribute`, list the tags in
-  `easel.scriptTags` (page `packages`) instead of reading the source files.
+  `easel.scriptTags` (page `packages`) instead of reading the source files. Scripts that users can start from,
+  below **New Script**, go in `easel.scriptTemplates`.
 - **Asset tags** in `public/asset-tags.json`, for `app.assets.findByTag`.
 - **Version control** (page `version-control`): the user commits and merges in the **Version Control**
   panel. Do not commit, switch branches or discard changes unless they ask.

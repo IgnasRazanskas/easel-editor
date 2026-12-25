@@ -96,6 +96,20 @@ export interface PackageNeed {
 }
 
 /** A package that projects can link by its name. */
+/** A script that a package offers to start from, in the menu with **New Script**. */
+export interface PackageScriptTemplate {
+  /** What kind of script it is, such as `Network Script`. */
+  title: string;
+  /** Its path in the package. */
+  file: string;
+}
+
+/** Which template of which package a new script is made from. */
+export interface NewScriptTemplate {
+  package: string;
+  file: string;
+}
+
 export interface LocalPackage {
   name: string;
   folder: string | null;
@@ -115,6 +129,8 @@ export interface LocalPackage {
   editor?: PackageEditorCode;
   /** The types of components that it adds. Left out if there are none. */
   components?: ComponentType[];
+  /** The scripts that it offers to start from. Left out if there are none. */
+  scriptTemplates?: PackageScriptTemplate[];
   /** True if the user turned off what it adds to the editor. It still works in games. */
   off?: true;
   /** The version of the API that the package needs. Left out if it says none. */

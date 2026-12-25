@@ -1218,7 +1218,8 @@ folder, as tiles or a list.
   tile whose name is typed in place (`NewScript`, then `NewScript (1)`…). `Enter` writes the file
   from the [script template](scripts.md#creating-a-script) and selects it; `Esc` cancels. Opened
   anywhere else in Assets, it makes the script at the top of the scripts folder, because only code
-  there is built. It is not offered for **Built-in**.
+  there is built. It is not offered for **Built-in**. Below it are the
+  [templates of packages](packages.md#templates-for-scripts), such as **New Network Script**.
 - **New Scene** writes an empty scene, `New Scene.scene.json` (then `New Scene (1)`…), in the open
   folder, or in the folder right-clicked, and its name is typed in place (the `.scene.json` stays).
   It does not open it and does not change the open scene: double-click it. Scenes made with

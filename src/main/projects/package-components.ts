@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   packageOfType,
@@ -16,7 +16,8 @@ import { packageFiles } from './template/easel-packages.mjs';
 const COMPONENTS_FOLDER = 'components';
 
 /**
- * Fills in the types of components that packages add, and what is wrong with those of the project.
+ * Fills in the types of components and templates of scripts that packages add, and what is wrong with
+ * those of the project.
  * Nothing of a package runs for that, so the user does not have to allow it.
  */
 export async function describeComponents(items: readonly LocalPackage[]): Promise<void> {
@@ -35,6 +36,12 @@ export async function describeComponents(items: readonly LocalPackage[]): Promis
       const { types, problems: mistakes } = await componentTypesIn(name, folder);
       if (types.length > 0) item.components = types;
       problems.push(...mistakes);
+      const { scriptTemplates = [] } = needs;
+      if (scriptTemplates.length > 0 && !item.off) item.scriptTemplates = scriptTemplates;
+      for (const { title: called, file } of scriptTemplates) {
+        if (existsSync(join(folder, file))) continue;
+        problems.push(`The template "${called}" for scripts has no file ${file}.`);
+      }
     } catch {
       continue; // opening the project tells that the package cannot be read
     }

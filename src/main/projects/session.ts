@@ -50,7 +50,7 @@ import {
 import { copyFiles } from './copy-files';
 import { importFiles } from './import-files';
 import { ensurePackageTypings } from './package-typings';
-import type { LocalPackage } from '../../shared/packages';
+import type { LocalPackage, NewScriptTemplate } from '../../shared/packages';
 import { resolveInside } from './paths';
 import { ProjectScanner } from './scanner';
 import { ProjectSettings } from './settings';
@@ -172,9 +172,9 @@ export class ProjectSession {
     return this.change(() => createFolder(this.publicFolder, path));
   }
 
-  /** Creates a script from the template. Its path is below the scripts folder, like the others. */
-  createScript(path: string): Promise<FileChange> {
-    return this.change(() => createScript(this.publicFolder, path));
+  /** Creates a script from a template. Its path is below the scripts folder, like the others. */
+  createScript(path: string, from?: NewScriptTemplate): Promise<FileChange> {
+    return this.change(() => createScript(this.publicFolder, path, from));
   }
 
   /** Creates a scene, material or animation graph with the contents the editor made. */

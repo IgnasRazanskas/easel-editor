@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fillScriptTemplate,
   scriptClassName,
   scriptFileName,
   scriptRegisteredName,
@@ -33,6 +34,22 @@ describe('scriptClassName', () => {
     expect(scriptClassName('---.mjs')).toBeNull();
     expect(scriptClassName('_.mjs')).toBeNull();
     expect(scriptClassName('.mjs')).toBeNull();
+  });
+});
+
+describe('fillScriptTemplate', () => {
+  it('names the class of the template after the file', () => {
+    const text = `import { Bot } from 'bots';
+export class NewScript extends Bot {
+  static scriptName = 'newScript'; // renewScript stays
+}`;
+    expect(fillScriptTemplate(text, 'night-guard.ts')).toBe(`import { Bot } from 'bots';
+export class NightGuard extends Bot {
+  static scriptName = 'nightGuard'; // renewScript stays
+}`);
+    // It cannot be called like what it extends.
+    expect(fillScriptTemplate(text, 'bot.ts')).toContain('class CustomBot extends Bot');
+    expect(fillScriptTemplate(text, 'NewScript.ts')).toBe(text);
   });
 });
 

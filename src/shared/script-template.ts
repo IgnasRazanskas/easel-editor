@@ -19,16 +19,38 @@ function extensionOf(fileName: string): string {
   return dot > 0 ? fileName.slice(dot + 1).toLowerCase() : '';
 }
 
+/** Whether a template can be in a file: a script, and not only the types of one. */
+export function isScriptFile(path: string): boolean {
+  const extension = extensionOf(path);
+  return (SCRIPT_EXTENSIONS as readonly string[]).includes(extension) && !/\.d\.m?ts$/i.test(path);
+}
+
+const isTypeScriptFile = (path: string): boolean => extensionOf(path).endsWith('ts');
+
 /**
- * The name of the file for what a user typed: it gets {@link DEFAULT_SCRIPT_EXTENSION} unless it
- * already ends in the extension of a script (`.js`, `.mjs`, `.ts`, `.mts`).
+ * The name of the file for what a user typed: it gets an extension unless it already ends in that of
+ * a script (`.js`, `.mjs`, `.ts`, `.mts`).
+ * @param template The file of the template, whose extension it gets. Without one, it is
+ *   {@link DEFAULT_SCRIPT_EXTENSION}.
  */
-export function scriptFileName(typed: string): string {
+export function scriptFileName(typed: string, template = `.${DEFAULT_SCRIPT_EXTENSION}`): string {
   const name = typed.trim();
   const extension = extensionOf(name);
   return (SCRIPT_EXTENSIONS as readonly string[]).includes(extension)
     ? name
-    : `${name}.${DEFAULT_SCRIPT_EXTENSION}`;
+    : name + template.slice(template.lastIndexOf('.'));
+}
+
+/** Why a script cannot have a name, in words for the user. Null if it can. */
+export function scriptNameProblem(fileName: string, template?: string): string | null {
+  if (scriptClassName(fileName) === null) return 'A script name needs a letter or a digit.';
+  if (template === undefined || isTypeScriptFile(fileName) === isTypeScriptFile(template)) {
+    return null;
+  }
+  const [language, end] = isTypeScriptFile(template)
+    ? ['TypeScript', '.ts']
+    : ['JavaScript', '.mjs'];
+  return `This kind of script is written in ${language}, so its name has to end in ${end}.`;
 }
 
 /**
@@ -49,6 +71,20 @@ export function scriptClassName(fileName: string): string | null {
 /** The name a script is registered under: the class name, starting with a lower-case letter. */
 export function scriptRegisteredName(className: string): string {
   return className.charAt(0).toLowerCase() + className.slice(1);
+}
+
+/**
+ * The contents of a new script file from the template of a package: a script with the class
+ * `NewScript` and the name `newScript`, which get those of the file.
+ */
+export function fillScriptTemplate(contents: string, fileName: string): string {
+  const wanted = scriptClassName(fileName) ?? REPLACEMENT_CLASS_NAME;
+  // Such as a script called like the class that it extends.
+  const words: string[] = contents.match(/[\p{L}\p{N}_$]+/gu) ?? [];
+  const className = wanted !== 'NewScript' && words.includes(wanted) ? `Custom${wanted}` : wanted;
+  return contents
+    .replace(/\bNewScript\b/g, () => className)
+    .replace(/\bnewScript\b/g, () => scriptRegisteredName(className));
 }
 
 /**

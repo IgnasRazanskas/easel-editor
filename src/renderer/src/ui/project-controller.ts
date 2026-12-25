@@ -3,7 +3,11 @@ import type { DroppedFile, EaselBridge, OpenedFile } from '../../../shared/ipc';
 import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared/asset-tags';
 import { materialToJson } from '../../../shared/materials';
 import { spriteToJson, type SpriteData } from '../../../shared/sprites';
-import type { LocalPackage } from '../../../shared/packages';
+import type {
+  LocalPackage,
+  NewScriptTemplate,
+  PackageScriptTemplate,
+} from '../../../shared/packages';
 import type { CodePlace } from '../../../shared/problems';
 import {
   ASSET_TAGS_PATH,
@@ -31,8 +35,10 @@ import type { UserSettingsStore } from './user-settings';
  */
 export interface FileActions {
   createFolder(path: string): Promise<boolean>;
-  /** Writes a script from the template. Its path is in the scripts folder. */
-  createScript(path: string): Promise<boolean>;
+  /** The templates for scripts of the packages that the project uses. */
+  readonly scriptTemplates: readonly (PackageScriptTemplate & NewScriptTemplate)[];
+  /** Writes a script from the template of Easel, or of a package. Its path is in the scripts folder. */
+  createScript(path: string, from?: NewScriptTemplate): Promise<boolean>;
   /** Writes an empty scene, as `Name.scene.json`. It does not open it. */
   createScene(path: string): Promise<boolean>;
   /** Writes a plain material, as `Name.material.json`. */
@@ -69,6 +75,7 @@ export interface FileActions {
  * date. The main process looks for changes in the project's folder whenever the editor gets focus.
  */
 export class ProjectController implements FileActions {
+  scriptTemplates: FileActions['scriptTemplates'] = [];
   private problems: readonly string[] = [];
   private readonly prefabFiles: PrefabFiles;
   private readonly assetFiles: AssetFiles;
@@ -111,8 +118,8 @@ export class ProjectController implements FileActions {
     return this.change(() => this.bridge.createFolder(path));
   }
 
-  createScript(path: string): Promise<boolean> {
-    return this.change(() => this.bridge.createScript(path));
+  createScript(path: string, from?: NewScriptTemplate): Promise<boolean> {
+    return this.change(() => this.bridge.createScript(path, from));
   }
 
   createScene(path: string): Promise<boolean> {
@@ -307,7 +314,11 @@ export class ProjectController implements FileActions {
     const invalid = this.editor.library.setContents(this.assetFiles.withUnsaved(contents));
     const prefabs = this.prefabFiles.withUnsaved(contents.prefabs);
     const all = [...contents.problems, ...invalid, ...this.editor.prefabs.load(prefabs)];
-    this.updatePackages?.(contents.packages ?? []);
+    const { packages = [] } = contents;
+    this.scriptTemplates = packages.flatMap(({ name, linked, scriptTemplates = [] }) =>
+      linked ? scriptTemplates.map((template) => ({ ...template, package: name })) : [],
+    );
+    this.updatePackages?.(packages);
     this.showProblems?.(all);
     // Only tell about new problems, not again each time another file changes.
     const problems = all.filter((p) => !this.problems.includes(p));

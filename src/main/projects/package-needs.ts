@@ -1,6 +1,12 @@
 import { FORMER_PARTS } from '../../shared/former-parts';
-import { isVersionName, PACKAGE_USES, type PackageUse } from '../../shared/packages';
+import {
+  isVersionName,
+  PACKAGE_USES,
+  type PackageScriptTemplate,
+  type PackageUse,
+} from '../../shared/packages';
 import { isRecord } from '../../shared/records';
+import { isScriptFile } from '../../shared/script-template';
 import { repositoryUrl } from './repository-url';
 import { checkPackageName, isPrepareModule, isScriptTag } from './template/easel-packages.mjs';
 
@@ -28,6 +34,8 @@ export interface PackageNeeds {
   dependencies: PackageDependency[];
   /** What its code for the editor wants to do outside of the window. Left out if it is nothing. */
   uses?: PackageUse[];
+  /** The scripts that it offers to start from. Left out if there are none. */
+  scriptTemplates?: PackageScriptTemplate[];
   /** What is wrong with the object, in words for the author of the package. */
   problems: string[];
 }
@@ -45,7 +53,7 @@ export function readPackageNeeds(data: Readonly<Record<string, unknown>>): Packa
     needs.problems.push('"easel" has to be an object.');
     return needs;
   }
-  const { api, dependencies, prepare, scriptTags, uses } = easel;
+  const { api, dependencies, prepare, scriptTags, scriptTemplates, uses } = easel;
   if (typeof api === 'number' && Number.isInteger(api) && api >= 2) needs.api = api;
   else needs.problems.push('"easel.api" has to be a whole number of 2 or more.');
   const own = ownName(data);
@@ -71,6 +79,15 @@ export function readPackageNeeds(data: Readonly<Record<string, unknown>>): Packa
   if (scriptTags !== undefined && !(Array.isArray(scriptTags) && scriptTags.every(isScriptTag))) {
     needs.problems.push('"easel.scriptTags" has to be a list of names, such as ["server"].');
   }
+  if (scriptTemplates !== undefined) {
+    if (!Array.isArray(scriptTemplates) || !scriptTemplates.every(isScriptTemplate)) {
+      needs.problems.push(
+        '"easel.scriptTemplates" has to be a list such as [{ "title": "Bot", "file": "templates/bot.ts" }].',
+      );
+    } else if (scriptTemplates.length > 0) {
+      needs.scriptTemplates = scriptTemplates.map(({ title, file }) => ({ title, file }));
+    }
+  }
   if (dependencies === undefined) return needs;
   if (!isRecord(dependencies)) {
     needs.problems.push('"easel.dependencies" has to be an object.');
@@ -88,6 +105,12 @@ export function readPackageNeeds(data: Readonly<Record<string, unknown>>): Packa
 
 function isUse(value: unknown): value is PackageUse {
   return PACKAGE_USES.includes(value as PackageUse);
+}
+
+function isScriptTemplate(value: unknown): value is PackageScriptTemplate {
+  const { title, file } = isRecord(value) ? value : {};
+  if (typeof title !== 'string' || title.trim() === '' || typeof file !== 'string') return false;
+  return /^(?!\.\.?\/)[\w-][\w ./-]*$/.test(file) && !file.includes('..') && isScriptFile(file);
 }
 
 /** The name of a package without the scope that npm has. Null if it cannot be used in Easel. */

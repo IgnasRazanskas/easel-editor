@@ -276,7 +276,7 @@ describe('creating scripts in the ProjectController', () => {
     const { loaded, controller, editor } = openProject({}, { createScript });
     await loaded;
     expect(await controller.createScript('../src/scripts/enemy.mjs')).toBe(true);
-    expect(createScript).toHaveBeenCalledWith('../src/scripts/enemy.mjs');
+    expect(createScript).toHaveBeenCalledWith('../src/scripts/enemy.mjs', undefined);
     expect(editor.library.findScript('enemy')).toBeDefined();
   });
 
