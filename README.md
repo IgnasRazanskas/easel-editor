@@ -488,3 +488,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 [MIT](LICENSE)
+
+Games made with Easel do not have to credit it. The files that Easel puts into a game may be used, changed
+and shared as part of that game without the copyright and license notice.

@@ -695,6 +695,10 @@ cannot be read as what its name says, such as `.json` with comments. Texts in co
 with licenses are removed like all others: if a license wants its notice shown, show it in the game or
 put it into a `.txt` file with a [tag](#asset-tags).
 
+Easel has the MIT license, but a game does not have to credit it: the files that Easel puts into a game may be
+part of it without the notice. That is only so for Easel's own files. PlayCanvas, Rapier, Vue, packages and
+assets have licenses of their own.
+
 It replaces `build.minify: false` of the project's Vite config; another minifier that is chosen there is
 used. Source maps are only made if the config has `build.sourcemap`, and have the original code in them.
 
