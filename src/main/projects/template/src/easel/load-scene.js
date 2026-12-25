@@ -361,9 +361,9 @@ export function cameraData(app, component) {
       LAYERID_IMMEDIATE,
       LAYERID_UI,
     ],
-    fov: component.fov,
-    nearClip: component.near,
-    farClip: component.far,
+    fov: component.fov ?? 60,
+    nearClip: component.near ?? 0.1,
+    farClip: component.far ?? 1000,
     projection:
       component.projection === 'orthographic' ? PROJECTION_ORTHOGRAPHIC : PROJECTION_PERSPECTIVE,
     orthoHeight: component.orthoHeight ?? 5,

@@ -230,6 +230,11 @@ it('keeps unbaked meshes dynamic and lets other lights illuminate baked surfaces
   expect(mesh.mask).toBe(MASK_AFFECT_DYNAMIC);
 });
 
+it('gives a camera the defaults of what its scene leaves out', async () => {
+  const thing = await start(sceneWith({ type: 'camera' }));
+  expect(thing.camera).toMatchObject({ fov: 60, nearClip: 0.1, farClip: 1000 });
+});
+
 it('says so while no camera is rendering', async () => {
   const thing = await start(sceneWith());
   expect(message.textContent).toContain('No camera');
