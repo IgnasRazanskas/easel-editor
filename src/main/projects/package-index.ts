@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { join, posix, relative } from 'node:path';
 import {
   fileNameProblem,
@@ -79,6 +79,26 @@ export class PackageIndex {
 
   locate(path: string): string | undefined {
     return this.files.get(path) ?? this.folders.get(path);
+  }
+
+  /**
+   * Where a file of a package is that its code imports. The panel does not list it.
+   * @param path As the game has it, such as `public/__packages/tween/src/ease.js`.
+   */
+  locateModule(path: string): string | undefined {
+    if (!path.startsWith(`${prefix}/`)) return undefined;
+    const [name = '', ...parts] = path.slice(prefix.length + 1).split('/');
+    const folder = this.folders.get(`${prefix}/${name}`);
+    if (!folder || parts.some((part) => part.startsWith('.') || part === 'node_modules')) {
+      return undefined;
+    }
+    const file = join(folder, ...parts);
+    try {
+      const isInside = relative(file, realpathSync(file)) === ''; // no link to somewhere else
+      return isInside && statSync(file).isFile() ? file : undefined;
+    } catch {
+      return undefined; // there is no such file
+    }
   }
 
   /** Permit edits to shared documents, including creating prefabs in existing asset folders. */

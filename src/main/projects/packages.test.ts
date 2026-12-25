@@ -137,6 +137,47 @@ it('upgrades earlier Easel scripts once and leaves custom Vite configs intact', 
   expect(readFileSync(config, 'utf8')).toBe(custom);
 });
 
+it('finds scripts that extend a class which a package has in another file', async () => {
+  registerPackage(game, 'tween', folder, 'create');
+  await link(game, 'tween');
+  mkdirSync(join(folder, 'src'));
+  const motion = join(folder, 'src/motion.js');
+  const motionWith = (field: string): void =>
+    writeFileSync(
+      motion,
+      `import { Script } from 'playcanvas';
+      export class Motion extends Script {
+        /** @attribute */
+        ${field}
+      }
+      export class Hidden extends Script {}`,
+    );
+  motionWith('speed = 5;');
+  const slide = `import { Motion } from 'tween'; export class Slide extends Motion {}`;
+  writeFileSync(join(game, 'custom.js'), slide);
+  // Outside of the package, where its code cannot reach.
+  writeFileSync(join(root, 'secret.js'), readFileSync(motion));
+  const escape = `export { Motion as Escaped } from './../secret.js';`;
+  writeFileSync(
+    join(folder, 'index.js'),
+    `${escape} import { Motion } from './src/motion.js'; export { Motion };`,
+  );
+  const other = `import { Escaped } from 'tween'; export class Other extends Escaped {}`;
+  writeFileSync(join(game, 'other.js'), other);
+
+  const session = new ProjectSession({ path: game, name: 'game' });
+  const { scripts, problems, files } = await session.contents();
+  expect(problems).toEqual([]);
+  expect(scripts).toMatchObject([
+    { name: 'slide', path: 'custom.js', attributes: [{ default: 5 }] },
+  ]);
+  expect(files.some(({ path }) => path.includes('motion'))).toBe(false);
+
+  motionWith('speed = 7.5;');
+  const changed = await session.refresh();
+  expect(changed?.scripts).toMatchObject([{ name: 'slide', attributes: [{ default: 7.5 }] }]);
+});
+
 it('indexes and edits real files, including inherited attributes and assets with spaced names', async () => {
   registerPackage(game, 'tween', folder, 'create');
   await link(game, 'tween');

@@ -100,7 +100,7 @@ export class Turret extends Script {
   initial value is also the default.
 - The text of the comment is the attribute's description, shown when the mouse is over its field.
 - Attributes of a base class (`class Boss extends Enemy`) are attributes of the script too, also
-  when the base class is imported from another file.
+  when the base class is imported from another file or from a package.
 - TypeScript (`.ts`) and JavaScript work alike. Imports between files are followed, including
   the alias `@/` for `src/`.
 

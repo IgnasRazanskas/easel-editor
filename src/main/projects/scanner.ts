@@ -1,3 +1,4 @@
+import { readFileSync, statSync } from 'node:fs';
 import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isAnimGraphPath } from '../../shared/anim-graph';
@@ -85,6 +86,7 @@ const ASSET_TYPES: ReadonlyMap<string, string> = new Map([
 export class ProjectScanner {
   packages = new PackageIndex();
   private cache = new Map<string, { stamp: string; file: ScriptFile }>();
+  private moduleCache = new Map<string, { stamp: string; file: ScriptFile }>();
   private meshCache = new Map<string, { stamp: string; info: MeshInfo }>();
 
   constructor(private readonly root: string) {}
@@ -103,7 +105,12 @@ export class ProjectScanner {
       if (entry) cache.set(path, entry);
     }
     this.cache = cache;
-    const { scripts, problems } = collectScripts([...cache.values()].map((entry) => entry.file));
+    const modules: typeof this.moduleCache = new Map();
+    const { scripts, problems } = collectScripts(
+      [...cache.values()].map((entry) => entry.file),
+      (path) => this.readModule(path, modules),
+    );
+    this.moduleCache = modules;
     problems.push(...packages.problems);
     const prefabs = await this.readFiles(files.filter(isPrefabPath));
     const scriptPaths = new Set(scripts.map((script) => script.path));
@@ -239,6 +246,32 @@ export class ProjectScanner {
       }
     }
     return files;
+  }
+
+  /**
+   * Reads what the code of a package imports from its other files, such as the class that scripts of
+   * the game extend. Only what scripts need is read, so this happens while they are linked.
+   * @param read Keeps what this scan read.
+   */
+  private readModule(path: string, read: typeof this.moduleCache): ScriptFile | undefined {
+    const known = read.get(path);
+    if (known) return known.file;
+    const fullPath = this.packages.locateModule(path);
+    if (!fullPath) return undefined;
+    try {
+      const { mtimeMs, size } = statSync(fullPath);
+      if (size > MAX_SCRIPT_BYTES) return undefined;
+      const stamp = `${fullPath}:${mtimeMs}:${size}`;
+      const cached = this.moduleCache.get(path);
+      const file =
+        cached?.stamp === stamp
+          ? cached.file
+          : indexScriptFile(path, readFileSync(fullPath, 'utf8'));
+      read.set(path, { stamp, file });
+      return file;
+    } catch {
+      return undefined; // deleted or locked meanwhile
+    }
   }
 
   private async readScript(path: string): Promise<{ stamp: string; file: ScriptFile } | null> {

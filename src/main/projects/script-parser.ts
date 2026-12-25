@@ -209,9 +209,18 @@ function findSyntaxError(source: ts.SourceFile): string | undefined {
 
 // --- Linking files -------------------------------------------------------------------------
 
-export function collectScripts(files: readonly ScriptFile[]): ScriptCollection {
-  return new Linker(files).collect();
+export function collectScripts(
+  files: readonly ScriptFile[],
+  readModule?: ReadModule,
+): ScriptCollection {
+  return new Linker(files, readModule).collect();
 }
+
+/**
+ * Reads a file that is not one of those with scripts, but can have what they build on: the base class
+ * that a package has in a file of its own. Undefined if there is none at that path.
+ */
+export type ReadModule = (path: string) => ScriptFile | undefined;
 
 interface TypeInfo {
   type: ScriptAttributeType;
@@ -311,7 +320,10 @@ class Linker {
   private readonly scripts = new Map<string, ScriptInfo>();
   private readonly problems: string[] = [];
 
-  constructor(private readonly files: readonly ScriptFile[]) {
+  constructor(
+    private readonly files: readonly ScriptFile[],
+    private readonly readModule: ReadModule = () => undefined,
+  ) {
     this.byPath = new Map(files.map((f) => [f.path, f]));
   }
 
@@ -397,7 +409,8 @@ class Linker {
     const withoutExtension = base.replace(/\.m?js$/, '');
     for (const candidate of [base, withoutExtension, `${base}/index`]) {
       for (const extension of MODULE_EXTENSIONS) {
-        const file = this.byPath.get(candidate + extension);
+        const path = candidate + extension;
+        const file = this.byPath.get(path) ?? this.readModule(path);
         if (file) return file;
       }
     }
