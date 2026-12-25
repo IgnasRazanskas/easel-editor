@@ -104,11 +104,8 @@ it('keeps the end of a long output, and forgets one that only somebody waited fo
   expect(textOf('trees/long')).toHaveLength(50_000);
   expect(textOf('trees/long')).toMatch(/2999\n$/);
   programs.start('trees/:1', node(script));
-  await vi.waitFor(
-    () => expect(updates.at(-1)).toMatchObject({ key: 'trees/:1', end: {} }),
-    10_000,
-  );
-  expect(updates.at(-1)!.end).toEqual({ code: 0, problem: null });
+  const end = { code: 0, problem: null };
+  await vi.waitFor(() => expect(updates.at(-1)).toMatchObject({ key: 'trees/:1', end }), 10_000);
   expect(programs.read('trees/:1')).toBeNull();
 });
 

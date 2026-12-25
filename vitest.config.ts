@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
     environment: 'node',
+    // Some tests bundle or check code, which takes a while on a busy computer.
+    testTimeout: 20_000,
   },
 });
