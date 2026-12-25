@@ -59,7 +59,7 @@ const changeCount = (count: number): string => (count === 1 ? '1 change' : `${co
  */
 export function savedTabsDialog(name: string, tabs: Record<string, () => SettingsTab>): void {
   const parts = frame(name, () => void leave(close));
-  const { dialog, form, nav, issue, save } = parts;
+  const { dialog, form, issue, save } = parts;
   // Only the tab that is shown gets validated, when it is saved.
   form.noValidate = true;
   let current = 0;

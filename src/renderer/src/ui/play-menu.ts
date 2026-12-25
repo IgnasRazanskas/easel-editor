@@ -72,7 +72,7 @@ export class PlayMenu {
     );
 
     this.menu.addEventListener('toggle', (event) => {
-      const open = (event as ToggleEvent).newState === 'open';
+      const open = event.newState === 'open';
       this.button.setAttribute('aria-expanded', String(open));
       this.button.classList.toggle('active', open);
       if (open) this.items.find(({ instances }) => instances === this.chosen)?.item.focus();

@@ -86,7 +86,7 @@ export class SpaceMenu {
     });
 
     this.menu.addEventListener('toggle', (event) => {
-      const open = (event as ToggleEvent).newState === 'open';
+      const open = event.newState === 'open';
       this.button.setAttribute('aria-expanded', String(open));
       this.button.classList.toggle('open', open);
       if (open) this.items.find(({ space }) => space === editor.space)?.item.focus();

@@ -170,7 +170,7 @@ export class ComponentIcons<T> {
       const marker = this.markers.get(target)?.get(name) ?? this.createMarker(name);
       stale.delete(marker);
       let own = markers.get(target);
-      if (!own) markers.set(target, (own = new Map()));
+      if (!own) markers.set(target, (own = new Map<IconName, HTMLElement>()));
       own.set(name, marker);
       if (mark.label !== undefined && marker.textContent !== mark.label) {
         marker.replaceChildren(h('span', { text: mark.label }));

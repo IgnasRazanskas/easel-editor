@@ -160,7 +160,7 @@ function displayFields(draft: GameSettings, saved: GameSettings): TabContent {
       ),
     ),
   ];
-  return { fields, changes: tracker.count };
+  return { fields, changes: () => tracker.count() };
 }
 
 function scriptFields(
@@ -297,7 +297,7 @@ function loadingFields(draft: GameSettings, saved: GameSettings, editor: Editor)
     search,
     list,
   ];
-  return { fields, changes: tracker.count };
+  return { fields, changes: () => tracker.count() };
 }
 
 function iconFields(draft: GameSettings, saved: GameSettings, editor: Editor): TabContent {
