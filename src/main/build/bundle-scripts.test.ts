@@ -103,7 +103,7 @@ export class Guard extends Base {
   );
   expect([readFileSync(file, 'utf8'), readFileSync(`${file}.map`, 'utf8')]).toEqual([code, map]);
   expect(scripts).toEqual([
-    { name: 'Wing', path: '../bots/game/wing.ts' },
+    { name: 'Wing', path: 'bots/game/wing.ts' },
     { name: 'Guard2', path: 'src/scripts/enemies/boss.js' },
     { name: 'Guard', path: 'src/scripts/guard.ts' },
   ]);
@@ -139,6 +139,10 @@ export class Guard extends Base {
   });
   const ignored = payload.ignoreList.map((index) => payload.sources[index]);
   expect(ignored).toContain('bots/robot/start.js');
+  // The engine that comes with Easel can be anywhere, also on another drive than the game.
+  expect(payload.sources.find((path) => path?.includes('vec3'))).toMatch(
+    /^node_modules\/playcanvas\//,
+  );
   expect(ignored).not.toContain('src/scripts/guard.ts');
 });
 

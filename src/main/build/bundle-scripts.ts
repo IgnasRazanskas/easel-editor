@@ -15,6 +15,7 @@ import {
   packageList,
   type ScriptClass,
 } from '../projects/template/easel-packages.mjs';
+import { isInside } from '../projects/file-changes';
 import { gameScripts } from '../projects/template/vite.config.js';
 import { findFallbacks } from '../projects/vite-setup';
 
@@ -34,7 +35,8 @@ export async function bundleScripts(
   { entry, extends: base, without = [], mode = 'build' }: ScriptBundleOptions,
   folder: string,
 ): Promise<ScriptBundle> {
-  const own = packageList(root).find((item) => item.name === name && item.available);
+  const packages = packageList(root).filter((item) => item.available);
+  const own = packages.find((item) => item.name === name);
   const start = own?.folder && resolve(own.folder, entry);
   if (!start || !existsSync(start)) throw new Error(`The package ${name} has no file ${entry}.`);
   const parse = (path: string, code: string) => vite.parseSync(path, code).program;
@@ -107,7 +109,8 @@ export async function bundleScripts(
   }
   const place = dirname(join(root, 'dist', chunk.fileName));
   const { code } = chunk;
-  const map = JSON.stringify(nameSources(chunk.map!, place, root, name, own.folder!));
+  const nameOf = (path: string): string => nameFile(path, root, packages);
+  const map = JSON.stringify(nameSources(chunk.map!, place, nameOf, `${name}/`));
   const project = createHash('sha256').update(resolve(root)).digest('hex').slice(0, 16);
   const file = join(folder, project, `${name}.js`);
   await mkdir(dirname(file), { recursive: true });
@@ -116,7 +119,7 @@ export async function bundleScripts(
   return {
     ...{ code, map, file },
     scripts: scripts.flatMap(({ path, classes }) =>
-      classes.map((item) => ({ name: item.name, path: nameFile(path, root) })),
+      classes.map((item) => ({ name: item.name, path: nameOf(path) })),
     ),
   };
 }
@@ -197,28 +200,34 @@ function findEngine(root: string): string {
 
 const normalize = (path: string): string => path.replaceAll('\\', '/');
 
-function nameFile(path: string, root: string): string {
-  return normalize(relative(root, path));
+/** What people know a file by: its path in the game, or the name of a package and the path in there. */
+function nameFile(
+  path: string,
+  root: string,
+  packages: readonly { name: string; folder: string | null }[],
+): string {
+  for (const { name, folder } of packages) {
+    if (isInside(folder!, path)) return `${name}/${normalize(relative(folder!, path))}`;
+  }
+  if (isInside(root, path)) return normalize(relative(root, path));
+  // The engine that comes with Easel, for example. Where that is says nothing about the game.
+  return normalize(path).replace(/^.*\/(?=node_modules\/)/, '');
 }
 
 /**
- * Names the files as people know them, and says which are none of theirs.
- * @param place The folder that the sources are relative to.
+ * Names the files, and says which are not of the game.
+ * @param place The folder that the sources are relative to, unless they are on another drive.
+ * @param own How the files of the package start that the scripts are for.
  */
 function nameSources(
   map: { sources: (string | null)[]; mappings: string; names: string[] },
   place: string,
-  root: string,
-  name: string,
-  folder: string,
+  nameOf: (path: string) => string,
+  own: string,
 ): object {
-  const sources = map.sources.map((source) => {
-    const path = resolve(place, source ?? ENTRY);
-    const own = nameFile(path, folder);
-    return own.startsWith('..') ? nameFile(path, root) : `${name}/${own}`;
-  });
+  const sources = map.sources.map((source) => nameOf(resolve(place, source ?? ENTRY)));
   const isForeign = (path: string): boolean =>
-    path.startsWith(`${name}/`) || path.includes('node_modules/') || path.endsWith(ENTRY);
+    path.startsWith(own) || path.includes('node_modules/') || path.endsWith(ENTRY);
   return {
     version: 3,
     sources,

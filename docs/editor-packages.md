@@ -506,7 +506,8 @@ replaces the files, so copy them if they have to stay, for example with `output.
 - PlayCanvas is there as far as scripts use it, for example `Vec3`. Files of the interface such as `.vue` and `.css` are empty.
 - Names of the **import map** cannot be in it, because only pages load them. The call says which one, if something that stays uses it.
 - `document`, `window` and so on are not there, unless the program has them. A module that needs them while it loads can only be used in functions of `without`.
-- In the source map, `ignoreList` has the numbers of the files that are not of the game, as in browsers.
+- The source map names files of the game by their path in the project, such as `src/scripts/door.ts`, and those of packages by the name of the
+  package: `inventory/game/bag.ts`. Its `ignoreList` has the numbers of the files that are neither, and of those of your package, as in browsers.
 - It rejects with what is wrong if a script has a mistake.
 
 ### When files change
