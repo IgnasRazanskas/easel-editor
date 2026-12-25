@@ -171,7 +171,10 @@ it('waits for the usage limit, and goes on in the same chat', async () => {
   expect(sent).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(90_000);
   expect(sent).toHaveLength(2);
-  expect(sent[1]).toMatchObject({ chat: 'chat-1', message: { text: 'Go on with this task: door' } });
+  expect(sent[1]).toMatchObject({
+    chat: 'chat-1',
+    message: { text: 'Go on with this task: door' },
+  });
 });
 
 it('does not wait for credits that have to be bought', async () => {

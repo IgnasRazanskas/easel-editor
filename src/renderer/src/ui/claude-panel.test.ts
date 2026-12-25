@@ -623,9 +623,7 @@ it('follows the task list while Claude works on it', async () => {
   isShown = false;
   updateTasks(taskList({ problem: 'Not signed in' }));
   updateTasks(taskList({ problem: 'Not signed in' }));
-  expect(context.notify).toHaveBeenCalledExactlyOnceWith(
-    'Work on the task list has stopped.',
-  );
+  expect(context.notify).toHaveBeenCalledExactlyOnceWith('Work on the task list has stopped.');
   expect(find('.claude-tasks [role=status]').textContent).toBe('Not signed in');
 });
 

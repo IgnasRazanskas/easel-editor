@@ -30,8 +30,7 @@ afterEach(() => {
 
 const dialog = (): HTMLDialogElement => document.querySelector('dialog.game-settings')!;
 const question = (): HTMLElement | null => document.querySelector('.settings-confirm');
-const saveButton = (): HTMLButtonElement =>
-  dialog().querySelector('footer button[type="submit"]')!;
+const saveButton = (): HTMLButtonElement => dialog().querySelector('footer button[type="submit"]')!;
 const marked = (): (string | null)[] =>
   [...document.querySelectorAll('.changed')].map((element) => element.textContent);
 

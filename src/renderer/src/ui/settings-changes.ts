@@ -58,7 +58,7 @@ export function movedItems<T>(
     }
   }
   const moved = new Set(now);
-  for (let i = 0, j = 0; i < old.length && j < now.length; ) {
+  for (let i = 0, j = 0; i < old.length && j < now.length;) {
     if (old[i] === now[j] && at(i, j) === at(i + 1, j + 1) + weight(old[i]!)) {
       moved.delete(old[i]!);
       i++;

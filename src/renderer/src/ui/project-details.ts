@@ -320,7 +320,11 @@ function attributeRow(attribute: ScriptAttribute): Row {
   const isEmpty = value === '' || value === '""' || value === '[]' || value === '{}';
   // `Entity, required` or `Number, required, 5`: the type, then whether the script needs a value.
   const parts = [type, ...(attribute.required ? ['required'] : []), ...(isEmpty ? [] : [value])];
-  return [attribute.title ?? labelFromName(attribute.name), parts.join(', '), attribute.description];
+  return [
+    attribute.title ?? labelFromName(attribute.name),
+    parts.join(', '),
+    attribute.description,
+  ];
 }
 
 function componentName(type: string): string {

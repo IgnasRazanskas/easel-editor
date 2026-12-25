@@ -63,8 +63,7 @@ export function openSceneSettings(
 ): void {
   const { scene } = editor;
   const checkScene = (): void => {
-    if (scene !== editor.scene)
-      throw new Error('The active scene changed. Reopen Scene Settings.');
+    if (scene !== editor.scene) throw new Error('The active scene changed. Reopen Scene Settings.');
   };
 
   const tab =
@@ -153,7 +152,10 @@ function lightingFields(draft: SceneSettings, saved: SceneSettings, setting: Set
       'ambientLight',
       color('Ambient Light', saved.ambientLight, (v) => (draft.ambientLight = v)),
     ),
-    setting('exposure', number('Exposure', draft.exposure, (v) => (draft.exposure = v))),
+    setting(
+      'exposure',
+      number('Exposure', draft.exposure, (v) => (draft.exposure = v)),
+    ),
     setting(
       'toneMapping',
       choice('Tone Mapping', draft.toneMapping, TONE_MAPPINGS, (v) => (draft.toneMapping = v)),
@@ -163,11 +165,26 @@ function lightingFields(draft: SceneSettings, saved: SceneSettings, setting: Set
       choice('Gamma', draft.gamma, { none: 'None', srgb: 'sRGB' }, (v) => (draft.gamma = v)),
     ),
     h('h3', { text: 'Fog' }),
-    setting('fog', choice('Fog', draft.fog, FOGS, (v) => (draft.fog = v))),
-    setting('fogColor', color('Fog Color', saved.fogColor, (v) => (draft.fogColor = v))),
-    setting('fogStart', number('Linear Start', draft.fogStart, (v) => (draft.fogStart = v))),
-    setting('fogEnd', number('Linear End', draft.fogEnd, (v) => (draft.fogEnd = v))),
-    setting('fogDensity', number('Density', draft.fogDensity, (v) => (draft.fogDensity = v))),
+    setting(
+      'fog',
+      choice('Fog', draft.fog, FOGS, (v) => (draft.fog = v)),
+    ),
+    setting(
+      'fogColor',
+      color('Fog Color', saved.fogColor, (v) => (draft.fogColor = v)),
+    ),
+    setting(
+      'fogStart',
+      number('Linear Start', draft.fogStart, (v) => (draft.fogStart = v)),
+    ),
+    setting(
+      'fogEnd',
+      number('Linear End', draft.fogEnd, (v) => (draft.fogEnd = v)),
+    ),
+    setting(
+      'fogDensity',
+      number('Density', draft.fogDensity, (v) => (draft.fogDensity = v)),
+    ),
   ]);
 }
 
