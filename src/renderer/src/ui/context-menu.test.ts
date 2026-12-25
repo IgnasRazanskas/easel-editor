@@ -13,7 +13,7 @@ afterEach(() => {
 
 it('closes on Escape without clearing the selection', () => {
   const editor = new Editor();
-  const ctx = { editor } as CommandContext;
+  const ctx = { editor, exitFullscreen: () => false } as unknown as CommandContext;
   // The editor listens before any menu opens.
   window.addEventListener('keydown', (e) => void handleShortcut(ctx, e), {
     signal: listeners.signal,

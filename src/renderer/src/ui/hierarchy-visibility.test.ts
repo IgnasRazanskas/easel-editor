@@ -33,7 +33,8 @@ describe('hiding objects in the scene view', () => {
     expect(editor.isHiddenInView(crate)).toBe(true);
     expect(editor.document.dirty).toBe(false);
     expect(editor.serialize()).toBe(before);
-    // Undo takes back the creation of the crate, not the hiding.
+    // Undo takes back the name and the creation of the crate, not the hiding.
+    editor.undo();
     editor.undo();
     expect(level.children).toEqual([]);
     expect(editor.isHidden(level)).toBe(true);

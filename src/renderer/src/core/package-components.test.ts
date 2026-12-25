@@ -118,7 +118,7 @@ describe('a component of a package', () => {
     editor.history.transact('Change', () => container.setProperty('items', ['key']));
     editor.history.transact('Change', () => container.setProperty('enabled', false));
     expect(container.enabled).toBe(false);
-    const saved = { type: TYPE, enabled: false, slots: 20, items: ['key'] };
+    const saved = { type: TYPE, slots: 20, items: ['key'], enabled: false };
     expect(JSON.stringify(savedIn(editor.serialize(), 'chest'))).toBe(JSON.stringify(saved));
 
     editor.undo();

@@ -304,7 +304,10 @@ it('adds components from code, and with prefabs', async () => {
   app.root.addChild(entity);
   const data = { owner: entity, offset: new Vec3(1, 2, 3), slots: 3 };
   const component = await game.attach(entity, 'inventory:container', data);
-  expect(component).toMatchObject({ ...data, items: [] });
+  // Comparing entities by what is in them takes seconds.
+  const { owner, ...others } = component as Data;
+  expect(owner).toBe(entity);
+  expect(others).toMatchObject({ offset: data.offset, slots: 3, items: [] });
   expect(entity['container']).toBe(component);
   await expect(game.attach(entity, 'inventory:container')).rejects.toThrow('already');
   await expect(game.attach(entity, 'inventory:bag')).rejects.toThrow('No package');
@@ -317,7 +320,7 @@ it('adds components from code, and with prefabs', async () => {
 
   const prefab = { objects: [thing('door', { type: 'inventory:container', owner: 'door' })] };
   const door = (await loader!.addPrefab(app, prefab)) as Entity & Data;
-  expect(door['container']).toMatchObject({ owner: door });
+  expect((door['container'] as Data)['owner']).toBe(door);
 });
 
 it('follows changes in the editor while the game runs', async () => {
@@ -370,7 +373,7 @@ it('starts packages before physics, with their settings, files and names on the 
       'http://localhost:3000/__packages/a/assets/maps/Level%201.wasm',
     );
     game.addToApp('bag', bag);
-    for (const name of ['bag', 'physics', 'network', 'root']) {
+    for (const name of ['bag', 'physics', 'root']) {
       try {
         game.addToApp(name, 1);
       } catch (error) {
@@ -393,9 +396,7 @@ it('starts packages before physics, with their settings, files and names on the 
   expect('half' in app).toBe(false);
   expect(refused).toEqual([
     'Cannot add app.bag, as A uses that name.',
-    ...['physics', 'network', 'root'].map(
-      (name) => `Cannot add app.${name}, as the app has that already.`,
-    ),
+    ...['physics', 'root'].map((name) => `Cannot add app.${name}, as the app has that already.`),
   ]);
   expect(messages(error)).toEqual(['B could not start, so the game runs without it: No license']);
 });

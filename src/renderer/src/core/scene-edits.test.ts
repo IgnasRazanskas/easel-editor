@@ -258,7 +258,7 @@ describe('components of packages', () => {
     expect(set({ slots: '3' })).toThrow('inventory:container.slots must be number, not "3".');
     expect(set({ kind: 'sack' })).toThrow('.kind must be one of "box", "bag", not "sack".');
     expect(set({ owner: 'nobody' })).toThrow('There is no object "nobody"');
-    expect(set({ size: 1 })).toThrow('has no field size. Fields: enabled, slots, kind, owner');
+    expect(set({ size: 1 })).toThrow('has no field size. Fields: slots, kind, owner, enabled');
     expect(set({ enabled: 'no' })).toThrow('"enabled" has to be true or false.');
     expect(chest.getComponentByType(type)!.toJSON()).toEqual({ type });
     expect(() => create([{ components: [{ type: 'inventory:key' }] }])).toThrow(
