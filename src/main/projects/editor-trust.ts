@@ -32,23 +32,26 @@ export function packageSource({ name, url }: Origin, folder: string): string {
 }
 
 /**
- * Null if the user did not decide yet, or did for a package of the same name from elsewhere.
+ * Whether the code of a package may run. Null if the user did not decide yet, or did for a package
+ * of the same name from elsewhere.
  * @param folder Its real path.
  */
 export function editorAllowed(item: Origin, folder: string): boolean | null {
-  return givenAnswer(item, folder)?.allowed ?? null;
+  return givenAnswer(item, folder, true)?.allowed ?? null;
 }
 
 /**
  * What the user decided about a package.
  * @param uses What it wants to do now, which can be more than what they were asked about.
+ * @param hasCode Whether it has code for the editor now.
  */
 export function editorPermission(
   item: Origin,
   folder: string,
-  uses: readonly PackageUse[] = [],
+  uses: readonly PackageUse[],
+  hasCode: boolean,
 ): Omit<PackageEditorCode, 'version'> {
-  const given = givenAnswer(item, folder);
+  const given = givenAnswer(item, folder, hasCode);
   const can = given?.allowed ? uses.filter((use) => given.can.includes(use)) : [];
   const isNew = (use: PackageUse): boolean => !can.includes(use) && !given?.refused.includes(use);
   return {
@@ -63,24 +66,38 @@ export function editorPermission(
 /**
  * Remembers an answer. One about more than what was allowed before leaves that as it is.
  * @param uses What the user was asked about, besides letting it run.
+ * @param hasCode Whether the user was asked about letting it run.
  */
 export function setEditorAllowed(
   item: Origin,
   folder: string,
   allowed: boolean,
-  uses: readonly PackageUse[] = [],
+  uses: readonly PackageUse[],
+  hasCode: boolean,
 ): void {
-  const { allowed: isRunning = false, can = [] } = givenAnswer(item, folder) ?? {};
-  if (allowed) answer(item, folder, { allowed, can: [...uses], refused: [] });
-  else if (!isRunning) answer(item, folder, { allowed, can: [], refused: [] });
+  const {
+    allowed: isOn = false,
+    code = false,
+    can = [],
+  } = givenAnswer(item, folder, hasCode) ?? {};
+  if (allowed) answer(item, folder, { allowed, code: hasCode, can: [...uses], refused: [] });
+  else if (!isOn) answer(item, folder, { allowed, code: false, can: [], refused: [] });
   else {
     const refused = uses.filter((use) => !can.includes(use));
-    answer(item, folder, { allowed: true, can, refused });
+    answer(item, folder, { allowed: true, code, can, refused });
   }
+}
+
+/** Lets code run that Easel itself wrote to a package, which goes on with what it can already. */
+export function allowOwnCode(item: Origin, folder: string): void {
+  const { can = [], refused = [] } = givenAnswer(item, folder, false) ?? {};
+  answer(item, folder, { allowed: true, code: true, can, refused });
 }
 
 interface Answer {
   allowed: boolean;
+  /** Whether that is also for code, and not only for what the package tells the AI. */
+  code: boolean;
   /** What else it can do. */
   can: PackageUse[];
   /** What it wanted too, and did not get. Nobody is asked about that again. */
@@ -88,9 +105,11 @@ interface Answer {
   off?: boolean;
 }
 
-function givenAnswer(item: Origin, folder: string): Answer | undefined {
+/** @param hasCode True to leave out an answer from before the package had code, which was not asked. */
+function givenAnswer(item: Origin, folder: string, hasCode: boolean): Answer | undefined {
   const source = packageSource(item, folder);
-  return answersFor(item.name).find(([, given]) => given.source === source)?.[1];
+  const given = answersFor(item.name).find(([, given]) => given.source === source)?.[1];
+  return hasCode && given?.allowed && !given.code ? undefined : given;
 }
 
 /** @param next Null to forget the answer. */
@@ -102,10 +121,10 @@ function answer(item: Origin, folder: string, next: Answer | null): void {
   const key = known?.[0] ?? (given.length === 0 ? item.name : `${item.name} ${source}`);
   const answers = readAnswers();
   if (next) {
-    const { allowed, can, refused, off } = next;
+    const { allowed, code, can, refused, off } = next;
     answers[key] = {
       ...{ source, allowed },
-      ...(allowed ? { can: ['editor', ...can] } : {}),
+      ...(allowed ? { can: [...(code ? ['editor'] : []), ...can] } : {}),
       ...(refused.length > 0 ? { refused } : {}),
       ...(off ? { off } : {}),
     };
@@ -125,7 +144,7 @@ export function isTurnedOff(item: Origin, folder: string): boolean {
 
 /** Leaves out all that a package adds to the editor, until {@link turnOn} or another answer. */
 export function turnOff(item: Origin, folder: string): void {
-  answer(item, folder, { allowed: false, can: [], refused: [], off: true });
+  answer(item, folder, { allowed: false, code: false, can: [], refused: [], off: true });
 }
 
 /** For a package without code for the editor, about which there is nothing to ask. */
@@ -149,7 +168,8 @@ function answersFor(name: string): [string, Answer & { source: string }][] {
     if (typeof source !== 'string' || typeof allowed !== 'boolean') return [];
     // Without a list, it is an answer from before packages could do more than add to the window.
     const lists = { can: usesIn(can), refused: usesIn(refused) };
-    return [[key, { source, allowed, ...lists, off: off === true }]];
+    const code = !Array.isArray(can) || can.includes('editor');
+    return [[key, { source, allowed, code, ...lists, off: off === true }]];
   });
 }
 

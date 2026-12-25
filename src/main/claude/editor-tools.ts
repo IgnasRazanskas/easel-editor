@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ClaudeToolCall, ToolResult } from '../../shared/claude';
 import { CLAUDE_TOOLS, DESCRIBE_EDITOR, SAVE_AFTER_CHANGE } from '../../shared/claude-tools';
 import { asRecord } from '../../shared/records';
+import type { PackagePage } from '../projects/package-ai';
 import { readDocs } from './easel-docs';
 import { describeGame, type PlayedGame } from './game-messages';
 
@@ -21,6 +22,8 @@ export interface EditorToolsHost {
   playWindows(): PlayWindow[];
   /** Adds a multiplayer server to the project. False if it has one, which stays as it is. */
   addServer(): Promise<boolean>;
+  /** The docs of the packages that may tell the AI something. */
+  packagePages(): PackagePage[];
 }
 
 const DEFAULT_SECONDS = 5;
@@ -40,7 +43,7 @@ export class EditorTools {
   async call(name: string, input: Record<string, unknown>): Promise<ToolResult> {
     switch (name) {
       case 'read_docs':
-        return readDocs(input);
+        return readDocs(input, this.host.packagePages());
       case 'play':
         return this.play(input.seconds);
       case 'read_console':

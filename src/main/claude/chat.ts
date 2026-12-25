@@ -31,8 +31,18 @@ export type TurnResult =
 
 /** What a chat needs from the editor it is in. */
 export interface ChatHost {
-  /** Starts the program of a chat in the folder of the project. Throws if it is not installed. */
-  start(options: ChatOptions, session: string | null, listener: ProcessListener): AgentProcess;
+  /**
+   * Starts the program of a chat in the folder of the project. Throws if it is not installed.
+   * @param added What comes after the instructions of Easel.
+   */
+  start(
+    options: ChatOptions,
+    session: string | null,
+    added: string,
+    listener: ProcessListener,
+  ): AgentProcess;
+  /** What the packages of the project add to the instructions now. Empty if it is nothing. */
+  packageInstructions(): string;
   /** Runs one of the tools of Easel. */
   callTool(name: string, input: Record<string, unknown>): Promise<ToolResult>;
   /**
@@ -81,6 +91,11 @@ const STOP_WAIT_MS = 5000;
 const WENT_BACK =
   'Since your last message, the user took all files of the project back to another version. What you changed can be gone or different now, so read files and the scene again before you build on them.';
 
+const NO_PACKAGE_TEXT =
+  'The packages of this project no longer have instructions for you, so forget those that they had.';
+const NEW_PACKAGE_TEXT =
+  'The instructions of packages changed. These take the place of all that you had:';
+
 const NO_SESSION = /no conversation found/i;
 /** The only command of Codex that works in a chat. */
 const COMPACT = '/compact';
@@ -108,6 +123,8 @@ export class ChatRunner {
   /** The options that the program was started with, as text. */
   private startedWith = '';
   private turn: Turn | null = null;
+  /** What packages added to the instructions of the program. */
+  private added = '';
   /** What the program was told about the project last. */
   private knownProject: string | null = null;
   private readonly changedItems = new Map<string, ChatItem>();
@@ -256,15 +273,16 @@ export class ChatRunner {
     }
   }
 
-  /** The program, started with the options that are chosen now. */
+  /** The program, started with the options and packages of now. */
   private async ready(): Promise<AgentProcess> {
     const { options, sessionId } = this.stored;
-    const wanted = JSON.stringify(options);
+    const added = this.host.packageInstructions();
+    const wanted = JSON.stringify([options, added]);
     if (this.process?.isRunning && this.startedWith === wanted) return this.process;
     this.process?.close();
     this.process = null;
     this.knownProject = null;
-    const process: AgentProcess = this.host.start(options, sessionId, {
+    const process: AgentProcess = this.host.start(options, sessionId, added, {
       message: (message) => {
         if (this.process === process) this.receive(message);
       },
@@ -278,6 +296,9 @@ export class ChatRunner {
     });
     this.process = process;
     this.startedWith = wanted;
+    this.added = added;
+    // Claude Code uses the instructions that it starts with, also for an earlier conversation.
+    if (sessionId === null || this.agent === 'claude') this.toldPackages();
     try {
       const { models } = await process.request({ subtype: 'initialize' });
       const known = readModels(models);
@@ -290,6 +311,18 @@ export class ChatRunner {
     }
   }
 
+  private toldPackages(): void {
+    if (this.added) this.stored.toldPackages = this.added;
+    else delete this.stored.toldPackages;
+  }
+
+  /** Codex goes on with the instructions that a conversation started with, so it is told of others. */
+  private packageNews(): string {
+    if ((this.stored.toldPackages ?? '') === this.added) return '';
+    this.toldPackages();
+    return this.added ? `${NEW_PACKAGE_TEXT}\n\n${this.added}` : NO_PACKAGE_TEXT;
+  }
+
   private contentOf({ text, note = '', editor, project }: ChatMessage): string | Message[] {
     // A command of the program, which would not be one with something before it.
     if (this.agent === 'claude' ? text.startsWith('/') : text === COMPACT) return text;
@@ -298,6 +331,7 @@ export class ChatRunner {
     this.knownProject = project;
     if (this.stored.wentBack) parts.push(WENT_BACK);
     delete this.stored.wentBack;
+    parts.push(this.packageNews());
     const context = `<easel-context>\n${parts.filter(Boolean).join('\n\n')}\n</easel-context>`;
     return [
       { type: 'text', text: context },

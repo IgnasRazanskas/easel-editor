@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import editorTypes from '../../renderer/src/extensions/editor-api.ts?raw';
 import { EDITOR_MODULES } from '../../shared/editor-modules';
-import type { LocalPackage, PackageEditorCode } from '../../shared/packages';
+import type { LocalPackage, PackageEditorCode, PackageUse } from '../../shared/packages';
 import { editorPermission } from './editor-trust';
 import starterCode from './editor-starter.js?raw';
 import { EDITOR_FOLDER, PACKAGE_INFO_FILE, readPackageJson } from './package-info';
@@ -30,14 +30,35 @@ export function editorEntry(folder: string): string | null {
   return file;
 }
 
-/** What there is to know of the editor code of a package. Undefined if it has none. */
+/** What a package brings to the editor that the user has to allow. Null if there is nothing. */
+export function editorWishes(folder: string): { hasCode: boolean; uses: PackageUse[] } | null {
+  if (editorEntry(folder) !== null) {
+    const { uses = [] } = readPackageNeeds(readPackageJson(folder));
+    return { hasCode: true, uses };
+  }
+  // Everything else is something that only code can do.
+  return usesAi(folder) ? { hasCode: false, uses: ['ai'] } : null;
+}
+
+/** Whether a package wants to tell the AI something. A damaged one does not say so. */
+export function usesAi(folder: string): boolean {
+  try {
+    return readPackageNeeds(readPackageJson(folder)).uses?.includes('ai') ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** What there is to know of what {@link editorWishes} finds. Undefined if that is nothing. */
 export async function describeEditorCode(
   item: Pick<LocalPackage, 'name' | 'url'>,
   folder: string,
 ): Promise<PackageEditorCode | undefined> {
-  if (editorEntry(folder) === null) return undefined;
-  const { uses } = readPackageNeeds(readPackageJson(folder));
-  return { version: await stampOf(folder), ...editorPermission(item, folder, uses) };
+  const wishes = editorWishes(folder);
+  if (!wishes) return undefined;
+  const permission = editorPermission(item, folder, wishes.uses, wishes.hasCode);
+  if (!wishes.hasCode) return { version: '', onlyAi: true, ...permission };
+  return { version: await stampOf(folder), ...permission };
 }
 
 /** Changes when the editor code does, or other code of the package, which it can import. */

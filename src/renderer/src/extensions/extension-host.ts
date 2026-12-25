@@ -44,8 +44,8 @@ interface Running {
 }
 
 /**
- * Runs the editor code of the packages that the open project links and the user allowed. A package
- * starts again when its code changes.
+ * Runs the editor code of the packages that the open project links and the user allowed, and asks
+ * about those that the user did not decide about. A package starts again when its code changes.
  */
 export class ExtensionHost {
   private links: readonly LocalPackage[] = [];
@@ -82,7 +82,7 @@ export class ExtensionHost {
 
   private async apply(): Promise<void> {
     const present = this.links.filter(({ linked, available }) => linked && available);
-    const wanted = present.filter(({ editor }) => editor?.allowed);
+    const wanted = present.filter(({ editor }) => editor?.allowed && !editor.onlyAi);
     const changed = new Set<string>();
     for (const [name, { state, scope }] of this.running) {
       const link = wanted.find((item) => item.name === name);

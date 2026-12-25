@@ -21,6 +21,8 @@ export interface StoredChat {
   sessionId: string | null;
   /** Whether the user took the project back to an earlier version, which Claude was not told yet. */
   wentBack?: boolean;
+  /** The instructions of packages that Claude was told last. Left out if there were none. */
+  toldPackages?: string;
   options: ChatOptions;
   items: ChatItem[];
 }
@@ -71,7 +73,7 @@ export class ChatStore {
   private read(id: string): StoredChat | null {
     const data = readJson(join(this.folder, `${id}.json`));
     if (!isRecord(data) || data.version !== VERSION || !Array.isArray(data.items)) return null;
-    const { title, created, updated, sessionId, wentBack, options, items } = data;
+    const { title, created, updated, sessionId, wentBack, toldPackages, options, items } = data;
     const time = (value: unknown): number => (typeof value === 'number' ? value : 0);
     return {
       id,
@@ -80,6 +82,7 @@ export class ChatStore {
       updated: time(updated),
       sessionId: typeof sessionId === 'string' && FILE.test(`${sessionId}.json`) ? sessionId : null,
       ...(wentBack === true ? { wentBack } : {}),
+      ...(typeof toldPackages === 'string' ? { toldPackages } : {}),
       options: readChatOptions(options),
       items: items.flatMap((item) => readItem(item) ?? []),
     };

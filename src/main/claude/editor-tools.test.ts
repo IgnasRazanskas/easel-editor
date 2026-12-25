@@ -27,6 +27,7 @@ beforeEach(() => {
     reloadProject: () => Promise.resolve(),
     playWindows: () => windows,
     addServer: () => addServer(),
+    packagePages: () => [{ name: 'inventory/guide', title: 'Inventory', text: '# Guide' }],
   });
 });
 afterEach(() => void vi.useRealTimers());
@@ -118,4 +119,27 @@ it('reads the docs by page, section and text', () => {
   expect(readDocs({ search: '@visibleif' }).text).toContain('<!-- scripts -->');
   expect(readDocs({ page: 'music' })).toMatchObject({ isError: true });
   expect(readDocs({ page: 'scripts', section: 'music' }).text).toContain('- Attribute types');
+});
+
+it('reads the docs of packages next to those of Easel', async () => {
+  expect((await tools.call('read_docs', { page: 'inventory/guide' })).text).toBe('# Guide');
+  const guide = '# Guide\n\n## Tags\nFor shelves.\n\n```\n# no heading\n```';
+  const pages = [
+    { name: 'inventory/guide', title: 'Inventory', text: guide },
+    { name: 'inventory/notes', title: 'Inventory', text: 'Shelves are heavy.\n# Later' },
+  ];
+  const list = readDocs({}, pages).text;
+  expect(list.startsWith(readDocs({}).text)).toBe(true);
+  expect(list).toContain('- inventory/guide: Guide. Tags\n');
+  for (const page of ['inventory/guide', 'inventory/docs/guide.md#tags']) {
+    expect(readDocs({ page }, pages).text).toBe(guide);
+  }
+  const tags = readDocs({ page: 'inventory/guide', section: 'tags' }, pages).text;
+  expect(tags).toMatch(/^## Tags/);
+  expect(readDocs({ search: 'shelves' }, pages).text).toContain('<!-- inventory/notes -->');
+  expect(readDocs({ search: 'shelves' }).text).not.toContain('inventory');
+  // The page "scripts" of Easel is not one of the package.
+  expect(readDocs({ page: 'inventory/scripts' }, pages)).toMatchObject({ isError: true });
+  expect(readDocs({ page: 'docs/scripts.md' }, pages).text).toContain('# Scripts');
+  expect(readDocs({ page: 'inventory/guide' })).toMatchObject({ isError: true });
 });

@@ -117,6 +117,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
 let root: string;
 let service: ClaudeService;
 let updates: ChatUpdate[];
+let packageInstructions: string;
 const callTool = vi.fn(() => Promise.resolve({ text: 'the scene' }));
 const reloadProject = vi.fn();
 const saveProject = vi.fn(() => Promise.resolve());
@@ -129,6 +130,7 @@ function start(): ClaudeService {
     root,
     folder: join(root, '.program files'),
     instructions: 'Be nice.',
+    packageInstructions: () => packageInstructions,
     home: root,
     send: (update) => updates.push(structuredClone(update)),
     callTool,
@@ -149,6 +151,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'easel-claude-'));
   writeFileSync(join(root, 'claude.mjs'), FAKE);
   updates = [];
+  packageInstructions = '';
   vi.clearAllMocks();
   service = start();
 });
@@ -388,6 +391,58 @@ it('goes back to before and after a message, and tells Claude', async () => {
   expect(readFileSync(door, 'utf8')).toBe('blue');
 });
 
+it('gives Claude the instructions of packages, also in a chat that goes on', async () => {
+  const instructionsOf = (chat: Chat): string => {
+    const { args, content } = JSON.parse(shown(chat.items).at(-1)!) as {
+      args: string[];
+      content: { text: string }[];
+    };
+    expect(content[0]!.text).not.toContain('inventory');
+    return readFileSync(args[args.indexOf('--append-system-prompt-file') + 1]!, 'utf8');
+  };
+  const first = await say('args');
+  expect(instructionsOf(first)).toBe('Be nice.');
+  packageInstructions = 'Use the inventory.';
+  const second = await say('args', first.id);
+  expect(instructionsOf(second)).toBe('Be nice.\n\nUse the inventory.');
+  expect(shown(second.items).at(-1)).toContain('--resume');
+  packageInstructions = '';
+  expect(instructionsOf(await say('args', first.id))).toBe('Be nice.');
+});
+
+it('tells ChatGPT about other instructions of packages once, as it keeps the first', async () => {
+  const calls = (method: string): Record<string, unknown>[] =>
+    readFileSync(join(root, 'codex-calls.jsonl'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as { method?: string; params: Record<string, unknown> })
+      .filter((call) => call.method === method)
+      .map(({ params }) => params);
+  const tell = async (id: string | null): Promise<string> => {
+    const chat = await finished(send('hello', id, CHATGPT));
+    chatId = chat.id;
+    return JSON.stringify(calls('turn/start').at(-1));
+  };
+  let chatId = '';
+  packageInstructions = 'Use the inventory.';
+  expect(await tell(null)).not.toContain('inventory');
+  expect(calls('thread/start').at(-1)).toMatchObject({
+    developerInstructions: 'Be nice.\n\nUse the inventory.',
+  });
+
+  packageInstructions = 'Use the bag.';
+  expect(await tell(chatId)).toContain('Use the bag.');
+  expect(calls('thread/resume').at(-1)).toMatchObject({
+    developerInstructions: 'Be nice.\n\nUse the bag.',
+  });
+  service.dispose();
+  service = start();
+  expect(await tell(chatId)).not.toContain('bag');
+  packageInstructions = '';
+  expect(await tell(chatId)).toContain('no longer have instructions');
+  expect(await tell(chatId)).not.toContain('no longer');
+});
+
 it('plans the task list, and does a group in one chat', async () => {
   await say('hello'); // tells which models there are
   service.tasks.change({ kind: 'add', texts: ['args', 'hello'] });
@@ -467,6 +522,7 @@ it('says when the program is not there', async () => {
     root,
     folder: root,
     instructions: '',
+    packageInstructions: () => '',
     home: root,
     send: () => undefined,
     callTool,

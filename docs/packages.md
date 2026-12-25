@@ -17,6 +17,8 @@ Tween library/
   components/mover.json
   game/index.js
   editor/index.js
+  ai/instructions.md
+  docs/guide.md
 ```
 
 The optional root `index.js` exports the package API. Use one index module. The index and
@@ -30,8 +32,9 @@ names are not discovered.
 The optional `components/` folder adds [types of components](#component-types) to **Add Component**,
 scenes and prefabs, and `game/` has the [code that makes them work](#code-that-runs-when-the-game-starts).
 
-The optional `editor/` folder [extends Easel itself](#extending-the-editor). It never becomes part
-of a game.
+The optional `editor/` folder [extends Easel itself](#extending-the-editor), and `ai/instructions.md` and
+`docs/` [tell the AI Code panel](#telling-the-ai-how-to-use-a-package) how to use the package. They never
+become part of a game.
 
 ## Describing a package
 
@@ -109,8 +112,8 @@ object it works as described here, in every version of Easel.
 - `dependencies` are the [other packages that it needs](#packages-that-need-others), by the names that
   code imports them by. Leave it out if there are none.
 - `uses` lists what its [editor code](editor-packages.md) does outside of the window: `programs`, `files`
-  and `build`. The user has to [allow each](#what-it-may-do-outside-of-the-window). Leave it out if there
-  is nothing.
+  and `build`, and `ai` if the package [tells the AI something](#telling-the-ai-how-to-use-a-package). The
+  user has to [allow each](#what-it-may-do-outside-of-the-window). Leave it out if there is nothing.
 - With `easel`, `name` is required and is what everyone has to call the package, because scenes and
   other packages use that name. A scope such as `@ada/` is not part of it. `script` and names that
   start with `easel` are reserved.
@@ -454,26 +457,26 @@ The right side shows the image, title, author, description and screenshots from
 [`package.json`](#describing-a-package). Click a screenshot to see it large with its caption, and
 use the arrow keys or **‹** and **›** for the others. Below it are these facts:
 
-| Fact                   | Meaning                                                                          |
-| ---------------------- | -------------------------------------------------------------------------------- |
-| **Name in code**       | The name to import it by                                                         |
-| **In this project**    | Whether the open project links it                                                |
-| **Downloaded**         | `Yes`, `No`, the versions on this computer, or which folder is used              |
-| **Version**            | The version that this project uses, or else the one in `package.json`            |
-| **Needs**              | The [other packages](#packages-that-need-others) it cannot work without          |
-| **Also works with**    | Those that are optional                                                          |
-| **Needed by**          | The packages of this project that need it                                        |
-| **Author**             | From `package.json`, like the next three. Each is left out if it is not in there |
-| **License**            | Such as `MIT`                                                                    |
-| **Keywords**           | What Search finds the package by                                                 |
-| **Website**            | `homepage`, which opens in the browser                                           |
-| **Extends the editor** | Whether it [does](#extending-the-editor), and may. Left out if it does not       |
-| **Adds components**    | The titles of its [types of components](#component-types). Left out without any  |
-| **Last update**        | The date of the newest online version, or when a file in the folder last changed |
-| **Update available**   | A newer version for this project, or `No`. Only if it uses a version             |
-| **Last checked**       | When the versions were looked up. Only for online packages                       |
-| **Source**             | The address of the repository, which opens in the browser, or a folder           |
-| **Folder**             | Where it is on this computer                                                     |
+| Fact                   | Meaning                                                                                                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name in code**       | The name to import it by                                                                                                                                                                                                          |
+| **In this project**    | Whether the open project links it                                                                                                                                                                                                 |
+| **Downloaded**         | `Yes`, `No`, the versions on this computer, or which folder is used                                                                                                                                                               |
+| **Version**            | The version that this project uses, or else the one in `package.json`                                                                                                                                                             |
+| **Needs**              | The [other packages](#packages-that-need-others) it cannot work without                                                                                                                                                           |
+| **Also works with**    | Those that are optional                                                                                                                                                                                                           |
+| **Needed by**          | The packages of this project that need it                                                                                                                                                                                         |
+| **Author**             | From `package.json`, like the next three. Each is left out if it is not in there                                                                                                                                                  |
+| **License**            | Such as `MIT`                                                                                                                                                                                                                     |
+| **Keywords**           | What Search finds the package by                                                                                                                                                                                                  |
+| **Website**            | `homepage`, which opens in the browser                                                                                                                                                                                            |
+| **Extends the editor** | Whether it [does](#extending-the-editor), and may. Left out if it does not. For a package without editor code that only has [instructions for the AI](#telling-the-ai-how-to-use-a-package), it is **Tells the AI how to use it** |
+| **Adds components**    | The titles of its [types of components](#component-types). Left out without any                                                                                                                                                   |
+| **Last update**        | The date of the newest online version, or when a file in the folder last changed                                                                                                                                                  |
+| **Update available**   | A newer version for this project, or `No`. Only if it uses a version                                                                                                                                                              |
+| **Last checked**       | When the versions were looked up. Only for online packages                                                                                                                                                                        |
+| **Source**             | The address of the repository, which opens in the browser, or a folder                                                                                                                                                            |
+| **Folder**             | Where it is on this computer                                                                                                                                                                                                      |
 
 - **Update** changes this project to the newest version, and **Use This Version** to any other
   one in the menu. Other projects keep the version that they use. See
@@ -491,9 +494,9 @@ use the arrow keys or **‹** and **›** for the others. Below it are these fac
   Updates are never downloaded by themselves.
 - **Locate…** selects the new location of a folder that moved, for every project that links the
   package without a version.
-- **Allow in Editor…** lets the package run code that [extends Easel](#extending-the-editor), or do more
-  there than you allowed before. Only for packages that have such code. The details list what it can do and
-  what it wants to do.
+- **Allow in Editor…** lets the package run code that [extends Easel](#extending-the-editor),
+  [tell the AI something](#telling-the-ai-how-to-use-a-package), or do more there than you allowed before.
+  Only for packages that want to. The details list what it can do and what it wants to do.
 - **Turn Off in Editor** takes away all that the package adds to Easel, including its
   [types of components](#component-types), in every project on this computer. Scenes keep the data of those
   components, and games work as before. **Turn On in Editor** or **Allow in Editor…** brings it back.
@@ -662,11 +665,12 @@ It names each of them, with what it wants to do and where it comes from. The ans
 Everything that a package adds to the window needs no more than that. What reaches further has to be in
 `easel.uses` of its `package.json`, and the question lists it:
 
-| `uses`     | The question says                              | For                                                                   |
-| ---------- | ---------------------------------------------- | --------------------------------------------------------------------- |
-| `programs` | run programs on this computer                  | [Programs](editor-packages.md#programs)                               |
-| `files`    | change files of the project outside of public/ | [Files outside of `public/`](editor-packages.md#files-of-the-project) |
-| `build`    | add to Build Game                              | [Steps of Build Game](editor-packages.md#build-game)                  |
+| `uses`     | The question says                                   | For                                                                   |
+| ---------- | --------------------------------------------------- | --------------------------------------------------------------------- |
+| `programs` | run programs on this computer                       | [Programs](editor-packages.md#programs)                               |
+| `files`    | change files of the project outside of public/      | [Files outside of `public/`](editor-packages.md#files-of-the-project) |
+| `build`    | add to Build Game                                   | [Steps of Build Game](editor-packages.md#build-game)                  |
+| `ai`       | give the AI Code panel instructions, docs and tools | [Instructions and docs](#telling-the-ai-how-to-use-a-package)         |
 
 If a later version wants more than you allowed, Easel asks once: **Let “Map Prototyper” do more in the
 editor?** Until you answer, and after **Don't Allow**, the package goes on with what it had. **Allow in
@@ -691,12 +695,49 @@ The answers are in `~/.easel/editor-packages.json`, next to the [registry](#regi
 }
 ```
 
-Without `can`, the package can only add to the window. `refused` lists what it wanted too and did not get.
+Without `can`, the package can only add to the window. Without `editor` in it, the package has no code that
+may run, and Easel asks again if a later version has some. `refused` lists what it wanted too and did not get.
 `"off": true` means **Turn Off in Editor**, which also leaves out the components.
 
 **Add Editor Code** in the Package Manager writes a first `editor/index.js` and
 `editor/easel.d.ts`, the types of everything it can use, to a package in a folder of your own. Code
 that you add this way is allowed right away. For an online package, choose **Edit a Copy…** first.
+
+### Telling the AI how to use a package
+
+A package can tell Claude and ChatGPT in the [AI Code panel](claude-code.md) how to work with it. Put
+`"ai"` in `easel.uses` of its `package.json`; it needs no editor code:
+
+```json
+{ "name": "inventory", "easel": { "api": 2, "uses": ["ai"] } }
+```
+
+- `ai/instructions.md` is what the AI always has to know, in at most **2,000 characters**. It is sent with
+  every chat, so keep it to rules and names, and leave the details to `docs/`.
+- `docs/` has pages in Markdown, such as `docs/guide.md`. The AI only gets their names, and reads a page or a
+  section, or searches in them, when it needs to. A name has letters, digits, `_`, `.` and `-`, up to 64, and a page has
+  at most 1 MB. Pages in folders inside `docs/` are not found. Start each with a `# Title` and give its parts
+  `## Headings`.
+
+```markdown
+<!-- ai/instructions.md -->
+
+Items are described in `public/items.json`, never in scripts. Add one with a unique `id`, then give a chest
+the component `inventory:container` with that id in `items`. Read `inventory/guide` before you change slots.
+```
+
+The page `docs/guide.md` of the package `inventory` is `inventory/guide` for the AI. Links between pages can be
+as usual, such as `[Slots](slots.md)`.
+
+**Only for packages that the project links and the user allowed.** Easel asks **Let “Inventory” give
+instructions to the AI?** when the package is imported, or as a part of the question about its
+[editor code](#extending-the-editor). Without that, and after **Turn Off in Editor**, nothing of it is sent.
+A project without such packages sends nothing more than before.
+
+Instructions longer than 2,000 characters are left out as a whole, and the Package Manager and the Console say
+so. All packages of a project have 8,000 characters together, with the names of their pages: at most ten for
+each, and `read_docs` lists the others. Those that others need come first, and then they go by name; those for
+which there is no room are left out. Files that the package changes count from the next message.
 
 ## Imports, Play and builds
 

@@ -60,13 +60,15 @@ export function questionAbout(plan: PackageChangePlan): Question | null {
   };
 }
 
-/** A package whose code for the editor the user is asked about. */
+/** A package that the user is asked about because of what it brings to the editor. */
 export interface EditorRequest {
   title: string;
   /** Where it comes from: the address of a repository, or a folder. */
   source: string;
   /** What it wants to do besides adding to the window. */
   uses: readonly PackageUse[];
+  /** False for a package that only wants to tell the AI something. */
+  hasCode: boolean;
   /** True if it runs already, and now wants to do this too. */
   isMore: boolean;
 }
@@ -77,25 +79,38 @@ export interface EditorRequest {
  * @param requests The package that the user knows about, and then those that come with it.
  */
 export function questionAboutEditor(requests: readonly EditorRequest[]): Question {
-  const [{ title, isMore }, ...others] = requests as [EditorRequest, ...EditorRequest[]];
-  const wishes = ({ uses, isMore }: EditorRequest): string =>
+  const [{ title, hasCode, isMore }, ...others] = requests as [EditorRequest, ...EditorRequest[]];
+  const textOf = (use: PackageUse, hasCode: boolean): string =>
+    use === 'ai' && !hasCode ? 'give the AI Code panel instructions and docs' : USE_TEXTS[use];
+  const wishes = ({ uses, hasCode, isMore }: EditorRequest): string =>
     listOf([
-      ...(isMore ? [] : ['add panels, tools and commands to Easel']),
-      ...uses.map((use) => USE_TEXTS[use]),
+      ...(isMore || !hasCode ? [] : ['add panels, tools and commands to Easel']),
+      ...uses.map((use) => textOf(use, hasCode)),
     ]);
   const again = (item: EditorRequest): string => (item.isMore ? 'now also wants to' : 'wants to');
-  const isOutside = requests.some(({ uses }) => uses.length > 0);
+  const isOutside = requests.some(({ uses }) => uses.some((use) => use !== 'ai'));
+  const risks = [
+    ...(requests.some(({ hasCode }) => hasCode)
+      ? [
+          `This code runs in Easel itself, so it can read and change ${isOutside ? 'everything on this computer that you can' : 'your projects'}.`,
+        ]
+      : []),
+    ...(requests.some(({ uses }) => uses.includes('ai'))
+      ? ['Claude or ChatGPT follows the instructions in every chat of this project.']
+      : []),
+  ];
+  const what = hasCode ? 'extend the editor' : 'give instructions to the AI';
   const sources = requests.map((request) =>
     others.length > 0 ? `“${request.title}” from ${request.source}` : request.source,
   );
   return {
-    message: isMore ? `Let “${title}” do more in the editor?` : `Let “${title}” extend the editor?`,
+    message: isMore ? `Let “${title}” do more in the editor?` : `Let “${title}” ${what}?`,
     detail: [
       `It ${again(requests[0]!)}:\n${wishes(requests[0]!)}`,
       ...others.map(
         (other) => `“${other.title}” comes with it, and ${again(other)}:\n${wishes(other)}`,
       ),
-      `This code runs in Easel itself, so it can read and change ${isOutside ? 'everything on this computer that you can' : 'your projects'}. Only allow packages from people you trust.`,
+      [...risks, 'Only allow packages from people you trust.'].join(' '),
       others.length > 0 ? `They come from:\n${listOf(sources)}` : `It comes from ${sources[0]}`,
       isMore
         ? 'Without this, it goes on with what you allowed before.'

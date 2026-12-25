@@ -129,7 +129,8 @@ edits**, changes a file. The request shows the command or the change.
 
 - **Allow** allows it once.
 - **Allow for This Chat** also allows the like until the program of the chat ends: when the editor
-  closes, when another chat gets a message, or after a change of the model, effort or edits.
+  closes, when another chat gets a message, or after a change of the model, effort, edits or
+  [what packages add](#what-packages-add).
 - **Deny** does not. What is written in the field above the buttons tells the AI what to do instead.
 
 Reading files and the [tools of Easel](#what-the-ai-can-do-in-the-editor) need no permission. When
@@ -344,6 +345,17 @@ Easel also gives the AI instructions: values that someone will want to adjust be
 hierarchies are sensible, and UI follows the [structure of `src/ui/`](ui.md). To add rules for a
 project, write them in `CLAUDE.md` in its folder, which both read. If there is an `AGENTS.md` too,
 ChatGPT reads that one instead.
+
+### What packages add
+
+[Packages](packages.md#telling-the-ai-how-to-use-a-package) can add short instructions and pages for
+`read_docs`. Only packages count that the project links and the user allowed to do that, and the AI is told
+that the text is from their authors. `read_docs` lists their pages after those of Easel, such as
+`inventory/guide`, and also searches in them.
+
+When that text changes, such as when a package is imported, the next message in a chat starts its program
+again with the new text, and goes on with the same conversation. Codex keeps the instructions that a
+conversation began with, so ChatGPT gets the new ones with that message.
 
 ## Where chats are saved
 

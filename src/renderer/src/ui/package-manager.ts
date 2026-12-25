@@ -391,10 +391,11 @@ export class PackageManager {
       actions.push(action('Turn Off in Editor', tip, { action: 'block-editor', name }));
     }
     if (available && !downloaded) {
-      const tip = item.editor
+      const hasCode = item.editor && !item.editor.onlyAi;
+      const tip = hasCode
         ? 'Write editor/easel.d.ts again, as this version of Easel has it'
         : 'Write a first editor/index.js, with which the package can extend Easel';
-      const text = item.editor ? 'Update Types' : 'Add Editor Code';
+      const text = hasCode ? 'Update Types' : 'Add Editor Code';
       actions.push(action(text, tip, { action: 'add-editor', name }));
     }
     if (online) {
@@ -567,10 +568,13 @@ const DONE: Readonly<Record<PackageAction, DoneText>> = {
   remove: (name) => `Removed "${name}" from this project. Its files are unchanged.`,
   'use-folder': (name) => `This project uses your folder of "${name}".`,
   'edit-copy': (name) => `This project uses your copy of "${name}", which you can change.`,
-  'ask-editor': (name, _count, item) =>
-    item?.editor && !item.editor.allowed
-      ? `"${name}" cannot extend the editor. It still works in games.`
-      : `"${name}" can extend the editor.`,
+  'ask-editor': (name, _count, item) => {
+    const { allowed = true, onlyAi } = item?.editor ?? {};
+    const what = onlyAi ? 'give the AI Code panel instructions' : 'extend the editor';
+    return allowed
+      ? `"${name}" can ${what}.`
+      : `"${name}" cannot ${what}. It still works in games.`;
+  },
   'block-editor': (name) =>
     `"${name}" is turned off in the editor. It still works in games, and scenes keep its components.`,
   'add-editor': () => 'Wrote the editor/ folder of the package. Import the package to run it.',
@@ -667,14 +671,17 @@ function aboutPackage(item: CatalogPackage): Row[] {
     list.push(['Keywords', h('div', { class: 'package-keywords' }, ...words)]);
   }
   if (info?.homepage) list.push(['Website', webLink(info.homepage)]);
-  if (item.extendsEditor) {
-    const { allowed, uses = [], can = [] } = item.editor ?? {};
+  if (item.extendsEditor || item.editor) {
+    const { allowed, onlyAi, uses = [], can = [] } = item.editor ?? {};
     const state = allowed === false ? 'Yes, but it is turned off' : 'Yes, if you allow it';
-    list.push(['Extends the editor', allowed ? 'Yes' : state]);
-    const wants = uses.filter((use) => !can.includes(use));
+    list.push([
+      onlyAi ? 'Tells the AI how to use it' : 'Extends the editor',
+      allowed ? 'Yes' : state,
+    ]);
+    const wants = onlyAi ? [] : uses.filter((use) => !can.includes(use));
     const texts = (list: readonly PackageUse[]): string =>
       list.map((use) => USE_TEXTS[use]).join(', ');
-    if (can.length > 0) list.push(['It can also', texts(can)]);
+    if (can.length > 0 && !onlyAi) list.push(['It can also', texts(can)]);
     if (wants.length > 0) list.push(['It also wants to', texts(wants)]);
   }
   if (item.components) {

@@ -18,6 +18,7 @@ import {
   unregisterPackage,
 } from './projects/online-packages';
 import {
+  allowOwnCode,
   editorPermission,
   forgetEditorAnswer,
   isTurnedOff,
@@ -26,7 +27,7 @@ import {
   turnOff,
   turnOn,
 } from './projects/editor-trust';
-import { addEditorCode, editorEntry } from './projects/package-editor';
+import { addEditorCode, editorWishes } from './projects/package-editor';
 import { readPackageInfo, readPackageJson } from './projects/package-info';
 import { readPackageNeeds } from './projects/package-needs';
 import { describeNeeds } from './projects/package-problems';
@@ -124,9 +125,9 @@ async function apply(
     case 'ask-editor': {
       const { name } = change;
       const { item, folder } = findPackage(root, name);
-      if (editorEntry(folder) === null) {
+      if (!editorWishes(folder)) {
         if (!isTurnedOff(item, folder)) throw new Error(`"${name}" does not extend the editor.`);
-        turnOn(item, folder); // it has no code to ask about
+        turnOn(item, folder); // there is nothing to ask about
         return { name };
       }
       await askAboutPackage(name, host);
@@ -144,7 +145,7 @@ async function apply(
         throw new Error('A downloaded version is not changed. Choose Edit a Copy… first.');
       }
       // What is written here is Easel's own, so there is nothing to ask about.
-      if (addEditorCode(folder)) setEditorAllowed(item, folder, true);
+      if (addEditorCode(folder)) allowOwnCode(item, folder);
       return { name };
     }
     case 'unregister':
@@ -166,30 +167,42 @@ async function apply(
   }
 }
 
-/** Asks about the editor code of a package, and of those that come with it, in one question. */
+/** Asks about what a package and those that come with it bring to the editor, in one question. */
 async function askAboutPackage(name: string, { root, askAboutEditor }: PackageHost): Promise<void> {
   const packages = packageList(root, true);
   describeNeeds(root, packages);
   const asked = withNeeded(packages, name).flatMap((item) => {
     if (!item.available || !item.folder) return [];
     const folder = realpathSync(item.folder);
-    // What is wrong with the package is told where its problems are.
-    const { uses = [] } = readPackageNeeds(infoOf(folder));
-    const { allowed, can = [], asks } = editorPermission(item, folder, uses);
     const isOther = item.name !== name;
-    if (isOther && (editorEntry(folder) === null || isTurnedOff(item, folder))) return [];
+    const wishes = wishesOf(folder);
+    if (!wishes || (isOther && isTurnedOff(item, folder))) return [];
+    const { uses, hasCode } = wishes;
+    const { allowed, can = [], asks } = editorPermission(item, folder, uses, hasCode);
     if (allowed && (isOther ? !asks : can.length === uses.length)) return [];
-    return [{ item, folder, uses, isMore: allowed === true, can }];
+    return [{ item, folder, uses, hasCode, isMore: allowed === true, can }];
   });
   if (asked.length === 0) return;
-  const requests = asked.map(({ item, folder, uses, isMore, can }): EditorRequest => ({
+  const requests = asked.map(({ item, folder, uses, hasCode, isMore, can }): EditorRequest => ({
     title: describe(folder)?.title ?? item.name,
     source: packageSource(item, folder),
     uses: uses.filter((use) => !can.includes(use)),
+    hasCode,
     isMore,
   }));
   const isAllowed = await askAboutEditor(questionAboutEditor(requests));
-  for (const { item, folder, uses } of asked) setEditorAllowed(item, folder, isAllowed, uses);
+  for (const { item, folder, uses, hasCode } of asked) {
+    setEditorAllowed(item, folder, isAllowed, uses, hasCode);
+  }
+}
+
+/** Null also for a package that is damaged, which is told where its problems are. */
+function wishesOf(folder: string): ReturnType<typeof editorWishes> {
+  try {
+    return editorWishes(folder);
+  } catch {
+    return null;
+  }
 }
 
 /** Removes the versions of packages that no project uses anymore, after asking. */

@@ -57,6 +57,9 @@ in its `package.json`:
 { "name": "tree-baker", "easel": { "api": 2, "uses": ["programs", "files", "build"] } }
 ```
 
+`"ai"` can be on the list too, for a package that
+[tells the AI Code panel something](packages.md#telling-the-ai-how-to-use-a-package). That needs no code.
+
 The user is asked about [what is on the list](packages.md#what-it-may-do-outside-of-the-window). A call
 that is not on it, or that the user did not allow, throws an error that says so. If you add something to
 the list, Easel asks again, and starts the package again once it may.

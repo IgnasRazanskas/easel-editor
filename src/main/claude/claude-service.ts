@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EASEL_SERVER } from '../../shared/claude-tools';
@@ -47,6 +48,8 @@ export interface ClaudeServiceOptions {
   folder: string;
   /** What Claude has to know about Easel. */
   instructions: string;
+  /** What the packages of the project add to that now. Empty if it is nothing. */
+  packageInstructions(): string;
   home: string;
   /** Tells the editor UI. */
   send(update: ChatUpdate): void;
@@ -130,7 +133,7 @@ export class ClaudeService implements ChatHost, TaskHost {
     const process =
       agent === 'chatgpt'
         ? this.runCodex({ chat: options, instructions: '', isPlanner: true }, listener)
-        : this.start(options, null, listener);
+        : this.start(options, null, '', listener);
     const stop = (): void => process.kill();
     this.stopAsking.add(stop);
     const timer = setTimeout(stop, MODELS_WAIT_MS);
@@ -243,15 +246,26 @@ export class ClaudeService implements ChatHost, TaskHost {
 
   // --- What the chats ask for ------------------------------------------------------------------
 
-  start(options: ChatOptions, session: string | null, listener: ProcessListener): AgentProcess {
-    const { folder, instructions } = this.options;
+  packageInstructions(): string {
+    return this.options.packageInstructions();
+  }
+
+  start(
+    options: ChatOptions,
+    session: string | null,
+    added: string,
+    listener: ProcessListener,
+  ): AgentProcess {
+    const { root, folder } = this.options;
+    const instructions = this.options.instructions + (added && `\n\n${added}`);
     if (options.agent === 'chatgpt') {
       return this.runCodex({ chat: options, session, instructions }, listener);
     }
     mkdirSync(folder, { recursive: true });
     const files = {
       tools: join(folder, 'tools.json'),
-      instructions: join(folder, 'instructions.md'),
+      // Another project can start a chat at the same time, which has other packages.
+      instructions: join(folder, added ? `instructions-${hashOf(root)}.md` : 'instructions.md'),
     };
     const servers = { [EASEL_SERVER]: { type: 'sdk', name: EASEL_SERVER } };
     writeFileSync(files.tools, JSON.stringify({ mcpServers: servers }), 'utf8');
@@ -266,7 +280,9 @@ export class ClaudeService implements ChatHost, TaskHost {
   }
 
   private runCodex(
-    options: Pick<CodexOptions, 'chat' | 'instructions' | 'isPlanner'> & { session?: string | null },
+    options: Pick<CodexOptions, 'chat' | 'instructions' | 'isPlanner'> & {
+      session?: string | null;
+    },
     listener: ProcessListener,
   ): AgentProcess {
     const program = this.requireProgram('chatgpt');
@@ -410,6 +426,10 @@ export class ClaudeService implements ChatHost, TaskHost {
     const computer = { env, platform, home: this.options.home };
     return agent === 'chatgpt' ? findCodex(computer) : findClaude(computer);
   }
+}
+
+function hashOf(text: string): string {
+  return createHash('sha256').update(text).digest('hex').slice(0, 12);
 }
 
 function shortText(text: string): string {

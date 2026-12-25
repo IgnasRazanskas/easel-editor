@@ -61,6 +61,17 @@ describe('ExtensionHost', () => {
     expect(load).toHaveBeenCalledWith('easel-asset://editor/maps?v=a&load=1');
   });
 
+  it('asks about a package without code, and does not run it', async () => {
+    const editor = { version: '', onlyAi: true } as const;
+    host.update([link({ editor: { ...editor, allowed: null } })]);
+    host.start();
+    await host.settled();
+    expect(ask).toHaveBeenCalledWith('maps');
+    host.update([link({ editor: { ...editor, allowed: true } })]);
+    await host.settled();
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it('starts it again when its code changes, and stops it when it is gone', async () => {
     host.update([link()]);
     host.start();

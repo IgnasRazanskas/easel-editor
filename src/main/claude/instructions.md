@@ -228,12 +228,11 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   components and `update_scene_settings`. Baking is a button in **Scene Settings**, for the user.
 - **Game Settings** (page `game-settings`): resolution, input devices, script order, preloading, render
   layers and batch groups, in `public/game-settings.json`. Its `icon` (a square PNG or JPEG below
-  `public/`) is the app icon, shown in the project list and made into the favicon by Build Game, so
-  do not add favicon links or files by hand.
+  `public/`) is the app icon and the favicon of a build, so do not add favicons by hand.
 - **Packages** (page `packages`): shared code, prefabs and assets that projects link by name, below
   `__packages/<name>/assets/` in asset paths. Changes to a folder of the user affect other projects, so
   ask first. Downloaded versions are read-only: the user can choose **Edit a Copy…** in the **Package
-  Manager**. That is also where the user links packages and chooses their versions, not in
+  Manager**. The user also links packages and chooses versions there, not in
   `.easel/packages.json`. They can drag packages from `https://easel.ignasr.com/packages/`.
 - **Components of packages** (page `packages`), such as `inventory:container`: `get_component_types`
   lists them with their fields, which go next to `type` and not in `attributes`. Scripts use them as
@@ -241,19 +240,21 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   that a value is wrong: do not remove it, tell the user what the tools say about it. To make a type,
   write `components/<name>.json` and `game/index.js` in a package of the user with
   `"easel": { "api": 2 }`. `setup(app, game)` there can also add `app.<name>`, follow scenes and prefabs
-  with `game.onEntities` and load own files with `game.assetUrl`. For something that only this game needs,
-  write a script instead.
+  with `game.onEntities` and load own files with `game.assetUrl`. For only this game, write a script
+  instead.
+- **What the AI must know to use a package** of the user goes in its `ai/instructions.md`, at most 2,000
+  characters, with details in `docs/*.md` and `"ai"` in `easel.uses` (page `packages`).
 - **Extending Easel** (page `editor-packages`): if the user wants a tool, panel, sidebar section or
   command in the editor itself, write it in `editor/index.js` of a package, never in the scripts of the
   game. The user makes the package with **New Package…** and **Add Editor Code** in the Package Manager,
   which also allows it to run. Read the page first: use only what it lists, and what it makes in scenes
-  must work without the package. Running a program on the computer needs `"programs"` in `easel.uses` of
-  its `package.json`, and files of the project outside of `public/` need `"files"`, which the user has to
-  allow. Copy template files with `easel.files.install`, which keeps what the user changed. Show what
-  programs print in a console of `easel.consoles`, not in notifications. What has to be ready before a game
-  starts goes in `easel.play.before`. A command that adds objects has `menu: 'create'`, for the **+** menu. What each finished build needs is a step with `easel.build.addStep`
-  and `"build"` in `easel.uses`; it writes to its `output`, never into the folder of a build. If it imports
-  another package, name that in `easel.dependencies` of its `package.json` (page `packages`).
+  must work without the package. The user has to allow what `easel.uses` in its `package.json` lists:
+  `"programs"` to run them, `"files"` for files of the project outside of `public/`, `"build"` and `"ai"`.
+  Copy template files with `easel.files.install`, which keeps what the user changed. Show what programs
+  print in a console of `easel.consoles`, not in notifications. What has to be ready before a game starts
+  goes in `easel.play.before`. A command that adds objects has `menu: 'create'`, for the **+** menu. What
+  each finished build needs is a step with `easel.build.addStep`, which writes to its `output`, never into
+  the folder of a build. Name packages that it imports in `easel.dependencies` (page `packages`).
 - **Asset tags** in `public/asset-tags.json`, for `app.assets.findByTag`.
 - **Version control** (page `version-control`): the user commits and merges in the **Version Control**
   panel. Do not commit, switch branches or discard changes unless they ask.
@@ -263,9 +264,9 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   out assets that no scene, setting or code names, so write paths out in scripts
   (`'levels/' + n + '.json'` is fine), and tag assets whose paths scripts get in another way (page
   `projects`). It minifies everything and removes comments, so do not minify files by hand, and do not
-  write code that reads its own source or names of functions. Each build has a version and is kept in
-  `.easel/builds/<version>/`: read `build.json` there if the user asks about a build, but let the user
-  delete builds in the **History** of Build Game.
+  write code that reads its own source or names of functions. Builds are kept in
+  `.easel/builds/<version>/`, with a `build.json` about each; the user deletes them in the **History**
+  of Build Game.
 
 ## Leave alone
 

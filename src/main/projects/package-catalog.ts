@@ -18,6 +18,7 @@ import {
   previewExtendsEditor,
   readOnline,
 } from './online-packages';
+import { describeAi } from './package-ai';
 import { describeComponents } from './package-components';
 import { describeEditorCode } from './package-editor';
 import { EDITOR_FOLDER, PACKAGE_INFO_FILE, readPackageInfo } from './package-info';
@@ -42,7 +43,7 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
   const links = readLinks(root).packages;
   describeNeeds(root, items);
   await describeComponents(items);
-  return Promise.all(
+  const catalog = await Promise.all(
     items.map(async (item): Promise<CatalogPackage> => {
       const { name, folder, linked, available } = item;
       const isTooNew = (item.api ?? 1) > EASEL_API;
@@ -55,7 +56,9 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
         available && folder && !isTooNew
           ? await describeEditorCode(item, realpathSync(folder)).catch(() => undefined)
           : undefined;
-      const extendsEditor = available ? editor !== undefined : previewExtendsEditor(name);
+      const extendsEditor = available
+        ? editor !== undefined && !editor.onlyAi
+        : previewExtendsEditor(name);
       const needs = item.needs ?? (linked ? [] : needsOf(root, name));
       return {
         ...item,
@@ -76,6 +79,8 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
       };
     }),
   );
+  describeAi(catalog);
+  return catalog;
 }
 
 /** The version in the folder of a package. Null if it is a folder that the user chose. */

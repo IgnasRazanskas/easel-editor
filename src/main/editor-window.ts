@@ -25,6 +25,7 @@ import { addServer, hasServer } from './projects/add-server';
 import { appIconFile, favicon } from './projects/app-icon';
 import startCodeCheck from './projects/check-code-worker?nodeWorker';
 import { CodeCheck } from './projects/code-check';
+import { packageInstructions, packagePages } from './projects/package-ai';
 import { belowPublic } from './projects/paths';
 import { packageCan, requirePackage } from './projects/package-permission';
 import type { ProjectSession } from './projects/session';
@@ -114,12 +115,14 @@ export class EditorWindow {
         this.gameServer.refresh();
         return true;
       },
+      packagePages: () => packagePages(session.packages),
     });
     this.claude = new ClaudeService({
       root: path,
       folder: join(app.getPath('userData'), 'claude'),
       home: app.getPath('home'),
       instructions: claudeInstructions,
+      packageInstructions: () => packageInstructions(session.packages),
       send: (update) => send(IpcChannel.ChatUpdated, update),
       callTool: (name, input) => this.claudeTools.call(name, input),
       reloadProject: () => void this.reloadProject().catch(console.error),

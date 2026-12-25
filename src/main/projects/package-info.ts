@@ -57,17 +57,30 @@ export function packageImage(folder: string, path: string): string | null {
   return findImage(folder, path)?.file ?? null;
 }
 
-/** Packages can come from anyone, so they only get to show images in their own folder. */
 function findImage(folder: string, path: string): { file: string; image: PackageImage } | null {
   const image = imagePath(path);
-  const named = image === null ? null : resolveInside(folder, image);
-  if (image === null || named === null) return null;
+  const found = image === null ? null : findPackageFile(folder, image, MAX_IMAGE_BYTES);
+  if (image === null || found === null) return null;
+  const { file, modified } = found;
+  return { file, image: { image, modified: Math.round(modified) } };
+}
+
+/**
+ * Finds a file of a package. Packages can come from anyone, so they only get to show what is in
+ * their own folder. Null if it is elsewhere, also through a link, or missing or too large.
+ */
+export function findPackageFile(
+  folder: string,
+  path: string,
+  maxBytes: number,
+): { file: string; modified: number } | null {
+  const named = resolveInside(folder, path);
+  if (named === null) return null;
   try {
     const file = realpathSync(named);
     if (resolveInside(realpathSync(folder), file) === null) return null; // a link to elsewhere
     const stats = statSync(file);
-    if (!stats.isFile() || stats.size > MAX_IMAGE_BYTES) return null;
-    return { file, image: { image, modified: Math.round(stats.mtimeMs) } };
+    return stats.isFile() && stats.size <= maxBytes ? { file, modified: stats.mtimeMs } : null;
   } catch {
     return null; // there is no such file
   }

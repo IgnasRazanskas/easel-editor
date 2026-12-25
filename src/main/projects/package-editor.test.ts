@@ -137,6 +137,44 @@ it('asks about what a package does outside of the window, and again only about m
   expect((await scan()).editor).toMatchObject({ can: ['programs', 'build'] });
 });
 
+it('asks about instructions for the AI, and again when code comes with them', async () => {
+  write('package.json', JSON.stringify({ name: 'maps', easel: { api: 2, uses: ['ai', 'files'] } }));
+  expect((await scan()).editor).toEqual({
+    version: '',
+    onlyAi: true,
+    allowed: null,
+    uses: ['ai'],
+    asks: undefined,
+  });
+  answer = true;
+  await change({ action: 'ask-editor', name: 'maps' });
+  expect(asked[0]!.message).toBe('Let “maps” give instructions to the AI?');
+  expect(asked[0]!.detail).toContain('• give the AI Code panel instructions and docs');
+  expect(asked[0]!.detail).not.toContain('This code runs in Easel');
+  expect((await scan()).editor).toMatchObject({ onlyAi: true, allowed: true, can: ['ai'] });
+
+  // Nobody said that code may run.
+  write('editor/index.js', 'export function activate() {}');
+  const { editor, session } = await scan();
+  expect(editor).toMatchObject({ allowed: null, uses: ['files', 'ai'] });
+  expect(editor).not.toHaveProperty('can');
+  expect((await readEditorFile(editorRequestOf(codeUrl)!, session.packages)).status).toBe(403);
+  await change({ action: 'ask-editor', name: 'maps' });
+  expect(asked[1]!.message).toBe('Let “maps” extend the editor?');
+  expect((await scan()).editor).toMatchObject({ allowed: true, can: ['files', 'ai'] });
+  expect((await request(codeUrl)).status).toBe(200);
+});
+
+it('goes on telling the AI something after Easel wrote code to the package', async () => {
+  write('package.json', JSON.stringify({ name: 'maps', easel: { api: 2, uses: ['ai'] } }));
+  answer = true;
+  await change({ action: 'ask-editor', name: 'maps' });
+  await change({ action: 'add-editor', name: 'maps' });
+  const { editor } = await scan();
+  expect(editor).toMatchObject({ allowed: true, can: ['ai'] });
+  expect(editor).not.toHaveProperty('onlyAi');
+});
+
 it('asks once for a package and those that come with it', async () => {
   const other = join(root, 'paint');
   registerPackage(game, 'paint', other, 'create');

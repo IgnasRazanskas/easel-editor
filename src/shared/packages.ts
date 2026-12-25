@@ -39,10 +39,10 @@ export interface PackageInfo {
 }
 
 /**
- * What the editor code of a package can do besides adding to the window of Easel, if its
- * `package.json` lists it in `easel.uses` and the user allows it.
+ * What a package can do besides adding to the window of Easel, if its `package.json` lists it in
+ * `easel.uses` and the user allows it. All but `ai` take code for the editor.
  */
-export const PACKAGE_USES = ['programs', 'files', 'build'] as const;
+export const PACKAGE_USES = ['programs', 'files', 'build', 'ai'] as const;
 export type PackageUse = (typeof PACKAGE_USES)[number];
 
 /** In words that go on from "it can" and "it wants to". */
@@ -50,12 +50,15 @@ export const USE_TEXTS: Readonly<Record<PackageUse, string>> = {
   programs: 'run programs on this computer',
   files: 'change files of the project outside of public/',
   build: 'add to Build Game',
+  ai: 'give the AI Code panel instructions, docs and tools',
 };
 
-/** The code of a package that extends the editor, in its `editor/` folder. */
+/** What a package brings to the editor that the user has to allow, such as its code in `editor/`. */
 export interface PackageEditorCode {
-  /** Changes when its files do. */
+  /** Changes when its files do. Empty without code. */
   version: string;
+  /** True for a package without code, which only has instructions and docs for the AI. */
+  onlyAi?: true;
   /** Whether the user lets it run on this computer. Null if they were not asked yet. */
   allowed: boolean | null;
   /** What it wants to do besides that. Left out if there is nothing. */
@@ -223,7 +226,9 @@ export function whyNotAllowed(
   code: Omit<PackageEditorCode, 'version'> | undefined,
   use: PackageUse,
 ): string | null {
-  if (!code?.allowed) return `${title} is not allowed to extend the editor.`;
+  if (!code?.allowed || (code.onlyAi && use !== 'ai')) {
+    return `${title} is not allowed to extend the editor.`;
+  }
   if (code.can?.includes(use)) return null;
   return code.uses?.includes(use)
     ? `${title} is not allowed to ${USE_TEXTS[use]}. Allow in Editor… in the Package Manager asks about it.`

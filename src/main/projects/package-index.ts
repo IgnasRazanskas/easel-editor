@@ -7,6 +7,7 @@ import {
   PUBLIC_FOLDER,
 } from '../../shared/project';
 import { downloadedProblem, EASEL_API, type LocalPackage } from '../../shared/packages';
+import { describeAi } from './package-ai';
 import { describeComponents } from './package-components';
 import { describeEditorCode } from './package-editor';
 import { readPackageInfo } from './package-info';
@@ -48,6 +49,7 @@ export class PackageIndex {
           this.problems.push(`Could not read package "${name}". ${(error as Error).message}`);
         }
       }
+      this.problems.push(...describeAi(this.packages));
     } catch (error) {
       this.problems.push((error as Error).message);
     }
