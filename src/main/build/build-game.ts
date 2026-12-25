@@ -359,9 +359,15 @@ function packageRulesPlugin(): Vite.Plugin {
 
 /** Notes the code of a build, after other plugins made JavaScript of TypeScript and Vue files. */
 function codePlugin(code: BundledCode): Vite.Plugin {
+  // What packages left out runs somewhere else, such as on a server, and can still name files.
+  let codeLeftOut: readonly string[] = [];
   return {
     name: 'easel-build-code',
     enforce: 'post',
+    configResolved({ plugins }) {
+      const packages = plugins.find(({ name }) => name === 'easel-linked-packages');
+      codeLeftOut = (packages?.api as { codeLeftOut?: string[] } | undefined)?.codeLeftOut ?? [];
+    },
     transform(text, id) {
       // The styles are read from the build. Installed packages do not know the files of the game.
       const isStyle = /\.(?:css|s[ac]ss|less|styl(?:us)?|p(?:ost)?css)(?:$|\?)/.test(id);
@@ -369,6 +375,7 @@ function codePlugin(code: BundledCode): Vite.Plugin {
       code.modules.push(text);
     },
     writeBundle(_, bundle) {
+      code.modules.push(...codeLeftOut);
       for (const [name, { type }] of Object.entries(bundle)) {
         if (type === 'chunk') code.files.add(name);
       }

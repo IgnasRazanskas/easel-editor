@@ -57,7 +57,7 @@ it('puts the scripts of a package together without what only pages have', async 
 import { Vec3 } from 'playcanvas';
 import panel from './Panel.vue';
 import { title } from './page';
-
+class Watch extends Map { update() { return 'runs'; } }
 export class Guard extends Base {
   private readonly from: Vec3 = new Vec3(1, 2, 3);
   update(dt: number) {
@@ -66,7 +66,7 @@ export class Guard extends Base {
   /** @shown */
   wave() { return [title, panel]; }
   nameChanged(name: string) { return title; }
-  changed() { return 'kept'; }
+  changed() { return 'kept' + new Watch().update(); }
   think(to = 2) {
     const [first] = [to].filter((value) => value > 1);
     if (first === undefined) throw new Error('No place');
@@ -103,7 +103,7 @@ export class Guard extends Base {
   const [Boss, Guard] = page.types!;
   expect([Boss!.name, Guard!.name]).toEqual(['Guard2', 'Guard']);
   const guard = new Guard!('Ada') as Bot & Record<string, (value?: unknown) => unknown>;
-  expect([guard.name, guard.think!(), guard.changed!()]).toEqual(['Ada', 0.5, 'kept']);
+  expect([guard.name, guard.think!(), guard.changed!()]).toEqual(['Ada', 0.5, 'keptruns']);
   expect([guard.update!(1), guard.wave!(), guard.nameChanged!()]).toEqual([
     undefined,
     undefined,

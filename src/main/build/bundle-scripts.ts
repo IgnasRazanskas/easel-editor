@@ -2,37 +2,26 @@
 // server. Only what the program needs is in it, so nothing of a browser gets in its way.
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import * as vite from 'vite';
-import type { ESTree } from 'vite';
 import type { ScriptBundle, ScriptBundleOptions } from '../../shared/script-bundle';
-import { linkedPackages, packageFiles, packageList } from '../projects/template/easel-packages.mjs';
+import {
+  emptyFunctions,
+  findScripts,
+  linkedPackages,
+  listScripts,
+  packageList,
+  type ScriptClass,
+} from '../projects/template/easel-packages.mjs';
 import { gameScripts } from '../projects/template/vite.config.js';
 import { findFallbacks } from '../projects/vite-setup';
 
-const SCRIPT = /\.[cm]?[jt]sx?$/;
-const DECLARATION = /\.d\.[cm]?ts$/;
 /** What only pages can use, and Vite would need a plugin of the game for. */
 const FOR_PAGES =
   /\.(?:vue|svelte|css|scss|sass|less|styl|pcss|glsl|vert|frag|wgsl)(?:$|\?(?!raw))/;
 const ENTRY = '\0easel-script-bundle';
-
-/** A class at the top level of a file, which can be imported. */
-interface FoundClass {
-  name: string;
-  /** What imports call it, or null if it is not exported. */
-  exported: string | null;
-  base: string;
-}
-
-interface ScriptFile {
-  path: string;
-  classes: FoundClass[];
-  /** What the file imports, by the names it has there. */
-  imports: Map<string, { from: string; name: string }>;
-}
 
 /**
  * @param root The folder of the project.
@@ -48,8 +37,12 @@ export async function bundleScripts(
   const own = packageList(root).find((item) => item.name === name && item.available);
   const start = own?.folder && resolve(own.folder, entry);
   if (!start || !existsSync(start)) throw new Error(`The package ${name} has no file ${entry}.`);
-  const scripts = await findScripts(root, name, base);
-  const files = new Set(scripts.map(({ path }) => normalize(path)));
+  const parse = (path: string, code: string) => vite.parseSync(path, code).program;
+  const found = await findScripts(await listScripts(root), name, base, parse);
+  const scripts = found.flatMap(({ path, classes }) => {
+    const usable = classes.filter((item) => item.exported !== null);
+    return usable.length > 0 ? [{ path, classes: usable }] : [];
+  });
 
   const { engine, alias } = findFallbacks(root, 'build');
   const engineFolder = engine ?? findEngine(root);
@@ -82,7 +75,7 @@ export async function bundleScripts(
       // It would add the assets of packages.
       { ...linkedPackages(() => import('virtual:easel-prefab-sync')), buildStart: undefined },
       gameScripts(),
-      entryPlugin(start, scripts, files, without),
+      entryPlugin(start, scripts, found, without),
     ],
     build: {
       write: false,
@@ -128,103 +121,22 @@ export async function bundleScripts(
   };
 }
 
-// --- Which scripts ----------------------------------------------------------------------------
-
-/** The files with classes that extend one of a package, directly or through others. */
-async function findScripts(root: string, name: string, base: string): Promise<ScriptFile[]> {
-  const files: ScriptFile[] = [];
-  for (const path of await listScripts(root)) {
-    const code = await readFile(path, 'utf8');
-    if (/\bclass\b[^{]*\bextends\b/.test(code)) files.push(readScript(path, code));
-  }
-  // By their names alone. One too many does no harm, as the program looks at the classes too.
-  const known = new Set<string>();
-  const isKnown = ({ imports }: ScriptFile, text: string): boolean => {
-    const [first = '', member] = text.split('.');
-    const from = imports.get(first);
-    if (from?.from === name) return (member ?? from.name) === base;
-    return known.has(member ?? (from && from.name !== 'default' ? from.name : first));
-  };
-  let count = -1;
-  while (known.size > count) {
-    count = known.size;
-    for (const file of files) {
-      for (const item of file.classes) if (isKnown(file, item.base)) known.add(item.name);
-    }
-  }
-  return files
-    .map((file) => ({
-      ...file,
-      classes: file.classes.filter((item) => item.exported !== null && isKnown(file, item.base)),
-    }))
-    .filter(({ classes }) => classes.length > 0);
+interface ScriptFile {
+  path: string;
+  classes: ScriptClass[];
 }
 
-/** The files that games load scripts from, and vite.config.js knows. */
-async function listScripts(root: string): Promise<string[]> {
-  const paths: string[] = [];
-  for (const { folder, available } of packageList(root)) {
-    if (!available || !folder) continue;
-    const { scripts } = await packageFiles(folder);
-    paths.push(...scripts.map((path) => join(folder, path)));
-  }
-  const folder = join(root, 'src/scripts');
-  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    if (entry.isFile()) paths.push(join(entry.parentPath, entry.name));
-  }
-  return paths.filter((path) => SCRIPT.test(path) && !DECLARATION.test(path)).sort();
-}
-
-function readScript(path: string, code: string): ScriptFile {
-  const file: ScriptFile = { path, classes: [], imports: new Map() };
-  const { program } = vite.parseSync(path, code);
-  const exported = new Map<string, string>();
-  const add = (node: ESTree.Node, as: string | null): void => {
-    if (node.type !== 'ClassDeclaration' || !node.superClass) return;
-    const { start, end } = node.superClass;
-    const name = node.id?.name ?? basename(path).replace(SCRIPT, '');
-    file.classes.push({ name, exported: as, base: code.slice(start, end).replace(/\s/g, '') });
-  };
-  for (const node of program.body) {
-    if (node.type === 'ImportDeclaration') {
-      for (const one of node.specifiers) {
-        const name =
-          one.type === 'ImportSpecifier'
-            ? textOf(one.imported)
-            : one.type === 'ImportDefaultSpecifier'
-              ? 'default'
-              : '*';
-        file.imports.set(one.local.name, { from: node.source.value, name });
-      }
-    } else if (node.type === 'ExportDefaultDeclaration') {
-      add(node.declaration, 'default');
-    } else if (node.type === 'ExportNamedDeclaration') {
-      if (node.declaration) add(node.declaration, 'id' in node.declaration ? nameOf(node) : null);
-      for (const one of node.specifiers) exported.set(textOf(one.local), textOf(one.exported));
-    } else {
-      add(node, null);
-    }
-  }
-  for (const item of file.classes) item.exported ??= exported.get(item.name) ?? null;
-  return file;
-}
-
-const textOf = (node: ESTree.ModuleExportName): string =>
-  node.type === 'Literal' ? node.value : node.name;
-
-function nameOf({ declaration }: ESTree.ExportNamedDeclaration): string | null {
-  return declaration?.type === 'ClassDeclaration' ? (declaration.id?.name ?? null) : null;
-}
-
-// --- What is in them ----------------------------------------------------------------------------
-
+/**
+ * @param scripts Those that it has.
+ * @param all With those that others only extend.
+ */
 function entryPlugin(
   start: string,
   scripts: readonly ScriptFile[],
-  files: ReadonlySet<string>,
+  all: readonly ScriptFile[],
   without: readonly string[],
 ): vite.Plugin {
+  const files = new Map(all.map((file) => [normalize(file.path), file.classes]));
   const classes = scripts.flatMap(({ path, classes }, index) => ({
     path,
     index,
@@ -247,65 +159,14 @@ function entryPlugin(
     },
     // After that of linked packages, which writes the tags of comments into the classes.
     transform(code, id) {
-      if (without.length === 0 || !files.has(normalize(id.split('?')[0]!))) return undefined;
-      const lang = /\.[cm]?ts$/.test(id) ? 'ts' : 'js';
-      return { code: emptyFunctions(code, this.parse(code, { lang }), without), map: null };
+      const path = normalize(id.split('?')[0]!);
+      const classes = files.get(path);
+      if (without.length === 0 || !classes) return undefined;
+      const { program } = vite.parseSync(path, code);
+      const ids = classes.map((item) => item.id);
+      return { code: emptyFunctions(code, program, without, ids), map: null };
     },
   };
-}
-
-/** Leaves out what is in some functions of classes. Everything else stays in its place. */
-export function emptyFunctions(
-  code: string,
-  program: ESTree.Program,
-  without: readonly string[],
-): string {
-  const tags = new Set(without.filter((name) => name.startsWith('@')).map((name) => name.slice(1)));
-  const names = without
-    .filter((name) => !name.startsWith('@'))
-    .map((name) => name.split('*').map((part) => part.replace(/[$]/g, '\\$&')));
-  const isName = names.length
-    ? new RegExp(`^(?:${names.map((parts) => parts.join('[\\w$]+')).join('|')})$`)
-    : null;
-  let result = '';
-  let end = 0;
-  for (const node of program.body) {
-    const type = 'declaration' in node && node.declaration ? node.declaration : node;
-    if (type.type !== 'ClassDeclaration' || !type.superClass) continue;
-    const tagged = taggedFunctions(type, code, tags);
-    for (const member of type.body.body) {
-      if (member.type !== 'MethodDefinition' || member.static || member.computed) continue;
-      const { key, value } = member;
-      const name =
-        key.type === 'Identifier' ? key.name : key.type === 'Literal' ? String(key.value) : '';
-      if (!value.body || !(tagged.has(name) || isName?.test(name))) continue;
-      const { start, end: last } = value.body;
-      result += code.slice(end, start + 1);
-      // As long as before, so that every other place is still right.
-      result += code.slice(start + 1, last - 1).replace(/[^\r\n]/g, ' ');
-      end = last - 1;
-    }
-  }
-  return result + code.slice(end);
-}
-
-/** The functions that have one of the tags, as `easel-packages.mjs` wrote them into the class. */
-function taggedFunctions(
-  { body }: ESTree.Class,
-  code: string,
-  tags: ReadonlySet<string>,
-): Set<string> {
-  const found = new Set<string>();
-  for (const member of body.body) {
-    if (member.type !== 'PropertyDefinition' || !member.static || !member.value) continue;
-    if (!('name' in member.key) || member.key.name !== 'scriptTags') continue;
-    const { start, end } = member.value;
-    const list = JSON.parse(code.slice(start, end)) as { name: string; tags: object }[];
-    for (const { name, tags: own } of list) {
-      if (Object.keys(own).some((tag) => tags.has(tag))) found.add(name);
-    }
-  }
-  return found;
 }
 
 // --- Vite ---------------------------------------------------------------------------------------

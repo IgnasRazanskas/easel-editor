@@ -8,12 +8,16 @@
     "921ed14ce3b8c107",
     "a1d52b6939659ca8",
     "dc748f9ce0e2d72c",
+    "e4d0b5e0f8ac343b",
+    "ee0270b756706889",
     "f1d10a2cbea65a14"
   ],
   "easel-packages.mjs": [
+    "04e43e36424ca43b",
     "06ee91177a907819",
     "1984237008d29a29",
     "415cf30b3ec07a1b",
+    "7656682c23fee36d",
     "80941816418b21e7",
     "84325c4c81846010",
     "848749abddcb647e",
@@ -115,6 +119,7 @@
   "src/easel/physics-shapes.js": ["3a4ef0cb94befa22", "b0732494401048a8"],
   "src/easel/physics.d.ts": [
     "16df649302d24d31",
+    "2b313e2b23516aa9",
     "ca99a1c5c1af4aa4",
     "ce806228da90db0e",
     "dd1eb3e95f4168ae",
@@ -130,7 +135,8 @@
     "ae11faa3b764a544",
     "b8a63db52b8d558d",
     "ee1e093cafc2b053",
-    "f066a3659a53e101"
+    "f066a3659a53e101",
+    "f1d339a03a7c4c75"
   ],
   "src/easel/sprites.d.ts": ["18a78ba35f78112c", "8e9d9a5610f28424", "c7f3f537afae8da9"],
   "src/easel/sprites.js": ["4264031feb51ce34", "4fc4896da4c395e5", "fff721b9db6dc5a5"],

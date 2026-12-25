@@ -883,6 +883,7 @@ export async function prepare({ root, command, packages, log, warn }) {
 - The module runs in Node and can use all of it. It is not part of the game.
 - Everything waits until `prepare` resolves. Look first whether anything changed, as it also runs when
   `npm run dev` starts again by itself.
+- What it returns can [leave functions out](#functions-that-a-build-leaves-out) of the build.
 - An error stops a build with its message. `npm run dev` prints it and goes on.
 - It only runs if the user [allowed](#what-it-may-do-outside-of-the-window) the package to run programs on this
   computer. Otherwise a warning says so, and the build goes on without what it makes. A computer
@@ -893,6 +894,29 @@ export async function prepare({ root, command, packages, log, warn }) {
   Put a `.gitignore` next to them if they should not be in version control.
 - A game from before this has an `easel-packages.mjs` that ignores `easel.prepare`. Importing the package or
   **Get What It Needs…** in the Package Manager replaces that file.
+
+#### Functions that a build leaves out
+
+Some functions of scripts run somewhere else than in the web build, such as on a server, and players should not be able to read
+them. A package leaves out what is in them with what its `prepare` returns for a build:
+
+```js
+export async function prepare({ command }) {
+  if (command !== 'build') return;
+  return { extends: 'Bot', without: ['think', '*Secret', '@hidden'] };
+}
+```
+
+- `extends` names a class that the package exports. It is about all classes that extend it, directly or through others, at the top level of
+  files in `src/scripts/` and in `scripts/` of packages. `without` names their functions as for
+  [`files.bundleScripts`](editor-packages.md#scripts-for-a-program-without-a-page): by name, with `*` for any text, or by a
+  [tag](#tags-in-the-comments-of-scripts).
+- The functions stay and do nothing. Easel writes `static leftOut = ["think", "*Secret", "@hidden"];` into each of these classes, so the
+  code of the package can tell while the game runs.
+- What only these functions import is left out too, unless the file is in `src/scripts/`: all files there are part of every game.
+  Constants at the top level of the file, fields, and functions that nobody named stay as well.
+- Files that the functions name, such as prefabs that a server spawns, stay in [Build Game](projects.md#which-assets-are-in-a-build).
+- It has no effect in Play and `npm run dev`.
 
 ### Tags in the comments of scripts
 

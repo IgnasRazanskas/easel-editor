@@ -1,4 +1,4 @@
-import type { Plugin } from 'vite';
+import type { ESTree, Plugin } from 'vite';
 
 interface SourceFile {
   path: string;
@@ -24,6 +24,31 @@ export function linkedPackages(
     ): { types: ComponentType[]; problems: string[] };
   }>,
 ): Plugin;
+/** The files that games load scripts from, also those of packages. */
+export function listScripts(root: string): Promise<string[]>;
+/** A class at the top level of a file. */
+export interface ScriptClass {
+  name: string;
+  /** The same, or null if it has none and the name is that of the file. */
+  id: string | null;
+  /** What imports call it, or null if it is not exported. */
+  exported: string | null;
+  base: string;
+}
+/** The files with classes that extend one of a package, directly or through others. */
+export function findScripts(
+  paths: readonly string[],
+  name: string,
+  base: string,
+  parse: (path: string, code: string) => ESTree.Program,
+): Promise<{ path: string; classes: ScriptClass[] }[]>;
+/** Leaves out what is in some functions of classes. Everything else stays in its place. */
+export function emptyFunctions(
+  code: string,
+  program: ESTree.Program,
+  without: readonly string[],
+  ids: readonly (string | null)[],
+): string;
 export function registryFile(): string;
 export function ownFoldersFile(): string;
 export function versionsFolder(): string;

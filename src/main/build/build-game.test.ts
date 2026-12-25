@@ -288,6 +288,59 @@ it('includes the linked packages of a game', SLOW, async () => {
   expect(existsSync(join(dist, '__packages/tween/index.js'))).toBe(true);
 });
 
+it('leaves out functions that a package wants to keep out of the game', SLOW, async () => {
+  const bots = join(temporary, 'bots');
+  registerPackage(game, 'bots', bots, 'create');
+  await link(game, 'bots');
+  const easel = { uses: ['programs'], prepare: 'prepare.mjs', scriptTags: ['hidden'], api: 2 };
+  const answer = { extends: 'Bot', without: ['think', '@hidden'] };
+  const files = {
+    'package.json': JSON.stringify({ name: 'bots', version: '1.0.0', easel }),
+    'index.js': "export { Script as Bot } from 'playcanvas';",
+    'prepare.mjs': `export const prepare = ({ command }) => (command === 'build' ? ${JSON.stringify(answer)} : undefined);`,
+    'scripts/helper.mjs':
+      "import { Bot } from 'bots'; export class Helper extends Bot { static scriptName = 'helper'; think() { return 'secret helper'; } }",
+  };
+  for (const [path, contents] of Object.entries(files)) {
+    mkdirSync(dirname(join(bots, path)), { recursive: true });
+    writeFileSync(join(bots, path), contents);
+  }
+  const allowed = { source: realpathSync(bots), allowed: true, can: ['editor', 'programs'] };
+  const packages = { version: 1, packages: { bots: allowed } };
+  writeFileSync(join(temporary, 'registry/editor-packages.json'), JSON.stringify(packages));
+  // Every file in src/scripts is in the game.
+  write('src/plan.ts', "export const plan = 'secret plan';");
+  write(
+    'src/scripts/guard.ts',
+    `import { Script } from 'playcanvas';
+     import { Bot } from 'bots';
+     import { plan } from '../plan';
+     class Base extends Bot { static scriptName = 'base'; think(): unknown { return 'secret base'; } }
+     export class Guard extends Base {
+       static scriptName = 'guard';
+       think() { return [plan, this.app.easel.loadPrefab('notes/Ünïcode name.txt')]; }
+       /** @hidden */
+       tell(to: string) { return 'secret tale' + to; }
+       shout() { return 'shown'; }
+     }
+     export class Clock extends Script { static scriptName = 'clock'; think() { return 'other'; } }`,
+  );
+  await build();
+  const built = code(join(game, 'dist'));
+  expect(built).toContain('shown');
+  expect(built).toContain('other');
+  expect(built.match(/secret \w+/g)).toBeNull();
+  // So that the code of the package can tell.
+  expect(built).toMatch(/leftOut\s*=\s*\[["'`]think["'`]/);
+  // Whoever runs these functions can still name files that the game has to have.
+  expect(existsSync(join(game, 'dist/notes/Ünïcode name.txt'))).toBe(true);
+
+  const wrong = { ...easel, prepare: 'wrong.mjs' };
+  writeFileSync(join(bots, 'package.json'), JSON.stringify({ name: 'bots', easel: wrong }));
+  writeFileSync(join(bots, 'wrong.mjs'), 'export const prepare = () => ({ without: true });');
+  await expect(build()).rejects.toThrow('Its prepare has to return');
+});
+
 it('has the components of packages, with the assets that they use', SLOW, async () => {
   const library = join(temporary, 'inventory');
   registerPackage(game, 'inventory', library, 'create');

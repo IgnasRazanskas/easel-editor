@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // Shared by the editor and Vite. Project files never choose filesystem locations.
@@ -298,9 +298,12 @@ function mayRunPrograms(name, url, folder) {
 /**
  * Lets packages make files that the game needs, such as compiled code. Play does not call this, as
  * they do it with their code for the editor there.
+ * @returns What they leave out of the scripts of the game: `extends` and `without` as for
+ * {@link findScripts} and {@link emptyFunctions}, with the name of the package.
  */
 async function preparePackages(packages, { root, command, log, warn }) {
   const all = packages.map(({ name, path }) => ({ name, folder: path }));
+  const leftOut = [];
   for (const { name, title, url, path, module } of packages) {
     if (!module) continue;
     if (!mayRunPrograms(name, url, realpathSync(path))) {
@@ -313,17 +316,27 @@ async function preparePackages(packages, { root, command, log, warn }) {
     try {
       const { prepare } = await import(pathToFileURL(join(path, module)).href);
       const say = (message) => title + ': ' + message;
-      await prepare({
+      const answer = await prepare({
         ...{ root, command, packages: all },
         log: (message) => log(say(message)),
         warn: (message) => warn(say(message)),
       });
+      if (!answer?.without) continue;
+      const { extends: base, without } = answer;
+      const isRight = typeof base === 'string' && Array.isArray(without);
+      if (!isRight || !without.every((one) => typeof one === 'string')) {
+        throw new Error(
+          'Its prepare has to return { extends: "Bot", without: ["think"] }, or nothing.',
+        );
+      }
+      leftOut.push({ name, base, without });
     } catch (error) {
       const message = title + ': ' + (error?.message ?? error);
       if (command === 'build') throw new Error(message, { cause: error });
       warn(message); // the rest of the game still works
     }
   }
+  return leftOut;
 }
 
 /** Packages start after those that they need or work with, and otherwise by name. */
@@ -422,6 +435,160 @@ function readParameters(params, comment, code) {
   });
 }
 
+// --- Scripts that extend a class of a package, and what is left out of them -----------------------
+
+const isScript = (path) => /\.[cm]?[jt]sx?$/.test(path) && !/\.d\.[cm]?ts$/.test(path);
+/** The same for each way to write a path. Windows does not tell `F:` from `f:`. */
+const keyOf = (path) =>
+  process.platform === 'win32' ? normalize(path).toLowerCase() : normalize(path);
+
+/** The files that games load scripts from: those in `src/scripts`, and in `scripts` of packages. */
+export async function listScripts(root) {
+  const paths = [];
+  for (const { folder, available } of packageList(root)) {
+    if (!available || !folder) continue;
+    const { scripts } = await packageFiles(folder);
+    paths.push(...scripts.map((path) => join(folder, path)));
+  }
+  const folder = join(root, 'src/scripts');
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.isFile()) paths.push(join(entry.parentPath, entry.name));
+  }
+  return paths.filter(isScript).sort();
+}
+
+/**
+ * The files with classes that extend one of a package, directly or through others.
+ * @param {readonly string[]} paths Where to look.
+ * @param {string} name The package.
+ * @param {string} base The name of the class.
+ * @param parse Gives the program in a file, by its path and code.
+ */
+export async function findScripts(paths, name, base, parse) {
+  const files = [];
+  for (const path of paths) {
+    const code = await readFile(path, 'utf8');
+    if (/\bclass\b[^{]*\bextends\b/.test(code)) files.push(readClasses(path, code, parse));
+  }
+  // By their names alone. One too many does no harm, as the package looks at the classes too.
+  const known = new Set();
+  const isKnown = ({ imports }, text) => {
+    const [first = '', member] = text.split('.');
+    const from = imports.get(first);
+    if (from?.from === name) return (member ?? from.name) === base;
+    return known.has(member ?? (from && from.name !== 'default' ? from.name : first));
+  };
+  let count = -1;
+  while (known.size > count) {
+    count = known.size;
+    for (const file of files) {
+      for (const item of file.classes) if (isKnown(file, item.base)) known.add(item.name);
+    }
+  }
+  return files.flatMap((file) => {
+    const classes = file.classes.filter((item) => isKnown(file, item.base));
+    return classes.length ? [{ path: file.path, classes }] : [];
+  });
+}
+
+const textOf = (node) => (node.type === 'Literal' ? node.value : node.name);
+
+/** The classes at the top level of a file, and what it imports, by the names it has there. */
+function readClasses(path, code, parse) {
+  const classes = [];
+  const imports = new Map();
+  const exported = new Map();
+  const add = (node, as) => {
+    if (node?.type !== 'ClassDeclaration' || !node.superClass) return;
+    const { start, end } = node.superClass;
+    const id = node.id?.name ?? null;
+    const name = id ?? basename(path).replace(/\.\w+$/, '');
+    classes.push({ name, id, exported: as, base: code.slice(start, end).replace(/\s/g, '') });
+  };
+  for (const node of parse(path, code).body) {
+    if (node.type === 'ImportDeclaration') {
+      for (const one of node.specifiers) {
+        const isNamed = one.type === 'ImportSpecifier';
+        const other = one.type === 'ImportDefaultSpecifier' ? 'default' : '*';
+        const name = isNamed ? textOf(one.imported) : other;
+        imports.set(one.local.name, { from: node.source.value, name });
+      }
+    } else if (node.type === 'ExportDefaultDeclaration') {
+      add(node.declaration, 'default');
+    } else if (node.type === 'ExportNamedDeclaration') {
+      add(node.declaration, node.declaration?.id?.name ?? null);
+      for (const one of node.specifiers) exported.set(textOf(one.local), textOf(one.exported));
+    } else {
+      add(node, null);
+    }
+  }
+  for (const item of classes) item.exported ??= exported.get(item.name) ?? null;
+  return { path, classes, imports };
+}
+
+/** The classes of a program with one of these names. Null stands for one without. */
+const classesIn = (program, ids) =>
+  program.body
+    .map((node) => node.declaration ?? node)
+    .filter((node) => node.type === 'ClassDeclaration' && ids.includes(node.id?.name ?? null));
+
+/**
+ * Leaves out what is in some functions of classes. Everything else stays in its place.
+ * @param {readonly string[]} without Names of functions, with `*` for any text, or tags with `@`.
+ * @param {readonly (string | null)[]} ids The names of the classes, null for one without.
+ */
+export function emptyFunctions(code, program, without, ids) {
+  const tags = without.filter((name) => name.startsWith('@')).map((name) => name.slice(1));
+  const names = without
+    .filter((name) => !name.startsWith('@'))
+    .map((name) => name.replaceAll('$', '\\$').replaceAll('*', '[\\w$]+'));
+  const isName = new RegExp('^(?:' + names.join('|') + ')$');
+  let result = '';
+  let end = 0;
+  for (const type of classesIn(program, ids)) {
+    const tagged = taggedFunctions(type, code, tags);
+    for (const member of type.body.body) {
+      if (member.type !== 'MethodDefinition' || member.static || member.computed) continue;
+      const { key, value } = member;
+      const name = (key.type === 'PrivateIdentifier' ? '#' : '') + (key.name ?? key.value);
+      if (!value.body || !(tagged.has(name) || (names.length && isName.test(name)))) continue;
+      const { start, end: last } = value.body;
+      result += code.slice(end, start + 1);
+      // As long as before, so that every other place is still right.
+      result += code.slice(start + 1, last - 1).replace(/[^\r\n]/g, ' ');
+      end = last - 1;
+    }
+  }
+  return result + code.slice(end);
+}
+
+/** The functions that have one of the tags, as {@link addScriptTags} wrote them into the class. */
+function taggedFunctions({ body }, code, tags) {
+  const found = new Set();
+  for (const { type, static: isStatic, key, value } of body.body) {
+    if (type !== 'PropertyDefinition' || !isStatic || key.name !== 'scriptTags' || !value) continue;
+    for (const { name, tags: own } of JSON.parse(code.slice(value.start, value.end))) {
+      if (tags.some((tag) => tag in own)) found.add(name);
+    }
+  }
+  return found;
+}
+
+/** Empties functions of classes, and writes into these which. The lines stay the same. */
+function leaveOut(code, { without, ids }, parse) {
+  const program = parse(code);
+  const emptied = emptyFunctions(code, program, without, ids);
+  let result = '';
+  let end = 0;
+  for (const { body } of classesIn(program, ids)) {
+    const at = body.start + 1;
+    result += emptied.slice(end, at) + ' static leftOut = ' + JSON.stringify(without) + ';';
+    end = at;
+  }
+  return result + emptied.slice(end);
+}
+
 const virtual = 'virtual:easel-packages';
 const mime = {
   '.json': 'application/json',
@@ -442,6 +609,9 @@ const mime = {
 };
 const normalize = (path) => path.replaceAll('\\', '/');
 const fsUrl = (file) => '@fs/' + encodeURI(file).replaceAll('#', '%23').replaceAll('?', '%3F');
+
+/** What the parser has to expect in a script. */
+const langOf = (path) => (/x$/.test(path) ? 'tsx' : /ts$/.test(path) ? 'ts' : 'js');
 
 const isDocument = (path) => /\.(?:prefab|scene)\.json$/.test(path);
 
@@ -505,6 +675,11 @@ export function linkedPackages(play) {
   const gameModules = new Map();
   const folders = [];
   const scriptTags = new Set();
+  /** What packages leave out of a build, and of which files with which classes. */
+  let leftOut = [];
+  const emptied = new Map();
+  /** The code of these files as it was, which can name files that the game needs. */
+  const codeLeftOut = [];
   /** Those with components or code that runs when the game starts, in the order to start them. */
   let started = [];
   let warnings = [];
@@ -516,6 +691,8 @@ export function linkedPackages(play) {
   return {
     name: 'easel-linked-packages',
     enforce: 'pre',
+    // For Build Game of Easel.
+    api: { codeLeftOut },
     // Play provides this plugin itself, including for games without a config.
     apply(config) {
       return !!play || !config.plugins?.some((p) => p?.name === 'easel-play');
@@ -531,6 +708,7 @@ export function linkedPackages(play) {
       entries.clear();
       gameModules.clear();
       scriptTags.clear();
+      leftOut = [];
       folders.length = 0;
       started = [];
       warnings = [];
@@ -590,7 +768,7 @@ export function linkedPackages(play) {
       if (!play) {
         const isQuiet = config.logLevel && config.logLevel !== 'info';
         prepared.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
-        await preparePackages(prepared, {
+        leftOut = await preparePackages(prepared, {
           ...{ root, command },
           log: (message) => !isQuiet && console.log(message),
           warn: (message) => warnings.push(message),
@@ -677,6 +855,24 @@ export function linkedPackages(play) {
     },
     async buildStart() {
       if (!building) return;
+      emptied.clear();
+      codeLeftOut.length = 0;
+      const scripts = leftOut.length ? await listScripts(root) : [];
+      for (const { name, base, without } of leftOut) {
+        const parse = (path, code) => {
+          try {
+            return this.parse(code, { lang: langOf(path) });
+          } catch {
+            return { body: [] }; // Vite says it better
+          }
+        };
+        for (const { path, classes } of await findScripts(scripts, name, base, parse)) {
+          // As Vite names it.
+          const key = keyOf(realpathSync(path));
+          const parts = emptied.get(key) ?? [];
+          emptied.set(key, [...parts, { without, ids: classes.map(({ id }) => id) }]);
+        }
+      }
       const refreshed = await refreshPrefabs(root, assets, allTypes(), lent);
       for (const [fileName, source] of refreshed) {
         this.emitFile({ type: 'asset', fileName, source });
@@ -694,9 +890,12 @@ export function linkedPackages(play) {
     },
     transform(code, id) {
       const [file] = id.split('?');
-      if (!scriptTags.size || !/\.m?[jt]s$/.test(file) || file.includes('/node_modules/')) return;
-      const lang = file.endsWith('ts') ? 'ts' : 'js';
-      const changed = addScriptTags(code, scriptTags, (text) => this.parse(text, { lang }));
+      if (!isScript(file) || file.includes('/node_modules/')) return;
+      const parse = (text) => this.parse(text, { lang: langOf(file) });
+      let changed = scriptTags.size ? addScriptTags(code, scriptTags, parse) : undefined;
+      const parts = emptied.get(keyOf(file)) ?? [];
+      if (parts.length) codeLeftOut.push(code);
+      for (const part of parts) changed = leaveOut(changed ?? code, part, parse);
       return changed && { code: changed, map: null };
     },
     load(id) {
