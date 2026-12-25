@@ -22,6 +22,14 @@ const completed = (item) => notify('item/completed', { item });
 const complete = (status = 'completed', error = null) =>
   notify('turn/completed', { turn: { id: 'turn-1', status, error } });
 
+/** The conversation had 1000 tokens before Codex was started. */
+let total = { inputTokens: 900, cachedInputTokens: 500, outputTokens: 100 };
+function step(inputTokens, cachedInputTokens, outputTokens) {
+  const last = { inputTokens, cachedInputTokens, outputTokens };
+  total = Object.fromEntries(Object.entries(total).map(([name, n]) => [name, n + last[name]]));
+  notify('thread/tokenUsage/updated', { turnId: 'turn-1', tokenUsage: { total, last } });
+}
+
 function speak(text) {
   started({ type: 'agentMessage', id: 'text-1', text: '' });
   for (const delta of [text.slice(0, 3), text.slice(3)]) {
@@ -115,6 +123,10 @@ async function run(text) {
     }
     case 'tools':
       speak(JSON.stringify(await useTools(servers)));
+      break;
+    case 'count':
+      step(100, 0, 10);
+      step(120, 100, 5);
       break;
     case 'hang':
       return;

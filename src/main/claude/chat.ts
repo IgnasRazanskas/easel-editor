@@ -13,6 +13,7 @@ import {
   type ClaudeModel,
   type PermissionAnswer,
   type PermissionRequest,
+  type TokenUsage,
   type ToolItem,
   type ToolResult,
 } from '../../shared/claude';
@@ -397,11 +398,11 @@ export class ChatRunner {
     if (isError && this.startOver(errors || text)) return;
     // Not for a conversation that is missing: its id would be missing next time as well.
     this.setSession(message.session_id);
-    if (!isError) {
-      // Commands such as /cost have only a result.
-      if (turn && !turn.hasReply && text !== '') this.transcript.addReply(text);
-      return this.finish();
-    }
+    // Commands such as /cost have only a result.
+    if (!isError && turn && !turn.hasReply && text !== '') this.transcript.addReply(text);
+    const usage = readUsage(message.usage);
+    if (usage) this.transcript.addUsage(usage);
+    if (!isError) return this.finish();
     const isShown = this.stored.items.some(
       (item) => item.kind === 'assistant' && text !== '' && item.text === text,
     );
@@ -586,6 +587,20 @@ function responseTo(
   // The program may suggest to write them to a settings file. Easel promises only this chat.
   const updatedPermissions = suggestions.map((rule) => ({ ...rule, destination: 'session' }));
   return { behavior: 'allow', updatedInput, updatedPermissions };
+}
+
+/** Reads what an answer took. Null if that is nothing, such as for a command, or not known. */
+export function readUsage(value: unknown): TokenUsage | null {
+  const usage = asRecord(value);
+  const count = (name: string): number => {
+    const tokens = usage[name];
+    return typeof tokens === 'number' && tokens > 0 ? tokens : 0;
+  };
+  // What is written to the cache was read for the first time too.
+  const input = count('input_tokens') + count('cache_creation_input_tokens');
+  const cached = count('cache_read_input_tokens');
+  const output = count('output_tokens');
+  return input + cached + output > 0 ? { input, cached, output } : null;
 }
 
 /** Reads the models that the program lists. Its default is the entry `default`. */

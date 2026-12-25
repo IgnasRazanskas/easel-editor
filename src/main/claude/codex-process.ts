@@ -66,6 +66,8 @@ export class CodexProcess implements AgentProcess {
   private sending: Promise<void> = Promise.resolve();
   private isInterrupting = false;
   private lastText = '';
+  /** The tokens of the whole conversation, now and before the message that is being answered. */
+  private tokens: { now: Message; before: Message } | null = null;
   /** What changes of files are about, by the id of their item. */
   private readonly changes = new Map<string, FileChange[]>();
   /** The requests of the program that are open, with what the chat calls them. */
@@ -248,13 +250,45 @@ export class CodexProcess implements AgentProcess {
   private finish(problem: string | null): void {
     this.turn = '';
     this.changes.clear();
+    const usage = this.takeUsage();
     this.listener.message({
       type: 'result',
       session_id: this.thread,
+      ...(usage ? { usage } : {}),
       ...(problem === null
         ? { subtype: 'success', is_error: false, result: this.lastText }
         : { subtype: 'error_during_execution', is_error: true, errors: [problem] }),
     });
+  }
+
+  /** What the message took, the way that Claude Code tells it: without the cache in the input. */
+  private takeUsage(): Message | null {
+    if (!this.tokens) return null;
+    const { now, before } = this.tokens;
+    this.tokens = { now, before: now };
+    const used = (name: string): number => Number(now[name] ?? 0) - Number(before[name] ?? 0);
+    const cached = used('cachedInputTokens');
+    return {
+      input_tokens: used('inputTokens') - cached,
+      cache_read_input_tokens: cached,
+      output_tokens: used('outputTokens'),
+    };
+  }
+
+  /** Codex counts the whole conversation, also what was said before it was started this time. */
+  private countTokens({ total, last }: Message): void {
+    const now = asRecord(total);
+    if (this.tokens) {
+      this.tokens.now = now;
+      return;
+    }
+    // The first count in an answer has one step of it. One before that has none.
+    const step = this.turn === '' ? {} : asRecord(last);
+    const before = Object.entries(now).map(([name, n]) => [
+      name,
+      Number(n) - Number(step[name] ?? 0),
+    ]);
+    this.tokens = { now, before: Object.fromEntries(before) as Message };
   }
 
   // --- What the program says ---------------------------------------------------------------------
@@ -317,6 +351,9 @@ export class CodexProcess implements AgentProcess {
         break;
       case 'turn/plan/updated':
         this.showPlan(params);
+        break;
+      case 'thread/tokenUsage/updated':
+        this.countTokens(asRecord(params.tokenUsage));
         break;
       case 'turn/completed':
         void this.turnCompleted(asRecord(params.turn));

@@ -106,6 +106,11 @@ function readItem(value: unknown): ChatItem | null {
       output: typeof output === 'string' ? output : '',
     };
   }
+  if (kind === 'usage') {
+    const { input, cached, output } = value;
+    const count = (tokens: unknown): number => (typeof tokens === 'number' ? tokens : 0);
+    return { id, kind, input: count(input), cached: count(cached), output: count(output) };
+  }
   if (typeof text !== 'string') return null;
   if (kind === 'notice') return { id, kind, tone: value.tone === 'error' ? 'error' : 'info', text };
   return kind === 'user' || kind === 'assistant' || kind === 'thinking' ? { id, kind, text } : null;

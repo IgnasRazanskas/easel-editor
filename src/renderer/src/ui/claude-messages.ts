@@ -1,6 +1,6 @@
 /** How the messages and tool calls of a chat look. */
 
-import type { ChatItem, ToolItem } from '../../../shared/claude';
+import type { ChatItem, TokenUsage, ToolItem } from '../../../shared/claude';
 import { findEaselTool } from '../../../shared/claude-tools';
 import { isRecord } from '../../../shared/records';
 import { h } from './dom';
@@ -50,9 +50,29 @@ export function renderItem(item: ChatItem, context: MessageContext): HTMLElement
         icon(item.tone === 'error' ? 'warning' : 'info'),
         h('p', { text: item.text }),
       );
+    case 'usage':
+      return renderUsage(item);
     case 'tool':
       return renderTool(item, context);
   }
+}
+
+const TOKENS = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+
+function renderUsage({ input, cached, output }: TokenUsage): HTMLElement {
+  const [read, again, written] = [input, cached, output].map((n) => TOKENS.format(n));
+  const lines = [
+    'Tokens that this answer took, in all of its steps together.',
+    `New: ${input.toLocaleString()}, read for the first time`,
+    `Cached: ${cached.toLocaleString()}, read again for a small part of the price`,
+    `Written: ${output.toLocaleString()}, with what was thought`,
+  ];
+  return h(
+    'div',
+    { class: 'claude-usage dim', title: lines.join('\n') },
+    icon('gauge'),
+    h('span', { text: `Tokens: ${read} new · ${again} cached · ${written} written` }),
+  );
 }
 
 const STATES: Record<ToolItem['state'], string> = {

@@ -103,6 +103,11 @@ async function run(content) {
     process.stderr.write('out of luck');
     process.exit(3);
   }
+  if (text === 'count') {
+    speak('Counted');
+    const usage = { input_tokens: 5, cache_creation_input_tokens: 95, cache_read_input_tokens: 900, output_tokens: 20 };
+    return result('Counted', { usage });
+  }
   if (text === 'fail') return result(undefined, { subtype: 'error_during_execution', errors: ['Overloaded'] });
   result(text === '/cost' ? 'It was cheap' : 'Hi there\u2028!');
 }
@@ -198,7 +203,10 @@ async function request(id: string): Promise<PermissionRequest> {
 }
 
 const shown = (items: readonly ChatItem[]): string[] =>
-  items.map((item) => (item.kind === 'tool' ? `${item.name} ${item.state}` : item.text));
+  items.map((item) => {
+    if (item.kind === 'usage') return `${item.input} ${item.cached} ${item.output}`;
+    return item.kind === 'tool' ? `${item.name} ${item.state}` : item.text;
+  });
 
 it('shows a reply once, as it arrives', async () => {
   const chat = await say('hello');
@@ -339,6 +347,15 @@ it('shows results of commands, and errors', async () => {
   expect(shown((await say('/cost')).items)).toEqual(['/cost', 'It was cheap']);
   expect((await say('fail')).items.at(-1)).toMatchObject({ tone: 'error', text: 'Overloaded' });
   expect((await say('crash')).items.at(-1)).toMatchObject({ tone: 'error', text: 'out of luck' });
+});
+
+it('shows and keeps the tokens of each answer', async () => {
+  const { id, items } = await say('count');
+  expect(shown(items)).toEqual(['count', 'Counted', '100 900 20']);
+  await wait(() => expect(updates.filter(({ history }) => history)).toHaveLength(2));
+  service.dispose();
+  service = start();
+  expect(service.open(id).items).toEqual(items);
 });
 
 it('goes on with a chat after a restart', async () => {

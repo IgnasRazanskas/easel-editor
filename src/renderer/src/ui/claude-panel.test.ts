@@ -174,6 +174,14 @@ it('starts a chat and shows what Claude says as it arrives', async () => {
   expect(bridge.send).toHaveBeenLastCalledWith('new', expect.anything(), expect.anything());
 });
 
+it('shows the tokens of an answer', async () => {
+  await write('Go');
+  say([{ id: 'u', kind: 'usage', input: 12_345, cached: 180_000, output: 950 }]);
+  const usage = find('.claude-usage');
+  expect(usage.textContent).toBe('Tokens: 12.3K new · 180K cached · 950 written');
+  expect(usage.title).toContain('read again');
+});
+
 it('stops with Escape, but only while Claude works', async () => {
   const press = () => {
     const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });

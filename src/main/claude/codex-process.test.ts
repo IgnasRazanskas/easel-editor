@@ -81,7 +81,10 @@ function calls(method: string): Record<string, unknown>[] {
     .map(({ params }) => params);
 }
 const shown = (): unknown[] =>
-  items.map((item) => (item.kind === 'tool' ? [item.name, item.input, item.state] : item.text));
+  items.map((item) => {
+    if (item.kind === 'usage') return item;
+    return item.kind === 'tool' ? [item.name, item.input, item.state] : item.text;
+  });
 
 it('lists the models that are not hidden', async () => {
   const { models } = await codex.request({ subtype: 'initialize' });
@@ -113,6 +116,12 @@ it('shows a reply once, as it arrives', async () => {
     threadId: '01a28fb5-35a0-7720-901d-c28fcb495cbf',
     input,
   });
+});
+
+it('tells the tokens of each answer, not of the whole conversation', async () => {
+  const usage = { input_tokens: 120, cache_read_input_tokens: 100, output_tokens: 15 };
+  expect(await say('count')).toMatchObject({ usage });
+  expect(await say('count')).toMatchObject({ usage });
 });
 
 it('starts with the choices of the chat', async () => {

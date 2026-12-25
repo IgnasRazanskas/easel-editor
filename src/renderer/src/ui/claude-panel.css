@@ -511,6 +511,16 @@
 .claude-notice svg {
   margin-top: 2px;
 }
+.claude-usage {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+}
+.claude-usage svg {
+  width: 12px;
+  height: 12px;
+}
 .claude-notice.error {
   padding: 6px 8px;
   border: 1px solid var(--missing);

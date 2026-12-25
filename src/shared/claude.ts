@@ -95,10 +95,22 @@ export interface ToolItem {
   output: string;
 }
 
+/** The tokens that an answer took, in all of its steps together. */
+export interface TokenUsage {
+  /** Read for the first time. */
+  input: number;
+  /** Read again from the cache, for a small part of the price. */
+  cached: number;
+  /** Written, with what was thought. */
+  output: number;
+}
+
 /** Something in a chat, in the order it is shown. */
 export type ChatItem =
   | { id: string; kind: 'user' | 'assistant' | 'thinking'; text: string }
   | { id: string; kind: 'notice'; tone: 'info' | 'error'; text: string }
+  /** At the end of each answer. */
+  | ({ id: string; kind: 'usage' } & TokenUsage)
   | ToolItem;
 
 /** Claude waits until the user allows or denies this. */

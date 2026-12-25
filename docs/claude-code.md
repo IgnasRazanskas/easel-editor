@@ -45,6 +45,7 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
 │ ▸ ⬡ Create objects  Door                     ✓ │
 │ ▸ ▶ Play the scene                           ✓ │
 │ The door slides up within 3 m …                │
+│ ◔ Tokens: 12.3K new · 180K cached · 2.1K wri…  │
 │ Claude waits for your answer.                  │
 ├────────────────────────────────────────────────┤
 │ Claude asks for permission: Run npm install    │
@@ -74,6 +75,11 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
   Changes of files are open at once, with removed lines in red and added lines in green, and **Open in
   Code Editor**. A plan ticks off its steps. **Thinking** opens what the AI thought, if the program
   tells it.
+- Below each answer are the **tokens** it took, in all of its steps together: **new** ones, read for the
+  first time, **cached** ones, read again for a small part of the price, and **written** ones, with what
+  the AI thought. The tooltip has the exact numbers. They come from the program and are kept with the
+  chat. With Claude, those of subagents are not in them. Answers from before Easel showed this, those
+  that the program did not get to finish and commands that need no AI have no such line.
 - **Stop** (`Esc` in the panel) ends what the AI is doing. What it did until then stays.
 - With Claude, a message that starts with `/`, such as `/compact`, is a command of Claude Code. Those
   that need a terminal, such as `/login`, do not work here. With ChatGPT, `/compact` is the only

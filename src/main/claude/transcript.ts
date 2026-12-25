@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ChatItem, ToolItem } from '../../shared/claude';
+import type { ChatItem, TokenUsage, ToolItem } from '../../shared/claude';
 import { asRecord, isRecord } from '../../shared/records';
 import type { Message } from './claude-process';
 
@@ -39,6 +39,10 @@ export class Transcript {
 
   addReply(text: string): void {
     this.add({ id: randomUUID(), kind: 'assistant', text });
+  }
+
+  addUsage(usage: TokenUsage): void {
+    this.add({ id: randomUUID(), kind: 'usage', ...usage });
   }
 
   /** Marks the tools that will not finish anymore. */
