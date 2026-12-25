@@ -75,6 +75,8 @@ export interface BuildStepCall {
   key: string;
   /** Before anything is built, or once the game is. */
   phase: 'prepare' | 'run';
+  /** Whether the user wants it. One that is off only says which files the game needs. */
+  isOn: boolean;
   version: string;
   minify: boolean;
   /** Relative to the project, like {@link startScene}. */

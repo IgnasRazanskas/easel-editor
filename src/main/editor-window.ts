@@ -1,6 +1,6 @@
 import { app, dialog, nativeImage, type BaseWindow, type BrowserWindow } from 'electron';
 import { basename, join } from 'node:path';
-import type { BuildOptions, BuildProgress, BuildResult } from '../shared/build';
+import type { BuildOptions, BuildProgress, BuildResult, BuildStepChoice } from '../shared/build';
 import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
 import { scriptPaths } from '../shared/game-settings';
 import { packageTitle } from '../shared/packages';
@@ -312,12 +312,16 @@ export class EditorWindow {
     try {
       // Writes of the editor that are still going on come first.
       await this.session.contents();
-      const steps = options.steps.filter(({ isOn }) => isOn);
+      const { packages } = this.session;
+      const packageOf = ({ key }: BuildStepChoice): string => key.slice(0, key.lastIndexOf('/'));
+      // Those that are off are only asked which files the game needs, and never keep it from being built.
+      const steps = options.steps.filter(
+        (step) => step.isOn || packageCan(packages, packageOf(step), 'build'),
+      );
       this.buildSteps = new BuildSteps(
         root,
         steps.map((step) => {
-          const name = step.key.slice(0, step.key.lastIndexOf('/'));
-          const item = requirePackage(this.session.packages, name, 'build');
+          const item = requirePackage(packages, packageOf(step), 'build');
           return { ...step, packageTitle: packageTitle(item), folder: item.folder };
         }),
         options,

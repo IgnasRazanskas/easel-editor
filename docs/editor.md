@@ -1670,7 +1670,8 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 - **Steps of packages** have a puzzle piece, the name of the package and a switch each, above **Minify**. They
   are there while a [linked package](packages.md) that [adds to Build Game](editor-packages.md#build-game)
   runs in the editor. A step can have options of its own. What it makes goes into its own **Destination**, or
-  into the game if there is none.
+  into the game if there is none. A step that is off makes nothing, but its package can still name files that
+  the game needs, such as prefabs that only a server spawns.
 - **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
   and Build**, and saves first.
 

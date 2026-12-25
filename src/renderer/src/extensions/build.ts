@@ -14,6 +14,7 @@ const PROGRESS_EVERY = 100;
 
 interface AddedStep extends PackageStep {
   prepare: BuildStep['prepare'];
+  needs: BuildStep['needs'];
   run: BuildStep['run'];
   /** Aborted when the package takes it away. */
   gone: AbortController;
@@ -57,7 +58,7 @@ export class PackageBuild {
     call: BuildStepCall,
     over: AbortSignal,
   ): Promise<BuildStepAnswer> {
-    const { id, key, phase, version, minify, scenes, startScene, options } = call;
+    const { id, key, phase, isOn, version, minify, scenes, startScene, options } = call;
     const step = this.added.get(key);
     if (!step) throw new Error('Its package does not run.');
     const signal = AbortSignal.any([over, step.gone.signal]);
@@ -85,8 +86,13 @@ export class PackageBuild {
     // It can also stop after the step is over.
     gone.catch(() => undefined);
     if (phase === 'prepare') {
-      const needed = (await Promise.race([step.prepare?.(start), gone])) ?? [];
-      return { needed: [needed].flat().map(String), warnings, details: '' };
+      const prepared = isOn ? await Promise.race([step.prepare?.(start), gone]) : [];
+      // After it, as it can change what the step needs.
+      const needed = await Promise.race([step.needs?.(start), gone]);
+      return {
+        needed: [prepared ?? [], needed ?? []].flat().map(String),
+        ...{ warnings, details: '' },
+      };
     }
     const folderOf = (folder: StepFolder): BuildFolder => ({
       path: call[folder]!.replaceAll('\\', '/'),
@@ -120,7 +126,7 @@ export class PackageBuild {
       addStep: (options) => {
         check();
         const { id, title, description = '', folder = null, on = true, icon } = options;
-        const { prepare, run } = options;
+        const { prepare, needs, run } = options;
         if (!run && (folder !== null || !prepare)) {
           throw new Error(`The step "${id}" of the build has no run function.`);
         }
@@ -130,7 +136,7 @@ export class PackageBuild {
           this.added.set(key, {
             ...{ key, packageTitle, title, description, folder, isOn: on, fields },
             icon: () => (icon === undefined ? easelIcon('puzzle') : pictureOf(icon)),
-            ...{ prepare, run, gone },
+            ...{ prepare, needs, run, gone },
           });
           return () => {
             this.added.delete(key);

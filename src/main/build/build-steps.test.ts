@@ -8,11 +8,17 @@ import { BuildSteps, type WantedStep } from './build-steps';
 let folder: string;
 let cancel: AbortController;
 let steps: BuildSteps;
+let create: (...steps: WantedStep[]) => BuildSteps;
 let calls: BuildStepCall[];
 const stop = vi.fn();
 const progress = vi.fn();
 const last = (): BuildStepCall => calls.at(-1)!;
 const done = { needed: [], warnings: [], details: '' };
+
+const step = (id: string, isOn = true): WantedStep => ({
+  ...{ key: `trees/${id}`, title: `Step ${id}`, packageTitle: 'Trees', isOn },
+  ...{ options: { depth: 2 }, destination: null, folder: join(folder, 'package') },
+});
 
 const options: BuildOptions = {
   ...{ version: '1.0.0', overwrite: false, minify: true, format: 'folder', destination: 'dist' },
@@ -28,13 +34,10 @@ beforeEach(() => {
   }
   cancel = new AbortController();
   calls = [];
-  const step = (id: string): WantedStep => ({
-    ...{ key: `trees/${id}`, title: `Step ${id}`, packageTitle: 'Trees', isOn: true },
-    ...{ options: { depth: 2 }, destination: null, folder: join(folder, 'package') },
-  });
   const host = { send: (call: BuildStepCall) => calls.push(call), stop, progress };
   const root = join(folder, 'project');
-  steps = new BuildSteps(root, [step('list'), step('map')], options, cancel.signal, host);
+  create = (...steps) => new BuildSteps(root, steps, options, cancel.signal, host);
+  steps = create(step('list'), step('map'));
 });
 afterEach(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
 
@@ -93,6 +96,30 @@ it('names the step that failed, and does not run the next one', async () => {
   steps.answer(last().id, { error: 'No trees.' });
   await expect(made).rejects.toThrow('“Step list” of Trees failed. No trees.');
   expect(calls).toHaveLength(1);
+});
+
+it('asks steps that are off only for what the game needs, and goes on without them', async () => {
+  const off = { ...step('list', false), destination: 'build/list' };
+  steps = create(off, step('quiet', false), step('map'));
+  const prepared = steps.prepare();
+  expect(last()).toMatchObject({ key: 'trees/list', phase: 'prepare', isOn: false });
+  expect(progress).not.toHaveBeenCalled();
+  steps.answer(last().id, { error: 'No trees.' });
+  await vi.waitFor(() => expect(last().key).toBe('trees/quiet'));
+  steps.answer(last().id, { ...done, needed: ['a.png'] });
+  await vi.waitFor(() => expect(last()).toMatchObject({ key: 'trees/map', isOn: true }));
+  steps.answer(last().id, done);
+  expect(await prepared).toEqual(['a.png']);
+
+  const made = steps.run(join(folder, 'game'), join(folder, 'steps'));
+  await vi.waitFor(() => expect(last()).toMatchObject({ key: 'trees/map', phase: 'run' }));
+  steps.answer(last().id, done);
+  const warnings = ['The build may lack files that it needs. No trees.'];
+  expect(await made).toMatchObject([
+    { key: 'trees/list', destination: null, details: '', warnings },
+    { key: 'trees/map', warnings: [] },
+  ]);
+  expect(calls).toHaveLength(4);
 });
 
 it('does not wait for a step after the build was cancelled', async () => {

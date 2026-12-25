@@ -13,7 +13,7 @@ const progress = vi.fn<BuildStepsBridge['progress']>();
 const write = vi.fn<BuildStepsBridge['write']>();
 
 const call = (phase: BuildStepCall['phase']): BuildStepCall => ({
-  ...{ id: phase, key: 'trees/list', phase, version: '1.0.0', minify: true },
+  ...{ id: phase, key: 'trees/list', phase, isOn: true, version: '1.0.0', minify: true },
   ...{ scenes: ['public/scenes/A.scene.json'], startScene: 'public/scenes/A.scene.json' },
   ...{ options: { depth: 3 }, game: 'C:\\tmp\\game', output: 'C:\\tmp\\out' },
 });
@@ -67,6 +67,28 @@ it('gives a step the game and the choices, and tells how it went', async () => {
     output: { path: 'C:/tmp/out' },
   });
   expect(built!.signal.aborted).toBe(true); // nothing goes on after it
+});
+
+it('asks a step what the game needs in every build, but has it prepare only if it is on', async () => {
+  const prepare = vi.fn(() => 'made.png');
+  add({ prepare, needs: () => Promise.resolve(['tree.png']), run: () => undefined });
+  send({ ...call('prepare'), isOn: false });
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledOnce());
+  const nothing = { warnings: [], details: '' };
+  expect(answer).toHaveBeenLastCalledWith('prepare', { needed: ['tree.png'], ...nothing });
+  expect(prepare).not.toHaveBeenCalled();
+
+  send(call('prepare'));
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+  const needed = ['made.png', 'tree.png'];
+  expect(answer).toHaveBeenLastCalledWith('prepare', { needed, ...nothing });
+
+  // Those of packages that do not have it.
+  add({ prepare, run: () => undefined });
+  send({ ...call('prepare'), isOn: false });
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledTimes(3));
+  expect(answer).toHaveBeenLastCalledWith('prepare', { needed: [], ...nothing });
+  expect(prepare).toHaveBeenCalledOnce();
 });
 
 it('shows only the latest of what a step does, a few times each second', () => {

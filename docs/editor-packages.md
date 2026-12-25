@@ -757,9 +757,10 @@ easel.build.addStep({
 | `on`          | Whether it is on until the user turns it off. `true` by default                                                                         |
 | `options`     | What the user can choose, see [below](#options)                                                                                         |
 | `prepare`     | A function that is called before anything is built                                                                                      |
+| `needs`       | A function that names files which the game needs also while the step is off, see below. Optional                                        |
 | `run`         | A function that is called with the finished game, before the last build is replaced. Needed with `folder`, and if there is no `prepare` |
 
-`prepare` and `run` can be asynchronous, and get an object with:
+`prepare`, `needs` and `run` can be asynchronous, and get an object with:
 
 | Member                     | Is                                                                                                                                            |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -786,9 +787,10 @@ easel.build.addStep({
 A build with steps goes like this:
 
 1. Easel checks all choices, so that a wrong folder is found before anything runs.
-2. Every step that is on gets ready with `prepare`, one after the other, in the order they were added.
+2. Every step that is on gets ready with `prepare`, one after the other, in the order they were added. `needs` of
+   each step is called too, after its `prepare`, and also if the user turned the step off.
 3. Easel builds the game without the files that it does not use.
-4. Every step runs with `run`, in the same order. Those without a `folder` add their files to the game, also
+4. Every step that is on runs with `run`, in the same order. Those without a `folder` add their files to the game, also
    to a zip file. A step does not see what the others add in this build.
 5. Easel replaces the last game and folders of steps, all together, and keeps a
    [copy of each](projects.md#stored-builds).
@@ -797,6 +799,25 @@ A build with steps goes like this:
   leaves out the ones that nothing [names](projects.md#which-assets-are-in-a-build), so return their names from
   `prepare` unless the game has them in its code: `return ['levels/map.bin']`. A text is read like one in the
   code of a game, so `'levels/'` keeps all that is in there. The character `'\uffff'` stands for any part: `'levels/\uffff.json'`.
+- **Files the game needs without the step**: return their names from `needs` instead, in the same way. `prepare` and
+  `run` are not called for a step that is off, but the game can still need files that only the package knows of. A
+  step that builds a server, for example, names the prefabs that the server spawns, as players of a server from
+  an earlier build load them too:
+
+  ```js
+  easel.build.addStep({
+    id: 'server',
+    title: 'Server',
+    folder: 'build/server',
+    needs: async () => JSON.parse(await easel.files.readText('server/spawns.json')),
+    run: buildServer,
+  });
+  ```
+
+  It runs in every build, so only read files in it: write nothing, and leave what takes long to `prepare`. An
+  error in it stops the build if the step is on. If it is off, the build goes on without these names, and the
+  window shows the message as a warning. A step needs `run` or `prepare` besides `needs`.
+
 - **What it made**: the result and the [history](projects.md#stored-builds) show the number and size of its
   files. `run` can return a few words to show instead of the number: `return 'For Windows and Linux'`.
 - **Errors**: throw one if the build is no good without the step. The build stops there, and the window says

@@ -14,7 +14,7 @@ import type { ListedFile } from '../../shared/project-files';
 import { resolveInside } from '../projects/paths';
 import { listFiles, type MadeStep } from './build-game';
 
-/** A step of a package that may take part in builds. */
+/** A step of a package that may take part in builds. One that is off only names files to keep. */
 export interface WantedStep extends BuildStepChoice {
   packageTitle: string;
   /** The folder of the package. */
@@ -65,17 +65,20 @@ export class BuildSteps {
   }
 
   /**
-   * Runs the steps on a game that is built.
+   * Runs the steps that are on, on a game that is built.
    * @param game Its folder.
    * @param output A folder for what the steps make.
+   * @returns Also those that are off and warned about something, which made no files.
    */
   async run(game: string, output: string): Promise<MadeStep[]> {
     const made: MadeStep[] = [];
     for (const step of this.steps) {
-      const folder = join(output, step.key);
+      const { key, title, packageTitle, isOn } = step;
+      if (!isOn && !this.warnings.has(key)) continue;
+      const folder = join(output, key);
       await mkdir(folder, { recursive: true });
-      const { details } = await this.ask(step, 'run', game, folder);
-      const { key, title, packageTitle, destination } = step;
+      const details = isOn ? (await this.ask(step, 'run', game, folder)).details : '';
+      const destination = isOn ? step.destination : null;
       made.push({
         ...{ key, title, packageTitle, destination, folder, details },
         warnings: this.warnings.get(key) ?? [],
@@ -88,14 +91,17 @@ export class BuildSteps {
   answer(id: string, answer: BuildStepAnswer): void {
     const { running } = this;
     if (running?.id !== id) return;
-    const { key, title, packageTitle } = running.step;
-    if ('error' in answer) {
+    const { title, packageTitle, isOn } = running.step;
+    if (!('error' in answer)) {
+      this.warn(running.step, answer.warnings);
+      running.resolve(answer);
+    } else if (isOn) {
       running.reject(new Error(`“${title}” of ${packageTitle} failed. ${answer.error}`));
-      return;
+    } else {
+      // The user does without the step, so its mistakes are no reason to have no game.
+      this.warn(running.step, [`The build may lack files that it needs. ${answer.error}`]);
+      running.resolve({ needed: [], warnings: [], details: '' });
     }
-    const known = this.warnings.get(key) ?? [];
-    this.warnings.set(key, [...known, ...answer.warnings]);
-    running.resolve(answer);
   }
 
   tell(id: string, message: string, part: number | null): void {
@@ -147,6 +153,11 @@ export class BuildSteps {
     }
   }
 
+  private warn({ key }: WantedStep, warnings: readonly string[]): void {
+    if (warnings.length === 0) return;
+    this.warnings.set(key, [...(this.warnings.get(key) ?? []), ...warnings]);
+  }
+
   private ask(
     step: WantedStep,
     phase: BuildStepCall['phase'],
@@ -158,7 +169,7 @@ export class BuildSteps {
     const id = randomUUID();
     const call: BuildStepCall = {
       ...{ id, key: step.key, phase, version, minify, scenes, startScene, game, output },
-      options: step.options,
+      ...{ isOn: step.isOn, options: step.options },
     };
     return new Promise((resolve, reject) => {
       const end = (): void => {
@@ -176,7 +187,7 @@ export class BuildSteps {
         resolve: (answer) => (end(), resolve(answer)),
         reject: (error) => (end(), reject(error)),
       };
-      this.host.progress(step.title, '', null);
+      if (step.isOn) this.host.progress(step.title, '', null);
       this.host.send(call);
     });
   }

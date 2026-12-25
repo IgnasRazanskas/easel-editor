@@ -724,7 +724,8 @@ names it, or a file that is in the build for that reason:
   `index.html`, CSS and Vue files. Text in comments does not count, except in HTML and CSS.
 - **Data files** that are used, such as your own `.json`: any path in them, from `public/` or from the
   folder of the file.
-- **Steps of packages**: what their [`prepare`](editor-packages.md#build-game) returns.
+- **Steps of packages**: what their [`prepare`](editor-packages.md#build-game) returns if they are on, and what
+  their `needs` returns whether they are on or off.
 
 These are always in the build: files with [tags](#asset-tags), all `.js`, `.mjs`, `.cjs` and `.wasm`
 files, `game-settings.json`, `asset-tags.json`, `texture-settings.json`, and what hosts and browsers ask
