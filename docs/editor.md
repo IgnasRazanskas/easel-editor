@@ -2,7 +2,8 @@
 
 Easel is an Electron app for Windows, macOS and Linux, with a dark interface laid out like Unity. The
 look is near-black blue-grey panels with rounded controls; the active tab has a blue underline, and
-selected rows, active tools and the **Add Component** button are bright blue.
+selected rows, active tools and the **Add Component** button are bright blue. Scrollbars are thin,
+rounded and grey, without arrows, and get lighter under the mouse.
 It opens on a list of projects; opening one shows the editor window.
 Every window, including the windows that play a game, has the Easel icon: a white easel on a blue
 rounded square.

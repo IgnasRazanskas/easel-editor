@@ -17,6 +17,9 @@
   --text: #d6d9de;
   --text-dim: #8b9099;
   --accent: #3b82f6;
+  --scrollbar: #40444b;
+  --scrollbar-hover: #565b64;
+  --scrollbar-active: #6b717b;
   --prefab: #7fb6f2;
   --missing: #e07a72;
   --axis-x: #c0544f;
@@ -40,6 +43,33 @@
 /* Also hides elements whose own styles set a display. */
 [hidden] {
   display: none !important;
+}
+
+/*
+ * Every scrollbar: a rounded thumb without a track or arrows. An element with its own scrollbar-width
+ * or scrollbar-color gets the browser's scrollbar instead of this one.
+ */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* The transparent border keeps the thumb off the edges, but can be dragged too. */
+::-webkit-scrollbar-thumb {
+  min-width: 28px;
+  min-height: 28px;
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background: var(--scrollbar) content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-hover);
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-active);
 }
 
 html,
