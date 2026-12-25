@@ -38,7 +38,7 @@ export function scriptFileName(typed: string): string {
  */
 export function scriptClassName(fileName: string): string | null {
   const dot = fileName.lastIndexOf('.');
-  const base = dot > 0 ? fileName.slice(0, dot) : fileName;
+  const base = dot < 0 ? fileName : fileName.slice(0, dot);
   const words = base.split(/[^\p{L}\p{N}_$]+/u).filter((word) => word !== '');
   const name = words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('');
   if (name === '' || !/[\p{L}\p{N}]/u.test(name)) return null;
