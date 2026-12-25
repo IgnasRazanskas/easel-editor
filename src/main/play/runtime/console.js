@@ -609,11 +609,12 @@ export function installConsole({ target = console, win = window, storage } = {})
     showPackages(consoles) {
       const keys = [SERVER_PANE, ...consoles.map(({ key }) => key)];
       for (const key of [...panes.keys()]) if (!keys.includes(key)) showPane(key, null);
-      for (const { key, title, problem, output } of consoles) {
-        const nothing = [{ text: 'Nothing was printed yet.', isError: false }];
+      for (const { key, title, status, problem, empty, output } of consoles) {
+        const nothing = [{ text: empty, isError: false }];
+        const now = status ?? problem;
         showPane(key, {
           title,
-          status: problem === null ? title : `${title} · ${problem}`,
+          status: now === null ? title : `${title} · ${now}`,
           output: output.length > 0 ? output : nothing,
         });
       }

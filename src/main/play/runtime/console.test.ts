@@ -446,7 +446,7 @@ it('shows what packages print beside the messages, while they do', () => {
   game.expand();
   game.showServer(serverState({ output: 'Ada joined\n' }));
   const baker = {
-    ...{ key: 'trees/bake', title: 'Tree Baker', problem: null },
+    ...{ key: 'trees/bake', title: 'Tree Baker', status: null, problem: null, empty: 'No trees.' },
     output: [
       { text: 'Oak\n', isError: false },
       { text: 'No bark\n', isError: true },
@@ -461,6 +461,9 @@ it('shows what packages print beside the messages, while they do', () => {
 
   game.showPackages([{ ...baker, problem: 'It ended with the code 1.' }]);
   expect(texts('.pane .status')[1]).toBe('Tree Baker · It ended with the code 1.');
+  game.showPackages([{ ...baker, status: 'baking', problem: 'Old', output: [] }]);
+  expect(texts('.pane .status')[1]).toBe('Tree Baker · baking');
+  expect(texts('.pane .output')[1]).toBe('No trees.');
   game.showPackages([]);
   expect(texts('.pane .status')).toEqual(['Server · not running']);
 });

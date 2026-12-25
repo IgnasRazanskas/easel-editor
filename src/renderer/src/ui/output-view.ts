@@ -21,13 +21,18 @@ export class OutputView {
   private isFollowing = true;
 
   constructor(emptyText: string) {
-    this.text.dataset['empty'] = emptyText;
+    this.emptyText = emptyText;
     this.problemLine.hidden = true;
     this.element.append(this.problemLine, this.text);
     this.text.addEventListener('scroll', () => {
       const { scrollHeight, scrollTop, clientHeight } = this.text;
       this.isFollowing = scrollHeight - scrollTop - clientHeight < 20;
     });
+  }
+
+  /** Shown while there is no output. */
+  set emptyText(text: string) {
+    this.text.dataset['empty'] = text;
   }
 
   write(text: string, isError: boolean): void {

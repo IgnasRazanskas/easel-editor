@@ -573,6 +573,9 @@ if (problem) log.show();
 | `print(line, isError)`          | Adds a line                                                                                                                                                          |
 | `clear()`                       | Empties it. The problem stays                                                                                                                                        |
 | `problem`                       | What is wrong now, or `null`. It stays above the text and in the [Console](editor.md#status-line-and-console) of Easel as **Package** until it is set to `null`      |
+| `status`                        | What goes on now, such as `'running on port 7777'`, or `null`. Play windows show it beside the title, instead of the problem                                         |
+| `empty`                         | What it shows while there is no text. Also an option of `add`                                                                                                        |
+| `inPlay`                        | Whether Play windows show it now. Also an option of `add`                                                                                                            |
 | `follow(program)`               | Shows what a [program in the background](#programs-in-the-background) printed and prints from now on, and sets `problem` when it ends. The one from before is let go |
 | `show()`, `isShown`, `remove()` | Like those of a [panel](#panels)                                                                                                                                     |
 

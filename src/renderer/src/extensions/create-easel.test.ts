@@ -219,7 +219,8 @@ describe('the easel API', () => {
       expect(panel().querySelector('.output-problem')?.textContent).toBe(program.problem);
       expect(consoles.inPlay).toEqual([
         {
-          ...{ key: 'maps/cuts', title: 'Cuts', problem: program.problem },
+          ...{ key: 'maps/cuts', title: 'Cuts', problem: program.problem, status: null },
+          empty: 'Nothing was printed yet.',
           output: [
             { text: 'Cutting\n', isError: false },
             { text: 'No saw\n', isError: true },
@@ -228,6 +229,14 @@ describe('the easel API', () => {
       ]);
       cuts.problem = null;
       expect(consoles.problems).toEqual([]);
+      Object.assign(cuts, { status: 'sawing', empty: 'No walls.', inPlay: false });
+      expect(consoles.inPlay).toEqual([]);
+      cuts.clear();
+      cuts.inPlay = true;
+      expect(consoles.inPlay).toMatchObject([{ status: 'sawing', empty: 'No walls.', output: [] }]);
+      expect(panel().querySelector<HTMLElement>('.output-text')!.dataset['empty']).toBe(
+        'No walls.',
+      );
       cuts.problem = 'Dull';
       cuts.remove();
       expect([consoles.problems, consoles.inPlay, lines.size]).toEqual([[], [], 0]);

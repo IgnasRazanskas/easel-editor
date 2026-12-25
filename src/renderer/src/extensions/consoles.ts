@@ -7,9 +7,14 @@ import type { Added, ConsoleOptions, Consoles, OutputConsole, Program } from './
 /** How much of a console Play windows show, in characters. */
 const MAX_IN_PLAY = 50_000;
 
+const NOTHING = 'Nothing was printed yet.';
+
 /** What one console has, apart from its panel. */
 class ConsoleEntry {
   private _problem: string | null = null;
+  private _status: string | null = null;
+  private _empty = NOTHING;
+  private _inPlay = false;
   private output: ProgramOutput[] = [];
   private length = 0;
   key = '';
@@ -17,9 +22,39 @@ class ConsoleEntry {
   constructor(
     readonly packageTitle: string,
     readonly title: string,
-    readonly inPlay: boolean,
     private readonly all: PackageConsoles,
   ) {}
+
+  /** Whether Play windows show it. */
+  get inPlay(): boolean {
+    return this._inPlay;
+  }
+
+  set inPlay(inPlay: boolean) {
+    if (inPlay === this._inPlay) return;
+    this._inPlay = inPlay;
+    this.all.onPlay();
+  }
+
+  get status(): string | null {
+    return this._status;
+  }
+
+  set status(status: string | null) {
+    if (status === this._status) return;
+    this._status = status;
+    if (this.inPlay) this.all.onPlay();
+  }
+
+  get empty(): string {
+    return this._empty;
+  }
+
+  set empty(empty: string) {
+    if (empty === this._empty) return;
+    this._empty = empty;
+    if (this.inPlay) this.all.onPlay();
+  }
 
   get problem(): string | null {
     return this._problem;
@@ -33,14 +68,13 @@ class ConsoleEntry {
   }
 
   write(text: string, isError: boolean): void {
-    if (!this.inPlay) return;
     this.output.push({ text, isError });
     this.length += text.length;
     if (this.length > 2 * MAX_IN_PLAY) {
       this.output = this.lastOutput;
       this.length = MAX_IN_PLAY;
     }
-    this.all.onPlay();
+    if (this.inPlay) this.all.onPlay();
   }
 
   clear(): void {
@@ -77,7 +111,10 @@ export class PackageConsoles {
   get inPlay(): ConsoleInPlay[] {
     return [...this.entries]
       .filter(({ inPlay }) => inPlay)
-      .map(({ key, title, problem, lastOutput }) => ({ key, title, problem, output: lastOutput }));
+      .map(({ key, title, status, problem, empty, lastOutput }) => ({
+        ...{ key, title, status, problem, empty },
+        output: lastOutput,
+      }));
   }
 
   add(entry: ConsoleEntry): void {
@@ -88,7 +125,7 @@ export class PackageConsoles {
   remove(entry: ConsoleEntry): void {
     entry.problem = null;
     this.entries.delete(entry);
-    if (entry.inPlay) this.onPlay();
+    entry.inPlay = false;
   }
 }
 
@@ -103,9 +140,10 @@ export function createConsoles(
   add: (kind: string, id: string, cleanup: (id: string) => () => void) => Added,
 ): Consoles {
   return {
-    add({ id, title, inPlay = false }: ConsoleOptions): OutputConsole {
-      const view = new OutputView('Nothing was printed yet.');
-      const entry = new ConsoleEntry(packageTitle, title, inPlay, all);
+    add({ id, title, inPlay = false, empty = NOTHING }: ConsoleOptions): OutputConsole {
+      const view = new OutputView(empty);
+      const entry = new ConsoleEntry(packageTitle, title, all);
+      Object.assign(entry, { inPlay, empty });
       const panel = (): `package:${string}` => `package:${entry.key}`;
       let isRemoved = false;
       let isMidLine = false;
@@ -158,6 +196,26 @@ export function createConsoles(
         },
         set problem(problem) {
           showProblem(problem);
+        },
+        get status() {
+          return entry.status;
+        },
+        set status(status) {
+          if (!isRemoved) entry.status = status ? String(status) : null;
+        },
+        get empty() {
+          return entry.empty;
+        },
+        set empty(empty) {
+          if (isRemoved) return;
+          entry.empty = String(empty);
+          view.emptyText = entry.empty;
+        },
+        get inPlay() {
+          return entry.inPlay;
+        },
+        set inPlay(inPlay) {
+          if (!isRemoved) entry.inPlay = inPlay === true;
         },
         follow(program: Program) {
           leave();

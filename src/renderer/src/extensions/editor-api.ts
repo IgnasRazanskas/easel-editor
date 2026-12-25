@@ -582,6 +582,8 @@ export interface ConsoleOptions {
   title: string;
   /** Whether it is also beside the messages of the game in Play windows. False by default. */
   inPlay?: boolean;
+  /** Shown while there is no text. */
+  empty?: string;
 }
 
 /** Text and errors, of which the last 50,000 characters stay. */
@@ -596,6 +598,15 @@ export interface OutputConsole extends Added {
    * Games that show this console print it as an error.
    */
   problem: string | null;
+  /**
+   * What goes on now, such as `running on port 7777`. Play windows show it beside the title, instead of
+   * the problem.
+   */
+  status: string | null;
+  /** Can change, like {@link ConsoleOptions.inPlay}. */
+  inPlay: boolean;
+  /** Can change, like {@link ConsoleOptions.empty}. */
+  empty: string;
   /**
    * Shows what a program in the background printed and prints, and `program.problem` when it ends.
    * Only one at a time.

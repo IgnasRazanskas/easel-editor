@@ -14,8 +14,12 @@ export interface ConsoleInPlay {
   /** The package, a slash and its own name for the console. */
   key: string;
   title: string;
+  /** What goes on now, beside the title. Null for what is wrong. */
+  status: string | null;
   /** What is wrong now. */
   problem: string | null;
+  /** Shown while there is no output. */
+  empty: string;
   output: ProgramOutput[];
 }
 
