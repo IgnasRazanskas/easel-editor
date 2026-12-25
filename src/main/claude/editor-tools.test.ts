@@ -16,12 +16,10 @@ const message = (type: string, text: string, more = {}) => ({
 let windows: PlayWindow[];
 let calls: ClaudeToolCall[];
 let tools: EditorTools;
-let addServer: () => Promise<boolean>;
 let packageTools: PackageTool[];
 const reloadProject = vi.fn(() => Promise.resolve());
 
 beforeEach(() => {
-  addServer = () => Promise.resolve(true);
   vi.useFakeTimers();
   windows = [];
   calls = [];
@@ -31,7 +29,6 @@ beforeEach(() => {
     send: (call) => calls.push(call),
     reloadProject,
     playWindows: () => windows,
-    addServer: () => addServer(),
     packagePages: () => [{ name: 'inventory/guide', title: 'Inventory', text: '# Guide' }],
     packageTools: () => packageTools,
   });
@@ -105,17 +102,6 @@ it('says when a game could not be started, or hangs', async () => {
   const hanging = describeGame({ read: () => new Promise(() => undefined) });
   await vi.advanceTimersByTimeAsync(5000);
   expect(await hanging).toContain('does not respond');
-});
-
-it('adds a multiplayer server, or says why it did not', async () => {
-  expect((await tools.call('add_server', {})).text).toContain('Added server/');
-  addServer = () => Promise.resolve(false);
-  expect((await tools.call('add_server', {})).text).toContain('Nothing was changed');
-  addServer = () => Promise.reject(new Error('It has files in it.'));
-  expect(await tools.call('add_server', {})).toEqual({
-    text: 'It has files in it.',
-    isError: true,
-  });
 });
 
 it('keeps errors when there are many logs', async () => {

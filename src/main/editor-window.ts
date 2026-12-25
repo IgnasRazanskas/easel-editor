@@ -111,12 +111,6 @@ export class EditorWindow {
           players: pages,
           close: () => game.destroy(),
         })),
-      addServer: async () => {
-        if (hasServer(path)) return false;
-        await addServer(path);
-        this.gameServer.refresh();
-        return true;
-      },
       packagePages: () => packagePages(session.packages),
       packageTools: () => this.packageTools,
     });

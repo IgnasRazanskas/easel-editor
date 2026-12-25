@@ -429,6 +429,7 @@ export function startEditor(root: HTMLElement): void {
           settled,
           play: () => game.play(1),
           packageTool: (name) => extensions.ai.find(name),
+          offerPackage: (url) => packages?.offer(url),
         },
         name,
         input,

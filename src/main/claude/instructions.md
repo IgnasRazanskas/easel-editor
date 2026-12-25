@@ -192,23 +192,12 @@ with `character-controller`, and never set the position of a dynamic body each f
 
 ### Multiplayer
 
-Read the page `multiplayer` before anything about it. Do not write your own WebSocket code or server.
+Do not write your own WebSocket code or server. If you have no page `easel-net/multiplayer`, the project
+lacks the package for it: call `add_package` with `https://github.com/IgnasRazanskas/easel-multiplayer`.
+With their next message, you have its docs and tools.
 
-- `add_server` adds a Rust server in `server/`. The rules and the code of objects go in
-  `server/src/main.rs` and new modules next to it; leave `server/crates/` alone.
-- Give objects that all players share a `network-object` component. Use authority `owner` for the
-  character of a player and `server` for the rest, and decide what matters, such as damage, on the
-  server.
-- In scripts, take input and move the camera only if `entity.network.isOwner`. State goes in
-  variables, and what happens once in calls. Never trust the arguments of a call on the server.
-- For players behind routers, use `host({ relay: 'steam' })` and `connect('steam://…')`. Nothing else
-  changes for Steam, so do not write code of your own for it.
-- `play` does not start the server, but restarts one that the user started, with the code and saved
-  scenes of now. Check the code with `cargo check` in `server/`. If it is not started, tell the user
-  to click **Start Server** next to Play. It needs Rust, which you do not install without asking.
-  `read_console` lacks what the server prints; the user sees that in the **Server Console** panel of
-  the editor and in the console of the Play window.
-  To see when messages were printed, the user can click **Time** there; do not add times to logs.
+- To see when messages were printed, the user can click **Time** in the console of a Play window; do not
+  add times to logs.
 - A Play window with two games has a divider the user drags, or right-clicks to make the two even.
   Easel remembers it as `playSplit` in `.easel/user.json`; do not edit that.
 
@@ -233,7 +222,8 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
   `__packages/<name>/assets/` in asset paths. Changes to a folder of the user affect other projects, so
   ask first. Downloaded versions are read-only: the user can choose **Edit a Copy…** in the **Package
   Manager**. The user also links packages and chooses versions there, not in
-  `.easel/packages.json`. They can drag packages from `https://easel.ignasr.com/packages/`.
+  `.easel/packages.json`. They can drag packages from `https://easel.ignasr.com/packages/`, and
+  `add_package` asks them about one whose address you know.
 - **Components of packages** (page `packages`), such as `inventory:container`: `get_component_types`
   lists them with their fields, which go next to `type` and not in `attributes`. Scripts use them as
   `entity.<property>`. `(placeholder)` behind one means that its package is missing or turned off, or
@@ -260,8 +250,8 @@ Read the page `multiplayer` before anything about it. Do not write your own WebS
 - **Version control** (page `version-control`): the user commits and merges in the **Version Control**
   panel. Do not commit, switch branches or discard changes unless they ask.
 - **Build Game** makes the finished web build, and **Test on a phone** serves the game to phones; both
-  are buttons for the user. `npm run build` works too, but only Build Game also makes the finished
-  multiplayer server, for Windows and Linux (page `multiplayer`). It leaves
+  are buttons for the user. `npm run build` works too, but only Build Game runs the steps of packages,
+  such as the one that makes a multiplayer server. It leaves
   out assets that no scene, setting or code names, so write paths out in scripts
   (`'levels/' + n + '.json'` is fine), and tag assets whose paths scripts get in another way (page
   `projects`). It minifies everything and removes comments, so do not minify files by hand, or

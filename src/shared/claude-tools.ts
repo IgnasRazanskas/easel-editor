@@ -399,13 +399,11 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
     inMain: true,
   },
   {
-    name: 'add_server',
-    title: 'Add a multiplayer server',
+    name: 'add_package',
+    title: 'Add a package',
     description:
-      'Writes a Rust server for multiplayer to server/ of the project. Does nothing if there is one. Read the docs page "multiplayer" first.',
-    inputSchema: input(),
-    inMain: true,
-    changes: true,
+      'Asks the user to add a package to the project, and does not wait for the answer. The tools and docs of a package are there from their next message on.',
+    inputSchema: input({ url: text('The https address of its Git repository.') }, 'url'),
   },
 ];
 

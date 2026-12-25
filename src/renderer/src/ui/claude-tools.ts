@@ -59,6 +59,8 @@ export interface ToolContext {
   play: () => Promise<boolean>;
   /** Finds a tool that a package added. */
   packageTool: (name: string) => PackageToolRunner | undefined;
+  /** Shows the user the question whether to add the package from this repository. */
+  offerPackage: (url: string) => unknown;
 }
 
 interface PackageToolRunner {
@@ -75,7 +77,7 @@ const NOT_SAVED =
 const running = new WeakMap<Editor, Promise<unknown>>();
 
 /**
- * Runs the tools that Claude has in the editor. Nothing here asks the user or drops changes. After
+ * Runs the tools that Claude has in the editor. Nothing here waits for the user or drops changes. After
  * a call that changed something, the scene and the open prefab are saved, also with the changes of
  * the user, and the undo history is cleared.
  */
@@ -326,6 +328,15 @@ const TOOLS: Record<string, (context: ToolContext, input: Input) => string | Pro
     }
     refuseUnsaved(context.editor);
     return openScene(context, file);
+  },
+
+  add_package({ offerPackage }, { url }) {
+    if (typeof url !== 'string' || !URL.canParse(url) || new URL(url).protocol !== 'https:') {
+      throw new Error('url must be the https address of a Git repository.');
+    }
+    // The answer can take longer than a tool may.
+    offerPackage(url);
+    return 'Easel asks the user now. Finish your turn: with their next message, you have the tools and docs of the package if they added it.';
   },
 
   async save({ editor, documents, settled }) {

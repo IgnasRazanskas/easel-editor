@@ -65,6 +65,7 @@ beforeEach(() => {
     settled: () => Promise.resolve(),
     play: vi.fn(() => Promise.resolve(true)),
     packageTool: () => undefined,
+    offerPackage: vi.fn(),
   };
 });
 
@@ -240,6 +241,16 @@ it('lists what there is', async () => {
   expect(await ok('get_component_types')).toContain('script:rotate');
   expect(await ok('get_component_types', { types: ['light'] })).toContain('"intensity":1');
   expect(await fails('get_project', { kind: 'music' })).toContain('scenes, scripts');
+});
+
+it('leaves it to the user whether a package is added', async () => {
+  const url = 'https://github.com/ada/tween';
+  expect(await ok('add_package', { url })).toContain('Easel asks the user');
+  expect(context.offerPackage).toHaveBeenCalledWith(url);
+  for (const wrong of [undefined, 'tween', 'javascript:alert(1)']) {
+    expect(await fails('add_package', { url: wrong })).toContain('https address');
+  }
+  expect(context.offerPackage).toHaveBeenCalledOnce();
 });
 
 it('lists the components that packages add', async () => {

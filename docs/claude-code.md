@@ -300,15 +300,15 @@ With every message the AI is told the open scene or prefab with its objects, the
 it changed, the scenes, scripts, prefabs, assets and packages of the project. Besides the files of the
 project, it has these tools of Easel:
 
-| Tools                                                                                                                    | What they do                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `get_scene`, `get_objects`, `get_project`, `get_component_types`, `read_docs`                                            | Look at the open scene, the project, the components there are, also those of packages, and this documentation                                                                       |
-| `create_objects`, `create_ui`, `update_objects`, `move_objects`, `duplicate_objects`, `delete_objects`, `select_objects` | Change or select objects of the open scene or prefab, with their components and [scene icons](scene-format.md#scene-icons) and [Hierarchy colors](scene-format.md#hierarchy-colors) |
-| `place_objects`                                                                                                          | Place objects with the [Transform actions](editor.md#transform-actions), such as at the Scene view's camera or on the ground                                                        |
-| `create_prefab`, `apply_to_prefab`, `open_prefab`, `close_prefab`                                                        | Make and change prefabs                                                                                                                                                             |
-| `create_scene`, `open_scene`, `update_scene_settings`, `save`                                                            | Work with scenes                                                                                                                                                                    |
-| `play`, `read_console`, `stop_play`                                                                                      | Play the open scene, read errors, warnings and logs, and close the Play windows it opened                                                                                           |
-| `add_server`                                                                                                             | Add a [multiplayer server](multiplayer.md#the-server) to the project                                                                                                                |
+| Tools                                                                                                                    | What they do                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_scene`, `get_objects`, `get_project`, `get_component_types`, `read_docs`                                            | Look at the open scene, the project, the components there are, also those of packages, and this documentation                                                                                                   |
+| `create_objects`, `create_ui`, `update_objects`, `move_objects`, `duplicate_objects`, `delete_objects`, `select_objects` | Change or select objects of the open scene or prefab, with their components and [scene icons](scene-format.md#scene-icons) and [Hierarchy colors](scene-format.md#hierarchy-colors)                             |
+| `place_objects`                                                                                                          | Place objects with the [Transform actions](editor.md#transform-actions), such as at the Scene view's camera or on the ground                                                                                    |
+| `create_prefab`, `apply_to_prefab`, `open_prefab`, `close_prefab`                                                        | Make and change prefabs                                                                                                                                                                                         |
+| `create_scene`, `open_scene`, `update_scene_settings`, `save`                                                            | Work with scenes                                                                                                                                                                                                |
+| `play`, `read_console`, `stop_play`                                                                                      | Play the open scene, read errors, warnings and logs, and close the Play windows it opened                                                                                                                       |
+| `add_package`                                                                                                            | Ask the user to [add a package](packages.md#online-packages), such as [Multiplayer](packages.md#multiplayer), without waiting for the answer. The tools and docs of the package are there with the next message |
 
 Changes of the scene go through the editor and show at once. Claude and ChatGPT have the same tools.
 Codex reaches them at an address of the computer itself (`127.0.0.1`), which only works with a key that
@@ -324,8 +324,7 @@ What the AI does is saved, and **cannot be undone** with `Ctrl+Z`; go back with 
 [history](#history) instead. Sending a message saves the open scene and prefab, which can still be
 undone. While the AI works, the editor saves and then clears the undo and redo history:
 
-- after each tool of Easel that changes the scene or a prefab, creates a scene, saves, or adds a
-  multiplayer server;
+- after each tool of Easel that changes the scene or a prefab, creates a scene or saves;
 - after each change of a file and each command of the AI that succeeded. A command counts even if it
   only reads, such as `git status`.
 

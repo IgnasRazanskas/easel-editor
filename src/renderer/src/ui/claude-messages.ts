@@ -113,7 +113,7 @@ const TOOL_ICONS: Record<string, IconName> = {
   play: 'play',
   read_console: 'output',
   stop_play: 'stop',
-  add_server: 'server',
+  add_package: 'prefab',
 };
 
 /** What stands for a tool. Those that are not known, such as of other servers, get a plug. */
