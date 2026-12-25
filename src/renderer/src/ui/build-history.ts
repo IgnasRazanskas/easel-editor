@@ -72,7 +72,7 @@ export class BuildHistory {
   }
 
   private row(build: StoredBuild): HTMLElement {
-    const { version, date, game, server, steps, scenes, startScene } = build;
+    const { version, date, game, steps, scenes, startScene } = build;
     const files = game?.files === 1 ? '1 file' : `${game?.files} files`;
     const made = new Date(date).toLocaleString(undefined, {
       dateStyle: 'medium',
@@ -106,11 +106,6 @@ export class BuildHistory {
           game && `Web build: ${files}, ${formatSize(game.bytes)}`,
           'No web build',
         ),
-        part(
-          icon('server'),
-          server && `Server for ${server.systems.join(', ')}: ${formatSize(server.bytes)}`,
-          'No server',
-        ),
         ...steps.map(({ key, title, files, bytes, details }) => {
           const about = details || (files === 1 ? '1 file' : `${files} files`);
           return part(this.iconOf(key), `${title}: ${about}, ${formatSize(bytes)}`, '');
@@ -135,9 +130,8 @@ export class BuildHistory {
   }
 
   private async delete(build: StoredBuild): Promise<void> {
-    const { version, server, steps } = build;
-    const parts = ['the game', server && 'its server', steps.length > 0 && 'what packages added'];
-    const what = listed(parts.filter((name) => typeof name === 'string'));
+    const { version, steps } = build;
+    const what = steps.length > 0 ? 'the game and what packages added' : 'the game';
     const isSure = await askToConfirm(
       this.element,
       `Delete build ${version}?`,
@@ -150,14 +144,8 @@ export class BuildHistory {
   }
 }
 
-function sizeOf({ game, server, steps }: StoredBuild): number {
-  return [game, server, ...steps].reduce((sum, part) => sum + (part?.bytes ?? 0), 0);
-}
-
-/** `Windows and Linux`, or `macOS, Linux and Windows`. */
-export function listed(names: readonly string[]): string {
-  const last = names.at(-1) ?? '';
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${last}` : last;
+function sizeOf({ game, steps }: StoredBuild): number {
+  return [game, ...steps].reduce((sum, part) => sum + (part?.bytes ?? 0), 0);
 }
 
 /** An icon for something that a build can have, dimmed if it does not. */

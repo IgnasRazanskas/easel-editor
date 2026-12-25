@@ -40,8 +40,7 @@ it('starts with every scene, the main one, and folders of the project', async ()
     startScene: MAIN,
     format: 'folder',
     minify: true,
-    server: null,
-    destinations: { folder: 'dist', zip: 'build/my-game.zip', server: 'build/server' },
+    destinations: { folder: 'dist', zip: 'build/my-game.zip' },
     steps: {},
   });
 });
@@ -50,7 +49,7 @@ it('remembers steps of packages, also of those that are missing now', async () =
   const step = (key: string, depth: number): BuildOptions['steps'][number] => ({
     ...{ key, title: 'List', isOn: false, options: { depth }, destination: 'build/list' },
   });
-  const options = { startScene: MAIN, format: 'folder', minify: true, server: null } as const;
+  const options = { startScene: MAIN, format: 'folder', minify: true } as const;
   const build = { ...VERSION, ...options, scenes: [MAIN, LEVEL], destination: 'dist' };
   await rememberBuild(project, { ...build, steps: [step('trees/list', 1), step('maps/a', 2)] });
   await rememberBuild(project, { ...build, steps: [step('trees/list', 3)] });
@@ -63,29 +62,15 @@ it('remembers steps of packages, also of those that are missing now', async () =
   expect((await readBuildState(project)).steps).toEqual(steps);
 });
 
-it('includes the server of a multiplayer game until it is left out', async () => {
-  mkdirSync(join(root, 'server/crates/easel-net'), { recursive: true });
-  expect((await readBuildState(project)).server).toMatchObject({ isIncluded: true });
-  const options = { startScene: MAIN, format: 'folder', minify: true, server: null } as const;
-  const build = { ...VERSION, ...options, scenes: [MAIN, LEVEL], destination: 'dist', steps: [] };
-  await rememberBuild(project, build);
-  expect(shared()).toMatchObject({ build: { server: false } });
-  expect((await readBuildState(project)).server).toMatchObject({ isIncluded: false });
-});
-
 it('checks what the dialog asks for', () => {
   const choices = { scenes: [MAIN], startScene: MAIN, format: 'folder', destination: 'dist' };
   const build = { ...VERSION, ...choices, minify: false, steps: [] };
-  expect(isBuildOptions({ ...VERSION, ...choices, server: null })).toBe(false);
-  expect(isBuildOptions({ ...build, server: null, version: '../1.0.0' })).toBe(false);
-  expect(isBuildOptions({ ...build, server: null })).toBe(true);
-  expect(isBuildOptions({ ...build, server: { destination: 'build/server' } })).toBe(true);
-  for (const server of [undefined, true, {}, { destination: ' ' }]) {
-    expect(isBuildOptions({ ...build, server })).toBe(false);
-  }
+  expect(isBuildOptions({ ...VERSION, ...choices })).toBe(false);
+  expect(isBuildOptions({ ...build, version: '../1.0.0' })).toBe(false);
+  expect(isBuildOptions(build)).toBe(true);
   const step = { key: 'trees/list', title: 'List', isOn: true, options: {}, destination: null };
   const withStep = (change: object): boolean =>
-    isBuildOptions({ ...build, server: null, steps: [{ ...step, ...change }] });
+    isBuildOptions({ ...build, steps: [{ ...step, ...change }] });
   expect(withStep({ options: { depth: 1 } })).toBe(true);
   // The key is part of a path.
   const wrong = [{ key: '../list' }, { key: 'trees/../..' }, { destination: '' }, { options: 1 }];
@@ -101,7 +86,6 @@ it('remembers the choices for everyone, and follows scenes that move', async () 
     startScene: LEVEL,
     format: 'zip',
     destination: 'anywhere.zip',
-    server: null,
     minify: false,
     steps: [],
   });

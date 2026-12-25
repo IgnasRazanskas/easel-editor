@@ -78,18 +78,9 @@ function build(options: Partial<BuildJob> = {}) {
     startScene: LEVEL,
     format: 'folder',
     destination: 'dist',
-    server: null,
     minify: true,
     steps: [],
     needed: [],
-    serverBuild: {
-      programs: ['game-server', 'game-server.exe'].map((name) => ({
-        path: join(temporary, name),
-        name,
-      })),
-      systems: ['Windows', 'Linux'],
-      missing: [],
-    },
     ...options,
   };
   return buildGame(job, { progress, beforePlacing, runSteps });
@@ -360,49 +351,6 @@ it('makes a zip with the page at its top', SLOW, async () => {
   expect(existsSync(join(game, 'dist'))).toBe(false);
 });
 
-it('puts the server into a folder of its own, with what it reads of the game', SLOW, async () => {
-  const settings = { public: '../public', scene: 'scenes/Main.scene.json', maxPlayers: 4 };
-  write('server/server.json', JSON.stringify({ ...settings, playerPrefab: 'Player.prefab.json' }));
-  write('public/Player.prefab.json', '{}');
-  write('public/Unused.prefab.json', '{}');
-  writeFileSync(join(temporary, 'game-server'), 'program');
-  writeFileSync(join(temporary, 'game-server.exe'), 'program');
-  const server = { destination: 'build/server' };
-  await build({ server });
-  const result = await build({ server }); // again, over the one before
-
-  const folder = join(game, 'build/server');
-  expect(result.server!.path).toBe(realpathSync(folder));
-  expect(result.server!.bytes).toBeGreaterThan(0);
-  expect(
-    readdirSync(folder, { recursive: true })
-      .map((p) => String(p).replaceAll('\\', '/'))
-      .sort(),
-  ).toEqual([
-    'easel-build.json',
-    'game-server',
-    'game-server.exe',
-    'public',
-    'public/Player.prefab.json',
-    'public/scenes',
-    'public/scenes/Level.scene.json',
-    'public/scenes/Main.scene.json',
-    'server.json',
-  ]);
-  expect(JSON.parse(readFileSync(join(folder, 'server.json'), 'utf8'))).toEqual({
-    ...settings,
-    public: 'public',
-    playerPrefab: 'Player.prefab.json',
-  });
-  expect(existsSync(join(game, 'dist/server.json'))).toBe(false);
-  expect(existsSync(join(game, 'dist/game-server'))).toBe(false);
-  expect(result.stored.server).toEqual({
-    bytes: result.server!.bytes,
-    systems: ['Windows', 'Linux'],
-  });
-  expect(existsSync(join(game, '.easel/builds/0.0.1/server/game-server.exe'))).toBe(true);
-});
-
 it('replaces an earlier build, but not after a build that failed', SLOW, async () => {
   const destination = join(temporary, 'site');
   await build({ destination });
@@ -503,17 +451,6 @@ describe('refuses, before building', () => {
       await expect(build(options), options.destination).rejects.toThrow(message);
     }
     expect(readFileSync(join(game, 'notes/keep.txt'), 'utf8')).toBe('mine');
-  });
-
-  it('a server in a folder with other things, or whose scene is left out', async () => {
-    const at = (destination: string) => build({ server: { destination } });
-    await expect(at('build/server')).rejects.toThrow(/Cannot read server\/server\.json/);
-    write('server/server.json', JSON.stringify({ scene: 'scenes/Unused.scene.json' }));
-    await expect(at('build/server')).rejects.toThrow(/Unused\.scene\.json, which is not in/);
-    await expect(at('dist/server')).rejects.toThrow(/separate folders/);
-    await expect(at('server/out')).rejects.toThrow(/Do not build into/);
-    write('dist/mine.txt', '');
-    await expect(at('dist')).rejects.toThrow(/not a build/);
   });
 
   it('a start scene that is left out, and scenes that do not exist', async () => {

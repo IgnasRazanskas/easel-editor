@@ -209,7 +209,7 @@ How to use it:
 
 Everything updates by itself: the code when a file is saved, the scene as it is edited. Problems do
 not stop Play or a build. Scenes and prefabs that are not open are not checked. The Console does not
-have the output of the [multiplayer server](multiplayer.md#server-console), or messages of games on
+have what packages print in [consoles of their own](editor-packages.md#consoles), or messages of games on
 a [phone](#test-on-a-phone).
 
 ## Hierarchy
@@ -1418,7 +1418,7 @@ and dragging clips into the graph are unsupported.
 
 | Menu       | Items                                                                                                                                                                                                                                                                                                   |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, [Add Multiplayer Server…](multiplayer.md#the-server), Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`)                                        |
+| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, [Add Multiplayer Server…](packages.md#multiplayer), Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`)                                          |
 | Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                                                                                                                    |
 | GameObject | Create Empty, 3D Object ▸ the seven meshes, Transform ▸ the [Transform actions](#transform-actions)                                                                                                                                                                                                     |
 | View       | [Find Action…](#finding-actions) (`Ctrl+T`), Reload, Toggle Developer Tools, Actual Size, Zoom In, Zoom Out, Toggle Full Screen, [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout |
@@ -1638,8 +1638,7 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 ## Build Game
 
 **Build** at the right end of the toolbar, or **File ▸ Build Game…** (`Ctrl+Shift+B`), opens the
-**Build Game** window, which makes a finished web build of the game, and the finished
-[server](multiplayer.md#the-server) of a multiplayer game. Both are unavailable in
+**Build Game** window, which makes a finished web build of the game. Both are unavailable in
 [prefab mode](#prefab-mode).
 
 ```
@@ -1655,9 +1654,6 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 ├───────────────────────────────────────────────────┤
 │ Web build                     [Folder | Zip file] │
 │ Destination   [dist                  ] [Choose…]  │
-├───────────────────────────────────────────────────┤
-│ Multiplayer server                           (on) │
-│ Destination   [build/server          ] [Choose…]  │
 ├───────────────────────────────────────────────────┤
 │ Minify                                       (on) │
 ├───────────────────────────────────────────────────┤
@@ -1680,15 +1676,8 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
   such as itch.io expect.
 - **Destination** is relative to the project or a full path. The default is `dist` for a folder and
   `build/<project name in lower case with hyphens>.zip` for a zip file. **Choose…** asks for one.
-- **Multiplayer server** is only there if the project has [a server](multiplayer.md#the-server).
-  Its switch, on at first, also makes the programs of the server with the files they need, in a folder
-  of its own: `build/server` by default. Its **Destination** is hidden while the switch is off. There
-  is a program for Windows (`game-server.exe`) and one for Linux (`game-server`), and on a Mac one
-  for macOS too; the window names them. It needs Rust. The `scene` of `server/server.json` has to be
-  one of the checked scenes. See [A dedicated server](multiplayer.md#a-dedicated-server) for what
-  each needs and how to run it.
-- **Minify**, on at first, makes every file of the game and the programs of the server as small as
-  they get, without comments. It does not make them slower. Turn it off to read the code of a build in
+- **Minify**, on at first, makes every file of the game as small as it gets, without comments. It does
+  not make the game slower. Turn it off to read the code of a build in
   the developer tools of a browser. See [Minified builds](projects.md#minified-builds).
 - **Steps of packages** have a puzzle piece, the name of the package and a switch each, above **Minify**. They
   are there while a [linked package](packages.md) that [adds to Build Game](editor-packages.md#build-game)
@@ -1697,18 +1686,16 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 - **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
   and Build**, and saves first.
 
-Building takes a few seconds, or minutes for a server that is built for the first time. The window says
-what it does meanwhile, such as **Building the server: For Linux…**, and a line moves along the top of the
+Building takes a few seconds, or longer with steps of packages. The window says
+what it does meanwhile, and a line moves along the top of the
 buttons. **Cancel** stops it and leaves the last build as it was; at the very end, while the last build is
 replaced, it is too late for that. The window can be closed while it builds; a notification then
 tells how it went. Closing the project or reloading the editor cancels the build. When it is done, a line above the buttons for the game says how many files there
 are, how large they are and where, and **Show in Folder** opens the folder or shows the zip file.
-Another line is for the server, which names the systems that have a program and whose folder **Show
-Server** opens. If the server could not be built for another system than this computer's, the build
-still finishes, and the window says which one and why. Each step of a package that made something has a line
-too, and what it could not do is shown above the lines. A build that fails says why there,
-such as the first error in the Rust code, and leaves an earlier build as it was. Stop a built server that
-still runs before you build into its folder again.
+Each step of a package that made something has a line
+too, and what it could not do is shown above the lines. A build that fails says why there, and
+leaves an earlier build as it was. Stop a program in the folder of a step that
+still runs before you build into it again.
 
 Assets that the game does not use are left out of the build: images, models, sounds and other files
 that no scene in it, setting or script names. The project keeps them. After building, **Left out 12
@@ -1717,37 +1704,34 @@ one of them in a way that Easel cannot see, give the file a tag in the Inspector
 [Which assets are in a build](projects.md#which-assets-are-in-a-build).
 
 A folder that is built into has its contents replaced, apart from names that start with a dot,
-such as `.git`. The game, its server, the folders of packages and the copy in the
-[history](#build-history) are replaced together at the very end. If one of them cannot be, for example because the server runs, all stay as they
+such as `.git`. The game, the folders of packages and the copy in the
+[history](#build-history) are replaced together at the very end. If one of them cannot be, for example because a program in it runs, all stay as they
 were. The folder has to be new, empty, `dist` of the project, or an earlier build, which has
 an `easel-build.json` file. It cannot be in `public/`, `src/`, `.easel/` or `node_modules/`, or
-have the project in it. The same goes for the folder of the server, which also cannot be `dist` with
-other files in it, in `server/`, or in the folder of the game, or the other way around. Folders that steps
-of packages fill have the same rules as that of the server, and none can be in another. See
+have the project in it. The same goes for the folders that steps of packages fill, which also cannot be
+`dist` with other files in it, or in the folder of the game or of another step, or the other way around. See
 [Building the game](projects.md#building-the-game) for what is in a build and how to put it online.
 
 ### Build history
 
-The project keeps a copy of every build that succeeded, of the game, the server and what packages made, whatever the
+The project keeps a copy of every build that succeeded, of the game and what packages made, whatever the
 **Destination** is. **History** at the top of the Build Game window lists them, the newest first, with
 how many there are and how much space they take together. Each has:
 
 - Its version, how long ago it was built (point at it for the date and time), the size of everything
   together, how many scenes it has (point at it for their names) and **not minified** if **Minify** was off.
-- A globe for the web build and a server icon for the multiplayer server, dimmed if the build does not
-  have it. Point at one for its size, and the number of files or the systems it runs on. A puzzle piece is
-  for a folder that a step of a package made.
+- A globe for the web build, dimmed if the build does not have it, and the icon of each step of a package
+  that made something, a puzzle piece if it is not there now. Point at one for its size and the number of files.
 - **Show in Folder**, which opens its [folder](projects.md#stored-builds), `.easel/builds/<version>/`.
 - **Delete**, which asks first and then deletes it for good, not into the Recycle Bin. What was built
-  into the **Destination** stays. Stop a server that runs from there first.
+  into the **Destination** stays. Stop a program that runs from there first.
 
 Builds are only deleted by hand, so delete old ones if they take too much space. They are not in version
 control: everyone on the project has the builds of their own computer, but all count on from the same
 version. The history cannot be changed while a build runs.
 
-Not possible: starting a build from the history (serve its `game/` folder with any static web server,
-and run the program in `server/`), notes on builds, and reading the version in the code of the game.
+Not possible: starting a build from the history (serve its `game/` folder with any static web server),
+notes on builds, and reading the version in the code of the game.
 
-Also not possible with Build Game: desktop or mobile apps, uploading to a host, a server for ARM computers other than
-this one or with [Steam](multiplayer.md#steam), and building from the command line with these
-choices.
+Also not possible with Build Game: desktop or mobile apps, uploading to a host, and building from the
+command line with these choices.

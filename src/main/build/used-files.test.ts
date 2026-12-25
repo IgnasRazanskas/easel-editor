@@ -36,9 +36,8 @@ function addScene(components: object[], settings = {}): void {
 }
 
 async function used(game: Partial<BuiltGame> = {}): Promise<string[]> {
-  const server = join(folder, 'no-server');
   const found = await findUsedAssets({
-    ...{ folder, assets, scenes: [SCENE], others: [], code: [], server, needed: [] },
+    ...{ folder, assets, scenes: [SCENE], others: [], code: [], needed: [] },
     ...game,
   });
   return [...found].filter((path) => path !== SCENE).sort();
@@ -187,24 +186,12 @@ it('reads public scripts, pages, styles and models, with paths next to them', as
   );
 });
 
-it('keeps the prefabs that a multiplayer server spawns', async () => {
+it('keeps what packages say that they need, also if they only know a part of the path', async () => {
   addScene([]);
-  const names = ['Player', 'Bullet', 'items/Sword', 'Comment', 'Unused'];
+  const names = ['Player', 'items/Sword', 'Unused'];
   addEmpty(...names.map((name) => `prefabs/${name}.prefab.json`));
-  const server = join(folder, 'server');
-  mkdirSync(join(server, 'src'), { recursive: true });
-  writeFileSync(
-    join(server, 'server.json'),
-    JSON.stringify({ playerPrefab: 'prefabs/Player.prefab.json' }),
-  );
-  writeFileSync(
-    join(server, 'src/main.rs'),
-    `// Spawn::new("prefabs/Comment.prefab.json")
-    world.spawn(Spawn::new("prefabs/Bullet.prefab.json"));
-    world.spawn(Spawn::new(&format!("prefabs/items/{name}.prefab.json")));`,
-  );
-  expect(await used({ server })).toEqual([
-    'prefabs/Bullet.prefab.json',
+  const needed = ['prefabs/Player.prefab.json', 'prefabs/items/\uffff.prefab.json'];
+  expect(await used({ needed })).toEqual([
     'prefabs/Player.prefab.json',
     'prefabs/items/Sword.prefab.json',
   ]);

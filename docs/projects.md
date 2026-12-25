@@ -51,8 +51,8 @@ MyGame/
     scripts/rotate.mjs      The sample script
 ```
 
-**File ▸ Add Multiplayer Server…** adds a Rust program in [`server/`](multiplayer.md#the-server). Easel
-does not look for scripts in `server/target/`, which Rust fills when it builds.
+Easel does not look for scripts in `server/target/`, which Rust fills when it builds the server of the package
+[Multiplayer](packages.md#multiplayer).
 
 The starter scene:
 
@@ -208,7 +208,7 @@ the scenes left out, the scene the built game starts with, `"folder"` or `"zip"`
 with a [multiplayer server](multiplayer.md#the-server) whether that is built too, and whether the
 build is [minified](#minified-builds). It is left
 out until the first build, and missing fields mean no scene is left out, the `startScene` of the
-project, a folder, with the server, and minified. `version` is that of the last build that succeeded,
+project, a folder, and minified. `version` is that of the last build that succeeded,
 from which the next one counts on: without it, that is the newest [stored build](#stored-builds), or
 `0.0.1` is next. To go on from another version, type it in Build Game. Easel updates its paths when a scene is moved in the Project panel.
 `steps` has the choices for [steps of packages](editor-packages.md#build-game), by the name of the package, a
@@ -646,9 +646,6 @@ easel-build.json      Only in a folder, so that Easel may build into it again
   Vue plugin that are not installed. Other packages have to be installed.
 - The page and its title are the project's `index.html`. Its favicon is the
   [app icon](game-settings.md#app-icon), if the game has one.
-- **A multiplayer game** gets its server too, in another folder, `build/server` by default, because
-  the web server must not offer it to everyone. See
-  [A dedicated server](multiplayer.md#a-dedicated-server) for what is in it.
 
 The choices are remembered in [`.easel/project.json`](#settings-in-easel). `npm run build` still
 makes a build of its own in `dist`, with all scenes, everything in `public/` and `base` `/`.
@@ -664,7 +661,6 @@ Each build that succeeds is also kept in the project, to test it again later. Th
   0.1.4/
     build.json          What the history shows
     game/               The web build as a folder, also if a zip file was built
-    server/             The finished multiplayer server, if it was built too
     steps/              What steps of packages made, in <package>/<id>/, apart from what is in the game
 ```
 
@@ -677,13 +673,12 @@ Each build that succeeds is also kept in the project, to test it again later. Th
   "scenes": ["scenes/Main.scene.json"],
   "startScene": "scenes/Main.scene.json",
   "game": { "files": 42, "bytes": 7400000 },
-  "server": { "bytes": 9000000, "systems": ["Windows", "Linux"] },
   "steps": [{ "key": "tree-baker/file-list", "title": "File List", "files": 1, "bytes": 2100 }],
   "date": "2026-01-31T12:00:00.000Z"
 }
 ```
 
-`server` is `null` if it was not built. A folder without a readable `build.json`, or whose name is not a
+A folder without a readable `build.json`, or whose name is not a
 version, is not listed. Deleting the folder of a build by hand is fine too. `npm run build` stores
 nothing.
 
@@ -701,16 +696,15 @@ need. What the game does and how fast it runs stay the same:
 | The programs of the server                                                     | Compiled as one piece (`lto = "fat"`, `codegen-units = 1`, `strip = "symbols"`), for speed as before. This takes longer |
 
 Everything else, such as images, models and `.txt` files, stays as it is, and so does a file that
-cannot be read as what its name says, such as `.json` with comments. `server.json` stays readable,
-because it is there to be edited. Texts in code stay too, also shaders with comments in them. Comments
+cannot be read as what its name says, such as `.json` with comments. Texts in code stay too, also shaders with comments in them. Comments
 with licenses are removed like all others: if a license wants its notice shown, show it in the game or
 put it into a `.txt` file with a [tag](#asset-tags).
 
 It replaces `build.minify: false` of the project's Vite config; another minifier that is chosen there is
 used. Source maps are only made if the config has `build.sourcemap`, and have the original code in them.
 
-With **Minify** off, code and styles are bundled but stay readable, files of `public/` are copied as
-they are, and the server is compiled with the release profile of `server/Cargo.toml`.
+With **Minify** off, code and styles are bundled but stay readable, and files of `public/` are copied as
+they are.
 
 ### Which assets are in a build
 
@@ -731,8 +725,6 @@ names it, or a file that is in the build for that reason:
   `index.html`, CSS and Vue files. Text in comments does not count, except in HTML and CSS.
 - **Data files** that are used, such as your own `.json`: any path in them, from `public/` or from the
   folder of the file.
-- **The multiplayer server**: the `.json` files in `server/` and the Rust code in `server/src/`, for
-  prefabs that it spawns.
 - **Steps of packages**: what their [`prepare`](editor-packages.md#build-game) returns.
 
 These are always in the build: files with [tags](#asset-tags), all `.js`, `.mjs`, `.cjs` and `.wasm`

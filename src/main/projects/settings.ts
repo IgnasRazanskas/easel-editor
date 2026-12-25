@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isVersion, type BuildFormat, type SavedStep } from '../../shared/build';
 import { movedPath, toAssetPath, toProjectPath, type FileMove } from '../../shared/project';
+import { FORMER_PARTS } from '../../shared/former-parts';
 import { asRecord, isRecord } from '../../shared/records';
 import { readJson, writeJson } from './json-file';
 
@@ -42,8 +43,6 @@ export interface BuildSettings {
   /** Scene the built game starts with, relative to the project. */
   startScene?: string;
   format: BuildFormat;
-  /** Whether the multiplayer server is built too. Left out for a project that has none. */
-  server?: boolean;
   /** Whether the files are made small, which is the default. */
   minify?: boolean;
   /** The version of the last build that succeeded. */
@@ -66,8 +65,13 @@ export class ProjectSettings {
 
   readBuild(): BuildSettings {
     const { build } = this.readSharedFile();
-    const { excludedScenes, startScene, format, server, minify, version, steps } = asRecord(build);
-    const saved = Object.entries(asRecord(steps)).map(([key, step]) => {
+    const { excludedScenes, startScene, format, minify, version, steps } = asRecord(build);
+    // Those of parts that are packages now were saved under their own name.
+    const former = FORMER_PARTS.flatMap(({ package: name, buildStep: { id } }) => {
+      const isOn = asRecord(build)[id];
+      return typeof isOn === 'boolean' ? [[`${name}/${id}`, { isOn }] as const] : [];
+    });
+    const saved = [...former, ...Object.entries(asRecord(steps))].map(([key, step]) => {
       const { isOn, options } = asRecord(step);
       return [key, { isOn: isOn === true, options: asRecord(options) }] as const;
     });
@@ -77,7 +81,6 @@ export class ProjectSettings {
         : [],
       ...(typeof startScene === 'string' ? { startScene } : {}),
       format: format === 'zip' ? 'zip' : 'folder',
-      ...(typeof server === 'boolean' ? { server } : {}),
       ...(typeof minify === 'boolean' ? { minify } : {}),
       ...(typeof version === 'string' && isVersion(version) ? { version } : {}),
       ...(saved.length > 0 ? { steps: Object.fromEntries(saved) } : {}),

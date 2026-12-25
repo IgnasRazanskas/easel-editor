@@ -9,7 +9,7 @@ import {
   type VersionPart,
 } from '../../../shared/build';
 import type { BuildBridge } from '../../../shared/ipc';
-import { BuildHistory, listed } from './build-history';
+import { BuildHistory } from './build-history';
 import { destinationField, StepSection, type PackageStep } from './build-steps';
 import { h } from './dom';
 import { icon } from './icons';
@@ -35,8 +35,8 @@ export interface BuildContext {
 
 /**
  * The Build button of the toolbar and its dialog, which makes a finished web build of the game in
- * a folder or zip file, with chosen scenes and start scene. For a multiplayer game it also makes the
- * finished server, in a folder of its own. Each build has a version, and is kept in the history.
+ * a folder or zip file, with chosen scenes and start scene. Packages can add to it, or make folders of
+ * their own. Each build has a version, and is kept in the history.
  */
 export class BuildDialog {
   readonly button: HTMLButtonElement;
@@ -90,7 +90,6 @@ export class BuildDialog {
     const destinations: BuildDestinations = {
       folder: saved.folder || state.destinations.folder,
       zip: saved.zip || state.destinations.zip,
-      server: saved.server || state.destinations.server,
     };
 
     let { lastVersion } = state;
@@ -142,34 +141,7 @@ export class BuildDialog {
       attrs: { 'aria-label': 'Destination', spellcheck: 'false' },
     });
     destination.value = destinations[format];
-    const choose = button('Choose…', () => void chooseDestination(format));
-    const withServer = h('input', {
-      class: 'build-switch',
-      attrs: { type: 'checkbox', role: 'switch', 'aria-label': 'Build the server too' },
-    });
-    withServer.checked = state.server?.isIncluded ?? false;
-    const serverDestination = h('input', {
-      attrs: { 'aria-label': 'Server destination', spellcheck: 'false' },
-    });
-    serverDestination.value = destinations.server;
-    const chooseServer = button('Choose…', () => void chooseDestination('server'));
-    const serverPlace = destinationField(serverDestination, chooseServer);
-    const serverFields = h(
-      'section',
-      { class: 'build-server' },
-      h(
-        'label',
-        { class: 'build-heading' },
-        icon('server'),
-        h('h3', { text: 'Multiplayer server' }),
-        withServer,
-      ),
-      h('p', {
-        text: `Programs for ${listed(state.server?.systems ?? [])}, with the files they need. The first build takes a few minutes.`,
-      }),
-      serverPlace,
-    );
-    serverFields.hidden = state.server === null;
+    const choose = button('Choose…', () => void chooseDestination());
     const minify = h('input', {
       class: 'build-switch',
       attrs: { type: 'checkbox', role: 'switch', 'aria-label': 'Minify' },
@@ -223,14 +195,8 @@ export class BuildDialog {
      * A line about something that was built, with a button that shows it.
      * @param path Null if it is part of the game.
      */
-    const addResult = (
-      what: string,
-      title: string,
-      details: string,
-      path: string | null,
-      showText = 'Show in Folder',
-    ): void => {
-      const show = button(showText, () => {
+    const addResult = (what: string, title: string, details: string, path: string | null): void => {
+      const show = button('Show in Folder', () => {
         this.bridge.show(what).catch((error: unknown) => showIssue(reasonOf(error)));
       });
       const text = h(
@@ -304,7 +270,6 @@ export class BuildDialog {
         }),
         destinationField(destination, choose),
       ),
-      serverFields,
       ...packageSteps.map(({ element }) => element),
       minifyField,
     );
@@ -324,11 +289,8 @@ export class BuildDialog {
       unsaved.hidden = this.isBuilding || !this.context.isDirty();
       build.textContent = this.context.isDirty() ? 'Save and Build' : 'Build';
       const isMissing = scenes.length > 0 && chosen.length === 0;
-      serverPlace.hidden = !withServer.checked;
       const hasNoPlace =
-        destination.value.trim() === '' ||
-        (withServer.checked && serverDestination.value.trim() === '') ||
-        packageSteps.some((step) => !step.isReady);
+        destination.value.trim() === '' || packageSteps.some((step) => !step.isReady);
       const isValid = isVersion(version.value.trim());
       version.setAttribute('aria-invalid', String(!isValid));
       if (!isValid) versionNote.textContent = 'Write three numbers, such as 1.4.0.';
@@ -370,13 +332,13 @@ export class BuildDialog {
       dialog.setAttribute('aria-busy', String(isBusy));
       refresh();
     };
-    const chooseDestination = async (kind: keyof BuildDestinations): Promise<void> => {
+    const chooseDestination = async (): Promise<void> => {
+      const kind = format;
       try {
         const path = await this.bridge.chooseDestination(kind, destinations[kind]);
         if (path === null) return;
         destinations[kind] = path;
         destination.value = destinations[format];
-        serverDestination.value = destinations.server;
         refresh();
       } catch (error) {
         showIssue(reasonOf(error));
@@ -419,20 +381,19 @@ export class BuildDialog {
           startScene,
           format,
           destination: destinations[format],
-          server: withServer.checked ? { destination: destinations.server } : null,
           minify: minify.checked,
           steps: packageSteps.map(({ choice }) => choice),
         };
-        status.textContent = options.server ? 'Building the game and its server…' : 'Building…';
+        status.textContent = 'Building…';
         // Kept empty while it is the default, so that the name of the project can still change it.
-        const chosen = (key: keyof BuildDestinations): string =>
+        const chosen = (key: BuildFormat): string =>
           destinations[key] === state.destinations[key] ? '' : destinations[key];
         const stepDestinations = {
           ...this.context.stepDestinations(),
           ...Object.fromEntries(packageSteps.map((step) => [step.key, step.ownDestination])),
         };
         this.context.remember(
-          { folder: chosen('folder'), zip: chosen('zip'), server: chosen('server') },
+          { folder: chosen('folder'), zip: chosen('zip') },
           Object.fromEntries(Object.entries(stepDestinations).filter(([, path]) => path !== '')),
         );
         stopProgress = this.bridge.onProgress(showProgress);
@@ -442,7 +403,6 @@ export class BuildDialog {
           return;
         }
         const count = (files: number): string => (files === 1 ? '1 file' : `${files} files`);
-        const { server } = result;
         status.textContent = `Built version ${chosenVersion}.`;
         lastVersion = chosenVersion;
         // Every build is a small step unless the user says otherwise.
@@ -451,19 +411,14 @@ export class BuildDialog {
         const sizeOf = (part: { files: number; bytes: number }): string =>
           `${count(part.files)}, ${formatSize(part.bytes)}`;
         addResult('game', 'Game', sizeOf(result), result.path);
-        if (server) {
-          const details = `For ${listed(server.systems)}, ${formatSize(server.bytes)}`;
-          addResult('server', 'Server', details, server.path, 'Show Server');
-        }
         for (const step of result.steps) {
           if (step.files === 0) continue;
           const size = step.details ? `${step.details}, ${formatSize(step.bytes)}` : sizeOf(step);
           addResult(step.key, step.title, size, step.path);
         }
-        const problems = [
-          ...(server?.missing ?? []),
-          ...result.steps.flatMap(({ title, warnings }) => warnings.map((w) => `${title}: ${w}`)),
-        ];
+        const problems = result.steps.flatMap(({ title, warnings }) =>
+          warnings.map((warning) => `${title}: ${warning}`),
+        );
         showIssue(problems.join('\n'));
         const { files, bytes } = result.unused;
         unused.hidden = files.length === 0;
@@ -471,8 +426,12 @@ export class BuildDialog {
         unusedTitle.textContent = `Left out ${count(files.length)} that the game does not use (${formatSize(bytes)})`;
         unusedList.replaceChildren(...files.map((path) => h('li', { text: path })));
         if (!dialog.isConnected) {
-          const built = `Built ${chosenVersion} with ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}`;
-          this.notify(server ? `${built}, and the server into ${server.path}` : built);
+          const others = result.steps.flatMap(({ title, path }) =>
+            path === null ? [] : [`, and ${title} into ${path}`],
+          );
+          this.notify(
+            `Built ${chosenVersion} with ${count(result.files)} (${formatSize(result.bytes)}) into ${result.path}${others.join('')}`,
+          );
           for (const problem of problems) this.notify(problem);
         }
       } catch (error) {
@@ -536,11 +495,6 @@ export class BuildDialog {
     });
     destination.addEventListener('input', () => {
       destinations[format] = destination.value;
-      refresh();
-    });
-    withServer.addEventListener('change', refresh);
-    serverDestination.addEventListener('input', () => {
-      destinations.server = serverDestination.value;
       refresh();
     });
     form.addEventListener('submit', (event) => {

@@ -2,13 +2,14 @@
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isVersion, type StoredBuild } from '../../shared/build';
+import { isVersion, type StoredBuild, type StoredStep } from '../../shared/build';
+import { FORMER_PARTS } from '../../shared/former-parts';
 import { asRecord } from '../../shared/records';
 import { createPrivateFolder, privateFolder } from '../claude/private-folder';
 import { move } from './move';
 
 const BUILDS_FOLDER = 'builds';
-/** What a build is, next to its `game` and `server` folders. */
+/** What a build is, next to its `game` and `steps` folders. */
 const DETAILS_FILE = 'build.json';
 /** Folders that are being made or deleted. Versions never start like this. */
 const PARTIAL = '.partial-';
@@ -39,10 +40,19 @@ export async function findBuild(root: string, version: string): Promise<StoredBu
   }
   const { date, minified, scenes, startScene } = details;
   const game = asRecord(details['game']);
-  const server = asRecord(details['server']);
   const steps = Array.isArray(details['steps']) ? details['steps'].map(asRecord) : [];
   // Someone may have deleted a part to save space.
   const has = (part: string): boolean => existsSync(join(folder, part));
+  // They have a folder of their own from before packages made them.
+  const former = FORMER_PARTS.filter(({ buildStep }) => has(buildStep.id)).map(
+    (part): StoredStep => {
+      const { bytes, systems } = asRecord(details[part.buildStep.id]);
+      return {
+        ...{ key: `${part.package}/${part.buildStep.id}`, title: part.buildStep.title },
+        ...{ files: 0, bytes: numberOf(bytes), details: `For ${textsOf(systems).join(', ')}` },
+      };
+    },
+  );
   return {
     version,
     date: (typeof date === 'string' && Date.parse(date)) || 0,
@@ -50,16 +60,16 @@ export async function findBuild(root: string, version: string): Promise<StoredBu
     scenes: textsOf(scenes),
     startScene: typeof startScene === 'string' ? startScene : null,
     game: has('game') ? { files: numberOf(game['files']), bytes: numberOf(game['bytes']) } : null,
-    server: has('server')
-      ? { bytes: numberOf(server['bytes']), systems: textsOf(server['systems']) }
-      : null,
-    steps: steps
-      .map(({ key, title, files, bytes, details }) => ({
-        ...{ key: String(key), title: String(title) },
-        details: typeof details === 'string' ? details : '',
-        ...{ files: numberOf(files), bytes: numberOf(bytes) },
-      }))
-      .filter(({ key }) => has(`steps/${key}`)),
+    steps: [
+      ...former,
+      ...steps
+        .map(({ key, title, files, bytes, details }) => ({
+          ...{ key: String(key), title: String(title) },
+          details: typeof details === 'string' ? details : '',
+          ...{ files: numberOf(files), bytes: numberOf(bytes) },
+        }))
+        .filter(({ key }) => has(`steps/${key}`)),
+    ],
   };
 }
 
@@ -72,7 +82,7 @@ export async function findBuild(root: string, version: string): Promise<StoredBu
 export async function storeBuild(
   root: string,
   build: StoredBuild,
-  parts: { game: string; server: string | null; steps: { key: string; folder: string }[] },
+  parts: { game: string; steps: { key: string; folder: string }[] },
   place: (keep: () => Promise<void>) => Promise<void>,
 ): Promise<void> {
   const target = storedBuildFolder(root, build.version);
@@ -87,7 +97,6 @@ export async function storeBuild(
   try {
     await mkdir(partial);
     await cp(parts.game, join(partial, 'game'), { recursive: true });
-    if (parts.server) await cp(parts.server, join(partial, 'server'), { recursive: true });
     for (const { key, folder } of parts.steps) {
       await cp(folder, join(partial, 'steps', key), { recursive: true });
     }
@@ -131,7 +140,7 @@ async function moveAway(from: string, to: string, problem: string): Promise<void
   try {
     await move(from, to);
   } catch (error) {
-    throw new Error(`${problem} If its server is running or a file of it is open, close that.`, {
+    throw new Error(`${problem} If a program or file of it is open, close that.`, {
       cause: error,
     });
   }

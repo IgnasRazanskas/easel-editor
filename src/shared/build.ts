@@ -2,8 +2,8 @@
 
 export type BuildFormat = 'folder' | 'zip';
 
-/** Paths to build to, relative to the project or absolute: of each format, and of the server. */
-export type BuildDestinations = Record<BuildFormat | 'server', string>;
+/** Paths to build to for each format, relative to the project or absolute. */
+export type BuildDestinations = Record<BuildFormat, string>;
 
 /**
  * Set by a build to the scene to start with, as a path below `public`. A game reads it from
@@ -126,8 +126,6 @@ export interface StoredBuild {
   startScene: string | null;
   /** The web build. Null if its folder was deleted. */
   game: { files: number; bytes: number } | null;
-  /** The multiplayer server. Null if it was not built. */
-  server: { bytes: number; systems: string[] } | null;
   /** What steps of packages made in folders of their own. */
   steps: StoredStep[];
 }
@@ -144,8 +142,6 @@ export interface BuildOptions {
   format: BuildFormat;
   /** The folder or zip file to make, relative to the project or absolute. */
   destination: string;
-  /** The folder to make with the multiplayer server. Null to build only the game. */
-  server: { destination: string } | null;
   /** Whether to make the files small, without comments, or to keep the code readable. */
   minify: boolean;
   /** Those of all packages, also those that are off, to remember them. */
@@ -166,13 +162,6 @@ export interface BuildState {
   format: BuildFormat;
   /** Whether the last build was minified. True before the first one. */
   minify: boolean;
-  /** The multiplayer server of the project. Null if it has none. */
-  server: {
-    /** Whether the last build had it. True before the first one. */
-    isIncluded: boolean;
-    /** The systems that it is built for. */
-    systems: string[];
-  } | null;
   /** Where builds go unless the user chose somewhere else. */
   destinations: BuildDestinations;
   /** The choices of the last build for the steps of packages, by their keys. */
@@ -202,15 +191,6 @@ export interface BuildResult {
   bytes: number;
   /** What was left out because the game does not use it, apart from scenes. */
   unused: UnusedAssets;
-  /** The folder with the multiplayer server, as an absolute path. Null if it was not built. */
-  server: {
-    path: string;
-    bytes: number;
-    /** The systems that have a program in there. */
-    systems: string[];
-    /** Why other systems have none. */
-    missing: string[];
-  } | null;
   /** What the steps of packages made. */
   steps: StepResult[];
 }

@@ -54,12 +54,21 @@ describe('parseUserSettings', () => {
       playInstances: 2,
       pausePlayWhileEditing: false,
       scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'], hidden: ['lamp'] } },
-      buildDestinations: { folder: 'site', zip: '', server: 'D:/server' },
+      buildDestinations: { folder: 'site', zip: '' },
       buildStepDestinations: { 'trees/list': 'D:/trees' },
       sceneSidebar: { open: false, tab: 'Maps', width: 320, sections: { 'maps/blocks': false } },
       packages: { maps: { grid: 0.5, colors: ['#fff'] } },
     };
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
+  });
+
+  it('keeps where the server went from before a package built it', () => {
+    const destinations = (more: object): unknown =>
+      parseUserSettings({ buildDestinations: { server: 'D:/server' }, ...more })
+        .buildStepDestinations;
+    expect(destinations({})).toEqual({ 'easel-net/server': 'D:/server' });
+    const newer = { 'easel-net/server': 'E:/server' };
+    expect(destinations({ buildStepDestinations: newer })).toEqual(newer);
   });
 
   it('snaps in steps with settings from before there were snap modes', () => {
@@ -134,7 +143,7 @@ describe('parseUserSettings', () => {
           hidden: ['lamp'],
         },
       },
-      buildDestinations: { folder: '', zip: 'game.zip', server: '' },
+      buildDestinations: { folder: '', zip: 'game.zip' },
       buildStepDestinations: {},
       sceneSidebar: { open: false, tab: '', width: 600, sections: { 'maps/cuts': true } },
       packages: { maps: {} },

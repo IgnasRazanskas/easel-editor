@@ -37,13 +37,6 @@ export function textsInCode(code: string): string[] {
   });
 }
 
-/** The texts in Rust code, without lines of comments. `{}` in them is {@link UNKNOWN}. */
-export function textsInRust(code: string): string[] {
-  const source = code.replaceAll(/^\s*\/\/.*$/gm, '');
-  const texts = source.matchAll(/"((?:[^"\\]|\\.)*)"/gs);
-  return [...texts].map(([, text = '']) => text.replaceAll(/\{[^{}]*\}/g, UNKNOWN));
-}
-
 /** All texts in JSON, also the keys. Null if it is damaged. */
 export function textsInJson(json: string): string[] | null {
   try {

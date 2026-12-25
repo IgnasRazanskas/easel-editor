@@ -1,6 +1,5 @@
 // Finds out which files of `public` a finished game can load, so that a build has no others.
-import { existsSync } from 'node:fs';
-import { open, readdir, readFile } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import { isAnimGraphPath } from '../../shared/anim-graph';
 import { ASSET_TAGS_FILE, parseAssetTags } from '../../shared/asset-tags';
@@ -14,7 +13,7 @@ import { asRecord } from '../../shared/records';
 import { mapComponentReferences } from '../../shared/scripts';
 import { isSpritePath } from '../../shared/sprites';
 import { TEXTURE_SETTINGS_FILE } from '../../shared/texture-settings';
-import { textsInCode, textsInData, textsInRust, wordsIn } from './code-texts';
+import { textsInCode, textsInData, wordsIn } from './code-texts';
 import { FileIndex } from './file-index';
 
 /** Files that hosts, browsers and search engines ask for by themselves, at the top of a site. */
@@ -40,8 +39,6 @@ export interface BuiltGame {
   others: readonly string[];
   /** Code that is in the build, as it was before it was bundled. */
   code: readonly string[];
-  /** Folder of the multiplayer server, whether the project has one or not. */
-  server: string;
   /** Texts of packages that name files. */
   needed: readonly string[];
 }
@@ -75,7 +72,6 @@ export async function findUsedAssets(game: BuiltGame): Promise<Set<string>> {
   follow(game.needed);
   for (const code of game.code) follow(textsInCode(code));
   for (const path of game.others) follow(await textsInFile(game.folder, path), posix.dirname(path));
-  follow(await textsOfServer(game.server));
   for (let path = waiting.pop(); path !== undefined; path = waiting.pop()) {
     follow(await textsInFile(game.folder, path), posix.dirname(path));
   }
@@ -172,22 +168,6 @@ async function textsInGlb(path: string): Promise<string[]> {
   } finally {
     await file.close();
   }
-}
-
-/** The server spawns prefabs that the games of the players load. */
-async function textsOfServer(folder: string): Promise<string[]> {
-  if (!existsSync(folder)) return [];
-  const texts: string[] = [];
-  for (const name of await readdir(folder)) {
-    if (name.endsWith('.json')) texts.push(...wordsIn(await readFile(join(folder, name), 'utf8')));
-  }
-  const source = join(folder, 'src');
-  if (!existsSync(source)) return texts;
-  for (const name of await readdir(source, { recursive: true })) {
-    if (!name.endsWith('.rs')) continue;
-    texts.push(...textsInRust(await readFile(join(source, name), 'utf8')));
-  }
-  return texts;
 }
 
 function listOf(value: unknown): unknown[] {

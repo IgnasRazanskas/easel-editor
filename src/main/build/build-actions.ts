@@ -7,7 +7,6 @@ import {
   type BuildStepAnswer,
   type BuildStepChoice,
 } from '../../shared/build';
-import { hasServer } from '../projects/add-server';
 import { STARTER_SCENE } from '../projects/create-project';
 import { toPackageName } from '../projects/project-info';
 import type { ProjectSettings } from '../projects/settings';
@@ -39,20 +38,12 @@ export async function readBuildState({ project, settings }: BuildProject): Promi
       null,
     format: saved.format,
     minify: saved.minify ?? true,
-    server: hasServer(project.path)
-      ? { isIncluded: saved.server ?? true, systems: systemNames(process.platform) }
-      : null,
     destinations: {
       folder: 'dist',
       zip: `build/${toPackageName(project.name)}.zip`,
-      server: 'build/server',
     },
     steps: saved.steps ?? {},
   };
-}
-
-function systemNames(platform: NodeJS.Platform): string[] {
-  return platform === 'darwin' ? ['macOS', 'Linux', 'Windows'] : ['Windows', 'Linux'];
 }
 
 /** Saves the choices of a build for the next one, for everyone on the project. */
@@ -70,7 +61,6 @@ export async function rememberBuild(
     excludedScenes: scenes.filter((scene) => !options.scenes.includes(scene)),
     ...(options.startScene === null ? {} : { startScene: options.startScene }),
     format: options.format,
-    ...(hasServer(project.path) ? { server: options.server !== null } : {}),
     minify: options.minify,
   });
 }
@@ -86,8 +76,7 @@ export function shownPath(root: string, path: string): string {
 /** True if a message from the renderer says what to build. */
 export function isBuildOptions(value: unknown): value is BuildOptions {
   if (!isRecord(value)) return false;
-  const { version, overwrite, scenes, startScene, format, destination, server, minify } = value;
-  const { steps } = value;
+  const { version, overwrite, scenes, startScene, format, destination, minify, steps } = value;
   const isPath = (path: unknown): boolean => typeof path === 'string' && path.trim() !== '';
   return (
     typeof version === 'string' &&
@@ -99,7 +88,6 @@ export function isBuildOptions(value: unknown): value is BuildOptions {
     (format === 'folder' || format === 'zip') &&
     isPath(destination) &&
     typeof minify === 'boolean' &&
-    (server === null || (isRecord(server) && isPath(server['destination']))) &&
     Array.isArray(steps) &&
     steps.every(isStepChoice)
   );

@@ -11,7 +11,6 @@ import { isRun } from '../shared/programs';
 import { PUBLIC_FOLDER } from '../shared/project';
 import { isBareAltKey } from './alt-key';
 import { checkBuild, type BuildHost } from './build/build-game';
-import { buildServer } from './build/build-server';
 import { BuildSteps } from './build/build-steps';
 import { runBuild } from './build/run-build';
 import { ClaudeService } from './claude/claude-service';
@@ -303,7 +302,7 @@ export class EditorWindow {
   }
 
   /**
-   * Makes a finished build of the game, and of its server if asked to, one at a time.
+   * Makes a finished build of the game, with what packages add to it, one at a time.
    * @returns Null if it was cancelled.
    */
   async build(options: BuildOptions): Promise<BuildResult | null> {
@@ -351,14 +350,10 @@ export class EditorWindow {
         },
       );
       const checked = { ...options, root, favicon: readFavicon(root) };
-      // Compiling and packages can take minutes, so what else is wrong is told before.
-      if (options.server || steps.length > 0) await checkBuild(checked);
+      // Packages can take minutes, so what else is wrong is told before.
+      if (steps.length > 0) await checkBuild(checked);
       const job = { ...checked, needed: await this.buildSteps.prepare() };
-      if (!options.server) return await runBuild(job, signal, host);
-      const serverBuild = await buildServer(root, signal, options.minify, (system) =>
-        progress('Building the server', `For ${system}`),
-      );
-      return await runBuild({ ...job, serverBuild }, signal, host);
+      return await runBuild(job, signal, host);
     } catch (error) {
       if (signal.aborted) return null;
       throw error;

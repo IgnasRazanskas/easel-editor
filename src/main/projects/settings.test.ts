@@ -125,6 +125,16 @@ describe('shared settings', () => {
     expect(JSON.parse(read('.easel/project.json'))).toMatchObject({ later: [1] });
   });
 
+  it('keep whether the server was built from before a package built it', () => {
+    write('.easel/project.json', '{ "build": { "server": false } }');
+    expect(settings.readBuild().steps).toEqual({
+      'easel-net/server': { isOn: false, options: {} },
+    });
+    const steps = { 'easel-net/server': { isOn: true, options: {} } };
+    write('.easel/project.json', JSON.stringify({ build: { server: false, steps } }));
+    expect(settings.readBuild().steps).toEqual(steps);
+  });
+
   it('ignore what is not a setting', () => {
     write('.easel/project.json', '{ "startScene": 5 }');
     expect(settings.readShared()).toEqual({});

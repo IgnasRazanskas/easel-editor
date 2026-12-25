@@ -15,15 +15,14 @@ import type { PackageStep } from './build-steps';
 const MAIN = 'public/scenes/Main.scene.json';
 const LEVEL = 'public/scenes/Level.scene.json';
 
-const stored = (version: string, server: StoredBuild['server'] = null): StoredBuild => ({
+const stored = (version: string, steps: StoredBuild['steps'] = []): StoredBuild => ({
   version,
   date: Date.now(),
   minified: true,
   scenes: ['scenes/Main.scene.json'],
   startScene: 'scenes/Main.scene.json',
   game: { files: 12, bytes: 2048 },
-  server,
-  steps: [],
+  steps,
 });
 
 const state: BuildState = {
@@ -34,8 +33,7 @@ const state: BuildState = {
   startScene: MAIN,
   format: 'folder',
   minify: true,
-  server: null,
-  destinations: { folder: 'dist', zip: 'build/game.zip', server: 'build/server' },
+  destinations: { folder: 'dist', zip: 'build/game.zip' },
   steps: {},
 };
 
@@ -45,7 +43,6 @@ const result: BuildResult = {
   files: 12,
   bytes: 2048,
   unused: { files: [], bytes: 0 },
-  server: null,
   steps: [],
 };
 const read = vi.fn<BuildBridge['read']>();
@@ -82,7 +79,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   tell = null;
   dirty = false;
-  saved = { folder: '', zip: '', server: '' };
+  saved = { folder: '', zip: '' };
   steps = [];
   savedSteps = {};
   read.mockResolvedValue(state);
@@ -172,11 +169,10 @@ it('builds the chosen scenes and start scene into a zip', async () => {
     startScene: LEVEL,
     format: 'zip',
     destination: 'build/game.zip',
-    server: null,
     minify: true,
     steps: [],
   });
-  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: '' }, {});
+  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '' }, {});
   expect(save).not.toHaveBeenCalled();
 });
 
@@ -198,7 +194,7 @@ it('needs a scene, and remembers a destination that was chosen', async () => {
   expect(chooseDestination).toHaveBeenCalledWith('folder', 'dist');
   submit().click();
   await vi.waitFor(() => expect(run).toHaveBeenCalled());
-  expect(remember).toHaveBeenCalledWith({ folder: 'D:\\site', zip: '', server: '' }, {});
+  expect(remember).toHaveBeenCalledWith({ folder: 'D:\\site', zip: '' }, {});
 });
 
 it('saves an unsaved scene first, and does not build if that is cancelled', async () => {
@@ -234,44 +230,6 @@ it('lists the assets that were left out', async () => {
     'Left out 2 files that the game does not use (3 KB)',
   );
   expect([...unused.querySelectorAll('li')].map((item) => item.textContent)).toEqual(files);
-});
-
-it('builds the server of a multiplayer game too, unless it is left out', async () => {
-  await builds.open();
-  const serverFields = (): HTMLElement => dialog().querySelector('.build-server')!;
-  expect(serverFields().hidden).toBe(true);
-  dialog().close();
-
-  const systems = ['Windows', 'Linux'];
-  read.mockResolvedValue({ ...state, server: { isIncluded: true, systems } });
-  await builds.open();
-  expect(serverFields().hidden).toBe(false);
-  expect(serverFields().textContent).toContain('Windows and Linux');
-  const box = serverFields().querySelector<HTMLInputElement>('[type="checkbox"]')!;
-  const folder = dialog().querySelector<HTMLInputElement>('[aria-label="Server destination"]')!;
-  expect([box.checked, folder.value]).toEqual([true, 'build/server']);
-  folder.value = ' ';
-  change(folder, 'input');
-  expect(submit().disabled).toBe(true);
-  folder.value = 'D:\\server';
-  change(folder, 'input');
-
-  const built = { path: 'D:\\server', bytes: 4096, systems, missing: [] };
-  run.mockResolvedValue({ ...result, server: built });
-  submit().click();
-  await vi.waitFor(() => expect(results()[1]).toBe('ServerFor Windows and Linux, 4 KBD:\\server'));
-  expect(run.mock.lastCall![0].server).toEqual({ destination: 'D:\\server' });
-  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', server: 'D:\\server' }, {});
-  show.mockResolvedValue();
-  [...dialog().querySelectorAll('button')].find((b) => b.textContent === 'Show Server')!.click();
-  expect(show).toHaveBeenCalledWith('server');
-
-  box.checked = false;
-  change(box);
-  expect(folder.closest<HTMLElement>('.build-field')!.hidden).toBe(true);
-  submit().click();
-  await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
-  expect(run.mock.lastCall![0].server).toBeNull();
 });
 
 it('keeps the code readable if asked to', async () => {
@@ -338,8 +296,11 @@ it('asks before it replaces a build', async () => {
 });
 
 it('lists the builds, with what each has, and deletes them after asking', async () => {
-  const server = { bytes: 1024, systems: ['Windows', 'Linux'] };
-  const kept = [stored('0.0.2', server), stored('0.0.1')];
+  const about = { files: 2, bytes: 1024, details: 'Oaks' };
+  const kept = [
+    stored('0.0.2', [{ key: 'trees/list', title: 'Trees', ...about }]),
+    stored('0.0.1'),
+  ];
   read.mockResolvedValue({ ...state, lastVersion: '0.0.2', builds: kept });
   showStored.mockResolvedValue();
   await builds.open();
@@ -351,9 +312,8 @@ it('lists the builds, with what each has, and deletes them after asking', async 
   );
   expect(parts).toEqual([
     'Web build: 12 files, 2 KB',
-    'Server for Windows, Linux: 1 KB',
+    'Trees: Oaks, 1 KB',
     'Web build: 12 files, 2 KB',
-    'No server',
   ]);
   click('Show 0.0.1 in Folder');
   expect(showStored).toHaveBeenCalledWith('0.0.1');

@@ -663,7 +663,6 @@ function registerEditorIpc(): void {
     window: EditorWindow;
     path: string;
     isZip: boolean;
-    server: string | null;
     /** The folders of steps of packages, by their keys. */
     steps: Map<string, string | null>;
   } | null = null;
@@ -673,7 +672,7 @@ function registerEditorIpc(): void {
   ipcMain.handle(
     IpcChannel.ChooseBuildDestination,
     async (event, kind: unknown, current: unknown): Promise<string | null> => {
-      const isKind = ['folder', 'zip', 'server', 'step'].some((other) => other === kind);
+      const isKind = ['folder', 'zip', 'step'].some((other) => other === kind);
       if (!isKind || typeof current !== 'string') {
         throw new TypeError('chooseDestination expects what to build and a path');
       }
@@ -689,7 +688,7 @@ function registerEditorIpc(): void {
               filters: [{ name: 'Zip File', extensions: ['zip'] }],
             })
           : await askToOpen(sender.window, {
-              title: kind === 'server' ? 'Server Build Folder' : 'Build Folder',
+              title: 'Build Folder',
               buttonLabel: 'Choose',
               defaultPath,
               properties: ['openDirectory', 'createDirectory'],
@@ -710,7 +709,6 @@ function registerEditorIpc(): void {
       window: sender,
       path: result.path,
       isZip: options.format === 'zip',
-      server: result.server?.path ?? null,
       steps: new Map(result.steps.map(({ key, path }) => [key, path])),
     };
     return result;
@@ -721,8 +719,7 @@ function registerEditorIpc(): void {
   ipcMain.handle(IpcChannel.ShowBuild, async (event, what: unknown) => {
     if (!built || built.window !== senderOf(event)) return;
     if (typeof what !== 'string') throw new TypeError('show expects what was built');
-    const { path: game, server } = built;
-    const path = what === 'game' ? game : what === 'server' ? server : built.steps.get(what);
+    const path = what === 'game' ? built.path : built.steps.get(what);
     if (!path) return;
     if (what === 'game' && built.isZip) return shell.showItemInFolder(path);
     const problem = await shell.openPath(path);

@@ -1,4 +1,5 @@
 import type { BuildDestinations } from '../../../shared/build';
+import { FORMER_PARTS } from '../../../shared/former-parts';
 import {
   movedPath,
   toAssetPath,
@@ -72,7 +73,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   playInstances: 1,
   pausePlayWhileEditing: true,
   scenes: {},
-  buildDestinations: { folder: '', zip: '', server: '' },
+  buildDestinations: { folder: '', zip: '' },
   buildStepDestinations: {},
   sceneSidebar: DEFAULT_SIDEBAR,
   packages: {},
@@ -159,7 +160,12 @@ export function parseUserSettings(value: unknown): UserSettings {
     sceneSidebar,
     packages,
   } = asRecord(value);
-  const { folder, zip, server } = asRecord(buildDestinations);
+  const { folder, zip } = asRecord(buildDestinations);
+  // Those of parts that are packages now were saved next to the ones of the game.
+  const former = FORMER_PARTS.map(({ package: name, buildStep: { id } }) => [
+    `${name}/${id}`,
+    asRecord(buildDestinations)[id] || undefined,
+  ]);
   const sidebar = asRecord(sceneSidebar);
   const {
     drawMode,
@@ -232,10 +238,9 @@ export function parseUserSettings(value: unknown): UserSettings {
     buildDestinations: {
       folder: typeof folder === 'string' ? folder : defaults.buildDestinations.folder,
       zip: typeof zip === 'string' ? zip : defaults.buildDestinations.zip,
-      server: typeof server === 'string' ? server : defaults.buildDestinations.server,
     },
     buildStepDestinations: Object.fromEntries(
-      Object.entries(asRecord(buildStepDestinations)).filter(
+      [...former, ...Object.entries(asRecord(buildStepDestinations))].filter(
         (entry): entry is [string, string] => typeof entry[1] === 'string',
       ),
     ),
