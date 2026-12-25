@@ -422,7 +422,8 @@ it('has the steps of packages with their options, and shows what they made', asy
     { name: 'kind', type: 'string', options: ['oak', { value: 'fir', label: 'Fir tree' }] },
     { name: 'withRoots', type: 'boolean' },
   ]);
-  const step = { packageTitle: 'Trees', description: 'Lists them.', isOn: true, fields };
+  const icon = (): SVGElement => document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const step = { packageTitle: 'Trees', description: 'Lists them.', isOn: true, fields, icon };
   steps = [
     { ...step, key: 'trees/list', title: 'Tree List', folder: 'build/trees' },
     { ...step, key: 'trees/about', title: 'About', folder: null, fields: [], isOn: false },
@@ -435,7 +436,17 @@ it('has the steps of packages with their options, and shows what they made', asy
   const path = 'C:\\game\\build\\trees';
   run.mockResolvedValue({
     ...result,
-    steps: [{ key: 'trees/list', title: 'Tree List', path, files: 1, bytes: 10, warnings }],
+    steps: [
+      {
+        key: 'trees/list',
+        title: 'Tree List',
+        path,
+        files: 1,
+        bytes: 10,
+        details: 'Oaks',
+        warnings,
+      },
+    ],
   });
   await builds.open();
   const section = dialog().querySelector('.build-step')!;
@@ -467,7 +478,7 @@ it('has the steps of packages with their options, and shows what they made', asy
   ]);
   const places = { 'trees/list': 'D:/trees', 'maps/a': 'D:/maps' };
   expect(remember).toHaveBeenCalledWith(saved, places);
-  expect(results().at(-1)).toContain('Tree List1 file');
+  expect(results().at(-1)).toContain('Tree ListOaks, 10 bytes');
   expect(dialog().querySelector('[role="alert"]')!.textContent).toBe('Tree List: One is ill.');
   dialog().querySelectorAll<HTMLButtonElement>('.build-result button')[1]!.click();
   expect(show).toHaveBeenCalledWith('trees/list');

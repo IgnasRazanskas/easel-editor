@@ -59,6 +59,8 @@ export interface MadeStep {
   destination: string | null;
   /** The folder it is in now. */
   folder: string;
+  /** A few words about what it made. Can be empty. */
+  details: string;
   warnings: string[];
 }
 
@@ -198,7 +200,7 @@ export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildRe
   const made = await host.runSteps(output, join(temporary, 'steps'));
   const steps: StepResult[] = [];
   for (const step of made) {
-    const { key, title, warnings } = step;
+    const { key, title, details, warnings } = step;
     const added = await listFiles(step.folder);
     const size = await sizeOf(step.folder, added);
     if (step.destination === null) await addToGame(output, step, added);
@@ -206,7 +208,7 @@ export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildRe
     else if (added.length === 0)
       throw new Error(`“${title}” of ${step.packageTitle} made no files.`);
     const path = step.destination === null ? null : resolve(root, step.destination);
-    steps.push({ key, title, path, files: added.length, bytes: size, warnings });
+    steps.push({ key, title, path, files: added.length, bytes: size, details, warnings });
   }
   const separate = steps.filter(({ path }) => path !== null);
   // Only now, as the program of a step can have changed the game too.
@@ -229,7 +231,9 @@ export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildRe
     startScene,
     game: { files: files.length, bytes },
     server: server && { bytes: server.bytes, systems: server.systems },
-    steps: separate.map(({ key, title, files, bytes }) => ({ key, title, files, bytes })),
+    steps: separate.map(({ key, title, files, bytes, details }) => ({
+      ...{ key, title, files, bytes, details },
+    })),
   };
   const folderOf = (key: string): string => made.find((step) => step.key === key)!.folder;
   const parts = {

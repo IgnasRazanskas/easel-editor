@@ -94,6 +94,8 @@ export type BuildStepAnswer =
       needed: string[];
       /** What did not work, though the build goes on. */
       warnings: string[];
+      /** A few words about what it made. Empty without any. */
+      details: string;
     }
   | { error: string };
 
@@ -105,8 +107,13 @@ export interface StepResult {
   path: string | null;
   files: number;
   bytes: number;
+  /** A few words about it. Empty to tell the number of files. */
+  details: string;
   warnings: string[];
 }
+
+/** What a step made in a folder of its own, as it is kept. */
+export type StoredStep = Pick<StepResult, 'key' | 'title' | 'files' | 'bytes' | 'details'>;
 
 /** A build that is kept in the project. */
 export interface StoredBuild {
@@ -122,7 +129,7 @@ export interface StoredBuild {
   /** The multiplayer server. Null if it was not built. */
   server: { bytes: number; systems: string[] } | null;
   /** What steps of packages made in folders of their own. */
-  steps: { key: string; title: string; files: number; bytes: number }[];
+  steps: StoredStep[];
 }
 
 export interface BuildOptions {

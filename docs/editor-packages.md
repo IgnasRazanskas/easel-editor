@@ -655,6 +655,7 @@ easel.build.addStep({
 | `id`          | Its [id](#errors), by which the choices of the user are remembered                                                                      |
 | `title`       | Its heading in the window, next to the title of the package                                                                             |
 | `description` | A text below that. Optional                                                                                                             |
+| `icon`        | Its [icon](#controls), beside the title. A piece of a puzzle by default                                                                 |
 | `folder`      | The folder that `run` fills, relative to the project, such as `build/file-list`. Without it, what `run` makes is a part of the game     |
 | `on`          | Whether it is on until the user turns it off. `true` by default                                                                         |
 | `options`     | What the user can choose, see [below](#options)                                                                                         |
@@ -699,6 +700,8 @@ A build with steps goes like this:
   leaves out the ones that nothing [names](projects.md#which-assets-are-in-a-build), so return their names from
   `prepare` unless the game has them in its code: `return ['levels/map.bin']`. A text is read like one in the
   code of a game, so `'levels/'` keeps all that is in there.
+- **What it made**: the result and the [history](projects.md#stored-builds) show the number and size of its
+  files. `run` can return a few words to show instead of the number: `return 'For Windows and Linux'`.
 - **Errors**: throw one if the build is no good without the step. The build stops there, and the window says
   **“File List” of Tree Baker failed.** with the message. A step with a `folder` that makes no file is an error
   too, and so is one that adds a file which the game has already, such as `index.html`.

@@ -3,9 +3,11 @@ import { readOptionFields } from '../../../shared/component-types';
 import type { BuildStepsBridge } from '../../../shared/ipc';
 import { PUBLIC_FOLDER } from '../../../shared/project';
 import type { PackageStep } from '../ui/build-steps';
+import { icon as easelIcon } from '../ui/icons';
 import { reasonOf } from '../ui/reason-of';
 import type { Added, Build, BuildFolder, BuildStart, BuildStep } from './editor-api';
 import { plainly } from './programs';
+import { pictureOf } from './ui-kit';
 
 /** A step can tell how far it is for each file it makes, which nobody can read that fast. */
 const PROGRESS_EVERY = 100;
@@ -84,7 +86,7 @@ export class PackageBuild {
     gone.catch(() => undefined);
     if (phase === 'prepare') {
       const needed = (await Promise.race([step.prepare?.(start), gone])) ?? [];
-      return { needed: [needed].flat().map(String), warnings };
+      return { needed: [needed].flat().map(String), warnings, details: '' };
     }
     const folderOf = (folder: StepFolder): BuildFolder => ({
       path: call[folder]!.replaceAll('\\', '/'),
@@ -100,8 +102,8 @@ export class PackageBuild {
         plainly(bridge.write(id, path, contents)),
       copy: (from: string, to: string) => plainly(bridge.copy(id, from, to)),
     };
-    await Promise.race([step.run?.({ ...start, game, output }), gone]);
-    return { needed: [], warnings };
+    const details = await Promise.race([step.run?.({ ...start, game, output }), gone]);
+    return { needed: [], warnings, details: typeof details === 'string' ? details : '' };
   }
 
   /**
@@ -117,7 +119,8 @@ export class PackageBuild {
     return {
       addStep: (options) => {
         check();
-        const { id, title, description = '', folder = null, on = true, prepare, run } = options;
+        const { id, title, description = '', folder = null, on = true, icon } = options;
+        const { prepare, run } = options;
         if (!run && (folder !== null || !prepare)) {
           throw new Error(`The step "${id}" of the build has no run function.`);
         }
@@ -126,6 +129,7 @@ export class PackageBuild {
           const gone = new AbortController();
           this.added.set(key, {
             ...{ key, packageTitle, title, description, folder, isOn: on, fields },
+            icon: () => (icon === undefined ? easelIcon('puzzle') : pictureOf(icon)),
             ...{ prepare, run, gone },
           });
           return () => {

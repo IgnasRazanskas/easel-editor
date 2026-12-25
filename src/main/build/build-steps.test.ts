@@ -12,7 +12,7 @@ let calls: BuildStepCall[];
 const stop = vi.fn();
 const progress = vi.fn();
 const last = (): BuildStepCall => calls.at(-1)!;
-const done = { needed: [], warnings: [] };
+const done = { needed: [], warnings: [], details: '' };
 
 const options: BuildOptions = {
   ...{ version: '1.0.0', overwrite: false, minify: true, format: 'folder', destination: 'dist' },
@@ -41,9 +41,9 @@ afterEach(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }))
 it('runs one step after the other, and keeps what they warn about', async () => {
   const prepared = steps.prepare();
   expect(last()).toMatchObject({ key: 'trees/list', phase: 'prepare', game: null, output: null });
-  steps.answer(last().id, { needed: ['a.png'], warnings: ['One tree is ill.'] });
+  steps.answer(last().id, { ...done, needed: ['a.png'], warnings: ['One tree is ill.'] });
   await vi.waitFor(() => expect(last().key).toBe('trees/map'));
-  steps.answer(last().id, { needed: ['b.png'], warnings: [] });
+  steps.answer(last().id, { ...done, needed: ['b.png'] });
   expect(await prepared).toEqual(['a.png', 'b.png']);
 
   const made = steps.run(join(folder, 'game'), join(folder, 'steps'));
@@ -56,12 +56,12 @@ it('runs one step after the other, and keeps what they warn about', async () => 
   await steps.write(id, 'a/list.json', '[]');
   expect(await steps.list(id, 'output')).toEqual([{ path: 'a/list.json', size: 2 }]);
   expect(await steps.read(id, 'game', 'game.txt')).toHaveLength(4);
-  steps.answer(id, { needed: [], warnings: ['No roots.'] });
+  steps.answer(id, { needed: [], warnings: ['No roots.'], details: 'Oaks' });
   await vi.waitFor(() => expect(calls).toHaveLength(4));
   await expect(steps.write(id, 'late.txt', '')).rejects.toThrow('is over');
   steps.answer(last().id, done);
   expect(await made).toMatchObject([
-    { key: 'trees/list', warnings: ['One tree is ill.', 'No roots.'] },
+    { key: 'trees/list', details: 'Oaks', warnings: ['One tree is ill.', 'No roots.'] },
     { key: 'trees/map', warnings: [] },
   ]);
 });

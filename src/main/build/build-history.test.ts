@@ -33,7 +33,7 @@ const details = (version: string, date: number): StoredBuild => ({
   startScene: 'scenes/Main.scene.json',
   game: { files: 1, bytes: 4 },
   server: { bytes: 6, systems: ['Linux'] },
-  steps: [{ key: 'trees/list', title: 'Trees', files: 1, bytes: 4 }],
+  steps: [{ key: 'trees/list', title: 'Trees', files: 1, bytes: 4, details: 'Oaks' }],
 });
 type Keep = () => Promise<void>;
 function store(build: StoredBuild, place = (keep: Keep): Promise<void> => keep()): Promise<void> {

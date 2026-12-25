@@ -94,7 +94,9 @@ export class BuildDialog {
     };
 
     let { lastVersion } = state;
-    const history = new BuildHistory(this.bridge, state.builds, () => refreshVersion());
+    const iconOf = (key: string): SVGElement =>
+      (this.context.steps().find((step) => step.key === key)?.icon ?? (() => icon('puzzle')))();
+    const history = new BuildHistory(this.bridge, state.builds, iconOf, () => refreshVersion());
     const version = h('input', {
       attrs: { type: 'text', 'aria-label': 'Version', spellcheck: 'false', maxlength: '20' },
     });
@@ -454,7 +456,9 @@ export class BuildDialog {
           addResult('server', 'Server', details, server.path, 'Show Server');
         }
         for (const step of result.steps) {
-          if (step.files > 0) addResult(step.key, step.title, sizeOf(step), step.path);
+          if (step.files === 0) continue;
+          const size = step.details ? `${step.details}, ${formatSize(step.bytes)}` : sizeOf(step);
+          addResult(step.key, step.title, size, step.path);
         }
         const problems = [
           ...(server?.missing ?? []),

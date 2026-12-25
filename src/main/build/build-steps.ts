@@ -74,10 +74,10 @@ export class BuildSteps {
     for (const step of this.steps) {
       const folder = join(output, step.key);
       await mkdir(folder, { recursive: true });
-      await this.ask(step, 'run', game, folder);
+      const { details } = await this.ask(step, 'run', game, folder);
       const { key, title, packageTitle, destination } = step;
       made.push({
-        ...{ key, title, packageTitle, destination, folder },
+        ...{ key, title, packageTitle, destination, folder, details },
         warnings: this.warnings.get(key) ?? [],
       });
     }
@@ -152,7 +152,7 @@ export class BuildSteps {
     phase: BuildStepCall['phase'],
     game: string | null,
     output: string | null,
-  ): Promise<{ needed: string[] }> {
+  ): Promise<{ needed: string[]; details: string }> {
     this.signal.throwIfAborted();
     const { version, minify, scenes, startScene } = this.options;
     const id = randomUUID();

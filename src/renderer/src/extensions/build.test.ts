@@ -49,16 +49,18 @@ it('gives a step the game and the choices, and tells how it went', async () => {
     run: async (game) => {
       built = game;
       game.warn(await game.game.readText('trees.txt'));
+      return 'Three oaks';
     },
   });
   send(call('prepare'));
   await vi.waitFor(() => expect(answer).toHaveBeenCalledOnce());
   const needed = ['3.png', 'scenes/A.scene.json'];
-  expect(answer).toHaveBeenLastCalledWith('prepare', { needed, warnings: [] });
+  expect(answer).toHaveBeenLastCalledWith('prepare', { needed, warnings: [], details: '' });
 
   send(call('run'));
   await vi.waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
-  expect(answer).toHaveBeenLastCalledWith('run', { needed: [], warnings: ['Grün'] });
+  const details = 'Three oaks';
+  expect(answer).toHaveBeenLastCalledWith('run', { needed: [], warnings: ['Grün'], details });
   expect(built).toMatchObject({
     startScene: 'scenes/A.scene.json',
     game: { path: 'C:/tmp/game' },

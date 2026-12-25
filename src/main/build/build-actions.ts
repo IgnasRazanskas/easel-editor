@@ -123,8 +123,9 @@ function isStepChoice(value: unknown): value is BuildStepChoice {
 
 /** True for how a window says that a step went. */
 export function isStepAnswer(value: unknown): value is BuildStepAnswer {
-  const { error, needed, warnings } = asRecord(value);
+  const { error, needed, warnings, details } = asRecord(value);
   const isTexts = (list: unknown): boolean =>
     Array.isArray(list) && list.every((text) => typeof text === 'string');
-  return typeof error === 'string' || (isTexts(needed) && isTexts(warnings));
+  const isDone = isTexts(needed) && isTexts(warnings) && typeof details === 'string';
+  return typeof error === 'string' || isDone;
 }

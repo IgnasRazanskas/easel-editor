@@ -441,7 +441,7 @@ it('adds what packages make, and keeps the earlier build if one fails', SLOW, as
           for (const [name, text] of Object.entries(contents)) {
             writeFileSync(join(folder, name), text);
           }
-          return { ...step, packageTitle: 'Trees', folder, warnings };
+          return { ...step, packageTitle: 'Trees', folder, details: 'Oaks', warnings };
         }),
       ),
     );
@@ -455,7 +455,7 @@ it('adds what packages make, and keeps the earlier build if one fails', SLOW, as
   expect(result.steps).toEqual([
     {
       ...{ key: 'trees/List', title: 'List', path: join(realpathSync(game), 'build', 'list') },
-      ...{ files: 1, bytes: 7, warnings: ['One is ill.'] },
+      ...{ files: 1, bytes: 7, details: 'Oaks', warnings: ['One is ill.'] },
     },
     {
       key: 'trees/About',
@@ -463,6 +463,7 @@ it('adds what packages make, and keeps the earlier build if one fails', SLOW, as
       path: null,
       files: 1,
       bytes: 4,
+      details: 'Oaks',
       warnings: ['One is ill.'],
     },
   ]);

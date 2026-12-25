@@ -14,10 +14,14 @@ export class BuildHistory {
   private readonly issueText = h('p', { attrs: { role: 'alert' } });
   private readonly issue = h('div', { class: 'build-issue' }, icon('warning'), this.issueText);
 
-  /** @param changed Called after a build was added or deleted. */
+  /**
+   * @param iconOf Gives the icon of a step of a package, also of one that is gone.
+   * @param changed Called after a build was added or deleted.
+   */
   constructor(
     private readonly bridge: Pick<BuildBridge, 'showStored' | 'removeStored'>,
     private builds: readonly StoredBuild[],
+    private readonly iconOf: (step: string) => SVGElement,
     private readonly changed: () => void,
   ) {
     this.element = h('div', { class: 'build-history' }, this.issue, this.list);
@@ -98,18 +102,18 @@ export class BuildHistory {
         'span',
         { class: 'build-parts' },
         part(
-          'globalSpace',
+          icon('globalSpace'),
           game && `Web build: ${files}, ${formatSize(game.bytes)}`,
           'No web build',
         ),
         part(
-          'server',
+          icon('server'),
           server && `Server for ${server.systems.join(', ')}: ${formatSize(server.bytes)}`,
           'No server',
         ),
-        ...steps.map(({ title, files, bytes }) => {
-          const count = files === 1 ? '1 file' : `${files} files`;
-          return part('puzzle', `${title}: ${count}, ${formatSize(bytes)}`, '');
+        ...steps.map(({ key, title, files, bytes, details }) => {
+          const about = details || (files === 1 ? '1 file' : `${files} files`);
+          return part(this.iconOf(key), `${title}: ${about}, ${formatSize(bytes)}`, '');
         }),
       ),
       this.action('reveal', `Show ${version} in Folder`, () => this.bridge.showStored(version)),
@@ -157,7 +161,7 @@ export function listed(names: readonly string[]): string {
 }
 
 /** An icon for something that a build can have, dimmed if it does not. */
-function part(name: IconName, details: string | null, missing: string): HTMLElement {
+function part(picture: SVGElement, details: string | null, missing: string): HTMLElement {
   const label = details ?? missing;
   return h(
     'span',
@@ -166,6 +170,6 @@ function part(name: IconName, details: string | null, missing: string): HTMLElem
       title: label,
       attrs: { role: 'img', 'aria-label': label },
     },
-    icon(name),
+    picture,
   );
 }

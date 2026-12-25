@@ -54,8 +54,9 @@ export async function findBuild(root: string, version: string): Promise<StoredBu
       ? { bytes: numberOf(server['bytes']), systems: textsOf(server['systems']) }
       : null,
     steps: steps
-      .map(({ key, title, files, bytes }) => ({
+      .map(({ key, title, files, bytes, details }) => ({
         ...{ key: String(key), title: String(title) },
+        details: typeof details === 'string' ? details : '',
         ...{ files: numberOf(files), bytes: numberOf(bytes) },
       }))
       .filter(({ key }) => has(`steps/${key}`)),

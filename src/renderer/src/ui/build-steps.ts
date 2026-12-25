@@ -2,7 +2,6 @@ import type { BuildStepChoice, SavedStep, StepValues } from '../../../shared/bui
 import { readOptionValues, type OptionField } from '../../../shared/component-types';
 import { labelFromName } from '../../../shared/labels';
 import { h } from './dom';
-import { icon } from './icons';
 import { button, field } from './settings-dialog';
 
 /** A step that a package adds to builds, as Build Game shows it. */
@@ -12,6 +11,7 @@ export interface PackageStep {
   packageTitle: string;
   title: string;
   description: string;
+  icon(): SVGElement;
   /** Where its files go by default, relative to the project. Null if the game gets them. */
   folder: string | null;
   /** Whether it is on until the user says otherwise. */
@@ -86,7 +86,7 @@ export class StepSection {
       h(
         'label',
         { class: 'build-heading' },
-        icon('puzzle'),
+        step.icon(),
         h('h3', { text: title }),
         packageTitle === title ? '' : h('span', { class: 'build-count', text: packageTitle }),
         this.isOn,

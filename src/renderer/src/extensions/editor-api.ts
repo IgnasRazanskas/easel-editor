@@ -709,6 +709,8 @@ export interface BuildStep {
   title: string;
   /** What it does, below the title. */
   description?: string;
+  /** Beside the title. A piece of a puzzle by default. */
+  icon?: Icon;
   /**
    * The folder that `run` fills, relative to the project, such as `build/levels`. The user can choose
    * another one. Without it, what `run` makes becomes part of the game.
@@ -722,8 +724,11 @@ export interface BuildStep {
    * only the package knows of, or texts with them, so that they are not left out as unused.
    */
   prepare?: (start: BuildStart) => BuildNeeds | Promise<BuildNeeds>;
-  /** Called with the finished game, before it replaces the last build. */
-  run?: (build: BuiltGame) => void | Promise<void>;
+  /**
+   * Called with the finished game, before it replaces the last build. A step with a `folder` can return a
+   * few words about what it made, such as `For Windows and Linux`. The result and the history show them.
+   */
+  run?: (build: BuiltGame) => void | string | Promise<void | string>;
 }
 
 export type BuildNeeds = void | string | readonly string[];
