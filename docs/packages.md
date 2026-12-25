@@ -773,8 +773,8 @@ Easel itself knows nothing about it. A package that others build on finds them w
 
 Games with several players need the package **Multiplayer**, `easel-net`, from
 `https://github.com/IgnasRazanskas/easel-multiplayer`. It adds the component **Network Object**,
-`app.network` and `entity.network` for scripts, a server in Rust with **Start Server** and the
-**Server Console**, and a step in Build Game that makes the server for others to run. How to use all of
+`app.network` and `entity.network` for scripts, scripts whose rules run in a server or alone, a server that Play starts, the panel
+**Server Console**, and a step in Build Game that makes the server for others to run. Nobody has to install or compile anything for it. How to use all of
 that is in the package, in `docs/multiplayer.md`: page `easel-net/multiplayer` for the AI. Easel itself
 has nothing for connecting games, and a new game without the package has no code for it.
 
