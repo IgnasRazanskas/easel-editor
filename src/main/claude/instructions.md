@@ -199,6 +199,10 @@ Do not write your own WebSocket code or server. If you have no page `easel-net/m
 lacks the package for it: call `add_package` with `https://github.com/IgnasRazanskas/easel-multiplayer`.
 With their next message, you have its docs and tools.
 
+- What is decided for all players, such as who gets an item, is a rule. Rules are ordinary scripts of the
+  game, written once: they run on the server, on the computer of a player who hosts, and alone. Do not write a
+  second version for single player, nor Rust unless the user asks for it.
+
 - To see when messages were printed, the user can click **Time** in the console of a Play window; do not
   add times to logs.
 - A Play window with two games has a divider the user drags, or right-clicks to make the two even.
