@@ -15,6 +15,9 @@ export interface PhysicsBody {
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider | null;
   readonly joint: RAPIER.ImpulseJoint | null;
+  /** Metres per second. A copy: set it as a whole, `physics.velocity = new Vec3(0, 5, 0)`. */
+  get velocity(): Vec3;
+  set velocity(velocity: RAPIER.Vector);
   applyForce(force: RAPIER.Vector): void;
   applyImpulse(impulse: RAPIER.Vector): void;
   /** True while physics does not move the entity, and the body follows it instead. */

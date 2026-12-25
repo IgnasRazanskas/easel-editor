@@ -168,6 +168,16 @@ class PhysicsBody {
     return this.connection?.isValid() ? this.connection : null;
   }
 
+  /** Metres per second. */
+  get velocity() {
+    const { x, y, z } = this.body.linvel();
+    return new Vec3(x, y, z);
+  }
+
+  set velocity(velocity) {
+    this.body.setLinvel(velocity, true);
+  }
+
   applyForce(force) {
     this.body.addForce(force, true);
   }

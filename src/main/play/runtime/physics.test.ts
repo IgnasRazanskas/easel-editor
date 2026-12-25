@@ -71,6 +71,7 @@ it('simulates in world space, interpolates position and rotation and removes pre
   body.applyTorqueImpulse({ x: 6, y: 6, z: 0 }, true);
   app.fire('update', 1.5 / 60);
   expect(body.translation().x).toBeCloseTo(8);
+  expect(entity.physics!.velocity.x).toBeCloseTo(60);
   expect(entity.getPosition().x).toBeCloseTo(7.5);
   expect(entity.getPosition().y).toBeCloseTo(1);
   expect(entity.getRotation().x).toBeCloseTo(body.rotation().x / 2);
@@ -81,6 +82,8 @@ it('simulates in world space, interpolates position and rotation and removes pre
   parent.enabled = true;
   tick();
   expect(body.isEnabled()).toBe(true);
+  entity.physics!.velocity = { x: 0, y: 3, z: 0 };
+  expect(body.linvel()).toMatchObject({ x: 0, y: 3, z: 0 });
   entity.destroy();
   expect(app.physics.world.bodies.len()).toBe(0);
   expect(app.physics.world.colliders.len()).toBe(0);

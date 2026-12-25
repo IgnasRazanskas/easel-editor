@@ -182,11 +182,13 @@ this.on('destroy', () => world.removeRigidBody(ball));
 An entity with a body or collider has `entity.physics` by script initialization.
 `body` and `collider` are the Rapier objects (`collider` can be null). Apply an impulse
 once in N·s or add a persistent force in newtons until `body.resetForces(true)`.
+`velocity` is a copy of how fast a dynamic body moves, in metres per second. Set it as a whole.
 
 ```js
 const player = this.entity.physics;
 player.applyImpulse({ x: 0, y: 4, z: 0 });
 player.applyForce({ x: 2, y: 0, z: 0 });
+player.velocity = { x: 0, y: 4, z: 0 };
 const enter = this.entity.on('triggerstart', (other) => console.log(other.name));
 this.on('destroy', () => enter.off());
 ```
