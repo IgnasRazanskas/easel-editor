@@ -230,6 +230,7 @@ test('adds a built-in cube with a Transform and a Mesh Renderer', async () => {
     'Physics',
     'Rendering',
     'Scripts',
+    'UI',
   ]);
   await page.locator('.add-row', { hasText: 'Scripts' }).click();
   await expect(page.locator('.add-row .add-label')).toHaveText(['Spin']);
@@ -598,7 +599,8 @@ test('clicks and scrolls world buttons through the Vue overlay', async () => {
   await page.locator('.add-row').getByText('UI', { exact: true }).click();
   await page.locator('.add-row').getByText('Scroll View', { exact: true }).click();
   await inspector().getByLabel('Content: None').click();
-  await page.locator('.menu-label').getByText('Panel / View / List', { exact: true }).click();
+  const list = page.getByText('List', { exact: true });
+  await page.locator('.add-item').filter({ has: list }).click();
   const game = await playSingle();
   await expect(game.locator('#message')).toHaveText('');
   await game.evaluate(() => {
@@ -725,7 +727,7 @@ test('resizes and moves a UI Element with the rect gizmo', async () => {
   await expect(gizmo).toBeVisible();
   const handles = gizmo.locator('.rect-gizmo-handle');
   await expect(handles).toHaveCount(8);
-  const width = inspector().getByLabel('Width');
+  const width = inspector().getByRole('textbox', { name: 'Width', exact: true });
   await expect(width).toHaveValue('160');
   const middleOf = async (index: number) => {
     const box = (await handles.nth(index).boundingBox())!;
@@ -1214,7 +1216,7 @@ test('previews moving particles and sends edited curves and gradients to Play', 
   await button('Color').click();
   await button('Add Color stop').click();
   await button('Stop Color').click();
-  await button('Green').click();
+  await inspector().getByRole('textbox', { name: 'Hex' }).fill('#00ff00');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await button('Restart Preview').click();
@@ -1580,7 +1582,7 @@ test('loads plain code in order with mapped imports from source and public modul
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
   await expect
     .poll(async () => {
-      await page.getByText('Game Settings').click();
+      await page.getByRole('button', { name: 'Game Settings' }).click();
       await page.getByRole('button', { name: 'Scripts', exact: true }).click();
       const text = await page.getByLabel('Import map').inputValue();
       await page.getByText('Close', { exact: true }).click();
@@ -1601,20 +1603,20 @@ test('groups scripts and drags them into the load order', async () => {
   // The new files are listed once the folder has been read again.
   await expect
     .poll(async () => {
-      await page.getByText('Game Settings').click();
+      await page.getByRole('button', { name: 'Game Settings' }).click();
       await dialog.getByRole('button', { name: 'Scripts', exact: true }).click();
       const count = await dialog.locator('.script-row', { hasText: 'public/scripts/' }).count();
       await dialog.getByRole('button', { name: 'Close' }).click();
       return count;
     })
     .toBe(2);
-  await page.getByText('Game Settings').click();
+  await page.getByRole('button', { name: 'Game Settings' }).click();
   await dialog.getByRole('button', { name: 'Scripts', exact: true }).click();
   const second = dialog.locator('.script-row', { hasText: 'public/scripts/second.js' });
   const first = dialog.locator('.script-row', { hasText: 'public/scripts/first.js' });
   await second.dragTo(first, { targetPosition: { x: 40, y: 2 } });
-  await dialog.getByLabel('Group name').fill('Setup');
-  await dialog.getByLabel('Group name').press('Enter');
+  await dialog.getByLabel('Group name', { exact: true }).fill('Setup');
+  await dialog.getByLabel('Group name', { exact: true }).press('Enter');
   await first.dragTo(dialog.locator('.script-group-header'));
   await expect(dialog.locator('.script-group .script-path')).toHaveText([
     'public/scripts/first.js',
@@ -1632,7 +1634,7 @@ test('groups scripts and drags them into the load order', async () => {
     'public/scripts/second.js',
   ]);
 
-  await page.getByText('Game Settings').click();
+  await page.getByRole('button', { name: 'Game Settings' }).click();
   await dialog.getByRole('button', { name: 'Scripts', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Boot' })).toHaveAttribute(
     'aria-expanded',
@@ -1652,7 +1654,7 @@ test('preloads an unused asset before helper code and shows progress until the s
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
   await page.locator('.project-folders .tree-row', { hasText: 'Assets' }).click();
   await expect(page.locator('.asset-tile', { hasText: 'data.json' })).toBeVisible();
-  await page.getByText('Game Settings').click();
+  await page.getByRole('button', { name: 'Game Settings' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByText('Loading', { exact: true }).first().click();
   await dialog.getByLabel('Title').fill('Preparing');
@@ -1670,7 +1672,7 @@ test('preloads an unused asset before helper code and shows progress until the s
 });
 
 test('creates a render layer and assigns it to a mesh in Play', async () => {
-  await page.getByText('Game Settings').click();
+  await page.getByRole('button', { name: 'Game Settings' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Render Layers' }).click();
   await dialog.getByLabel('Layer name').fill('Effects');
@@ -1692,7 +1694,7 @@ test('creates a render layer and assigns it to a mesh in Play', async () => {
 });
 
 test('combines two cubes in one batch on the first frame', async () => {
-  await page.getByText('Game Settings').click();
+  await page.getByRole('button', { name: 'Game Settings' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Batch Groups' }).click();
   await dialog.getByLabel('Batch group name').fill('Blocks');
@@ -2386,7 +2388,10 @@ test('moves a component to another object by dragging, and copies it while C is 
   await empty.click();
   await expect(titles).toHaveText(['Transform', 'Mesh Renderer']);
 
+  // Undo selects what was selected before that step.
   await page.keyboard.press('Control+Z');
+  await expect(cube).toHaveClass(/selected/);
+  await empty.click();
   await expect(titles).toHaveText(['Transform']);
   await cube.click();
   await dragAndDrop(header, empty);
@@ -2405,13 +2410,15 @@ test('makes a prefab by dragging an object to a folder, and a variant of it', as
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
   await folders.filter({ hasText: 'enemies' }).click();
 
-  await dragAndDrop(hierarchyRows().first(), page.locator('.asset-grid'));
+  // Next to its name, dragging a row that is not selected would draw a box.
+  const name = hierarchyRows().first().locator('.tree-label');
+  await dragAndDrop(name, page.locator('.asset-grid'));
   await expect(page.locator('.asset-tile.prefab')).toHaveText(['Cube']);
   await expect(hierarchyRows().first()).toHaveClass(/prefab/);
   await expect.poll(() => existsSync(prefabFile('Cube'))).toBe(true);
 
   // Dragging it there again asks what to do.
-  await dragAndDrop(hierarchyRows().first(), folders.filter({ hasText: 'enemies' }));
+  await dragAndDrop(name, folders.filter({ hasText: 'enemies' }));
   await expect(page.locator('.menu-label')).toHaveText([
     'Replace Cube',
     'Create Variant of Cube',
@@ -2905,14 +2912,18 @@ test('selects a color visually and undoes a drag in one step', async () => {
 });
 
 test('keeps the color picker beside its swatch in a short window', async () => {
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 600),
-  );
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0]!;
+    window.setMinimumSize(900, 500);
+    window.setContentSize(1000, 520);
+  });
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
   await page.locator('.menu-item', { hasText: 'Camera' }).click();
   const swatch = inspector().getByRole('button', { name: 'Background', exact: true });
   const picker = page.getByRole('dialog', { name: 'Background color picker' });
 
+  // In the middle there is no room for the picker above the swatch or below it.
+  await swatch.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await swatch.click();
   const anchor = (await swatch.boundingBox())!;
   const popup = (await picker.boundingBox())!;
@@ -3101,14 +3112,14 @@ test('Ctrl+A selects what the focused panel holds and never the interface', asyn
   await expect(selectedNames()).toHaveText(['Cube', 'Sphere']);
   expect(await selectedText()).toBe('');
 
-  // In the Project panel it selects the entries and leaves the objects alone.
+  // In the Project panel it selects the entries, and the objects are not selected anymore.
   await page.locator('.project .breadcrumb').click();
   await page.keyboard.press('Control+A');
   await expect(page.locator('.asset-tile.selected')).toHaveCount(7);
-  await expect(selectedNames()).toHaveText(['Cube', 'Sphere']);
+  await expect(selectedNames()).toHaveCount(0);
   expect(await selectedText()).toBe('');
 
-  // In the Scene view it selects every object, after they were deselected by a click.
+  // In the Scene view it selects every object.
   await page.locator('.viewport-canvas').click({ position: { x: 5, y: 5 } });
   await expect(selectedNames()).toHaveCount(0);
   await page.keyboard.press('Control+A');
@@ -3373,6 +3384,10 @@ test('turns shadows on and off in the scene view', async () => {
   await page.locator('.asset-tile', { hasText: 'Plane' }).dblclick();
   await enter('Scale X', '8');
   await enter('Scale Z', '8');
+  await page.locator('.hierarchy .panel-toolbar .icon-button').click();
+  await page.locator('.menu-item', { hasText: 'Light' }).hover();
+  await page.locator('.menu-item', { hasText: 'Directional Light' }).click();
+  await inspector().getByLabel('Cast Shadows').check();
   const center = await canvasCenter();
   await page.mouse.click(center.x - 250, center.y - 250);
   await expect(inspector()).toContainText('Nothing selected');
@@ -3384,6 +3399,7 @@ test('turns shadows on and off in the scene view', async () => {
   await expect.poll(async () => unshadowed.equals(await canvas.screenshot())).toBe(false);
   await page.getByRole('button', { name: 'Draw mode options' }).click();
   await page.getByRole('checkbox', { name: 'Shadows' }).click();
+  await page.keyboard.press('Escape'); // the menu covers some of the picture
   await expect.poll(async () => unshadowed.equals(await canvas.screenshot())).toBe(true);
 });
 
@@ -3550,6 +3566,7 @@ test('docks panels as tabs and next to each other, and remembers that', async ()
 
 test('resizes areas, and keeps panels scrolled when they are moved', async () => {
   await page.locator('.asset-tile', { hasText: 'Cube' }).dblclick();
+  await hierarchyRows().first().click(); // else Ctrl+D is for the files
   for (let i = 0; i < 40; i++) await page.keyboard.press('Control+D');
   const tree = page.locator('.hierarchy .tree-scroll');
   await tree.evaluate((element) => (element.scrollTop = 100));
