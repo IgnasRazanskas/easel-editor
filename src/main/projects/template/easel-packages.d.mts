@@ -42,6 +42,12 @@ export function findScripts(
   base: string,
   parse: (path: string, code: string) => ESTree.Program,
 ): Promise<{ path: string; classes: ScriptClass[] }[]>;
+/** Writes what comments say with these tags into the classes. Undefined if there is nothing to write. */
+export function addScriptTags(
+  code: string,
+  known: ReadonlySet<string>,
+  parse: (code: string) => ESTree.Program,
+): string | undefined;
 /** Leaves out what is in some functions of classes. Everything else stays in its place. */
 export function emptyFunctions(
   code: string,

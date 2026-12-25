@@ -358,7 +358,7 @@ function inStartOrder(packages) {
  * `static scriptTags`, so that packages can read it while the game runs. The lines stay the same.
  * @param {ReadonlySet<string>} known The tags to look for.
  */
-function addScriptTags(code, known, parse) {
+export function addScriptTags(code, known, parse) {
   if (!/\bclass\b[^{]*\bextends\b/.test(code)) return;
   let program;
   try {

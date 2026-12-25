@@ -989,6 +989,8 @@ export class Player extends Script {
 - Tags start with a lowercase letter and have up to 32 letters, digits and hyphens. `attribute`, `interface`,
   `param` and `type` are taken. If several packages list the same tag, each sees it.
 - The editor does not show the tags.
+- Tests of a package that run its files without a game can do the same with `addScriptTags(code, new Set(['cheat']), parse)` of the
+  `easel-packages.mjs` in any game. `parse` gives the program in the code, as `this.parse` of a Vite plugin does.
 
 ## Autocomplete
 
