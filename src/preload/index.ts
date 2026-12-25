@@ -171,6 +171,11 @@ const bridge: EaselBridge = {
       ipcRenderer.invoke(IpcChannel.WriteProgram, name, id, text) as Promise<void>,
     stop: (name, id) => ipcRenderer.invoke(IpcChannel.StopProgram, name, id) as Promise<void>,
     onUpdate: (listener) => subscribe(IpcChannel.ProgramUpdated, listener),
+    download: (name, id, files) =>
+      ipcRenderer.invoke(IpcChannel.DownloadProgram, name, id, files) as Promise<string>,
+    stopDownload: (name, id) =>
+      ipcRenderer.invoke(IpcChannel.StopDownload, name, id) as Promise<void>,
+    onDownload: (listener) => subscribe(IpcChannel.DownloadProgress, listener),
   },
   projectFiles: {
     list: (...options) =>

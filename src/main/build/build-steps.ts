@@ -17,8 +17,8 @@ import { listFiles, type MadeStep } from './build-game';
 /** A step of a package that may take part in builds. One that is off only names files to keep. */
 export interface WantedStep extends BuildStepChoice {
   packageTitle: string;
-  /** The folder of the package. */
-  folder: string;
+  /** The folder of the package, and the one with what it downloaded. */
+  folders: readonly string[];
 }
 
 export interface BuildStepsHost {
@@ -135,12 +135,13 @@ export class BuildSteps {
 
   /**
    * Copies a file or folder into what a step makes.
-   * @param from Relative to the project, or absolute in the project, the package or the build.
+   * @param from Relative to the project, or absolute in the project, the package, what the package
+   * downloaded, or the build.
    */
   async copy(id: string, from: string, to: string): Promise<void> {
     const target = this.locate(id, 'output', to);
     const { step, call } = this.need(id);
-    const places = [this.root, step.folder, call.game, call.output];
+    const places = [this.root, ...step.folders, call.game, call.output];
     const source = places
       .map((place) => (place === null ? null : resolveInside(place, from)))
       .find((path) => path !== null);

@@ -17,7 +17,8 @@ const done = { needed: [], warnings: [], details: '' };
 
 const step = (id: string, isOn = true): WantedStep => ({
   ...{ key: `trees/${id}`, title: `Step ${id}`, packageTitle: 'Trees', isOn },
-  ...{ options: { depth: 2 }, destination: null, folder: join(folder, 'package') },
+  ...{ options: { depth: 2 }, destination: null },
+  folders: [join(folder, 'package'), join(folder, 'downloads')],
 });
 
 const options: BuildOptions = {
@@ -28,7 +29,7 @@ const options: BuildOptions = {
 beforeEach(() => {
   vi.resetAllMocks();
   folder = mkdtempSync(join(tmpdir(), 'easel-build-steps-'));
-  for (const name of ['project', 'package', 'game', 'elsewhere']) {
+  for (const name of ['project', 'package', 'downloads', 'game', 'elsewhere']) {
     mkdirSync(join(folder, name));
     writeFileSync(join(folder, name, `${name}.txt`), name);
   }
@@ -81,9 +82,13 @@ it('keeps steps in their folder, and to files of the project, the package and th
 
   await steps.copy(id, 'project.txt', 'copied/project.txt');
   await steps.copy(id, join(folder, 'package'), 'copied/package');
+  await steps.copy(id, join(folder, 'downloads/downloads.txt'), 'copied/downloads.txt');
   await steps.copy(id, join(folder, 'game/game.txt'), 'copied/game.txt');
   const files = (await steps.list(id, 'output')).map(({ path }) => path);
-  expect(files).toEqual(['copied/game.txt', 'copied/package/package.txt', 'copied/project.txt']);
+  expect(files).toEqual([
+    ...['copied/downloads.txt', 'copied/game.txt'],
+    ...['copied/package/package.txt', 'copied/project.txt'],
+  ]);
   const outside = join(folder, 'elsewhere/elsewhere.txt');
   await expect(steps.copy(id, outside, 'a.txt')).rejects.toThrow('not in the project');
   await expect(steps.copy(id, 'gone.txt', 'a.txt')).rejects.toThrow('could not be copied');

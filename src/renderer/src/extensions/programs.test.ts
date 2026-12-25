@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { ProgramsBridge } from '../../../shared/ipc';
+import type { ProgramDownload } from '../../../shared/program-files';
 import type { ProgramState, ProgramUpdate } from '../../../shared/programs';
 import type { Programs } from './editor-api';
 import { PackageScope } from './package-scope';
@@ -7,6 +8,7 @@ import { createPrograms, ProgramUpdates } from './programs';
 
 const report = vi.fn();
 let tell: (update: ProgramUpdate) => void;
+let tellDownload: (download: ProgramDownload) => void;
 let known: ProgramState | null;
 let scope: PackageScope;
 let programs: Programs;
@@ -16,6 +18,12 @@ const bridge = {
   read: vi.fn(() => Promise.resolve(known)),
   write: vi.fn(() => Promise.resolve()),
   stop: vi.fn(() => Promise.resolve()),
+  download: vi.fn<ProgramsBridge['download']>(),
+  stopDownload: vi.fn<ProgramsBridge['stopDownload']>(() => Promise.resolve()),
+  onDownload: (listener: typeof tellDownload) => {
+    tellDownload = listener;
+    return () => undefined;
+  },
   onUpdate: (listener: typeof tell) => {
     tell = listener;
     return () => undefined;
@@ -108,6 +116,33 @@ it('starts a program that others find again, with what it printed before', async
   // The one that is started next is not this one.
   print('trees/watch', 1, 'new\n');
   expect(second.output).toHaveLength(1);
+});
+
+it('downloads files, tells how far that is, and can cancel it', async () => {
+  const files = { 'bake.exe': { url: 'https://example.com/bake.gz', sha256: 'a', size: 4 } };
+  let finish!: (folder: string) => void;
+  let fail!: (error: Error) => void;
+  bridge.download.mockImplementation(
+    () => new Promise((resolve, reject) => ([finish, fail] = [resolve, reject])),
+  );
+  const onProgress = vi.fn();
+  const first = programs.download({ files, onProgress });
+  const [name, id] = bridge.download.mock.lastCall!;
+  expect(bridge.download).toHaveBeenLastCalledWith('trees', id, files);
+  tellDownload({ id: 'other', part: 0.2 });
+  tellDownload({ id, part: 0.5 });
+  finish('C:/files');
+  expect(await first).toBe('C:/files');
+  tellDownload({ id, part: 1 });
+  expect(name).toBe('trees');
+  expect(onProgress.mock.calls).toEqual([[0.5]]);
+
+  const cancel = new AbortController();
+  const second = programs.download({ files, signal: cancel.signal });
+  cancel.abort(new Error('Not now'));
+  expect(bridge.stopDownload).toHaveBeenCalledWith('trees', bridge.download.mock.lastCall![1]);
+  fail(new Error('The download was cancelled.'));
+  await expect(second).rejects.toThrow('Not now');
 });
 
 it('gives errors as the main process has them', async () => {

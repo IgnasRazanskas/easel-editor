@@ -33,6 +33,7 @@ import type { PackagesInPlay } from './package-play';
 import type { PackageTool } from './package-tools';
 import type { CatalogPackage, PackageChange, PackageChangeResult } from './packages';
 import type { CodeCheckState, CodePlace, GameMessage } from './problems';
+import type { ProgramDownload, ProgramFiles } from './program-files';
 import type { ProgramCommand, ProgramState, ProgramUpdate } from './programs';
 import type { InstallResult, ListedFile } from './project-files';
 import type {
@@ -201,6 +202,15 @@ export interface ProgramsBridge {
   /** Resolves when it has ended. */
   stop(name: string, id: string): Promise<void>;
   onUpdate(listener: (update: ProgramUpdate) => void): () => void;
+  /**
+   * Downloads files, unless they are there. {@link onDownload} tells how far it is.
+   * @param id Any text that no other download has.
+   * @returns The folder with the files. Rejects with a message for the user.
+   */
+  download(name: string, id: string, files: ProgramFiles): Promise<string>;
+  /** Cancels a download, which then rejects. */
+  stopDownload(name: string, id: string): Promise<void>;
+  onDownload(listener: (download: ProgramDownload) => void): () => void;
 }
 
 /**
@@ -515,6 +525,9 @@ export const IpcChannel = {
   WriteProgram: 'easel:write-program',
   StopProgram: 'easel:stop-program',
   ProgramUpdated: 'easel:program-updated',
+  DownloadProgram: 'easel:download-program',
+  StopDownload: 'easel:stop-download',
+  DownloadProgress: 'easel:download-progress',
   ListProjectFiles: 'easel:list-project-files',
   ReadProjectFile: 'easel:read-project-file',
   WriteAnyProjectFile: 'easel:write-any-project-file',

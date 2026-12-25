@@ -5,6 +5,11 @@ import { IpcChannel } from '../shared/ipc';
 import { isPackagesInPlay } from '../shared/package-play';
 import { isPackageTools } from '../shared/package-tools';
 import type { PackageUse } from '../shared/packages';
+import {
+  programFilesProblem,
+  type ProgramDownload,
+  type ProgramFiles,
+} from '../shared/program-files';
 import { isProgramCommand } from '../shared/programs';
 import { isScriptBundleOptions } from '../shared/script-bundle';
 import type { StepFolder } from '../shared/build';
@@ -185,5 +190,31 @@ function registerPrograms(handle: Handle): void {
   );
   handle(IpcChannel.StopProgram, 'programs', ({ programs }, item, id: unknown) =>
     programs.stop(keyOf(item, id)),
+  );
+
+  const running = new Map<string, AbortController>();
+  handle(
+    IpcChannel.DownloadProgram,
+    'programs',
+    async ({ window, downloads }, item, id: unknown, files: unknown) => {
+      const problem = programFilesProblem(files);
+      if (problem !== null) throw new Error(problem);
+      const key = keyOf(item, id);
+      const cancel = new AbortController();
+      running.set(key, cancel);
+      const onProgress = (part: number): void => {
+        const progress: ProgramDownload = { id: text(id), part };
+        if (!window.isDestroyed()) window.webContents.send(IpcChannel.DownloadProgress, progress);
+      };
+      try {
+        const { signal } = cancel;
+        return await downloads.get(item.name, files as ProgramFiles, { signal, onProgress });
+      } finally {
+        running.delete(key);
+      }
+    },
+  );
+  handle(IpcChannel.StopDownload, 'programs', (_sender, item, id: unknown) =>
+    running.get(keyOf(item, id))?.abort(new Error('The download was cancelled.')),
   );
 }

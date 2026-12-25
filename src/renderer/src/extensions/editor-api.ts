@@ -615,6 +615,33 @@ export interface Programs {
   start(options: StartOptions): Promise<Program>;
   /** A program that was started before, also if it has ended by now. */
   get(id: string): Promise<Program | null>;
+  /**
+   * Downloads files that are too large for the repository of the package, such as finished programs, and
+   * keeps them for all projects. Only once: when they are there, it needs no internet.
+   * @returns The folder that has all of them, on this computer. Rejects with a message for the user if one
+   * cannot be downloaded, or is not exactly the file that was asked for.
+   */
+  download(options: DownloadOptions): Promise<string>;
+}
+
+export interface DownloadOptions {
+  /** By the names that they get in the folder. */
+  files: Readonly<Record<string, DownloadFile>>;
+  signal?: AbortSignal;
+  /** Called with how much is there, from 0 to 1. Never if nothing has to be downloaded. */
+  onProgress?: (part: number) => void;
+}
+
+export interface DownloadFile {
+  /**
+   * An address with `https://` that always gives the same file, such as one of a release on GitHub. If it
+   * ends in `.gz` and the name does not, Easel unpacks the file.
+   */
+  url: string;
+  /** The SHA-256 checksum of the file, unpacked, as 64 characters in lower case. */
+  sha256: string;
+  /** Its size in bytes, unpacked. */
+  size: number;
 }
 
 export interface ProgramOptions {

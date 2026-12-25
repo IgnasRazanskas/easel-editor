@@ -26,7 +26,11 @@ export class ProgramUpdates {
     bridge?.onUpdate((update) => {
       for (const listener of [...(this.listeners.get(update.key) ?? [])]) listener(update);
     });
+    bridge?.onDownload(({ id, part }) => this.downloads.get(id)?.(part));
   }
+
+  /** What to call with how far each download is, by their ids. */
+  readonly downloads = new Map<string, (part: number) => void>();
 
   listen(key: string, listener: (update: ProgramUpdate) => void): () => void {
     const listeners = this.listeners.get(key) ?? new Set();
@@ -188,6 +192,23 @@ export function createPrograms(
       }
       view.begin(state);
       return programOf(id, view);
+    },
+    async download({ files, signal, onProgress }) {
+      const bridge = need();
+      signal?.throwIfAborted();
+      const id = crypto.randomUUID();
+      const stop = (): void => void bridge.stopDownload(packageName, id).catch(console.error);
+      if (onProgress) updates.downloads.set(id, (part) => scope.run(() => onProgress(part)));
+      signal?.addEventListener('abort', stop);
+      try {
+        return await plainly(bridge.download(packageName, id, files));
+      } catch (error) {
+        signal?.throwIfAborted();
+        throw error;
+      } finally {
+        updates.downloads.delete(id);
+        signal?.removeEventListener('abort', stop);
+      }
     },
   };
 }

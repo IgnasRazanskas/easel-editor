@@ -651,6 +651,7 @@ if (problem) throw new Error(`Could not bake the trees. ${problem}\n${errors}`);
 | `await programs.run(options)`     | Runs a program to its end. Gives `exitCode`, `problem`, `output` and `errors`                    |
 | `await programs.start({ id, … })` | Starts a program in the background, and gives a [program](#programs-in-the-background)           |
 | `await programs.get(id)`          | A background program that was started before, also one that ended. Or `null`                     |
+| `await programs.download({ … })`  | Gets [files that are too large for the package](#programs-that-a-package-brings)                 |
 
 | Option                    | Meaning                                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -668,7 +669,41 @@ if (problem) throw new Error(`Could not bake the trees. ${problem}\n${errors}`);
   Windows, scripts such as `npm.cmd` are found by their name too. Their arguments cannot have quotes, percent
   signs or line breaks.
 - A program does not see a terminal, so many leave out colors and progress.
-- Easel comes with no programs of its own, also not with Node.js. Tell the user what to install.
+- Easel comes with no programs of its own, also not with Node.js. Tell the user what to install, or
+  [bring the program](#programs-that-a-package-brings).
+
+### Programs that a package brings
+
+A small program can be a file of the package: `easel.package.file('tools/bake.exe')`. A larger one makes the
+repository slow for everyone. Put it somewhere on the internet, for example in a release on GitHub, and have Easel
+download it:
+
+```js
+const folder = await easel.programs.download({
+  files: {
+    'bake.exe': {
+      url: 'https://github.com/me/tree-baker/releases/download/v1.2.0/bake-windows.exe.gz',
+      sha256: '0f1c5cfb8dba3a7b4ba3a7e9b3f5d2a1c6e8907f4b2d1a3c5e7f90b1d2c3a4e5',
+      size: 5120000,
+    },
+  },
+  signal,
+  onProgress: (part) => progress('Downloading the baker', part),
+});
+await easel.programs.run({ command: `${folder}/bake.exe` });
+```
+
+- `files` has one or more files by the names that they get, which end up in the same folder. So a program finds
+  its libraries next to it.
+- `url` starts with `https://`. If it ends in `.gz` and the name does not, Easel unpacks the file. Other archives,
+  such as `.zip`, stay as they are.
+- `sha256` and `size` are those of the file as it is unpacked. Anything else is thrown away, and `download` rejects.
+  So give each version an address of its own, and never replace a file that was published.
+- It gives the full path of the folder. Files that were downloaded before are there at once, for all projects and without
+  internet, and `onProgress` is not called. Easel deletes them when the package has not asked for them in 60 days. Do not
+  change them, and do not write into that folder.
+- Ask for the file of the system that Easel runs on. `navigator.platform` starts with `Win`, `Mac` or `Linux`.
+- A [step of a build](#build-game) can copy such a file: `output.copy(`${folder}/bake.exe`, 'bake.exe')`.
 
 ### Programs in the background
 
@@ -820,13 +855,13 @@ easel.build.addStep({
 
 `game` and `output` have these, all with paths relative to them and forward slashes:
 
-| Member                         | Does                                                                                                                                                                             |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`                         | Where the folder is on this computer, for a [program](#programs). It is a temporary one, gone after the build                                                                    |
-| `list()`                       | Resolves to every file in it, as `{ path, size }`                                                                                                                                |
-| `read(path)`, `readText(path)` | Resolves to the contents, as a `Uint8Array` or as text                                                                                                                           |
-| `output.write(path, contents)` | Writes a text or a `Uint8Array`, and makes the folders it needs                                                                                                                  |
-| `output.copy(from, to)`        | Copies a file or folder. `from` is relative to the project, or a full path in the project, the package (`easel.package.file('page')`) or the build (`game.path + '/index.html'`) |
+| Member                         | Does                                                                                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`                         | Where the folder is on this computer, for a [program](#programs). It is a temporary one, gone after the build                                                                                                                   |
+| `list()`                       | Resolves to every file in it, as `{ path, size }`                                                                                                                                                                               |
+| `read(path)`, `readText(path)` | Resolves to the contents, as a `Uint8Array` or as text                                                                                                                                                                          |
+| `output.write(path, contents)` | Writes a text or a `Uint8Array`, and makes the folders it needs                                                                                                                                                                 |
+| `output.copy(from, to)`        | Copies a file or folder. `from` is relative to the project, or a full path in the project, the package (`easel.package.file('page')`), a [download](#programs-that-a-package-brings) or the build (`game.path + '/index.html'`) |
 
 A build with steps goes like this:
 

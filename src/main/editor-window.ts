@@ -1,4 +1,4 @@
-import { app, dialog, nativeImage, type BaseWindow, type BrowserWindow } from 'electron';
+import { app, dialog, nativeImage, net, type BaseWindow, type BrowserWindow } from 'electron';
 import { basename, join } from 'node:path';
 import type { BuildOptions, BuildProgress, BuildResult, BuildStepChoice } from '../shared/build';
 import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
@@ -28,6 +28,7 @@ import { belowPublic } from './projects/paths';
 import { packageCan, requirePackage } from './projects/package-permission';
 import type { ProjectSession } from './projects/session';
 import { PackagePrograms } from './programs/package-programs';
+import { ProgramDownloads } from './programs/program-downloads';
 import { createWindow } from './window';
 
 /** The editor, with the project that is open in it. */
@@ -40,6 +41,8 @@ export class EditorWindow {
   private readonly phoneServer: PhoneServer;
   /** The programs that packages run. */
   readonly programs: PackagePrograms;
+  /** The files that packages downloaded, in this project or another. */
+  readonly downloads: ProgramDownloads;
   /** Finds what is wrong in the code of the project. */
   readonly codeCheck: CodeCheck;
   /** Windows that play the game, in the order they were opened. */
@@ -93,6 +96,10 @@ export class EditorWindow {
     );
     this.codeCheck.request();
     this.programs = new PackagePrograms(path, (update) => send(IpcChannel.ProgramUpdated, update));
+    this.downloads = new ProgramDownloads(
+      join(app.getPath('userData'), 'program-downloads'),
+      (url, init) => net.fetch(url, init),
+    );
     this.claudeTools = new EditorTools({
       send: (call) => send(IpcChannel.ClaudeTool, call),
       reloadProject: () => this.reloadProject(),
@@ -322,7 +329,8 @@ export class EditorWindow {
         root,
         steps.map((step) => {
           const item = requirePackage(packages, packageOf(step), 'build');
-          return { ...step, packageTitle: packageTitle(item), folder: item.folder };
+          const folders = [item.folder, this.downloads.folderOf(item.name)];
+          return { ...step, packageTitle: packageTitle(item), folders };
         }),
         options,
         signal,
