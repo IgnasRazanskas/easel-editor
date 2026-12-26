@@ -4,6 +4,11 @@ export interface PointerDragOptions {
    * (pointer lock). Used for scrubbing values and for looking around in the scene view.
    */
   lockPointer?: boolean;
+  /**
+   * Leaves the pointer alone until it moved more than `distance` pixels or the button was down for
+   * `time` milliseconds, so that a click can be told from a drag.
+   */
+  startAfter?: { distance: number; time: number };
   /** Called with the movement since the last call, in CSS pixels. */
   move(dx: number, dy: number, event: PointerEvent): void;
   end?(): void;
@@ -25,7 +30,11 @@ export function startPointerDrag(
   const signal = abort.signal;
 
   let locked = false;
-  if (options.lockPointer) {
+  let started = false;
+  const start = (): void => {
+    if (started || signal.aborted) return;
+    started = true;
+    if (!options.lockPointer) return;
     requestLock(element).then(
       () => {
         // The button may already be up if the lock took a moment.
@@ -37,7 +46,10 @@ export function startPointerDrag(
       },
       () => undefined, // Lock refused: fall back to normal dragging.
     );
-  }
+  };
+  const { startAfter } = options;
+  if (startAfter) window.setTimeout(start, startAfter.time);
+  else start();
   try {
     element.setPointerCapture(event.pointerId);
   } catch {
@@ -52,6 +64,11 @@ export function startPointerDrag(
   };
 
   const onMove = (e: PointerEvent): void => {
+    if (!started && startAfter) {
+      const moved = Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY);
+      if (moved <= startAfter.distance) return;
+      start(); // and report the whole movement so far
+    }
     let dx: number;
     let dy: number;
     if (locked || document.pointerLockElement === element) {

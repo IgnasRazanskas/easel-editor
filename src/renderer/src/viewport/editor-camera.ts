@@ -6,6 +6,7 @@ import {
 } from 'playcanvas';
 import type { Vec3 } from '../core/math';
 import { startPointerDrag } from '../ui/pointer-drag';
+import { CLICK_MS, CLICK_TOLERANCE_PX } from './right-click';
 import {
   alignTo,
   cameraPosition,
@@ -291,6 +292,8 @@ export class EditorCamera {
     startPointerDrag(this.element, e, {
       // Looking around and panning hide the cursor and keep it in place, like Unity.
       lockPointer: mode === 'look' || mode === 'pan',
+      // A right click opens a menu instead.
+      startAfter: mode === 'look' ? { distance: CLICK_TOLERANCE_PX, time: CLICK_MS } : undefined,
       move: (dx, dy, event) => this.onDrag(mode, dx, dy, event.shiftKey),
       end: () => {
         this.drag = null;

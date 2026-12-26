@@ -444,12 +444,13 @@ graphics card and the processor to the game.
 - A selected UI [Screen](world-ui.md#screen-bounds) is outlined in blue, with squares that change
   its **Resolution** next to the usual **Move** or **Scale** gizmo. With an object inside a Screen
   selected, that Screen is outlined in grey.
-- **Right-clicking** the view (pressing and releasing the right button within 4 pixels) opens the
+- **Right-clicking** the view (releasing the right button within 0.4 seconds and 4 pixels) opens the
   same menu as in the [Hierarchy](#hierarchy). With objects selected it is the menu of the selected
   objects, wherever in the view you click, and the create entries at its top put the new object
   inside the active one. With nothing selected it is the menu of empty space: the create entries,
-  **Paste**, **Expand All** and **Collapse All**. The click does not change the selection. Moving the
-  mouse while holding the button flies the camera and opens no menu.
+  **Paste**, **Expand All** and **Collapse All**. The click does not change the selection. Moving
+  the mouse with the button down, or holding it longer, is for flying the camera: it hides the mouse
+  pointer and opens no menu.
 - **Duplicate Linked**, in that menu, first saves each selected top-level object that is not a prefab instance
   as a new prefab, `public/prefabs/<Name>.prefab.json` (`<Name> 1`, `<Name> 2`, … if the name is
   taken), turning the object into an instance of it, and then duplicates it, so the copy is an

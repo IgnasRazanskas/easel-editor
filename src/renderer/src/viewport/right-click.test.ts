@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { listenForRightClick } from './right-click';
+import { startPointerDrag } from '../ui/pointer-drag';
+import { CLICK_MS, CLICK_TOLERANCE_PX, listenForRightClick } from './right-click';
 
 let canvas: HTMLElement;
 let stop: () => void;
@@ -10,6 +11,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   clicks.length = 0;
   canvas = document.createElement('canvas');
+  document.body.replaceChildren(canvas);
   stop = listenForRightClick(canvas, (x, y) => clicks.push([x, y]));
 });
 
@@ -18,44 +20,78 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const pointer = (target: EventTarget, type: string, init: PointerEventInit): void => {
-  target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, ...init }));
+const pointer = (type: string, clientX: number, button = 2): void => {
+  const init = { bubbles: true, pointerId: 1, button, clientX, clientY: 40 };
+  canvas.dispatchEvent(new PointerEvent(type, init));
 };
-const menuRequest = (): void => {
-  window.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true }));
+/** @returns Whether the page can still see the browser's request for a menu. */
+const menuRequest = (): boolean => {
+  const seen = vi.fn();
+  canvas.addEventListener('contextmenu', seen, { once: true });
+  canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  canvas.removeEventListener('contextmenu', seen);
+  return seen.mock.calls.length > 0;
 };
 
-it('reports a right click when the browser asks for a menu after the button is let go', () => {
-  pointer(canvas, 'pointerdown', { button: 2, clientX: 30, clientY: 40 });
-  pointer(document, 'pointerup', { button: 2, clientX: 30, clientY: 40 });
+it('reports a right click when the button is let go, without a request for a menu', () => {
+  pointer('pointerdown', 30);
   expect(clicks).toEqual([]);
-  menuRequest();
+  pointer('pointermove', 32);
+  pointer('pointerup', 32);
   expect(clicks).toEqual([[30, 40]]);
 });
 
-it('reports a right click once the button is let go if the menu was asked for before', () => {
-  pointer(canvas, 'pointerdown', { button: 2, clientX: 30, clientY: 40 });
-  menuRequest();
-  expect(clicks).toEqual([]);
-  pointer(document, 'pointerup', { button: 2, clientX: 31, clientY: 40 });
-  expect(clicks).toEqual([[30, 40]]);
-});
-
-it('ignores a right drag, which flies the camera', () => {
-  pointer(canvas, 'pointerdown', { button: 2, clientX: 30, clientY: 40 });
-  pointer(document, 'pointermove', { clientX: 60, clientY: 40 });
-  pointer(document, 'pointerup', { button: 2, clientX: 60, clientY: 40 });
-  menuRequest();
-  expect(clicks).toEqual([]);
-});
-
-it('ignores the other buttons and menu requests that are not after a right click', () => {
-  pointer(canvas, 'pointerdown', { button: 0, clientX: 30, clientY: 40 });
-  pointer(document, 'pointerup', { button: 0, clientX: 30, clientY: 40 });
-  menuRequest();
-  pointer(canvas, 'pointerdown', { button: 2, clientX: 30, clientY: 40 });
-  pointer(document, 'pointerup', { button: 2, clientX: 30, clientY: 40 });
+it('stops the request for a menu that belongs to the click, before or after the release', () => {
+  pointer('pointerdown', 30);
+  expect(menuRequest()).toBe(false);
+  pointer('pointerup', 30);
+  expect(menuRequest()).toBe(false);
+  expect(clicks).toHaveLength(1);
   vi.advanceTimersByTime(1000);
-  menuRequest();
+  expect(menuRequest()).toBe(true);
+});
+
+it('ignores a drag, also one that comes back, and holding the button', () => {
+  pointer('pointerdown', 30);
+  pointer('pointermove', 60);
+  pointer('pointermove', 30);
+  pointer('pointerup', 30);
+  pointer('pointerdown', 30);
+  vi.advanceTimersByTime(CLICK_MS);
+  pointer('pointerup', 30);
   expect(clicks).toEqual([]);
+});
+
+it('ignores the other buttons', () => {
+  pointer('pointerdown', 30, 0);
+  pointer('pointerup', 30, 0);
+  expect(clicks).toEqual([]);
+});
+
+it('leaves the pointer free during a click, and locks it for a drag or a hold', () => {
+  const lock = vi.fn(() => Promise.resolve());
+  canvas.requestPointerLock = lock;
+  const move = vi.fn();
+  canvas.addEventListener('pointerdown', (e) => {
+    const startAfter = { distance: CLICK_TOLERANCE_PX, time: CLICK_MS };
+    startPointerDrag(canvas, e, { lockPointer: true, startAfter, move });
+  });
+  pointer('pointerdown', 30);
+  pointer('pointermove', 32);
+  pointer('pointerup', 32);
+  vi.advanceTimersByTime(CLICK_MS);
+  expect(lock).not.toHaveBeenCalled();
+  expect(move).not.toHaveBeenCalled();
+
+  pointer('pointerdown', 30);
+  pointer('pointermove', 40);
+  pointer('pointermove', 43);
+  expect(lock).toHaveBeenCalledTimes(1);
+  expect(move.mock.calls.map(([dx]) => dx as number)).toEqual([10, 3]);
+  pointer('pointerup', 43);
+
+  pointer('pointerdown', 30);
+  vi.advanceTimersByTime(CLICK_MS);
+  expect(lock).toHaveBeenCalledTimes(2);
+  pointer('pointerup', 30);
 });
