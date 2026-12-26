@@ -110,6 +110,7 @@
     "f79b79ecacd911f3",
     "fbff6705551e4d99"
   ],
+  "src/easel/loading.js": ["51915a4ca014e65b"],
   "src/easel/network-protocol.d.ts": ["e0f7293b57c94527"],
   "src/easel/network-protocol.js": ["39912355197b2c7c"],
   "src/easel/network-settings.d.ts": ["034868b145f6be0d"],
@@ -120,6 +121,7 @@
     "5cb9d644fa7cb4b5",
     "893e82bd137aff86",
     "d77c2c0ab1abf37e",
+    "eb1381bcfc0a9bb5",
     "ee88ceac7c7f555d"
   ],
   "src/easel/particles.d.ts": ["afcbae3677b6250e"],
@@ -152,6 +154,7 @@
   "src/easel/sprites.d.ts": ["18a78ba35f78112c", "8e9d9a5610f28424", "c7f3f537afae8da9"],
   "src/easel/sprites.js": ["4264031feb51ce34", "4fc4896da4c395e5", "fff721b9db6dc5a5"],
   "src/easel/startup.js": [
+    "1edf23fa4da1a169",
     "2f4a5a11d0634590",
     "33f051346ada710d",
     "35b50d5b2cef25fa",

@@ -343,6 +343,7 @@ it('reports loading to listeners on the app instead of drawing its own screen', 
     done,
     total: 2,
     file,
+    scene: '',
   });
   expect(events).toEqual([
     ['start', at('assets', 0, ''), { ...settings.loadingScreen }],

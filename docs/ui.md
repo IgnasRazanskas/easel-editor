@@ -77,7 +77,8 @@ import { state, startGame } from '../game.js';
 
 `src/ui/screens/Loading.vue` covers the game from the moment the interface has loaded until
 the scene has loaded and the app has started. Then it fades out in 400 ms and `App.vue` shows
-the menu. It is last in `App.vue`, so it stays above the menu while it fades. New projects
+the menu. It is last in `App.vue`, so it stays above the menu while it fades. It shows again when the game
+[goes to another scene](#a-new-scene). New projects
 draw the **Title**, **Image**, **Background** and **Progress color** of
 [Game Settings ▸ Loading](game-settings.md#loading), the percentage and a bar. Before the
 engine has loaded nothing can be counted, so a short stripe slides along the bar instead.
@@ -85,22 +86,24 @@ Edit the component to design any screen. Save it to update open Play windows.
 
 The screen reads `loading` from `../game.js`, a read-only reactive object:
 
-| Field        | Value                                                                                    |
-| ------------ | ---------------------------------------------------------------------------------------- |
-| `active`     | `true` until the app has started or startup failed                                       |
-| `stage`      | `"engine"` while the engine downloads, then `"assets"`, `"scripts"` and `"scene"`        |
-| `progress`   | Share done, from `0` to `1`. `0` during `"engine"`                                       |
-| `done`       | Steps finished                                                                           |
-| `total`      | One step per preloaded file, one per script and one for the scene. `0` during `"engine"` |
-| `file`       | The preloaded file or script that finished last, or `""`                                 |
-| `title`      | **Title**, default `"Loading…"`                                                          |
-| `image`      | URL of **Image**, such as `/menu/logo.png`, or `""` for None                             |
-| `background` | **Background**, six-digit hex, default `"#111214"`                                       |
-| `accent`     | **Progress color**, six-digit hex, default `"#3b82f6"`                                   |
-| `error`      | The message when startup failed after the app was created, or `""`                       |
+| Field        | Value                                                                                                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `active`     | `true` until the app has started or startup failed, and again while a new scene loads                                                                            |
+| `started`    | `true` once the app has started. `App.vue` shows the menus from then on                                                                                          |
+| `scene`      | The scene that a running game goes to, such as `"scenes/Arena.scene.json"`. `""` at the start                                                                    |
+| `stage`      | `"engine"` while the engine downloads, then `"assets"`, `"scripts"` and `"scene"`                                                                                |
+| `progress`   | Share done, from `0` to `1`. `0` during `"engine"`                                                                                                               |
+| `done`       | Steps finished                                                                                                                                                   |
+| `total`      | One step per preloaded file, one per script and one for the scene. `0` during `"engine"`. For a new scene, one step per file that it needs and one for the scene |
+| `file`       | The file or script that finished last, or `""`                                                                                                                   |
+| `title`      | **Title**, default `"Loading…"`                                                                                                                                  |
+| `image`      | URL of **Image**, such as `/menu/logo.png`, or `""` for None                                                                                                     |
+| `background` | **Background**, six-digit hex, default `"#111214"`                                                                                                               |
+| `accent`     | **Progress color**, six-digit hex, default `"#3b82f6"`                                                                                                           |
+| `error`      | The message when startup failed after the app was created, or `""`                                                                                               |
 
-`stage`, `progress`, `done`, `total` and `file` come from the
-[loading events](game-settings.md#loading-events) of `start`. For example, this screen shows
+`stage`, `progress`, `done`, `total`, `file` and `scene` come from the
+[loading events](game-settings.md#loading-events). For example, this screen shows
 the logo, a line for the stage and a meter. Add `loadingScripts` to every `locales/*.json`.
 
 ```vue
@@ -126,6 +129,53 @@ import { loading, t } from '../game.js';
 </style>
 ```
 
+### A new scene
+
+The same `Loading.vue` covers the game while it goes to another scene: when a rule of a
+[multiplayer game](packages.md#multiplayer) moves all players, when a player joins a server that plays another scene, or when
+another package loads one with [`game.showLoading`](packages.md#loading-scenes). It appears at once,
+counts the files that the scene needs, and fades out when the scripts of the scene start. `App.vue` hides the menus
+meanwhile, but keeps them, so a chat still has its text.
+
+`loading.scene` is the path of that scene, and `stage` is `"scene"`. Use it to make the screen look different from the one
+at the start, for example with the name and a picture of each map. Add the texts to every
+`locales/*.json`:
+
+```vue
+<script setup>
+import { computed } from 'vue';
+import { loading, t } from '../game.js';
+
+const maps = {
+  'scenes/Arena.scene.json': { title: 'arenaTitle', image: 'menu/arena.webp' },
+  'scenes/Lobby.scene.json': { title: 'lobbyTitle', image: 'menu/lobby.webp' },
+};
+const map = computed(() => maps[loading.scene]);
+</script>
+
+<template>
+  <div class="loading" :style="{ background: loading.background }">
+    <img v-if="map" :src="map.image" alt="" />
+    <p>{{ map ? t(map.title) : loading.title }}</p>
+    <meter :value="loading.progress" />
+  </div>
+</template>
+```
+
+Or make a screen of its own, `screens/NewScene.vue`, and choose it in `App.vue`. To show no screen at all, only use the first line:
+
+```vue
+<Loading v-if="loading.active && !loading.scene" />
+<NewScene v-if="loading.active && loading.scene" />
+```
+
+A script that changes scenes with `loadScene` itself shows the screen with the same events: `import { showSceneLoading }
+from '../easel/loading.js'`, then `const hide = showSceneLoading(app, screen, 'scenes/Cave.scene.json')` before it, and
+`hide()` when the scene is there. `screen` is `{ title, image, background, accent }`.
+
+In a project made before this, the screen does not show again by itself. In `followLoading` of `src/ui/index.js`, change the
+listener of `loading:start` to `Object.assign(loading, status, { active: true, error: '' })`.
+
 How the screen comes first:
 
 - `src/main.js` imports only Vue, `src/ui/` and `src/easel/game-settings.js`. It starts
@@ -146,7 +196,7 @@ Keep in mind:
   Scripts can still import `src/ui/game.js`.
 - `t`, `locale`, `languages` and `setLocale` work before the engine has loaded. A language
   chosen then is passed to `app.i18n` when the app exists.
-- `active` turns `false` at `loading:end`. To keep a screen up longer, for example until a
+- `active` turns `false` at each `loading:end`. To keep a screen up longer, for example until a
   key is pressed, change the `v-if` of `Loading` in `App.vue`.
 - The screen lets clicks through, like the rest of the overlay, until a control or `data-ui`
   takes them.

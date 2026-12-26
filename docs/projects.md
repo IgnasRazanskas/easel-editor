@@ -40,6 +40,7 @@ MyGame/
     easel/physics-shapes.js Collider construction, with physics-shapes.d.ts
     easel/load-scene.js     Turns scene and prefab files into entities
     easel/package-runtime.js Starts linked packages and adds their components to entities
+    easel/loading.js        Reports loading to the loading screen, and has one for games without
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
     easel/load-assets.d.ts  Types for code editors
     easel/api.json          The version for packages of these files

@@ -180,24 +180,25 @@ Check import URLs and code yourself after moving files.
 ### Loading events
 
 `start` in `src/easel/startup.js` reports its progress with events on the PlayCanvas
-Application. Listen to them before `start` runs, as `mountUi(app)` of the
+Application. So does a package that takes a running game to [another scene](ui.md#a-new-scene). Listen to them before `start` runs, as `mountUi(app)` of the
 [Vue interface](ui.md#loading-screen) does.
 
-| Event              | Arguments          | When                                                                       |
-| ------------------ | ------------------ | -------------------------------------------------------------------------- |
-| `loading:start`    | `status`, `screen` | Before the first file loads. `screen` is a copy of `loadingScreen` above   |
-| `loading:progress` | `status`           | When a stage begins, and after each marked file, each script and the scene |
-| `loading:end`      | `error`            | After `app.start()` with `undefined`, or with the error that stops startup |
+| Event              | Arguments          | When                                                                                                                                                  |
+| ------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loading:start`    | `status`, `screen` | Before the first file loads. `screen` is a copy of `loadingScreen` above                                                                              |
+| `loading:progress` | `status`           | When a stage begins, and after each marked file, each script and the scene                                                                            |
+| `loading:end`      | `error`            | After `app.start()` with `undefined`, or with the error that stops startup. For another scene, when its scripts have started, always with `undefined` |
 
 `status` is a new object each time:
 
-| Field      | Value                                                                                              |
-| ---------- | -------------------------------------------------------------------------------------------------- |
-| `stage`    | `"assets"` (physics and marked files), `"scripts"` or `"scene"`                                    |
-| `progress` | `done / total`, from `0` to `1`                                                                    |
-| `done`     | Steps finished                                                                                     |
-| `total`    | One step per marked file, one per script and one for the scene                                     |
-| `file`     | The marked file (below `public/`) or script (`src/scripts/rotate.mjs`) that finished last, or `""` |
+| Field      | Value                                                                                                                                                          |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stage`    | `"assets"` (physics and marked files), `"scripts"` or `"scene"`                                                                                                |
+| `progress` | `done / total`, from `0` to `1`                                                                                                                                |
+| `done`     | Steps finished                                                                                                                                                 |
+| `total`    | One step per marked file, one per script and one for the scene. For another scene, one per file it needs, which grows as they are found, and one for the scene |
+| `file`     | The marked file (below `public/`) or script (`src/scripts/rotate.mjs`) that finished last, or `""`                                                             |
+| `scene`    | The scene that a running game goes to, below `public/`, or `""` while the game starts                                                                          |
 
 Marked files load in parallel, so `file` follows the order in which they finish. A script that
 fails to load still counts as a step. `loading:end` with an error comes before `start` rethrows
@@ -209,7 +210,7 @@ app.on('loading:progress', ({ stage, progress }) => {
 });
 ```
 
-When nothing listens to `loading:start` or `loading:progress` as `start` begins, Easel draws a
+When nothing listens to `loading:start` or `loading:progress` as loading begins, Easel draws a
 simple screen: the image, then the title and the percentage (`Loading… 40%`) above a bar, on
 the background color. It is a `<div id="loading-screen">` and is removed at `loading:end`.
 

@@ -3,6 +3,7 @@ import {
   readGameSettings,
   createApplication,
 } from '../../projects/template/src/easel/startup.js';
+import { isLoading } from '../../projects/template/src/easel/loading.js';
 import { createFileLinks, EditorLink, followPackages, sendMessages } from './editor-link.js';
 import { LiveScene } from './live.js';
 import { setPaused } from './pause.js';
@@ -155,7 +156,8 @@ export async function startGame(
 
   // Scripts can add, enable and remove cameras at any time.
   const update = () => {
-    const isVisible = app.systems.camera.cameras.length > 0;
+    // Between two scenes there is none.
+    const isVisible = app.systems.camera.cameras.length > 0 || isLoading(app);
     const text = isVisible ? '' : 'No camera is rendering.\nAdd a Camera to the scene.';
     if (message.textContent !== text) message.textContent = text;
   };

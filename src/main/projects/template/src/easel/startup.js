@@ -2,6 +2,7 @@ import * as pc from 'playcanvas';
 import { gameSettings } from './game-settings.js';
 import { projectAssets } from './load-assets.js';
 import { configureBatches } from './load-scene.js';
+import { reportLoading } from './loading.js';
 import { startPackages } from './package-runtime.js';
 import { initPhysics } from './physics.js';
 
@@ -48,7 +49,7 @@ export async function createApplication(canvas, settings) {
 /**
  * Loads the preloaded assets, the scripts and the scene, then starts the app. All code runs in
  * order, even a helper that exports nothing. Progress goes to the loading screen as events on the
- * app, see {@link reportLoading}.
+ * app, see `loading.js`.
  */
 export async function start(app, settings = gameSettings(), scripts, loadScene, gameConsole) {
   window.pc = { ...pc, app };
@@ -116,88 +117,6 @@ async function registerScripts(app, gameConsole, order, local, loading) {
     }
     loading.advance(path);
   }
-}
-
-/**
- * Tells the loading screen how far startup is, with events on the app:
- *
- * - `loading:start` (status, screen) before anything loads. `screen` is Game Settings ▸ Loading.
- * - `loading:progress` (status) when a stage begins and after each asset, script and the scene.
- * - `loading:end` (error) once the app has started, or with the error that stopped it.
- *
- * `status` is `{ stage, progress, done, total, file }`: the stage (`assets`, `scripts` or
- * `scene`), the share done from 0 to 1, the steps done and in all, and the path that finished
- * last. Without a listener for the first two, for example a Vue loading screen, Easel shows its own.
- */
-function reportLoading(app, screen, total) {
-  const status = { stage: 'assets', progress: 0, done: 0, total, file: '' };
-  if (!app.hasEvent('loading:start') && !app.hasEvent('loading:progress')) {
-    builtInScreen(app, screen, total);
-  }
-  app.fire('loading:start', { ...status }, { ...screen });
-  const report = () => app.fire('loading:progress', { ...status });
-  let ended = false;
-  return {
-    enter(stage) {
-      status.stage = stage;
-      report();
-    },
-    advance(file) {
-      status.done++;
-      status.progress = status.done / total;
-      if (file) status.file = file;
-      report();
-    },
-    end(error) {
-      if (ended) return;
-      ended = true;
-      app.fire('loading:end', error);
-    },
-  };
-}
-
-function builtInScreen(app, { title, background, accent, image }, total) {
-  const panel = document.createElement('div');
-  panel.id = 'loading-screen';
-  Object.assign(panel.style, {
-    position: 'fixed',
-    inset: '0',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background,
-    color: 'white',
-    font: '16px system-ui',
-    textAlign: 'center',
-  });
-  if (image) {
-    const logo = document.createElement('img');
-    logo.src = publicUrl('public/' + image);
-    logo.alt = '';
-    logo.style.maxWidth = '80%';
-    logo.style.maxHeight = '50%';
-    panel.append(logo);
-  }
-  const label = document.createElement('span');
-  const bar = document.createElement('progress');
-  bar.max = total;
-  bar.style.accentColor = accent;
-  bar.style.width = 'min(320px, 80%)';
-  bar.setAttribute('aria-label', title || 'Loading');
-  const update = ({ done, progress }) => {
-    bar.value = done;
-    label.textContent = `${title} ${Math.round(progress * 100)}%`;
-  };
-  update({ done: 0, progress: 0 });
-  panel.append(label, bar);
-  document.body.append(panel);
-  app.on('loading:progress', update);
-  app.once('loading:end', () => {
-    app.off('loading:progress', update);
-    panel.remove();
-  });
 }
 
 export function publicUrl(path) {

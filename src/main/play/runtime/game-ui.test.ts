@@ -16,7 +16,7 @@ interface Game {
   t: (key: string) => string;
   setLocale: (code: string) => void;
   locale: { value: string };
-  loading: { active: boolean; stage: string; error: string };
+  loading: { active: boolean; stage: string; error: string; scene: string; progress: number };
 }
 
 interface Startup {
@@ -30,6 +30,11 @@ interface Startup {
 
 const TEMPLATE = '../../projects/template/src/';
 // Plain JavaScript and Vue, as Vite serves them to play windows.
+const [reports] = Object.values(
+  import.meta.glob<{
+    showSceneLoading: (app: AppBase, screen: object, path: string) => () => void;
+  }>('../../projects/template/src/easel/loading.js', { eager: true }),
+);
 const uiFiles = import.meta.glob<Ui | Game>('../../projects/template/src/ui/{index,game}.js');
 const [startup] = Object.values(
   import.meta.glob<Startup>('../../projects/template/src/easel/startup.js', { eager: true }),
@@ -100,6 +105,48 @@ it('shows the loading screen before the engine, follows startup and then shows t
   expect(seen).toEqual(['Wait 0%']);
   await vi.waitFor(() => expect(host.querySelector('.loading')).toBeNull());
   expect(host.querySelector('button')?.textContent).toBe('Start game');
+});
+
+it('shows the loading screen again for a new scene, and keeps the menu behind it', async () => {
+  const { ui, game } = await loadUi();
+  ui.showLoading(screen);
+  ui.mountUi(createApp());
+  app!.fire('loading:end');
+  await nextTick();
+  const host = document.getElementById('game-ui')!;
+  const menu = host.querySelector('button')!;
+  const isShown = (): boolean => menu.closest<HTMLElement>('[style*="display: none"]') === null;
+  expect(isShown()).toBe(true);
+
+  const path = 'scenes/Arena.scene.json';
+  const done = reports!.showSceneLoading(app!, { ...screen, title: 'Next' }, path);
+  expect(game.loading).toMatchObject({ active: true, stage: 'scene', scene: path, progress: 0 });
+  const { assets } = app!;
+  for (let i = 0; i < 3; i++) assets.fire('load:start');
+  assets.fire('load', { name: 'a.png' });
+  assets.fire('error', 'gone', { name: 'b.png' });
+  await nextTick();
+  expect(host.querySelector('.loading')?.textContent.replace(/\s+/g, ' ').trim()).toBe('Next 50%');
+  expect(host.contains(menu)).toBe(true);
+  expect(isShown()).toBe(false);
+  expect(document.getElementById('loading-screen')).toBeNull();
+
+  done();
+  await vi.waitFor(() => expect(host.querySelector('.loading')).toBeNull());
+  expect(isShown()).toBe(true);
+  assets.fire('load', { name: 'c.png' });
+  expect(game.loading.progress).toBe(0.5);
+});
+
+it('has a loading screen for games without an interface', () => {
+  const done = reports!.showSceneLoading(createApp(), screen, 'scenes/Arena.scene.json');
+  const panel = document.getElementById('loading-screen')!;
+  expect(panel.textContent).toBe('Wait 0%');
+  app!.assets.fire('load:start');
+  app!.assets.fire('load', { name: 'a.png' });
+  expect(panel.textContent).toBe('Wait 50%');
+  done();
+  expect(document.getElementById('loading-screen')).toBeNull();
 });
 
 it('shows neither the loading screen nor the menu after an error', async () => {

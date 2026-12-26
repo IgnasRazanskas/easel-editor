@@ -6,11 +6,11 @@ import Hud from './screens/Hud.vue';
 </script>
 
 <template>
-  <!-- After an error the page shows the message instead. -->
-  <template v-if="!loading.active && !loading.error">
+  <!-- Hidden while a new scene loads. After an error the page shows the message instead. -->
+  <div v-if="loading.started && !loading.error" v-show="!loading.active">
     <Hud v-if="state.playing" />
     <MainMenu v-else />
-  </template>
+  </div>
   <!-- Last, so it covers the menu while it fades out. -->
   <Transition name="fade">
     <Loading v-if="loading.active" />

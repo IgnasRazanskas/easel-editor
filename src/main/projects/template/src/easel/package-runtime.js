@@ -9,6 +9,7 @@ import {
   prefabReference,
   reportUnset,
 } from './load-scene.js';
+import { showSceneLoading } from './loading.js';
 
 /**
  * Runs the packages of a game: `setup` in the index module of their `game/` folder, and the
@@ -50,6 +51,8 @@ import {
  *   that is there or being loaded, whoever loads it.
  * @property {(listener: (path: string) => Entity | Promise<Entity> | null | undefined) => void} onLoadScene
  *   Calls it when the game loads a scene by its path. What it returns is used instead of loading one.
+ * @property {(path: string) => () => void} showLoading - Shows the loading screen of the game for the
+ *   scene with that path, until the function that it returns is called.
  * @property {(path: string) => string} assetUrl - The address of a file in `assets/` of the package.
  */
 
@@ -236,6 +239,7 @@ function gameFor(app, runtime, item, settings) {
     findScene: (path) =>
       [...runtime.scenes].reverse().find((scene) => scene.path === path)?.loading ?? null,
     onLoadScene: (listener) => void item.providers.push(listener),
+    showLoading: (path) => showSceneLoading(app, settings.loadingScreen, path),
     assetUrl(path) {
       const parts = ['__packages', item.name, 'assets', ...path.split('/')];
       const url = import.meta.env.BASE_URL + parts.map(encodeURIComponent).join('/');

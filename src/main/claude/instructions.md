@@ -177,6 +177,7 @@ Menus, HUDs, dialogs and the loading screen are Vue 3 components above the canva
 
 - `screens/`: whole views, such as `MainMenu.vue`, `Hud.vue`, `Inventory.vue`. `App.vue` selects which
   one shows.
+  `Loading.vue` also shows while a multiplayer game goes to another scene, which `loading.scene` names.
 - `components/`: reusable parts, such as `GameButton.vue` and a health bar.
 - `stores/`: shared reactive data.
 - `game.js`: the only module through which scripts and screens communicate. Scripts write to `game`;

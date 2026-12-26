@@ -80,17 +80,18 @@ function show() {
   return shown;
 }
 
-// The events come from `start` in src/easel/startup.js. Listening to them also
-// tells it not to draw its own loading screen.
+// The events come from src/easel/loading.js, at the start and when the game goes to
+// another scene. Listening to them also tells it not to draw its own loading screen.
 function followLoading(app) {
   app.on('loading:start', (status, screen) => {
     if (screen) useScreen(screen);
-    Object.assign(loading, status);
+    Object.assign(loading, status, { active: true, error: '' });
   });
   app.on('loading:progress', (status) => Object.assign(loading, status));
   app.on('loading:end', (error) => {
     loading.error = error ? String(error.message ?? error) : '';
     loading.active = false;
+    if (!error) loading.started = true;
   });
 }
 

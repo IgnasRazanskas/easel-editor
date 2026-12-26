@@ -5,6 +5,7 @@ Both Play and the browser call `showLoading(screen)` and `mountUi(app)` in `inde
 
 - `screens/Loading.vue` covers the game while it loads. It reads `loading` from `game.js`:
   `progress` (0 to 1), `stage`, `file`, and the title, image and colors of Game Settings.
+  It shows again while the game goes to another scene, whose path is `loading.scene` then.
   It shows before the engine has loaded, so keep `playcanvas` imports out of this folder.
 - Put whole views like the main menu, HUD or inventory in `screens/`.
 - Put reusable controls like buttons and health bars in `components/`.

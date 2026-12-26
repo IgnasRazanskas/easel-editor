@@ -17,6 +17,7 @@ import {
 } from '../projects/vite-setup';
 import { locateMessages, readMessages } from './game-log';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
+import loadingSource from '../projects/template/src/easel/loading.js?raw';
 import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
 import particlesSource from '../projects/template/src/easel/particles.js?raw';
@@ -69,6 +70,7 @@ const MODULES: Record<string, string> = {
   'physics-shapes': physicsShapesSource,
   'load-scene': loadSceneSource,
   'load-assets': loadAssetsSource,
+  loading: loadingSource,
   playcanvas: `export * from 'playcanvas';`,
 };
 /** How they import each other, next to them or from the files of new projects. */

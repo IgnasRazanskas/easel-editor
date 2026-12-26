@@ -108,7 +108,7 @@ object it works as described here, in every version of Easel.
   of 2 or more. The API is what is in `package.json`, what [editor code](editor-packages.md) can use,
   and the files in `src/easel/` of a game. It is **3** in this version of Easel, and goes up by one
   when something is added for packages. Nothing is taken away, so a package that needs 2 also works
-  with 3. What needs 3 is `loadScene`, `addScene`, `findScene` and `onLoadScene` of
+  with 3. What needs 3 is `loadScene`, `addScene`, `findScene`, `onLoadScene` and `showLoading` of
   [`game`](#code-that-runs-when-the-game-starts).
 - `dependencies` are the [other packages that it needs](#packages-that-need-others), by the names that
   code imports them by. Leave it out if there are none.
@@ -352,10 +352,11 @@ it. It can return a function, which is called when the app is destroyed. `app` i
 | `onEntities(listener)`            | Calls it for each [scene and prefab](#scenes-and-prefabs-that-appear-and-disappear) that is added, before its scripts start |
 | `loadPrefab(path)`                | Loads a prefab by its path below `public/`, such as `__packages/spinner/assets/Top.prefab.json`                             |
 | `addPrefab(prefab, options)`      | Adds it, with the options of [`addPrefab`](projects.md#the-game) but without `app`. Not in `setup` itself, see below        |
-| `loadScene(path)`                 | Loads the file of a scene, without adding it. Needs `"api": 3`, like the next three                                         |
+| `loadScene(path)`                 | Loads the file of a scene, without adding it. Needs `"api": 3`, like the next four                                          |
 | `addScene(scene, { prepare })`    | Adds what `loadScene` returned, see [Loading scenes](#loading-scenes)                                                       |
 | `findScene(path)`                 | A promise of the root of the scene with that path that is there or being loaded, whoever loads it, or `null`                |
 | `onLoadScene(listener)`           | Calls it when the game loads a scene. It can return one that is there, see [Loading scenes](#loading-scenes)                |
+| `showLoading(path)`               | Shows the loading screen for the scene with that path, until the function that it returns is called                         |
 | `assetUrl(path)`                  | The complete address of a file in `assets/` of the package: `assetUrl('rules.wasm')`                                        |
 | `settings`                        | A copy of the [Game Settings](game-settings.md). Changing it does nothing                                                   |
 | `package`                         | `{ name, title, version }` of the package                                                                                   |
@@ -445,13 +446,18 @@ export function setup(app, game) {
   });
 
   async function changeTo(path) {
-    const scene = await game.loadScene(path); // throws if the file cannot be read: the old scene is still there
-    for (const root of [...roots]) root.destroy();
-    return game.addScene(scene, {
-      prepare: async (root) => {
-        // Everything in the scene is there. Its scripts start when this is done.
-      },
-    });
+    const hideLoading = game.showLoading(path);
+    try {
+      const scene = await game.loadScene(path); // throws if the file cannot be read: the old scene is still there
+      for (const root of [...roots]) root.destroy();
+      return await game.addScene(scene, {
+        prepare: async (root) => {
+          // Everything in the scene is there. Its scripts start when this is done.
+        },
+      });
+    } finally {
+      hideLoading();
+    }
   }
 
   // loadScene of the game gives this scene instead of loading a second one.
@@ -465,6 +471,8 @@ export function setup(app, game) {
   collide, scripts and `onEntities` wait. If it throws, the scene is destroyed and `addScene` throws the same.
 - Destroy the old scene first, as in the example. The engine finds components by the ids of objects, so two scenes
   with the same ids, such as the same file twice or a copy of it, break each other.
+- `showLoading(path)` shows the [loading screen of the game](ui.md#a-new-scene), which counts the files that load
+  meanwhile. Hide it before you show it for another scene.
 - `findScene` forgets a scene when its root is destroyed. If there are more with the same path, it gives the newest.
 - `onLoadScene` calls the listener with the path each time that code of the game calls `loadScene(app, path)`. If it
   returns a root or a promise of one, the game gets that. If it returns nothing, the scene is loaded as usual. The
