@@ -51,7 +51,8 @@ MyGame/
 ```
 
 Easel does not look for scripts in `server/target/`, which Rust fills when it builds the server of the package
-[Multiplayer](packages.md#multiplayer).
+[Multiplayer](packages.md#multiplayer), nor in any other folder with a file `CACHEDIR.TAG`, unless it is in
+`public/`. Rust and other programs put that file in folders that they can fill again.
 
 The starter scene:
 

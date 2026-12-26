@@ -153,6 +153,19 @@ describe('ProjectScanner', () => {
     expect(problems).toEqual([]);
   });
 
+  it('leaves out what other programs mark as a cache, but nothing in public', async () => {
+    for (const folder of ['old-server/target', 'public/models']) {
+      write(`${folder}/CACHEDIR.TAG`);
+      write(`${folder}/debug/help.js`, script('help'));
+    }
+    write('old-server/tool.js', script('tool'));
+    const { scripts } = await new ProjectScanner(root).scan();
+    expect(scripts.map(({ path }) => path)).toEqual([
+      'public/models/debug/help.js',
+      'old-server/tool.js',
+    ]);
+  });
+
   it('finds the folders and prefabs below public', async () => {
     mkdirSync(join(root, 'public', 'empty'), { recursive: true });
     write('public/prefabs/enemies/Orc.prefab.json', '{ "orc": true }');

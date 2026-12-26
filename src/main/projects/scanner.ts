@@ -42,6 +42,12 @@ const SCENE_SUFFIX = `.${SCENE_FILE_EXTENSION}`;
 /** Build output, only skipped at exactly these paths: `src/build` may well hold scripts. */
 const OUTPUT_FOLDERS = new Set(['dist', 'build', 'out', 'coverage', 'server/target']);
 
+/**
+ * Programs such as Cargo put this file in folders that they can fill again, see bford.info/cachedir. A
+ * build of a Rust server has thousands of folders, wherever it is.
+ */
+const CACHE_MARKER = 'CACHEDIR.TAG';
+
 /** Larger files are bundled libraries, not scripts someone edits. */
 const MAX_SCRIPT_BYTES = 1_000_000;
 
@@ -301,7 +307,10 @@ export class ProjectScanner {
 export interface ProjectFolder {
   files: string[];
   folders: string[];
-  /** Folders with files that are not listed: builds of the game, and what may not be read. */
+  /**
+   * Folders with files that are not listed: builds of the game, caches of other programs, and what may
+   * not be read.
+   */
   skipped: string[];
 }
 
@@ -311,8 +320,11 @@ export async function listFiles(root: string): Promise<ProjectFolder> {
   const skipped: string[] = [];
   const visit = async (folder: string): Promise<void> => {
     const entries = await readdir(join(root, folder), { withFileTypes: true });
+    const has = (name: string): boolean => entries.some((entry) => entry.name === name);
+    // The game can load everything in public, whatever made it.
+    const isCache = !isPublic(folder) && has(CACHE_MARKER);
     // A build of the game can be anywhere in the project, and has no scripts to edit.
-    if (folder !== '' && entries.some((entry) => entry.name === BUILD_MARKER)) {
+    if (folder !== '' && (has(BUILD_MARKER) || isCache)) {
       skipped.push(folder.slice(0, -1));
       return;
     }

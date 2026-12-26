@@ -301,6 +301,7 @@ These are not in the versions, so going back leaves them as they are:
 - files larger than 50 MB;
 - `node_modules/`, `dist/`, `build/`, `out/`, `coverage/`, `server/target/` and builds of the game. If
   `package.json` was changed, run `npm install` after going back;
+- folders outside of `public/` with a file `CACHEDIR.TAG`, such as those that Rust builds in;
 - folders whose names start with a dot, such as `.git/` and `.claude/`, but `.easel/project.json` and
   `.easel/packages.json` are in them;
 - the files of [linked packages](packages.md), which other projects can use too;
