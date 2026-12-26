@@ -34,6 +34,12 @@ export type SceneChange =
       newTags: readonly string[];
     }
   | {
+      kind: 'object-static-changed';
+      object: GameObject;
+      oldValue: boolean | null;
+      newValue: boolean | null;
+    }
+  | {
       kind: 'scene-icon-changed';
       object: GameObject;
       oldIcon: SceneIcon | null;

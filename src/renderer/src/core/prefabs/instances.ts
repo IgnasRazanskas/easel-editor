@@ -176,6 +176,7 @@ function buildObject(
       parent: null,
       enabled: data.enabled,
       tags: data.tags,
+      static: data.static,
       sceneIcon: data.sceneIcon,
       // Only to start with: from then on it is up to the instance.
       hierarchyColor: data.hierarchyColor,
@@ -213,6 +214,7 @@ function syncObject(
   if (!isRoot && !kept.has(data.id, 'name')) object.setName(data.name);
   if (!isRoot && !kept.has(data.id, 'enabled')) object.setEnabled(data.enabled ?? true);
   if (!kept.has(data.id, 'tags')) object.setTags(data.tags ?? []);
+  if (!kept.has(data.id, 'static')) object.setStatic(data.static ?? null);
   if (!kept.has(data.id, 'sceneIcon')) object.setSceneIcon(parseSceneIcon(data.sceneIcon));
 
   for (const component of [...object.components]) {

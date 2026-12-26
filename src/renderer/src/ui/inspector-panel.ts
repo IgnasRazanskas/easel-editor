@@ -156,6 +156,10 @@ export class InspectorPanel {
           this.refreshFields();
           if (selected) this.refreshName();
           return;
+        case 'object-static-changed':
+        case 'object-moved':
+          this.refreshFields(); // objects are as static as what they are in
+          return;
         case 'object-enabled-changed':
         case 'object-tags-changed':
         case 'scene-icon-changed':
@@ -362,7 +366,41 @@ export class InspectorPanel {
       targets.length > 1
         ? h('span', { class: 'selection-count', text: `${targets.length} objects` })
         : null;
-    return h('div', { class: 'inspector-header' }, enabled.input, this.iconButton(), input, count);
+    return h(
+      'div',
+      { class: 'inspector-header' },
+      enabled.input,
+      this.iconButton(),
+      input,
+      count,
+      this.staticToggle(targets),
+    );
+  }
+
+  /** The checkbox that says the objects never move. It shows if they do not because of a parent. */
+  private staticToggle(targets: readonly GameObject[]): HTMLElement {
+    // Parents first, so that objects in them that are selected too only follow them.
+    const fromTheTop = [...targets].sort((a, b) => depthOf(a) - depthOf(b));
+    const { input, refresh } = checkbox(
+      'Static',
+      fromTheTop,
+      (t) => t.isStatic,
+      (t, value) => t.makeStatic(value),
+      this.editor.history,
+    );
+    const label = h('label', { class: 'static-toggle' }, input, 'Static');
+    const refreshAll = (): void => {
+      refresh();
+      const parent =
+        targets.length === 1 && targets[0]!.static === null ? targets[0]!.parent : null;
+      label.title = parent?.isStatic
+        ? `Static, because "${parent.name}" is. Untick it if this object moves.`
+        : 'Static. This object and everything in it never moves, so the game can draw it faster.';
+    };
+    refreshAll();
+    this.fields.push({ refresh: refreshAll });
+    this.markOverrides(label, 'static');
+    return label;
   }
 
   /** Shows what marks the selected objects in the scene view. Clicking it offers other icons. */
@@ -1038,4 +1076,9 @@ function layerField(editor: Editor, targets: Component<{ layers: string[] }>[]):
     ),
   );
   return { ...groupField('Layers', checks), property: 'layers' };
+}
+
+/** How many objects an object is inside of. */
+function depthOf(object: GameObject): number {
+  return object.parent ? depthOf(object.parent) + 1 : 0;
 }

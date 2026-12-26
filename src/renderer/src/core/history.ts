@@ -348,6 +348,9 @@ function revert(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'object-tags-changed':
       change.object.setTags(change.oldTags);
       break;
+    case 'object-static-changed':
+      change.object.setStatic(change.oldValue);
+      break;
     case 'scene-icon-changed':
       change.object.setSceneIcon(change.oldIcon);
       break;
@@ -400,6 +403,9 @@ function reapply(change: SceneChange | ExternalChange, scene: Scene): void {
     case 'object-tags-changed':
       change.object.setTags(change.newTags);
       break;
+    case 'object-static-changed':
+      change.object.setStatic(change.newValue);
+      break;
     case 'scene-icon-changed':
       change.object.setSceneIcon(change.newIcon);
       break;
@@ -442,6 +448,8 @@ function describe(change: SceneChange | ExternalChange): string {
       return change.newValue ? 'Enable' : 'Disable';
     case 'object-tags-changed':
       return 'Edit Tags';
+    case 'object-static-changed':
+      return 'Edit Static';
     case 'scene-icon-changed':
       return 'Scene Icon';
     case 'hierarchy-color-changed':

@@ -81,6 +81,19 @@ it('creates a hierarchy as one undo step', () => {
   expect(editor.scene.size).toBe(3);
 });
 
+it('makes objects static, with what is in them', () => {
+  const { result } = create([
+    { name: 'Map', static: true, children: [{ name: 'Wall' }, { name: 'Door', static: false }] },
+  ]);
+  const [wall, door] = result[0]!.children;
+  expect([wall!.isStatic, door!.isStatic]).toEqual([true, false]);
+  update([{ id: door!.id, static: true }]);
+  expect(door!.static).toBe(null);
+  update([{ id: result[0]!.id, static: false }]);
+  expect([wall!.isStatic, door!.isStatic]).toEqual([false, false]);
+  expect(() => update([{ id: door!.id, static: 'yes' }])).toThrow('static must be true or false.');
+});
+
 it('connects objects that are created together', () => {
   const { result } = create([
     {

@@ -40,6 +40,7 @@ const OBJECT_FIELDS = [
   'name',
   'enabled',
   'tags',
+  'static',
   'sceneIcon',
   'hierarchyColor',
   'position',
@@ -325,6 +326,10 @@ function applyFields(object: GameObject, data: Json): void {
     object.setEnabled(enabled);
   }
   if (tags !== undefined) object.setTags(readTexts(tags, 'tags'));
+  if (data.static !== undefined) {
+    if (typeof data.static !== 'boolean') throw new Error('static must be true or false.');
+    object.makeStatic(data.static);
+  }
   if (sceneIcon !== undefined) {
     const icon = parseSceneIcon(sceneIcon);
     if (!icon && sceneIcon !== null) {
@@ -416,6 +421,7 @@ export function summarize(editor: Editor, object: GameObject): string {
     ...(types.length > 0 ? [types.join(', ')] : []),
     ...(prefab ? [`prefab ${prefab.path}`] : []),
     ...(object.tags.length > 0 ? [`tags ${object.tags.join(', ')}`] : []),
+    ...(object.static === null ? [] : [object.static ? 'static' : 'not static']),
     ...(object.enabled ? [] : ['switched off']),
   ];
   return `${object.name} [${object.id}]${details.length > 0 ? ` ${details.join('; ')}` : ''}`;

@@ -12,7 +12,7 @@ import type { Prefab, PrefabLinkData, PrefabLookup } from './prefab';
 
 /** A difference between an object of a prefab instance and that object in the prefab. */
 export type ObjectOverride =
-  | { kind: 'name' | 'enabled' | 'tags' | 'sceneIcon'; object: GameObject }
+  | { kind: 'name' | 'enabled' | 'tags' | 'static' | 'sceneIcon'; object: GameObject }
   | { kind: 'property'; object: GameObject; component: string; property: string }
   | { kind: 'component-added' | 'component-removed'; object: GameObject; component: string };
 
@@ -197,6 +197,7 @@ export function compareObject(
     overrides.push({ kind: 'enabled', object });
   }
   if (!sameTags(object.tags, data.tags ?? [])) overrides.push({ kind: 'tags', object });
+  if (object.static !== (data.static ?? null)) overrides.push({ kind: 'static', object });
   if (!sameSceneIcon(object.sceneIcon, parseSceneIcon(data.sceneIcon))) {
     overrides.push({ kind: 'sceneIcon', object });
   }
@@ -235,6 +236,7 @@ export function overrideKey(override: ObjectOverride): string {
     case 'name':
     case 'enabled':
     case 'tags':
+    case 'static':
     case 'sceneIcon':
       return override.kind;
     case 'property':

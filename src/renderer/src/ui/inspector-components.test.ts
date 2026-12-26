@@ -458,6 +458,39 @@ describe('editing several objects', () => {
   });
 });
 
+describe('Static', () => {
+  const box = (): HTMLInputElement => inspector.querySelector('input[aria-label="Static"]')!;
+
+  it('covers what is in an object, and leaves out what is unticked there', () => {
+    expect(box().checked).toBe(false);
+    box().click();
+    expect(object.static).toBe(true);
+
+    const child = editor.createEmpty({ parent: object });
+    editor.setSelection([child]);
+    expect(box().checked).toBe(true);
+    expect(box().closest('label')!.title).toContain('because "GameObject" is');
+    box().click();
+    expect([child.isStatic, child.static]).toEqual([false, false]);
+    box().click();
+    expect([child.isStatic, child.static]).toEqual([true, null]);
+
+    object.makeStatic(false);
+    expect(box().checked).toBe(false);
+    editor.history.undo();
+    expect(box().checked).toBe(true);
+  });
+
+  it('is told only to the parent when both are selected', () => {
+    const child = editor.createEmpty({ parent: object });
+    editor.setSelection([child, object]);
+    box().click();
+    expect([object.static, child.static]).toEqual([true, null]);
+    box().click();
+    expect([object.static, child.static]).toEqual([null, null]);
+  });
+});
+
 describe('enabling', () => {
   const checkbox = (label: string): HTMLInputElement | null =>
     inspector.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);

@@ -208,6 +208,19 @@ describe('overrides', () => {
     expect(a.tags).toEqual(['enemy']);
   });
 
+  it('counts being static as an override, also on the root, which can be applied', () => {
+    const { a, b } = createEnemyPrefab();
+    b.setStatic(true);
+    child(b, 'Gun').setStatic(false);
+    expect(overridesOf(b)).toEqual(['Enemy (1) static', 'Gun static']);
+    editor.prefabs.apply(b);
+    expect([a.static, child(a, 'Gun').static]).toEqual([true, false]);
+    expect(overridesOf(b)).toEqual([]);
+    a.setStatic(null);
+    editor.prefabs.revert(a);
+    expect(a.static).toBe(true);
+  });
+
   it('follows a field that gets its default back, which files leave out', () => {
     const { prefab, a, b } = createEnemyPrefab();
     const cameraOf = (object: GameObject) => object.getComponent(CameraComponent);

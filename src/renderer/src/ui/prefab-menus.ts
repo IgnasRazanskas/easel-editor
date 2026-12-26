@@ -195,6 +195,8 @@ function describeOverride(override: Override): string {
       return `${name}: Enabled`;
     case 'tags':
       return `${name}: Tags`;
+    case 'static':
+      return `${name}: Static`;
     case 'sceneIcon':
       return `${name}: Scene Icon`;
     case 'component-added':

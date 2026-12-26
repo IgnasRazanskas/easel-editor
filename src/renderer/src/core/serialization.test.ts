@@ -194,6 +194,29 @@ describe('scene serialization', () => {
     expect(loaded.findById('root')?.tags).toEqual([]);
   });
 
+  it('saves what was said about being static, and objects are else like their parent', () => {
+    const scene = sampleScene();
+    const [root, cube] = [scene.findById('root')!, scene.findById('cube')!];
+    root.setStatic(true);
+    expect(cube.isStatic).toBe(true);
+    let saved = serializeScene(scene).objects;
+    expect(saved[0]?.static).toBe(true);
+    expect(saved[1]).not.toHaveProperty('static');
+    cube.makeStatic(false);
+    saved = serializeScene(scene).objects;
+    expect(saved[1]?.static).toBe(false);
+    const loaded = deserializeScene(sceneToJSON(scene));
+    expect(loaded.findById('root')?.isStatic).toBe(true);
+    expect(loaded.findById('cube')?.isStatic).toBe(false);
+    cube.makeStatic(true); // like the parent again
+    expect(cube.static).toBe(null);
+
+    const data = { id: 'a', name: 'A', parent: null, components: [], static: 'yes' };
+    expect(() => deserializeScene({ format: 'easel-scene', version: 1, objects: [data] })).toThrow(
+      /static must be true or false/,
+    );
+  });
+
   it('refuses tags that are not a list of strings', () => {
     const load = (tags: unknown): unknown =>
       deserializeScene({

@@ -227,6 +227,7 @@ An object is what the editor calls a GameObject and PlayCanvas an entity.
 | `parent`         | The `id` of the parent, or `null` for an object at the top of the scene                                                                 |
 | `enabled`        | `false` if the object is switched off, which also turns off all of its children. Left out when it is on                                 |
 | `tags`           | A list of text labels, such as `["enemy", "boss"]`. Left out when there are none. The game adds them to `entity.tags`                   |
+| `static`         | `true` if the object never moves, with everything in it; `false` leaves an object out ([below](#static-objects)). Left out otherwise    |
 | `sceneIcon`      | Marks the object in the Scene view of the editor ([below](#scene-icons)). Left out when there is none. Not in the game                  |
 | `hierarchyColor` | Colors the row of the object in the Hierarchy ([below](#hierarchy-colors)). Left out when there is none. Not in the game                |
 | `prefab`         | Only on objects of a prefab instance ([below](#prefab-instances))                                                                       |
@@ -238,6 +239,39 @@ tag. Tags of assets are kept in [`public/asset-tags.json`](projects.md#asset-tag
 
 The order of the objects is their order in the Hierarchy: the children of an object, and the
 objects at the top, come in the order they appear in the list.
+
+### Static objects
+
+`"static": true` says that an object **never moves, rotates or scales while the game runs**, and neither
+does anything in it. It is the **Static** checkbox of the [Inspector](editor.md#inspector). Use it for
+the map: ground, walls, houses, rocks, furniture that stays where it is.
+
+```json
+[
+  {
+    "id": "house",
+    "name": "House",
+    "parent": null,
+    "static": true,
+    "components": [{ "type": "transform" }]
+  },
+  { "id": "wall", "name": "Wall", "parent": "house", "components": [{ "type": "transform" }] },
+  {
+    "id": "door",
+    "name": "Door",
+    "parent": "house",
+    "static": false,
+    "components": [{ "type": "transform" }]
+  }
+]
+```
+
+- Objects are like the one that they are in: `Wall` is static because `House` is, and needs no key.
+- `"static": false` leaves out one object in a static one, with everything in it, such as a door that
+  opens.
+- Without the key anywhere above it, an object is not static. That is how every object starts.
+- Static is only about moving. The object keeps its scripts, its collider and its name, and does not
+  become a static [rigidbody](physics.md).
 
 ### Scene icons
 
@@ -963,23 +997,24 @@ the game can load it without the prefab. Each of its objects also says where it 
 
 Overrides are written as:
 
-| Override                        | Meaning                                                   |
-| ------------------------------- | --------------------------------------------------------- |
-| `name`                          | The object's name differs                                 |
-| `enabled`                       | Whether the object is enabled differs                     |
-| `tags`                          | The object's tags differ                                  |
-| `sceneIcon`                     | The object's [scene icon](#scene-icons) differs           |
-| `camera.fov`                    | One field of a component differs                          |
-| `mesh-renderer.materials`       | The list of materials differs, as a whole                 |
-| `camera.enabled`                | Whether a component is enabled differs                    |
-| `script:enemy.enabled`          | Whether a script is enabled differs                       |
-| `script:enemy.attributes.speed` | One attribute of a script differs                         |
-| `inventory:container.slots`     | One field of a component of a package differs             |
-| `camera`, `script:enemy`        | Only one of the two has that component (added or removed) |
+| Override                        | Meaning                                                            |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `name`                          | The object's name differs                                          |
+| `enabled`                       | Whether the object is enabled differs                              |
+| `tags`                          | The object's tags differ                                           |
+| `static`                        | What the object says about being [static](#static-objects) differs |
+| `sceneIcon`                     | The object's [scene icon](#scene-icons) differs                    |
+| `camera.fov`                    | One field of a component differs                                   |
+| `mesh-renderer.materials`       | The list of materials differs, as a whole                          |
+| `camera.enabled`                | Whether a component is enabled differs                             |
+| `script:enemy.enabled`          | Whether a script is enabled differs                                |
+| `script:enemy.attributes.speed` | One attribute of a script differs                                  |
+| `inventory:container.slots`     | One field of a component of a package differs                      |
+| `camera`, `script:enemy`        | Only one of the two has that component (added or removed)          |
 
 The name, whether it is enabled, position and rotation of the root of an instance are never
-overrides: they are where and how this instance is placed. Its tags and its scene icon are overrides
-like those of any other object. Objects added to an instance have no `prefab` key, unless they are an
+overrides: they are where and how this instance is placed. Its tags, its scene icon and whether it is
+static are overrides like those of any other object. Objects added to an instance have no `prefab` key, unless they are an
 instance themselves.
 
 When the editor opens a scene, it brings each instance up to date with its prefab: everything that
@@ -1008,7 +1043,7 @@ Opening a file fails with a message if any of these is broken:
 - The file is JSON with the right `format`, and `version` is a number from 1 to 1.
 - `objects` is a list. Each object has a non-empty string `id` used by no other object, a string
   `name`, a `parent` that is null or the id of an object earlier in the list, a list of
-  `components`, if it has `enabled` a boolean, if it has `tags` a list of strings, and if it has
+  `components`, if it has `enabled` a boolean, if it has `tags` a list of strings, if it has `static` a boolean, and if it has
   `prefab`, string `id` and `object` and lists of strings for `overrides` and `removed`.
 - Each component has a string `type` that is `transform`, `mesh-renderer`, `anim`, `camera`, `light`,
   `sound`, `audio-listener`, `particle-system`, `sprite`, `gsplat`, `collider`, `rigidbody`, `joint`,

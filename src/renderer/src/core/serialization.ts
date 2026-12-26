@@ -25,6 +25,11 @@ export interface GameObjectData {
   enabled?: boolean;
   /** Text labels to find the object by. Left out when there are none. */
   tags?: string[];
+  /**
+   * True if the object never moves, with everything inside. False leaves one out that is inside of a
+   * static one. Left out if it is like the object that it is in.
+   */
+  static?: boolean;
   /** Marks the object in the scene view. Only for the editor. Left out when there is none. */
   sceneIcon?: SceneIcon;
   /** The color of its row in the Hierarchy. Only for the editor. Left out when there is none. */
@@ -62,6 +67,7 @@ export function serializeGameObject(object: GameObject, links?: Links): GameObje
     parent: object.parent?.id ?? null,
     ...(object.enabled ? {} : { enabled: false }),
     ...(object.tags.length > 0 ? { tags: [...object.tags] } : {}),
+    ...(object.static === null ? {} : { static: object.static }),
     ...(object.sceneIcon ? { sceneIcon: { ...object.sceneIcon } } : {}),
     ...(object.hierarchyColor ? { hierarchyColor: object.hierarchyColor } : {}),
     ...(prefab ? { prefab } : {}),
@@ -121,6 +127,7 @@ export function instantiate(
     const where = `objects[${i}]`;
     if (!isRecord(raw)) throw new SceneFormatError(`${where} must be an object`);
     const { id, name, parent, enabled = true, tags = [], prefab, components } = raw;
+    const { static: isStatic = null } = raw;
     if (typeof id !== 'string' || id === '') {
       throw new SceneFormatError(`${where}.id must be a string`);
     }
@@ -134,6 +141,9 @@ export function instantiate(
     }
     if (!Array.isArray(tags) || !tags.every((tag) => typeof tag === 'string')) {
       throw new SceneFormatError(`${where}.tags must be a list of strings`);
+    }
+    if (isStatic !== null && typeof isStatic !== 'boolean') {
+      throw new SceneFormatError(`${where}.static must be true or false`);
     }
     if (prefab !== undefined && !isPrefabLink(prefab)) {
       throw new SceneFormatError(`${where}.prefab must have an id and an object`);
@@ -164,6 +174,7 @@ export function instantiate(
       id: options.newIds ? createId() : id,
       enabled,
       tags,
+      static: isStatic,
       sceneIcon: parseSceneIcon(raw['sceneIcon']),
       hierarchyColor: parseLookColor(raw['hierarchyColor']),
       ...(transform ? { transform } : {}),

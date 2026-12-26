@@ -951,7 +951,7 @@ corner of the other plane and let go.
 Shows what is selected: objects, or a file of the Project panel.
 
 For objects it has a header with a checkbox (**Enabled**), a button with the object's
-[scene icon](#scene-icons-and-labels) and the **Name** field, then a block for
+[scene icon](#scene-icons-and-labels), the **Name** field and the checkbox **Static**, then a block for
 each component with a header (an arrow to collapse it, a checkbox that enables the component, its
 name, and a **⋮** button for the component menu) and its fields ([components](scene-format.md#components),
 [scripts](scripts.md#in-the-inspector)). At the bottom is
@@ -962,6 +962,12 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   and is off with it. A disabled Mesh Renderer is not drawn, a disabled Camera does not render, a
   disabled script does not run. With several objects selected, a checkbox that differs between them
   is shown as a dash; clicking it sets all of them.
+
+- **Static**, right of the name, says that the object and everything in it never moves in the game. It is
+  off for new objects. Tick it on the parent of a map instead of on every wall: objects in it show it
+  ticked too, and their tooltip names the parent. Untick it on an object in there that does move, such as
+  a door. In the editor nothing else changes: static objects can be selected, moved and edited as before.
+  [How it is saved, and what it is for](scene-format.md#static-objects).
 
 - Below the name (and the prefab bar) is **Tags**: the object's tags as labels, each with a **×**
   that removes it, and a field **Add tag**. `Enter` or a comma adds what was typed; several tags

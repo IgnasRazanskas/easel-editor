@@ -114,6 +114,17 @@ describe('undo/redo', () => {
     expect(cube.tags).toEqual(['enemy', 'boss']);
   });
 
+  it('undoes that an object is static', () => {
+    const editor = new Editor();
+    const cube = editor.createMesh('builtin:cube');
+    cube.makeStatic(true);
+    expect(cube.isStatic).toBe(true);
+    editor.undo();
+    expect(cube.static).toBe(null);
+    editor.redo();
+    expect(cube.static).toBe(true);
+  });
+
   it('undoes component property changes', () => {
     const editor = new Editor();
     const cube = editor.createMesh('builtin:cube');

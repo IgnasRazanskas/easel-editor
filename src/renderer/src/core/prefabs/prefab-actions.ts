@@ -476,6 +476,10 @@ function copyOverride(
     target.setTags(override.object.tags);
     return;
   }
+  if (override.kind === 'static') {
+    target.setStatic(override.object.static);
+    return;
+  }
   if (override.kind === 'sceneIcon') {
     target.setSceneIcon(override.object.sceneIcon);
     return;

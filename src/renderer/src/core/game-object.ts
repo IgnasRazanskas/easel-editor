@@ -24,6 +24,7 @@ export interface GameObjectOptions {
   id?: string;
   enabled?: boolean;
   tags?: readonly string[];
+  static?: boolean | null;
   sceneIcon?: SceneIcon | null;
   hierarchyColor?: LookColor | null;
   transform?: TransformComponent;
@@ -43,6 +44,7 @@ export class GameObject {
   private _name: string;
   private _enabled: boolean;
   private _tags: readonly string[];
+  private _static: boolean | null;
   private _sceneIcon: SceneIcon | null;
   private _hierarchyColor: LookColor | null;
   private _parent: GameObject | null = null;
@@ -56,6 +58,7 @@ export class GameObject {
     this._name = name;
     this._enabled = options.enabled ?? true;
     this._tags = normalizeTags(options.tags ?? []);
+    this._static = options.static ?? null;
     this._sceneIcon = options.sceneIcon ?? null;
     this._hierarchyColor = options.hierarchyColor ?? null;
     this._prefabLink = options.prefabLink ?? null;
@@ -113,6 +116,31 @@ export class GameObject {
     const oldTags = this._tags;
     this._tags = next;
     this._scene?.notify({ kind: 'object-tags-changed', object: this, oldTags, newTags: next });
+  }
+
+  /**
+   * Whether it was said of this object itself that it never moves. Null if it is like the object that
+   * it is in, which {@link isStatic} knows.
+   */
+  get static(): boolean | null {
+    return this._static;
+  }
+
+  setStatic(value: boolean | null): void {
+    const oldValue = this._static;
+    if (value === oldValue) return;
+    this._static = value;
+    this._scene?.notify({ kind: 'object-static-changed', object: this, oldValue, newValue: value });
+  }
+
+  /** True if the object never moves, so that the game can merge its mesh with others. */
+  get isStatic(): boolean {
+    return this._static ?? this._parent?.isStatic ?? false;
+  }
+
+  /** Makes the object static or not. What is inside follows, unless it says something else itself. */
+  makeStatic(isOn: boolean): void {
+    this.setStatic(isOn === (this._parent?.isStatic ?? false) ? null : isOn);
   }
 
   /** What marks the object in the scene view of the editor. The game does not have it. */

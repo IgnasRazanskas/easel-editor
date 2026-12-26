@@ -948,6 +948,12 @@ svg {
 .name-input {
   flex: 1;
 }
+.static-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
 
 .prefab-bar {
   display: flex;
@@ -1001,6 +1007,7 @@ svg {
  * font, so this covers the values as well as their names.
  */
 .name-input.overridden,
+.static-toggle.overridden,
 .field-row.overridden,
 .field-group.overridden {
   font-weight: 700;
