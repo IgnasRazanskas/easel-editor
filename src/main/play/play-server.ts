@@ -39,6 +39,7 @@ import pauseSource from './runtime/pause.js?raw';
 import pageSource from './runtime/play.html?raw';
 import playSource from './runtime/play.js?raw';
 import stackSource from './runtime/stack.js?raw';
+import staticWatchSource from './runtime/static-watch.js?raw';
 
 const PAGE_PATH = '/__easel/play/';
 /** After the address of a page: what the game that runs in it should show now. */
@@ -61,6 +62,7 @@ const MODULES: Record<string, string> = {
   'live-components': liveComponentsSource,
   'live-physics': livePhysicsSource,
   pause: pauseSource,
+  'static-watch': staticWatchSource,
   lighting: lightingSource,
   particles: particlesSource,
   sprites: spritesSource,

@@ -10,6 +10,7 @@ import {
   textureLoader,
 } from '../../projects/template/src/easel/load-scene.js';
 import { reportEntities } from '../../projects/template/src/easel/package-runtime.js';
+import { updateStatic } from '../../projects/template/src/easel/static-objects.js';
 import { componentOf, placeElement, same, updateComponents, without } from './live-components.js';
 import { updatePhysics, wakeBodies } from './live-physics.js';
 
@@ -31,6 +32,9 @@ const TRANSFORM_SETTERS = {
   rotation: 'setLocalEulerAngles',
   scale: 'setLocalScale',
 };
+
+/** Whether an object is static depends on these, and where it is. */
+const PLACE_COMPONENTS = ['transform', 'rigidbody', 'character-controller', 'anim'];
 
 /** Settings that only count while lights are baked in the editor, or that have code of their own. */
 const NOT_ENVIRONMENT = [
@@ -128,6 +132,7 @@ export class LiveScene {
     if (sceneSettings(previous.settings).lightmap !== lightmap) updateLightmaps(context);
     orderSiblings(previous.objects, scene.objects, entities);
     updatePhysics(context, edits);
+    if (edits.some(isStaticAffected)) updateStatic(app, scene.objects, entities);
     wakeBodies(app.physics); // they may have lost what they rested on
 
     // Scripts start here, when everything is in place.
@@ -192,6 +197,15 @@ function forget(object, ids) {
   if (ids.size === 0) return object;
   const forgetId = (_key, value) => (ids.has(value) ? null : value);
   return { ...object, components: JSON.parse(JSON.stringify(object.components), forgetId) };
+}
+
+/** True if an edit says something else about being static, or moves what can be static. */
+function isStaticAffected({ before, after }) {
+  return (
+    before.static !== after.static ||
+    before.parent !== after.parent ||
+    PLACE_COMPONENTS.some((type) => !same(componentOf(before, type), componentOf(after, type)))
+  );
 }
 
 function isEnabled(object) {

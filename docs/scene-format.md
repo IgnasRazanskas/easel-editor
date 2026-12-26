@@ -297,7 +297,8 @@ same square of 32 × 32 units, seen from above. A mesh is drawn by itself, as wi
 What scripts have to know:
 
 - **Do not move, rotate or scale a static object**, or anything that it is in, after its first frame. Its mesh
-  would stay where it was. Setting its place in `initialize` is fine.
+  would stay where it was. Setting its place in `initialize` is fine. Play tells
+  it in the [Console](editor.md#status-line-and-console): `"Door" is Static, but it moved.` Untick Static on such an object.
 - Enabling, disabling or destroying a static object merges its group again, of up to 128 meshes, in that
   frame. Leave what comes and goes all the time without Static.
 - Changing a material changes it on merged meshes too. Giving one object another material, or changing its
@@ -307,7 +308,8 @@ What scripts have to know:
   static. It is not static because of the entity that it is added to. A prefab for things that move, such
   as a bullet, must not be static.
 
-A project made by an older Easel has older game files, which ignore `static`:
+Changes in the editor while the game runs are followed, but what becomes static then is only merged after
+starting Play again. A project made by an older Easel has older game files, which ignore `static`:
 They draw the objects one by one until the files in `src/easel/` are replaced by those of a new project.
 
 ### Scene icons

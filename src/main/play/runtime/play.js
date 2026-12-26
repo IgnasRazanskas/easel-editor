@@ -7,6 +7,7 @@ import { isLoading } from '../../projects/template/src/easel/loading.js';
 import { createFileLinks, EditorLink, followPackages, sendMessages } from './editor-link.js';
 import { LiveScene } from './live.js';
 import { setPaused } from './pause.js';
+import { watchStatic } from './static-watch.js';
 
 /**
  * Runs a game in a play window. Vite serves this file to the window, see `play-server.ts`.
@@ -152,6 +153,7 @@ export async function startGame(
   const loadScene = async () => {
     live = new LiveScene(app, await addScene(app, scene, path), scene, path);
   };
+  watchStatic(app);
   await start(app, settings, scripts, loadScene, gameConsole);
 
   // Scripts can add, enable and remove cameras at any time.

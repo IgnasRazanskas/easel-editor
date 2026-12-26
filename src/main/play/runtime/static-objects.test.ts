@@ -176,3 +176,49 @@ it('merges prefabs that are added while the game runs, and uses their groups aga
   const first = await add();
   expect(await add()).toBe(first + 1); // only the one made here
 });
+
+it('warns once when something static moves', async () => {
+  await start(
+    scene(
+      object('house', { static: true }, at(0)),
+      wall('roof', 1, { parent: 'house', static: undefined }),
+      wall('gate', 5),
+      wall('late', 6, { enabled: false }),
+    ),
+  );
+  frames(100);
+  expect(warnings).toEqual([]);
+  find('late').setPosition(0, 0, 9);
+  find('late').enabled = true;
+  frames(100);
+  expect(warnings).toEqual([]);
+
+  find('house').translate(1, 0, 0);
+  frames(100);
+  expect(warnings).toEqual([expect.stringContaining('"house" is Static, but it moved.')]);
+  find('house').translate(1, 0, 0);
+  find('gate').rotate(0, 90, 0);
+  frames(100);
+  expect(warnings).toHaveLength(2);
+  expect(warnings[1]).toContain('"gate" is Static');
+});
+
+it('follows edits while the game runs', async () => {
+  const before = [wall('a', 0), wall('b', 1), wall('c', 2)];
+  await start(scene(...before));
+  frames(30);
+  expect(drawn()).toBe(1);
+
+  // Moved in the editor, which is fine.
+  await live.update(scene(wall('a', 0, {}), wall('b', 7), wall('c', 2)));
+  expect(find('b').getPosition().x).toBe(7);
+  frames(100);
+  expect(warnings).toEqual([]);
+
+  await live.update(scene(wall('a', 0), wall('b', 7, { static: undefined }), wall('c', 2)));
+  expect(groupOf('b')).toBe(-1);
+  expect(drawn()).toBe(2);
+  find('b').translate(1, 0, 0);
+  frames(100);
+  expect(warnings).toEqual([]);
+});
