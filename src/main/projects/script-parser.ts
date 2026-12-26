@@ -55,8 +55,27 @@ export interface ScriptFile {
 
 export interface ScriptCollection {
   scripts: ScriptInfo[];
+  /** What the code of each script is, also of those that share a name. */
+  sources: ScriptSource[];
   /** Messages for the user, such as syntax errors. */
   problems: string[];
+}
+
+/** Where the code of a script is that a game can register. */
+export interface ScriptSource {
+  name: string;
+  path: string;
+  /** Its class, for scripts that are not classic ones. */
+  class?: ScriptClass;
+}
+
+export interface ScriptClass {
+  /** The name that its file exports it by. */
+  exportedAs: string;
+  /** Whether that name is also a type, as it is not for a class in a variable or with type parameters. */
+  isType: boolean;
+  /** The class and those it extends, base first and without those of the engine. */
+  chain: { path: string; name: string | undefined }[];
 }
 
 // --- Indexing one file ---------------------------------------------------------------------
@@ -318,6 +337,7 @@ const MAX_DEPTH = 20;
 class Linker {
   private readonly byPath: ReadonlyMap<string, ScriptFile>;
   private readonly scripts = new Map<string, ScriptInfo>();
+  private readonly sources: ScriptSource[] = [];
   private readonly problems: string[] = [];
 
   constructor(
@@ -332,18 +352,23 @@ class Linker {
       const before = this.scripts.size;
       for (const { name, variable } of file.classicScripts) {
         this.add({ name, path: file.path, attributes: this.classicAttributes(file, variable) });
+        this.sources.push({ name, path: file.path });
       }
       for (const node of file.classes) {
         const chain = this.scriptClassChain({ file, node });
         if (!chain || hasModifier(node, ts.SyntaxKind.AbstractKeyword)) continue;
         const name = this.scriptName({ file, node });
-        if (name) this.add({ name, path: file.path, attributes: this.classAttributes(chain) });
+        if (!name) continue;
+        this.add({ name, path: file.path, attributes: this.classAttributes(chain) });
+        const exportedAs = exportedName(file, node);
+        // The game does not register the others.
+        if (exportedAs) this.sources.push(describeClass(name, exportedAs, chain));
       }
       // Other files of the project may have errors too, but only scripts matter here.
       if (file.syntaxError && this.scripts.size > before) this.problems.push(file.syntaxError);
     }
     const scripts = [...this.scripts.values()].sort((a, b) => a.name.localeCompare(b.name));
-    return { scripts, problems: this.problems };
+    return { scripts, sources: this.sources, problems: this.problems };
   }
 
   private add(script: ScriptInfo): void {
@@ -974,6 +999,41 @@ function isCloneCall(node: ts.Expression): node is CloneCall {
 function baseClass(node: ClassNode): ts.Expression | undefined {
   const clause = node.heritageClauses?.find((c) => c.token === ts.SyntaxKind.ExtendsKeyword);
   return clause?.types[0]?.expression;
+}
+
+/** The name that a file exports a class by. Undefined if other files cannot import it. */
+function exportedName(file: ScriptFile, node: ClassNode): string | undefined {
+  const variable = ts.isVariableDeclaration(node.parent) ? node.parent : undefined;
+  const statement = variable ? variable.parent.parent : node;
+  if (ts.isSourceFile(statement.parent) && hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+    if (hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) return 'default';
+    return className(node);
+  }
+  for (const [name, target] of file.exports) {
+    if ('node' in target && target.node === node) return name;
+    if (!('local' in target)) continue;
+    const local = file.declarations.get(target.local);
+    if (local && asClass(local) === node) return name;
+  }
+  return undefined;
+}
+
+function describeClass(
+  name: string,
+  exportedAs: string,
+  chain: readonly Located<ClassNode>[],
+): ScriptSource {
+  const { file, node } = chain.at(-1)!;
+  const hasParameters = ts.getEffectiveTypeParameterDeclarations(node).length > 0;
+  return {
+    name,
+    path: file.path,
+    class: {
+      exportedAs,
+      isType: ts.isClassDeclaration(node) && !hasParameters,
+      chain: chain.map((item) => ({ path: item.file.path, name: className(item.node) })),
+    },
+  };
 }
 
 function asClass(node: Declaration): ClassNode | undefined {

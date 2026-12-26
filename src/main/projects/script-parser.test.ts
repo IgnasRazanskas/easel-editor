@@ -374,6 +374,59 @@ describe('classic scripts', () => {
   });
 });
 
+describe('the sources of scripts', () => {
+  const exportsOf = (code: string): (string | undefined)[] => {
+    const file = `import { Script } from 'playcanvas';\n${code}`;
+    return parse({ 'a.ts': file }).sources.map((source) => source.class?.exportedAs);
+  };
+
+  it.each([
+    ['export class A extends Script {}', 'A'],
+    ['export default class A extends Script {}', 'default'],
+    ["export default class extends Script { static scriptName = 'a'; }", 'default'],
+    ['class A extends Script {}\nexport { A as B };', 'B'],
+    ['class A extends Script {}\nexport default A;', 'default'],
+    ['export const A = class extends Script {};', 'A'],
+    ['const A = class extends Script {};\nexport { A };', 'A'],
+  ])('knows the name that a class is exported by: %s', (code, name) => {
+    expect(exportsOf(code)).toEqual([name]);
+  });
+
+  it('leaves out classes that a game cannot import', () => {
+    expect(exportsOf('class A extends Script {}')).toEqual([]);
+    expect(exportsOf('function make() { return class A extends Script {}; }')).toEqual([]);
+    expect(exportsOf('export abstract class A extends Script {}')).toEqual([]);
+  });
+
+  it('knows which names are types, and what a class extends', () => {
+    const { sources } = parse({
+      'base.ts': "import { Script } from 'playcanvas';\nexport class Base extends Script {}",
+      'a.ts': "import { Base } from './base';\nexport class A<T> extends Base { value?: T }",
+      'c.js': "pc.createScript('c');",
+    });
+    expect(sources).toEqual([
+      {
+        name: 'base',
+        path: 'base.ts',
+        class: { exportedAs: 'Base', isType: true, chain: [{ path: 'base.ts', name: 'Base' }] },
+      },
+      {
+        name: 'a',
+        path: 'a.ts',
+        class: {
+          exportedAs: 'A',
+          isType: false,
+          chain: [
+            { path: 'base.ts', name: 'Base' },
+            { path: 'a.ts', name: 'A' },
+          ],
+        },
+      },
+      { name: 'c', path: 'c.js' },
+    ]);
+  });
+});
+
 describe("PlayCanvas' own scripts", () => {
   const root = resolve('node_modules/playcanvas/scripts');
   const files: Record<string, string> = {};
