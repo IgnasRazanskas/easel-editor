@@ -29,5 +29,6 @@ server.
   `"checkJs": true` in it to also see type errors in JavaScript). Before `npm install`, the types
   for that are in `node_modules/@types/playcanvas`, which Easel writes when you open a file from it.
   Easel puts the types of linked packages next to them, and lists the packages in
-  `src/easel/packages.d.ts`. Commit that file, and leave it to Easel to change it.
+  `src/easel/packages.d.ts`. `src/easel/scripts.d.ts` tells which class the name of a script stands for.
+  Commit both files, and leave it to Easel to change them.
   `src/easel/types.d.ts` has the types of scene and prefab files.

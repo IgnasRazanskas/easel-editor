@@ -53,6 +53,7 @@ import { ensurePackageTypings } from './package-typings';
 import type { LocalPackage, NewScriptTemplate } from '../../shared/packages';
 import { resolveInside } from './paths';
 import { ProjectScanner } from './scanner';
+import { ensureScriptTypings } from './script-typings';
 import { ProjectSettings } from './settings';
 
 /** The only files the editor writes, apart from {@link WRITABLE_SETTINGS}. */
@@ -403,7 +404,15 @@ export class ProjectSession {
     // With every scan, since packages, their files and `npm install` can all change them.
     ensurePackageTypings(this.project.path);
     try {
-      return await this.scanner.scan();
+      const contents = await this.scanner.scan();
+      const { packages, scriptSources } = this.scanner;
+      ensureScriptTypings(
+        this.project.path,
+        scriptSources,
+        packages.packages.map(({ name }) => name),
+        (path) => packages.locate(path),
+      );
+      return contents;
     } catch (error) {
       const problem = `Could not read the project: ${(error as Error).message}`;
       return { scripts: [], assets: [], folders: [], prefabs: [], files: [], problems: [problem] };

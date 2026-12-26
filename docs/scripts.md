@@ -122,6 +122,40 @@ list of options objects with a `name` each).
 A file with a syntax error, or an attribute whose type cannot be worked out, is reported to the
 user as a problem; the other scripts still work.
 
+## Using another script
+
+`entity.script.get(name)` gives a script of an entity by its name, or null if the entity does not have it.
+Code editors know its class, so no cast is needed:
+
+```ts
+// src/scripts/chair.ts
+import { Script } from 'playcanvas';
+
+export class Chair extends Script {
+  static scriptName = 'chair';
+  sit(): void {}
+}
+
+// Inside another Script class
+this.entity.script?.get('chair')?.sit(); // `sitt` would be a type error
+this.entity.script?.chair?.sit(); // the same
+```
+
+- In JavaScript, code editors complete the functions and go to them too, but show type errors only with
+  `"checkJs": true` in `tsconfig.json`.
+- In games with the package [Multiplayer](packages.md#multiplayer), rules get `Chair[]` from
+  `this.app.network.findScripts('chair')` if `Chair` extends `NetworkScript`.
+- `get` gives `Script | null`, and `findScripts` gives `NetworkScript[]`, for names that Easel does not
+  know, for names in variables, for classic scripts and for classes that are not exported. The same goes
+  for a name that two scripts have, because their order decides which one the game uses. Cast then:
+  `script.get(name) as Chair | null`.
+- A script whose name the script component has itself, such as `move`, `swap`, `create` or `enabled`, has a type with
+  `get` only.
+- A script with a syntax error keeps its type as long as its class can still be read.
+- The type of a script of a package has only its public members.
+- Easel writes these types to [`src/easel/scripts.d.ts`](projects.md#autocomplete) when it gets focus. Until
+  then, a new script has the type `Script`.
+
 ## Attribute types
 
 | Type                   | Written as                                                                          | Default without an initial value |

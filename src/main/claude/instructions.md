@@ -108,6 +108,10 @@ Script` with `static scriptName = 'turret'`. The component type is then `script:
 - Attribute values are per object: change them on the component, not the default in the code, unless the
   default itself is wrong. Do not rename an attribute without updating the objects that set it.
 - Prefer several small scripts that each do one thing over one that does everything.
+- Call another script with `entity.script?.get('chair')?.sit()`. Easel generates the type of each name from
+  the exported classes, so do not cast to `Chair | null`, and do not write such types yourself. The same goes for
+  `app.network.findScripts('chair')`. A script that you just wrote has its type once Easel has read
+  the project again (page `scripts`).
 
 ```js
 import { Script } from 'playcanvas';

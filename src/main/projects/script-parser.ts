@@ -1010,6 +1010,7 @@ function exportedName(file: ScriptFile, node: ClassNode): string | undefined {
     return className(node);
   }
   for (const [name, target] of file.exports) {
+    if (!/^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name)) continue; // `export { A as 'a b' }`
     if ('node' in target && target.node === node) return name;
     if (!('local' in target)) continue;
     const local = file.declarations.get(target.local);

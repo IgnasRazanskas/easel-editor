@@ -29,7 +29,12 @@ import {
   type ProjectFile,
 } from '../../shared/project';
 import { parseTextureSettings, type TextureSettingsByPath } from '../../shared/texture-settings';
-import { collectScripts, indexScriptFile, type ScriptFile } from './script-parser';
+import {
+  collectScripts,
+  indexScriptFile,
+  type ScriptFile,
+  type ScriptSource,
+} from './script-parser';
 import { PackageIndex } from './package-index';
 
 const SCENE_SUFFIX = `.${SCENE_FILE_EXTENSION}`;
@@ -85,6 +90,8 @@ const ASSET_TYPES: ReadonlyMap<string, string> = new Map([
  */
 export class ProjectScanner {
   packages = new PackageIndex();
+  /** Where the scripts are that the last scan found, also those that share a name. */
+  scriptSources: readonly ScriptSource[] = [];
   private cache = new Map<string, { stamp: string; file: ScriptFile }>();
   private moduleCache = new Map<string, { stamp: string; file: ScriptFile }>();
   private meshCache = new Map<string, { stamp: string; info: MeshInfo }>();
@@ -106,11 +113,12 @@ export class ProjectScanner {
     }
     this.cache = cache;
     const modules: typeof this.moduleCache = new Map();
-    const { scripts, problems } = collectScripts(
+    const { scripts, sources, problems } = collectScripts(
       [...cache.values()].map((entry) => entry.file),
       (path) => this.readModule(path, modules),
     );
     this.moduleCache = modules;
+    this.scriptSources = sources;
     problems.push(...packages.problems);
     const prefabs = await this.readFiles(files.filter(isPrefabPath));
     const scriptPaths = new Set(scripts.map((script) => script.path));

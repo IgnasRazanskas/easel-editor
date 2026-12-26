@@ -1041,6 +1041,10 @@ Manager, and on **Open in Code Editor**. `npm install` in the game may delete th
 back to Easel to have them again. If an editor that was already open still has no suggestions,
 restart it (in Visual Studio Code: **TypeScript: Restart TS Server**).
 
+Scripts of packages have types by their names, too: `this.entity.script.get('lamp')` is the class of the
+script `lamp` in `scripts/` of a package ([Using another script](scripts.md#using-another-script)).
+The class has to be exported by its file, and needs no declarations.
+
 Easel also writes `src/easel/packages.d.ts`, which declares every linked package. It is what makes
 them known in scripts that do not import them. Commit it with the game and do not edit it. Easel
 rewrites it when the links change and deletes it with the last one. It has no effect on the game.
