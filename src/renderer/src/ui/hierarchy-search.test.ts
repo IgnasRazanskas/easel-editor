@@ -4,6 +4,7 @@ import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { matchesSearch, searchWords } from '../core/object-search';
 import { HierarchyPanel } from './hierarchy-panel';
+import { KeptElements } from './kept-elements';
 
 let editor: Editor;
 let hierarchy: HTMLElement;
@@ -103,7 +104,7 @@ describe('the Hierarchy search field', () => {
 
   it('draws the rows once for an edit, however much it changes', async () => {
     await Promise.resolve();
-    const draw = vi.spyOn(hierarchy.querySelector('.tree')!, 'replaceChildren');
+    const draw = vi.spyOn(KeptElements.prototype, 'draw');
     editor.history.transact('Add', () => {
       for (let i = 0; i < 5; i++) editor.addTags([editor.createCamera()], ['new']);
     });

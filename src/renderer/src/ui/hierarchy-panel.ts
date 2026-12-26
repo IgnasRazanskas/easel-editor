@@ -11,7 +11,6 @@ import { getComponentDefinition } from '../core/components/registry';
 import type { GameObject } from '../core/game-object';
 import { searchScene, searchWords } from '../core/object-search';
 import { instanceRoot, isInstanceRoot, overriddenObjects } from '../core/prefabs/overrides';
-import type { Prefab } from '../core/prefabs/prefab';
 import type { Scene } from '../core/scene';
 import {
   ASSET_DRAG_TYPE,
@@ -29,6 +28,7 @@ import { createMenuEntries } from './create-menu';
 import { h, isTyping } from './dom';
 import { icon, swatchIcon, type IconName } from './icons';
 import { renameInPlace } from './inline-rename';
+import { KeptElements, type ListItem } from './kept-elements';
 import { prefabEntries, tryPrefab } from './prefab-menus';
 import { replaceableObjects, replaceSelection } from './replace-with';
 import {
@@ -81,6 +81,29 @@ function colorEntries(editor: Editor, object: GameObject): MenuEntry[] {
 type DropPosition = 'before' | 'inside' | 'after';
 
 /**
+ * Everything the row of an object shows, except what changes without drawing the tree again: whether
+ * it is selected, bold or dropped on. A row is only made again when this is different.
+ */
+interface RowLook {
+  id: string;
+  name: string;
+  depth: number;
+  icon: IconName;
+  /** The arrow in front of objects with children. Null without one. */
+  children: 'shown' | 'collapsed' | null;
+  /** The object was hidden in the scene view, or something it is inside. */
+  hidden: 'itself' | 'inherited' | null;
+  color: LookColor | null;
+  /** Switched off, or inside something that is. */
+  isOff: boolean;
+  prefab: 'found' | 'missing' | null;
+  /** The name of the prefab that the arrow at the end of the row opens. */
+  opens: string | null;
+  /** Only listed because a search found something inside it. */
+  isContext: boolean;
+}
+
+/**
  * Tree of the scene's GameObjects: select, rename, reorder and reparent them. The names of objects
  * that were changed on a prefab instance are bold. The arrow at the end of an instance's row opens
  * its prefab in prefab mode, where the tree shows the prefab's objects instead.
@@ -90,6 +113,7 @@ export class HierarchyPanel {
   /** Tells when the user showed or hid the children of an object. */
   readonly events = new Emitter<{ 'collapsed-changed': void }>();
   private readonly tree: HTMLElement;
+  private readonly rowList: KeptElements<GameObject>;
   /** The top row: the scene, or in prefab mode the prefab, with the way back to the scene. */
   private readonly sceneRow: HTMLElement;
   private readonly sceneLabel: HTMLElement;
@@ -99,8 +123,6 @@ export class HierarchyPanel {
   private readonly collapsed = new Set<string>();
   /** What was collapsed in the scene, while the tree shows a prefab in prefab mode. */
   private sceneCollapsed: string[] | null = null;
-  /** The rows as they were drawn last. Read {@link rows}, which are up to date. */
-  private readonly drawnRows = new Map<GameObject, HTMLElement>();
   private unsubscribeScene: () => void = () => undefined;
   /** Objects being dragged within the tree: the selection if the row was selected. */
   private dragged: GameObject[] = [];
@@ -153,6 +175,7 @@ export class HierarchyPanel {
     this.sceneLabel = h('span', { class: 'tree-label' });
     this.sceneRow = h('div', { class: 'tree-row scene-row' });
     this.tree = h('div', { class: 'tree', attrs: { role: 'tree', 'aria-label': 'Hierarchy' } });
+    this.rowList = new KeptElements(this.tree);
     this.element = h(
       'div',
       { class: 'hierarchy' },
@@ -355,7 +378,7 @@ export class HierarchyPanel {
   /** The rows of the objects as the scene is now, also right after a change. */
   private get rows(): ReadonlyMap<GameObject, HTMLElement> {
     if (this.renderQueued) this.render();
-    return this.drawnRows;
+    return this.rowList.drawn;
   }
 
   /** Comparing instances with their prefabs is done once for all changes of an edit. */
@@ -393,17 +416,14 @@ export class HierarchyPanel {
     this.renderQueued = false;
     if (this.renaming) return; // re-rendered when renaming ends
     this.updateSceneLabel();
-    this.drawnRows.clear();
-    const fragment = document.createDocumentFragment();
+    const items: ListItem<GameObject>[] = [];
     const isSearching = this.words.length > 0;
     const { found, shown } = searchScene(this.editor.scene.roots, this.words);
     const addRows = (objects: readonly GameObject[], depth: number): void => {
       for (const object of objects) {
         if (isSearching && !shown.has(object)) continue;
-        const row = this.buildRow(object, depth, isSearching);
-        // The objects that are only listed because a match is inside them.
-        if (isSearching && !found.has(object)) row.classList.add('context');
-        fragment.appendChild(row);
+        const look = this.rowLook(object, depth, isSearching, found);
+        items.push({ key: object, look, build: () => buildRow(look) });
         // A search shows everything it found, whatever is collapsed.
         if (object.children.length > 0 && (isSearching || !this.collapsed.has(object.id))) {
           addRows(object.children, depth + 1);
@@ -411,98 +431,46 @@ export class HierarchyPanel {
       }
     };
     addRows(this.editor.scene.roots, 1);
+    this.rowList.draw(items);
     if (isSearching && found.size === 0) {
-      fragment.appendChild(h('div', { class: 'tree-empty', text: 'No objects match' }));
+      this.tree.appendChild(h('div', { class: 'tree-empty', text: 'No objects match' }));
     }
-    this.tree.replaceChildren(fragment);
     this.updateSelection();
     this.markOverriddenSoon();
   }
 
-  /** @param isSearching Rows cannot be collapsed then, because the search decides what shows. */
-  private buildRow(object: GameObject, depth: number, isSearching: boolean): HTMLElement {
-    const hasChildren = object.children.length > 0 && !isSearching;
-    const expanded = hasChildren && !this.collapsed.has(object.id);
-    const caret = h('span', { class: `tree-caret${hasChildren ? '' : ' empty'}` });
-    if (hasChildren) caret.appendChild(icon('caret'));
-    if (expanded) caret.classList.add('expanded');
-
-    const row = h(
-      'div',
-      {
-        class: 'tree-row',
-        dataset: { id: object.id },
-        attrs: {
-          role: 'treeitem',
-          draggable: 'true',
-          'aria-level': String(depth),
-          ...(hasChildren ? { 'aria-expanded': String(expanded) } : {}),
-        },
-      },
-      caret,
-      this.objectIcon(object),
-      h('span', { class: 'tree-label', text: object.name }),
-      this.eyeButton(object),
-    );
-    const prefab = isInstanceRoot(object) ? this.editor.prefabs.prefabOf(object) : undefined;
-    if (prefab) row.appendChild(this.openButton(prefab));
-    row.style.paddingLeft = `${ROW_INSET_PX + depth * INDENT_PX}px`;
-    const color = rowColor(object);
-    if (color) {
-      row.classList.add('colored');
-      row.style.setProperty('--row-color', LOOK_COLORS[color]);
-    }
-    // Switched off, or inside something that is.
-    if (!object.enabledInHierarchy) row.classList.add('off');
-    if (instanceRoot(object)) {
-      const isMissing = !this.editor.prefabs.prefabOf(object);
-      row.classList.add(isMissing ? 'prefab-missing' : 'prefab');
-      if (isMissing) row.title = 'The prefab of this object is missing';
-    }
-    this.drawnRows.set(object, row);
-    return row;
-  }
-
   /**
-   * The eye that hides the meshes of the object and of its children in the scene view. It shows
-   * crossed out when this object was hidden, and dimmed when something it is inside was.
+   * @param isSearching Rows cannot be collapsed then, because the search decides what shows.
+   * @param found What matches the search.
    */
-  private eyeButton(object: GameObject): HTMLElement {
-    const isHidden = this.editor.isHidden(object);
-    const isInherited = !isHidden && this.editor.isHiddenInView(object);
-    const title = isHidden
-      ? 'Show in the scene view'
-      : isInherited
-        ? 'Hidden in the scene view by the object it is inside'
-        : 'Hide in the scene view';
-    const classes = ['tree-eye', isHidden ? 'on' : '', isInherited ? 'inherited' : ''];
-    const button = h('button', {
-      class: classes.filter(Boolean).join(' '),
-      title,
-      attrs: {
-        type: 'button',
-        draggable: 'false',
-        'aria-label': `${isHidden ? 'Show' : 'Hide'} ${object.name} in the scene view`,
-        'aria-pressed': String(isHidden),
-      },
-    });
-    button.appendChild(icon(isHidden || isInherited ? 'eyeOff' : 'eye'));
-    return button;
-  }
-
-  /** The arrow at the end of an instance's row, that opens its prefab in prefab mode. */
-  private openButton(prefab: Prefab): HTMLElement {
-    const button = h('button', {
-      class: 'tree-open',
-      title: `Open ${prefab.name} in prefab mode`,
-      attrs: {
-        type: 'button',
-        draggable: 'false',
-        'aria-label': `Open ${prefab.name} in prefab mode`,
-      },
-    });
-    button.appendChild(icon('caret'));
-    return button;
+  private rowLook(
+    object: GameObject,
+    depth: number,
+    isSearching: boolean,
+    found: ReadonlySet<GameObject>,
+  ): RowLook {
+    const { editor } = this;
+    const prefab = instanceRoot(object) ? editor.prefabs.prefabOf(object) : undefined;
+    const isRoot = isInstanceRoot(object);
+    const prefabIcon = (prefab?.base ?? null) === null ? 'prefab' : 'prefabVariant';
+    const hasArrow = object.children.length > 0 && !isSearching;
+    return {
+      id: object.id,
+      name: object.name,
+      depth,
+      icon: isRoot ? prefabIcon : componentIcon(object),
+      children: hasArrow ? (this.collapsed.has(object.id) ? 'collapsed' : 'shown') : null,
+      hidden: editor.isHidden(object)
+        ? 'itself'
+        : editor.isHiddenInView(object)
+          ? 'inherited'
+          : null,
+      color: rowColor(object),
+      isOff: !object.enabledInHierarchy,
+      prefab: instanceRoot(object) ? (prefab ? 'found' : 'missing') : null,
+      opens: isRoot && prefab ? prefab.name : null,
+      isContext: isSearching && !found.has(object),
+    };
   }
 
   /** Opens the prefab of an instance, with the scene around it greyed out. */
@@ -517,21 +485,20 @@ export class HierarchyPanel {
     this.editor.setHidden(targets, !this.editor.isHidden(object));
   }
 
-  private objectIcon(object: GameObject): SVGSVGElement {
-    if (!isInstanceRoot(object)) return icon(componentIcon(object));
-    const isVariant = (this.editor.prefabs.prefabOf(object)?.base ?? null) !== null;
-    return icon(isVariant ? 'prefabVariant' : 'prefab');
-  }
-
   private updateSelection(): void {
     if (this.renderQueued) return; // which does this too
     const active = this.editor.activeObject;
+    const selection = new Set(this.editor.selection);
     for (const [object, row] of this.rows) {
-      const selected = this.editor.isSelected(object);
+      const selected = selection.has(object);
+      // Setting it again would make the browser go over the styles of all rows.
+      if (row.getAttribute('aria-selected') === String(selected)) continue;
       row.classList.toggle('selected', selected);
       row.setAttribute('aria-selected', String(selected));
-      // While dragging a box, the mouse decides what is in view.
-      if (object === active && !this.isBoxSelecting) row.scrollIntoView({ block: 'nearest' });
+    }
+    // While dragging a box, the mouse decides what is in view.
+    if (active && !this.isBoxSelecting) {
+      this.rows.get(active)?.scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -773,8 +740,87 @@ export class HierarchyPanel {
     this.renaming = object;
     renameInPlace(label, object.name, (name) => {
       this.renaming = null;
+      this.rowList.remake(row); // the text field took the place of its label
       if (name !== null) this.editor.rename(object, name);
       this.render();
     });
   }
+}
+
+function buildRow(look: RowLook): HTMLElement {
+  const { children, color, prefab } = look;
+  const caret = h('span', { class: `tree-caret${children ? '' : ' empty'}` });
+  if (children) caret.appendChild(icon('caret'));
+  if (children === 'shown') caret.classList.add('expanded');
+
+  const row = h(
+    'div',
+    {
+      class: 'tree-row',
+      dataset: { id: look.id },
+      attrs: {
+        role: 'treeitem',
+        draggable: 'true',
+        'aria-level': String(look.depth),
+        ...(children ? { 'aria-expanded': String(children === 'shown') } : {}),
+      },
+    },
+    caret,
+    icon(look.icon),
+    h('span', { class: 'tree-label', text: look.name }),
+    eyeButton(look),
+    look.opens !== null && openButton(look.opens),
+  );
+  row.style.paddingLeft = `${ROW_INSET_PX + look.depth * INDENT_PX}px`;
+  if (color) {
+    row.classList.add('colored');
+    row.style.setProperty('--row-color', LOOK_COLORS[color]);
+  }
+  if (look.isOff) row.classList.add('off');
+  if (prefab) row.classList.add(prefab === 'missing' ? 'prefab-missing' : 'prefab');
+  if (prefab === 'missing') row.title = 'The prefab of this object is missing';
+  if (look.isContext) row.classList.add('context');
+  return row;
+}
+
+/**
+ * The eye that hides the meshes of the object and of its children in the scene view. It shows
+ * crossed out when this object was hidden, and dimmed when something it is inside was.
+ */
+function eyeButton({ name, hidden }: RowLook): HTMLElement {
+  const isHidden = hidden === 'itself';
+  const isInherited = hidden === 'inherited';
+  const title = isHidden
+    ? 'Show in the scene view'
+    : isInherited
+      ? 'Hidden in the scene view by the object it is inside'
+      : 'Hide in the scene view';
+  const classes = ['tree-eye', isHidden ? 'on' : '', isInherited ? 'inherited' : ''];
+  const button = h('button', {
+    class: classes.filter(Boolean).join(' '),
+    title,
+    attrs: {
+      type: 'button',
+      draggable: 'false',
+      'aria-label': `${isHidden ? 'Show' : 'Hide'} ${name} in the scene view`,
+      'aria-pressed': String(isHidden),
+    },
+  });
+  button.appendChild(icon(hidden ? 'eyeOff' : 'eye'));
+  return button;
+}
+
+/** The arrow at the end of an instance's row, that opens its prefab in prefab mode. */
+function openButton(prefab: string): HTMLElement {
+  const button = h('button', {
+    class: 'tree-open',
+    title: `Open ${prefab} in prefab mode`,
+    attrs: {
+      type: 'button',
+      draggable: 'false',
+      'aria-label': `Open ${prefab} in prefab mode`,
+    },
+  });
+  button.appendChild(icon('caret'));
+  return button;
 }

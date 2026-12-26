@@ -570,6 +570,8 @@ svg {
   position: relative;
   flex: 1;
   overflow: auto;
+  /* What is added or removed above moves the rows, instead of the place that is scrolled to. */
+  overflow-anchor: none;
   padding-bottom: 24px;
 }
 
