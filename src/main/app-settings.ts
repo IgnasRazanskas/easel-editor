@@ -82,6 +82,10 @@ export function applySettingsChange(
       });
       return;
     }
+    case 'draw-less-in-background':
+      // On is the default, which needs nothing in the file.
+      savePreferences(preferencesFile, { drawLessInBackground: change.value ? undefined : false });
+      return;
     case 'start-scene': {
       if (!open) throw new Error('No project is open.');
       if (change.path === null) {
@@ -103,6 +107,7 @@ export function isSettingsChange(value: unknown): value is SettingsChange {
   const change = (value ?? {}) as Partial<Record<string, unknown>>;
   if (change['kind'] === 'code-editor') return typeof change['value'] === 'string';
   if (change['kind'] === 'look-sensitivity') return Number.isFinite(change['value']);
+  if (change['kind'] === 'draw-less-in-background') return typeof change['value'] === 'boolean';
   if (change['kind'] === 'start-scene') {
     return change['path'] === null || typeof change['path'] === 'string';
   }

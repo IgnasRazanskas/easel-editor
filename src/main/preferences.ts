@@ -10,6 +10,8 @@ export interface Preferences {
   codeEditor?: string;
   /** How fast the mouse turns the Scene view camera, see {@link SceneViewControls}. */
   lookSensitivity?: number;
+  /** `false` draws every frame of the Scene view, see {@link SceneViewControls}. */
+  drawLessInBackground?: boolean;
 }
 
 /** What is in the file, whatever it is, as an object. Empty if it is missing or damaged. */
@@ -28,7 +30,11 @@ export function readCodeEditor(file: string): string {
 
 /** The controls of the Scene view in the file, or their defaults. */
 export function readSceneViewControls(file: string): SceneViewControls {
-  return { lookSensitivity: parseLookSensitivity(readPreferences(file)['lookSensitivity']) };
+  const { lookSensitivity, drawLessInBackground } = readPreferences(file);
+  return {
+    lookSensitivity: parseLookSensitivity(lookSensitivity),
+    drawLessInBackground: drawLessInBackground !== false,
+  };
 }
 
 /**

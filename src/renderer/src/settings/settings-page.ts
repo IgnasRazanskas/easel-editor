@@ -65,6 +65,14 @@ export class SettingsPage {
     attrs: { for: 'settings-look-sensitivity' },
   });
 
+  private readonly backgroundInput = h('input', {
+    attrs: {
+      id: 'settings-draw-less-in-background',
+      type: 'checkbox',
+      'aria-describedby': 'settings-draw-less-in-background-hint',
+    },
+  });
+
   private readonly projectTitle = h('h2', { class: 'settings-heading' });
   private readonly projectPath = h('p', { class: 'settings-hint' });
   private readonly startSceneSelect = h('select', {
@@ -100,6 +108,10 @@ export class SettingsPage {
       void this.save({ kind: 'look-sensitivity', value: this.lookInput.valueAsNumber });
     });
 
+    this.backgroundInput.addEventListener('change', () => {
+      void this.save({ kind: 'draw-less-in-background', value: this.backgroundInput.checked });
+    });
+
     this.startSceneSelect.addEventListener('change', () => {
       const path = this.startSceneSelect.value;
       void this.save({ kind: 'start-scene', path: path === '' ? null : path });
@@ -123,12 +135,25 @@ export class SettingsPage {
       h('h2', { class: 'settings-heading', text: 'Scene View' }),
       h('p', {
         class: 'settings-hint',
-        text: 'How you move around the Scene view of every project. Saved for you only.',
+        text: 'How the Scene view of every project works. Saved for you only.',
       }),
       row('Look sensitivity', 'settings-look-sensitivity', this.lookInput, this.lookValue),
       h('p', {
         class: 'settings-hint',
         text: 'How fast the camera turns when you look around or orbit with the mouse.',
+      }),
+      h(
+        'label',
+        { class: 'settings-check' },
+        this.backgroundInput,
+        'Draw less while you use another window',
+      ),
+      h('p', {
+        class: 'settings-hint',
+        text:
+          'The Scene view then draws about 4 times per second instead of every frame, which ' +
+          'leaves more of the graphics card to your game.',
+        attrs: { id: 'settings-draw-less-in-background-hint' },
       }),
     );
     this.projectTab = createTab(
@@ -239,6 +264,7 @@ export class SettingsPage {
     this.renderCodeEditor(state.codeEditor);
     this.lookInput.value = String(state.sceneView.lookSensitivity);
     this.showLookValue();
+    this.backgroundInput.checked = state.sceneView.drawLessInBackground;
     this.renderProject(state.project);
   }
 

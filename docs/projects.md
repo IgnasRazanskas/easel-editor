@@ -338,17 +338,23 @@ checkboxes. The settings file is personal to the editor and does not change scen
 
 ## Scene view controls
 
-How the user moves around the [Scene view](editor.md#scene-view) is their own choice for all
+How the [Scene view](editor.md#scene-view) works for the user is their own choice for all
 projects, not a part of any project. It is set in **File ▸ Settings… ▸ Scene View** and saved in
 `preferences.json` (see [Code editor](#code-editor) for its folder):
 
 ```json
-{ "lookSensitivity": 0.5 }
+{ "lookSensitivity": 0.5, "drawLessInBackground": false }
 ```
 
 `lookSensitivity` is a number from `0.1` to `3`, default `1`: how fast the mouse turns the camera.
 A number outside the range is read as the nearest end, anything else as `1`, and Settings leaves
-the key out of the file for `1`. A hand edit is used when the editor window next gets the focus.
+the key out of the file for `1`.
+
+`drawLessInBackground` is `true` or `false`, default `true`: whether the Scene view draws only about 4
+times per second [while another window is used](editor.md#while-you-use-another-window). Anything but
+`false` is read as `true`, and Settings leaves the key out of the file for `true`.
+
+A hand edit is used when the editor window next gets the focus.
 
 ## Code editor
 

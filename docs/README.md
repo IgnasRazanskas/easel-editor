@@ -53,9 +53,9 @@ Plan around these; they are not in the files either.
   ([details](assets.md#compression)).
 - Easel has no code editor of its own. Scripts, Vue files, JSON, shaders, HTML and CSS open in
   Visual Studio Code, or the editor chosen in File ▸ Settings… ([details](projects.md#code-editor)).
-- The Settings window has only the code editor, the look sensitivity of the Scene view and the
-  start scene of the project ([Settings](editor.md#settings)); everything else of `.easel/` is
-  changed where it is used.
+- The Settings window has only the code editor, the look sensitivity of the Scene view, whether that
+  view draws less while another window is used, and the start scene of the project
+  ([Settings](editor.md#settings)); everything else of `.easel/` is changed where it is used.
 - Version control has no push, pull or clone, and cannot discard changes or restore old versions
   ([details](version-control.md#what-it-cannot-do-yet)).
 - The AI in the AI Code panel cannot see pictures of the scene or game, or be sent images

@@ -237,7 +237,9 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     viewport = view;
     if (bridge) {
       const readControls = async (): Promise<void> => {
-        view.lookSensitivity = (await bridge.readSceneViewControls()).lookSensitivity;
+        const controls = await bridge.readSceneViewControls();
+        view.lookSensitivity = controls.lookSensitivity;
+        view.drawsLessInBackground = controls.drawLessInBackground;
       };
       // They change in the Settings window or in its file, so again when the editor is back.
       window.addEventListener('focus', () => void readControls());

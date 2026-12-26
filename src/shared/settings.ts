@@ -36,10 +36,12 @@ export function knownCodeEditor(codeEditor: string): KnownCodeEditor | null {
   return KNOWN_CODE_EDITORS.find((editor) => editor.name === name) ?? null;
 }
 
-/** How the user moves around the Scene view, from `preferences.json`. */
+/** How the Scene view works for the user, from `preferences.json`. */
 export interface SceneViewControls {
   /** How far the camera turns for a move of the mouse, as a multiple of the normal rate. */
   lookSensitivity: number;
+  /** Whether the view draws fewer frames while the user is in another window. On by default. */
+  drawLessInBackground: boolean;
 }
 
 export const MIN_LOOK_SENSITIVITY = 0.1;
@@ -84,5 +86,6 @@ export interface ProjectSettingsState {
 export type SettingsChange =
   | { kind: 'code-editor'; value: string }
   | { kind: 'look-sensitivity'; value: number }
+  | { kind: 'draw-less-in-background'; value: boolean }
   /** Null goes back to the default, by taking `startScene` out of the file. */
   | { kind: 'start-scene'; path: string | null };

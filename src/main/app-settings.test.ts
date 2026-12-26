@@ -88,6 +88,19 @@ describe('applySettingsChange', () => {
     expect(await sensitivity()).toBe(1);
   });
 
+  it('saves only that drawing less in the background is off, as it is on by default', async () => {
+    const drawsLess = async () =>
+      (await readSettings(preferences, null)).sceneView.drawLessInBackground;
+    expect(await drawsLess()).toBe(true);
+    applySettingsChange(preferences, null, { kind: 'draw-less-in-background', value: false });
+    expect(readFile(preferences)).toEqual({ drawLessInBackground: false });
+    expect(await drawsLess()).toBe(false);
+    applySettingsChange(preferences, null, { kind: 'draw-less-in-background', value: true });
+    expect(readFile(preferences)).toEqual({});
+    writeFileSync(preferences, JSON.stringify({ drawLessInBackground: 'no' }));
+    expect(await drawsLess()).toBe(true);
+  });
+
   it('sets the start scene relative to the project, and takes it out for the default', () => {
     mkdirSync(join(project, '.easel'));
     writeFileSync(projectFile(), JSON.stringify({ other: true }));
@@ -119,6 +132,8 @@ it('isSettingsChange accepts only the changes the window can make', () => {
   expect(isSettingsChange({ kind: 'look-sensitivity', value: 0.5 })).toBe(true);
   expect(isSettingsChange({ kind: 'look-sensitivity', value: '0.5' })).toBe(false);
   expect(isSettingsChange({ kind: 'look-sensitivity', value: NaN })).toBe(false);
+  expect(isSettingsChange({ kind: 'draw-less-in-background', value: false })).toBe(true);
+  expect(isSettingsChange({ kind: 'draw-less-in-background', value: 'no' })).toBe(false);
   expect(isSettingsChange({ kind: 'start-scene' })).toBe(false);
   expect(isSettingsChange({ kind: 'other' })).toBe(false);
   expect(isSettingsChange(null)).toBe(false);

@@ -11,7 +11,7 @@ let page: SettingsPage;
 beforeEach(async () => {
   state = {
     codeEditor: { value: '', command: 'code', found: 'C:\\VS Code\\bin\\code.cmd' },
-    sceneView: { lookSensitivity: 1 },
+    sceneView: { lookSensitivity: 1, drawLessInBackground: true },
     project: {
       name: 'Rocket',
       path: 'F:\\games\\rocket',
@@ -27,7 +27,9 @@ beforeEach(async () => {
       const command = knownCodeEditor(value)?.command ?? value;
       state = { ...state, codeEditor: { value, command, found: null } };
     } else if (made.kind === 'look-sensitivity') {
-      state = { ...state, sceneView: { lookSensitivity: made.value } };
+      state = { ...state, sceneView: { ...state.sceneView, lookSensitivity: made.value } };
+    } else if (made.kind === 'draw-less-in-background') {
+      state = { ...state, sceneView: { ...state.sceneView, drawLessInBackground: made.value } };
     } else if (state.project) {
       state = { ...state, project: { ...state.project, startScene: made.path } };
     }
@@ -167,6 +169,18 @@ it('shows the look sensitivity while it is dragged, and saves it when let go', a
   await flush();
   expect(change).toHaveBeenCalledWith({ kind: 'look-sensitivity', value: 0.4 });
   expect(slider.value).toBe('0.4');
+});
+
+it('turns drawing less in the background off and on, which is on at first', async () => {
+  const id = '#settings-draw-less-in-background';
+  const checkbox = page.element.querySelector<HTMLInputElement>(id)!;
+  expect(checkbox.checked).toBe(true);
+  for (const value of [false, true]) {
+    checkbox.click();
+    await flush();
+    expect(change).toHaveBeenLastCalledWith({ kind: 'draw-less-in-background', value });
+    expect(checkbox.checked).toBe(value);
+  }
 });
 
 it('has no project tab in the launcher, where none is open', async () => {

@@ -94,6 +94,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+.settings-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 18px 0 4px;
+}
+.settings-check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 .settings-button {
   flex: none;
   height: 26px;

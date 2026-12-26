@@ -72,7 +72,8 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     showInExplorer: unused,
     openInCodeEditor: unused,
     saveUserSettings: () => undefined,
-    readSceneViewControls: () => Promise.resolve({ lookSensitivity: 1 }),
+    readSceneViewControls: () =>
+      Promise.resolve({ lookSensitivity: 1, drawLessInBackground: true }),
     play: unused,
     updatePlay: unused,
     startPhoneTest: unused,

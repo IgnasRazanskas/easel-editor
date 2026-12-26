@@ -400,6 +400,8 @@ graphics card and the processor to the game.
 - Changes that come meanwhile, such as an image that is loaded or an object that the AI adds, appear
   within a quarter of a second. Particles of the selected objects still play smoothly.
 - Nothing in the game or in the files of a project depends on it.
+- To always draw every frame, turn off **Draw less while you use another window** in the
+  [Settings window](#settings), in the **Scene View** tab.
 
 ### Moving the view and other controls
 
@@ -1572,6 +1574,10 @@ a tab focused use the up and down arrow keys, `Home` and `End`. The window opens
   the [view gizmo](#view-gizmo). At `1×` the camera turns `0.3` degrees per pixel. It is saved when
   the slider is let go, and the editor uses it as soon as its window has the focus again. It does
   not change panning, the wheel, the fly speed or anything in the game.
+- **Draw less while you use another window** is a checkbox, on by default. The Scene view then draws
+  about 4 times per second [while another window is used](#while-you-use-another-window). Turned
+  off, it draws every frame as long as it can be seen. The editor uses a change as soon as its window
+  has the focus again.
 
 **Project** tab, only there when a project is open. Its heading is **Project: _name_**, and its
 settings are saved in `.easel/project.json`, shared with everyone on the project (see
