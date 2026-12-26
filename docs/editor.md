@@ -234,7 +234,9 @@ objects added to an instance and objects that something was removed from.
   in `.easel/user.json` under `scenes`, in that scene's `collapsed` list of object IDs.
 - Double-clicking an object frames it in the Scene view. Double-clicking its name, or `F2`,
   renames it. `Enter` or a click elsewhere accepts the name, `Esc` does not. A click on another row
-  also selects that one, and so it does with files in the Project panel.
+  also selects that one, and so it does with files in the Project panel. Renaming with `F2` or
+  **Rename** shows the Hierarchy, expands what the object is inside, and ends a search that leaves
+  the object out.
 - Dragging a row onto another makes it a child of that one; above or below it, it moves there. A
   row that is not selected is taken by its name or icon. Dragging a row into a folder of the
   Project panel makes a prefab ([Prefabs](#prefabs)).
@@ -266,7 +268,7 @@ objects added to an instance and objects that something was removed from.
   their prefab icon.
 - Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
   **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**,
-  **Replace With…**, **Delete**, **Color**, **Transform** ([these actions](#transform-actions)), and
+  [**Duplicate Linked**](#scene-view), **Replace With…**, **Delete**, **Color**, **Transform** ([these actions](#transform-actions)), and
   for prefab instances the **Prefab** menu. Right-clicking empty space or the scene's row at the top
   has **Paste**.
 - **Expand All** and **Collapse All** in the right-click menu show or hide the children of the
@@ -347,7 +349,7 @@ is seen through the scene's cameras.
 | Box select          | Left-drag on empty space (`Ctrl` or `Shift` to add)                      |
 | Look around         | Hold the right mouse button and drag                                     |
 | Fly                 | Hold the right mouse button + `W` `A` `S` `D` `Q` `E`; `Shift` is faster |
-| Object menu         | Right-click, without moving the mouse, with objects selected             |
+| Right-click menu    | Right-click, without moving the mouse                                    |
 | Orbit               | `Alt` + left drag                                                        |
 | Pan                 | Middle drag (`Shift` triples the speed while held)                       |
 | Adjust fly speed    | Mouse wheel up to go faster, down to go slower                           |
@@ -442,15 +444,13 @@ graphics card and the processor to the game.
 - A selected UI [Screen](world-ui.md#screen-bounds) is outlined in blue, with squares that change
   its **Resolution** next to the usual **Move** or **Scale** gizmo. With an object inside a Screen
   selected, that Screen is outlined in grey.
-- **Right-clicking** the view (pressing and releasing the right button within 4 pixels) with
-  objects selected opens a menu at the pointer: **Copy** (`Ctrl+C`), **Paste** (`Ctrl+V`, greyed
-  out until something was copied; pastes next to the active object), **Duplicate** (`Ctrl+D`),
-  **Duplicate Linked**, the [**Transform**](#transform-actions) submenu and the
-  [commands of packages](#menus) for objects, which are also in the menu of the Hierarchy. It acts on
-  the whole selection, wherever in the view you click; the click
-  does not change the selection. With nothing selected, a right-click opens no menu. Moving the
-  mouse while holding the button flies the camera as before and opens no menu.
-  **Duplicate Linked** first saves each selected top-level object that is not a prefab instance
+- **Right-clicking** the view (pressing and releasing the right button within 4 pixels) opens the
+  same menu as in the [Hierarchy](#hierarchy). With objects selected it is the menu of the selected
+  objects, wherever in the view you click, and the create entries at its top put the new object
+  inside the active one. With nothing selected it is the menu of empty space: the create entries,
+  **Paste**, **Expand All** and **Collapse All**. The click does not change the selection. Moving the
+  mouse while holding the button flies the camera and opens no menu.
+- **Duplicate Linked**, in that menu, first saves each selected top-level object that is not a prefab instance
   as a new prefab, `public/prefabs/<Name>.prefab.json` (`<Name> 1`, `<Name> 2`, … if the name is
   taken), turning the object into an instance of it, and then duplicates it, so the copy is an
   instance of the same prefab, placed next to the original and selected. Instance roots are only

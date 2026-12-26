@@ -29,7 +29,7 @@ import { h, isTyping } from './dom';
 import { icon, swatchIcon, type IconName } from './icons';
 import { renameInPlace } from './inline-rename';
 import { KeptElements, type ListItem } from './kept-elements';
-import { prefabEntries, tryPrefab } from './prefab-menus';
+import { duplicateLinked, prefabEntries, tryPrefab } from './prefab-menus';
 import { replaceableObjects, replaceSelection } from './replace-with';
 import {
   backTargetName,
@@ -115,8 +115,12 @@ interface RowLook {
  */
 export class HierarchyPanel {
   readonly element: HTMLElement;
-  /** Tells when the user showed or hid the children of an object. */
-  readonly events = new Emitter<{ 'collapsed-changed': void }>();
+  readonly events = new Emitter<{
+    /** The user showed or hid the children of an object. */
+    'collapsed-changed': void;
+    /** The panel has to be visible, because a name is about to be typed in it. */
+    'reveal-requested': void;
+  }>();
   private readonly tree: HTMLElement;
   private readonly rowList: KeptElements<GameObject>;
   /** The top row: the scene, or in prefab mode the prefab, with the way back to the scene. */
@@ -223,6 +227,35 @@ export class HierarchyPanel {
     return active ? this.objectEntries(active) : [];
   }
 
+  /**
+   * Shows the right-click menu, also for the scene view: what can be done with the selected objects,
+   * or with the whole scene if there are none.
+   * @param object The selected object that is meant most.
+   */
+  showMenu(x: number, y: number, object: GameObject | null = this.editor.activeObject): void {
+    const entries = [...this.createEntries(object), { separator: true } as const];
+    if (object) {
+      entries.push(
+        ...this.objectEntries(object),
+        { separator: true },
+        ...this.collapseEntries(this.editor.selection),
+        ...this.packageEntries(),
+      );
+    } else {
+      entries.push(
+        {
+          label: 'Paste',
+          shortcut: 'Ctrl+V',
+          disabled: !this.editor.hasCopiedObjects,
+          action: () => this.editor.pasteObjects(null),
+        },
+        { separator: true },
+        ...this.collapseEntries(this.editor.scene.roots),
+      );
+    }
+    showContextMenu(x, y, entries);
+  }
+
   /** What can be done with the selected objects. @param object The one that is meant most. */
   private objectEntries(object: GameObject): MenuEntry[] {
     const canPaste = this.editor.hasCopiedObjects;
@@ -254,6 +287,7 @@ export class HierarchyPanel {
         shortcut: 'Ctrl+D',
         action: () => this.editor.duplicateSelection(),
       },
+      { label: 'Duplicate Linked', action: () => duplicateLinked(this.editor) },
       {
         label: 'Replace With…',
         disabled: replaceableObjects(this.editor).length === 0,
@@ -628,30 +662,7 @@ export class HierarchyPanel {
       // Right-clicking outside the selection selects just that row, like Unity.
       if (!object) this.editor.select(null);
       else if (!this.editor.isSelected(object)) this.editor.select(object);
-      const entries = this.createEntries(object);
-      const canPaste = this.editor.hasCopiedObjects;
-      if (!object) {
-        entries.push(
-          { separator: true },
-          {
-            label: 'Paste',
-            shortcut: 'Ctrl+V',
-            disabled: !canPaste,
-            action: () => this.editor.pasteObjects(null),
-          },
-          { separator: true },
-          ...this.collapseEntries(this.editor.scene.roots),
-        );
-      } else {
-        entries.push(
-          { separator: true },
-          ...this.objectEntries(object),
-          { separator: true },
-          ...this.collapseEntries(this.editor.selection),
-          ...this.packageEntries(),
-        );
-      }
-      showContextMenu(e.clientX, e.clientY, entries);
+      this.showMenu(e.clientX, e.clientY, object);
     });
 
     // Drag rows to reorder or reparent, or to the Project panel to make a prefab. Meshes and
@@ -774,7 +785,19 @@ export class HierarchyPanel {
     }
   }
 
+  /** Expands what the object is inside, and ends a search that leaves it out. */
+  private revealRow(object: GameObject): void {
+    if (this.rows.has(object)) return;
+    for (let o = object.parent; o; o = o.parent) this.setCollapsed(o, false);
+    this.render();
+    if (this.rows.has(object)) return;
+    this.searchField.value = '';
+    this.applySearch();
+  }
+
   private startRename(object: GameObject): void {
+    this.events.emit('reveal-requested', undefined);
+    this.revealRow(object);
     const row = this.rows.get(object);
     const label = row?.querySelector('.tree-label');
     if (!row || !label) return;

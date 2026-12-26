@@ -70,11 +70,11 @@ export interface ViewportOptions {
    */
   onAltSuppressionChange?(suppressed: boolean): void;
   /**
-   * Called when the scene view is right-clicked, without moving the mouse, while objects are
-   * selected. Holding the button and moving flies the camera instead.
+   * Called when the scene view is right-clicked, without moving the mouse. Holding the button and
+   * moving flies the camera instead.
    * @param x Where the menu goes, in window coordinates.
    */
-  onObjectMenu?(x: number, y: number): void;
+  onMenu?(x: number, y: number): void;
 }
 
 const CLICK_TOLERANCE_PX = 4;
@@ -602,11 +602,7 @@ export class Viewport {
       }),
     );
 
-    this.disposers.push(
-      listenForRightClick(this.canvas, (x, y) => {
-        if (editor.selection.length > 0) this.options.onObjectMenu?.(x, y);
-      }),
-    );
+    this.disposers.push(listenForRightClick(this.canvas, (x, y) => this.options.onMenu?.(x, y)));
     const options = { signal: this.abort.signal };
     // Gizmos stop propagation of events that hit a handle, so these only see clicks elsewhere.
     this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e), options);

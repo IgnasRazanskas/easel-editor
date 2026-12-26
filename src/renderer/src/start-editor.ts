@@ -43,7 +43,6 @@ import { PrefabModeBar } from './ui/prefab-mode';
 import { ProjectController } from './ui/project-controller';
 import { ProjectPanel } from './ui/project-panel';
 import { rememberView } from './ui/remember-view';
-import { showSceneMenu } from './ui/scene-menu';
 import { watchSceneProblems } from './ui/scene-problems';
 import { SceneViewOptions } from './ui/scene-view-options';
 import { Toolbar } from './ui/toolbar';
@@ -128,6 +127,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     () => extensions.commands.objectEntries(),
     (parent) => extensions.commands.createEntries(parent),
   );
+  hierarchy.events.on('reveal-requested', () => layout.show('hierarchy'));
   const project = new ProjectPanel(editor, controller, documents);
   if (packages) project.toolbar.append(packages.button);
   const play = (): void => void game.play(toolbar.playInstances);
@@ -231,8 +231,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   try {
     const view = new Viewport(layout.sceneView, editor, {
       onAltSuppressionChange: (suppressed) => bridge?.setAltMenuSuppressed(suppressed),
-      onObjectMenu: (x, y) =>
-        showSceneMenu(editor, viewport, x, y, extensions.commands.objectEntries()),
+      onMenu: (x, y) => hierarchy.showMenu(x, y),
     });
     viewport = view;
     if (bridge) {
@@ -294,10 +293,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   const ctx: CommandContext = {
     editor,
     documents,
-    renameSelected: () => {
-      if (editor.activeObject) layout.show('hierarchy');
-      hierarchy.renameSelected();
-    },
+    renameSelected: () => hierarchy.renameSelected(),
     isNavigating: () => viewport?.isNavigating ?? false,
     actionView: () => viewport,
     openRadialMenu: () => showObjectRadialMenu(editor, viewport, pointer.x, pointer.y),
