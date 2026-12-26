@@ -42,6 +42,8 @@ import type { ProgramDownload, ProgramFiles } from './program-files';
 import type { ProgramCommand, ProgramState, ProgramUpdate } from './programs';
 import type { InstallResult, ListedFile } from './project-files';
 import type {
+  AssetFile,
+  AssetsWritten,
   CopyResult,
   FileChange,
   FileMove,
@@ -420,8 +422,11 @@ export interface EaselBridge {
    * Writes a new document below public. A new sprite can include a matching PNG atlas.
    */
   createFile(path: string, contents: string, atlas?: Uint8Array): Promise<FileChange>;
-  /** Writes any asset below public, or replaces it. For packages that extend the editor. */
-  writeAsset(path: string, contents: string | Uint8Array): Promise<FileChange>;
+  /**
+   * Writes assets of any kind below public, or replaces them, and then reads the project once. For
+   * packages that extend the editor.
+   */
+  writeAssets(files: readonly AssetFile[]): Promise<AssetsWritten>;
   /**
    * Copies files and folders that were dropped on the window into a folder, which is relative to
    * `public` like the others. Models are split into meshes, materials, images, clips and a prefab.
@@ -557,7 +562,7 @@ export const IpcChannel = {
   CreateFolder: 'easel:create-folder',
   CreateScript: 'easel:create-script',
   CreateFile: 'easel:create-file',
-  WriteAsset: 'easel:write-asset',
+  WriteAssets: 'easel:write-assets',
   ImportFiles: 'easel:import-files',
   CopyFiles: 'easel:copy-files',
   SplitModel: 'easel:split-model',

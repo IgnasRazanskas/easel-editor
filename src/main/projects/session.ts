@@ -22,6 +22,8 @@ import {
   TEXTURE_SETTINGS_PATH,
   toAssetPath,
   toProjectPath,
+  type AssetFile,
+  type AssetsWritten,
   type CopyResult,
   type FileChange,
   type FileMove,
@@ -183,9 +185,22 @@ export class ProjectSession {
     return this.change(() => createFile(this.publicFolder, path, contents, atlas));
   }
 
-  /** Writes an asset for a package that extends the editor, or replaces it. */
-  writeAsset(path: string, contents: string | Uint8Array): Promise<FileChange> {
-    return this.change(() => writeAsset(this.publicFolder, path, contents));
+  /**
+   * Writes assets for a package that extends the editor, or replaces them. The others are written
+   * also if one cannot be.
+   */
+  async writeAssets(files: readonly AssetFile[]): Promise<AssetsWritten> {
+    const problems: (string | null)[] = [];
+    const change = await this.change(async () => {
+      for (const { path, contents } of files) {
+        const problem = await writeAsset(this.publicFolder, path, contents).then(
+          () => null,
+          (error: Error) => error.message,
+        );
+        problems.push(problem);
+      }
+    });
+    return { ...change, problems };
   }
 
   /**

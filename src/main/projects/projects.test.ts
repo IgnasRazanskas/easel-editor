@@ -328,10 +328,20 @@ describe('changing files of a ProjectSession', () => {
 
   it('writes assets of any kind for packages, also over a file', async () => {
     const project = session();
-    const created = await project.writeAsset('maps/wall.mesh.glb', Uint8Array.of(1, 2));
-    expect(created.problem).toBeNull();
-    expect(created.contents.files.map((f) => f.path)).toEqual(['public/maps/wall.mesh.glb']);
-    await project.writeAsset('maps/wall.mesh.glb', 'text');
+    const wall = { path: 'maps/wall.mesh.glb', contents: Uint8Array.of(1, 2) };
+    const created = await project.writeAssets([
+      wall,
+      { path: '../package.json', contents: '{}' },
+      { path: 'maps/door.json', contents: '{}' },
+    ]);
+    // The others are written also if one cannot be.
+    expect(created).toMatchObject({
+      problem: null,
+      problems: [null, expect.stringMatching(/not in the assets/), null],
+    });
+    const paths = ['public/maps/door.json', 'public/maps/wall.mesh.glb'];
+    expect(created.contents.files.map((f) => f.path)).toEqual(paths);
+    await project.writeAssets([{ ...wall, contents: 'text' }]);
     expect(readFileSync(join(root, 'public/maps/wall.mesh.glb'), 'utf8')).toBe('text');
   });
 
@@ -344,7 +354,8 @@ describe('changing files of a ProjectSession', () => {
     ['.hidden/a.json', /hidden/],
     ['maps/a?.json', /cannot contain/],
   ])('does not write the asset "%s"', async (path, reason) => {
-    expect((await session().writeAsset(path, '{}')).problem).toMatch(reason);
+    const { problems } = await session().writeAssets([{ path, contents: '{}' }]);
+    expect(problems).toEqual([expect.stringMatching(reason)]);
   });
 
   it('indexes sprite documents and follows a moved texture without renaming frames', async () => {

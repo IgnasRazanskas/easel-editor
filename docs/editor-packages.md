@@ -437,6 +437,16 @@ easel.scene.create([
 ]);
 ```
 
+Easel looks at all files of the project after it wrote one, which can take a while in a large project. Files
+that are asked for together are written together, and it looks once. So for several files, do not wait for
+one before the next:
+
+```js
+await Promise.all(meshes.map(({ path, mesh }) => easel.assets.writeMesh(path, mesh)));
+```
+
+Each call still rejects on its own if its file cannot be written, and the others are written.
+
 The corners of a triangle go counterclockwise, seen from its front. Without `normals`, every triangle
 is flat. `uvs` are optional too. `slots` has a number for each triangle, such as `slots: [0, 1]`: the
 entry of `materials` of the Mesh Renderer that it gets. The numbers start at 0 and leave none out.

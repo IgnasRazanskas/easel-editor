@@ -24,6 +24,7 @@ import type { ProgramState } from '../shared/programs';
 import type { InstallResult, ListedFile } from '../shared/project-files';
 import type { ScriptBundle } from '../shared/script-bundle';
 import type {
+  AssetsWritten,
   CopyResult,
   FileChange,
   ImportResult,
@@ -222,8 +223,8 @@ const bridge: EaselBridge = {
     ipcRenderer.invoke(IpcChannel.CreateScript, path, from) as Promise<FileChange>,
   createFile: (path, contents, atlas) =>
     ipcRenderer.invoke(IpcChannel.CreateFile, path, contents, atlas) as Promise<FileChange>,
-  writeAsset: (path, contents) =>
-    ipcRenderer.invoke(IpcChannel.WriteAsset, path, contents) as Promise<FileChange>,
+  writeAssets: (files) =>
+    ipcRenderer.invoke(IpcChannel.WriteAssets, files) as Promise<AssetsWritten>,
   importFiles: (files, folder) => {
     const paths = files.map((file) => webUtils.getPathForFile(file as File));
     const onDisk = paths.filter((path) => path !== ''); // an image dragged from a page has none

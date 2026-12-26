@@ -137,6 +137,19 @@ export interface FileChange {
   problem: string | null;
 }
 
+/** A file of any kind to write. */
+export interface AssetFile {
+  /** Below `public`. */
+  path: string;
+  contents: string | Uint8Array;
+}
+
+/** The result of writing several files. */
+export interface AssetsWritten extends FileChange {
+  /** Why each of them was not written, for the user, in the order of the files. Null if it was. */
+  problems: (string | null)[];
+}
+
 /** The result of bringing files into the project from elsewhere on the computer. */
 export interface ImportResult extends FileChange {
   /** The files and folders that were added, not what is in those folders. Paths like of assets. */

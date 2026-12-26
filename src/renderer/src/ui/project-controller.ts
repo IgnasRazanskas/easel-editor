@@ -13,6 +13,8 @@ import {
   ASSET_TAGS_PATH,
   movedFiles,
   toProjectPath,
+  type AssetFile,
+  type AssetsWritten,
   type CopyResult,
   type FileChange,
   type FileMove,
@@ -70,6 +72,12 @@ export interface FileActions {
   setAssetTags(tags: AssetTags): Promise<boolean>;
 }
 
+interface UnwrittenAsset {
+  file: AssetFile;
+  resolve: () => void;
+  reject: (reason: unknown) => void;
+}
+
 /**
  * Loads the project the editor was opened for, and keeps its scripts, assets and prefabs up to
  * date. The main process looks for changes in the project's folder whenever the editor gets focus.
@@ -79,6 +87,9 @@ export class ProjectController implements FileActions {
   private problems: readonly string[] = [];
   private readonly prefabFiles: PrefabFiles;
   private readonly assetFiles: AssetFiles;
+  /** What packages want to write, and has not been sent yet. */
+  private unwritten: UnwrittenAsset[] = [];
+  private isWriting = false;
 
   constructor(
     private readonly editor: Editor,
@@ -179,14 +190,45 @@ export class ProjectController implements FileActions {
 
   /**
    * Writes an asset for a package that extends the editor. Its path is below `public`. Rejects with
-   * a message for the user.
+   * a message for the user. Those that are asked for together are written together: after each change,
+   * all files of the project are looked at again.
    */
   async writeAsset(path: string, contents: string | Uint8Array): Promise<void> {
     if (this.openSceneIn([path]) || this.editor.prefabs.focused()?.path === path) {
       throw new Error(`${path} is open, so change its objects instead of its file.`);
     }
-    const problem = await this.apply(() => this.bridge.writeAsset(path, contents));
-    if (problem) throw new Error(problem);
+    const written = new Promise<void>((resolve, reject) => {
+      this.unwritten.push({ file: { path, contents }, resolve, reject });
+    });
+    void this.writeAssets();
+    return written;
+  }
+
+  private async writeAssets(): Promise<void> {
+    if (this.isWriting) return;
+    this.isWriting = true;
+    while (this.unwritten.length > 0) {
+      let assets: UnwrittenAsset[] = [];
+      let problems: AssetsWritten['problems'] = [];
+      try {
+        const problem = await this.apply(async () => {
+          // Only now, when those that were asked for right after the first one are there too.
+          [assets, this.unwritten] = [this.unwritten, []];
+          const change = await this.bridge.writeAssets(assets.map(({ file }) => file));
+          ({ problems } = change);
+          return change;
+        });
+        assets.forEach(({ resolve, reject }, i) => {
+          const reason = problems[i] ?? problem;
+          if (reason) reject(new Error(reason));
+          else resolve();
+        });
+      } catch (error) {
+        const failed = assets.length > 0 ? assets : this.unwritten.splice(0);
+        for (const { reject } of failed) reject(error);
+      }
+    }
+    this.isWriting = false;
   }
 
   /**

@@ -63,7 +63,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     createFolder: unused,
     createScript: unused,
     createFile: unused,
-    writeAsset: unused,
+    writeAssets: unused,
     importFiles: unused,
     copyFiles: unused,
     splitModel: unused,
@@ -394,6 +394,28 @@ describe('changing files with the ProjectController', () => {
       ['a.fbx cannot be used.\nb.fbx cannot be used.'],
       ['Robot.glb: its cameras were left out.'],
     ]);
+  });
+
+  it('writes what packages ask for together in one go, and tells each what went wrong', async () => {
+    const problem = 'b.json is not an asset.';
+    const writeAssets = vi.fn<EaselBridge['writeAssets']>((files) => {
+      const problems = files.map(({ path }) => (path === 'b.json' ? problem : null));
+      return Promise.resolve({ contents: withFiles('a.json'), moved: [], problem: null, problems });
+    });
+    const { editor, loaded, controller } = openProject({}, { writeAssets });
+    await loaded;
+    const [a, b, c] = ['a.json', 'b.json', 'c.json'].map((path) =>
+      controller.writeAsset(path, '{}'),
+    );
+    await expect(b).rejects.toThrow(problem);
+    await Promise.all([a, c]);
+    expect(editor.library.files.map(({ path }) => path)).toEqual(['a.json']);
+    await controller.writeAsset('d.json', '{}');
+    const written = writeAssets.mock.calls.map(([files]) => files.map(({ path }) => path));
+    expect(written).toEqual([['a.json', 'b.json', 'c.json'], ['d.json']]);
+
+    writeAssets.mockRejectedValueOnce(new Error('No disk'));
+    await expect(controller.writeAsset('e.json', '{}')).rejects.toThrow('No disk');
   });
 
   it('tells why something was not done, and nothing when it was cancelled', async () => {

@@ -24,6 +24,8 @@ import {
 } from '../shared/ipc';
 import {
   movedPath,
+  type AssetFile,
+  type AssetsWritten,
   type CopyResult,
   type FileChange,
   type FileMove,
@@ -547,16 +549,12 @@ function registerEditorIpc(): void {
     },
   );
 
-  ipcMain.handle(
-    IpcChannel.WriteAsset,
-    (event, path: unknown, contents: unknown): Promise<FileChange> => {
-      const isContents = typeof contents === 'string' || contents instanceof Uint8Array;
-      if (typeof path !== 'string' || !isContents) {
-        throw new TypeError('writeAsset expects a path and contents');
-      }
-      return requireSender(event).session.writeAsset(path, contents);
-    },
-  );
+  ipcMain.handle(IpcChannel.WriteAssets, (event, files: unknown): Promise<AssetsWritten> => {
+    if (!Array.isArray(files) || !files.every(isAssetFile)) {
+      throw new TypeError('writeAssets expects files with a path and contents');
+    }
+    return requireSender(event).session.writeAssets(files);
+  });
 
   ipcMain.on(IpcChannel.SetPackageCommands, (event, commands: unknown) => {
     if (senderOf(event) !== editor || !Array.isArray(commands)) return;
@@ -913,6 +911,12 @@ function isPackageCommand(value: unknown): value is PackageCommand {
   const { id, title, group, shortcut, menu } = asRecord(value);
   const isInMenu = menu === 'packages' || menu === 'file';
   return isInMenu && [id, title, group, shortcut].every((text) => typeof text === 'string');
+}
+
+function isAssetFile(value: unknown): value is AssetFile {
+  const { path, contents } = asRecord(value);
+  const isContents = typeof contents === 'string' || contents instanceof Uint8Array;
+  return typeof path === 'string' && isContents;
 }
 
 function isFileMove(value: unknown): value is FileMove {
