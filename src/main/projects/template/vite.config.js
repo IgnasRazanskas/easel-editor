@@ -3,6 +3,21 @@ import { join } from 'node:path';
 import { linkedPackages } from './easel-packages.mjs';
 import { gameSettings } from './src/easel/game-settings.js';
 
+/**
+ * What the server does not watch, as Vite watches each file on its own: thousands of them stop the
+ * server for many seconds when it starts.
+ */
+export const unwatched = [
+  '**/server/target/**',
+  '**/.easel/builds/**', // Windows also cannot rename a folder that is watched.
+  '**/.easel/snapshots/**',
+  // Programs such as Rust mark folders that they can fill again. The game can load all of public.
+  (path, stats) =>
+    stats?.isDirectory() === true &&
+    !path.replaceAll('\\', '/').split('/').includes('public') &&
+    existsSync(join(path, 'CACHEDIR.TAG')),
+];
+
 // The browser applies the import map to unbundled modules. Let the same names
 // through Vite's import analysis in src/scripts, both in development and builds.
 export function gameScripts() {
@@ -76,9 +91,5 @@ export default async function () {
     const { default: vue } = await import(plugin);
     plugins.push(vue());
   }
-  // Rust writes thousands of files to the first, and Windows cannot rename a build that is watched.
-  return {
-    plugins,
-    server: { watch: { ignored: ['**/server/target/**', '**/.easel/builds/**'] } },
-  };
+  return { plugins, server: { watch: { ignored: unwatched } } };
 }

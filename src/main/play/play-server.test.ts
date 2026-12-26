@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameMessage } from '../../shared/problems';
@@ -362,6 +362,23 @@ it('lets a build finish, which Windows would not rename while it is watched', as
     await keep();
   });
   expect(existsSync(join(project, '.easel/builds/1.0.0/game/index.html'))).toBe(true);
+});
+
+it('does not watch folders that can have thousands of files which no game loads', async () => {
+  const cache = 'CACHEDIR.TAG';
+  for (const folder of ['old-server/target', 'public/models']) write(`${folder}/${cache}`, '');
+  write('old-server/target/debug/server.o', '');
+  write('.easel/snapshots/contents/abc.gz', '');
+  await add();
+  const { watcher } = (await server['server'])!;
+  const watched = (): string[] =>
+    Object.entries(watcher.getWatched()).flatMap(([folder, names]) =>
+      names.map((name) => relative(join(root, 'game'), join(folder, name)).replaceAll('\\', '/')),
+    );
+  await vi.waitFor(() => expect(watched()).toContain(`public/models/${cache}`), 5000);
+  await wait(200); // for the others, if they were watched
+  expect(watched()).toContain('old-server');
+  expect(watched().filter((path) => /target|snapshots/.test(path))).toEqual([]);
 });
 
 it('reports a broken Vite config, and works once that is fixed', async () => {

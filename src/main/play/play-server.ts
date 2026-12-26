@@ -6,7 +6,7 @@ import type * as Vite from 'vite';
 import { NOTHING_IN_PLAY, type PackagesInPlay } from '../../shared/package-play';
 import { isCodePlace, type CodePosition, type GameMessage } from '../../shared/problems';
 import { asRecord } from '../../shared/records';
-import { gameScripts } from '../projects/template/vite.config.js';
+import { gameScripts, unwatched } from '../projects/template/vite.config.js';
 import { linkedPackages, packageMount } from '../projects/template/easel-packages.mjs';
 import {
   fallbackVuePlugin,
@@ -254,8 +254,7 @@ export class PlayServer {
         // A phone is told the port each time, so there another one is better than none.
         strictPort: !this.isPublic,
         open: false,
-        // Rust writes thousands of files to the first, and Windows cannot rename a build that is watched.
-        watch: { ignored: ['**/server/target/**', '**/.easel/builds/**'] },
+        watch: { ignored: unwatched },
         fs: {
           allow: [
             vite.searchForWorkspaceRoot(root),
