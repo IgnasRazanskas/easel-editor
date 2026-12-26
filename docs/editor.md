@@ -232,6 +232,8 @@ objects added to an instance and objects that something was removed from.
   `←` collapses the selected object's children or selects its parent if the row is already
   collapsed or has no children. `→` expands its children. The collapse state is saved per scene
   in `.easel/user.json` under `scenes`, in that scene's `collapsed` list of object IDs.
+- Selecting objects in the Scene view, by a click or a box, expands everything they are inside and
+  scrolls to the one selected last. A search stays as it is, and can leave them out.
 - Double-clicking an object frames it in the Scene view. Double-clicking its name, or `F2`,
   renames it. `Enter` or a click elsewhere accepts the name, `Esc` does not. A click on another row
   also selects that one, and so it does with files in the Project panel. Renaming with `F2` or

@@ -75,6 +75,8 @@ export interface ViewportOptions {
    * @param x Where the menu goes, in window coordinates.
    */
   onMenu?(x: number, y: number): void;
+  /** Called when the user selected objects by a click or a box, also if they were selected before. */
+  onPick?(objects: readonly GameObject[]): void;
 }
 
 const CLICK_TOLERANCE_PX = 4;
@@ -1031,6 +1033,7 @@ export class Viewport {
     } else {
       this.editor.setSelection(objects);
     }
+    this.options.onPick?.(objects.filter((object) => this.editor.isSelected(object)));
   }
 
   /**

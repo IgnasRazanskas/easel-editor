@@ -68,6 +68,19 @@ it('collapses and expands the whole scene from its row at the top', () => {
   expect(shown()).toEqual(ids(level, enemies, boss, props, crate));
 });
 
+it('expands only what a picked object is inside', () => {
+  choose('.scene-row', 'Collapse All');
+  const changed = vi.fn();
+  panel.events.on('collapsed-changed', changed);
+  editor.select(boss);
+  expect(shown()).toEqual(ids(level, props));
+  panel.expandTo([boss]);
+  expect(shown()).toEqual(ids(level, enemies, boss, props));
+  const row = panel.element.querySelector(`[data-id="${boss.id}"]`)!;
+  expect(row.getAttribute('aria-selected')).toBe('true');
+  expect(changed).toHaveBeenCalledTimes(1);
+});
+
 it('offers only what would change something', () => {
   openMenu('.scene-row');
   expect(isDisabled('Expand All')).toBe(true);

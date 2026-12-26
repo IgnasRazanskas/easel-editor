@@ -352,6 +352,19 @@ export class HierarchyPanel {
     this.events.emit('collapsed-changed', undefined);
   }
 
+  /** Expands everything that these objects are inside, so that their rows show. */
+  expandTo(objects: readonly GameObject[]): void {
+    let changed = false;
+    for (const object of objects) {
+      for (let o = object.parent; o; o = o.parent) {
+        if (this.collapsed.delete(o.id)) changed = true;
+      }
+    }
+    if (!changed) return;
+    this.events.emit('collapsed-changed', undefined);
+    this.render(); // which also scrolls to the active object
+  }
+
   private toggleCollapsed(object: GameObject): void {
     this.setCollapsed(object, !this.collapsed.has(object.id));
     this.render();
@@ -788,8 +801,7 @@ export class HierarchyPanel {
   /** Expands what the object is inside, and ends a search that leaves it out. */
   private revealRow(object: GameObject): void {
     if (this.rows.has(object)) return;
-    for (let o = object.parent; o; o = o.parent) this.setCollapsed(o, false);
-    this.render();
+    this.expandTo([object]);
     if (this.rows.has(object)) return;
     this.searchField.value = '';
     this.applySearch();

@@ -232,6 +232,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     const view = new Viewport(layout.sceneView, editor, {
       onAltSuppressionChange: (suppressed) => bridge?.setAltMenuSuppressed(suppressed),
       onMenu: (x, y) => hierarchy.showMenu(x, y),
+      onPick: (objects) => hierarchy.expandTo(objects),
     });
     viewport = view;
     if (bridge) {
