@@ -210,6 +210,11 @@ export interface EaselObject {
   /** False switches the object and all of its children off. */
   enabled?: boolean;
   tags?: string[];
+  /**
+   * True if it never moves, with everything in it, so that its mesh can be merged with others. False
+   * leaves an object out that is in a static one.
+   */
+  static?: boolean;
   /** Marks the object in the scene view of the editor. Play and builds leave it out. */
   sceneIcon?: { icon: string; color: string };
   /** Colors the row of the object in the Hierarchy of the editor. Play and builds leave it out. */

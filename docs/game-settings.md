@@ -260,6 +260,11 @@ before World and particles afterward.
 
 ## Batch Groups
 
+For what never moves, tick [Static](scene-format.md#static-objects) on the objects instead: it merges their
+meshes without a group. Use a Batch Group for things that move together (**Dynamic**), or to merge what Static
+leaves out, such as many copies of a detailed mesh. A mesh with a Batch Group is merged with that group
+only, also if it is static.
+
 In **Batch Groups**, enter a unique name, click **Add** and save. On each Mesh Renderer choose
 the same **Batch Group**. For example, put this in `public/game-settings.json` and use
 `"batchGroup": "Trees"` on the meshes.

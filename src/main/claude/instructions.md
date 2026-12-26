@@ -163,8 +163,9 @@ export class Mover extends Script {
 - Separate logic from looks: the root of a character has its scripts, collider and rigidbody with scale
   1; the mesh is a child that can be scaled, offset or replaced. Never scale a parent to size its mesh.
 - Set `"static": true` on what never moves while the game runs, best on the parent of a whole map; what is
-  in it follows. Set `"static": false` on what does move in there, such as a door. Never make something
-  static that a script, physics or an animation moves (page `scene-format`, Static objects).
+  in it follows, and the game merges their meshes. Set `"static": false` on what does move in there, such as
+  a door. Never make something static that a script, physics or an animation moves: its mesh stays behind.
+  Play warns `is Static, but it moved` (page `scene-format`, Static objects).
 - One unit is a metre, Y is up, and forward is -Z. Put the origin of a thing where it stands or turns.
 - A scene needs a camera and light to show anything; `create_scene` makes an empty one. Usually one
   camera, one Audio Listener on it, and one directional light with shadows are right.
@@ -236,7 +237,7 @@ With their next message, you have its docs and tools.
 - **Lights and look**: shadows, cookies, fog, skybox, tone mapping and baked lightmaps are in light
   components and `update_scene_settings`. Baking is a button in **Scene Settings**, for the user.
 - **Game Settings** (page `game-settings`): resolution, input devices, the tick rate of physics, script order, preloading,
-  render layers and batch groups, in `public/game-settings.json`. Its `icon` (a square PNG or JPEG below
+  render layers and batch groups (for what never moves use `static` instead), in `public/game-settings.json`. Its `icon` (a square PNG or JPEG below
   `public/`) is the app icon and the favicon of a build, so do not add favicons by hand.
 - **Packages** (page `packages`): shared code, prefabs and assets that projects link by name, below
   `__packages/<name>/assets/` in asset paths. Changes to a folder of the user affect other projects, so

@@ -33,6 +33,7 @@ import { particleOptions } from './particles.js';
 import { spriteOptions } from './sprites.js';
 import { addScreen, addElement, elementFile, bindElementAsset, addControls } from './world-ui.js';
 import { initPhysics } from './physics.js';
+import { mergeStatic } from './static-objects.js';
 
 /**
  * Loads scenes and prefabs made in the Easel editor. To use them in another project, copy
@@ -272,6 +273,7 @@ export async function createEntities(
   }
   app.physics.addEntities(objects, entities);
   await addPackageComponents(app, objects, entities);
+  mergeStatic(app, objects, entities);
   return root;
 }
 

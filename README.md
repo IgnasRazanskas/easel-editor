@@ -61,6 +61,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   to select its object. Each kind can be turned off in the Gizmos menu.
 - **Scene icons and labels**: click the icon next to an object's checkbox in the Inspector to mark it
   in the Scene view with a colored icon or its name. The game never shows them.
+- **Static objects**: tick **Static** on a map in the Inspector, and the game draws its many pieces
+  together, which is much faster.
 - **Hierarchy colors**: right-click an object ▸ **Color** to color its row and those of its children,
   like layers in Photoshop.
 - **Field of view**: a selected camera shows lines around what it sees in a 16:9 game window, up to

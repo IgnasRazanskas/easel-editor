@@ -20,6 +20,7 @@
     "1984237008d29a29",
     "415cf30b3ec07a1b",
     "4f33b8c8f32a7ad1",
+    "660391545d699c6c",
     "7656682c23fee36d",
     "80941816418b21e7",
     "84325c4c81846010",
@@ -33,7 +34,12 @@
     "f523dee992ba1556",
     "ff19d7b1e23083ff"
   ],
-  "src/easel/api.json": ["18aeb7e04c766752", "bb5af1cb71850084", "e01b7a534107c788"],
+  "src/easel/api.json": [
+    "18aeb7e04c766752",
+    "bb5af1cb71850084",
+    "e01b7a534107c788",
+    "e7185c8164beae03"
+  ],
   "src/easel/game-settings.d.ts": [
     "1e880f0c17c6fa62",
     "1ecbe6e02b855ce7",
@@ -109,6 +115,7 @@
     "ce41af7d7f25fe31",
     "d69f24db1154bd05",
     "d7f95c3287acf763",
+    "eaf023b9981a23e1",
     "f5215c9558b06077",
     "f79b79ecacd911f3",
     "fbff6705551e4d99"
@@ -178,8 +185,10 @@
     "cc3dfe95325d3716",
     "d4661447290d32ee"
   ],
+  "src/easel/static-objects.js": ["9916abf5053a3425"],
   "src/easel/types.d.ts": [
     "0b04963ec5c35c30",
+    "0e5bd28de65be722",
     "0e616a8f85c2bd1a",
     "10fbe60958103e75",
     "15b45600d9cc91b8",

@@ -273,6 +273,43 @@ the map: ground, walls, houses, rocks, furniture that stays where it is.
 - Static is only about moving. The object keeps its scripts, its collider and its name, and does not
   become a static [rigidbody](physics.md).
 
+**In Play and in the finished game**, static meshes that are near each other and look alike are merged when
+their scene or prefab loads, and drawn in one go. A map of hundreds of pieces is then drawn about as fast as
+one of a few, and looks the same. It needs no other setting, and no [Batch Group](game-settings.md#batch-groups).
+The objects themselves stay: scripts find them by name, tag and id, their colliders work, and
+`entity.enabled = false` and `entity.destroy()` make them disappear. In the editor nothing is merged.
+
+Meshes are merged if they have the same materials, [layers](#components) and shadow settings and are in the
+same square of 32 × 32 units, seen from above. A mesh is drawn by itself, as without Static, if
+
+- the object or one that it is in has a [Rigidbody](physics.md#rigidbody) with a `bodyType` other than
+  `"static"`, a [Character Controller](physics.md#character-controller) or an `anim` component. These move
+  what is in them, so none of it is static, also not with `"static": true`.
+- it has a `batchGroup`. That wins, and it is merged with that group only.
+- it is `lightmapped` or has `bounds`, it is a skinned or morph mesh, or one of its materials is
+  transparent.
+- it is detailed: more than 5,000 vertices, or larger than the square.
+- there are too many copies. Merging copies the vertices of every object into memory. If the copies of one
+  mesh have more than 200,000 vertices together in a scene or prefab, such as a forest of 500 detailed trees,
+  that mesh is not merged. This does not count for meshes of up to 100 vertices, such as cubes. To merge
+  them anyway, use a Batch Group.
+
+What scripts have to know:
+
+- **Do not move, rotate or scale a static object**, or anything that it is in, after its first frame. Its mesh
+  would stay where it was. Setting its place in `initialize` is fine.
+- Enabling, disabling or destroying a static object merges its group again, of up to 128 meshes, in that
+  frame. Leave what comes and goes all the time without Static.
+- Changing a material changes it on merged meshes too. Giving one object another material, or changing its
+  `castShadows`, is not seen: do that only with objects that are not static.
+- A copy made with `entity.clone()` counts as static too. Set `copy.render.batchGroupId = -1` before moving it.
+- A prefab that a script adds with `addPrefab` or `instantiate` is merged by itself, if its own objects are
+  static. It is not static because of the entity that it is added to. A prefab for things that move, such
+  as a bullet, must not be static.
+
+A project made by an older Easel has older game files, which ignore `static`:
+They draw the objects one by one until the files in `src/easel/` are replaced by those of a new project.
+
 ### Scene icons
 
 `sceneIcon` marks an object in the [Scene view](editor.md#scene-icons-and-labels), which helps with

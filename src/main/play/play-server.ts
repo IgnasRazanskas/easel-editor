@@ -22,6 +22,7 @@ import lightingSource from '../projects/template/src/easel/lighting.js?raw';
 import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
 import particlesSource from '../projects/template/src/easel/particles.js?raw';
 import spritesSource from '../projects/template/src/easel/sprites.js?raw';
+import staticObjectsSource from '../projects/template/src/easel/static-objects.js?raw';
 import worldUiSource from '../projects/template/src/easel/world-ui.js?raw';
 import packageRuntimeSource from '../projects/template/src/easel/package-runtime.js?raw';
 import physicsSource from '../projects/template/src/easel/physics.js?raw';
@@ -63,6 +64,7 @@ const MODULES: Record<string, string> = {
   lighting: lightingSource,
   particles: particlesSource,
   sprites: spritesSource,
+  'static-objects': staticObjectsSource,
   'world-ui': worldUiSource,
   'package-runtime': packageRuntimeSource,
   physics: physicsSource,
