@@ -17,6 +17,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await server.close();
   rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
@@ -364,21 +365,59 @@ it('lets a build finish, which Windows would not rename while it is watched', as
   expect(existsSync(join(project, '.easel/builds/1.0.0/game/index.html'))).toBe(true);
 });
 
-it('does not watch folders that can have thousands of files which no game loads', async () => {
-  const cache = 'CACHEDIR.TAG';
-  for (const folder of ['old-server/target', 'public/models']) write(`${folder}/${cache}`, '');
-  write('old-server/target/debug/server.o', '');
-  write('.easel/snapshots/contents/abc.gz', '');
-  await add();
+/** What the server watches in the project, and in the folder that it is in. */
+async function watched(): Promise<string[]> {
   const { watcher } = (await server['server'])!;
-  const watched = (): string[] =>
-    Object.entries(watcher.getWatched()).flatMap(([folder, names]) =>
-      names.map((name) => relative(join(root, 'game'), join(folder, name)).replaceAll('\\', '/')),
-    );
-  await vi.waitFor(() => expect(watched()).toContain(`public/models/${cache}`), 5000);
+  return Object.entries(watcher.getWatched()).flatMap(([folder, names]) =>
+    names.map((name) => relative(join(root, 'game'), join(folder, name)).replaceAll('\\', '/')),
+  );
+}
+
+it('watches what a game can load, but not what other programs keep in the project', async () => {
+  vi.stubEnv('EASEL_USER_DATA_DIR', join(root, '.easel'));
+  const downloaded = join(root, '.easel/package-downloads/tween');
+  write('../.easel/packages.json', JSON.stringify({ version: 1, packages: { tween: downloaded } }));
+  write(
+    '../.easel/package-downloads/tween/package.json',
+    '{ "name": "tween", "version": "1.0.0" }',
+  );
+  write('.easel/packages.json', '{ "version": 1, "packages": { "tween": { "source": "local" } } }');
+  const loaded = ['src/build/house.js', 'public/models/CACHEDIR.TAG', 'public/out/car.glb', '.env'];
+  for (const path of loaded) write(path, '');
+  const skipped = ['.easel/snapshots/contents/abc.gz', '.easel/builds/1.0.0/game/index.html'];
+  skipped.push('.claude/worktrees/other/src/house.js', 'out/house.js', 'old/easel-build.json');
+  skipped.push('old-server/target/CACHEDIR.TAG', 'old-server/target/debug/server.o');
+  for (const path of skipped) write(path, '');
+  await add();
+  const expected = [...loaded, '.easel/packages.json'];
+  expected.push('../.easel/package-downloads/tween/package.json');
+  await vi.waitFor(
+    async () => expect(await watched()).toEqual(expect.arrayContaining(expected)),
+    5000,
+  );
   await wait(200); // for the others, if they were watched
-  expect(watched()).toContain('old-server');
-  expect(watched().filter((path) => /target|snapshots/.test(path))).toEqual([]);
+  const paths = await watched();
+  expect(paths.filter((path) => skipped.some((file) => file === path))).toEqual([]);
+  expect(
+    paths.filter((path) => /^(out|old|\.claude|\.easel\/\w+|old-server\/target)\//.test(path)),
+  ).toEqual([]);
+});
+
+it('has scripts as they are now, also those that changed while no game was open', async () => {
+  write('src/spin.ts', script);
+  const first = await add(['src/spin.ts']);
+  expect(await read('/src/spin.ts', first.url)).toContain('speed = 3');
+  await vi.waitFor(async () => expect(await watched()).toContain('src/spin.ts'), 5000);
+  const send = vi.spyOn((await server['server'])!.ws, 'send');
+  write('src/spin.ts', script.replace('3', '4'));
+  await vi.waitFor(() => expect(JSON.stringify(send.mock.calls)).toContain('full-reload'), 5000);
+
+  first.remove();
+  write('src/spin.ts', script.replace('3', '5'));
+  await vi.waitFor(async () => {
+    const next = await add(['src/spin.ts']);
+    expect(await read('/src/spin.ts', next.url)).toContain('speed = 5');
+  }, 5000);
 });
 
 it('reports a broken Vite config, and works once that is fixed', async () => {

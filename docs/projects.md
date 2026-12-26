@@ -52,8 +52,14 @@ MyGame/
 
 Easel does not look for scripts in `server/target/`, which Rust fills when it builds the server of the package
 [Multiplayer](packages.md#multiplayer), nor in any other folder with a file `CACHEDIR.TAG`, unless it is in
-`public/`. Rust and other programs put that file in folders that they can fill again. Play and `npm run dev` do
-not watch these folders either, so a change in them does not load the game again.
+`public/`. Rust and other programs put that file in folders that they can fill again.
+
+Play and `npm run dev` notice when a file of the project or of a linked package changes, so that running games get it.
+They do not watch what is not part of the game, so do not load anything from there:
+
+- `dist/`, `build/`, `out/` and `coverage/` next to `package.json`, and `node_modules/` and `server/target/` everywhere;
+- folders outside of `public/` with a file `CACHEDIR.TAG`, or with `easel-build.json`, which builds of games have;
+- folders outside of `public/` whose names start with a dot, such as `.git/`, and those in `.easel/`.
 
 The starter scene:
 

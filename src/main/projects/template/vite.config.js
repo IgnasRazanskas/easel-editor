@@ -1,22 +1,29 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { linkedPackages } from './easel-packages.mjs';
 import { gameSettings } from './src/easel/game-settings.js';
 
+/** What programs make in the project. Easel does not look for scripts there either. */
+const OUTPUT_FOLDERS = ['dist', 'build', 'out', 'coverage'];
+
 /**
- * What the server does not watch, as Vite watches each file on its own: thousands of them stop the
- * server for many seconds when it starts.
+ * Whether changes in a folder do not matter for the game. Vite watches each file on its own, so
+ * thousands of them stop the server for many seconds when it starts.
  */
-export const unwatched = [
-  '**/server/target/**',
-  '**/.easel/builds/**', // Windows also cannot rename a folder that is watched.
-  '**/.easel/snapshots/**',
-  // Programs such as Rust mark folders that they can fill again. The game can load all of public.
-  (path, stats) =>
-    stats?.isDirectory() === true &&
-    !path.replaceAll('\\', '/').split('/').includes('public') &&
-    existsSync(join(path, 'CACHEDIR.TAG')),
-];
+function isUnwatched(root, folder) {
+  const has = (name) => existsSync(join(folder, name));
+  const path = relative(root, folder).replaceAll('\\', '/');
+  if (path === '') return false;
+  // Programs such as Rust mark folders that they can fill again.
+  const isCache = has('CACHEDIR.TAG');
+  // Linked packages can be anywhere, also in folders that are left out in the project.
+  if (path.split('/')[0] === '..' || isAbsolute(path)) return isCache;
+  // The game can load everything in public.
+  if (path === 'public' || path.startsWith('public/')) return false;
+  if (path === '.easel') return false; // It lists the linked packages.
+  const isOther = path.startsWith('.easel/') || path.split('/').at(-1).startsWith('.');
+  return isOther || OUTPUT_FOLDERS.includes(path) || isCache || has('easel-build.json');
+}
 
 // The browser applies the import map to unbundled modules. Let the same names
 // through Vite's import analysis in src/scripts, both in development and builds.
@@ -36,6 +43,16 @@ export function gameScripts() {
   return {
     name: 'easel-game-scripts',
     enforce: 'pre',
+    config: ({ root = process.cwd() }) => ({
+      server: {
+        watch: {
+          ignored: [
+            '**/server/target/**',
+            (path, stats) => stats?.isDirectory() === true && isUnwatched(root, path),
+          ],
+        },
+      },
+    }),
     configResolved(config) {
       root = config.root;
       read();
@@ -91,5 +108,5 @@ export default async function () {
     const { default: vue } = await import(plugin);
     plugins.push(vue());
   }
-  return { plugins, server: { watch: { ignored: unwatched } } };
+  return { plugins };
 }
