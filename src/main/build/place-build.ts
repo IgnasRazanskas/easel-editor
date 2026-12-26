@@ -66,12 +66,13 @@ export class FolderPlacement implements Placement {
 
   /**
    * @param name What it is, for messages: the server, for example.
-   * @param source The folder with the build, with a {@link BUILD_MARKER} in it.
+   * @param source The folder with the build, with a {@link BUILD_MARKER} in it, or what puts the build
+   *   into an empty folder.
    */
   constructor(
     private readonly name: string,
     private readonly folder: string,
-    private readonly source: string,
+    private readonly source: string | ((folder: string) => Promise<void>),
   ) {
     this.fresh = join(folder, NEW);
     this.old = join(folder, OLD);
@@ -82,7 +83,10 @@ export class FolderPlacement implements Placement {
     // Left by an editor that was closed meanwhile.
     await this.clean(this.fresh);
     await this.clean(this.old);
-    await cp(this.source, this.fresh, { recursive: true });
+    const { source, fresh } = this;
+    if (typeof source === 'string') return cp(source, fresh, { recursive: true });
+    await mkdir(fresh);
+    await source(fresh);
   }
 
   async swap(): Promise<void> {
