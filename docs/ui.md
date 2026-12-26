@@ -257,3 +257,15 @@ devices. A release for a button or key held by the game can still reach it. Use 
 engine devices or bubbling listeners for game input. A window capture listener runs
 before the UI can stop the event. [Game Settings](game-settings.md) controls PlayCanvas
 devices independently of browser controls.
+
+A game can lock the mouse to look around, with `canvas.requestPointerLock()` in a click. In a project
+made before this worked without errors, each click with a locked mouse prints `InvalidStateError: Failed
+to execute 'setPointerCapture'`. It is harmless. To end it, change `capture` in `mountUi` of
+`src/ui/index.js`:
+
+```js
+const capture = (event) => {
+  if (event.pointerType !== 'mouse' || document.pointerLockElement) return;
+  canvas.setPointerCapture(event.pointerId);
+};
+```

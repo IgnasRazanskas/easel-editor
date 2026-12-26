@@ -25,8 +25,10 @@ export function mountUi(app) {
 
   // Finish canvas drags (including world Scroll Views) even over a Vue control.
   const canvas = app.graphicsDevice.canvas;
+  // A locked mouse only talks to the canvas anyway, and browsers then refuse this with an error.
   const capture = (event) => {
-    if (event.pointerType === 'mouse') canvas.setPointerCapture(event.pointerId);
+    if (event.pointerType !== 'mouse' || document.pointerLockElement) return;
+    canvas.setPointerCapture(event.pointerId);
   };
   canvas.addEventListener('pointerdown', capture);
 

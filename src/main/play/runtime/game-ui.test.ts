@@ -172,3 +172,22 @@ it('translates before the engine has loaded and keeps a language chosen meanwhil
   expect(game.locale.value).toBe('en-US');
   expect(game.t('startGame')).toBe('Start game');
 });
+
+it('keeps mouse drags in the game, but not while the mouse is locked', async () => {
+  const { ui } = await loadUi();
+  ui.mountUi(createApp());
+  const { canvas } = app!.graphicsDevice;
+  // Browsers refuse it with an error while the mouse is locked.
+  const capture = (canvas.setPointerCapture = vi.fn());
+  const press = () =>
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, pointerType: 'mouse' }));
+  press();
+  expect(capture.mock.calls).toEqual([[7]]);
+
+  Object.defineProperty(document, 'pointerLockElement', { value: canvas, configurable: true });
+  press();
+  Reflect.deleteProperty(document, 'pointerLockElement');
+  expect(capture).toHaveBeenCalledTimes(1);
+  press();
+  expect(capture).toHaveBeenCalledTimes(2);
+});
