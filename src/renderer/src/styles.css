@@ -1771,6 +1771,8 @@ body[data-component-drag='none'] * {
   gap: 8px;
   padding: 10px;
   overflow: auto;
+  /* Like in trees: what is added or removed above moves the tiles. */
+  overflow-anchor: none;
 }
 
 .asset-grid[data-zoom='small'] {

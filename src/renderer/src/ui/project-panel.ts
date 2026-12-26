@@ -44,6 +44,7 @@ import {
 } from './drag-types';
 import { icon } from './icons';
 import { renameInPlace } from './inline-rename';
+import { KeptElements, type ListItem } from './kept-elements';
 import { showNotification } from './notifications';
 import { piecePicture } from './piece-picture';
 import { dropObjects, PREFAB_FOLDER, tryPrefab } from './prefab-menus';
@@ -162,6 +163,7 @@ export class ProjectPanel {
     class: 'asset-grid',
     attrs: { role: 'list', 'aria-label': 'Assets' },
   });
+  private readonly tiles = new KeptElements<string>(this.grid);
   private readonly zoomSlider = h('input', {
     class: 'project-zoom',
     title: 'Zoom: all the way to the left shows a list',
@@ -246,6 +248,10 @@ export class ProjectPanel {
       else if (folder) this.openFromTree(folder);
     });
     this.grid.addEventListener('click', (e) => this.clickGrid(e));
+    this.grid.addEventListener('dblclick', (e) => {
+      const entry = this.entryAt(e.target);
+      if (entry) this.activate(entry);
+    });
     this.content.addEventListener('pointerdown', (e) => {
       // Using a control of the toolbar does not change what Delete and F2 act on.
       if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) {
@@ -606,14 +612,20 @@ export class ProjectPanel {
         : this.picker
           ? 'Nothing to choose in this folder'
           : open.emptyText;
-    const empty = h('div', { class: 'asset-grid-empty', text: emptyText });
-    this.thumbnails?.clear();
-    const tiles = this.entries.map((entry) => this.tile(entry));
     const hadFocus = this.grid.contains(document.activeElement);
-    this.grid.replaceChildren(...(tiles.length > 0 ? tiles : [empty]));
+    this.tiles.draw(this.entries.map((entry) => this.tileItem(entry)));
+    if (this.entries.length === 0) {
+      this.grid.append(h('div', { class: 'asset-grid-empty', text: emptyText }));
+    }
+    this.thumbnails?.show(
+      this.entries.map((entry) => {
+        const tile = this.tiles.drawn.get(entry.key)!;
+        return [tile.querySelector<HTMLElement>('.asset-thumb')!, entry] as const;
+      }),
+    );
     // Keep what was selected when the folder is read again.
     this.select(this.selectedEntries.map((entry) => entry.key));
-    // The tile that had the focus is gone, and the keys must go on working.
+    // The tile that had the focus may be gone or moved, and the keys must go on working.
     if (hadFocus) this.focusSelected();
     this.events.emit('view-changed', undefined);
   }
@@ -671,22 +683,42 @@ export class ProjectPanel {
     return row;
   }
 
-  private tile(entry: ProjectEntry): HTMLElement {
-    const thumb = h('div', { class: 'asset-thumb' }, this.pictureOf(entry));
-    this.thumbnails?.watch(thumb, entry);
+  private tileItem(entry: ProjectEntry): ListItem<string> {
+    const { key, name, kind } = entry;
+    const tip = this.tipFor(entry);
+    const isDraggable = this.isDraggable(entry);
+    // What decides on the picture, besides the kind of entry and its path.
+    const picture =
+      kind === 'piece'
+        ? [entry.texture, entry.frame, this.editor.library.fileVersion(entry.texture)]
+        : kind === 'prefab' && entry.prefab.base === null;
+    return {
+      key,
+      look: { name, kind, tip, isDraggable, picture },
+      build: () => this.tile(entry, tip, isDraggable),
+    };
+  }
+
+  /** The tile stays while its look is the same, so what it does later must not use this entry. */
+  private tile(entry: ProjectEntry, tip: string, isDraggable: boolean): HTMLElement {
     const tile = h(
       'div',
       {
         class: 'asset-tile',
-        title: this.tipFor(entry),
+        title: tip,
         dataset: { key: entry.key },
         attrs: { role: 'listitem', tabindex: '0' },
       },
-      thumb,
+      h('div', { class: 'asset-thumb' }, this.pictureOf(entry)),
       h('div', { class: 'asset-name', text: entry.name }),
     );
     tile.classList.toggle('prefab', entry.kind === 'prefab');
     tile.classList.toggle('built-in', entry.kind === 'mesh');
+    tile.draggable = isDraggable;
+    return tile;
+  }
+
+  private isDraggable(entry: ProjectEntry): boolean {
     // Scripts can be dragged to the Inspector, to add them to an object.
     const isPlaceable =
       ['prefab', 'script'].includes(entry.kind) ||
@@ -694,10 +726,7 @@ export class ProjectPanel {
       (entry.kind === 'file' &&
         (isPackageAsset(entry.path) ||
           this.editor.library.materials.get(entry.path) !== undefined));
-    tile.draggable =
-      !this.picker && (isPlaceable || (isChangeable(entry) && this.files !== undefined));
-    tile.addEventListener('dblclick', () => this.activate(entry));
-    return tile;
+    return !this.picker && (isPlaceable || (isChangeable(entry) && this.files !== undefined));
   }
 
   /** What a tile shows at first. Pictures that take time to draw replace it later. */
@@ -824,6 +853,8 @@ export class ProjectPanel {
     this.selected = new Set(keys);
     for (const tile of this.grid.querySelectorAll<HTMLElement>('.asset-tile')) {
       const selected = this.selected.has(tile.dataset['key'] ?? '');
+      // Setting it again would make the browser go over the styles of all tiles.
+      if (tile.getAttribute('aria-selected') === String(selected)) continue;
       tile.classList.toggle('selected', selected);
       tile.setAttribute('aria-selected', String(selected));
     }
@@ -1454,6 +1485,7 @@ export class ProjectPanel {
     element.scrollIntoView({ block: 'nearest' });
     const done = (typed: string | null): void => {
       this.isRenaming = false;
+      this.tiles.remake(element); // the text field took the place of its label
       this.render();
       const name = typed?.trim();
       if (name && name !== shown.name) void this.rename(path, name + shown.extension);

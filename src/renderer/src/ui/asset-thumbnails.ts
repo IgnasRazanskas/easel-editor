@@ -17,7 +17,7 @@ const SIZE = 192;
 /** The images that a browser can show by itself. */
 export const PHOTO = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 
-/** Only visible tiles compete for decoding time. Rebuilding the grid drops queued work. */
+/** Only visible tiles compete for decoding time. Tiles that are gone drop their queued work. */
 export class AssetThumbnails {
   private readonly renderer?: ThumbnailRenderer;
   private readonly cache: ThumbnailCache;
@@ -47,36 +47,33 @@ export class AssetThumbnails {
       console.warn('3D previews unavailable', error);
     }
     // Inspector edits do not rebuild the grid. Recheck visible tiles without disturbing focus.
-    const refresh = (): void => {
-      for (const tile of this.visible) this.pending.add(tile);
-      void this.process();
-    };
-    library.materials.events.on('changed', refresh);
-    library.events.on('texture-settings-changed', refresh);
+    library.materials.events.on('changed', () => this.refresh());
+    library.events.on('texture-settings-changed', () => this.refresh());
   }
 
-  clear(): void {
-    this.observer.disconnect();
-    this.tiles.clear();
-    this.visible.clear();
-    this.pending.clear();
+  /** Draws pictures on these tiles from now on. Those that had one keep it until it is out of date. */
+  show(tiles: Iterable<readonly [HTMLElement, ProjectEntry]>): void {
+    const shown = new Map([...tiles].filter(([, entry]) => hasPicture(entry)));
+    for (const tile of this.tiles.keys()) {
+      if (shown.has(tile as HTMLElement)) continue;
+      this.observer.unobserve(tile);
+      this.tiles.delete(tile);
+      this.visible.delete(tile);
+      this.pending.delete(tile);
+    }
+    for (const [tile, entry] of shown) {
+      if (!this.tiles.has(tile)) this.observer.observe(tile);
+      // Thousands of pictures would take a lot of memory, so only tiles in view keep theirs.
+      else if (!this.visible.has(tile) && tile.querySelector('img'))
+        tile.replaceChildren(entryIcon(entry));
+      this.tiles.set(tile, entry);
+    }
+    this.refresh();
   }
 
-  watch(tile: HTMLElement, entry: ProjectEntry): void {
-    if (entry.kind === 'file') {
-      const { path } = entry;
-      if (
-        !PHOTO.test(path) &&
-        !isImagePath(path) &&
-        !isMaterialPath(path) &&
-        !isMeshPath(path) &&
-        !isModelPath(path) &&
-        easelFile(path)?.type !== 'Scene'
-      )
-        return;
-    } else if (entry.kind !== 'prefab' && entry.kind !== 'mesh') return;
-    this.tiles.set(tile, entry);
-    this.observer.observe(tile);
+  private refresh(): void {
+    for (const tile of this.visible) this.pending.add(tile);
+    void this.process();
   }
 
   private async process(): Promise<void> {
@@ -102,6 +99,20 @@ export class AssetThumbnails {
       this.busy = false;
     }
   }
+}
+
+/** Whether a picture can be drawn of an entry, instead of only its icon. */
+function hasPicture(entry: ProjectEntry): boolean {
+  if (entry.kind !== 'file') return entry.kind === 'prefab' || entry.kind === 'mesh';
+  const { path } = entry;
+  return (
+    PHOTO.test(path) ||
+    isImagePath(path) ||
+    isMaterialPath(path) ||
+    isMeshPath(path) ||
+    isModelPath(path) ||
+    easelFile(path)?.type === 'Scene'
+  );
 }
 
 async function draw(
