@@ -207,6 +207,8 @@ With their next message, you have its docs and tools.
 - What is decided for all players, such as who gets an item, is a rule. Rules are ordinary scripts of the
   game, written once: they run on the server, on the computer of a player who hosts, and alone. Do not write a
   second version for single player, nor Rust unless the user asks for it.
+- Moving all players to another scene is a rule too, `this.app.network.loadScene(path)`. Do not let each
+  game load the scene.
 
 - To see when messages were printed, the user can click **Time** in the console of a Play window; do not
   add times to logs.
