@@ -11,6 +11,8 @@ import { colliderDesc } from './physics-shapes.js';
 
 /** Seconds that a frame can catch up, whatever the tick rate is. */
 const MAX_LAG = 8 / 60;
+/** A character that is deeper in the floor than this many skins stays there. */
+const MAX_LIFT = 10;
 let ready;
 
 /**
@@ -89,10 +91,13 @@ class Character {
 
   constructor(world, data) {
     const settings = characterSettings(data);
+    this.world = world;
+    this.skinWidth = settings.skinWidth;
+    // Keep floor and wall contacts far enough apart for the next slide cast.
+    this.nudge = Math.min(0.001, settings.skinWidth * 0.1);
     this.gravityScale = settings.gravityScale;
     const controller = world.createCharacterController(settings.skinWidth);
-    // Keep floor and wall contacts far enough apart for the next slide cast.
-    controller.setNormalNudgeFactor(Math.min(0.001, settings.skinWidth * 0.1));
+    controller.setNormalNudgeFactor(this.nudge);
     controller.setSlideEnabled(settings.slide);
     controller.setMaxSlopeClimbAngle((settings.maxSlope * Math.PI) / 180);
     controller.setMinSlopeSlideAngle((settings.slideSlope * Math.PI) / 180);
@@ -120,6 +125,10 @@ class Character {
     controller.setUp(up);
     this.verticalSpeed -= strength * this.gravityScale * dt;
     delta.addScaled(up, this.verticalSpeed * dt);
+    // With steps of 1/60 of a second it hardly ever needs that, and moves as it always did.
+    const raised = dt > 1 / 60 && delta.dot(up) < 0 ? this.lift(collider, up) : 0;
+    const place = raised > 0 && collider.translation();
+    if (place) collider.setTranslation(new Vec3().copy(place).addScaled(up, raised));
     controller.computeColliderMovement(
       collider,
       delta,
@@ -127,6 +136,10 @@ class Character {
       collider.collisionGroups(),
     );
     controller.computedMovement(motion);
+    if (place) {
+      collider.setTranslation(place);
+      motion.addScaled(up, raised);
+    }
     this.grounded = controller.computedGrounded();
     if (
       (this.grounded && this.verticalSpeed < 0) ||
@@ -135,6 +148,46 @@ class Character {
       this.verticalSpeed = 0;
     body.setNextKinematicTranslation(motion.add(position));
     delta.set(0, 0, 0);
+  }
+
+  /**
+   * How far it has to go up before it moves, so that the floor stops it.
+   *
+   * It keeps a distance to everything, its skin. The casts of Rapier are wrong from a place that is closer to
+   * the floor, and then it sinks and falls through. That happens to one that falls further in a step than its
+   * skin is thick, which is each that stands somewhere with 30 steps per second.
+   */
+  lift(collider, up) {
+    const { world, skinWidth, nudge } = this;
+    const near = [];
+    world.intersectionsWithShape(
+      new Vec3().copy(collider.translation()).addScaled(up, -skinWidth),
+      collider.rotation(),
+      collider.shape,
+      (other) => near.push(other) > 0,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+      collider.collisionGroups(),
+      collider,
+    );
+    // A capsule stands on its lower end. Unlike the whole of it, a ball is exact on a floor of a kilometre.
+    const { shape } = collider;
+    const isCapsule = shape.type === RAPIER.ShapeType.Capsule;
+    const foot = isCapsule && new RAPIER.Ball(shape.radius);
+    const axis = isCapsule && new Quat().copy(collider.rotation()).transformVector(Vec3.UP);
+    const place = new Vec3().copy(collider.translation());
+    if (isCapsule) place.addScaled(axis, axis.dot(up) > 0 ? -shape.halfHeight : shape.halfHeight);
+    let raised = 0;
+    for (const other of near) {
+      const contact = isCapsule
+        ? other.contactShape(foot, place, Quat.IDENTITY, skinWidth)
+        : other.contactCollider(collider, skinWidth);
+      // Away from the other. What is steeper is a wall.
+      const slope = contact ? up.dot(contact.normal1) : 0;
+      if (slope <= 0.5 || contact.distance >= skinWidth) continue;
+      // To where one that stands still is.
+      raised = Math.max(raised, (skinWidth + nudge - contact.distance) / slope);
+    }
+    return raised > skinWidth * MAX_LIFT ? 0 : raised;
   }
 }
 

@@ -471,3 +471,27 @@ it.each([30, 60])('moves the same way with %i steps per second, and smoothly', a
   expect(steps[0]).toBe(1 / world.tickRate);
   expect(world.world.timestep).toBeCloseTo(1 / world.tickRate, 6);
 });
+
+it('keeps characters on the floor that they begin on, with 30 steps per second', async () => {
+  const { initPhysics } = await import('../../projects/template/src/easel/physics.js');
+  await initPhysics(app, 30);
+  // From right on it to three centimetres above. A fall of one step is longer than their skin of one.
+  const above = Array.from({ length: 60 }, (_, i) => i * 0.0005);
+  const players = above.map((height, i) => {
+    const position: [number, number, number] = [
+      (i % 10) * 3 - 15,
+      1 + height,
+      Math.floor(i / 10) * 3,
+    ];
+    return object(`Player ${i}`, { type: 'transform', position }, { type: 'character-controller' });
+  });
+  const ground = { type: 'transform', position: [0, -0.5, 0], scale: [100, 1, 100] } as const;
+  const objects = [object('Ground', ground as never, { type: 'collider' }), ...players];
+  await loader!.addScene(app, { name: 'Stand', objects });
+  for (let i = 0; i < 90; i++) app.fire('update', 1 / 30 + 1e-6);
+  const heights = players.map(({ id }) => app.root.findByName(id)!.getPosition().y);
+  // They stand on their skin.
+  expect(Math.min(...heights)).toBeGreaterThan(1.005);
+  expect(Math.max(...heights)).toBeLessThan(1.015);
+  expect(players.every(({ id }) => physics(id).character!.grounded)).toBe(true);
+});
