@@ -1,4 +1,6 @@
 import './styles.css';
+import { EditorLoading } from './ui/editor-loading';
+import './ui/editor-loading.css';
 
 /** The main process opens this page for both windows and says in the address which one it is. */
 async function start(): Promise<void> {
@@ -13,8 +15,14 @@ async function start(): Promise<void> {
     const { startSettings } = await import('./settings/settings-page');
     startSettings(root);
   } else {
-    const { startEditor } = await import('./start-editor');
-    startEditor(root);
+    const loading = new EditorLoading(root);
+    try {
+      const { startEditor } = await import('./start-editor');
+      startEditor(root, loading);
+    } catch (error) {
+      loading.close(); // it would look as if it still loads
+      throw error;
+    }
   }
 }
 

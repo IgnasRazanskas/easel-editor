@@ -18,6 +18,7 @@ import { closeContextMenu } from './ui/context-menu';
 import { DocumentController } from './ui/document-controller';
 import { hideDragImages, ignoreStrayFiles } from './ui/drag-types';
 import { editorActions } from './ui/editor-actions';
+import type { EditorLoading } from './ui/editor-loading';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { h } from './ui/dom';
@@ -54,8 +55,14 @@ import { Viewport } from './viewport/viewport';
 /** What can give a package other files. */
 const REPLACES_FILES: readonly PackageAction[] = ['add', 'use', 'remove', 'locate', 'use-folder'];
 
-/** Shows the editor in the window and loads the project it was opened for. */
-export function startEditor(root: HTMLElement): void {
+/** A scene with more to load than fits in this time, in milliseconds, is shown without the rest. */
+const MAX_SCENE_WAIT = 10_000;
+
+/**
+ * Shows the editor in the window and loads the project it was opened for.
+ * @param loading Covers the window. It is closed once the scene can be seen.
+ */
+export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   const editor = new Editor();
   const layout = createLayout(root);
   const bridge = window.easel;
@@ -345,6 +352,7 @@ export function startEditor(root: HTMLElement): void {
     finder.open(actions, () => area && focus.moveTo(area));
   };
   bridge?.onMenuCommand((command) => {
+    if (loading.isOpen) return;
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
     if (command.kind === 'find-action') return void findAction();
     if (command.kind === 'packages') return packages?.open();
@@ -427,11 +435,22 @@ export function startEditor(root: HTMLElement): void {
       ),
     );
   }
-  void controller
-    ?.load()
-    .then(() => formerParts?.askForMissing())
+  const loaded = controller?.load();
+  void loaded
+    ?.then(() => formerParts?.askForMissing())
     .catch(console.error)
     .then(() => extensions.host.start());
+  const showScene = async (): Promise<void> => {
+    try {
+      await loaded;
+      loading.show('Loading the scene…');
+      const timeout = new Promise((resolve) => setTimeout(resolve, MAX_SCENE_WAIT));
+      await Promise.race([viewport?.settled(), timeout]);
+    } finally {
+      loading.close();
+    }
+  };
+  void showScene();
   window.addEventListener(
     'pointerdown',
     (e) => {
@@ -444,6 +463,7 @@ export function startEditor(root: HTMLElement): void {
     { capture: true },
   );
   window.addEventListener('keydown', (e) => {
+    if (loading.isOpen) return;
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
     if (graphEditor.handleShortcut(e)) return;
     const hierarchyHandled =

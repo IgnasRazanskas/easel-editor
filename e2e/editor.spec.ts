@@ -80,6 +80,9 @@ async function switchWindow(action: () => Promise<void>): Promise<void> {
     if (!page.isClosed()) throw error;
   });
   page = await opened;
+  // An editor cannot be used until its project is open.
+  await page.locator('.viewport-canvas, .launcher').first().waitFor({ state: 'attached' });
+  await expect(page.locator('.editor-loading')).toHaveCount(0);
 }
 
 /** Starts the app, which shows the launcher. */
