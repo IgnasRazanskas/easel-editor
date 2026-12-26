@@ -609,6 +609,12 @@ export class SceneSync {
     };
   }
 
+  /** Whether live effects are playing now, so that the view changes by itself. */
+  areParticlesMoving(): boolean {
+    const status = this.particleStatus();
+    return status?.transport === 'playing' && !status.finished;
+  }
+
   /** Resumes paused effects and starts stopped or finished ones from the beginning. */
   playParticles(): void {
     const previous = this.particleTransport;

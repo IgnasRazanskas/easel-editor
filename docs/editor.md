@@ -388,6 +388,19 @@ you click:
 
 What tools and sections do to objects can be undone like everything else.
 
+### While you use another window
+
+While another window has the focus and the mouse is not over Easel, such as when you play the game,
+the Scene view draws about 4 times per second instead of every frame. This leaves more of the
+graphics card and the processor to the game.
+
+- It starts after 2 seconds without the focus and the mouse. As long as Easel has the focus or the
+  mouse is over its window, even if it does not move, every frame is drawn.
+- The view is back at full speed as soon as the mouse is over Easel or its window gets the focus.
+- Changes that come meanwhile, such as an image that is loaded or an object that the AI adds, appear
+  within a quarter of a second. Particles of the selected objects still play smoothly.
+- Nothing in the game or in the files of a project depends on it.
+
 ### Moving the view and other controls
 
 - Panning follows the fly speed: a drag of 1000 pixels goes as far as one second of flying, so

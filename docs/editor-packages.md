@@ -204,6 +204,9 @@ The result of `addTool` has `isActive`, `activate()`, `deactivate()` and `remove
 
 `easel.sceneView.addDrawing((draw) => …)` draws with every frame, also without a tool. Nothing that
 is drawn stays for the next frame. All points are in the world, and lines are in front of the scene.
+While the user is in another window, the view draws only
+[about 4 frames per second](editor.md#while-you-use-another-window), so what a package moves by itself
+is not smooth then. Move it by the time that has passed and not by a step for each frame.
 
 | Call                               | Draws                                                                |
 | ---------------------------------- | -------------------------------------------------------------------- |

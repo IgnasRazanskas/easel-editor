@@ -38,6 +38,7 @@ import { ComponentIcons, ICON_KINDS, iconAt, iconsIn, type ScreenIcon } from './
 import { CameraPreview, type PreviewedCamera } from './camera-preview';
 import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
+import { DrawPace } from './draw-pace';
 import { DrawnMeshes } from './drawn-meshes';
 import { EditorCamera } from './editor-camera';
 import { emitterLines, emitterMatrix } from './emitter-shape';
@@ -138,6 +139,7 @@ export class Viewport {
   /** Goes between points of the world and of the view. */
   private readonly view: ViewProjection;
   private readonly resizeObserver: ResizeObserver;
+  private readonly drawPace = new DrawPace();
   private readonly abort = new AbortController();
   private readonly disposers: (() => void)[] = [];
   private pressed: { pointerId: number; x: number; y: number } | null = null;
@@ -356,14 +358,15 @@ export class Viewport {
 
     app.on('update', (dt: number) => {
       // Behind another panel there is nothing to see, so leave the graphics card alone.
-      app.autoRender = container.checkVisibility({ visibilityProperty: true });
+      const isVisible = container.checkVisibility({ visibilityProperty: true });
+      app.autoRender = isVisible && this.drawPace.next(this.sync.areParticlesMoving());
       this.editorCamera.update(dt);
       this.updateViewRanges();
       this.sync.updateSkins();
       this.previewSync.updateSkins();
       // Here and not before drawing, so no lines of the editor are queued for the picture.
       if (app.autoRender) this.cameraPreview.update(this.previewedCamera());
-      else this.cameraPreview.invalidate();
+      else if (!isVisible) this.cameraPreview.invalidate();
     });
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
@@ -460,6 +463,11 @@ export class Viewport {
   /** How far the mouse turns the camera, as a multiple of the normal rate. */
   set lookSensitivity(multiplier: number) {
     this.editorCamera.lookSensitivity = multiplier;
+  }
+
+  /** Whether the view may draw fewer frames while the user is in another window. */
+  set drawsLessInBackground(value: boolean) {
+    this.drawPace.drawsLessInBackground = value;
   }
 
   /** True while the camera is flying (right mouse held), so tool shortcuts should wait. */
@@ -793,6 +801,8 @@ export class Viewport {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     this.app.resizeCanvas(width, height);
+    // That clears the picture, so it has to be drawn at once.
+    this.drawPace.keepUp();
   }
 
   /** The closest visible mesh bounds under the center of the view, if there are any. */
