@@ -106,10 +106,11 @@ object it works as described here, in every version of Easel.
 
 - `api` is the oldest version of the API for packages that the package works with, a whole number
   of 2 or more. The API is what is in `package.json`, what [editor code](editor-packages.md) can use,
-  and the files in `src/easel/` of a game. It is **3** in this version of Easel, and goes up by one
+  and the files in `src/easel/` of a game. It is **4** in this version of Easel, and goes up by one
   when something is added for packages. Nothing is taken away, so a package that needs 2 also works
-  with 3. What needs 3 is `loadScene`, `addScene`, `findScene`, `onLoadScene` and `showLoading` of
-  [`game`](#code-that-runs-when-the-game-starts).
+  with 4. What needs 3 is `loadScene`, `addScene`, `findScene`, `onLoadScene` and `showLoading` of
+  [`game`](#code-that-runs-when-the-game-starts). What needs 4 is `app.physics.tickRate`, the
+  [tick rate](physics.md#tick-rate), and `tickRate` in `game.settings`.
 - `dependencies` are the [other packages that it needs](#packages-that-need-others), by the names that
   code imports them by. Leave it out if there are none.
 - `uses` lists what its [editor code](editor-packages.md) does outside of the window: `programs`, `files`
@@ -394,7 +395,9 @@ it. It can return a function, which is called when the app is destroyed. `app` i
 
 In each frame, `update` and `postUpdate` of scripts come first, then what packages do with
 `app.on('update', …)` in `setup`, and then physics. For code around physics, listen to `physics:body`,
-`physics:step` and `physics:frame` on `app`, see [Physics](physics.md#scripts).
+`physics:step` and `physics:frame` on `app`, see [Physics](physics.md#scripts). Do not count on 60 steps in a
+second: `physics:step` gives the length of its step, and `app.physics.tickRate` how many there are. Only a package
+that plays the game together with another computer sets that, to the rate of the other one.
 
 ### Scenes and prefabs that appear and disappear
 

@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 export const packageManifest = '.easel/packages.json';
 export const packageMount = '__packages';
 /** The newest version of the API for packages that this file knows. The game has its own number. */
-export const packageApi = 3;
+export const packageApi = 4;
 export function registryFile() {
   return join(process.env.EASEL_USER_DATA_DIR || join(homedir(), '.easel'), 'packages.json');
 }
