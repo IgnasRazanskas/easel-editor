@@ -1,6 +1,7 @@
 import {
   GAME_SETTINGS_PATH,
   RESERVED_LAYERS,
+  TICK_RATES,
   TRANSPARENT_SORTS,
   validImports,
   type GameSettings,
@@ -78,6 +79,7 @@ export function openGameSettings(
       ],
       displayFields,
     ),
+    Physics: tab(['tickRate'], physicsFields),
     Scripts: tab(['scriptOrder', 'scriptGroups', 'importMap'], (draft, saved) =>
       scriptFields(draft, saved, library.startupScripts, openGroups),
     ),
@@ -159,6 +161,24 @@ function displayFields(draft: GameSettings, saved: GameSettings): TabContent {
         () => draft.input[key] !== saved.input[key],
       ),
     ),
+  ];
+  return { fields, changes: () => tracker.count() };
+}
+
+function physicsFields(draft: GameSettings, saved: GameSettings): TabContent {
+  const tracker = changeTracker();
+  const names = Object.fromEntries(TICK_RATES.map((rate) => [rate, `${rate} steps per second`]));
+  const rate = choice('Tick rate', String(draft.tickRate), names, (value) => {
+    draft.tickRate = Number(value) as GameSettings['tickRate'];
+  });
+  const fields = [
+    tracker.field(rate, () => draft.tickRate !== saved.tickRate),
+    h('p', {
+      text: 'How often physics runs, and with Multiplayer the rules and prediction of the game and its server. Movement is drawn smoothly in between.',
+    }),
+    h('p', {
+      text: 'With 30, computers and servers have half as much to do, but fast objects pass through thin walls more easily. Turn on Continuous Detection for those, or make the walls thicker.',
+    }),
   ];
   return { fields, changes: () => tracker.count() };
 }

@@ -55,12 +55,12 @@ function click(text: string, within: Element = dialog()!): void {
   found.click();
 }
 
-function control(label: string): HTMLInputElement {
+function control<T extends HTMLElement = HTMLInputElement>(label: string, type = 'input'): T {
   const found = [...dialog()!.querySelectorAll('label')].find(
     (element) => element.firstElementChild?.textContent === label,
   );
   if (!found) throw new Error(`No field "${label}"`);
-  return found.querySelector('input')!;
+  return found.querySelector<T>(type)!;
 }
 
 function type(label: string, value: string): void {
@@ -104,6 +104,19 @@ describe('Game Settings', () => {
     expect(library.game.width).toBe(640);
     expect(marked()).toEqual([]);
     expect(dialog()).not.toBeNull();
+  });
+
+  it('saves how many steps physics takes', async () => {
+    click('Physics');
+    const rate = control<HTMLSelectElement>('Tick rate', 'select');
+    expect([...rate.options].map(({ value }) => value)).toEqual(['30', '60']);
+    expect(rate.value).toBe('60');
+    rate.value = '30';
+    rate.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(marked()).toEqual(['Tick rate']);
+    click('Save 1 change');
+    await vi.waitFor(() => expect(written).toHaveLength(1));
+    expect(written[0]!.tickRate).toBe(30);
   });
 
   it('writes only the settings of its tab over what is saved by then', async () => {

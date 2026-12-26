@@ -9,7 +9,7 @@ files from a new project. The editor's own start scene stays in `.easel/project.
 
 ## Saving
 
-Each tab (**Display & Input**, **Scripts**, **Loading**, **Render Layers**, **Batch
+Each tab (**Display & Input**, **Physics**, **Scripts**, **Loading**, **Render Layers**, **Batch
 Groups** and **App Icon**) is saved on its own.
 
 - A setting that differs from what is saved has its name in bold with a `*` after it, such as
@@ -68,6 +68,21 @@ A missing file or omitted fields use these defaults.
   presses, touch and wheel events before the game's mouse and touch devices.
   [Vue controls](ui.md#input) take browser input independently
   of these switches. Keep decorative overlays transparent to clicks so the game still receives them.
+
+## Physics
+
+**Tick rate** is how many steps [physics](physics.md#tick-rate) takes in a second: **60 steps per second** or
+**30 steps per second**. In the file it is `tickRate`:
+
+```json
+{ "tickRate": 60 }
+```
+
+- The default is `60`. Only `60` and `30` work, as numbers. Anything else counts as 60.
+- With the package Multiplayer, the rules, prediction and the server have the same rate, as the server reads
+  this file too. How often the server sends is another setting, `sendRate` in `server/server.json`.
+- Both look equally smooth. 30 is less work for computers and servers, but fast objects pass through thin walls
+  more easily: see [Tick rate](physics.md#tick-rate) for what else changes.
 
 ## Scripts
 
