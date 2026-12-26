@@ -117,8 +117,16 @@ const meshMarkup: Record<string, string> = {
 
 export type IconName = keyof typeof markup;
 
+/** The icons that were used before. Copying one is a lot faster than reading its markup again. */
+const originals = new Map<IconName, SVGSVGElement>();
+
 export function icon(name: IconName): SVGSVGElement {
-  return svg(markup[name]);
+  let original = originals.get(name);
+  if (!original) {
+    original = svg(markup[name]);
+    originals.set(name, original);
+  }
+  return document.importNode(original, true);
 }
 
 /** The picture of a scene icon. A label shows a tag where there is no name to show. */
