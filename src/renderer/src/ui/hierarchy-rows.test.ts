@@ -4,6 +4,7 @@ import { LightComponent } from '../core/components/light';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { HierarchyPanel } from './hierarchy-panel';
+import { contentsOf } from './kept-elements.test-helpers';
 
 let editor: Editor;
 let panel: HierarchyPanel;
@@ -16,17 +17,6 @@ const rowOf = (object: GameObject, of = panel): HTMLElement =>
 const names = (): (string | null)[] =>
   [...panel.element.querySelectorAll('.tree .tree-label')].map((label) => label.textContent);
 
-/** What an element shows, whatever the order in which its attributes and classes were set. */
-function contents(element: Element): unknown {
-  const attributes = [...element.attributes].map(({ name, value }) => [
-    name,
-    name === 'class' ? value.split(' ').filter(Boolean).sort() : value,
-  ]);
-  const children = [...element.childNodes].map((child) =>
-    child instanceof Element ? contents(child) : child.textContent,
-  );
-  return [element.tagName, attributes.sort(), children];
-}
 const search = (of: HierarchyPanel, text: string): void => {
   const field = of.element.querySelector<HTMLInputElement>('.hierarchy-search')!;
   field.value = text;
@@ -196,7 +186,7 @@ async function editAtRandom(seed: number, steps: number): Promise<Set<string>> {
     search(fresh, query.value);
     await update();
     const [kept, made] = [panel, fresh].map((of) => of.element.querySelector('.tree')!);
-    expect(contents(kept!), `after "${kind}", step ${step}`).toEqual(contents(made!));
+    expect(contentsOf(kept!), `after "${kind}", step ${step}`).toEqual(contentsOf(made!));
     for (const row of kept!.children) for (const name of row.classList) seen.add(name);
     if (query.value && random(2)) search(panel, '');
   }
