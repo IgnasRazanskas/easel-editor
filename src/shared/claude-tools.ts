@@ -100,6 +100,12 @@ const looks = {
   },
 };
 
+const neverMoves: Schema = {
+  type: 'boolean',
+  description:
+    'True if it never moves, with everything in it, so that the game draws it faster. False leaves an object out that is in a static one.',
+};
+
 const newObject: Schema = {
   type: 'object',
   properties: {
@@ -112,6 +118,7 @@ const newObject: Schema = {
     ),
     enabled: { type: 'boolean' },
     tags: list({ type: 'string' }, 'Labels that scripts find it by.'),
+    static: neverMoves,
     ...looks,
     ...placement,
     components: list(component, 'Without the transform.'),
@@ -131,6 +138,7 @@ const changedObject: Schema = {
     name: text('New name.'),
     enabled: { type: 'boolean' },
     tags: list({ type: 'string' }, 'Replaces all of its tags.'),
+    static: neverMoves,
     ...looks,
     ...placement,
     components: list(component, 'Components to change, or to add if it does not have them.'),

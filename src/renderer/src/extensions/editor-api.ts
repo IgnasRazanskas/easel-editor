@@ -331,6 +331,11 @@ export interface SceneObject {
   readonly children: readonly string[];
   readonly enabled: boolean;
   readonly tags: readonly string[];
+  /**
+   * True if it never moves, because it or an object that it is in is Static. Older Easels do not have
+   * this, and refuse it in `create` and `update`: check with `'static' in object`.
+   */
+  readonly static: boolean;
   /** Relative to the parent, like `rotation` and `scale`. */
   readonly position: Vec3;
   /** Euler angles in degrees. */
@@ -345,6 +350,8 @@ export interface ObjectFields {
   name?: string;
   enabled?: boolean;
   tags?: string[];
+  /** That it never moves, with everything in it, so that the game can draw it faster. */
+  static?: boolean;
   position?: Vec3;
   rotation?: Vec3;
   scale?: Vec3;

@@ -19,6 +19,7 @@ export function describeObject(object: GameObject): SceneObject {
     children: object.children.map((child) => child.id),
     enabled,
     tags: [...tags],
+    static: object.isStatic,
     position: [...transform.position],
     rotation: [...transform.rotation],
     scale: [...transform.scale],

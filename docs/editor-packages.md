@@ -261,10 +261,22 @@ easel.scene.select([room]);
 | `toWorld(id, point)`, `toLocal(id, point)` | Go between the space of an object and the world                                                                                                   |
 | `on(event, listener)`                      | `'changed'` (once for all changes made in one go, also by undo), `'selected'`, or `'opened'`: another scene, so all ids from before are gone      |
 
-An object has `id`, `name`, `parent` and `children` (ids), `enabled`, `tags`, `position`,
+An object has `id`, `name`, `parent` and `children` (ids), `enabled`, `tags`, `static`, `position`,
 `rotation` (degrees) and `scale` relative to its parent, and `components` as they are in
 [scene files](scene-format.md#components), without the Transform and without fields that have their
 default. It is a copy: to change the scene, call `update`.
+
+`static` is true if the object is [Static](scene-format.md#static-objects), also because of an object that
+it is in. Set it with `create` or `update` on what never moves, such as the parts of a map; what is in it
+follows. Easel before API 5 does not have it and refuses the field, so a package that also works there
+checks first, and sets it in the same step:
+
+```js
+easel.scene.step('Add Block', () => {
+  const [id] = easel.scene.create([{ name: 'Block' }]);
+  if ('static' in easel.scene.get(id)) easel.scene.update([{ id, static: true }]);
+});
+```
 
 New objects can have the same fields. `prefab: 'enemies/Orc.prefab.json'` adds an instance of a
 prefab, and `key: 'door'` lets components of objects in the same call use `'door'` where they need an

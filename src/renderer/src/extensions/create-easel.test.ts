@@ -474,6 +474,9 @@ describe('the easel API', () => {
       expect(easel.scene.objects().map(({ name }) => name)).toEqual(['Wall', 'Door']);
       easel.scene.update([{ id: wall!, scale: [1, 2, 3] }]);
       expect(easel.scene.get(wall!)!.scale).toEqual([1, 2, 3]);
+      easel.scene.update([{ id: wall!, static: true }]);
+      expect(easel.scene.objects().map((o) => o.static)).toEqual([true, true]);
+      editor.undo();
       editor.undo();
       expect(easel.scene.get(wall!)!.scale).toEqual([1, 1, 1]);
       editor.undo();
