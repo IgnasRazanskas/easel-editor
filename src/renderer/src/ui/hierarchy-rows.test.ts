@@ -90,6 +90,21 @@ describe('the rows of the Hierarchy', () => {
     }
   });
 
+  it('stay under the mouse when a click ends renaming, so that it selects one', async () => {
+    const [a, b] = objects as [GameObject, GameObject];
+    editor.select(a);
+    panel.renameSelected();
+    const field = panel.element.querySelector<HTMLInputElement>('.inline-rename')!;
+    field.value = 'Other';
+    const row = rowOf(b);
+    field.dispatchEvent(new FocusEvent('blur')); // pressing the mouse, before the click
+    await update();
+    expect(names()).toEqual(['Other', 'B', 'C', 'D']);
+    expect(rowOf(b)).toBe(row);
+    row.click();
+    expect(editor.selection).toEqual([b]);
+  });
+
   it('follow the next search, also when the same objects are listed', async () => {
     const [a, b] = objects as [GameObject, GameObject];
     editor.reparent([b], a);

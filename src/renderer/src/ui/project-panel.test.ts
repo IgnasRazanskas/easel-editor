@@ -726,6 +726,23 @@ describe('changing files in the Project panel', () => {
     expect(paths()).toEqual(['monsters', 'monsters/bosses', 'enemies-old', 'monsters/fur.png']);
   });
 
+  it('selects the file that is clicked to end renaming', async () => {
+    await disk.createMaterial('enemies/a.material.json');
+    await disk.createMaterial('enemies/b.material.json');
+    folder('enemies').click();
+    rightClick(tile('a'));
+    choose('Rename');
+    const input = document.querySelector<HTMLInputElement>('.inline-rename')!;
+    input.value = 'renamed';
+    const other = tile('b');
+    input.dispatchEvent(new FocusEvent('blur')); // pressing the mouse, before the click
+    other.click();
+    expect(tile('b')).toBe(other);
+    await settle();
+    expect(tiles()).toContain('renamed');
+    expect(panel.selection).toEqual(['b']);
+  });
+
   it('keeps the extension it does not show, and refuses names that are not possible', async () => {
     drop(createObject('Enemy'), folder('Assets'));
     const move = vi.spyOn(disk, 'move');

@@ -233,7 +233,8 @@ objects added to an instance and objects that something was removed from.
   collapsed or has no children. `→` expands its children. The collapse state is saved per scene
   in `.easel/user.json` under `scenes`, in that scene's `collapsed` list of object IDs.
 - Double-clicking an object frames it in the Scene view. Double-clicking its name, or `F2`,
-  renames it.
+  renames it. `Enter` or a click elsewhere accepts the name, `Esc` does not. A click on another row
+  also selects that one, and so it does with files in the Project panel.
 - Dragging a row onto another makes it a child of that one; above or below it, it moves there. A
   row that is not selected is taken by its name or icon. Dragging a row into a folder of the
   Project panel makes a prefab ([Prefabs](#prefabs)).

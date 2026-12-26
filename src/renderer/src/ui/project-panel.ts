@@ -204,6 +204,8 @@ export class ProjectPanel {
   private collapsed = new Set<string>();
   /** Keys of the selected entries. */
   private selected = new Set<string>();
+  /** How often the user selected something, to tell whether that happened while files were moved. */
+  private picks = 0;
   /** Source paths for subsequent Project paste commands. */
   private clipboard: string[] = [];
   /** True after using the folder tree: file commands then act on the open folder itself. */
@@ -845,6 +847,7 @@ export class ProjectPanel {
 
   /** Selects entries because the user asked for it, so the Inspector shows them. */
   private pick(keys: Iterable<string>): void {
+    this.picks++;
     this.select(keys);
     this.inspectProject();
   }
@@ -1501,8 +1504,11 @@ export class ProjectPanel {
 
   private async move(moves: FileMove[]): Promise<void> {
     const { path } = this.openedFolder;
-    const selected = [...this.selected];
+    const { picks } = this;
+    let selected = [...this.selected];
     if (!(await this.files?.move(moves))) return;
+    // What was clicked meanwhile stays selected, such as the file that was clicked to end renaming.
+    if (this.picks !== picks && this.selected.size > 0) selected = [...this.selected];
     // Stay in the open folder, also if that is what was moved.
     if (path !== null) this.open = folderKey(movedPath(path, moves));
     const collapsed = [...this.collapsed].map((key) => key.slice(folderKey('').length));
