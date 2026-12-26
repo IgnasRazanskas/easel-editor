@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { matchesSearch, searchWords } from '../core/object-search';
@@ -91,11 +91,25 @@ describe('the Hierarchy search field', () => {
     expect(rows()).toEqual(['Level', 'Goblin', 'Eye']);
   });
 
-  it('follows changes made while it is searching', () => {
+  it('follows changes made while it is searching', async () => {
     search('enemy');
     editor.removeTag([enemy], 'enemy');
+    await Promise.resolve();
     expect(rows()).toEqual([]);
     editor.addTags([camera], ['enemy']);
+    await Promise.resolve();
     expect(rows()).toEqual(['Level', 'Eye']);
+  });
+
+  it('draws the rows once for an edit, however much it changes', async () => {
+    await Promise.resolve();
+    const draw = vi.spyOn(hierarchy.querySelector('.tree')!, 'replaceChildren');
+    editor.history.transact('Add', () => {
+      for (let i = 0; i < 5; i++) editor.addTags([editor.createCamera()], ['new']);
+    });
+    await Promise.resolve();
+    expect(rows()).toHaveLength(8);
+    // Selecting a new camera does not draw them either.
+    expect(draw).toHaveBeenCalledTimes(1);
   });
 });

@@ -18,11 +18,14 @@ beforeEach(() => {
   document.body.replaceChildren(hierarchy);
 });
 
-const rowIcon = (object: GameObject): string =>
-  hierarchy.querySelector(`[data-id="${object.id}"] > svg`)!.outerHTML;
+/** Once the rows are drawn, which is after an edit. */
+const rowIcon = async (object: GameObject): Promise<string> => {
+  await Promise.resolve();
+  return hierarchy.querySelector(`[data-id="${object.id}"] > svg`)!.outerHTML;
+};
 
 describe('object icons', () => {
-  it('show what the components of an object are', () => {
+  it('show what the components of an object are', async () => {
     const expected: [GameObject, IconName][] = [
       [editor.createEmpty(), 'gameObject'],
       [editor.createCamera(), 'camera'],
@@ -31,14 +34,16 @@ describe('object icons', () => {
       [editor.createSound(), 'sound'],
       [editor.createAudioListener(), 'audioListener'],
     ];
-    for (const [object, name] of expected) expect(rowIcon(object)).toBe(icon(name).outerHTML);
+    for (const [object, name] of expected) {
+      expect(await rowIcon(object)).toBe(icon(name).outerHTML);
+    }
   });
 
-  it('mark objects with a UI component, also when they have other components', () => {
+  it('mark objects with a UI component, also when they have other components', async () => {
     for (const type of uiTypes) {
       const object = editor.createSound();
       editor.addComponent(object, new WorldUiComponent(type));
-      expect(rowIcon(object)).toBe(icon('ui').outerHTML);
+      expect(await rowIcon(object)).toBe(icon('ui').outerHTML);
     }
   });
 });

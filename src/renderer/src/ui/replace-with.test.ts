@@ -142,9 +142,10 @@ describe('Replace With in the Hierarchy menu', () => {
   const labels = (): (string | null)[] =>
     [...document.querySelectorAll('.menu-item .menu-label')].map((e) => e.textContent);
 
-  it('is in the menu of an object, between Duplicate and Delete', () => {
+  it('is in the menu of an object, between Duplicate and Delete', async () => {
     document.body.replaceChildren(new HierarchyPanel(editor).element);
     const object = editor.createEmpty();
+    await Promise.resolve(); // the Hierarchy draws its rows after an edit
     rightClick(object.id);
     const list = labels();
     expect(list.indexOf('Replace With…')).toBe(list.indexOf('Duplicate') + 1);

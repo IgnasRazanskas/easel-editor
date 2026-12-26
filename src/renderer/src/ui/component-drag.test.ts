@@ -88,17 +88,19 @@ describe('dragging a component onto an object in the Hierarchy', () => {
     expect(fov(source)).toBeUndefined();
   });
 
-  it('takes it from all selected objects, with the values of the active one', () => {
+  it('takes it from all selected objects, with the values of the active one', async () => {
     const other = editor.createEmpty();
     editor.addComponent(other, new CameraComponent({ fov: 90 }));
     editor.setSelection([other, source]);
+    await Promise.resolve(); // the Hierarchy draws its rows after an edit
     dragOver(row(target));
     release();
     expect([fov(source), fov(other), fov(target)]).toEqual([undefined, undefined, 30]);
   });
 
-  it('does not replace a component the object has already', () => {
+  it('does not replace a component the object has already', async () => {
     editor.addComponent(target, new CameraComponent({ fov: 60 }));
+    await Promise.resolve(); // the Hierarchy draws its rows after an edit
     dragOver(row(target));
     expect(row(target).classList).not.toContain('drop-inside');
     release();

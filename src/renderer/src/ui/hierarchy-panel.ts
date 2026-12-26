@@ -99,7 +99,8 @@ export class HierarchyPanel {
   private readonly collapsed = new Set<string>();
   /** What was collapsed in the scene, while the tree shows a prefab in prefab mode. */
   private sceneCollapsed: string[] | null = null;
-  private readonly rows = new Map<GameObject, HTMLElement>();
+  /** The rows as they were drawn last. Read {@link rows}, which are up to date. */
+  private readonly drawnRows = new Map<GameObject, HTMLElement>();
   private unsubscribeScene: () => void = () => undefined;
   /** Objects being dragged within the tree: the selection if the row was selected. */
   private dragged: GameObject[] = [];
@@ -306,9 +307,7 @@ export class HierarchyPanel {
         if (instanceRoot(change.object)) this.markOverriddenSoon();
         return;
       }
-      const comesInNumbers = ['prefab-link-changed', 'hierarchy-color-changed'];
-      if (comesInNumbers.includes(change.kind)) this.renderSoon();
-      else this.render();
+      this.renderSoon();
     });
     this.render();
   }
@@ -341,14 +340,22 @@ export class HierarchyPanel {
     );
   }
 
-  /** Renders once for changes that come in large numbers, such as objects becoming a prefab. */
+  /**
+   * Renders once for all changes of an edit, before anything is painted. An edit can add hundreds of
+   * objects, each with its components.
+   */
   private renderSoon(): void {
     if (this.renderQueued) return;
     this.renderQueued = true;
     queueMicrotask(() => {
-      this.renderQueued = false;
-      this.render();
+      if (this.renderQueued) this.render();
     });
+  }
+
+  /** The rows of the objects as the scene is now, also right after a change. */
+  private get rows(): ReadonlyMap<GameObject, HTMLElement> {
+    if (this.renderQueued) this.render();
+    return this.drawnRows;
   }
 
   /** Comparing instances with their prefabs is done once for all changes of an edit. */
@@ -383,9 +390,10 @@ export class HierarchyPanel {
   }
 
   private render(): void {
+    this.renderQueued = false;
     if (this.renaming) return; // re-rendered when renaming ends
     this.updateSceneLabel();
-    this.rows.clear();
+    this.drawnRows.clear();
     const fragment = document.createDocumentFragment();
     const isSearching = this.words.length > 0;
     const { found, shown } = searchScene(this.editor.scene.roots, this.words);
@@ -451,7 +459,7 @@ export class HierarchyPanel {
       row.classList.add(isMissing ? 'prefab-missing' : 'prefab');
       if (isMissing) row.title = 'The prefab of this object is missing';
     }
-    this.rows.set(object, row);
+    this.drawnRows.set(object, row);
     return row;
   }
 
@@ -516,6 +524,7 @@ export class HierarchyPanel {
   }
 
   private updateSelection(): void {
+    if (this.renderQueued) return; // which does this too
     const active = this.editor.activeObject;
     for (const [object, row] of this.rows) {
       const selected = this.editor.isSelected(object);
