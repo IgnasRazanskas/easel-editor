@@ -18,7 +18,7 @@ import { createProject } from '../projects/create-project';
 import { registerPackage } from '../projects/packages';
 import { link } from '../projects/packages.test-helpers';
 import { ProjectScanner } from '../projects/scanner';
-import { buildGame, listScenes, type BuildHost, type BuildJob } from './build-game';
+import { buildGame, checkBuild, listScenes, type BuildHost, type BuildJob } from './build-game';
 import { readBuilds } from './build-history';
 
 const MAIN = 'public/scenes/Main.scene.json';
@@ -69,8 +69,8 @@ const beforePlacing = vi.fn<BuildHost['beforePlacing']>();
 const progress = vi.fn();
 const runSteps = vi.fn<BuildHost['runSteps']>();
 
-function build(options: Partial<BuildJob> = {}) {
-  const job: BuildJob = {
+function jobOf(options: Partial<BuildJob>): BuildJob {
+  return {
     root: game,
     temporary: mkdtempSync(join(temporary, 'work-')),
     version: '0.0.1',
@@ -84,8 +84,9 @@ function build(options: Partial<BuildJob> = {}) {
     needed: [],
     ...options,
   };
-  return buildGame(job, { progress, beforePlacing, runSteps });
 }
+const build = (options: Partial<BuildJob> = {}) =>
+  buildGame(jobOf(options), { progress, beforePlacing, runSteps });
 
 beforeEach(async () => {
   vi.resetAllMocks();
@@ -143,6 +144,19 @@ it('builds a new project, without installed packages, into a folder', SLOW, asyn
   expect(result.stored.game).toEqual({ files: result.files, bytes: result.bytes });
   expect(existsSync(join(game, '.easel/builds/0.0.1/game/index.html'))).toBe(true);
   await expect(build({ overwrite: false })).rejects.toThrow('0.0.1 is built already');
+});
+
+it('does not build a game whose files would ignore the tick rate', async () => {
+  const settings = 'public/game-settings.json';
+  const check = async (): Promise<unknown> => checkBuild(jobOf({}));
+  write('src/easel/api.json', '{ "api": 3 }');
+  await check();
+  write(settings, '{ "tickRate": 30 }');
+  await expect(check()).rejects.toThrow(
+    'too old for a tick rate of 30. Replace the folder src/easel',
+  );
+  write('src/easel/api.json', '{ "api": 4 }');
+  await check();
 });
 
 it('leaves out the assets that the scenes and code in the build do not use', SLOW, async () => {

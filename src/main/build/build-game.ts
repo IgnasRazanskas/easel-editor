@@ -14,10 +14,13 @@ import type {
   StoredBuild,
   UnusedAssets,
 } from '../../shared/build';
+import { GAME_SETTINGS_PATH, gameSettings, TICK_RATES } from '../../shared/game-settings';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { withoutLooks } from '../../shared/object-looks';
 import { isPackageAsset, PREFAB_FILE_EXTENSION, PUBLIC_FOLDER } from '../../shared/project';
+import { readJson } from '../projects/json-file';
 import { checkPackageApis } from '../projects/package-problems';
+import { gameApi } from '../projects/template/easel-packages.mjs';
 import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../projects/vite-setup';
 import { findBuild, storeBuild } from './build-history';
 import { APP_MARKER_FOLDER, writeDesktopApp, type AppDetails } from './desktop-app';
@@ -116,6 +119,7 @@ export async function checkBuild(
   }
   await checkDestination(root, destination, job.format);
   checkPackageApis(root);
+  checkTickRate(root);
   const places = [{ name: 'the game', path: destination }];
   for (const { isOn, title, destination } of job.steps) {
     if (isOn && destination !== null)
@@ -130,6 +134,18 @@ export async function checkBuild(
     throw new Error(`Build ${other.name} and ${name} into separate folders, not one in the other.`);
   }
   return { root, destination, all };
+}
+
+/** The API whose `physics.js` has a tick rate. Those before it always take 60 steps in a second. */
+const TICK_RATE_API = 4;
+
+/** Play has the files of this Easel, so without a message only the build would have another rate. */
+function checkTickRate(root: string): void {
+  const { tickRate } = gameSettings(readJson(join(root, GAME_SETTINGS_PATH)));
+  if (tickRate === TICK_RATES[0] || gameApi(root) >= TICK_RATE_API) return;
+  throw new Error(
+    `The files of Easel in this project are too old for a tick rate of ${tickRate}. Replace the folder src/easel by that of a new project, or choose ${TICK_RATES[0]} in Game Settings.`,
+  );
 }
 
 /**
