@@ -78,6 +78,11 @@ function colorEntries(editor: Editor, object: GameObject): MenuEntry[] {
   ];
 }
 
+/** Those of the objects, and of everything inside them, that have children. */
+function parentsIn(tops: readonly GameObject[]): GameObject[] {
+  return tops.flatMap((top) => [...top.walk()].filter((object) => object.children.length > 0));
+}
+
 type DropPosition = 'before' | 'inside' | 'after';
 
 /**
@@ -316,6 +321,34 @@ export class HierarchyPanel {
   private toggleCollapsed(object: GameObject): void {
     this.setCollapsed(object, !this.collapsed.has(object.id));
     this.render();
+  }
+
+  /** Shows or hides the children of these objects and of everything inside them. */
+  private setAllCollapsed(tops: readonly GameObject[], isCollapsed: boolean): void {
+    for (const object of parentsIn(tops)) {
+      if (isCollapsed) this.collapsed.add(object.id);
+      else this.collapsed.delete(object.id);
+    }
+    this.events.emit('collapsed-changed', undefined);
+    this.render();
+  }
+
+  /** Expand All and Collapse All, for these objects and everything inside them. */
+  private collapseEntries(tops: readonly GameObject[]): MenuEntry[] {
+    // A search decides itself what shows.
+    const parents = this.words.length > 0 ? [] : parentsIn(tops);
+    return [
+      {
+        label: 'Expand All',
+        disabled: !parents.some((object) => this.collapsed.has(object.id)),
+        action: () => this.setAllCollapsed(tops, false),
+      },
+      {
+        label: 'Collapse All',
+        disabled: parents.every((object) => this.collapsed.has(object.id)),
+        action: () => this.setAllCollapsed(tops, true),
+      },
+    ];
   }
 
   /** @param collapsed The objects whose children are hidden at first. */
@@ -606,9 +639,17 @@ export class HierarchyPanel {
             disabled: !canPaste,
             action: () => this.editor.pasteObjects(null),
           },
+          { separator: true },
+          ...this.collapseEntries(this.editor.scene.roots),
         );
       } else {
-        entries.push({ separator: true }, ...this.objectEntries(object), ...this.packageEntries());
+        entries.push(
+          { separator: true },
+          ...this.objectEntries(object),
+          { separator: true },
+          ...this.collapseEntries(this.editor.selection),
+          ...this.packageEntries(),
+        );
       }
       showContextMenu(e.clientX, e.clientY, entries);
     });

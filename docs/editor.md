@@ -267,7 +267,12 @@ objects added to an instance and objects that something was removed from.
 - Right-clicking an object also has **Cut**, **Copy**, **Paste** (next to it), **Paste As Child**,
   **Rename**, **Disable** (or **Enable**, for the selected objects), **Duplicate**,
   **Replace With…**, **Delete**, **Color**, **Transform** ([these actions](#transform-actions)), and
-  for prefab instances the **Prefab** menu. Right-clicking empty space has **Paste**.
+  for prefab instances the **Prefab** menu. Right-clicking empty space or the scene's row at the top
+  has **Paste**.
+- **Expand All** and **Collapse All** in the right-click menu show or hide the children of the
+  selected objects and of everything inside them. Right-clicking the scene's row at the top, or empty
+  space, does it for all objects of the scene (in prefab mode, of the prefab). They are greyed out
+  when there is nothing to change and while searching. Undo does not take them back.
 - **Color** ▸ **Red**, **Orange**, **Yellow**, **Green**, **Teal**, **Blue**, **Purple** or **Gray**
   colors the background of the rows of the selected objects, like the layers of Photoshop. Objects
   inside them take on the color, unless they or something closer around them has a color of its own;
