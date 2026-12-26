@@ -141,7 +141,8 @@ in `src/easel/`. Files that someone changed are listed in the question. **Replac
 the Recycle Bin or Trash first, and **Cancel** changes nothing and does not import the package.
 `src/main.js` and `vite.config.js` belong to the game and stay as they are. If `package.json` of the game
 lacks something that the newer files import, Easel adds it and says that `npm install` is needed.
-Games without such a package keep their files.
+Games without such a package keep their files, unless they have
+[static objects](scene-format.md#static-objects) and are built with **Update and Build**.
 
 Older games get everything that a package uses from `game`, and the events `physics:frame` and
 `physics:body`, in this way. Play always uses the files of Easel itself. `npm run dev`, `npm run build` and

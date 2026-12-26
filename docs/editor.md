@@ -1692,6 +1692,13 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
   into the game if there is none. Some steps are only for desktop apps, such as the one that lets players host
   [multiplayer](packages.md#multiplayer) games, and are there while **Windows app** is chosen. A step that is off makes nothing, but its package can still name files that
   the game needs, such as prefabs that only a server spawns.
+- **Update the Easel files of this project?** comes after **Build** if the game has
+  [static objects](scene-format.md#static-objects) and is from an older Easel, whose files would draw them one by
+  one. **Update and Build** replaces `easel-packages.mjs`, `.easel/refresh-prefabs.mjs` and the files in
+  `src/easel/`, and nothing else. Files that someone changed are listed, and go to the Recycle Bin or Trash
+  (**Replace and Build**). **Build Without** builds a game that works the same but is drawn slower, and
+  **Cancel** does nothing. Easel does not ask if the project uses a part of Easel that is a
+  [package](packages.md) now and does not have that package.
 - **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
   and Build**, and saves first.
 

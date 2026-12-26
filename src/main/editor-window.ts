@@ -1,4 +1,12 @@
-import { app, dialog, nativeImage, net, type BaseWindow, type BrowserWindow } from 'electron';
+import {
+  app,
+  dialog,
+  nativeImage,
+  net,
+  shell,
+  type BaseWindow,
+  type BrowserWindow,
+} from 'electron';
 import { basename, join } from 'node:path';
 import {
   appSystem,
@@ -34,6 +42,8 @@ import { readJson } from './projects/json-file';
 import { packageInstructions, packagePages } from './projects/package-ai';
 import { belowPublic } from './projects/paths';
 import { packageCan, requirePackage } from './projects/package-permission';
+import { updateGameFiles } from './projects/game-files';
+import { checkStaticFiles, questionAboutStatic } from './projects/static-files';
 import type { ProjectSession } from './projects/session';
 import { PackagePrograms } from './programs/package-programs';
 import { ProgramDownloads } from './programs/program-downloads';
@@ -327,6 +337,8 @@ export class EditorWindow {
     try {
       // Writes of the editor that are still going on come first.
       await this.session.contents();
+      if (!(await this.updateForStatic(options.scenes))) return null;
+      signal.throwIfAborted();
       const { packages } = this.session;
       const packageOf = ({ key }: BuildStepChoice): string => key.slice(0, key.lastIndexOf('/'));
       const isApp = appSystem(options.format) !== null;
@@ -364,6 +376,26 @@ export class EditorWindow {
       this.building = null;
       this.buildSteps = null;
     }
+  }
+
+  /**
+   * Offers newer files of Easel to a game that would draw its static objects one by one.
+   * @returns False if there should be no build.
+   */
+  private async updateForStatic(scenes: readonly string[]): Promise<boolean> {
+    const root = this.session.project.path;
+    const outdated = await checkStaticFiles(root, scenes);
+    if (!outdated) return true;
+    const { buttons, ...texts } = questionAboutStatic(outdated);
+    const { response } = await dialog.showMessageBox(this.window, {
+      type: 'question',
+      ...{ ...texts, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true },
+    });
+    if (response === 0) {
+      const left = await updateGameFiles(root, outdated, (path) => shell.trashItem(path));
+      if (left) await dialog.showMessageBox(this.window, { type: 'info', message: left });
+    }
+    return response !== buttons.length - 1;
   }
 
   /** Stops the build that is running, unless it replaces the last one already. */

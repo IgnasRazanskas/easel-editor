@@ -310,7 +310,8 @@ What scripts have to know:
 
 Changes in the editor while the game runs are followed, but what becomes static then is only merged after
 starting Play again. A project made by an older Easel has older game files, which ignore `static`:
-They draw the objects one by one until the files in `src/easel/` are replaced by those of a new project.
+[Build Game](editor.md#build-game) asks to update them. `npm run dev` and `npm run build` do not ask, and
+draw the objects one by one until then.
 
 ### Scene icons
 
