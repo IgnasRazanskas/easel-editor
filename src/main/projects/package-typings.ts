@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { readText, updateGeneratedFile } from './generated-file';
 import { readPackageJson } from './package-info';
 import { resolveInside } from './paths';
 import { packageList } from './template/easel-packages.mjs';
@@ -83,23 +84,12 @@ function typesFolders(root: string): string[] {
  * is the same for everyone on the project.
  */
 function declarePackages(root: string, names: readonly string[]): void {
-  const file = join(root, PACKAGES_DECLARATION_FILE);
-  const existing = readText(file)?.replaceAll('\r\n', '\n');
-  if (existing !== undefined && !existing.startsWith(GENERATED)) return;
-  if (names.length === 0) {
-    if (existing !== undefined) rmSync(file);
-    return;
-  }
   const modules = names.map(
     (name) =>
       `declare module '${name}' {\n  import all = require('@types/${name}');\n  export = all;\n}\n`,
   );
-  const contents = [`${GENERATED}\n`, ...modules].join('\n');
-  if (existing === contents) return;
-  // Not in a project that is gone, or that keeps its code elsewhere.
-  if (!existsSync(join(root, 'src'))) return;
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, contents);
+  const body = modules.length > 0 ? `\n${modules.join('\n')}` : null;
+  updateGeneratedFile(root, PACKAGES_DECLARATION_FILE, GENERATED, body);
 }
 
 function writeTypings(root: string, name: string, folder: string): void {
@@ -204,12 +194,4 @@ function pointTo(index: string): string {
 function stampOf(file: string): string {
   const { mtimeMs, size } = statSync(file);
   return `${mtimeMs}:${size}`;
-}
-
-function readText(file: string): string | null {
-  try {
-    return readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
 }
