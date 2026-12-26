@@ -9,16 +9,19 @@ import {
 } from './physics-settings.js';
 import { colliderDesc } from './physics-shapes.js';
 
-const STEP = 1 / 60;
-const MAX_STEPS = 8;
+/** Seconds that a frame can catch up, whatever the tick rate is. */
+const MAX_LAG = 8 / 60;
 let ready;
 
-/** Startup and the standalone scene/prefab loaders all share one world per application. */
-export async function initPhysics(app) {
+/**
+ * Startup and the standalone scene/prefab loaders all share one world per application, with the tick
+ * rate of whoever comes first. That is startup, which knows the game settings.
+ */
+export async function initPhysics(app, tickRate = 60) {
   if (app.physics) return app.physics;
   ready ??= RAPIER.init();
   await ready;
-  return (app.physics ??= new Physics(app));
+  return (app.physics ??= new Physics(app, tickRate));
 }
 
 function bodyDesc(entity, settings, shape) {
@@ -109,14 +112,14 @@ class Character {
     this.grounded = false;
   }
 
-  step({ body, collider, position }, gravity) {
+  step({ body, collider, position }, gravity, dt) {
     const { controller, delta, up, motion } = this;
     const strength = up.copy(gravity).length();
     if (strength) up.mulScalar(-1 / strength);
     else up.copy(Vec3.UP);
     controller.setUp(up);
-    this.verticalSpeed -= strength * this.gravityScale * STEP;
-    delta.addScaled(up, this.verticalSpeed * STEP);
+    this.verticalSpeed -= strength * this.gravityScale * dt;
+    delta.addScaled(up, this.verticalSpeed * dt);
     controller.computeColliderMovement(
       collider,
       delta,
@@ -230,13 +233,13 @@ class PhysicsBody {
     this.previousRotation.copy(this.rotation);
   }
 
-  beforeStep(gravity) {
+  beforeStep(gravity, dt) {
     const { entity, body } = this;
     if (body.isEnabled() !== entity.enabled) body.setEnabled(entity.enabled);
     if (!entity.enabled) return;
     if (this.simulated) this.savePose();
     if (body.isKinematic()) {
-      if (this.character && !this.remote) this.character.step(this, gravity);
+      if (this.character && !this.remote) this.character.step(this, gravity, dt);
       else body.setNextKinematicTranslation(entity.getPosition());
       body.setNextKinematicRotation(entity.getRotation());
     }
@@ -260,9 +263,9 @@ class Physics {
   byCollider = new Map();
   notifications = [];
 
-  constructor(app) {
+  constructor(app, tickRate) {
     this.app = app;
-    this.world.timestep = STEP;
+    this.tickRate = tickRate;
     app.on('update', this.update, this);
     app.once('destroy', () => {
       app.off('update', this.update, this);
@@ -275,6 +278,16 @@ class Physics {
       this.world.free();
       delete app.physics;
     });
+  }
+
+  /** Steps per second. The package Multiplayer sets it to that of the server while it is connected. */
+  get tickRate() {
+    return this.rate;
+  }
+  set tickRate(rate) {
+    this.rate = rate;
+    this.dt = 1 / rate;
+    this.world.timestep = this.dt;
   }
 
   addEntities(objects, entities) {
@@ -370,8 +383,9 @@ class Physics {
   }
 
   step() {
-    this.app.fire('physics:step', STEP);
-    for (const entry of this.bodies) entry.beforeStep(this.world.gravity);
+    const { dt } = this;
+    this.app.fire('physics:step', dt);
+    for (const entry of this.bodies) entry.beforeStep(this.world.gravity, dt);
     this.world.step(this.events);
     for (const entry of this.bodies) {
       if (entry.simulated && entry.entity.enabled) entry.readPose();
@@ -386,12 +400,12 @@ class Physics {
 
   update(dt) {
     // Drop excess time on a long stall instead of chasing an ever-growing backlog.
-    this.elapsed += Math.min(dt, STEP * MAX_STEPS);
-    while (this.elapsed >= STEP) {
+    this.elapsed += Math.min(dt, MAX_LAG);
+    while (this.elapsed >= this.dt) {
+      this.elapsed -= this.dt; // first, as what a step does can change the rate
       this.step();
-      this.elapsed -= STEP;
     }
-    const alpha = this.elapsed / STEP;
+    const alpha = this.elapsed / this.dt;
     for (const entry of this.bodies) entry.interpolate(alpha);
     // Everything is in place now. `alpha` is how far this frame is from the last step to the next.
     this.app.fire('physics:frame', alpha, dt);

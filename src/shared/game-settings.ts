@@ -2,6 +2,7 @@ export {
   gameSettings,
   validImports,
   RESERVED_LAYERS,
+  TICK_RATES,
   TRANSPARENT_SORTS,
   type TransparentSort,
   type GameSettings,

@@ -77,7 +77,7 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
     const assets = projectAssets(app);
     // Before physics, so what packages move is there before the bodies that follow it.
     await startPackages(app, packages, settings);
-    await Promise.all([assets.prepare(), initPhysics(app)]);
+    await Promise.all([assets.prepare(), initPhysics(app, settings.tickRate)]);
     await Promise.all(
       settings.preload.map(async (path) => {
         const asset = await assets.load(path);

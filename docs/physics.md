@@ -165,6 +165,45 @@ export class Walk extends Script {
 }
 ```
 
+## Tick rate
+
+The tick rate is how many steps physics takes in a second. It is one setting for the whole game, **Tick rate**
+on the tab **Physics** of [Game Settings](game-settings.md#physics), saved as `tickRate` in
+`public/game-settings.json`:
+
+```json
+{ "tickRate": 30 }
+```
+
+| `tickRate` | Length of a step | Use it for                                                                            |
+| ---------- | ---------------- | ------------------------------------------------------------------------------------- |
+| `60`       | 1/60 s           | The default, also without the field. Fast or exact games: shooters, racing, platforms |
+| `30`       | 1/30 s           | Many players on one server, many bodies, slow computers and phones                    |
+
+- Only 30 and 60 work. Any other value counts as 60.
+- With the package [Multiplayer](packages.md#multiplayer), the rules (`serverUpdate`), prediction
+  (`predictedUpdate`) and the server run at the same rate. While a game is connected, it takes the rate of its
+  server, so all players of a match have the same one.
+- **It looks as smooth at 30 as at 60.** Physics draws its bodies between their last two steps, on screens of any
+  speed, and `update` of scripts still runs in each frame. So what follows a body, such as a camera, belongs in
+  `update` or `physics:frame` and not in `physics:step`, where it would be seen to jump. Turn a camera from
+  the mouse in `update` too. Bodies are drawn up to one step late, which is 33 ms at 30.
+- **Fast objects pass through thin walls more easily at a lower rate**, because they go further in each step: at
+  20 m/s that is 0.33 m at 60 and 0.67 m at 30. Give fast bodies `"ccd": true` (**Continuous Detection**), make
+  walls thicker than the way of one step, or use `raycast` for bullets. A character controller does not pass
+  through walls, however far it moves in a step.
+- Piles of boxes and joints are a little softer at 30, and jumps get a little less high: about 5 cm of a jump with
+  6 m/s. Try the game again after you change the rate.
+- A character that runs down a steep slope needs a **Snap to Ground** as large as it goes down in one step, or it
+  leaves the ground for a moment: 0.2 m is enough for 6 m/s at 45° and a rate of 30.
+- In scripts, multiply what happens in `physics:step` by its `dt`. Count seconds, not steps. A force from
+  `applyForce` needs nothing: physics takes the length of the step into account.
+  `this.app.physics.tickRate` tells the rate. Do not set it: that is for Multiplayer.
+- Play has to be started again after a change.
+- A project whose files in `src/easel/` are of an Easel from before this setting always takes 60 steps outside of
+  Play. Build Game says so and stops if the setting is 30. Replace these files as described for
+  [older projects](projects.md#the-game).
+
 ## Scripts
 
 Play, `npm run dev` and builds initialize `@dimforge/rapier3d-compat` before loading scripts.
@@ -199,9 +238,10 @@ instead. Disabling an entity ends its contacts on the next step. Destroying it e
 them immediately. If a start handler destroys its own entity, the other entity still
 receives the start event before the end event.
 
-Easel calls `world.step()` at 60 Hz after script updates, with up to eight steps per
-frame. It drops excess time after a stall. Listen for `this.app.on('physics:step', callback)`
-to run before each step. The argument is the fixed duration in seconds (1/60).
+Easel calls `world.step()` after script updates, 60 times a second or as often as the
+[tick rate](#tick-rate) says. A frame that took long catches up on at most 8/60 of a second (0.13 s), and
+the time beyond that is dropped. Listen for `this.app.on('physics:step', callback)` to run before each step.
+The argument is the fixed duration in seconds, such as 1/60.
 Easel frees the world when the app is destroyed.
 
 These events of `app` are for scripts and for the [`game/` code of packages](packages.md#code-that-runs-when-the-game-starts):
@@ -209,7 +249,7 @@ These events of `app` are for scripts and for the [`game/` code of packages](pac
 | Event           | Arguments        | When                                                                                    |
 | --------------- | ---------------- | --------------------------------------------------------------------------------------- |
 | `physics:body`  | `entity`, `body` | A body was made, as `entity.physics`. In Play also again when its components are edited |
-| `physics:step`  | `dt`             | Before each step. `dt` is always 1/60                                                   |
+| `physics:step`  | `dt`             | Before each step. `dt` is the length of a step, 1/60 or 1/30 of a second                |
 | `physics:frame` | `alpha`, `dt`    | Once in each frame, after the steps, when physics has placed all entities               |
 
 - A frame can have no step or several, so what has to happen in each step belongs in `physics:step`, and what

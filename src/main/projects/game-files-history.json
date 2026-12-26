@@ -30,21 +30,24 @@
     "d94e44ba89fe515c",
     "ede5f76184a695fd",
     "ee117627f447d965",
+    "f523dee992ba1556",
     "ff19d7b1e23083ff"
   ],
-  "src/easel/api.json": ["18aeb7e04c766752", "bb5af1cb71850084"],
+  "src/easel/api.json": ["18aeb7e04c766752", "bb5af1cb71850084", "e01b7a534107c788"],
   "src/easel/game-settings.d.ts": [
     "1e880f0c17c6fa62",
     "1ecbe6e02b855ce7",
     "370204e8fd2e4aee",
     "4ccd5d674120ac74",
     "744085b549cf638e",
+    "8b9657141c1248cb",
     "b3b396e7cf9307ad",
     "c8c001880b6ad9f9",
     "dda94c35df5a634d"
   ],
   "src/easel/game-settings.js": [
     "03f260b7a2d7d550",
+    "14baef2de6940256",
     "6860993a2a7a2f74",
     "74ec26753a6612dd",
     "815dccd07d5a1745",
@@ -136,10 +139,12 @@
     "ca99a1c5c1af4aa4",
     "ce806228da90db0e",
     "dd1eb3e95f4168ae",
+    "eb66a04e41e9705b",
     "ed74466f017f9729",
     "f00e8ebee0327e76"
   ],
   "src/easel/physics.js": [
+    "15fd5b52da8d2138",
     "26f071b1104be886",
     "6afc7a694d05eb29",
     "7f481e1c02e856cb",
@@ -163,6 +168,7 @@
     "55acc96ffdc2c84a",
     "7300e0d4137c0989",
     "7bfafac7958b9e86",
+    "8f7b5117894ae935",
     "908160d46a50251a",
     "935b3ee8889d59bd",
     "b3bebecdbd3b060d",

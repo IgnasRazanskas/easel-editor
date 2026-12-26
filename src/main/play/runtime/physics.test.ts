@@ -425,3 +425,49 @@ it('lets code move a body itself in each frame, after physics placed everything'
   player.physics!.setRemote(false);
   expect(player.physics!.remote).toBe(false);
 });
+
+it.each([30, 60])('moves the same way with %i steps per second, and smoothly', async (tickRate) => {
+  const { initPhysics } = await import('../../projects/template/src/easel/physics.js');
+  const world = await initPhysics(app, tickRate);
+  expect(world.tickRate).toBe(tickRate);
+  const steps: number[] = [];
+  app.on('physics:step', (dt: number) => steps.push(dt));
+  const ball = { type: 'collider', shape: 'sphere' } as const;
+  await loader!.addScene(app, {
+    name: 'Test',
+    settings: { gravity: [0, -10, 0] },
+    objects: [
+      object('Ball', ball, { type: 'rigidbody' }),
+      object('Player', { type: 'character-controller' }, {
+        ...{ type: 'transform', position: [5, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      } as never),
+    ],
+  });
+  const [ball_, player] = ['Ball', 'Player'].map((name) => app.root.findByName(name) as Entity);
+  const seen: number[] = [];
+  for (let frame = 0; frame < 120; frame++) {
+    player!.physics!.character!.move({ x: 2 / 120, y: 0, z: 0 });
+    app.fire('update', 1 / 120);
+    seen.push(player!.getPosition().x);
+  }
+  expect(steps).toHaveLength(tickRate);
+  expect(steps[0]).toBe(1 / tickRate);
+  // A step late, and the error of steps this long.
+  expect(player!.getPosition().x).toBeCloseTo(5 + 2 - 2 / tickRate, 1);
+  for (const entity of [ball_!, player!]) {
+    expect(Math.abs(entity.getPosition().y + 5)).toBeLessThan(15 / tickRate);
+  }
+  // On a screen that is faster than physics, each frame goes on by the same way.
+  const ways = seen.slice(20).map((x, i) => x - seen[i + 19]!);
+  expect(Math.max(...ways)).toBeCloseTo(2 / 120);
+  expect(Math.min(...ways)).toBeCloseTo(2 / 120);
+
+  // A game that joins a server goes on with the steps of that, also after a stall.
+  world.tickRate = 90 - tickRate;
+  steps.length = 0;
+  app.fire('update', 5);
+  expect(steps.length).toBeGreaterThanOrEqual(world.tickRate === 60 ? 8 : 4);
+  expect(steps.length).toBeLessThanOrEqual(world.tickRate === 60 ? 9 : 5);
+  expect(steps[0]).toBe(1 / world.tickRate);
+  expect(world.world.timestep).toBeCloseTo(1 / world.tickRate, 6);
+});

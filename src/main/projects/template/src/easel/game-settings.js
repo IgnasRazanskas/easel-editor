@@ -1,5 +1,7 @@
 export const RESERVED_LAYERS = ['Depth', 'Skybox', 'Immediate', 'UI'];
 export const TRANSPARENT_SORTS = ['back-to-front', 'front-to-back', 'manual', 'none'];
+/** How often physics, rules and prediction can run in a second. The first one is the default. */
+export const TICK_RATES = [60, 30];
 
 function renderLayers(entries) {
   const layers = [];
@@ -117,6 +119,7 @@ export function gameSettings(file) {
         ? file.maxPixelRatio
         : 2,
     graphics: file?.graphics === 'webgpu' ? 'webgpu' : 'webgl2',
+    tickRate: TICK_RATES.includes(file?.tickRate) ? file.tickRate : TICK_RATES[0],
     input: {
       keyboard: input?.keyboard !== false,
       mouse: input?.mouse !== false,

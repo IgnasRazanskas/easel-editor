@@ -147,6 +147,17 @@ it('initializes one Rapier world before scripts, steps it at 60 Hz and uses the 
   expect(steps).toHaveBeenCalledTimes(10);
 });
 
+it('takes as many steps as the game settings say, or 60', async () => {
+  for (const wrong of [undefined, '30', 0, 45]) {
+    expect(gameSettings({ tickRate: wrong }).tickRate).toBe(60);
+  }
+  await start(sceneWith(camera), [], gameSettings({ tickRate: 30 }));
+  const steps = vi.fn();
+  app.on('physics:step', steps);
+  app.fire('update', 3 / 60);
+  expect(steps.mock.calls.map(([dt]) => dt as number)).toEqual([1 / 30]);
+});
+
 it('loads spot, shadow and mesh options before drawing', async () => {
   const thing = await start(
     sceneWith(

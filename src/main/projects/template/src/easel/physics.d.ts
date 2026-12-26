@@ -31,6 +31,11 @@ export interface PhysicsBody {
 export interface Physics {
   readonly rapier: typeof RAPIER;
   readonly world: RAPIER.World;
+  /**
+   * Steps per second: the Tick rate in Game Settings, or that of the server while the package Multiplayer is
+   * connected to one, which sets it. Each step takes `1 / tickRate` seconds.
+   */
+  tickRate: number;
   raycast(
     origin: RAPIER.Vector,
     direction: RAPIER.Vector,
@@ -45,7 +50,8 @@ export interface Physics {
   } | null;
 }
 
-export function initPhysics(app: AppBase): Promise<Physics>;
+/** @param tickRate Default: 60. Changes nothing if the app has physics already. */
+export function initPhysics(app: AppBase, tickRate?: number): Promise<Physics>;
 
 declare module 'playcanvas' {
   interface Entity {

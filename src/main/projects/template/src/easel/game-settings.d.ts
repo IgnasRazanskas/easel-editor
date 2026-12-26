@@ -1,5 +1,6 @@
 export const RESERVED_LAYERS: readonly string[];
 export const TRANSPARENT_SORTS: readonly ['back-to-front', 'front-to-back', 'manual', 'none'];
+export const TICK_RATES: readonly [60, 30];
 export type TransparentSort = (typeof TRANSPARENT_SORTS)[number];
 
 export interface GameSettings {
@@ -20,6 +21,8 @@ export interface GameSettings {
   antialias: boolean;
   maxPixelRatio: number;
   graphics: 'webgl2' | 'webgpu';
+  /** Steps of physics, rules and prediction in a second. The server of the game reads it too. */
+  tickRate: (typeof TICK_RATES)[number];
   input: {
     keyboard: boolean;
     mouse: boolean;

@@ -197,6 +197,9 @@ not PlayCanvas's own Ammo components: there is no `collision` component and no `
 Scripts use `entity.physics`. A collider alone is an obstacle that stays where it is. Move characters
 with `character-controller`, and never set the position of a dynamic body each frame. Read the page
 `physics` for events, triggers, groups and queries. Gravity is in the scene settings.
+Physics takes 60 steps a second, or 30 if `tickRate` in `public/game-settings.json` is 30. Only change that if the
+user asks for it or for less work on servers and slow computers. Never write 1/60 into code: `physics:step`
+gives the length of its step. At 30, fast objects pass through thin walls more easily, so give those `ccd`.
 
 ### Multiplayer
 
@@ -229,8 +232,8 @@ With their next message, you have its docs and tools.
   Project panel and uses **Pack Texture Atlas**.
 - **Lights and look**: shadows, cookies, fog, skybox, tone mapping and baked lightmaps are in light
   components and `update_scene_settings`. Baking is a button in **Scene Settings**, for the user.
-- **Game Settings** (page `game-settings`): resolution, input devices, script order, preloading, render
-  layers and batch groups, in `public/game-settings.json`. Its `icon` (a square PNG or JPEG below
+- **Game Settings** (page `game-settings`): resolution, input devices, the tick rate of physics, script order, preloading,
+  render layers and batch groups, in `public/game-settings.json`. Its `icon` (a square PNG or JPEG below
   `public/`) is the app icon and the favicon of a build, so do not add favicons by hand.
 - **Packages** (page `packages`): shared code, prefabs and assets that projects link by name, below
   `__packages/<name>/assets/` in asset paths. Changes to a folder of the user affect other projects, so
