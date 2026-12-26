@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { appIconFile, favicon, tileIcon, type IconImage } from './app-icon';
+import { appIconFile, favicon, PROGRAM_SIZES, tileIcon, type IconImage } from './app-icon';
 
 let root: string;
 
@@ -49,6 +49,10 @@ it('writes an ICO file with a square PNG of each size', () => {
     expect(file[file.readUInt32LE(at + 12)]).toBe(size);
   });
   expect(file.length).toBe(6 + 16 * 3 + 3);
+
+  const large = Buffer.from(favicon(image(512, 512), PROGRAM_SIZES));
+  expect(large.readUInt16LE(4)).toBe(PROGRAM_SIZES.length);
+  expect(large.readUInt8(6 + 16 * PROGRAM_SIZES.indexOf(256))).toBe(0); // means 256
 });
 
 it('gives the list of projects an address, unless the image cannot be read', () => {

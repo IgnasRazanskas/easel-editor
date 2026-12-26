@@ -16,6 +16,8 @@ export interface IconImage {
 }
 
 const FAVICON_SIZES = [16, 32, 48];
+/** Those that Windows shows programs with, from a list of files to large tiles. */
+export const PROGRAM_SIZES = [16, 24, 32, 48, 64, 256];
 /** Twice the size of the tile in the list of projects, for dense screens. */
 const TILE_SIZE = 76;
 
@@ -46,9 +48,12 @@ export function tileIcon(image: IconImage): string | undefined {
   return `data:image/png;base64,${Buffer.from(square(image, TILE_SIZE)).toString('base64')}`;
 }
 
-/** The contents of a `favicon.ico`, with a PNG for each size that browsers ask for. */
-export function favicon(image: IconImage): Uint8Array {
-  const images = FAVICON_SIZES.map((size) => ({ size, png: square(image, size) }));
+/**
+ * The contents of an `.ico` file, with a PNG for each size.
+ * @param sizes By default those that browsers ask for.
+ */
+export function favicon(image: IconImage, sizes: readonly number[] = FAVICON_SIZES): Uint8Array {
+  const images = sizes.map((size) => ({ size, png: square(image, size) }));
   // A header of 6 bytes, 16 bytes about each image, and then the images.
   let offset = 6 + 16 * images.length;
   const header = Buffer.alloc(offset);
@@ -56,8 +61,9 @@ export function favicon(image: IconImage): Uint8Array {
   header.writeUInt16LE(images.length, 4);
   images.forEach(({ size, png }, i) => {
     const at = 6 + 16 * i;
-    header.writeUInt8(size, at);
-    header.writeUInt8(size, at + 1);
+    // 256 does not fit into a byte, and is written as 0.
+    header.writeUInt8(size % 256, at);
+    header.writeUInt8(size % 256, at + 1);
     header.writeUInt16LE(1, at + 4); // planes
     header.writeUInt16LE(32, at + 6); // bits per pixel
     header.writeUInt32LE(png.length, at + 8);

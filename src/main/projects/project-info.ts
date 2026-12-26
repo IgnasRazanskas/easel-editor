@@ -39,3 +39,14 @@ export function toPackageName(name: string): string {
   const words = name.toLowerCase().match(/[a-z0-9]+/g);
   return words?.join('-') ?? 'playcanvas-game';
 }
+
+/** The name of a game as a file or folder can have it on Windows. */
+export function fileNameOf(name: string): string {
+  const text = name
+    // eslint-disable-next-line no-control-regex
+    .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.]+|[\s.]+$/g, '');
+  const isReserved = /^(?:con|prn|aux|nul|com\d|lpt\d)$/i.test(text);
+  return text === '' || isReserved ? 'Game' : text;
+}
