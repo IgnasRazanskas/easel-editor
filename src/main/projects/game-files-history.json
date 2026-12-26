@@ -16,6 +16,7 @@
   "easel-packages.mjs": [
     "04e43e36424ca43b",
     "06ee91177a907819",
+    "15682bdef204bb7a",
     "1984237008d29a29",
     "415cf30b3ec07a1b",
     "4f33b8c8f32a7ad1",
@@ -31,7 +32,7 @@
     "ee117627f447d965",
     "ff19d7b1e23083ff"
   ],
-  "src/easel/api.json": ["bb5af1cb71850084"],
+  "src/easel/api.json": ["18aeb7e04c766752", "bb5af1cb71850084"],
   "src/easel/game-settings.d.ts": [
     "1e880f0c17c6fa62",
     "1ecbe6e02b855ce7",
@@ -95,6 +96,7 @@
     "6fc05014752af624",
     "71d3ba31c77d6bd1",
     "7fde077579d52392",
+    "845b43f53c7b1b18",
     "948acbb417e90318",
     "9858f2a8d27832ce",
     "a5938244fe58df01",
@@ -103,6 +105,7 @@
     "b9d274411667b31d",
     "ce41af7d7f25fe31",
     "d69f24db1154bd05",
+    "d7f95c3287acf763",
     "f5215c9558b06077",
     "f79b79ecacd911f3",
     "fbff6705551e4d99"
@@ -113,7 +116,12 @@
   "src/easel/network-settings.js": ["3e91939fe09ccddd"],
   "src/easel/network.d.ts": ["4426e7ffe84597c6"],
   "src/easel/network.js": ["6027ac61cdddfba0", "ac985c3bed6256c3"],
-  "src/easel/package-runtime.js": ["893e82bd137aff86", "d77c2c0ab1abf37e", "ee88ceac7c7f555d"],
+  "src/easel/package-runtime.js": [
+    "5cb9d644fa7cb4b5",
+    "893e82bd137aff86",
+    "d77c2c0ab1abf37e",
+    "ee88ceac7c7f555d"
+  ],
   "src/easel/particles.d.ts": ["afcbae3677b6250e"],
   "src/easel/particles.js": ["36b21a031cf85562"],
   "src/easel/physics-settings.d.ts": ["295b8d5615a2b480", "38999c61eeddf107", "d525bd523590406e"],

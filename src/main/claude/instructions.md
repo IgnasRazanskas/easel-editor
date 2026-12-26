@@ -241,7 +241,8 @@ With their next message, you have its docs and tools.
   that a value is wrong: do not remove it, tell the user what the tools say about it. To make a type,
   write `components/<name>.json` and `game/index.js` in a package of the user with
   `"easel": { "api": 2 }`. `setup(app, game)` there can also add `app.<name>`, follow scenes and prefabs
-  with `game.onEntities` and load own files with `game.assetUrl`. For only this game, write a script
+  with `game.onEntities`, load own files with `game.assetUrl`, and scenes with `game.loadScene` and
+  `game.addScene` (`"api": 3`). For only this game, write a script
   instead.
 - **What the AI must know to use a package** of the user goes in its `ai/instructions.md`, at most 2,000
   characters, with details in `docs/*.md` and `"ai"` in `easel.uses` (page `packages`). Its editor code adds

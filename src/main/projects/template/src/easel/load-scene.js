@@ -23,7 +23,12 @@ import {
   sceneSettings,
 } from './lighting.js';
 import { findSkeleton, projectAssets } from './load-assets.js';
-import { addPackageComponents, reportEntities } from './package-runtime.js';
+import {
+  addPackageComponents,
+  providedScene,
+  reportEntities,
+  trackScene,
+} from './package-runtime.js';
 import { particleOptions } from './particles.js';
 import { spriteOptions } from './sprites.js';
 import { addScreen, addElement, elementFile, bindElementAsset, addControls } from './world-ui.js';
@@ -65,13 +70,15 @@ const MESHES = {
 };
 
 /**
- * Loads a scene file and adds it to the app. The scripts it uses must be registered first.
+ * Loads a scene file and adds it to the app. The scripts it uses must be registered first. A package can
+ * have the scene already: in a multiplayer game, the one of the server is not loaded a second time.
  * @param {import('playcanvas').AppBase} app
  * @param {string} path - Path below the `public` folder, e.g. `scenes/Main.scene.json`.
  * @returns {Promise<Entity>} The scene's root. Destroy it to unload the scene.
  */
 export async function loadScene(app, path) {
-  return addScene(app, await loadJson(path), path);
+  const load = async () => buildScene(app, await loadJson(path), path);
+  return providedScene(app, path) ?? trackScene(app, path, load());
 }
 
 /**
@@ -82,6 +89,15 @@ export async function loadScene(app, path) {
  * @returns {Promise<Entity>} The scene's root. Destroy it to unload the scene.
  */
 export async function addScene(app, scene, path = null) {
+  return trackScene(app, path, buildScene(app, scene, path));
+}
+
+/**
+ * Like {@link addScene}, with something to wait for.
+ * @param {(root: Entity) => unknown} [prepare] - Gets the root when everything in the scene is there. The
+ *   scripts start when its promise resolves. If it fails, the scene is removed again.
+ */
+export async function buildScene(app, scene, path, prepare) {
   const physics = await initPhysics(app);
   physics.world.gravity = new Vec3(...sceneSettings(scene.settings).gravity);
   const assets = projectAssets(app);
@@ -89,14 +105,31 @@ export async function addScene(app, scene, path = null) {
   await applyEnvironment(app, scene.settings, textureLoader(app));
   const entities = new Map();
   const root = await createEntities(app, scene, scene.name, app.root, undefined, entities);
+  try {
+    await prepare?.(root);
+  } catch (error) {
+    root.destroy();
+    throw error;
+  }
+  if (!root.parent) return root; // someone destroyed it, or the game ended
   const { objects } = scene;
   reportEntities(app, { kind: 'scene', path, root, objects, entities });
   root.enabled = true;
   return root;
 }
 
-/** The files that prefabs were loaded from. */
-const prefabPaths = new WeakMap();
+/** The files that prefabs were loaded from, and scenes that packages load. */
+const paths = new WeakMap();
+
+/** The path of what {@link loadPrefab} or {@link loadSceneFile} returned. */
+export const pathOf = (contents) => paths.get(contents) ?? null;
+
+/** Loads a scene file for a package, which adds it later. */
+export async function loadSceneFile(path) {
+  const scene = await loadJson(path);
+  paths.set(scene, path);
+  return scene;
+}
 
 /**
  * Loads a prefab file. Use {@link addPrefab} to create entities from it, as often as you like.
@@ -105,7 +138,7 @@ const prefabPaths = new WeakMap();
  */
 export async function loadPrefab(path) {
   const prefab = await loadJson(path);
-  prefabPaths.set(prefab, path);
+  paths.set(prefab, path);
   return prefab;
 }
 
@@ -137,7 +170,7 @@ export async function addPrefab(
   );
   const [entity] = holder.children;
   prepare?.(entity);
-  const path = prefabPaths.get(prefab) ?? null;
+  const path = pathOf(prefab);
   reportEntities(app, { kind: 'prefab', path, root: entity, objects, entities });
   entity.reparent(parent); // this starts its scripts
   holder.destroy();

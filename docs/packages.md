@@ -106,9 +106,10 @@ object it works as described here, in every version of Easel.
 
 - `api` is the oldest version of the API for packages that the package works with, a whole number
   of 2 or more. The API is what is in `package.json`, what [editor code](editor-packages.md) can use,
-  and the files in `src/easel/` of a game. It is **2** in this version of Easel, and goes up by one
+  and the files in `src/easel/` of a game. It is **3** in this version of Easel, and goes up by one
   when something is added for packages. Nothing is taken away, so a package that needs 2 also works
-  with 3.
+  with 3. What needs 3 is `loadScene`, `addScene`, `findScene` and `onLoadScene` of
+  [`game`](#code-that-runs-when-the-game-starts).
 - `dependencies` are the [other packages that it needs](#packages-that-need-others), by the names that
   code imports them by. Leave it out if there are none.
 - `uses` lists what its [editor code](editor-packages.md) does outside of the window: `programs`, `files`
@@ -351,6 +352,10 @@ it. It can return a function, which is called when the app is destroyed. `app` i
 | `onEntities(listener)`            | Calls it for each [scene and prefab](#scenes-and-prefabs-that-appear-and-disappear) that is added, before its scripts start |
 | `loadPrefab(path)`                | Loads a prefab by its path below `public/`, such as `__packages/spinner/assets/Top.prefab.json`                             |
 | `addPrefab(prefab, options)`      | Adds it, with the options of [`addPrefab`](projects.md#the-game) but without `app`. Not in `setup` itself, see below        |
+| `loadScene(path)`                 | Loads the file of a scene, without adding it. Needs `"api": 3`, like the next three                                         |
+| `addScene(scene, { prepare })`    | Adds what `loadScene` returned, see [Loading scenes](#loading-scenes)                                                       |
+| `findScene(path)`                 | A promise of the root of the scene with that path that is there or being loaded, whoever loads it, or `null`                |
+| `onLoadScene(listener)`           | Calls it when the game loads a scene. It can return one that is there, see [Loading scenes](#loading-scenes)                |
 | `assetUrl(path)`                  | The complete address of a file in `assets/` of the package: `assetUrl('rules.wasm')`                                        |
 | `settings`                        | A copy of the [Game Settings](game-settings.md). Changing it does nothing                                                   |
 | `package`                         | `{ name, title, version }` of the package                                                                                   |
@@ -375,7 +380,7 @@ it. It can return a function, which is called when the app is destroyed. `app` i
   need it. If `add` throws, only that component is missing.
 - A component whose package is not in the game is left out, with one warning for its type.
 - `game/index.js` can import other files in `game/`, the index, `scripts/` and `components/` of its package, `playcanvas` and
-  other linked packages. It cannot import `src/easel/` of the game, so use `game.loadPrefab` and `game.addPrefab`.
+  other linked packages. It cannot import `src/easel/` of the game, so use what `game` has to load prefabs and scenes.
 - Not possible: `entity.clone()` with such components. Add a prefab again instead.
 
 ### Order at the start and in a frame
@@ -424,6 +429,46 @@ export function setup(app, game) {
   changes that are not saved yet.
 - In a large game, prefabs can appear and disappear many times. Keep `add`, `remove` and listeners cheap, and keep
   nothing about an entity that is gone: one that comes back is a new entity.
+
+### Loading scenes
+
+A package can replace the scene of the game, for example by the one that a server plays. This needs
+`"easel": { "api": 3 }`:
+
+```js
+export function setup(app, game) {
+  const roots = new Set();
+  game.onEntities(({ kind, root }) => {
+    if (kind !== 'scene') return;
+    roots.add(root);
+    return () => roots.delete(root);
+  });
+
+  async function changeTo(path) {
+    const scene = await game.loadScene(path); // throws if the file cannot be read: the old scene is still there
+    for (const root of [...roots]) root.destroy();
+    return game.addScene(scene, {
+      prepare: async (root) => {
+        // Everything in the scene is there. Its scripts start when this is done.
+      },
+    });
+  }
+
+  // loadScene of the game gives this scene instead of loading a second one.
+  game.onLoadScene((path) => (path === 'scenes/Shared.scene.json' ? game.findScene(path) : null));
+}
+```
+
+- `addScene` returns a promise of the root, like [`addScene` of the game](projects.md#the-game). It cannot be
+  called in `setup` itself.
+- `prepare(root)` can return a promise. Until it resolves, the scene is switched off: nothing is drawn, bodies do not
+  collide, scripts and `onEntities` wait. If it throws, the scene is destroyed and `addScene` throws the same.
+- Destroy the old scene first, as in the example. The engine finds components by the ids of objects, so two scenes
+  with the same ids, such as the same file twice or a copy of it, break each other.
+- `findScene` forgets a scene when its root is destroyed. If there are more with the same path, it gives the newest.
+- `onLoadScene` calls the listener with the path each time that code of the game calls `loadScene(app, path)`. If it
+  returns a root or a promise of one, the game gets that. If it returns nothing, the scene is loaded as usual. The
+  first scene of a game does not ask, as it is loaded before scripts run.
 
 A `.wasm` file has to be in `assets/`. Load it with
 `WebAssembly.instantiate(await (await fetch(game.assetUrl('rules.wasm'))).arrayBuffer(), imports)`.

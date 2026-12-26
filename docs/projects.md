@@ -593,6 +593,10 @@ const enemy = await loadPrefab('prefabs/Enemy.prefab.json');
 const entity = await addPrefab(app, enemy, { parent: app.root, position: new Vec3(0, 0, 5) });
 ```
 
+A package can have the scene already, and then `loadScene` returns that one instead of loading it again: in a
+[multiplayer game](packages.md#multiplayer), the scene of the server. So compare the new root with the old one
+before you destroy the old one.
+
 How the loader builds a scene:
 
 - It creates an entity named after the scene and adds every object below it as an entity, with

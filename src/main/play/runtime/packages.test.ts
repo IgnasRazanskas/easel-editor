@@ -34,6 +34,10 @@ interface PackageGame {
   onEntities: (listener: (added: Added) => unknown) => void;
   loadPrefab: (path: string) => Promise<object>;
   addPrefab: (prefab: object, options?: { prepare: (entity: Entity) => void }) => Promise<Entity>;
+  loadScene: (path: string) => Promise<object>;
+  addScene: (scene: object, options?: { prepare: (root: Entity) => unknown }) => Promise<Entity>;
+  findScene: (path: string) => Promise<Entity> | null;
+  onLoadScene: (listener: (path: string) => unknown) => void;
   assetUrl: (path: string) => string;
   addComponent: (type: string, hooks: Hooks) => void;
   attach: (entity: Entity, type: string, data?: Data) => Promise<unknown>;
@@ -60,6 +64,7 @@ interface Runtime {
   ): Promise<{ live: { update(scene: object): Promise<void> } }>;
 }
 interface Loader {
+  loadScene: (app: AppBase, path: string) => Promise<Entity>;
   addScene: (app: AppBase, scene: object) => Promise<Entity>;
   addPrefab: (app: AppBase, prefab: object) => Promise<Entity>;
 }
@@ -482,6 +487,75 @@ it('tells packages when a scene or prefab is there and when it is gone', async (
   expect(log).toEqual(['b: door is gone', 'b: stop', 'remove', 'a: door is gone', 'a: stop']);
   const canvas = document.createElement('canvas'); // for afterEach
   app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
+  expect(error).not.toHaveBeenCalled();
+});
+
+it('lets packages load scenes, and gives those to the game instead of a second one', async () => {
+  const log: string[] = [];
+  class Look extends Script {
+    static override scriptName = 'look';
+    initialize(): void {
+      log.push(`script ${this.entity.name}`);
+    }
+  }
+  let game!: PackageGame;
+  let provided: string | null = null;
+  const setup: Setup = (_app, given) => {
+    game = given;
+    given.onEntities(({ kind, path }) => void log.push(`${kind} ${path}`));
+    given.onLoadScene((path) => (path === provided ? given.findScene(path) : null));
+    given.addComponent('a:a', { add: (entity) => log.push(`add ${entity.name}`) });
+  };
+  const look = { path: 'src/look.js', load: () => Promise.resolve({ Look }) };
+  await start(sceneOf(), entry('a', [simple('a:a')], setup), look);
+  await expect(game.findScene('scenes/Main.scene.json')).resolves.toBe(app.root.findByName('Main'));
+
+  const arena = 'scenes/Arena.scene.json';
+  const file = {
+    ...sceneOf(thing('one', { type: 'a:a' }, { type: 'script:look' })),
+    name: 'Arena',
+  };
+  const fetched = vi.fn(() => Promise.resolve(new Response(JSON.stringify(file))));
+  vi.stubGlobal('fetch', fetched);
+  log.length = 0;
+  let go!: () => void;
+  const scene = await game.loadScene(arena);
+  const adding = game.addScene(scene, {
+    prepare: async (root) => {
+      log.push(`prepare ${root.name}`);
+      await new Promise<void>((resolve) => (go = resolve));
+    },
+  });
+  expect(game.findScene(arena)).not.toBeNull(); // while it loads
+  await vi.waitFor(() => expect(log).toEqual(['add one', 'prepare Arena']));
+  go();
+  const root = await adding;
+  expect(log.splice(0)).toEqual(['add one', 'prepare Arena', `scene ${arena}`, 'script one']);
+
+  // Scripts of a project have a copy of these files of their own in Play.
+  vi.resetModules();
+  const [copy] = Object.values(
+    import.meta.glob<Loader>('../../projects/template/src/easel/load-scene.js'),
+  );
+  const own = await copy!();
+  expect(own.loadScene).not.toBe(loader!.loadScene);
+  provided = arena;
+  await expect(own.loadScene(app, arena)).resolves.toBe(root);
+  expect(fetched).toHaveBeenCalledOnce();
+  provided = null;
+  root.destroy();
+  expect(game.findScene(arena)).toBeNull();
+  const second = await own.loadScene(app, arena);
+  expect(second).not.toBe(root);
+  expect(log.splice(0)).toEqual(['add one', `scene ${arena}`, 'script one']);
+  await expect(game.findScene(arena)).resolves.toBe(second);
+  second.destroy();
+
+  const prepare = (): Promise<never> => Promise.reject(new Error('Too late'));
+  await expect(game.addScene(scene, { prepare })).rejects.toThrow('Too late');
+  expect(app.root.findByName('Arena')).toBeNull();
+  expect(game.findScene(arena)).toBeNull();
+  expect(log).toEqual(['add one']);
   expect(error).not.toHaveBeenCalled();
 });
 

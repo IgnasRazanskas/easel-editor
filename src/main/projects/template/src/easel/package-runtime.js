@@ -1,6 +1,14 @@
 import { Asset, Color, Curve, CurveSet, Entity, Vec2, Vec3, Vec4 } from 'playcanvas';
 import { projectAssets } from './load-assets.js';
-import { addPrefab, loadPrefab, prefabReference, reportUnset } from './load-scene.js';
+import {
+  addPrefab,
+  buildScene,
+  loadPrefab,
+  loadSceneFile,
+  pathOf,
+  prefabReference,
+  reportUnset,
+} from './load-scene.js';
 
 /**
  * Runs the packages of a game: `setup` in the index module of their `game/` folder, and the
@@ -35,6 +43,13 @@ import { addPrefab, loadPrefab, prefabReference, reportUnset } from './load-scen
  *   for each scene and prefab, before its scripts start. What it returns runs when that is gone.
  * @property {typeof loadPrefab} loadPrefab
  * @property {(prefab: object, options?: object) => Promise<Entity>} addPrefab
+ * @property {(path: string) => Promise<object>} loadScene - Loads the file of a scene, without adding it.
+ * @property {(scene: object, options?: { prepare?: (root: Entity) => unknown }) => Promise<Entity>} addScene
+ *   Adds what `loadScene` returned. Its scripts wait for `prepare`. If that fails, the scene is removed.
+ * @property {(path: string) => Promise<Entity> | null} findScene - The root of the scene with that path
+ *   that is there or being loaded, whoever loads it.
+ * @property {(listener: (path: string) => Entity | Promise<Entity> | null | undefined) => void} onLoadScene
+ *   Calls it when the game loads a scene by its path. What it returns is used instead of loading one.
  * @property {(path: string) => string} assetUrl - The address of a file in `assets/` of the package.
  */
 
@@ -46,6 +61,7 @@ import { addPrefab, loadPrefab, prefabReference, reportUnset } from './load-scen
  * @property {boolean} [failed]
  * @property {() => void} [cleanup] - What `setup` returned.
  * @property {Function[]} listeners - Those of `onEntities`.
+ * @property {Function[]} providers - Those of `onLoadScene`.
  */
 
 /**
@@ -58,13 +74,16 @@ import { addPrefab, loadPrefab, prefabReference, reportUnset } from './load-scen
  * @property {Set<{ item: RunningPackage, cleanup: () => void }>} cleanups - What `onEntities` returned
  *   for scenes and prefabs that are still there.
  * @property {Map<string, RunningPackage>} appNames - Who added what to the app.
+ * @property {Set<{ path: string, loading: Promise<Entity> }>} scenes - Those that are there or being
+ *   loaded, the oldest first.
  * @property {Set<string>} reported - The types that the console says are left out.
  */
 
 /** What Easel itself gives to the app and to some entities. */
 const EASEL_PROPERTIES = ['physics'];
 
-const runtimes = new WeakMap();
+// Shared with the copy of this file that scripts of a project import in Play.
+const runtimes = (globalThis[Symbol.for('easel.packages')] ??= new WeakMap());
 
 /** @returns {Runtime} */
 function runtimeOf(app) {
@@ -75,6 +94,7 @@ function runtimeOf(app) {
       added: new Map(),
       cleanups: new Set(),
       appNames: new Map(),
+      scenes: new Set(),
       reported: new Set(),
     });
   }
@@ -98,7 +118,7 @@ export async function startPackages(app, entries, settings) {
   const runtime = runtimeOf(app);
   app.once('destroy', () => stopPackages(runtime));
   for (const { package: about, needs = [], components = [], load } of entries) {
-    const item = { ...about, listeners: [] };
+    const item = { ...about, listeners: [], providers: [] };
     runtime.packages.set(item.name, item);
     for (const type of components) runtime.types.set(type.type, { ...type, package: item });
     const missing = needs.map((name) => runtime.packages.get(name)).find((other) => other?.failed);
@@ -116,6 +136,7 @@ export async function startPackages(app, entries, settings) {
       } catch (error) {
         item.failed = true;
         item.listeners = [];
+        item.providers = [];
         for (const type of runtime.types.values()) if (type.package === item) delete type.hooks;
         for (const [name, owner] of runtime.appNames) if (owner === item) delete app[name];
         console.error(`${item.title} could not start, so the game runs without it:`, error);
@@ -136,6 +157,7 @@ function stopPackages(runtime) {
       if (entry.item === item) cleanUp(runtime, entry);
     }
     item.listeners = [];
+    item.providers = [];
     attempt(`${item.title} could not stop:`, () => item.cleanup?.());
   }
 }
@@ -205,6 +227,15 @@ function gameFor(app, runtime, item, settings) {
       if (!app.physics) throw new Error('Prefabs can only be added after setup.');
       return addPrefab(app, prefab, options);
     },
+    loadScene: loadSceneFile,
+    async addScene(scene, { prepare } = {}) {
+      if (!app.physics) throw new Error('Scenes can only be added after setup.');
+      const path = pathOf(scene);
+      return trackScene(app, path, buildScene(app, scene, path, prepare));
+    },
+    findScene: (path) =>
+      [...runtime.scenes].reverse().find((scene) => scene.path === path)?.loading ?? null,
+    onLoadScene: (listener) => void item.providers.push(listener),
     assetUrl(path) {
       const parts = ['__packages', item.name, 'assets', ...path.split('/')];
       const url = import.meta.env.BASE_URL + parts.map(encodeURIComponent).join('/');
@@ -264,6 +295,34 @@ export function reportEntities(app, added) {
   added.root.once('destroy', () => {
     for (const entry of entries.reverse()) cleanUp(runtime, entry);
   });
+}
+
+/**
+ * Remembers a scene until it is destroyed, for `findScene`.
+ * @param {Application} app
+ * @param {string | null} path
+ * @param {Promise<Entity>} loading
+ */
+export function trackScene(app, path, loading) {
+  if (path === null) return loading;
+  const { scenes } = runtimeOf(app);
+  const scene = { path, loading };
+  const forget = () => scenes.delete(scene);
+  scenes.add(scene);
+  loading.then((root) => (root.parent ? root.once('destroy', forget) : forget()), forget);
+  return loading;
+}
+
+/** The scene that a package has for a path already, so that it is not loaded a second time. */
+export function providedScene(app, path) {
+  for (const { title, providers } of runtimeOf(app).packages.values()) {
+    for (const provider of providers) {
+      let scene;
+      attempt(`${title} could not say if a scene is there:`, () => (scene = provider(path)));
+      if (scene) return scene;
+    }
+  }
+  return null;
 }
 
 /** Only once: the game can end before the scene is destroyed. */

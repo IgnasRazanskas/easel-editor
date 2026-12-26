@@ -61,7 +61,7 @@ it('asks once before it updates the files of an older game, and keeps changed on
   computer().answer = 0;
   const result = await add(game);
   expect(result!.warning).toContain('npm install');
-  expect(gameApi(game)).toBe(2);
+  expect(gameApi(game)).toBe(EASEL_API);
   expect(computer().trashed).toEqual([changed]);
   expect(readFileSync(changed, 'utf8')).toContain('initPhysics');
   expect(readFileSync(join(game, 'src/main.js'), 'utf8')).toBe(main);
