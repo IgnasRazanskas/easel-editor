@@ -219,6 +219,8 @@ With their next message, you have its docs and tools.
 
 - To see when messages were printed, the user can click **Time** in the console of a Play window; do not
   add times to logs.
+- If a game is slow, ask the user to press the tilde key in the Play window, click the frame rate and tell
+  you the numbers, before you change anything. Page `projects` says what each one means and what lowers it.
 - A Play window with two games has a divider the user drags, or right-clicks to make the two even.
   Easel remembers it as `playSplit` in `.easel/user.json`; do not edit that.
 

@@ -7,7 +7,8 @@ import { isSameStack, linkStack, placesIn } from './stack.js';
  * from and the calls that led there, which open in the code editor. What packages print
  * shows beside them, unless it is hidden. The console hides while the developer tools are open, which
  * have a console of their own, see `game-window.ts`. The tilde key adds the frame rate next to the bar,
- * then hides both, then brings back the bar. Vite serves this file to the window, see `play-server.ts`.
+ * then hides both, then brings back the bar. A click on the frame rate shows what a frame costs.
+ * Vite serves this file to the window, see `play-server.ts`.
  */
 
 /** The kinds of message, in the order the console shows them. */
@@ -37,6 +38,51 @@ const MODES = ['console', 'fps', 'hidden'];
 /** How far back the frame rate looks, and how often it is shown, in milliseconds. */
 const FPS_WINDOW = 5000;
 const FPS_REFRESH = 500;
+/**
+ * What a click on the frame rate adds to it. The engine counts all of it in every frame anyway. Times
+ * differ from frame to frame, so they are averages; the others are of the last frame.
+ * @type {{
+ *   label: string,
+ *   title: string,
+ *   read: (stats: import('playcanvas').AppStats) => number | undefined,
+ *   format: (value: number) => string,
+ *   isAverage?: boolean,
+ * }[]}
+ */
+const FRAME_STATS = [
+  {
+    label: 'Draw calls',
+    title: 'How many times the graphics card is told to draw something in a frame, with shadows',
+    read: (stats) => stats.drawCallCount,
+    format: formatNumber,
+  },
+  {
+    label: 'Triangles',
+    title: 'How many triangles are drawn in a frame, with shadows',
+    read: (stats) => stats.primitiveCount,
+    format: formatNumber,
+  },
+  {
+    label: 'Update',
+    title: 'Time of the processor for scripts, physics and animations in a frame',
+    read: (stats) => stats.cpuUpdateTime,
+    format: formatDuration,
+    isAverage: true,
+  },
+  {
+    label: 'Render',
+    title: 'Time of the processor for preparing what is drawn in a frame',
+    read: (stats) => stats.cpuRenderTime,
+    format: formatDuration,
+    isAverage: true,
+  },
+  {
+    label: 'GPU memory',
+    title: 'About how much memory textures and meshes take on the graphics card',
+    read: (stats) => stats.vramTotalBytes,
+    format: (bytes) => `${(bytes / 1024 ** 2).toFixed(1)} MB`,
+  },
+];
 /** Set on the page while the developer tools are open. */
 export const DEV_TOOLS_ATTRIBUTE = 'data-devtools';
 
@@ -134,14 +180,16 @@ export function installConsole({ target = console, win = window, storage } = {})
 
   const ui = createUi(doc, settings);
   doc.body.append(ui.root);
-  const fpsMeter = createFpsMeter(win, ui.fps);
+  /** @type {import('playcanvas').AppBase | null} */
+  let app = null;
+  const fpsMeter = createFpsMeter(win, ui, () => app?.stats);
   let mode = MODES[0];
 
   const filter = () => ({ ...settings, search });
   const save = () => {
     try {
-      const { hiddenTypes, only, hide, height, hiddenPanes, timestamps } = settings;
-      const saved = { hiddenTypes, only, hide, height, hiddenPanes, timestamps };
+      const { hiddenTypes, only, hide, height, hiddenPanes, timestamps, frameStats } = settings;
+      const saved = { hiddenTypes, only, hide, height, hiddenPanes, timestamps, frameStats };
       settingsStorage?.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
       // The console works without remembering its filters.
@@ -446,6 +494,12 @@ export function installConsole({ target = console, win = window, storage } = {})
     ui.timeToggle.setAttribute('aria-pressed', String(settings.timestamps));
   }
 
+  function renderFrameStats() {
+    ui.frameStats.hidden = !settings.frameStats;
+    ui.fps.setAttribute('aria-expanded', String(settings.frameStats));
+    fpsMeter.showStats(settings.frameStats);
+  }
+
   function setExpanded(isExpanded) {
     settings.expanded = isExpanded;
     ui.root.classList.toggle('expanded', isExpanded);
@@ -478,6 +532,11 @@ export function installConsole({ target = console, win = window, storage } = {})
   // Controls
   ui.bar.addEventListener('click', () => setExpanded(true));
   ui.collapse.addEventListener('click', () => setExpanded(false));
+  ui.fps.addEventListener('click', () => {
+    settings.frameStats = !settings.frameStats;
+    save();
+    renderFrameStats();
+  });
   ui.clear.addEventListener('click', clear);
 
   ui.timeToggle.addEventListener('click', () => {
@@ -561,6 +620,7 @@ export function installConsole({ target = console, win = window, storage } = {})
 
   renderFilters();
   renderTimestamps();
+  renderFrameStats();
   setExpanded(false);
   render();
 
@@ -608,6 +668,13 @@ export function installConsole({ target = console, win = window, storage } = {})
      */
     linkFiles(fileLinks) {
       links = fileLinks;
+    },
+    /**
+     * Shows what the frames of this app cost, next to the frame rate.
+     * @param {import('playcanvas').AppBase} game
+     */
+    measure(game) {
+      app = game;
     },
     /**
      * Calls back each time something is printed from now on.
@@ -663,8 +730,18 @@ export function fpsStats(durations) {
   };
 }
 
-/** Writes the frame rate of the last seconds into `label`, from `start` to `stop`. */
-function createFpsMeter(win, label) {
+/**
+ * Writes the frame rate of the last seconds onto the page, from `start` to `stop`, and what the
+ * frames cost while that is shown.
+ * @param {Window} win
+ * @param {{ fpsLabel: HTMLElement, frameStatValues: HTMLElement[] }} ui
+ * @param {() => import('playcanvas').AppStats | undefined} getStats
+ */
+function createFpsMeter(win, { fpsLabel, frameStatValues }, getStats) {
+  let areStatsShown = false;
+  /** Sums of the averages since they were last written, in the order of `FRAME_STATS`. */
+  const sums = FRAME_STATS.map(() => 0);
+  let summed = 0;
   let run = 0;
   let durations = [];
   let total = 0;
@@ -683,11 +760,13 @@ function createFpsMeter(win, label) {
       while (durations.length > 1 && total > FPS_WINDOW) total -= durations.shift();
     }
     last = time;
+    if (areStatsShown) addStats();
     shownAt ??= time;
     const stats = time - shownAt >= FPS_REFRESH ? fpsStats(durations) : null;
     if (stats) {
       const [min, avg, max] = [stats.min, stats.avg, stats.max].map(Math.round);
-      label.textContent = `FPS min ${min} · avg ${avg} · max ${max}`;
+      fpsLabel.textContent = `FPS min ${min} · avg ${avg} · max ${max}`;
+      if (areStatsShown) writeStats();
       shownAt = time;
     }
     next(id);
@@ -697,6 +776,29 @@ function createFpsMeter(win, label) {
     win.requestAnimationFrame((time) => frame(id, time));
   }
 
+  function addStats() {
+    const stats = getStats();
+    if (!stats) return;
+    FRAME_STATS.forEach(({ read, isAverage }, index) => {
+      if (isAverage) sums[index] += read(stats);
+    });
+    summed += 1;
+  }
+
+  function writeStats() {
+    const stats = getStats();
+    FRAME_STATS.forEach(({ read, format, isAverage }, index) => {
+      const value = isAverage && summed > 0 ? sums[index] / summed : stats && read(stats);
+      frameStatValues[index].textContent = Number.isFinite(value) ? format(value) : '–';
+    });
+    clearSums();
+  }
+
+  function clearSums() {
+    sums.fill(0);
+    summed = 0;
+  }
+
   return {
     start() {
       run += 1;
@@ -704,11 +806,19 @@ function createFpsMeter(win, label) {
       total = 0;
       last = null;
       shownAt = null;
-      label.textContent = 'FPS …';
+      fpsLabel.textContent = 'FPS …';
+      clearSums();
+      if (areStatsShown) writeStats();
       next(run);
     },
     stop() {
       run += 1;
+    },
+    /** @param {boolean} areShown */
+    showStats(areShown) {
+      areStatsShown = areShown;
+      clearSums();
+      if (areShown) writeStats();
     },
   };
 }
@@ -936,6 +1046,14 @@ function formatTime(time) {
   return `${clock.join(':')}.${pad(date.getMilliseconds(), 3)}`;
 }
 
+function formatNumber(value) {
+  return value.toLocaleString('en-US');
+}
+
+function formatDuration(milliseconds) {
+  return `${milliseconds.toFixed(1)} ms`;
+}
+
 function compareNames(a, b) {
   return a.localeCompare(b);
 }
@@ -965,6 +1083,7 @@ function loadSettings(storage) {
     hide: names(saved.hide),
     hiddenPanes: names(saved.hiddenPanes),
     timestamps: saved.timestamps === true,
+    frameStats: saved.frameStats === true,
   };
 }
 
@@ -983,11 +1102,21 @@ function createUi(doc, settings) {
   const bar = element(doc, 'button', { className: 'bar', title: 'Show the console' });
   const badges = element(doc, 'span', { className: 'badges' });
   bar.append(element(doc, 'span', { textContent: 'Console' }), badges);
-  const fps = element(doc, 'span', {
+  const fps = element(doc, 'button', {
     className: 'fps',
-    title: `Frames per second of the last ${FPS_WINDOW / 1000} seconds`,
+    title: `Frames per second of the last ${FPS_WINDOW / 1000} seconds. Click for more or less.`,
     hidden: true,
   });
+  const fpsLabel = element(doc, 'span', { className: 'fps-label' });
+  const frameStats = element(doc, 'span', { className: 'frame-stats' });
+  const frameStatValues = FRAME_STATS.map(({ label, title }) => {
+    const value = element(doc, 'span', { className: 'value' });
+    const row = element(doc, 'span', { className: 'frame-stat', title });
+    row.append(element(doc, 'span', { className: 'label', textContent: label }), value);
+    frameStats.append(row);
+    return value;
+  });
+  fps.append(frameStats, fpsLabel);
   const dock = element(doc, 'div', { className: 'dock' });
   dock.append(bar, fps);
 
@@ -1042,6 +1171,9 @@ function createUi(doc, settings) {
     root,
     bar,
     fps,
+    fpsLabel,
+    frameStats,
+    frameStatValues,
     badges,
     panel,
     resizer,
@@ -1126,6 +1258,7 @@ const STYLE = `
   left: 8px;
   bottom: 8px;
   display: flex;
+  align-items: flex-end;
   gap: 6px;
 }
 #${ROOT_ID}.expanded .dock { bottom: calc(100% + 8px); }
@@ -1137,8 +1270,10 @@ const STYLE = `
   border-radius: 14px;
   background: rgba(30, 30, 30, 0.85);
 }
-#${ROOT_ID} .fps { border: 1px solid #444; white-space: pre; }
-#${ROOT_ID} .fps[hidden] { display: none; }
+#${ROOT_ID} .fps { flex-direction: column; align-items: stretch; gap: 2px; white-space: pre; }
+#${ROOT_ID} .fps[hidden], #${ROOT_ID} .frame-stats[hidden] { display: none; }
+#${ROOT_ID} .frame-stats { padding-bottom: 2px; border-bottom: 1px solid #444; }
+#${ROOT_ID} .frame-stat { display: flex; justify-content: space-between; gap: 16px; }
 #${ROOT_ID} .badges { display: flex; gap: 4px; }
 #${ROOT_ID} .badges:empty { display: none; }
 #${ROOT_ID} .badge, #${ROOT_ID} .count {

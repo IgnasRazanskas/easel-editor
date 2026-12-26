@@ -34,6 +34,7 @@ import { watchStatic } from './static-watch.js';
  * @typedef {object} GameConsole
  * @property {(listener: (message: import('./console.js').Message) => void) => void} onMessage
  * @property {(links: import('./console.js').FileLinks) => void} linkFiles
+ * @property {(app: Application) => void} measure - Shows what the frames of the app cost.
  * @property {(path: string, types: Function[]) => void} addScriptFile
  * @property {(consoles: import('../../../shared/package-play').ConsoleInPlay[]) => void} showPackages -
  *   Shows what packages print.
@@ -67,6 +68,7 @@ export async function play(game) {
     const ui = await loadingUi;
     runUi(() => ui?.showLoading?.(settings.loadingScreen));
     const app = await createApplication(canvas, settings);
+    game.console?.measure(app);
     if (ui) runUi(() => ui.mountUi(app));
     const running = await startGame(app, { ...game, settings }, message);
     canvas.focus();

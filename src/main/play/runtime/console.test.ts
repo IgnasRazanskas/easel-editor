@@ -36,6 +36,7 @@ interface FileLinks {
 interface GameConsole {
   linkFiles: (links: FileLinks) => void;
   addScriptFile: (path: string, types: unknown[]) => void;
+  measure: (app: { stats: object }) => void;
   onMessage: (listener: (message: object) => void) => void;
   readonly entries: Entry[];
   readonly element: HTMLElement;
@@ -361,7 +362,8 @@ it('averages the frame rate over time, not over frames', () => {
   expect(fpsStats([10, 20, 50])).toEqual({ min: 20, avg: 37.5, max: 100 });
 });
 
-it('goes from the console to the frame rate to nothing with the tilde key', () => {
+/** Runs the frames of the page by hand. */
+function mockFrames() {
   let frames: FrameRequestCallback[] = [];
   const spy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
     frames.push(run);
@@ -372,19 +374,25 @@ it('goes from the console to the frame rate to nothing with the tilde key', () =
     frames = [];
     for (const run of due) run(time);
   };
-  const press = (target: EventTarget = document.body, init: KeyboardEventInit = {}) =>
-    target.dispatchEvent(
-      new KeyboardEvent('keydown', { code: 'Backquote', bubbles: true, ...init }),
-    );
+  return { spy, frame, waiting: () => frames.length };
+}
+
+function press(target: EventTarget = document.body, init: KeyboardEventInit = {}): void {
+  target.dispatchEvent(new KeyboardEvent('keydown', { code: 'Backquote', bubbles: true, ...init }));
+}
+
+it('goes from the console to the frame rate to nothing with the tilde key', () => {
+  const { spy, frame, waiting } = mockFrames();
   // Consoles of earlier tests still listen to the window, but they are not on the page.
   const { game } = install();
   const fps = find<HTMLElement>(game, '.fps');
+  const label = find(game, '.fps-label');
   expect([game.element.hidden, fps.hidden]).toEqual([false, true]);
 
   press();
   expect([game.element.hidden, fps.hidden]).toEqual([false, false]);
   for (let time = 0; time <= 600; time += 20) frame(time);
-  expect(fps.textContent).toBe('FPS min 50 · avg 50 · max 50');
+  expect(label.textContent).toBe('FPS min 50 · avg 50 · max 50');
 
   game.expand();
   press(find(game, '.search'));
@@ -397,13 +405,62 @@ it('goes from the console to the frame rate to nothing with the tilde key', () =
   expect(game.element.classList.contains('expanded')).toBe(false);
   frame(620);
   frame(640);
-  expect(frames).toHaveLength(0);
+  expect(waiting()).toBe(0);
 
   press(document.body, { shiftKey: true });
   expect([game.element.hidden, fps.hidden]).toEqual([false, true]);
   press();
   expect(fps.hidden).toBe(false);
-  expect(fps.textContent).toBe('FPS …');
+  expect(label.textContent).toBe('FPS …');
+  spy.mockRestore();
+});
+
+it('shows what a frame costs with a click on the frame rate', () => {
+  const { spy, frame } = mockFrames();
+  const storage = memoryStorage();
+  const { game } = install(storage);
+  const fps = find<HTMLElement>(game, '.fps');
+  const details = find<HTMLElement>(game, '.frame-stats');
+  const values = () =>
+    Array.from(details.querySelectorAll('.value'), (value) => value.textContent ?? '');
+  const read = vi.fn(() => 1234);
+  const stats = {
+    get drawCallCount() {
+      return read();
+    },
+    primitiveCount: 1_500_000,
+    cpuUpdateTime: 1,
+    cpuRenderTime: 3,
+    vramTotalBytes: 10.5 * 1024 ** 2,
+  };
+
+  press();
+  expect(details.hidden).toBe(true);
+  fps.click(); // before the game has started
+  expect(details.hidden).toBe(false);
+  expect(values()).toEqual(['–', '–', '–', '–', '–']);
+  fps.click();
+
+  game.measure({ stats });
+  for (let time = 0; time <= 600; time += 20) frame(time);
+  expect(read).not.toHaveBeenCalled(); // costs nothing while it is closed
+
+  fps.click();
+  expect(values()).toEqual(['1,234', '1,500,000', '1.0 ms', '3.0 ms', '10.5 MB']);
+  // Times are averages of the frames since they were last written.
+  for (let time = 620; time <= 1000; time += 20) {
+    stats.cpuUpdateTime = time % 40 === 0 ? 2 : 4;
+    frame(time);
+  }
+  expect(values()[2]).toBe('3.0 ms');
+  expect(read).toHaveBeenCalledTimes(2);
+
+  // The tilde key leaves it open, and so does a restart of the game.
+  press();
+  press();
+  press();
+  expect([fps.hidden, details.hidden]).toEqual([false, false]);
+  expect(find<HTMLElement>(install(storage).game, '.frame-stats').hidden).toBe(false);
   spy.mockRestore();
 });
 

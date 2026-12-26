@@ -959,7 +959,24 @@ The tilde key (`` ` `` / `~`, left of `1` on a US keyboard) cycles what the game
    collected.
 4. The third press brings back the **Console** button, and the cycle repeats.
 
-It works per game window, and starts over when the game does. While the console is open, the frame
+Click the frame rate to expand it, and again to collapse it. Expanded, it also shows what a frame costs:
+
+| Line           | What it is                                                                                                                                              | If it is high                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Draw calls** | How many times the graphics card was told to draw something in the last frame, with shadows and effects of all cameras. The Vue interface is not in it. | Make what never moves [Static](scene-format.md#static-objects), share materials, let fewer lights cast shadows. |
+| **Triangles**  | How many triangles were drawn in the last frame. Those drawn again for shadows count again.                                                             | Use simpler models, let fewer objects cast shadows.                                                             |
+| **Update**     | Processor time for scripts, physics and animations, in milliseconds per frame.                                                                          | Do less in `update` of scripts, use fewer or simpler colliders.                                                 |
+| **Render**     | Processor time for preparing what is drawn, in milliseconds per frame. It is not the time that the graphics card needs, which is not shown.             | Mostly the same as for draw calls.                                                                              |
+| **GPU memory** | An estimate of the memory that textures and meshes take on the graphics card.                                                                           | Use smaller textures.                                                                                           |
+
+At 60 frames per second there are 16.7 ms for a frame. The numbers update twice a second; the times are
+averages since the last update. Play uses the debug build of the engine, so **Update** and **Render** are
+lower in the finished game, which does not have this display. The tilde key does not collapse it, and
+whether it is expanded is remembered for each player. A game that has locked the mouse has to release it
+first, for example with `Esc`. Scripts can read the same numbers from `this.app.stats`, such as
+`drawCallCount`; `primitiveCount` is `undefined` in the finished game.
+
+The tilde key works per game window, and starts over when the game does. While the console is open, the frame
 rate sits above it. The key does nothing while a text field, `select` or other input has the focus,
 or with `Ctrl`, `Alt` or `Cmd` held. It cannot be turned off or changed. The game still receives
 the key, so avoid using it as a game control.

@@ -237,7 +237,8 @@ developer tools, as in a browser; so do `Ctrl+Shift+J` and `Ctrl+Shift+C`.
   running games. Click it for the full list, and double-click a message to go to the line or object.
   Select a message of a game to see the calls that led to it, and click one to open it.
 - The tilde key (`` ` `` / `~`) adds the frame rate (min, average and max) next to the Console,
-  press it again to hide both, and once more to bring the Console back.
+  press it again to hide both, and once more to bring the Console back. Click the frame rate to also
+  see draw calls, triangles, update and render times and GPU memory.
 - The game is shown by the cameras in the scene, so add a **Camera** first.
 - All scripts of the project are loaded, through a Vite server like the one of `npm run dev`:
   TypeScript, packages and your Vite config work, and running games reload when you edit a script.
