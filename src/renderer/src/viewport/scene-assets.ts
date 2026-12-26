@@ -53,6 +53,8 @@ export class SceneAssets {
   private readonly missingImages = new Set<string>();
   private readonly lightmapVersions = new Map<string, number | undefined>();
   private readonly materials = new Map<string, StandardMaterial>();
+  /** What is being loaded now. */
+  private readonly loading = new Set<Promise<unknown>>();
   private readonly disposers: (() => void)[];
 
   constructor(
@@ -60,9 +62,13 @@ export class SceneAssets {
     private readonly library: ProjectLibrary,
   ) {
     const { materials } = this;
+    const track = <T>(load: Promise<T>): Promise<T> => this.track(load);
     class EditorAssets extends ProjectAssets {
       override materials(): Iterable<StandardMaterial> {
         return materials.values(); // which are not assets here, because they are edited
+      }
+      override loadAll(paths: readonly (string | null | undefined)[]): Promise<Map<string, Asset>> {
+        return track(super.loadAll(paths));
       }
     }
     this.assets = new EditorAssets(app, {
@@ -79,7 +85,27 @@ export class SceneAssets {
     ];
   }
 
-  async lightmaps(path: string): Promise<LightmapFile | null> {
+  /** Resolves once nothing is loading anymore, also what is asked for meanwhile. */
+  async settled(): Promise<void> {
+    while (this.loading.size > 0) {
+      await Promise.allSettled(this.loading);
+      // Those who waited for these files go first, because they may ask for others now.
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+  }
+
+  private track<T>(load: Promise<T>): Promise<T> {
+    const done = (): void => void this.loading.delete(load);
+    this.loading.add(load);
+    load.then(done, done);
+    return load;
+  }
+
+  lightmaps(path: string): Promise<LightmapFile | null> {
+    return this.track(this.readLightmaps(path));
+  }
+
+  private async readLightmaps(path: string): Promise<LightmapFile> {
     const version = this.library.modifiedAt(path);
     this.lightmapVersions.set(path, version);
     const response = await fetch(assetUrl(path, version ?? 0));

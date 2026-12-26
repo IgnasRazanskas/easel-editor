@@ -425,6 +425,11 @@ export class Viewport {
     return this.viewOptions.gizmos && this.viewOptions[kind];
   }
 
+  /** Resolves once the meshes, splats and images of what is shown are loaded, or could not be. */
+  settled(): Promise<void> {
+    return this.assets.settled();
+  }
+
   /** What the scene view looks at, and from where. A scene that is opened starts with the default. */
   get cameraView(): OrbitState {
     return this.editorCamera.view;

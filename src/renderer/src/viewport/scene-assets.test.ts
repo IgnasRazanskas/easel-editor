@@ -614,6 +614,23 @@ describe('the scene view', () => {
     expect(glass?.opacity).toBe(0.5);
   });
 
+  it('settles once the meshes and images of the scene are loaded, or could not be', async () => {
+    const error = vi.spyOn(console, 'error').mockReturnValue();
+    const robot = editor.prefabs.instantiate(editor.library.prefabs.all[0]!);
+    await assets.settled();
+    const body = find(robot, 'Body');
+    expect(render(body).meshInstances.length).toBe(2);
+    expect(materialsOf(body)[0]?.diffuseMap?.width).toBe(4);
+    expect(error).not.toHaveBeenCalled();
+
+    app.loader.getHandler('texture')!.load = (_url, callback) => callback('broken', null);
+    time = 2;
+    readProject();
+    await assets.settled();
+    expect(error).toHaveBeenCalledWith(expect.stringContaining(SKIN));
+    expect(render(body).meshInstances.length).toBe(2);
+  });
+
   it('follows materials that are edited', async () => {
     const body = find(await placeRobot(), 'Body');
     const [metal] = materialsOf(body);
