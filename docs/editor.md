@@ -1630,7 +1630,7 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 ## Build Game
 
 **Build** at the right end of the toolbar, or **File ▸ Build Game…** (`Ctrl+Shift+B`), opens the
-**Build Game** window, which makes a finished web build of the game. Both are unavailable in
+**Build Game** window, which makes a finished game: a web build, or a desktop app. Both are unavailable in
 [prefab mode](#prefab-mode).
 
 ```
@@ -1644,7 +1644,7 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 │ └───────────────────────────────────────────────┘ │
 │ Start scene   [scenes/Main                     ▾] │
 ├───────────────────────────────────────────────────┤
-│ Web build                     [Folder | Zip file] │
+│ Build      [Web folder | Web zip | Windows app]   │
 │ Destination   [dist                  ] [Choose…]  │
 ├───────────────────────────────────────────────────┤
 │ Minify                                       (on) │
@@ -1664,17 +1664,22 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
   checked. At least one has to be.
 - **Start scene** lists the checked scenes. It is the scene the built game opens with. At first it
   is the [start scene of the project](#settings), or else `scenes/Main`.
-- **Web build** is a **Folder** or a **Zip file**. A zip file has `index.html` at its top, as sites
-  such as itch.io expect.
-- **Destination** is relative to the project or a full path. The default is `dist` for a folder and
-  `build/<project name in lower case with hyphens>.zip` for a zip file. **Choose…** asks for one.
+- **Build** says what to make:
+  - **Web folder**, for a web server.
+  - **Web zip**, with `index.html` at its top, as sites such as itch.io expect.
+  - **Windows app**, a folder with a program that players start, such as `My Game.exe`, for Steam or to send to
+    friends. It needs nothing installed. Only offered while Easel runs on Windows. See [Desktop apps](projects.md#desktop-apps).
+- **Destination** is relative to the project or a full path. The default is `dist` for a web folder,
+  `build/<project name in lower case with hyphens>.zip` for a zip file and `build/windows/<project name>` for an app.
+  **Choose…** asks for one.
 - **Minify**, on at first, makes every file of the game as small as it gets, without comments. It does
   not make the game slower. Turn it off to read the code of a build in
   the developer tools of a browser. See [Minified builds](projects.md#minified-builds).
 - **Steps of packages** have a puzzle piece, the name of the package and a switch each, above **Minify**. They
   are there while a [linked package](packages.md) that [adds to Build Game](editor-packages.md#build-game)
   runs in the editor. A step can have options of its own. What it makes goes into its own **Destination**, or
-  into the game if there is none. A step that is off makes nothing, but its package can still name files that
+  into the game if there is none. Some steps are only for desktop apps, such as the one that lets players host
+  [multiplayer](packages.md#multiplayer) games, and are there while **Windows app** is chosen. A step that is off makes nothing, but its package can still name files that
   the game needs, such as prefabs that only a server spawns.
 - **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
   and Build**, and saves first.
@@ -1708,7 +1713,7 @@ have the project in it. The same goes for the folders that steps of packages fil
 ### Build history
 
 The project keeps a copy of every build that succeeded, of the game and what packages made, whatever the
-**Destination** is. **History** at the top of the Build Game window lists them, the newest first, with
+**Destination** is. Of a desktop app, that is all but the browser in it, which is the same in each. **History** at the top of the Build Game window lists them, the newest first, with
 how many there are and how much space they take together. Each has:
 
 - Its version, how long ago it was built (point at it for the date and time), the size of everything
@@ -1726,5 +1731,5 @@ version. The history cannot be changed while a build runs.
 Not possible: starting a build from the history (serve its `game/` folder with any static web server),
 notes on builds, and reading the version in the code of the game.
 
-Also not possible with Build Game: desktop or mobile apps, uploading to a host, and building from the
-command line with these choices.
+Also not possible with Build Game: apps for macOS, Linux and phones, installers, uploading to a host or to Steam,
+and building from the command line with these choices.

@@ -32,6 +32,12 @@ export default tseslint.config(
     },
   },
   {
+    // Electron runs these in the desktop apps of games as they are, and its preload scripts cannot import.
+    files: ['src/main/build/app/*.js'],
+    languageOptions: { sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     // The starting point of new projects and play windows run in the browser.
     files: ['src/main/projects/template/**/*.{js,mjs}', 'src/main/play/runtime/**/*.js'],
     languageOptions: { globals: globals.browser },

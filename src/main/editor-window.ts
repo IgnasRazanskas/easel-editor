@@ -1,17 +1,24 @@
 import { app, dialog, nativeImage, net, type BaseWindow, type BrowserWindow } from 'electron';
 import { basename, join } from 'node:path';
-import type { BuildOptions, BuildProgress, BuildResult, BuildStepChoice } from '../shared/build';
+import {
+  appSystem,
+  type BuildOptions,
+  type BuildProgress,
+  type BuildResult,
+  type BuildStepChoice,
+} from '../shared/build';
 import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
-import { scriptPaths } from '../shared/game-settings';
+import { GAME_SETTINGS_PATH, gameSettings, scriptPaths } from '../shared/game-settings';
 import { packageTitle } from '../shared/packages';
 import { NOTHING_IN_PLAY, type PackagesInPlay } from '../shared/package-play';
 import type { PackageTool } from '../shared/package-tools';
 import type { CodePlace } from '../shared/problems';
 import { isRun } from '../shared/programs';
-import { PUBLIC_FOLDER } from '../shared/project';
+import { PUBLIC_FOLDER, type ProjectInfo } from '../shared/project';
 import { isBareAltKey } from './alt-key';
 import { checkBuild, type BuildHost } from './build/build-game';
 import { BuildSteps } from './build/build-steps';
+import type { AppDetails } from './build/desktop-app';
 import { runBuild } from './build/run-build';
 import { ClaudeService } from './claude/claude-service';
 import { EditorTools } from './claude/editor-tools';
@@ -20,9 +27,10 @@ import claudeInstructions from './claude/instructions.md?raw';
 import { createGameWindow, type GameWindow } from './play/game-window';
 import { PhoneServer } from './play/phone-server';
 import { PlayServer, type Game, type ServedGame } from './play/play-server';
-import { appIconFile, favicon } from './projects/app-icon';
+import { appIconFile, favicon, PROGRAM_SIZES } from './projects/app-icon';
 import startCodeCheck from './projects/check-code-worker?nodeWorker';
 import { CodeCheck } from './projects/code-check';
+import { readJson } from './projects/json-file';
 import { packageInstructions, packagePages } from './projects/package-ai';
 import { belowPublic } from './projects/paths';
 import { packageCan, requirePackage } from './projects/package-permission';
@@ -321,10 +329,11 @@ export class EditorWindow {
       await this.session.contents();
       const { packages } = this.session;
       const packageOf = ({ key }: BuildStepChoice): string => key.slice(0, key.lastIndexOf('/'));
+      const isApp = appSystem(options.format) !== null;
       // Those that are off are only asked which files the game needs, and never keep it from being built.
-      const steps = options.steps.filter(
-        (step) => step.isOn || packageCan(packages, packageOf(step), 'build'),
-      );
+      const steps = options.steps
+        .filter(({ app }) => isApp || app === null)
+        .filter((step) => step.isOn || packageCan(packages, packageOf(step), 'build'));
       this.buildSteps = new BuildSteps(
         root,
         steps.map((step) => {
@@ -340,7 +349,10 @@ export class EditorWindow {
           progress,
         },
       );
-      const checked = { ...options, root, favicon: readFavicon(root) };
+      const checked = {
+        ...{ ...options, steps, root, favicon: readIcon(root) },
+        ...(isApp ? { app: appDetails(this.session.project) } : {}),
+      };
       // Packages can take minutes, so what else is wrong is told before.
       if (steps.length > 0) await checkBuild(checked);
       const job = { ...checked, needed: await this.buildSteps.prepare() };
@@ -445,13 +457,23 @@ export class EditorWindow {
   }
 }
 
-/** The favicon of a build, or nothing for a project without an app icon. */
-function readFavicon(root: string): Uint8Array | undefined {
+/** What makes a desktop app one of this game. */
+function appDetails({ path, name }: ProjectInfo): AppDetails {
+  const { width, height } = gameSettings(readJson(join(path, GAME_SETTINGS_PATH)));
+  const icon = readIcon(path, PROGRAM_SIZES);
+  return { name, electron: process.execPath, icon, width, height };
+}
+
+/**
+ * An `.ico` file of the app icon, or nothing for a project without one.
+ * @param sizes By default those of a favicon.
+ */
+function readIcon(root: string, sizes?: readonly number[]): Uint8Array | undefined {
   const file = appIconFile(root);
   if (file === null) return undefined;
   const image = nativeImage.createFromPath(file);
   if (image.isEmpty()) {
     throw new Error(`Cannot read the app icon ${file}. Choose a PNG or JPEG in Game Settings.`);
   }
-  return favicon(image);
+  return favicon(image, sizes);
 }

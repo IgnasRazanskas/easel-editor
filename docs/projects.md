@@ -201,7 +201,7 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 ```
 
 `build` holds the last choices of [Build Game](editor.md#build-game), written each time it builds:
-the scenes left out, the scene the built game starts with, `"folder"` or `"zip"`, and whether the
+the scenes left out, the scene the built game starts with, `"folder"`, `"zip"` or `"windows"`, and whether the
 build is [minified](#minified-builds). It is left
 out until the first build, and missing fields mean no scene is left out, the `startScene` of the
 project, a folder, and minified. `version` is that of the last build that succeeded,
@@ -234,7 +234,7 @@ whether a section that the user folded or unfolded is open, such as `"map-protot
 [packages remember](editor-packages.md#remembering-values) (`packages`: an object of values for each
 package, by its name), where
 [Build Game](editor.md#build-game) builds to (`buildDestinations`:
-`{ "folder": "", "zip": "" }`, relative to the project or full paths, empty for the default) and
+`{ "folder": "", "zip": "", "windows": "" }`, relative to the project or full paths, empty for the default) and
 steps of packages do (`buildStepDestinations`, such as `{ "tree-baker/file-list": "D:/lists" }`, only those that
 were changed), and for each scene (by its path in the project) where the view camera was, which
 objects are collapsed in the Hierarchy and which objects are hidden in the Scene view with their
@@ -595,7 +595,7 @@ with `app.scripts.add(MyScript)` before loading a scene. Play uses Easel's own l
 ## Building the game
 
 [**Build Game**](editor.md#build-game) in the editor runs `vite build` with the project's
-`vite.config.js`, in production mode, into a folder or zip file:
+`vite.config.js`, in production mode, into a folder or zip file, or into a [desktop app](#desktop-apps):
 
 ```
 index.html
@@ -646,6 +646,55 @@ easel-build.json      Only in a folder, so that Easel may build into it again
 The choices are remembered in [`.easel/project.json`](#settings-in-easel). `npm run build` still
 makes a build of its own in `dist`, with all scenes, everything in `public/` and `base` `/`.
 
+### Desktop apps
+
+With **Windows app**, [Build Game](editor.md#build-game) puts the web build into a program that players start. It
+has the browser of Easel in it (Electron), so it runs on Windows 10 and newer (64 bit) without anything installed.
+The folder is about 360 MB plus the game, a lot less in a zip file:
+
+```
+My Game.exe               Named after the project
+*.dll, *.pak, locales/, … The browser. All of it is needed
+resources/
+  easel-build.json        So that Easel may build into the folder again
+  app/
+    game/                 The web build
+    programs/             What packages add, in <package>/<id>/
+    main.js, preload.js   The window, made by Easel
+    package.json          The name and version of the game
+```
+
+- Give players the **whole folder**, for example as a zip file or as a depot on Steam. The `.exe` alone does not run.
+- **Name**: that of the project, without characters that Windows does not allow in files. Windows also shows it in the
+  Task Manager, with the version of the build.
+- **Icon**: the [app icon](game-settings.md#app-icon) of Game Settings, or the plain one of Windows without it.
+- **Window**: **Width** and **Height** of [Game Settings](game-settings.md#display--input) are its size at first. It is
+  maximized if that does not fit on the screen. **F11** or **Alt+Enter** switches to full screen and back. In a game,
+  `document.documentElement.requestFullscreen()` does that after a click or key, and `window.close()` quits.
+- **Saved games** in `localStorage` or IndexedDB are in `%APPDATA%\<name>`, with the name that the `.exe` has, so they stay after updates. They are not
+  those of a web build, and a project that gets another name starts without them.
+- **`log.txt`** in that folder has the warnings and errors of the game and what its programs printed, since it was started
+  last. Ask players for it when something does not work.
+- Links to web pages open in the browser of the player. The page cannot leave the game.
+- Several copies can run at once, but only the first one saves.
+- Windows can warn about a program that it does not know (**More info**, **Run anyway**), as the app is not signed.
+  Games that Steam installs start without that.
+
+The game can ask whether it is a desktop app. In web builds and in Play, `easelApp` is `undefined`:
+
+```js
+const { easelApp } = globalThis;
+if (easelApp) {
+  easelApp.name; // 'My Game'
+  easelApp.version; // '0.1.4', of the build
+  easelApp.arguments; // what it was started with, such as ['--connect', 'steam://…']
+  easelApp.programs; // of packages: { 'easel-net/hosting': { port: 51234 } }
+}
+```
+
+Not possible: apps for macOS and Linux, building one on another system than Windows, an installer, signing, updates
+by itself, and changing `main.js` (the next build writes it again). The overlay of Steam was not tried.
+
 ### Stored builds
 
 Each build that succeeds is also kept in the project, to test it again later. The
@@ -656,8 +705,8 @@ Each build that succeeds is also kept in the project, to test it again later. Th
   .gitignore            Keeps all of them out of version control
   0.1.4/
     build.json          What the history shows
-    game/               The web build as a folder, also if a zip file was built
-    steps/              What steps of packages made, in <package>/<id>/, apart from what is in the game
+    game/               The web build as a folder, also if a zip file or desktop app was built
+    steps/              What steps of packages made, in <package>/<id>/, apart from what is in the web build
 ```
 
 ```json

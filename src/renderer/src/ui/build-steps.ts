@@ -1,4 +1,4 @@
-import type { BuildStepChoice, SavedStep, StepValues } from '../../../shared/build';
+import type { AppPart, BuildStepChoice, SavedStep, StepValues } from '../../../shared/build';
 import { readOptionValues, type OptionField } from '../../../shared/component-types';
 import { labelFromName } from '../../../shared/labels';
 import { h } from './dom';
@@ -14,6 +14,8 @@ export interface PackageStep {
   icon(): SVGElement;
   /** Where its files go by default, relative to the project. Null if the game gets them. */
   folder: string | null;
+  /** What it adds to desktop apps, if it is only for those. */
+  app: AppPart | null;
   /** Whether it is on until the user says otherwise. */
   isOn: boolean;
   fields: readonly OptionField[];
@@ -100,15 +102,20 @@ export class StepSection {
     return this.step.key;
   }
 
+  /** Shows it or not, as some are only for desktop apps. */
+  show(isApp: boolean): void {
+    this.element.hidden = this.step.app !== null && !isApp;
+  }
+
   /** False while a build could not run this. */
   get isReady(): boolean {
     return !this.isOn.checked || this.step.folder === null || this.destination.value.trim() !== '';
   }
 
   get choice(): BuildStepChoice {
-    const { key, title, folder } = this.step;
+    const { key, title, folder, app } = this.step;
     const destination = folder === null ? null : this.destination.value.trim() || folder;
-    return { key, title, isOn: this.isOn.checked, options: { ...this.values }, destination };
+    return { key, title, isOn: this.isOn.checked, options: { ...this.values }, destination, app };
   }
 
   /** Where the user wants it. Empty for the default, which a package can still change. */

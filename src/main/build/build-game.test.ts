@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NtExecutable } from 'resedit';
 import type { BuildOptions, BuildStepChoice } from '../../shared/build';
 import { createProject } from '../projects/create-project';
 import { registerPackage } from '../projects/packages';
@@ -433,7 +434,7 @@ it('replaces an earlier build, but not after a build that failed', SLOW, async (
 it('adds what packages make, and keeps the earlier build if one fails', SLOW, async () => {
   write('public/trees/oak.png', 'an oak');
   const choice = (id: string, destination: string | null): BuildStepChoice => ({
-    ...{ key: `trees/${id}`, title: id, isOn: true, options: {}, destination },
+    ...{ key: `trees/${id}`, title: id, isOn: true, options: {}, destination, app: null },
   });
   /** Has the packages make files, by the ids of their steps. */
   const make = (files: Record<string, Record<string, string>>, warnings: string[] = []): void => {
@@ -489,6 +490,52 @@ it('adds what packages make, and keeps the earlier build if one fails', SLOW, as
   expect(readFileSync(join(game, 'build/list/list.json'), 'utf8')).toBe('["oak"]');
   expect(readFileSync(join(game, 'dist/about.txt'), 'utf8')).toBe('Oaks');
   expect(await readBuilds(game)).toHaveLength(1);
+});
+
+it('makes a desktop app with the game and what packages add for apps', SLOW, async () => {
+  const electron = join(temporary, 'electron/electron.exe');
+  mkdirSync(dirname(electron));
+  writeFileSync(electron, Buffer.from(NtExecutable.createEmpty(false, false).generate()));
+  const program = { program: 'server', args: ['--port', '{port}'] };
+  let made: Record<string, string> = { 'server.exe': 'a program' };
+  runSteps.mockImplementation((_game, output) => {
+    const folder = join(output, 'net/host');
+    mkdirSync(folder, { recursive: true });
+    for (const [name, text] of Object.entries(made)) writeFileSync(join(folder, name), text);
+    const step = { key: 'net/host', title: 'Host', packageTitle: 'Net', details: '', warnings: [] };
+    return Promise.resolve([{ ...step, destination: null, app: program, folder }]);
+  });
+  const destination = 'build/windows/Orbit';
+  const options = {
+    ...({ format: 'windows', destination } as const),
+    app: { name: 'Orbit: 2', electron, width: 800, height: 600 },
+  };
+  const result = await build(options);
+  const app = join(game, destination);
+  expect(existsSync(join(app, 'Orbit 2.exe'))).toBe(true);
+  const inside = join(app, 'resources/app');
+  expect(JSON.parse(readFileSync(join(inside, 'package.json'), 'utf8'))).toMatchObject({
+    ...{ productName: 'Orbit 2', version: '0.0.1' },
+    easel: { width: 800, programs: [{ key: 'net/host', ...program, program: 'server.exe' }] },
+  });
+  expect(existsSync(join(inside, 'game/index.html'))).toBe(true);
+  // Not among the files of the game, which its page can load.
+  expect(existsSync(join(inside, 'game/server.exe'))).toBe(false);
+  expect(existsSync(join(inside, 'programs/net/host/server.exe'))).toBe(true);
+  expect(result.files).toBeGreaterThan(result.stored.game!.files);
+  expect(result.steps).toMatchObject([{ key: 'net/host', path: null, files: 1 }]);
+  const kept = join(game, '.easel/builds/0.0.1');
+  expect(existsSync(join(kept, 'game/index.html'))).toBe(true);
+  expect(existsSync(join(kept, 'steps/net/host/server.exe'))).toBe(true);
+
+  // Again into the same folder, which has to be a build for that.
+  await build({ ...options, version: '0.0.2' });
+  made = { 'server.txt': 'no program' };
+  await expect(build({ ...options, version: '0.0.3' })).rejects.toThrow(
+    '“Host” of Net made no server.exe.',
+  );
+  expect(existsSync(join(inside, 'programs/net/host/server.exe'))).toBe(true);
+  expect(existsSync(join(app, '.easel-new'))).toBe(false);
 });
 
 describe('refuses, before building', () => {

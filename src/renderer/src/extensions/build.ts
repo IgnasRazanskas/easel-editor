@@ -1,11 +1,11 @@
-import type { BuildStepAnswer, BuildStepCall, StepFolder } from '../../../shared/build';
+import type { AppPart, BuildStepAnswer, BuildStepCall, StepFolder } from '../../../shared/build';
 import { readOptionFields } from '../../../shared/component-types';
 import type { BuildStepsBridge } from '../../../shared/ipc';
 import { PUBLIC_FOLDER } from '../../../shared/project';
 import type { PackageStep } from '../ui/build-steps';
 import { icon as easelIcon } from '../ui/icons';
 import { reasonOf } from '../ui/reason-of';
-import type { Added, Build, BuildFolder, BuildStart, BuildStep } from './editor-api';
+import type { Added, AppProgram, Build, BuildFolder, BuildStart, BuildStep } from './editor-api';
 import { plainly } from './programs';
 import { pictureOf } from './ui-kit';
 
@@ -18,6 +18,11 @@ interface AddedStep extends PackageStep {
   run: BuildStep['run'];
   /** Aborted when the package takes it away. */
   gone: AbortController;
+}
+
+function partOf(app: true | AppProgram): AppPart {
+  if (app === true) return { program: null, args: [] };
+  return { program: app.program.replace(/\.exe$/i, ''), args: (app.args ?? []).map(String) };
 }
 
 /** The steps that packages add to builds. The main process says when each of them runs. */
@@ -58,7 +63,7 @@ export class PackageBuild {
     call: BuildStepCall,
     over: AbortSignal,
   ): Promise<BuildStepAnswer> {
-    const { id, key, phase, isOn, version, minify, scenes, startScene, options } = call;
+    const { id, key, phase, isOn, version, minify, scenes, startScene, options, system } = call;
     const step = this.added.get(key);
     if (!step) throw new Error('Its package does not run.');
     const signal = AbortSignal.any([over, step.gone.signal]);
@@ -69,7 +74,7 @@ export class PackageBuild {
       latest = null;
     };
     const start: BuildStart = {
-      ...{ version, minify, options, signal },
+      ...{ version, minify, options, system, signal },
       scenes: scenes.map((scene) => scene.slice(PUBLIC_FOLDER.length)),
       startScene: startScene?.slice(PUBLIC_FOLDER.length) ?? null,
       progress: (message, part) => {
@@ -126,8 +131,11 @@ export class PackageBuild {
       addStep: (options) => {
         check();
         const { id, title, description = '', folder = null, on = true, icon } = options;
-        const { prepare, needs, run } = options;
-        if (!run && (folder !== null || !prepare)) {
+        const { prepare, needs, run, app = false } = options;
+        if (app !== false && folder !== null) {
+          throw new Error(`The step "${id}" is for desktop apps, so it cannot have a folder.`);
+        }
+        if (!run && (folder !== null || app !== false || !prepare)) {
           throw new Error(`The step "${id}" of the build has no run function.`);
         }
         const fields = readOptionFields(options.options ?? []);
@@ -135,6 +143,7 @@ export class PackageBuild {
           const gone = new AbortController();
           this.added.set(key, {
             ...{ key, packageTitle, title, description, folder, isOn: on, fields },
+            app: app === false ? null : partOf(app),
             icon: () => (icon === undefined ? easelIcon('puzzle') : pictureOf(icon)),
             ...{ prepare, needs, run, gone },
           });

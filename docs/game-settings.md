@@ -291,6 +291,7 @@ the file it is a path below `public/`:
   files do not change. A build fails if `icon` names a file that is missing or cannot be read.
 - The image itself is only in the build if something else uses it
   ([which assets](projects.md#which-assets-are-in-a-build)).
+- A [desktop app](projects.md#desktop-apps) has it as the icon of its program and window, in sizes up to 256 pixels.
 - Play, phones and `npm run build` do not show the icon. Nothing else uses it yet: there is no
-  desktop or mobile app icon, and no `apple-touch-icon` or web app manifest.
+  mobile app icon, and no `apple-touch-icon` or web app manifest.
 - Moving or renaming the image in the Project panel updates `icon`; deleting it clears it.

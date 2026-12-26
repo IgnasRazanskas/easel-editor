@@ -56,7 +56,13 @@ import {
 } from '../shared/version-control';
 import { applySettingsChange, isSettingsChange, readSettings } from './app-settings';
 import { registerAssetScheme, serveAssets } from './asset-protocol';
-import { isBuildOptions, readBuildState, rememberBuild, shownPath } from './build/build-actions';
+import {
+  formatsOf,
+  isBuildOptions,
+  readBuildState,
+  rememberBuild,
+  shownPath,
+} from './build/build-actions';
 import { removeBuild, storedBuildFolder } from './build/build-history';
 import { openInCodeEditor } from './code-editor';
 import { askToOpen, askToSave, showError } from './dialogs';
@@ -675,12 +681,16 @@ function registerEditorIpc(): void {
     steps: Map<string, string | null>;
   } | null = null;
 
-  ipcMain.handle(IpcChannel.ReadBuild, (event) => readBuildState(requireSender(event).session));
+  const formats = formatsOf(process.platform);
+
+  ipcMain.handle(IpcChannel.ReadBuild, (event) =>
+    readBuildState(requireSender(event).session, formats),
+  );
 
   ipcMain.handle(
     IpcChannel.ChooseBuildDestination,
     async (event, kind: unknown, current: unknown): Promise<string | null> => {
-      const isKind = ['folder', 'zip', 'step'].some((other) => other === kind);
+      const isKind = [...formats, 'step'].some((other) => other === kind);
       if (!isKind || typeof current !== 'string') {
         throw new TypeError('chooseDestination expects what to build and a path');
       }
@@ -706,7 +716,7 @@ function registerEditorIpc(): void {
   );
 
   ipcMain.handle(IpcChannel.RunBuild, async (event, options: unknown) => {
-    if (!isBuildOptions(options)) throw new TypeError('run expects what to build');
+    if (!isBuildOptions(options, formats)) throw new TypeError('run expects what to build');
     const sender = requireSender(event);
     await rememberBuild(sender.session, options);
     const result = await sender.build(options);

@@ -31,8 +31,8 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   [animation graph](#animating-a-model) with states, timed transitions and conditions.
 - **Play** the open scene in its own window, as many at once as you like, or
   [on your phone](#playing-on-a-phone) by scanning a QR code.
-- **Build** a finished web version of the game into a folder or zip file, with the scenes and start
-  scene you choose. Each build gets a version and is kept, so you can test an old one again
+- **Build** a finished web version of the game into a folder or zip file, or a Windows app that players
+  start without installing anything, with the scenes and start scene you choose. Each build gets a version and is kept, so you can test an old one again
   ([the docs](docs/editor.md#build-game)).
 - **Multiplayer** is a [package](https://github.com/IgnasRazanskas/easel-multiplayer). Rules are written once in
   scripts, for playing alone, hosting and a server of its own ([the docs](docs/packages.md#multiplayer)).

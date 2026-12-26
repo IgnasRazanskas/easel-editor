@@ -73,7 +73,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   playInstances: 1,
   pausePlayWhileEditing: true,
   scenes: {},
-  buildDestinations: { folder: '', zip: '' },
+  buildDestinations: { folder: '', zip: '', windows: '' },
   buildStepDestinations: {},
   sceneSidebar: DEFAULT_SIDEBAR,
   packages: {},
@@ -160,7 +160,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     sceneSidebar,
     packages,
   } = asRecord(value);
-  const { folder, zip } = asRecord(buildDestinations);
+  const { folder, zip, windows } = asRecord(buildDestinations);
   // Those of parts that are packages now were saved next to the ones of the game.
   const former = FORMER_PARTS.map(({ package: name, buildStep: { id } }) => [
     `${name}/${id}`,
@@ -238,6 +238,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     buildDestinations: {
       folder: typeof folder === 'string' ? folder : defaults.buildDestinations.folder,
       zip: typeof zip === 'string' ? zip : defaults.buildDestinations.zip,
+      windows: typeof windows === 'string' ? windows : defaults.buildDestinations.windows,
     },
     buildStepDestinations: Object.fromEntries(
       [...former, ...Object.entries(asRecord(buildStepDestinations))].filter(

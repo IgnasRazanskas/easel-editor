@@ -3,12 +3,13 @@
 import { randomUUID } from 'node:crypto';
 import { cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type {
-  BuildOptions,
-  BuildStepAnswer,
-  BuildStepCall,
-  BuildStepChoice,
-  StepFolder,
+import {
+  appSystem,
+  type BuildOptions,
+  type BuildStepAnswer,
+  type BuildStepCall,
+  type BuildStepChoice,
+  type StepFolder,
 } from '../../shared/build';
 import type { ListedFile } from '../../shared/project-files';
 import { resolveInside } from '../projects/paths';
@@ -79,8 +80,9 @@ export class BuildSteps {
       await mkdir(folder, { recursive: true });
       const details = isOn ? (await this.ask(step, 'run', game, folder)).details : '';
       const destination = isOn ? step.destination : null;
+      const app = isOn ? step.app : null;
       made.push({
-        ...{ key, title, packageTitle, destination, folder, details },
+        ...{ key, title, packageTitle, destination, app, folder, details },
         warnings: this.warnings.get(key) ?? [],
       });
     }
@@ -166,11 +168,11 @@ export class BuildSteps {
     output: string | null,
   ): Promise<{ needed: string[]; details: string }> {
     this.signal.throwIfAborted();
-    const { version, minify, scenes, startScene } = this.options;
+    const { version, minify, scenes, startScene, format } = this.options;
     const id = randomUUID();
     const call: BuildStepCall = {
       ...{ id, key: step.key, phase, version, minify, scenes, startScene, game, output },
-      ...{ isOn: step.isOn, options: step.options },
+      ...{ isOn: step.isOn, options: step.options, system: appSystem(format) },
     };
     return new Promise((resolve, reject) => {
       const end = (): void => {

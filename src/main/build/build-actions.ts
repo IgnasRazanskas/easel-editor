@@ -2,18 +2,25 @@
 import { isAbsolute, relative, sep } from 'node:path';
 import {
   isVersion,
+  type AppPart,
+  type BuildFormat,
   type BuildOptions,
   type BuildState,
   type BuildStepAnswer,
   type BuildStepChoice,
 } from '../../shared/build';
 import { STARTER_SCENE } from '../projects/create-project';
-import { toPackageName } from '../projects/project-info';
+import { fileNameOf, toPackageName } from '../projects/project-info';
 import type { ProjectSettings } from '../projects/settings';
 import type { ProjectInfo } from '../../shared/project';
 import { asRecord, isRecord } from '../../shared/records';
 import { listScenes } from './build-game';
 import { readBuilds } from './build-history';
+
+/** What a computer can make. Apps are copies of the Electron that Easel runs in, so of its own system. */
+export function formatsOf(platform: NodeJS.Platform): BuildFormat[] {
+  return platform === 'win32' ? ['folder', 'zip', 'windows'] : ['folder', 'zip'];
+}
 
 export interface BuildProject {
   readonly project: ProjectInfo;
@@ -21,7 +28,10 @@ export interface BuildProject {
 }
 
 /** What the dialog starts with: the scenes there are, and the choices of the last build. */
-export async function readBuildState({ project, settings }: BuildProject): Promise<BuildState> {
+export async function readBuildState(
+  { project, settings }: BuildProject,
+  formats: BuildFormat[],
+): Promise<BuildState> {
   const scenes = await listScenes(project.path);
   const saved = settings.readBuild();
   const included = scenes.filter((scene) => !saved.excludedScenes.includes(scene));
@@ -36,11 +46,14 @@ export async function readBuildState({ project, settings }: BuildProject): Promi
       preferred.find((scene) => scene !== undefined && included.includes(scene)) ??
       included[0] ??
       null,
-    format: saved.format,
+    // Someone else on the project can have another system.
+    format: formats.includes(saved.format) ? saved.format : 'folder',
+    formats,
     minify: saved.minify ?? true,
     destinations: {
       folder: 'dist',
       zip: `build/${toPackageName(project.name)}.zip`,
+      windows: `build/windows/${fileNameOf(project.name)}`,
     },
     steps: saved.steps ?? {},
   };
@@ -73,8 +86,14 @@ export function shownPath(root: string, path: string): string {
   return isOutside ? path : inside.split(sep).join('/');
 }
 
-/** True if a message from the renderer says what to build. */
-export function isBuildOptions(value: unknown): value is BuildOptions {
+/**
+ * True if a message from the renderer says what to build.
+ * @param formats What this computer can make.
+ */
+export function isBuildOptions(
+  value: unknown,
+  formats: readonly BuildFormat[],
+): value is BuildOptions {
   if (!isRecord(value)) return false;
   const { version, overwrite, scenes, startScene, format, destination, minify, steps } = value;
   const isPath = (path: unknown): boolean => typeof path === 'string' && path.trim() !== '';
@@ -85,7 +104,7 @@ export function isBuildOptions(value: unknown): value is BuildOptions {
     Array.isArray(scenes) &&
     scenes.every((scene) => typeof scene === 'string') &&
     (startScene === null || typeof startScene === 'string') &&
-    (format === 'folder' || format === 'zip') &&
+    formats.some((known) => known === format) &&
     isPath(destination) &&
     typeof minify === 'boolean' &&
     Array.isArray(steps) &&
@@ -97,7 +116,7 @@ export function isBuildOptions(value: unknown): value is BuildOptions {
 const STEP_KEY = /^[a-z0-9][\w.-]*\/[\w-]+$/i;
 
 function isStepChoice(value: unknown): value is BuildStepChoice {
-  const { key, title, isOn, options, destination } = asRecord(value);
+  const { key, title, isOn, options, destination, app } = asRecord(value);
   return (
     typeof key === 'string' &&
     STEP_KEY.test(key) &&
@@ -105,7 +124,18 @@ function isStepChoice(value: unknown): value is BuildStepChoice {
     typeof isOn === 'boolean' &&
     isRecord(options) &&
     Object.values(options).every((v) => ['string', 'number', 'boolean'].includes(typeof v)) &&
-    (destination === null || (typeof destination === 'string' && destination.trim() !== ''))
+    (destination === null || (typeof destination === 'string' && destination.trim() !== '')) &&
+    (app === null || (destination === null && isAppPart(app)))
+  );
+}
+
+/** A program is a file in the folder of the step, so it cannot be anything either. */
+function isAppPart(value: unknown): value is AppPart {
+  const { program, args } = asRecord(value);
+  return (
+    (program === null || (typeof program === 'string' && /^[\w-][\w.-]*$/.test(program))) &&
+    Array.isArray(args) &&
+    args.every((arg) => typeof arg === 'string')
   );
 }
 

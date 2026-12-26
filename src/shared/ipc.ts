@@ -279,11 +279,11 @@ export interface BuildStepsBridge {
   copy(id: string, from: string, to: string): Promise<void>;
 }
 
-/** Build Game: finished web builds of the open project. */
+/** Build Game: finished web builds and desktop apps of the open project. */
 export interface BuildBridge {
   /** The scenes there are, and the choices of the last build. */
   read(): Promise<BuildState>;
-  /** Asks for the folder or zip file to build. Resolves to null when cancelled. */
+  /** Asks for the folder or zip file to make. Resolves to null when cancelled. */
   chooseDestination(
     kind: keyof BuildDestinations | 'step',
     current: string,

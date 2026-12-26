@@ -261,8 +261,11 @@ With their next message, you have its docs and tools.
 - **Asset tags** in `public/asset-tags.json`, for `app.assets.findByTag`.
 - **Version control** (page `version-control`): the user commits and merges in the **Version Control**
   panel. Do not commit, switch branches or discard changes unless they ask.
-- **Build Game** makes the finished web build, and **Test on a phone** serves the game to phones; both
-  are buttons for the user. `npm run build` works too, but only Build Game runs the steps of packages,
+- **Build Game** makes the finished web build or a Windows app, a folder with an `.exe` that players
+  start, and **Test on a phone** serves the game to phones; both
+  are buttons for the user. For a game that friends download or that goes on Steam, and for one whose
+  players host multiplayer games, tell them to choose **Windows app**: do not set up Electron or a
+  like program in the project. Scripts see `globalThis.easelApp` in it (page `projects`). `npm run build` works too, but only Build Game runs the steps of packages,
   such as the one that makes a multiplayer server. It leaves
   out assets that no scene, setting or code names, so write paths out in scripts
   (`'levels/' + n + '.json'` is fine), and tag assets whose paths scripts get in another way (page

@@ -1,5 +1,5 @@
-// Makes a finished web build of a project with its Vite setup. Needs nothing of Electron: the
-// editor runs it in a process of its own, see `run-build.ts`.
+// Makes a finished game of a project with its Vite setup: a web build, or a desktop app with one in it.
+// Needs nothing of Electron: the editor runs it in a process of its own, see `run-build.ts`.
 import { existsSync } from 'node:fs';
 import { cp, readdir, readFile, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 
@@ -7,6 +7,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type * as Vite from 'vite';
 import { BUILD_MARKER, START_SCENE_VARIABLE, type BuildResult } from '../../shared/build';
 import type {
+  AppPart,
   BuildFormat,
   BuildOptions,
   StepResult,
@@ -19,6 +20,7 @@ import { isPackageAsset, PREFAB_FILE_EXTENSION, PUBLIC_FOLDER } from '../../shar
 import { checkPackageApis } from '../projects/package-problems';
 import { fallbackVuePlugin, findFallbacks, loadVite, UI_ENTRY } from '../projects/vite-setup';
 import { findBuild, storeBuild } from './build-history';
+import { APP_MARKER_FOLDER, writeDesktopApp, type AppDetails } from './desktop-app';
 import { KEEP_NAMES, minifyFiles } from './minify';
 import { FilePlacement, FolderPlacement, placeAll, type Placement } from './place-build';
 import { findUsedAssets } from './used-files';
@@ -34,6 +36,8 @@ export interface BuildJob extends BuildOptions {
   favicon?: Uint8Array | undefined;
   /** Texts of packages that name files which the game needs. */
   needed: string[];
+  /** What a desktop app needs to know. Only left out for a web build. */
+  app?: AppDetails | undefined;
 }
 
 /** What a step of a package made. */
@@ -41,8 +45,10 @@ export interface MadeStep {
   key: string;
   title: string;
   packageTitle: string;
-  /** Where it goes, relative to the project or absolute. Null for the web build. */
+  /** Where it goes, relative to the project or absolute. Null if it becomes part of the game. */
   destination: string | null;
+  /** What it is in a desktop app. Null if it is not only for one. */
+  app: AppPart | null;
   /** The folder it is in now. */
   folder: string;
   /** A few words about what it made. Can be empty. */
@@ -160,16 +166,21 @@ export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildRe
     const { key, title, details, warnings } = step;
     const added = await listFiles(step.folder);
     const size = await sizeOf(step.folder, added);
-    if (step.destination === null) await addToGame(output, step, added);
+    if (step.destination === null && step.app === null) await addToGame(output, step, added);
     // It would empty the folder of the last build, which nobody wants.
-    else if (added.length === 0)
-      throw new Error(`“${title}” of ${step.packageTitle} made no files.`);
+    else if (added.length === 0) throw new Error(`${nameOf(step)} made no files.`);
     const path = step.destination === null ? null : resolve(root, step.destination);
     steps.push({ key, title, path, files: added.length, bytes: size, details, warnings });
   }
   const separate = steps.filter(({ path }) => path !== null);
+  const additions = made.flatMap(({ app, ...step }) =>
+    app === null ? [] : [{ ...app, key: step.key, name: nameOf(step), folder: step.folder }],
+  );
+  const kept = steps.filter(
+    ({ key, path }) => path !== null || additions.some((addition) => addition.key === key),
+  );
   // Only now, as the program of a step can have changed the game too.
-  const files = await listFiles(output);
+  let files = await listFiles(output);
   let bytes = await sizeOf(output, files);
   const scenes = job.scenes.map((scene) => scene.slice(PUBLIC_FOLDER.length));
   const stored: StoredBuild = {
@@ -179,14 +190,14 @@ export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildRe
     scenes,
     startScene,
     game: { files: files.length, bytes },
-    steps: separate.map(({ key, title, files, bytes, details }) => ({
+    steps: kept.map(({ key, title, files, bytes, details }) => ({
       ...{ key, title, files, bytes, details },
     })),
   };
   const folderOf = (key: string): string => made.find((step) => step.key === key)!.folder;
   const parts = {
     game: output,
-    steps: separate.map(({ key }) => ({ key, folder: folderOf(key) })),
+    steps: kept.map(({ key }) => ({ key, folder: folderOf(key) })),
   };
   await host.beforePlacing();
   await storeBuild(root, stored, parts, async (keep) => {
@@ -196,7 +207,17 @@ export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildRe
       await addMarker(folderOf(key), 'easel-step-build', { gameVersion: version, step: key });
       placements.push(new FolderPlacement(`“${title}”`, path!, folderOf(key)));
     }
-    if (job.format === 'zip') {
+    if (job.app) {
+      const { app } = job;
+      const write = async (folder: string): Promise<void> => {
+        await writeDesktopApp(folder, app, version, output, additions);
+        const marker = { gameVersion: version, startScene, scenes };
+        await addMarker(join(folder, APP_MARKER_FOLDER), 'easel-build', marker);
+        files = await listFiles(folder);
+        bytes = await sizeOf(folder, files);
+      };
+      placements.push(new FolderPlacement('the desktop app', destination, write));
+    } else if (job.format === 'zip') {
       const entries = files.map((name) => ({ name, file: join(output, name) }));
       const write = async (path: string): Promise<void> => {
         bytes = await writeZip(path, entries);
@@ -211,20 +232,20 @@ export async function buildGame(job: BuildJob, host: BuildHost): Promise<BuildRe
   return { stored, path: destination, files: files.length, bytes, unused, steps };
 }
 
+function nameOf({ title, packageTitle }: Pick<MadeStep, 'title' | 'packageTitle'>): string {
+  return `“${title}” of ${packageTitle}`;
+}
+
 /**
  * Puts what a step made among the files of the game.
  * @param files Those that it made.
  */
-async function addToGame(
-  output: string,
-  { title, packageTitle, folder }: MadeStep,
-  files: readonly string[],
-): Promise<void> {
+async function addToGame(output: string, step: MadeStep, files: readonly string[]): Promise<void> {
   const taken = files.find((path) => path === BUILD_MARKER || existsSync(join(output, path)));
   if (taken !== undefined) {
-    throw new Error(`“${title}” of ${packageTitle} made ${taken}, which the game has already.`);
+    throw new Error(`${nameOf(step)} made ${taken}, which the game has already.`);
   }
-  await cp(folder, output, { recursive: true });
+  await cp(step.folder, output, { recursive: true });
 }
 
 /** Takes out of scenes and prefabs what is only for the editor, such as icons of objects. */
@@ -489,7 +510,10 @@ async function checkDestination(
   const entries = await readdir(destination);
   // Vite itself empties `dist`, so it is nobody's place to keep files.
   const isDist = kind === 'folder' && relative(join(root, 'dist'), destination) === '';
-  if (entries.length > 0 && !entries.includes(BUILD_MARKER) && !isDist) {
+  const isBuild = [BUILD_MARKER, `${APP_MARKER_FOLDER}/${BUILD_MARKER}`].some((path) =>
+    existsSync(join(destination, path)),
+  );
+  if (entries.length > 0 && !isBuild && !isDist) {
     throw new Error(
       `${destination} already has files in it that are not a build. Choose a new or empty folder.`,
     );

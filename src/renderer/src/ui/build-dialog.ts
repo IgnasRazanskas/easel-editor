@@ -1,4 +1,5 @@
 import {
+  appSystem,
   isVersion,
   nextVersion,
   type BuildDestinations,
@@ -17,6 +18,22 @@ import { formatSize } from './project-details';
 import { reasonOf } from './reason-of';
 import { askToConfirm, button, field } from './settings-dialog';
 
+/** What can be made of a game. */
+const FORMATS: Record<BuildFormat, { title: string; note: string }> = {
+  folder: {
+    title: 'Web folder',
+    note: 'For a web server, as it does not run from a file on disk. Has only the assets that the game uses.',
+  },
+  zip: {
+    title: 'Web zip',
+    note: 'One file to upload to sites such as itch.io. Has only the assets that the game uses.',
+  },
+  windows: {
+    title: 'Windows app',
+    note: 'A folder with a program that players start, for example from Steam. It needs nothing installed.',
+  },
+};
+
 export interface BuildContext {
   /** True if the open scene has changes that are not in its file, which the build reads. */
   isDirty(): boolean;
@@ -34,8 +51,8 @@ export interface BuildContext {
 }
 
 /**
- * The Build button of the toolbar and its dialog, which makes a finished web build of the game in
- * a folder or zip file, with chosen scenes and start scene. Packages can add to it, or make folders of
+ * The Build button of the toolbar and its dialog, which makes a finished game: a web build in a
+ * folder or zip file, or a desktop app, with chosen scenes and start scene. Packages can add to it, or make folders of
  * their own. Each build has a version, and is kept in the history.
  */
 export class BuildDialog {
@@ -51,7 +68,7 @@ export class BuildDialog {
     this.button = h('button', {
       class: 'space-button',
       text: 'Build',
-      title: 'Make a finished web build of the game (Ctrl+Shift+B)',
+      title: 'Make a finished web build or desktop app of the game (Ctrl+Shift+B)',
       attrs: { type: 'button' },
     });
     this.button.addEventListener('click', () => void this.open());
@@ -90,6 +107,7 @@ export class BuildDialog {
     const destinations: BuildDestinations = {
       folder: saved.folder || state.destinations.folder,
       zip: saved.zip || state.destinations.zip,
+      windows: saved.windows || state.destinations.windows,
     };
 
     let { lastVersion } = state;
@@ -131,12 +149,13 @@ export class BuildDialog {
     const formats = h(
       'div',
       { class: 'build-formats', attrs: { role: 'radiogroup', 'aria-label': 'Output' } },
-      ...Object.entries({ folder: 'Folder', zip: 'Zip file' }).map(([value, name]) => {
+      ...state.formats.map((value) => {
         const input = h('input', { attrs: { type: 'radio', name: 'build-format', value } });
         input.checked = value === format;
-        return h('label', {}, input, h('span', { text: name }));
+        return h('label', {}, input, h('span', { text: FORMATS[value].title }));
       }),
     );
+    const formatNote = h('p');
     const destination = h('input', {
       attrs: { 'aria-label': 'Destination', spellcheck: 'false' },
     });
@@ -262,12 +281,10 @@ export class BuildDialog {
           'div',
           { class: 'build-heading' },
           icon('globalSpace'),
-          h('h3', { text: 'Web build' }),
+          h('h3', { text: 'Build' }),
           formats,
         ),
-        h('p', {
-          text: 'Has only the assets that the game uses. It runs from a web server, not from a file on disk.',
-        }),
+        formatNote,
         destinationField(destination, choose),
       ),
       ...packageSteps.map(({ element }) => element),
@@ -278,6 +295,8 @@ export class BuildDialog {
 
     const included = (): string[] => scenes.filter((scene) => !excluded.has(scene));
     const refresh = (): void => {
+      formatNote.textContent = FORMATS[format].note;
+      for (const step of packageSteps) step.show(appSystem(format) !== null);
       const chosen = included();
       if (startScene === null || !chosen.includes(startScene)) startScene = chosen[0] ?? null;
       start.replaceChildren(
@@ -393,7 +412,7 @@ export class BuildDialog {
           ...Object.fromEntries(packageSteps.map((step) => [step.key, step.ownDestination])),
         };
         this.context.remember(
-          { folder: chosen('folder'), zip: chosen('zip') },
+          { folder: chosen('folder'), zip: chosen('zip'), windows: chosen('windows') },
           Object.fromEntries(Object.entries(stepDestinations).filter(([, path]) => path !== '')),
         );
         stopProgress = this.bridge.onProgress(showProgress);
@@ -410,7 +429,12 @@ export class BuildDialog {
         history.add(result.stored);
         const sizeOf = (part: { files: number; bytes: number }): string =>
           `${count(part.files)}, ${formatSize(part.bytes)}`;
-        addResult('game', 'Game', sizeOf(result), result.path);
+        addResult(
+          'game',
+          format === 'windows' ? 'Windows app' : 'Game',
+          sizeOf(result),
+          result.path,
+        );
         for (const step of result.steps) {
           if (step.files === 0) continue;
           const size = step.details ? `${step.details}, ${formatSize(step.bytes)}` : sizeOf(step);

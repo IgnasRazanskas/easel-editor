@@ -836,6 +836,7 @@ easel.build.addStep({
 | `description` | A text below that. Optional                                                                                                             |
 | `icon`        | Its [icon](#controls), beside the title. A piece of a puzzle by default                                                                 |
 | `folder`      | The folder that `run` fills, relative to the project, such as `build/file-list`. Without it, what `run` makes is a part of the game     |
+| `app`         | For a step of desktop apps only, instead of `folder`, see [below](#desktop-apps)                                                        |
 | `on`          | Whether it is on until the user turns it off. `true` by default                                                                         |
 | `options`     | What the user can choose, see [below](#options)                                                                                         |
 | `prepare`     | A function that is called before anything is built                                                                                      |
@@ -850,6 +851,7 @@ easel.build.addStep({
 | `minify`                   | Whether **Minify** is on, so that files should be small rather than easy to read                                                              |
 | `scenes`, `startScene`     | The scenes in the build, relative to `public/`. `startScene` is `null` in a project without scenes                                            |
 | `options`                  | What the user chose, by the names of the options                                                                                              |
+| `system`                   | `'windows'` if the game becomes a [desktop app](projects.md#desktop-apps), and `null` for a web build                                         |
 | `signal`                   | Aborted when the user cancels, and when the step is over. Pass it on, for example to `easel.programs.run`                                     |
 | `progress(message, part?)` | Shows at the bottom of the window what the step does, and how much of it is done: `part` from `0` to `1`. Leave `part` out if you cannot know |
 | `warn(message)`            | For something that did not work although the build can go on. The window shows it with the result                                             |
@@ -872,8 +874,8 @@ A build with steps goes like this:
 2. Every step that is on gets ready with `prepare`, one after the other, in the order they were added. `needs` of
    each step is called too, after its `prepare`, and also if the user turned the step off.
 3. Easel builds the game without the files that it does not use.
-4. Every step that is on runs with `run`, in the same order. Those without a `folder` add their files to the game, also
-   to a zip file. A step does not see what the others add in this build.
+4. Every step that is on runs with `run`, in the same order. Those without a `folder` or `app` add their files to the
+   game, also to a zip file. A step does not see what the others add in this build.
 5. Easel replaces the last game and folders of steps, all together, and keeps a
    [copy of each](projects.md#stored-builds).
 
@@ -912,6 +914,34 @@ A build with steps goes like this:
   Stop what else you started when `signal` is aborted. It cannot be cancelled anymore while the last build is
   replaced, which is after all steps.
 - A step whose package stops while it runs, for example because its code changed, fails like after an error.
+
+### Desktop apps
+
+A step with `app` is only there while the user builds a [desktop app](projects.md#desktop-apps). What it makes is
+in the app next to the game, where its page cannot load it, and the app can run a program of it:
+
+```js
+easel.build.addStep({
+  id: 'scores',
+  title: 'Score Server',
+  app: { program: 'score-server', args: ['--port', '{port}', '--page', '{origin}'] },
+  run: async ({ output }) => {
+    await output.copy(easel.package.file('programs/score-server.exe'), 'score-server.exe');
+  },
+});
+```
+
+- `program` is a file that `run` makes, without `.exe`. It starts hidden with the game, in the folder with what the
+  step made. `app: true` is for files without a program.
+- `{port}` in `args` becomes a free port of the computer. The game, or `game/index.js` of the package, finds it in
+  `globalThis.easelApp?.programs['tree-baker/scores'].port`, by the name of the package, a slash and the `id`.
+  Do not use a fixed port: two games can run at once.
+- `{origin}` becomes the address of the page, which is `app://game`. A program that answers pages has to refuse all others,
+  as any web page that the player opens can reach a port of the computer.
+- **It has to end by itself** when its standard input closes, which happens when the game ends in any way. It gets about a second
+  before that, once the window is closed.
+- What it prints goes into `log.txt` of the game. If it ends early, nobody starts it again.
+- With `needs`, a step tells which files the game needs, but only in builds of an app.
 
 ### Options
 

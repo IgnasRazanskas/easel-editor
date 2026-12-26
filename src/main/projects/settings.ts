@@ -80,7 +80,7 @@ export class ProjectSettings {
         ? excludedScenes.filter((scene) => typeof scene === 'string')
         : [],
       ...(typeof startScene === 'string' ? { startScene } : {}),
-      format: format === 'zip' ? 'zip' : 'folder',
+      format: format === 'zip' || format === 'windows' ? format : 'folder',
       ...(typeof minify === 'boolean' ? { minify } : {}),
       ...(typeof version === 'string' && isVersion(version) ? { version } : {}),
       ...(saved.length > 0 ? { steps: Object.fromEntries(saved) } : {}),

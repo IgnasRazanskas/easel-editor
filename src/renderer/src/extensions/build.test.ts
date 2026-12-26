@@ -15,7 +15,7 @@ const write = vi.fn<BuildStepsBridge['write']>();
 const call = (phase: BuildStepCall['phase']): BuildStepCall => ({
   ...{ id: phase, key: 'trees/list', phase, isOn: true, version: '1.0.0', minify: true },
   ...{ scenes: ['public/scenes/A.scene.json'], startScene: 'public/scenes/A.scene.json' },
-  ...{ options: { depth: 3 }, game: 'C:\\tmp\\game', output: 'C:\\tmp\\out' },
+  ...{ options: { depth: 3 }, game: 'C:\\tmp\\game', output: 'C:\\tmp\\out', system: null },
 });
 const add = (step: Partial<BuildStep>): Added =>
   api.addStep({ id: 'list', title: 'List', ...step });
@@ -141,4 +141,15 @@ it('refuses steps that cannot work', () => {
   const type = 'color' as 'string';
   expect(() => add({ run, options: [{ name: 'tint', type }] })).toThrow('options[0].type');
   expect(build.steps).toEqual([]);
+});
+
+it('takes a program for desktop apps, which has no folder of its own', () => {
+  const run = vi.fn();
+  const app = { program: 'server.exe', args: ['--port', '{port}'] };
+  add({ app, run });
+  expect(build.steps[0]).toMatchObject({ folder: null, app: { ...app, program: 'server' } });
+  api.addStep({ id: 'files', title: 'Files', app: true, run });
+  expect(build.steps[1]!.app).toEqual({ program: null, args: [] });
+  expect(() => api.addStep({ id: 'a', title: 'A', app, folder: 'build/a', run })).toThrow('folder');
+  expect(() => api.addStep({ id: 'b', title: 'B', app, prepare: run })).toThrow('no run function');
 });

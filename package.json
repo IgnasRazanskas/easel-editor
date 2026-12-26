@@ -27,6 +27,7 @@
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@vitejs/plugin-vue": "^6.1.1",
     "playcanvas": "^2.24.4",
+    "resedit": "^1.7.2",
     "typescript": "~6.0.3",
     "vite": "^8.4.3",
     "vue": "^3.5.47"

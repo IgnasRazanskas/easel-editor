@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { BuildOptions } from '../../shared/build';
 import { ProjectSettings } from '../projects/settings';
 import {
+  formatsOf,
   isBuildOptions,
   readBuildState,
   rememberBuild,
@@ -15,6 +16,7 @@ import {
 const MAIN = 'public/scenes/Main.scene.json';
 const LEVEL = 'public/scenes/Level.scene.json';
 const VERSION = { version: '0.0.1', overwrite: false };
+const WINDOWS = formatsOf('win32');
 
 let root: string;
 let project: BuildProject;
@@ -32,22 +34,30 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 const shared = (): unknown => JSON.parse(readFileSync(join(root, '.easel/project.json'), 'utf8'));
 
 it('starts with every scene, the main one, and folders of the project', async () => {
-  expect(await readBuildState(project)).toEqual({
+  expect(await readBuildState(project, WINDOWS)).toEqual({
     lastVersion: null,
     builds: [],
     scenes: [LEVEL, MAIN],
     excludedScenes: [],
     startScene: MAIN,
     format: 'folder',
+    formats: ['folder', 'zip', 'windows'],
     minify: true,
-    destinations: { folder: 'dist', zip: 'build/my-game.zip' },
+    destinations: { folder: 'dist', zip: 'build/my-game.zip', windows: 'build/windows/My Game' },
     steps: {},
   });
 });
 
 it('remembers steps of packages, also of those that are missing now', async () => {
   const step = (key: string, depth: number): BuildOptions['steps'][number] => ({
-    ...{ key, title: 'List', isOn: false, options: { depth }, destination: 'build/list' },
+    ...{
+      key,
+      title: 'List',
+      isOn: false,
+      options: { depth },
+      destination: 'build/list',
+      app: null,
+    },
   });
   const options = { startScene: MAIN, format: 'folder', minify: true } as const;
   const build = { ...VERSION, ...options, scenes: [MAIN, LEVEL], destination: 'dist' };
@@ -59,21 +69,38 @@ it('remembers steps of packages, also of those that are missing now', async () =
   };
   // Where they go is up to each user.
   expect(shared()).toMatchObject({ build: { steps } });
-  expect((await readBuildState(project)).steps).toEqual(steps);
+  expect((await readBuildState(project, WINDOWS)).steps).toEqual(steps);
 });
 
 it('checks what the dialog asks for', () => {
   const choices = { scenes: [MAIN], startScene: MAIN, format: 'folder', destination: 'dist' };
   const build = { ...VERSION, ...choices, minify: false, steps: [] };
-  expect(isBuildOptions({ ...VERSION, ...choices })).toBe(false);
-  expect(isBuildOptions({ ...build, version: '../1.0.0' })).toBe(false);
-  expect(isBuildOptions(build)).toBe(true);
-  const step = { key: 'trees/list', title: 'List', isOn: true, options: {}, destination: null };
+  expect(isBuildOptions({ ...VERSION, ...choices }, WINDOWS)).toBe(false);
+  expect(isBuildOptions({ ...build, version: '../1.0.0' }, WINDOWS)).toBe(false);
+  expect(isBuildOptions(build, WINDOWS)).toBe(true);
+  const app = { ...build, format: 'windows' };
+  expect(isBuildOptions(app, WINDOWS)).toBe(true);
+  expect(isBuildOptions(app, formatsOf('linux'))).toBe(false);
+  const step = {
+    ...{ key: 'trees/list', title: 'List', isOn: true, options: {}, destination: null, app: null },
+  };
+  const program = { program: 'trees-server', args: ['--port', '{port}'] };
   const withStep = (change: object): boolean =>
-    isBuildOptions({ ...build, steps: [{ ...step, ...change }] });
+    isBuildOptions({ ...build, steps: [{ ...step, ...change }] }, WINDOWS);
   expect(withStep({ options: { depth: 1 } })).toBe(true);
+  expect(withStep({ app: program })).toBe(true);
   // The key is part of a path.
-  const wrong = [{ key: '../list' }, { key: 'trees/../..' }, { destination: '' }, { options: 1 }];
+  const wrong: object[] = [
+    { key: '../list' },
+    { key: 'trees/../..' },
+    { destination: '' },
+    { options: 1 },
+  ];
+  // Nor can a program be one of somewhere else.
+  wrong.push(
+    { app: { ...program, program: '../trees' } },
+    { app: program, destination: 'build/a' },
+  );
   for (const change of wrong) expect(withStep(change), JSON.stringify(change)).toBe(false);
 });
 
@@ -100,7 +127,7 @@ it('remembers the choices for everyone, and follows scenes that move', async () 
       version: '1.2.3',
     },
   });
-  expect(await readBuildState(project)).toMatchObject({
+  expect(await readBuildState(project, WINDOWS)).toMatchObject({
     lastVersion: '1.2.3',
     excludedScenes: [MAIN],
     startScene: LEVEL,
@@ -119,6 +146,12 @@ it('remembers the choices for everyone, and follows scenes that move', async () 
       version: '1.2.3',
     },
   });
+});
+
+it('starts with a web build if this computer cannot make the last app again', async () => {
+  project.settings.setBuild({ format: 'windows' });
+  expect((await readBuildState(project, WINDOWS)).format).toBe('windows');
+  expect((await readBuildState(project, formatsOf('linux'))).format).toBe('folder');
 });
 
 it('shows paths in the project relative to it', () => {

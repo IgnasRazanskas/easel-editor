@@ -32,8 +32,9 @@ const state: BuildState = {
   excludedScenes: [],
   startScene: MAIN,
   format: 'folder',
+  formats: ['folder', 'zip', 'windows'],
   minify: true,
-  destinations: { folder: 'dist', zip: 'build/game.zip' },
+  destinations: { folder: 'dist', zip: 'build/game.zip', windows: 'build/windows/Game' },
   steps: {},
 };
 
@@ -79,7 +80,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   tell = null;
   dirty = false;
-  saved = { folder: '', zip: '' };
+  saved = { folder: '', zip: '', windows: '' };
   steps = [];
   savedSteps = {};
   read.mockResolvedValue(state);
@@ -172,7 +173,7 @@ it('builds the chosen scenes and start scene into a zip', async () => {
     minify: true,
     steps: [],
   });
-  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '' }, {});
+  expect(remember).toHaveBeenCalledWith({ folder: '', zip: '', windows: '' }, {});
   expect(save).not.toHaveBeenCalled();
 });
 
@@ -194,7 +195,7 @@ it('needs a scene, and remembers a destination that was chosen', async () => {
   expect(chooseDestination).toHaveBeenCalledWith('folder', 'dist');
   submit().click();
   await vi.waitFor(() => expect(run).toHaveBeenCalled());
-  expect(remember).toHaveBeenCalledWith({ folder: 'D:\\site', zip: '' }, {});
+  expect(remember).toHaveBeenCalledWith({ folder: 'D:\\site', zip: '', windows: '' }, {});
 });
 
 it('saves an unsaved scene first, and does not build if that is cancelled', async () => {
@@ -383,7 +384,8 @@ it('has the steps of packages with their options, and shows what they made', asy
     { name: 'withRoots', type: 'boolean' },
   ]);
   const icon = (): SVGElement => document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const step = { packageTitle: 'Trees', description: 'Lists them.', isOn: true, fields, icon };
+  const about = { packageTitle: 'Trees', description: 'Lists them.', app: null };
+  const step = { ...about, isOn: true, fields, icon };
   steps = [
     { ...step, key: 'trees/list', title: 'Tree List', folder: 'build/trees' },
     { ...step, key: 'trees/about', title: 'About', folder: null, fields: [], isOn: false },
@@ -431,10 +433,10 @@ it('has the steps of packages with their options, and shows what they made', asy
   await vi.waitFor(() => expect(status()).toBe('Built version 0.0.1.'));
   expect(run.mock.calls[0]![0].steps).toEqual([
     {
-      ...{ key: 'trees/list', title: 'Tree List', isOn: true, destination: 'D:/trees' },
+      ...{ key: 'trees/list', title: 'Tree List', isOn: true, destination: 'D:/trees', app: null },
       options: { maxDepth: 9, kind: 'fir', withRoots: true },
     },
-    { key: 'trees/about', title: 'About', isOn: false, options: {}, destination: null },
+    { key: 'trees/about', title: 'About', isOn: false, options: {}, destination: null, app: null },
   ]);
   const places = { 'trees/list': 'D:/trees', 'maps/a': 'D:/maps' };
   expect(remember).toHaveBeenCalledWith(saved, places);
@@ -442,4 +444,34 @@ it('has the steps of packages with their options, and shows what they made', asy
   expect(dialog().querySelector('[role="alert"]')!.textContent).toBe('Tree List: One is ill.');
   dialog().querySelectorAll<HTMLButtonElement>('.build-result button')[1]!.click();
   expect(show).toHaveBeenCalledWith('trees/list');
+});
+
+it('makes a desktop app, with the steps that are only for one', async () => {
+  const icon = (): SVGElement => document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const app = { program: 'server', args: [] };
+  steps = [
+    {
+      ...{ key: 'net/host', title: 'Hosting', packageTitle: 'Net', description: '', app, icon },
+      ...{ folder: null, isOn: true, fields: [] },
+    },
+  ];
+  await builds.open();
+  const section = dialog().querySelector('[aria-label="Hosting"]')!.closest('section')!;
+  expect(section.hidden).toBe(true);
+  dialog().querySelector<HTMLInputElement>('[value="windows"]')!.click();
+  expect(section.hidden).toBe(false);
+  expect(destination().value).toBe('build/windows/Game');
+
+  submit().click();
+  await vi.waitFor(() => expect(status()).toBe('Built version 0.0.1.'));
+  const wanted = { format: 'windows', destination: 'build/windows/Game' };
+  expect(run.mock.calls[0]![0]).toMatchObject({ ...wanted, steps: [{ isOn: true, app }] });
+  expect(results()[0]).toContain('Windows app');
+});
+
+it('offers only what this computer can make', async () => {
+  read.mockResolvedValue({ ...state, formats: ['folder', 'zip'] });
+  await builds.open();
+  expect(dialog().querySelector('[value="zip"]')).not.toBeNull();
+  expect(dialog().querySelector('[value="windows"]')).toBeNull();
 });

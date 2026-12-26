@@ -17,7 +17,7 @@ const done = { needed: [], warnings: [], details: '' };
 
 const step = (id: string, isOn = true): WantedStep => ({
   ...{ key: `trees/${id}`, title: `Step ${id}`, packageTitle: 'Trees', isOn },
-  ...{ options: { depth: 2 }, destination: null },
+  ...{ options: { depth: 2 }, destination: null, app: null },
   folders: [join(folder, 'package'), join(folder, 'downloads')],
 });
 
@@ -45,6 +45,7 @@ afterEach(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }))
 it('runs one step after the other, and keeps what they warn about', async () => {
   const prepared = steps.prepare();
   expect(last()).toMatchObject({ key: 'trees/list', phase: 'prepare', game: null, output: null });
+  expect(last().system).toBeNull();
   steps.answer(last().id, { ...done, needed: ['a.png'], warnings: ['One tree is ill.'] });
   await vi.waitFor(() => expect(last().key).toBe('trees/map'));
   steps.answer(last().id, { ...done, needed: ['b.png'] });
