@@ -9,7 +9,7 @@
   --size: 140px; /* the height */
   --time: 2.8s; /* one loop */
   --paint: #fff;
-  --blank: #323232; /* the canvas before it is painted */
+  --blank: #000; /* the canvas before it is painted */
   --groove: #dadae0; /* bristle marks in the paint */
   --bg: var(--loader-bg, #000); /* around the brush: the color of what is behind it */
   --u: calc(var(--size) / 800);
