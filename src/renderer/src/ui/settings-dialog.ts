@@ -145,7 +145,8 @@ export function savedTabsDialog(name: string, tabs: Record<string, () => Setting
   form.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target instanceof HTMLInputElement && !e.defaultPrevented) {
       e.preventDefault();
-      if (!save.disabled) void saveShown();
+      // In a color picker it only closes the picker.
+      if (!save.disabled && !e.target.closest('[popover]')) void saveShown();
     }
   });
   form.addEventListener('submit', (e) => {
@@ -161,6 +162,7 @@ export function savedTabsDialog(name: string, tabs: Record<string, () => Setting
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     // A window that was opened over this one closes by itself.
     if (document.querySelector('.asset-picker[open]')) return;
+    if (dialog.querySelector(':popover-open')) return; // so does a color picker
     // It empties a search field first.
     const { target } = e;
     if (target instanceof HTMLInputElement && target.type === 'search' && target.value) return;

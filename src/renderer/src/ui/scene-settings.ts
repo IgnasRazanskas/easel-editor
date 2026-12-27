@@ -1,7 +1,7 @@
 import type { SceneSettings } from '../../../main/projects/template/src/easel/lighting.js';
 import type { Editor } from '../core/editor';
 import { h } from './dom';
-import { parseHexColor, toHexColor } from './fields';
+import { colorInput, NO_STEPS, toHexColor } from './fields';
 import { changeTracker, isSame, markChanged } from './settings-changes';
 import { savedTabsDialog, field, choice, button, type SettingsTab } from './settings-dialog';
 
@@ -45,12 +45,22 @@ function number(
 
 function color(label: string, saved: number[], set: (rgb: number[]) => void): HTMLElement {
   const savedHex = toHexColor(saved);
-  const input = h('input', { attrs: { type: 'color', value: savedHex } });
-  // The input rounds, so picking the saved color again brings back the exact saved value.
-  input.addEventListener('input', () =>
-    set(input.value === savedHex ? [...saved] : parseHexColor(input.value)),
+  const draft = { rgb: [...saved] };
+  const { input } = colorInput(
+    label,
+    [draft],
+    ({ rgb }) => rgb,
+    (_draft, rgb) => {
+      // The picker rounds, so picking the saved color again brings back the exact saved value.
+      draft.rgb = toHexColor(rgb) === savedHex ? [...saved] : rgb;
+      set(draft.rgb);
+      // Not all of the picker is made of inputs, and the dialog has to count the change.
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    NO_STEPS,
   );
-  return field(label, input);
+  // Not a label, as a click anywhere in the picker would then also click the swatch.
+  return h('div', { class: 'color-setting' }, h('span', { text: label }), input);
 }
 
 /**

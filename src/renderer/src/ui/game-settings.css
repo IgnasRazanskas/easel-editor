@@ -77,7 +77,8 @@ dialog > button.dialog-close:hover {
   padding: 12px 8px;
   background: var(--bg-tabs);
 }
-.game-settings button {
+/* The colors keep the look that they have in the Inspector, here and below. */
+.game-settings button:where(:not(.color *)) {
   padding: 6px 12px;
   background: var(--bg-button);
   border: none;
@@ -90,7 +91,7 @@ dialog > button.dialog-close:hover {
   background: transparent;
   margin-bottom: 4px;
 }
-.game-settings button:hover {
+.game-settings button:where(:not(.color *)):hover {
   background: var(--bg-button-hover);
 }
 .game-settings [aria-pressed='true'],
@@ -155,14 +156,15 @@ dialog > button.dialog-close:hover {
   overflow: auto;
   padding: 18px 22px;
 }
-.game-pages label {
+.game-pages label:where(:not(.color *)),
+.game-pages .color-setting {
   display: grid;
   grid-template-columns: 35% 1fr;
   align-items: center;
   min-height: 30px;
   gap: 6px;
 }
-.game-pages input,
+.game-pages input:where(:not(.color *)),
 .game-pages select,
 .game-pages textarea {
   min-width: 0;
@@ -261,9 +263,8 @@ dialog > button.dialog-close:hover {
   width: 100%;
   margin-bottom: 8px;
 }
-.game-pages input[type='color'] {
-  padding: 1px;
-  width: 100%;
+.game-pages .color-swatch {
+  height: 24px;
 }
 
 .game-pages fieldset {

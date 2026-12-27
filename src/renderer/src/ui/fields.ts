@@ -13,6 +13,11 @@ export interface Field {
   readonly property?: string;
 }
 
+/** Where an edit becomes one undo step. {@link NO_STEPS} is for what is saved as a whole later. */
+export type EditSteps = Pick<History, 'begin' | 'end'>;
+
+export const NO_STEPS: EditSteps = { begin: () => undefined, end: () => undefined };
+
 /** Tells fields which property of their component they edit. */
 export function withProperties(fields: readonly Field[], properties: readonly string[]): Field[] {
   return fields.map((field, i) => ({ ...field, property: properties[i] }));
@@ -80,7 +85,7 @@ export function visibleIf(isVisible: () => boolean, field: Field): Field {
 }
 
 /** Makes all changes of one continuous edit, such as typing a value, a single undo step. */
-function editSession(history: History, label: string): { start: () => void; stop: () => void } {
+function editSession(history: EditSteps, label: string): { start: () => void; stop: () => void } {
   let editing = false;
   return {
     start: () => {
@@ -206,13 +211,13 @@ export function numberField<T>(
   return { element: fieldRow(label, content), refresh };
 }
 
-/** The text box of {@link numberField}, {@link vectorField} and {@link colorField}. */
+/** The text box of {@link numberField}, {@link vectorField} and {@link colorInput}. */
 export function numberInput<T>(
   label: string,
   targets: readonly T[],
   get: (target: T) => number,
   set: (target: T, value: number) => void,
-  history: History,
+  history: EditSteps,
   { min = -Infinity, max = Infinity }: NumberRange = {},
 ): Input {
   const input = h('input', {
@@ -324,6 +329,18 @@ export function colorField<T>(
   set: (target: T, value: number[]) => void,
   history: History,
 ): Field {
+  const { input, refresh } = colorInput(label, targets, get, set, history);
+  return { element: fieldRow(label, input), refresh };
+}
+
+/** The swatch of {@link colorField} and the picker that it opens. */
+export function colorInput<T>(
+  label: string,
+  targets: readonly T[],
+  get: (target: T) => readonly number[],
+  set: (target: T, value: number[]) => void,
+  history: EditSteps,
+): Input<HTMLElement> {
   const swatch = h('button', {
     class: 'color-swatch',
     attrs: { type: 'button', 'aria-label': label, 'aria-haspopup': 'dialog' },
@@ -519,7 +536,7 @@ export function colorField<T>(
     alpha?.refresh();
   };
   refresh();
-  return { element: fieldRow(label, content), refresh };
+  return { input: content, refresh };
 }
 
 function clampColorChannel(value: number): number {

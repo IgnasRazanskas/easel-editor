@@ -43,11 +43,12 @@ function click(text: string, within: Element = dialog()): void {
 }
 
 function type(label: string, value: string): void {
-  const found = [...dialog().querySelectorAll('label')].find(
+  const found = [...dialog().querySelectorAll('label, .color-setting')].find(
     (element) => element.firstElementChild?.textContent === label,
   );
   if (!found) throw new Error(`No field "${label}"`);
-  const input = found.querySelector('input')!;
+  const input =
+    found.querySelector<HTMLInputElement>('[aria-label="Hex"]') ?? found.querySelector('input')!;
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
@@ -63,6 +64,21 @@ describe('Scene Settings', () => {
     type('Fog Color', '#000000');
     expect(saveButton().disabled).toBe(true);
     expect(marked()).toEqual([]);
+  });
+
+  it('has the color picker of the Inspector, where Enter does not save', async () => {
+    const picker = dialog().querySelector('[aria-label="Fog Color color picker"]')!;
+    const press = (element: Element, key: string): boolean =>
+      element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    press(picker.querySelector('.color-plane')!, 'ArrowUp');
+    expect(marked()).toEqual(['Fog Color']);
+    press(picker.querySelector('.color-hue')!, 'Enter');
+    expect(editor.scene.settings.fogColor).toEqual([0, 0, 0]);
+    click('Save 1 change');
+    await vi.waitFor(() => expect(saveButton().textContent).toBe('Save'));
+    expect(editor.scene.settings.fogColor).toEqual([0.012, 0.012, 0.012]);
+    editor.history.undo();
+    expect(editor.scene.settings.fogColor).toEqual([0, 0, 0]);
   });
 
   it('saves the shown tab as one undoable change and stays open', async () => {
