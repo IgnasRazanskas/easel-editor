@@ -98,6 +98,10 @@ export class InspectorPanel {
   private unsubscribeScene: () => void = () => undefined;
   /** What to do once the current changes are complete. */
   private queued: 'render' | 'refresh-prefab' | null = null;
+  private isRefreshQueued = false;
+  private _isShown = true;
+  /** Something changed while the panel was not shown. */
+  private isOutdated = false;
 
   constructor(
     private readonly editor: Editor,
@@ -135,6 +139,19 @@ export class InspectorPanel {
     this.watch(editor.scene);
   }
 
+  get isShown(): boolean {
+    return this._isShown;
+  }
+
+  /** Hides the panel, which then does not follow what changes until it is shown again. */
+  set isShown(isShown: boolean) {
+    if (isShown === this._isShown) return;
+    if (!isShown) finishEditing(this.element);
+    this._isShown = isShown;
+    this.element.hidden = !isShown;
+    if (isShown && this.isOutdated) this.render();
+  }
+
   private get targets(): readonly GameObject[] {
     return this.editor.selection;
   }
@@ -143,6 +160,10 @@ export class InspectorPanel {
     this.unsubscribeScene();
     this.unsubscribeScene = scene.events.on('change', (change) => {
       if (change.kind === 'settings-changed' || change.kind === 'hierarchy-color-changed') return;
+      if (!this._isShown) {
+        this.isOutdated = true;
+        return;
+      }
       const selected = this.editor.isSelected(change.object);
       this.queue('refresh-prefab'); // the change can be anywhere in the instance
       switch (change.kind) {
@@ -151,15 +172,17 @@ export class InspectorPanel {
           return;
         case 'object-added':
         case 'object-removed':
-          this.refreshFields(); // script attributes may refer to it
+          this.refreshSoon(); // script attributes may refer to it
+          return;
+        case 'object-static-changed':
+          this.refreshFields(); // also those of objects in it
           return;
         case 'object-renamed':
           this.refreshFields();
           if (selected) this.refreshName();
           return;
-        case 'object-static-changed':
         case 'object-moved':
-          this.refreshFields(); // objects are as static as what they are in
+          this.refreshSoon(); // objects are as static as what they are in
           return;
         case 'object-enabled-changed':
         case 'object-tags-changed':
@@ -213,10 +236,23 @@ export class InspectorPanel {
   }
 
   private refreshFields(): void {
-    for (const field of this.fields) field.refresh();
+    if (!this._isShown) this.isOutdated = true;
+    else for (const field of this.fields) field.refresh();
+  }
+
+  /** Refreshes the fields once for all objects that were added, removed or moved together. */
+  private refreshSoon(): void {
+    if (this.isRefreshQueued) return;
+    this.isRefreshQueued = true;
+    queueMicrotask(() => {
+      this.isRefreshQueued = false;
+      this.refreshFields();
+    });
   }
 
   private render(): void {
+    this.isOutdated = !this._isShown;
+    if (this.isOutdated) return;
     this.fields = [];
     this.marks = [];
     this.sections = [];
@@ -295,6 +331,7 @@ export class InspectorPanel {
 
   /** Updates which values are marked as overridden, and how many the instance has. */
   private refreshPrefab(): void {
+    if (!this._isShown) return;
     const { prefabs } = this.editor;
     const overridden = new Set(this.targets.flatMap((t) => [...prefabs.overriddenKeys(t)]));
     const keys = [...overridden];
