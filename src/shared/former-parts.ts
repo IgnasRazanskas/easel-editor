@@ -18,8 +18,6 @@ export interface FormerPart {
   startup: string;
   /** Files of a game that scripts import it from. They pass on the package. */
   modules: readonly string[];
-  /** The item in the **File** menu, which the package adds too. */
-  menuItem: string;
   /** Its panel, and the name of that in the package. */
   panel: { was: string; is: string };
   /** What it made in a build: the folder of that, which is also the name of the step in the package. */
@@ -38,7 +36,6 @@ export const FORMER_PARTS: readonly FormerPart[] = [
     code: /\b(?:app|entity)\.network\b|\{[^{}]*\bnetwork\b[^{}]*\}\s*=\s*this\.(?:app|entity)\b|\/easel\/network(?:\.js)?['"]/,
     startup: 'initNetwork(',
     modules: ['src/easel/network.js', 'src/easel/network.d.ts'],
-    menuItem: 'Add Multiplayer Server…',
     panel: { was: 'serverConsole', is: 'server' },
     buildStep: { id: 'server', title: 'Multiplayer server' },
     loss: 'games are not connected in Play, and Easel neither runs nor builds the server',

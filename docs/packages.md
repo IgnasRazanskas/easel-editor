@@ -888,8 +888,8 @@ Games with several players need the package **Multiplayer**, `easel-net`, from
 that is in the package, in `docs/multiplayer.md`: page `easel-net/multiplayer` for the AI. Easel itself
 has nothing for connecting games, and a new game without the package has no code for it.
 
-**File ▸ Add Multiplayer Server…** is there without the package too. It then asks whether to add it. Once
-the package runs in the editor, the item adds the server to the project.
+Add it in the Package Manager. Once it runs in the editor, it has the item **File ▸ Add Multiplayer Server…**,
+which adds the server to the project. Without the package there is no such item.
 
 ### Projects from before it was a package
 

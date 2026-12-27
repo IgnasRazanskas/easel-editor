@@ -125,7 +125,7 @@ it('does not take the part away from a game for another package', async () => {
   });
   await register('maps');
   computer().answer = 0;
-  await expect(add('maps')).rejects.toThrow('File ▸ Add Multiplayer Server…');
+  await expect(add('maps')).rejects.toThrow(`in the Package Manager, from ${net!.url}`);
   expect(read('src/easel/startup.js')).toBe('initNetwork(app);\n');
   await register(net!.package);
   await add(net!.package);

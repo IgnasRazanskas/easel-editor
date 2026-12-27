@@ -359,7 +359,7 @@ async function checkFormerUse(root: string, linked: string[]): Promise<void> {
   const [part] = await findFormerUse(root, linked);
   if (!part) return;
   throw new Error(
-    `This project uses ${part.title}, which was a part of the files of Easel that this replaces and is a package now. Choose File ▸ ${part.menuItem} to import that package first. Nothing was changed.`,
+    `This project uses ${part.title}, which was a part of the files of Easel that this replaces and is a package now. First import that package with Add from Git… in the Package Manager, from ${part.url}. Nothing was changed.`,
   );
 }
 

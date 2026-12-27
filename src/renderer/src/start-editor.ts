@@ -27,7 +27,7 @@ import { editorPlayButtons } from './ui/editor-play-buttons';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { h } from './ui/dom';
-import { FormerParts } from './extensions/former-parts';
+import { askForFormerParts } from './extensions/former-parts';
 import { startExtensions } from './extensions/start-extensions';
 import { openSceneSettings } from './ui/scene-settings';
 import { GamePanel } from './ui/game-panel';
@@ -104,7 +104,6 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       settings,
       (links) => {
         packages?.update(links);
-        formerParts?.update(links);
         extensions.host.update(links);
       },
       (problems) => log.setProject(problems),
@@ -373,14 +372,13 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       log.setPackages(problems.map(({ title, text }) => packageEntry(title, text))),
     notify,
   });
-  const formerParts =
-    bridge &&
-    packages &&
-    new FormerParts({
-      commands: extensions.commands,
+  const askForMissing = async (): Promise<void> => {
+    if (!bridge || !packages) return;
+    await askForFormerParts({
       find: () => bridge.packages.findFormer(),
       offer: (url, about) => packages.offer(url, about),
     });
+  };
 
   // Where the radial menu opens.
   const pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
@@ -561,7 +559,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     if (isOpen && bridge) new Autosave(editor, bridge.recovery, notify).start();
   });
   void loaded
-    ?.then(() => formerParts?.askForMissing())
+    ?.then(askForMissing)
     .catch(console.error)
     .then(() => extensions.host.start());
   const showScene = async (): Promise<void> => {
