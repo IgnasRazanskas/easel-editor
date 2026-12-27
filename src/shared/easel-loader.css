@@ -1,0 +1,384 @@
+/*
+ * The easel with a brush that paints its canvas, for what one waits for. Its elements are in
+ * easel-loader.ts. The page of a running game has it too, so it uses nothing of the editor.
+ *
+ * Drawn in the units of the logo, 706 x 800, of which --u is one. Everything moves with transform and
+ * opacity only, so it goes on while the page is busy.
+ */
+.easel-loader {
+  --size: 140px; /* the height */
+  --time: 2.8s; /* one loop */
+  --paint: #fff;
+  --blank: #323232; /* the canvas before it is painted */
+  --groove: #dadae0; /* bristle marks in the paint */
+  --bg: var(--loader-bg, #000); /* around the brush: the color of what is behind it */
+  --u: calc(var(--size) / 800);
+  position: relative;
+  flex: none;
+  width: calc(706 * var(--u));
+  height: calc(800 * var(--u));
+}
+.easel-loader * {
+  box-sizing: border-box;
+  animation-duration: var(--time);
+  animation-iteration-count: infinite;
+}
+.easel-loader svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.el-canvas {
+  position: absolute;
+  left: calc(137 * var(--u));
+  top: calc(130 * var(--u));
+  width: calc(570 * var(--u));
+  height: calc(370 * var(--u));
+  overflow: hidden;
+  border-radius: calc(12 * var(--u));
+  background: var(--blank);
+  transform: skewX(-10.4deg);
+  transform-origin: 0 0;
+}
+.el-coat {
+  position: absolute;
+  inset: 0;
+  animation-name: el-coat;
+}
+.el-full {
+  position: absolute;
+  inset: 0;
+  background: var(--paint);
+  opacity: 0;
+  animation-name: el-full;
+}
+
+/* A stroke is a window that slides in while the paint inside slides the other
+   way, so the paint stands still and only gets uncovered. */
+.el-stroke {
+  position: absolute;
+  left: calc(-15 * var(--u));
+  width: calc(600 * var(--u));
+  height: calc(136 * var(--u));
+  transform: rotate(-4deg);
+}
+.el-stroke:nth-child(1) {
+  top: calc(-23 * var(--u));
+}
+.el-stroke:nth-child(2) {
+  top: calc(71 * var(--u));
+}
+.el-stroke:nth-child(3) {
+  top: calc(166 * var(--u));
+}
+.el-stroke:nth-child(4) {
+  top: calc(260 * var(--u));
+}
+.el-window,
+.el-paint {
+  position: absolute;
+  inset: 0;
+}
+.el-window {
+  overflow: hidden;
+  border-radius: calc(34 * var(--u)) / calc(68 * var(--u));
+}
+.el-stroke:nth-child(1) .el-window {
+  animation-name: el-w1;
+}
+.el-stroke:nth-child(1) .el-paint {
+  animation-name: el-p1;
+}
+.el-stroke:nth-child(2) .el-window {
+  animation-name: el-w2;
+}
+.el-stroke:nth-child(2) .el-paint {
+  animation-name: el-p2;
+}
+.el-stroke:nth-child(3) .el-window {
+  animation-name: el-w3;
+}
+.el-stroke:nth-child(3) .el-paint {
+  animation-name: el-p3;
+}
+.el-stroke:nth-child(4) .el-window {
+  animation-name: el-w4;
+}
+.el-stroke:nth-child(4) .el-paint {
+  animation-name: el-p4;
+}
+
+.el-brush,
+.el-tilt,
+.el-hair {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.el-brush {
+  animation-name: el-brush;
+}
+.el-tilt {
+  animation-name: el-tilt;
+}
+.el-hair {
+  top: calc(-100 * var(--u));
+  animation-name: el-hair;
+}
+.easel-loader .el-brush svg {
+  inset: auto;
+  left: 0;
+  top: 0;
+  width: calc(100 * var(--u));
+  height: calc(100 * var(--u));
+}
+
+/* Strokes: 4-20, 23-39, 42-58, 61-77 %. The brush uses the same times and
+   the same easing, so it stays on the edge of the paint. */
+@keyframes el-w1 {
+  0%,
+  4% {
+    transform: translateX(-100%);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  20%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes el-p1 {
+  0%,
+  4% {
+    transform: translateX(100%);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  20%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes el-w2 {
+  0%,
+  23% {
+    transform: translateX(100%);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  39%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes el-p2 {
+  0%,
+  23% {
+    transform: translateX(-100%);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  39%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes el-w3 {
+  0%,
+  42% {
+    transform: translateX(-100%);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  58%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes el-p3 {
+  0%,
+  42% {
+    transform: translateX(100%);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  58%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes el-w4 {
+  0%,
+  61% {
+    transform: translateX(100%);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  77%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes el-p4 {
+  0%,
+  61% {
+    transform: translateX(-100%);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  77%,
+  100% {
+    transform: none;
+  }
+}
+
+/* The paint settles into the plain white of the logo, then fades to a blank canvas. */
+@keyframes el-full {
+  0%,
+  75% {
+    opacity: 0;
+  }
+  82%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes el-coat {
+  0%,
+  89% {
+    opacity: 1;
+  }
+  99%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes el-brush {
+  0% {
+    transform: translate(calc(111 * var(--u)), calc(222 * var(--u)));
+  }
+  4% {
+    transform: translate(calc(111 * var(--u)), calc(222 * var(--u)));
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  20% {
+    transform: translate(calc(717 * var(--u)), calc(180 * var(--u)));
+    animation-timing-function: ease-in-out;
+  }
+  23% {
+    transform: translate(calc(699 * var(--u)), calc(274 * var(--u)));
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  39% {
+    transform: translate(calc(94 * var(--u)), calc(316 * var(--u)));
+    animation-timing-function: ease-in-out;
+  }
+  42% {
+    transform: translate(calc(76 * var(--u)), calc(411 * var(--u)));
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  58% {
+    transform: translate(calc(682 * var(--u)), calc(369 * var(--u)));
+    animation-timing-function: ease-in-out;
+  }
+  61% {
+    transform: translate(calc(665 * var(--u)), calc(463 * var(--u)));
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  }
+  77% {
+    transform: translate(calc(59 * var(--u)), calc(505 * var(--u)));
+    animation-timing-function: ease-in-out;
+  }
+  84% {
+    transform: translate(calc(-10 * var(--u)), calc(440 * var(--u)));
+    animation-timing-function: ease-in-out;
+  }
+  98%,
+  100% {
+    transform: translate(calc(111 * var(--u)), calc(222 * var(--u)));
+  }
+}
+@keyframes el-tilt {
+  0%,
+  4% {
+    transform: rotate(24deg);
+  }
+  12% {
+    transform: rotate(36deg);
+  }
+  20% {
+    transform: rotate(26deg);
+  }
+  31% {
+    transform: rotate(14deg);
+  }
+  39% {
+    transform: rotate(24deg);
+  }
+  50% {
+    transform: rotate(36deg);
+  }
+  58% {
+    transform: rotate(26deg);
+  }
+  69% {
+    transform: rotate(14deg);
+  }
+  77% {
+    transform: rotate(20deg);
+  }
+  86% {
+    transform: rotate(-8deg);
+  }
+  98%,
+  100% {
+    transform: rotate(24deg);
+  }
+}
+/* The bristles trail behind the movement. */
+@keyframes el-hair {
+  0%,
+  4% {
+    transform: none;
+  }
+  9%,
+  16% {
+    transform: rotate(16deg);
+  }
+  21.5% {
+    transform: none;
+  }
+  28%,
+  35% {
+    transform: rotate(-16deg);
+  }
+  40.5% {
+    transform: none;
+  }
+  47%,
+  54% {
+    transform: rotate(16deg);
+  }
+  59.5% {
+    transform: none;
+  }
+  66%,
+  73% {
+    transform: rotate(-16deg);
+  }
+  80%,
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .easel-loader * {
+    animation: none;
+  }
+  .el-full {
+    opacity: 1;
+  }
+  .el-brush {
+    display: none;
+  }
+}

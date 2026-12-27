@@ -1,5 +1,5 @@
-import logo from '../assets/logo.png';
 import { h } from './dom';
+import { easelLoader } from './loading-note';
 
 /**
  * Covers the window while a project opens, because the panels are still empty then. Nothing below
@@ -10,8 +10,7 @@ export class EditorLoading {
   private readonly element = h(
     'div',
     { class: 'editor-loading', attrs: { role: 'status' } },
-    h('img', { class: 'editor-loading-logo', attrs: { src: logo, alt: '' } }),
-    h('div', { class: 'editor-loading-bar' }),
+    easelLoader(),
     this.text,
   );
 

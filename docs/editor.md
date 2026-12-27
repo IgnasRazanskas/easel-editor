@@ -67,8 +67,8 @@ The editor window does not show the version of Easel or whether there is an upda
 
 ## The editor window
 
-While a project opens, the Easel logo and a moving blue line cover the window. The text below them is
-**Reading the project…**, then **Loading the scene…** until the meshes, splats and images of the scene
+While a project opens, a white easel covers the window, and a brush paints its canvas over and over. The
+text below it is **Reading the project…**, then **Loading the scene…** until the meshes, splats and images of the scene
 are there, which it waits for at most 10 seconds. Clicks, shortcuts and most menu commands do nothing
 until then; **File ▸ All Projects…**, **Open Project…** and **New Project…** still work.
 
