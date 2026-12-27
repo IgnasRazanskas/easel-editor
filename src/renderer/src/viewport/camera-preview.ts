@@ -13,6 +13,8 @@ import {
   type CameraComponent,
 } from 'playcanvas';
 import { cameraSettings } from '../../../main/projects/template/src/easel/lighting.js';
+import type { ManualPostProcessing } from '../../../main/projects/template/src/easel/post-processing.js';
+import type { PostProcessingSettings } from '../../../shared/post-processing';
 import { h } from '../ui/dom';
 import { flipRows, previewSize, type Size } from './camera-preview-size';
 
@@ -25,6 +27,8 @@ export interface PreviewedCamera {
   aspect: number;
   /** The names of the layers it draws. */
   layers: readonly string[];
+  /** Its post-processing, or null for none. */
+  profile: Readonly<PostProcessingSettings> | null;
 }
 
 export interface CameraPreviewHost {
@@ -49,6 +53,7 @@ export class CameraPreview {
   private readonly name = h('div', { class: 'camera-preview-name' });
   private readonly canvas = h('canvas');
   private readonly entity = new Entity('Camera Preview');
+  private readonly effects: ManualPostProcessing;
   private target: { texture: Texture; renderTarget: RenderTarget; size: Size } | null = null;
   private shown: PreviewedCamera['camera'] | null = null;
   /** When the picture is due to be drawn, the soonest first. */
@@ -80,6 +85,8 @@ export class CameraPreview {
       layers: [LAYERID_WORLD, LAYERID_DEPTH, LAYERID_SKYBOX, LAYERID_IMMEDIATE, LAYERID_UI],
     });
     host.app.root.addChild(this.entity);
+    this.effects = this.entity.camera!.postProcessing as ManualPostProcessing;
+    this.effects.isManual = true; // the picture is not drawn along with the view
   }
 
   /** Draws the picture anew, soon. */
@@ -157,9 +164,13 @@ export class CameraPreview {
       rect: new Vec4(0, 0, 1, 1),
       renderTarget,
     });
+    // A camera that draws over another one has no effects in the game either.
+    const profile = source.clearColorBuffer ? previewed.profile : null;
+    if (profile !== this.effects.profile) this.effects.use(profile);
     this.host.asGame(new Set(previewed.layers), () => {
       const device = app.graphicsDevice;
       camera.enabled = true;
+      this.effects.prepare();
       try {
         // Not app.render(), whose events would draw the editor's lines and icons once more.
         device.frameStart();
@@ -168,6 +179,7 @@ export class CameraPreview {
         app.renderComposition(app.scene.layers);
         device.frameEnd();
       } finally {
+        this.effects.finish();
         camera.enabled = false;
       }
     });

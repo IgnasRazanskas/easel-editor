@@ -170,6 +170,7 @@ export function parseUserSettings(value: unknown): UserSettings {
   const {
     drawMode,
     shadows,
+    postProcessing,
     grid,
     gizmos,
     transformGizmos,
@@ -194,6 +195,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     sceneView: {
       drawMode: parseDrawMode(drawMode, shadows === true, defaults.sceneView.drawMode),
       shadows: shadowsOn,
+      postProcessing: booleanOr(postProcessing, defaults.sceneView.postProcessing),
       grid: booleanOr(grid, defaults.sceneView.grid),
       gizmos: booleanOr(gizmos, defaults.sceneView.gizmos),
       transformGizmos: booleanOr(transformGizmos, defaults.sceneView.transformGizmos),

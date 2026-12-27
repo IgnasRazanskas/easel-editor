@@ -29,6 +29,7 @@ describe('parseUserSettings', () => {
       sceneView: {
         drawMode: 'wireframe',
         shadows: true,
+        postProcessing: false,
         grid: false,
         gizmos: false,
         transformGizmos: false,
@@ -165,6 +166,7 @@ describe('parseUserSettings', () => {
     expect(sceneView).toEqual({
       drawMode: 'wireframe',
       shadows: true,
+      postProcessing: true,
       grid: true,
       gizmos: true,
       transformGizmos: true,

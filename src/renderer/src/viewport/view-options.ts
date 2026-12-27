@@ -27,6 +27,8 @@ export interface ViewOptions extends Record<GizmoKind, boolean> {
   drawMode: DrawMode;
   /** Meshes cast shadows on each other. Only in the `rendered` draw mode. */
   shadows: boolean;
+  /** The effects of a camera of the scene. Only in the `material` and `rendered` draw modes. */
+  postProcessing: boolean;
   grid: boolean;
   /** Master switch. Each kind keeps its own setting while this is off. */
   gizmos: boolean;
@@ -35,6 +37,7 @@ export interface ViewOptions extends Record<GizmoKind, boolean> {
 export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = {
   drawMode: 'material',
   shadows: true,
+  postProcessing: true,
   grid: true,
   gizmos: true,
   transformGizmos: true,

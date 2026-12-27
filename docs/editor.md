@@ -658,10 +658,16 @@ text. The default is **Material Preview**.
 | Material Preview | Lit surfaces with their [materials and images](assets.md), without shadows. |
 | Rendered         | Like Material Preview, with shadows from lights that cast them.             |
 
-The arrow opens a menu with one checkbox, **Shadows** (on by default). It turns shadows off or on
-for **Rendered**; the other modes never draw shadows, and the choice is kept while you use them.
-Lights and meshes need **Cast Shadows** / **Receive Shadows** in their components for shadows to
-appear. The mode and the **Shadows** checkbox are remembered in
+The arrow opens a menu with two checkboxes, both on by default:
+
+- **Shadows** turns shadows off or on for **Rendered**; the other modes never draw shadows, and the
+  choice is kept while you use them. Lights and meshes need **Cast Shadows** / **Receive Shadows** in
+  their components for shadows to appear.
+- **Post-Processing** shows the [effects](post-processing.md#in-the-editor) of the selected camera, or
+  else of the first one in the scene that has any, in **Material Preview** and **Rendered**. The other
+  modes never show them.
+
+The mode and the checkboxes are remembered in
 [`.easel/user.json`](projects.md#scene-view-settings).
 
 ### Gizmo visibility
@@ -709,8 +715,8 @@ the object's name. With several such objects selected, it shows the one selected
   pixels wide, 40% of the view's width and 35% of its height, and is left out in a view too small
   for 32 pixels a side.
 - It uses the camera's `fov`, `near`, `far`, `projection`, `orthoHeight`, `clearColor`, `layers`
-  and `frustumCulling`, the scene's [environment](scene-format.md#scene-settings), the
-  materials and shadows, whatever the [draw mode](#draw-modes) is. The grid, gizmos, icons and
+  and `frustumCulling`, its [post-processing](post-processing.md), the scene's
+  [environment](scene-format.md#scene-settings), the materials and shadows, whatever the [draw mode](#draw-modes) is. The grid, gizmos, icons and
   outlines are not in it.
 - It shows what the game has: objects hidden with their eye are in it, and disabled ones are not.
   Particle systems with **Autoplay** on appear as they are a moment after the start; those with it

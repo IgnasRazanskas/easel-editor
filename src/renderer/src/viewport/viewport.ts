@@ -1,4 +1,5 @@
 import { bakeLightmaps } from './bake';
+import '../../../main/projects/template/src/easel/post-processing.js'; // adds it to cameras
 import {
   applyEnvironment,
   type LightmapFile,
@@ -56,6 +57,7 @@ import { SceneAssets } from './scene-assets';
 import { SceneDrag, type DragTarget } from './scene-drag';
 import { SceneSync } from './scene-sync';
 import { SelectionOutlines } from './selection-outlines';
+import { shownProfile } from './shown-profile';
 import { snapToGrid, snapToSteps } from './snap-math';
 import { framedCorners, pickElement, screenCorners, screensOf } from './ui-bounds';
 import { VertexSnapTool } from './vertex-snap-tool';
@@ -174,6 +176,8 @@ export class Viewport {
   /** The cube and axes in the corner that turn the view and switch its projection. */
   private readonly viewGizmo: ViewGizmo;
   private viewOptions: Readonly<ViewOptions> = DEFAULT_VIEW_OPTIONS;
+  /** Whether something changed that decides which post-processing the view shows. */
+  private isEffectsOld = true;
   private colliderLines?: ColliderLines | null;
   private unwatchScene: () => void = () => undefined;
 
@@ -256,6 +260,8 @@ export class Viewport {
     const { grid, layer } = createGrid(app, camera);
     this.grid = grid;
     this.gridLayer = layer;
+    // Gizmos and outlines come after the grid, and stay sharp.
+    this.editorCamera.camera.postProcessing.lastLayer = layer.id;
 
     this.gizmoLayer = Gizmo.createLayer(app);
     this.selectionOutlines = new SelectionOutlines(app, this.sync, this.gizmoLayer);
@@ -372,6 +378,7 @@ export class Viewport {
     });
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
+      if (this.isEffectsOld) this.updateEffects();
       this.selectionOutlines.update(camera, editor.selection);
       this.componentIcons.show(this.projectIcons(), (o) => this.editor.isSelected(o));
       if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
@@ -424,6 +431,18 @@ export class Viewport {
     this.sync.setShadows(shadows);
     this.previewSync.setShadows(shadows);
     this.contextSync.setShadows(shadows);
+    this.isEffectsOld = true;
+  }
+
+  /** Shows the effects of a camera of the scene on the view of the editor. */
+  private updateEffects(): void {
+    this.isEffectsOld = false;
+    const { postProcessing, drawMode } = this.viewOptions;
+    const isShown = postProcessing && (drawMode === 'material' || drawMode === 'rendered');
+    const profile = isShown ? shownProfile(this.editor) : null;
+    // What is in focus depends on where the camera is, so here everything stays sharp.
+    const effects = profile && { ...profile, depthOfField: undefined };
+    this.editorCamera.camera.postProcessing.use(effects);
   }
 
   private showsGizmo(kind: GizmoKind): boolean {
@@ -560,15 +579,20 @@ export class Viewport {
     };
     // The picture of the camera preview is still, so it has to be told what changes it.
     const redrawPreview = (): void => this.cameraPreview.invalidate();
+    const redrawEffects = (): void => {
+      this.isEffectsOld = true;
+      redrawPreview();
+    };
     this.disposers.push(
       this.assets.events.on('geometry-changed', redrawPreview),
       this.assets.events.on('images-changed', redrawPreview),
       this.assets.events.on('materials-changed', redrawPreview),
       this.assets.events.on('sprite-changed', redrawPreview),
       this.assets.events.on('lightmap-changed', redrawPreview),
-      editor.library.events.on('changed', redrawPreview),
-      editor.events.on('selection-changed', redrawPreview),
-      editor.events.on('prefab-mode-changed', redrawPreview),
+      editor.library.events.on('changed', redrawEffects),
+      editor.library.postProcessing.events.on('changed', redrawEffects),
+      editor.events.on('selection-changed', redrawEffects),
+      editor.events.on('prefab-mode-changed', redrawEffects),
       editor.events.on('prefab-focus-changed', redrawPreview),
       editor.events.on('scene-replaced', redrawPreview),
       this.events.on('camera-moved', invalidatePick),
@@ -702,11 +726,15 @@ export class Viewport {
   /** Undo can remove and re-add selected objects, which rebuilds their entities. */
   private watchScene(scene: Scene): void {
     this.unwatchScene();
+    this.isEffectsOld = true;
     this.applyEnvironment(this.environmentScene());
     this.unwatchScene = scene.events.on('change', (change) => {
       if (change.kind === 'settings-changed') this.applyEnvironment(this.environmentScene());
       this.dragPickReady = false;
       this.cameraPreview.invalidate();
+      // Moving things is the most common change, and leaves the effects as they are.
+      const isMove = change.kind === 'component-changed' && change.component.type === 'transform';
+      if (!isMove) this.isEffectsOld = true;
       // UI added to or removed from the selected object changes which gizmo it has.
       if (change.kind === 'component-added' || change.kind === 'component-removed') {
         const { type } = change.component;
@@ -826,7 +854,8 @@ export class Viewport {
     const source = object?.getComponent(CameraComponent);
     if (!object || !camera || !source) return null;
     const aspect = (gameAspect(this.editor.library.game) * camera.rect.z) / camera.rect.w;
-    return { name: object.name, camera, aspect, layers: source.getProperty('layers') };
+    const profile = this.editor.library.postProcessing.get(source.postProcessing) ?? null;
+    return { name: object.name, camera, aspect, layers: source.getProperty('layers'), profile };
   }
 
   /**

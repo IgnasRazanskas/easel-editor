@@ -54,6 +54,7 @@ export class SceneViewOptions {
   private options: ViewOptions = { ...DEFAULT_VIEW_OPTIONS };
   private readonly modeButtons: { button: HTMLButtonElement; mode: DrawMode }[];
   private readonly shadowsInput: HTMLInputElement;
+  private readonly postProcessingInput: HTMLInputElement;
   private readonly gridButton: HTMLButtonElement;
   private readonly gizmosButton: HTMLButtonElement;
   private readonly gizmoInputs: { input: HTMLInputElement; kind: GizmoKind }[];
@@ -82,6 +83,10 @@ export class SceneViewOptions {
     this.shadowsInput.addEventListener('change', () =>
       this.change({ shadows: this.shadowsInput.checked }),
     );
+    this.postProcessingInput = h('input', { attrs: { type: 'checkbox' } });
+    this.postProcessingInput.addEventListener('change', () =>
+      this.change({ postProcessing: this.postProcessingInput.checked }),
+    );
     const modeOptions = h(
       'div',
       {
@@ -93,6 +98,15 @@ export class SceneViewOptions {
         { title: 'Meshes cast shadows on each other in Rendered mode' },
         this.shadowsInput,
         'Shadows',
+      ),
+      h(
+        'label',
+        {
+          title:
+            'Show the effects of the selected camera, or else of the first one that has any, in Material Preview and Rendered mode',
+        },
+        this.postProcessingInput,
+        'Post-Processing',
       ),
     );
     modes.appendChild(this.popoverArrow(modeOptions, 'Draw mode options'));
@@ -170,6 +184,7 @@ export class SceneViewOptions {
       button.setAttribute('aria-checked', String(active));
     }
     this.shadowsInput.checked = this.options.shadows;
+    this.postProcessingInput.checked = this.options.postProcessing;
 
     const { grid, gizmos } = this.options;
     this.gridButton.classList.toggle('active', grid);

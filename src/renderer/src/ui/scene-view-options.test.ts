@@ -17,10 +17,11 @@ const button = (label: string): HTMLButtonElement =>
     (b) => (b.getAttribute('aria-label') ?? b.textContent) === label,
   )!;
 
-const shadows = (): HTMLInputElement =>
+const checkbox = (name: string): HTMLInputElement =>
   [...element.querySelectorAll('label')]
-    .find((label) => label.textContent === 'Shadows')!
+    .find((label) => label.textContent === name)!
     .querySelector('input')!;
+const shadows = (): HTMLInputElement => checkbox('Shadows');
 
 it('starts in material preview, without reporting a change', () => {
   expect(button('Material Preview').getAttribute('aria-checked')).toBe('true');
@@ -66,6 +67,12 @@ it('turns shadows on and off in the menu of the draw modes', () => {
   expect(shadows().checked).toBe(false);
   shadows().click();
   expect(changes.map((options) => options.shadows)).toEqual([false, true]);
+});
+
+it('hides post-processing in the same menu', () => {
+  expect(checkbox('Post-Processing').checked).toBe(true);
+  checkbox('Post-Processing').click();
+  expect(changes).toEqual([{ ...DEFAULT_VIEW_OPTIONS, postProcessing: false }]);
 });
 
 it('keeps the shadows choice when the draw mode changes', () => {
