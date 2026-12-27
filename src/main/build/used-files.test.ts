@@ -50,6 +50,7 @@ it('follows a scene to the images of its materials and the clips of its graphs',
       // The loader plays the graph, and leaves a clip that was chosen before alone.
       { type: 'anim', graph: 'Robot.animgraph.json', clip: 'Old.anim.glb' },
       { type: 'sound', slots: { step: { audio: 'step.ogg' } } },
+      { type: 'camera', postProcessing: 'Night.postprocessing.json' },
       { type: 'light', lightType: 'spot', cookie: 'cookie.png', cookieFaces: ['face.png'] },
       { type: 'script:door', attributes: { rooms: [{ sign: 'sign.png' }] } },
     ],
@@ -61,6 +62,8 @@ it('follows a scene to the images of its materials and the clips of its graphs',
     // The mesh was in the scene when it was baked.
     'Main.lightmap.json': { maps: { a: { mesh: 'models/Gone.mesh.glb' } } },
     'Unused.material.json': { colorMap: 'unused.png' },
+    'Night.postprocessing.json': { format: 'easel-post-processing', version: 1 },
+    'Unused.postprocessing.json': { format: 'easel-post-processing', version: 1 },
   });
   const files = ['models/Robot.mesh.glb', 'metal.png', 'Idle.anim.glb', 'step.ogg', 'cookie.png'];
   addEmpty(...files, 'sign.png');
@@ -69,6 +72,7 @@ it('follows a scene to the images of its materials and the clips of its graphs',
   expect(await used()).toEqual(
     [
       ...['Metal.material.json', 'Robot.animgraph.json', 'Main.lightmap.json', 'sign.png'],
+      'Night.postprocessing.json',
       ...files,
     ].sort(),
   );

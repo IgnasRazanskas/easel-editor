@@ -4,13 +4,13 @@ import { expect, it } from 'vitest';
 import { createProject } from './create-project';
 import { updateGameFiles } from './game-files';
 import { useTestComputer } from './packages.test-helpers';
-import { checkStaticFiles, questionAboutStatic } from './static-files';
+import { checkSceneNeeds, questionAboutNeeds } from './scene-needs';
 import { gameApi } from './template/easel-packages.mjs';
 
 const computer = useTestComputer();
 const MAIN = 'public/scenes/Main.scene.json';
 
-it('offers newer files of Easel to a game with static objects that would ignore them', async () => {
+it('offers newer files of Easel to a game whose files would ignore something of its scenes', async () => {
   const game = join(computer().root, 'game');
   await createProject(game);
   const write = (path: string, data: object): void => {
@@ -19,25 +19,36 @@ it('offers newer files of Easel to a game with static objects that would ignore 
   };
   const objects = (fields: object): object => ({ objects: [{ id: 'a', name: 'A', ...fields }] });
   write(MAIN, objects({ static: true }));
-  expect(await checkStaticFiles(game, [MAIN])).toBeNull(); // it is new enough
+  expect(await checkSceneNeeds(game, [MAIN])).toBeNull(); // it is new enough
 
   writeFileSync(join(game, 'src/easel/api.json'), '{ "api": 4 }\n'); // as Easel wrote it
   const loader = join(game, 'src/easel/load-scene.js');
   writeFileSync(loader, '// mine');
   rmSync(join(game, 'src/easel/static-objects.js'));
-  const outdated = (await checkStaticFiles(game, [MAIN]))!;
+  const needs = (await checkSceneNeeds(game, [MAIN]))!;
+  const { outdated } = needs;
   expect(outdated.files).toContain('src/easel/static-objects.js');
   expect(outdated.changed).toEqual(['src/easel/load-scene.js']);
-  expect(questionAboutStatic(outdated)).toMatchObject({
+  expect(needs.without).toEqual([expect.stringContaining('static objects')]);
+  expect(questionAboutNeeds(needs)).toMatchObject({
     detail: expect.stringContaining('• src/easel/load-scene.js') as string,
     buttons: ['Replace and Build', 'Build Without', 'Cancel'],
   });
 
-  expect(await checkStaticFiles(game, [])).toBeNull(); // that scene is not in the build
-  write(MAIN, objects({ static: false }));
-  expect(await checkStaticFiles(game, [MAIN])).toBeNull();
+  expect(await checkSceneNeeds(game, [])).toBeNull(); // that scene is not in the build
+  write(MAIN, objects({ static: false, components: [{ type: 'camera', postProcessing: null }] }));
+  expect(await checkSceneNeeds(game, [MAIN])).toBeNull();
   write('public/prefabs/House.prefab.json', objects({ static: true }));
-  expect(await checkStaticFiles(game, [MAIN])).toEqual(outdated);
+  expect(await checkSceneNeeds(game, [MAIN])).toEqual(needs);
+
+  const camera = { type: 'camera', postProcessing: 'Night.postprocessing.json' };
+  write(MAIN, objects({ components: [camera] }));
+  const both = (await checkSceneNeeds(game, [MAIN]))!;
+  expect(both.without).toEqual([
+    expect.stringContaining('static objects'),
+    expect.stringContaining('post-processing'),
+  ]);
+  expect(both.outdated).toEqual(outdated);
 
   const trashed: string[] = [];
   await updateGameFiles(game, outdated, (path) => {
@@ -47,5 +58,5 @@ it('offers newer files of Easel to a game with static objects that would ignore 
   });
   expect(trashed).toEqual([loader]);
   expect(gameApi(game)).toBe(6);
-  expect(await checkStaticFiles(game, [MAIN])).toBeNull();
+  expect(await checkSceneNeeds(game, [MAIN])).toBeNull();
 });
