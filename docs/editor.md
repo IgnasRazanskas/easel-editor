@@ -1684,23 +1684,24 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 [prefab mode](#prefab-mode).
 
 ```
-┌ Build Game ─────────────────[New Build] [History]─┐
-│ Version          [Patch | Minor | Major] [0.1.4]  │
-├───────────────────────────────────────────────────┤
-│ Scenes                                     2 of 2 │
-│ ┌───────────────────────────────────────────────┐ │
-│ │ ☑ scenes/Level                                │ │
-│ │ ☑ scenes/Main                                 │ │
-│ └───────────────────────────────────────────────┘ │
-│ Start scene   [scenes/Main                     ▾] │
-├───────────────────────────────────────────────────┤
-│ Build      [Web folder | Web zip | Windows app]   │
-│ Destination   [dist                  ] [Choose…]  │
-├───────────────────────────────────────────────────┤
-│ Minify                                       (on) │
-├───────────────────────────────────────────────────┤
-│                                [Close]   [Build]  │
-└───────────────────────────────────────────────────┘
+┌ Build Game ────────────────────────────────────────────────── X ┐
+│ [New Build] │ New Build                                         │
+│  History    │ Version          [Patch | Minor | Major] [0.1.4]  │
+│             ├───────────────────────────────────────────────────┤
+│             │ Scenes                                     2 of 2 │
+│             │ ┌───────────────────────────────────────────────┐ │
+│             │ │ ☑ scenes/Level                                │ │
+│             │ │ ☑ scenes/Main                                 │ │
+│             │ └───────────────────────────────────────────────┘ │
+│             │ Start scene   [scenes/Main                     ▾] │
+│             ├───────────────────────────────────────────────────┤
+│             │ Build      [Web folder | Web zip | Windows app]   │
+│             │ Destination   [dist                  ] [Choose…]  │
+│             ├───────────────────────────────────────────────────┤
+│             │ Minify                                       (on) │
+├─────────────┴───────────────────────────────────────────────────┤
+│                                                         [Build] │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 - **Version** is the version of this build: major, minor and patch, such as `0.1.4`. It goes up by
@@ -1770,7 +1771,7 @@ have the project in it. The same goes for the folders that steps of packages fil
 ### Build history
 
 The project keeps a copy of every build that succeeded, of the game and what packages made, whatever the
-**Destination** is. Of a desktop app, that is all but the browser in it, which is the same in each. **History** at the top of the Build Game window lists them, the newest first, with
+**Destination** is. Of a desktop app, that is all but the browser in it, which is the same in each. The tab **History** on the left of the Build Game window lists them, the newest first, with
 how many there are and how much space they take together. Each has:
 
 - Its version, how long ago it was built (point at it for the date and time), the size of everything

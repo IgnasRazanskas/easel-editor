@@ -16,7 +16,7 @@ import { h } from './dom';
 import { icon } from './icons';
 import { formatSize } from './project-details';
 import { reasonOf } from './reason-of';
-import { askToConfirm, button, field } from './settings-dialog';
+import { askToConfirm, button, closeButton, field } from './settings-dialog';
 
 /** What can be made of a game. */
 const FORMATS: Record<BuildFormat, { title: string; note: string }> = {
@@ -248,6 +248,7 @@ export class BuildDialog {
     const page = h(
       'div',
       { class: 'build-page' },
+      h('h3', { text: 'New Build' }),
       h(
         'section',
         { class: 'build-version' },
@@ -482,28 +483,16 @@ export class BuildDialog {
     const form = h(
       'form',
       {},
-      h(
-        'header',
-        { class: 'build-header' },
-        h('h2', { text: 'Build Game' }),
-        h('div', { class: 'build-tabs' }, ...tabs),
-      ),
-      page,
-      outcome,
-      history.element,
-      h(
-        'footer',
-        {},
-        buildStatus,
-        button('Close', () => dialog.close()),
-        cancel,
-        build,
-      ),
+      h('h2', { text: 'Build Game' }),
+      h('nav', {}, ...tabs),
+      h('div', { class: 'build-pages' }, page, outcome, history.element),
+      h('footer', {}, buildStatus, cancel, build),
     );
     const dialog = h(
       'dialog',
       { class: 'game-settings build-dialog', attrs: { 'aria-label': 'Build Game' } },
       form,
+      closeButton(() => dialog.close()),
     );
 
     steps.addEventListener('change', refreshVersion);

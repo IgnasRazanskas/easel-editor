@@ -24,7 +24,8 @@ export class BuildHistory {
     private readonly iconOf: (step: string) => SVGElement,
     private readonly changed: () => void,
   ) {
-    this.element = h('div', { class: 'build-history' }, this.issue, this.list);
+    const title = h('h3', { text: 'History' });
+    this.element = h('div', { class: 'build-history' }, title, this.issue, this.list);
     this.showIssue('');
     this.render();
   }
