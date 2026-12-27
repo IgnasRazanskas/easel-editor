@@ -4,8 +4,10 @@ import {
   Asset,
   createScript,
   Entity,
+  LAYERID_UI,
   NullGraphicsDevice,
   Script,
+  StandardMaterial,
   Vec3,
   type AppBase,
 } from 'playcanvas';
@@ -152,6 +154,20 @@ it('adds, moves, switches and removes components and objects', async () => {
   expect(find('a').render).toBeUndefined();
   expect(find('a').camera).toBeUndefined();
   expect(find('e')).toBeUndefined();
+});
+
+it('changes meshes in place, with the materials that scripts gave them', async () => {
+  const cube = { type: 'mesh-renderer', mesh: 'builtin:cube' };
+  await start(scene([object('a', cube)]));
+  const { render } = find('a');
+  const own = new StandardMaterial();
+  render!.meshInstances[0]!.material = own;
+  await live.update(scene([object('a', { ...cube, castShadows: false, layers: ['UI'] })]));
+  expect(find('a').render).toBe(render);
+  expect(render).toMatchObject({ castShadows: false, layers: [LAYERID_UI] });
+  expect(render!.meshInstances[0]!.material).toBe(own);
+  await live.update(scene([object('a', { ...cube, mesh: 'builtin:sphere' })]));
+  expect(find('a').render).toMatchObject({ type: 'sphere', castShadows: true });
 });
 
 it('keeps the order of children, around those of the game', async () => {

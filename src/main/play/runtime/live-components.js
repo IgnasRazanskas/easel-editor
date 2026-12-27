@@ -5,6 +5,7 @@ import {
   addScript,
   applyPostProcessing,
   cameraData,
+  layerIds,
   lightData,
   loadAssets,
   textureLoader,
@@ -40,7 +41,7 @@ import {
 const SCRIPT_PREFIX = 'script:';
 
 /** What the engine calls the components. The others belong to the physics or to packages. */
-const ENGINE_NAMES = {
+export const ENGINE_NAMES = {
   screen: 'screen',
   element: 'element',
   light: 'light',
@@ -162,6 +163,26 @@ const UPDATES = {
     if (from.postProcessing !== to.postProcessing) {
       camera.postProcessing.use(files.get(to.postProcessing)?.resource ?? null);
     }
+    return true;
+  },
+  'mesh-renderer': ({ app, files }, { render }, from, to) => {
+    const rest = (data) =>
+      without(data, 'enabled', 'castShadows', 'receiveShadows', 'layers', 'materials');
+    // Meshes that are drawn together have to be put together again.
+    if (render.batchGroupId >= 0 || to.lightmapped === true) return false;
+    if (!same(rest(from), rest(to))) return false;
+    const options = (data) => ({
+      castShadows: data.castShadows !== false,
+      receiveShadows: data.receiveShadows !== false,
+      layers: layerIds(app, data),
+    });
+    assignChanges(render, options(from), options(to));
+    const [before, after] = [from.materials ?? [], to.materials ?? []];
+    render.meshInstances?.forEach((part, i) => {
+      // A script can have changed the others.
+      if ((before[i] ?? null) === (after[i] ?? null)) return;
+      part.material = files.get(after[i])?.resource ?? render.system.defaultMaterial;
+    });
     return true;
   },
   anim: (_context, { anim }, from, to) => {
