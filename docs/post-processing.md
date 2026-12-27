@@ -25,7 +25,8 @@ shows none. It never shows depth of field, which depends on where the camera of 
 gets the effects; gizmos, icons and outlines do not. To see **Rendered** without effects, turn off
 **Post-Processing** in the menu of the arrow (**▾**) next to the draw modes. That is a choice for the
 view only, not for the game. The [camera preview](editor.md#camera-preview) shows all effects of its
-camera in every draw mode.
+camera in every draw mode, and so does the [Game tab without a game](editor.md#the-game-tab-without-a-game)
+for every camera.
 
 ## The file
 

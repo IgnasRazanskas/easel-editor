@@ -19,6 +19,24 @@
 .is-playing .game-view {
   border: 2px solid var(--playing-border);
 }
+/* What the cameras of the open scene show, while no game runs; see viewport/game-still.ts. */
+.game-picture {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+/* The bars beside a picture that does not fill the panel, as around the running game. */
+.game-picture:has(canvas:not([hidden])) {
+  background: #000;
+}
+/* The picture takes the place of the note, and a running game that of the picture. */
+.editor-layout:not(.is-playing) .game-view:has(.game-picture) > .empty-state,
+.is-playing .game-picture {
+  display: none;
+}
 /*
  * While something else is in front, one pixel of the game stays, too faint to see. Chromium runs a page
  * that draws, but is not drawn itself, only once a second.

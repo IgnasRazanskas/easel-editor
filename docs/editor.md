@@ -735,7 +735,8 @@ the object's name. With several such objects selected, it shows the one selected
   **Priority**, are not in the picture, and `clearColorBuffer` and `clearDepthBuffer` are always
   on. Draw order between custom [layers](game-settings.md#render-layers) is not shown; use Play.
 
-The box has no checkbox in the Gizmos menu, saves nothing and does not react to clicks.
+The box has no checkbox in the Gizmos menu, saves nothing and does not react to clicks. For the picture of all
+cameras in a panel of its own, see [the Game tab without a game](#the-game-tab-without-a-game).
 
 ### Particle playback
 
@@ -1834,9 +1835,39 @@ tab that the Game tab covered comes back.
 - [Static objects](scene-format.md#static-objects) are not merged, so big scenes can run slower than in Play
   windows and the finished game.
 
-Without a game, the Game tab says how to start one. It is closed at first, opens with the first
-start in the same place as the Scene, and stays where you put it. Not possible: two players in the tab, and a
-fixed size or aspect ratio.
+The Game tab is closed at first. It opens with the first start in the same place as the Scene, or with
+**Add Tab ▸ Game** from the right-click menu of a tab bar, and stays where you put it. Not possible: two
+players in the tab, and a fixed size or aspect ratio other than what [Game Settings](game-settings.md) give.
+
+#### The Game tab without a game
+
+While no game runs, the Game tab shows a still picture of what the cameras of the open scene see, as the game
+shows it when it starts, unsaved changes included. Nothing has to be selected.
+
+- **Cameras.** All enabled [Camera](scene-format.md#camera) components on enabled objects draw, the lowest
+  `priority` first, each in its `rect`. One with `clearColorBuffer` off is put over the pictures before it, so
+  split screens, minimaps and overlay cameras look as they are set up.
+- **Shape.** As **Fill mode** says: `fill-window` fills the tab, `keep-aspect` fits the `width` and `height`
+  inside it between black bars, and `none` is `width` by `height` pixels, made smaller if the tab is. With
+  **Resolution** `fixed` it is drawn with that many pixels and stretched. Its longest side is never drawn with
+  more than 2560 pixels.
+- **Content** is that of the [camera preview](#camera-preview): materials, shadows, environment,
+  post-processing and particle systems with **Autoplay**, also objects hidden with their eye, but no disabled
+  ones, grid, gizmos, icons or outlines. It is drawn again after the scene, the selection or the project's
+  files change.
+- **It is not a running game.** Scripts, physics and animations do not run, so a camera that a script moves is
+  where the scene has it, and what a script creates, also a camera, is not there. Cameras drawn over others do
+  not use their depth, so `clearDepthBuffer` off does not hide anything behind what was drawn before.
+
+Instead of a picture the tab says why there is none:
+
+| Text                                                | When                                         |
+| --------------------------------------------------- | -------------------------------------------- |
+| **There is no camera in this scene.**               | No object has a Camera component             |
+| **All cameras in this scene are disabled.**         | Every camera, or its object, is switched off |
+| **Leave prefab mode to see what the cameras show.** | A prefab is open                             |
+
+If the Scene view could not start, the tab only says that Play in Editor runs the game there.
 
 #### Objects of the running game
 

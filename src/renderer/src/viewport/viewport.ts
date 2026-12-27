@@ -46,6 +46,7 @@ import { EditorCamera } from './editor-camera';
 import { emitterLines, emitterMatrix } from './emitter-shape';
 import { EmitterShapeTool } from './emitter-shape-tool';
 import type { GamePicture } from './game-picture';
+import { gameCameraObjects, GameStill } from './game-still';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { MoveSnap } from './move-snap';
 import { PackageView } from './package-view';
@@ -83,6 +84,8 @@ export interface ViewportOptions {
   onPick?(objects: readonly GameObject[]): void;
   /** What the running game draws of the scene, for a view that lies over it. */
   picture?: GamePicture;
+  /** Where the picture of what the cameras of the game see goes, while no game runs there. */
+  gameView?: HTMLElement;
 }
 
 const CLICK_TOLERANCE_PX = 4;
@@ -184,6 +187,8 @@ export class Viewport {
   readonly packages: PackageView;
   /** What the selected camera shows in the game. */
   private readonly cameraPreview: CameraPreview;
+  /** What the cameras of the game see, in the Game panel. */
+  private readonly gameStill: GameStill | null;
   /** Rectangle shown while drag-selecting. */
   private readonly marquee: HTMLElement;
   /** The cube and axes in the corner that turn the view and switch its projection. */
@@ -387,6 +392,14 @@ export class Viewport {
       container,
       asGame: (layers, render) => this.asGame(layers, render),
     });
+    this.gameStill = options.gameView
+      ? new GameStill(options.gameView, {
+          app,
+          asGame: (layers, render) => this.asGame(layers, render),
+          cameras: () => this.gameCameras(),
+          settings: () => editor.library.game,
+        })
+      : null;
 
     app.on('update', (dt: number) => {
       // Behind another panel there is nothing to see, so leave the graphics card alone.
@@ -400,6 +413,8 @@ export class Viewport {
       // Here and not before drawing, so no lines of the editor are queued for the picture.
       if (app.autoRender) this.cameraPreview.update(picture ? null : this.previewedCamera());
       else if (!isVisible) this.cameraPreview.invalidate();
+      // It is in a panel of its own, which can be seen without the scene view.
+      this.gameStill?.update();
     });
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
@@ -618,6 +633,7 @@ export class Viewport {
     this.grid.destroy();
     this.surfacePicker.destroy();
     this.cameraPreview.dispose();
+    this.gameStill?.dispose();
     this.app.destroy();
     this.componentIcons.dispose();
     this.vertexSnap.dispose();
@@ -647,8 +663,8 @@ export class Viewport {
     const invalidatePick = (): void => {
       this.dragPickReady = false;
     };
-    // The picture of the camera preview is still, so it has to be told what changes it.
-    const redrawPreview = (): void => this.cameraPreview.invalidate();
+    // The pictures of the cameras are still, so they have to be told what changes them.
+    const redrawPreview = (): void => this.redrawCameraPictures();
     const redrawEffects = (): void => {
       this.isEffectsOld = true;
       redrawPreview();
@@ -806,7 +822,7 @@ export class Viewport {
     this.unwatchScene = scene.events.on('change', (change) => {
       if (change.kind === 'settings-changed') this.applyEnvironment(this.environmentScene());
       this.dragPickReady = false;
-      this.cameraPreview.invalidate();
+      this.redrawCameraPictures();
       // Moving things is the most common change, and leaves the effects as they are.
       const isMove = change.kind === 'component-changed' && change.component.type === 'transform';
       if (!isMove) this.isEffectsOld = true;
@@ -922,14 +938,33 @@ export class Viewport {
     return closest < camera.farClip ? closest : undefined;
   }
 
-  // --- Camera preview --------------------------------------------------------------------
+  // --- Camera pictures -------------------------------------------------------------------
 
-  /** The camera whose picture is shown: that of the selected object chosen last that has one. */
+  private redrawCameraPictures(): void {
+    this.cameraPreview.invalidate();
+    this.gameStill?.invalidate();
+  }
+
+  /** The camera of the preview: that of the selected object chosen last that has one. */
   private previewedCamera(): PreviewedCamera | null {
     const object = this.editor.selection.findLast((o) => o.hasComponent('camera'));
-    const camera = object && this.sync.entityFor(object)?.camera;
-    const source = object?.getComponent(CameraComponent);
-    if (!object || !camera || !source) return null;
+    return object ? this.pictureOf(object) : null;
+  }
+
+  /** The cameras that the game would draw with, or why it shows nothing. */
+  private gameCameras(): PreviewedCamera[] | string {
+    // The entities of the scene are not there then, only those of the prefab.
+    if (this.editor.focus) return 'Leave prefab mode to see what the cameras show.';
+    const objects = gameCameraObjects(this.editor.scene);
+    if (typeof objects === 'string') return objects;
+    return objects.flatMap((object) => this.pictureOf(object) ?? []);
+  }
+
+  /** What the picture of the camera of an object is drawn from. */
+  private pictureOf(object: GameObject): PreviewedCamera | null {
+    const camera = this.sync.entityFor(object)?.camera;
+    const source = object.getComponent(CameraComponent);
+    if (!camera || !source) return null;
     const aspect = (gameAspect(this.editor.library.game) * camera.rect.z) / camera.rect.w;
     const profile = this.editor.library.postProcessing.get(source.postProcessing) ?? null;
     return { name: object.name, camera, aspect, layers: source.getProperty('layers'), profile };

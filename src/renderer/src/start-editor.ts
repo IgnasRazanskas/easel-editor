@@ -324,7 +324,10 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     panels.isLive && (focus.area === null || GAME_AREAS.includes(focus.area));
 
   try {
-    const view = new Viewport(layout.sceneView, editor, viewListeners);
+    const view = new Viewport(layout.sceneView, editor, {
+      ...viewListeners,
+      gameView: layout.gameView,
+    });
     viewport = view;
     const readControls = async (views: readonly Viewport[]): Promise<void> => {
       const controls = await bridge?.readSceneViewControls();
