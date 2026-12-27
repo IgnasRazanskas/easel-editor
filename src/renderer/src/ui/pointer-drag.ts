@@ -105,12 +105,19 @@ export function startPointerDrag(
   );
 }
 
-function requestLock(element: HTMLElement): Promise<void> {
-  try {
-    // Older typings declare a void return; newer browsers return a promise.
-    const result = element.requestPointerLock() as unknown;
-    return result instanceof Promise ? (result as Promise<void>) : Promise.resolve();
-  } catch (error) {
-    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+/**
+ * On Windows, a lock usually moves the hidden cursor back to the middle of the window whenever it comes
+ * near the edge, which can count as movement and make the view jump. It does not if the movement comes
+ * from the mouse itself. The start code of games does the same, see `steadyPointerLock` in `startup.js`.
+ */
+async function requestLock(element: HTMLElement): Promise<void> {
+  if (navigator.userAgent.includes('Windows')) {
+    try {
+      await element.requestPointerLock({ unadjustedMovement: true });
+      return;
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'NotSupportedError')) throw error;
+    }
   }
+  await element.requestPointerLock();
 }

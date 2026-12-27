@@ -95,3 +95,29 @@ it('leaves the pointer free during a click, and locks it for a drag or a hold', 
   expect(lock).toHaveBeenCalledTimes(2);
   pointer('pointerup', 30);
 });
+
+it('reads the mouse itself on Windows, and locks the usual way where that is not possible', async () => {
+  const lock = vi.fn<(options?: PointerLockOptions) => Promise<void>>(() => Promise.resolve());
+  canvas.requestPointerLock = lock;
+  canvas.addEventListener('pointerdown', (e) => {
+    startPointerDrag(canvas, e, { lockPointer: true, move: vi.fn() });
+  });
+  const drag = async (): Promise<void> => {
+    pointer('pointerdown', 30);
+    await vi.advanceTimersByTimeAsync(0);
+    pointer('pointerup', 30);
+  };
+  const system = vi.spyOn(navigator, 'userAgent', 'get');
+  system.mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+  await drag();
+  expect(lock.mock.calls).toEqual([[{ unadjustedMovement: true }]]);
+  lock.mockClear().mockRejectedValueOnce(new DOMException('', 'NotSupportedError'));
+  await drag();
+  expect(lock.mock.calls).toEqual([[{ unadjustedMovement: true }], []]);
+
+  lock.mockClear();
+  system.mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
+  await drag();
+  expect(lock.mock.calls).toEqual([[]]);
+  system.mockRestore();
+});

@@ -421,6 +421,9 @@ graphics card and the processor to the game.
   with the mouse.
 - **Look sensitivity** in the [Settings window](#settings) sets how fast the mouse turns the
   camera when looking around and orbiting.
+- Looking around, panning and dragging the label of a number hide the mouse and keep it in place. On
+  Windows, their movement comes straight from the mouse, so the mouse speed and acceleration set in
+  Windows do not count for them.
 - Framing the selection centers it at a distance based on its size. Right-drag then orbits that
   center, and the wheel zooms. Flying or middle-drag panning restores free look and wheel speed
   control. Reopening the scene also restores these controls.
