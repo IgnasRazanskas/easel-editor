@@ -260,21 +260,12 @@ devices independently of browser controls.
 
 ### Looking around with a locked mouse
 
-A game can lock the mouse to look around, with `requestPointerLock` in a click. `Esc` unlocks it. Always
-ask for `unadjustedMovement`:
+A game can lock the mouse to look around, with `requestPointerLock` in a click. `Esc` unlocks it:
 
 ```js
 initialize() {
   const canvas = this.app.graphicsDevice.canvas;
-  const lock = async () => {
-    if (document.pointerLockElement === canvas) return;
-    try {
-      await canvas.requestPointerLock({ unadjustedMovement: true });
-    } catch (error) {
-      // This system cannot do that, so lock the mouse the usual way.
-      if (error.name === 'NotSupportedError') await canvas.requestPointerLock()?.catch(() => {});
-    }
-  };
+  const lock = () => canvas.requestPointerLock()?.catch(() => {}); // refused, such as right after Esc
   const look = (event) => {
     if (document.pointerLockElement !== canvas) return;
     this.yaw -= event.movementX * this.sensitivity;
@@ -289,15 +280,22 @@ initialize() {
 }
 ```
 
-- Without `unadjustedMovement`, the view can jump every few seconds on Windows, in browsers and in Windows
-  apps: Chromium moves the hidden cursor back to the middle of the window whenever it comes near the
-  edge, and can count that as movement of the mouse.
-- With it, the movement comes straight from the mouse, as in most shooters. The mouse speed and
-  acceleration set in the system no longer count, so give the player a setting for the sensitivity.
-- `app.mouse.enablePointerLock()` of PlayCanvas cannot ask for it. Lock the mouse as above instead;
-  `event.dx` and `event.dy` of `app.mouse` then have the same movement.
+`app.mouse.enablePointerLock()` of PlayCanvas works too, with `event.dx` and `event.dy` of `app.mouse`.
+
+On Windows, browsers move the hidden cursor back to the middle of the window whenever it comes near the
+edge, and can count that as movement: the view jumps every few seconds. Easel prevents it. Its start code
+adds `unadjustedMovement: true` to every lock on Windows, in browsers and in Windows apps, so that the
+movement comes straight from the mouse, as in most shooters:
+
+- The mouse speed and acceleration set in Windows do not count then. Give the player a setting for the
+  sensitivity.
+- Other systems, and browsers that cannot do it, lock the mouse the usual way.
+- To lock it the usual way on Windows too, use `canvas.requestPointerLock({ unadjustedMovement: false })`.
 - In a virtual machine or over remote desktop, the mouse can give positions instead of movement. The view then
   stops turning when the hidden cursor reaches the edge of the screen. Try such a game on a real computer.
+- Play does this for every project. `npm run dev` and builds do it if `src/easel/startup.js` of the project
+  has `steadyPointerLock`. In an [older project](projects.md#the-game), update `src/easel/`, or add the
+  option to each lock yourself.
 
 In a project made before locking worked without errors, each click with a locked mouse prints
 `InvalidStateError: Failed to execute 'setPointerCapture'`. It is harmless. To end it, change `capture`

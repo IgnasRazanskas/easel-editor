@@ -42,8 +42,37 @@ export async function createApplication(canvas, settings) {
   if (resolution === 'auto') app.setCanvasResolution(pc.RESOLUTION_AUTO);
   const resize = () => app.resizeCanvas(width, height);
   window.addEventListener('resize', resize);
-  app.once('destroy', () => window.removeEventListener('resize', resize));
+  const undoSteadyLock = steadyPointerLock();
+  app.once('destroy', () => {
+    window.removeEventListener('resize', resize);
+    undoSteadyLock();
+  });
   return app;
+}
+
+/**
+ * Keeps the view of a game from jumping while the mouse is locked. On Windows, browsers move the hidden
+ * cursor back to the middle of the window whenever it comes near the edge, and can count that as
+ * movement of the mouse. They do not need to if they read the mouse itself, so every lock asks for that,
+ * also the one of `app.mouse`. Code that sets `unadjustedMovement` decides for itself.
+ * @returns {() => void} Undoes it.
+ */
+function steadyPointerLock() {
+  const { prototype } = Element;
+  const request = prototype.requestPointerLock;
+  if (pc.platform.name !== 'windows' || !request) return () => {};
+  const steady = function (options) {
+    if (options?.unadjustedMovement !== undefined) return request.call(this, options);
+    // Older browsers return nothing.
+    return request.call(this, { ...options, unadjustedMovement: true })?.catch((error) => {
+      if (error.name !== 'NotSupportedError') throw error;
+      return request.call(this, options);
+    });
+  };
+  prototype.requestPointerLock = steady;
+  return () => {
+    if (prototype.requestPointerLock === steady) prototype.requestPointerLock = request;
+  };
 }
 
 /**
