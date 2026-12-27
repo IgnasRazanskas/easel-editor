@@ -22,6 +22,7 @@
     "4f33b8c8f32a7ad1",
     "506ec64a65906910",
     "660391545d699c6c",
+    "67ddcd1dcb95c304",
     "7656682c23fee36d",
     "80941816418b21e7",
     "839da2e4e8c94fc0",
@@ -38,9 +39,12 @@
     "f523dee992ba1556",
     "ff19d7b1e23083ff"
   ],
+  "src/easel/animation.d.ts": ["e004471dcbdef472"],
+  "src/easel/animation.js": ["5d2eb3d65e345593"],
   "src/easel/api.json": [
     "18aeb7e04c766752",
     "691e2a6935a7bb92",
+    "a1ef5a163714fdb1",
     "bb5af1cb71850084",
     "e01b7a534107c788",
     "e7185c8164beae03",
@@ -88,6 +92,7 @@
   "src/easel/load-assets.d.ts": ["21545c688b1411bd", "b1ccf3e014492a54", "ff544a443a3f4950"],
   "src/easel/load-assets.js": [
     "1ed0ef16d4ee3597",
+    "23938eb70d233331",
     "3bda82f71ee168dc",
     "9436f98ae58ac17d",
     "ad86e52a8b8d7fd7"
@@ -101,6 +106,7 @@
     "287849da3aa242ea",
     "3c668b3524d4fbe5",
     "3cf7f42a39c970cd",
+    "446b3fd86e9a5179",
     "585c02d909ebc1d9",
     "59e62fa8086b3895",
     "5d25500025e0f777",
@@ -207,6 +213,7 @@
     "10fbe60958103e75",
     "15b45600d9cc91b8",
     "1b50039960ab45e5",
+    "29a7449a1142ec2c",
     "58d681a6135297fd",
     "5e7113ed924910e6",
     "60233c000df48b46",

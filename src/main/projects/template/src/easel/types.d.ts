@@ -317,19 +317,42 @@ export interface EaselPostProcessing extends PostProcessingChange {
 }
 
 /** What is in a `.animgraph.json` file. */
-export interface EaselAnimGraph {
+export interface EaselAnimGraph extends EaselAnimStates {
   format: 'easel-anim-graph';
   version: 1;
   parameters: Record<
     string,
     { type: 'boolean' | 'number' | 'integer' | 'trigger'; value?: boolean | number }
   >;
+  /** Those above the first one, whose states are the ones of the graph itself. */
+  layers?: EaselAnimLayer[];
+}
+
+/** Plays states at the same time as the layers before it. */
+export interface EaselAnimLayer extends EaselAnimStates {
+  /** Not `Base`, which is the first layer. */
+  name: string;
+  /** From 0 to 1. */
+  weight?: number;
+  /** `additive` adds to what the layers before it do, instead of replacing that. */
+  mode?: 'override' | 'additive';
+  /** The names or paths of the objects that it moves, with everything in them. Empty for all. */
+  mask?: string[];
+}
+
+export interface EaselAnimStates {
   /** The name of the state to begin with. */
   start?: string;
   states: {
     name: string;
-    /** Path of a `.anim.glb` file. */
-    clip: string | null;
+    /** Path of a `.anim.glb` file. Not used with a `blend`. */
+    clip?: string | null;
+    /** Mixes clips by the value of one or two number parameters. */
+    blend?: {
+      x: string | null;
+      y?: string | null;
+      clips: { clip: string | null; x: number; y?: number; speed?: number }[];
+    };
     speed?: number;
     loop?: boolean;
     /** Where it is in the graph editor. */

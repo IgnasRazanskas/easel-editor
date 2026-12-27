@@ -13,7 +13,8 @@ import { gameApi } from './template/easel-packages.mjs';
 interface Feature {
   /** The API whose `load-scene.js` knows it. Those before it ignore it. */
   api: number;
-  isUsedBy(object: Record<string, unknown>): boolean;
+  /** @param read The data of a file below `public`. */
+  isUsedBy(object: Record<string, unknown>, read: (path: unknown) => unknown): boolean;
   /** What a build with older files is like. */
   without: string;
 }
@@ -35,7 +36,25 @@ const FEATURES: readonly Feature[] = [
       'This game has a camera with post-processing, but its files of Easel are too old to show it. ' +
       'It would look different than in Play.',
   },
+  {
+    api: 8,
+    isUsedBy: ({ components }, read) =>
+      Array.isArray(components) &&
+      components.some((c) => isRecord(c) && c['type'] === 'anim' && isMixed(read(c['graph']))),
+    without:
+      'This game has an animation graph with layers or blend trees, but its files of Easel are too ' +
+      'old to play them. Its characters would move differently than in Play.',
+  },
 ];
+
+/** Whether an animation graph plays several clips at once. */
+function isMixed(graph: unknown): boolean {
+  const { layers, states } = asRecord(graph);
+  return (
+    (Array.isArray(layers) && layers.length > 0) ||
+    (Array.isArray(states) && states.some((state) => Boolean(asRecord(state)['blend'])))
+  );
+}
 
 /** Files of Easel that have to be newer for some of what the scenes have. */
 export interface SceneNeeds {
@@ -58,7 +77,11 @@ export async function checkSceneNeeds(
   const newer = FEATURES.filter((feature) => feature.api > api);
   if (newer.length === 0) return null;
   const objects = await objectsOf(root, scenes);
-  const missing = newer.filter((feature) => objects.some((object) => feature.isUsedBy(object)));
+  const read = (path: unknown): unknown =>
+    typeof path === 'string' ? readJson(join(root, PUBLIC_FOLDER, path)) : undefined;
+  const missing = newer.filter((feature) =>
+    objects.some((object) => feature.isUsedBy(object, read)),
+  );
   if (missing.length === 0) return null;
   // Newer files lack what is a package now, which the game would miss.
   if ((await findFormerUse(root)).length > 0) return null;

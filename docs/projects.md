@@ -45,6 +45,7 @@ MyGame/
     easel/loading.js        Reports loading to the loading screen, and has one for games without
     easel/load-assets.js    Loads the meshes, materials, textures and animations they use
     easel/load-assets.d.ts  Types for code editors
+    easel/animation.js      Mixes the clips of animation graphs, with animation.d.ts for types
     easel/api.json          The version for packages of these files
     easel/types.d.ts        Types of scene and prefab files (`EaselScene`, `EaselPrefab`…)
     easel/packages.d.ts     Linked packages, for code editors. Only while there are any
@@ -555,7 +556,7 @@ writes: `EaselScene`, `EaselPrefab`, `EaselObject`, the components (`EaselTransf
 `EaselMeshRenderer`, `EaselAnim`, `EaselCamera`, `EaselSound`, `EaselAudioListener`, `EaselGSplat`,
 `EaselScript`),
 `EaselSoundSlot`, `EaselMesh`, `EaselScriptSchemas`,
-`EaselMaterial`, `EaselPostProcessing`, `EaselAnimGraph` and `EaselTextureSettings`.
+`EaselMaterial`, `EaselPostProcessing`, `EaselAnimGraph`, `EaselAnimLayer` and `EaselTextureSettings`.
 `load-scene.js` names them in its comments (`addScene(app, scene)` takes an `EaselScene`), and your
 own code can too: `/** @type {import('./easel/types').EaselScene} */`.
 

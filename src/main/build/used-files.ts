@@ -112,9 +112,17 @@ function textsInDocument(path: string, text: string): string[] {
   // Not the `source` of its frames: the images that were packed into an atlas are in its texture.
   if (isSpritePath(path)) return onlyTexts([file['texture']]);
   if (isAnimGraphPath(path)) {
-    return onlyTexts(listOf(file['states']).map((state) => asRecord(state)['clip']));
+    return onlyTexts([file, ...listOf(file['layers']).map(asRecord)].flatMap(clipsInLayer));
   }
   return textsInData(data);
+}
+
+/** The clips of the states of an animation graph, or of one of its layers. */
+function clipsInLayer({ states }: Record<string, unknown>): unknown[] {
+  return listOf(states).flatMap((state) => {
+    const { clip, blend } = asRecord(state);
+    return blend ? listOf(asRecord(blend)['clips']).map((part) => asRecord(part)['clip']) : [clip];
+  });
 }
 
 /** Objects also say which prefab they come from, but the game does not need it for that. */

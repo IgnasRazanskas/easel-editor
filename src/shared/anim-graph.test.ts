@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   animGraphToJson,
+  clipsOf,
   EMPTY_ANIM_GRAPH,
   isAnimGraphPath,
   parseAnimGraph,
   stateNameProblem,
   type AnimGraph,
+  type AnimLayer,
+  type AnimState,
 } from './anim-graph';
 
 const graph: AnimGraph = {
@@ -39,6 +42,21 @@ const graph: AnimGraph = {
     },
   ],
   anyPosition: [100, -80],
+  layers: [],
+};
+
+const move: AnimState = {
+  name: 'Move',
+  clip: null,
+  blend: {
+    x: 'speed',
+    y: null,
+    clips: [
+      { clip: 'a/Walk.anim.glb', x: 1, y: 0, speed: 1 },
+      { clip: null, x: 4, y: 0, speed: 2 },
+    ],
+  },
+  ...{ speed: 1, loop: true, position: [0, 100] },
 };
 
 const file = (fields: object): string =>
@@ -53,6 +71,25 @@ describe('animation graph files', () => {
       transitions: [{ conditions: [{ parameter: 'jump' }] }, {}],
     });
     expect(parseAnimGraph(animGraphToJson(EMPTY_ANIM_GRAPH))).toEqual(EMPTY_ANIM_GRAPH);
+  });
+
+  it('keep layers and blend trees', () => {
+    const { start, states, transitions, anyPosition } = graph;
+    const arms: AnimLayer = {
+      ...{ name: 'Arms', weight: 0.5, mode: 'additive', mask: ['Spine'] },
+      ...{ start, states, transitions, anyPosition },
+    };
+    const mixed: AnimGraph = { ...graph, states: [...graph.states, move], layers: [arms] };
+    const text = animGraphToJson(mixed);
+    expect(parseAnimGraph(text)).toEqual(mixed);
+    expect(clipsOf(mixed.states)).toEqual(['a/Idle.anim.glb', 'a/Walk.anim.glb']);
+    // A graph of one layer, and a tree along one line, say nothing about more.
+    expect(animGraphToJson(graph)).not.toContain('layers');
+    expect(text).not.toContain('"y"');
+
+    const layers = parseAnimGraph(file({ layers: [{ name: 'Arms' }] })).layers;
+    const defaults = { weight: 1, mode: 'override', mask: [], start: null, states: [] };
+    expect(layers).toMatchObject([{ name: 'Arms', ...defaults }]);
   });
 
   it('can leave out what has a default', () => {
@@ -70,6 +107,7 @@ describe('animation graph files', () => {
       ],
       transitions: [{ from: 'Idle', to: 'Walk', duration: 0, exitTime: null, conditions: [] }],
       anyPosition: [0, -100],
+      layers: [],
     });
   });
 
@@ -89,6 +127,13 @@ describe('animation graph files', () => {
         { states, transitions: [{ from: 'Any', to: 'Idle', conditions: [{ parameter: 'b' }] }] },
         /conditions\[0\]\.parameter/,
       ],
+      [{ layers: [{ name: 'Base' }] }, /Only the first layer is named Base/],
+      [{ layers: [{ name: 'Arms', weight: 2 }] }, /layers\[0\]\.weight must be .* 0 to 1/],
+      [{ layers: [{ name: 'Arms', mode: 'add' }] }, /layers\[0\]\.mode must be one of/],
+      [{ layers: [{ name: 'Arms', mask: 'Arm' }] }, /layers\[0\]\.mask must be a list/],
+      [{ layers: [{ name: 'Arms', states, start: 'Run' }] }, /layers\[0\]\.start must be/],
+      [{ states: [{ name: 'Move', blend: { x: 'speed' } }] }, /states\[0\]\.blend\.x must be/],
+      [{ states: [{ name: 'Move', blend: { clips: [{ speed: 0 }] } }] }, /speed .* above 0/],
     ];
     for (const [fields, message] of broken) {
       expect(() => parseAnimGraph(file(fields))).toThrow(message);

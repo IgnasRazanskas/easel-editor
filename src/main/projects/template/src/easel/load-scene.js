@@ -1,5 +1,4 @@
 import {
-  AnimTrack,
   BoundingBox,
   Color,
   Entity,
@@ -14,6 +13,7 @@ import {
   Vec3,
   Vec4,
 } from 'playcanvas';
+import { NO_BLEND_CLIP, NO_CLIP } from './animation.js';
 import {
   lightOptions,
   applyCookie,
@@ -350,8 +350,8 @@ export async function loadFiles(app, objects, lightmap) {
     ...sounds.flatMap(({ slots = {} }) => Object.values(slots).map(({ audio }) => audio)),
   ]);
   const graphs = anims.flatMap(({ graph }) => files.get(graph)?.resource ?? []);
-  const states = graphs.flatMap((graph) => graph.states);
-  const clips = await assets.loadAll(states.map((state) => state.clip));
+  const played = graphs.flatMap((graph) => graph.clips);
+  const clips = await assets.loadAll(played.map(({ clip }) => clip));
   return new Map([...files, ...clips]);
 }
 
@@ -460,9 +460,9 @@ function addAnim(entity, component, files) {
     const resource = files.get(graph)?.resource;
     if (!resource) return;
     entity.anim.loadStateGraph(resource);
-    for (const state of resource.states) {
-      const track = files.get(state.clip)?.resource ?? AnimTrack.EMPTY;
-      entity.anim.assignAnimation(state.name, track, 'Base', state.speed ?? 1, state.loop ?? true);
+    for (const { clip: path, isBlended, ...part } of resource.clips) {
+      const track = files.get(path)?.resource ?? (isBlended ? NO_BLEND_CLIP : NO_CLIP);
+      entity.anim.assignAnimation(part.path, track, part.layer, part.speed, part.loop);
     }
   } else if (files.has(clip)) {
     const name = clip.split('/').pop().replace('.anim.glb', '').replaceAll('.', ' ');

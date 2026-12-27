@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
+import { EASEL_API } from '../../shared/packages';
 import { createProject } from './create-project';
 import { updateGameFiles } from './game-files';
 import { useTestComputer } from './packages.test-helpers';
@@ -57,6 +58,20 @@ it('offers newer files of Easel to a game whose files would ignore something of 
     return Promise.resolve();
   });
   expect(trashed).toEqual([loader]);
-  expect(gameApi(game)).toBe(6);
+  expect(gameApi(game)).toBe(EASEL_API);
   expect(await checkSceneNeeds(game, [MAIN])).toBeNull();
+
+  writeFileSync(join(game, 'src/easel/api.json'), '{ "api": 7 }\n');
+  write(MAIN, objects({ components: [{ type: 'anim', graph: 'Robot.animgraph.json' }] }));
+  write('public/Robot.animgraph.json', { states: [{ name: 'Idle', clip: 'Idle.anim.glb' }] });
+  expect(await checkSceneNeeds(game, [MAIN])).toBeNull();
+  for (const graph of [
+    { states: [{ name: 'Move', blend: { x: null, clips: [] } }] },
+    { layers: [{ name: 'Arms' }] },
+  ]) {
+    write('public/Robot.animgraph.json', graph);
+    expect((await checkSceneNeeds(game, [MAIN]))?.without).toEqual([
+      expect.stringContaining('layers or blend trees'),
+    ]);
+  }
 });

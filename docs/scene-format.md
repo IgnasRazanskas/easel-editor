@@ -552,7 +552,8 @@ Plays animation clips on the objects below its own:
 
 - `clip` (default `null`): path of the `.anim.glb` file to play.
 - `graph` (default `null`): path of an [animation graph](assets.md#animation-graphs) that decides
-  which clip plays. The `clip` is not used then.
+  which clips play, also several at once with [blend trees](assets.md#blend-trees) and
+  [layers](assets.md#layers). The `clip` is not used then.
 - `speed` (default `1`): how fast everything plays. `0` stands still.
 - `loop` (default `true`): whether the clip starts again at its end. States of a graph have their own.
 - `autoplay` (default `true`): `false` waits until a script sets `entity.anim.playing = true`.

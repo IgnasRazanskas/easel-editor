@@ -89,6 +89,8 @@ const PARAMETER_TYPES = {
   trigger: 'TRIGGER',
 };
 
+const LAYER_MODES = { override: 'OVERWRITE', additive: 'ADDITIVE' };
+
 const projects = new WeakMap();
 
 /**
@@ -358,8 +360,8 @@ export function createSprite(app, { frames, pixelsPerUnit, mode }, texture) {
 
 /** The state graph of the engine, with the clips that the states play. */
 class AnimGraph extends AnimStateGraph {
-  constructor({ parameters = {}, states = [], start, transitions = [] }) {
-    const first = { from: 'START', to: start ?? states[0]?.name, time: 0, priority: 0 };
+  constructor({ parameters = {}, layers = [], ...base }) {
+    const all = [{ ...base, name: 'Base' }, ...layers];
     super({
       parameters: Object.fromEntries(
         Object.entries(parameters).map(([name, { type, value }]) => [
@@ -367,24 +369,69 @@ class AnimGraph extends AnimStateGraph {
           { name, type: PARAMETER_TYPES[type], value: value ?? startValue(type) },
         ]),
       ),
-      layers: [
-        {
-          name: 'Base',
-          states: [
-            { name: 'START' },
-            { name: 'ANY' },
-            { name: 'END' },
-            ...states.map(({ name, speed = 1, loop = true }) => ({ name, speed, loop })),
-          ],
-          transitions: [
-            ...(states.length > 0 ? [first] : []),
-            ...transitions.map((transition, i) => engineTransition(transition, i)),
-          ],
-        },
-      ],
+      layers: all.map(engineLayer),
     });
-    this.states = states;
+    /** Every clip, with its layer and the path of the state, or part of a state, that plays it. */
+    this.clips = all.flatMap(({ name: layer, states = [] }) =>
+      states.flatMap(({ name, clip = null, blend, speed = 1, loop = true }) => {
+        const settings = { layer, speed, loop };
+        if (!isBlended(blend)) return { ...settings, path: name, clip, isBlended: false };
+        return blend.clips.map((part, i) => ({
+          ...settings,
+          path: `${name}.${blendName(name, i)}`,
+          clip: part.clip ?? null,
+          isBlended: true,
+        }));
+      }),
+    );
   }
+}
+
+/** The engine ignores `moves`, which is for `animation.js`. */
+function engineLayer({ name, weight = 1, mode, mask, states = [], start, transitions = [] }) {
+  const first = { from: 'START', to: start ?? states[0]?.name, time: 0, priority: 0 };
+  return {
+    name,
+    weight,
+    blendType: LAYER_MODES[mode] ?? LAYER_MODES.override,
+    moves: mask,
+    states: [
+      { name: 'START' },
+      { name: 'ANY' },
+      { name: 'END' },
+      ...states.map(({ name, blend, speed = 1, loop = true }) => {
+        const blendTree = isBlended(blend) ? engineBlendTree(name, blend) : undefined;
+        return { name, speed, loop, blendTree };
+      }),
+    ],
+    transitions: [
+      ...(states.length > 0 ? [first] : []),
+      ...transitions.map((transition, i) => engineTransition(transition, i)),
+    ],
+  };
+}
+
+/** A blend tree that has no clips yet is like a state without a clip. */
+function isBlended(blend) {
+  return blend?.clips?.length > 0;
+}
+
+/** The engine finds the clips of a layer by these names, so each needs its own. */
+function blendName(state, index) {
+  return `${state}/${index}`;
+}
+
+/** How its clips are mixed is up to `animation.js`. */
+function engineBlendTree(state, { x, y, clips }) {
+  return {
+    type: '2D_CARTESIAN',
+    parameters: [x ?? '', y ?? ''],
+    children: clips.map((clip, i) => ({
+      name: blendName(state, i),
+      point: [clip.x ?? 0, y ? (clip.y ?? 0) : 0],
+      speed: clip.speed ?? 1,
+    })),
+  };
 }
 
 function startValue(type) {

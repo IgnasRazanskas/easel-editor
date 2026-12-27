@@ -248,7 +248,11 @@ With their next message, you have its docs and tools.
   new version of a model, the user exports it over the same file and Easel updates everything (page
   `assets`): never import it again or swap meshes for that. Do not edit `.easel/models/`.
 - **Animation**: an `anim` component plays clips or an animation graph with states, transitions and
-  parameters (page `assets`). Scripts set its parameters.
+  parameters (page `assets`). Scripts set its parameters. Mix clips such as idle, walk and run by the
+  speed with a blend tree (`blend` of a state), not with a state for each. To do two things at once, such
+  as running and shooting, add a layer with a `mask` of the upper body, and begin it with a state
+  without a clip, which lets the layers below through. Take the names in a mask from the prefab of the
+  model. Do not move bones in scripts for this.
 - **Sound**: `sound` slots on objects, played with `entity.sound.play('name')`.
 - **Particles**, **sprites** and **splats** have components of their own.
 - **Texture atlases**: if a frame in a `.sprite.json` has the image you want as its `source`, use that

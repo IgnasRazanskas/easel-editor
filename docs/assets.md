@@ -455,7 +455,8 @@ Scripts set its parameters:
   transition uses it.
 - `start`: the name of the first state. The first one in the list if it is left out.
 - `states`: each has a unique `name` without a dot, which cannot be `Any`, `ANY`, `START` or `END`. The
-  `clip` is a path, or `null` to leave the objects where they are; `speed` (`1`) is multiplied by that
+  `clip` is a path, or `null` to leave the objects where they are. A state with a [`blend`](#blend-trees)
+  plays a mix of clips instead. `speed` (`1`) is multiplied by that
   of the Anim component; `loop` (`true`). `position`, two numbers, is only where the editor shows it.
 - `transitions`: `from` a state, or `"Any"` for all of them, `to` a state. `duration` (`0`) is how long
   the clips are blended, in seconds. All `conditions` have to be met at the same time. If several
@@ -467,6 +468,7 @@ Scripts set its parameters:
   are not met then, a looping state with an `exitTime` below `1` looks again each time the clip gets
   there, and at `1` or more the transition is not taken any more.
 - `anyPosition` (`[0, -100]`): where the editor shows the node of `"Any"`.
+- `layers` (`[]`): [layers](#layers) that play at the same time as these states.
 - A condition has a `parameter`, `is` (`"=="`, `"!="`, and for numbers also `">"`, `">="`, `"<"`, `"<="`) and
   a `value` of the parameter's type. For a trigger, the parameter is enough.
 
@@ -486,8 +488,149 @@ this.entity.anim.setTrigger('jump');
 const name = this.entity.anim.baseLayer.activeState; // 'Walk'
 ```
 
-Not possible yet: blend trees, several layers, masks, events in clips, and transitions that can be
-interrupted. Scripts can do most of these with the engine's `anim` component.
+### Blend trees
+
+A state can mix clips by the value of a parameter instead of playing one. This one goes from standing
+to walking to running, as fast as the character moves:
+
+```json
+{
+  "name": "Move",
+  "blend": {
+    "x": "speed",
+    "clips": [
+      { "clip": "models/Robot/Idle.anim.glb", "x": 0 },
+      { "clip": "models/Robot/Walk.anim.glb", "x": 1.5 },
+      { "clip": "models/Robot/Run.anim.glb", "x": 5 }
+    ]
+  }
+}
+```
+
+- `x`: the name of a `"number"` or `"integer"` parameter in `parameters`, or `null`, which counts as 0.
+- `y` (`null`): a second one, to mix by two values, such as the speed forward and to the side.
+- `clips`: each has a `clip` (a path, or `null` for one that moves nothing), and `x` and `y` (`0`): the
+  values of the parameters at which only that clip plays. `y` counts only if the tree has a `y`.
+  `speed` (`1`, above 0) makes that clip faster.
+
+Between the values of two clips, both play. With a speed of 3.25, which is in the middle of 1.5 and 5,
+the robot half walks and half runs. Below the first value and above the last one, the closest clip plays
+alone. With two parameters, put one clip in the middle and others around it:
+
+```json
+{
+  "name": "Move",
+  "blend": {
+    "x": "side",
+    "y": "forward",
+    "clips": [
+      { "clip": "models/Robot/Idle.anim.glb", "x": 0, "y": 0 },
+      { "clip": "models/Robot/Walk.anim.glb", "x": 0, "y": 1 },
+      { "clip": "models/Robot/Back.anim.glb", "x": 0, "y": -1 },
+      { "clip": "models/Robot/Left.anim.glb", "x": -1, "y": 0 },
+      { "clip": "models/Robot/Right.anim.glb", "x": 1, "y": 0 }
+    ]
+  }
+}
+```
+
+The clips of a tree are always at the same part of their way, and take the same time: a mix of how long
+they are. So feet stay in step, if every clip begins with the same foot. The parameters count at
+once. For a smooth change, a script changes them bit by bit:
+
+```js
+this.speed = pc.math.lerp(this.speed, wanted, 1 - Math.exp(-10 * dt));
+this.entity.anim.setFloat('speed', this.speed);
+```
+
+The `speed` and `loop` of the state count for the whole tree, and an `exitTime` for its first clip. A
+state has either a `clip` or a `blend`; with both, the `clip` is not used. A tree without clips is like a
+state with a `null` clip. A tree cannot be in another tree.
+
+### Layers
+
+The states of the graph itself are its first layer, which is named `Base`. `layers` has more, which play
+at the same time, each on top of the ones before it. With a mask, a layer moves only some objects, so
+this robot can run and shoot at the same time:
+
+```json
+{
+  "format": "easel-anim-graph",
+  "version": 1,
+  "parameters": {
+    "speed": { "type": "number" },
+    "shooting": { "type": "boolean" }
+  },
+  "states": [
+    {
+      "name": "Move",
+      "blend": {
+        "x": "speed",
+        "clips": [
+          { "clip": "models/Robot/Idle.anim.glb", "x": 0 },
+          { "clip": "models/Robot/Run.anim.glb", "x": 5 }
+        ]
+      }
+    }
+  ],
+  "layers": [
+    {
+      "name": "Arms",
+      "mask": ["Spine"],
+      "states": [
+        { "name": "Nothing", "clip": null },
+        { "name": "Shoot", "clip": "models/Robot/Shoot.anim.glb" }
+      ],
+      "transitions": [
+        {
+          "from": "Nothing",
+          "to": "Shoot",
+          "duration": 0.1,
+          "conditions": [{ "parameter": "shooting", "is": "==", "value": true }]
+        },
+        {
+          "from": "Shoot",
+          "to": "Nothing",
+          "duration": 0.2,
+          "conditions": [{ "parameter": "shooting", "is": "==", "value": false }]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `name`: unique, and not `Base`.
+- `weight` (`1`): how much of the layer is seen, from `0` to `1`.
+- `mode` (`"override"`): `"override"` replaces what the layers before it do. `"additive"` adds to it how
+  far the clip moves each object from where that was before any animation, such as breathing or leaning.
+- `mask` (`[]`): the objects that the layer moves, each with everything in it. An object is named as in
+  the clips: by its name (`"Spine"`), or by its path if several have that name
+  (`"Armature/Hip/Spine"`). Without any, the layer moves everything that its clips move.
+- `start`, `states`, `transitions` and `anyPosition` are like those of the graph. The names of states only
+  have to be unique in their layer. All layers use the `parameters` of the graph.
+
+**A state without a clip lets the layers below through**, and a transition to or from it fades between them.
+So begin a layer for shooting, waving or a hit with such a state. A trigger is used up by the first
+transition that takes it, so give each layer a trigger of its own.
+
+A script can read the state of a layer and change its weight:
+
+```js
+const arms = this.entity.anim.findLayer('Arms');
+arms.activeState; // 'Shoot'
+arms.weight = 0.5; // from 0 to 1
+arms.blendToWeight(0, 0.3); // over 0.3 seconds
+```
+
+The names are those of the clips, so rename an object of a model and neither its clips nor a mask find it
+any more. Copies that a script makes with `entity.clone()` play their graph from its start.
+
+Layers and blend trees need files in `src/easel/` with `"api": 8` or more in `src/easel/api.json`. Play
+always has them. A build offers to update older files if a scene or prefab uses such a graph.
+
+Not possible yet: events in clips, blend trees in blend trees, layers that follow the time of another
+layer, and transitions that can be interrupted.
 
 ## Compression
 

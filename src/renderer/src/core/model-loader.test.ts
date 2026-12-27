@@ -14,7 +14,14 @@ import {
   type StandardMaterial,
 } from 'playcanvas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { animGraphToJson, type AnimGraph } from '../../../shared/anim-graph';
+import {
+  animGraphToJson,
+  EMPTY_ANIM_GRAPH,
+  type AnimGraph,
+  type AnimLayer,
+  type AnimTransition,
+  type BlendTree,
+} from '../../../shared/anim-graph';
 import { materialToJson } from '../../../shared/materials';
 import { readModel } from '../../../shared/models/gltf';
 import { splitModel } from '../../../shared/models/split-model';
@@ -370,6 +377,7 @@ describe('the loader of games, with an imported model', () => {
         },
       ],
       anyPosition: [0, 0],
+      layers: [],
     };
     files.set('Robot.animgraph.json', animGraphToJson(graph));
     const root = await addScene(app, scene({ type: 'anim', graph: 'Robot.animgraph.json' }));
@@ -383,6 +391,119 @@ describe('the loader of games, with an imported model', () => {
     expect(step()).toBe('Walk');
     anim.setBoolean('moving', false);
     expect(step()).toBe('Idle');
+  });
+
+  describe('with a graph that plays several clips at once', () => {
+    const state = { clip: null, speed: 1, loop: true, position: [0, 0] as [number, number] };
+    const walk: AnimGraph = {
+      ...EMPTY_ANIM_GRAPH,
+      start: 'Walk',
+      states: [{ ...state, name: 'Walk', clip: 'both/Stride.anim.glb' }],
+    };
+
+    /** The robot with a graph, and a clip that moves its hip and leg by 1 in 0.5 s. */
+    async function robotWith(graph: AnimGraph): Promise<Entity> {
+      const glb = robotGlb((json) => {
+        const [first] = json.animations!;
+        const { sampler, target } = first!.channels[0]!;
+        const channels = [1, 2].map((node) => ({ sampler, target: { ...target, node } }));
+        json.animations = [{ ...first!, name: 'Stride', channels }];
+      });
+      const model = await readModel(glb, () => Promise.reject(new Error('no files')));
+      const split = splitModel(model, { name: 'Both', folder: 'both', createId: () => 'id' });
+      for (const file of split.files) files.set(file.path, file.contents);
+      files.set('Robot.animgraph.json', animGraphToJson(graph));
+      const data = prefab() as { objects: { components: { type: string }[] }[] };
+      for (const { components } of data.objects) {
+        const anim = components.find(({ type }) => type === 'anim');
+        if (anim) Object.assign(anim, { graph: 'Robot.animgraph.json' });
+      }
+      return addPrefab(app, data);
+    }
+
+    const play = (seconds: number): void => {
+      for (let i = 0; i < Math.round(seconds / 0.05); i++) {
+        app.systems.fire('animationUpdate', 0.05);
+      }
+    };
+    const height = (robot: Entity, name: string): number =>
+      (robot.findByName(name) as Entity).getLocalPosition().y;
+
+    it('runs and shoots at the same time, and so does a copy', async () => {
+      const go = (from: string, to: string, value: boolean): AnimTransition => ({
+        ...{ from, to, duration: 0.1, exitTime: null },
+        conditions: [{ parameter: 'shooting', is: '==', value }],
+      });
+      const arms: AnimLayer = {
+        ...{ name: 'Arms', weight: 1, mode: 'override', mask: ['Leg'], anyPosition: [0, 0] },
+        start: 'Rest',
+        states: [
+          { ...state, name: 'Rest' },
+          { ...state, name: 'Shoot', clip: 'both/Stride.anim.glb', speed: 0 },
+        ],
+        transitions: [go('Rest', 'Shoot', true), go('Shoot', 'Rest', false)],
+      };
+      const parameters = { shooting: { type: 'boolean', value: false } } as const;
+      const original = await robotWith({ ...walk, parameters, layers: [arms] });
+      const copy = original.clone();
+      app.root.addChild(copy);
+      for (const robot of [original, copy]) {
+        const step = (seconds: number): number[] => {
+          play(seconds);
+          return ['Hip', 'Leg'].map((name) => height(robot, name));
+        };
+        let [hip, leg] = step(0.2);
+        expect(hip).toBeGreaterThan(0);
+        expect(leg).toBeCloseTo(hip!);
+        robot.anim!.setBoolean('shooting', true);
+        [hip, leg] = step(0.2);
+        expect(hip).toBeGreaterThan(0.05);
+        expect(leg).toBeCloseTo(0); // it is held where the clip begins
+        robot.anim!.setBoolean('shooting', false);
+        step(0.2);
+        [hip, leg] = step(0.05);
+        expect(leg).toBeCloseTo(hip!);
+      }
+    });
+
+    it('adds layers to the ones below, by their weight', async () => {
+      const lean: AnimLayer = {
+        ...{ name: 'Lean', weight: 0.5, mode: 'additive', mask: ['Armature/Hip/Leg'] },
+        ...{ ...walk, name: 'Lean' },
+      };
+      const robot = await robotWith({ ...walk, layers: [lean] });
+      play(0.2);
+      const hip = height(robot, 'Hip');
+      expect(height(robot, 'Leg')).toBeCloseTo(hip * 1.5);
+    });
+
+    it('mixes the clips of a blend tree by its parameters', async () => {
+      const clip = { clip: 'both/Stride.anim.glb', y: 0, speed: 1 };
+      const blend: BlendTree = {
+        ...{ x: 'speed', y: null },
+        clips: [
+          { ...clip, clip: 'models/Idle.anim.glb', x: 0 }, // moves only the leg
+          { ...clip, x: 2 },
+          { ...clip, x: 4, speed: 2 },
+        ],
+      };
+      const robot = await robotWith({
+        ...{ ...walk, parameters: { speed: { type: 'number', value: 0 } } },
+        states: [{ ...state, name: 'Walk', blend }],
+      });
+      play(0.1);
+      const start = height(robot, 'Leg');
+      expect(start).toBeCloseTo(0.2, 1);
+      robot.anim!.setFloat('speed', 4);
+      play(0.1);
+      // Twice as fast as before, from where it was.
+      const fast = height(robot, 'Leg') - start;
+      expect(fast).toBeCloseTo(0.4);
+      expect(height(robot, 'Hip')).toBeCloseTo(height(robot, 'Leg'));
+      robot.anim!.setFloat('speed', 100);
+      play(0.05);
+      expect(height(robot, 'Leg')).toBeCloseTo(start + fast * 1.5);
+    });
   });
 
   it('runs without the files that are missing, and says which ones', async () => {

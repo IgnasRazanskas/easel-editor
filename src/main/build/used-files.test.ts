@@ -58,7 +58,13 @@ it('follows a scene to the images of its materials and the clips of its graphs',
   );
   add({
     'Metal.material.json': { format: 'easel-material', colorMap: 'metal.png' },
-    'Robot.animgraph.json': { states: [{ name: 'Idle', clip: 'Idle.anim.glb' }] },
+    'Robot.animgraph.json': {
+      states: [
+        { name: 'Idle', clip: 'Idle.anim.glb' },
+        { name: 'Move', blend: { x: 'speed', clips: [{ clip: 'Walk.anim.glb', x: 1 }] } },
+      ],
+      layers: [{ name: 'Arms', states: [{ name: 'Shoot', clip: 'Shoot.anim.glb' }] }],
+    },
     // The mesh was in the scene when it was baked.
     'Main.lightmap.json': { maps: { a: { mesh: 'models/Gone.mesh.glb' } } },
     'Unused.material.json': { colorMap: 'unused.png' },
@@ -66,6 +72,7 @@ it('follows a scene to the images of its materials and the clips of its graphs',
     'Unused.postprocessing.json': { format: 'easel-post-processing', version: 1 },
   });
   const files = ['models/Robot.mesh.glb', 'metal.png', 'Idle.anim.glb', 'step.ogg', 'cookie.png'];
+  files.push('Walk.anim.glb', 'Shoot.anim.glb');
   addEmpty(...files, 'sign.png');
   addEmpty('models/Gone.mesh.glb', 'Old.anim.glb', 'face.png', '1.png', 'unused.png');
   addEmpty('old/metal.png');

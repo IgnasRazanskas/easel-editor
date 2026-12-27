@@ -18,6 +18,7 @@ import {
   UI_ENTRY,
 } from '../projects/vite-setup';
 import { locateMessages, readMessages } from './game-log';
+import animationSource from '../projects/template/src/easel/animation.js?raw';
 import loadAssetsSource from '../projects/template/src/easel/load-assets.js?raw';
 import loadingSource from '../projects/template/src/easel/loading.js?raw';
 import lightingSource from '../projects/template/src/easel/lighting.js?raw';
@@ -76,6 +77,7 @@ const MODULES: Record<string, string> = {
   'scene-view': sceneViewSource,
   pause: pauseSource,
   'static-watch': staticWatchSource,
+  animation: animationSource,
   lighting: lightingSource,
   particles: particlesSource,
   sprites: spritesSource,
