@@ -25,6 +25,9 @@
   padding: 12px 16px;
   overflow-wrap: anywhere;
 }
+.sprite-editor header {
+  padding-right: 48px;
+}
 .sprite-editor header strong {
   font-size: 15px;
 }
@@ -103,7 +106,7 @@
 .sprite-editor .settings-confirm h2 {
   font-size: 15px;
   margin: 0;
-  padding: 12px 16px;
+  padding: 12px 48px 12px 16px;
   background: var(--bg-header);
 }
 .sprite-editor [role='alert'] {

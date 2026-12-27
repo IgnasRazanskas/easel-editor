@@ -50,7 +50,9 @@ const shownTab = (): string | null =>
   dialog()!.querySelector('nav [aria-pressed="true"]')!.textContent;
 
 function click(text: string, within: Element = dialog()!): void {
-  const found = [...within.querySelectorAll('button')].find((b) => b.textContent === text);
+  const found = [...within.querySelectorAll('button')].find(
+    (b) => (b.ariaLabel ?? b.textContent) === text,
+  );
   if (!found) throw new Error(`No button "${text}"`);
   found.click();
 }
@@ -210,7 +212,7 @@ describe('Game Settings', () => {
     // Escape is left to the window on top.
     press('Escape', picker());
     expect(dialog()).not.toBeNull();
-    click('Cancel', picker()!);
+    click('Close', picker()!);
     await vi.waitFor(() => expect(picker()).toBeNull());
     expect(saveButton().disabled).toBe(true);
   });

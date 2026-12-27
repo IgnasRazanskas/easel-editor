@@ -7,7 +7,7 @@ import { h } from './dom';
 import { showNotification } from './notifications';
 import { startPointerDrag } from './pointer-drag';
 import { reasonOf } from './reason-of';
-import { askToSave } from './settings-dialog';
+import { askToSave, closeButton } from './settings-dialog';
 import './sprite-editor.css';
 
 function button(text: string, action: () => void): HTMLButtonElement {
@@ -137,13 +137,8 @@ export function editSprite(editor: Editor, path: string): void {
       select,
       fields,
     ),
-    h(
-      'footer',
-      {},
-      issue,
-      button('Cancel', () => void leave()),
-      apply,
-    ),
+    h('footer', {}, issue, apply),
+    closeButton(() => void leave()),
   );
 
   function choose(i: number): void {

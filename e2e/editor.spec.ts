@@ -1588,7 +1588,7 @@ test('loads plain code in order with mapped imports from source and public modul
       await page.getByRole('button', { name: 'Game Settings' }).click();
       await page.getByRole('button', { name: 'Scripts', exact: true }).click();
       const text = await page.getByLabel('Import map').inputValue();
-      await page.getByText('Close', { exact: true }).click();
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
       return text;
     })
     .toContain('math');

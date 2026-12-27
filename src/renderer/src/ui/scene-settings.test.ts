@@ -35,7 +35,9 @@ const marked = (): (string | null)[] =>
   [...document.querySelectorAll('.changed')].map((element) => element.textContent);
 
 function click(text: string, within: Element = dialog()): void {
-  const found = [...within.querySelectorAll('button')].find((b) => b.textContent === text);
+  const found = [...within.querySelectorAll('button')].find(
+    (b) => (b.ariaLabel ?? b.textContent) === text,
+  );
   if (!found) throw new Error(`No button "${text}"`);
   found.click();
 }

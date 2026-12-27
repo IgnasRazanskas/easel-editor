@@ -520,7 +520,7 @@ package to see it on the right. Changes take effect immediately.
 
 The right side shows the image, title, author, description and screenshots from
 [`package.json`](#describing-a-package). Click a screenshot to see it large with its caption, and
-use the arrow keys or **‹** and **›** for the others. Below it are these facts:
+use the arrow keys or **‹** and **›** for the others. The **X** closes it. Below it are these facts:
 
 | Fact                   | Meaning                                                                                                                                                                                                                  |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

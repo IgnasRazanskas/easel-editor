@@ -22,7 +22,7 @@ Groups** and **App Icon**) is saved on its own.
 - Each changed field, checkbox, added or removed item, rename and move counts as one change.
   Moving one row past several others is one change. A changed import map is one change.
   **Ungroup** is one change, not one for each script.
-- Switching to another tab, **Close** or Escape with unsaved changes asks what to do with them:
+- Switching to another tab, the **X** or Escape with unsaved changes asks what to do with them:
   **Save 3 changes**, **Discard**, or **Keep editing** to stay. Without changes there is no
   question.
 - An invalid value, such as a width of 0, is pointed out and nothing is saved until it is
@@ -294,7 +294,7 @@ the same **Batch Group**. For example, put this in `public/game-settings.json` a
 One image that stands for the game. On **App Icon**, click the **Image** field, choose an image and
 save; a preview is below. The field opens the **Choose app icon** window, which shows the project's
 folders and files as the Project panel does, with search and a list of types. Double-click an image,
-or select it and click **Choose**. **None** removes the icon, and **Cancel** or Escape keeps it. In
+or select it and click **Choose**. **None** removes the icon, and the **X** or Escape keeps it. In
 the file it is a path below `public/`:
 
 ```json

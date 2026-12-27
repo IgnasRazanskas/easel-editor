@@ -54,7 +54,9 @@ const dialog = (): HTMLDialogElement | null => document.querySelector('dialog.sp
 const question = (): HTMLElement | null => document.querySelector('.settings-confirm');
 
 function find(text: string, within: Element = dialog()!): HTMLButtonElement {
-  const found = [...within.querySelectorAll('button')].find((b) => b.textContent === text);
+  const found = [...within.querySelectorAll('button')].find(
+    (b) => (b.ariaLabel ?? b.textContent) === text,
+  );
   if (!found) throw new Error(`No button "${text}"`);
   return found;
 }
@@ -72,13 +74,13 @@ describe('Sprite Editor', () => {
   it('closes without asking when nothing differs', () => {
     choose('sliced');
     choose('simple');
-    find('Cancel').click();
+    find('Close').click();
     expect(dialog()).toBeNull();
   });
 
-  it('asks on Cancel and Escape, and can keep editing or discard', async () => {
+  it('asks on Close and Escape, and can keep editing or discard', async () => {
     choose('sliced');
-    find('Cancel').click();
+    find('Close').click();
     expect(question()!.textContent).toContain(`Save the changes to ${path}?`);
     find('Keep editing', question()!).click();
     await vi.waitFor(() => expect(question()).toBeNull());
@@ -92,7 +94,7 @@ describe('Sprite Editor', () => {
 
   it('stays open and says why when the changes cannot be saved', async () => {
     choose('sliced');
-    find('Cancel').click();
+    find('Close').click();
     find('Save changes', question()!).click();
     // The image has no size in jsdom, so every frame is outside the texture.
     await vi.waitFor(() =>
@@ -106,7 +108,7 @@ describe('Sprite Editor', () => {
     vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(16);
     // jsdom cannot draw on a canvas; with no room for it, nothing is drawn.
     choose('sliced');
-    find('Cancel').click();
+    find('Close').click();
     find('Save changes', question()!).click();
     await vi.waitFor(() => expect(dialog()).toBeNull());
     expect(change).toHaveBeenCalledWith(

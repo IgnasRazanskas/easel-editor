@@ -1,5 +1,5 @@
 import { h } from '../ui/dom';
-import { button } from '../ui/settings-dialog';
+import { button, closeButton } from '../ui/settings-dialog';
 
 /** Asks something in a dialog that looks like those of Easel. */
 export function askQuestion(
@@ -30,14 +30,10 @@ function ask(
     const dialog = h(
       'dialog',
       { class: 'game-settings package-question', attrs: { 'aria-label': question } },
-      h('strong', { text: question }),
+      h('h2', { text: question }),
       detail !== '' && h('p', { text: detail }),
-      h(
-        'div',
-        { class: 'package-buttons' },
-        cancel !== null && button(cancel, () => dialog.close()),
-        agree,
-      ),
+      h('footer', {}, cancel !== null && button(cancel, () => dialog.close()), agree),
+      closeButton(() => dialog.close()),
     );
     dialog.addEventListener('close', () => {
       dialog.remove();

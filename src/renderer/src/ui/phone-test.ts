@@ -3,7 +3,7 @@ import { h, svg } from './dom';
 import { icon } from './icons';
 import { qrCode } from './qr-code';
 import { reasonOf } from './reason-of';
-import { button } from './settings-dialog';
+import { button, closeButton } from './settings-dialog';
 
 /** Light squares around a QR code, without which many cameras do not find it. */
 const QR_MARGIN = 4;
@@ -55,8 +55,6 @@ export class PhoneTest {
     );
 
     this.addresses.addEventListener('change', () => this.showAddress(this.addresses.value));
-    const close = button('Close', () => this.dialog.close());
-    close.className = 'primary';
     this.dialog = h(
       'dialog',
       { class: 'game-settings phone-dialog', attrs: { 'aria-label': 'Test on Phone' } },
@@ -78,8 +76,8 @@ export class PhoneTest {
         'footer',
         {},
         button('Stop Server', () => void this.stop()),
-        close,
       ),
+      closeButton(() => this.dialog.close()),
     );
     this.dialog.addEventListener('close', () => this.dialog.remove());
     this.update();

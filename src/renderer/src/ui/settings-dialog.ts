@@ -1,4 +1,5 @@
 import { h } from './dom';
+import { icon } from './icons';
 import { reasonOf } from './reason-of';
 
 /** The parts that all settings dialogs have. Nothing is shown until it is opened. */
@@ -7,9 +8,14 @@ function frame(name: string, close: () => void) {
   const pages = h('div', { class: 'game-pages' });
   const issue = h('span', { attrs: { role: 'alert' } });
   const save = h('button', { text: 'Save', attrs: { type: 'submit' } });
-  const footer = h('footer', {}, issue, button('Close', close), save);
+  const footer = h('footer', {}, issue, save);
   const form = h('form', {}, h('h2', { text: name }), nav, pages, footer);
-  const dialog = h('dialog', { class: 'game-settings', attrs: { 'aria-label': name } }, form);
+  const dialog = h(
+    'dialog',
+    { class: 'game-settings', attrs: { 'aria-label': name } },
+    form,
+    closeButton(close),
+  );
   dialog.addEventListener('close', () => dialog.remove());
   const open = (): void => {
     document.body.append(dialog);
@@ -230,6 +236,7 @@ function ask<T extends string>(
       h('h2', { text: title }),
       h('p', { text: message }),
       h('footer', {}, ...buttons),
+      closeButton(() => answer(escape)),
     );
     question.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
@@ -244,6 +251,24 @@ function ask<T extends string>(
     parent.append(question);
     question.showModal();
   });
+}
+
+/**
+ * The X in the top right corner that every dialog has. Goes last into the dialog itself, so that
+ * the first control of the content gets the focus when it opens.
+ */
+export function closeButton(close: () => void): HTMLButtonElement {
+  const control = h(
+    'button',
+    {
+      class: 'dialog-close',
+      title: 'Close (Esc)',
+      attrs: { type: 'button', 'aria-label': 'Close' },
+    },
+    icon('close'),
+  );
+  control.addEventListener('click', close);
+  return control;
 }
 
 export function button(text: string, action: () => void): HTMLButtonElement {

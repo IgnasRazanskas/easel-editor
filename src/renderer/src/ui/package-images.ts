@@ -1,6 +1,7 @@
 import { packageImageUrl } from '../../../shared/asset-url';
 import type { LocalPackage, PackageImage, PackageScreenshot } from '../../../shared/packages';
 import { h } from './dom';
+import { closeButton } from './settings-dialog';
 
 type Described = Pick<LocalPackage, 'name' | 'info'>;
 
@@ -57,21 +58,16 @@ function showScreenshots(
     button.addEventListener('click', () => show(shown + by));
     return button;
   };
-  const close = h('button', { text: 'Close', attrs: { type: 'button' } });
+  const close = closeButton(() => dialog.close());
   const dialog = h(
     'dialog',
     { class: 'screenshot-viewer', attrs: { 'aria-label': 'Screenshot' } },
+    h('h2', { text: screenshots.length > 1 ? 'Screenshots' : 'Screenshot' }),
     figure,
-    h(
-      'footer',
-      {},
-      ...(screenshots.length > 1
-        ? [step('‹', 'Previous screenshot', -1), count, step('›', 'Next screenshot', 1)]
-        : []),
-      close,
-    ),
+    screenshots.length > 1 &&
+      h('footer', {}, step('‹', 'Previous screenshot', -1), count, step('›', 'Next screenshot', 1)),
+    close,
   );
-  close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close(); // outside of the picture
   });

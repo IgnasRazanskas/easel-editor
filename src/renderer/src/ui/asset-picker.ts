@@ -2,7 +2,7 @@ import type { Editor } from '../core/editor';
 import { h } from './dom';
 import { DEFAULT_PANEL_VIEW, ProjectPanel } from './project-panel';
 import { folderKey, type EntryType, type ProjectEntry } from './project-entries';
-import { button } from './settings-dialog';
+import { button, closeButton } from './settings-dialog';
 
 export interface PickerOptions {
   title: string;
@@ -73,9 +73,9 @@ export function pickProjectEntry(
               none.choose();
             })
           : null,
-        button('Cancel', () => finish(null)),
         ok,
       ),
+      closeButton(() => finish(null)),
     );
     dialog.addEventListener('close', () => {
       panel.dispose();

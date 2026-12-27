@@ -61,7 +61,7 @@ const names = (): (string | null)[] =>
 
 function press(text: string): void {
   const buttons = [...dialog()!.querySelectorAll('button')];
-  buttons.find((b) => b.textContent === text)!.click();
+  buttons.find((b) => (b.ariaLabel ?? b.textContent) === text)!.click();
 }
 
 function filter(type: string): void {
@@ -187,13 +187,12 @@ it('offers built-in meshes and those of the project, with no way to choose none'
     'Meshes',
   ]);
   expect([...dialog()!.querySelectorAll('footer button')].map((b) => b.textContent)).toEqual([
-    'Cancel',
     'Choose',
   ]);
   filter('mesh');
   expect(names()).toContain('Torus');
   expect(names()).toContain('Body');
-  press('Cancel');
+  press('Close');
   await Promise.resolve();
   expect(mesh().mesh).toBe('builtin:cube');
 });

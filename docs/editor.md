@@ -110,6 +110,14 @@ Dragging a Hierarchy row, a Project file or folder, or any other row in the edit
 copy of it under the pointer. Only the pointer moves; where it would drop is highlighted, or
 previewed in the Scene view.
 
+### Windows over the editor
+
+The windows that open over the editor, such as **Game Settings**, **Scene Settings**, **Build Game**,
+**Package Manager** and **Sprite Editor**, have their name at the top and an **X** in the top right
+corner that closes them, as `Esc` does. Tabs, where a window has them, are in a list on the left. In a
+window that asks something, the **X** is the same as the answer that changes nothing, such as **Cancel**
+or **Keep editing**. [Finding actions](#finding-actions) has no **X**: press `Esc` or click outside.
+
 ### Arranging the panels
 
 The four default panels are **Hierarchy**, **Scene**, **Inspector** and **Project**. At first
@@ -296,7 +304,7 @@ objects added to an instance and objects that something was removed from.
   folders to look in: **Prefabs** (an instance), **Meshes** (built-in ones and `.mesh.glb` files,
   an object with a Mesh Renderer) and **Sprites** (an object with a Sprite component). The list
   of types holds only these three, and search only finds them; it starts in **Assets**. Select
-  one and use **Replace**, or double-click it, or press `Enter` on it, to choose it; **Cancel**
+  one and use **Replace**, or double-click it, or press `Enter` on it, to choose it; the **X**
   and `Esc` close the window and change nothing. Nothing in the window opens, drags, renames or
   right-clicks, and the Inspector keeps showing the objects. Each selected object (not the ones
   inside another selected object) is replaced by a new object with the same parent, the same
@@ -1039,7 +1047,7 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   window opens in the folder of the current value, with it selected, and in **Assets** if the field
   is empty or the values differ. Select one and use **Choose**, or double-click it, or press `Enter`
   on it. A field that can be empty has a button **None** (**Default** for a material slot) that
-  clears it. **Cancel** and `Esc` change nothing. A choice is one undo step, on every selected
+  clears it. The **X** and `Esc` change nothing. A choice is one undo step, on every selected
   object. The dropdowns of [Game Settings](game-settings.md) and the Scene Settings have no such
   button.
 - For **Sprite** of a Sprite component and **Image** of an Element, that window also lists the single
@@ -1658,7 +1666,7 @@ The window shows a QR code and the address in it, such as `http://192.168.1.5:12
 code with the camera of a phone on the same Wi-Fi as the computer, and the game opens in the
 phone's browser. If the computer has several IPv4 addresses, the window also has a list of them;
 choose another one if the page does not open. The firewall of the computer has to allow Easel to
-use the network; Windows asks the first time. **Close** (or `Escape`) closes the window and leaves
+use the network; Windows asks the first time. The **X** (or `Escape`) closes the window and leaves
 the server on. **Stop Server** stops it.
 
 The phone gets the scene as it was when the window opened. After changing the scene, open the window

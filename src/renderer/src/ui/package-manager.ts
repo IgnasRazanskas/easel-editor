@@ -20,7 +20,7 @@ import { icon } from './icons';
 import { packageScreenshots, packageThumbnail } from './package-images';
 import { rows, type Row } from './project-details';
 import { reasonOf } from './reason-of';
-import { button, field } from './settings-dialog';
+import { button, closeButton, field } from './settings-dialog';
 
 /** How long the versions of online packages are used before they are looked up again. */
 const CHECK_INTERVAL = 60 * 60_000;
@@ -90,13 +90,8 @@ export class PackageManager {
         button('Remove Unused Versions…', () => void this.change({ action: 'clean' })),
       ),
       h('div', { class: 'package-main' }, this.list, this.details),
-      h(
-        'footer',
-        {},
-        this.issue,
-        this.status,
-        button('Close', () => this.dialog.close()),
-      ),
+      h('footer', {}, this.issue, this.status),
+      closeButton(() => this.dialog.close()),
     );
     this.dialog.addEventListener('close', () => {
       if (this.dialog.open) return; // the event comes a moment later, and it was opened again since

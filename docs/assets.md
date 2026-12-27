@@ -171,7 +171,7 @@ selection, a gold pivot and green dashed slice guides.
   and **Pivot Y**. Set **Left**, **Bottom**, **Right**, **Top** for the slice borders.
 - Use **Earlier**, **Later** or **Remove** to edit the sequence. Reordering also changes
   which frame a saved numeric index selects. Keep at least one frame.
-- **Apply** validates the frames and saves the JSON in one undo step. **Cancel** or Esc
+- **Apply** validates the frames and saves the JSON in one undo step. The **X** or Esc
   closes the editor. If the draft has changes, it first asks **Save the changes to
   _path_?**: **Save changes** does the same as **Apply** (the editor stays open and says why
   if the draft is not valid), **Discard** drops the draft, and **Keep editing** or Esc goes

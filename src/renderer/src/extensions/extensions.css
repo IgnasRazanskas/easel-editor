@@ -305,18 +305,17 @@
 .field[inert] {
   opacity: 0.5;
 }
-/* Both classes, as the other one has a width and no padding, and can come later in a build. */
+/* Both classes, as the other one has a width too, and can come later in a build. */
 .game-settings.package-question {
   width: min(420px, 90vw);
-  padding: 16px;
 }
 .package-question p {
-  margin: 8px 0 0;
+  margin: 16px;
+  line-height: 1.5;
   white-space: pre-line;
 }
-.package-question .package-buttons {
+.package-question footer {
   justify-content: flex-end;
-  margin: 16px 0 0;
 }
 .package-note {
   margin: 4px 0;
