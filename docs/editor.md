@@ -1360,8 +1360,8 @@ something uses a file, and nothing is changed in the files that did.
 What counts as a use:
 
 - A scene, prefab, material, animation graph, sprite, post-processing profile or
-  `public/game-settings.json` that names a file's path, such as `"textures/wood.png"` or a sprite
-  piece `"ui/Icons.sprite.json#coin"`. The open scene counts as it is on screen, saved or not.
+  `public/game-settings.json` that names a file's path, such as `"textures/wood.png"`. The open
+  scene counts as it is on screen, saved or not.
 - For a prefab: its instances and variants, which name the id of its root.
 - For a script: the objects with its component (`script:name`), and code that imports the file.
 - Code, markup, styles, shaders and data files in `src/`, `public/`, `server/` and `index.html` that

@@ -60,13 +60,13 @@ describe('findAssetUses', () => {
     ]);
   });
 
-  it('finds instances of prefabs, pieces of sprites and components of scripts', async () => {
+  it('finds instances of prefabs, sprites and components of scripts', async () => {
     await write('public/Enemy.prefab.json', { objects: [{ id: 'root', parent: null }] });
     await write(
       'public/Main.scene.json',
       scene([{ type: 'script:fly' }], { prefab: { id: 'root' } }),
     );
-    await write('public/Hud.scene.json', scene([{ type: 'sprite', asset: 'Icons.sprite.json#a' }]));
+    await write('public/Hud.scene.json', scene([{ type: 'sprite', asset: 'Icons.sprite.json', frame: 'a' }]));
     await write('src/scripts/boss.mjs', "import { Fly } from './fly';");
     const scripts = [{ name: 'fly', path: 'src/scripts/fly.mjs', attributes: [] }];
 

@@ -135,11 +135,10 @@ function objectsOf({ objects }: Record<string, unknown>): Record<string, unknown
   return Array.isArray(objects) ? objects.filter(isRecord) : [];
 }
 
-/** Notes each text that names what is to be deleted. A piece of a sprite is `x.sprite.json#name`. */
+/** Notes each text that names what is to be deleted. */
 function follower({ assets }: Targets, uses: Set<string>): (text: string) => string {
   return (text) => {
-    const path = text.replace(/(\.sprite\.json)#.*$/, '$1');
-    if (assets.has(path)) uses.add(path);
+    if (assets.has(text)) uses.add(text);
     return text;
   };
 }
