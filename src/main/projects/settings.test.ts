@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PROJECT_FORMAT } from './easel-version';
 import { ProjectSettings } from './settings';
 
 let root: string;
@@ -32,6 +33,32 @@ function write(path: string, contents: string): void {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), contents);
 }
+
+describe('the Easel of a project', () => {
+  const file = '.easel/project.json';
+
+  it('is noted next to the other settings, and only gets newer', () => {
+    write(file, '{ "startScene": "public/A.scene.json", "later": 1 }');
+    expect(settings.readEasel()).toBeNull();
+    settings.noteEasel('0.2.0');
+    expect(JSON.parse(read(file))).toEqual({
+      easel: { version: '0.2.0', format: PROJECT_FORMAT },
+      startScene: 'public/A.scene.json',
+      later: 1,
+    });
+    settings.noteEasel('0.1.0');
+    expect(settings.readEasel()?.version).toBe('0.2.0');
+    settings.noteEasel('0.10.0');
+    expect(settings.readEasel()?.version).toBe('0.10.0');
+  });
+
+  it('is not written over a file that someone has to repair', () => {
+    const conflict = '<<<<<<< HEAD\n{ "startScene": "public/A.scene.json" }\n';
+    write(file, conflict);
+    settings.noteEasel('0.2.0');
+    expect(read(file)).toBe(conflict);
+  });
+});
 
 describe('settings of the user', () => {
   it('are there the next time, and ignored by Git', () => {

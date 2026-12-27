@@ -79,6 +79,7 @@ import { registerPackageHooks } from './package-hooks';
 import { readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
 import { packageCatalog } from './projects/package-catalog';
+import { developmentVersion, isNewerEasel, questionAboutNewer } from './projects/easel-version';
 import type { Question } from './projects/package-question';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
@@ -89,6 +90,7 @@ import { ensurePackageTypings } from './projects/package-typings';
 import { ensureScriptSnippets } from './projects/script-snippets';
 import { ensureTypings } from './projects/typings';
 import type { ProjectSession } from './projects/session';
+import { ProjectSettings } from './projects/settings';
 import { SettingsWindowHolder } from './settings-window';
 import { REPOSITORY, Updates } from './updates';
 import { createLauncherWindow } from './window';
@@ -143,12 +145,38 @@ function showLauncher(): void {
   for (const win of previous) win?.destroy();
 }
 
+/** The version of Easel that projects note. */
+function runningVersion(): string {
+  const version = app.getVersion();
+  return app.isPackaged ? version : developmentVersion(version, updates.read().releases);
+}
+
+/** Asks before a project of a newer Easel is opened. Resolves to whether to open it. */
+async function mayOpen({ path, name }: ProjectInfo): Promise<boolean> {
+  const easel = new ProjectSettings(path).readEasel();
+  const running = runningVersion();
+  if (!easel || !isNewerEasel(easel, running)) return true;
+  const { answers, ...question } = questionAboutNewer(name, easel, running);
+  const options = {
+    type: 'warning' as const,
+    ...{ ...question, defaultId: 0, cancelId: answers.length - 1, noLink: true },
+  };
+  const parent = currentWindow();
+  const { response } = await (parent
+    ? dialog.showMessageBox(parent, options)
+    : dialog.showMessageBox(options));
+  const answer = answers[response];
+  if (answer === 'download') await shell.openExternal(updates.read().downloads);
+  return answer === 'open';
+}
+
 /** Opens a project in the editor, instead of the launcher or the project that is open now. */
 async function openProject(project: ProjectInfo): Promise<void> {
   // Loaded when needed: reading scripts takes the TypeScript compiler, which is slow to start.
   const { ProjectSession } = await import('./projects/session');
   registry.add(project);
   const session = new ProjectSession(project);
+  session.settings.noteEasel(runningVersion());
   const next = new EditorWindow(session, (path, place) => showInCodeEditor(session, path, place));
   const previous = [launcher, editor?.window];
   editor = next;
@@ -181,7 +209,8 @@ async function showInCodeEditor(
 }
 
 async function openRegisteredProject(path: string): Promise<void> {
-  await openProject(await readProjectInfo(findRegistered(path).path));
+  const project = await readProjectInfo(findRegistered(path).path);
+  if (await mayOpen(project)) await openProject(project);
 }
 
 /** Opens the folder of a project in the system's file manager. */
@@ -216,7 +245,7 @@ async function chooseProject(): Promise<void> {
   });
   if (!folder) return;
   const project = await readProjectInfo(folder);
-  if (await canLeaveScene()) await openProject(project);
+  if ((await mayOpen(project)) && (await canLeaveScene())) await openProject(project);
 }
 
 async function chooseNewProject(): Promise<void> {
@@ -280,7 +309,7 @@ function registerLauncherIpc(): void {
     if (typeof path !== 'string') throw new TypeError('Expected the path of a project');
     return switchProject(() => command(path));
   };
-  ipcMain.handle(IpcChannel.ListProjects, async () => (await registry.recent()).map(withIcon));
+  ipcMain.handle(IpcChannel.ListProjects, async () => (await registry.recent()).map(withDetails));
   ipcMain.handle(IpcChannel.NewProject, () => switchProject(chooseNewProject));
   ipcMain.handle(IpcChannel.ChooseProject, () => switchProject(chooseProject));
   ipcMain.handle(IpcChannel.OpenProject, (_event, path: unknown) =>
@@ -1000,11 +1029,19 @@ function showMenu(packageCommands: readonly PackageCommand[] = []): void {
   }
 }
 
-/** A project of the launcher's list with the app icon of its game, if it has one. */
-function withIcon(project: RecentProject): RecentProject {
-  const file = project.missing ? null : appIconFile(project.path);
+/** A project of the launcher's list with its Easel and the app icon of its game, if it has them. */
+function withDetails(project: RecentProject): RecentProject {
+  if (project.missing) return project;
+  const file = appIconFile(project.path);
   const icon = file === null ? undefined : tileIcon(nativeImage.createFromPath(file));
-  return icon === undefined ? project : { ...project, icon };
+  const easel = new ProjectSettings(project.path).readEasel();
+  return {
+    ...project,
+    ...(icon === undefined ? {} : { icon }),
+    ...(easel
+      ? { easel: { version: easel.version, isNewer: isNewerEasel(easel, runningVersion()) } }
+      : {}),
+  };
 }
 
 void app.whenReady().then(() => {

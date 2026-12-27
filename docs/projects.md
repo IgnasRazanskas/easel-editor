@@ -21,7 +21,7 @@ MyGame/
   .vscode/easel.code-snippets  Completes the tags of script attributes ([below](#autocomplete))
   node_modules/@types/playcanvas/  PlayCanvas types for code editors, until `npm install`
   .easel/
-    project.json            { "startScene": "public/scenes/Main.scene.json" }
+    project.json            Its start scene, and the version of Easel ([below](#settings-in-easel))
     refresh-prefabs.mjs     Vite helper for instances of linked prefabs
   public/
     scenes/Main.scene.json  A Camera, a Ground plane and a Cube with the Rotate script
@@ -205,6 +205,7 @@ animation graphs that use it, in its tags, texture settings and animation events
 
 ```json
 {
+  "easel": { "version": "0.1.0", "format": 1 },
   "startScene": "public/scenes/Main.scene.json",
   "build": {
     "excludedScenes": ["public/scenes/Test.scene.json"],
@@ -219,6 +220,23 @@ animation graphs that use it, in its tags, texture settings and animation events
   }
 }
 ```
+
+`easel` is the newest Easel that had the project open. `version` is its version, and `format` the number
+of how it writes the files of projects, which only goes up when an older Easel could not read them. Easel
+writes both when it opens a project, never lowers them, and compares them with its own the next time:
+
+- A project of the same or an older Easel, or without `easel`, opens without a question. Nothing in it
+  has to be converted yet. Its files in `src/easel/` stay as they are, until
+  [a build](editor.md#build-game) or a [package](packages.md#what-a-package-needs) needs newer ones.
+- For a newer `version`, Easel asks first: **Download Easel** opens the page with the installers, and
+  **Open Anyway** opens the project. An older Easel may not open scenes with components that it does not
+  know, and loses fields that it does not know when it saves a scene or prefab.
+- A newer `format` cannot be opened, only **Download Easel** and **Cancel** are there.
+
+There is no way to turn a project back into one of an older Easel. Use a copy or a commit from before.
+An Easel that runs from its source notes a version that ends in `-dev`: `0.1.0-dev` before 0.1.0 is
+released, and `0.1.1-dev` after that. Do not edit `easel`. If `project.json` is not valid JSON, for
+example because of a conflict in Git, Easel opens the project and does not note its version.
 
 `build` holds the last choices of [Build Game](editor.md#build-game), written each time it builds:
 the scenes left out, the scene the built game starts with, `"folder"`, `"zip"` or `"windows"`, and whether the

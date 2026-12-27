@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isVersion, type BuildFormat, type SavedStep } from '../../shared/build';
 import { movedPath, toAssetPath, toProjectPath, type FileMove } from '../../shared/project';
+import { compareVersions } from '../../shared/packages';
 import { asRecord, isRecord } from '../../shared/records';
+import { parseProjectEasel, PROJECT_FORMAT, type ProjectEasel } from './easel-version';
 import { readJson, writeJson } from './json-file';
 
 /** The folder in a project for what Easel itself remembers about it. The game never uses it. */
@@ -60,6 +62,31 @@ export class ProjectSettings {
   readShared(): SharedSettings {
     const { startScene } = this.readSharedFile();
     return typeof startScene === 'string' ? { startScene } : {};
+  }
+
+  /** The newest Easel that had the project open. Null if none noted it. */
+  readEasel(): ProjectEasel | null {
+    return parseProjectEasel(asRecord(this.readSharedFile().easel));
+  }
+
+  /**
+   * Notes that this version of Easel has the project open. A newer one that is there stays, as the
+   * project can still have what only that one knows.
+   */
+  noteEasel(version: string): void {
+    const file = join(this.root, PROJECT_SETTINGS_FILE);
+    // A damaged file, such as one with a conflict of Git, can still be repaired by hand.
+    if (existsSync(file) && !isRecord(readJson(file))) return;
+    const { easel, ...others } = this.readSharedFile();
+    const saved = this.readEasel();
+    const isOlder = saved !== null && compareVersions(saved.version, version) > 0;
+    const next: ProjectEasel = {
+      version: isOlder ? saved.version : version,
+      format: Math.max(saved?.format ?? 1, PROJECT_FORMAT),
+    };
+    if (saved?.version === next.version && saved.format === next.format) return;
+    const data = { easel: { ...asRecord(easel), ...next }, ...others };
+    this.write(PROJECT_SETTINGS_FILE, data);
   }
 
   readBuild(): BuildSettings {

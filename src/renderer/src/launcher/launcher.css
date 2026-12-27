@@ -265,6 +265,16 @@
   color: var(--text-dim);
 }
 
+.project-easel {
+  flex: none;
+  margin-right: 12px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.project-easel.newer {
+  color: var(--missing);
+}
+
 .project-time {
   flex: none;
   margin-right: 8px;

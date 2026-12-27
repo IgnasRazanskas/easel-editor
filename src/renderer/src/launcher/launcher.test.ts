@@ -68,6 +68,18 @@ it('shows the app icon of a game in place of its initial', async () => {
   expect(gone?.querySelector('.project-tile img')).toBeNull();
 });
 
+it('shows the Easel of a project, and marks one that is newer', async () => {
+  const [rocket, old] = list as [RecentProject, RecentProject];
+  list = [
+    { ...rocket, easel: { version: '0.1.0', isNewer: false } },
+    { ...old, missing: false, easel: { version: '0.3.0', isNewer: true } },
+  ];
+  await launcher.refresh();
+  const versions = rows().map((row) => row.querySelector('.project-easel'));
+  expect(versions.map((version) => version?.textContent)).toEqual(['Easel 0.1.0', 'Easel 0.3.0']);
+  expect(versions.map((version) => version?.classList.contains('newer'))).toEqual([false, true]);
+});
+
 it('explains how to add projects when there are none', async () => {
   list = [];
   await launcher.refresh();

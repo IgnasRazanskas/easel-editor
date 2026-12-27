@@ -20,6 +20,8 @@ export interface RecentProject extends ProjectInfo {
   missing: boolean;
   /** The app icon of its game settings as a `data:` address, if it has one. */
   icon?: string;
+  /** The newest Easel that had it open, if it notes one, and whether that is newer than this one. */
+  easel?: { version: string; isNewer: boolean };
 }
 
 /** A file scripts can load at runtime. */

@@ -70,7 +70,8 @@ export class Launcher {
     this.count.hidden = projects.length === 0;
   }
 
-  private row({ path, name, lastOpened, missing, icon: image }: RecentProject): HTMLElement {
+  private row(project: RecentProject): HTMLElement {
+    const { path, name, lastOpened, missing, icon: image, easel } = project;
     const time = h('span', {
       class: 'project-time',
       title: `Last opened ${new Date(lastOpened).toLocaleString()}`,
@@ -92,6 +93,16 @@ export class Launcher {
     open.disabled = missing;
     open.addEventListener('click', () => void this.projects.open(path));
 
+    const version =
+      easel &&
+      h('span', {
+        class: easel.isNewer ? 'project-easel newer' : 'project-easel',
+        title: easel.isNewer
+          ? 'Last used with a newer Easel than this one'
+          : 'The newest Easel that this project was used with',
+        text: `Easel ${easel.version}`,
+      });
+
     const showFolder = iconButton('folder', showFolderLabel(), name);
     showFolder.disabled = missing;
     showFolder.addEventListener('click', () => void this.projects.showFolder(path));
@@ -102,7 +113,7 @@ export class Launcher {
     });
 
     const rowClass = missing ? 'project-row missing' : 'project-row';
-    return h('li', { class: rowClass }, open, time, showFolder, remove);
+    return h('li', { class: rowClass }, open, version, time, showFolder, remove);
   }
 }
 
