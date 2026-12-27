@@ -258,10 +258,50 @@ engine devices or bubbling listeners for game input. A window capture listener r
 before the UI can stop the event. [Game Settings](game-settings.md) controls PlayCanvas
 devices independently of browser controls.
 
-A game can lock the mouse to look around, with `canvas.requestPointerLock()` in a click. In a project
-made before this worked without errors, each click with a locked mouse prints `InvalidStateError: Failed
-to execute 'setPointerCapture'`. It is harmless. To end it, change `capture` in `mountUi` of
-`src/ui/index.js`:
+### Looking around with a locked mouse
+
+A game can lock the mouse to look around, with `requestPointerLock` in a click. `Esc` unlocks it. Always
+ask for `unadjustedMovement`:
+
+```js
+initialize() {
+  const canvas = this.app.graphicsDevice.canvas;
+  const lock = async () => {
+    if (document.pointerLockElement === canvas) return;
+    try {
+      await canvas.requestPointerLock({ unadjustedMovement: true });
+    } catch (error) {
+      // This system cannot do that, so lock the mouse the usual way.
+      if (error.name === 'NotSupportedError') await canvas.requestPointerLock()?.catch(() => {});
+    }
+  };
+  const look = (event) => {
+    if (document.pointerLockElement !== canvas) return;
+    this.yaw -= event.movementX * this.sensitivity;
+    this.pitch = Math.max(-89, Math.min(89, this.pitch - event.movementY * this.sensitivity));
+  };
+  canvas.addEventListener('click', lock);
+  document.addEventListener('mousemove', look);
+  this.once('destroy', () => {
+    canvas.removeEventListener('click', lock);
+    document.removeEventListener('mousemove', look);
+  });
+}
+```
+
+- Without `unadjustedMovement`, the view can jump every few seconds on Windows, in browsers and in Windows
+  apps: Chromium moves the hidden cursor back to the middle of the window whenever it comes near the
+  edge, and can count that as movement of the mouse.
+- With it, the movement comes straight from the mouse, as in most shooters. The mouse speed and
+  acceleration set in the system no longer count, so give the player a setting for the sensitivity.
+- `app.mouse.enablePointerLock()` of PlayCanvas cannot ask for it. Lock the mouse as above instead;
+  `event.dx` and `event.dy` of `app.mouse` then have the same movement.
+- In a virtual machine or over remote desktop, the mouse can give positions instead of movement. The view then
+  stops turning when the hidden cursor reaches the edge of the screen. Try such a game on a real computer.
+
+In a project made before locking worked without errors, each click with a locked mouse prints
+`InvalidStateError: Failed to execute 'setPointerCapture'`. It is harmless. To end it, change `capture`
+in `mountUi` of `src/ui/index.js`:
 
 ```js
 const capture = (event) => {

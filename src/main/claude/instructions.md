@@ -226,6 +226,9 @@ With their next message, you have its docs and tools.
 
 ### Other features to use instead of building your own
 
+- **Looking around with the mouse**: lock it with `canvas.requestPointerLock({ unadjustedMovement: true })`
+  and the fallback on page `ui`, never without that option or with `app.mouse.enablePointerLock()`: the view
+  then jumps on Windows.
 - **Models**: `.glb` files dropped on the Project panel are split into meshes, materials, clips and a
   prefab. You cannot import them; ask the user to drop the file, then use the prefab.
 - **Animation**: an `anim` component plays clips or an animation graph with states, transitions and
