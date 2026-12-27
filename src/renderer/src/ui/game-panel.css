@@ -2,7 +2,7 @@
 :root {
   --playing: #f58220;
   --on-playing: #1c1004;
-  /* Darker, as it goes around whole panels. Not transparent, or it would glow over a bright scene. */
+  /* Darker, as it goes around the whole Game view. */
   --playing-border: color-mix(in srgb, var(--playing) 40%, var(--bg-panel));
 }
 
@@ -50,16 +50,6 @@
 /* The game says there that it crashed. */
 .editor-layout:has(> .game-frame.crashed) .scene-view.shows-game {
   visibility: hidden;
-}
-
-/* Around what shows the objects of the game. It lies over the panel, so nothing in it moves. */
-.panel-body:has(> .shows-game:not([hidden]))::after {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  border: 2px solid var(--playing-border);
-  content: '';
-  pointer-events: none;
 }
 
 /* The toolbar stays above a game that fills the window: only there can one leave it with the mouse. */
