@@ -34,6 +34,7 @@ import type { GameObject } from '../core/game-object';
 import { Emitter } from '../core/events';
 import { Scene } from '../core/scene';
 import type { Vec3 } from '../core/math';
+import type { LiveLook, LivePlace } from '../../../shared/live-picture';
 import { frustumLines, gameAspect } from './camera-frustum';
 import { ComponentIcons, ICON_KINDS, iconAt, iconsIn, type ScreenIcon } from './camera-icons';
 import { CameraPreview, type PreviewedCamera } from './camera-preview';
@@ -44,6 +45,7 @@ import { DrawnMeshes } from './drawn-meshes';
 import { EditorCamera } from './editor-camera';
 import { emitterLines, emitterMatrix } from './emitter-shape';
 import { EmitterShapeTool } from './emitter-shape-tool';
+import type { GamePicture } from './game-picture';
 import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { MoveSnap } from './move-snap';
 import { PackageView } from './package-view';
@@ -79,6 +81,8 @@ export interface ViewportOptions {
   onMenu?(x: number, y: number): void;
   /** Called when the user selected objects by a click or a box, also if they were selected before. */
   onPick?(objects: readonly GameObject[]): void;
+  /** What the running game draws of the scene, for a view that lies over it. */
+  picture?: GamePicture;
 }
 
 const CLICK_TOLERANCE_PX = 4;
@@ -101,6 +105,9 @@ const SCREEN_AROUND_COLOR = new Color(0.5, 0.5, 0.53);
  * The scene view: renders the open scene with PlayCanvas and handles picking and gizmos. In prefab
  * mode, it renders the open prefab instead, with the scene greyed out around it if the prefab was
  * opened from an instance.
+ *
+ * With {@link ViewportOptions.picture}, the running game draws the scene and the grid, and this only lies
+ * over it with everything to work with: gizmos, icons and lines. It is see-through and has no meshes.
  */
 export class Viewport {
   readonly canvas: HTMLCanvasElement;
@@ -150,6 +157,10 @@ export class Viewport {
   private pickToken = 0;
   private hovering = false;
   private altSuppressed = false;
+  /** The objects that a gizmo moves now. */
+  private dragged: readonly GameObject[] = [];
+  /** What the game says is under a dragged asset, and whether it was asked for something newer. */
+  private gamePoint: { point: Vec3 | null; isAsked: boolean } = { point: null, isAsked: false };
   /** `Ctrl` is held, which snaps gizmo drags while snapping is off. */
   private snapHeld = false;
   /** Where the pointer is over the view, in CSS pixels. */
@@ -186,6 +197,7 @@ export class Viewport {
     private readonly editor: Editor,
     private readonly options: ViewportOptions = {},
   ) {
+    const { picture } = options;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'viewport-canvas';
     this.canvas.tabIndex = 0;
@@ -199,7 +211,7 @@ export class Viewport {
     container.appendChild(this.cameraSpeedOverlay);
 
     const app = new Application(this.canvas, {
-      graphicsDeviceOptions: { antialias: true, alpha: false },
+      graphicsDeviceOptions: { antialias: true, alpha: picture !== undefined },
     });
     this.app = app;
     app.scene.gsplat.enableIds = true; // Include splat components in scene picks.
@@ -214,8 +226,9 @@ export class Viewport {
     // Editor-only entities live outside the scene root, so they are never saved or picked.
     const camera = new Entity('Editor Camera');
     camera.addComponent('camera', {
-      clearColor: new Color(0.19, 0.19, 0.2),
+      clearColor: picture ? new Color(0, 0, 0, 0) : new Color(0.19, 0.19, 0.2),
       fov: 60,
+      ...(picture ? { layers: [] } : {}),
     });
     app.root.addChild(camera);
 
@@ -246,13 +259,17 @@ export class Viewport {
     });
     this.assets = new SceneAssets(app, editor.library);
     const isHidden = (object: GameObject): boolean => editor.isHiddenInView(object);
-    this.sync = new SceneSync(this.sceneRoot, this, isHidden, this.assets);
+    // The game has the files that it needs. Loading them here too would be for nothing.
+    const drawn: [SceneAssets | undefined, boolean] = picture
+      ? [undefined, false]
+      : [this.assets, true];
+    this.sync = new SceneSync(this.sceneRoot, this, isHidden, ...drawn);
     const isHiddenAround = (object: GameObject): boolean => this.isHiddenAround(object);
-    this.contextSync = new SceneSync(this.contextRoot, this, isHiddenAround, this.assets);
+    this.contextSync = new SceneSync(this.contextRoot, this, isHiddenAround, ...drawn);
     this.contextSync.setMaterialOverride(createGreyedOutMaterial());
     this.previewRoot = new Entity('Placement Preview');
     app.root.addChild(this.previewRoot);
-    this.previewSync = new SceneSync(this.previewRoot, this, undefined, this.assets);
+    this.previewSync = new SceneSync(this.previewRoot, this, undefined, ...drawn);
     this.sceneDrag = new SceneDrag(editor, this.sync, this.previewSync);
     this.dropMarker.className = 'drop-marker';
     this.picker = new Picker(app, 1, 1);
@@ -260,6 +277,7 @@ export class Viewport {
     const { grid, layer } = createGrid(app, camera);
     this.grid = grid;
     this.gridLayer = layer;
+    layer.enabled = !picture;
     // Gizmos and outlines come after the grid, and stay sharp.
     this.editorCamera.camera.postProcessing.lastLayer = layer.id;
 
@@ -281,10 +299,14 @@ export class Viewport {
       // The right button flies the camera or opens the menu, also over a handle.
       gizmo.mouseButtons[2] = false;
       // A whole drag is one undo step.
-      gizmo.on(TransformGizmo.EVENT_TRANSFORMSTART, () => editor.history.begin(labels[mode]));
-      gizmo.on(TransformGizmo.EVENT_TRANSFORMMOVE, () => this.writeBack(this.gizmoTargets()));
+      gizmo.on(TransformGizmo.EVENT_TRANSFORMSTART, () => {
+        this.dragged = this.gizmoTargets();
+        editor.history.begin(labels[mode]);
+      });
+      gizmo.on(TransformGizmo.EVENT_TRANSFORMMOVE, () => this.writeBack(this.gizmoTargets(), mode));
       gizmo.on(TransformGizmo.EVENT_TRANSFORMEND, () => {
-        this.writeBack(this.gizmoTargets());
+        this.writeBack(this.gizmoTargets(), mode);
+        this.dragged = [];
         editor.history.end();
       });
     }
@@ -367,20 +389,23 @@ export class Viewport {
     app.on('update', (dt: number) => {
       // Behind another panel there is nothing to see, so leave the graphics card alone.
       const isVisible = container.checkVisibility({ visibilityProperty: true });
-      app.autoRender = isVisible && this.drawPace.next(this.sync.areParticlesMoving());
+      const isMoving = picture !== undefined || this.sync.areParticlesMoving();
+      app.autoRender = isVisible && this.drawPace.next(isMoving);
       this.editorCamera.update(dt);
       this.updateViewRanges();
       this.sync.updateSkins();
       this.previewSync.updateSkins();
       // Here and not before drawing, so no lines of the editor are queued for the picture.
-      if (app.autoRender) this.cameraPreview.update(this.previewedCamera());
+      if (app.autoRender) this.cameraPreview.update(picture ? null : this.previewedCamera());
       else if (!isVisible) this.cameraPreview.invalidate();
     });
     // Just before drawing, when the camera and the gizmo have moved all they will this frame.
     app.on('prerender', () => {
       if (this.isEffectsOld) this.updateEffects();
       this.selectionOutlines.update(camera, editor.selection);
-      this.componentIcons.show(this.projectIcons(), (o) => this.editor.isSelected(o));
+      const icons = this.projectIcons();
+      this.componentIcons.show(icons, (o) => this.editor.isSelected(o));
+      picture?.show(this.lookOf());
       if (this.showsGizmo('cameraFrustums')) this.drawFrustums();
       if (this.showsGizmo('colliders')) this.drawColliders();
       if (this.viewOptions.gizmos) this.drawScreenBounds();
@@ -418,7 +443,7 @@ export class Viewport {
     // A pick under way would still count the icons that were shown.
     if (ICON_KINDS.some((kind, i) => showedIcons[i] !== this.showsGizmo(kind))) this.pickToken++;
     this.viewGizmo.element.hidden = !this.showsGizmo('viewGizmo');
-    this.gridLayer.enabled = options.grid;
+    this.gridLayer.enabled = options.grid && !this.options.picture;
 
     const wireframe = options.drawMode === 'wireframe';
     this.sync.setWireframe(wireframe);
@@ -438,11 +463,49 @@ export class Viewport {
   private updateEffects(): void {
     this.isEffectsOld = false;
     const { postProcessing, drawMode } = this.viewOptions;
-    const isShown = postProcessing && drawMode === 'rendered';
+    const isShown = postProcessing && drawMode === 'rendered' && !this.options.picture;
     const profile = isShown ? shownProfile(this.editor) : null;
     // What is in focus depends on where the camera is, so here everything stays sharp.
     const effects = profile && { ...profile, depthOfField: undefined };
     this.editorCamera.camera.postProcessing.use(effects);
+  }
+
+  /** What the game has to know to draw the picture under this view. */
+  private lookOf(): LiveLook {
+    const { camera } = this.editorCamera;
+    const { x, y, z } = camera.entity.getPosition();
+    const { x: rx, y: ry, z: rz, w: rw } = camera.entity.getRotation();
+    const { grid, postProcessing } = this.viewOptions;
+    const { selection } = this.editor;
+    // Their gizmos, lines and icons move with them.
+    const follow = new Set(selection);
+    for (const [object] of this.sync.icons((kind) => this.showsGizmo(kind))) follow.add(object);
+    const idsOf = (objects: Iterable<GameObject>): string[] => [...objects].map(({ id }) => id);
+    return {
+      camera: {
+        position: [x, y, z],
+        rotation: [rx, ry, rz, rw],
+        fov: camera.fov,
+        near: camera.nearClip,
+        far: camera.farClip,
+        orthoHeight: camera.projection === PROJECTION_ORTHOGRAPHIC ? camera.orthoHeight : null,
+      },
+      grid: grid ? [this.gridFade.x, this.gridFade.y] : null,
+      effects: postProcessing,
+      selection: idsOf(selection),
+      follow: idsOf(follow),
+    };
+  }
+
+  /** Keeps the gizmos and icons on objects that the game moved. */
+  private followGame(moved: readonly LivePlace[]): void {
+    for (const [id, ...numbers] of moved) {
+      const object = this.editor.scene.findById(id);
+      // What the user moves is somewhere else already than the game says.
+      if (!object || this.dragged.includes(object) || this.options.picture?.isChanging(id))
+        continue;
+      this.sync.place(object, numbers);
+    }
   }
 
   private showsGizmo(kind: GizmoKind): boolean {
@@ -524,6 +587,11 @@ export class Viewport {
   /** Puts the camera at `position`, looking along `forward` with `up` at the top. */
   lookFrom(position: Vec3, forward: Vec3, up: Vec3): void {
     this.editorCamera.lookFrom(position, forward, up);
+  }
+
+  /** Whether it has the meshes of the objects, which it does not if the running game draws them. */
+  get drawsObjects(): boolean {
+    return !this.options.picture;
   }
 
   /** The lowest height that the object and its children draw at, or null if they draw nothing. */
@@ -628,6 +696,10 @@ export class Viewport {
       }),
     );
 
+    const { picture } = this.options;
+    if (picture) {
+      this.disposers.push(picture.events.on('moved', (moved) => this.followGame(moved)));
+    }
     this.disposers.push(listenForRightClick(this.canvas, (x, y) => this.options.onMenu?.(x, y)));
     const options = { signal: this.abort.signal };
     // Gizmos stop propagation of events that hit a handle, so these only see clicks elsewhere.
@@ -720,6 +792,7 @@ export class Viewport {
   }
 
   private applyEnvironment(scene: Scene): void {
+    if (this.options.picture) return;
     void applyEnvironment(this.app, scene.settings, (path) => this.assets.texture(path));
   }
 
@@ -1046,9 +1119,13 @@ export class Viewport {
       clicked ? [clicked] : iconsIn(icons, rect).map((i) => i.target),
     );
     if (!clicked) {
-      const meshes = await this.pickMeshes(rect);
+      const { picture } = this.options;
+      const meshes = picture
+        ? this.objectsOf(await picture.pick(rect))
+        : await this.pickMeshes(rect);
       if (token !== this.pickToken) return; // a newer pick won
-      const element = isClick ? this.elementAt(rect.x, rect.y, meshes.length > 0) : null;
+      const looksForUi = isClick && !picture; // which the game finds with everything else
+      const element = looksForUi ? this.elementAt(rect.x, rect.y, meshes.length > 0) : null;
       for (const object of element ? [element] : meshes) found.add(object);
     }
     // Keep hierarchy order so the result does not depend on draw order.
@@ -1101,6 +1178,10 @@ export class Viewport {
     } finally {
       this.contextRoot.enabled = showsContext;
     }
+  }
+
+  private objectsOf(ids: readonly string[]): GameObject[] {
+    return ids.flatMap((id) => this.editor.scene.findById(id) ?? []);
   }
 
   /** The GameObjects whose meshes or splats are visible in a rectangle. */
@@ -1217,8 +1298,17 @@ export class Viewport {
     this.rectGizmo.attach(null);
   }
 
-  /** Copies the local transforms of entities a gizmo or vertex snapping moved into the scene. */
-  private writeBack(objects: readonly GameObject[]): void {
+  /**
+   * Copies the local transforms of entities a gizmo or vertex snapping moved into the scene.
+   * @param mode The gizmo. An object of a running game can turn or grow by itself meanwhile, so there only
+   *   what that gizmo changes is copied.
+   */
+  private writeBack(objects: readonly GameObject[], mode?: ToolMode): void {
+    const isLive = this.options.picture !== undefined;
+    // Several objects turn and grow around a point between them, which also moves them.
+    const moves = !isLive || mode === 'translate' || mode === undefined || objects.length > 1;
+    const turns = !isLive || mode === 'rotate';
+    const scales = !isLive || mode === 'scale';
     for (const object of objects) {
       const entity = this.sync.entityFor(object);
       if (!entity) continue;
@@ -1226,7 +1316,11 @@ export class Viewport {
       const r = entity.getLocalEulerAngles();
       const s = entity.getLocalScale();
       object.transform.set(
-        { position: [p.x, p.y, p.z], rotation: [r.x, r.y, r.z], scale: [s.x, s.y, s.z] },
+        {
+          ...(moves ? { position: [p.x, p.y, p.z] } : {}),
+          ...(turns ? { rotation: [r.x, r.y, r.z] } : {}),
+          ...(scales ? { scale: [s.x, s.y, s.z] } : {}),
+        },
         this, // SceneSync ignores changes from this source: the entity already has them.
       );
     }
@@ -1260,6 +1354,14 @@ export class Viewport {
   }
 
   private frame(objects: readonly GameObject[]): void {
+    const { picture } = this.options;
+    if (picture) {
+      void picture.boundsOf(objects.map(({ id }) => id)).then((bounds) => {
+        // As close as to something small, if it is only a place.
+        if (bounds) this.editorCamera.frame(bounds.center, bounds.radius || 1);
+      });
+      return;
+    }
     const bounds = this.boundsOf(objects);
     if (bounds) {
       const c = bounds.center;
@@ -1282,6 +1384,7 @@ export class Viewport {
   // --- Placing Project assets and Hierarchy objects ---------------------------------------
 
   private endDrag(): void {
+    this.gamePoint.point = null;
     this.dragPickReady = false;
     this.sceneDrag.end();
     this.dropMarker.remove();
@@ -1289,6 +1392,7 @@ export class Viewport {
 
   /** Reuse the pre-preview image so a transparent material cannot change its own drop target. */
   private dragTarget(x: number, y: number): DragTarget {
+    if (this.options.picture) return this.sceneDrag.isMaterial ? null : this.gamePointAt(x, y);
     if (this.sceneDrag.isPrefab) return this.prefabPointAt(x, y);
     if (!this.sceneDrag.isMaterial) return this.groundPointAt(x, y);
     if (!this.dragPickReady) {
@@ -1329,13 +1433,30 @@ export class Viewport {
     return hit ?? this.groundPointAt(x, y);
   }
 
+  /**
+   * What is under the pointer in the picture of the game: a surface for a prefab, else the ground. The
+   * game answers a moment later, so until then it is what was there just before.
+   */
+  private gamePointAt(x: number, y: number): Vec3 {
+    const { gamePoint } = this;
+    if (this.sceneDrag.isPrefab && !gamePoint.isAsked) {
+      gamePoint.isAsked = true;
+      void this.options.picture?.pointAt(x, y).then((point) => {
+        gamePoint.isAsked = false;
+        gamePoint.point = point;
+      });
+    }
+    return gamePoint.point ?? this.groundPointAt(x, y);
+  }
+
   private onDragOver(e: DragEvent): void {
     if (!e.dataTransfer) return;
     const { x, y } = this.localPoint(e);
     const point = this.dragTarget(x, y);
     if (!this.sceneDrag.show(e.dataTransfer, point)) return;
     e.preventDefault();
-    if (!this.sceneDrag.showsPivot || !Array.isArray(point)) return;
+    const showsPivot = this.sceneDrag.showsPivot || this.options.picture !== undefined;
+    if (!showsPivot || !Array.isArray(point)) return;
     // Keep the pivot visible while the asset is loading.
     const pivot = this.editorCamera.camera.worldToScreen(new PcVec3(...point));
     this.dropMarker.style.transform = `translate(${pivot.x}px, ${pivot.y}px)`;

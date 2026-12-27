@@ -36,6 +36,8 @@ export class LiveGame {
   readonly editor: Editor;
   private readonly resetLibrary: () => void;
   private readonly edits = new LiveEditLog();
+  /** The objects that were changed by the edits that the game has not answered yet. */
+  private sent = new Set<string>();
   /** The ids of the objects that the game has, as far as the editor was told. */
   private inGame = new Set<string>();
   /** Objects that the game has to send again. */
@@ -74,6 +76,11 @@ export class LiveGame {
     return this._isActive;
   }
 
+  /** Whether the user changed an object and the game did not take that over yet. */
+  isChanging(id: string): boolean {
+    return this.edits.has(id) || this.sent.has(id);
+  }
+
   /** Call it with everything that the game tells. */
   receive({ session, reply }: LiveMessage): void {
     if (!reply) {
@@ -82,12 +89,14 @@ export class LiveGame {
       this.isNew = true;
       this.isWaiting = false;
       this.edits.clear();
+      this.sent.clear();
       this.resend.clear();
       this.send();
       return;
     }
     if (session !== this.session) return;
     this.isWaiting = false;
+    this.sent.clear();
     const start = performance.now();
     this.apply(reply);
     // The panels show it before this runs, which counts too.
@@ -111,6 +120,7 @@ export class LiveGame {
     this.session = null;
     this.isWaiting = false;
     this.edits.clear();
+    this.sent.clear();
     this.resend.clear();
     this.inGame.clear();
     if (!this._isActive) return;
@@ -145,6 +155,7 @@ export class LiveGame {
     // The first time, it is not shown because there is nothing to show.
     if (!this.isNew && edits.isEmpty && !this.options.isShown()) return this.sendIn(500);
     this.disconnect();
+    this.sent = new Set(edits.objectIds);
     const changes = edits.take(editor.scene, this.inGame);
     const resend = [...this.resend];
     this.resend.clear();

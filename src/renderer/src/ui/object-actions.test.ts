@@ -15,6 +15,7 @@ beforeEach(() => {
   view = {
     cameraPose: () => ({ position: [1, 2, 3], rotation: [-30, 45, 0] }),
     pivot: [4, 0, 0],
+    drawsObjects: true,
     lookFrom,
     lowestPoint: () => -0.5,
   };

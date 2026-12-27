@@ -109,12 +109,15 @@ export class SceneSync {
    *   Such objects draw nothing in the scene view.
    * @param assets The meshes and materials of the project. Without it, there are only the built-in
    *   meshes.
+   * @param drawsObjects False if something else draws the objects. There are only entities then, with
+   *   what handles and outlines of the scene view need: cameras and the rectangles of UI.
    */
   constructor(
     private readonly root: Entity,
     private readonly ignoreSource: unknown,
     private readonly isHidden: (object: GameObject) => boolean = () => false,
     private readonly assets?: SceneAssets,
+    private readonly drawsObjects = true,
   ) {
     if (!assets) return;
     this.disposers.push(
@@ -359,6 +362,16 @@ export class SceneSync {
     return this.entities.get(object);
   }
 
+  /** Moves the entity of an object without changing the object. The numbers are those of a `LivePlace`. */
+  place(object: GameObject, [px, py, pz, rx, ry, rz, rw, sx, sy, sz]: readonly number[]): void {
+    const entity = this.entities.get(object);
+    // UI is where its anchors and layouts put it.
+    if (!entity || entity.element) return;
+    entity.setLocalPosition(px!, py!, pz!);
+    entity.setLocalRotation(rx!, ry!, rz!, rw!);
+    entity.setLocalScale(sx!, sy!, sz!);
+  }
+
   /**
    * The objects that have an enabled Camera component, are enabled and are not hidden, with their
    * entities.
@@ -597,6 +610,7 @@ export class SceneSync {
 
   /** How the live effects are playing, or null if there are none to play. */
   particleStatus(): ParticleStatus | null {
+    if (!this.drawsObjects) return null;
     const effects = [...this.liveEffects()];
     if (effects.length === 0) return null;
     return {
@@ -680,6 +694,7 @@ export class SceneSync {
   /** Recreate only the edited emitter. This releases its old GPU buffers and paired graphs.
    * Ordinary transform changes leave the simulation running, including world-space trails. */
   private applyParticles(object: GameObject, entity: Entity): void {
+    if (!this.drawsObjects) return;
     const elapsed = entity.particlesystem?.emitter?.simTimeTotal;
     if (entity.particlesystem) entity.removeComponent('particlesystem');
     const source = object.getComponent(ParticleSystemComponent);
@@ -779,6 +794,7 @@ export class SceneSync {
   }
 
   private applyLight(object: GameObject, entity: Entity): void {
+    if (!this.drawsObjects) return;
     const light = object.getComponent(LightComponent);
     if (!light) {
       if (entity.light) entity.removeComponent('light');
@@ -808,6 +824,7 @@ export class SceneSync {
   }
 
   private applyMesh(object: GameObject, entity: Entity, mesh: MeshRendererComponent | null): void {
+    if (!this.drawsObjects) return;
     const shape = mesh && this.shapeOf(mesh);
     if (this.shapes.get(entity) !== shape && entity.render) {
       entity.removeComponent('render');

@@ -23,6 +23,8 @@ export interface ActionView {
   lookFrom(position: Vec3, forward: Vec3, up: Vec3): void;
   /** The lowest height that the object and its children draw at, or null if they draw nothing. */
   lowestPoint(object: GameObject): number | null;
+  /** False if it does not know what the objects draw, because the running game draws them. */
+  readonly drawsObjects: boolean;
 }
 
 const NEEDS_VIEW: ReadonlySet<ObjectAction> = new Set([
@@ -48,6 +50,7 @@ export function canRunObjectAction(
   action: ObjectAction,
 ): boolean {
   if (!view && NEEDS_VIEW.has(action)) return false;
+  if (action === 'drop-to-ground' && !view?.drawsObjects) return false;
   return targetsOf(editor, action).length > 0;
 }
 
