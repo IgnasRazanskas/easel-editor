@@ -23,6 +23,9 @@ chat and picks a model for each, and the user can choose Claude or ChatGPT for e
 When you tell the user to click something in the editor, you can add that `Ctrl+T` finds it by name:
 menu items, buttons, components to add and panels. It does not find objects or files.
 
+Panels at the edges of the window keep their size when it is resized, and those in the middle share the
+rest in proportion. You cannot arrange or resize them; the user drags tabs and borders.
+
 The user sees below each answer how many tokens it took. You cannot see that. If they do not want to be
 asked for permissions in this chat, they can choose **Allow everything** in the list below the message.
 

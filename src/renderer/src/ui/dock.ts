@@ -8,6 +8,9 @@ import {
   groupsOf,
   groupWith,
   movePanel,
+  sizingOf,
+  type AreaSizing,
+  type Axis,
   type DockGroup,
   type DockNode,
   type DockSplit,
@@ -248,6 +251,7 @@ export class Dock {
     // The only open panels can be of a package that is not there.
     if (!this.isShown(this.tree)) this.tree = defaultTree();
     this.element.replaceChildren(this.renderNode(this.tree));
+    this.applySizes();
     for (const [id, { element }] of this.panels) {
       if (!groupWith(this.tree, id)) element.classList.remove('active');
     }
@@ -268,7 +272,6 @@ export class Dock {
       if (before) element.append(this.splitter(split, before, child));
       element.append(this.renderNode(child));
     });
-    this.applySizes(split);
     return element;
   }
 
@@ -342,24 +345,57 @@ export class Dock {
 
   // --- Sizes -----------------------------------------------------------------------------
 
-  private applySizes(split: DockSplit): void {
-    const children = this.childrenOf(split);
-    const flex = flexOf(children);
-    children.forEach((child, i) => {
-      const element = this.elements.get(child);
-      if (element) element.style.flex = flex[i]!;
-    });
+  private sizing(): Map<DockNode, AreaSizing> {
+    return sizingOf(this.tree, (split) => this.childrenOf(split));
   }
 
-  /** Writes down how large everything is now, which the size of the window changes too. */
-  private measure(node: DockNode = this.tree): void {
-    if (node.kind === 'group') return;
-    for (const child of node.children) {
-      const element = this.elements.get(child);
-      const size = node.axis === 'x' ? element?.offsetWidth : element?.offsetHeight;
-      if (size) child.size = size;
-      this.measure(child);
+  private applySizes(): void {
+    for (const [node, sizing] of this.sizing()) {
+      const element = this.elements.get(node);
+      if (element) element.style.flex = flexOf(node.size, sizing);
     }
+  }
+
+  /** The width or height of an area in pixels, or 0 if it is not shown. */
+  private sizeOnScreen(node: DockNode, axis: Axis): number {
+    const element = this.elements.get(node);
+    return (axis === 'x' ? element?.offsetWidth : element?.offsetHeight) ?? 0;
+  }
+
+  /**
+   * Writes down how large everything is now, which the size of the window changes too. What has
+   * more room only because panels are not there keeps what was written for it, and those panels
+   * keep their proportion to the areas that they share space with.
+   */
+  private measure(): void {
+    const shown = this.sizing();
+    const complete = sizingOf(this.tree);
+    const visit = (node: DockNode): void => {
+      if (node.kind === 'group') return;
+      // What the areas that share had before and have now, without what is kept in them.
+      let before = 0;
+      let after = 0;
+      for (const child of node.children) {
+        const size = this.sizeOnScreen(child, node.axis);
+        const sizing = shown.get(child);
+        if (size && sizing && (complete.get(child)!.shares || !sizing.shares)) {
+          if (sizing.shares) {
+            before += child.size - sizing.kept;
+            after += size - sizing.kept;
+          }
+          child.size = size;
+        }
+        visit(child);
+      }
+      if (before <= 0 || after <= 0) return;
+      for (const child of node.children) {
+        const { shares, kept } = complete.get(child)!;
+        if (shares && !this.isShown(child)) {
+          child.size = kept + Math.round(((child.size - kept) * after) / before);
+        }
+      }
+    };
+    visit(this.tree);
   }
 
   /** The bar between two children of a split. Dragging it resizes both. */
@@ -375,15 +411,26 @@ export class Dock {
       el.setPointerCapture(e.pointerId);
       el.classList.add('dragging');
       this.measure();
+      // What shares space only for now has to be written down as large as it is, to be dragged.
+      for (const child of this.childrenOf(split)) {
+        child.size = this.sizeOnScreen(child, axis) || child.size;
+      }
+      const sizing = this.sizing();
       const start = axis === 'x' ? e.clientX : e.clientY;
       const initial = before.size;
       const total = before.size + after.size;
-      const min = Math.min(MIN_SIZE_PX[axis], total / 2);
+      // What is kept inside an area that shares cannot take from the rest of it.
+      const least = (node: DockNode): number => {
+        const { shares, kept } = sizing.get(node)!;
+        return MIN_SIZE_PX[axis] + (shares ? kept : 0);
+      };
+      const low = Math.min(least(before), initial);
+      const high = Math.max(total - least(after), initial);
       const move = (ev: PointerEvent): void => {
         const size = initial + (axis === 'x' ? ev.clientX : ev.clientY) - start;
-        before.size = Math.round(Math.max(min, Math.min(total - min, size)));
+        before.size = Math.round(Math.max(low, Math.min(high, size)));
         after.size = total - before.size;
-        this.applySizes(split);
+        this.applySizes();
       };
       const stop = (): void => {
         el.classList.remove('dragging');

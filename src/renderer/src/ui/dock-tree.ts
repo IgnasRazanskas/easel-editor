@@ -33,7 +33,10 @@ export interface DockGroup {
   kind: 'group';
   tabs: PanelId[];
   active: PanelId;
-  /** Width or height in pixels, along the axis of the split it is in. */
+  /**
+   * Width or height in pixels, along the axis of the split it is in, as last written down. An area
+   * that shares space only keeps its proportion to the others (see {@link sizingOf}).
+   */
   size: number;
 }
 
@@ -69,7 +72,8 @@ export function split(axis: Axis, size: number, ...children: DockNode[]): DockSp
 
 /**
  * Unity's default layout: Hierarchy left, Scene centre, Inspector right (full height), Project
- * along the bottom. The sizes around the Scene do not matter, because it takes the space left.
+ * along the bottom. The sizes of the Scene and of what it is in do not matter, because they take
+ * the space left.
  */
 export function defaultTree(): DockNode {
   const top = split('x', 600, group(260, 'hierarchy'), group(800, 'scene'));
@@ -93,11 +97,80 @@ export function sizeAfterSplit(beside: PanelId | null, extent: number): number {
   return Math.round(extent * (beside === null ? 0.25 : 0.5));
 }
 
-/** The CSS `flex` of each child of a split. The one with the Scene in it takes the space left. */
-export function flexOf(children: readonly DockNode[]): string[] {
-  const hasScene = children.map((child) => groupWith(child, 'scene') !== undefined);
-  if (!hasScene.includes(true)) return children.map((child) => `${child.size} 1 0px`);
-  return children.map((child, i) => (hasScene[i] ? '1 1 0px' : `0 1 ${child.size}px`));
+/** The width of the bar between two areas. The style sheet has the same. */
+const SPLITTER_PX = 3;
+
+/** How an area takes part when its split gets more or less space. */
+export interface AreaSizing {
+  /** Shares what is left with the others that do, in proportion. Otherwise it keeps its size. */
+  shares: boolean;
+  /** Pixels of it, along the axis of its split, that are areas and bars inside it that keep theirs. */
+  kept: number;
+}
+
+/** Which sides of the window an area reaches. */
+type Edges = Record<Side, boolean>;
+
+/**
+ * How every area below the root is sized. Panels along the sides of the window keep their size in
+ * pixels. The areas in the middle, which reach neither side of the window along the axis of their
+ * split, and the ones with the Scene share the rest. If none in a split does, all of them do.
+ *
+ * @param childrenOf The children that are shown.
+ */
+export function sizingOf(
+  root: DockNode,
+  childrenOf = (split: DockSplit): readonly DockNode[] => split.children,
+): Map<DockNode, AreaSizing> {
+  const sizing = new Map<DockNode, AreaSizing>();
+  /** Sizes what is in a node. Returns how much of its width and height is kept. */
+  const visit = (node: DockNode, edges: Edges): Record<Axis, number> => {
+    if (node.kind === 'group') return { x: 0, y: 0 };
+    const children = childrenOf(node);
+    const [start, end] =
+      node.axis === 'x' ? (['left', 'right'] as const) : (['top', 'bottom'] as const);
+    const parts = children.map((child, i) => {
+      const own = {
+        ...edges,
+        [start]: edges[start] && i === 0,
+        [end]: edges[end] && i === children.length - 1,
+      };
+      const hasScene = groupWith(child, 'scene') !== undefined;
+      return { child, hasScene, inMiddle: !own[start] && !own[end], own };
+    });
+    const noneShares = parts.every((part) => !part.hasScene && !part.inMiddle);
+
+    const cross: Axis = node.axis === 'x' ? 'y' : 'x';
+    let along = SPLITTER_PX * (children.length - 1);
+    let across = 0;
+    let sceneAcross: number | undefined;
+    for (const { child, hasScene, inMiddle, own } of parts) {
+      const kept = visit(child, own);
+      const shares = hasScene || inMiddle || noneShares;
+      sizing.set(child, { shares, kept: kept[node.axis] });
+      along += shares ? kept[node.axis] : child.size;
+      across = Math.max(across, kept[cross]);
+      if (hasScene) sceneAcross = kept[cross];
+    }
+    // Of rows above each other, or columns next to each other, the one with the Scene counts.
+    const total = { x: 0, y: 0 };
+    total[node.axis] = along;
+    total[cross] = sceneAcross ?? across;
+    return total;
+  };
+  visit(root, { left: true, right: true, top: true, bottom: true });
+  return sizing;
+}
+
+/**
+ * The CSS `flex` of an area. What is kept inside one that shares is no part of the proportion. So
+ * two areas of the same width in the middle of the window stay the same, also if one of them is in
+ * a split with a side panel.
+ */
+export function flexOf(size: number, { shares, kept }: AreaSizing): string {
+  if (!shares) return `0 1 ${size}px`;
+  const basis = Math.min(kept, size);
+  return `${Math.max(1, size - basis)} 1 ${basis}px`;
 }
 
 /** The arrangement after moving or reopening a panel. The one passed in stays as it is. */
@@ -122,7 +195,22 @@ export function movePanel(root: DockNode, panel: PanelId, target: DockTarget): D
     const isFirst = side === 'left' || side === 'top';
     return tidy(split(axisOf(side), node.size, ...(isFirst ? [added, kept] : [kept, added])));
   };
-  return beside === null ? divide(rest) : replaceGroup(rest, beside, divide);
+  if (beside !== null) return replaceGroup(rest, beside, divide);
+  return divide(takeFromScene(rest, axisOf(side), size));
+}
+
+/**
+ * Makes what has the Scene narrower or lower, for a panel that goes along a whole side of the
+ * window. So that panel takes its space from the Scene, and the others keep their size.
+ */
+function takeFromScene(node: DockNode, axis: Axis, amount: number): DockNode {
+  if (node.kind === 'group') return node;
+  const children = node.children.map((child) => {
+    if (!groupWith(child, 'scene')) return child;
+    const size = node.axis === axis ? Math.max(0, child.size - amount) : child.size;
+    return takeFromScene({ ...child, size }, axis, amount);
+  });
+  return { ...node, children };
 }
 
 /** Removes a panel and any area it leaves empty. Null if this was the last panel. */

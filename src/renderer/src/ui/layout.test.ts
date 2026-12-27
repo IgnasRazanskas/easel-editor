@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeContextMenu } from './context-menu';
-import { defaultTree, group, movePanel } from './dock-tree';
+import { defaultTree, group, movePanel, split } from './dock-tree';
 import { createLayout, LAYOUT_KEY, type Layout } from './layout';
 
 let layout: Layout;
@@ -337,6 +337,29 @@ describe('panels of packages', () => {
     expect(document.querySelectorAll('.splitter')).toHaveLength(bars + 1);
     layout.removePackagePanel(MAPS);
     expect(document.querySelectorAll('.splitter')).toHaveLength(bars);
+  });
+
+  it('keeps the proportion of a panel in the middle while its package is not there', () => {
+    const row = [
+      group(200, 'hierarchy'),
+      group(500, 'scene'),
+      group(500, MAPS),
+      group(300, 'inspector'),
+    ];
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(split('x', 0, ...row)));
+    create();
+    // jsdom has no layout. Without Maps, the Scene has its room and that of a bar too.
+    const widths: Record<string, number> = { Hierarchy: 200, Scene: 1003, Inspector: 300 };
+    const measured = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get');
+    measured.mockImplementation(function (this: HTMLElement) {
+      return widths[this.querySelector('.panel-tab')?.textContent ?? ''] ?? 0;
+    });
+    addMaps();
+    measured.mockRestore();
+    const flexes = [...document.querySelectorAll<HTMLElement>('.dock-group')].map(
+      (area) => area.style.flex,
+    );
+    expect(flexes).toEqual(['0 1 200px', '1003 1 0px', '1003 1 0px', '0 1 300px']);
   });
 
   it('always shows something', () => {

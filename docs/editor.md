@@ -127,6 +127,23 @@ The four default panels are **Hierarchy**, **Scene**, **Inspector** and **Projec
 the Hierarchy is on the left, the Scene in the middle, the Project panel along the bottom of
 those two, and the Inspector on the right at full height. Drag the borders to resize them.
 
+When the editor window changes size, for example when it is maximized, the panels along its sides
+keep their size in pixels and the areas in the middle share the rest in proportion:
+
+- A panel keeps its width if it is at the left or right edge of the window, and its height if it is
+  at the top or bottom edge. In the default arrangement these are the widths of the Hierarchy and the
+  Inspector and the height of the Project panel.
+- Areas that reach neither edge grow and shrink in proportion to each other. With the Scene and the
+  Game next to each other between the Hierarchy and the Inspector, each half as wide, the two stay
+  equally wide at every window size. Areas above each other work the same way.
+- The area with the Scene shares that space even when it is at an edge of the window.
+- If neither of two areas is in the middle or has the Scene, both share, such as two panels next to
+  each other below everything else.
+
+Which areas are in the middle follows from where they are, so moving, opening or closing a panel can
+change it. There is no setting for it. Dragging a border sets the new sizes or proportion. A panel
+dropped at the very edge of the window takes its space from the Scene.
+
 Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
 **Inspector**, **Project**, [**Animation Graph**](#animation-graph-panel),
 [**Version Control**](version-control.md), [**AI Code**](claude-code.md),

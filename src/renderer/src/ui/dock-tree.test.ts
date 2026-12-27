@@ -4,9 +4,11 @@ import {
   defaultTree,
   flexOf,
   group,
+  groupsOf,
   groupWith,
   movePanel,
   parseTree,
+  sizingOf,
   split,
   type DockNode,
 } from './dock-tree';
@@ -101,13 +103,92 @@ describe('movePanel', () => {
   });
 });
 
-it('gives the space that is left to the part with the Scene', () => {
-  expect(flexOf([group(260, 'hierarchy'), group(800, 'scene')])).toEqual(['0 1 260px', '1 1 0px']);
-  // Without it they share the space in proportion.
-  expect(flexOf([group(100, 'hierarchy'), group(300, 'project')])).toEqual([
-    '100 1 0px',
-    '300 1 0px',
-  ]);
+describe('sizingOf', () => {
+  /** The `flex` of every area below the root, by the panels in it. */
+  function flexes(root: DockNode): Record<string, string> {
+    const panels = (node: DockNode): string =>
+      groupsOf(node)
+        .flatMap((g) => g.tabs)
+        .join(' ');
+    return Object.fromEntries(
+      [...sizingOf(root)].map(([node, sizing]) => [panels(node), flexOf(node.size, sizing)]),
+    );
+  }
+
+  it('keeps the panels along the sides, and gives the space left to the Scene', () => {
+    expect(flexes(defaultTree())).toEqual({
+      // The Hierarchy and its bar are 263 of the 1000, which are not shared.
+      'hierarchy scene project': '737 1 263px',
+      'hierarchy scene': '600 1 0px',
+      hierarchy: '0 1 260px',
+      scene: '800 1 0px',
+      project: '0 1 220px',
+      inspector: '0 1 320px',
+    });
+  });
+
+  it('shares the space between the areas in the middle, in proportion', () => {
+    const root = split(
+      'x',
+      0,
+      group(200, 'hierarchy'),
+      group(500, 'scene'),
+      group(400, 'game'),
+      group(300, 'inspector'),
+    );
+    expect(flexes(root)).toEqual({
+      hierarchy: '0 1 200px',
+      scene: '500 1 0px',
+      game: '400 1 0px',
+      inspector: '0 1 300px',
+    });
+  });
+
+  it('leaves side panels in a split in the middle out of the proportion', () => {
+    const row = split('x', 700, group(200, 'hierarchy'), group(497, 'scene'));
+    const column = split('y', 700, row, group(220, 'project'));
+    const root = split('x', 0, column, group(497, 'game'), group(300, 'inspector'));
+    expect(flexes(root)).toMatchObject({
+      'hierarchy scene project': '497 1 203px',
+      game: '497 1 0px',
+      scene: '497 1 0px',
+      hierarchy: '0 1 200px',
+      project: '0 1 220px',
+    });
+  });
+
+  it('shares in the middle without the Scene too, and everything if nothing is there', () => {
+    const [left, middle, right] = [
+      group(100, 'hierarchy'),
+      group(300, 'project'),
+      group(200, 'console'),
+    ];
+    expect(flexes(split('x', 0, left, middle, right))).toEqual({
+      hierarchy: '0 1 100px',
+      project: '300 1 0px',
+      console: '0 1 200px',
+    });
+    expect(flexes(split('x', 0, left, middle))).toEqual({
+      hierarchy: '100 1 0px',
+      project: '300 1 0px',
+    });
+  });
+
+  it('takes the space of a panel along a whole side from the Scene', () => {
+    const moved = movePanel(defaultTree(), 'console', {
+      kind: 'split',
+      beside: null,
+      side: 'right',
+      extent: 1600,
+    });
+    // The Inspector is in the middle now, and shares with the column, as wide as it was.
+    expect(flexes(moved)).toMatchObject({
+      'hierarchy scene project': '337 1 263px',
+      scene: '400 1 0px',
+      inspector: '320 1 0px',
+      console: '0 1 400px',
+    });
+  });
 });
 
 describe('parseTree', () => {
