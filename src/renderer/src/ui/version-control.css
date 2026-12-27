@@ -100,6 +100,7 @@
 }
 
 .versions-body {
+  position: relative;
   display: grid;
   flex: 1;
   grid-template-columns: minmax(200px, 38%) minmax(0, 1fr);
@@ -129,6 +130,7 @@
   color: var(--text);
 }
 .versions-list {
+  position: relative;
   flex: 1;
   min-height: 40px;
   overflow: auto;

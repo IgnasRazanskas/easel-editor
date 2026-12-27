@@ -72,8 +72,11 @@ text below it is **Reading the project…**, then **Loading the scene…** until
 are there, which it waits for at most 10 seconds. Clicks, shortcuts and most menu commands do nothing
 until then; **File ▸ All Projects…**, **Open Project…** and **New Project…** still work.
 
-The same easel shows in the Game tab and in Play windows until the game starts. Finished games do not have
-it, and show their own [loading screen](game-settings.md#loading).
+The same easel shows wherever else one waits for longer: in the Game tab and in Play windows until the game
+starts, over the choices of **Build Game** while it builds, over the Package Manager while it imports, updates
+or looks for packages, and in [Version Control](version-control.md) while it reads the history, pushes or
+pulls. It belongs to Easel: finished games do not have it, and show their own
+[loading screen](game-settings.md#loading). It cannot be changed or turned off.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -2021,8 +2024,8 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
   and Build**, and saves first.
 
 Building takes a few seconds, or longer with steps of packages. The window says
-what it does meanwhile, and a line moves along the top of the
-buttons. **Cancel** stops it and leaves the last build as it was; at the very end, while the last build is
+what it does meanwhile, a line moves along the top of the
+buttons, and a brush paints an [easel](#the-editor-window) over the choices of **New Build**. **Cancel** stops it and leaves the last build as it was; at the very end, while the last build is
 replaced, it is too late for that. The window can be closed while it builds; a notification then
 tells how it went. Closing the project or reloading the editor cancels the build. When it is done, a line above the buttons for the game says how many files there
 are, how large they are and where, and **Show in Folder** opens the folder or shows the zip file.

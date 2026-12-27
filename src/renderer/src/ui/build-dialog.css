@@ -3,6 +3,7 @@
   overflow: hidden;
 }
 .build-pages {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -15,6 +16,12 @@
 .build-dialog .settings-confirm p {
   margin: 16px;
   color: var(--text);
+}
+
+/* Not over the history, which can be read meanwhile. */
+.build-dialog:not([aria-busy='true']) .build-working,
+.build-page[hidden] ~ .build-working {
+  display: none;
 }
 
 /* ---------- What to build ---------- */

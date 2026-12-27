@@ -18,6 +18,7 @@ import {
 } from '../../../shared/packages';
 import { h } from './dom';
 import { icon } from './icons';
+import { loadingNote } from './loading-note';
 import { packageChangelog } from './package-changelog';
 import { packageScreenshots, packageThumbnail } from './package-images';
 import { rows, type Row } from './project-details';
@@ -58,6 +59,7 @@ export class PackageManager {
     class: 'game-settings package-manager',
     attrs: { 'aria-label': 'Package Manager' },
   });
+  private readonly main = h('div', { class: 'package-main' }, this.list, this.details);
   private items: readonly CatalogPackage[] = [];
   /** The name of the package on the right. */
   private selected: string | null = null;
@@ -93,7 +95,7 @@ export class PackageManager {
         button('Check for Updates', () => void this.checkAll()),
         button('Remove Unused Versions…', () => void this.change({ action: 'clean' })),
       ),
-      h('div', { class: 'package-main' }, this.list, this.details),
+      this.main,
       h('footer', {}, this.issue, this.status),
       closeButton(() => this.dialog.close()),
     );
@@ -531,8 +533,12 @@ export class PackageManager {
   private async change(change: PackageChange): Promise<boolean> {
     if (this.busy) return false;
     const { action } = change;
-    this.report(PROGRESS[action] ?? '');
+    const progress = PROGRESS[action];
+    this.report(progress ?? '');
     this.busy = this.dialog.inert = true;
+    // The others are done at once, or ask for a folder.
+    const working = progress === undefined ? null : loadingNote();
+    if (working) this.main.append(working);
     try {
       await this.beforeChange(action);
       const result = await this.bridge.change(change);
@@ -552,6 +558,7 @@ export class PackageManager {
       this.report('', reasonOf(error));
       return false;
     } finally {
+      working?.remove();
       this.busy = this.dialog.inert = false;
     }
   }

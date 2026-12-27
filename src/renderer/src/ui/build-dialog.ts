@@ -14,6 +14,7 @@ import { BuildHistory } from './build-history';
 import { destinationField, StepSection, type PackageStep } from './build-steps';
 import { h } from './dom';
 import { icon } from './icons';
+import { loadingNote } from './loading-note';
 import { formatSize } from './project-details';
 import { reasonOf } from './reason-of';
 import { askToConfirm, button, closeButton, field } from './settings-dialog';
@@ -291,6 +292,8 @@ export class BuildDialog {
       ...packageSteps.map(({ element }) => element),
       minifyField,
     );
+    // Over the page while it builds. The footer says what is going on.
+    const working = h('div', { class: 'build-working' }, loadingNote());
     // Not in the page, so it is in view however far that is scrolled.
     const outcome = h('div', { class: 'build-outcome' }, issue, results, unused);
 
@@ -485,7 +488,7 @@ export class BuildDialog {
       {},
       h('h2', { text: 'Build Game' }),
       h('nav', {}, ...tabs),
-      h('div', { class: 'build-pages' }, page, outcome, history.element),
+      h('div', { class: 'build-pages' }, page, outcome, history.element, working),
       h('footer', {}, buildStatus, cancel, build),
     );
     const dialog = h(

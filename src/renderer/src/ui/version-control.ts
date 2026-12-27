@@ -12,6 +12,7 @@ import {
 import { timeAgo } from '../launcher/time-ago';
 import { h } from './dom';
 import { icon } from './icons';
+import { loadingNote } from './loading-note';
 import { reasonOf } from './reason-of';
 import { button, field } from './settings-dialog';
 import { comparisonView, conflictView, type Resolution, type SideNames } from './version-details';
@@ -51,6 +52,8 @@ export class VersionControlPanel {
 
   private state: VersionControlState | null = null;
   private busy = false;
+  /** What lies over the files while a server is asked. */
+  private waiting: HTMLElement | null = null;
   private tab: Tab = 'changes';
   /** Files the user does not want in the next commit. */
   private readonly excluded = new Set<string>();
@@ -194,8 +197,8 @@ export class VersionControlPanel {
   private async run(action: VersionControlAction, warnings: string[] = []): Promise<boolean> {
     return this.whileBusy(async (bridge) => {
       // These wait for a server, which can take a while.
-      if (action.action === 'push') this.status.textContent = 'Pushing…';
-      if (action.action === 'pull') this.status.textContent = 'Pulling…';
+      if (action.action === 'push') this.showWaiting('Pushing…');
+      if (action.action === 'pull') this.showWaiting('Pulling…');
       const act = (): Promise<string> => bridge.run(action);
       let message: string;
       if (KEEPS_FILES.includes(action.action)) {
@@ -227,8 +230,15 @@ export class VersionControlPanel {
     return isDone;
   }
 
+  private showWaiting(text: string): void {
+    this.status.textContent = text;
+    this.waiting = loadingNote();
+    this.body.append(this.waiting);
+  }
+
   private setBusy(busy: boolean): void {
     this.busy = busy;
+    if (!busy) this.waiting?.remove();
     this.element.inert = busy;
     this.element.setAttribute('aria-busy', String(busy));
   }
@@ -616,7 +626,7 @@ export class VersionControlPanel {
 
   private historyList(): HTMLElement[] {
     if (this.historyOf === undefined) {
-      return [h('p', { class: 'empty-state', text: 'Reading the history…' })];
+      return [loadingNote('Reading the history…')];
     }
     if (this.commits.length === 0) {
       return [h('p', { class: 'empty-state', text: 'There are no commits yet.' })];
