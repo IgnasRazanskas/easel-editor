@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { copyFile, mkdir, readdir, stat } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
 import { isCodeFile } from '../../shared/code-files';
 import { toFileName } from '../../shared/models/file-names';
-import { ModelError, readModel } from '../../shared/models/gltf';
 import { isModelPath } from '../../shared/models/model-files';
-import { splitModel } from '../../shared/models/split-model';
 import { isInScripts, SCRIPTS_FOLDER } from '../../shared/project';
 import type { TextureSettingsByPath } from '../../shared/texture-settings';
+import { applyModel } from './apply-model';
 import { ASSET_FILE_EXTENSION, identify, inside, isInside, isTakenByScripts } from './file-changes';
+import { readModelFile, whyNotRead } from './model-file';
+import type { ImportedModel } from './model-sources';
 
 /** What importing files did. Paths are relative to the `public` folder. */
 export interface Imported {
@@ -16,6 +17,8 @@ export interface Imported {
   added: string[];
   /** The settings of the images that models came with. */
   textures: TextureSettingsByPath;
+  /** What the models were split into, to update that when they are saved again. */
+  models: ImportedModel[];
   /** What of a model could not be kept. */
   warnings: string[];
   /** Why some files were not imported. */
@@ -55,7 +58,9 @@ export function importFiles(
 }
 
 class Importer {
-  private readonly result: Imported = { added: [], textures: {}, warnings: [], problems: [] };
+  private readonly result: Imported = {
+    ...{ added: [], textures: {}, models: [], warnings: [], problems: [] },
+  };
   /** Files that a model is made of. They became part of its meshes and images. */
   private readonly partsOfModels = new Set<string>();
 
@@ -146,34 +151,28 @@ class Importer {
       return;
     }
     const name = toFileName(file.replace(ASSET_FILE_EXTENSION, ''));
+    const parts = new Set<string>();
     try {
-      const model = await readModel(await readFile(path), (part) => this.readPart(path, part));
+      const contents = await readModelFile(path, parts);
       const target = await this.freePath(folder, name, '');
-      const split = splitModel(model, { name, folder: target, createId: randomUUID });
-      await mkdir(resolve(this.root, target), { recursive: true });
-      for (const part of split.files) {
-        await writeFile(resolve(this.root, part.path), part.contents, { flag: 'wx' });
-      }
-      Object.assign(this.result.textures, split.textures);
-      this.result.warnings.push(...split.warnings.map((warning) => `${file}: ${warning}`));
+      const applied = await applyModel(
+        this.root,
+        {
+          ...{ version: 1, id: randomUUID(), name, hash: contents.hash },
+          ...{ folder: target, rootNode: null, files: {} },
+        },
+        contents,
+        {},
+      );
+      const { stamp } = contents;
+      this.result.models.push({ record: applied.record, path, parts: [...parts], stamp });
+      Object.assign(this.result.textures, applied.textures);
+      this.result.warnings.push(...applied.warnings.map((warning) => `${file}: ${warning}`));
       if (isTop) this.result.added.push(target);
     } catch (error) {
-      this.result.problems.push(`${file} could not be imported. ${reasonOf(error)}`);
+      this.result.problems.push(`${file} could not be imported. ${whyNotRead(error)}`);
     }
-  }
-
-  /** Reads a file that a `.gltf` refers to, such as its `.bin`. It has to be in the same folder. */
-  private async readPart(model: string, part: string): Promise<Uint8Array> {
-    const folder = dirname(model);
-    const path = resolve(folder, part);
-    if (!isInside(folder, path)) throw new ModelError(`${part}, which it uses, is elsewhere.`);
-    try {
-      const contents = await readFile(path);
-      this.partsOfModels.add(path);
-      return contents;
-    } catch {
-      throw new ModelError(`${part}, which it uses, is not next to it.`);
-    }
+    for (const part of parts) this.partsOfModels.add(part);
   }
 
   /** A path that nothing has yet, with a number if needed: `Robot`, `Robot 1`, `Robot 2`. */
@@ -185,9 +184,4 @@ class Importer {
       if (!isTakenByScripts(this.root, full) && !(await identify(full))) return path;
     }
   }
-}
-
-function reasonOf(error: unknown): string {
-  const isKnown = error instanceof ModelError || (error as NodeJS.ErrnoException).code;
-  return isKnown ? (error as Error).message : 'It is damaged.';
 }

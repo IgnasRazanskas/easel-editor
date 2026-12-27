@@ -29,6 +29,7 @@ import {
   type FileChange,
   type FileMove,
   type ImportResult,
+  type ModelUpdate,
   type ProjectContents,
   type ProjectFile,
   type ProjectInfo,
@@ -52,6 +53,7 @@ import {
 } from './file-changes';
 import { copyFiles } from './copy-files';
 import { importFiles } from './import-files';
+import { ModelSources } from './model-sources';
 import { ensurePackageTypings } from './package-typings';
 import type { LocalPackage, NewScriptTemplate } from '../../shared/packages';
 import { resolveInside } from './paths';
@@ -76,12 +78,21 @@ export class ProjectSession {
   readonly settings: ProjectSettings;
   readonly repository: Repository;
   private readonly scanner: ProjectScanner;
+  private readonly models: ModelSources;
+  /** The models that were updated since the editor was told. */
+  private updates: ModelUpdate[] = [];
+  /** Whether a model is still being saved by another program, so {@link refresh} is worth it soon. */
+  isModelUnfinished = false;
   private latest: Promise<ProjectContents>;
 
   constructor(readonly project: ProjectInfo) {
     this.settings = new ProjectSettings(project.path);
     this.repository = new Repository(project.path);
     this.scanner = new ProjectScanner(project.path);
+    this.models = new ModelSources(project.path, {
+      read: () => this.scanner.readTextureSettings(),
+      write: (settings) => this.writeTextureSettings(settings),
+    });
     this.latest = this.scan();
   }
 
@@ -96,8 +107,16 @@ export class ProjectSession {
     const next = previous.then(() => this.scan());
     this.latest = next;
     const contents = await next;
-    const isSame = JSON.stringify(await previous) === JSON.stringify(contents);
+    // Which models were updated is news only once, and their files changed anyway.
+    const textOf = (value: ProjectContents): string =>
+      JSON.stringify({ ...value, updatedModels: undefined });
+    const isSame = !contents.updatedModels && textOf(await previous) === textOf(contents);
     return isSame ? null : contents;
+  }
+
+  /** Call when the editor got these contents, so it is told only once about updated models. */
+  modelsShown({ updatedModels = [] }: ProjectContents): void {
+    this.updates = this.updates.filter((update) => !updatedModels.includes(update));
   }
 
   /** Where scene dialogs start: files in `public` can be loaded by the game. */
@@ -215,14 +234,22 @@ export class ProjectSession {
         await moveFiles(this.publicFolder, moves, moved);
       } finally {
         // Also when only some of them could be moved.
-        await this.followMoves(movedFiles(assetFiles(before), moved));
+        const files = movedFiles(assetFiles(before), moved);
+        await this.followMoves(files);
+        await this.models.followMoves(files, moved);
       }
     });
   }
 
   /** @param trash Moves something, given as an absolute path, to the system's trash. */
   delete(paths: readonly string[], trash: (path: string) => Promise<void>): Promise<FileChange> {
-    return this.change(() => trashFiles(this.publicFolder, paths, trash));
+    return this.change(async () => {
+      try {
+        await trashFiles(this.publicFolder, paths, trash);
+      } finally {
+        await this.models.forgetDeleted();
+      }
+    });
   }
 
   /** Copies entries to a folder, or alongside each original. */
@@ -274,6 +301,7 @@ export class ProjectSession {
         const before = await this.scanner.readTextureSettings();
         await this.writeTextureSettings({ ...before, ...imported.textures });
       }
+      this.models.remember(imported.models);
       if (imported.problems.length > 0) throw new Error(imported.problems.join('\n'));
     });
     return { ...change, ...result };
@@ -327,7 +355,9 @@ export class ProjectSession {
       return this.forgetDeleted(contents);
     });
     this.latest = next;
-    return { contents: await next, moved, problem };
+    const contents = await next;
+    this.modelsShown(contents);
+    return { contents, moved, problem };
   }
 
   private async followMoves(files: ReadonlyMap<string, string>): Promise<void> {
@@ -417,11 +447,26 @@ export class ProjectSession {
     return next;
   }
 
+  /** Brings the files of models up to date that were saved again. Returns what did not work. */
+  private async updateModels(): Promise<string[]> {
+    try {
+      const { updated, problems, isUnfinished } = await this.models.update();
+      this.updates.push(...updated);
+      this.isModelUnfinished = isUnfinished;
+      return problems;
+    } catch (error) {
+      return [`Could not look for changed models: ${(error as Error).message}`];
+    }
+  }
+
   private async scan(): Promise<ProjectContents> {
     // With every scan, since packages, their files and `npm install` can all change them.
     ensurePackageTypings(this.project.path);
     try {
+      const problems = await this.updateModels();
       const contents = await this.scanner.scan();
+      contents.problems = [...contents.problems, ...problems];
+      if (this.updates.length > 0) contents.updatedModels = [...this.updates];
       const { packages, scriptSources } = this.scanner;
       ensureScriptTypings(
         this.project.path,

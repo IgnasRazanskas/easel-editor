@@ -188,6 +188,8 @@ animation graphs that use it, in its tags and in its texture settings, but not i
 | `.easel/packages.json`       | [Linked packages](packages.md) and their versions, optional              | Yes                |
 | `.easel/refresh-prefabs.mjs` | Generated helper for Vite when packages have prefabs or components       | Yes                |
 | `.easel/installed.json`      | What [packages put into the project](editor-packages.md#template-files)  | Yes                |
+| `.easel/models/`             | What each [model was split into](assets.md#updating-a-model)             | Yes                |
+| `.easel/model-files/`        | Where the [models are](assets.md#updating-a-model) on one computer       | No                 |
 | `.easel/user.json`           | How one user left the editor                                             | No                 |
 | `.easel/chats/`              | One user's [chats in AI Code](claude-code.md#where-chats-are-saved)      | No                 |
 | `.easel/tasks/`              | One user's [task list in AI Code](claude-code.md#tasks)                  | No                 |

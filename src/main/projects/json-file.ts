@@ -11,9 +11,13 @@ export function readJson(file: string): unknown {
 }
 
 export function writeJson(file: string, data: unknown): void {
+  writeText(file, `${JSON.stringify(data, null, 2)}\n`);
+}
+
+export function writeText(file: string, text: string): void {
   mkdirSync(dirname(file), { recursive: true });
   // Write next to the file and swap, so a crash cannot leave half of it behind.
   const temporary = `${file}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  writeFileSync(temporary, text, 'utf8');
   renameSync(temporary, file);
 }

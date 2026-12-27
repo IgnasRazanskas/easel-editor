@@ -244,7 +244,9 @@ With their next message, you have its docs and tools.
   `emissiveIntensity`. The Scene view shows the effects only in the **Rendered** draw mode, so tell the
   user to switch to it or to press Play.
 - **Models**: `.glb` files dropped on the Project panel are split into meshes, materials, clips and a
-  prefab. You cannot import them; ask the user to drop the file, then use the prefab.
+  prefab. You cannot import them; ask the user to drop the file, then use the prefab. For a
+  new version of a model, the user exports it over the same file and Easel updates everything (page
+  `assets`): never import it again or swap meshes for that. Do not edit `.easel/models/`.
 - **Animation**: an `anim` component plays clips or an animation graph with states, transitions and
   parameters (page `assets`). Scripts set its parameters.
 - **Sound**: `sound` slots on objects, played with `entity.sound.play('name')`.

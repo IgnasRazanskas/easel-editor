@@ -449,12 +449,15 @@ function registerEditorIpc(): void {
     const last = registry.find(session.project.path)?.lastScene;
     const recovered = await sender.offerRecovery(last ? resolve(session.project.path, last) : null);
     // Last, so a newer scan cannot reach the editor before this one.
+    const contents = await session.contents();
+    session.modelsShown(contents);
+    sender.isProjectShown = true;
     return {
       project: session.project,
       scene,
       recovered,
       userSettings: session.settings.readUser(),
-      contents: await session.contents(),
+      contents,
     };
   });
 

@@ -56,8 +56,9 @@ models/Robot/
 - A `.gltf` needs its `.bin` and images in the same folder, or in folders inside of it. Easel reads
   them from there, also when only the `.gltf` is dropped.
 
-Afterwards these are ordinary files with no connection to the model: they can be renamed, moved,
-edited and used on their own. Drag the prefab into the scene to use the model.
+These are ordinary files: they can be renamed, moved, edited and used on their own. Drag the prefab
+into the scene to use the model. Easel remembers which model they came from, to
+[update them](#updating-a-model). Dropping the same file again makes another, separate copy (`Robot 1`).
 
 A `.glb` that is in the project already, such as one put there by hand, stays as it is, and scripts
 can use it as a `container` asset. **Split Into Assets** in its right-click menu splits it into a
@@ -67,10 +68,48 @@ Easel says in a message what a model has that it cannot keep: clear coat, sheen,
 other special properties of materials, rotated images, and tiling that differs between the images of
 a material. Lights and cameras of a model are left out without a message; their objects stay.
 
-Not possible yet: importing a changed model over the files it was split into (import it again, and
-pick the new mesh files or copy them over the old ones), settings for the scale or the axes of a
-model, morph targets that a clip or the Inspector controls (a mesh does keep them, for scripts), and
-models with Draco, Meshopt or Basis compression.
+Not possible yet: settings for the scale or the axes of a model, morph targets that a clip or the
+Inspector controls (a mesh does keep them, for scripts), and models with Draco, Meshopt or Basis
+compression.
+
+### Updating a model
+
+Export the model again over the same `.glb` or `.gltf` file, for example from Blender, and go back to
+Easel. It looks for changed models when its window gets focus and when the project opens, brings the
+files that the model was split into up to date where they are now, and shows "Updated Robot". There is
+nothing to import, move or set up again:
+
+| Part                    | What happens when the model has another version of it                                                                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Meshes and clips        | Their files are replaced, so every object and animation graph that uses them has the new one                                                                                                                   |
+| Materials               | A `.material.json` that was not changed in Easel is replaced. One that was changed stays exactly as it is                                                                                                      |
+| Images                  | Replaced, unless the image file was changed in the project; a message says so. [Texture settings](#texture-settings) that were changed stay                                                                    |
+| The prefab              | Gets what is new in the model: moved objects, new objects, other meshes. What was changed or added in the prefab stays: scripts, components, objects, names, transforms, chosen materials                      |
+| Placed instances        | Follow the prefab and keep their overrides, in all scenes and prefabs, also ones that are not open                                                                                                             |
+| New parts               | Get new files in the folder of the model                                                                                                                                                                       |
+| Parts that are gone     | Their objects leave the prefab, unless something was added to them. Their files stay, as something else can use them; delete them if not                                                                       |
+| Files that were deleted | Clips stay deleted. A mesh, material or image comes back only if the prefab or a material still uses it. An object that was deleted from the prefab stays away. With all files deleted, the model is forgotten |
+
+- Parts are recognized by their names in the model: of meshes, materials, images, clips and objects. A
+  part that is renamed there counts as a new one, except an image or material that is otherwise the
+  same, and an object that has the same mesh or the same objects in it. Keep names in the 3D program.
+- The files can be renamed and moved in Easel, and so can a model that is inside of the project. When
+  they are moved or renamed outside of Easel, or the model file is, the connection is lost.
+- A model that cannot be read, for example as it now uses Draco compression, changes nothing: the
+  message "Robot.glb was saved again, but Robot could not be updated." says why. If the prefab file is
+  not valid JSON, nothing is updated until it is.
+- Files that were made by copying the split files, and those of models that were imported before Easel
+  could do this, have no connection. Import such a model once more.
+- Windows that play the game show the new version after they are started again. Baked
+  [lightmaps](scene-format.md) have to be baked again.
+
+What a model was split into is kept in `.easel/models/`, in a file for each model. Commit that folder with
+the project, and do not edit it. For a model file outside of the project, only the computer that
+imported it knows where it is (in `.easel/model-files/`, which is not in version control), so only there is
+it updated; others get the updated files. To have it updated for everyone, put the model file into the
+project, for example in `public/source/`, and use **Split Into Assets**: then `source` in its file in
+`.easel/models/` has its path. A model on a network address such as `\\server\models` is not updated
+unless it is inside of the project; one on a drive with a letter is.
 
 ### Gaussian splats
 

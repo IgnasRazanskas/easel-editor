@@ -65,6 +65,8 @@ export class EditorWindow {
   /** While true, a bare Alt press does not reach the menu bar. */
   altMenuSuppressed = false;
   private documentDirty = false;
+  /** Whether the editor got the contents of the project, and listens for changes. */
+  isProjectShown = false;
   /** Copies of the unsaved changes, for when Easel closes unexpectedly. */
   readonly recovery: RecoveryFiles;
   /** Whether copies from last time may still wait for {@link offerRecovery}. */
@@ -235,6 +237,7 @@ export class EditorWindow {
     // It does not know what Claude asked it either, which would wait forever. Nobody waits for the
     // programs either that packages ran to their end. Those that go on by themselves do so.
     const forget = (): void => {
+      this.isProjectShown = false;
       this.gameView.end();
       this.claudeTools.reset();
       this.programs.drop(isRun).catch(console.error);
@@ -564,12 +567,15 @@ export class EditorWindow {
     return response === 0;
   }
 
-  /** Call after a package changed files, which can be many in a row. */
-  reloadSoon(): void {
+  /**
+   * Call after a package changed files, which can be many in a row.
+   * @param delay In milliseconds.
+   */
+  reloadSoon(delay = 200): void {
     clearTimeout(this.reloading);
     this.reloading = setTimeout(() => {
       if (!this.window.isDestroyed()) this.reloadProject().catch(console.error);
-    }, 200);
+    }, delay);
   }
 
   async reloadProject(): Promise<void> {
@@ -580,7 +586,11 @@ export class EditorWindow {
     const isLeft = (key: string): boolean => !packageCan(packages, key.split('/')[0]!, 'programs');
     this.programs.drop(isLeft).catch(console.error);
     if (this.window.isDestroyed()) return;
-    if (contents) this.window.webContents.send(IpcChannel.ProjectChanged, contents);
+    if (contents) {
+      this.window.webContents.send(IpcChannel.ProjectChanged, contents);
+      if (this.isProjectShown) this.session.modelsShown(contents);
+    }
+    if (this.session.isModelUnfinished) this.reloadSoon(1000);
     this.window.webContents.send(IpcChannel.ProjectRead);
   }
 }
