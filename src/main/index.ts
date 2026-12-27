@@ -873,8 +873,10 @@ function registerVersionControlIpc(): void {
     if (!isVersionControlAction(action)) throw new TypeError('run expects what to do');
     const sender = requireSender(event);
     const { session } = sender;
+    const run = (): Promise<string> => session.repository.run(action);
     try {
-      return await session.inTurn(() => session.repository.run(action));
+      // A push changes no file, and saving should not have to wait for a server.
+      return await (action.action === 'push' ? run() : session.inTurn(run));
     } finally {
       // Also after an error, which can leave some of it done.
       await sender.reloadProject().catch(console.error);

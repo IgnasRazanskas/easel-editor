@@ -304,8 +304,9 @@ With their next message, you have its docs and tools.
   `easel.scriptTags` (page `packages`) instead of reading the source files. Scripts that users can start from,
   below **New Script**, go in `easel.scriptTemplates`.
 - **Asset tags** in `public/asset-tags.json`, for `app.assets.findByTag`.
-- **Version control** (page `version-control`): the user commits, merges and discards changes in the
-  **Version Control** panel. Do not commit, switch branches or discard changes unless they ask.
+- **Version control** (page `version-control`): the user commits, merges, pushes, pulls and discards
+  changes in the **Version Control** panel. Do not commit, switch branches, push, pull or discard
+  changes unless they ask.
 - **Build Game** makes the finished web build or a Windows app, a folder with an `.exe` that players
   start, and **Test on a phone** serves the game to phones; both
   are buttons for the user. For a game that friends download or that goes on Steam, and for one whose

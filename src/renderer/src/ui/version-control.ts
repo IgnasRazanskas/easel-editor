@@ -40,7 +40,7 @@ interface Selection {
 type Tab = 'changes' | 'history';
 
 /** These leave the files of the project as they are. */
-const KEEPS_FILES: readonly VersionControlAction['action'][] = ['init', 'create-branch'];
+const KEEPS_FILES: readonly VersionControlAction['action'][] = ['init', 'create-branch', 'push'];
 
 /**
  * The Version Control panel: what changed in the project, its branches and its history. Git does the
@@ -165,6 +165,8 @@ export class VersionControlPanel {
       }
       // Git prepared a message, which the user can still change.
       if (merge && !previousMerge && !this.message.value) this.message.value = merge.message;
+      // Its conflicts are settled there, also if the history was open.
+      if (merge && !previousMerge) this.tab = 'changes';
       if (!merge && previousMerge && this.message.value === previousMerge.message) {
         this.message.value = '';
       }
@@ -173,6 +175,7 @@ export class VersionControlPanel {
         this.selection = null;
       }
       const conflict = files.find(({ status }) => status === 'conflict');
+      if (merge && !previousMerge && conflict) this.selection = null;
       if (!this.selection && conflict) this.selection = { path: conflict.path, commit: null };
     }
     const isOld = this.tab === 'history' && this.historyOf !== this.repository?.commit;
@@ -190,6 +193,9 @@ export class VersionControlPanel {
   /** Resolves to whether it was done. The user is told what happened. */
   private async run(action: VersionControlAction, warnings: string[] = []): Promise<boolean> {
     return this.whileBusy(async (bridge) => {
+      // These wait for a server, which can take a while.
+      if (action.action === 'push') this.status.textContent = 'Pushing…';
+      if (action.action === 'pull') this.status.textContent = 'Pulling…';
       const act = (): Promise<string> => bridge.run(action);
       let message: string;
       if (KEEPS_FILES.includes(action.action)) {
@@ -369,9 +375,25 @@ export class VersionControlPanel {
     refresh.title = 'Look for changes';
     refresh.setAttribute('aria-label', refresh.title);
     refresh.append(icon('rotate'));
-    this.keepingFocus(() =>
-      this.header.replaceChildren(select, ...(merge ? [abort] : [create, mergeButton]), refresh),
-    );
+    const server = merge ? [abort] : [create, mergeButton, ...this.serverButtons(state)];
+    this.keepingFocus(() => this.header.replaceChildren(select, ...server, refresh));
+  }
+
+  private serverButtons({ upstream, branch, commit, blocked }: RepositoryState): HTMLElement[] {
+    const { ahead = 0, behind = 0, name = 'the server' } = upstream ?? {};
+    const pull = button(behind > 0 ? `Pull (${behind})` : 'Pull', () => {
+      void this.run({ action: 'pull', ...this.author() });
+    });
+    pull.title = `Get the new commits of ${name} and merge them into the open branch`;
+    const push = button(ahead > 0 ? `Push (${ahead})` : 'Push', () => {
+      void this.run({ action: 'push' });
+    });
+    push.title = `Send the commits of the open branch to ${name}`;
+    for (const [key, control] of Object.entries({ pull, push })) {
+      control.dataset['key'] = key;
+      control.disabled = blocked !== null || branch === null || commit === null;
+    }
+    return [pull, push];
   }
 
   /** Lists are made anew when something changed. The keyboard stays on the same thing. */

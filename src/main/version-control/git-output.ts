@@ -1,4 +1,4 @@
-import type { Branch, ChangedFile, Commit, DiffLine } from '../../shared/version-control';
+import type { Branch, ChangedFile, Commit, DiffLine, Upstream } from '../../shared/version-control';
 import type { GitError } from '../projects/git';
 
 /*
@@ -9,12 +9,13 @@ import type { GitError } from '../projects/git';
 export interface Status {
   branch: string | null;
   commit: string | null;
+  upstream: Upstream | null;
   files: ChangedFile[];
 }
 
 /** Reads `git status --porcelain=v2 --branch -z`. @param prefix The project in the repository. */
 export function parseStatus(output: string, prefix: string): Status {
-  const status: Status = { branch: null, commit: null, files: [] };
+  const status: Status = { branch: null, commit: null, upstream: null, files: [] };
   const files = new Map<string, ChangedFile>();
   for (const line of output.split('\0')) {
     const [kind = '', ...fields] = line.split(' ');
@@ -22,6 +23,12 @@ export function parseStatus(output: string, prefix: string): Status {
       const [name, value = ''] = fields;
       if (name === 'branch.oid' && value !== '(initial)') status.commit = value;
       if (name === 'branch.head' && value !== '(detached)') status.branch = value;
+      if (name === 'branch.upstream') status.upstream = { name: value, ahead: 0, behind: 0 };
+      // Left out if the server no longer has the branch.
+      if (name === 'branch.ab' && status.upstream) {
+        status.upstream.ahead = Math.abs(Number(value));
+        status.upstream.behind = Math.abs(Number(fields[2]));
+      }
       continue;
     }
     // How many fields there are before the path, which can have spaces.
@@ -151,6 +158,45 @@ export function explain(error: GitError): string {
   // Without words of Git itself, it is most likely what a hook of the repository says.
   const lines = splitLines(output).filter((line) => line.trim() !== '');
   return error.reason ?? (lines.slice(-8).join('\n') || error.message);
+}
+
+/** What went wrong while talking to a server, for the user. */
+export function explainServer(error: GitError): string {
+  const { output } = error;
+  const refused = /! \[(remote )?rejected\] .*\((.+)\)/.exec(output);
+  if (refused && !refused[1] && /fetch first|non-fast-forward/.test(refused[2]!)) {
+    return 'The server has commits that are not on this computer yet. Pull first, then push again.';
+  }
+  if (refused) {
+    const said = splitLines(output)
+      .filter((line) => line.startsWith('remote: ') && line.trim() !== 'remote:')
+      .map((line) => line.slice('remote: '.length).trim());
+    return [`The server refused it (${refused[2]}).`, ...said.slice(-8)].join('\n');
+  }
+  if (
+    /Authentication failed|could not read (Username|Password)|interactivity has been disabled|Permission denied \(publickey|returned error: 40[13]/i.test(
+      output,
+    )
+  ) {
+    return 'The server did not let you in. Sign in with another Git program, for example with git push in a terminal, then try again.';
+  }
+  if (/Host key verification failed/.test(output)) {
+    return 'This computer does not know the server yet. Connect to it once with Git in a terminal, then try again.';
+  }
+  if (/Repository not found|repository '.*' not found|not appear to be a git/i.test(output)) {
+    return 'There is no repository at the address of the server, or you have no access to it.';
+  }
+  const unreached = /Could not resolve|unable to access|Could not read from remote/i;
+  if (unreached.test(output) || /Connection (refused|timed out|reset|closed)/i.test(output)) {
+    return 'Could not reach the server. Check your internet connection and its address.';
+  }
+  // A hook of the repository, which says why before Git says that it failed.
+  const failed = /^error: failed to push some refs.*$/m;
+  if (failed.test(output)) {
+    const lines = splitLines(output.replace(failed, '')).filter((line) => line.trim() !== '');
+    if (lines.length > 0) return lines.slice(-8).join('\n');
+  }
+  return explain(error);
 }
 
 const MAX_LISTED = 3;

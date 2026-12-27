@@ -43,6 +43,7 @@ const repository = (changes: Partial<RepositoryState> = {}): RepositoryState => 
   kind: 'repository',
   branch: 'main',
   commit: 'a'.repeat(40),
+  upstream: null,
   branches: [
     { name: 'main', localName: null },
     { name: 'swamp', localName: null },
@@ -173,6 +174,21 @@ it('discards changes only after asking', async () => {
   expect(ran).toEqual([{ action: 'discard', paths: [LEVEL] }]);
   expect(context.replaceFiles).toHaveBeenCalledTimes(1);
   expect(find('.versions-form').hidden).toBe(true);
+});
+
+it('pushes and pulls, and tells why that failed', async () => {
+  state = repository({ upstream: { name: 'origin/main', ahead: 2, behind: 1 } });
+  await panel.refresh();
+  await click('Push (2)');
+  expect(context.replaceFiles).not.toHaveBeenCalled();
+  await click('Pull (1)');
+  expect(context.replaceFiles).toHaveBeenCalledTimes(1);
+  expect(ran).toEqual([{ action: 'push' }, { action: 'pull' }]);
+
+  bridge.run.mockRejectedValueOnce(new Error('Push failed. Pull first.'));
+  await click('Push (2)');
+  expect(find('[role=alert]').textContent).toBe('Push failed. Pull first.');
+  expect(find('[role=status]').textContent).toBe('');
 });
 
 it('asks who the user is only if Git does not know', async () => {

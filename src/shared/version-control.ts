@@ -22,12 +22,23 @@ export interface Author {
   email: string;
 }
 
+/** The branch of a server that the open branch follows. */
+export interface Upstream {
+  /** Such as `origin/main`. */
+  name: string;
+  /** Commits that are only here, and only there, as of the last time Git heard from the server. */
+  ahead: number;
+  behind: number;
+}
+
 export interface RepositoryState {
   kind: 'repository';
   /** The open branch. Null if a commit is open that no branch leads to. */
   branch: string | null;
   /** The open commit. Null before the first one. */
   commit: string | null;
+  /** Null if the open branch follows none. */
+  upstream: Upstream | null;
   /** All branches, the one that was changed last first. */
   branches: Branch[];
   /** What differs from the open commit. */
@@ -94,6 +105,10 @@ export type VersionControlAction =
   | { action: 'create-branch'; name: string }
   | { action: 'switch'; branch: string }
   | { action: 'merge'; branch: string; author?: Author }
+  /** Sends the commits of the open branch to its server. */
+  | { action: 'push' }
+  /** Gets what the server has and merges it into the open branch. */
+  | { action: 'pull'; author?: Author }
   /** Settles a conflict with new contents, a side of it, or the file as it is on disk. */
   | { action: 'resolve'; path: string; contents: string }
   | { action: 'resolve'; path: string; side: Side }
@@ -110,7 +125,10 @@ export function isVersionControlAction(value: unknown): value is VersionControlA
   switch (action) {
     case 'init':
     case 'abort-merge':
+    case 'push':
       return true;
+    case 'pull':
+      return isAuthor;
     case 'commit':
       return isText(message) && Array.isArray(paths) && paths.every(isText) && isAuthor;
     case 'discard':

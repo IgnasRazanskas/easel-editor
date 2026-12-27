@@ -1,7 +1,8 @@
 # Version control
 
 The **Version Control** panel keeps the versions of a project: it shows which files changed, commits
-them, switches and merges branches, and shows the history. Scenes and prefabs are compared and merged
+them, discards changes, switches and merges branches, pushes to and pulls from a server, and shows
+the history. Scenes and prefabs are compared and merged
 by object, component and field instead of as lines of JSON.
 
 It works on an ordinary [Git](https://git-scm.com) repository in the folder of the project, so the
@@ -17,7 +18,7 @@ the closed panel [on that bar](editor.md#arranging-the-panels). It is closed at 
 
 ```
 ┌ Scene ─ Version Control ─────────────────────────────────────────────┐
-│ [main ▾] [New Branch…] [Merge…]                                  [⟳] │
+│ [main ▾] [New Branch…] [Merge…] [Pull (1)] [Push (2)]            [⟳] │
 ├─ Changes (2) ── History ───┬─────────────────────────────────────────┤
 │ ☑ All files [Discard Ch…]  │ public/scenes/Main.scene.json           │
 │ ☑ Main.scene.json changed ←│ Tower / Door  Changed                   │
@@ -173,6 +174,46 @@ Changes made to tracked files meanwhile are included; new files are not. **Abort
 goes back to how everything was before the merge. A merge that was started with another program can be
 settled and finished here as well.
 
+## Push and pull
+
+**Push** sends the commits of the open branch to a server, such as GitHub. **Pull** gets what the
+server has and merges it into the open branch. Both are beside **Merge…**, and neither can be used
+before the first commit or without an open branch.
+
+The server has to be set up with another Git program; the panel cannot add one or clone a project:
+
+```
+git remote add origin https://github.com/name/game.git
+```
+
+A branch that follows one of a server, such as a cloned one, uses that one. Another branch uses
+`origin`, or the only server there is, and its first push makes it follow the branch of the same name
+there. `branch.<name>.pushRemote` and `remote.pushDefault` of Git are followed.
+
+The number on a button, as in **Push (2)**, counts the commits that only this computer or only the
+server has, as of the last time Git heard from it. **Pull** hears from it anew, which also updates
+**From a server** in the list of branches. A push is never forced.
+
+**Pull** works like [Merge](#merging), so scenes and prefabs are merged by object, not by line as
+`git pull` does it. If only the server has new commits, the branch just moves on to them, and changes
+that are not committed come along unless they are in the way. If both have new commits, commit your
+changes first. Conflicts are settled as [those of a merge](#conflicts), then **Finish Merge**; push
+afterwards. Like switching branches, pulling refuses to start in prefab mode or while the open scene
+has unsaved changes. Pushing only sends what is committed.
+
+Easel uses the sign-ins that Git remembers and never asks for a password or passphrase. If the server
+needs one, run `git push` in a terminal once. The panel says at its bottom why a push or pull did not
+work, starting with **Push failed.** or **Pull failed.**, for example:
+
+| Message about                        | What to do                                        |
+| ------------------------------------ | ------------------------------------------------- |
+| no server yet                        | Add one with `git remote add origin <address>`    |
+| commits that are not on the computer | **Pull**, then **Push** again                     |
+| not being let in                     | Sign in with Git in a terminal; check your access |
+| not reaching the server              | Check the internet connection and `git remote -v` |
+| the server refusing it               | Read the reason below, such as a protected branch |
+| committing changes first             | Commit, or [discard](#discarding-changes) them    |
+
 ## History
 
 **History** lists the commits of the open branch, the latest first, 50 at a time with **Show More**.
@@ -194,7 +235,8 @@ JSON by line, which can break a scene without reporting a conflict.
 
 ## What it cannot do yet
 
-- Clone, fetch, pull or push. Use another Git program for the server; the panel shows the result.
+- Clone, add or change a server, or fetch without pulling. Use another Git program for that.
+- Force a push, pull with a rebase, or push tags.
 - Go back to an earlier commit, restore a file from the history, or discard only a part of the
   changes of a file. Use `git restore` or `git switch` for that; Easel notices the change.
 - Stash, tag, rebase, cherry-pick, revert, amend, or rename and delete branches. While a rebase,

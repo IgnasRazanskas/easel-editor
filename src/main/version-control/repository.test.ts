@@ -336,6 +336,113 @@ describe('merging', () => {
   });
 });
 
+describe('a server', () => {
+  let server: string;
+  /** Another computer that pushes to the same server. */
+  let other: string;
+
+  const inOther = (...args: string[]): string =>
+    execFileSync('git', ['-C', other, ...args], { encoding: 'utf8' }).trim();
+  function pushFromOther(files: Record<string, string>, message = 'Theirs'): void {
+    write(files, other);
+    inOther('add', '--all');
+    inOther('-c', 'user.name=Bo', '-c', 'user.email=bo@x.com', 'commit', '--quiet', '-m', message);
+    inOther('push', '--quiet');
+  }
+  /** Makes a project with a commit, a server that has it, and another copy of that. */
+  async function share(files: Record<string, string>): Promise<void> {
+    server = join(root, 'server.git');
+    other = join(root, 'other');
+    execFileSync('git', ['init', '--quiet', '--bare', '--initial-branch=main', server]);
+    await run({ action: 'init' });
+    write(files);
+    await commitAll('Base');
+    git('remote', 'add', 'origin', server);
+    expect(await run({ action: 'push' })).toBe('Pushed main to origin.');
+    execFileSync('git', ['clone', '--quiet', server, other]);
+  }
+
+  it('gets the commits that are pushed, and gives those of others', async () => {
+    await share({ 'a.txt': '1\n', 'b.txt': '1\n' });
+    expect((await state()).upstream).toEqual({ name: 'origin/main', ahead: 0, behind: 0 });
+    expect(await run({ action: 'pull' })).toContain('Nothing to pull');
+
+    pushFromOther({ 'a.txt': '2\n' });
+    // A change that is not committed comes along, unless it is in the way.
+    write({ 'a.txt': '3\n' });
+    await expect(run({ action: 'pull' })).rejects.toThrow(
+      'Pull failed. Commit your changes to a.txt first',
+    );
+    write({ 'a.txt': '1\n', 'b.txt': '3\n' });
+    expect(await run({ action: 'pull' })).toBe('Pulled origin/main into main.');
+    expect([read('a.txt'), read('b.txt')]).toEqual(['2\n', '3\n']);
+  });
+
+  it('merges by object when both have new commits', async () => {
+    await share({ [MAIN]: scene({ A: 0, B: 0 }) });
+    pushFromOther({ [MAIN]: scene({ A: 0, B: 2 }) });
+    write({ [MAIN]: scene({ A: 1, B: 0 }) });
+    await expect(run({ action: 'pull' })).rejects.toThrow('Commit your changes to');
+    await commitAll('Ours');
+    await expect(run({ action: 'push' })).rejects.toThrow(
+      'Push failed. The server has commits that are not on this computer yet. Pull first',
+    );
+    expect((await state()).upstream).toMatchObject({ ahead: 1 });
+
+    expect(await run({ action: 'pull' })).toBe('Pulled and merged origin/main into main.');
+    expect(read(MAIN)).toBe(scene({ A: 1, B: 2 }));
+    expect((await state()).upstream).toMatchObject({ ahead: 2, behind: 0 });
+    await run({ action: 'push' });
+    expect((await state()).upstream).toMatchObject({ ahead: 0, behind: 0 });
+  });
+
+  it('leaves conflicts of a pull to the user', async () => {
+    await share({ 'a.txt': '1\n' });
+    pushFromOther({ 'a.txt': '2\n' });
+    write({ 'a.txt': '3\n' });
+    await commitAll('Ours');
+    write({ 'a.txt': '4\n' });
+    await expect(run({ action: 'pull' })).rejects.toThrow('Commit your changes first');
+    await run({ action: 'discard', paths: ['a.txt'] });
+
+    expect(await run({ action: 'pull' })).toContain('Conflicts: 1 file was changed both here');
+    expect((await state()).merge).toMatchObject({ branch: 'origin/main' });
+    await expect(run({ action: 'pull' })).rejects.toThrow('Pull failed. Finish or abort');
+    await run({ action: 'abort-merge' });
+    expect(read('a.txt')).toBe('3\n');
+  });
+
+  it('that is missing or refuses is named as the reason', async () => {
+    await run({ action: 'init' });
+    write({ 'a.txt': '1\n' });
+    await expect(run({ action: 'push' })).rejects.toThrow('Push failed. Commit something first.');
+    await commitAll('Base');
+    await expect(run({ action: 'push' })).rejects.toThrow('This project has no server yet');
+    await expect(run({ action: 'pull' })).rejects.toThrow('Pull failed. This project has no');
+
+    git('remote', 'add', 'origin', join(root, 'nowhere.git'));
+    await expect(run({ action: 'pull' })).rejects.toThrow('There is no repository at the address');
+    await expect(run({ action: 'push' })).rejects.toThrow('There is no repository at the address');
+  });
+
+  it('can refuse a push with a hook', async () => {
+    await run({ action: 'init' });
+    write({ 'a.txt': '1\n' });
+    await commitAll('Base');
+    const locked = join(root, 'locked.git');
+    execFileSync('git', ['init', '--quiet', '--bare', locked]);
+    write({ 'hooks/pre-receive': '#!/bin/sh\necho "Main is locked."\nexit 1\n' }, locked);
+    if (process.platform !== 'win32') {
+      execFileSync('chmod', ['+x', join(locked, 'hooks/pre-receive')]);
+    }
+    git('remote', 'add', 'origin', locked);
+    await expect(run({ action: 'pull' })).rejects.toThrow('has no branch for main. Push it first.');
+    await expect(run({ action: 'push' })).rejects.toThrow(
+      /The server refused it \(pre-receive hook declined\)\.\nMain is locked\./,
+    );
+  });
+});
+
 it('only looks at the project in a larger repository', async () => {
   execFileSync('git', ['init', '--quiet', root]);
   write({ 'other.txt': '1\n', '.gitignore': 'gitconfig\n' }, root);
@@ -385,6 +492,7 @@ it('reads files that are in several states', () => {
   expect(parseStatus(output, 'game/')).toEqual({
     branch: null,
     commit: 'abc',
+    upstream: null,
     files: [
       { path: 'kept', status: 'changed' },
       { path: 'planned', status: 'added' },

@@ -21,6 +21,7 @@ import {
   BRANCH_FORMAT,
   COMMIT_FORMAT,
   explain,
+  explainServer,
   parseBranches,
   parseCommits,
   parseDiff,
@@ -60,6 +61,15 @@ const OPERATIONS = {
 
 /** Has a command read the files that it is about from its input, however many there are. */
 const FROM_INPUT = ['--pathspec-from-file=-', '--pathspec-file-nul'];
+
+/** The branch of a server that a branch of this computer follows. */
+interface Followed {
+  remote: string;
+  /** What the server calls it, such as `refs/heads/main`. */
+  ref: string;
+  /** What Git last heard of it, such as `refs/remotes/origin/main`. */
+  tracking: string;
+}
 
 /** Where the project is in Git. */
 interface Location {
@@ -167,6 +177,10 @@ export class Repository {
           return this.switchTo(state, action.branch);
         case 'merge':
           return this.merge(state, action.branch, action.author);
+        case 'push':
+          return this.failingWith('Push failed.', () => this.push(state));
+        case 'pull':
+          return this.failingWith('Pull failed.', () => this.pull(state, action.author));
         case 'resolve':
           return this.settle(state, action);
         case 'finish-merge':
@@ -220,6 +234,15 @@ export class Repository {
     }
   }
 
+  /** Says what did not work, before why. */
+  private async failingWith(what: string, action: () => Promise<string>): Promise<string> {
+    try {
+      return await this.explained(action);
+    } catch (error) {
+      throw new Error(`${what} ${(error as Error).message}`, { cause: error });
+    }
+  }
+
   // --- Reading -----------------------------------------------------------------------------------
 
   /** Null if the project is not in a repository. */
@@ -241,6 +264,8 @@ export class Repository {
 
   private async readState({ gitFolder, prefix }: Location): Promise<RepositoryState> {
     const options = ['--porcelain=v2', '--branch', '-z', '--untracked-files=all', '--no-renames'];
+    // Also if the user turned it off for the command line.
+    options.push('--ahead-behind');
     const refs = ['--sort=-committerdate', 'refs/heads', 'refs/remotes'];
     const [status, branches, name, email] = await Promise.all([
       this.text(['status', ...options, '--', '.']),
@@ -248,13 +273,14 @@ export class Repository {
       this.config('user.name'),
       this.config('user.email'),
     ]);
-    const { branch, commit, files } = parseStatus(status, prefix);
+    const { branch, commit, upstream, files } = parseStatus(status, prefix);
     const isThere = (file: string): boolean => existsSync(join(gitFolder, file));
     const operation = Object.entries(OPERATIONS).find(([file]) => isThere(file))?.[1];
     return {
       kind: 'repository',
       branch,
       commit,
+      upstream,
       branches: parseBranches(branches),
       files,
       merge: isThere('MERGE_HEAD') ? await readMerge(gitFolder) : null,
@@ -420,16 +446,37 @@ export class Repository {
       throw new Error('Commit your changes before merging, so the merge can be aborted safely.');
     }
     const ref = `refs/${localName === null ? 'heads' : 'remotes'}/${name}`;
-    const isPart = async (a: string, b: string): Promise<boolean> =>
-      (await this.find(['merge-base', '--is-ancestor', a, b])) !== null;
-    if (await isPart(ref, 'HEAD')) return `${into} has everything of ${name} already.`;
-    if (await isPart('HEAD', ref)) {
+    if (await this.isPart(ref, 'HEAD')) return `${into} has everything of ${name} already.`;
+    if (await this.isPart('HEAD', ref)) {
       await this.git(['merge', '--quiet', '--ff-only', ref]);
       return `Merged ${name} into ${into}.`;
     }
 
-    await this.identify(state, author);
     const message = `Merge branch '${name}'${state.branch ? ` into ${state.branch}` : ''}`;
+    const { count, warnings } = await this.join(state, ref, message, author);
+    if (count > 0) {
+      const files = count === 1 ? '1 file needs a decision' : `${count} files need a decision`;
+      return [`${files} to merge ${name}.`, ...warnings].join('\n');
+    }
+    return [`Merged ${name} into ${into}.`, ...warnings].join('\n');
+  }
+
+  /** True if the second commit has all that the first one has. */
+  private async isPart(a: string, b: string): Promise<boolean> {
+    return (await this.find(['merge-base', '--is-ancestor', a, b])) !== null;
+  }
+
+  /**
+   * Makes the commit that joins the open branch and another that both went on. It is left to the
+   * user if files need a decision, which are counted.
+   */
+  private async join(
+    state: RepositoryState,
+    ref: string,
+    message: string,
+    author?: Author,
+  ): Promise<{ count: number; warnings: string[] }> {
+    await this.identify(state, author);
     await this.withAttributes(async (config) => {
       const options = ['--quiet', '--no-commit', '--no-ff', `--message=${message}`];
       try {
@@ -442,12 +489,102 @@ export class Repository {
     const warnings = await this.mergeByObject();
     const unmerged = await this.text(['diff', '--name-only', '--diff-filter=U', '-z']);
     const count = unmerged.split('\0').filter(Boolean).length;
-    if (count > 0) {
-      const files = count === 1 ? '1 file needs a decision' : `${count} files need a decision`;
-      return [`${files} to merge ${name}.`, ...warnings].join('\n');
+    if (count === 0) await this.git(['commit', '--quiet', `--message=${message}`]);
+    return { count, warnings };
+  }
+
+  // --- Servers -----------------------------------------------------------------------------------
+
+  private async push(state: RepositoryState): Promise<string> {
+    requireNoMerge(state);
+    const branch = requireBranch(state);
+    const followed = await this.followed(branch);
+    // Where the user set up to push, if that is not where they pull from.
+    const own =
+      (await this.config(`branch.${branch}.pushRemote`)) ??
+      (await this.config('remote.pushDefault'));
+    const remote = own ?? followed?.remote ?? (await this.defaultRemote());
+    const target = followed?.remote === remote ? followed.ref : `refs/heads/${branch}`;
+    // A branch that was never pushed follows the one that it is pushed to from now on.
+    const follow = !followed && own === null ? ['--set-upstream'] : [];
+    await this.online(['push', ...follow, '--', remote, `refs/heads/${branch}:${target}`]);
+    return `Pushed ${branch} to ${remote}.`;
+  }
+
+  private async pull(state: RepositoryState, author?: Author): Promise<string> {
+    requireNoMerge(state);
+    const branch = requireBranch(state);
+    const followed = await this.followed(branch);
+    const remote = followed?.remote ?? (await this.defaultRemote());
+    // Without the branches that are gone there, so an old one is not taken for what it has.
+    await this.online(['fetch', '--quiet', '--prune', '--', remote]);
+    const ref = followed?.tracking ?? `refs/remotes/${remote}/${branch}`;
+    const name = ref.replace(/^refs\/remotes\//, '');
+    if ((await this.resolve(ref)) === null) {
+      throw new Error(`${remote} has no branch for ${branch}. Push it first.`);
     }
-    await this.git(['commit', '--quiet', `--message=${message}`]);
-    return [`Merged ${name} into ${into}.`, ...warnings].join('\n');
+    if (await this.isPart(ref, 'HEAD')) {
+      return `Nothing to pull: ${branch} has everything of ${name} already.`;
+    }
+    // Changes that are not committed can come along if only the server has new commits.
+    if (await this.isPart('HEAD', ref)) {
+      await this.git(['merge', '--quiet', '--ff-only', ref]);
+      return `Pulled ${name} into ${branch}.`;
+    }
+    if (state.files.some(({ isNew }) => !isNew)) {
+      throw new Error(
+        `Both ${branch} and ${name} have new commits. Commit your changes first, then pull again, so the merge can be aborted safely.`,
+      );
+    }
+    const message = `Merge remote-tracking branch '${name}' into ${branch}`;
+    const { count, warnings } = await this.join(state, ref, message, author);
+    if (count === 0) return [`Pulled and merged ${name} into ${branch}.`, ...warnings].join('\n');
+    const files = count === 1 ? '1 file was' : `${count} files were`;
+    const conflict = `Conflicts: ${files} changed both here and on ${remote}. Settle each in Changes, then click Finish Merge, or Abort Merge to go back.`;
+    return [conflict, ...warnings].join('\n');
+  }
+
+  /** Null if the branch follows none of a server. */
+  private async followed(branch: string): Promise<Followed | null> {
+    const format = '%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream)';
+    const output = await this.text(['for-each-ref', `--format=${format}`, `refs/heads/${branch}`]);
+    const [remote = '', ref = '', tracking = ''] = output.trimEnd().split('\0');
+    // A dot is this repository itself.
+    return remote && remote !== '.' && ref && tracking ? { remote, ref, tracking } : null;
+  }
+
+  /** The server for a branch that follows none. */
+  private async defaultRemote(): Promise<string> {
+    const remotes = (await this.text(['remote'])).split('\n').filter(Boolean);
+    if (remotes.includes('origin')) return 'origin';
+    const [only, ...others] = remotes;
+    if (only === undefined) {
+      throw new Error(
+        'This project has no server yet. Add one with another Git program, for example with git remote add origin <address>.',
+      );
+    }
+    if (others.length > 0) {
+      throw new Error(
+        'There are several servers and none is called origin. Push once with another Git program to choose one.',
+      );
+    }
+    return only;
+  }
+
+  /** For commands that talk to a server, which must never wait for someone to type. */
+  private async online(args: readonly string[]): Promise<void> {
+    const ssh =
+      process.env['GIT_SSH_COMMAND'] ||
+      process.env['GIT_SSH'] ||
+      (await this.config('core.sshCommand'));
+    const config = ['protocol.ext.allow=never'];
+    if (!ssh) config.push('core.sshCommand=ssh -o BatchMode=yes');
+    try {
+      await this.git(args, { config });
+    } catch (error) {
+      if (!(error instanceof GitError)) throw error;
+      throw new Error(explainServer(error), { cause: error });
+    }
   }
 
   /** Has Git leave scenes and prefabs to {@link mergeByObject}, next to what the user set up. */
@@ -563,6 +700,13 @@ async function readMerge(gitFolder: string): Promise<{ branch: string; message: 
 
 function requireNoMerge({ merge }: RepositoryState): void {
   if (merge) throw new Error('Finish or abort the merge first.');
+}
+
+/** The open branch, which has something to push or to pull into. */
+function requireBranch({ branch, commit }: RepositoryState): string {
+  if (branch === null) throw new Error('No branch is open. Make a branch first.');
+  if (commit === null) throw new Error('Commit something first.');
+  return branch;
 }
 
 function listInput(files: readonly ChangedFile[]): { input: string } {

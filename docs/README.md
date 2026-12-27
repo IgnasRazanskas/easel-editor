@@ -25,7 +25,7 @@ reads its scripts.
 | [Physics](physics.md)                      | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
 | [Multiplayer](packages.md#multiplayer)     | Which package it needs, and projects from when it was a part of Easel          |
 | [The editor](editor.md)                    | The window, every panel, menu, button and shortcut, Play and Build Game        |
-| [Version control](version-control.md)      | Commits, branches and history with Git; comparing and merging scenes by object |
+| [Version control](version-control.md)      | Commits, branches, push, pull and history with Git; merging scenes by object   |
 | [AI Code](claude-code.md)                  | The panel in which an AI works on the project, task list, chats, going back    |
 
 ## Making a game without the editor
@@ -57,7 +57,7 @@ Plan around these; they are not in the files either.
 - The Settings window has only the code editor, the look sensitivity of the Scene view, whether that
   view draws less while another window is used, and the start scene of the project
   ([Settings](editor.md#settings)); everything else of `.easel/` is changed where it is used.
-- Version control has no push, pull or clone, and cannot restore old versions
+- Version control cannot clone a project, add a server or restore old versions
   ([details](version-control.md#what-it-cannot-do-yet)).
 - The AI in the AI Code panel cannot see pictures of the scene or game, or be sent images
   ([details](claude-code.md#what-it-cannot-do-yet)).
