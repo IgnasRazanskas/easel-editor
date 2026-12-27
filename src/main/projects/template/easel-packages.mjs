@@ -851,7 +851,9 @@ export function linkedPackages(play) {
     },
     resolveId(id) {
       if (id === virtual) return id;
-      return entries.get(id) ?? modules.get(id) ?? gameModules.get(id);
+      // For import.meta.glob in a package on another drive than the game, Vite writes ../../C:/game/….
+      const [, onDrive] = /^\.[./]*\/([a-z]:\/.*)$/i.exec(id) ?? [];
+      return onDrive ?? entries.get(id) ?? modules.get(id) ?? gameModules.get(id);
     },
     async buildStart() {
       if (!building) return;

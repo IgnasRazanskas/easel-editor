@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { PlayServer } from '../play/play-server';
 import { useTestComputer, write } from './packages.test-helpers';
 import packageHelper from './template/easel-packages.mjs?raw';
-import { ownFoldersFile, versionFolder } from './template/easel-packages.mjs';
+import { linkedPackages, ownFoldersFile, versionFolder } from './template/easel-packages.mjs';
 
 const computer = useTestComputer();
 
@@ -118,4 +118,15 @@ it('names the version that is missing', async () => {
   await expect(build({ root: game, logLevel: 'silent' })).rejects.toThrow(
     /Missing package "tween v1\.2\.0"/,
   );
+});
+
+it('finds files of a game on another drive than the package', () => {
+  const { resolveId } = linkedPackages() as unknown as {
+    resolveId: (id: string) => string | undefined;
+  };
+  // As Vite writes them in Play and in builds.
+  for (const id of ['../../../C:/games/Main.json', './C:/games/Main.json']) {
+    expect(resolveId(id)).toBe('C:/games/Main.json');
+  }
+  expect(resolveId('../games/Main.json')).toBeUndefined();
 });
