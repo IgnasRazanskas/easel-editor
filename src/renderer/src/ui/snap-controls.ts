@@ -9,6 +9,7 @@ import {
 import { formatNumber, h } from './dom';
 import { parseNumber } from './fields';
 import { icon, type IconName } from './icons';
+import { isPressOutside } from './popovers';
 
 interface Choice<T extends string> {
   value: T;
@@ -188,11 +189,12 @@ export class SnapControls {
       this.popover,
     );
 
-    // Clicking anywhere else closes the options.
+    // Pressing any mouse button anywhere else closes the options.
     document.addEventListener(
       'pointerdown',
       (e) => {
-        if (!this.popover.hidden && !this.element.contains(e.target as Node)) this.setOpen(false);
+        if (!this.popover.hidden && isPressOutside(e, this.popover, this.optionsButton))
+          this.setOpen(false);
       },
       { capture: true },
     );

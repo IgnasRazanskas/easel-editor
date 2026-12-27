@@ -194,9 +194,6 @@ export function placeFrame(frame: HTMLElement, { game, scene }: PictureAreas): P
 
 /** A click in the game does not reach the editor, so nothing there would know that it has to close. */
 function closeMenus(frame: HTMLElement): void {
-  for (const menu of document.querySelectorAll<HTMLElement>('[popover="auto"]:popover-open')) {
-    menu.hidePopover();
-  }
   frame.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 }
 

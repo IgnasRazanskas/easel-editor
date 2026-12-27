@@ -41,6 +41,7 @@ import { showNotification } from './ui/notifications';
 import { PhoneTest } from './ui/phone-test';
 import './ui/phone-test.css';
 import { PlayController, sceneToPlay } from './ui/play-controller';
+import { closePopoversOnPress } from './ui/popovers';
 import { showObjectRadialMenu } from './ui/object-actions';
 import { acceptPackageLinks } from './ui/package-drop';
 import { PackageManager } from './ui/package-manager';
@@ -555,17 +556,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     }
   };
   void showScene();
-  window.addEventListener(
-    'pointerdown',
-    (e) => {
-      const picker = document.querySelector<HTMLElement>('.color-picker:popover-open');
-      if (!picker || !(e.target instanceof Element) || picker.contains(e.target)) return;
-      if (e.target.closest('button')?.popoverTargetElement === picker) return;
-      // Dismiss before the pressed control takes focus or stops propagation, including gizmos.
-      picker.hidePopover();
-    },
-    { capture: true },
-  );
+  closePopoversOnPress();
   window.addEventListener('keydown', (e) => {
     if (loading.isOpen) return;
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;

@@ -110,6 +110,9 @@ Dragging a Hierarchy row, a Project file or folder, or any other row in the edit
 copy of it under the pointer. Only the pointer moves; where it would drop is highlighted, or
 previewed in the Scene view.
 
+An open menu, dropdown or picker closes as soon as any mouse button (left, right or wheel) is pressed
+outside of it, and on `Esc`.
+
 ### Windows over the editor
 
 The windows that open over the editor, such as **Game Settings**, **Scene Settings**, **Build Game**,
@@ -950,7 +953,7 @@ changing something in them does not turn snapping on or off:
 A mode or base applies when it is clicked, or chosen with the arrow keys. A number applies on `Enter`
 or when the field loses focus. A number outside the limits is set to the nearest limit, and something
 that is not a number above 0 is ignored. A comma works as the decimal separator. The options stay open
-until `Esc` or a click elsewhere.
+until `Esc` or a press of any mouse button elsewhere.
 
 Whether and how to snap is remembered for you and the project in
 [`.easel/user.json`](projects.md#snap-settings). Snapping changes only how gizmos drag: numbers typed
