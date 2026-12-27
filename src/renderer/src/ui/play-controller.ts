@@ -7,6 +7,30 @@ import { reasonOf } from './reason-of';
 /** How long to wait before games are updated again, in milliseconds, while something is dragged. */
 const PAUSE = 50;
 
+/** A scene for a game, with its file, or null if it was never saved. */
+export interface SceneToPlay {
+  scene: string;
+  path: string | null;
+}
+
+/**
+ * The open scene as it is now, saved or not, once the files that a game loads are written. Tells about
+ * empty `@required` attributes of scripts. The game is played all the same.
+ */
+export async function sceneToPlay(
+  editor: Editor,
+  notify: (message: string) => void,
+  settled: () => Promise<void>,
+): Promise<SceneToPlay> {
+  const scene = withoutLooks(editor.serialize());
+  const { path } = editor.document;
+  const [first, ...rest] = missingRequired(editor);
+  const more = rest.length > 0 ? ` and ${rest.length} more` : '';
+  if (first !== undefined) notify(`Required values are not set: ${first}${more}.`);
+  await settled();
+  return { scene, path };
+}
+
 /**
  * Plays the open scene as it is now, saved or not. Every time in a window of its own. The windows
  * follow what is changed in the scene, until another one is opened.
@@ -79,10 +103,7 @@ export class PlayController {
     if (this.starting++ === 0) this.onStartingChange(true);
     const { document } = this;
     try {
-      const scene = withoutLooks(this.editor.serialize());
-      const { path } = this.editor.document;
-      this.reportMissing();
-      await this.settled();
+      const { scene, path } = await sceneToPlay(this.editor, this.notify, this.settled);
       await this.open(() => bridge.play(scene, instances, document, path));
       if (document === this.document) {
         if (!this.isPlaying) this.sent = scene;
@@ -98,14 +119,6 @@ export class PlayController {
     } finally {
       if (--this.starting === 0) this.onStartingChange(false);
     }
-  }
-
-  /** Tells about empty `@required` attributes of scripts. The game is played all the same. */
-  private reportMissing(): void {
-    const [first, ...rest] = missingRequired(this.editor);
-    if (first === undefined) return;
-    const more = rest.length > 0 ? ` and ${rest.length} more` : '';
-    this.notify(`Required values are not set: ${first}${more}.`);
   }
 
   /** The scene of the file, which is not what is shown in prefab mode. */
