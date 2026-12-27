@@ -74,4 +74,12 @@ it('offers newer files of Easel to a game whose files would ignore something of 
       expect.stringContaining('layers or blend trees'),
     ]);
   }
+
+  write('public/Robot.animgraph.json', { states: [{ name: 'Idle', clip: 'Idle.anim.glb' }] });
+  write('public/anim-events.json', { clips: { 'Walk.anim.glb': [{ time: 0, name: 'step' }] } });
+  expect(await checkSceneNeeds(game, [MAIN])).toBeNull(); // the clip is not used
+  write('public/anim-events.json', { clips: { 'Idle.anim.glb': [{ time: 0, name: 'look' }] } });
+  expect((await checkSceneNeeds(game, [MAIN]))?.without).toEqual([
+    expect.stringContaining('clips with events'),
+  ]);
 });

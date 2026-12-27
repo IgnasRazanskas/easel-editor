@@ -28,6 +28,7 @@ import { splitModel } from '../../../shared/models/split-model';
 import { robotGlb } from '../../../shared/models/test-model';
 import { textureSettingsToJson } from '../../../shared/texture-settings';
 import { projectAssets } from '../../../main/projects/template/src/easel/load-assets.js';
+import type { EaselAnimEvent } from '../../../main/projects/template/src/easel/types';
 
 interface Loader {
   addScene: (app: AppBase, scene: unknown) => Promise<Entity>;
@@ -475,6 +476,73 @@ describe('the loader of games, with an imported model', () => {
       play(0.2);
       const hip = height(robot, 'Hip');
       expect(height(robot, 'Leg')).toBeCloseTo(hip * 1.5);
+    });
+
+    it('tells scripts about the events in its clips, once each', async () => {
+      const at = (time: number, name: string) => ({ time, name });
+      const clips = {
+        'both/Stride.anim.glb': [at(0, 'left'), at(0.25, 'right'), at(0.5, 'end')],
+        'models/Idle.anim.glb': [at(0.25, 'right')],
+      };
+      files.set('anim-events.json', JSON.stringify({ clips }));
+      const parameters = { speed: { type: 'number', value: 1 } } as const;
+      const blend: BlendTree = {
+        ...{ x: 'speed', y: null },
+        clips: [
+          { clip: 'models/Idle.anim.glb', x: 0, y: 0, speed: 1 },
+          { clip: 'both/Stride.anim.glb', x: 2, y: 0, speed: 1 },
+        ],
+      };
+      const stride = { ...state, clip: 'both/Stride.anim.glb' };
+      const once: AnimLayer = {
+        ...{ name: 'Once', weight: 1, mode: 'override', mask: [], start: 'Strike' },
+        ...{ anyPosition: [0, 0], transitions: [] },
+        states: [{ ...stride, name: 'Strike', loop: false }],
+      };
+      const robot = await robotWith({
+        ...{ ...walk, parameters, states: [{ ...state, name: 'Walk', blend }] },
+        layers: [once, { ...once, name: 'Off', weight: 0 }],
+      });
+      const heard: string[] = [];
+      for (const name of ['left', 'right', 'end']) {
+        robot.anim!.on(name, (event: EaselAnimEvent) => {
+          heard.push(`${event.layer} ${event.state} ${event.name} ${event.time}`);
+        });
+      }
+      play(0.6);
+      // Both clips of the tree have the same weight, and only one of them counts.
+      expect(heard.filter((text) => text.startsWith('Base'))).toEqual(['Base Walk right 0.25']);
+      const strike = ['left 0', 'right 0.25', 'end 0.5'].map((text) => `Once Strike ${text}`);
+      expect(heard.filter((text) => text.startsWith('Once'))).toEqual(strike);
+
+      heard.length = 0;
+      robot.anim!.setFloat('speed', 5);
+      play(1); // two rounds
+      const count = (name: string): number => heard.filter((text) => text.includes(name)).length;
+      expect(heard).toHaveLength(6);
+      expect(['left', 'right', 'end'].map(count)).toEqual([2, 2, 2]);
+
+      robot.anim!.once('left', () => robot.destroy());
+      expect(() => play(1)).not.toThrow();
+    });
+
+    it('tells about the end of a clip that a transition cuts off', async () => {
+      const clips = { 'both/Stride.anim.glb': [{ time: 0.5, name: 'end' }] };
+      files.set('anim-events.json', JSON.stringify({ clips }));
+      const transition = { from: 'Walk', to: 'Rest', duration: 0, exitTime: 1, conditions: [] };
+      const robot = await robotWith({
+        ...walk,
+        states: [
+          { ...walk.states[0]!, loop: false },
+          { ...state, name: 'Rest' },
+        ],
+        transitions: [transition],
+      });
+      const ended = vi.fn();
+      robot.anim!.on('end', ended);
+      play(1);
+      expect(robot.anim!.baseLayer!.activeState).toBe('Rest');
+      expect(ended).toHaveBeenCalledTimes(1);
     });
 
     it('mixes the clips of a blend tree by its parameters', async () => {

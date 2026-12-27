@@ -1259,8 +1259,9 @@ folder, as tiles or a list.
   or on empty space in the open folder. In search results, right-click a folder to paste into it.
   **Duplicate** (`Ctrl+D`) writes a copy beside each selected entry. You can also find these
   commands in **Edit**. Use `Cmd` for these shortcuts on macOS.
-- Copies keep the contents of folders and any asset tags or texture settings in
-  `public/asset-tags.json` and `public/texture-settings.json`, with entries for the new paths.
+- Copies keep the contents of folders and any asset tags, texture settings or animation events in
+  `public/asset-tags.json`, `public/texture-settings.json` and `public/anim-events.json`, with
+  entries for the new paths.
   Names that are already taken get a number before the full extension, for example
   `public/models/Robot 1.mesh.glb`. A copy of `public/prefabs/Robot.prefab.json` gets its own
   prefab ID in `objects[0].id`, with child `parent` fields and component references to that

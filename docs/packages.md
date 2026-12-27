@@ -115,7 +115,8 @@ object it works as described here, in every version of Easel.
   [static objects](scene-format.md#static-objects) together in a game. What needs 6 is `postProcessing` of
   [cameras](scene-format.md#camera) and [in scripts](post-processing.md#in-scripts). What needs 7 is `menu: 'play'` of
   [commands](editor-packages.md#commands), for settings in the menu beside Play. What needs 8 are
-  [blend trees](assets.md#blend-trees) and [layers](assets.md#layers) of animation graphs.
+  [blend trees](assets.md#blend-trees) and [layers](assets.md#layers) of animation graphs, and
+  [events in clips](assets.md#events-in-clips).
 - `dependencies` are the [other packages that it needs](#packages-that-need-others), by the names that
   code imports them by. Leave it out if there are none.
 - `uses` lists what its [editor code](editor-packages.md) does outside of the window: `programs`, `files`

@@ -134,12 +134,15 @@ it('keeps what the settings of the game load, and assets with tags', async () =>
     },
     'asset-tags.json': { tags: { 'enemies/Bat.prefab.json': ['enemy'] } },
     'texture-settings.json': { textures: { 'title.png': { filter: 'nearest' } } },
+    'anim-events.json': { clips: { 'Unused.anim.glb': [{ time: 0, name: 'step' }] } },
     'enemies/Bat.prefab.json': {
       objects: [{ components: [{ type: 'mesh-renderer', mesh: 'enemies/Bat.mesh.glb' }] }],
     },
   });
   addEmpty('fonts/Title.ttf', 'ui/logo.png', 'title.png', 'enemies/Bat.mesh.glb');
+  addEmpty('Unused.anim.glb');
   expect(await used()).toEqual([
+    'anim-events.json',
     'asset-tags.json',
     'enemies/Bat.mesh.glb',
     'enemies/Bat.prefab.json',

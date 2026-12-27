@@ -10,7 +10,8 @@ These files are below `public/`, in any folder. Scenes and other files name them
 - `.ttf` files generate [font assets](#fonts) for PlayCanvas text.
 - `.png`, `.jpg`, `.webp`, `.avif` and other images: the textures of materials. How they are drawn is
   in `public/texture-settings.json` ([Texture settings](#texture-settings))
-- `Name.anim.glb`: one animation clip, played by an [Anim](scene-format.md#anim) component
+- `Name.anim.glb`: one animation clip, played by an [Anim](scene-format.md#anim) component. What scripts
+  hear about while it plays is in `public/anim-events.json` ([Events in clips](#events-in-clips))
 - `Name.animgraph.json`: decides which clip plays ([Animation graphs](#animation-graphs))
 - `Name.ply` and `Name.sog`: scans drawn by a [GSplat](scene-format.md#gsplat) component
 
@@ -629,8 +630,70 @@ any more. Copies that a script makes with `entity.clone()` play their graph from
 Layers and blend trees need files in `src/easel/` with `"api": 8` or more in `src/easel/api.json`. Play
 always has them. A build offers to update older files if a scene or prefab uses such a graph.
 
-Not possible yet: events in clips, blend trees in blend trees, layers that follow the time of another
-layer, and transitions that can be interrupted.
+Not possible yet: blend trees in blend trees, layers that follow the time of another layer, and
+transitions that can be interrupted.
+
+### Events in clips
+
+An event marks a moment in a clip, such as when a foot touches the ground or a sword hits. Scripts can
+do something at that moment. The events of all clips are in `public/anim-events.json`:
+
+```json
+{
+  "format": "easel-anim-events",
+  "version": 1,
+  "clips": {
+    "models/Robot/Walk.anim.glb": [
+      { "time": 0.2667, "name": "footstep" },
+      { "time": 0.8, "name": "footstep" }
+    ],
+    "models/Robot/Strike.anim.glb": [{ "time": 0.4, "name": "hit" }]
+  }
+}
+```
+
+- The keys of `clips` are the paths of clips below `public/`.
+- `time`: seconds from the start of the clip, `0` or more, at normal speed. For frame 8 of a clip with 30
+  frames per second it is 8 / 30. A time after the end counts as the end.
+- `name`: any text, also the same one several times. Not `set`, `remove`, `beforeremove` or a name that
+  begins with `set_`, which the engine uses itself.
+
+A script on the object with the Anim component listens to them by their name:
+
+```js
+import { Script } from 'playcanvas';
+
+export class RobotSounds extends Script {
+  static scriptName = 'robotSounds';
+
+  initialize() {
+    this.entity.anim.on('footstep', () => this.entity.sound.play('step'), this);
+    this.entity.anim.on('hit', (event) => console.log(event.state, event.time), this);
+  }
+}
+```
+
+The function gets the `name` and `time` of the event, the names of the `layer` (`'Base'` for the first
+one) and the `state` that play the clip, and the `track`, which is the clip. In a TypeScript script its
+type is `EaselAnimEvent` of `src/easel/types.d.ts`.
+
+- An event happens each time the clip gets to it: once in every round of a clip that loops. At a low frame
+  rate it can come up to a frame late, but it is not skipped, unless a whole round fits in one frame.
+- In a clip that loops, the end is the start of the next round. Put an event at `0` or at the end, not both.
+- In a [blend tree](#blend-trees), only the events of the clip that counts most happen. So give both the
+  walk and the run their footsteps, and each step is heard once.
+- [Layers](#layers) have their own events, also if a layer above covers them. A layer with a `weight` of
+  `0` has none. During a transition, the clips of both states have theirs.
+- Events happen when the pose of the frame is set, so a script can read where a foot or a hand is.
+- Clips that belong to a package can have events in the `anim-events.json` of the project, by their path
+  in the game. A package cannot bring events for its clips yet.
+
+Events belong to a path: the editor moves them along when a clip is moved or renamed, copies them with
+it and deletes them with it. They stay when a [model is exported again](#updating-a-model). They need
+files in `src/easel/` with `"api": 8` or more, like layers.
+
+Not possible yet: events with values of their own. Use different names, or a table by name in the script.
+Animations, and so their events, play only in the game, not in the Scene view.
 
 ## Compression
 

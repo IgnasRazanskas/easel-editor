@@ -1,4 +1,5 @@
 import {
+  AnimEvents,
   AnimStateGraph,
   Asset,
   BLEND_ADDITIVEALPHA,
@@ -132,7 +133,7 @@ export class ProjectAssets {
     this.extendHandler('material', (url) => this.createMaterial(url));
     this.extendHandler('animstategraph', async (url) => new AnimGraph(await fetchJson(url)));
     this.extendHandler('render', (url, asset) => this.loadPart('renders', url, asset));
-    this.extendHandler('animation', (url, asset) => this.loadPart('animations', url, asset));
+    this.extendHandler('animation', (url, asset) => this.loadClip(url, asset));
   }
 
   /** Reads what the editor saved about all files, once: their tags, and settings of images. */
@@ -297,6 +298,22 @@ export class ProjectAssets {
     if (!part) throw new Error(kind === 'renders' ? 'it has no mesh' : 'it has no animation');
     return part.resource;
   }
+
+  /** A clip, with the events that the editor saved for it. `animation.js` tells scripts about them. */
+  async loadClip(url, asset) {
+    this.animEvents ??= fetchOptional(this.urlOf('anim-events.json'));
+    const [track, { clips }] = await Promise.all([
+      this.loadPart('animations', url, asset),
+      this.animEvents,
+    ]);
+    const events = clips?.[asset?.name];
+    if (Array.isArray(events)) track.events = new AnimEvents(events.filter(isAnimEvent));
+    return track;
+  }
+}
+
+function isAnimEvent(event) {
+  return typeof event?.name === 'string' && typeof event.time === 'number';
 }
 
 let nextFontId = 0;

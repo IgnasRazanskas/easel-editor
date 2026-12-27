@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ANIM_EVENTS_FILE } from '../../shared/anim-events';
 import { PREFAB_FILE_EXTENSION, PUBLIC_FOLDER } from '../../shared/project';
 import { asRecord, isRecord } from '../../shared/records';
+import { clipsInGraph } from '../build/used-files';
 import { findFormerUse } from './former-use';
 import { checkGameFiles, type OutdatedFiles } from './game-files';
 import { readJson } from './json-file';
@@ -44,6 +46,20 @@ const FEATURES: readonly Feature[] = [
     without:
       'This game has an animation graph with layers or blend trees, but its files of Easel are too ' +
       'old to play them. Its characters would move differently than in Play.',
+  },
+  {
+    api: 8,
+    isUsedBy: ({ components }, read) => {
+      const withEvents = asRecord(asRecord(read(ANIM_EVENTS_FILE))['clips']);
+      const played = (Array.isArray(components) ? components : [])
+        .map(asRecord)
+        .filter(({ type }) => type === 'anim')
+        .flatMap(({ clip, graph }) => (graph ? clipsInGraph(asRecord(read(graph))) : [clip]));
+      return played.some((clip) => typeof clip === 'string' && clip in withEvents);
+    },
+    without:
+      'This game has animation clips with events, but its files of Easel are too old to tell ' +
+      'scripts about them. What the scripts do then, such as playing a sound, would not happen.',
   },
 ];
 

@@ -1,6 +1,12 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import {
+  animEventsToJson,
+  moveAnimEvents,
+  pruneAnimEvents,
+  type AnimEventsByPath,
+} from '../../shared/anim-events';
 import { ANIM_GRAPH_FILE_EXTENSION } from '../../shared/anim-graph';
 import { SPRITE_FILE_EXTENSION } from '../../shared/sprites';
 import {
@@ -15,6 +21,7 @@ import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
 import { POST_PROCESSING_FILE_EXTENSION } from '../../shared/post-processing';
 import { GAME_SETTINGS_PATH } from '../../shared/game-settings';
 import {
+  ANIM_EVENTS_PATH,
   ASSET_TAGS_PATH,
   isInPackages,
   movedFiles,
@@ -71,7 +78,12 @@ const WRITABLE = [
   ANIM_GRAPH_FILE_EXTENSION,
   SPRITE_FILE_EXTENSION,
 ];
-const WRITABLE_SETTINGS = [ASSET_TAGS_PATH, TEXTURE_SETTINGS_PATH, GAME_SETTINGS_PATH];
+const WRITABLE_SETTINGS = [
+  ASSET_TAGS_PATH,
+  TEXTURE_SETTINGS_PATH,
+  ANIM_EVENTS_PATH,
+  GAME_SETTINGS_PATH,
+];
 
 /** The project that is open in the editor, and what was last found in its folder. */
 export class ProjectSession {
@@ -271,7 +283,7 @@ export class ProjectSession {
         await copyFiles(this.publicFolder, outermost, folder, copied);
       } finally {
         const copies = movedFiles(files, copied);
-        const { assetTags = {}, textureSettings = {} } = before;
+        const { assetTags = {}, textureSettings = {}, animEvents = {} } = before;
         if (Object.keys(assetTags).some((path) => copies.has(path))) {
           await this.writeAssetTags({ ...assetTags, ...moveAssetTags(assetTags, copies) });
         }
@@ -280,6 +292,9 @@ export class ProjectSession {
             ...textureSettings,
             ...moveTextureSettings(textureSettings, copies),
           });
+        }
+        if (Object.keys(animEvents).some((path) => copies.has(path))) {
+          await this.writeAnimEvents({ ...animEvents, ...moveAnimEvents(animEvents, copies) });
         }
       }
     });
@@ -369,6 +384,10 @@ export class ProjectSession {
     if (Object.keys(textures).some(isMoved)) {
       await this.writeTextureSettings(moveTextureSettings(textures, files));
     }
+    const events = await this.scanner.readAnimEvents();
+    if (Object.keys(events).some(isMoved)) {
+      await this.writeAnimEvents(moveAnimEvents(events, files));
+    }
     const includeLightmaps = [...files.keys()].some(isMeshPath);
     for (const { path, contents } of await this.scanner.readReferringFiles(includeLightmaps)) {
       const updated = updateReferences(contents, files);
@@ -421,29 +440,41 @@ export class ProjectSession {
     return this.writeSettings(TEXTURE_SETTINGS_PATH, textureSettingsToJson(settings));
   }
 
+  private writeAnimEvents(events: AnimEventsByPath): Promise<void> {
+    return this.writeSettings(ANIM_EVENTS_PATH, animEventsToJson(events));
+  }
+
   private async writeSettings(path: string, contents: string): Promise<void> {
     const file = join(this.project.path, path);
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, contents, 'utf8');
   }
 
-  /** Assets that were deleted take their tags and settings with them. */
+  /** Assets that were deleted take their tags, settings and events with them. */
   private async forgetDeleted(contents: ProjectContents): Promise<ProjectContents> {
-    const { assetTags = {}, textureSettings = {} } = contents;
+    const { assetTags = {}, textureSettings = {}, animEvents = {} } = contents;
     const existing = new Set(assetFiles(contents));
     const exists = (path: string): boolean => existing.has(path) || isInPackages(path);
     const tags = pruneAssetTags(assetTags, exists);
     const settings = pruneTextureSettings(textureSettings, exists);
+    const events = pruneAnimEvents(animEvents, exists);
     const count = (record: object): number => Object.keys(record).length;
     try {
       if (count(tags) !== count(assetTags)) await this.writeAssetTags(tags);
       if (count(settings) !== count(textureSettings)) await this.writeTextureSettings(settings);
+      if (count(events) !== count(animEvents)) await this.writeAnimEvents(events);
     } catch {
       return contents; // those of files that are gone are harmless
     }
-    const next: ProjectContents = { ...contents, assetTags: tags, textureSettings: settings };
+    const next: ProjectContents = {
+      ...contents,
+      assetTags: tags,
+      textureSettings: settings,
+      animEvents: events,
+    };
     if (count(tags) === 0) delete next.assetTags;
     if (count(settings) === 0) delete next.textureSettings;
+    if (count(events) === 0) delete next.animEvents;
     return next;
   }
 

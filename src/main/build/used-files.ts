@@ -1,6 +1,7 @@
 // Finds out which files of `public` a finished game can load, so that a build has no others.
 import { open, readFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
+import { ANIM_EVENTS_FILE } from '../../shared/anim-events';
 import { isAnimGraphPath } from '../../shared/anim-graph';
 import { ASSET_TAGS_FILE, parseAssetTags } from '../../shared/asset-tags';
 import { GAME_SETTINGS_FILE, gameSettings } from '../../shared/game-settings';
@@ -26,7 +27,12 @@ const JSON_DATA = /\.(?:json|gltf|webmanifest)$/i;
 /** Other files that can name files. */
 const TEXT = /\.(?:css|html?|svg|xml|txt|csv|tsv|ya?ml|fnt|atlas|vtt|m3u8?)$/i;
 
-const SETTINGS_FILES = [GAME_SETTINGS_FILE, ASSET_TAGS_FILE, TEXTURE_SETTINGS_FILE];
+const SETTINGS_FILES = [
+  GAME_SETTINGS_FILE,
+  ASSET_TAGS_FILE,
+  TEXTURE_SETTINGS_FILE,
+  ANIM_EVENTS_FILE,
+];
 
 export interface BuiltGame {
   /** Folder with the build. */
@@ -98,7 +104,8 @@ async function textsInFile(folder: string, path: string): Promise<string[]> {
 function textsInDocument(path: string, text: string): string[] {
   const data: unknown = JSON.parse(text);
   const file = asRecord(data);
-  if (path === TEXTURE_SETTINGS_FILE || path.endsWith('.lightmap.json')) return [];
+  if (path === TEXTURE_SETTINGS_FILE || path === ANIM_EVENTS_FILE) return [];
+  if (path.endsWith('.lightmap.json')) return [];
   // Tags are only there for scripts to find assets by, which no text in them tells.
   if (path === ASSET_TAGS_FILE) return Object.keys(parseAssetTags(text));
   if (path === GAME_SETTINGS_FILE) {
@@ -111,18 +118,18 @@ function textsInDocument(path: string, text: string): string[] {
   if (isMaterialPath(path)) return onlyTexts(MATERIAL_MAPS.map((field) => file[field]));
   // Not the `source` of its frames: the images that were packed into an atlas are in its texture.
   if (isSpritePath(path)) return onlyTexts([file['texture']]);
-  if (isAnimGraphPath(path)) {
-    return onlyTexts([file, ...listOf(file['layers']).map(asRecord)].flatMap(clipsInLayer));
-  }
+  if (isAnimGraphPath(path)) return clipsInGraph(file);
   return textsInData(data);
 }
 
-/** The clips of the states of an animation graph, or of one of its layers. */
-function clipsInLayer({ states }: Record<string, unknown>): unknown[] {
-  return listOf(states).flatMap((state) => {
-    const { clip, blend } = asRecord(state);
-    return blend ? listOf(asRecord(blend)['clips']).map((part) => asRecord(part)['clip']) : [clip];
-  });
+/** The clips that the states of an animation graph play, in all of its layers. */
+export function clipsInGraph(graph: Record<string, unknown>): string[] {
+  const layers = [graph, ...listOf(graph['layers']).map(asRecord)];
+  const states = layers.flatMap((layer) => listOf(layer['states']).map(asRecord));
+  const clips = states.flatMap(({ clip, blend }) =>
+    blend ? listOf(asRecord(blend)['clips']).map((part) => asRecord(part)['clip']) : [clip],
+  );
+  return onlyTexts(clips);
 }
 
 /** Objects also say which prefab they come from, but the game does not need it for that. */

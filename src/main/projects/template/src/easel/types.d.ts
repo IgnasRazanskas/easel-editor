@@ -1,12 +1,12 @@
 /**
  * The types of the files that the Easel editor writes: `*.scene.json`, `*.prefab.json`,
- * `*.material.json`, `*.postprocessing.json`, `*.animgraph.json`, `*.sprite.json` and
- * `texture-settings.json`. They let a code editor complete and check what `load-scene.js` and your
- * own code do with them.
+ * `*.material.json`, `*.postprocessing.json`, `*.animgraph.json`, `*.sprite.json`,
+ * `anim-events.json` and `texture-settings.json`. They let a code editor complete and check what
+ * `load-scene.js` and your own code do with them.
  * See docs/scene-format.md and docs/assets.md of Easel for what every field means.
  */
 
-import type { Entity, Vec3 } from 'playcanvas';
+import type { AnimTrack, Entity, Vec3 } from 'playcanvas';
 import type { LightSettings, SceneSettings } from './lighting.js';
 import type { ParticleSettings } from './particles.js';
 import type { PostProcessingChange } from './post-processing-settings.js';
@@ -373,6 +373,26 @@ export interface EaselAnimStates {
   }[];
   /** Where `Any` is in the graph editor. */
   anyPosition?: [number, number];
+}
+
+/** What is in `anim-events.json`. */
+export interface EaselAnimEvents {
+  format: 'easel-anim-events';
+  version: 1;
+  /** By the path of the `.anim.glb` file: what happens in it, and after how many seconds. */
+  clips: Record<string, { time: number; name: string }[]>;
+}
+
+/** What `entity.anim.on(name, …)` gets for an event in a clip. */
+export interface EaselAnimEvent {
+  name: string;
+  /** Where it is in the clip, in seconds. */
+  time: number;
+  /** The clip. */
+  track: AnimTrack;
+  /** The names of the layer and the state that play it. */
+  layer: string;
+  state: string;
 }
 
 /** What is in `texture-settings.json`. */

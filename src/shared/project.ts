@@ -1,3 +1,4 @@
+import { ANIM_EVENTS_FILE, type AnimEventsByPath } from './anim-events';
 import { ASSET_TAGS_FILE, type AssetTags } from './asset-tags';
 import type { GameSettings } from './game-settings';
 import type { MeshInfo } from './models/mesh-info';
@@ -68,6 +69,9 @@ export const ASSET_TAGS_PATH = PUBLIC_FOLDER + ASSET_TAGS_FILE;
 /** The file with the settings of images, like {@link ASSET_TAGS_PATH}. */
 export const TEXTURE_SETTINGS_PATH = PUBLIC_FOLDER + TEXTURE_SETTINGS_FILE;
 
+/** The file with the events of animation clips, like {@link ASSET_TAGS_PATH}. */
+export const ANIM_EVENTS_PATH = PUBLIC_FOLDER + ANIM_EVENTS_FILE;
+
 /**
  * The folder for scripts, as a path like those of assets. The Project panel shows it in `Assets`,
  * like any other folder there. On disk it is next to `public`, because scripts are source code that
@@ -113,6 +117,8 @@ export interface ProjectContents {
   documents?: ProjectFile[];
   /** Settings of images, from `public/texture-settings.json`. Left out when all have the defaults. */
   textureSettings?: TextureSettingsByPath;
+  /** Events in clips, from `public/anim-events.json`. Left out when no clip has any. */
+  animEvents?: AnimEventsByPath;
   /** The meshes of the project. Left out if there are none. */
   meshes?: MeshInfo[];
   /** Models that were saved again, whose files were updated. Left out if there are none. */

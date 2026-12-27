@@ -1,3 +1,4 @@
+import { ANIM_EVENTS_FILE, animEventsToJson } from '../../../shared/anim-events';
 import type { EaselBridge } from '../../../shared/ipc';
 import { GAME_SETTINGS_FILE } from '../../../shared/game-settings';
 import { PUBLIC_FOLDER, type ProjectContents } from '../../../shared/project';
@@ -13,8 +14,8 @@ const PAUSE = 200;
 const QUIET = 3000;
 
 /**
- * Writes materials, post-processing profiles, animation graphs and the settings of images to the
- * project's folder when they are changed in the editor.
+ * Writes materials, post-processing profiles, animation graphs, the settings of images and the events
+ * of clips to the project's folder when they are changed in the editor.
  */
 export class AssetFiles {
   /** What is in the files that still have to be written, by their path below `public`. */
@@ -37,6 +38,9 @@ export class AssetFiles {
     library.events.on('texture-settings-edited', () =>
       this.save(TEXTURE_SETTINGS_FILE, () => textureSettingsToJson(library.textureSettings)),
     );
+    library.events.on('anim-events-edited', () =>
+      this.save(ANIM_EVENTS_FILE, () => animEventsToJson(library.animEvents)),
+    );
   }
 
   /** Resolves once everything is written. */
@@ -57,6 +61,7 @@ export class AssetFiles {
       ...contents,
       documents,
       ...(textureSettings ? { textureSettings } : {}),
+      ...(this.unsaved.has(ANIM_EVENTS_FILE) ? { animEvents: this.library.animEvents } : {}),
       ...(this.unsaved.has(GAME_SETTINGS_FILE) ? { gameSettings: this.library.game } : {}),
     };
   }

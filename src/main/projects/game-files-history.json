@@ -40,7 +40,7 @@
     "ff19d7b1e23083ff"
   ],
   "src/easel/animation.d.ts": ["e004471dcbdef472"],
-  "src/easel/animation.js": ["5d2eb3d65e345593"],
+  "src/easel/animation.js": ["5d2eb3d65e345593", "e86d160d1bddeabd"],
   "src/easel/api.json": [
     "18aeb7e04c766752",
     "691e2a6935a7bb92",
@@ -95,7 +95,8 @@
     "23938eb70d233331",
     "3bda82f71ee168dc",
     "9436f98ae58ac17d",
-    "ad86e52a8b8d7fd7"
+    "ad86e52a8b8d7fd7",
+    "db61462773ee2653"
   ],
   "src/easel/load-scene.js": [
     "12af9bf58573c40e",
@@ -232,7 +233,8 @@
     "bdea36ed3ea49c08",
     "c34de382263c2171",
     "cedac4e950a0f40b",
-    "dba8bbaeeb97a6dd"
+    "dba8bbaeeb97a6dd",
+    "de2d8b9da93530f9"
   ],
   "src/easel/world-ui.d.ts": ["280b591247bd8149", "4535922cb869bcca", "b390d95e2e910a3b"],
   "src/easel/world-ui.js": [

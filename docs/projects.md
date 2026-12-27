@@ -126,7 +126,8 @@ attributes accept them:
 Anything else is `binary`. The first four are files of Easel ([Assets](assets.md)).
 [Post-processing profiles](post-processing.md) (`.postprocessing.json`) are `json`.
 `public/texture-settings.json`, with the [settings of images](assets.md#texture-settings), is not an
-asset, and the Project panel does not list it.
+asset, and the Project panel does not list it. The same is true for `public/anim-events.json`, with the
+[events in animation clips](assets.md#events-in-clips).
 
 ## Asset tags
 
@@ -166,6 +167,7 @@ project and animation, until the files in `src/easel/` are replaced by those in
 
 Easel only writes the scenes you save, prefabs, scenes that contain a prefab that was changed,
 materials and animation graphs, `public/asset-tags.json`, `public/texture-settings.json`,
+`public/anim-events.json`,
 [`public/game-settings.json`](game-settings.md), what you
 change in the Project panel (new and imported files and folders, moves, renames, deletes), and
 `.easel/`. For code editors it also writes `tsconfig.json` and, before `npm install`,
@@ -179,7 +181,7 @@ first unless that was allowed.
 Easel runs code of the project (its scripts and Vite config) only for Play,
 [phones](#testing-on-a-phone) and builds. When an asset is
 moved or renamed in the Project panel, Easel updates its path in all scenes, prefabs, materials and
-animation graphs that use it, in its tags and in its texture settings, but not in code.
+animation graphs that use it, in its tags, texture settings and animation events, but not in code.
 
 ## Settings in `.easel/`
 
@@ -556,7 +558,8 @@ writes: `EaselScene`, `EaselPrefab`, `EaselObject`, the components (`EaselTransf
 `EaselMeshRenderer`, `EaselAnim`, `EaselCamera`, `EaselSound`, `EaselAudioListener`, `EaselGSplat`,
 `EaselScript`),
 `EaselSoundSlot`, `EaselMesh`, `EaselScriptSchemas`,
-`EaselMaterial`, `EaselPostProcessing`, `EaselAnimGraph`, `EaselAnimLayer` and `EaselTextureSettings`.
+`EaselMaterial`, `EaselPostProcessing`, `EaselAnimGraph`, `EaselAnimLayer`, `EaselAnimEvents`,
+`EaselAnimEvent` (what a script gets for one) and `EaselTextureSettings`.
 `load-scene.js` names them in its comments (`addScene(app, scene)` takes an `EaselScene`), and your
 own code can too: `/** @type {import('./easel/types').EaselScene} */`.
 
@@ -842,8 +845,8 @@ names it, or a file that is in the build for that reason:
   their `needs` returns whether they are on or off.
 
 These are always in the build: files with [tags](#asset-tags), all `.js`, `.mjs`, `.cjs` and `.wasm`
-files, `game-settings.json`, `asset-tags.json`, `texture-settings.json`, and what hosts and browsers ask
-for at the top of `public/`: `*.html`, `favicon.*`, `apple-touch-icon*.png`, `robots.txt`, `ads.txt`,
+files, `game-settings.json`, `asset-tags.json`, `texture-settings.json`, `anim-events.json`, and what
+hosts and browsers ask for at the top of `public/`: `*.html`, `favicon.*`, `apple-touch-icon*.png`, `robots.txt`, `ads.txt`,
 `sitemap*.xml`, `CNAME`, `_headers`, `_redirects`, `.nojekyll`, `.htaccess`, `.well-known/` and the like.
 
 A prefab that is only in scenes as an instance is left out, because the scene holds a copy. Scripts

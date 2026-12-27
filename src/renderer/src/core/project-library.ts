@@ -1,3 +1,4 @@
+import { setAnimEvents, type AnimEvent, type AnimEventsByPath } from '../../../shared/anim-events';
 import {
   animGraphToJson,
   isAnimGraphPath,
@@ -76,6 +77,10 @@ export interface ProjectLibraryEvents {
   'texture-settings-changed': void;
   /** The settings of images changed in the editor, so their file has to be written. */
   'texture-settings-edited': void;
+  /** The events of animation clips changed, in the editor or on disk. */
+  'anim-events-changed': void;
+  /** The events of animation clips changed in the editor, so their file has to be written. */
+  'anim-events-edited': void;
   /** The user asked to see a file in the Project panel. The payload is its path. */
   'reveal-requested': string;
   /** The user asked for the window that edits an animation graph. The payload is its path. */
@@ -178,6 +183,7 @@ export class ProjectLibrary {
   private filesByPath: ReadonlyMap<string, FileInfo> = new Map();
   private _assetTags: Readonly<AssetTags> = {};
   private _textureSettings: Readonly<TextureSettingsByPath> = {};
+  private _animEvents: Readonly<AnimEventsByPath> = {};
 
   /** The tags of assets by their path, for the assets that have any. */
   get assetTags(): Readonly<AssetTags> {
@@ -231,6 +237,34 @@ export class ProjectLibrary {
     if (valuesEqual(settings, this._textureSettings)) return;
     this._textureSettings = settings;
     this.events.emit('texture-settings-changed', undefined);
+  }
+
+  /** What happens in animation clips, by their path. */
+  get animEvents(): Readonly<AnimEventsByPath> {
+    return this._animEvents;
+  }
+
+  /** Replaces the events of a clip, as part of the current undo step. */
+  changeAnimEvents(path: string, events: readonly AnimEvent[], history: History): void {
+    const before = this._animEvents[path] ?? [];
+    const after = setAnimEvents({}, path, events)[path] ?? [];
+    if (valuesEqual(before, after)) return;
+    // Only this clip, so that undoing it leaves alone what else happened since.
+    const restore = (list: readonly AnimEvent[]): void => {
+      this.setAnimEvents(setAnimEvents(this._animEvents, path, list));
+      this.events.emit('anim-events-edited', undefined);
+    };
+    restore(after);
+    history.recordExternal(
+      () => restore(before),
+      () => restore(after),
+    );
+  }
+
+  private setAnimEvents(events: Readonly<AnimEventsByPath>): void {
+    if (valuesEqual(events, this._animEvents)) return;
+    this._animEvents = events;
+    this.events.emit('anim-events-changed', undefined);
   }
 
   /**
@@ -330,6 +364,7 @@ export class ProjectLibrary {
     assetTags = {},
     documents = [],
     textureSettings = {},
+    animEvents = {},
     meshes = [],
     packages = [],
   }: Pick<ProjectContents, 'scripts' | 'assets'> & Partial<ProjectContents>): string[] {
@@ -343,6 +378,7 @@ export class ProjectLibrary {
     setPackageTypes(usableComponentTypes(packages));
     this.filesByPath = new Map(files.map((file) => [file.path, file]));
     this.setTextureSettings(textureSettings);
+    this.setAnimEvents(animEvents);
     const problems = [
       ...this.materials.load(documents),
       ...this.postProcessing.load(documents),

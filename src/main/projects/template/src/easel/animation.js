@@ -5,6 +5,9 @@ import { AnimComponent, AnimTrack } from 'playcanvas';
  * its layers cannot fade to the ones below them, a blend tree stops when a parameter is outside of its
  * clips, and those clips get out of step. So this decides how the clips of a layer are mixed.
  *
+ * It also tells scripts about the events in clips. The engine does that for every clip of a blend tree,
+ * and sometimes twice for the last frame.
+ *
  * It uses parts of the engine that it keeps to itself, which can change with a newer version of it.
  *
  * @typedef {import('playcanvas').AnimComponentLayer} AnimComponentLayer
@@ -20,16 +23,32 @@ const restPoses = new WeakMap();
 /** The node of a blend tree that a clip of the engine plays, or null for the clip of a state. */
 const nodes = new WeakMap();
 
+/** The events that the clips of the component that is updated now have passed. */
+let passed = [];
+/** In seconds. An event at the time of a frame counts for the next one, also if it is rounded. */
+const TOLERANCE = 1e-6;
+
 // Only once, also if a script imports a second copy of this file.
 const IS_EXTENDED = Symbol.for('easel.animation');
 if (!AnimComponent.prototype[IS_EXTENDED]) {
-  const { _addLayer } = AnimComponent.prototype;
+  const { _addLayer, update } = AnimComponent.prototype;
   Object.defineProperty(AnimComponent.prototype, IS_EXTENDED, { value: true });
   // Everything that makes layers calls this, also the copy of an entity.
   AnimComponent.prototype._addLayer = function (data) {
     const layer = _addLayer.call(this, data);
     extendLayer(this, layer, data.moves);
     return layer;
+  };
+  AnimComponent.prototype.update = function (dt) {
+    const others = passed;
+    const events = (passed = []);
+    update.call(this, dt);
+    passed = others;
+    // Only now, because scripts can change anything, such as the state or the parameters.
+    for (const event of events) {
+      if (this.entity.anim !== this) break; // a script removed it
+      this.fire(event.name, event);
+    }
   };
 }
 
@@ -60,8 +79,20 @@ function extendLayer(component, layer, moves = []) {
     assignAnimation.call(this, children.get(path)?.path ?? path, track, ...rest);
     for (const reset of resets) reset();
   };
+  const { update } = controller;
+  controller._eventHandler = null; // the engine would fire them too
+  controller.update = function (dt) {
+    const before = evaluator._clips.some(hasEvents) ? [...evaluator._clips] : [];
+    const start = passed.length;
+    update.call(this, dt);
+    // A transition that is over takes away clips, which got this far in the same moment.
+    const gone = before.filter((clip) => !evaluator._clips.includes(clip));
+    if (gone.length > 0) passed.splice(start, 0, ...eventsOf(layer, gone, dt, true));
+  };
   evaluator.update = (dt) => {
-    moveClips(evaluator, children, dt);
+    keepInStep(evaluator._clips, children);
+    if (evaluator._clips.some(hasEvents)) passed.push(...eventsOf(layer, evaluator._clips, dt));
+    moveClips(evaluator, dt);
     applyLayer(component, layer, index, evaluator);
   };
 }
@@ -126,27 +157,78 @@ function followParameters(tree, findParameter) {
   return () => (known = []);
 }
 
+/** Puts all clips of a blend tree where its first one is. */
+function keepInStep(clips, children) {
+  /** How far the tree is that the current clips are of, from 0 to 1. */
+  let phase = 0;
+  for (const clip of clips) {
+    if (!nodes.has(clip)) nodes.set(clip, children.get(clip.name.split('.')[0]) ?? null);
+    const node = nodes.get(clip);
+    if (!node) continue;
+    node.parent.calculateWeights();
+    clip.speed = node.speed;
+    const { duration } = clip.track;
+    if (isFirst(clip)) phase = duration > 0 ? clip.time / duration : 0;
+    else clip.time = phase * duration;
+  }
+}
+
+/** Whether it is the first clip of a blend tree. */
+function isFirst(clip) {
+  const node = nodes.get(clip);
+  return Boolean(node) && node.parent._children[0] === node;
+}
+
+// --- Events ------------------------------------------------------------------------------------
+
+function hasEvents(clip) {
+  return clip.track.events.length > 0;
+}
+
+/**
+ * The events that clips of a layer pass in some seconds. Those of a blend tree do the same at the same
+ * time, such as a step, so only the one that is seen most counts.
+ * @param isEnd - Whether there is no next frame for the events at the end of this one.
+ */
+function eventsOf(layer, clips, dt, isEnd = false) {
+  if (layer.weight === 0) return [];
+  const counting = [];
+  for (const clip of clips) {
+    const isSameTree = nodes.get(clip) && !isFirst(clip);
+    if (!isSameTree) counting.push(clip);
+    else if (clip.blendWeight > counting.at(-1).blendWeight) counting[counting.length - 1] = clip;
+  }
+  return counting.flatMap((clip) => {
+    const { track, name, speed, blendWeight } = clip;
+    if (!clip._playing || !(blendWeight > 0)) return [];
+    const [state] = nodes.get(clip)?.path.split('.') ?? name.split('.');
+    return track.events
+      .filter(({ time }) => isPassed(time, clip, speed * dt, isEnd))
+      .map((event) => ({ track, ...event, layer: layer.name, state }));
+  });
+}
+
+/** Whether a clip gets to a time in it when it moves on, once in every round. */
+function isPassed(time, { time: now, loop, track: { duration } }, step, isEnd) {
+  if (!(duration > 0) || step === 0) return false;
+  // A clip that is played backwards is like one with everything the other way around.
+  const at = (seconds) => (step > 0 ? seconds : duration - seconds);
+  const from = at(now) - TOLERANCE;
+  const next = at(Math.min(Math.max(time, 0), duration));
+  const rounds = loop ? Math.max(0, Math.ceil((from - next) / duration)) : 0;
+  const position = next + rounds * duration;
+  const to = from + Math.abs(step) + (isEnd ? 2 * TOLERANCE : 0);
+  return position >= from && position < to;
+}
+
 // --- Mixing ------------------------------------------------------------------------------------
 
 /** Moves the clips of a layer on, and mixes what they do to each object. */
-function moveClips(evaluator, children, dt) {
-  /** How far the blend tree is that the current clips are of, from 0 to 1. */
-  let phase = 0;
+function moveClips(evaluator, dt) {
   evaluator._clips.forEach((clip, i) => {
-    if (!nodes.has(clip)) nodes.set(clip, children.get(clip.name.split('.')[0]) ?? null);
-    const node = nodes.get(clip);
     const { blendWeight: weight } = clip;
-    const { duration } = clip.track;
-    let isFirst = false;
-    if (node) {
-      node.parent.calculateWeights();
-      clip.speed = node.speed;
-      // The first clip of a tree always moves on, and the others are where it is.
-      isFirst = node.parent._children[0] === node;
-      if (isFirst) phase = duration > 0 ? clip.time / duration : 0;
-      else clip.time = phase * duration;
-    }
-    if (weight > 0 || isFirst) clip._update(dt);
+    // The first clip of a tree always moves on, because the others follow it.
+    if (weight > 0 || isFirst(clip)) clip._update(dt);
     if (weight > 0) mix(evaluator._inputs[i], evaluator._outputs[i], weight);
   });
 }

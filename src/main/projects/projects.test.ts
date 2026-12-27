@@ -463,6 +463,10 @@ describe('changing files of a ProjectSession', () => {
       JSON.stringify({ objects: [{ components: [component] }] }),
     );
     write('public/texture-settings.json', '{ "textures": { "wood.png": { "mipmaps": false } } }');
+    write(
+      'public/anim-events.json',
+      '{ "clips": { "Idle.anim.glb": [{ "time": 1, "name": "a" }] } }',
+    );
     const { contents } = await session().move(
       ['wood.png', 'Idle.anim.glb', 'Crate.mesh.glb'].map((path) => ({
         from: path,
@@ -473,6 +477,25 @@ describe('changing files of a ProjectSession', () => {
     expect(readFileSync(graph, 'utf8')).toContain('"crate/Idle.anim.glb"');
     expect(readFileSync(scene, 'utf8')).toContain('"crate/Crate.mesh.glb"');
     expect(contents.textureSettings).toEqual({ 'crate/wood.png': { mipmaps: false } });
+    expect(contents.animEvents).toEqual({ 'crate/Idle.anim.glb': [{ time: 1, name: 'a' }] });
+    expect(contents.files.map(({ path }) => path)).not.toContain('public/anim-events.json');
+  });
+
+  it('copies the events of clips, and forgets those of deleted ones', async () => {
+    write('public/Walk.anim.glb', 'clip');
+    const file = write(
+      'public/anim-events.json',
+      '{ "clips": { "Walk.anim.glb": [{ "time": 0.5, "name": "step" }] } }',
+    );
+    const project = session();
+    const copied = await project.copy(['Walk.anim.glb'], null);
+    const events = [{ time: 0.5, name: 'step' }];
+    const [copy] = copied.added;
+    expect(copied.contents.animEvents).toEqual({ 'Walk.anim.glb': events, [copy!]: events });
+    const trash = (path: string): Promise<void> => rm(path);
+    const { contents } = await project.delete(['Walk.anim.glb'], trash);
+    expect(contents.animEvents).toEqual({ [copy!]: events });
+    expect(readFileSync(file, 'utf8')).not.toContain('"Walk.anim.glb"');
   });
 
   it('copies selected files and folders once, keeping extensions and asset settings', async () => {

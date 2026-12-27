@@ -55,6 +55,11 @@ describe('AssetFiles', () => {
 
     library.changeTextureSettings(['a.png'], { mipmaps: false }, history);
     expect(files.withUnsaved(contents).textureSettings).toEqual({ 'a.png': { mipmaps: false } });
+    const events = [{ time: 0.5, name: 'step' }];
+    library.changeAnimEvents('Walk.anim.glb', events, history);
+    expect(files.withUnsaved(contents).animEvents).toEqual({ 'Walk.anim.glb': events });
+    history.undo();
+    expect(library.animEvents).toEqual({});
   });
 
   it('writes the settings of images, and tells when that does not work', async () => {

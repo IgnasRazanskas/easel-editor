@@ -572,6 +572,9 @@ this.entity.anim.assignAnimation('Run', run.resource);
 this.entity.anim.baseLayer.transition('Run', 0.2); // blends for 0.2 seconds
 ```
 
+Scripts can also do something at a moment in a clip, such as playing the sound of a step:
+[Events in clips](assets.md#events-in-clips).
+
 Inspector: **Anim** with a checkbox for `enabled`, **Graph** and **Clip** (lists of the project's
 files, which can also be dragged there from the Project panel), **Speed** (0 or more), **Loop** and
 **Autoplay**. While a graph is chosen, **Clip** and **Loop** are hidden, and **Edit Graph** opens
