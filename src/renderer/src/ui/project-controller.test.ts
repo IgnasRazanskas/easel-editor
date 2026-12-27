@@ -400,6 +400,21 @@ describe('changing files with the ProjectController', () => {
     ]);
   });
 
+  it('tells about models that were updated, also while Easel was closed', async () => {
+    const updated = (...warnings: string[]): ProjectContents => ({
+      ...contents([]),
+      updatedModels: [{ name: 'Robot', prefab: null, warnings }],
+    });
+    const { loaded, notify, change } = openProject({ contents: updated() });
+    await loaded;
+    change(updated('Robot.glb: The material Glass has clear coat, which is not supported.'));
+    change(contents([]));
+    expect(notify.mock.calls).toEqual([
+      ['Updated Robot'],
+      ['Updated Robot\nRobot.glb: The material Glass has clear coat, which is not supported.'],
+    ]);
+  });
+
   it('writes what packages ask for together in one go, and tells each what went wrong', async () => {
     const problem = 'b.json is not an asset.';
     const writeAssets = vi.fn<EaselBridge['writeAssets']>((files) => {

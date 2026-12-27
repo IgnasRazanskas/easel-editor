@@ -14,6 +14,8 @@ export class PrefabFiles {
   /** Prefabs that are being written or wait for it, by path. */
   private readonly unsaved = new Map<string, Prefab>();
   private saving: Promise<void> | null = null;
+  /** The ids of prefabs whose files are new, but not yet in the scenes that have them. */
+  private readonly outdated = new Set<string>();
 
   constructor(
     private readonly editor: Editor,
@@ -24,6 +26,26 @@ export class PrefabFiles {
       for (const prefab of prefabs) this.unsaved.set(prefab.path, prefab);
       this.saving ??= this.saveAll();
     });
+  }
+
+  /**
+   * Brings the files of other prefabs and scenes up to date after the files of these prefabs changed,
+   * which the library has to know already.
+   * @param paths Below `public`.
+   */
+  updateUsers(paths: readonly string[]): void {
+    const { library } = this.editor;
+    const { prefabs } = library;
+    const changed = prefabs.all.filter(({ path }) => paths.includes(path));
+    if (changed.length === 0) return;
+    for (const { id } of changed) this.outdated.add(id);
+    for (const prefab of prefabs.all) {
+      if (library.readOnlyReason(prefab.path) !== null) continue;
+      if (changed.some(({ id }) => id !== prefab.id && prefabs.dependsOn(prefab.id, id))) {
+        this.unsaved.set(prefab.path, prefab);
+      }
+    }
+    this.saving ??= this.saveAll();
   }
 
   /** Resolves once everything is written. */
@@ -39,8 +61,9 @@ export class PrefabFiles {
 
   private async saveAll(): Promise<void> {
     // More can change while files are being written.
-    while (this.unsaved.size > 0) {
-      const saved = new Set<string>();
+    while (this.unsaved.size > 0 || this.outdated.size > 0) {
+      const saved = new Set(this.outdated);
+      this.outdated.clear();
       for (const [path, prefab] of this.unsaved) {
         await this.save(prefab);
         saved.add(prefab.id);

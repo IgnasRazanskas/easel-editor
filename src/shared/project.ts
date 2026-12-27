@@ -115,8 +115,20 @@ export interface ProjectContents {
   textureSettings?: TextureSettingsByPath;
   /** The meshes of the project. Left out if there are none. */
   meshes?: MeshInfo[];
+  /** Models that were saved again, whose files were updated. Left out if there are none. */
+  updatedModels?: ModelUpdate[];
   /** Messages for the user, such as syntax errors in scripts. */
   problems: string[];
+}
+
+/** The files of a model were brought up to date. */
+export interface ModelUpdate {
+  /** The name of the model. */
+  name: string;
+  /** The path of its prefab like those of assets, or null if that is the same as before. */
+  prefab: string | null;
+  /** What of the model could not be kept, for the user. */
+  warnings: string[];
 }
 
 // --- Changing files ----------------------------------------------------------------------------

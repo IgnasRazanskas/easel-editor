@@ -124,6 +124,7 @@ export class ProjectController implements FileActions {
       // After the folders are known, and before the scene, which opens with its own view.
       this.settings.load(open.project, open.userSettings);
       this.documents.openProject(open.project.name, open.scene, open.recovered);
+      this.followModels(open.contents); // the open scene is up to date already
       return true;
     } catch (error) {
       this.notify(`Could not load the project: ${String(error)}`);
@@ -360,6 +361,17 @@ export class ProjectController implements FileActions {
     const before = JSON.stringify(this.editor.library.scripts);
     this.show(contents);
     if (JSON.stringify(contents.scripts) !== before) this.notify('Scripts reloaded');
+    this.followModels(contents);
+  }
+
+  /** Tells about models that were saved again, and updates what uses their prefabs. */
+  private followModels({ updatedModels = [] }: ProjectContents): void {
+    if (updatedModels.length === 0) return;
+    const names = [...new Set(updatedModels.map(({ name }) => name))];
+    const warnings = updatedModels.flatMap((model) => model.warnings);
+    const told = warnings.length > 0 ? [summarize(warnings)] : [];
+    this.notify([`Updated ${names.join(', ')}`, ...told].join('\n'));
+    this.prefabFiles.updateUsers(updatedModels.flatMap(({ prefab }) => prefab ?? []));
   }
 
   private show(contents: ProjectContents): void {

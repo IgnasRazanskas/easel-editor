@@ -81,6 +81,30 @@ describe('PrefabFiles', () => {
     expect(notify.mock.calls).toEqual([['Updated prefabs in other scenes: Closed']]);
   });
 
+  it('updates what uses a prefab whose file was changed by something else', async () => {
+    const cube = createCube();
+    const { path } = editor.prefabs.prefabOf(cube)!;
+    const other = editor.prefabs.instantiate(editor.prefabs.prefabOf(cube)!);
+    editor.prefabs.createVariant(other, 'prefabs');
+    await files.settled();
+    disk.set('public/scenes/Closed.scene.json', editor.serialize());
+
+    const file = `public/${path}`;
+    disk.set(file, disk.get(file)!.replace('builtin:cube', 'builtin:torus'));
+    const prefabs = [...disk]
+      .filter(([name]) => name.endsWith('.prefab.json'))
+      .map(([name, contents]) => ({ path: name.slice('public/'.length), contents }));
+    editor.prefabs.load(prefabs);
+    write.mockClear();
+    files.updateUsers([path]);
+    await files.settled();
+    expect(write.mock.calls.map(([written]) => written.path)).toEqual([
+      'public/prefabs/Cube Variant.prefab.json',
+      'public/scenes/Closed.scene.json',
+    ]);
+    for (const contents of disk.values()) expect(contents).not.toContain('builtin:cube');
+  });
+
   it('keeps what is being written when older files are read meanwhile', async () => {
     const cube = createCube();
     await files.settled();
