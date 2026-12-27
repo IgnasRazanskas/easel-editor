@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ProjectsBridge } from '../../../shared/ipc';
 import type { RecentProject } from '../../../shared/project';
 import { Launcher } from './launcher';
@@ -9,6 +9,17 @@ const DAY = 24 * 60 * 60_000;
 let list: RecentProject[];
 let projects: ProjectsBridge;
 let launcher: Launcher;
+
+// jsdom has no modal dialogs.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
+});
 
 beforeEach(() => {
   const now = Date.now();
@@ -22,6 +33,10 @@ beforeEach(() => {
     choose: vi.fn(() => Promise.resolve()),
     open: vi.fn(() => Promise.resolve()),
     remove: vi.fn((path: string) => {
+      list = list.filter((p) => p.path !== path);
+      return Promise.resolve();
+    }),
+    delete: vi.fn((path: string) => {
       list = list.filter((p) => p.path !== path);
       return Promise.resolve();
     }),
@@ -43,7 +58,7 @@ it('lists the projects with when they were opened', async () => {
 
 it('opens a project, shows its folder and takes it off the list', async () => {
   await launcher.refresh();
-  const [open, showFolder, remove] = buttonsOf(rows()[0]);
+  const [open, showFolder, , remove] = buttonsOf(rows()[0]);
   open?.click();
   expect(projects.open).toHaveBeenCalledWith('F:\\games\\rocket');
   showFolder?.click();
@@ -55,7 +70,39 @@ it('opens a project, shows its folder and takes it off the list', async () => {
 
 it('only offers to remove a project whose folder is gone', async () => {
   await launcher.refresh();
-  expect(buttonsOf(rows()[1]).map((b) => b.disabled)).toEqual([true, true, false]);
+  expect(buttonsOf(rows()[1]).map((b) => b.disabled)).toEqual([true, true, true, false]);
+});
+
+it('deletes a project only after its name is typed', async () => {
+  await launcher.refresh();
+  const dialog = () => document.querySelector('dialog');
+  const ask = (): void => buttonsOf(rows()[0])[2]?.click();
+  const agree = () => dialog()!.querySelector<HTMLButtonElement>('[type="submit"]')!;
+  const type = (text: string): void => {
+    const input = dialog()!.querySelector('input')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+  };
+
+  ask();
+  expect(dialog()!.textContent).toContain('F:\\games\\rocket');
+  expect(agree().disabled).toBe(true);
+  type('rocket');
+  expect(agree().disabled).toBe(true);
+  dialog()!
+    .querySelector('form')!
+    .dispatchEvent(new Event('submit', { cancelable: true }));
+  [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!.click();
+  expect(dialog()).toBeNull();
+  expect(projects.delete).not.toHaveBeenCalled();
+
+  ask();
+  type('Rocket');
+  expect(agree().disabled).toBe(false);
+  agree().click();
+  await vi.waitFor(() => expect(rows()).toHaveLength(1));
+  expect(projects.delete).toHaveBeenCalledExactlyOnceWith('F:\\games\\rocket');
+  expect(dialog()).toBeNull();
 });
 
 it('shows the app icon of a game in place of its initial', async () => {

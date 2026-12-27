@@ -219,7 +219,24 @@ async function showProjectFolder(path: string): Promise<void> {
   if (problem) throw new Error(problem);
 }
 
-/** The launcher can only name projects on the list, so it cannot open just any path. */
+/** Moves the folder of a project to the Recycle Bin or Trash, and takes it off the list. */
+async function deleteProject(path: string): Promise<void> {
+  const project = findRegistered(path);
+  try {
+    await shell.trashItem(resolve(project.path));
+  } catch (error) {
+    const trash = process.platform === 'win32' ? 'Recycle Bin' : 'Trash';
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `${project.path} could not be moved to the ${trash}. Close the programs that use its files, ` +
+        `such as a code editor or a terminal, and try again.\n\n${reason}`,
+      { cause: error },
+    );
+  }
+  registry.remove(project.path);
+}
+
+/** The launcher can only name projects on the list, so it cannot open or delete just any path. */
 function findRegistered(path: string): ProjectInfo {
   const project = registry.find(path);
   if (!project) throw new Error(`${path} is not in the list of projects.`);
@@ -271,13 +288,16 @@ function currentWindow(): BrowserWindow | null {
 }
 
 /** Runs something that may switch projects, one at a time, and shows what went wrong. */
-async function switchProject(command: () => Promise<void>): Promise<void> {
+async function switchProject(
+  command: () => Promise<void>,
+  problem = 'Could not open the project.',
+): Promise<void> {
   if (isSwitchingProject) return;
   isSwitchingProject = true;
   try {
     await command();
   } catch (error) {
-    await showError(currentWindow(), 'Could not open the project.', error);
+    await showError(currentWindow(), problem, error);
   } finally {
     isSwitchingProject = false;
   }
@@ -305,9 +325,13 @@ async function readStartScene({ project, settings }: ProjectSession): Promise<Op
 // --- Messages from the launcher --------------------------------------------------------------
 
 function registerLauncherIpc(): void {
-  const withPath = (path: unknown, command: (path: string) => Promise<void>): Promise<void> => {
+  const withPath = (
+    path: unknown,
+    command: (path: string) => Promise<void>,
+    problem?: string,
+  ): Promise<void> => {
     if (typeof path !== 'string') throw new TypeError('Expected the path of a project');
-    return switchProject(() => command(path));
+    return switchProject(() => command(path), problem);
   };
   ipcMain.handle(IpcChannel.ListProjects, async () => (await registry.recent()).map(withDetails));
   ipcMain.handle(IpcChannel.NewProject, () => switchProject(chooseNewProject));
@@ -321,6 +345,9 @@ function registerLauncherIpc(): void {
   ipcMain.handle(IpcChannel.RemoveProject, (_event, path: unknown) => {
     if (typeof path === 'string') registry.remove(path);
   });
+  ipcMain.handle(IpcChannel.DeleteProject, (_event, path: unknown) =>
+    withPath(path, deleteProject, 'Could not delete the project.'),
+  );
   ipcMain.handle(IpcChannel.ReadChangelog, () => updates.read());
   ipcMain.handle(IpcChannel.CheckForUpdates, () => updates.check());
 }

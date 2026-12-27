@@ -4,6 +4,7 @@ import { h } from '../ui/dom';
 import logo from '../assets/logo.png';
 import { icon, type IconName } from '../ui/icons';
 import { ChangelogPanel } from './changelog';
+import { askToDeleteProject } from './delete-project';
 import './launcher.css';
 import { timeAgo } from './time-ago';
 
@@ -107,13 +108,20 @@ export class Launcher {
     showFolder.disabled = missing;
     showFolder.addEventListener('click', () => void this.projects.showFolder(path));
 
+    const deleteFiles = iconButton('trash', 'Delete project and its files', name);
+    deleteFiles.classList.add('danger');
+    deleteFiles.disabled = missing;
+    deleteFiles.addEventListener('click', () => {
+      void askToDeleteProject(project, () => this.projects.delete(path)).then(() => this.refresh());
+    });
+
     const remove = iconButton('close', 'Remove from list (keeps the files)', name);
     remove.addEventListener('click', () => {
       void this.projects.remove(path).then(() => this.refresh());
     });
 
     const rowClass = missing ? 'project-row missing' : 'project-row';
-    return h('li', { class: rowClass }, open, version, time, showFolder, remove);
+    return h('li', { class: rowClass }, open, version, time, showFolder, deleteFiles, remove);
   }
 }
 

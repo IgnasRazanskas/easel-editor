@@ -28,8 +28,15 @@ cards stay in a centered column.
 - **Settings…**, left of **Open Project…**, opens the [Settings window](#settings) with only the
   preferences for all projects, since no project is open.
 - Clicking a project opens it with the scene it was left with, or else the `startScene` of
-  `.easel/project.json`. The buttons on its card show its folder in Explorer, or take it off the
-  list without touching its files.
+  `.easel/project.json`. The buttons on its card show its folder in Explorer, delete the project
+  (trash can), or take it off the list without touching its files (**X**).
+- **Delete project and its files**, the trash can, asks first: type the name of the project as the
+  card shows it, with the same capitals, and click **Delete Project** or press `Enter`. That moves
+  the whole folder of the project, also files that Easel did not make, to the Recycle Bin or Trash,
+  and takes the project off the list. To get it back, restore the folder from there and use
+  **Open Project…**. If the folder cannot be moved, for example because a program uses its files,
+  Easel says so and the project stays on the list. A project whose folder is gone can only be taken
+  off the list.
 
 **File ▸ All Projects…** in the editor goes back to this list. This window has no menu bar on Windows
 and Linux: the [menus](#menus) are only in the editor window.

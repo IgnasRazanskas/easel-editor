@@ -169,6 +169,9 @@
   background: var(--bg-button-hover);
   color: var(--text);
 }
+.project-row .icon-button.danger:hover:not(:disabled) {
+  color: var(--missing);
+}
 .project-row .icon-button:disabled {
   background: transparent;
   opacity: 0.35;

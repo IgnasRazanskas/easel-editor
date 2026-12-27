@@ -216,6 +216,8 @@ export interface ProjectsBridge {
   open: (path: string) => Promise<void>;
   /** Takes a project off the list. Its files are not touched. */
   remove: (path: string) => Promise<void>;
+  /** Moves the folder of a project to the Recycle Bin or Trash, and takes it off the list. */
+  delete: (path: string) => Promise<void>;
   /** Opens the project's folder in the system's file manager. */
   showFolder: (path: string) => Promise<void>;
 }
@@ -616,6 +618,7 @@ export const IpcChannel = {
   ChooseProject: 'easel:choose-project',
   OpenProject: 'easel:open-project',
   RemoveProject: 'easel:remove-project',
+  DeleteProject: 'easel:delete-project',
   ShowProjectFolder: 'easel:show-project-folder',
   ReadChangelog: 'easel:read-changelog',
   CheckForUpdates: 'easel:check-for-updates',

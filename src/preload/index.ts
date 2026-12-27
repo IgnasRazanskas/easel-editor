@@ -56,6 +56,7 @@ const projects: ProjectsBridge = {
   choose: () => ipcRenderer.invoke(IpcChannel.ChooseProject) as Promise<void>,
   open: (path) => ipcRenderer.invoke(IpcChannel.OpenProject, path) as Promise<void>,
   remove: (path) => ipcRenderer.invoke(IpcChannel.RemoveProject, path) as Promise<void>,
+  delete: (path) => ipcRenderer.invoke(IpcChannel.DeleteProject, path) as Promise<void>,
   showFolder: (path) => ipcRenderer.invoke(IpcChannel.ShowProjectFolder, path) as Promise<void>,
 };
 
