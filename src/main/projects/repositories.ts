@@ -19,10 +19,10 @@ const EVERYTHING = '--depth=2147483647';
 /** A repository that is looked at. Its files are only fetched when they are asked for. */
 export interface Repository {
   readonly url: string;
-  /** The tags that name a version, newest first, and then the default branch. */
+  /** The tags that name a version, newest first. Empty if its author made none yet. */
   readonly versions: PackageVersion[];
-  /** The version to use when none is chosen. */
-  readonly suggested: PackageVersion;
+  /** The version to use when none is chosen. Undefined if there are none. */
+  readonly suggested: PackageVersion | undefined;
   /** The names of the files and folders at the top of a version. */
   names(commit: string): Promise<string[]>;
   /** Rejects if the version has no such file, or if it is too large. */
@@ -90,18 +90,14 @@ async function openRepository(url: string, folder: string): Promise<Repository> 
     .filter(({ name }) => isVersionName(name))
     .sort((a, b) => compareVersions(b.name, a.name))
     .slice(0, MAX_VERSIONS);
-  let branch: PackageVersion | undefined;
+  let branch: { name: string; commit: string } | undefined;
   try {
     const name = await run(['symbolic-ref', '--short', 'HEAD']);
-    const latest = await run(['log', '-1', '--format=%H%x09%cI', 'HEAD']);
-    const [commit = '', date = ''] = latest.split('\t');
-    branch = { name, commit, date, branch: true };
-    versions.push(branch);
+    branch = { name, commit: await run(['rev-parse', '--verify', 'HEAD']) };
   } catch {
     // It has no default branch.
   }
-  const suggested = suggestedVersion(versions);
-  if (!suggested) throw new Error('The repository is empty.');
+  if (!branch && versions.length === 0) throw new Error('The repository is empty.');
 
   let history: Promise<ReadonlySet<string>> | undefined;
   const readHistory = async (): Promise<ReadonlySet<string>> => {
@@ -114,7 +110,7 @@ async function openRepository(url: string, folder: string): Promise<Repository> 
   return {
     url,
     versions,
-    suggested,
+    suggested: suggestedVersion(versions),
     names: async (commit) => (await run(['ls-tree', '--name-only', '-z', commit])).split('\0'),
     read: (commit, path, maxBytes) =>
       git(['-C', folder, 'show', `${commit}:${path}`], cwd, maxBytes),

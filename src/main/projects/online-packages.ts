@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { MAX_IMAGE_BYTES, readPackageListing } from '../../shared/package-listing';
-import type { OnlinePackage } from '../../shared/packages';
+import type { OnlinePackage, PackageVersion } from '../../shared/packages';
 import { asRecord } from '../../shared/records';
 import { writeJson } from './json-file';
 import {
@@ -96,7 +96,12 @@ function readOnlineList(): OnlineList {
   const others = Object.entries(asRecord(data.repositories)).filter(([, value]) =>
     Array.isArray(asRecord(value)['versions']),
   );
-  return { packages: packages as Records, repositories: Object.fromEntries(others) as never };
+  const list = { packages, repositories: Object.fromEntries(others) } as OnlineList;
+  // Lists from before versions were required also have the default branch in them.
+  for (const known of [...Object.values(list.packages), ...Object.values(list.repositories)]) {
+    known.versions = known.versions.filter(({ branch }) => !branch);
+  }
+  return list;
 }
 
 export function readOnline(): Records {
@@ -164,6 +169,14 @@ export function rememberVersions(name: string, { url, versions }: Repository): v
   });
 }
 
+/** The version to use when none is chosen. Throws if the author has not published one yet. */
+export function requireVersion({ url, suggested }: Repository): PackageVersion {
+  if (suggested) return suggested;
+  throw new Error(
+    `The package at ${url} has no versions yet. Its author has to publish one first, with a tag such as v1.0.0. To try a package of your own, use Add from Folder….`,
+  );
+}
+
 // --- Addresses and names ------------------------------------------------------------------------
 
 /** The name that a package gives itself, or else that of its folder or repository. */
@@ -213,8 +226,7 @@ interface PreviewImage {
 }
 
 /** Reads what a version says about itself. Rejects if the repository is not a package. */
-async function previewOf(repository: Repository): Promise<Preview> {
-  const { commit } = repository.suggested;
+async function previewOf(repository: Repository, { commit }: PackageVersion): Promise<Preview> {
   const names = await repository.names(commit);
   const parts = /^(?:scripts|assets|components|game|editor|index\.(?:[cm]?[jt]s|[jt]sx))$/;
   if (!names.some((name) => parts.test(name))) throw new Error(NOT_A_PACKAGE);
@@ -315,7 +327,7 @@ export function addOnlinePackage(address: string, name: string): Promise<string>
   if (name) checkNameIsFree(name);
   return withRepositories(async (open) => {
     const repository = await open(url);
-    const preview = await previewOf(repository);
+    const preview = await previewOf(repository, requireVersion(repository));
     const needs = readPackageNeeds(preview.info);
     if (name) checkFixedName(needs, name);
     const chosen = name || (needs.name ?? suggestName(preview.info, url));
@@ -332,8 +344,9 @@ export async function checkOnlinePackage(root: string, name: string): Promise<vo
   const wasListed = findOnline(name) !== undefined;
   await withRepositories(async (open) => {
     const repository = await open(url);
-    const isNews = repository.suggested.commit !== previewedCommit(name);
-    const preview = isNews ? await previewOf(repository) : null;
+    const { suggested } = repository;
+    const isNews = suggested !== undefined && suggested.commit !== previewedCommit(name);
+    const preview = isNews ? await previewOf(repository, suggested) : null;
     const listed = findOnline(name);
     if (wasListed && !listed) return; // it was taken off the list in the meantime
     // The description is that of the package on the list, which can be another one.

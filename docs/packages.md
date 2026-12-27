@@ -174,7 +174,7 @@ A dependency has these fields. npm's own `dependencies` have no meaning for Ease
 - Newer versions fit too, as long as the first number stays the same: `1.2.0` takes 1.2.0 and newer,
   but not 2.0.0. Below 1.0.0 the second number counts: `0.3.1` takes 0.3.1 and newer, but not 0.4.0.
   There are no ranges such as `^1.0.0` or `>=1`.
-- The version of a downloaded package is that of its tag. For a branch or a folder, it is `version` in
+- The version of a downloaded package is that of its tag. For a folder, it is `version` in
   its `package.json`.
 - The code of the package imports the other one by its name: `import { connect } from 'net';`.
 
@@ -189,8 +189,8 @@ It needs other packages:
 ```
 
 - What the project has and fits stays as it is. Otherwise Easel takes the newest version that fits and is
-  not a preview. Each package is there once, for all that need it. The same happens with **Update** and
-  **Use This Version**.
+  not a preview. Each package is there once, for all that need it. The same happens when you update,
+  downgrade or choose another version.
 - If you have a folder with the name of a needed package on this computer, the project uses that.
 - `"auto": true` in `.easel/packages.json` marks packages that are only there because another one needs
   them. When you remove that one, Easel asks whether to remove them too: **Remove All**, or **Keep** if
@@ -515,7 +515,8 @@ package to see it on the right. Changes take effect immediately.
      to anywhere in the window.
 2. Click **Import** to link the package to the open project. For an online package, choose a
    version in the menu first, or leave the newest. It is downloaded if this computer does not
-   have it. The menu shows the date of each version, and which are downloaded.
+   have it. The menu shows the date of each version, and which are downloaded. An online package
+   without any [version](#online-packages) cannot be imported.
 3. **Remove** takes away just this project's link. The files of the package stay. Update code
    and asset references before removing a package that is in use.
 
@@ -544,9 +545,10 @@ use the arrow keys or **‹** and **›** for the others. The **X** closes it. B
 | **Source**             | The address of the repository, which opens in the browser, or a folder                                                                                                                                                   |
 | **Folder**             | Where it is on this computer                                                                                                                                                                                             |
 
-- **Update** changes this project to the newest version, and **Use This Version** to any other
-  one in the menu. Other projects keep the version that they use. See
-  [Versions of a project](#versions-of-a-project).
+- The button next to the menu with the versions changes this project to the chosen one:
+  **Update to v1.3.0** for a newer one and **Downgrade to v1.1.0** for an older one. It is
+  **Use This Version** if the project uses no version yet, such as a folder of yours. Other projects
+  keep the version that they use. See [Versions of a project](#versions-of-a-project).
 - **Use My Folder…** makes this project use a folder of your own instead of the version, on this
   computer only. **Stop Using My Folder** goes back to the version.
 - **Edit a Copy…** clones the repository at the version of this project to a new or empty folder
@@ -610,7 +612,8 @@ version it uses, and Easel downloads that once per computer. This needs
 
 To publish a package, put its files at the top of a repository of its own: `index.js`,
 `scripts/`, `assets/`, `components/`, `game/` or `editor/`, and a [`package.json`](#describing-a-package). Then give
-each version a tag and push it.
+each version a tag and push it. A release on GitHub makes such a tag too. **A package needs at least one
+version**: without one, Easel does not add it.
 
 ```sh
 git tag v1.2.0
@@ -620,9 +623,12 @@ git push origin main v1.2.0
 - A tag is a version if it is a number of one to three parts, with or without a `v`:
   `v1.2.0`, `1.2` or `2.0.0-beta.1`. Easel ignores other tags. It orders versions by number
   and lists the newest 200.
-- The default branch, such as `main`, is listed last and always has the latest changes. It
-  is what is used when there are no version tags. A project that chose it stays at the commit it
-  had, until **Update** gets the latest one.
+- Commits after the newest tag are in no version, so nobody gets them until the next tag. Unfinished
+  work can be pushed at any time. To try it in a game, link the folder of the package with
+  **Add from Folder…** or **Use My Folder…**.
+- The default branch, such as `main`, is not offered. A project from before versions were required
+  can still say that it uses one. It stays at that commit, on every computer, until the user chooses a
+  version. The Package Manager says so.
 - Do not move a tag to another commit. Projects that use the version keep the old commit. If
   that is not in the history of the default branch either, other computers cannot download it.
 - The newest version without a suffix like `-beta.1` is the suggested one. Its
@@ -656,10 +662,10 @@ Everyone who opens the game gets the same one, in Easel, `npm run dev` and build
 }
 ```
 
-- `commit` is what counts, with all of its digits. `version` is the name of the tag or branch
-  that it came from. Let the Package Manager write them, because they have to fit together and
-  the files have to be downloaded.
-- Two projects on one computer can use different versions at the same time. **Update** changes
+- `commit` is what counts, with all of its digits. `version` is the name of the tag that it came
+  from. Let the Package Manager write them, because they have to fit together and the files have to
+  be downloaded.
+- Two projects on one computer can use different versions at the same time. An update changes
   only the open project. Each version has a folder of its own that never changes.
 - The files of a version cannot be changed, because other projects can use it too: saving its
   prefabs, materials, sprites and animation graphs is refused with a message, and the files on

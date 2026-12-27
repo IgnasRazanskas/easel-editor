@@ -12,7 +12,7 @@ import { isSameRepository } from './repository-url';
 
 /** Where the packages come from that a project does not have yet. */
 export interface PackageSource {
-  /** The versions in a repository, newest first, and then its default branch. */
+  /** The versions in a repository, newest first. */
   versions(url: string): Promise<readonly PackageVersion[]>;
   describe(name: string, url: string, version: PackageVersion): Promise<PackageState>;
   /** Whether a commit is part of a repository. */
@@ -180,13 +180,10 @@ class Resolver {
       compareVersions(a.need.version, b.need.version) < 0 ? b : a,
     );
     const versions = await this.source.versions(first.url);
-    const tags = versions.filter(({ branch }) => !branch);
-    const fitting = tags.filter((version) => fitsVersion(version.name, newest.need.version));
+    const fitting = versions.filter((version) => fitsVersion(version.name, newest.need.version));
     const candidates = [
       ...fitting.filter((version) => !isPreviewVersion(version.name)),
       ...fitting.filter((version) => isPreviewVersion(version.name)),
-      // A repository without versions only has what its package.json says.
-      ...(tags.length === 0 ? versions : []),
     ];
     let problem = '';
     for (const candidate of candidates.slice(0, MAX_TRIES)) {
@@ -202,9 +199,11 @@ class Resolver {
       this.packages.set(name, picked);
       return true;
     }
-    const latest = tags[0]?.name ?? 'none';
-    const lack = problem || ` The newest version at ${first.url} is ${latest}.`;
-    throw new PackageConflict(`${this.sentence(newest)} There is none to use.${lack}`);
+    const [latest] = versions;
+    const known = latest
+      ? ` The newest version at ${first.url} is ${latest.name}.`
+      : ` The package at ${first.url} has no versions yet.`;
+    throw new PackageConflict(`${this.sentence(newest)} There is none to use.${problem || known}`);
   }
 
   /** What was only needed by a version that is not used after all. */

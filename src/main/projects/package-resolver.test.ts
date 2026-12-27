@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isVersionName, type PackageVersion } from '../../shared/packages';
+import type { PackageVersion } from '../../shared/packages';
 import { readPackageNeeds } from './package-needs';
 import { PackageConflict, resolvePackages, type PackageSource } from './package-resolver';
 import type { PackageState } from './package-states';
@@ -32,9 +32,8 @@ function repositories(...published: PackageState[]): PackageSource {
       .map(({ pin }) => ({
         ...pin!,
         date: '',
-        ...(isVersionName(pin!.name) ? {} : { branch: true }),
       }))
-      .sort((a, b) => b.name.localeCompare(a.name, 'en', { numeric: true })) as PackageVersion[];
+      .sort((a, b) => b.name.localeCompare(a.name, 'en', { numeric: true }));
   return {
     versions: (url) => Promise.resolve(versionsAt(url)),
     has: (url, commit) => Promise.resolve(versionsAt(url).some((v) => v.commit === commit)),
@@ -149,15 +148,11 @@ it('tells which version is missing, or needs a newer Easel', async () => {
   expect(await resolve([], chosen, preview)).toMatchObject({ net: '1.4.0-beta.1' });
 });
 
-it('uses the branch of a repository without versions, with the version it says', async () => {
-  const onBranch = (version: string): PackageState => ({
-    ...state('net', version),
-    pin: { name: 'main', commit: 'latest' },
-  });
+it('needs a version of a package, and says so if there is none', async () => {
   const chosen = state('inventory', '1.0.0', { net: '1.2.0' });
-  const source = repositories(onBranch('1.2.0'));
-  expect(await resolve([], chosen, source)).toMatchObject({ net: '1.2.0' });
-  await expect(resolve([], chosen, repositories(onBranch('')))).rejects.toThrow('none to use');
+  await expect(resolve([], chosen, repositories())).rejects.toThrow(
+    'There is none to use. The package at https://packages.test/net has no versions yet.',
+  );
 });
 
 it('refuses two packages with one name, but not one with two addresses', async () => {

@@ -33,7 +33,7 @@ const sparks = (change: Partial<CatalogPackage['online']> = {}): CatalogPackage 
   available: false,
   online: {
     url: URL,
-    versions: [V2, V1, MAIN],
+    versions: [V2, V1],
     checked: new Date().toISOString(),
     downloaded: null,
     ...change,
@@ -157,7 +157,7 @@ it('imports the chosen version, and then offers to update it', async () => {
     select().value = name;
     select().dispatchEvent(new Event('change'));
   };
-  expect([...select().options].map((option) => option.value)).toEqual(['v2.0.0', 'v1.0.0', 'main']);
+  expect([...select().options].map((option) => option.value)).toEqual(['v2.0.0', 'v1.0.0']);
   expect(select().value).toBe('v2.0.0');
   choose('v1.0.0');
   list.mockResolvedValue([used(V1)]);
@@ -169,18 +169,34 @@ it('imports the chosen version, and then offers to update it', async () => {
   );
   expect(dialog().querySelector('nav .update')?.textContent).toBe('Update to v2.0.0');
   const others = ['Remove', 'Use My Folder…', 'Edit a Copy…', 'Check for Updates'];
-  expect(labels()).toEqual(['Update', ...others]);
-  choose('main');
-  expect(labels()[0]).toBe('Use This Version');
+  expect(labels()).toEqual(['Update to v2.0.0', ...others]);
   choose('v1.0.0');
   expect(labels()).toEqual(others); // it has that one
   choose('v2.0.0');
 
   list.mockResolvedValue([used(V2)]);
-  await click('Update');
+  await click('Update to v2.0.0');
   expect(change).toHaveBeenLastCalledWith({ action: 'use', name: 'sparks', version: 'v2.0.0' });
   expect(status()).toBe('This project uses "sparks" v2.0.0.');
   expect(labels()).toEqual(others);
+  choose('v1.0.0');
+  await click('Downgrade to v1.0.0');
+  expect(change).toHaveBeenLastCalledWith({ action: 'use', name: 'sparks', version: 'v1.0.0' });
+});
+
+it('asks for a version if a project uses a branch, and offers no package without one', async () => {
+  const none = { versions: [], checked: new Date().toISOString() };
+  await open(used(MAIN));
+  expect(details().textContent).toContain('This project uses main at main-co, which is not a');
+  expect(labels()[0]).toBe('Update to v2.0.0');
+  await open(used(MAIN, { online: { url: URL, downloaded: MAIN, ...none } }));
+  expect(details().textContent).toContain(
+    'It stays the same until its author publishes a version.',
+  );
+  expect(labels()[0]).toBe('Remove');
+  await open(sparks(none));
+  expect(details().textContent).toContain('has not published a version yet');
+  expect(labels()).toEqual(['Check for Updates', 'Delete']);
 });
 
 it('opens for a package that went missing, and downloads the version the project says', async () => {

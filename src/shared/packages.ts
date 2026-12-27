@@ -147,14 +147,17 @@ export interface LocalPackage {
   canFix?: true;
 }
 
-/** A version of an online package: a tag of its repository, or its default branch. */
+/** A version of an online package: a tag of its repository. */
 export interface PackageVersion {
   /** The name of the tag or branch. */
   name: string;
   commit: string;
   /** When it was made, as an ISO date. */
   date: string;
-  /** True for the branch, which has the latest changes under the same name each time. */
+  /**
+   * True for a commit of a branch, which is not a version. Projects from before versions were
+   * required can still use one, but none is offered anymore.
+   */
   branch?: true;
 }
 
@@ -162,7 +165,7 @@ export interface PackageVersion {
 export interface OnlinePackage {
   /** The address of its Git repository. */
   url: string;
-  /** Newest first, and then the default branch. Empty if they were not looked up yet. */
+  /** Newest first. Empty if there are none, or if they were not looked up yet. */
   versions: PackageVersion[];
   /** When the versions were looked up, as an ISO date. */
   checked: string | null;
@@ -348,19 +351,14 @@ export function isPreviewVersion(name: string): boolean {
 
 /** The version to download when none is chosen: the newest that is not a preview. */
 export function suggestedVersion(versions: readonly PackageVersion[]): PackageVersion | undefined {
-  const isStable = ({ name, branch }: PackageVersion): boolean =>
-    !branch && !isPreviewVersion(name);
-  return versions.find(isStable) ?? versions[0];
+  return versions.find(({ name }) => !isPreviewVersion(name)) ?? versions[0];
 }
 
 /** What to download to be up to date. Null if the package is, or is not downloaded. */
 export function packageUpdate({ versions, downloaded }: OnlinePackage): PackageVersion | null {
-  if (!downloaded) return null;
-  if (downloaded.branch) {
-    const latest = versions.find(({ name, branch }) => branch && name === downloaded.name);
-    return latest && latest.commit !== downloaded.commit ? latest : null;
-  }
   const newest = suggestedVersion(versions);
-  if (!newest || newest.branch) return null;
+  if (!downloaded || !newest) return null;
+  // Changes that are not in a version may not be finished, so any version is better.
+  if (downloaded.branch) return newest;
   return compareVersions(newest.name, downloaded.name) > 0 ? newest : null;
 }

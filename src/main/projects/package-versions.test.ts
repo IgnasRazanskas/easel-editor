@@ -36,7 +36,7 @@ it('lets two projects use different versions, and updates only one of them', asy
     available: true,
     url: remote.url,
     usedVersion: 'v1.0.0',
-    versionsHere: ['v1.1.0', 'v1.0.0', 'main'],
+    versionsHere: ['v1.1.0', 'v1.0.0'],
     info: { version: '1.0.0' },
     online: { downloaded: { name: 'v1.0.0', commit: first } },
   });

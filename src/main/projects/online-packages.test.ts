@@ -45,7 +45,7 @@ it('lists a repository with its versions and description before anything is down
   publishVersion('1.9.0');
   publishVersion('2.0.0-beta.1');
   remote.git('tag', 'not-a-version');
-  const latest = remote.publish({ 'package.json': '{}', 'scripts/new.js': '' });
+  remote.publish({ 'package.json': '{}', 'scripts/unfinished.js': '' });
   expect(await add()).toEqual({ name: 'tween' });
   const item = await listed();
   expect(item).toMatchObject({
@@ -58,8 +58,7 @@ it('lists a repository with its versions and description before anything is down
   });
   const versions = item.online!.versions;
   const names = versions.map((version) => version.name);
-  expect(names).toEqual(['v2.0.0-beta.1', 'v1.10.0', 'v1.9.0', 'v1.0.0', 'main']);
-  expect(versions.at(-1)).toMatchObject({ branch: true, commit: latest });
+  expect(names).toEqual(['v2.0.0-beta.1', 'v1.10.0', 'v1.9.0', 'v1.0.0']);
   expect(versions[1]!.commit).toBe(remote.git('rev-parse', 'v1.10.0^{commit}'));
   expect(Date.now() - Date.parse(versions[1]!.date)).toBeLessThan(600_000);
   const modified = expect.any(Number) as number;
@@ -87,9 +86,12 @@ it('looks at a newer version again, and takes the package off the list', async (
   expect(readdirSync(downloadsFolder())).toEqual([]);
 });
 
-it('refuses repositories that are empty or no package', async () => {
+it('refuses repositories that are empty, have no version or are no package', async () => {
   await expect(add()).rejects.toThrow(/empty/);
-  remote.publish({ 'README.md': 'Hello' });
+  remote.publish({ 'index.js': '' });
+  await expect(add()).rejects.toThrow(/has no versions yet/);
+  remote.git('rm', '--quiet', 'index.js');
+  remote.publish({ 'README.md': 'Hello' }, 'v1.0.0');
   await expect(add()).rejects.toThrow(/not a package/);
   expect(await packageCatalog(computer().game)).toEqual([]);
 });

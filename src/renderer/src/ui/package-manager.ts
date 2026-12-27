@@ -1,6 +1,7 @@
 import { FORMER_PARTS } from '../../../shared/former-parts';
 import type { PackagesBridge } from '../../../shared/ipc';
 import {
+  compareVersions,
   describeNeed,
   packageTitle,
   packageUpdate,
@@ -308,7 +309,7 @@ export class PackageManager {
       packageScreenshots(item) ?? '',
       ...this.problems(item),
       ...(online ? [this.versionActions(item, online)] : []),
-      ...folderNotice(item).map((text) => h('p', { class: 'package-notice', text })),
+      ...versionNotice(item).map((text) => h('p', { class: 'package-notice', text })),
       h('div', { class: 'package-actions' }, ...this.actions(item)),
       rows(aboutPackage(item)),
     );
@@ -347,7 +348,6 @@ export class PackageManager {
     });
     for (const version of versions) {
       const notes = [formatDate(version.date)];
-      if (version.branch) notes.push('latest changes');
       if (linked && isSameVersion(version, downloaded)) notes.push('used here');
       else if (versionsHere.includes(version.name)) notes.push('downloaded');
       select.add(new Option(`${version.name} (${notes.join(', ')})`, version.name));
@@ -359,9 +359,9 @@ export class PackageManager {
       const isUsed = version === downloaded?.name && !isUpdate;
       // A folder of the user has a button of its own, which is the likely one.
       const isFolder = !linked && available && !downloaded;
-      const text = linked ? (isUpdate ? 'Update' : 'Use This Version') : 'Import';
+      const text = linked ? useText(version, downloaded) : 'Import';
       use.textContent = linked && !available ? 'Download' : isFolder ? 'Import This Version' : text;
-      use.hidden = linked && isPinned && isUsed;
+      use.hidden = linked ? isPinned && isUsed : version === null;
       use.classList.toggle('primary', !isFolder && (!linked || !available || isUpdate));
     };
     select.addEventListener('change', () => {
@@ -638,12 +638,20 @@ function updateOf({ linked, online }: CatalogPackage): PackageVersion | null {
   return linked && online ? packageUpdate(online) : null;
 }
 
+/** Says what choosing a version does for a project that uses another one. */
+function useText(version: string | null, used: PackageVersion | null | undefined): string {
+  if (version === null || !used) return 'Use This Version';
+  const order = used.branch ? 1 : compareVersions(version, used.name);
+  if (order === 0) return 'Use This Version';
+  return `${order > 0 ? 'Update' : 'Downgrade'} to ${version}`;
+}
+
 function isSameVersion(a: PackageVersion, b: PackageVersion | null): boolean {
   return a.name === b?.name && a.commit === b.commit;
 }
 
-/** Says which folder counts, if that is not the one of the version that the project says. */
-function folderNotice(item: CatalogPackage): string[] {
+/** Says what counts in the project if that is not a version that it says, or that there is none. */
+function versionNotice(item: CatalogPackage): string[] {
   const { linked, own, available, url, online, usedVersion } = item;
   if (own) {
     return [
@@ -653,6 +661,16 @@ function folderNotice(item: CatalogPackage): string[] {
     ];
   }
   const shared = online?.downloaded;
+  const hasVersions = !online?.checked || online.versions.length > 0;
+  if (linked && shared?.branch) {
+    const next = hasVersions
+      ? 'Choose a version, which has only what its author finished.'
+      : 'It stays the same until its author publishes a version.';
+    return [`This project uses ${versionLabel(shared)}, which is not a version. ${next}`];
+  }
+  if (!hasVersions && !available) {
+    return ['Its author has not published a version yet, so it cannot be added to a project.'];
+  }
   if (!linked || !shared || url !== undefined) return [];
   const says = usedVersion && usedVersion !== shared.name ? `It says ${usedVersion}. ` : '';
   return [

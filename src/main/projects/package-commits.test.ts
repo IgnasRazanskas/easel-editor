@@ -17,21 +17,29 @@ const pinned = (version: string, commit: string) => ({
   tween: { source: 'local', url: remote.url, version, commit },
 });
 
-it('pins the latest changes of a repository without versions', async () => {
+it('keeps a project from before versions were required at its commit, until there is one', async () => {
   const plain = new TestRepository(computer(), 'sparks');
   plain.git('config', 'uploadpack.allowFilter', 'false');
   const old = plain.publish({ 'index.js': 'first' });
-  await computer().change({ action: 'add-url', url: plain.url, name: '' });
-  await computer().change({ action: 'add', name: 'sparks' });
-  expect(computer().links()['sparks']).toMatchObject({ version: 'main', commit: old });
-  const latest = plain.publish({ 'index.js': 'second' });
-  await computer().change({ action: 'check', names: ['sparks'] });
+  const link = { source: 'local', url: plain.url, version: 'main', commit: old };
+  computer().writeLinks({ sparks: link });
+  const change = (action: 'check' | 'use', version: string | null = null) =>
+    computer().change(
+      action === 'use' ? { action, name: 'sparks', version } : { action, names: ['sparks'] },
+    );
+  await change('use');
+  plain.publish({ 'index.js': 'unfinished' });
+  await change('check');
   expect(await computer().code('sparks')).toBe('first');
   const { online } = await computer().item('sparks');
   expect(online!.downloaded).toMatchObject({ name: 'main', commit: old, branch: true });
-  expect(online!.versions[0]!.commit).toBe(latest);
-  await computer().change({ action: 'use', name: 'sparks', version: 'main' });
-  expect(await computer().code('sparks')).toBe('second');
+  expect(online!.versions).toEqual([]);
+  await expect(change('use', 'main')).rejects.toThrow(/no version main/);
+
+  plain.publish({ 'index.js': 'finished' }, 'v1.0.0');
+  await change('check');
+  await change('use', 'v1.0.0');
+  expect(await computer().code('sparks')).toBe('finished');
 });
 
 it('downloads the commit that a project from another computer says', async () => {

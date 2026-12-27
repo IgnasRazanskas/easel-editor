@@ -12,7 +12,12 @@ import { describeComponentChanges } from './component-changes';
 import { findFormerUse } from './former-use';
 import { checkGameFiles, updateGameFiles, type OutdatedFiles } from './game-files';
 import { writeJson } from './json-file';
-import { checkNameIsFree, onlinePackage, rememberVersions } from './online-packages';
+import {
+  checkNameIsFree,
+  onlinePackage,
+  rememberVersions,
+  requireVersion,
+} from './online-packages';
 import { componentTypesIn } from './package-components';
 import { PACKAGE_INFO_FILE, readPackageJson } from './package-info';
 import { checkFixedName, readPackageNeeds, type PackageNeeds } from './package-needs';
@@ -329,7 +334,7 @@ async function findVersion(
   if (listed && existsSync(versionFolder(url, listed.commit))) return listed;
   const repository = await open(url);
   rememberVersions(name, repository);
-  if (label === undefined) return repository.suggested;
+  if (label === undefined) return requireVersion(repository);
   const found = repository.versions.find((version) => version.name === label);
   if (!found) throw new Error(`"${name}" has no version ${label}.`);
   return found;
