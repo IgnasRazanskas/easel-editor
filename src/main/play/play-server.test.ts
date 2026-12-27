@@ -179,11 +179,16 @@ it('tells a running game about changes, and starts it with them after a reload',
   await expect
     .poll(() => events.map(({ event, data }) => [event, data]))
     .toEqual([
-      ['easel:play', { id }],
+      ['easel:play', { id, paused: false }],
       ['easel:asset', { path: 'materials/Red.material.json' }],
     ]);
   first.update({ paused: true });
-  await expect.poll(() => events.length).toBe(3);
+  first.step();
+  await expect.poll(() => events.length).toBe(4);
+  expect(events.slice(2).map(({ event, data }) => [event, data])).toEqual([
+    ['easel:play', { id, paused: true }],
+    ['easel:step', { id }],
+  ]);
   socket.close();
   expect(await read(`${first.url}/state`)).toBe(`{"paused":true,"scene":${changed}}`);
   expect(await read(`${second.url}/state`)).toBe(`{"paused":false,"scene":${scene}}`);
@@ -192,6 +197,15 @@ it('tells a running game about changes, and starts it with them after a reload',
   first.remove();
   first.update({ scene });
   expect((await fetch(`${first.url}/state`)).status).toBe(404);
+});
+
+it('starts the game of Play in Editor paused again if it was', async () => {
+  const game = await server.add({ project: 'Game', scene, scripts: [], inEditor: true });
+  const entry = await entryOf(game);
+  expect(await read(entry)).toContain('inEditor: { paused: false }');
+  game.update({ paused: true });
+  expect(await read(entry)).toContain('inEditor: { paused: true }');
+  expect(await read(await entryOf(await add()))).not.toContain('inEditor');
 });
 
 it('passes on what games print, with the lines of the files', async () => {

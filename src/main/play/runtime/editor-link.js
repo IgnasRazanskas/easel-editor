@@ -82,6 +82,43 @@ export class EditorLink {
   }
 }
 
+/**
+ * Holds the game of Play in Editor and runs single frames of it, for the buttons of the editor. Unlike
+ * one with an {@link EditorLink}, that game does not follow what is edited.
+ */
+export class EditorControls {
+  game = null;
+
+  /**
+   * @param {object} options
+   * @param {string} options.id - What the server calls this game.
+   * @param {boolean} options.paused - Whether it waits from the start.
+   * @param {(event: string, listener: (data: object) => void) => void} options.listen
+   */
+  constructor({ id, paused, listen }) {
+    this.paused = paused;
+    listen('easel:play', (data) => {
+      if (data.id !== id) return;
+      this.paused = data.paused;
+      this.game?.setPaused(this.paused);
+    });
+    listen('easel:step', (data) => {
+      if (data.id === id && this.paused) this.game?.step();
+    });
+  }
+
+  /**
+   * Call this when the game has started.
+   * @param {object} game
+   * @param {(isPaused: boolean) => void} game.setPaused - Called with what it is already too.
+   * @param {() => void} game.step
+   */
+  start(game) {
+    this.game = game;
+    game.setPaused(this.paused);
+  }
+}
+
 /** How often to ask while the game waits, in case the word that it can start got lost. */
 const WAIT_MS = 1000;
 

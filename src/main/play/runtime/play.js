@@ -4,13 +4,20 @@ import {
   createApplication,
 } from '../../projects/template/src/easel/startup.js';
 import { isLoading } from '../../projects/template/src/easel/loading.js';
-import { createFileLinks, EditorLink, followPackages, sendMessages } from './editor-link.js';
+import { keepStaticApart } from '../../projects/template/src/easel/static-objects.js';
+import {
+  createFileLinks,
+  EditorControls,
+  EditorLink,
+  followPackages,
+  sendMessages,
+} from './editor-link.js';
 import { LiveScene } from './live.js';
-import { setPaused } from './pause.js';
+import { setPaused, stepFrame } from './pause.js';
 import { watchStatic } from './static-watch.js';
 
 /**
- * Runs a game in a play window. Vite serves this file to the window, see `play-server.ts`.
+ * Runs a game in a play window, or in the Game panel of the editor. Vite serves this file to the window, see `play-server.ts`.
  *
  * @typedef {import('playcanvas').AppBase} Application
  * @typedef {object} Game
@@ -30,6 +37,8 @@ import { watchStatic } from './static-watch.js';
  *   send: (event: string, data: object) => void,
  * }} [editor] - Where changes in the editor come from, and messages for its Console panel go to, for
  *   games that follow it.
+ * @property {{ paused: boolean } | null} [inEditor] - Only for the game of Play in Editor, which does
+ *   not follow what is edited: whether it waits from the start.
  *
  * @typedef {object} GameConsole
  * @property {(listener: (message: import('./console.js').Message) => void) => void} onMessage
@@ -55,7 +64,11 @@ export async function play(game) {
   const canvas = document.getElementById('game');
   const message = document.getElementById('message');
   // It listens from the start, so no change is missed while the game loads.
-  const editor = game.editor && new EditorLink(game.editor);
+  const editor =
+    game.editor &&
+    (game.inEditor
+      ? new EditorControls({ ...game.editor, ...game.inEditor })
+      : new EditorLink(game.editor));
   try {
     if (game.editor) {
       const button = document.getElementById('start-now');
@@ -71,15 +84,18 @@ export async function play(game) {
     game.console?.measure(app);
     if (ui) runUi(() => ui.mountUi(app));
     const running = await startGame(app, { ...game, settings }, message);
-    canvas.focus();
+    // In the editor, the user can be typing somewhere else by now.
+    if (!game.inEditor || document.hasFocus()) canvas.focus();
     const note = document.getElementById('paused');
     void editor?.start({
       app,
       ...running,
       setPaused: (isPaused) => {
         setPaused(app, isPaused);
-        note.hidden = !isPaused;
+        // The editor shows it above the game already.
+        note.hidden = !isPaused || Boolean(game.inEditor);
       },
+      step: () => stepFrame(app),
     });
   } catch (error) {
     console.error(error);
@@ -148,14 +164,16 @@ function runUi(action) {
  */
 export async function startGame(
   app,
-  { addScene, scene, path = null, scripts, settings, console: gameConsole },
+  { addScene, scene, path = null, scripts, settings, inEditor = null, console: gameConsole },
   message,
 ) {
   let live;
   const loadScene = async () => {
     live = new LiveScene(app, await addScene(app, scene, path), scene, path);
   };
-  watchStatic(app);
+  // The user can select and move them there while the game runs.
+  if (inEditor) keepStaticApart(app);
+  watchStatic(app, inEditor !== null);
   await start(app, settings, scripts, loadScene, gameConsole);
 
   // Scripts can add, enable and remove cameras at any time.

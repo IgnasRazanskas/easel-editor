@@ -61,9 +61,9 @@ const wall = (id: string, x: number, fields: object = {}, mesh: object = CUBE): 
   object(id, { static: true, ...fields }, at(x), mesh);
 const scene = (...objects: EaselObject[]): TestScene => ({ name: 'Main', objects });
 
-async function start(first: TestScene): Promise<void> {
+async function start(first: TestScene, more: object = {}): Promise<void> {
   const settings = gameSettings({ batchGroups: [{ name: 'Mine' }] });
-  const game = { addScene: loader!.addScene, scene: first, scripts: [], settings };
+  const game = { addScene: loader!.addScene, scene: first, scripts: [], settings, ...more };
   ({ live } = await runtime!.startGame(app, game, document.createElement('div')));
 }
 const find = (id: string): Entity => app.getEntityFromIndex(id);
@@ -201,6 +201,20 @@ it('warns once when something static moves', async () => {
   frames(100);
   expect(warnings).toHaveLength(2);
   expect(warnings[1]).toContain('"gate" is Static');
+});
+
+it('draws them one by one in Play in Editor, and still warns when one moves', async () => {
+  await start(scene(wall('a', 0), wall('b', 1)), { inEditor: { paused: false } });
+  expect(['a', 'b'].map(groupOf)).toEqual([-1, -1]);
+  expect(drawn()).toBe(2);
+  frames(30);
+  find('b').translate(1, 0, 0);
+  frames(100);
+  expect(warnings).toEqual([
+    expect.stringContaining(
+      'This works in Play in Editor, but the finished game can still draw it',
+    ),
+  ]);
 });
 
 it('follows edits while the game runs', async () => {

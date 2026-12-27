@@ -5,6 +5,7 @@ import type { EaselComponent } from '../../projects/template/src/easel/types';
 
 interface Runtime {
   setPaused: (app: AppBase, isPaused: boolean) => void;
+  stepFrame: (app: AppBase) => void;
 }
 interface Loader {
   addScene(app: AppBase, scene: object): Promise<Entity>;
@@ -70,6 +71,25 @@ it('holds scripts and physics until the game goes on', async () => {
   // Without the time that passed.
   expect(updated).toHaveBeenCalledTimes(12);
   expect(updated).toHaveBeenLastCalledWith(1 / 60);
+});
+
+it('runs single frames while the game is held', () => {
+  const update = vi.spyOn(app.systems, 'fire');
+  const updates = (): unknown[] =>
+    update.mock.calls.filter(([name]) => name === 'update').map(([, dt]) => dt as unknown);
+  runtime!.stepFrame(app);
+  expect(updates()).toEqual([]); // it is not held
+
+  app.timeScale = 0.5;
+  runtime!.setPaused(app, true);
+  runtime!.stepFrame(app);
+  tick(5);
+  expect(updates()).toEqual([1 / 120]);
+  expect(app.systems.sound!.manager.suspended).toBe(true);
+
+  runtime!.setPaused(app, false);
+  tick();
+  expect(updates()).toHaveLength(2);
 });
 
 it('stops the sound, unless the game did that itself', () => {

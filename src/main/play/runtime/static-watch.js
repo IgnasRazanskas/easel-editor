@@ -11,8 +11,9 @@ const TOLERANCE = 0.001;
 /**
  * Call it before the scene loads.
  * @param {import('playcanvas').AppBase} app
+ * @param {boolean} [inEditor] - Whether this is the game of Play in Editor, which draws them one by one.
  */
-export function watchStatic(app) {
+export function watchStatic(app, inEditor = false) {
   /** Where entities were when they were drawn first. Null if they were not drawn yet. */
   const places = new Map();
   let areNew = false;
@@ -43,7 +44,8 @@ export function watchStatic(app) {
     if (moved.size === 0) return;
     for (const entity of moved) places.delete(entity); // once is enough
     // What is in something that moved, moved with it.
-    warn([...moved].filter(({ parent }) => !moved.has(parent)).map(({ name }) => name));
+    const names = [...moved].filter(({ parent }) => !moved.has(parent)).map(({ name }) => name);
+    warn(names, inEditor);
   });
 }
 
@@ -52,12 +54,14 @@ function hasMoved(entity, place) {
   return place.some((value, i) => Math.abs(value - data[i]) > TOLERANCE);
 }
 
-function warn([name, ...others]) {
+function warn([name, ...others], inEditor) {
   const rest = others.length === 1 ? '1 more object' : `${others.length} more objects`;
   const who = others.length > 0 ? `"${name}" and ${rest} are` : `"${name}" is`;
   const them = others.length > 0 ? 'they' : 'it';
+  // It looks right in the editor, so this says where it does not.
+  const game = inEditor ? 'This works in Play in Editor, but the finished game' : 'The game';
   console.warn(
-    `${who} Static, but ${them} moved. The game can still draw ${others.length > 0 ? 'them' : 'it'} in the old place. ` +
+    `${who} Static, but ${them} moved. ${game} can still draw ${others.length > 0 ? 'them' : 'it'} in the old place. ` +
       'Untick Static in the Inspector on what moves.',
   );
 }

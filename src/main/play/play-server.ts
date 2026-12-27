@@ -93,11 +93,13 @@ export interface Game {
   path?: string | null;
   /** Files with scripts in them, relative to the project. */
   scripts: readonly string[];
+  /** Whether it is the game of Play in Editor, which does not follow what is edited. */
+  inEditor?: boolean;
 }
 
 interface RunningGame extends Game {
   player: number;
-  /** Whether it waits while its scene is edited. */
+  /** Whether it waits, like the first player while its scene is edited. */
   paused: boolean;
 }
 
@@ -107,6 +109,8 @@ export interface ServedGame {
   partition: string;
   /** Changes the running game. Reloading its page also starts it with this from now on. */
   update: (changes: { scene?: string; paused?: boolean }) => void;
+  /** Runs one frame of the game of Play in Editor if it is paused. */
+  step: () => void;
   /** Call this when nobody plays the game anymore. */
   remove: () => void;
 }
@@ -180,8 +184,9 @@ export class PlayServer {
         // Otherwise reloading the page would start the game with the scene from before.
         const module = server.moduleGraph.getModuleById(MODULE_PREFIX + GAME_PREFIX + id);
         if (module) server.moduleGraph.invalidateModule(module);
-        server.ws.send('easel:play', { id });
+        server.ws.send('easel:play', { id, paused });
       },
+      step: () => server.ws.send('easel:step', { id }),
       remove: () => this.games.delete(id),
     };
   }
@@ -373,7 +378,7 @@ function stateOf({ scene, paused }: RunningGame): string {
  * @param editorId What this game is called when the editor changes it, or null if it never does.
  */
 function gameModule(
-  { project, scene, path = null, scripts }: Game,
+  { project, scene, path = null, scripts, inEditor = false, paused }: RunningGame,
   hasUi: boolean,
   editorId: string | null,
 ): string {
@@ -406,6 +411,7 @@ play({
   path: ${JSON.stringify(path)},
   ${hasUi ? `loadUi: () => import('/${UI_ENTRY}'),` : ''}
   ${editorId === null ? '' : editor}
+  ${inEditor ? `inEditor: { paused: ${paused} },` : ''}
   packageImports,
   scripts: [...packageScripts, ${entries.join(', ')}],
 });

@@ -35,6 +35,17 @@ const states = new WeakMap();
 const groups = new WeakMap();
 /** Groups without entities, by their layers, to use again. @type {WeakMap<AppBase, Map<string, number[]>>} */
 const emptyGroups = new WeakMap();
+/** Apps that draw each static object by itself. @type {WeakSet<AppBase>} */
+const unmerged = new WeakSet();
+
+/**
+ * Has an app draw each static object by itself from now on, for the editor, where the user moves them
+ * while the game runs.
+ * @param {AppBase} app
+ */
+export function keepStaticApart(app) {
+  unmerged.add(app);
+}
 
 /**
  * Draws the static ones of new entities together. Call it when they are complete, and before they are
@@ -46,6 +57,16 @@ const emptyGroups = new WeakMap();
 export function mergeStatic(app, objects, entities) {
   const found = findStatic(objects, entities);
   if (found.length === 0) return;
+  if (!unmerged.has(app)) merge(app, found);
+  const added = found.map(({ entity }) => entity);
+  app.fire('static:change', { added, removed: [] });
+}
+
+/**
+ * @param {AppBase} app
+ * @param {{ object: EaselObject, entity: Entity }[]} found
+ */
+function merge(app, found) {
   const meshes = found.flatMap(({ object, entity }) => mergeable(object, entity) ?? []);
   const copies = new Map();
   for (const { mesh } of meshes.flatMap(({ parts }) => parts)) {
@@ -62,8 +83,6 @@ export function mergeStatic(app, objects, entities) {
   for (const items of alike.values()) {
     for (const group of split(items)) if (group.length > 1) draw(app, group);
   }
-  const added = found.map(({ entity }) => entity);
-  app.fire('static:change', { added, removed: [] });
 }
 
 /**

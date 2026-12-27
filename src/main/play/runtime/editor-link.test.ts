@@ -21,6 +21,11 @@ interface Runtime {
     url: string;
     listen: (event: string, listener: (data: object) => void) => void;
   }) => { start: (game: Game) => Promise<void> };
+  EditorControls: new (options: {
+    id: string;
+    paused: boolean;
+    listen: (event: string, listener: (data: object) => void) => void;
+  }) => { start: (game: { setPaused: (isPaused: boolean) => void; step: () => void }) => void };
   followPackages: (
     options: { packagesUrl: string; listen: (event: string, listener: () => void) => void },
     onState: (state: object) => void,
@@ -212,6 +217,31 @@ it('goes on after a change that fails', async () => {
   game.live.update = update;
   send('easel:play', { id: 'a' });
   await expect.poll(() => shown.length).toBe(2);
+});
+
+it('pauses and steps the game of Play in Editor, also when asked to while it loads', () => {
+  const listeners = new Map<string, (data: object) => void>();
+  const controls = new runtime!.EditorControls({
+    id: 'a',
+    paused: false,
+    listen: (event, listener) => void listeners.set(event, listener),
+  });
+  const setPaused = vi.fn();
+  const step = vi.fn();
+  listeners.get('easel:play')!({ id: 'b', paused: true });
+  listeners.get('easel:play')!({ id: 'a', paused: true });
+  listeners.get('easel:step')!({ id: 'a' });
+  controls.start({ setPaused, step });
+  expect(setPaused.mock.calls).toEqual([[true]]);
+  expect(step).not.toHaveBeenCalled();
+
+  listeners.get('easel:step')!({ id: 'b' });
+  listeners.get('easel:step')!({ id: 'a' });
+  expect(step).toHaveBeenCalledTimes(1);
+  listeners.get('easel:play')!({ id: 'a', paused: false });
+  expect(setPaused).toHaveBeenLastCalledWith(false);
+  listeners.get('easel:step')!({ id: 'a' });
+  expect(step).toHaveBeenCalledTimes(1);
 });
 
 it('changes materials that the game uses in place', async () => {

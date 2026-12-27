@@ -31,3 +31,21 @@ export function setPaused(app, isPaused) {
     silenced.add(app);
   }
 }
+
+/** How long a single frame takes for the game, in seconds. */
+const FRAME = 1 / 60;
+
+/**
+ * Runs one frame of a game that is paused. Sounds stay off.
+ * @param {import('playcanvas').AppBase} app
+ */
+export function stepFrame(app) {
+  if (!Object.hasOwn(app, 'update')) return;
+  const { update } = app;
+  delete app.update;
+  try {
+    app.update(FRAME * app.timeScale);
+  } finally {
+    app.update = update;
+  }
+}
