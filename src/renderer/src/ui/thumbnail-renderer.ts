@@ -1,4 +1,5 @@
 import {
+  type AnimTrack,
   Application,
   type Asset,
   type BoundingBox,
@@ -23,10 +24,14 @@ import { isMeshPath, isModelPath } from '../../../shared/models/model-files';
 import { isImagePath } from '../../../shared/texture-settings';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { instantiate, type GameObjectData } from '../core/serialization';
+import { posesOf } from './clip-pose';
 import type { ThumbnailSource } from './thumbnail-cache';
 
 /** Some engine decoders never signal completion for a damaged file. Keep the queue moving. */
 class PreviewAssets extends ProjectAssets {
+  /** Nothing listens to the events of clips here, so their file is not read. */
+  readonly animEvents = Promise.resolve({});
+
   override async load(path: string): Promise<Asset> {
     let timer: number | undefined;
     try {
@@ -62,7 +67,16 @@ export interface PreviewModel {
    *   size from every side.
    */
   draw(view?: PreviewView): HTMLCanvasElement;
+  /** Moves it to where it is at a time of its animation clip, in seconds. */
+  pose?(time: number): void;
   close(): void;
+}
+
+/** An animation clip that a prefab is shown with. */
+export interface PreviewClip {
+  path: string;
+  /** The id of the object that has the Anim component. */
+  object: string;
 }
 
 /** One offscreen app for each user, which shows one thing at a time. Construct before the viewport
@@ -124,11 +138,13 @@ export class ThumbnailRenderer {
    * Builds something to draw, or returns null if there is nothing to see. The one before has to be
    * closed first.
    * @param path The file, or for a prefab the objects in it are given instead.
+   * @param clip What moves the objects of the prefab.
    */
   async open(
     source: ThumbnailSource,
     path: string,
     objects?: readonly GameObjectData[],
+    clip?: PreviewClip,
   ): Promise<PreviewModel | null> {
     this.source = source;
     this.assets.textureSettings = source.library.textureSettings;
@@ -136,8 +152,14 @@ export class ThumbnailRenderer {
     this.app.root.addChild(root);
     let model: PreviewModel | null = null;
     try {
-      if (objects) await this.prefab(root, objects);
-      else if (isMaterialPath(path)) {
+      if (objects) {
+        const entities = await this.prefab(root, objects);
+        const animated = clip && entities.get(clip.object);
+        if (animated) {
+          model = await this.animated(root, animated, clip.path);
+          return model;
+        }
+      } else if (isMaterialPath(path)) {
         const material = await this.material(path);
         if (material) root.addComponent('render', { type: 'sphere', material });
       } else if (isModelPath(path)) {
@@ -165,7 +187,26 @@ export class ThumbnailRenderer {
     }
   }
 
-  private async prefab(root: Entity, objects: readonly GameObjectData[]): Promise<void> {
+  /** Frames a prefab so that it stays in view while the clip moves it. */
+  private async animated(root: Entity, entity: Entity, clip: string): Promise<PreviewModel | null> {
+    const track = (await this.loadModel(clip)).resource as AnimTrack;
+    const pose = posesOf(entity, track);
+    let bounds: BoundingBox | null = null;
+    for (const part of [0, 0.25, 0.5, 0.75, 1]) {
+      pose(part * track.duration);
+      const now = boundsOf(root);
+      if (bounds && now) bounds.add(now);
+      else bounds ??= now;
+    }
+    const model = this.frame(root, false, bounds);
+    return model && { ...model, pose };
+  }
+
+  /** @returns The entities by the ids of their objects. */
+  private async prefab(
+    root: Entity,
+    objects: readonly GameObjectData[],
+  ): Promise<Map<string, Entity>> {
     const entities = new Map<string, Entity>();
     for (const object of instantiate(objects)[0]!.walk()) {
       if (!object.enabledInHierarchy) continue;
@@ -178,6 +219,7 @@ export class ThumbnailRenderer {
       const mesh = object.getComponent(MeshRendererComponent);
       if (mesh?.enabled) await this.mesh(entity, mesh.mesh, mesh.materials);
     }
+    return entities;
   }
 
   private async mesh(
@@ -279,16 +321,7 @@ export class ThumbnailRenderer {
   }
 
   /** A view of everything that is drawn below `root`, or null if that is nothing. */
-  private frame(root: Entity, sphere: boolean): PreviewModel | null {
-    root.syncHierarchy();
-    const renders = root.findComponents('render');
-    let bounds: BoundingBox | undefined;
-    for (const render of renders) {
-      for (const instance of render.meshInstances) {
-        if (bounds) bounds.add(instance.aabb);
-        else bounds = instance.aabb.clone();
-      }
-    }
+  private frame(root: Entity, sphere: boolean, bounds = boundsOf(root)): PreviewModel | null {
     if (!bounds) return null;
     const half = bounds.halfExtents;
     const radius = half.length();
@@ -323,6 +356,19 @@ export class ThumbnailRenderer {
     this.app.render();
     return this.canvas;
   }
+}
+
+/** The box around everything that is drawn below `root`, or null if that is nothing. */
+function boundsOf(root: Entity): BoundingBox | null {
+  root.syncHierarchy();
+  let bounds: BoundingBox | null = null;
+  for (const render of root.findComponents('render')) {
+    for (const instance of render.meshInstances) {
+      if (bounds) bounds.add(instance.aabb);
+      else bounds = instance.aabb.clone();
+    }
+  }
+  return bounds;
 }
 
 /** From the middle of what is looked at towards the camera. */

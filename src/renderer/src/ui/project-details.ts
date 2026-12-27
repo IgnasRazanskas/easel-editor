@@ -5,6 +5,7 @@ import { updateAssetTags } from '../../../shared/asset-tags';
 import { isMaterialPath } from '../../../shared/materials';
 import { isPostProcessingPath } from '../../../shared/post-processing';
 import type { MeshInfo } from '../../../shared/models/mesh-info';
+import { isClipPath } from '../../../shared/models/model-files';
 import { packageTitle, type LocalPackage } from '../../../shared/packages';
 import {
   isInScripts,
@@ -22,10 +23,12 @@ import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
 import type { Prefab } from '../core/prefabs/prefab';
 import type { ProjectLibrary } from '../core/project-library';
+import { clipEventFields } from './clip-events';
 import { h } from './dom';
 import { fieldRow, type Field } from './fields';
 import { icon, meshIcon } from './icons';
 import { materialFields } from './material-fields';
+import type { OpenClip } from './open-clip';
 import { packageThumbnail } from './package-images';
 import { postProcessingFields } from './post-processing-fields';
 import type { FileActions } from './project-controller';
@@ -90,6 +93,7 @@ const STOP_NOTE = 'Stop the game to change the tags and settings of files.';
  * images can be edited there. While a game runs in the editor, only what can be tried out in it can.
  * @param editor The one whose objects the Inspector shows.
  * @param preview What shows the one selected thing, above its type.
+ * @param clip The moment at which the preview shows an animation clip.
  */
 export function projectDetails(
   editor: Editor,
@@ -97,6 +101,7 @@ export function projectDetails(
   selected: readonly ProjectEntry[],
   files?: Pick<FileActions, 'setAssetTags'>,
   preview?: HTMLElement,
+  clip?: OpenClip,
 ): ProjectDetails {
   const { library, isGame } = editor;
   const [first] = selected;
@@ -106,7 +111,7 @@ export function projectDetails(
     selected.length > 1
       ? severalDetails(library, selected)
       : [title(entryTitle(library, first), entryIcon(first)), ...entryDetails(library, first)];
-  const fields = files ? editableFields(editor, selected) : [];
+  const fields = files ? editableFields(editor, selected, clip) : [];
   const metadata =
     selected.length === 1 && first.kind === 'file' ? metadataRows(library, first.path) : [];
   const elements = [...(heading ? [heading] : []), ...tags, ...(preview ? [preview] : []), ...rest];
@@ -141,15 +146,27 @@ export function projectDetails(
   return { elements, fields };
 }
 
-/** The fields of the selected materials, profiles or images, if it is only one of these kinds. */
-function editableFields(editor: Editor, selected: readonly ProjectEntry[]): Field[] {
+/**
+ * The fields of the selected materials, profiles or images, if it is only one of these kinds, or of one
+ * animation clip.
+ */
+function editableFields(
+  editor: Editor,
+  selected: readonly ProjectEntry[],
+  clip: OpenClip | undefined,
+): Field[] {
   const { library } = editor;
   const paths = selected.flatMap((entry) => (entry.kind === 'file' ? [entry.path] : []));
   if (paths.length < selected.length || paths.some(isInScripts)) return [];
   if (paths.every((path) => library.materials.get(path))) return materialFields(editor, paths);
   if (paths.every((path) => library.postProcessing.get(path)))
     return postProcessingFields(editor, paths);
-  return !editor.isGame && paths.every(isImagePath) ? textureFields(editor, paths) : [];
+  if (editor.isGame) return [];
+  const [path, ...others] = paths;
+  if (clip && path && others.length === 0 && isClipPath(path)) {
+    return clipEventFields(editor, path, clip);
+  }
+  return paths.every(isImagePath) ? textureFields(editor, paths) : [];
 }
 
 /** The path of what can have tags: files that the game loads, which are not scenes. */

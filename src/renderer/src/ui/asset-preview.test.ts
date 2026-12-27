@@ -238,6 +238,46 @@ describe('a preview in 3D', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it('shows a clip on a prefab that plays it, at the chosen time', async () => {
+    const files = ['Robot/Walk.anim.glb', 'Robot/Idle.anim.glb', 'Other/Jump.anim.glb'];
+    const animated = (path: string, clip: string): { path: string; contents: string } => {
+      const components = [{ type: 'anim', clip }];
+      const objects = [{ id: `${path}-root`, name: 'Robot', parent: null, components }];
+      return { path, contents: JSON.stringify({ format: 'easel-prefab', version: 1, objects }) };
+    };
+    editor.library.setContents({
+      scripts: [],
+      assets: [],
+      files: files.map((name) => ({ path: `public/${name}`, size: 1, modified: 5 })),
+    });
+    editor.library.prefabs.load([
+      animated('Elsewhere.prefab.json', files[1]!),
+      animated('Robot/Robot.prefab.json', 'Robot/Run.anim.glb'),
+    ]);
+    const pose = vi.fn();
+    const draw = (): HTMLCanvasElement => document.createElement('canvas');
+    open.mockImplementation(() => Promise.resolve({ turnable: true, draw, pose, close }));
+    const show = (path: string): HTMLElement | undefined =>
+      preview.show(editor.library, { key: path, name: path, kind: 'file', path });
+
+    show(files[0]!); // no prefab plays it, but one is in its folder
+    await vi.waitFor(() => expect(pose).toHaveBeenLastCalledWith(0));
+    const clip = { path: files[0], object: 'Robot/Robot.prefab.json-root' };
+    expect(open.mock.lastCall!.slice(1)).toEqual([
+      'Robot/Robot.prefab.json',
+      expect.any(Array),
+      clip,
+    ]);
+    preview.clip.timing = { duration: 2, frameRate: 30 };
+    preview.clip.moveTo(1.5);
+    expect(pose).toHaveBeenLastCalledWith(1.5);
+
+    show(files[1]!);
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    expect(open.mock.lastCall![1]).toBe('Elsewhere.prefab.json');
+    expect(show(files[2]!)).toBeUndefined();
+  });
+
   it('is shown for textures that browsers cannot show, and prefabs', async () => {
     const sky: ProjectEntry = { key: 'sky.hdr', name: 'sky.hdr', kind: 'file', path: 'sky.hdr' };
     preview.show(editor.library, sky);

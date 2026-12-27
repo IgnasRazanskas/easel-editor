@@ -9,6 +9,7 @@ import {
   NullGraphicsDevice,
   SPRITE_RENDERMODE_SLICED,
   type Sprite,
+  type AnimTrack,
   type AppBase,
   type Entity,
   type StandardMaterial,
@@ -29,6 +30,7 @@ import { robotGlb } from '../../../shared/models/test-model';
 import { textureSettingsToJson } from '../../../shared/texture-settings';
 import { projectAssets } from '../../../main/projects/template/src/easel/load-assets.js';
 import type { EaselAnimEvent } from '../../../main/projects/template/src/easel/types';
+import { posesOf } from '../ui/clip-pose';
 
 interface Loader {
   addScene: (app: AppBase, scene: unknown) => Promise<Entity>;
@@ -350,6 +352,28 @@ describe('the loader of games, with an imported model', () => {
     const { anim } = waiting.findByName('Thing') as Entity;
     expect(anim).toMatchObject({ playing: false, speed: 2 });
     expect(anim?.baseLayer?.states).toContain('Walk');
+  });
+
+  it('is posed at a time of a clip in the preview of the editor', async () => {
+    const data = prefab() as { objects: { components: { type: string }[] }[] };
+    for (const object of data.objects) {
+      object.components = object.components.filter(({ type }) => type !== 'anim');
+    }
+    const robot = await addPrefab(app, data);
+    render(robot, 'Body').rootBone = null;
+    const { resource } = await projectAssets(app).load('models/Walk.anim.glb');
+    const track = resource as AnimTrack;
+    const pose = posesOf(robot, track);
+    expect(render(robot, 'Body').rootBone?.name).toBe('Armature');
+    const positions = (): number[] =>
+      ['Hip', 'Leg'].map((name) => (robot.findByName(name) as Entity).getLocalPosition().y);
+    pose(track.duration);
+    const end = positions();
+    pose(0);
+    const start = positions();
+    expect(end).not.toEqual(start);
+    pose(track.duration);
+    expect(positions()).toEqual(end); // also after going back
   });
 
   it('lets a graph decide which clip plays', async () => {

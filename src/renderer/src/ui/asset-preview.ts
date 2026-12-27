@@ -1,17 +1,21 @@
 import { assetUrl } from '../../../shared/asset-url';
 import { isSpritePath, type SpriteData } from '../../../shared/sprites';
 import { isImagePath } from '../../../shared/texture-settings';
+import { isClipPath } from '../../../shared/models/model-files';
+import { prefabFor } from '../core/animated-objects';
 import type { ProjectLibrary } from '../core/project-library';
 import type { GameObjectData } from '../core/serialization';
 import { cubemap, PHOTO } from './asset-thumbnails';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
+import { OpenClip } from './open-clip';
 import { startPointerDrag } from './pointer-drag';
 import { isAudioPath, type ProjectEntry } from './project-entries';
 import { ThumbnailSource } from './thumbnail-cache';
 import {
   DEFAULT_VIEW,
   ThumbnailRenderer,
+  type PreviewClip,
   type PreviewModel,
   type PreviewView,
 } from './thumbnail-renderer';
@@ -39,6 +43,8 @@ export function createPreviewRenderer(): PreviewRenderer | undefined {
 interface ModelTarget {
   path: string;
   objects?: readonly GameObjectData[];
+  /** What moves the objects. */
+  clip?: PreviewClip;
 }
 
 /** Gets what to show, and records what that depends on. */
@@ -66,8 +72,12 @@ export class AssetPreview {
   private queue: Promise<void> = Promise.resolve();
   private library: ProjectLibrary | undefined;
   private readonly followed = new WeakSet<ProjectLibrary>();
+  /** The moment at which an animation clip is shown. */
+  readonly clip = new OpenClip();
 
-  constructor(private readonly renderer?: PreviewRenderer) {}
+  constructor(private readonly renderer?: PreviewRenderer) {
+    this.clip.onMoved = () => this.shown?.model?.paint();
+  }
 
   /**
    * @param library Where the files of the entry are. That of a running game can have other materials.
@@ -119,6 +129,14 @@ export class AssetPreview {
     if (library.materials.get(path) || (isImagePath(path) && !PHOTO.test(path))) {
       return this.model(library, key, name, () => ({ path }));
     }
+    if (isClipPath(path) && prefabFor(library, path)) {
+      return this.model(library, key, name, (source) => {
+        const prefab = source.track(() => prefabFor(source.library, path)?.prefab);
+        const object = source.track(() => prefabFor(source.library, path)?.object);
+        if (!prefab || !object) return undefined;
+        return { path: prefab.path, objects: prefab.objects, clip: { path, object: object.id } };
+      });
+    }
     const version = library.modifiedAt(path);
     if (version === undefined) return undefined;
     const src = assetUrl(path, version);
@@ -142,7 +160,7 @@ export class AssetPreview {
     return {
       id: `${key}:3d`,
       create: () => {
-        const model = new ModelPreview(library, renderer, name, find, schedule);
+        const model = new ModelPreview(library, renderer, name, find, schedule, this.clip);
         return { element: model.element, model };
       },
     };
@@ -165,6 +183,7 @@ class ModelPreview {
     name: string,
     private readonly find: FindTarget,
     private readonly schedule: (job: () => Promise<void>) => void,
+    private readonly clip: Readonly<Pick<OpenClip, 'time'>>,
   ) {
     const size = String(SIZE);
     const attrs = { width: size, height: size, role: 'img', 'aria-label': `Preview of ${name}` };
@@ -196,7 +215,7 @@ class ModelPreview {
     try {
       const target = this.find(source);
       if (target) {
-        model = await this.renderer.open(source, target.path, target.objects);
+        model = await this.renderer.open(source, target.path, target.objects, target.clip);
         // A prefab without meshes may still have a cubemap, as its thumbnail shows.
         if (!model && target.objects) picture = await cubemap(source, target.objects);
       }
@@ -225,8 +244,9 @@ class ModelPreview {
     this.paint();
   }
 
-  private paint(): void {
+  paint(): void {
     if (!this.model) return;
+    this.model.pose?.(this.clip.time);
     const drawn = this.model.draw(this.model.turnable ? this.view : undefined);
     const ctx = this.canvas.getContext('2d');
     ctx?.clearRect(0, 0, SIZE, SIZE);

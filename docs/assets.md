@@ -688,6 +688,9 @@ type is `EaselAnimEvent` of `src/easel/types.d.ts`.
 - Clips that belong to a package can have events in the `anim-events.json` of the project, by their path
   in the game. A package cannot bring events for its clips yet.
 
+In the editor, select a clip in the Project panel to add and move its events on a
+[timeline in the Inspector](editor.md#events-of-a-clip), which shows the pose of each frame.
+
 Events belong to a path: the editor moves them along when a clip is moved or renamed, copies them with
 it and deletes them with it. They stay when a [model is exported again](#updating-a-model). They need
 files in `src/easel/` with `"api": 8` or more, like layers.

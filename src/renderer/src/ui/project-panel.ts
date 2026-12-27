@@ -385,7 +385,8 @@ export class ProjectPanel {
     const { target } = this;
     const shown = selected.length === 1 ? selected[0] : undefined;
     const preview = this.preview?.show(target.library, shown);
-    return projectDetails(target, this.openedFolder, selected, this.files, preview);
+    const { clip } = this.preview ?? {};
+    return projectDetails(target, this.openedFolder, selected, this.files, preview, clip);
   }
 
   /** Names of the selected entries. */

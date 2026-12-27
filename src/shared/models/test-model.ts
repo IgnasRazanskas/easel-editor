@@ -41,6 +41,22 @@ export class TestBuffer {
 /** The first bytes of a PNG file, which are enough to tell that it is one. */
 export const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+/** A clip that moves one object, with keys at these times in seconds. */
+export function clipGlb(times: readonly number[]): Uint8Array {
+  const data = new TestBuffer();
+  const input = data.floats('SCALAR', times);
+  const output = data.floats(
+    'VEC3',
+    times.flatMap((time) => [0, time, 0]),
+  );
+  const channels = [{ sampler: 0, target: { node: 0, path: 'translation' } }];
+  return data.glb({
+    asset: { version: '2.0' },
+    nodes: [{ name: 'Hip' }],
+    animations: [{ name: 'Clip', channels, samplers: [{ input, output }] }],
+  });
+}
+
 /**
  * A robot: `Armature` with the bones `Hip` and `Leg` and a skinned `Body` in two materials, and
  * next to it a `Lamp` that uses a mesh without material. It has the clips Idle and Walk.

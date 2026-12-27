@@ -1,6 +1,8 @@
 import { clipsOf, layersOf, type AnimGraph } from '../../../shared/anim-graph';
 import type { Editor } from './editor';
 import type { GameObject } from './game-object';
+import type { Prefab } from './prefabs/prefab';
+import type { ProjectLibrary } from './project-library';
 import type { GameObjectData } from './serialization';
 
 /** An object that an animation graph can move. */
@@ -42,6 +44,33 @@ export function animatedObjects(
     }
   }
   return found;
+}
+
+/**
+ * A prefab to show a clip with, and its object with the Anim component. That is one that plays the clip,
+ * by itself or in a graph, or else one in the folder of the clip, where the import of a model puts it.
+ */
+export function prefabFor(
+  { prefabs, animGraphs }: ProjectLibrary,
+  clip: string,
+): { prefab: Prefab; object: GameObjectData } | undefined {
+  const folderOf = (path: string): string => path.slice(0, path.lastIndexOf('/') + 1);
+  const animated = prefabs.all.flatMap((prefab) =>
+    prefab.objects.flatMap((object) => {
+      const component = object.components.find(({ type }) => type === 'anim');
+      return component ? [{ prefab, object, component }] : [];
+    }),
+  );
+  const isPlayed = ({ component }: (typeof animated)[number]): boolean => {
+    const path = component['graph'];
+    const graph = typeof path === 'string' ? animGraphs.get(path) : undefined;
+    if (!graph) return component['clip'] === clip;
+    return layersOf(graph).some(({ states }) => clipsOf(states).includes(clip));
+  };
+  return (
+    animated.find(isPlayed) ??
+    animated.find(({ prefab }) => folderOf(prefab.path) === folderOf(clip))
+  );
 }
 
 /** The objects and everything below them, those above before the ones in them. */

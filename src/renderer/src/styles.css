@@ -1970,12 +1970,14 @@ body[data-component-drag='none'] * {
 .details-audio .icon-button[aria-pressed='true'] {
   color: var(--accent);
 }
-.details-audio input::-webkit-slider-runnable-track {
+.details-audio input::-webkit-slider-runnable-track,
+.clip-seek::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
   background: linear-gradient(to right, var(--accent) var(--fill), var(--bg-input) var(--fill));
 }
-.details-audio input::-webkit-slider-thumb {
+.details-audio input::-webkit-slider-thumb,
+.clip-seek::-webkit-slider-thumb {
   appearance: none;
   width: 10px;
   height: 10px;
@@ -1986,10 +1988,63 @@ body[data-component-drag='none'] * {
 .details-audio input:disabled {
   opacity: 0.5;
 }
-.details-audio input:focus-visible {
+.details-audio input:focus-visible,
+.clip-seek:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 1px;
   border-radius: 4px;
+}
+/* The events of an animation clip, above a slider that chooses the frame. */
+.clip-timeline {
+  padding-top: 4px;
+}
+/* As far from the sides as the middle of the slider's thumb is at its ends. */
+.clip-markers {
+  position: relative;
+  height: 14px;
+  margin: 0 5px;
+}
+.clip-marker {
+  position: absolute;
+  width: 9px;
+  height: 14px;
+  margin-left: -4.5px;
+  padding: 0;
+  border: 1px solid var(--bg-panel);
+  border-radius: 3px 3px 5px 5px;
+  background: var(--accent);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.clip-marker:hover,
+.clip-marker:focus-visible {
+  background: var(--text);
+}
+.clip-seek {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 12px;
+  margin: 0;
+  background: transparent;
+}
+.clip-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 4px;
+}
+.clip-position {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clip-event {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
 }
 .details-atlas {
   margin-top: 8px;

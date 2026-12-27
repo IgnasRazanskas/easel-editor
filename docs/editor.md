@@ -1135,14 +1135,14 @@ then its default value if it has one (`Entity, required` or `Number, required, 5
 [post-processing profile](post-processing.md) its effects, and an image its
 [texture settings](assets.md#texture-settings); all are saved as soon as they are
 changed, and can be undone with `Ctrl+Z`. With several files of one of these kinds selected, a field
-changes all of them. Files and prefabs (not scenes, scripts or folders) also have **Tags**, edited
+changes all of them. An animation clip has a [timeline for its events](#events-of-a-clip). Files and prefabs (not scenes, scripts or folders) also have **Tags**, edited
 like those of objects and saved at once in `public/asset-tags.json`
 ([asset tags](projects.md#asset-tags)); with several selected, adding a tag adds it to all of them. A
 tag is how a script finds assets, with `app.assets.findByTag('ui')`.
 
 ### Asset previews
 
-With one material, image, sprite, sound or prefab selected in the Project panel, the Inspector shows
+With one material, image, sprite, sound, prefab or animation clip selected in the Project panel, the Inspector shows
 a preview of it above the **Type** row, below the name and **Tags**:
 
 | Selected                                                          | Preview                                        |
@@ -1153,6 +1153,7 @@ a preview of it above the **Type** row, below the name and **Tags**:
 | Other texture (`.hdr`, `.dds`, `.ktx`, `.ktx2`, `.basis`)         | The image; a cubemap on a sphere that turns    |
 | Sprite or texture atlas (`.sprite.json`)                          | Its texture, with a blue box around each frame |
 | Sound (`.aac`, `.flac`, `.m4a`, `.mp3`, `.ogg`, `.opus`, `.wav`)  | A player                                       |
+| Animation clip (`.anim.glb`)                                      | A prefab in the pose of the shown frame        |
 
 - **Turning:** hold the left mouse button on a 3D preview and drag. Dragging right or left goes
   around the object, up or down looks from below or above, up to 89°. The pointer is a hand over a
@@ -1170,10 +1171,35 @@ a preview of it above the **Type** row, below the name and **Tags**:
 - A prefab shows what its [tile](#project-panel) shows: its enabled Mesh Renderers with their
   transforms and material slots, or else the cubemap of a point light. With neither, such as a prefab
   of only sprites or UI, it says **Nothing to preview**, as does a file that cannot be loaded.
+- An animation clip is shown on the first prefab, by path, with an [Anim](scene-format.md#anim)
+  component that plays it, by itself or in its graph. If there is none, it is a prefab with an Anim
+  component in the folder of the clip, where Easel puts the prefab of an imported model. Without that, the
+  clip has no preview. The slider below it chooses the frame ([Events of a clip](#events-of-a-clip)).
 - A preview follows changes to the material, the prefab, the texture settings and the files it uses.
-- Not possible: zooming or panning a preview. Meshes (`.mesh.glb` and built-in), models (`.glb`,
-  `.gltf`), scenes, animations, fonts and folders have no preview here, and neither does a selection
-  of several.
+- Not possible: zooming or panning a preview, or playing an animation clip in it. Meshes (`.mesh.glb` and
+  built-in), models (`.glb`, `.gltf`), scenes, animation graphs, fonts and folders have no preview here,
+  and neither does a selection of several.
+
+### Events of a clip
+
+[Events](assets.md#events-in-clips) tell scripts about a moment in an animation clip, such as a footstep.
+Select one `.anim.glb` file in the Project panel, and the Inspector shows them under **Events**:
+
+- **The slider** goes from frame 0 to the last frame. Drag it, or use the arrow keys once it has focus, to go
+  frame by frame. The text below it says `Frame 8 of 30 (0.267 s)`, and the preview above shows the pose. A
+  clip does not say its frame rate, so Easel takes the first of 30, 24, 25, 60, 50 and 120 frames per
+  second at which every key of the clip is on a frame, or 30. The tooltip of the text shows it.
+- **Add Event** adds one at the shown frame. It gets the name of the event before it, or else of the first
+  one, or `event` if there is none, and its name can be typed right away.
+- **Markers** above the slider are the events. Click one to go to its frame, and drag it to move it to another
+  frame. One drag is one undo step. The tooltip has the name and the frame.
+- **The list** has the frame and the name of each event, in the order of their frames. Both can be changed; press
+  `Enter` or leave the field to apply it. The minus button removes the event. A frame outside of the clip,
+  and a name that events [cannot have](assets.md#events-in-clips), is refused with a message.
+
+Changes are saved at once in `public/anim-events.json`, and `Ctrl+Z` undoes them. While a game runs with
+Play in Editor, events cannot be changed, and a running game keeps those it started with. Events of
+several clips cannot be edited together.
 
 ## Project panel
 
@@ -1617,7 +1643,8 @@ Cut is available in the Hierarchy and Scene view, where these commands act on ob
 [Animation Graph panel](#animation-graph-panel) has its own shortcuts, and in
 [Version Control](version-control.md#opening-the-panel) and [AI Code](claude-code.md#the-panel)
 they never act on objects. Undo and Redo
-cover scene edits, component values, materials, post-processing profiles and animation graphs. Opening another scene clears
+cover scene edits, component values, materials, post-processing profiles, animation graphs and the
+[events of clips](#events-of-a-clip). Opening another scene clears
 that history, and so does a change made by
 [AI Code](claude-code.md#saving-and-undo), which also saves. In
 [prefab mode](#prefab-mode), Undo and Redo use the prefab's own history and
