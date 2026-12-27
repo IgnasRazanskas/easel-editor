@@ -28,14 +28,16 @@ export interface DocumentStoreEvents<T> {
   edited: Readonly<AssetDocument<T>>;
   /** A document was not changed, because its file cannot be. The payload is why. */
   refused: string;
+  /** Files were moved. The payload has their new paths by the old ones. */
+  moved: ReadonlyMap<string, string>;
 }
 
 /** All files of one kind that the editor can edit, such as the materials of the project. */
 export class DocumentStore<T extends object> {
   readonly events = new Emitter<DocumentStoreEvents<T>>();
-  private byPath = new Map<string, AssetDocument<T>>();
+  protected byPath = new Map<string, AssetDocument<T>>();
 
-  constructor(private readonly format: DocumentFormat<T>) {}
+  constructor(protected readonly format: DocumentFormat<T>) {}
 
   /** Undefined if there is no such file, or if it is not valid. */
   get(path: string | null): Readonly<T> | undefined {
@@ -77,6 +79,7 @@ export class DocumentStore<T extends object> {
       document.path = moved.get(document.path) ?? document.path;
     }
     this.byPath = new Map([...this.byPath.values()].map((document) => [document.path, document]));
+    this.events.emit('moved', moved);
   }
 
   /** Changes a document, as part of the current undo step. Its file is written by itself. */
@@ -99,6 +102,11 @@ export class DocumentStore<T extends object> {
     );
   }
 
+  /** @internal How documents are read by a {@link DraftStore}. Those of packages can be changed too. */
+  draftFormat(): DocumentFormat<T> {
+    return { ...this.format, readOnlyReason: () => null };
+  }
+
   /** What is in the file of a document. */
   contentsOf({ data }: Readonly<AssetDocument<T>>): string {
     return this.format.toJson(data);
@@ -110,5 +118,52 @@ export class DocumentStore<T extends object> {
     document.data = data;
     this.events.emit('changed', [document.path]);
     this.events.emit('edited', document);
+  }
+}
+
+/**
+ * The same documents, for a game that runs in the editor: what is changed here is not written to any
+ * file. It follows what happens to the files, apart from documents that were changed here.
+ */
+export class DraftStore<T extends object> extends DocumentStore<T> {
+  /** What the documents were when they were taken over. */
+  private taken = new Map<string, T>();
+
+  constructor(private readonly base: DocumentStore<T>) {
+    super(base.draftFormat());
+    this.follow(base.paths);
+    base.events.on('changed', (paths) => this.follow(paths));
+    base.events.on('moved', (moved) => {
+      this.taken = new Map([...this.taken].map(([path, data]) => [moved.get(path) ?? path, data]));
+      this.move(moved);
+    });
+  }
+
+  /** Takes back what was changed here. */
+  reset(): void {
+    const edited = this.paths.filter((path) => this.isEdited(path));
+    this.taken = new Map();
+    for (const path of edited) this.byPath.delete(path);
+    this.follow([...new Set([...edited, ...this.base.paths])]);
+  }
+
+  private isEdited(path: string): boolean {
+    return this.byPath.get(path)?.data !== this.taken.get(path);
+  }
+
+  private follow(paths: readonly string[]): void {
+    const changed = paths.filter((path) => {
+      const data = this.base.get(path);
+      const document = this.byPath.get(path);
+      if (document && this.isEdited(path)) return false;
+      if (document?.data === data) return false;
+      if (!data) this.byPath.delete(path);
+      else if (document) document.data = data;
+      else this.byPath.set(path, { path, data });
+      if (data) this.taken.set(path, data);
+      else this.taken.delete(path);
+      return true;
+    });
+    if (changed.length > 0) this.events.emit('changed', changed);
   }
 }

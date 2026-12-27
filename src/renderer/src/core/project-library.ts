@@ -46,8 +46,8 @@ import {
   type TextureSettingsByPath,
 } from '../../../shared/texture-settings';
 import { setPackageTypes } from './components/package';
-import { ScriptComponent, scriptNameFromType } from './components/script';
-import { DocumentStore } from './document-store';
+import { ScriptComponent, scriptNameFromType, scriptType } from './components/script';
+import { DocumentStore, DraftStore } from './document-store';
 import { Emitter } from './events';
 import type { History } from './history';
 import { prefabToJSON, type Prefab } from './prefabs/prefab';
@@ -120,6 +120,28 @@ export class ProjectLibrary {
     toJson: animGraphToJson,
     readOnlyReason: this.readOnlyReason,
   });
+
+  /**
+   * The same library for a game that runs in the editor. Its materials and profiles can be changed for that
+   * game only, until `reset` is called.
+   */
+  forGame(): { library: ProjectLibrary; reset: () => void } {
+    const materials = new DraftStore(this.materials);
+    const postProcessing = new DraftStore(this.postProcessing);
+    const drafts = { materials: { value: materials }, postProcessing: { value: postProcessing } };
+    const library = Object.create(this, drafts) as ProjectLibrary;
+    const reset = (): void => {
+      materials.reset();
+      postProcessing.reset();
+    };
+    return { library, reset };
+  }
+
+  /** The attribute types of all scripts. */
+  allSchemas(): Record<string, ScriptSchema> {
+    return this.schemasOf(this._scripts.map(({ name }) => ({ type: scriptType(name) })));
+  }
+
   private _game = gameSettings();
 
   get game(): GameSettings {

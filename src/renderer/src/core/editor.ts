@@ -126,6 +126,22 @@ interface FocusState {
   parked: ParkedScene;
 }
 
+/** What was copied last. Kept in memory only. */
+export interface Clipboard {
+  /** Copied objects, each with its children. */
+  objects: GameObjectData[];
+  component: ComponentData | null;
+}
+
+export interface EditorOptions {
+  /** The scripts and assets of the open project. */
+  library?: ProjectLibrary;
+  /** Shared by editors that can paste what was copied in the other one. */
+  clipboard?: Clipboard;
+  /** Whether it shows the running game of Play in Editor instead of a scene that is saved. */
+  isGame?: boolean;
+}
+
 export interface EditorEvents {
   'scene-replaced': Scene;
   /**
@@ -163,7 +179,13 @@ export interface EditorEvents {
 export class Editor {
   readonly events = new Emitter<EditorEvents>();
   /** Scripts and assets of the open project. */
-  readonly library = new ProjectLibrary();
+  readonly library: ProjectLibrary;
+  readonly clipboard: Clipboard;
+  /**
+   * Whether it shows the running game of Play in Editor. Nothing of that is ever saved, and its objects
+   * are not connected to prefabs.
+   */
+  readonly isGame: boolean;
   /** Creating prefabs and editing their instances. */
   readonly prefabs = new PrefabActions(this);
 
@@ -182,16 +204,23 @@ export class Editor {
   private _otherSpace: Exclude<TransformSpace, 'world'> = 'local';
   private _snap: Readonly<SnapSettings> = DEFAULT_SNAP;
   private _path: string | null = null;
-  /** Copied objects (each with its children) and the one copied component. Kept in memory only. */
-  private copiedObjects: GameObjectData[] = [];
-  private copiedComponent: ComponentData | null = null;
   /** Ids of the objects the user hid in the scene view. This is not part of the scene. */
   private hiddenIds = new Set<string>();
   private savedMarker = 0;
   private lastDirty = false;
   private unsubscribeScene: () => void;
 
-  constructor(scene = new Scene()) {
+  constructor(
+    scene = new Scene(),
+    {
+      library = new ProjectLibrary(),
+      clipboard = { objects: [], component: null },
+      isGame = false,
+    }: EditorOptions = {},
+  ) {
+    this.library = library;
+    this.clipboard = clipboard;
+    this.isGame = isGame;
     this._scene = scene;
     this.sceneHistory = this.createHistory();
     this.sceneHistory.attach(scene);
@@ -264,6 +293,13 @@ export class Editor {
     this.documentScene.name = sceneNameFromPath(path);
     this.savedMarker = this.sceneHistory.marker;
     this.lastDirty = false;
+    this.emitDocument();
+  }
+
+  /** @internal For the running game, whose scene has no file that it is named after. */
+  setSceneName(name: string): void {
+    if (name === this._scene.name) return;
+    this._scene.name = name;
     this.emitDocument();
   }
 
@@ -867,12 +903,12 @@ export class Editor {
 
   /** True when {@link pasteObjects} has something to paste. */
   get hasCopiedObjects(): boolean {
-    return this.copiedObjects.length > 0;
+    return this.clipboard.objects.length > 0;
   }
 
   /** The type of the copied component, or null if none was copied. */
   get copiedComponentType(): string | null {
-    return this.copiedComponent?.type ?? null;
+    return this.clipboard.component?.type ?? null;
   }
 
   /**
@@ -887,7 +923,7 @@ export class Editor {
       return true;
     });
     if (roots.length === 0) return;
-    this.copiedObjects = roots.flatMap((root) => this.saveCopy(root));
+    this.clipboard.objects = roots.flatMap((root) => this.saveCopy(root));
   }
 
   copySelection(): void {
@@ -909,10 +945,10 @@ export class Editor {
    * @param after Place them right after this sibling instead of at the end.
    */
   pasteObjects(parent: GameObject | null, after?: GameObject): GameObject[] {
-    if (this.copiedObjects.length === 0) return [];
+    if (!this.hasCopiedObjects) return [];
     const target = this.parentFor(parent?.scene === this._scene ? parent : null);
     return this.history.transact('Paste', () => {
-      const copies = copyObjects(this.copiedObjects, this.library.prefabs.find);
+      const copies = copyObjects(this.clipboard.objects, this.library.prefabs.find);
       let index =
         after && after.scene === this._scene && after.parent === target
           ? this._scene.siblingIndex(after) + 1
@@ -935,7 +971,7 @@ export class Editor {
 
   /** Remembers a component's values, to paste onto other objects. */
   copyComponent(component: Component): void {
-    this.copiedComponent = component.allProperties();
+    this.clipboard.component = component.allProperties();
   }
 
   /** True if the copied component can be added to this object as a new component. */
@@ -946,7 +982,7 @@ export class Editor {
 
   /** Sets `components` to the copied values, where they are of the copied component's type. */
   pasteComponentValues(components: readonly Component[]): void {
-    const data = this.copiedComponent;
+    const data = this.clipboard.component;
     if (!data) return;
     const targets = components.filter((c) => c.type === data.type);
     if (targets.length === 0) return;
@@ -963,7 +999,7 @@ export class Editor {
 
   /** Adds a copy of the copied component to the objects that do not have its type yet. */
   pasteComponentAsNew(objects: readonly GameObject[]): void {
-    const data = this.copiedComponent;
+    const data = this.clipboard.component;
     const definition = data ? getComponentDefinition(data.type) : undefined;
     if (!data || !definition || data.type === TransformComponent.type) return;
     const targets = objects.filter((o) => o.scene === this._scene && !o.hasComponent(data.type));
@@ -1221,6 +1257,7 @@ export class Editor {
 
   /** Whether the open scene differs from its file. */
   private isDirty(): boolean {
+    if (this.isGame) return false; // it has none
     const history = this.sceneHistory;
     return history.hasPendingSceneChanges || history.marker !== this.savedMarker;
   }

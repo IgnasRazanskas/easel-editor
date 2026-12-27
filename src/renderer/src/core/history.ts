@@ -1,5 +1,5 @@
 import { Emitter } from './events';
-import type { GameObject } from './game-object';
+import { GameObject } from './game-object';
 import type { Scene, SceneChange } from './scene';
 
 /** A change to something outside the scene, such as a material, that belongs to an undo step. */
@@ -240,6 +240,23 @@ export class History {
     this.undoStack.length = 0;
     this.redoStack.length = 0;
     this.events.emit('changed', undefined);
+  }
+
+  /**
+   * Forgets the steps with objects that something else than an edit took out of the scene, because these
+   * steps cannot be undone anymore. The {@link marker} can become another one.
+   */
+  forget(gone: ReadonlySet<GameObject>): void {
+    const isAbout = ({ changes }: Pick<Transaction, 'changes'>): boolean =>
+      changes.some((change) =>
+        Object.values(change).some((value) => value instanceof GameObject && gone.has(value)),
+      );
+    const isKept = (step: Transaction): boolean => !isAbout(step);
+    const count = this.undoStack.length + this.redoStack.length;
+    this.undoStack.splice(0, Infinity, ...this.undoStack.filter(isKept));
+    this.redoStack.splice(0, Infinity, ...this.redoStack.filter(isKept));
+    if (this.undoStack.length + this.redoStack.length < count)
+      this.events.emit('changed', undefined);
   }
 
   dispose(): void {
