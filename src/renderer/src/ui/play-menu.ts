@@ -1,6 +1,7 @@
 import type { PlayInstances } from '../../../shared/ipc';
 import { h } from './dom';
 import { icon } from './icons';
+import type { ToolbarButton } from './toolbar';
 
 const CHOICES: { instances: PlayInstances; label: string }[] = [
   { instances: 1, label: '1 instance' },
@@ -8,8 +9,8 @@ const CHOICES: { instances: PlayInstances; label: string }[] = [
 ];
 
 /**
- * The arrow joined to Play and the menu it opens: how many instances each Play window runs, and
- * whether games wait while the scene is edited.
+ * The arrow joined to Play and the menu it opens: how many instances each Play window runs, whether
+ * games wait while the scene is edited, and what packages add.
  */
 export class PlayMenu {
   readonly button: HTMLButtonElement;
@@ -57,7 +58,7 @@ export class PlayMenu {
     });
 
     this.pauseItem = h('button', {
-      class: 'play-option play-pause',
+      class: 'play-option play-toggle',
       title: 'Open Play windows wait while you change the scene, until you click one of them.',
       attrs: { type: 'button', role: 'menuitemcheckbox' },
     });
@@ -107,6 +108,33 @@ export class PlayMenu {
     this.update();
   }
 
+  /** Adds an option below the others. It shows with the first {@link ToolbarButton.update}. */
+  addOption(action: () => void): ToolbarButton {
+    const label = document.createTextNode('');
+    const check = h('span', { class: 'play-check' });
+    const item = h('button', { class: 'play-option play-toggle', attrs: { type: 'button' } });
+    item.append(check, label);
+    item.addEventListener('click', action);
+    // Keeps its place while the option is hidden.
+    const place = document.createComment('');
+    this.menu.append(place);
+    return {
+      update: ({ name, title, isActive, isBusy, isHidden }) => {
+        label.data = name;
+        item.title = title;
+        item.setAttribute('role', isActive === undefined ? 'menuitem' : 'menuitemcheckbox');
+        if (isActive !== undefined) item.setAttribute('aria-checked', String(isActive));
+        item.setAttribute('aria-busy', String(isBusy));
+        if (isHidden) item.remove();
+        else if (!item.parentNode) place.after(item);
+      },
+      remove: () => {
+        item.remove();
+        place.remove();
+      },
+    };
+  }
+
   private close(): void {
     // Without the popover API, as in tests, the menu is not shown anyway.
     if (typeof this.menu.hidePopover === 'function' && this.menu.matches(':popover-open'))
@@ -115,7 +143,7 @@ export class PlayMenu {
 
   /** Up and Down move between the items, Home and End to the first and last. */
   private onMenuKey(event: KeyboardEvent): void {
-    const buttons = [...this.items.map(({ item }) => item), this.pauseItem];
+    const buttons = [...this.menu.querySelectorAll('button')];
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const next: Record<string, number> = {
       ArrowDown: (at + 1) % buttons.length,

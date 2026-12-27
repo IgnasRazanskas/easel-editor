@@ -12,7 +12,7 @@ const TOOLS: { mode: ToolMode; label: string; key: string; icon: IconName }[] = 
   { mode: 'scale', label: 'Scale', key: 'R', icon: 'scale' },
 ];
 
-/** How a button that a package adds looks now. */
+/** How a button or an option of Play that a package adds looks now. */
 export interface ToolbarButtonState {
   /** What it is called. */
   name: string;
@@ -24,7 +24,7 @@ export interface ToolbarButtonState {
   isHidden: boolean;
 }
 
-/** A button that {@link Toolbar.addButton} added. */
+/** What {@link Toolbar.addButton} or {@link Toolbar.addPlayOption} added. */
 export interface ToolbarButton {
   update(state: ToolbarButtonState): void;
   remove(): void;
@@ -166,6 +166,14 @@ export class Toolbar {
         if (group.childNodes.length === 0) this.packageGroups.delete(owner);
       },
     };
+  }
+
+  /**
+   * Adds an option to the menu of the arrow beside Play. The menu stays open when it is clicked, like
+   * with the other settings in there.
+   */
+  addPlayOption(action: () => void): ToolbarButton {
+    return this.instances.addOption(action);
   }
 
   /** Shows that a game is starting. The button still works, to start another one. */

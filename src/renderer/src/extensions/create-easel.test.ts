@@ -693,6 +693,41 @@ describe('the easel API', () => {
       expect(buttons().map(({ title }) => title)).toEqual(['Log']);
     });
 
+    it('can be a setting in the menu of the arrow beside Play', async () => {
+      const run = vi.fn(() => void (setting.isActive = !setting.isActive));
+      const tip = 'Play bakes first.';
+      const setting = easel.commands.add({
+        id: 'auto',
+        title: 'Bake with Play',
+        menu: 'play',
+        tip,
+        run,
+      });
+      easel.commands.add({ id: 'log', title: 'Log', menu: 'play', run: () => undefined });
+      const items = (): HTMLElement[] => [
+        ...toolbar.element.querySelectorAll<HTMLElement>('.play-menu [role^="menuitem"]'),
+      ];
+      const names = (): (string | null)[] => items().map(({ textContent }) => textContent);
+      const others = ['1 instance', '2 instances', 'Pause while editing'];
+      expect(names()).toEqual([...others, 'Bake with Play', 'Log']);
+      const item = items()[3]!;
+      expect([item.title, item.getAttribute('role')]).toEqual([tip, 'menuitem']);
+      setting.isActive = true;
+      expect(item.getAttribute('role')).toBe('menuitemcheckbox');
+      expect(item.getAttribute('aria-checked')).toBe('true');
+      item.click();
+      expect(item.getAttribute('aria-checked')).toBe('false');
+      await Promise.resolve();
+      expect(shown).toEqual([]); // not in the menus of the window too
+
+      setting.isHidden = true;
+      expect(names()).toEqual([...others, 'Log']);
+      setting.isHidden = false;
+      expect(names()).toEqual([...others, 'Bake with Play', 'Log']);
+      setting.remove();
+      expect(names()).toEqual([...others, 'Log']);
+    });
+
     it('report what goes wrong, also later', async () => {
       const run = (): Promise<void> => Promise.reject(new Error('No map'));
       easel.commands.add({ id: 'fill', title: 'Fill', run });

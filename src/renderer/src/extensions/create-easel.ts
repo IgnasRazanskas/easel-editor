@@ -61,7 +61,7 @@ export interface EditorParts {
   commands: Pick<PackageCommands, 'add' | 'update'>;
   /** Runs one of them, or tells the user that it cannot be used now. */
   runCommand(id: string): void;
-  toolbar: Pick<Toolbar, 'addButton'>;
+  toolbar: Pick<Toolbar, 'addButton' | 'addPlayOption'>;
   inspector: Pick<InspectorSections, 'add'>;
   settings: Pick<UserSettingsStore, 'current' | 'update' | 'sceneKey'>;
   packages: LinkedPackages;
@@ -184,7 +184,7 @@ export function createEasel(
   const commands: Commands = {
     add: (command) => {
       const { menu = 'packages', forObjects = false, toolbar = false } = command;
-      if (!['packages', 'file', 'create', 'none'].includes(menu)) {
+      if (!['packages', 'file', 'create', 'play', 'none'].includes(menu)) {
         throw new Error(`There is no menu "${menu}" for commands.`);
       }
       const state: Omit<Command, 'remove'> = {
@@ -211,13 +211,14 @@ export function createEasel(
         const button = toolbar
           ? parts.toolbar.addButton(name, icon(), () => parts.runCommand(id))
           : null;
+        const option =
+          menu === 'play' ? parts.toolbar.addPlayOption(() => parts.runCommand(id)) : null;
         const show = (): void => {
           const { title, tip, isActive, isBusy, isHidden } = state;
           const text = shortcut ? `${title} (${shortcut})` : title;
-          button?.update({
-            ...{ name: title, title: tip ? `${text}. ${tip}` : text },
-            ...{ isActive: isSwitch ? isActive : undefined, isBusy, isHidden },
-          });
+          const looks = { isActive: isSwitch ? isActive : undefined, isBusy, isHidden };
+          button?.update({ name: title, title: tip ? `${text}. ${tip}` : text, ...looks });
+          option?.update({ name: title, title: tip || text, ...looks });
         };
         show();
         update = () => {
@@ -228,6 +229,7 @@ export function createEasel(
           update = () => undefined;
           removeCommand();
           button?.remove();
+          option?.remove();
         };
       });
       const change = <K extends keyof typeof state>(key: K, value: (typeof state)[K]): void => {

@@ -336,13 +336,13 @@ easel.commands.add({
 
 The menu bar gets a **Packages** menu, with a menu for each package. These fields put a command elsewhere:
 
-| Field        | Does                                                                                                                                                                                                                                                                                     |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `menu`       | `'packages'` by default. `'file'` puts it in the **File** menu instead, above **Build Game…**, and `'create'` in the **+** menu of the Hierarchy and the right-click menu there and in the Scene view, for what adds objects. `'none'` is for a button in the toolbar that needs no menu |
-| `forObjects` | `true` also adds it to the right-click menu of objects in the Scene view and the Hierarchy                                                                                                                                                                                               |
-| `toolbar`    | `true` also adds a button beside **Play**, with the title when the mouse is over it. The buttons of one package are joined                                                                                                                                                               |
-| `tip`        | More about it, which follows the title while the mouse is over the button                                                                                                                                                                                                                |
-| `icon`       | The [icon](#controls) for the **+** menu and the toolbar. `'gameObject'` by default                                                                                                                                                                                                      |
+| Field        | Does                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `menu`       | `'packages'` by default. `'file'` puts it in the **File** menu instead, above **Build Game…**, and `'create'` in the **+** menu of the Hierarchy and the right-click menu there and in the Scene view, for what adds objects. `'play'` puts it in the menu of the arrow (**▾**) beside **Play**, below [the settings there](editor.md#play): it needs `easel.apiVersion` 7. `'none'` is for a button in the toolbar that needs no menu |
+| `forObjects` | `true` also adds it to the right-click menu of objects in the Scene view and the Hierarchy                                                                                                                                                                                                                                                                                                                                             |
+| `toolbar`    | `true` also adds a button beside **Play**, with the title when the mouse is over it. The buttons of one package are joined                                                                                                                                                                                                                                                                                                             |
+| `tip`        | More about it, which follows the title while the mouse is over the button                                                                                                                                                                                                                                                                                                                                                              |
+| `icon`       | The [icon](#controls) for the **+** menu and the toolbar. `'gameObject'` by default                                                                                                                                                                                                                                                                                                                                                    |
 
 `run` gets `{ parent }`: the `id` of the object to put a new one into, if a command with `menu: 'create'` was
 chosen in the right-click menu of an object, and `null` otherwise:
@@ -365,13 +365,34 @@ server.title = 'Stop Server';
 server.isActive = true;
 ```
 
-| Member         | Does                                                                                         |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| `title`, `tip` | What it is called, and more about it                                                         |
-| `isActive`     | Whether what it switches is on. Its button is highlighted then                               |
-| `isBusy`       | Whether it does something that takes a while. Its button is dimmed, but can still be clicked |
-| `isHidden`     | Whether it is left out of menus and the toolbar, while there is nothing to use it for        |
-| `remove()`     | Takes it away for good                                                                       |
+| Member         | Does                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| `title`, `tip` | What it is called, and more about it                                                                            |
+| `isActive`     | Whether what it switches is on. Its button is highlighted then, and it has a check mark in the menu beside Play |
+| `isBusy`       | Whether it does something that takes a while. Its button is dimmed, but can still be clicked                    |
+| `isHidden`     | Whether it is left out of menus and the toolbar, while there is nothing to use it for                           |
+| `remove()`     | Takes it away for good                                                                                          |
+
+A setting of Play that is remembered for the user and the project:
+
+```js
+if (easel.apiVersion >= 7) {
+  const bakes = easel.commands.add({
+    id: 'bake-with-play',
+    title: 'Bake Trees with Play',
+    tip: 'Play bakes trees that changed before the game starts.',
+    menu: 'play',
+    run: () => {
+      bakes.isActive = !bakes.isActive;
+      easel.storage.set('bakes', bakes.isActive);
+    },
+  });
+  bakes.isActive = easel.storage.get('bakes', true);
+}
+```
+
+The `tip` shows while the mouse is over it, and the menu stays open after a click. In an older Easel, `add` throws
+an error for `menu: 'play'`, so ask for the version, or [need it](packages.md#what-a-package-needs) with `"api": 7`.
 
 In a menu of the window and in the toolbar, commands are not greyed out: one that is not `enabled` says
 **This command cannot be used now.**
