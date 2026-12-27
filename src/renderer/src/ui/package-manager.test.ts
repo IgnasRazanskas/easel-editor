@@ -167,7 +167,7 @@ it('imports the chosen version, and then offers to update it', async () => {
   expect(facts()).toEqual(
     expect.arrayContaining(['Downloaded: Yes', 'Version: v1.0.0', 'Update available: v2.0.0']),
   );
-  expect(dialog().querySelector('nav .update')?.textContent).toBe('Update to v2.0.0');
+  expect(dialog().querySelector('nav button')?.textContent).toBe('sparksUpdatev1.0.0 → v2.0.0');
   const others = ['Remove', 'Use My Folder…', 'Edit a Copy…', 'Check for Updates'];
   expect(labels()).toEqual(['Update to v2.0.0', ...others]);
   choose('v1.0.0');
@@ -197,6 +197,44 @@ it('asks for a version if a project uses a branch, and offers no package without
   await open(sparks(none));
   expect(details().textContent).toContain('has not published a version yet');
   expect(labels()).toEqual(['Check for Updates', 'Delete']);
+});
+
+it('shows what is new in the versions, and opens those that the project does not have', async () => {
+  const changelog = [
+    { version: '2.0.0', notes: '- Shaking' },
+    { version: '1.0.0', notes: 'The first.' },
+  ];
+  const releases = () =>
+    [...details().querySelectorAll<HTMLDetailsElement>('.release')].map((release) => [
+      release.open,
+      ...[...release.querySelectorAll('.release-version, .release-tag, .release-notes')].map(
+        (part) => part.textContent,
+      ),
+    ]);
+  await open(used(V1, { changelog }));
+  expect(releases()).toEqual([
+    [true, 'v2.0.0', 'New', 'Shaking'],
+    [false, 'v1.0.0', 'Used here', 'The first.'],
+  ]);
+  // What the user opened stays open when the list is read again.
+  details().querySelectorAll('details')[1]!.open = true;
+  await open();
+  expect(releases().map(([isOpen]) => isOpen)).toEqual([true, true]);
+
+  await open({ ...sparks(), changelog: changelog.slice(1) });
+  expect(releases()).toEqual([
+    [true, 'v2.0.0', 'No notes.'],
+    [false, 'v1.0.0', 'The first.'],
+  ]);
+  const versions = [7, 6, 5, 4, 3, 2, 1].map((number) => version(`v${number}.0.0`));
+  await open({ ...sparks({ versions }), changelog });
+  expect(releases()).toHaveLength(5);
+  await click('Show 2 Older Versions');
+  expect(releases()).toHaveLength(7);
+  await open(used(V1));
+  expect(details().textContent).toContain('Its author has not written what is new');
+  await open({ ...tween, changelog });
+  expect(releases()[0]).toEqual([true, '2.0.0', 'Shaking']);
 });
 
 it('opens for a package that went missing, and downloads the version the project says', async () => {

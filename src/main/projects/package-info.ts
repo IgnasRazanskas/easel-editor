@@ -1,5 +1,11 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  CHANGELOG_FILE,
+  MAX_CHANGELOG_BYTES,
+  readChangelog,
+  type VersionNotes,
+} from '../../shared/package-changelog';
 import { imagePath, MAX_IMAGE_BYTES, readPackageListing } from '../../shared/package-listing';
 import type { PackageImage, PackageInfo } from '../../shared/packages';
 import { resolveInside } from './paths';
@@ -50,6 +56,16 @@ export function readPackageInfo(folder: string): PackageInfo | undefined {
   };
   const known = Object.entries(info).filter(([, value]) => value !== undefined);
   return known.length > 0 ? Object.fromEntries(known) : undefined;
+}
+
+/** What a package says is new in its versions. Empty if it says nothing. */
+export function readPackageChangelog(folder: string): VersionNotes[] {
+  const found = findPackageFile(folder, CHANGELOG_FILE, MAX_CHANGELOG_BYTES);
+  try {
+    return found ? readChangelog(readFileSync(found.file, 'utf8')) : [];
+  } catch {
+    return []; // the package works without it
+  }
 }
 
 /** The absolute path of an image of a package. Null if there is none that can be shown. */

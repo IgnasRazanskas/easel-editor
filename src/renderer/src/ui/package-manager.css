@@ -78,7 +78,7 @@
   display: grid;
   min-width: 0;
 }
-.package-manager nav button span span,
+.package-manager nav button > span > span,
 .package-manager nav strong {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -87,10 +87,15 @@
 .package-manager nav .dim {
   color: var(--text-dim);
 }
-.package-manager nav .update {
-  color: var(--prefab);
+.package-manager nav .package-name {
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
-.package-manager nav [aria-pressed='true'] span span {
+.package-manager nav .release-tag {
+  flex: none;
+}
+.package-manager nav [aria-pressed='true'] .dim {
   color: inherit;
 }
 
@@ -132,6 +137,22 @@
   gap: 8px;
   justify-items: start;
   margin: 14px 0;
+}
+.package-changelog {
+  margin: 18px 0;
+}
+.package-changelog h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.package-changelog .release:last-of-type {
+  border-bottom: 1px solid var(--border-input);
+}
+.package-changelog .release-notes :is(p, li) {
+  color: var(--text);
+}
+.package-changelog > button {
+  margin-top: 8px;
 }
 .package-details .details-rows {
   padding: 14px 0 0;

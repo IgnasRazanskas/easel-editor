@@ -15,6 +15,7 @@ import {
   describedFolder,
   isDownload,
   onlinePackage,
+  packageChangelog,
   previewExtendsEditor,
   readOnline,
 } from './online-packages';
@@ -60,6 +61,9 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
         ? editor !== undefined && !editor.noCode
         : previewExtendsEditor(name);
       const needs = item.needs ?? (linked ? [] : needsOf(root, name));
+      const downloaded = known ? versionInUse(item, link, known) : null;
+      // A folder of the user tells about itself, also if there is a repository with other versions.
+      const changelog = packageChangelog(root, name, available && !downloaded ? undefined : known);
       return {
         ...item,
         ...(info ? { info } : {}),
@@ -68,7 +72,7 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
         ...(needs.length > 0 ? { needs } : {}),
         ...(known
           ? {
-              online: { ...known, downloaded: versionInUse(item, link, known) },
+              online: { ...known, downloaded },
               versionsHere: known.versions
                 .filter(({ commit }) => existsSync(versionFolder(known.url, commit)))
                 .map((version) => version.name),
@@ -76,6 +80,7 @@ export async function packageCatalog(root: string): Promise<CatalogPackage[]> {
           : {}),
         ...(typeof usedVersion === 'string' ? { usedVersion } : {}),
         ...(modified ? { modified } : {}),
+        ...(changelog.length > 0 ? { changelog } : {}),
       };
     }),
   );

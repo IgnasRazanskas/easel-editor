@@ -18,6 +18,7 @@ import {
 } from '../../../shared/packages';
 import { h } from './dom';
 import { icon } from './icons';
+import { packageChangelog } from './package-changelog';
 import { packageScreenshots, packageThumbnail } from './package-images';
 import { rows, type Row } from './project-details';
 import { reasonOf } from './reason-of';
@@ -67,6 +68,8 @@ export class PackageManager {
   private busy = false;
   private checking = false;
   private refreshes = 0;
+  /** What the details were made of. Empty if something else is there. */
+  private shown = '';
   /** Tells whoever offered a package how that went. */
   private answerOffer: (isAdded: boolean) => void = () => undefined;
 
@@ -167,6 +170,7 @@ export class PackageManager {
       ),
       h('p', { text: TRUST }),
     );
+    this.shown = '';
     this.details.replaceChildren(content);
     add.focus();
     return new Promise((resolve) => (this.answerOffer = resolve));
@@ -259,13 +263,14 @@ export class PackageManager {
     const update = updateOf(item);
     const isMissing = !available && (linked || !online);
     const isWrong = isMissing || problems.length > 0;
-    const version = (linked && online?.downloaded?.name) || (info?.version ?? '');
+    const used = linked ? online?.downloaded : null;
+    const version = used ? versionLabel(used) : (info?.version ?? '');
     const state = isMissing
       ? missingText(item)
       : isWrong
         ? 'Needs attention'
         : update
-          ? `Update to ${versionLabel(update)}`
+          ? `${version} → ${update.name}`
           : version;
     const row = button('', () => {
       this.select(item.name);
@@ -277,8 +282,18 @@ export class PackageManager {
       h(
         'span',
         {},
-        h('strong', { text: packageTitle(item) }),
-        h('span', { class: isWrong ? 'missing' : update ? 'update' : 'dim', text: state }),
+        h(
+          'span',
+          { class: 'package-name' },
+          h('strong', { text: packageTitle(item) }),
+          update &&
+            h('span', {
+              class: 'release-tag',
+              text: 'Update',
+              title: `${update.name} is available`,
+            }),
+        ),
+        h('span', { class: isWrong ? 'missing' : 'dim', text: state }),
       ),
     );
     const isShown = this.form === null && item.name === this.selected;
@@ -290,6 +305,10 @@ export class PackageManager {
 
   private renderDetails(): void {
     const item = this.items.find(({ name }) => name === this.selected);
+    // Reading the list again keeps what the user opened and selected, unless there is news.
+    const shown = JSON.stringify([item, this.version]);
+    if (shown === this.shown) return;
+    this.shown = shown;
     if (!item) {
       const text = 'Add a package from a Git repository or a folder, or create a new one.';
       this.details.replaceChildren(h('p', { text }));
@@ -311,6 +330,7 @@ export class PackageManager {
       ...(online ? [this.versionActions(item, online)] : []),
       ...versionNotice(item).map((text) => h('p', { class: 'package-notice', text })),
       h('div', { class: 'package-actions' }, ...this.actions(item)),
+      packageChangelog(item) ?? '',
       rows(aboutPackage(item)),
     );
   }
@@ -366,6 +386,7 @@ export class PackageManager {
     };
     select.addEventListener('change', () => {
       this.version = select.value;
+      this.shown = '';
       label();
     });
     label();
@@ -492,6 +513,7 @@ export class PackageManager {
       e.preventDefault();
       add.click();
     });
+    this.shown = '';
     this.details.replaceChildren(content);
     (isGit && !address ? url : name).focus();
   }

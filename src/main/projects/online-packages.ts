@@ -1,6 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
+import {
+  CHANGELOG_FILE,
+  MAX_CHANGELOG_BYTES,
+  type VersionNotes,
+} from '../../shared/package-changelog';
 import { MAX_IMAGE_BYTES, readPackageListing } from '../../shared/package-listing';
 import type { OnlinePackage, PackageVersion } from '../../shared/packages';
 import { asRecord } from '../../shared/records';
@@ -9,6 +14,7 @@ import {
   EDITOR_FOLDER,
   PACKAGE_INFO_FILE,
   parsePackageJson,
+  readPackageChangelog,
   readPackageJson,
 } from './package-info';
 import { checkFixedName, readPackageNeeds } from './package-needs';
@@ -61,6 +67,24 @@ export function describedFolder(root: string, name: string): string | null {
   } catch {
     return null; // the Package Manager says what is wrong with the list
   }
+}
+
+/**
+ * What is new in the versions of a package. That of a repository comes from its newest version, so
+ * that it also tells about those that the project does not have yet.
+ */
+export function packageChangelog(
+  root: string,
+  name: string,
+  online: OnlinePackage | undefined,
+): VersionNotes[] {
+  const listed = findOnline(name);
+  // A project can have another package than the one of that name on the list.
+  const isListed = online && listed && isSameRepository(listed.url, online.url);
+  const newest = isListed ? readPackageChangelog(previewFolder(name)) : [];
+  if (newest.length > 0) return newest;
+  const folder = describedFolder(root, name);
+  return folder === null ? [] : readPackageChangelog(folder);
 }
 
 /** True for the folder of a downloaded version, and not for one that the user chose. */
@@ -217,6 +241,7 @@ interface Preview {
   info: Readonly<Record<string, unknown>>;
   thumbnail: PreviewImage | null;
   screenshots: (PreviewImage & { caption?: string })[];
+  changelog: Buffer | null;
 }
 
 interface PreviewImage {
@@ -250,7 +275,11 @@ async function previewOf(repository: Repository, { commit }: PackageVersion): Pr
   };
   const listing = readPackageListing(info);
   const extendsEditor = names.includes(EDITOR_FOLDER);
-  const preview: Preview = { commit, extendsEditor, info, thumbnail: null, screenshots: [] };
+  const changelog = names.includes(CHANGELOG_FILE)
+    ? await repository.read(commit, CHANGELOG_FILE, MAX_CHANGELOG_BYTES).catch(() => null)
+    : null;
+  const about = { commit, extendsEditor, info, changelog };
+  const preview: Preview = { ...about, thumbnail: null, screenshots: [] };
   for (const path of listing.thumbnails) preview.thumbnail ??= await readImage(path);
   for (const { image, caption } of listing.screenshots) {
     const shown = await readImage(image);
@@ -280,6 +309,7 @@ async function savePreview(name: string, preview: Preview): Promise<void> {
       caption: screenshot.caption,
     })),
   );
+  if (preview.changelog) await writeFile(join(folder, CHANGELOG_FILE), preview.changelog);
   // Written last, so that the commit is only in there if everything else is too.
   const { commit, extendsEditor } = preview;
   const made = { format: PREVIEW_FORMAT, commit, extendsEditor };
@@ -294,7 +324,7 @@ async function savePreview(name: string, preview: Preview): Promise<void> {
 }
 
 /** Goes up when previews keep more than they did, so that those from before are made again. */
-const PREVIEW_FORMAT = 2;
+const PREVIEW_FORMAT = 3;
 
 /** The commit that the preview of a package was made of, if there is one. */
 function previewedCommit(name: string): string | undefined {

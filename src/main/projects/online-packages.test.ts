@@ -72,6 +72,28 @@ it('lists a repository with its versions and description before anything is down
   await expect(add()).rejects.toThrow(/listed already/);
 });
 
+it('reads what is new from the newest version, also for a project with an older one', async () => {
+  const first = { version: '1.0.0', notes: 'The first.' };
+  remote.publish({ 'CHANGELOG.md': '## 1.0.0\nThe first.' });
+  publishVersion('1.0.0');
+  await add();
+  await computer().change({ action: 'add', name: 'tween' });
+  expect((await listed()).changelog).toEqual([first]);
+  remote.publish({ 'CHANGELOG.md': '## 1.1.0\n- Shakes\n## 1.0.0\nThe first.' });
+  publishVersion('1.1.0');
+  await check();
+  const item = await listed();
+  expect(item.online!.downloaded!.name).toBe('v1.0.0');
+  expect(item.changelog).toEqual([{ version: '1.1.0', notes: '- Shakes' }, first]);
+
+  // A folder of the user can have versions that are not published yet.
+  const folder = computer().project('mine');
+  write(folder, { 'index.js': '', 'CHANGELOG.md': '## 1.2.0\nMine.' });
+  computer().chosenFolder = folder;
+  await computer().change({ action: 'use-folder', name: 'tween' });
+  expect((await listed()).changelog).toEqual([{ version: '1.2.0', notes: 'Mine.' }]);
+});
+
 it('looks at a newer version again, and takes the package off the list', async () => {
   publishVersion('1.0.0');
   await add();

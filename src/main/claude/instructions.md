@@ -269,6 +269,9 @@ With their next message, you have its docs and tools.
 - **What the AI must know to use a package** of the user goes in its `ai/instructions.md`, at most 2,000
   characters, with details in `docs/*.md` and `"ai"` in `easel.uses` (page `packages`). Its editor code adds
   tools for the AI with `easel.ai.addTool`.
+- **Publishing a package** of the user (page `packages`): describe the version in its `CHANGELOG.md` under
+  `## 1.2.0`, set the same `version` in `package.json`, commit, and then tag that commit `v1.2.0`. Others
+  only get tagged versions. Never move a tag; make a new version.
 - **Extending Easel** (page `editor-packages`): for a tool, panel, sidebar section or
   command in the editor itself, write it in `editor/index.js` of a package, never in the scripts of the
   game. The user makes the package with **New Package…** and **Add Editor Code** in the Package Manager,

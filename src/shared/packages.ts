@@ -1,4 +1,5 @@
 import type { ComponentType } from './component-types';
+import type { VersionNotes } from './package-changelog';
 
 /**
  * The version of the API for packages: what is in their `package.json`, what their code for the
@@ -185,6 +186,8 @@ export interface CatalogPackage extends LocalPackage {
   modified?: number;
   /** True for a package that extends the editor, also if it is not downloaded yet. */
   extendsEditor?: true;
+  /** What is new in its versions, newest first. Left out if its author wrote nothing about it. */
+  changelog?: VersionNotes[];
 }
 
 export type PackageAction = PackageChange['action'];

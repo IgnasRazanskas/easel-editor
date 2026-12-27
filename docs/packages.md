@@ -70,7 +70,7 @@ names never become part of a game.
 | `screenshots` | At most 8 such images: paths, or objects with `image` and an optional `caption`.           | 200, caption |
 
 Longer text is cut off. Every field is optional. [Listing packages](package-listing.md#fields)
-has the exact rules. Two more fields have a meaning: `types` for [autocomplete](#autocomplete), and
+has the exact rules. What is new in each version goes in [`CHANGELOG.md`](#what-is-new-in-a-version). Two more fields have a meaning: `types` for [autocomplete](#autocomplete), and
 `easel` for [what the package needs](#what-a-package-needs). Others are ignored, also npm's
 `dependencies` and `peerDependencies`. Without `thumbnail`, Easel
 uses `thumbnail.png`, `thumbnail.jpg` or `thumbnail.webp` next to `package.json`, the first that
@@ -495,8 +495,9 @@ names if the code has the whole name in a text.
 Open **File ▸ Package Manager…** or click **Packages** beside Search in the Project
 panel. The list on the left has the packages **In this project** first, then the others
 **On this computer**, and then the online ones that are **Not downloaded**. Each has its
-image, title and version, or its state: `Update to v1.3.0`, `Not downloaded`, `Missing folder` or
-`Needs attention`. The Search field above it looks in titles, names and keywords. Click a
+image, title and version, or its state: `Not downloaded`, `Missing folder` or `Needs attention`. If
+there is a newer version for this project, a small **Update** tag is next to the title, and both
+versions are below it, such as `v1.1.0 → v1.3.0`. The Search field above it looks in titles, names and keywords. Click a
 package to see it on the right. Changes take effect immediately.
 
 1. Get the package on the list with one of the buttons at the top. Each opens a form on the
@@ -522,7 +523,8 @@ package to see it on the right. Changes take effect immediately.
 
 The right side shows the image, title, author, description and screenshots from
 [`package.json`](#describing-a-package). Click a screenshot to see it large with its caption, and
-use the arrow keys or **‹** and **›** for the others. The **X** closes it. Below it are these facts:
+use the arrow keys or **‹** and **›** for the others. The **X** closes it. Below the buttons is the
+[**Changelog**](#what-is-new-in-a-version), and then these facts:
 
 | Fact                   | Meaning                                                                                                                                                                                                                  |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -642,6 +644,40 @@ git push origin main v1.2.0
 - Not possible: a package in a folder of a repository, `ssh` and `http` addresses, submodules
   and packages from npm. A package names the packages of Easel that it imports in
   [`easel.dependencies`](#packages-that-need-others).
+
+### What is new in a version
+
+A file `CHANGELOG.md` next to `package.json` tells it, with a heading for each version. It is optional,
+and Markdown:
+
+```markdown
+# Changelog
+
+## 1.3.0
+
+- Added a shake effect.
+- Fixed fading of buttons.
+
+## 1.2.0
+
+The first version.
+```
+
+The Package Manager lists the versions under **Changelog**, the newest first, with their dates. Those that
+are newer than the one of the project are marked **New** and open, so that the user can read them before
+updating. The one of the project is marked **Used here**. Click a version to open or close it. Five are
+shown until the user clicks **Show … Older Versions**.
+
+- A heading has one to three `#` and starts with the version, with or without a `v`, `Version` or
+  brackets: `## 1.3.0`, `## v1.3.0 - 2026-12-24` or `## [1.3.0](https://…)`. It needs at least two
+  numbers, so `## 2` is not one. All until the next version belongs to it.
+- Easel reads the file of the suggested version, so write the notes **before** you make the tag. Notes that
+  are added later are only seen with the next version. For a package in a folder of yours, it is the file
+  in there, without dates.
+- What is before the first version or under **Unreleased** is not shown. A version without notes says
+  `No notes.`
+- The file can have 500 KB, 100 versions, and 20,000 characters for each. Images and HTML are not shown,
+  and links only work if they start with `http`.
 
 ### Versions of a project
 
