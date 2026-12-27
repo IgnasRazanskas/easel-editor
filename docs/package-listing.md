@@ -69,6 +69,7 @@ GitHub. Enter the address of the repository on
 [easel.ignasr.com/submit](https://easel.ignasr.com/submit/). The server looks at its suggested version,
 without running any code, and lists it at once if all of this is right:
 
+- It has a [version](packages.md#online-packages): a tag such as `v1.0.0`, which a release on GitHub makes too.
 - It has `index.js` (or [another ending](packages.md#linked-packages)), `scripts/`, `assets/` or
   `editor/index.js` at the top, with files in it, and just one index module in each place.
 - `package.json` is there and valid, with a `description`, and a `displayName` or `name`.
@@ -79,9 +80,10 @@ without running any code, and lists it at once if all of this is right:
   `.prefab.json` in `assets/` is a [prefab](scene-format.md#prefabs).
 - The repository is at most 150 MB as an archive, and 600 MB and 20,000 files when unpacked.
 
-Missing images, screenshots, a license or a version tag only give advice. The website looks for new
+Missing images, screenshots or a license only give advice. The website looks for new
 versions every six hours; submit the repository again to have it looked at right away. A new version
-that is not right leaves the page as it was. A repository that is deleted or made private comes off
+that is not right leaves the page as it was, and so do commits without a tag. The website does not show the
+[changelog](packages.md#what-is-new-in-a-version) of a package. A repository that is deleted or made private comes off
 the list after about a day.
 
 ## Reading it on a website
@@ -91,14 +93,15 @@ repository on GitHub:
 
 1. Get the tags, newest version first, and take the one that Easel suggests: the highest number
    without a suffix such as `-beta.1`. Tags that are not
-   [a version](packages.md#online-packages) do not count. Without any, take the default branch.
+   [a version](packages.md#online-packages) do not count. Without any, Easel cannot add the package, so do
+   not list it.
 2. Read `package.json` at that tag, and check it with the [reader](#the-reader).
 3. The address of an image is its path at the same tag.
 
 ```js
 import { readPackageListing } from './package-listing.js';
 
-/** @param repository Such as `ada/map-prototyper`. @param tag Such as `v1.2.0`, or a branch. */
+/** @param repository Such as `ada/map-prototyper`. @param tag Such as `v1.2.0`. */
 export async function loadPackage(repository, tag) {
   const base = `https://raw.githubusercontent.com/${repository}/${encodeURIComponent(tag)}/`;
   const urlOf = (path) => base + path.split('/').map(encodeURIComponent).join('/');
@@ -122,7 +125,7 @@ in Easel itself, and Easel asks them whether to allow it. `package.json` does no
 the files of the repository:
 
 ```js
-/** @param tag Such as `v1.2.0`, or a branch. */
+/** @param tag Such as `v1.2.0`. */
 export async function extendsEditor(repository, tag) {
   const address = `https://api.github.com/repos/${repository}/contents/editor?ref=${encodeURIComponent(tag)}`;
   const response = await fetch(address);
