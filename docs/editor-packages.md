@@ -819,8 +819,9 @@ easel.play.onStop(() => easel.notify('Good game!'));
 | `isPlaying`         | Whether a Play window is open                                                                 |
 
 - The game of Play in Editor counts as a Play window in all of this. It opens with its button and closes
-  when it stops. While it runs, `easel` still reads and changes the open scene, not the game. The Hierarchy and the
-  Inspector show the game then, without the sections and menu entries of packages.
+  when it stops. While it runs, `easel` still reads and changes the open scene, not the game. The Scene view, the
+  Hierarchy and the Inspector show the game then, without the tools, drawings, sidebar, sections and menu entries of
+  packages. An active tool is deactivated when the game starts, and the shortcuts of tools do nothing meanwhile.
 - The window opens at once, and says **Waiting for Tree Baker…** with the title of the package, or what
   `message` gives it: **Tree Baker: Baking trees…** The **Play** button is busy meanwhile.
 - Several packages get ready one after the other.

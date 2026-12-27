@@ -1,6 +1,7 @@
 import type { PackageAction } from '../../shared/packages';
 import { isPackageAsset } from '../../shared/project';
 import { Editor } from './core/editor';
+import type { GameObject } from './core/game-object';
 import { ActionFinder } from './ui/action-finder';
 import './ui/action-finder.css';
 import { AnimGraphEditor } from './ui/anim-graph-editor';
@@ -61,7 +62,7 @@ import { Viewport } from './viewport/viewport';
 const REPLACES_FILES: readonly PackageAction[] = ['add', 'use', 'remove', 'locate', 'use-folder'];
 
 /** Where commands act on the objects of the game that runs in the editor. */
-const GAME_AREAS: readonly FocusArea[] = ['hierarchy', 'inspector', 'project', 'game'];
+const GAME_AREAS: readonly FocusArea[] = ['scene', 'hierarchy', 'inspector', 'project', 'game'];
 
 /** A scene with more to load than fits in this time, in milliseconds, is shown without the rest. */
 const MAX_SCENE_WAIT = 10_000;
@@ -156,7 +157,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     await settled();
     return { scene, path };
   };
-  const gamePanel = new GamePanel(() => bridge?.editorPlay.restart());
+  const gamePanel = new GamePanel(layout.gameView, () => bridge?.editorPlay.restart());
   layout.gameView.replaceChildren(gamePanel.note);
   root.append(gamePanel.frame);
   const editorPlay = new EditorPlay({
@@ -274,6 +275,14 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   });
   const showsObjects = (id: PanelId): boolean =>
     layout.isActive(id) && (layout.fullscreen ?? id) === id;
+  /** The same for the Scene view of the open scene and the one of a game. */
+  const viewListeners = {
+    onAltSuppressionChange: (suppressed: boolean) => bridge?.setAltMenuSuppressed(suppressed),
+    onMenu: (x: number, y: number) => panels.hierarchy.showMenu(x, y),
+    onPick: (objects: readonly GameObject[]) => panels.hierarchy.expandTo(objects),
+  };
+  /** Settings that every Scene view gets, also one that is made later. */
+  let setUpView: (view: Viewport) => void = () => undefined;
   const panels = new LivePanels({
     editor,
     hierarchy,
@@ -282,44 +291,54 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     files: controller,
     packageManager: packages,
     ask: (session, request) => bridge?.editorPlay.ask(session, request),
-    isShown: () => !document.hidden && (showsObjects('hierarchy') || showsObjects('inspector')),
+    isShown: () =>
+      !document.hidden && (['hierarchy', 'inspector', 'scene'] as const).some(showsObjects),
     revealHierarchy: () => layout.show('hierarchy'),
+    sceneView: layout.sceneView,
+    view: () => viewport,
+    createView: (container, live, picture) => {
+      const view = new Viewport(container, live, { ...viewListeners, picture });
+      setUpView(view);
+      return view;
+    },
+    look: (session, request) => bridge?.editorPlay.look(session, request),
+    showPicture: (area) => gamePanel.showScene(area),
   });
-  for (const id of ['hierarchy', 'inspector'] as const) layout.onShow(id, () => panels.refresh());
+  for (const id of ['hierarchy', 'inspector', 'scene'] as const)
+    layout.onShow(id, () => panels.refresh());
   window.addEventListener('focus', () => panels.refresh());
   editor.library.prefabs.events.on('reveal-requested', () => layout.show('project'));
   const focus = new FocusTracker();
   /** File shortcuts also work while the Inspector shows the Project selection. */
   const focusArea = (): FocusArea | null =>
     focus.area === 'inspector' && panels.editor.inspected === 'project' ? 'project' : focus.area;
-  /** While a game plays, the Scene view and the panels of packages still are about the open scene. */
+  /** While a game plays, the panels of packages still are about the open scene. */
   const actsOnGame = (): boolean =>
     panels.isLive && (focus.area === null || GAME_AREAS.includes(focus.area));
 
   try {
-    const view = new Viewport(layout.sceneView, editor, {
-      onAltSuppressionChange: (suppressed) => bridge?.setAltMenuSuppressed(suppressed),
-      onMenu: (x, y) => hierarchy.showMenu(x, y),
-      onPick: (objects) => {
-        hierarchy.expandTo(objects);
-        panels.selectSame(objects);
-      },
-    });
+    const view = new Viewport(layout.sceneView, editor, viewListeners);
     viewport = view;
-    if (bridge) {
-      const readControls = async (): Promise<void> => {
-        const controls = await bridge.readSceneViewControls();
-        view.lookSensitivity = controls.lookSensitivity;
-        view.drawsLessInBackground = controls.drawLessInBackground;
-      };
-      // They change in the Settings window or in its file, so again when the editor is back.
-      window.addEventListener('focus', () => void readControls());
-      void readControls();
-    }
+    const readControls = async (views: readonly Viewport[]): Promise<void> => {
+      const controls = await bridge?.readSceneViewControls();
+      if (!controls) return;
+      for (const each of views) {
+        each.lookSensitivity = controls.lookSensitivity;
+        each.drawsLessInBackground = controls.drawLessInBackground;
+      }
+    };
+    // They change in the Settings window or in its file, so again when the editor is back.
+    const views = (): Viewport[] => [...new Set([view, panels.view ?? view])];
+    window.addEventListener('focus', () => void readControls(views()));
+    void readControls([view]);
     const viewOptions = new SceneViewOptions((options) => {
-      view.setViewOptions(options);
+      for (const each of views()) each.setViewOptions(options);
       settings.update({ sceneView: options });
     });
+    setUpView = (added) => {
+      added.setViewOptions(settings.current.sceneView);
+      void readControls([added]);
+    };
     settings.events.on('loaded', ({ sceneView }) => viewOptions.change(sceneView));
     layout.sceneToolbar.append(new PrefabModeBar(editor, documents).element, viewOptions.element);
   } catch (error) {
@@ -332,6 +351,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     editor,
     layout,
     viewport,
+    gameView: () => (panels.isLive ? panels.view : null),
     settings,
     bridge,
     toolbar,
@@ -372,8 +392,8 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       if (isPlayingInEditor()) notify('Changes made while playing are not saved.');
     },
     renameSelected: () => (actsOnGame() ? panels.hierarchy : hierarchy).renameSelected(),
-    isNavigating: () => viewport?.isNavigating ?? false,
-    actionView: () => (actsOnGame() ? null : viewport),
+    isNavigating: () => panels.view?.isNavigating ?? false,
+    actionView: () => (actsOnGame() ? panels.view : viewport),
     openRadialMenu: () => showObjectRadialMenu(ctx.editor, ctx.actionView(), pointer.x, pointer.y),
     focusArea,
     selectAllAssets: () => project.selectAll(),
@@ -411,7 +431,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       editor: panels.editor,
       layout,
       root,
-      view: panels.isLive ? null : viewport,
+      view: panels.view,
       bridge,
       toolbar: toolbar.element,
       hierarchy: panels.hierarchy,

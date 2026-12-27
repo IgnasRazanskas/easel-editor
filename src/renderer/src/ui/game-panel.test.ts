@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { GamePanel } from './game-panel';
+import { GamePanel, placeFrame } from './game-panel';
 
 const game = { url: 'http://127.0.0.1/play', partition: 'persist:play' };
 const onRestart = vi.fn();
@@ -8,8 +8,9 @@ let panel: GamePanel;
 const page = (): Element | null => panel.frame.querySelector('webview');
 
 beforeEach(() => {
+  Element.prototype.checkVisibility = () => true; // jsdom has none
   onRestart.mockClear();
-  panel = new GamePanel(onRestart);
+  panel = new GamePanel(document.createElement('div'), onRestart);
   document.body.append(panel.frame);
 });
 
@@ -30,6 +31,35 @@ it('has the page of the game only while it runs', () => {
   panel.clear();
   expect(page()).toBeNull();
   expect(panel.frame.hidden).toBe(true);
+});
+
+it('covers the pictures that can be seen, and nothing between them', () => {
+  const frame = document.createElement('div');
+  const game = { x: 500, y: 60, width: 400, height: 300 };
+  const scene = { x: 200, y: 80, width: 290, height: 280 };
+  expect(placeFrame(frame, { game, scene: null })).toEqual({
+    game: { x: 0, y: 0, width: 400, height: 300 },
+    scene: null,
+  });
+  expect(frame.style).toMatchObject({
+    left: '500px',
+    top: '60px',
+    width: '400px',
+    height: '300px',
+  });
+  expect(placeFrame(frame, { game, scene })).toEqual({
+    game: { x: 300, y: 0, width: 400, height: 300 },
+    scene: { x: 0, y: 20, width: 290, height: 280 },
+  });
+  expect(frame.style).toMatchObject({
+    left: '200px',
+    top: '60px',
+    width: '700px',
+    height: '300px',
+  });
+  expect(frame.classList).not.toContain('is-away');
+  placeFrame(frame, { game: null, scene: null });
+  expect(frame.classList).toContain('is-away');
 });
 
 it('offers to start a game over that crashed', () => {

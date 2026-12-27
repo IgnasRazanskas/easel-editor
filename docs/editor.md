@@ -1681,14 +1681,14 @@ player like theirs: it gets the [lowest free number](projects.md#play-in-the-edi
 of that player.
 
 **Orange means that a game runs in the editor.** The Game tab is orange, also while another tab is in front
-of it, and so are the borders around the game, the Hierarchy and the Inspector. After Stop, the tab that the
-Game tab covered comes back.
+of it, and so are the borders around the game, the Scene view, the Hierarchy and the Inspector. After Stop, the
+tab that the Game tab covered comes back.
 
-- **Hierarchy and Inspector** show the [objects of the running game](#objects-of-the-running-game). What you
-  change there is gone after Stop.
-- **Scene view.** It still shows the scene, not the running game: what you change there is a normal edit, with
-  Undo and Save, and the next start has it. The game does not follow it. Use [**Play**](#play) to see edits of
-  the scene in a running game.
+- **Scene view, Hierarchy and Inspector** show the [running game](#objects-of-the-running-game) itself, not a
+  copy. What you change there is gone after Stop. Use [**Play**](#play) to see edits of the scene in a running
+  game.
+- **Scene and Game at once.** The Game tab opens in the same place as the Scene. Drag its tab beside the Scene
+  to see both. With both in view, each frame is drawn twice, which costs a big scene some frame rate.
 - **Scripts.** Saving a script starts the game over, with the scene as it was at the first start. A paused
   game stays paused.
 - **Keys.** The game has the keys from the start and after a click in it, and all of them then, also
@@ -1708,19 +1708,27 @@ Game tab covered comes back.
   windows and the finished game.
 
 Without a game, the Game tab says how to start one. It is closed at first, opens with the first
-start beside the Scene, and stays where you put it. Not possible: two players in the tab, a fixed size or
-aspect ratio, and seeing the running game in the Scene view.
+start in the same place as the Scene, and stays where you put it. Not possible: two players in the tab, and a
+fixed size or aspect ratio.
 
 #### Objects of the running game
 
-While a game runs with Play in Editor, the Hierarchy and the Inspector have an orange border and show that
-game: all its objects, also those that scripts added, and what they are now. The top row of the Hierarchy is
-the name of the scene with **(playing)**. Values follow the game up to 10 times a second, less often if the
-game or the editor has much to do.
+While a game runs with Play in Editor, the Scene view, the Hierarchy and the Inspector have an orange border and
+show that game: all its objects, also those that scripts added, and what they are now. The top row of the
+Hierarchy is the name of the scene with **(playing)**. Values follow the game up to 10 times a second, less often
+if the game or the editor has much to do. The Scene view shows every frame.
 
 - **Changes** go to the running game at once, also while it is paused: values, names, tags, components,
   scripts and their attributes, and adding, duplicating, moving and deleting objects. Undo and Redo work for
   them. A script that sets a value every frame overwrites what you typed.
+- **The Scene view** works as for the scene: fly around, click objects or drag a frame around them, move, rotate
+  and scale them with the handles, frame them with `F`, use the right-click menu, and drop meshes and prefabs into
+  it. Its camera is not the one of the game, which stays where it is. It starts where you looked at the scene, and
+  after Stop the Scene view goes on from where you flew. Clicks and keys there never reach the game.
+- **Not in the Scene view while playing:** the draw modes and **Shadows**, as it always shows what the game draws,
+  snapping to vertices, edges and faces (snapping to steps and the grid works), dropping a material onto a mesh,
+  **Drop to Ground**, the preview of a selected camera, the controls of particle systems, and the tools and the
+  sidebar of packages. A tool of a package that is active when the game starts is switched off.
 - **After Stop** the scene, its unsaved changes, the selection and the undo history are as they were before.
   Nothing that you changed in the game is saved. If a saved script starts the game over, the changes are gone too.
 - **To keep a value,** use **Copy Component** in the Inspector while playing and **Paste Component Values**
@@ -1738,9 +1746,8 @@ game or the editor has much to do.
   warns when a script moves one.
 - **Meshes and materials that a script made** have no file. Such a mesh is shown as **Made by a script**.
   Copying an object leaves it out.
-- **Commands and shortcuts** such as `Delete` and `Ctrl+Z` act on the game after a click in the Hierarchy,
-  Inspector, Project panel or Game tab, and on the scene after a click in the Scene view. Framing an object of
-  the game (`F`) goes to the object of the scene that it was made from, if there is one.
+- **Commands and shortcuts** such as `Delete` and `Ctrl+Z` act on the game after a click in the Scene view,
+  Hierarchy, Inspector, Project panel or Game tab.
 - The [AI Code panel](claude-code.md) and [packages](editor-packages.md) keep working on the scene. Sections and
   menu entries of packages are not shown for objects of the game, nor is the eye that hides objects.
 - Only the first 20,000 objects are shown. What code draws without an entity is never listed.

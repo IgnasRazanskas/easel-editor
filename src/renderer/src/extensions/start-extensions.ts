@@ -41,6 +41,8 @@ export interface ExtensionsOptions
     Pick<ExtensionHostOptions, 'showProblems'> {
   layout: Layout;
   viewport: Viewport | null;
+  /** The Scene view of a running game, while it is in front of that one. */
+  gameView: () => Pick<Viewport, 'isNavigating'> | null;
   settings: UserSettingsStore;
   bridge:
     | Pick<
@@ -128,8 +130,12 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
     ai,
     runCommand,
     handleShortcut: (e) => {
-      if (e.defaultPrevented || isTyping(e.target) || viewport?.isNavigating) return false;
+      const gameView = options.gameView();
+      const isNavigating = (gameView ?? viewport)?.isNavigating;
+      if (e.defaultPrevented || isTyping(e.target) || isNavigating) return false;
       if (document.querySelector('dialog[open]') || isMenuOpen()) return false;
+      // The tools and the sidebar are for the Scene view of the open scene, which is behind the game.
+      if (gameView) return commands.handleShortcut(e);
       const isPlain = !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
       if (e.code === 'KeyN' && isPlain) return e.repeat || sidebar.toggle();
       return tools.handleShortcut(e) || commands.handleShortcut(e);

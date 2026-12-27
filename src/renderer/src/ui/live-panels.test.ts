@@ -11,6 +11,7 @@ import { closeContextMenu } from './context-menu';
 import { HierarchyPanel } from './hierarchy-panel';
 import { InspectorPanel } from './inspector-panel';
 import { LivePanels } from './live-panels';
+import type { Viewport } from '../viewport/viewport';
 import type { ProjectController } from './project-controller';
 import { folderKey } from './project-entries';
 import { ProjectPanel } from './project-panel';
@@ -22,6 +23,34 @@ let panels: LivePanels;
 let bodies: { hierarchy: HTMLElement; inspector: HTMLElement };
 let asked: LiveRequest[];
 let editedFiles: string[];
+let sceneView: HTMLElement;
+let views: { open: FakeView; live: FakeView | null };
+let pictureUnder: HTMLElement | null;
+
+/** What the panels need of a Scene view. */
+interface FakeView {
+  editor: Editor;
+  cameraView: string;
+  cameraOrthographic: boolean;
+  cameraSpeed: number;
+  canvas: HTMLElement;
+  events: { emit: ReturnType<typeof vi.fn> };
+  dispose: () => void;
+}
+
+function fakeView(container: HTMLElement, of: Editor): FakeView {
+  const canvas = document.createElement('canvas');
+  container.append(canvas);
+  return {
+    editor: of,
+    cameraView: 'from the front',
+    cameraOrthographic: false,
+    cameraSpeed: 1,
+    canvas,
+    events: { emit: vi.fn() },
+    dispose: () => canvas.remove(),
+  };
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
@@ -54,6 +83,10 @@ beforeEach(() => {
   bodies.inspector.append(inspector.element);
   document.body.append(bodies.hierarchy, bodies.inspector, project.element);
   asked = [];
+  sceneView = document.createElement('div');
+  document.body.append(sceneView);
+  views = { open: fakeView(sceneView, editor), live: null };
+  pictureUnder = null;
   panels = new LivePanels({
     editor,
     hierarchy,
@@ -63,6 +96,14 @@ beforeEach(() => {
     revealHierarchy: () => undefined,
     ask: (_, request) => asked.push(request),
     isShown: () => true,
+    sceneView,
+    view: () => views.open as unknown as Viewport,
+    createView: (container, live) => {
+      views.live = fakeView(container, live);
+      return views.live as unknown as Viewport;
+    },
+    look: () => undefined,
+    showPicture: (area) => (pictureUnder = area),
   });
 });
 
@@ -134,6 +175,30 @@ it('shows the running game in place of the scene, and the scene as it was afterw
   expect(input('Name').value).toBe('Point Light');
   expect(editor.serialize()).toBe(contents);
   expect([editor.selection, editor.history.undoLabel]).toEqual([[lamp], undoLabel]);
+});
+
+it('has a Scene view of the game while it runs, and goes on from where the user flew', () => {
+  views.open.cameraView = 'from above';
+  editor.setPackageTool('draw');
+  play();
+  const live = views.live!;
+  expect(panels.view).toBe(live);
+  expect(live.editor).toBe(panels.editor);
+  expect(live.cameraView).toBe('from above');
+  expect(pictureUnder).toBe(live.canvas.parentElement);
+  expect(pictureUnder!.previousElementSibling).toBe(sceneView);
+  expect(editor.packageTool).toBeNull();
+  editor.setTool('scale');
+  expect(panels.editor.tool).toBe('scale');
+
+  live.cameraView = 'from below';
+  panels.stop();
+  expect(panels.view).toBe(views.open);
+  expect(views.open.cameraView).toBe('from below');
+  expect(views.open.events.emit).toHaveBeenCalledWith('camera-moved', undefined);
+  expect(pictureUnder).toBeNull();
+  expect(document.querySelectorAll('canvas')).toHaveLength(1);
+  expect(document.querySelector('.scene-view.shows-game')).toBeNull();
 });
 
 it('keeps values that were copied in the game', () => {

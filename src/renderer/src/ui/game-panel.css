@@ -5,30 +5,24 @@
 }
 
 /*
- * The game lies on top of its panel instead of in it, see ui/game-panel.ts. It is below the menus and the
- * preview of a dragged tab.
+ * The game lies on top of its panel instead of in it, see ui/game-panel.ts, which also says where. It is
+ * below the menus and the preview of a dragged tab.
  */
-.game-view {
-  anchor-name: --game-view;
-}
 .game-frame {
   position: fixed;
-  position-anchor: --game-view;
-  /* Otherwise it is gone while the panel is hidden, which the rule for the pixel below prevents. */
-  position-visibility: always;
-  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
   z-index: 1;
-  border: 2px solid var(--playing);
   background: #000;
   visibility: visible;
+}
+.is-playing .game-view {
+  border: 2px solid var(--playing);
 }
 /*
  * While something else is in front, one pixel of the game stays, too faint to see. Chromium runs a page
  * that draws, but is not drawn itself, only once a second.
  */
-.editor-layout:not(:has(.panel.active[data-panel='game'])) > .game-frame,
-.editor-layout:has(.panel.fullscreen:not([data-panel='game'])) > .game-frame {
-  clip-path: inset(2px calc(100% - 3px) calc(100% - 3px) 2px);
+.game-frame.is-away {
+  clip-path: inset(0 calc(100% - 1px) calc(100% - 1px) 0);
   opacity: 0.01;
   pointer-events: none;
 }
@@ -38,6 +32,22 @@
 }
 .game-frame.lets-pass {
   pointer-events: none;
+}
+
+/*
+ * The Scene view of the game lies over the picture that the game draws for it. The one of the open scene
+ * is behind it and keeps its size.
+ */
+.scene-view.shows-game {
+  z-index: 2;
+  background: none;
+}
+.scene-view:has(~ .shows-game) {
+  visibility: hidden;
+}
+/* The game says there that it crashed. */
+.editor-layout:has(> .game-frame.crashed) .scene-view.shows-game {
+  visibility: hidden;
 }
 
 /* Around what shows the objects of the game. It lies over the panel, so nothing in it moves. */
@@ -57,8 +67,18 @@
 .editor-layout:has(.panel.fullscreen[data-panel='game']) .toolbar {
   visibility: visible;
 }
-.editor-layout:has(.panel.fullscreen) > .game-frame {
+.editor-layout:has(.panel.fullscreen[data-panel='game']) > .game-frame {
   z-index: 21;
+}
+/* A panel that fills the window is above all others, so there the picture is under it. */
+.editor-layout:has(.shows-game):has(.panel.fullscreen[data-panel='scene']) > .game-frame {
+  z-index: 19;
+}
+.panel.fullscreen[data-panel='scene']:has(.shows-game) {
+  background: none;
+}
+.panel.fullscreen[data-panel='scene']:has(.shows-game) .panel-toolbar {
+  background: var(--bg-panel);
 }
 
 .game-crash {
