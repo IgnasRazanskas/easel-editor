@@ -88,6 +88,8 @@ export type VersionControlAction =
   /** Makes a repository of the project. */
   | { action: 'init' }
   | { action: 'commit'; message: string; paths: string[]; author?: Author }
+  /** Brings files back to how they were in the open commit. New ones are deleted. */
+  | { action: 'discard'; paths: string[] }
   /** Makes a branch and opens it. Changes that were not committed come along. */
   | { action: 'create-branch'; name: string }
   | { action: 'switch'; branch: string }
@@ -111,6 +113,8 @@ export function isVersionControlAction(value: unknown): value is VersionControlA
       return true;
     case 'commit':
       return isText(message) && Array.isArray(paths) && paths.every(isText) && isAuthor;
+    case 'discard':
+      return Array.isArray(paths) && paths.every(isText);
     case 'create-branch':
       return isText(name);
     case 'switch':

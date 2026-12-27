@@ -149,6 +149,33 @@ it('leaves what another program staged alone, and commits deleted files', async 
   ]);
 });
 
+it('discards changes to the chosen files, and deletes new ones', async () => {
+  await run({ action: 'init' });
+  write({ 'a.txt': '1\n', 'gone.txt': '1\n', 'kept.txt': '1\n' });
+  await commitAll('Base');
+  write({ 'a.txt': '2\n', 'gone.txt': null, 'kept.txt': '2\n' });
+  write({ 'new/[x].txt': '1\n', 'staged.txt': '1\n' });
+  git('add', 'a.txt', 'staged.txt');
+  const paths = ['a.txt', 'gone.txt', 'new/[x].txt', 'staged.txt'];
+  expect(await run({ action: 'discard', paths })).toBe('Discarded the changes to 4 files.');
+  expect([read('a.txt'), read('gone.txt'), read('kept.txt')]).toEqual(['1\n', '1\n', '2\n']);
+  expect((await state()).files).toEqual([{ path: 'kept.txt', status: 'changed' }]);
+  expect(existsSync(join(project, 'staged.txt'))).toBe(false);
+  await expect(run({ action: 'discard', paths })).rejects.toThrow('at least one');
+
+  write({ 'kept.txt': null, 'kept.txt/inside.txt': '1\n' });
+  await expect(run({ action: 'discard', paths: ['kept.txt'] })).rejects.toThrow('is a folder now');
+  expect(read('kept.txt/inside.txt')).toBe('1\n');
+});
+
+it('discards files before the first commit', async () => {
+  await run({ action: 'init' });
+  write({ 'a.txt': '1\n', 'b.txt': '1\n' });
+  git('add', 'b.txt');
+  await run({ action: 'discard', paths: ['a.txt', 'b.txt'] });
+  expect((await state()).files.map(({ path }) => path)).toEqual(['.gitignore']);
+});
+
 it('says what a hook says when it refuses a commit', async () => {
   await run({ action: 'init' });
   write({ '.git/hooks/pre-commit': '#!/bin/sh\necho "No tabs please."\nexit 1\n' });

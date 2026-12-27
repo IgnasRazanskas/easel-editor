@@ -19,9 +19,9 @@ the closed panel [on that bar](editor.md#arranging-the-panels). It is closed at 
 ┌ Scene ─ Version Control ─────────────────────────────────────────────┐
 │ [main ▾] [New Branch…] [Merge…]                                  [⟳] │
 ├─ Changes (2) ── History ───┬─────────────────────────────────────────┤
-│ ☑ All files                │ public/scenes/Main.scene.json           │
-│ ☑ Main.scene.json  changed │ Tower / Door  Changed                   │
-│ ☐ notes.txt        new     │ Transform › Position  0, 0, 0 → 4, 0, 0 │
+│ ☑ All files [Discard Ch…]  │ public/scenes/Main.scene.json           │
+│ ☑ Main.scene.json changed ←│ Tower / Door  Changed                   │
+│ ☐ notes.txt       new     ←│ Transform › Position  0, 0, 0 → 4, 0, 0 │
 │                            │ Tower / Lamp  Added                     │
 │ [What did you change?    ] │ ▸ Show as text                          │
 │ [      Commit 1 File     ] │                                         │
@@ -72,6 +72,21 @@ scene has unsaved changes while a prefab is open, leave prefab mode first.
 If Git does not know who the user is, the panel has fields for **Name** and **Email**. Both are saved
 in the settings of this repository (`user.name` and `user.email` in `.git/config`) with the first
 commit or merge.
+
+## Discarding changes
+
+Discarding brings a file back to how it was in the last commit. It cannot be undone, not with Undo
+and not with Git, so the panel always asks first. **Cancel** has the focus in the question.
+
+- The arrow at the right of a file in **Changes** (**Discard changes to …**) discards that file.
+- **Discard Checked…**, beside **All files**, discards all checked files. New changes are checked at
+  first, so uncheck what should be kept.
+
+A **changed** or **deleted** file comes back as it was, also if another program staged it. A **new**
+or **added** file is deleted from disk; folders that become empty stay. A moved file is a deleted and
+a new one, so discard both to move it back. Like switching branches, discarding refuses to start in
+prefab mode or while the open scene has unsaved changes, and Easel reads the project again afterwards.
+Files cannot be discarded during a merge; use **Abort Merge…** there.
 
 ## Comparing
 
@@ -180,8 +195,8 @@ JSON by line, which can break a scene without reporting a conflict.
 ## What it cannot do yet
 
 - Clone, fetch, pull or push. Use another Git program for the server; the panel shows the result.
-- Discard changes to a file, go back to an earlier commit, or restore a file from the history. Use
-  `git restore` or `git switch` for that; Easel notices the change.
+- Go back to an earlier commit, restore a file from the history, or discard only a part of the
+  changes of a file. Use `git restore` or `git switch` for that; Easel notices the change.
 - Stash, tag, rebase, cherry-pick, revert, amend, or rename and delete branches. While a rebase,
   cherry-pick or revert of another program is unfinished, the panel only shows files.
 - Commit a part of a file, or a part of the objects of a scene.

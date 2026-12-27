@@ -146,12 +146,30 @@
   flex: none;
   margin: 0 0 0 8px;
 }
+.versions-choose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 2px 0;
+}
 .versions-all {
   display: flex;
   gap: 6px;
   align-items: center;
   padding: 4px 0;
   color: var(--text-dim);
+}
+.version-discard {
+  flex: none;
+  margin-right: 4px;
+}
+.versions-discard {
+  flex: 1 1 100%;
+  max-height: 120px;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
 
 .versions button:is(.version-file, .version-commit) {

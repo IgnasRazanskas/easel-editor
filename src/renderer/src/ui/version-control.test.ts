@@ -156,6 +156,25 @@ it('saves the open scene first, and commits it even if it had no changes yet', a
   expect(find('[role=alert]').textContent).toContain('Nothing was committed');
 });
 
+it('discards changes only after asking', async () => {
+  await panel.refresh();
+  find(`[aria-label="Discard changes to ${NOTES}…"]`).click();
+  expect(find('.versions-form').textContent).toContain('the file is deleted');
+  expect(document.activeElement?.textContent).toBe('Cancel');
+  await click('Cancel', '.versions-form button');
+  expect(ran).toEqual([]);
+
+  find(`[aria-label="Commit ${NOTES}"]`).click();
+  await click('Discard Checked…');
+  expect(find('.versions-form p').textContent).toBe(
+    `Discard the changes to ${LEVEL}? This cannot be undone.`,
+  );
+  await click('Discard', '.versions-form button');
+  expect(ran).toEqual([{ action: 'discard', paths: [LEVEL] }]);
+  expect(context.replaceFiles).toHaveBeenCalledTimes(1);
+  expect(find('.versions-form').hidden).toBe(true);
+});
+
 it('asks who the user is only if Git does not know', async () => {
   await panel.refresh();
   expect(find('.versions-author').hidden).toBe(true);

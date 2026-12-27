@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { mergeScenes } from '../../shared/scene-versions/merge';
@@ -57,6 +57,9 @@ const OPERATIONS = {
   CHERRY_PICK_HEAD: 'A cherry-pick',
   REVERT_HEAD: 'A revert',
 };
+
+/** Has a command read the files that it is about from its input, however many there are. */
+const FROM_INPUT = ['--pathspec-from-file=-', '--pathspec-file-nul'];
 
 /** Where the project is in Git. */
 interface Location {
@@ -156,6 +159,8 @@ export class Repository {
       switch (action.action) {
         case 'commit':
           return this.commit(state, action.message, action.paths, action.author);
+        case 'discard':
+          return this.discard(state, action.paths);
         case 'create-branch':
           return this.createBranch(state, action.name.trim());
         case 'switch':
@@ -339,15 +344,39 @@ export class Repository {
     }
     const text = requireMessage(message);
     await this.identify(state, author);
-    const from = ['--pathspec-from-file=-', '--pathspec-file-nul'];
-    const input = (list: readonly ChangedFile[]): { input: string } => ({
-      input: list.map(({ path }) => path).join('\0'),
-    });
     const added = files.filter(({ isNew }) => isNew);
-    if (added.length > 0) await this.git(['add', ...from], input(added));
+    if (added.length > 0) await this.git(['add', ...FROM_INPUT], listInput(added));
     // Only these files, also if others were staged with another program.
-    await this.git(['commit', '--quiet', '--only', `--message=${text}`, ...from], input(files));
+    const options = ['--quiet', '--only', `--message=${text}`];
+    await this.git(['commit', ...options, ...FROM_INPUT], listInput(files));
     return `Committed ${files.length === 1 ? files[0]!.path : `${files.length} files`}.`;
+  }
+
+  private async discard(state: RepositoryState, paths: readonly string[]): Promise<string> {
+    requireNoMerge(state);
+    const files = state.files.filter(({ path }) => paths.includes(path));
+    if (files.length === 0) throw new Error('Choose at least one changed file.');
+    // Those that the open commit does not have are deleted, the others come back from it.
+    const added = files.filter(({ status }) => status === 'added');
+    const others = files.filter(({ status }) => status !== 'added');
+    const staged = added.filter(({ isNew }) => !isNew);
+    if (staged.length > 0) {
+      const options = ['--quiet', '--cached', '--force', '--ignore-unmatch'];
+      await this.git(['rm', ...options, ...FROM_INPUT], listInput(staged));
+    }
+    // First, since one of them can be in the way of a file that comes back.
+    for (const { path } of added) await rm(this.locateFile(path), { force: true });
+    if (others.length > 0) {
+      // Git would delete all that is in a folder that now has the name of a file.
+      for (const { path } of others) {
+        const inside = await readdir(this.locateFile(path)).catch(() => []);
+        if (inside.length > 0) throw new Error(`${path} is a folder now. Move it away first.`);
+      }
+      const options = ['--quiet', '--source=HEAD', '--staged', '--worktree'];
+      await this.git(['restore', ...options, ...FROM_INPUT], listInput(others));
+    }
+    const what = files.length === 1 ? files[0]!.path : `${files.length} files`;
+    return `Discarded the changes to ${what}.`;
   }
 
   private async createBranch(state: RepositoryState, name: string): Promise<string> {
@@ -534,6 +563,10 @@ async function readMerge(gitFolder: string): Promise<{ branch: string; message: 
 
 function requireNoMerge({ merge }: RepositoryState): void {
   if (merge) throw new Error('Finish or abort the merge first.');
+}
+
+function listInput(files: readonly ChangedFile[]): { input: string } {
+  return { input: files.map(({ path }) => path).join('\0') };
 }
 
 function requireMessage(message: string): string {

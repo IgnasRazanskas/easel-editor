@@ -445,9 +445,37 @@ export class VersionControlPanel {
     this.showForm('Abort Merge', () => this.run({ action: 'abort-merge' }), h('p', { text }));
   }
 
+  private askToDiscard(files: readonly ChangedFile[]): void {
+    if (files.length === 0) {
+      this.fail('Check the files to discard the changes of.');
+      return;
+    }
+    const paths = files.map(({ path }) => path);
+    const what = files.length === 1 ? paths[0]! : `${files.length} files`;
+    const deleted = files.filter(({ status }) => status === 'added').length;
+    const gone =
+      deleted === 0
+        ? ''
+        : files.length === 1
+          ? ' It was never committed, so the file is deleted.'
+          : ` Those that were never committed are deleted: ${deleted} of them.`;
+    const rows = files.map(({ path, status }) =>
+      h('li', { text: status === 'added' ? `${path} (deleted)` : path }),
+    );
+    this.showForm(
+      'Discard',
+      () => this.run({ action: 'discard', paths }),
+      h('p', { text: `Discard the changes to ${what}?${gone} This cannot be undone.` }),
+      ...(files.length > 1 ? [h('ul', { class: 'versions-discard' }, ...rows)] : []),
+    );
+    // Enter must not be enough to lose something.
+    this.form.querySelector<HTMLElement>('button[type="button"]')?.focus();
+  }
+
   // --- Changes -----------------------------------------------------------------------------------
 
-  private changesList({ files, merge }: RepositoryState): HTMLElement[] {
+  private changesList({ files, merge, blocked }: RepositoryState): HTMLElement[] {
+    const canDiscard = !merge && blocked === null;
     if (files.length === 0) {
       const text = merge ? 'The merge changes no files.' : 'Nothing changed since the last commit.';
       return [h('p', { class: 'empty-state', text })];
@@ -480,16 +508,41 @@ export class VersionControlPanel {
     });
     updateAll();
     const rows = files.map((file, i) =>
-      h('li', {}, !merge && boxes[i], this.fileButton(file, null)),
+      h(
+        'li',
+        {},
+        !merge && boxes[i],
+        this.fileButton(file, null),
+        canDiscard && this.discardButton(file),
+      ),
     );
+    const discard = button('Discard Checked…', () => {
+      this.askToDiscard(files.filter(({ path }) => !this.excluded.has(path)));
+    });
+    discard.dataset['key'] = 'discard checked';
     // A merge takes along everything that it changed.
-    const chooseAll = h('label', { class: 'versions-all' }, all, 'All files');
+    const chooseAll = h(
+      'div',
+      { class: 'versions-choose' },
+      h('label', { class: 'versions-all' }, all, 'All files'),
+      canDiscard && discard,
+    );
     const note = 'New files are not part of the merge. Commit them afterwards.';
     return [
       ...(merge ? [] : [chooseAll]),
       h('ul', {}, ...rows),
       ...(merge && files.some(({ isNew }) => isNew) ? [h('p', { class: 'dim', text: note })] : []),
     ];
+  }
+
+  private discardButton(file: ChangedFile): HTMLElement {
+    const discard = button('', () => this.askToDiscard([file]));
+    discard.className = 'icon-button version-discard';
+    discard.title = `Discard changes to ${file.path}…`;
+    discard.setAttribute('aria-label', discard.title);
+    discard.dataset['key'] = `discard ${file.path}`;
+    discard.append(icon('back'));
+    return discard;
   }
 
   private fileButton(file: ChangedFile, commit: string | null): HTMLElement {
