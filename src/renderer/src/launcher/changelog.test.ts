@@ -36,7 +36,7 @@ it('shows what is new and where to get it when there is an update', async () => 
   expect(find(panel, '.changelog-update').textContent).toBe('Easel 0.3.0 is availableDownload');
   expect(find(panel, '.changelog-download').getAttribute('href')).toBe(changelog.downloads);
   expect(details(panel).map((d) => d.open)).toEqual([true, true, false]);
-  expect(find(panel, '.changelog-notes li').textContent).toBe('ui: fix 0.3.0 (1234567)');
+  expect(find(panel, '.release-notes li').textContent).toBe('ui: fix 0.3.0 (1234567)');
 });
 
 it('has no bubble when Easel is up to date', async () => {

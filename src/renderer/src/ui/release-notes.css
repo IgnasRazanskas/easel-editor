@@ -1,0 +1,73 @@
+.release {
+  border-top: 1px solid var(--border-input);
+}
+.release > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.release > summary svg {
+  width: 10px;
+  height: 10px;
+  color: var(--text-dim);
+}
+.release[open] > summary svg {
+  transform: rotate(90deg);
+}
+.release-version {
+  font-size: 13px;
+  font-weight: 600;
+}
+.release time {
+  margin-left: auto;
+  color: var(--text-dim);
+}
+.release-tag {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--bg-button);
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 16px;
+}
+.release-tag.new {
+  background: var(--accent);
+  color: #fff;
+}
+
+.release-notes {
+  padding-bottom: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.release-notes :is(h3, h4, h5, h6) {
+  margin: 6px 0 4px;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+.release-notes p {
+  margin: 0;
+}
+.release-notes :is(ul, ol) {
+  margin: 0;
+  padding-left: 24px;
+}
+.release-notes li {
+  margin-bottom: 4px;
+}
+.release-notes li::marker {
+  color: var(--text-dim);
+}
+.release-notes a {
+  color: var(--prefab);
+}
+
+.release :is(a, summary):focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}

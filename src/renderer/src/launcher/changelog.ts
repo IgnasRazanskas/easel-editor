@@ -1,9 +1,9 @@
 import type { UpdatesBridge } from '../../../shared/ipc';
-import { newerReleases, type Changelog, type Release } from '../../../shared/updates';
+import { newerReleases, type Changelog } from '../../../shared/updates';
 import { h } from '../ui/dom';
 import { icon } from '../ui/icons';
-import { renderMarkdown } from '../ui/markdown';
 import { reasonOf } from '../ui/reason-of';
+import { releaseNotes } from '../ui/release-notes';
 import './changelog.css';
 
 /** In the local storage: `true` while the user has the changelog collapsed. */
@@ -122,9 +122,9 @@ export class ChangelogPanel {
     }
     this.list.replaceChildren(
       ...releases.map((release, i) =>
-        releaseElement(release, {
+        releaseNotes(release, {
           isNew: newer.includes(release),
-          isCurrent: release.version === current,
+          mark: release.version === current && 'Installed',
           isOpen: newer.includes(release) || i === 0,
         }),
       ),
@@ -145,34 +145,6 @@ export class ChangelogPanel {
     this.toggle.setAttribute('aria-label', label);
     this.toggle.setAttribute('aria-expanded', String(!this.isCollapsed));
   }
-}
-
-function releaseElement(
-  { version, date, notes }: Release,
-  { isNew, isCurrent, isOpen }: { isNew: boolean; isCurrent: boolean; isOpen: boolean },
-): HTMLElement {
-  const day = new Date(date);
-  const details = h(
-    'details',
-    { class: 'changelog-release' },
-    h(
-      'summary',
-      {},
-      icon('caret'),
-      h('span', { class: 'changelog-version', text: version }),
-      isNew && h('span', { class: 'changelog-tag new', text: 'New' }),
-      isCurrent && h('span', { class: 'changelog-tag', text: 'Installed' }),
-      h('time', {
-        text: day.toLocaleDateString(undefined, { dateStyle: 'medium' }),
-        title: day.toLocaleString(),
-        attrs: { datetime: date },
-      }),
-    ),
-    // The notes only link to the web, so there are no files to open.
-    h('div', { class: 'changelog-notes' }, ...renderMarkdown(notes, () => undefined)),
-  );
-  details.open = isOpen;
-  return details;
 }
 
 function readCollapsed(): boolean {
