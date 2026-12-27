@@ -330,6 +330,38 @@ describe('prefab files in prefab mode', () => {
     expect(problems).toEqual(['Lamp was deleted, so its changes in prefab mode were dropped.']);
   });
 
+  it('bring the open prefab up to date, with the changes that are not saved', () => {
+    const { prefab, lamp } = createLamp();
+    /** Adds an object to the file, as another program would. */
+    const addToFile = (name: string): void => {
+      const data = JSON.parse(files.get(prefab.path)!) as SceneData;
+      const components = [{ type: 'transform' }];
+      data.objects.push({ id: name, name, parent: prefab.id, components });
+      files.set(prefab.path, JSON.stringify(data));
+      expect(editor.prefabs.load(projectFiles())).toEqual([]);
+    };
+    editor.openPrefab(prefab, lamp);
+    editor.select(child(editor.focus!.root, 'Bulb'));
+    addToFile('Shade');
+    expect(names(editor.focus!.root)).toEqual(['Lamp', 'Bulb', 'Shade']);
+    expect(editor.focus).toMatchObject({ dirty: false, instance: lamp, showsScene: true });
+    expect(editor.selection.map((o) => o.name)).toEqual(['Bulb']);
+
+    setIntensity(child(editor.focus!.root, 'Bulb'), 4);
+    addToFile('Cable');
+    const { root, dirty } = editor.focus!;
+    expect(names(root)).toEqual(['Lamp', 'Bulb', 'Shade', 'Cable']);
+    expect(intensityOf(child(root, 'Bulb'))).toBe(4);
+    expect(dirty).toBe(true);
+    editor.prefabs.saveOpen();
+    expect(savedObjects(prefab)).toEqual(['Lamp', 'Bulb', 'Shade', 'Cable']);
+    expect(intensityOf(child(lamp, 'Bulb'))).toBe(4);
+
+    // Nothing new, so its undo history stays.
+    editor.prefabs.load(projectFiles());
+    expect(editor.focus!.root).toBe(root);
+  });
+
   it('keep the open prefab when it was moved', () => {
     const { prefab } = createLamp();
     editor.openPrefab(prefab);

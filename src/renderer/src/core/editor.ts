@@ -409,6 +409,24 @@ export class Editor {
     this.updateDirty();
   }
 
+  /**
+   * @internal Shows the open prefab with other objects, after its file changed on disk. Its undo
+   * history starts again.
+   * @param dirty Whether they have changes that are not in the file.
+   */
+  replaceOpenPrefab(prefab: Prefab, objects: readonly GameObjectData[], dirty: boolean): void {
+    const focus = this.focusState;
+    if (!focus) return;
+    const selected = this._selection.map(({ id }) => id);
+    const { showsScene } = focus;
+    this.showPrefab(prefab, focus.instance, focus.trail, instantiate(objects));
+    this.setShowsScene(showsScene);
+    this.setSelection(selected.flatMap((id) => this._scene.findById(id) ?? []));
+    if (!dirty) return;
+    this.focusState!.savedMarker = NOT_SAVED;
+    this.updateDirty();
+  }
+
   private showPrefab(
     prefab: Prefab,
     instance: GameObject | null,

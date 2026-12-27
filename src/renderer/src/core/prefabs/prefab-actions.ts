@@ -1,3 +1,4 @@
+import { mergeObjects } from '../../../../shared/merge-objects';
 import { PREFAB_FILE_EXTENSION, type ProjectFile } from '../../../../shared/project';
 import { remapComponentIds } from '../component';
 import { PackageComponent } from '../components/package';
@@ -7,6 +8,7 @@ import { createId, type GameObject } from '../game-object';
 import type { Vec3 } from '../math';
 import { Scene } from '../scene';
 import { instantiate, serializeSubtree, type GameObjectData } from '../serialization';
+import { valuesEqual } from '../values';
 import { worldPointToLocal } from '../world-transform';
 import {
   buildComponent,
@@ -83,10 +85,12 @@ export class PrefabActions {
 
   /**
    * Takes over the project's prefab files, and updates the open scene to them, and the prefab open
-   * in prefab mode. If that prefab is gone, it is left without saving, as by going back.
+   * in prefab mode, which keeps its unsaved changes. If that prefab is gone, it is left without
+   * saving, as by going back.
    */
   load(files: readonly ProjectFile[]): string[] {
     const { changes, problems } = this.library.load(files);
+    const wasDirty = this.editor.focus?.dirty ?? false;
     for (const [scene, history] of this.editor.openScenes()) {
       history.transact('Update Prefabs', () => {
         this.syncScene(changes, scene);
@@ -98,7 +102,20 @@ export class PrefabActions {
       this.editor.closePrefab();
       problems.push(`${focus.root.name} was deleted, so its changes in prefab mode were dropped.`);
     }
+    for (const { before, after } of changes) {
+      if (before && after && after.id === focus?.prefab) this.followOpen(before, after, wasDirty);
+    }
     return problems;
+  }
+
+  /** Brings the prefab open in prefab mode up to date with its file, so saving keeps what is new. */
+  private followOpen(before: Prefab, after: Prefab, isDirty: boolean): void {
+    const { root } = this.editor.focus!;
+    const ids = new Map([...root.walk()].map((object) => [object, object.id]));
+    const mine = this.toPrefabObjects(root, ids, after.name);
+    const objects = isDirty ? mergeObjects(before.objects, mine, after.objects) : after.objects;
+    if (valuesEqual(mine, objects)) return;
+    this.editor.replaceOpenPrefab(after, objects, isDirty);
   }
 
   /** The prefab open in prefab mode. Undefined while the scene is shown, or if it is missing. */

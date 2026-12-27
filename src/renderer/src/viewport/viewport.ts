@@ -127,6 +127,8 @@ export class Viewport {
   private readonly prefabLight: Entity;
   /** Where the camera was in the scene before a prefab was opened, to go back there. */
   private sceneView: OrbitState | null = null;
+  /** The id of the prefab that the camera framed when it was opened. */
+  private framedPrefab: string | null = null;
   private readonly previewRoot: Entity;
   private readonly previewSync: SceneSync;
   private readonly sceneDrag: SceneDrag;
@@ -823,8 +825,9 @@ export class Viewport {
   // --- Prefab mode -----------------------------------------------------------------------
 
   /**
-   * Draws the prefab that was opened, or the scene again. The camera frames the prefab, and goes
-   * back to where it was in the scene when prefab mode is left.
+   * Draws the prefab that was opened, or the scene again. The camera frames the prefab, but stays
+   * where it is if only the file of the open one changed. It goes back to where it was in the scene
+   * when prefab mode is left.
    */
   private showPrefabMode(focus: PrefabFocus | null): void {
     const { editor } = this;
@@ -844,11 +847,12 @@ export class Viewport {
     this.container.classList.toggle('prefab-mode', focus !== null);
     if (focus) {
       this.sceneView ??= this.editorCamera.view;
-      this.frame([focus.root]);
+      if (focus.prefab !== this.framedPrefab) this.frame([focus.root]);
     } else if (this.sceneView) {
       this.editorCamera.show(this.sceneView);
       this.sceneView = null;
     }
+    this.framedPrefab = focus?.prefab ?? null;
     this.updateGizmo();
   }
 

@@ -1404,6 +1404,9 @@ Not possible in prefab mode:
   contains it: a notification says so.
 - Only one prefab is open at a time. Opening another one from it leaves the one that is open,
   after asking about its changes, and shows the other on its own, without a grey scene.
+- If the file of the open prefab is changed by another program, the open prefab takes over what is new
+  and keeps its unsaved changes; where both changed the same value, the unsaved one stays. Its undo
+  history starts again.
 - If the file of the open prefab is deleted, it closes as by going back, and its unsaved changes are
   lost, with a notification. If it is renamed or moved, it stays open under the new name.
 - Prefab mode is not remembered: the camera and the collapsed rows of the scene are restored when it
