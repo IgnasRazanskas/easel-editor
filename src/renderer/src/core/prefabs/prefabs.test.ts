@@ -638,6 +638,23 @@ describe('prefab files', () => {
     expect(meshOf(child(b, 'Body'))).toBe('builtin:sphere');
   });
 
+  it('leave objects in the scene that got a script, also if the prefab loses them', () => {
+    const { prefab, a, b } = createEnemyPrefab();
+    child(a, 'Body').addComponent(new ScriptComponent('armor'));
+    const scene = editor.serialize();
+    const data = JSON.parse(files.get(prefab.path)!) as SceneData;
+    data.objects = data.objects.filter((o) => o.name !== 'Body');
+    files.set(prefab.path, JSON.stringify(data));
+    editor.prefabs.load(projectFiles());
+    expect(names(a)).toEqual(['Enemy', 'Body', 'Gun']);
+    expect(child(a, 'Body').prefabLink).toBeNull();
+    expect(b.children.map((o) => o.name)).toEqual(['Gun']);
+    // Also in a scene that was closed meanwhile.
+    const updated = refreshSceneFile(scene, editor.library.prefabs.find, () => ({}))!;
+    const bodies = (JSON.parse(updated) as SceneData).objects.filter((o) => o.name === 'Body');
+    expect(bodies.map((o) => o.components.at(-1)?.type)).toEqual(['script:armor']);
+  });
+
   it('get the same ids each time for objects that came from a prefab they contain', () => {
     const { prefab, a, b } = createEnemyPrefab();
     const variant = editor.prefabs.createVariant(b, '');

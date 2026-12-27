@@ -393,6 +393,11 @@ export class KeptOverrides {
     return this.unknown.has(object) || (this.keys.get(object)?.has(key) ?? false);
   }
 
+  /** True if a component of an object is known to have been added to the instance. */
+  isAdded(object: string, component: string): boolean {
+    return this.keys.get(object)?.has(component) ?? false;
+  }
+
   /** True if an object of the prefab is missing on purpose, rather than new in the prefab. */
   isRemoved(prefab: Prefab, object: string): boolean {
     return this.removed.has(object) || this.unknown.has(prefab.id);

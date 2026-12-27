@@ -120,7 +120,7 @@ export function syncInstance(
   }
 
   for (const [id, object] of objects) {
-    if (!prefab.find(id) && object.scene === scene) dropObject(scene, object);
+    if (!prefab.find(id) && object.scene === scene) dropObject(scene, object, kept);
   }
 }
 
@@ -256,13 +256,17 @@ export function buildComponent(data: ComponentData): Component {
 }
 
 /**
- * Removes an object that its prefab no longer has. If something was added below it, the object
- * stays as an ordinary one instead, so nothing the prefab never had gets lost.
+ * Removes an object that its prefab no longer has. If an object or a component, such as a script, was
+ * added to it, the object stays as an ordinary one instead, so nothing the prefab never had gets lost.
  */
-function dropObject(scene: Scene, object: GameObject): void {
-  const objects = new Set(instanceObjects(object).values());
-  if ([...object.walk()].every((o) => objects.has(o))) scene.remove(object);
-  else for (const o of objects) connect(o, null);
+function dropObject(scene: Scene, object: GameObject, kept: KeptOverrides): void {
+  const objects = new Map([...instanceObjects(object)].map(([id, o]) => [o, id]));
+  const hasAdded = [...object.walk()].some((o) => {
+    const id = objects.get(o);
+    return id === undefined || o.components.some(({ type }) => kept.isAdded(id, type));
+  });
+  if (!hasAdded) scene.remove(object);
+  else for (const o of objects.keys()) connect(o, null);
 }
 
 // --- Saved files -------------------------------------------------------------------------------
