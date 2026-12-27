@@ -1662,7 +1662,7 @@ without `scripts`, also for a prefab. Easel writes and deletes them, so do not e
 | Version Control panel        | `Ctrl+Shift+G` (`Cmd+Shift+G` on macOS)                               |
 | AI Code panel                | `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS)                               |
 | Console panel                | `Ctrl+Shift+C` (`Cmd+Shift+C` on macOS)                               |
-| Fill the window with a panel | `Shift+Space`; again or `Esc` to end                                  |
+| Fill the window with a panel | `Shift+Space`, also in the game; again or `Esc` to end                |
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                                           |
 
 Packages can add shortcuts for their tools and commands, but not replace any of these.
@@ -1813,13 +1813,19 @@ tab that the Game tab covered comes back.
 - **Scripts.** Saving a script starts the game over, with the scene as it was at the first start. A paused
   game stays paused.
 - **Keys.** The game has the keys from the start and after a click in it, and all of them then, also
-  `Ctrl+S`. Only `Ctrl+Shift+P` still stops it, and the
+  `Ctrl+S`. Only two go to the editor instead: `Ctrl+Shift+P`, which stops the game, and `Shift`+`Space`,
+  which [fills the window](#panels). The game gets neither, so do not use `Space` with `Shift` held for
+  anything in a game that is played here: someone who runs with `Shift` and jumps with `Space` fills the window
+  instead of jumping. The
   [keys of a Play window](projects.md#play-in-the-editor), `F5`, `F11`, `F12` and the tilde key, work too.
   After a click anywhere else, the editor has the keys. `Esc` frees a locked mouse.
 - **Size.** The game is as large as its tab. Drag the tab to another place at any time; the game goes on.
-  `Shift`+`Space` with the mouse over the game, after a click outside of it, fills the window with it below the
-  toolbar. For the other panels again, click an empty part of the toolbar and press `Esc`. A game that asks
-  for the full screen gets it, as in a Play window, and `Esc` leaves it.
+  `Shift`+`Space` with the mouse over the game fills the window with it below the toolbar, also while the game
+  has the keys, and the game keeps them. The same keys bring the other panels back, and holding them gives a
+  quick look. Pressed in the game with the mouse over another panel, they fill the window with that one, and
+  the editor has the keys then; with the mouse over no panel, such as over the toolbar, the game fills it.
+  `Esc` goes to the game while it has the keys, so it does not end this; after a click on an empty part of the
+  toolbar it does. A game that asks for the full screen gets it, as in a Play window, and `Esc` leaves it.
 - **Behind another tab**, and while another window covers Easel, the game goes on at full speed.
 - **Problems.** The game has a process of its own. One that does not respond can be stopped like any other.
   After a crash, the tab says **The game crashed.** with a **Restart** button.

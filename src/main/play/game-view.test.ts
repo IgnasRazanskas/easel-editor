@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ Menu: {} }));
 vi.mock('../window', () => ({ APP_ICON: '', openLinksInBrowser: () => undefined }));
-const { GameView, isPlayShortcut } = await import('./game-view');
+const { GameView, isFillShortcut, isPlayShortcut } = await import('./game-view');
 
 class Page extends EventEmitter {
   setBackgroundThrottling = vi.fn();
@@ -20,7 +20,13 @@ let editor: Page;
 let guest: Page;
 let isFocused: boolean;
 let view: InstanceType<typeof GameView>;
-const host = { toggle: vi.fn(), onChange: vi.fn(), onStopped: vi.fn() };
+const host = {
+  toggle: vi.fn(),
+  fillWindow: vi.fn(),
+  releaseSpace: vi.fn(),
+  onChange: vi.fn(),
+  onStopped: vi.fn(),
+};
 const game = {
   url: 'http://127.0.0.1:20000/__easel/play/a',
   partition: 'persist:play-a-1',
@@ -119,6 +125,36 @@ it('leaves the keys to the game, except for the ones that stop it', async () => 
   guest.emit('before-input-event', event, { ...keys, key: 'P', code: 'KeyP', shift: true });
   expect(event.preventDefault).toHaveBeenCalledOnce();
   expect(host.toggle).toHaveBeenCalledOnce();
+});
+
+it('gives Shift+Space to the editor, not to the game', async () => {
+  await play();
+  const space = { code: 'Space', key: ' ', shift: true, control: false, meta: false, alt: false };
+  const isTaken = (changes: object): boolean => {
+    const event = { preventDefault: vi.fn() };
+    guest.emit('before-input-event', event, { ...space, type: 'keyDown', ...changes });
+    return event.preventDefault.mock.calls.length > 0;
+  };
+  expect(isTaken({ shift: false })).toBe(false);
+  expect(isTaken({ type: 'keyUp' })).toBe(false); // a jump of the game
+  expect(host.releaseSpace).not.toHaveBeenCalled();
+  expect(isTaken({})).toBe(true);
+  expect(isTaken({ isAutoRepeat: true })).toBe(true);
+  expect(host.fillWindow).toHaveBeenCalledOnce();
+  // Shift can be let go first.
+  isTaken({ type: 'keyUp', shift: false });
+  isTaken({ type: 'keyUp', shift: false });
+  expect(host.releaseSpace).toHaveBeenCalledOnce();
+});
+
+it('takes no other chord with Space for that', () => {
+  const keys = { type: 'keyDown', code: 'Space', shift: true, control: false, meta: false };
+  const isShortcut = (changes: object): boolean =>
+    isFillShortcut({ ...keys, alt: false, ...changes } as never);
+  expect(isShortcut({})).toBe(true);
+  expect(isShortcut({ control: true })).toBe(false);
+  expect(isShortcut({ meta: true })).toBe(false);
+  expect(isShortcut({ alt: true })).toBe(false);
 });
 
 it('knows its shortcut', () => {

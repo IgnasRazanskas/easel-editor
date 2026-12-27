@@ -60,9 +60,11 @@ export interface Layout {
   /**
    * Called when Space is pressed for it: fills the window with the panel under the mouse, or shows
    * all panels again. If Space is held, the panels also come back when it is released.
+   * @param game Given when the keys are in the running game, where the editor cannot follow the
+   *   mouse: where it is. Away from all panels, the Game panel fills the window then.
    * @returns False if the mouse is not over a panel, so nothing changed.
    */
-  toggleFullscreen(): boolean;
+  toggleFullscreen(game?: { x: number; y: number }): boolean;
   /** Puts all panels back to where they are at first. */
   reset(): void;
 }
@@ -171,12 +173,12 @@ export function createLayout(root: HTMLElement): Layout {
     get fullscreen() {
       return dock.fullscreen;
     },
-    toggleFullscreen() {
+    toggleFullscreen(game) {
       if (dock.fullscreen) {
         dock.setFullscreen(null);
         return true;
       }
-      const panel = panelUnderMouse();
+      const panel = game ? (panelAt(game) ?? 'game') : panelUnderMouse();
       if (!panel) return false;
       dock.setFullscreen(panel);
       onHoldReleased(() => {
@@ -196,7 +198,12 @@ function trackMouse(): () => PanelId | null {
     window.addEventListener(type, (e) => (mouse = { x: e.clientX, y: e.clientY }), true);
   }
   document.documentElement.addEventListener('pointerleave', () => (mouse = null));
-  return () => mouse && areaOf(document.elementFromPoint(mouse.x, mouse.y));
+  return () => mouse && panelAt(mouse);
+}
+
+/** The panel at a point of the window, or null outside of them. */
+function panelAt({ x, y }: { x: number; y: number }): PanelId | null {
+  return areaOf(document.elementFromPoint(x, y));
 }
 
 /** Calls back when Space, which was pressed just now, is released after holding it for a while. */

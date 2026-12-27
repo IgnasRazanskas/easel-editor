@@ -227,7 +227,8 @@ With their next message, you have its docs and tools.
   Suggest it to look at something frame by frame or from another side than the camera. The user starts and stops it; your `play` opens a Play window, and
   `read_console` reads both. That game does not follow edits: after a change, the user has to start it again. The
   Scene view, Hierarchy and Inspector then show its live objects, and what the user changes there is not saved. Your tools always
-  read and change the scene, never the running game; ask the user what they see there.
+  read and change the scene, never the running game; ask the user what they see there. `Shift`+`Space` fills
+  the editor window with a panel there too and never reaches the game, so do not use it for game controls.
 - A Play window with two games has a divider the user drags, or right-clicks to make the two even.
   Easel remembers it as `playSplit` in `.easel/user.json`; do not edit that.
 

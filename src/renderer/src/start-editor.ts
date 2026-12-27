@@ -390,6 +390,13 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     { capture: true },
   );
 
+  const toggleFullscreen = (game?: { x: number; y: number }): boolean => {
+    const isToggled = layout.toggleFullscreen(game);
+    // Delete and the like must not act on a panel that cannot be seen.
+    if (layout.fullscreen) focus.moveTo(layout.fullscreen);
+    return isToggled;
+  };
+
   const ctx: CommandContext = {
     get editor() {
       return actsOnGame() ? panels.editor : editor;
@@ -415,12 +422,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     },
     play,
     resetLayout: () => layout.reset(),
-    toggleFullscreen: () => {
-      const isToggled = layout.toggleFullscreen();
-      // Delete and the like must not act on a panel that cannot be seen.
-      if (layout.fullscreen) focus.moveTo(layout.fullscreen);
-      return isToggled;
-    },
+    toggleFullscreen: () => toggleFullscreen(),
     exitFullscreen: () => layout.fullscreen !== null && layout.toggleFullscreen(),
   };
 
@@ -462,6 +464,16 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     if (command.kind === 'packages') return packages?.open();
     if (command.kind === 'package-command') return extensions.runCommand(command.id);
     if (command.kind === 'play-in-editor') return editorPlay.toggle();
+    if (command.kind === 'game-fill-window') {
+      toggleFullscreen(command.pointer);
+      // A game that another panel covers must not keep the keys.
+      if (layout.fullscreen && layout.fullscreen !== 'game') gamePanel.returnKeys();
+      return;
+    }
+    if (command.kind === 'game-space-released') {
+      // As if it was released here, which is what ends a quick look.
+      return void window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+    }
     // It can open something to type in, also when the user chose it with the mouse during a game.
     gamePanel.returnKeys();
     if (command.kind === 'version-control') return layout.show('versionControl');

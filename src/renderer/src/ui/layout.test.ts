@@ -257,6 +257,22 @@ describe('fullscreen', () => {
     expect(filling()).toBeNull();
   });
 
+  it('finds the panel by the point that the running game tells', () => {
+    hover('.scene-view');
+    document.elementFromPoint = (x) => document.querySelector(x === 1 ? '.game-view' : 'body');
+    layout.show('game');
+    layout.show('scene');
+    expect(layout.toggleFullscreen({ x: 1, y: 1 })).toBe(true);
+    expect(filling()).toBe('game');
+    layout.toggleFullscreen({ x: 1, y: 1 });
+    expect(filling()).toBeNull();
+    // Away from all panels, it is the game's own panel.
+    layout.toggleFullscreen({ x: 2, y: 2 });
+    expect(filling()).toBe('game');
+    releaseSpaceAfter(800);
+    expect(filling()).toBeNull();
+  });
+
   it('brings the panel of a tab to the front', () => {
     shareArea();
     hover('.panel-tab[data-panel="hierarchy"]');

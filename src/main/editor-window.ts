@@ -3,6 +3,7 @@ import {
   dialog,
   nativeImage,
   net,
+  screen,
   shell,
   type BaseWindow,
   type BrowserWindow,
@@ -130,6 +131,9 @@ export class EditorWindow {
     this.window = win;
     this.gameView = new GameView(win, {
       toggle: () => send(IpcChannel.MenuCommand, { kind: 'play-in-editor' }),
+      fillWindow: () =>
+        send(IpcChannel.MenuCommand, { kind: 'game-fill-window', pointer: this.pointer() }),
+      releaseSpace: () => send(IpcChannel.MenuCommand, { kind: 'game-space-released' }),
       onChange: () => this.tellPlayWindows(),
       onStopped: () => send(IpcChannel.PlayInEditorStopped, undefined),
     });
@@ -330,6 +334,14 @@ export class EditorWindow {
   /** How many windows play a game, with the one of Play in Editor. */
   get playWindows(): number {
     return this.games.size + (this.gameView.window ? 1 : 0);
+  }
+
+  /** Where the mouse is in the page of the editor, which does not see it while it is over a game. */
+  private pointer(): { x: number; y: number } {
+    const mouse = screen.getCursorScreenPoint();
+    const content = this.window.getContentBounds();
+    const zoom = this.window.webContents.getZoomFactor();
+    return { x: (mouse.x - content.x) / zoom, y: (mouse.y - content.y) / zoom };
   }
 
   private tellPlayWindows(): void {

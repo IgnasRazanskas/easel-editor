@@ -28,12 +28,20 @@ export class GameView {
 
   /**
    * @param host.toggle The user pressed the shortcut of Play in Editor in the game.
+   * @param host.fillWindow The user pressed `Shift`+`Space` in the game.
+   * @param host.releaseSpace The Space of those keys was released, which ends a quick look.
    * @param host.onChange Called when a game starts or stops.
    * @param host.onStopped Called when it was not the editor UI that stopped the game.
    */
   constructor(
     private readonly win: BrowserWindow,
-    private readonly host: { toggle(): void; onChange(): void; onStopped(): void },
+    private readonly host: {
+      toggle(): void;
+      fillWindow(): void;
+      releaseSpace(): void;
+      onChange(): void;
+      onStopped(): void;
+    },
   ) {
     const { webContents } = win;
     webContents.on('will-attach-webview', (event, preferences, { src, partition }) => {
@@ -140,10 +148,21 @@ export class GameView {
     setUpPlayer(this.win, guest);
     // Ctrl+S in a game must not save the scene.
     guest.setIgnoreMenuShortcuts(true);
+    let isSpaceTaken = false;
     guest.on('before-input-event', (event, input) => {
-      if (!isPlayShortcut(input, process.platform)) return;
-      event.preventDefault();
-      this.host.toggle();
+      if (isPlayShortcut(input, process.platform)) {
+        event.preventDefault();
+        this.host.toggle();
+      } else if (isFillShortcut(input)) {
+        // The editor comes first, also for a game that runs with Shift and jumps with Space.
+        event.preventDefault();
+        if (input.isAutoRepeat) return;
+        isSpaceTaken = true;
+        this.host.fillWindow();
+      } else if (isSpaceTaken && input.type === 'keyUp' && input.code === 'Space') {
+        isSpaceTaken = false;
+        this.host.releaseSpace();
+      }
     });
     guest.on('input-event', (_event, input) => {
       if (isPress(input.type) && running === this.running) this.isUsed = true;
@@ -167,4 +186,16 @@ export function isPlayShortcut(
   if (type !== 'keyDown' || isAutoRepeat || key.toLowerCase() !== 'p') return false;
   const [needed, other] = platform === 'darwin' ? [meta, control] : [control, meta];
   return needed && !other && shift && !alt;
+}
+
+/** `Shift`+`Space`, which fills the window of the editor with a panel. */
+export function isFillShortcut({
+  type,
+  code,
+  control,
+  meta,
+  shift,
+  alt,
+}: Omit<Input, 'modifiers'>): boolean {
+  return type === 'keyDown' && code === 'Space' && shift && !control && !meta && !alt;
 }
