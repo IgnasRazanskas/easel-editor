@@ -15,6 +15,7 @@ import type { Scene } from '../core/scene';
 import {
   ASSET_DRAG_TYPE,
   draggedObjects,
+  dragObject,
   droppedPrefab,
   OBJECT_DRAG_TYPE,
   PREFAB_DRAG_TYPE,
@@ -29,6 +30,7 @@ import { h, isTyping } from './dom';
 import { icon, swatchIcon, type IconName } from './icons';
 import { renameInPlace } from './inline-rename';
 import { KeptElements, type ListItem } from './kept-elements';
+import { showNotification } from './notifications';
 import { duplicateLinked, prefabEntries, tryPrefab } from './prefab-menus';
 import { replaceableObjects, replaceSelection } from './replace-with';
 import {
@@ -112,6 +114,8 @@ interface RowLook {
  * Tree of the scene's GameObjects: select, rename, reorder and reparent them. The names of objects
  * that were changed on a prefab instance are bold. The arrow at the end of an instance's row opens
  * its prefab in prefab mode, where the tree shows the prefab's objects instead.
+ *
+ * It can also show the objects of the game that runs in the editor, see `Editor.isGame`.
  */
 export class HierarchyPanel {
   readonly element: HTMLElement;
@@ -287,7 +291,10 @@ export class HierarchyPanel {
         shortcut: 'Ctrl+D',
         action: () => this.editor.duplicateSelection(),
       },
-      { label: 'Duplicate Linked', action: () => duplicateLinked(this.editor) },
+      // It makes prefabs, which a game cannot.
+      ...(this.editor.isGame
+        ? []
+        : [{ label: 'Duplicate Linked', action: () => duplicateLinked(this.editor) }]),
       {
         label: 'Replace With…',
         disabled: replaceableObjects(this.editor).length === 0,
@@ -419,7 +426,7 @@ export class HierarchyPanel {
   private updateSceneLabel(): void {
     const { editor } = this;
     const doc = editor.document;
-    const scene = `${doc.name}${doc.dirty ? '*' : ''}`;
+    const scene = `${doc.name}${doc.dirty ? '*' : ''}${editor.isGame ? ' (playing)' : ''}`;
     if (!editor.focus) {
       this.sceneLabel.textContent = scene;
       this.sceneRow.classList.remove('in-prefab');
@@ -463,7 +470,7 @@ export class HierarchyPanel {
 
   /** Comparing instances with their prefabs is done once for all changes of an edit. */
   private markOverriddenSoon(): void {
-    if (this.markQueued) return;
+    if (this.markQueued || this.editor.isGame) return;
     this.markQueued = true;
     queueMicrotask(() => {
       this.markQueued = false;
@@ -503,7 +510,7 @@ export class HierarchyPanel {
       for (const object of objects) {
         if (isSearching && !shown.has(object)) continue;
         const look = this.rowLook(object, depth, isSearching, found);
-        items.push({ key: object, look, build: () => buildRow(look) });
+        items.push({ key: object, look, build: () => buildRow(look, !this.editor.isGame) });
         // A search shows everything it found, whatever is collapsed.
         if (object.children.length > 0 && (isSearching || !this.collapsed.has(object.id))) {
           addRows(object.children, depth + 1);
@@ -684,7 +691,7 @@ export class HierarchyPanel {
       const object = this.objectAt(e.target);
       if (!object || !e.dataTransfer) return;
       this.dragged = draggedObjects(this.editor, object);
-      e.dataTransfer.setData(OBJECT_DRAG_TYPE, object.id);
+      dragObject(this.editor, e.dataTransfer, object);
       e.dataTransfer.effectAllowed = 'copyMove';
     });
     scroll.addEventListener('dragend', () => {
@@ -808,6 +815,10 @@ export class HierarchyPanel {
   }
 
   private startRename(object: GameObject): void {
+    if (this.element.hidden) {
+      showNotification('Stop the game to rename objects of the scene.');
+      return;
+    }
     this.events.emit('reveal-requested', undefined);
     this.revealRow(object);
     const row = this.rows.get(object);
@@ -823,7 +834,8 @@ export class HierarchyPanel {
   }
 }
 
-function buildRow(look: RowLook): HTMLElement {
+/** @param hasEye Whether the object can be hidden in the scene view. */
+function buildRow(look: RowLook, hasEye: boolean): HTMLElement {
   const { children, color, prefab } = look;
   const caret = h('span', { class: `tree-caret${children ? '' : ' empty'}` });
   if (children) caret.appendChild(icon('caret'));
@@ -844,7 +856,7 @@ function buildRow(look: RowLook): HTMLElement {
     caret,
     icon(look.icon),
     h('span', { class: 'tree-label', text: look.name }),
-    eyeButton(look),
+    hasEye && eyeButton(look),
     look.opens !== null && openButton(look.opens),
   );
   row.style.paddingLeft = `${ROW_INSET_PX + look.depth * INDENT_PX}px`;

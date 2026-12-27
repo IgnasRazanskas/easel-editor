@@ -4,7 +4,7 @@ import type { Editor } from '../core/editor';
 import { isInstanceRoot } from '../core/prefabs/overrides';
 import { pickProjectEntry } from './asset-picker';
 import { h } from './dom';
-import { droppedAssets, isAssetDrag, OBJECT_DRAG_TYPE } from './drag-types';
+import { droppedAssets, droppedObject, isAssetDrag, OBJECT_DRAG_TYPE } from './drag-types';
 import { fieldRow, MIXED, sharedValue, type Field } from './fields';
 import { icon, type IconName } from './icons';
 import { showNotification } from './notifications';
@@ -27,6 +27,8 @@ export interface AssetChoices {
   others?: readonly { value: string; label: string }[];
   /** Adds a button that shows the chosen file in the Project panel. */
   canShow?: boolean;
+  /** What to show for values that are not a file and cannot be chosen. */
+  names?: Readonly<Record<string, string>>;
 }
 
 const NONE = { value: '', label: 'None' };
@@ -43,7 +45,7 @@ const BUILT_IN_PREFIX = 'builtin:';
  */
 export function assetField<T>(
   label: string,
-  { paths, others = [NONE], canShow = false }: AssetChoices,
+  { paths, others = [NONE], canShow = false, names = {} }: AssetChoices,
   editor: Editor,
   targets: readonly T[],
   get: (target: T) => string | null,
@@ -126,7 +128,8 @@ export function assetField<T>(
     const option = options.find((o) => o.value === value);
     const isFile = paths.includes(value);
     // Keep unknown references visible instead of silently showing none.
-    const text = option?.label ?? (value === '' ? 'None' : `Missing (${value})`);
+    const unknown = value === '' ? 'None' : (names[value] ?? `Missing (${value})`);
+    const text = option?.label ?? unknown;
     showValue(text, value === '' ? 'circle' : iconOf(value), value === '', {
       shown: isFile ? nameOf(text) : text,
       title: isFile ? value : undefined,
@@ -211,7 +214,7 @@ function acceptAssets(
   element.addEventListener('drop', (e) => {
     element.classList.remove('drop-target');
     if (isObjectDrag(e.dataTransfer)) {
-      const object = editor.scene.findById(e.dataTransfer!.getData(OBJECT_DRAG_TYPE));
+      const object = droppedObject(editor, e.dataTransfer);
       if (!object) return;
       e.preventDefault();
       const prefab = isInstanceRoot(object) ? editor.prefabs.prefabOf(object) : undefined;

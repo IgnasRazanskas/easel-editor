@@ -302,7 +302,8 @@ What scripts have to know:
   would stay where it was. Setting its place in `initialize` is fine. Play tells
   it in the [Console](editor.md#status-line-and-console): `"Door" is Static, but it moved.` Untick Static on such an object.
 - [Play in Editor](editor.md#play-in-editor) draws each static object by itself, so one that moves looks right there. The
-  Console has the same warning, as it goes wrong in the finished game.
+  Console has the same warning, as it goes wrong in the finished game, but not when the user moves it in the
+  Inspector while playing.
 - Enabling, disabling or destroying a static object merges its group again, of up to 128 meshes, in that
   frame. Leave what comes and goes all the time without Static.
 - Changing a material changes it on merged meshes too. Giving one object another material, or changing its

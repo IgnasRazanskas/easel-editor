@@ -5,6 +5,9 @@ import { isRecord } from './records';
  * can show the running game. The editor asks, and gets what is different from the last time.
  */
 
+/** The mesh of what a script made, which has no file. `read-objects.js` of the game says it too. */
+export const MADE_BY_SCRIPT = 'script:mesh';
+
 /** An object like those in a scene file, with the values that it has now. */
 export interface LiveObject {
   id: string;

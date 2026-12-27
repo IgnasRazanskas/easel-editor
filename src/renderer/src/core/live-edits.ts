@@ -1,9 +1,10 @@
-import type {
-  ComponentEdit,
-  LiveEdits,
-  LiveObject,
-  LiveOrder,
-  ObjectEdit,
+import {
+  MADE_BY_SCRIPT,
+  type ComponentEdit,
+  type LiveEdits,
+  type LiveObject,
+  type LiveOrder,
+  type ObjectEdit,
 } from '../../../shared/live-game';
 import type { Component, PropertyChange } from './component';
 import { PackageComponent } from './components/package';
@@ -177,7 +178,12 @@ export class LiveEditLog {
 
 /** An object as the game gets it, without what only the editor knows. */
 function liveObject(object: GameObject): LiveObject {
-  const data: Record<string, unknown> = { ...serializeGameObject(object) };
+  const { components, ...others } = serializeGameObject(object);
+  const data: Record<string, unknown> = {
+    ...others,
+    // The mesh that a script made is gone with the object that had it.
+    components: components.filter((component) => component['mesh'] !== MADE_BY_SCRIPT),
+  };
   for (const key of ['prefab', 'sceneIcon', 'hierarchyColor']) delete data[key];
   return data as LiveObject;
 }

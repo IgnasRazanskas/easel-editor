@@ -6,8 +6,13 @@ import type { FocusArea } from './focus-area';
 import { runObjectAction, type ActionView } from './object-actions';
 
 export interface CommandContext {
-  editor: Editor;
+  /** Whose objects are meant: the open scene, or the game that runs in the editor. */
+  readonly editor: Editor;
+  /** The one that the Scene view shows, whose tools the toolbar has. */
+  sceneEditor: Editor;
   documents: DocumentController;
+  /** Called when the user saved something. */
+  onSaved(): void;
   /** Starts renaming the selected object in the Hierarchy. */
   renameSelected(): void;
   /** True while the scene camera is flying, when W/E/R/Q move the camera instead. */
@@ -70,7 +75,10 @@ function isAboutText(area: FocusArea | null): boolean {
 
 /** Runs a command from the native menu. */
 export function runCommand(ctx: CommandContext, command: MenuCommand): void {
-  const { editor, documents } = ctx;
+  const { editor, sceneEditor, documents } = ctx;
+  const afterSaving = (isSaved: boolean): void => {
+    if (isSaved) ctx.onSaved();
+  };
   if (isAboutText(ctx.focusArea()) && !isTyping(document.activeElement)) {
     if (['cut', 'paste', 'duplicate', 'delete'].includes(command.kind)) return;
     if (command.kind === 'copy') return editText('copy');
@@ -83,10 +91,10 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
       void documents.openScene();
       break;
     case 'save-scene':
-      void documents.save();
+      void documents.save().then(afterSaving);
       break;
     case 'save-scene-as':
-      void documents.saveAs();
+      void documents.saveAs().then(afterSaving);
       break;
     case 'create-empty':
       editor.createEmpty();
@@ -127,7 +135,7 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
       if (ctx.focusArea() !== 'project' || !ctx.deleteAssets()) editor.deleteSelection();
       break;
     case 'toggle-space':
-      editor.toggleSpace();
+      sceneEditor.toggleSpace();
       break;
     case 'frame-selected':
       editor.frameSelected();
@@ -151,7 +159,7 @@ export function runCommand(ctx: CommandContext, command: MenuCommand): void {
 export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
   if (e.defaultPrevented || isTyping(e.target)) return false;
   const mod = e.ctrlKey || e.metaKey;
-  const { editor } = ctx;
+  const { editor, sceneEditor } = ctx;
   const isForObjects = mod
     ? ['KeyX', 'KeyC', 'KeyV', 'KeyD'].includes(e.code)
     : e.key === 'Delete' || e.key === 'F2';
@@ -217,13 +225,13 @@ export function handleShortcut(ctx: CommandContext, e: KeyboardEvent): boolean {
   if (ctx.isNavigating()) return false;
   switch (e.code) {
     case 'KeyW':
-      editor.setTool('translate');
+      sceneEditor.setTool('translate');
       return true;
     case 'KeyE':
-      editor.setTool('rotate');
+      sceneEditor.setTool('rotate');
       return true;
     case 'KeyR':
-      editor.setTool('scale');
+      sceneEditor.setTool('scale');
       return true;
     case 'KeyF':
       runCommand(ctx, { kind: 'frame-selected' });

@@ -19,6 +19,7 @@ import { DocumentController } from './ui/document-controller';
 import { hideDragImages, ignoreStrayFiles } from './ui/drag-types';
 import { editorActions } from './ui/editor-actions';
 import type { EditorLoading } from './ui/editor-loading';
+import type { PanelId } from './ui/dock-tree';
 import { EditorPlay } from './ui/editor-play';
 import { editorPlayButtons } from './ui/editor-play-buttons';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
@@ -34,6 +35,7 @@ import './ui/game-settings.css';
 import { InspectorSections } from './extensions/inspector-sections';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
+import { LivePanels } from './ui/live-panels';
 import { showNotification } from './ui/notifications';
 import { PhoneTest } from './ui/phone-test';
 import './ui/phone-test.css';
@@ -57,6 +59,9 @@ import { Viewport } from './viewport/viewport';
 
 /** What can give a package other files. */
 const REPLACES_FILES: readonly PackageAction[] = ['add', 'use', 'remove', 'locate', 'use-folder'];
+
+/** Where commands act on the objects of the game that runs in the editor. */
+const GAME_AREAS: readonly FocusArea[] = ['hierarchy', 'inspector', 'project', 'game'];
 
 /** A scene with more to load than fits in this time, in milliseconds, is shown without the rest. */
 const MAX_SCENE_WAIT = 10_000;
@@ -103,13 +108,20 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   const openEntry = ({ target }: ConsoleEntry): void => {
     if (!target) return;
     if ('path' in target) return void controller?.openInCodeEditor(target.path, target);
-    if (target.scene !== editor.scene) {
-      if (target.scene) notify('Leave prefab mode to go to this object.');
-      return;
+    if (panels.isLive) {
+      if (!panels.editor.scene.findById(target.id)) {
+        return notify('This object is not in the running game.');
+      }
+      panels.selectSame([target]);
+    } else {
+      if (target.scene !== editor.scene) {
+        if (target.scene) notify('Leave prefab mode to go to this object.');
+        return;
+      }
+      editor.select(target);
     }
-    editor.select(target);
     layout.show('inspector');
-    editor.frameSelected();
+    panels.editor.frameSelected();
   };
   const consolePanel = new ConsolePanel(log, openEntry, () => layout.isActive('console'));
   layout.consoleView.replaceChildren(consolePanel.element);
@@ -164,8 +176,13 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     },
     notify,
   });
+  const isPlayingInEditor = (): boolean => editorPlay.state !== 'stopped';
   editorPlay.events.on('changed', () => {
-    root.classList.toggle('is-playing', editorPlay.state !== 'stopped');
+    root.classList.toggle('is-playing', isPlayingInEditor());
+    if (!isPlayingInEditor()) panels.stop();
+  });
+  bridge?.editorPlay.onLive((message) => {
+    if (isPlayingInEditor()) panels.receive(message);
   });
   layout.onClose('game', stopGame);
   // For what opens a scene without asking, such as an older version of the project.
@@ -255,17 +272,38 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     inspector: inspector.element,
     project: project.element,
   });
+  const showsObjects = (id: PanelId): boolean =>
+    layout.isActive(id) && (layout.fullscreen ?? id) === id;
+  const panels = new LivePanels({
+    editor,
+    hierarchy,
+    inspector,
+    project,
+    files: controller,
+    packageManager: packages,
+    ask: (session, request) => bridge?.editorPlay.ask(session, request),
+    isShown: () => !document.hidden && (showsObjects('hierarchy') || showsObjects('inspector')),
+    revealHierarchy: () => layout.show('hierarchy'),
+  });
+  for (const id of ['hierarchy', 'inspector'] as const) layout.onShow(id, () => panels.refresh());
+  window.addEventListener('focus', () => panels.refresh());
   editor.library.prefabs.events.on('reveal-requested', () => layout.show('project'));
   const focus = new FocusTracker();
   /** File shortcuts also work while the Inspector shows the Project selection. */
   const focusArea = (): FocusArea | null =>
-    focus.area === 'inspector' && editor.inspected === 'project' ? 'project' : focus.area;
+    focus.area === 'inspector' && panels.editor.inspected === 'project' ? 'project' : focus.area;
+  /** While a game plays, the Scene view and the panels of packages still are about the open scene. */
+  const actsOnGame = (): boolean =>
+    panels.isLive && (focus.area === null || GAME_AREAS.includes(focus.area));
 
   try {
     const view = new Viewport(layout.sceneView, editor, {
       onAltSuppressionChange: (suppressed) => bridge?.setAltMenuSuppressed(suppressed),
       onMenu: (x, y) => hierarchy.showMenu(x, y),
-      onPick: (objects) => hierarchy.expandTo(objects),
+      onPick: (objects) => {
+        hierarchy.expandTo(objects);
+        panels.selectSame(objects);
+      },
     });
     viewport = view;
     if (bridge) {
@@ -325,12 +363,18 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   );
 
   const ctx: CommandContext = {
-    editor,
+    get editor() {
+      return actsOnGame() ? panels.editor : editor;
+    },
+    sceneEditor: editor,
     documents,
-    renameSelected: () => hierarchy.renameSelected(),
+    onSaved: () => {
+      if (isPlayingInEditor()) notify('Changes made while playing are not saved.');
+    },
+    renameSelected: () => (actsOnGame() ? panels.hierarchy : hierarchy).renameSelected(),
     isNavigating: () => viewport?.isNavigating ?? false,
-    actionView: () => viewport,
-    openRadialMenu: () => showObjectRadialMenu(editor, viewport, pointer.x, pointer.y),
+    actionView: () => (actsOnGame() ? null : viewport),
+    openRadialMenu: () => showObjectRadialMenu(ctx.editor, ctx.actionView(), pointer.x, pointer.y),
     focusArea,
     selectAllAssets: () => project.selectAll(),
     copyAssets: () => project.copySelected(),
@@ -364,15 +408,15 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     isFinderOpening = !isFinderOpening;
     if (!isFinderOpening) return;
     const actions = await editorActions({
-      editor,
+      editor: panels.editor,
       layout,
       root,
-      view: viewport,
+      view: panels.isLive ? null : viewport,
       bridge,
       toolbar: toolbar.element,
-      hierarchy,
+      hierarchy: panels.hierarchy,
       project,
-      inspector,
+      inspector: panels.inspector,
       renameSelected: () => ctx.renameSelected(),
     });
     if (!isFinderOpening) return;
@@ -502,7 +546,9 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     if (document.querySelector('.game-settings[open], .sprite-editor[open]')) return;
     if (graphEditor.handleShortcut(e)) return;
     const hierarchyHandled =
-      focus.area === 'hierarchy' && layout.isActive('hierarchy') && hierarchy.handleNavigation(e);
+      focus.area === 'hierarchy' &&
+      layout.isActive('hierarchy') &&
+      panels.hierarchy.handleNavigation(e);
     if (hierarchyHandled || handleShortcut(ctx, e) || extensions.handleShortcut(e)) {
       e.preventDefault();
     }

@@ -1,4 +1,5 @@
 import { BUILTIN_MESHES } from '../../../shared/builtin-assets';
+import { MADE_BY_SCRIPT } from '../../../shared/live-game';
 import type { AnimComponent } from '../core/components/anim';
 import type { MeshBounds, MeshRendererComponent } from '../core/components/mesh-renderer';
 import type { Editor } from '../core/editor';
@@ -30,6 +31,7 @@ export function meshRendererFields(
     {
       others: BUILTIN_MESHES.map(({ ref, name }) => ({ value: ref, label: name })),
       paths: library.meshes.map(({ path }) => path).sort((a, b) => a.localeCompare(b)),
+      names: { [MADE_BY_SCRIPT]: 'Made by a script' },
     },
     editor,
     meshes,

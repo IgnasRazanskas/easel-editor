@@ -32,7 +32,9 @@ beforeEach(() => {
   toggleFullscreen = vi.fn<() => boolean>(() => true);
   ctx = {
     editor,
+    sceneEditor: editor,
     documents: {} as DocumentController,
+    onSaved: () => undefined,
     renameSelected,
     isNavigating: () => false,
     actionView: () => null,
@@ -49,6 +51,25 @@ beforeEach(() => {
     toggleFullscreen,
     exitFullscreen: () => false,
   };
+});
+
+it('acts on the objects of a running game, and on the tools of the Scene view', async () => {
+  const game = new Editor(undefined, { isGame: true });
+  game.createEmpty();
+  const onSaved = vi.fn();
+  const save = vi.fn(() => Promise.resolve(true));
+  ctx = { ...ctx, editor: game, onSaved, documents: { save } as unknown as DocumentController };
+  expect(press('KeyR', { ctrlKey: false })).toBe(true);
+  expect([editor.tool, game.tool]).toEqual(['scale', 'translate']);
+  runCommand(ctx, { kind: 'delete' });
+  expect(game.scene.size).toBe(0);
+  expect(onSaved).not.toHaveBeenCalled();
+  runCommand(ctx, { kind: 'save-scene' });
+  await vi.waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  save.mockResolvedValue(false);
+  runCommand(ctx, { kind: 'save-scene' });
+  await Promise.resolve();
+  expect(onSaved).toHaveBeenCalledOnce();
 });
 
 it('ends fullscreen with Escape before it deselects', () => {

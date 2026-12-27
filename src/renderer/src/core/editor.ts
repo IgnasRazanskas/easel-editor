@@ -1,4 +1,5 @@
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
+import { MADE_BY_SCRIPT } from '../../../shared/live-game';
 import { sameSceneIcon, type LookColor, type SceneIcon } from '../../../shared/object-looks';
 import { partName } from '../../../shared/models/model-files';
 import { normalizeTags } from '../../../shared/tags';
@@ -35,6 +36,11 @@ import {
 import { buildUiTemplate, UI_TEMPLATES, type UiNode, type UiTemplate } from './ui-templates';
 import { valuesEqual } from './values';
 import { worldPointToLocal } from './world-transform';
+
+/** Whether it is the mesh of what a script made in a running game. Only the game has that one. */
+function isMadeByScript({ mesh }: Readonly<Record<string, unknown>>): boolean {
+  return mesh === MADE_BY_SCRIPT;
+}
 
 /** Differs from every marker of the history, so the scene counts as changed. */
 const NOT_SAVED = -1;
@@ -971,7 +977,9 @@ export class Editor {
 
   /** Remembers a component's values, to paste onto other objects. */
   copyComponent(component: Component): void {
-    this.clipboard.component = component.allProperties();
+    const values = component.allProperties();
+    if (isMadeByScript(values)) delete values['mesh'];
+    this.clipboard.component = values;
   }
 
   /** True if the copied component can be added to this object as a new component. */
@@ -1005,7 +1013,8 @@ export class Editor {
     const targets = objects.filter((o) => o.scene === this._scene && !o.hasComponent(data.type));
     if (targets.length === 0) return;
     this.history.transact('Paste Component As New', () => {
-      for (const object of targets) object.addComponent(definition.fromJSON(data));
+      const values = { ...definition.create().toJSON(), ...data };
+      for (const object of targets) object.addComponent(definition.fromJSON(values));
     });
   }
 
@@ -1174,7 +1183,12 @@ export class Editor {
 
   /** An object with its children, to make copies of. */
   private saveCopy(object: GameObject): GameObjectData[] {
-    return serializeSubtree(object, describeLinks(object.walk(), this.library.prefabs.find));
+    const copy = serializeSubtree(object, describeLinks(object.walk(), this.library.prefabs.find));
+    if (!this.isGame) return copy;
+    return copy.map((data) => ({
+      ...data,
+      components: data.components.filter((component) => !isMadeByScript(component)),
+    }));
   }
 
   /**

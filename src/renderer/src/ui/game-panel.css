@@ -40,6 +40,16 @@
   pointer-events: none;
 }
 
+/* Around what shows the objects of the game. It lies over the panel, so nothing in it moves. */
+.panel-body:has(> .shows-game:not([hidden]))::after {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 2px solid var(--playing);
+  content: '';
+  pointer-events: none;
+}
+
 /* The toolbar stays above a game that fills the window: only there can one leave it with the mouse. */
 .panel.fullscreen[data-panel='game'] {
   top: 32px;
