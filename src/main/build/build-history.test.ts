@@ -85,17 +85,6 @@ it('leaves out what is damaged, and parts that are gone', async () => {
   expect(await readBuilds(root)).toMatchObject([{ version: '1.0.0', game: null, steps: [] }]);
 });
 
-it('shows what Easel once built itself as a step of the package that does it now', async () => {
-  await store({ ...details('1.0.0', 1000), steps: [] });
-  const file = join(builds(), '1.0.0/build.json');
-  const old = JSON.parse(readFileSync(file, 'utf8')) as object;
-  writeFileSync(file, JSON.stringify({ ...old, server: { bytes: 6, systems: ['Linux'] } }));
-  expect((await findBuild(root, '1.0.0'))!.steps).toEqual([]);
-  mkdirSync(join(builds(), '1.0.0/server'));
-  const about = { title: 'Multiplayer server', files: 0, bytes: 6, details: 'For Linux' };
-  expect((await findBuild(root, '1.0.0'))!.steps).toEqual([{ key: 'easel-net/server', ...about }]);
-});
-
 it('counts versions up', () => {
   expect(nextVersion(null, 'patch', [])).toBe('0.0.1');
   expect(nextVersion('1.2.9', 'patch', ['1.2.10'])).toBe('1.2.11');

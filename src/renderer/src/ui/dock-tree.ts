@@ -1,7 +1,5 @@
 /** How the panels are arranged: areas with tabs, next to and above each other. No DOM in here. */
 
-import { FORMER_PARTS } from '../../../shared/former-parts';
-
 export const PANEL_IDS = [
   'hierarchy',
   'scene',
@@ -250,23 +248,10 @@ function tidy(node: DockSplit): DockNode {
  * have panels of packages that are not there now, which get their places back when they are.
  */
 export function parseTree(value: unknown): DockNode | null {
-  const root = parseNode(withPackagePanels(value));
+  const root = parseNode(value);
   if (!root) return null;
   const panels = groupsOf(root).flatMap((g) => g.tabs);
   return new Set(panels).size === panels.length ? root : null;
-}
-
-/** Gives panels that Easel had itself the names that they have in packages now. */
-function withPackagePanels(value: unknown): unknown {
-  if (typeof value === 'string') {
-    const former = FORMER_PARTS.find(({ panel }) => panel.was === value);
-    return former ? `package:${former.package}/${former.panel.is}` : value;
-  }
-  if (Array.isArray(value)) return value.map(withPackagePanels);
-  if (typeof value !== 'object' || value === null) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, withPackagePanels(item)]),
-  );
 }
 
 function parseNode(value: unknown): DockNode | null {

@@ -63,15 +63,6 @@ describe('parseUserSettings', () => {
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
   });
 
-  it('keeps where the server went from before a package built it', () => {
-    const destinations = (more: object): unknown =>
-      parseUserSettings({ buildDestinations: { server: 'D:/server' }, ...more })
-        .buildStepDestinations;
-    expect(destinations({})).toEqual({ 'easel-net/server': 'D:/server' });
-    const newer = { 'easel-net/server': 'E:/server' };
-    expect(destinations({ buildStepDestinations: newer })).toEqual(newer);
-  });
-
   it('snaps in steps with settings from before there were snap modes', () => {
     const old = { enabled: true, move: 2, rotate: 5, scale: 1 };
     expect(parseUserSettings({ snap: old }).snap).toEqual({

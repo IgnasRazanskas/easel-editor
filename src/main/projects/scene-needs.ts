@@ -5,7 +5,6 @@ import { ANIM_EVENTS_FILE } from '../../shared/anim-events';
 import { PREFAB_FILE_EXTENSION, PUBLIC_FOLDER } from '../../shared/project';
 import { asRecord, isRecord } from '../../shared/records';
 import { clipsInGraph } from '../build/used-files';
-import { findFormerUse } from './former-use';
 import { checkGameFiles, type OutdatedFiles } from './game-files';
 import { readJson } from './json-file';
 import { listOf, type Question } from './package-question';
@@ -81,7 +80,7 @@ export interface SceneNeeds {
 
 /**
  * Finds out whether a build would lack something of the scenes, because the project has older files
- * of Easel than Play uses. Null if not, or if the project cannot have newer ones yet.
+ * of Easel than Play uses. Null if not.
  * @param scenes Those in the build, relative to the project.
  */
 export async function checkSceneNeeds(
@@ -99,8 +98,6 @@ export async function checkSceneNeeds(
     objects.some((object) => feature.isUsedBy(object, read)),
   );
   if (missing.length === 0) return null;
-  // Newer files lack what is a package now, which the game would miss.
-  if ((await findFormerUse(root)).length > 0) return null;
   return {
     outdated: checkGameFiles(root, Math.max(...missing.map((feature) => feature.api))),
     without: missing.map((feature) => feature.without),

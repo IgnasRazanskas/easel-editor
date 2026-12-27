@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isVersion, type BuildFormat, type SavedStep } from '../../shared/build';
 import { movedPath, toAssetPath, toProjectPath, type FileMove } from '../../shared/project';
-import { FORMER_PARTS } from '../../shared/former-parts';
 import { asRecord, isRecord } from '../../shared/records';
 import { readJson, writeJson } from './json-file';
 
@@ -66,12 +65,7 @@ export class ProjectSettings {
   readBuild(): BuildSettings {
     const { build } = this.readSharedFile();
     const { excludedScenes, startScene, format, minify, version, steps } = asRecord(build);
-    // Those of parts that are packages now were saved under their own name.
-    const former = FORMER_PARTS.flatMap(({ package: name, buildStep: { id } }) => {
-      const isOn = asRecord(build)[id];
-      return typeof isOn === 'boolean' ? [[`${name}/${id}`, { isOn }] as const] : [];
-    });
-    const saved = [...former, ...Object.entries(asRecord(steps))].map(([key, step]) => {
+    const saved = Object.entries(asRecord(steps)).map(([key, step]) => {
       const { isOn, options } = asRecord(step);
       return [key, { isOn: isOn === true, options: asRecord(options) }] as const;
     });

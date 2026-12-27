@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { FORMER_PARTS } from '../../shared/former-parts';
+import { OWN_PACKAGES } from '../../shared/own-packages';
 import { readPackageNeeds } from './package-needs';
 
 const voice = { url: 'https://github.com/ada/voice', version: '1.2.0' };
@@ -101,8 +101,7 @@ it('needs a name that works everywhere', () => {
   for (const name of ['script', 'easel-bag']) {
     expect(problemsOf(name)).toEqual([expect.stringContaining('is reserved')]);
   }
-  // The packages of what Easel once had itself.
-  for (const part of FORMER_PARTS) expect(problemsOf(part.package)).toEqual([]);
+  for (const own of OWN_PACKAGES) expect(problemsOf(own.name)).toEqual([]);
   expect(readPackageNeeds({ name: 'My Bag' }).problems).toEqual([]);
 });
 

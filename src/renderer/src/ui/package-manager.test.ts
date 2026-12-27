@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { FORMER_PARTS } from '../../../shared/former-parts';
+import { OWN_PACKAGES } from '../../../shared/own-packages';
 import type { PackagesBridge } from '../../../shared/ipc';
 import type { CatalogPackage, PackageAction, PackageVersion } from '../../../shared/packages';
 import { PackageManager } from './package-manager';
@@ -68,8 +68,7 @@ beforeEach(() => {
   list.mockReset().mockResolvedValue([sparks(), tween]);
   change.mockReset().mockResolvedValue({ name: 'sparks' });
   beforeChange.mockReset().mockResolvedValue(undefined);
-  const findFormer = (): Promise<string[]> => Promise.resolve([]);
-  manager = new PackageManager({ list, change, findFormer }, beforeChange);
+  manager = new PackageManager({ list, change }, beforeChange);
 });
 afterEach(() => document.body.replaceChildren());
 
@@ -470,7 +469,7 @@ it('adds and imports a package that was dragged from the website', async () => {
     if (made.action === 'add') list.mockResolvedValue([tween, used(V2)]);
     return Promise.resolve({ name: 'sparks' });
   });
-  void manager.offer(URL);
+  manager.offer(URL);
   await settle();
   expect(details().textContent).toContain(URL);
   expect(details().textContent).toContain('Only add packages you trust');
@@ -486,7 +485,7 @@ it('adds and imports a package that was dragged from the website', async () => {
 
   // Nothing is left to do the second time.
   change.mockClear();
-  void manager.offer(URL.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com'));
+  manager.offer(URL.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com'));
   await settle();
   await click('Add to This Project');
   await vi.waitFor(() => expect(status()).toBe('"sparks" is in this project already.'));
@@ -495,12 +494,12 @@ it('adds and imports a package that was dragged from the website', async () => {
 
 it('does nothing with a dragged package that is not wanted, and asks for another name', async () => {
   await open(tween);
-  void manager.offer(URL);
+  manager.offer(URL);
   await click('Cancel');
   expect(details().querySelector('h3')?.textContent).toBe('Easy Tween');
   expect(change).not.toHaveBeenCalled();
 
-  void manager.offer(URL);
+  manager.offer(URL);
   change.mockRejectedValue(new Error('"sparks" is registered already. Choose another name.'));
   await click('Add to This Project');
   await vi.waitFor(() => expect(issue()).toContain('Choose another name'));
@@ -517,42 +516,15 @@ it('stays open when it is opened again right after it was closed', async () => {
   };
   await open(tween);
   dialog().close();
-  let answer: boolean | null = null;
-  void manager.offer(URL).then((isAdded) => (answer = isAdded));
+  manager.offer(URL);
   await new Promise((resolve) => setTimeout(resolve, 5));
   expect(dialog()?.open).toBe(true);
-  expect(answer).toBeNull();
 });
 
-it('tells whether a package that the project needs was added, and closes then', async () => {
-  const about = { title: 'This project needs Sparks', text: 'It was a part of Easel.' };
-  const refused = manager.offer(URL, about);
-  await settle();
-  expect(details().querySelector('h3')?.textContent).toBe(about.title);
-  expect(details().textContent).toContain(about.text);
-  await click('Not Now');
-  expect(await refused).toBe(false);
-  expect(document.querySelector('.package-manager')).toBeNull();
-
-  const closed = manager.offer(URL, about);
-  dialog().close();
-  expect(await closed).toBe(false);
-
-  const added = manager.offer(URL, about);
-  await settle();
-  change.mockImplementation(() => {
-    list.mockResolvedValue([used(V2)]);
-    return Promise.resolve({ name: 'sparks' });
-  });
-  await click('Add to This Project');
-  expect(await added).toBe(true);
-  await vi.waitFor(() => expect(document.querySelector('.package-manager')).toBeNull());
-});
-
-it('finds the package of what Easel once had in a folder of the user', async () => {
-  const { url, package: name } = FORMER_PARTS[0]!;
+it('finds a package of Easel itself in a folder of the user', async () => {
+  const { url, name } = OWN_PACKAGES[0]!;
   list.mockResolvedValue([{ ...tween, name, linked: false }]);
-  void manager.offer(url);
+  manager.offer(url);
   await settle();
   await click('Add to This Project');
   await vi.waitFor(() => expect(change).toHaveBeenCalledOnce());

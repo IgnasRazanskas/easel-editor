@@ -1,4 +1,4 @@
-import { FORMER_PARTS } from '../../../shared/former-parts';
+import { OWN_PACKAGES } from '../../../shared/own-packages';
 import type { PackagesBridge } from '../../../shared/ipc';
 import {
   compareVersions,
@@ -29,12 +29,6 @@ import { button, closeButton, field } from './settings-dialog';
 const CHECK_INTERVAL = 60 * 60_000;
 
 const TRUST = 'Only add packages you trust: their scripts run in your game and in Play.';
-
-/** Why the user is asked about a package that they did not choose. */
-export interface PackageOffer {
-  title: string;
-  text: string;
-}
 
 /** The ways to add a package, each with a form that takes the place of the details. */
 type AddForm = 'add-url' | 'register' | 'create';
@@ -72,8 +66,6 @@ export class PackageManager {
   private refreshes = 0;
   /** What the details were made of. Empty if something else is there. */
   private shown = '';
-  /** Tells whoever offered a package how that went. */
-  private answerOffer: (isAdded: boolean) => void = () => undefined;
 
   /** @param beforeChange Rejects with a message for the user if this is no time for the change. */
   constructor(
@@ -102,7 +94,6 @@ export class PackageManager {
     this.dialog.addEventListener('close', () => {
       if (this.dialog.open) return; // the event comes a moment later, and it was opened again since
       this.dialog.remove();
-      this.answerOffer(false);
     });
   }
 
@@ -131,31 +122,19 @@ export class PackageManager {
     void this.refresh().then(() => this.checkOutdated());
   }
 
-  /**
-   * Asks whether to add the package from this repository, such as one that was dragged from the website.
-   * @param about Says why, if the user did not choose the package.
-   * @returns Whether the project has it now. Resolves once the user added it or closed the question.
-   */
-  offer(url: string, about?: PackageOffer): Promise<boolean> {
-    if (this.busy) return Promise.resolve(false);
-    this.answerOffer(false);
+  /** Asks whether to add the package from this repository, such as one that was dragged from the website. */
+  offer(url: string): void {
+    if (this.busy) return;
     this.open();
     this.form = 'offer';
     this.report('');
     this.renderList();
-    const add = button('Add to This Project', () => {
-      void this.install(url).then(() => {
-        if (!this.find(url)?.linked) return;
-        this.answerOffer(true);
-        if (about) this.dialog.close();
-      });
-    });
+    const add = button('Add to This Project', () => void this.install(url));
     add.className = 'primary';
     const content = h(
       'div',
       { class: 'package-form' },
-      h('h3', { text: about?.title ?? 'Add this package?' }),
-      about && h('p', { text: about.text }),
+      h('h3', { text: 'Add this package?' }),
       h('p', {}, webLink(url)),
       h('p', {
         text: 'Downloads its newest version, unless you have the package already, and links it to this project.',
@@ -164,28 +143,23 @@ export class PackageManager {
         'div',
         { class: 'package-actions' },
         add,
-        button(about ? 'Not Now' : 'Cancel', () => {
-          this.closeForm();
-          this.answerOffer(false);
-          if (about) this.dialog.close();
-        }),
+        button('Cancel', () => this.closeForm()),
       ),
       h('p', { text: TRUST }),
     );
     this.shown = '';
     this.details.replaceChildren(content);
     add.focus();
-    return new Promise((resolve) => (this.answerOffer = resolve));
   }
 
   /** The package from this repository. A folder of the user can have it without saying where it is from. */
   private find(url: string): CatalogPackage | undefined {
     const isSame = (other: string | undefined): boolean =>
       other?.toLowerCase() === url.toLowerCase();
-    const former = FORMER_PARTS.find((part) => isSame(part.url))?.package;
+    const own = OWN_PACKAGES.find((item) => isSame(item.url))?.name;
     return (
       this.items.find(({ online }) => isSame(online?.url)) ??
-      this.items.find(({ name }) => name === former)
+      this.items.find(({ name }) => name === own)
     );
   }
 

@@ -1,5 +1,4 @@
 import type { BuildDestinations } from '../../../shared/build';
-import { FORMER_PARTS } from '../../../shared/former-parts';
 import {
   movedPath,
   toAssetPath,
@@ -161,11 +160,6 @@ export function parseUserSettings(value: unknown): UserSettings {
     packages,
   } = asRecord(value);
   const { folder, zip, windows } = asRecord(buildDestinations);
-  // Those of parts that are packages now were saved next to the ones of the game.
-  const former = FORMER_PARTS.map(({ package: name, buildStep: { id } }) => [
-    `${name}/${id}`,
-    asRecord(buildDestinations)[id] || undefined,
-  ]);
   const sidebar = asRecord(sceneSidebar);
   const {
     drawMode,
@@ -243,7 +237,7 @@ export function parseUserSettings(value: unknown): UserSettings {
       windows: typeof windows === 'string' ? windows : defaults.buildDestinations.windows,
     },
     buildStepDestinations: Object.fromEntries(
-      [...former, ...Object.entries(asRecord(buildStepDestinations))].filter(
+      Object.entries(asRecord(buildStepDestinations)).filter(
         (entry): entry is [string, string] => typeof entry[1] === 'string',
       ),
     ),

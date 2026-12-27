@@ -2,8 +2,7 @@
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isVersion, type StoredBuild, type StoredStep } from '../../shared/build';
-import { FORMER_PARTS } from '../../shared/former-parts';
+import { isVersion, type StoredBuild } from '../../shared/build';
 import { asRecord } from '../../shared/records';
 import { createPrivateFolder, privateFolder } from '../claude/private-folder';
 import { move } from './move';
@@ -43,16 +42,6 @@ export async function findBuild(root: string, version: string): Promise<StoredBu
   const steps = Array.isArray(details['steps']) ? details['steps'].map(asRecord) : [];
   // Someone may have deleted a part to save space.
   const has = (part: string): boolean => existsSync(join(folder, part));
-  // They have a folder of their own from before packages made them.
-  const former = FORMER_PARTS.filter(({ buildStep }) => has(buildStep.id)).map(
-    (part): StoredStep => {
-      const { bytes, systems } = asRecord(details[part.buildStep.id]);
-      return {
-        ...{ key: `${part.package}/${part.buildStep.id}`, title: part.buildStep.title },
-        ...{ files: 0, bytes: numberOf(bytes), details: `For ${textsOf(systems).join(', ')}` },
-      };
-    },
-  );
   return {
     version,
     date: (typeof date === 'string' && Date.parse(date)) || 0,
@@ -60,16 +49,13 @@ export async function findBuild(root: string, version: string): Promise<StoredBu
     scenes: textsOf(scenes),
     startScene: typeof startScene === 'string' ? startScene : null,
     game: has('game') ? { files: numberOf(game['files']), bytes: numberOf(game['bytes']) } : null,
-    steps: [
-      ...former,
-      ...steps
-        .map(({ key, title, files, bytes, details }) => ({
-          ...{ key: String(key), title: String(title) },
-          details: typeof details === 'string' ? details : '',
-          ...{ files: numberOf(files), bytes: numberOf(bytes) },
-        }))
-        .filter(({ key }) => has(`steps/${key}`)),
-    ],
+    steps: steps
+      .map(({ key, title, files, bytes, details }) => ({
+        ...{ key: String(key), title: String(title) },
+        details: typeof details === 'string' ? details : '',
+        ...{ files: numberOf(files), bytes: numberOf(bytes) },
+      }))
+      .filter(({ key }) => has(`steps/${key}`)),
   };
 }
 

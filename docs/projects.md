@@ -791,7 +791,7 @@ Each build that succeeds is also kept in the project, to test it again later. Th
 }
 ```
 
-Builds from when multiplayer was a part of Easel have the server in `server/`. A folder without a readable `build.json`, or whose name is not a
+A folder without a readable `build.json`, or whose name is not a
 version, is not listed. Deleting the folder of a build by hand is fine too. `npm run build` stores
 nothing.
 

@@ -23,7 +23,7 @@ reads its scripts.
 | [Post-processing](post-processing.md)      | Bloom, vignette, film grain, color, depth of field and ambient occlusion       |
 | [Scripts](scripts.md)                      | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
 | [Physics](physics.md)                      | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
-| [Multiplayer](packages.md#multiplayer)     | Which package it needs, and projects from when it was a part of Easel          |
+| [Multiplayer](packages.md#multiplayer)     | Which package it needs                                                         |
 | [The editor](editor.md)                    | The window, every panel, menu, button and shortcut, Play and Build Game        |
 | [Version control](version-control.md)      | Commits, branches, push, pull and history with Git; merging scenes by object   |
 | [AI Code](claude-code.md)                  | The panel in which an AI works on the project, task list, chats, going back    |

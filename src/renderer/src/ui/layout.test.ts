@@ -113,11 +113,11 @@ it('opens AI Code beside the Inspector, so the scene stays in sight', () => {
   expect(areas()).toEqual(['Hierarchy', 'Scene+AI Code', 'Project']);
 });
 
-it('keeps the place of a panel that is one of a package now', () => {
+it('keeps the place of a panel of a package that is not there yet', () => {
   const group = (size: number, ...tabs: string[]): object => {
     return { kind: 'group', tabs, active: tabs.at(-1), size };
   };
-  const children = [group(800, 'scene'), group(200, 'project', 'serverConsole')];
+  const children = [group(800, 'scene'), group(200, 'project', 'package:easel-net/server')];
   localStorage.setItem(LAYOUT_KEY, JSON.stringify({ kind: 'split', axis: 'y', children, size: 0 }));
   create();
   expect(areas()).toEqual(['Scene', 'Project']);
