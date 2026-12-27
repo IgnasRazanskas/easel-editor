@@ -70,6 +70,10 @@ class FakeDisk implements FileActions {
     return this.show([...editor.library.folders], [...editor.library.files, created]);
   }
 
+  createPostProcessing(path: string): Promise<boolean> {
+    return this.createMaterial(path);
+  }
+
   createAnimGraph(path: string): Promise<boolean> {
     return this.createMaterial(path);
   }
@@ -686,6 +690,7 @@ describe('changing files in the Project panel', () => {
       'New Script',
       'New Scene',
       'New Material',
+      'New Post-Processing Profile',
       'New Animation Graph',
       'Open Project in Code Editor',
       'Show in Explorer',
@@ -763,6 +768,7 @@ describe('changing files in the Project panel', () => {
       'New Script',
       'New Scene',
       'New Material',
+      'New Post-Processing Profile',
       'New Animation Graph',
       'Open Project in Code Editor',
       'Show in Explorer',

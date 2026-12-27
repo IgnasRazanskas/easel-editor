@@ -5,6 +5,7 @@ These files are below `public/`, in any folder. Scenes and other files name them
 
 - `Name.mesh.glb`: one mesh, drawn by a [Mesh Renderer](scene-format.md#mesh-renderer)
 - `Name.material.json`: how a surface looks ([Materials](#materials))
+- `Name.postprocessing.json`: the effects on the picture of a camera ([Post-processing](post-processing.md))
 - `Name.sprite.json` marks frames in one texture ([Sprites and texture atlases](#sprites-and-texture-atlases))
 - `.ttf` files generate [font assets](#fonts) for PlayCanvas text.
 - `.png`, `.jpg`, `.webp`, `.avif` and other images: the textures of materials. How they are drawn is

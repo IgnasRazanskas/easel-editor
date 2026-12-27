@@ -4,6 +4,7 @@ import { ANIM_GRAPH_FILE_EXTENSION } from '../../shared/anim-graph';
 import { isSpritePath, parseSprite, SPRITE_FILE_EXTENSION } from '../../shared/sprites';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
+import { POST_PROCESSING_FILE_EXTENSION } from '../../shared/post-processing';
 import {
   fileNameProblem,
   isInScripts,
@@ -32,7 +33,7 @@ const SHOWN_SCRIPTS_FOLDER = basename(SCRIPTS_FOLDER);
 
 /** Keeps compound extensions such as `.mesh.glb` together when adding a suffix to a file name. */
 export const ASSET_FILE_EXTENSION =
-  /(?:\.(?:scene|prefab|material|animgraph|sprite|lightmap)\.json|\.(?:mesh|anim)\.glb|\.[^.]+)$/i;
+  /(?:\.(?:scene|prefab|material|postprocessing|animgraph|sprite|lightmap)\.json|\.(?:mesh|anim)\.glb|\.[^.]+)$/i;
 
 export async function createFolder(root: string, path: string): Promise<void> {
   const folder = inside(root, path);
@@ -84,6 +85,7 @@ async function readTemplate(project: string, from: NewScriptTemplate): Promise<s
 const CREATED_EXTENSIONS = [
   SCENE_FILE_EXTENSION,
   MATERIAL_FILE_EXTENSION,
+  POST_PROCESSING_FILE_EXTENSION,
   ANIM_GRAPH_FILE_EXTENSION,
   SPRITE_FILE_EXTENSION,
 ] as const;

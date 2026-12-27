@@ -42,12 +42,14 @@ export class PlayController {
     private readonly open = (openWindow: () => Promise<void>): Promise<void> => openWindow(),
   ) {
     editor.events.on('scene-replaced', () => this.watch());
-    // The main process shows materials in the games when it writes them.
-    editor.library.materials.events.on('edited', () => {
-      if (!this.isPlaying || !this.pausesGames) return;
-      this.pause = true;
-      void this.update();
-    });
+    // The main process shows these files in the games when it writes them.
+    for (const { events } of [editor.library.materials, editor.library.postProcessing]) {
+      events.on('edited', () => {
+        if (!this.isPlaying || !this.pausesGames) return;
+        this.pause = true;
+        void this.update();
+      });
+    }
     this.watch();
   }
 

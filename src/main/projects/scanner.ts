@@ -7,6 +7,7 @@ import { parseAssetTags, type AssetTags } from '../../shared/asset-tags';
 import { BUILD_MARKER } from '../../shared/build';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { isMaterialPath } from '../../shared/materials';
+import { isPostProcessingPath } from '../../shared/post-processing';
 import { parseGlb } from '../../shared/models/gltf';
 import {
   GLB_HEADER_BYTES,
@@ -370,7 +371,8 @@ function isPrefabPath(path: string): boolean {
 
 /** True for files edited as documents in the editor. */
 function isDocumentPath(path: string): boolean {
-  return isPublic(path) && (isMaterialPath(path) || isAnimGraphPath(path) || isSpritePath(path));
+  const isDocument = [isMaterialPath, isPostProcessingPath, isAnimGraphPath, isSpritePath];
+  return isPublic(path) && isDocument.some((test) => test(path));
 }
 
 function toAsset(path: string): ProjectAsset[] {

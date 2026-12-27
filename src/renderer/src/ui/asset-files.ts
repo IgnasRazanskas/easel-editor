@@ -13,8 +13,8 @@ const PAUSE = 200;
 const QUIET = 3000;
 
 /**
- * Writes materials, animation graphs and the settings of images to the project's folder when they
- * are changed in the editor.
+ * Writes materials, post-processing profiles, animation graphs and the settings of images to the
+ * project's folder when they are changed in the editor.
  */
 export class AssetFiles {
   /** What is in the files that still have to be written, by their path below `public`. */
@@ -28,6 +28,7 @@ export class AssetFiles {
     private readonly notify: (message: string) => void,
   ) {
     this.watch(library.materials);
+    this.watch(library.postProcessing);
     this.watch(library.animGraphs);
     this.watch(library.sprites);
     library.events.on('game-settings-edited', () =>

@@ -30,6 +30,8 @@ export interface CameraProps {
   priority: number;
   /** False draws objects even when they are outside of what the camera sees. */
   frustumCulling: boolean;
+  /** The path of the post-processing profile with its effects, or null for none. */
+  postProcessing: string | null;
   /** False keeps the game from rendering through the camera. */
   enabled: boolean;
 }
@@ -52,6 +54,7 @@ export const DEFAULT_CAMERA: Readonly<CameraProps> = {
   rect: [0, 0, 1, 1],
   priority: 0,
   frustumCulling: true,
+  postProcessing: null,
   enabled: true,
 };
 
@@ -67,6 +70,7 @@ const OPTIONAL_FIELDS = [
   'rect',
   'priority',
   'frustumCulling',
+  'postProcessing',
   'enabled',
 ] as const;
 
@@ -111,6 +115,9 @@ export class CameraComponent extends Component<CameraProps> {
   get priority(): number {
     return this.getProperty('priority');
   }
+  get postProcessing(): string | null {
+    return this.getProperty('postProcessing');
+  }
 
   override toJSON(): CameraData {
     const data = this.allProperties() as CameraData;
@@ -133,7 +140,7 @@ export class CameraComponent extends Component<CameraProps> {
     if (props.fov !== undefined && props.fov >= 180) {
       throw new TypeError('camera.fov must be below 180');
     }
-    const { projection, clearColor, rect, priority } = data;
+    const { projection, clearColor, rect, priority, postProcessing } = data;
     if (projection !== undefined) {
       if (projection !== 'perspective' && projection !== 'orthographic') {
         throw new TypeError('camera.projection must be "perspective" or "orthographic"');
@@ -158,6 +165,12 @@ export class CameraComponent extends Component<CameraProps> {
         throw new TypeError('camera.priority must be an integer');
       }
       props.priority = priority;
+    }
+    if (postProcessing !== undefined) {
+      if (postProcessing !== null && typeof postProcessing !== 'string') {
+        throw new TypeError('camera.postProcessing must be a path or null');
+      }
+      props.postProcessing = postProcessing;
     }
     for (const key of BOOLEANS) {
       const value = data[key];

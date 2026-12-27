@@ -29,6 +29,7 @@ describe('CameraComponent', () => {
       rect: [0.5, 0, 0.5, 0.5],
       priority: -3,
       frustumCulling: false,
+      postProcessing: 'effects/Night.postprocessing.json',
     };
     expect(CameraComponent.fromJSON(data).toJSON()).toEqual(data);
   });
@@ -45,5 +46,6 @@ describe('CameraComponent', () => {
     expect(bad({ rect: [0.5, 0, 0.6, 1] })).toThrow('rect');
     expect(bad({ priority: 1.5 })).toThrow('priority');
     expect(bad({ frustumCulling: 1 })).toThrow('frustumCulling');
+    expect(bad({ postProcessing: {} })).toThrow('postProcessing');
   });
 });

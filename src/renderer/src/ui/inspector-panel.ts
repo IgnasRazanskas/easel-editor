@@ -119,6 +119,7 @@ export class InspectorPanel {
       if (editor.inspected === 'project') this.refreshFields();
     };
     editor.library.materials.events.on('changed', refreshFiles);
+    editor.library.postProcessing.events.on('changed', refreshFiles);
     editor.library.sprites.events.on('changed', () => this.queue('render'));
     editor.library.events.on('texture-settings-changed', refreshFiles);
     editor.events.on('scene-replaced', (scene) => this.watch(scene));
@@ -945,6 +946,14 @@ export class InspectorPanel {
           (c, v) => c.setProperties({ frustumCulling: v }),
           history,
         ),
+        assetField(
+          'Post-Processing',
+          { paths: this.editor.library.postProcessing.paths, canShow: true },
+          this.editor,
+          cameras,
+          (c) => c.postProcessing,
+          (c, postProcessing) => c.setProperties({ postProcessing }),
+        ),
       ];
       fields.push(layerField(this.editor, cameras));
       return withProperties(fields, [
@@ -960,6 +969,7 @@ export class InspectorPanel {
         'rect',
         'priority',
         'frustumCulling',
+        'postProcessing',
         'layers',
       ]);
     }

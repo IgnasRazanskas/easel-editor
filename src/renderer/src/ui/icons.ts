@@ -11,6 +11,7 @@ const markup = {
   file: `<svg ${attrs}><path d="M3.5 1.8h6L13 5.3v8.9H3.5z"/><path d="M9.5 1.8v3.5H13"/></svg>`,
   scene: `<svg ${attrs}><path d="M2 12.5 6 5l3 4.5 2-3 3 6z"/></svg>`,
   material: `<svg ${attrs}><circle cx="8" cy="8" r="6" fill="currentColor" fill-opacity=".35"/><path d="M4.8 6.8A3.8 3.8 0 0 1 7.4 4.4"/></svg>`,
+  postProcessing: `<svg ${attrs}><circle cx="8" cy="5.6" r="3.8"/><circle cx="5.6" cy="9.8" r="3.8"/><circle cx="10.4" cy="9.8" r="3.8"/></svg>`,
   mesh: `<svg ${attrs}><path d="M8 1.8 14 6l-2.3 7.5H4.3L2 6z"/><path d="M2 6l6 2.5L14 6M8 8.5 4.3 13.5M8 8.5l3.7 5M8 1.8v6.7"/></svg>`,
   clip: `<svg ${attrs}><circle cx="9.8" cy="2.9" r="1.2"/><path d="M4.5 6.5 7.8 5l2 1.4 2.2.8M7.8 5 7 9l2.5 2 .3 3.5M7 9l-1.2 2.3-3 .7"/></svg>`,
   animGraph: `<svg ${attrs}><rect x="1.8" y="2.5" width="5" height="3.5" rx="1"/><rect x="9.2" y="10" width="5" height="3.5" rx="1"/><path d="M6.8 4.2h4.9V10M11.7 10l-1.4-1.7M11.7 10l1.4-1.7"/></svg>`,

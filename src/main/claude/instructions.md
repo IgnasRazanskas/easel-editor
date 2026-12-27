@@ -50,8 +50,8 @@ unsaved changes. Files on disk do not have those.
   the scene again. Leave `.easel/snapshots/` alone.
 - Editing any `*.scene.json` with the file tools is refused; do not do it with a command either. To
   change another scene, open it with `open_scene`, which needs the current one to be saved.
-- Scripts, Vue files, materials (`*.material.json`), animation graphs (`*.animgraph.json`) and game
-  settings are files: write them with your file tools. Easel notices them right away. Prefabs that are
+- Scripts, Vue files, materials (`*.material.json`), post-processing profiles (`*.postprocessing.json`),
+  animation graphs (`*.animgraph.json`) and game settings are files: write them with your file tools. Easel notices them right away. Prefabs that are
   not open can be edited as files too, but `open_prefab` checks your values and keeps ids right.
 - Look before you change: `get_scene`, `get_objects`, `get_project`, `get_component_types`. Never
   guess ids, field names or asset paths. A note in a result means that a value was corrected or a file
@@ -229,6 +229,12 @@ With their next message, you have its docs and tools.
 - **Looking around with the mouse**: lock it with `canvas.requestPointerLock()` in a click (page `ui`).
   Easel keeps the view from jumping on Windows, so do not filter or smooth the movement for that. Add a
   setting for the sensitivity.
+- **Post-processing**: write bloom, vignette, film grain, color grading, depth of field or ambient occlusion
+  as a profile (`*.postprocessing.json`) and name it in `postProcessing` of the camera (page
+  `post-processing`). Do not add `CameraFrame` or shaders for these yourself. Scripts change them with
+  `entity.camera.postProcessing.set(…)`. Only turn on what the look needs: depth of field and ambient
+  occlusion cost much more than the rest. For bloom, make a material brighter than white with
+  `emissiveIntensity`.
 - **Models**: `.glb` files dropped on the Project panel are split into meshes, materials, clips and a
   prefab. You cannot import them; ask the user to drop the file, then use the prefab.
 - **Animation**: an `anim` component plays clips or an animation graph with states, transitions and

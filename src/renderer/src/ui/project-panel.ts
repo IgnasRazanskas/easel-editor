@@ -18,6 +18,10 @@ import { reasonOf } from './reason-of';
 import { isCodeFile } from '../../../shared/code-files';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { isMaterialPath, MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
+import {
+  isPostProcessingPath,
+  POST_PROCESSING_FILE_EXTENSION,
+} from '../../../shared/post-processing';
 import { isMeshPath, isModelPath } from '../../../shared/models/model-files';
 import type { NewScriptTemplate } from '../../../shared/packages';
 import { scriptFileName, scriptNameProblem } from '../../../shared/script-template';
@@ -753,6 +757,8 @@ export class ProjectPanel {
           return `${path} — drag into the scene, or double-click to edit`;
         if (this.editor.library.materials.get(entry.path))
           return `${path} — drag onto a mesh in the scene to apply`;
+        if (this.editor.library.postProcessing.get(entry.path))
+          return `${path} — drag onto Post-Processing of a camera in the Inspector to use`;
         if (this.files && isScene(entry.path) && !isInPackages(entry.path))
           return `${path} — double-click to open the scene`;
         if (this.files && (isAnimGraphPath(entry.path) || isSpritePath(entry.path)))
@@ -826,6 +832,7 @@ export class ProjectPanel {
     const isForEasel =
       (isScene(path) && !isInPackages(path)) ||
       isMaterialPath(path) ||
+      isPostProcessingPath(path) ||
       isAnimGraphPath(path) ||
       isSpritePath(path);
     return this.files !== undefined && isCodeFile(path) && !isForEasel;
@@ -1226,6 +1233,13 @@ export class ProjectPanel {
       void this.createFile(folder, 'New Material', MATERIAL_FILE_EXTENSION, (path) =>
         files?.createMaterial(path),
       );
+    const createPostProcessing = (): void =>
+      void this.createFile(
+        folder,
+        'New Post-Processing Profile',
+        POST_PROCESSING_FILE_EXTENSION,
+        (path) => files?.createPostProcessing(path),
+      );
     const createAnimGraph = (): void =>
       void this.createFile(folder, 'New Animation Graph', ANIM_GRAPH_FILE_EXTENSION, (path) =>
         files?.createAnimGraph(path),
@@ -1252,6 +1266,11 @@ export class ProjectPanel {
         : [
             { label: 'New Scene', icon: () => icon('scene'), action: createScene },
             { label: 'New Material', icon: () => icon('material'), action: createMaterial },
+            {
+              label: 'New Post-Processing Profile',
+              icon: () => icon('postProcessing'),
+              action: createPostProcessing,
+            },
             {
               label: 'New Animation Graph',
               icon: () => icon('animGraph'),

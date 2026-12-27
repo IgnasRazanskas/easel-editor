@@ -9,6 +9,10 @@ import { BUILTIN_MESHES, type BuiltinMesh } from '../../../shared/builtin-assets
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { isMaterialPath, MATERIAL_FILE_EXTENSION } from '../../../shared/materials';
 import {
+  isPostProcessingPath,
+  POST_PROCESSING_FILE_EXTENSION,
+} from '../../../shared/post-processing';
+import {
   ANIM_FILE_EXTENSION,
   isClipPath,
   isMeshPath,
@@ -111,6 +115,7 @@ export type EntryType =
   | 'texture'
   | 'audio'
   | 'material'
+  | 'postProcessing'
   | 'script'
   | 'scene'
   | 'animation'
@@ -126,6 +131,7 @@ export const ENTRY_TYPES: readonly { type: EntryType; label: string }[] = [
   { type: 'texture', label: 'Textures' },
   { type: 'audio', label: 'Audio' },
   { type: 'material', label: 'Materials' },
+  { type: 'postProcessing', label: 'Post-Processing' },
   { type: 'script', label: 'Scripts' },
   { type: 'scene', label: 'Scenes' },
   { type: 'animation', label: 'Animations' },
@@ -164,6 +170,7 @@ export function entryType(entry: ProjectEntry): EntryType | null {
       if (isImagePath(path)) return 'texture';
       if (isAudioPath(path)) return 'audio';
       if (isMaterialPath(path)) return 'material';
+      if (isPostProcessingPath(path)) return 'postProcessing';
       if (path.endsWith(`.${SCENE_FILE_EXTENSION}`)) return 'scene';
       if (isClipPath(path) || isAnimGraphPath(path)) return 'animation';
       if (isModelPath(path)) return 'model';
@@ -355,6 +362,11 @@ const EASEL_FILES = [
   { extension: PREFAB_FILE_EXTENSION, type: 'Prefab', icon: 'prefab' },
   { extension: SCENE_FILE_EXTENSION, type: 'Scene', icon: 'scene' },
   { extension: MATERIAL_FILE_EXTENSION, type: 'Material', icon: 'material' },
+  {
+    extension: POST_PROCESSING_FILE_EXTENSION,
+    type: 'Post-processing profile',
+    icon: 'postProcessing',
+  },
   { extension: MESH_FILE_EXTENSION, type: 'Mesh', icon: 'mesh' },
   { extension: ANIM_FILE_EXTENSION, type: 'Animation clip', icon: 'clip' },
   { extension: ANIM_GRAPH_FILE_EXTENSION, type: 'Animation graph', icon: 'animGraph' },

@@ -22,6 +22,12 @@ import {
   parseMaterial,
   type MaterialData,
 } from '../../../shared/materials';
+import {
+  isPostProcessingPath,
+  parsePostProcessing,
+  postProcessingToJson,
+  type PostProcessingSettings,
+} from '../../../shared/post-processing';
 import type { MeshInfo } from '../../../shared/models/mesh-info';
 import { downloadedProblem, type LocalPackage } from '../../../shared/packages';
 import {
@@ -99,6 +105,13 @@ export class ProjectLibrary {
     isPath: isMaterialPath,
     parse: parseMaterial,
     toJson: materialToJson,
+    readOnlyReason: this.readOnlyReason,
+  });
+  /** The profiles with the effects of cameras. */
+  readonly postProcessing = new DocumentStore<PostProcessingSettings>({
+    isPath: isPostProcessingPath,
+    parse: parsePostProcessing,
+    toJson: postProcessingToJson,
     readOnlyReason: this.readOnlyReason,
   });
   readonly animGraphs = new DocumentStore<AnimGraph>({
@@ -282,8 +295,8 @@ export class ProjectLibrary {
   }
 
   /**
-   * Takes over what was found in the project's folder. Returns what is wrong with its materials and
-   * animation graphs. Prefabs are loaded separately, because the open scene has to follow changes
+   * Takes over what was found in the project's folder. Returns what is wrong with its materials,
+   * animation graphs and other documents. Prefabs are loaded separately, because the open scene has to follow changes
    * to them.
    */
   setContents({
@@ -310,6 +323,7 @@ export class ProjectLibrary {
     this.setTextureSettings(textureSettings);
     const problems = [
       ...this.materials.load(documents),
+      ...this.postProcessing.load(documents),
       ...this.animGraphs.load(documents),
       ...this.sprites.load(documents),
     ];
@@ -320,6 +334,7 @@ export class ProjectLibrary {
   /** Keeps track of files that were moved, by their old path. Call it before {@link setContents}. */
   followFiles(moved: ReadonlyMap<string, string>): void {
     this.materials.move(moved);
+    this.postProcessing.move(moved);
     this.animGraphs.move(moved);
     this.sprites.move(moved);
   }

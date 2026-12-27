@@ -12,6 +12,7 @@ import {
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { isMeshPath } from '../../shared/models/model-files';
 import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
+import { POST_PROCESSING_FILE_EXTENSION } from '../../shared/post-processing';
 import { GAME_SETTINGS_PATH } from '../../shared/game-settings';
 import {
   ASSET_TAGS_PATH,
@@ -64,6 +65,7 @@ const WRITABLE = [
   PREFAB_FILE_EXTENSION,
   SCENE_FILE_EXTENSION,
   MATERIAL_FILE_EXTENSION,
+  POST_PROCESSING_FILE_EXTENSION,
   ANIM_GRAPH_FILE_EXTENSION,
   SPRITE_FILE_EXTENSION,
 ];

@@ -3,6 +3,7 @@ import { isSpritePath } from '../../../shared/sprites';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
 import { updateAssetTags } from '../../../shared/asset-tags';
 import { isMaterialPath } from '../../../shared/materials';
+import { isPostProcessingPath } from '../../../shared/post-processing';
 import type { MeshInfo } from '../../../shared/models/mesh-info';
 import { packageTitle, type LocalPackage } from '../../../shared/packages';
 import {
@@ -26,6 +27,7 @@ import { fieldRow, type Field } from './fields';
 import { icon, meshIcon } from './icons';
 import { materialFields } from './material-fields';
 import { packageThumbnail } from './package-images';
+import { postProcessingFields } from './post-processing-fields';
 import type { FileActions } from './project-controller';
 import { tagEditor } from './tag-editor';
 import { textureFields } from './texture-fields';
@@ -130,12 +132,14 @@ export function projectDetails(
   return { elements, fields };
 }
 
-/** The fields of the selected materials or images, if it is only one of these kinds. */
+/** The fields of the selected materials, profiles or images, if it is only one of these kinds. */
 function editableFields(editor: Editor, selected: readonly ProjectEntry[]): Field[] {
   const { library } = editor;
   const paths = selected.flatMap((entry) => (entry.kind === 'file' ? [entry.path] : []));
   if (paths.length < selected.length || paths.some(isInScripts)) return [];
   if (paths.every((path) => library.materials.get(path))) return materialFields(editor, paths);
+  if (paths.every((path) => library.postProcessing.get(path)))
+    return postProcessingFields(editor, paths);
   return paths.every(isImagePath) ? textureFields(editor, paths) : [];
 }
 
@@ -188,6 +192,7 @@ function entryDetails(library: ProjectLibrary, entry: ProjectEntry): HTMLElement
       const isBroken =
         (isSpritePath(entry.path) && !sprite) ||
         (isMaterialPath(entry.path) && !library.materials.get(entry.path)) ||
+        (isPostProcessingPath(entry.path) && !library.postProcessing.get(entry.path)) ||
         (isAnimGraphPath(entry.path) && !graph);
       const problem = `This file is not a valid ${type.toLowerCase()}, so it is not used.`;
       return [

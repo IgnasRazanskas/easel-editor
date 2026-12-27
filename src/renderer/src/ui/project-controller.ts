@@ -2,6 +2,7 @@ import { animGraphToJson, EMPTY_ANIM_GRAPH } from '../../../shared/anim-graph';
 import type { DroppedFile, EaselBridge, OpenedFile } from '../../../shared/ipc';
 import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared/asset-tags';
 import { materialToJson } from '../../../shared/materials';
+import { postProcessingToJson } from '../../../shared/post-processing';
 import { spriteToJson, type SpriteData } from '../../../shared/sprites';
 import type {
   LocalPackage,
@@ -45,6 +46,8 @@ export interface FileActions {
   createScene(path: string): Promise<boolean>;
   /** Writes a plain material, as `Name.material.json`. */
   createMaterial(path: string): Promise<boolean>;
+  /** Writes a profile with all effects off, as `Name.postprocessing.json`. */
+  createPostProcessing(path: string): Promise<boolean>;
   /** Writes an animation graph without states, as `Name.animgraph.json`. */
   createAnimGraph(path: string): Promise<boolean>;
   createSprite(path: string, data: SpriteData, atlas?: Uint8Array): Promise<boolean>;
@@ -140,6 +143,10 @@ export class ProjectController implements FileActions {
 
   createMaterial(path: string): Promise<boolean> {
     return this.change(() => this.bridge.createFile(path, materialToJson({})));
+  }
+
+  createPostProcessing(path: string): Promise<boolean> {
+    return this.change(() => this.bridge.createFile(path, postProcessingToJson({})));
   }
 
   createAnimGraph(path: string): Promise<boolean> {

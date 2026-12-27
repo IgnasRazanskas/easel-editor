@@ -1118,9 +1118,10 @@ For a file it shows: for a folder, its size and number of files; for a file, its
 date; for a mesh, also its dimensions, the names of its material slots and the number of bones; for an
 animation graph, its states and parameters; for a prefab, its objects and components; for a script,
 its attributes, each with its type, then `required` if the attribute is [marked `@required`](scripts.md#required-attributes),
-then its default value if it has one (`Entity, required` or `Number, required, 5`). A [material](assets.md#materials) also has fields for how it looks, and an image its
-[texture settings](assets.md#texture-settings); both are saved as soon as they are
-changed, and can be undone with `Ctrl+Z`. With several materials or several images selected, a field
+then its default value if it has one (`Entity, required` or `Number, required, 5`). A [material](assets.md#materials) also has fields for how it looks, a
+[post-processing profile](post-processing.md) its effects, and an image its
+[texture settings](assets.md#texture-settings); all are saved as soon as they are
+changed, and can be undone with `Ctrl+Z`. With several files of one of these kinds selected, a field
 changes all of them. Files and prefabs (not scenes, scripts or folders) also have **Tags**, edited
 like those of objects and saved at once in `public/asset-tags.json`
 ([asset tags](projects.md#asset-tags)); with several selected, adding a tag adds it to all of them. A
@@ -1172,9 +1173,9 @@ folder, as tiles or a list.
   shared file affect every project that uses the package. For the folder of a package, the
   Inspector shows its [title, image, description and version](packages.md#describing-a-package).
   Below a gap is **Built-in**, with the seven meshes, which can be used but not changed.
-- Scenes, prefabs, materials, meshes, animation clips, animation graphs and sprites are listed without the end
-  of their file name (`.scene.json`, `.prefab.json`, `.material.json`, `.mesh.glb`, `.anim.glb`,
-  `.animgraph.json`, `.sprite.json`). Renaming them keeps the extension. The tooltip shows the full path.
+- Scenes, prefabs, materials, post-processing profiles, meshes, animation clips, animation graphs and
+  sprites are listed without the end of their file name (`.scene.json`, `.prefab.json`,
+  `.material.json`, `.postprocessing.json`, `.mesh.glb`, `.anim.glb`, `.animgraph.json`, `.sprite.json`). Renaming them keeps the extension. The tooltip shows the full path.
 - Tiles and list rows preview images (`.png`, `.jpg`, `.jpeg`, `.avif`, `.webp`, `.gif`, `.svg`).
   Other textures (`.hdr`, `.dds`, `.ktx`, `.ktx2`, `.basis`) depend on PlayCanvas and device
   support. A texture containing a cubemap appears on a reflective sphere.
@@ -1201,8 +1202,8 @@ folder, as tiles or a list.
 - The list next to Search (**Type**, `All types` at first) shows only one kind of file, from all
   folders, also without a word to search for: **Prefabs**, **Meshes** (built-in ones and
   `.mesh.glb`), **Sprites**, **Textures** (the images that the engine makes textures of), **Audio**
-  (`.aac`, `.flac`, `.m4a`, `.mp3`, `.ogg`, `.opus`, `.wav`), **Materials**, **Scripts**,
-  **Scenes**, **Animations** (`.anim.glb` clips and animation graphs), **Models** (`.glb` and
+  (`.aac`, `.flac`, `.m4a`, `.mp3`, `.ogg`, `.opus`, `.wav`), **Materials**,
+  **Post-Processing** (profiles), **Scripts**, **Scenes**, **Animations** (`.anim.glb` clips and animation graphs), **Models** (`.glb` and
   `.gltf` that are not meshes or clips), **Fonts** (`.otf`, `.ttf`, `.woff`, `.woff2`) and **Other
   files**. Folders are not listed while a type is chosen. With words typed too, a result has to
   match both. The breadcrumb reads `Search: N results`, and it says "Nothing of this type in the
@@ -1227,11 +1228,11 @@ folder, as tiles or a list.
   drag it into the scene, or use **Add to Scene**. A script, and
   any other file of code, markup, style, shader or data (`.vue`, `.json`, `.html`, `.css`, `.frag`…),
   opens in the [code editor](projects.md#code-editor): the whole project with that file shown, like
-  **Open in Code Editor**. Selecting a material shows it in the Inspector. To add a script, open its
+  **Open in Code Editor**. Selecting a material or a post-processing profile shows it in the Inspector. To add a script, open its
   folder first, select the objects, then right-click the script and choose **Add to Selected
   Objects**, or drag the script tile straight to the objects' Inspector.
-- Right-click: **New Folder**, **New Script**, **New Scene**, **New Material** and **New Animation
-  Graph** on a folder, a file or empty space (in the scripts folder, which only holds code, just the
+- Right-click: **New Folder**, **New Script**, **New Scene**, **New Material**, **New Post-Processing
+  Profile** and **New Animation Graph** on a folder, a file or empty space (in the scripts folder, which only holds code, just the
   first two, and none of them for **Built-in**). These **New** entries are at the top of the menu,
   each with the icon of what it makes, and a separator sets them apart from the other entries,
   which have no icons. The menu also has **Rename** (`F2`), **Delete** (`Delete`) and **Show
@@ -1273,6 +1274,9 @@ folder, as tiles or a list.
   panel, save it in `public/` or a folder in it.
 - **New Material** writes a plain white [material](assets.md#materials), `New Material.material.json`,
   in the same way: its name is typed in place, and it is selected.
+- **New Post-Processing Profile** writes a [profile](post-processing.md) with all effects off,
+  `New Post-Processing Profile.postprocessing.json`, in the same way. Drag it onto **Post-Processing**
+  of a camera in the Inspector.
 - **New Animation Graph** writes an [animation graph](assets.md#animation-graphs) without states,
   `New Animation Graph.animgraph.json`, in the same way. Double-click it to edit it.
 - Right-click one PNG, JPEG, WebP or AVIF and choose **Create Sprite**. Select several and
@@ -1489,8 +1493,8 @@ and its shortcut. The list has:
 - what can be created, and the menus of the selected objects, of their components (**Remove
   Component** of `Inspector › Camera`), and of the selected files or the open folder
 - every component and script that **Add Component** offers, if objects are selected
-- **New Folder**, **New Script**, **New Scene**, **New Material** and **New Animation Graph**, which
-  go to the top of Assets if the open folder cannot have them
+- **New Folder**, **New Script**, **New Scene**, **New Material**, **New Post-Processing Profile** and
+  **New Animation Graph**, which go to the top of Assets if the open folder cannot have them
 - every panel, to show it
 - the buttons and checkboxes of the toolbar and of the panels that are shown, also those in their
   popups, such as the snap modes, the draw modes and each kind of gizmo
@@ -1544,7 +1548,7 @@ Cut is available in the Hierarchy and Scene view, where these commands act on ob
 [Animation Graph panel](#animation-graph-panel) has its own shortcuts, and in
 [Version Control](version-control.md#opening-the-panel) and [AI Code](claude-code.md#the-panel)
 they never act on objects. Undo and Redo
-cover scene edits, component values, materials and animation graphs. Opening another scene clears
+cover scene edits, component values, materials, post-processing profiles and animation graphs. Opening another scene clears
 that history, and so does a change made by
 [AI Code](claude-code.md#saving-and-undo), which also saves. In
 [prefab mode](#prefab-mode), Undo and Redo use the prefab's own history and
@@ -1644,7 +1648,8 @@ The choice affects future launches. The count is remembered for you and the proj
 `playInstances` (`1` or `2`, default `1`) in [`.easel/user.json`](projects.md#settings-in-easel),
 so reopening the project chooses the one you used last.
 
-Changes to the scene and to materials appear in open Play windows at once, without a restart. With
+Changes to the scene, to materials and to post-processing profiles appear in open Play windows at
+once, without a restart. With
 **Pause while editing** (on by default) the games wait from the first edit until you click one of
 them, so nothing falls while you build. See
 [Editing while the game runs](projects.md#editing-while-the-game-runs).

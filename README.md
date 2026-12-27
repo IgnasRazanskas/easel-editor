@@ -27,6 +27,9 @@ Everything Easel does, and every file it reads and writes, is described in [docs
   images, animation clips and a prefab. Skinned meshes follow their bones.
 - **Materials and textures**: make materials in the Project panel and edit them in the Inspector,
   one for each slot of a mesh. Every image has settings for filtering, wrapping, mipmaps and sRGB.
+- **Post-processing**: bloom, vignette, film grain, color grading, depth of field and ambient occlusion in a
+  profile that you make in the Project panel and drag onto a camera
+  ([the docs](docs/post-processing.md)).
 - **Animation**: an Anim component plays clips, or an
   [animation graph](#animating-a-model) with states, timed transitions and conditions.
 - **Play** the open scene in its own window, as many at once as you like, or
