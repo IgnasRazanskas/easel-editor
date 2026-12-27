@@ -1642,7 +1642,9 @@ Problems of the project stay listed in the [Console](#status-line-and-console).
 
 Choose **1 instance** (the default) or **2 instances** with the arrow (**▾**) joined to **Play**
 as one element. The arrow opens a menu below it with both choices, the current one highlighted, and
-below a line **Pause while editing**, with a check mark while it is on;
+below a line **Pause while editing**, with a check mark while it is on. Below that are settings of
+[packages](editor-packages.md#commands), such as **Start Server with Play** of
+[Multiplayer](packages.md#multiplayer) in a project with a server;
 `Up`, `Down`, `Home` and `End` move in the menu and `Escape` closes it. The arrow shows no text;
 hover it to see the chosen count.
 Click **Play**, press `Ctrl+P` or choose **Edit ▸ Play in New Window**. Each launch opens one

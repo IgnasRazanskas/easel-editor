@@ -285,7 +285,8 @@ With their next message, you have its docs and tools.
   `"programs"` to run them, `"files"` for files of the project outside of `public/`, `"build"` and `"ai"`.
   Copy template files with `easel.files.install`, which keeps what the user changed. Show what programs
   print in a console of `easel.consoles`, not in notifications. What has to be ready before a game starts
-  goes in `easel.play.before`. A command that adds objects has `menu: 'create'`, for the **+** menu. What
+  goes in `easel.play.before`. A command that adds objects has `menu: 'create'`, for the **+** menu, and a setting
+  of Play `menu: 'play'`. What
   each finished build needs is a step with `easel.build.addStep`, which writes to its `output`, never into
   the folder of a build. Files that the game needs even if the user turns that step off are named by its
   `needs`. For files that `npm run dev` and `npm run build` have to make too, add a module as

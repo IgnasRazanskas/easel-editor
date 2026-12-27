@@ -443,7 +443,10 @@ export interface Commands {
 export interface Command extends Added {
   title: string;
   tip: string;
-  /** For a command that switches something: whether it is on, which its button in the toolbar shows. */
+  /**
+   * For a command that switches something: whether it is on. Its button in the toolbar shows that, and a
+   * check mark in the menu of Play.
+   */
   isActive: boolean;
   /** Whether it does something that takes a while, which its button in the toolbar shows. */
   isBusy: boolean;
@@ -458,10 +461,11 @@ export interface CommandOptions {
   shortcut?: string;
   /**
    * Where it is: in the **Packages** menu of the window, which is the default, in its **File** menu, or
-   * in the **+** menu of the Hierarchy for what adds objects to the scene. `'none'` is for a button in
-   * the toolbar that needs no menu.
+   * in the **+** menu of the Hierarchy for what adds objects to the scene. `'play'` is the menu of the
+   * arrow beside Play, for settings of it, and needs `apiVersion` 7. `'none'` is for a button in the
+   * toolbar that needs no menu.
    */
-  menu?: 'packages' | 'file' | 'create' | 'none';
+  menu?: 'packages' | 'file' | 'create' | 'play' | 'none';
   /** Also adds it to the menu of a right-click on objects, in the Scene view and the Hierarchy. */
   forObjects?: boolean;
   /** Also adds a button with the icon to the toolbar, beside Play. Those of one package are joined. */

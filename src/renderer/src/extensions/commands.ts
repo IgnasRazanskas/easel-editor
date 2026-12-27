@@ -4,8 +4,8 @@ import type { GameObject } from '../core/game-object';
 import type { MenuEntry } from '../ui/context-menu';
 
 export interface EditorCommand extends Omit<PackageCommand, 'menu'> {
-  /** Where it is. `create` is what adds objects, in the Hierarchy. */
-  readonly menu: PackageCommand['menu'] | 'create' | 'none';
+  /** Where it is. `create` is what adds objects, in the Hierarchy, and `play` the arrow beside Play. */
+  readonly menu: PackageCommand['menu'] | 'create' | 'play' | 'none';
   /** Whether it is left out everywhere for now. */
   readonly isHidden: boolean;
   readonly icon: () => SVGElement;
@@ -89,7 +89,7 @@ export class PackageCommands {
       this.isWaiting = false;
       this.show(
         this.shown.flatMap(({ id, title, group, shortcut, menu }) =>
-          menu === 'create' || menu === 'none' ? [] : [{ id, title, group, shortcut, menu }],
+          menu === 'packages' || menu === 'file' ? [{ id, title, group, shortcut, menu }] : [],
         ),
       );
     });
