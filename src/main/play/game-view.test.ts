@@ -27,6 +27,7 @@ const game = {
   update: vi.fn(),
   step: vi.fn(),
   ask: vi.fn(),
+  look: vi.fn(),
   remove: vi.fn(),
 };
 const click = { type: 'mouseDown' };

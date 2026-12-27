@@ -1,3 +1,4 @@
+import { readLivePicture, type LivePictureReport } from './live-picture';
 import { isRecord } from './records';
 
 /**
@@ -84,11 +85,13 @@ export interface LiveReply {
   cost: number;
 }
 
-/** What comes from the game. The first message of a game that has started has no reply in it. */
+/** What comes from the game. The first message of a game that has started has nothing else in it. */
 export interface LiveMessage {
   /** Another one after each start. Requests have to name it. */
   session: string;
   reply?: LiveReply;
+  /** What the Scene view has to know of the picture that the game draws for it. */
+  picture?: LivePictureReport;
 }
 
 /**
@@ -97,7 +100,11 @@ export interface LiveMessage {
  */
 export function readLiveMessage(value: unknown): LiveMessage | null {
   if (!isRecord(value) || typeof value['session'] !== 'string') return null;
-  const { session, reply } = value;
+  const { session, reply, picture } = value;
+  if (picture !== undefined) {
+    const report = readLivePicture(picture);
+    return report && { session, picture: report };
+  }
   if (reply === undefined) return { session };
   if (!isRecord(reply)) return null;
   const { name, objects, orders, removed, cost } = reply;

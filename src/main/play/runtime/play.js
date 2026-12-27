@@ -15,6 +15,7 @@ import {
 import { LiveScene } from './live.js';
 import { LiveView } from './live-view.js';
 import { setPaused, stepFrame } from './pause.js';
+import { SceneView } from './scene-view.js';
 import { watchStatic } from './static-watch.js';
 
 /**
@@ -86,7 +87,7 @@ export async function play(game) {
     if (ui) runUi(() => ui.mountUi(app));
     const running = await startGame(app, { ...game, settings }, message);
     // In the editor, the user can be typing somewhere else by now.
-    if (!game.inEditor || document.hasFocus()) canvas.focus();
+    if (!game.inEditor || parent.document.hasFocus()) canvas.focus();
     const note = document.getElementById('paused');
     void editor?.start({
       app,
@@ -161,8 +162,12 @@ function runUi(action) {
  * @param {Application} app
  * @param {Game} game
  * @param {HTMLElement} message - Shows what keeps the game from being visible.
- * @returns {Promise<{ live: LiveScene, view: LiveView | null, onChange: () => void }>} To change the scene
- *   while it runs, and to look at it in the editor.
+ * @returns {Promise<{
+ *   live: LiveScene,
+ *   view: LiveView | null,
+ *   sceneView: SceneView | null,
+ *   onChange: () => void,
+ * }>} To change the scene while it runs, and to look at it in the editor.
  */
 export async function startGame(
   app,
@@ -188,5 +193,7 @@ export async function startGame(
   };
   update();
   app.on('update', update);
-  return { live, view, onChange: update };
+  const pictures = parent.easelPictures; // see in-editor.html
+  const sceneView = view && pictures ? new SceneView(app, view, pictures) : null;
+  return { live, view, sceneView, onChange: update };
 }

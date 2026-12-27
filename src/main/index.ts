@@ -48,6 +48,7 @@ import { isTaskChange } from '../shared/claude-tasks';
 import type { PackageChangeResult } from '../shared/packages';
 import { isCodePlace, type CodePlace } from '../shared/problems';
 import { isLiveRequest } from '../shared/live-game';
+import { isLivePictureRequest } from '../shared/live-picture';
 import { asRecord } from '../shared/records';
 import type { SettingsState } from '../shared/settings';
 import {
@@ -694,6 +695,10 @@ function registerEditorIpc(): void {
   ipcMain.on(IpcChannel.AskLiveGame, (event, session: unknown, request: unknown) => {
     if (typeof session !== 'string' || !isLiveRequest(request)) return;
     senderOf(event)?.gameView.ask(session, request);
+  });
+  ipcMain.on(IpcChannel.LookAtLiveGame, (event, session: unknown, request: unknown) => {
+    if (typeof session !== 'string' || !isLivePictureRequest(request)) return;
+    senderOf(event)?.gameView.look(session, request);
   });
 
   /** What was built last, which is all the editor can ask to see. */

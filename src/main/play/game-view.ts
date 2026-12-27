@@ -1,6 +1,7 @@
 import type { BrowserWindow, Input, WebContents, WebPreferences } from 'electron';
 import type { EditorGame } from '../../shared/ipc';
 import type { LiveRequest } from '../../shared/live-game';
+import type { LivePictureRequest } from '../../shared/live-picture';
 import type { PlayWindow } from '../claude/editor-tools';
 import { playedGame } from '../claude/game-messages';
 import { gamePreferences, setUpPlayer } from './game-window';
@@ -75,7 +76,11 @@ export class GameView {
         key: game,
         players: [
           {
-            read: () => (running.guest ? playedGame(running.guest).read() : Promise.resolve(null)),
+            read: () => {
+              // The page of the game is in the one of the panel, see `runtime/in-editor.html`.
+              const [page] = running.guest?.mainFrame.frames ?? [];
+              return page ? playedGame(page).read() : Promise.resolve(null);
+            },
           },
         ],
         close: () => {
@@ -115,6 +120,11 @@ export class GameView {
   /** Asks the game what is in it, for the Hierarchy and the Inspector. */
   ask(session: string, request: LiveRequest): void {
     this.running?.game.ask(session, request);
+  }
+
+  /** Tells the game how to draw its picture in the Scene view. */
+  look(session: string, request: LivePictureRequest): void {
+    this.running?.game.look(session, request);
   }
 
   /** Starts the game over, also when it crashed. */

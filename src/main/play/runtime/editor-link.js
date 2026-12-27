@@ -108,6 +108,9 @@ export class EditorControls {
       if (data.id !== id || data.session !== this.session) return;
       this.answered = this.answered.then(() => this.answer(data));
     });
+    listen('easel:look', (data) => {
+      if (data.id === id && data.session === this.session) this.game?.sceneView?.take(data);
+    });
     listen('easel:play', (data) => {
       if (data.id !== id) return;
       this.paused = data.paused;
@@ -124,9 +127,11 @@ export class EditorControls {
    * @param {(isPaused: boolean) => void} game.setPaused - Called with what it is already too.
    * @param {() => void} game.step
    * @param {import('./live-view.js').LiveView} game.view
+   * @param {import('./scene-view.js').SceneView | null} [game.sceneView]
    */
   start(game) {
     this.game = game;
+    if (game.sceneView) game.sceneView.onReport = (picture) => this.send({ picture });
     game.setPaused(this.paused);
     this.send({}); // from now on, the editor can ask what is in it
   }

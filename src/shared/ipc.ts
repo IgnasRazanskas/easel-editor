@@ -30,6 +30,7 @@ import type { TaskChange, TaskList } from './claude-tasks';
 import type { ObjectAction } from './object-actions';
 import type { ScriptBundle, ScriptBundleOptions } from './script-bundle';
 import type { LiveMessage, LiveRequest } from './live-game';
+import type { LivePictureRequest } from './live-picture';
 import type { PackagesInPlay } from './package-play';
 import type { PackageTool } from './package-tools';
 import type {
@@ -295,6 +296,8 @@ export interface EditorPlayBridge {
    * @param session What the game called itself when it started.
    */
   ask(session: string, request: LiveRequest): void;
+  /** Tells the game how to draw its picture in the Scene view, and asks about that. */
+  look(session: string, request: LivePictureRequest): void;
   /** Called when the game has started, also when it started over, and with its answers. */
   onLive(listener: (message: LiveMessage) => void): () => void;
   /** Called when something else stopped the game, such as opening another project. */
@@ -621,6 +624,7 @@ export const IpcChannel = {
   StepPlayInEditor: 'easel:step-play-in-editor',
   RestartPlayInEditor: 'easel:restart-play-in-editor',
   AskLiveGame: 'easel:ask-live-game',
+  LookAtLiveGame: 'easel:look-at-live-game',
   LiveGameTold: 'easel:live-game-told',
   PlayInEditorStopped: 'easel:play-in-editor-stopped',
   ReadBuild: 'easel:read-build',

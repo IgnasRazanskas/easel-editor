@@ -1,4 +1,4 @@
-import type { WebContents } from 'electron';
+import type { WebContents, WebFrameMain } from 'electron';
 import { isRecord } from '../../shared/records';
 
 /** What a game printed, as the console of its Play window keeps it. */
@@ -25,10 +25,9 @@ export interface PlayedGame {
   read: () => Promise<unknown>;
 }
 
-export function playedGame(contents: WebContents): PlayedGame {
+export function playedGame(page: WebContents | WebFrameMain): PlayedGame {
   return {
-    read: () =>
-      contents.isDestroyed() ? Promise.resolve(null) : contents.executeJavaScript(READ_CONSOLE),
+    read: () => (page.isDestroyed() ? Promise.resolve(null) : page.executeJavaScript(READ_CONSOLE)),
   };
 }
 

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Easel</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+      }
+      iframe,
+      canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      The game of Play in Editor, in a page of its own so that it has the size of the Game panel. The
+      picture of the Scene view is next to it, or over it if only that one can be seen.
+    -->
+    <iframe id="game" src="{{game}}" title="Game"></iframe>
+    <canvas id="scene" hidden></canvas>
+    <script>
+      const game = document.getElementById('game');
+      const scene = document.getElementById('scene');
+      const put = (element, { x, y, width, height }) =>
+        Object.assign(element.style, {
+          left: `${x}px`,
+          top: `${y}px`,
+          width: `${width}px`,
+          height: `${height}px`,
+        });
+      /** What the game draws, see `scene-view.js`. */
+      window.easelPictures = {
+        scene,
+        showsGame: true,
+        /** The editor calls this with where the pictures are now. Null for one that is not shown. */
+        place(areas) {
+          if (areas.game) put(game, areas.game);
+          if (areas.scene) put(scene, areas.scene);
+          scene.hidden = !areas.scene;
+          this.showsGame = areas.game !== null;
+        },
+      };
+      // The keys are for the game, not for this page.
+      const passOn = () => game.contentWindow.focus();
+      window.addEventListener('focus', passOn);
+      game.addEventListener('load', () => {
+        if (document.hasFocus()) passOn();
+        // The game hides its own console while the developer tools are open.
+        const isOpen = document.documentElement.hasAttribute('data-devtools');
+        game.contentDocument.documentElement.toggleAttribute('data-devtools', isOpen);
+      });
+    </script>
+  </body>
+</html>

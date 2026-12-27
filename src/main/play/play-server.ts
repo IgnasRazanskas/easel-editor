@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import type * as Vite from 'vite';
 import { NOTHING_IN_PLAY, type PackagesInPlay } from '../../shared/package-play';
 import { readLiveMessage, type LiveMessage, type LiveRequest } from '../../shared/live-game';
+import type { LivePictureRequest } from '../../shared/live-picture';
 import { isCodePlace, type CodePosition, type GameMessage } from '../../shared/problems';
 import { asRecord } from '../../shared/records';
 import { gameScripts } from '../projects/template/vite.config.js';
@@ -35,6 +36,7 @@ import settingsSource from '../projects/template/src/easel/game-settings.js?raw'
 import startupSource from '../projects/template/src/easel/startup.js?raw';
 import consoleSource from './runtime/console.js?raw';
 import editorLinkSource from './runtime/editor-link.js?raw';
+import inEditorSource from './runtime/in-editor.html?raw';
 import liveSource from './runtime/live.js?raw';
 import liveViewSource from './runtime/live-view.js?raw';
 import liveComponentsSource from './runtime/live-components.js?raw';
@@ -43,6 +45,7 @@ import pauseSource from './runtime/pause.js?raw';
 import pageSource from './runtime/play.html?raw';
 import playSource from './runtime/play.js?raw';
 import readObjectsSource from './runtime/read-objects.js?raw';
+import sceneViewSource from './runtime/scene-view.js?raw';
 import stackSource from './runtime/stack.js?raw';
 import staticWatchSource from './runtime/static-watch.js?raw';
 
@@ -51,6 +54,8 @@ const PAGE_PATH = '/__easel/play/';
 const STATE_PATH = '/state';
 /** After the address of a page: what packages show in the games. */
 const PACKAGES_PATH = '/packages';
+/** After the address of the page around the game of Play in Editor: the page of the game itself. */
+const GAME_PATH = '/game';
 const MODULE_PREFIX = 'virtual:easel/';
 const GAME_PREFIX = 'game/';
 const PUBLIC_FOLDER = 'public/';
@@ -68,6 +73,7 @@ const MODULES: Record<string, string> = {
   'live-physics': livePhysicsSource,
   'live-view': liveViewSource,
   'read-objects': readObjectsSource,
+  'scene-view': sceneViewSource,
   pause: pauseSource,
   'static-watch': staticWatchSource,
   lighting: lightingSource,
@@ -125,6 +131,8 @@ export interface ServedGame {
    * @param session What the game called itself when it started.
    */
   ask: (session: string, request: LiveRequest) => void;
+  /** Tells that game how to draw its picture in the Scene view, and asks about it. */
+  look: (session: string, request: LivePictureRequest) => void;
   /** Call this when nobody plays the game anymore. */
   remove: () => void;
 }
@@ -203,6 +211,7 @@ export class PlayServer {
       step: () => server.ws.send('easel:step', { id }),
       // Only to its page, as this can be a lot.
       ask: (session, request) => served.page?.send('easel:live', { ...request, id, session }),
+      look: (session, request) => served.page?.send('easel:look', { ...request, id, session }),
       remove: () => this.games.delete(id),
     };
   }
@@ -360,18 +369,22 @@ export class PlayServer {
           const path = req.url?.split('?')[0] ?? '';
           const isLatest = this.isPublic && path === '/';
           if (!isLatest && !path.startsWith(PAGE_PATH)) return next();
-          const suffix = [STATE_PATH, PACKAGES_PATH].find((end) => path.endsWith(end));
+          const suffix = [STATE_PATH, PACKAGES_PATH, GAME_PATH].find((end) => path.endsWith(end));
           const id = isLatest
             ? ([...this.games.keys()].at(-1) ?? '')
             : path.slice(PAGE_PATH.length, suffix ? -suffix.length : undefined);
           const game = this.games.get(id);
           res.statusCode = game ? 200 : 404;
-          const type = game && suffix ? 'application/json' : 'text/html';
+          const isPage = !game || !suffix || suffix === GAME_PATH;
+          const type = isPage ? 'text/html' : 'application/json';
           res.setHeader('Content-Type', `${type}; charset=utf-8`);
           res.setHeader('Cache-Control', 'no-store');
           if (!game) res.end('This game was closed.');
           else if (suffix === PACKAGES_PATH) res.end(JSON.stringify(this.packages));
-          else res.end(suffix ? stateOf(game) : pageSource.replace('{{id}}', id));
+          else if (suffix === STATE_PATH) res.end(stateOf(game));
+          else if (game.inEditor && !suffix) {
+            res.end(inEditorSource.replace('{{game}}', PAGE_PATH + id + GAME_PATH));
+          } else res.end(pageSource.replace('{{id}}', id));
         });
       },
     };

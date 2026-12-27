@@ -201,7 +201,9 @@ it('tells a running game about changes, and starts it with them after a reload',
 
 it('starts the game of Play in Editor paused again if it was', async () => {
   const game = await server.add({ project: 'Game', scene, scripts: [], inEditor: true });
-  const entry = await entryOf(game);
+  // It is in a page with room for the picture of the Scene view beside it.
+  expect(await read(game.url)).toContain('<canvas id="scene"');
+  const entry = await entryOf({ ...game, url: `${game.url}/game` });
   expect(await read(entry)).toContain('inEditor: { paused: false }');
   game.update({ paused: true });
   expect(await read(entry)).toContain('inEditor: { paused: true }');
@@ -217,7 +219,7 @@ it('asks the page of Play in Editor what is in the game, and passes on what it t
   const onLive = vi.fn();
   const game = await server.add({ project: 'Game', scene, scripts: [], inEditor: true, onLive });
   const [, id] = /\/play\/([^/]+)$/.exec(game.url)!;
-  for (const name of ['live-view', 'read-objects']) {
+  for (const name of ['live-view', 'read-objects', 'scene-view']) {
     await read(`/@id/virtual:easel/${name}`, game.url);
   }
   const [, token] = /wsToken = "([^"]+)"/.exec(await read('/@vite/client', game.url))!;
@@ -235,7 +237,9 @@ it('asks the page of Play in Editor what is in the game, and passes on what it t
         event?: string;
         data: object;
       };
-      if (event === 'easel:live') asked.push({ isPage: socket === page, ...request });
+      if (event === 'easel:live' || event === 'easel:look') {
+        asked.push({ isPage: socket === page, ...request });
+      }
     });
   }
   const tell = (data: object): void =>
@@ -254,6 +258,22 @@ it('asks the page of Play in Editor what is in the game, and passes on what it t
   expect(onLive).toHaveBeenLastCalledWith({
     session: 's',
     reply: { name: 'Main', objects: [object], orders: [], removed: [], cost: 0 },
+  });
+
+  game.look('s', { look: { effects: true } });
+  await expect
+    .poll(() => asked.at(-1))
+    .toEqual({ isPage: true, id, session: 's', look: { effects: true } });
+  const place = ['a', 1, 2, 3, 0, 0, 0, 1, 1, 1, 1];
+  tell({
+    id,
+    session: 's',
+    picture: { moved: [place, ['b', 1]], answers: [{ number: 1, ids: ['a'] }, 5] },
+  });
+  await expect.poll(() => onLive.mock.calls.length).toBe(3);
+  expect(onLive).toHaveBeenLastCalledWith({
+    session: 's',
+    picture: { moved: [place], answers: [{ number: 1, ids: ['a'] }] },
   });
   other.close();
   page.close();

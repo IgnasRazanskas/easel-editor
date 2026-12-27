@@ -214,6 +214,7 @@ const bridge: EaselBridge = {
     step: () => ipcRenderer.send(IpcChannel.StepPlayInEditor),
     restart: () => ipcRenderer.send(IpcChannel.RestartPlayInEditor),
     ask: (session, request) => ipcRenderer.send(IpcChannel.AskLiveGame, session, request),
+    look: (session, request) => ipcRenderer.send(IpcChannel.LookAtLiveGame, session, request),
     onLive: (listener) => subscribe(IpcChannel.LiveGameTold, listener),
     onStopped: (listener) => subscribe(IpcChannel.PlayInEditorStopped, listener),
   },

@@ -199,10 +199,14 @@ export function setUpPlayer(win: BaseWindow, contents: WebContents): void {
   contents.on('will-prevent-unload', (event) => event.preventDefault());
 }
 
-/** Tells the page whether the developer tools are open so it can hide its console. */
+/**
+ * Tells the page whether the developer tools are open so it can hide its console. A game that runs
+ * in the editor is in a frame of the page.
+ */
 function markDevTools(contents: WebContents, isOpen: boolean): void {
   if (contents.isDestroyed()) return;
-  const script = `document.documentElement.toggleAttribute('data-devtools', ${isOpen})`;
+  const script = `for (const page of [document, ...Array.from(document.querySelectorAll('iframe'), (frame) => frame.contentDocument)])
+    page?.documentElement.toggleAttribute('data-devtools', ${isOpen})`;
   contents.executeJavaScript(script).catch(() => undefined); // the page may be loading
 }
 
