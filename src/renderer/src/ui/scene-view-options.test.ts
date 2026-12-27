@@ -4,11 +4,13 @@ import { DEFAULT_VIEW_OPTIONS, type ViewOptions } from '../viewport/view-options
 import { SceneViewOptions } from './scene-view-options';
 
 let changes: ViewOptions[];
+let options: SceneViewOptions;
 let element: HTMLElement;
 
 beforeEach(() => {
   changes = [];
-  element = new SceneViewOptions((options) => changes.push(options)).element;
+  options = new SceneViewOptions((changed) => changes.push(changed));
+  ({ element } = options);
   document.body.replaceChildren(element);
 });
 
@@ -81,6 +83,32 @@ it('keeps the shadows choice when the draw mode changes', () => {
   button('Rendered').click();
   expect(shadows().checked).toBe(false);
   expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, drawMode: 'rendered', shadows: false });
+});
+
+it('locks what does nothing while a game plays, and says why', () => {
+  const modes = ['Wireframe', 'Solid', 'Material Preview', 'Rendered'].map(button);
+  const postProcessing = checkbox('Post-Processing');
+  const titles = modes.map(({ title }) => title);
+  options.lock(true);
+  for (const mode of modes) {
+    expect(mode.disabled).toBe(true);
+    expect(mode.title).toContain('Stop the game');
+  }
+  expect(button('Material Preview').getAttribute('aria-checked')).toBe('true');
+  expect([shadows().disabled, postProcessing.disabled]).toEqual([true, true]);
+  expect(shadows().closest('label')!.title).toContain('Stop the game');
+  expect(button('Grid').disabled).toBe(false);
+
+  options.lock(false);
+  expect(modes.map(({ title }) => title)).toEqual(titles);
+  expect([modes[0]!.disabled, shadows().disabled, postProcessing.disabled]).not.toContain(true);
+
+  // Effects can be hidden while playing too, in the mode that has them.
+  button('Rendered').click();
+  options.lock(true);
+  expect(postProcessing.disabled).toBe(false);
+  postProcessing.click();
+  expect(changes.at(-1)).toMatchObject({ drawMode: 'rendered', postProcessing: false });
 });
 
 it('toggles the grid in wireframe independently of gizmos', () => {

@@ -48,13 +48,21 @@ const GIZMO_KINDS: { kind: GizmoKind; label: string; icon: IconName }[] = [
   { kind: 'viewGizmo', label: 'View Gizmo', icon: 'gameObject' },
 ];
 
+const LOCKED = 'Locked while the game plays. Stop the game to change it.';
+const SHADOWS_TITLE = 'Meshes cast shadows on each other in Rendered mode';
+const POST_PROCESSING_TITLE =
+  'Show the effects of the selected camera, or else of the first one that has any, in Rendered mode';
+
 /** The controls above the scene view that change how it shows the scene. */
 export class SceneViewOptions {
   readonly element: HTMLElement;
   private options: ViewOptions = { ...DEFAULT_VIEW_OPTIONS };
-  private readonly modeButtons: { button: HTMLButtonElement; mode: DrawMode }[];
+  private isLocked = false;
+  private readonly modeButtons: HTMLButtonElement[];
   private readonly shadowsInput: HTMLInputElement;
+  private readonly shadowsLabel: HTMLLabelElement;
   private readonly postProcessingInput: HTMLInputElement;
+  private readonly postProcessingLabel: HTMLLabelElement;
   private readonly gridButton: HTMLButtonElement;
   private readonly gizmosButton: HTMLButtonElement;
   private readonly gizmoInputs: { input: HTMLInputElement; kind: GizmoKind }[];
@@ -64,19 +72,18 @@ export class SceneViewOptions {
       class: 'split-button',
       attrs: { role: 'radiogroup', 'aria-label': 'Draw mode' },
     });
-    this.modeButtons = DRAW_MODES.map(({ mode, label, title, icon: name }) => {
+    this.modeButtons = DRAW_MODES.map(({ mode, label, icon: name }) => {
       const button = h(
         'button',
         {
           class: 'split-main',
-          title,
           attrs: { type: 'button', role: 'radio', 'aria-label': label },
         },
         icon(name),
       );
       button.addEventListener('click', () => this.change({ drawMode: mode }));
       modes.appendChild(button);
-      return { button, mode };
+      return button;
     });
 
     this.shadowsInput = h('input', { attrs: { type: 'checkbox' } });
@@ -87,27 +94,16 @@ export class SceneViewOptions {
     this.postProcessingInput.addEventListener('change', () =>
       this.change({ postProcessing: this.postProcessingInput.checked }),
     );
+    this.shadowsLabel = h('label', {}, this.shadowsInput, 'Shadows');
+    this.postProcessingLabel = h('label', {}, this.postProcessingInput, 'Post-Processing');
     const modeOptions = h(
       'div',
       {
         class: 'view-popover',
         attrs: { popover: 'auto', role: 'group', 'aria-label': 'Draw mode options' },
       },
-      h(
-        'label',
-        { title: 'Meshes cast shadows on each other in Rendered mode' },
-        this.shadowsInput,
-        'Shadows',
-      ),
-      h(
-        'label',
-        {
-          title:
-            'Show the effects of the selected camera, or else of the first one that has any, in Rendered mode',
-        },
-        this.postProcessingInput,
-        'Post-Processing',
-      ),
+      this.shadowsLabel,
+      this.postProcessingLabel,
     );
     modes.appendChild(this.popoverArrow(modeOptions, 'Draw mode options'));
 
@@ -177,14 +173,33 @@ export class SceneViewOptions {
     this.onChange({ ...this.options });
   }
 
+  /** Locks what does nothing while a running game draws what the scene view shows. */
+  lock(isLocked: boolean): void {
+    this.isLocked = isLocked;
+    this.update();
+  }
+
   private update(): void {
-    for (const { button, mode } of this.modeButtons) {
-      const active = mode === this.options.drawMode;
+    const { isLocked } = this;
+    const { drawMode } = this.options;
+    DRAW_MODES.forEach(({ mode, label, title }, i) => {
+      const button = this.modeButtons[i]!;
+      const active = mode === drawMode;
       button.classList.toggle('active', active);
       button.setAttribute('aria-checked', String(active));
-    }
+      button.disabled = isLocked;
+      button.title = isLocked ? `${label}: ${LOCKED}` : title;
+    });
     this.shadowsInput.checked = this.options.shadows;
+    this.shadowsInput.disabled = isLocked;
+    this.shadowsLabel.title = isLocked ? LOCKED : SHADOWS_TITLE;
+    // The effects can still be hidden then, if the draw mode has any.
+    const hasNoEffects = isLocked && drawMode !== 'rendered';
     this.postProcessingInput.checked = this.options.postProcessing;
+    this.postProcessingInput.disabled = hasNoEffects;
+    this.postProcessingLabel.title = hasNoEffects
+      ? 'Only in Rendered mode. Stop the game to change the draw mode.'
+      : POST_PROCESSING_TITLE;
 
     const { grid, gizmos } = this.options;
     this.gridButton.classList.toggle('active', grid);

@@ -475,7 +475,7 @@ export class Viewport {
     const { camera } = this.editorCamera;
     const { x, y, z } = camera.entity.getPosition();
     const { x: rx, y: ry, z: rz, w: rw } = camera.entity.getRotation();
-    const { grid, postProcessing } = this.viewOptions;
+    const { grid, postProcessing, drawMode } = this.viewOptions;
     const { selection } = this.editor;
     // Their gizmos, lines and icons move with them.
     const follow = new Set(selection);
@@ -491,7 +491,7 @@ export class Viewport {
         orthoHeight: camera.projection === PROJECTION_ORTHOGRAPHIC ? camera.orthoHeight : null,
       },
       grid: grid ? [this.gridFade.x, this.gridFade.y] : null,
-      effects: postProcessing,
+      effects: postProcessing && drawMode === 'rendered',
       selection: idsOf(selection),
       follow: idsOf(follow),
     };

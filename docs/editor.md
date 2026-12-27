@@ -669,6 +669,11 @@ The arrow opens a menu with two checkboxes, both on by default:
 The mode and the checkboxes are remembered in
 [`.easel/user.json`](projects.md#scene-view-settings).
 
+While a game runs with [Play in Editor](#play-in-editor), the draw modes and **Shadows** are locked: they are grey,
+and their tooltips say to stop the game first. The Scene view then shows meshes the way the game draws them, with
+their materials and shadows. Choose **Rendered** before the start to see post-processing there too;
+**Post-Processing** can then be turned off and on while playing. In the other modes it is locked as well.
+
 ### Gizmo visibility
 
 The **Gizmos** button has no text: it shows an eye with a cursor arrow, like Blender's gizmo
@@ -1725,7 +1730,7 @@ if the game or the editor has much to do. The Scene view shows every frame.
   and scale them with the handles, frame them with `F`, use the right-click menu, and drop meshes and prefabs into
   it. Its camera is not the one of the game, which stays where it is. It starts where you looked at the scene, and
   after Stop the Scene view goes on from where you flew. Clicks and keys there never reach the game.
-- **Not in the Scene view while playing:** the draw modes and **Shadows**, as it always shows what the game draws,
+- **Not in the Scene view while playing:** changing the [draw mode](#draw-modes) or **Shadows**, which are locked,
   snapping to vertices, edges and faces (snapping to steps and the grid works), dropping a material onto a mesh,
   **Drop to Ground**, the preview of a selected camera, the controls of particle systems, and the tools and the
   sidebar of packages. A tool of a package that is active when the game starts is switched off.

@@ -283,6 +283,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   };
   /** Settings that every Scene view gets, also one that is made later. */
   let setUpView: (view: Viewport) => void = () => undefined;
+  let lockViewOptions: (isLocked: boolean) => void = () => undefined;
   const panels = new LivePanels({
     editor,
     hierarchy,
@@ -302,7 +303,10 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       return view;
     },
     look: (session, request) => bridge?.editorPlay.look(session, request),
-    showPicture: (area) => gamePanel.showScene(area),
+    showPicture: (area) => {
+      gamePanel.showScene(area);
+      lockViewOptions(area !== null);
+    },
   });
   for (const id of ['hierarchy', 'inspector', 'scene'] as const)
     layout.onShow(id, () => panels.refresh());
@@ -339,6 +343,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       added.setViewOptions(settings.current.sceneView);
       void readControls([added]);
     };
+    lockViewOptions = (isLocked) => viewOptions.lock(isLocked);
     settings.events.on('loaded', ({ sceneView }) => viewOptions.change(sceneView));
     layout.sceneToolbar.append(new PrefabModeBar(editor, documents).element, viewOptions.element);
   } catch (error) {

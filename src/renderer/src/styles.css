@@ -498,6 +498,11 @@ svg {
 .view-popover label:hover {
   background: var(--bg-hover);
 }
+.view-popover label:has(input:disabled) {
+  background: none;
+  opacity: 0.5;
+  cursor: default;
+}
 .view-popover input {
   margin: 0;
   accent-color: var(--accent);
