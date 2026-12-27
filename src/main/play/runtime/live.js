@@ -75,6 +75,11 @@ export class LiveScene {
     // The game can have gone on to another scene, which this is not about.
     if (!this.isLoaded || same(previous, scene)) return;
     this.scene = scene;
+    await this.change(previous, scene);
+  }
+
+  /** Changes what is different between two versions of the scene. */
+  async change(previous, scene) {
     const { app, root } = this;
 
     const old = new Map(previous.objects.map((object) => [object.id, object]));

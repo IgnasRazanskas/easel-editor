@@ -64,7 +64,7 @@ export class EditorLink {
     const { app, live, onChange, setPaused } = this.game;
     const paths = [...this.assets];
     this.assets.clear();
-    for (const path of paths) await updateAsset(app, path);
+    for (const path of paths) await reloadAsset(app, path);
     if (this.isSceneOld) {
       this.isSceneOld = false;
       const response = await fetch(this.url, { cache: 'no-store' });
@@ -83,20 +83,31 @@ export class EditorLink {
 }
 
 /**
- * Holds the game of Play in Editor and runs single frames of it, for the buttons of the editor. Unlike
- * one with an {@link EditorLink}, that game does not follow what is edited.
+ * Holds the game of Play in Editor and runs single frames of it, for the buttons of the editor, and
+ * tells the editor what is in it. Unlike one with an {@link EditorLink}, that game does not follow the
+ * scene that is edited.
  */
 export class EditorControls {
   game = null;
+  /** Requests are answered one after the other. */
+  answered = Promise.resolve();
 
   /**
    * @param {object} options
    * @param {string} options.id - What the server calls this game.
    * @param {boolean} options.paused - Whether it waits from the start.
    * @param {(event: string, listener: (data: object) => void) => void} options.listen
+   * @param {(event: string, data: object) => void} options.send
    */
-  constructor({ id, paused, listen }) {
+  constructor({ id, paused, listen, send }) {
     this.paused = paused;
+    /** Another one every time the page loads. */
+    this.session = crypto.randomUUID();
+    this.send = (data) => send('easel:live', { id, session: this.session, ...data });
+    listen('easel:live', (data) => {
+      if (data.id !== id || data.session !== this.session) return;
+      this.answered = this.answered.then(() => this.answer(data));
+    });
     listen('easel:play', (data) => {
       if (data.id !== id) return;
       this.paused = data.paused;
@@ -112,10 +123,25 @@ export class EditorControls {
    * @param {object} game
    * @param {(isPaused: boolean) => void} game.setPaused - Called with what it is already too.
    * @param {() => void} game.step
+   * @param {import('./live-view.js').LiveView} game.view
    */
   start(game) {
     this.game = game;
     game.setPaused(this.paused);
+    this.send({}); // from now on, the editor can ask what is in it
+  }
+
+  /** @param {import('../../../shared/live-game').LiveRequest} request */
+  async answer(request) {
+    const { view, onChange } = this.game;
+    let reply = { name: '', objects: [], orders: [], removed: [], cost: 0 };
+    try {
+      reply = await view.answer(request);
+      if (request.edits) onChange();
+    } catch (error) {
+      console.error('Could not show the running game in the editor:', error);
+    }
+    this.send({ reply });
   }
 }
 
@@ -266,14 +292,21 @@ export function createFileLinks({ id, listen, send }) {
   };
 }
 
-/** Everything that is drawn with a material keeps using the same one. Profiles are replaced. */
-async function updateAsset(app, path) {
-  const assets = projectAssets(app);
-  const asset = app.assets.find(path);
-  if (!asset?.resource) return; // the game does not use it, or not yet
-  const response = await fetch(assets.urlOf(path), { cache: 'no-store' });
+async function reloadAsset(app, path) {
+  if (!app.assets.find(path)?.resource) return; // the game does not use it, or not yet
+  const response = await fetch(projectAssets(app).urlOf(path), { cache: 'no-store' });
   if (!response.ok) throw new Error(`${path}: status ${response.status}`);
-  const file = await response.json();
+  await updateAsset(app, path, await response.json());
+}
+
+/**
+ * Changes a material or post-processing profile that is loaded. Everything that is drawn with a
+ * material keeps using the same one. Profiles are replaced.
+ * @param {object} file - What is in the file, or would be.
+ */
+export async function updateAsset(app, path, file) {
+  const assets = projectAssets(app);
+  const asset = assets.find(path);
   if (asset.type === 'json') {
     const before = asset.resource;
     asset.resource = file;

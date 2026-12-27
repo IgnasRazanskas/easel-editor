@@ -35,11 +35,13 @@ import startupSource from '../projects/template/src/easel/startup.js?raw';
 import consoleSource from './runtime/console.js?raw';
 import editorLinkSource from './runtime/editor-link.js?raw';
 import liveSource from './runtime/live.js?raw';
+import liveViewSource from './runtime/live-view.js?raw';
 import liveComponentsSource from './runtime/live-components.js?raw';
 import livePhysicsSource from './runtime/live-physics.js?raw';
 import pauseSource from './runtime/pause.js?raw';
 import pageSource from './runtime/play.html?raw';
 import playSource from './runtime/play.js?raw';
+import readObjectsSource from './runtime/read-objects.js?raw';
 import stackSource from './runtime/stack.js?raw';
 import staticWatchSource from './runtime/static-watch.js?raw';
 
@@ -63,6 +65,8 @@ const MODULES: Record<string, string> = {
   live: liveSource,
   'live-components': liveComponentsSource,
   'live-physics': livePhysicsSource,
+  'live-view': liveViewSource,
+  'read-objects': readObjectsSource,
   pause: pauseSource,
   'static-watch': staticWatchSource,
   lighting: lightingSource,

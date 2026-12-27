@@ -25,7 +25,15 @@ interface Runtime {
     id: string;
     paused: boolean;
     listen: (event: string, listener: (data: object) => void) => void;
-  }) => { start: (game: { setPaused: (isPaused: boolean) => void; step: () => void }) => void };
+    send: (event: string, data: object) => void;
+  }) => {
+    start: (game: {
+      setPaused: (isPaused: boolean) => void;
+      step: () => void;
+      onChange?: () => void;
+      view?: { answer: (request: object) => Promise<object> };
+    }) => void;
+  };
   followPackages: (
     options: { packagesUrl: string; listen: (event: string, listener: () => void) => void },
     onState: (state: object) => void,
@@ -225,6 +233,7 @@ it('pauses and steps the game of Play in Editor, also when asked to while it loa
     id: 'a',
     paused: false,
     listen: (event, listener) => void listeners.set(event, listener),
+    send: vi.fn(),
   });
   const setPaused = vi.fn();
   const step = vi.fn();
@@ -242,6 +251,42 @@ it('pauses and steps the game of Play in Editor, also when asked to while it loa
   expect(setPaused).toHaveBeenLastCalledWith(false);
   listeners.get('easel:step')!({ id: 'a' });
   expect(step).toHaveBeenCalledTimes(1);
+});
+
+it('tells the editor when the game of Play in Editor is there, and answers what it asks', async () => {
+  const listeners = new Map<string, (data: object) => void>();
+  const sent: { session: string; reply?: object }[] = [];
+  const controls = new runtime!.EditorControls({
+    id: 'a',
+    paused: false,
+    listen: (event, listener) => void listeners.set(event, listener),
+    send: (event, data) => {
+      expect(event).toBe('easel:live');
+      sent.push(data as { session: string });
+    },
+  });
+  const onChange = vi.fn();
+  const answer = vi.fn((request: { watch: string[] }) =>
+    request.watch.includes('broken')
+      ? Promise.reject(new Error('broken'))
+      : Promise.resolve({ name: request.watch[0] }),
+  );
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  controls.start({ setPaused: vi.fn(), step: vi.fn(), onChange, view: { answer } });
+  const { session } = sent[0]!;
+  expect(sent).toEqual([{ id: 'a', session }]);
+
+  const ask = listeners.get('easel:live')!;
+  ask({ id: 'b', session, watch: ['other game'] });
+  ask({ id: 'a', session: 'before the page loaded again', watch: ['old'] });
+  ask({ id: 'a', session, watch: ['broken'] });
+  ask({ id: 'a', session, watch: ['one'], edits: {} });
+  await vi.waitFor(() => expect(sent).toHaveLength(3));
+  // Without an answer, the editor would wait for one forever.
+  expect(sent[1]).toMatchObject({ session, reply: { objects: [], removed: [] } });
+  expect(sent[2]).toMatchObject({ session, reply: { name: 'one' } });
+  expect(answer).toHaveBeenCalledTimes(2);
+  expect(onChange).toHaveBeenCalledTimes(1);
 });
 
 it('changes materials that the game uses in place', async () => {

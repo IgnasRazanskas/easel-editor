@@ -13,6 +13,7 @@ import {
   sendMessages,
 } from './editor-link.js';
 import { LiveScene } from './live.js';
+import { LiveView } from './live-view.js';
 import { setPaused, stepFrame } from './pause.js';
 import { watchStatic } from './static-watch.js';
 
@@ -160,7 +161,8 @@ function runUi(action) {
  * @param {Application} app
  * @param {Game} game
  * @param {HTMLElement} message - Shows what keeps the game from being visible.
- * @returns {Promise<{ live: LiveScene, onChange: () => void }>} To change the scene while it runs.
+ * @returns {Promise<{ live: LiveScene, view: LiveView | null, onChange: () => void }>} To change the scene
+ *   while it runs, and to look at it in the editor.
  */
 export async function startGame(
   app,
@@ -173,6 +175,7 @@ export async function startGame(
   };
   // The user can select and move them there while the game runs.
   if (inEditor) keepStaticApart(app);
+  const view = inEditor ? new LiveView(app) : null;
   watchStatic(app, inEditor !== null);
   await start(app, settings, scripts, loadScene, gameConsole);
 
@@ -185,5 +188,5 @@ export async function startGame(
   };
   update();
   app.on('update', update);
-  return { live, onChange: update };
+  return { live, view, onChange: update };
 }
