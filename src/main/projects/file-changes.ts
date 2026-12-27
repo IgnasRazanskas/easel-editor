@@ -264,13 +264,7 @@ export function updateReferences(
 ): string | null {
   // Most files do not use the one that moved, so do not parse them.
   if (![...files.keys()].some((path) => contents.includes(JSON.stringify(path)))) return null;
-  let data: {
-    format?: string;
-    texture?: string;
-    frames?: { source?: string }[];
-    settings?: object;
-    objects?: { components?: { type?: unknown }[] }[];
-  };
+  let data: unknown;
   let isChanged = false;
   const follow = (text: string): string => {
     const next = files.get(text);
@@ -278,29 +272,45 @@ export function updateReferences(
     return next ?? text;
   };
   try {
-    data = JSON.parse(contents) as typeof data;
-    if (data.format === 'easel-sprite' && data.texture) {
-      data.texture = follow(data.texture);
-      for (const frame of data.frames ?? []) {
-        if (frame.source) frame.source = follow(frame.source);
-      }
-    } else if (data.objects) {
-      // Object names can look like paths too. Only follow settings and components.
-      if (data.settings) data.settings = mapTexts(data.settings, follow);
-      for (const { components = [] } of data.objects) {
-        for (const component of components) {
-          Object.assign(component, mapComponentReferences(component.type, component, follow), {
-            type: component.type,
-          });
-        }
-      }
-    } else {
-      data = mapTexts(data, follow);
-    }
+    data = mapReferences(JSON.parse(contents), follow);
   } catch {
     return null; // damaged; opening it tells what is wrong
   }
   return isChanged ? `${JSON.stringify(data, null, 2)}\n` : null;
+}
+
+/**
+ * Gives every text of a document that can name an asset to `follow`, and puts what that returns in
+ * its place.
+ * @param document A parsed scene, prefab, material, sprite or the like, which this changes.
+ */
+export function mapReferences(document: unknown, follow: (text: string) => string): unknown {
+  const data = document as {
+    format?: string;
+    texture?: string;
+    frames?: { source?: string }[];
+    settings?: object;
+    objects?: { components?: { type?: unknown }[] }[];
+  };
+  if (data.format === 'easel-sprite' && data.texture) {
+    data.texture = follow(data.texture);
+    for (const frame of data.frames ?? []) {
+      if (frame.source) frame.source = follow(frame.source);
+    }
+  } else if (data.objects) {
+    // Object names can look like paths too. Only follow settings and components.
+    if (data.settings) data.settings = mapTexts(data.settings, follow);
+    for (const { components = [] } of data.objects) {
+      for (const component of components) {
+        Object.assign(component, mapComponentReferences(component.type, component, follow), {
+          type: component.type,
+        });
+      }
+    }
+  } else {
+    return mapTexts(data, follow);
+  }
+  return data;
 }
 
 /** The absolute path of an asset or script. Throws if the Project panel does not show it. */
