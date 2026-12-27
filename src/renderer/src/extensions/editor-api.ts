@@ -377,6 +377,12 @@ export interface ObjectChange extends ObjectFields {
  * step, and all calls inside `step` are one together.
  */
 export interface SceneAccess {
+  /**
+   * The file that is open, below `public/`, such as `scenes/Main.scene.json`, or that of the prefab in
+   * prefab mode. Null for a scene that was not saved yet or is outside of `public/`. It is another one
+   * after `opened`, and also when the file is moved or the scene is saved under another name.
+   */
+  readonly path: string | null;
   /** All objects, parents before their children. */
   objects(): SceneObject[];
   get(id: string): SceneObject | null;

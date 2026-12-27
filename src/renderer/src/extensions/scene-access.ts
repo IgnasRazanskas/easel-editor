@@ -1,10 +1,12 @@
 import { Vec3 as PcVec3 } from 'playcanvas';
+import { PUBLIC_FOLDER } from '../../../shared/project';
 import { TransformComponent } from '../core/components/transform';
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { createObjects, editAsStep, requireObject, updateObjects } from '../core/scene-edits';
 import { serializeGameObject } from '../core/serialization';
 import { worldMatrix, worldPointToLocal } from '../core/world-transform';
+import type { UserSettingsStore } from '../ui/user-settings';
 import type { ComponentData, SceneAccess, SceneObject } from './editor-api';
 import type { PackageScope } from './package-scope';
 
@@ -31,7 +33,11 @@ export function describeObject(object: GameObject): SceneObject {
 }
 
 /** The open scene for a package. Everything it changes is checked, and can be undone. */
-export function createSceneAccess(editor: Editor, scope: PackageScope): SceneAccess {
+export function createSceneAccess(
+  editor: Editor,
+  scope: PackageScope,
+  settings: Pick<UserSettingsStore, 'sceneKey'>,
+): SceneAccess {
   const find = (id: string): GameObject => requireObject(editor, id);
   const edit = <T>(label: string, change: (notes: string[]) => T): T => {
     const { result, notes } = editAsStep(editor, label, change);
@@ -39,6 +45,12 @@ export function createSceneAccess(editor: Editor, scope: PackageScope): SceneAcc
     return result;
   };
   return {
+    get path() {
+      if (editor.focus) return editor.prefabs.focused()?.path ?? null;
+      // The editor has where it is on this computer, which is not for packages.
+      const file = settings.sceneKey(editor.document.path);
+      return file.startsWith(PUBLIC_FOLDER) ? file.slice(PUBLIC_FOLDER.length) : null;
+    },
     objects: () => [...editor.scene.objects()].map(describeObject),
     get: (id) => {
       const object = editor.scene.findById(id);

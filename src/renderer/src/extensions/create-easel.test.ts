@@ -484,6 +484,27 @@ describe('the easel API', () => {
       expect(easel.scene.get(wall!)).toBeNull();
     });
 
+    it('tells which file is open, but not where it is on this computer', () => {
+      expect(easel.scene.path).toBeNull();
+      const contents = editor.serialize();
+      const seen: (string | null)[] = [];
+      easel.scene.on('opened', () => seen.push(easel.scene.path));
+      editor.openScene(contents, '\\Games\\Rocket\\public\\scenes\\Main.scene.json');
+      editor.openScene(contents, '/games/rocket/drafts/A.scene.json');
+      editor.openScene(contents, '/home/me/public/B.scene.json');
+      expect(seen).toEqual(['scenes/Main.scene.json', null, null]);
+
+      editor.markSaved('/games/rocket/public/C.scene.json');
+      expect(easel.scene.path).toBe('C.scene.json');
+      const [wall] = easel.scene.create([{ name: 'Wall' }]);
+      const prefab = editor.prefabs.create(editor.scene.findById(wall!)!, 'prefabs');
+      editor.openPrefab(prefab);
+      expect(easel.scene.path).toBe('prefabs/Wall.prefab.json');
+      expect(seen.at(-1)).toBe('prefabs/Wall.prefab.json');
+      editor.closePrefab();
+      expect(easel.scene.path).toBe('C.scene.json');
+    });
+
     it('hands out copies', () => {
       const [wall] = easel.scene.create([{ components: [CUBE] }]);
       const copy = easel.scene.get(wall!)!;

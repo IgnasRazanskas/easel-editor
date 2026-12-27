@@ -255,6 +255,7 @@ easel.scene.select([room]);
 
 | Call                                       | Does                                                                                                                                              |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`                                     | The file that is open, see below                                                                                                                  |
 | `objects()`                                | All objects, parents before children                                                                                                              |
 | `get(id)`                                  | One object, or `null`                                                                                                                             |
 | `create(objects, parent)`                  | Adds objects, in the object with the id `parent` or at the top. Returns their ids, without those of `children`                                    |
@@ -263,6 +264,11 @@ easel.scene.select([room]);
 | `selection`, `select(ids)`                 | The ids of the selected objects                                                                                                                   |
 | `toWorld(id, point)`, `toLocal(id, point)` | Go between the space of an object and the world                                                                                                   |
 | `on(event, listener)`                      | `'changed'` (once for all changes made in one go, also by undo), `'selected'`, or `'opened'`: another scene, so all ids from before are gone      |
+
+`path` is relative to `public/`, such as `scenes/Main.scene.json`, and fits `easel.assets`. In prefab mode it is
+the file of the prefab, such as `prefabs/Door.prefab.json`. It is `null` for a scene that was not saved yet, and
+for one outside of `public/`. `'opened'` tells about another scene or prefab, but not when the file is moved or
+the scene is saved under another name, so read `path` when you need it and do not keep it.
 
 An object has `id`, `name`, `parent` and `children` (ids), `enabled`, `tags`, `static`, `position`,
 `rotation` (degrees) and `scale` relative to its parent, and `components` as they are in

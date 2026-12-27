@@ -63,7 +63,7 @@ export interface EditorParts {
   runCommand(id: string): void;
   toolbar: Pick<Toolbar, 'addButton'>;
   inspector: Pick<InspectorSections, 'add'>;
-  settings: Pick<UserSettingsStore, 'current' | 'update'>;
+  settings: Pick<UserSettingsStore, 'current' | 'update' | 'sceneKey'>;
   packages: LinkedPackages;
   programs: ProgramUpdates;
   consoles: PackageConsoles;
@@ -348,7 +348,7 @@ export function createEasel(
     packages,
     views,
     sceneView: createSceneView(),
-    scene: createSceneAccess(editor, scope),
+    scene: createSceneAccess(editor, scope, parts.settings),
     inspector: {
       addSection: (section) =>
         add('section', section.id, (id) => parts.inspector.add(id, scope, section)),
