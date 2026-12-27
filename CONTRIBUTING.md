@@ -2,6 +2,69 @@
 
 Thanks for helping out. A few things keep the project easy to work on.
 
+## Setting up
+
+You need Node.js 22.13 or newer (see `.nvmrc`).
+
+```sh
+npm install
+npm run dev
+```
+
+| Script             | What it does                                                                 |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `npm run dev`      | Starts the editor with hot reload                                            |
+| `npm run build`    | Builds into `out/`                                                           |
+| `npm start`        | Runs the built app                                                           |
+| `npm run package`  | Builds, and makes an installer for your system in `dist/`                    |
+| `npm test`         | Unit tests (Vitest)                                                          |
+| `npm run test:e2e` | Launches the built app and drives it (Playwright); run `npm run build` first |
+| `npm run check`    | Typecheck, lint, format check and unit tests, as CI does                     |
+| `npm run release`  | [Releases](#releasing) a new version                                         |
+
+## How it is organised
+
+```
+src/
+  main/        Electron main process: windows, native menus, file dialogs
+    projects/  Creating, opening and scanning projects, reading their scripts, and the files with
+               their settings (`settings.ts`)
+    play/      Game windows, and the Vite server they load the project's scripts from
+      runtime/ The page in those windows. It runs in the browser, next to the project's code
+    claude/    Runs Claude Code and Codex, keeps the chats and the versions of the project to go back
+               to, and has the instructions they get about Easel (`instructions.md`). The tools they
+               have are in `shared/claude-tools.ts` and `ui/claude-tools.ts`
+  preload/     Exposes a small typed API (window.easel) to the editor
+  shared/      Types and data used by both sides (IPC contract, built-in assets)
+  renderer/src/
+    core/      Scene model: GameObject, components, Scene, serialization, editor state.
+               No rendering, so it is unit-tested in Node.
+      prefabs/ Prefabs, their instances and overrides
+    viewport/  PlayCanvas scene view: mirrors the core scene, camera, picking, gizmos
+    ui/        Panels and widgets, plain DOM + TypeScript. `dock-tree.ts` describes how the
+               panels are arranged, `dock.ts` shows that. `user-settings.ts` describes what is
+               remembered for the user, `remember-view.ts` does it
+    extensions/ What packages can add to the editor: `editor-api.ts` describes it for them, and
+               `extension-host.ts` starts and stops them
+    launcher/  The list of projects the app starts with, and the changelog next to it
+e2e/           End-to-end tests against the real Electron app
+scripts/       Releasing a new version
+```
+
+The core scene is the source of truth. The viewport and panels listen to its change events and
+update themselves; edits from the gizmo or inspector go back through the core model.
+
+Undo works by recording those change events: each one carries its old and new state, so
+`core/history.ts` can reverse any of them without knowing what feature made it. Group a user
+action into one undo step with `editor.history.transact(label, fn)`, or `begin`/`end` for
+continuous edits like drags.
+
+To add a component: create a class extending `Component` in `core/components/` that declares its
+properties (plain data) in the constructor and changes them only through `setProperties`; that
+is all it takes for saving, the Inspector refresh and undo to work. Register it in
+`core/components/registry.ts`, mirror it in `viewport/scene-sync.ts`, and add its fields in
+`ui/inspector-panel.ts`.
+
 ## Before you open a pull request
 
 ```sh
