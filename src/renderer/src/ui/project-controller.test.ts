@@ -43,11 +43,13 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     projects: {} as EaselBridge['projects'],
     settings: {} as EaselBridge['settings'],
     updates: {} as EaselBridge['updates'],
+    recovery: {} as EaselBridge['recovery'],
     getProject: () =>
       Promise.resolve({
         project,
         contents: contents([]),
         scene: null,
+        recovered: [],
         userSettings: undefined,
         ...open,
       }),

@@ -285,6 +285,17 @@ export class Editor {
     this.replaceScene(scene, path);
   }
 
+  /**
+   * Shows a scene as it was before Easel closed unexpectedly. It counts as changed until it is
+   * saved. Throws like {@link openScene}.
+   * @param path Its file, which can have something else in it. Null if it was never saved.
+   */
+  restoreScene(contents: string, path: string | null): void {
+    this.openScene(contents, path);
+    this.savedMarker = NOT_SAVED;
+    this.updateDirty();
+  }
+
   /** Scene file contents for the open scene. In prefab mode too, without the prefab's changes. */
   serialize(): string {
     const scene = this.documentScene;
@@ -383,10 +394,26 @@ export class Editor {
     this.showPrefab(prefab, instance, trail);
   }
 
+  /**
+   * Opens a prefab in prefab mode as it was before Easel closed unexpectedly. It counts as changed
+   * until it is saved.
+   * @param contents The objects of the prefab, in the format of a scene file.
+   */
+  restorePrefab(prefab: Prefab, contents: string, instance: GameObject | null = null): void {
+    const scene = readScene(contents, this.library.prefabs.find);
+    const roots = [...scene.roots];
+    if (roots[0]?.id !== prefab.id) throw new PrefabError(`This is not ${prefab.name}.`);
+    for (const root of roots) scene.remove(root);
+    this.showPrefab(prefab, instance, [], roots);
+    this.focusState!.savedMarker = NOT_SAVED;
+    this.updateDirty();
+  }
+
   private showPrefab(
     prefab: Prefab,
     instance: GameObject | null,
     trail: readonly PrefabStep[],
+    objects = instantiate(prefab.objects),
   ): void {
     const parked: ParkedScene = this.focusState?.parked ?? {
       scene: this._scene,
@@ -394,7 +421,7 @@ export class Editor {
       hiddenIds: this.hiddenIds,
     };
     const fromScene = instance?.scene === parked.scene ? instance : null;
-    const [root, ...others] = instantiate(prefab.objects);
+    const [root, ...others] = objects;
     if (!root || others.length > 0) throw new PrefabError(`${prefab.name} cannot be opened.`);
     // The root has the prefab's name, which follows its file.
     root.setName(prefab.name);

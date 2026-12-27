@@ -48,6 +48,8 @@ unsaved changes. Files on disk do not have those.
   so suggest it when they want everything of a message gone, and change things back yourself when they
   only want a part of it gone. When `<easel-context>` says that they went back, look at the files and
   the scene again. Leave `.easel/snapshots/` alone.
+- Easel keeps unsaved changes of the user in `.easel/recovery/` and offers them when the project opens
+  after a crash. Leave that folder alone, and do not read it: your tools have the newest state.
 - Editing any `*.scene.json` with the file tools is refused; do not do it with a command either. To
   change another scene, open it with `open_scene`, which needs the current one to be saved.
 - Scripts, Vue files, materials (`*.material.json`), post-processing profiles (`*.postprocessing.json`),

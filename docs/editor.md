@@ -1407,7 +1407,8 @@ Not possible in prefab mode:
 - If the file of the open prefab is deleted, it closes as by going back, and its unsaved changes are
   lost, with a notification. If it is renamed or moved, it stays open under the new name.
 - Prefab mode is not remembered: the camera and the collapsed rows of the scene are restored when it
-  is left, and the project always opens with the scene.
+  is left, and the project always opens with the scene, except to
+  [recover unsaved changes](#recovering-unsaved-changes) of a prefab.
 
 ## Animation Graph panel
 
@@ -1526,6 +1527,37 @@ search.
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
 project, or closing the window with unsaved changes asks whether to discard them.
+
+### Recovering unsaved changes
+
+While the open scene, or the prefab open in [prefab mode](#prefab-mode), has unsaved changes, Easel
+keeps a copy of it by itself, in case Easel or the computer crashes. Only **Save** changes the
+`*.scene.json` or `*.prefab.json` file.
+
+- If there is a copy when the project opens, or after **View ▸ Reload**, a dialog says "Easel closed
+  before all changes were saved." It names the scene and the prefab, says when the copy was made, and
+  whether the file was changed after that.
+- **Restore**, or closing the dialog, shows them as they were, with `*` in the window title. The scene
+  can be saved from there, or opened again to go back to its file. The prefab opens in prefab mode, with
+  the grey scene around it if it had one. A scene that was never saved is restored too.
+- **Discard Changes** deletes the copies and opens the scene from its file.
+- A copy is written about 5 seconds after a change, and not during a drag, so the last seconds before a
+  crash can be missing. Scenes above a few megabytes wait longer: a second more for each million
+  characters. The work is done in short pieces while the editor is idle.
+- Saving, undoing everything, or choosing **Discard Changes** in another dialog deletes the copy.
+- If the editor does not respond, closing its window says so and offers **Close** and **Cancel**.
+  **Close** keeps the copy for the next time.
+- If the project cannot be written to, a notification says that changes are not kept.
+
+The undo history is not restored, nor are changes made to a game in
+[Play in Editor](#play-in-editor). Materials and other files that save themselves need no copy. If the
+prefab was deleted meanwhile, its changes cannot be restored, and a notification says so. There is no
+setting for this, and there are no older copies to choose from.
+
+The copies are `.easel/recovery/scene.recovery` and `prefab.recovery`, next to a `.gitignore` that keeps
+them out of version control. The first line of each is JSON about it: `version` (`1`), `name`, `path`,
+`prefab` and `instance` (ids, or `null`). The rest is in the [format of a scene](scene-format.md),
+without `scripts`, also for a prefab. Easel writes and deletes them, so do not edit them.
 
 ## Shortcuts
 

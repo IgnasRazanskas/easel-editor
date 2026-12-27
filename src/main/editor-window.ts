@@ -20,6 +20,7 @@ import {
   type EditorGame,
   type PlayInstances,
   type PrefabChangesChoice,
+  type RecoveredDocument,
 } from '../shared/ipc';
 import { GAME_SETTINGS_PATH, gameSettings, scriptPaths } from '../shared/game-settings';
 import { packageTitle } from '../shared/packages';
@@ -51,6 +52,7 @@ import { packageInstructions, packagePages } from './projects/package-ai';
 import { belowPublic } from './projects/paths';
 import { packageCan, requirePackage } from './projects/package-permission';
 import { updateGameFiles } from './projects/game-files';
+import { describeCopies, RecoveryFiles } from './projects/recovery';
 import { checkSceneNeeds, questionAboutNeeds } from './projects/scene-needs';
 import type { ProjectSession } from './projects/session';
 import { PackagePrograms } from './programs/package-programs';
@@ -63,6 +65,12 @@ export class EditorWindow {
   /** While true, a bare Alt press does not reach the menu bar. */
   altMenuSuppressed = false;
   private documentDirty = false;
+  /** Copies of the unsaved changes, for when Easel closes unexpectedly. */
+  readonly recovery: RecoveryFiles;
+  /** Whether copies from last time may still wait for {@link offerRecovery}. */
+  private isRecoveryOpen = true;
+  /** Whether the editor crashed or hangs, so closing it does not mean that changes can go. */
+  private isFailing = false;
   private readonly playServer: PlayServer;
   private readonly phoneServer: PhoneServer;
   /** The programs that packages run. */
@@ -112,6 +120,7 @@ export class EditorWindow {
       onSkip: () => send(IpcChannel.PlaySkipped, undefined),
     });
     this.phoneServer = new PhoneServer(path, playCache);
+    this.recovery = new RecoveryFiles(path);
 
     const size = { width: 1440, height: 900, minWidth: 900, minHeight: 600 };
     const win = createWindow('editor', size);
@@ -176,17 +185,37 @@ export class EditorWindow {
       if (!this.documentDirty) return;
       const choice = dialog.showMessageBoxSync(win, {
         type: 'warning',
-        buttons: ['Discard Changes', 'Cancel'],
         defaultId: 1,
         cancelId: 1,
-        // The scene, or the prefab open in prefab mode.
-        message: 'There are unsaved changes.',
-        detail: 'Close the editor and discard them?',
+        ...(this.isFailing
+          ? {
+              buttons: ['Close', 'Cancel'],
+              message: 'The editor does not respond, and there are unsaved changes.',
+              detail: 'Close it? You can restore them when you open the project again.',
+            }
+          : {
+              buttons: ['Discard Changes', 'Cancel'],
+              // The scene, or the prefab open in prefab mode.
+              message: 'There are unsaved changes.',
+              detail: 'Close the editor and discard them?',
+            }),
       });
       if (choice !== 0) event.preventDefault();
     });
 
+    win.on('unresponsive', () => (this.isFailing = true));
+    win.on('responsive', () => (this.isFailing = false));
+    // Windows shuts down or logs off, without waiting for an answer.
+    win.on('session-end', () => (this.isFailing = true));
+    win.webContents.on('render-process-gone', (_event, { reason }) => {
+      if (reason === 'clean-exit') return;
+      this.isFailing = true;
+      this.documentDirty = false; // nothing is lost by closing it
+    });
+
     win.on('closed', () => {
+      // The user saved the changes or chose to discard them, unless something went wrong.
+      this.recovery.close(this.isRecoveryOpen || this.isFailing);
       session.settings.flush();
       this.claudeTools.reset();
       this.claude.dispose();
@@ -458,6 +487,35 @@ export class EditorWindow {
   setDocumentState(title: string, dirty: boolean): void {
     this.window.setTitle(title);
     this.documentDirty = dirty;
+  }
+
+  /**
+   * Asks whether to restore unsaved changes from before Easel closed unexpectedly, if there are any.
+   * @param lastScene The scene that was open last, which can be outside of the project.
+   * @returns What to restore.
+   */
+  async offerRecovery(lastScene: string | null): Promise<RecoveredDocument[]> {
+    this.isRecoveryOpen = true; // also when the window was loaded again
+    const copies = await this.recovery.read(lastScene);
+    if (this.window.isDestroyed()) return [];
+    if (copies.length > 0) {
+      const { response } = await dialog.showMessageBox(this.window, {
+        type: 'question',
+        buttons: ['Restore', 'Discard Changes'],
+        defaultId: 0,
+        cancelId: 0, // which loses nothing
+        noLink: true,
+        ...describeCopies(copies),
+      });
+      if (this.window.isDestroyed()) return [];
+      if (response === 1) {
+        for (const { kind } of copies) await this.recovery.clear(kind).catch(console.error);
+        copies.length = 0;
+      }
+    }
+    this.isRecoveryOpen = false;
+    this.isFailing = false;
+    return copies;
   }
 
   /** Asks whether to discard unsaved changes. Resolves to true right away if there are none. */

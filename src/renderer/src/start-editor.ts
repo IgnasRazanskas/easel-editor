@@ -5,6 +5,7 @@ import type { GameObject } from './core/game-object';
 import { ActionFinder } from './ui/action-finder';
 import './ui/action-finder.css';
 import { AnimGraphEditor } from './ui/anim-graph-editor';
+import { Autosave } from './ui/autosave';
 import { BuildDialog } from './ui/build-dialog';
 import './ui/build-dialog.css';
 import { describeEditor, describeProject, labelEditor } from './ui/claude-context';
@@ -540,7 +541,9 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       ),
     );
   }
-  const loaded = controller?.load();
+  const loaded = controller?.load().then((isOpen) => {
+    if (isOpen && bridge) new Autosave(editor, bridge.recovery, notify).start();
+  });
   void loaded
     ?.then(() => formerParts?.askForMissing())
     .catch(console.error)

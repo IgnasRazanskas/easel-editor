@@ -1,4 +1,10 @@
-import type { EaselBridge, OpenedFile, PrefabChangesChoice } from '../../../shared/ipc';
+import type {
+  EaselBridge,
+  OpenedFile,
+  PrefabChangesChoice,
+  RecoveredDocument,
+  RecoveryKind,
+} from '../../../shared/ipc';
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import type { Prefab } from '../core/prefabs/prefab';
@@ -59,12 +65,44 @@ export class DocumentController implements PrefabMode {
     }
   }
 
-  /** Opens the project's scene, unless the user already started on a new one. */
-  openProject(name: string, scene: OpenedFile | null): void {
+  /**
+   * Opens the project's scene, unless the user already started on a new one.
+   * @param recovered Unsaved changes from last time, which are shown instead of what is in the files.
+   */
+  openProject(
+    name: string,
+    scene: OpenedFile | null,
+    recovered: readonly RecoveredDocument[] = [],
+  ): void {
     this.projectName = name;
     const { path, dirty } = this.editor.document;
-    if (scene && path === null && !dirty && !this.editor.focus) this.openFile(scene);
-    else this.syncDocumentState();
+    if (path === null && !dirty && !this.editor.focus) {
+      const copyOf = (kind: RecoveryKind): RecoveredDocument | undefined =>
+        recovered.find((copy) => copy.kind === kind);
+      if (!this.restore(copyOf('scene')) && scene) this.openFile(scene);
+      this.restore(copyOf('prefab')); // in the scene that it was opened from
+    }
+    this.syncDocumentState();
+  }
+
+  /** Shows unsaved changes from last time. False if there are none, or if they cannot be shown. */
+  private restore(copy: RecoveredDocument | undefined): boolean {
+    if (!copy) return false;
+    const { editor } = this;
+    try {
+      if (copy.prefab === null) {
+        editor.restoreScene(copy.contents, copy.path);
+      } else {
+        const prefab = editor.library.prefabs.find(copy.prefab);
+        if (!prefab) throw new Error('The prefab was deleted.');
+        const instance = editor.documentScene.findById(copy.instance ?? '');
+        editor.restorePrefab(prefab, copy.contents, instance);
+      }
+      return true;
+    } catch (error) {
+      this.notify(`Could not restore the changes to ${copy.name}: ${reasonOf(error)}`);
+      return false;
+    }
   }
 
   /** Shows a scene file, without asking about unsaved changes. */

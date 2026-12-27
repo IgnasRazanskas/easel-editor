@@ -74,6 +74,10 @@ const bridge: EaselBridge = {
     read: () => ipcRenderer.invoke(IpcChannel.ReadChangelog) as Promise<Changelog>,
     check: () => ipcRenderer.invoke(IpcChannel.CheckForUpdates) as Promise<Changelog>,
   },
+  recovery: {
+    write: (part) => ipcRenderer.invoke(IpcChannel.WriteRecovery, part) as Promise<void>,
+    clear: (kind) => ipcRenderer.invoke(IpcChannel.ClearRecovery, kind) as Promise<void>,
+  },
   build: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadBuild) as Promise<BuildState>,
     chooseDestination: (kind, current) =>

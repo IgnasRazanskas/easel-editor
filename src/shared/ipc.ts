@@ -133,12 +133,57 @@ export interface OpenedFile {
 /** What to do with the unsaved changes of a prefab when leaving prefab mode. */
 export type PrefabChangesChoice = 'save' | 'discard' | 'cancel';
 
+/** What a copy of unsaved changes is of: the open scene, or the prefab open in prefab mode. */
+export type RecoveryKind = 'scene' | 'prefab';
+
+/** Where unsaved changes were made. */
+export interface RecoveryInfo {
+  /** The name of the scene or prefab, for the user. */
+  name: string;
+  /** Its file: that of a prefab relative to the project. Null for a scene that was never saved. */
+  path: string | null;
+  /** The id of the prefab. Null for a scene. */
+  prefab: string | null;
+  /** The id of the instance in the scene that the prefab was opened from, if any. */
+  instance: string | null;
+}
+
+/** One of the parts in which a copy of unsaved changes is sent, so that none of them takes long. */
+export interface RecoveryPart {
+  kind: RecoveryKind;
+  /** Only with the first part, which starts a new copy. */
+  info: RecoveryInfo | null;
+  text: string;
+  /** Whether the copy is complete, and replaces the one before. */
+  isLast: boolean;
+}
+
+/** Changes that were not saved before Easel closed. */
+export interface RecoveredDocument extends RecoveryInfo {
+  kind: RecoveryKind;
+  /** In the format of a scene file, also for a prefab. */
+  contents: string;
+}
+
+/**
+ * Copies of unsaved changes, in case Easel closes unexpectedly. They are apart from the files of the
+ * project, which only change when the user saves. Rejects if the project cannot be written to.
+ */
+export interface RecoveryBridge {
+  /** Send the next part once this one resolved. */
+  write(part: RecoveryPart): Promise<void>;
+  /** Forgets the copy, also one that is not complete, because everything is saved or discarded. */
+  clear(kind: RecoveryKind): Promise<void>;
+}
+
 /** What the editor needs to show a project. */
 export interface OpenProject {
   project: ProjectInfo;
   contents: ProjectContents;
   /** The scene to start with, usually the one that was open last. Null if there is none. */
   scene: OpenedFile | null;
+  /** Unsaved changes from last time that the user wants back. */
+  recovered: RecoveredDocument[];
   /**
    * What {@link EaselBridge.saveUserSettings} was given last for this project, also before a
    * restart. Comes from a file, so it can be anything: the editor has to check it.
@@ -430,6 +475,7 @@ export interface EaselBridge {
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
   readonly updates: UpdatesBridge;
+  readonly recovery: RecoveryBridge;
   /** The project this editor was opened for. Null if the window is no longer the open editor. */
   getProject(): Promise<OpenProject | null>;
   /** Subscribes to changes found in the project's folder. Returns an unsubscribe function. */
@@ -596,6 +642,8 @@ export const IpcChannel = {
   ProjectRead: 'easel:project-read',
   OpenScene: 'easel:open-scene',
   OpenSceneFile: 'easel:open-scene-file',
+  WriteRecovery: 'easel:write-recovery',
+  ClearRecovery: 'easel:clear-recovery',
   SaveScene: 'easel:save-scene',
   SaveSceneAs: 'easel:save-scene-as',
   ReadScenesWithPrefabs: 'easel:read-scenes-with-prefabs',

@@ -82,6 +82,7 @@ import { packageCatalog } from './projects/package-catalog';
 import type { Question } from './projects/package-question';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
+import { isRecoveryKind, isRecoveryPart } from './projects/recovery';
 import { appIconFile, tileIcon } from './projects/app-icon';
 import { ProjectRegistry } from './projects/registry';
 import { ensurePackageTypings } from './projects/package-typings';
@@ -441,13 +442,17 @@ function registerEditorIpc(): void {
   );
 
   ipcMain.handle(IpcChannel.GetProject, async (event): Promise<OpenProject | null> => {
-    const session = senderOf(event)?.session;
-    if (!session) return null;
+    const sender = senderOf(event);
+    if (!sender) return null;
+    const { session } = sender;
     const scene = await readStartScene(session);
+    const last = registry.find(session.project.path)?.lastScene;
+    const recovered = await sender.offerRecovery(last ? resolve(session.project.path, last) : null);
     // Last, so a newer scan cannot reach the editor before this one.
     return {
       project: session.project,
       scene,
+      recovered,
       userSettings: session.settings.readUser(),
       contents: await session.contents(),
     };
@@ -476,6 +481,15 @@ function registerEditorIpc(): void {
     const contents = await readFile(file, 'utf8');
     rememberScene(sender, file);
     return { path: file, contents };
+  });
+
+  ipcMain.handle(IpcChannel.WriteRecovery, async (event, part: unknown) => {
+    if (!isRecoveryPart(part)) throw new TypeError('recovery.write expects a part of a copy');
+    await senderOf(event)?.recovery.write(part);
+  });
+  ipcMain.handle(IpcChannel.ClearRecovery, async (event, kind: unknown) => {
+    if (!isRecoveryKind(kind)) throw new TypeError('recovery.clear expects scene or prefab');
+    await senderOf(event)?.recovery.clear(kind);
   });
 
   ipcMain.handle(IpcChannel.SaveScene, async (event, path: unknown, contents: unknown) => {

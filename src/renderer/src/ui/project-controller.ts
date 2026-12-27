@@ -113,18 +113,21 @@ export class ProjectController implements FileActions {
     await Promise.all([this.prefabFiles.settled(), this.assetFiles.settled()]);
   }
 
-  async load(): Promise<void> {
+  /** @returns Whether the project is open. If not, the user was told why. */
+  async load(): Promise<boolean> {
     // Listen first, so no change is missed while the project loads.
     this.bridge.onProjectChanged((contents) => this.reload(contents));
     try {
       const open = await this.bridge.getProject();
-      if (!open) return;
+      if (!open) return false;
       this.show(open.contents);
       // After the folders are known, and before the scene, which opens with its own view.
       this.settings.load(open.project, open.userSettings);
-      this.documents.openProject(open.project.name, open.scene);
+      this.documents.openProject(open.project.name, open.scene, open.recovered);
+      return true;
     } catch (error) {
       this.notify(`Could not load the project: ${String(error)}`);
+      return false;
     }
   }
 
