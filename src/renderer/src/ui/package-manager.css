@@ -145,9 +145,7 @@
   margin: 0 0 8px;
   font-size: 13px;
 }
-.package-changelog .release:last-of-type {
-  border-bottom: 1px solid var(--border-input);
-}
+
 .package-changelog .release-notes :is(p, li) {
   color: var(--text);
 }
