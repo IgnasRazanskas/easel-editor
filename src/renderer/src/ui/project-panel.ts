@@ -39,6 +39,7 @@ import {
   ASSET_DRAG_TYPE,
   DESKTOP_DRAG_TYPE,
   draggedObjects,
+  droppedObject,
   FILE_DRAG_TYPE,
   MATERIAL_DRAG_TYPE,
   OBJECT_DRAG_TYPE,
@@ -217,6 +218,11 @@ export class ProjectPanel {
   private isRenaming = false;
   /** Files and folders being dragged. A drag only tells what it carries when it is dropped. */
   private draggedPaths: string[] = [];
+  /** Whose objects the panel acts on, see {@link actOn}. */
+  private target: Editor;
+  private readonly followed = new WeakSet<Editor>();
+  /** What was selected when a game started. */
+  private selectedBefore: string[] = [];
 
   /**
    * @param files Left out if the files of the project cannot be changed.
@@ -230,6 +236,7 @@ export class ProjectPanel {
     private readonly prefabMode: PrefabMode = prefabModeOf(editor),
     private readonly picker?: ProjectPicker,
   ) {
+    this.target = editor;
     const types = ENTRY_TYPES.filter(({ type }) => !picker || picker.types.includes(type));
     this.typeField.append(
       h('option', { text: 'All types', attrs: { value: '' } }),
@@ -307,11 +314,9 @@ export class ProjectPanel {
       return;
     }
     this.attachDragEvents();
-    editor.events.on('inspected-changed', (inspected) => {
-      if (inspected === 'objects' && this.selected.size > 0) this.select([]);
-    });
+    this.follow(editor);
     if (typeof IntersectionObserver !== 'undefined') this.thumbnails = new AssetThumbnails(library);
-    this.preview = new AssetPreview(library, createPreviewRenderer());
+    this.preview = new AssetPreview(createPreviewRenderer());
     library.prefabs.events.on('reveal-requested', (prefab) => this.reveal(prefab));
     library.events.on('reveal-requested', (path) => this.show(parentOf(path) ?? '', [path]));
     this.render();
@@ -320,6 +325,28 @@ export class ProjectPanel {
   /** Stops listening to the project, for a panel that is not used any more. */
   dispose(): void {
     for (const unsubscribe of this.unsubscribe.splice(0)) unsubscribe();
+  }
+
+  /**
+   * Makes the panel act on the objects of the game that runs in the editor, or on those of the open scene
+   * again. Then it selects again what was selected before the game. The files are the same.
+   */
+  actOn(target: Editor): void {
+    if (target === this.target) return;
+    if (this.target === this.editor) this.selectedBefore = [...this.selected];
+    this.target = target;
+    this.follow(target);
+    if (target !== this.editor) return;
+    this.select(target.inspected === 'project' ? this.selectedBefore : []);
+  }
+
+  private follow(editor: Editor): void {
+    if (this.followed.has(editor)) return;
+    this.followed.add(editor);
+    editor.events.on('inspected-changed', (inspected) => {
+      if (editor !== this.target) return;
+      if (inspected === 'objects' && this.selected.size > 0) this.select([]);
+    });
   }
 
   /** The entry that is selected, if it is only one and not a folder. */
@@ -355,8 +382,10 @@ export class ProjectPanel {
   /** Describes what is selected, or the open folder if nothing is, for the Inspector. */
   describeSelection(): ProjectDetails {
     const selected = this.selectedEntries;
-    const preview = this.preview?.show(selected.length === 1 ? selected[0] : undefined);
-    return projectDetails(this.editor, this.openedFolder, selected, this.files, preview);
+    const { target } = this;
+    const shown = selected.length === 1 ? selected[0] : undefined;
+    const preview = this.preview?.show(target.library, shown);
+    return projectDetails(target, this.openedFolder, selected, this.files, preview);
   }
 
   /** Names of the selected entries. */
@@ -482,7 +511,7 @@ export class ProjectPanel {
 
   /** Shows the selected entries in the Inspector, unless this panel only chooses something. */
   private inspectProject(): void {
-    if (!this.picker) this.editor.inspect('project');
+    if (!this.picker) this.target.inspect('project');
   }
 
   private openFolder(key: string): void {
@@ -786,7 +815,7 @@ export class ProjectPanel {
    * scene.
    */
   private activate(entry: ProjectEntry): void {
-    const { editor } = this;
+    const { editor, target } = this;
     if (this.picker && entry.kind !== 'folder') {
       this.picker.choose(entry);
       return;
@@ -796,7 +825,7 @@ export class ProjectPanel {
         this.openFolder(folderKey(entry.path));
         break;
       case 'file':
-        if (isMeshPath(entry.path)) editor.createMesh(entry.path);
+        if (isMeshPath(entry.path)) target.createMesh(entry.path);
         else if (isScene(entry.path) && !isInPackages(entry.path))
           void this.files?.openScene(toProjectPath(entry.path));
         else if (this.files && isSpritePath(entry.path)) editSprite(editor, entry.path);
@@ -811,7 +840,7 @@ export class ProjectPanel {
         void this.prefabMode.openPrefab(entry.prefab);
         break;
       case 'mesh':
-        editor.createMesh(entry.mesh.ref);
+        target.createMesh(entry.mesh.ref);
         break;
       case 'script': {
         // Adding it to objects is in the menu and by dragging; opening it is what a file does.
@@ -840,14 +869,14 @@ export class ProjectPanel {
 
   /** Adds a script to the objects selected when its menu opened. */
   private addScript(file: string, script: string, objects: readonly GameObject[]): void {
-    const { editor } = this;
-    const targets = objects.filter((object) => object.scene === editor.scene);
+    const { target } = this;
+    const targets = objects.filter((object) => object.scene === target.scene);
     if (targets.length === 0) {
       showNotification(`Select an object, then right-click ${file} to add it.`);
       return;
     }
-    editor.setSelection(targets);
-    editor.addScript(targets, script);
+    target.setSelection(targets);
+    target.addScript(targets, script);
   }
 
   // --- Selection -------------------------------------------------------------------------
@@ -1045,7 +1074,7 @@ export class ProjectPanel {
   private gridMenu(entry: ProjectEntry | undefined): MenuEntry[] {
     this.isTreeActive = false;
     // The script action uses the objects selected before this tile takes over the selection.
-    const objects = this.editor.selection;
+    const objects = this.target.selection;
     // Right-clicking outside the selection selects just that tile, like in the Hierarchy.
     const isSelected = entry !== undefined && this.selected.has(entry.key);
     this.pick(isSelected ? this.selected : entry ? [entry.key] : []);
@@ -1055,7 +1084,7 @@ export class ProjectPanel {
   /** What can be done with what is selected, or in the open folder if nothing is. */
   menuEntries(): MenuEntry[] {
     return [
-      ...this.entriesFor(this.selectedEntries[0], this.editor.selection),
+      ...this.entriesFor(this.selectedEntries[0], this.target.selection),
       // The open folder may not allow them, such as Built-in, which new projects start with.
       ...(this.files ? this.createEntries('') : []),
     ];
@@ -1142,9 +1171,11 @@ export class ProjectPanel {
 
   /** What can be done with a single entry without changing its file. */
   private useEntries(entry: ProjectEntry, objects: readonly GameObject[]): MenuEntry[] {
+    const { target } = this;
     const action = (): void => this.activate(entry);
     // In prefab mode, what is added goes into the open prefab.
-    const add = this.editor.focus ? 'Add to Prefab' : 'Add to Scene';
+    const place = target.isGame ? 'Game' : target.focus ? 'Prefab' : 'Scene';
+    const add = `Add to ${place}`;
     switch (entry.kind) {
       case 'piece':
         return []; // only listed in windows that choose something, which have no menu
@@ -1155,13 +1186,12 @@ export class ProjectPanel {
         if (this.editor.library.sprites.get(entry.path)) {
           const entries: MenuEntry[] = [
             { label: 'Open', action },
-            { label: add, action: () => this.editor.createSprite(entry.path) },
+            { label: add, action: () => target.createSprite(entry.path) },
           ];
-          if (hasSources(this.editor, entry.path)) {
-            const where = this.editor.focus ? 'Prefab' : 'Scene';
+          if (hasSources(target, entry.path)) {
             entries.push({
-              label: `Use for Images in ${where}`,
-              action: () => usePieces(this.editor, entry.path),
+              label: `Use for Images in ${place}`,
+              action: () => usePieces(target, entry.path),
             });
           }
           return entries;
@@ -1191,14 +1221,14 @@ export class ProjectPanel {
         const folder = parentOf(entry.path) ?? '';
         const createVariant = (): void =>
           this.reveal(prefabs.createVariantOf(entry.prefab, folder));
-        const isOpen = this.editor.focus?.prefab === entry.prefab.id;
+        const isOpen = target.focus?.prefab === entry.prefab.id;
         return [
           { label: 'Open', disabled: isOpen, action },
           {
             label: add,
             // A prefab cannot be put inside itself.
             disabled: isOpen,
-            action: () => tryPrefab(() => prefabs.instantiate(entry.prefab)),
+            action: () => tryPrefab(() => target.prefabs.instantiate(entry.prefab)),
           },
           { label: 'Create Variant', action: createVariant },
         ];
@@ -1339,12 +1369,14 @@ export class ProjectPanel {
     const { open, isTreeActive, isSearching } = this;
     const search = this.searchField.value;
     const selected = [...this.selected];
-    const { inspected } = this.editor;
+    const { target } = this;
+    const { inspected } = target;
     const added = await this.files.copy(paths, folder);
     // Keep the user's newer selection or navigation if the disk operation took a while.
     if (
       added.length === 0 ||
-      this.editor.inspected !== inspected ||
+      this.target !== target ||
+      target.inspected !== inspected ||
       this.open !== open ||
       this.isTreeActive !== isTreeActive ||
       this.searchField.value !== search ||
@@ -1651,8 +1683,11 @@ export class ProjectPanel {
 
   private dropObjects(e: DragEvent): void {
     const target = this.prefabDropTarget(e);
-    const id = e.dataTransfer?.getData(OBJECT_DRAG_TYPE);
-    const object = id ? this.editor.scene.findById(id) : undefined;
+    if (this.target.isGame && target) {
+      showNotification('Stop the game to make prefabs of objects.');
+      return;
+    }
+    const object = droppedObject(this.editor, e.dataTransfer);
     if (!target || !object) return;
     e.preventDefault();
     const objects = draggedObjects(this.editor, object);

@@ -64,21 +64,21 @@ export class AssetPreview {
   private shown: (Shown & { id: string }) | undefined;
   /** Models are built one after the other, because they share the renderer. */
   private queue: Promise<void> = Promise.resolve();
+  private library: ProjectLibrary | undefined;
+  private readonly followed = new WeakSet<ProjectLibrary>();
 
-  constructor(
-    private readonly library: ProjectLibrary,
-    private readonly renderer?: PreviewRenderer,
-  ) {
-    // These do not render the Inspector again.
-    const update = (): void => this.shown?.model?.update();
-    library.materials.events.on('changed', update);
-    library.events.on('texture-settings-changed', update);
-  }
+  constructor(private readonly renderer?: PreviewRenderer) {}
 
-  /** @returns The preview of an entry, or undefined if it has none. */
-  show(entry: ProjectEntry | undefined): HTMLElement | undefined {
-    const wanted = entry && this.wanted(entry);
-    if (this.shown?.id !== wanted?.id) {
+  /**
+   * @param library Where the files of the entry are. That of a running game can have other materials.
+   * @returns The preview of an entry, or undefined if it has none.
+   */
+  show(library: ProjectLibrary, entry: ProjectEntry | undefined): HTMLElement | undefined {
+    const isSame = library === this.library;
+    this.library = library;
+    this.follow(library);
+    const wanted = entry && this.wanted(library, entry);
+    if (!isSame || this.shown?.id !== wanted?.id) {
       this.shown?.model?.close();
       this.shown = wanted && { id: wanted.id, ...wanted.create() };
     }
@@ -86,12 +86,20 @@ export class AssetPreview {
     return this.shown?.element;
   }
 
-  private wanted(entry: ProjectEntry): Wanted | undefined {
-    const { library } = this;
+  /** These changes do not render the Inspector again. */
+  private follow(library: ProjectLibrary): void {
+    if (this.followed.has(library)) return;
+    this.followed.add(library);
+    const update = (): void => this.shown?.model?.update();
+    library.materials.events.on('changed', update);
+    library.events.on('texture-settings-changed', update);
+  }
+
+  private wanted(library: ProjectLibrary, entry: ProjectEntry): Wanted | undefined {
     const { key, name } = entry;
     if (entry.kind === 'prefab') {
       const { id } = entry.prefab;
-      return this.model(key, name, (source) => {
+      return this.model(library, key, name, (source) => {
         const prefab = source.track(() => source.library.prefabs.find(id));
         return prefab && { path: prefab.path, objects: prefab.objects };
       });
@@ -109,7 +117,7 @@ export class AssetPreview {
     }
     // Materials, and the textures that browsers cannot show.
     if (library.materials.get(path) || (isImagePath(path) && !PHOTO.test(path))) {
-      return this.model(key, name, () => ({ path }));
+      return this.model(library, key, name, () => ({ path }));
     }
     const version = library.modifiedAt(path);
     if (version === undefined) return undefined;
@@ -120,8 +128,13 @@ export class AssetPreview {
     return undefined;
   }
 
-  private model(key: string, name: string, find: FindTarget): Wanted | undefined {
-    const { library, renderer } = this;
+  private model(
+    library: ProjectLibrary,
+    key: string,
+    name: string,
+    find: FindTarget,
+  ): Wanted | undefined {
+    const { renderer } = this;
     if (!renderer) return undefined;
     const schedule = (job: () => Promise<void>): void => {
       this.queue = this.queue.then(job).catch((error) => console.warn('Preview failed', error));

@@ -82,9 +82,13 @@ export interface ProjectDetails {
   fields: readonly Field[];
 }
 
+const GAME_NOTE = 'Changes are only for the game that is playing. They are gone after you stop it.';
+const STOP_NOTE = 'Stop the game to change the tags and settings of files.';
+
 /**
  * Describes what is selected in the Project panel, or the open folder if nothing is. Materials and
- * images can be edited there.
+ * images can be edited there. While a game runs in the editor, only what can be tried out in it can.
+ * @param editor The one whose objects the Inspector shows.
  * @param preview What shows the one selected thing, above its type.
  */
 export function projectDetails(
@@ -94,10 +98,10 @@ export function projectDetails(
   files?: Pick<FileActions, 'setAssetTags'>,
   preview?: HTMLElement,
 ): ProjectDetails {
-  const { library } = editor;
+  const { library, isGame } = editor;
   const [first] = selected;
   if (!first) return { elements: folderDetails(library, open), fields: [] };
-  const tags = tagsRow(library, selected, files);
+  const tags = isGame ? [] : tagsRow(library, selected, files);
   const [heading, ...rest] =
     selected.length > 1
       ? severalDetails(library, selected)
@@ -106,7 +110,12 @@ export function projectDetails(
   const metadata =
     selected.length === 1 && first.kind === 'file' ? metadataRows(library, first.path) : [];
   const elements = [...(heading ? [heading] : []), ...tags, ...(preview ? [preview] : []), ...rest];
-  if (files) {
+  if (files && isGame) {
+    const hasSettings = selected.every((entry) => taggablePath(entry) !== null);
+    if (fields.length > 0) elements.push(note(GAME_NOTE));
+    else if (hasSettings) elements.push(note(STOP_NOTE));
+  }
+  if (files && !isGame) {
     const assets = new Set(library.assets.map((asset) => asset.path));
     const paths = selected.flatMap((entry) => {
       const path = taggablePath(entry);
@@ -140,7 +149,7 @@ function editableFields(editor: Editor, selected: readonly ProjectEntry[]): Fiel
   if (paths.every((path) => library.materials.get(path))) return materialFields(editor, paths);
   if (paths.every((path) => library.postProcessing.get(path)))
     return postProcessingFields(editor, paths);
-  return paths.every(isImagePath) ? textureFields(editor, paths) : [];
+  return !editor.isGame && paths.every(isImagePath) ? textureFields(editor, paths) : [];
 }
 
 /** The path of what can have tags: files that the game loads, which are not scenes. */

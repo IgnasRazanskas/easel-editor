@@ -20,6 +20,9 @@ export const FILE_DRAG_TYPE = 'application/x-easel-files';
 /** Data type for GameObjects dragged from the Hierarchy. Value: the object's id. */
 export const OBJECT_DRAG_TYPE = 'application/x-easel-gameobject';
 
+/** Along with {@link OBJECT_DRAG_TYPE}: the object is one of the game that runs in the editor. */
+const GAME_DRAG_TYPE = 'application/x-easel-game';
+
 /** Data type for scripts dragged from the Project panel. Value: the names in a file, as JSON. */
 export const SCRIPT_DRAG_TYPE = 'application/x-easel-scripts';
 
@@ -94,6 +97,22 @@ function parseList(text: string | undefined): string[] {
 export function droppedPrefab(editor: Editor, data: DataTransfer | null): Prefab | undefined {
   const id = data?.getData(PREFAB_DRAG_TYPE);
   return id ? editor.library.prefabs.find(id) : undefined;
+}
+
+/** Fills in the data for dragging an object. */
+export function dragObject(editor: Editor, data: DataTransfer, object: GameObject): void {
+  data.setData(OBJECT_DRAG_TYPE, object.id);
+  if (editor.isGame) data.setData(GAME_DRAG_TYPE, '');
+}
+
+/**
+ * The object in a drop, or undefined if it is none of this editor. Those of a running game have the same
+ * ids as those of the open scene.
+ */
+export function droppedObject(editor: Editor, data: DataTransfer | null): GameObject | undefined {
+  const id = data?.getData(OBJECT_DRAG_TYPE);
+  if (!id || editor.isGame !== data!.types.includes(GAME_DRAG_TYPE)) return undefined;
+  return editor.scene.findById(id);
 }
 
 /** What dragging an object takes along: the whole selection, if the object is part of that. */

@@ -185,7 +185,7 @@ describe('a preview in 3D', () => {
       });
     });
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    preview = new AssetPreview(editor.library, { open });
+    preview = new AssetPreview({ open });
   });
 
   const drag = (canvas: Element, button: number, dx: number, dy: number): void => {
@@ -196,7 +196,7 @@ describe('a preview in 3D', () => {
   };
 
   async function shown(): Promise<HTMLCanvasElement> {
-    const element = preview.show(material)!;
+    const element = preview.show(editor.library, material)!;
     document.body.replaceChildren(element);
     await vi.waitFor(() => expect(views.length).toBeGreaterThan(0));
     return element.querySelector('canvas')!;
@@ -227,25 +227,31 @@ describe('a preview in 3D', () => {
     expect(views.at(-1)).toEqual(turned);
 
     // Rendering the Inspector again keeps it.
-    expect(preview.show(material)!.querySelector('canvas')).toBe(canvas);
+    expect(preview.show(editor.library, material)!.querySelector('canvas')).toBe(canvas);
     await Promise.resolve();
     expect(open).toHaveBeenCalledTimes(2);
   });
 
   it('is closed when something else is selected', async () => {
     await shown();
-    expect(preview.show(undefined)).toBeUndefined();
+    expect(preview.show(editor.library, undefined)).toBeUndefined();
     expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('is shown for textures that browsers cannot show, and prefabs', async () => {
     const sky: ProjectEntry = { key: 'sky.hdr', name: 'sky.hdr', kind: 'file', path: 'sky.hdr' };
-    preview.show(sky);
+    preview.show(editor.library, sky);
     await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
     expect(open.mock.lastCall![1]).toBe('sky.hdr');
 
     const prefab = { id: 'gone', path: 'a.prefab.json' } as never;
-    const element = preview.show({ key: 'a', name: 'a', path: 'a', kind: 'prefab', prefab })!;
+    const element = preview.show(editor.library, {
+      key: 'a',
+      name: 'a',
+      path: 'a',
+      kind: 'prefab',
+      prefab,
+    })!;
     // The project has no such prefab any more.
     await vi.waitFor(() => expect(element.textContent).toBe('Nothing to preview'));
   });

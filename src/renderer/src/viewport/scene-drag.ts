@@ -10,6 +10,7 @@ import { worldPointToLocal, worldPosition } from '../core/world-transform';
 import {
   ASSET_DRAG_TYPE,
   draggedObjects,
+  droppedObject,
   droppedPrefab,
   MATERIAL_DRAG_TYPE,
   OBJECT_DRAG_TYPE,
@@ -42,7 +43,7 @@ function readPlacement(editor: Editor, data: DataTransfer): Placement | null {
   if (sprite && editor.library.sprites.get(sprite)) return { type: SPRITE_DRAG_TYPE, path: sprite };
   const mesh = data.getData(ASSET_DRAG_TYPE);
   if (mesh) return { type: ASSET_DRAG_TYPE, mesh };
-  const anchor = editor.scene.findById(data.getData(OBJECT_DRAG_TYPE));
+  const anchor = droppedObject(editor, data);
   return anchor
     ? { type: OBJECT_DRAG_TYPE, anchor, objects: draggedObjects(editor, anchor) }
     : null;
