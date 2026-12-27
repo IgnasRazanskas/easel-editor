@@ -25,6 +25,9 @@ interface Loader {
   addScene(app: AppBase, scene: object, path?: string): Promise<Entity>;
   addPrefab(app: AppBase, prefab: object, options?: object): Promise<Entity>;
 }
+interface Watcher {
+  watchStatic(app: AppBase, inEditor: boolean): void;
+}
 interface Physics {
   bodies: Set<object>;
 }
@@ -34,6 +37,8 @@ const [runtime] = Object.values(import.meta.glob<Runtime>('./live-view.js', { ea
 const [loader] = Object.values(
   import.meta.glob<Loader>('../../projects/template/src/easel/load-scene.js', { eager: true }),
 );
+
+const [watcher] = Object.values(import.meta.glob<Watcher>('./static-watch.js', { eager: true }));
 
 let app: AppBase;
 let view: LiveView;
@@ -392,6 +397,28 @@ it('changes only what the user edited, from where the game is now', async () => 
   expect(a.camera).toBeUndefined();
   expect(a.light!.intensity).toBe(1);
   expect((await read('a')).objects[0]).not.toHaveProperty('static');
+});
+
+it('warns when a script moves a static object, but not when the user does', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const draw = (): void => {
+    for (let i = 0; i < 31; i++) app.fire('frameend');
+  };
+  watcher!.watchStatic(app, true);
+  await start([
+    { ...object('wall', at(1), cube), static: true },
+    { ...object('door', at(2), cube), static: true },
+  ]);
+  draw();
+  const position = [5, null, null];
+  const changed = [{ id: 'wall', components: { transform: { set: { position } } } }];
+  await view.answer({ watch: [], edits: { changed } });
+  expect(find('wall').getLocalPosition().x).toBe(5);
+  draw();
+  expect(warn).not.toHaveBeenCalled();
+  find('door').translate(0, 1, 0);
+  draw();
+  expect(warn.mock.calls).toEqual([[expect.stringContaining('"door" is Static, but it moved.')]]);
 });
 
 it('adds, deletes, moves and orders objects, between those of the game', async () => {
