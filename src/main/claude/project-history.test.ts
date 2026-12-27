@@ -126,6 +126,17 @@ it('leaves dependencies, builds, large files and other hidden folders alone', as
   expect(read('public/film.mp4')).toBe('short');
 });
 
+it('brings back what models were split into, with the files', async () => {
+  write('.easel/models/robot.json', 'old');
+  await message('one', () => {
+    write('.easel/models/robot.json', 'new');
+    write('.easel/models/lamp.json', 'new');
+  });
+  expect(await goBack('one', 'before')).toEqual([]);
+  expect(read('.easel/models/robot.json')).toBe('old');
+  expect(has('.easel/models/lamp.json')).toBe(false);
+});
+
 it('does not replace a file that is too large to be kept', async () => {
   await message('one', () => truncateSync(join(root, 'src/door.mjs'), MAX_FILE_BYTES + 1));
   expect(await goBack('one', 'before')).toEqual([expect.stringContaining('src/door.mjs: It is')]);

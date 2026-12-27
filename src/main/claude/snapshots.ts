@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { gunzip, gzip } from 'node:zlib';
 import { asRecord } from '../../shared/records';
 import { readJson, writeJson } from '../projects/json-file';
+import { MODELS_FOLDER } from '../projects/model-records';
 import { resolveInside } from '../projects/paths';
 import { isSkipped, listFiles } from '../projects/scanner';
 import { PROJECT_SETTINGS_FILE, SETTINGS_FOLDER } from '../projects/settings';
@@ -79,7 +80,10 @@ export class SnapshotStore {
     const known = this.readStamps();
     const contents = await this.listContents();
     const { files: listed, folders, skipped } = await listFiles(this.root);
-    const files = [...listed, ...SHARED_FILES];
+    // They have to match the files that the models were split into.
+    const models = await readdir(join(this.root, MODELS_FOLDER)).catch(() => []);
+    const records = models.map((name) => `${MODELS_FOLDER}/${name}`).filter(isModelRecord);
+    const files = [...listed, ...SHARED_FILES, ...records.sort()];
     const hashes = new Map<string, string>();
     const stamps: typeof known = new Map();
     const left = [...skipped];
@@ -270,7 +274,7 @@ export class SnapshotStore {
       return isSkipped(names.slice(0, i + 1).join('/'), name);
     });
     const place = resolveInside(this.root, path);
-    const isAllowed = !isHidden || SHARED_FILES.includes(path);
+    const isAllowed = !isHidden || SHARED_FILES.includes(path) || isModelRecord(path);
     if (place === null || !isAllowed || path.includes('\\')) {
       throw new Error(`${path} is not a file of this project, so nothing was changed.`);
     }
@@ -290,6 +294,12 @@ export function changedFiles(before: Snapshot, after: Snapshot): string[] {
 /** Whether a file was there without being kept, itself or with the folder it is in. */
 function isLeft({ left }: Snapshot, path: string): boolean {
   return left.some((entry) => path === entry || path.startsWith(`${entry}/`));
+}
+
+/** Whether a path is that of what a model was split into. */
+function isModelRecord(path: string): boolean {
+  const name = path.slice(MODELS_FOLDER.length + 1);
+  return path.startsWith(`${MODELS_FOLDER}/`) && /^[\w-]+\.json$/.test(name);
 }
 
 function hashOf(data: Buffer): string {
