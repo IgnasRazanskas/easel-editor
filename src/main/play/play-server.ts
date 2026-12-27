@@ -35,6 +35,8 @@ import physicsSettingsSource from '../projects/template/src/easel/physics-settin
 import physicsShapesSource from '../projects/template/src/easel/physics-shapes.js?raw';
 import settingsSource from '../projects/template/src/easel/game-settings.js?raw';
 import startupSource from '../projects/template/src/easel/startup.js?raw';
+import { EASEL_LOADER } from '../../shared/easel-loader';
+import loaderStyle from '../../shared/easel-loader.css?raw';
 import consoleSource from './runtime/console.js?raw';
 import editorLinkSource from './runtime/editor-link.js?raw';
 import inEditorSource from './runtime/in-editor.html?raw';
@@ -386,7 +388,10 @@ export class PlayServer {
           else if (suffix === STATE_PATH) res.end(stateOf(game));
           else if (game.inEditor && !suffix) {
             res.end(inEditorSource.replace('{{game}}', PAGE_PATH + id + GAME_PATH));
-          } else res.end(pageSource.replace('{{id}}', id));
+          } else {
+            const loader = `<style>${loaderStyle}</style>${EASEL_LOADER}`;
+            res.end(pageSource.replace('{{id}}', id).replace('{{loader}}', loader));
+          }
         });
       },
     };

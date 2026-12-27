@@ -65,6 +65,7 @@ export async function play(game) {
   document.title = `${game.scene.name} - ${game.project}`;
   const canvas = document.getElementById('game');
   const message = document.getElementById('message');
+  const loader = document.getElementById('loader');
   // It listens from the start, so no change is missed while the game loads.
   const editor =
     game.editor &&
@@ -86,6 +87,7 @@ export async function play(game) {
     game.console?.measure(app);
     if (ui) runUi(() => ui.mountUi(app));
     const running = await startGame(app, { ...game, settings }, message);
+    loader.remove();
     // In the editor, the user can be typing somewhere else by now.
     if (!game.inEditor || parent.document.hasFocus()) canvas.focus();
     const note = document.getElementById('paused');
@@ -101,6 +103,7 @@ export async function play(game) {
     });
   } catch (error) {
     console.error(error);
+    loader.remove();
     message.textContent = `Could not start the game: ${error.message}\nSee the console below.`;
   }
 }

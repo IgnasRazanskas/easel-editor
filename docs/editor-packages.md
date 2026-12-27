@@ -843,8 +843,8 @@ easel.play.onStop(() => easel.notify('Good game!'));
   when it stops. While it runs, `easel` still reads and changes the open scene, not the game. The Scene view, the
   Hierarchy and the Inspector show the game then, without the tools, drawings, sidebar, sections and menu entries of
   packages. An active tool is deactivated when the game starts, and the shortcuts of tools do nothing meanwhile.
-- The window opens at once, and says **Waiting for Tree Baker…** with the title of the package, or what
-  `message` gives it: **Tree Baker: Baking trees…** The **Play** button is busy meanwhile.
+- The window opens at once with the [easel that is painted](editor.md#the-editor-window), and says **Waiting
+  for Tree Baker…** with the title of the package, or what `message` gives it: **Tree Baker: Baking trees…** The **Play** button is busy meanwhile.
 - Several packages get ready one after the other.
 - After an **error**, the game starts all the same and prints it, and Easel [shows it](#errors). Nothing can
   keep a game from starting for good.

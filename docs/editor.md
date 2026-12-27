@@ -72,6 +72,9 @@ text below it is **Reading the project…**, then **Loading the scene…** until
 are there, which it waits for at most 10 seconds. Clicks, shortcuts and most menu commands do nothing
 until then; **File ▸ All Projects…**, **Open Project…** and **New Project…** still work.
 
+The same easel shows in the Game tab and in Play windows until the game starts. Finished games do not have
+it, and show their own [loading screen](game-settings.md#loading).
+
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ File  Edit  GameObject  View                                         │

@@ -19,6 +19,19 @@
 .is-playing .game-view {
   border: 2px solid var(--playing-border);
 }
+/* Looks like the page of the game, see runtime/play.html, so nothing moves when that takes over. */
+.game-view .loading-note {
+  --loader-bg: #000;
+  container-type: size;
+  background: #000;
+  color: #ccc;
+  font-size: 14px;
+}
+.game-view .loading-note .easel-loader {
+  --size: min(140px, 30cqh);
+  position: absolute;
+  bottom: calc(50% + 28px);
+}
 /* What the cameras of the open scene show, while no game runs; see viewport/game-still.ts. */
 .game-picture {
   position: absolute;

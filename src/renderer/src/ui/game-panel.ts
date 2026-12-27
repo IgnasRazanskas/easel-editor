@@ -1,5 +1,6 @@
 import type { EditorGame } from '../../../shared/ipc';
 import { h } from './dom';
+import { loadingNote } from './loading-note';
 
 interface Area {
   x: number;
@@ -53,7 +54,7 @@ export class GamePanel {
   /** Says that a game is on its way. */
   showStarting(): void {
     this.clear();
-    this.note.textContent = 'Starting…';
+    this.note.replaceChildren(loadingNote('Starting…'));
   }
 
   show({ url, partition }: EditorGame): void {

@@ -31,6 +31,19 @@
         white-space: pre-wrap;
         pointer-events: none;
       }
+      /* Above the message, which says what the game waits for. */
+      #loader {
+        position: fixed;
+        right: 0;
+        bottom: calc(50% + 28px);
+        left: 0;
+        display: flex;
+        justify-content: center;
+        pointer-events: none;
+      }
+      #loader .easel-loader {
+        --size: min(140px, 30vh);
+      }
       #start-now {
         position: fixed;
         top: calc(50% + 48px);
@@ -81,6 +94,7 @@
   </head>
   <body>
     <canvas id="game" tabindex="0"></canvas>
+    <div id="loader">{{loader}}</div>
     <div id="message">Loading…</div>
     <button id="start-now" type="button" hidden>Start Without Waiting</button>
     <div id="paused" role="status" hidden>Paused while you edit. Click the game to continue.</div>
