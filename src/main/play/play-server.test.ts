@@ -175,12 +175,12 @@ it('tells a running game about changes, and starts it with them after a reload',
   const changed = JSON.stringify({ name: 'Changed', objects: [] });
   first.update({ scene: changed });
   first.update({ scene: changed, paused: false });
-  await server.updateMaterial('materials/Red.material.json');
+  await server.updateAsset('materials/Red.material.json');
   await expect
     .poll(() => events.map(({ event, data }) => [event, data]))
     .toEqual([
       ['easel:play', { id }],
-      ['easel:material', { path: 'materials/Red.material.json' }],
+      ['easel:asset', { path: 'materials/Red.material.json' }],
     ]);
   first.update({ paused: true });
   await expect.poll(() => events.length).toBe(3);

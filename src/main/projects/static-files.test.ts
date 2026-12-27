@@ -46,6 +46,6 @@ it('offers newer files of Easel to a game with static objects that would ignore 
     return Promise.resolve();
   });
   expect(trashed).toEqual([loader]);
-  expect(gameApi(game)).toBe(5);
+  expect(gameApi(game)).toBe(6);
   expect(await checkStaticFiles(game, [MAIN])).toBeNull();
 });

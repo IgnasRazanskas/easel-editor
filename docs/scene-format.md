@@ -836,12 +836,14 @@ of detail.
 | `rect`               | `[0, 0, 1, 1]`          | `[x, y, width, height]` of the part of the window the camera draws in; `[0, 0]` is the bottom left | `x`, `y` at least 0; `width`, `height` above 0; `x + width` and `y + height` at most 1 |
 | `priority`           | `0`                     | Cameras draw in order of priority, the lowest first, so a higher one is drawn over a lower one     | an integer                                                                             |
 | `frustumCulling`     | `true`                  | Whether objects outside of what the camera sees are skipped; `false` draws them all                | `true` or `false`                                                                      |
+| `postProcessing`     | `null`                  | Path of a [post-processing profile](post-processing.md) with its effects, or `null` for none       | a `.postprocessing.json` file                                                          |
 | `enabled`            | `true`                  | Whether the camera renders                                                                         | `true` or `false`                                                                      |
 
 The editor leaves a field out of the file while it has its default (and `enabled` while it is
 `true`), so the example above stays short. A split screen or minimap is a second camera with a
 `rect` that is smaller than the window, a higher `priority` and `"clearColorBuffer": false` if it
-should be drawn over the first one:
+should be drawn over the first one. A camera that does not clear the color cannot have
+[post-processing](post-processing.md#what-to-know):
 
 ```json
 {
@@ -861,7 +863,8 @@ Inspector: **Camera** with a checkbox for `enabled`, **Field of View** (1 to 179
 **Far**, **Projection** (Perspective or Orthographic), **Ortho Height**, **Background** (a color
 picker and alpha), the checkboxes **Clear Color**, **Clear Depth** and **Clear Stencil**,
 **Viewport Rect** (four numbers X, Y, Z, W for x, y, width and height; they are kept inside the
-window), **Priority** (a whole number from -1000 to 1000) and **Frustum Culling**. In the Scene view,
+window), **Priority** (a whole number from -1000 to 1000), **Frustum Culling** and **Post-Processing**,
+onto which a profile can be dragged from the Project panel. In the Scene view,
 a selected camera draws its outline as a box when it is orthographic, and with the shape of its
 `rect` (the game aspect times rect width over height, assuming 16:9 for Auto with Fill window).
 

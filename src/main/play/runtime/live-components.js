@@ -3,6 +3,7 @@ import { applyCookie } from '../../projects/template/src/easel/lighting.js';
 import {
   addFileComponent,
   addScript,
+  applyPostProcessing,
   cameraData,
   lightData,
   loadAssets,
@@ -132,7 +133,7 @@ async function addComponent({ app, files, entities, maps }, entity, data) {
       return applyCookie(entity.light, data, textureLoader(app));
     case 'camera':
       entity.addComponent('camera', cameraData(app, data));
-      return;
+      return applyPostProcessing(entity.camera, data, files);
     case 'screen':
       return addScreen(entity, data);
     case 'element':
@@ -156,8 +157,11 @@ const UPDATES = {
     await applyCookie(light, to, textureLoader(app));
     return true;
   },
-  camera: ({ app }, { camera }, from, to) => {
+  camera: ({ app, files }, { camera }, from, to) => {
     assignChanges(camera, cameraData(app, from), cameraData(app, to));
+    if (from.postProcessing !== to.postProcessing) {
+      camera.postProcessing.use(files.get(to.postProcessing)?.resource ?? null);
+    }
     return true;
   },
   anim: (_context, { anim }, from, to) => {

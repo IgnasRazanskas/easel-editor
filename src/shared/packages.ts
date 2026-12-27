@@ -6,7 +6,7 @@ import type { ComponentType } from './component-types';
  * that adds something for packages, and nothing is ever taken away. Packages that say nothing about
  * it work as they did before there was a number, which counts as 1.
  */
-export const EASEL_API = 5;
+export const EASEL_API = 6;
 
 /** An image in the folder of a package. */
 export interface PackageImage {

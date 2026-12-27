@@ -20,6 +20,7 @@ reads its scripts.
 | [World UI](world-ui.md)                    | PlayCanvas screens, elements, buttons, layout and scrolling in 3D              |
 | [Scenes and prefabs](scene-format.md)      | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
 | [Assets](assets.md)                        | Meshes, materials, textures, sprites, animation clips and animation graphs     |
+| [Post-processing](post-processing.md)      | Bloom, vignette, film grain, color, depth of field and ambient occlusion       |
 | [Scripts](scripts.md)                      | Writing scripts, the attribute types and JSDoc tags, how values are stored     |
 | [Physics](physics.md)                      | Colliders, rigidbodies, joints, character movement, events and Rapier queries  |
 | [Multiplayer](packages.md#multiplayer)     | Which package it needs, and projects from when it was a part of Easel          |

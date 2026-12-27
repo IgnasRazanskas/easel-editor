@@ -1,4 +1,5 @@
 import { projectAssets, applyMaterial } from '../../projects/template/src/easel/load-assets.js';
+import { replaceProfile } from '../../projects/template/src/easel/post-processing.js';
 import { isSameStack } from './stack.js';
 
 /**
@@ -9,7 +10,8 @@ import { isSameStack } from './stack.js';
 export class EditorLink {
   /** What to ask for. At first the scene, which can have changed while the game was loading. */
   isSceneOld = true;
-  materials = new Set();
+  /** The paths of materials and post-processing profiles that changed. */
+  assets = new Set();
   game = null;
   isBusy = false;
 
@@ -26,8 +28,8 @@ export class EditorLink {
       this.isSceneOld = true;
       this.run();
     });
-    listen('easel:material', ({ path }) => {
-      this.materials.add(path);
+    listen('easel:asset', ({ path }) => {
+      this.assets.add(path);
       this.run();
     });
   }
@@ -48,7 +50,7 @@ export class EditorLink {
   async run() {
     if (this.isBusy || !this.game) return;
     this.isBusy = true;
-    while (this.isSceneOld || this.materials.size > 0) {
+    while (this.isSceneOld || this.assets.size > 0) {
       try {
         await this.apply();
       } catch (error) {
@@ -60,9 +62,9 @@ export class EditorLink {
 
   async apply() {
     const { app, live, onChange, setPaused } = this.game;
-    const paths = [...this.materials];
-    this.materials.clear();
-    for (const path of paths) await updateMaterial(app, path);
+    const paths = [...this.assets];
+    this.assets.clear();
+    for (const path of paths) await updateAsset(app, path);
     if (this.isSceneOld) {
       this.isSceneOld = false;
       const response = await fetch(this.url, { cache: 'no-store' });
@@ -227,13 +229,19 @@ export function createFileLinks({ id, listen, send }) {
   };
 }
 
-/** Everything that is drawn with a material keeps using the same one. */
-async function updateMaterial(app, path) {
+/** Everything that is drawn with a material keeps using the same one. Profiles are replaced. */
+async function updateAsset(app, path) {
   const assets = projectAssets(app);
   const asset = app.assets.find(path);
   if (!asset?.resource) return; // the game does not use it, or not yet
   const response = await fetch(assets.urlOf(path), { cache: 'no-store' });
   if (!response.ok) throw new Error(`${path}: status ${response.status}`);
   const file = await response.json();
+  if (asset.type === 'json') {
+    const before = asset.resource;
+    asset.resource = file;
+    replaceProfile(app, before, file);
+    return;
+  }
   applyMaterial(asset.resource, file, await assets.loadTextures(file));
 }

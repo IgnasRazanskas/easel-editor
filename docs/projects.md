@@ -34,6 +34,8 @@ MyGame/
     easel/lighting.js       Scene settings and lights, with lighting.d.ts for types
     easel/particles.js      Particle defaults and engine options, with particles.d.ts for types
     easel/sprites.js        Sprite file reader, with sprites.d.ts for types
+    easel/post-processing.js Effects of cameras, with post-processing.d.ts for types
+    easel/post-processing-settings.js Their defaults and limits, with post-processing-settings.d.ts
     easel/world-ui.js       PlayCanvas UI defaults and components, with world-ui.d.ts for types
     easel/physics.js        Rapier simulation and queries, with physics.d.ts for types
     easel/physics-settings.js Physics defaults and limits, with physics-settings.d.ts
@@ -121,6 +123,7 @@ attributes accept them:
 | `gsplat`         | ply, sog                                               |
 
 Anything else is `binary`. The first four are files of Easel ([Assets](assets.md)).
+[Post-processing profiles](post-processing.md) (`.postprocessing.json`) are `json`.
 `public/texture-settings.json`, with the [settings of images](assets.md#texture-settings), is not an
 asset, and the Project panel does not list it.
 
@@ -547,7 +550,7 @@ writes: `EaselScene`, `EaselPrefab`, `EaselObject`, the components (`EaselTransf
 `EaselMeshRenderer`, `EaselAnim`, `EaselCamera`, `EaselSound`, `EaselAudioListener`, `EaselGSplat`,
 `EaselScript`),
 `EaselSoundSlot`, `EaselMesh`, `EaselScriptSchemas`,
-`EaselMaterial`, `EaselAnimGraph` and `EaselTextureSettings`.
+`EaselMaterial`, `EaselPostProcessing`, `EaselAnimGraph` and `EaselTextureSettings`.
 `load-scene.js` names them in its comments (`addScene(app, scene)` takes an `EaselScene`), and your
 own code can too: `/** @type {import('./easel/types').EaselScene} */`.
 
@@ -616,13 +619,14 @@ How the loader builds a scene:
 
 - It creates an entity named after the scene and adds every object below it as an entity, with
   `entity.guid` set to the object's `id`. Objects whose `parent` is null go directly below it.
-- It loads the meshes, materials, clips, graphs, slot audio, particle textures and splats that the objects use before it creates them
+- It loads the meshes, materials, post-processing profiles, clips, graphs, slot audio, particle textures and splats that the objects use before it creates them
   ([how](assets.md#in-the-game)), so nothing pops in later.
 - `transform` sets the local position, Euler angles and scale. `mesh-renderer` adds a `render`
   component of the matching primitive type or with the mesh file as its `asset`, with
   `materialAssets`, `rootBone` and `customAabb`. `anim` adds an `anim` component. `camera` adds a `camera` component with `fov`,
   `nearClip`, `farClip`, `projection`, `orthoHeight`, `clearColor`, the three clear flags,
-  `rect`, `priority` and `frustumCulling`. An object with `"enabled": false` gets `entity.enabled = false`, which
+  `rect`, `priority` and `frustumCulling`, and gives it the effects of its
+  [`postProcessing`](post-processing.md). An object with `"enabled": false` gets `entity.enabled = false`, which
   turns its children off too; a component with `"enabled": false` is added disabled. The object's
   `tags` are added with `entity.tags.add`, so `app.root.findByTag('enemy')` finds it.
 - [`sound` and `audio-listener`](scene-format.md#sound) add PlayCanvas `sound` and
@@ -1038,8 +1042,9 @@ Only what was edited changes. The rest stays as the game made it:
   `addPrefab` do not change. A game that destroyed the root of the scene, for example to load another
   scene, no longer follows the editor until `F5`.
 
-Changes to materials (`*.material.json`) made in the Inspector appear at once too, on everything that
-uses the material.
+Changes to materials (`*.material.json`) and post-processing profiles (`*.postprocessing.json`) made in
+the Inspector appear at once too, on everything that uses the file. A changed profile replaces what
+scripts changed with `camera.postProcessing.set`.
 
 These need a new Play or `F5`: Game Settings, texture settings, sprites, animation graphs, asset tags
 and files that were replaced on disk. Script files that were added after the window opened need a

@@ -30,6 +30,7 @@ import {
   trackScene,
 } from './package-runtime.js';
 import { particleOptions } from './particles.js';
+import './post-processing.js';
 import { spriteOptions } from './sprites.js';
 import { addScreen, addElement, elementFile, bindElementAsset, addControls } from './world-ui.js';
 import { initPhysics } from './physics.js';
@@ -277,8 +278,12 @@ export async function createEntities(
   return root;
 }
 
-/** Adds a component that draws or plays files. Does nothing for one of another type. */
+/**
+ * Adds a component that draws or plays files. Does nothing for one of another type. A camera is there
+ * already and only gets its effects.
+ */
 export function addFileComponent(app, entity, component, files, entities, maps) {
+  if (component.type === 'camera') applyPostProcessing(entity.camera, component, files);
   if (component.type === 'mesh-renderer') {
     addRender(app, entity, component, files, entities);
     if (entity.render && component.lightmapped === true && maps)
@@ -336,6 +341,7 @@ export async function loadFiles(app, objects, lightmap) {
     ...renderers.map(({ mesh }) => (mesh in MESHES ? null : mesh)),
     ...renderers.flatMap(({ materials = [] }) => materials),
     ...anims.map(({ clip, graph }) => graph ?? clip),
+    ...components.filter(({ type }) => type === 'camera').map((camera) => camera.postProcessing),
     ...components.filter(({ type }) => type === 'particle-system').map(({ colorMap }) => colorMap),
     ...components
       .filter(({ type }) => type === 'gsplat' || type === 'sprite')
@@ -411,6 +417,13 @@ export function cameraData(app, component) {
     frustumCulling: component.frustumCulling !== false,
     enabled: component.enabled !== false,
   };
+}
+
+/** Gives a camera the effects of its profile. */
+export function applyPostProcessing(camera, component, files) {
+  const profile = files.get(component.postProcessing)?.resource;
+  // Most cameras never have any, and then nothing is made for them.
+  if (profile) camera.postProcessing.use(profile);
 }
 
 function addRender(app, entity, component, files, entities) {

@@ -22,6 +22,8 @@ import { NOTHING_IN_PLAY, type PackagesInPlay } from '../shared/package-play';
 import type { PackageTool } from '../shared/package-tools';
 import type { CodePlace } from '../shared/problems';
 import { isRun } from '../shared/programs';
+import { isMaterialPath } from '../shared/materials';
+import { isPostProcessingPath } from '../shared/post-processing';
 import { PUBLIC_FOLDER, type ProjectInfo } from '../shared/project';
 import { isBareAltKey } from './alt-key';
 import { checkBuild, type BuildHost } from './build/build-game';
@@ -288,8 +290,8 @@ export class EditorWindow {
   /** Call after the editor wrote a file of the project, for the games that use it. */
   updatePlayFile(path: string): void {
     if (this.games.size === 0 || !path.startsWith(PUBLIC_FOLDER)) return;
-    if (!path.endsWith('.material.json')) return;
-    this.playServer.updateMaterial(path.slice(PUBLIC_FOLDER.length)).catch(console.error);
+    if (!isMaterialPath(path) && !isPostProcessingPath(path)) return;
+    this.playServer.updateAsset(path.slice(PUBLIC_FOLDER.length)).catch(console.error);
   }
 
   /**

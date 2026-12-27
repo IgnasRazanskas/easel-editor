@@ -29,6 +29,7 @@
     "a7529017f495232c",
     "b577570652004581",
     "d94e44ba89fe515c",
+    "dc475b047e23ac83",
     "ede5f76184a695fd",
     "ee117627f447d965",
     "f523dee992ba1556",
@@ -36,6 +37,7 @@
   ],
   "src/easel/api.json": [
     "18aeb7e04c766752",
+    "691e2a6935a7bb92",
     "bb5af1cb71850084",
     "e01b7a534107c788",
     "e7185c8164beae03"
@@ -104,6 +106,7 @@
     "69d1d01435334c32",
     "6fc05014752af624",
     "71d3ba31c77d6bd1",
+    "7657fc6ed17e310f",
     "7fde077579d52392",
     "845b43f53c7b1b18",
     "948acbb417e90318",
@@ -164,6 +167,10 @@
     "f066a3659a53e101",
     "f1d339a03a7c4c75"
   ],
+  "src/easel/post-processing-settings.d.ts": ["bba2b2ccca4dac26"],
+  "src/easel/post-processing-settings.js": ["53aa3ab75abfae22"],
+  "src/easel/post-processing.d.ts": ["c00df17de80c1e57"],
+  "src/easel/post-processing.js": ["dad7040e79f87e31"],
   "src/easel/sprites.d.ts": ["18a78ba35f78112c", "8e9d9a5610f28424", "c7f3f537afae8da9"],
   "src/easel/sprites.js": ["4264031feb51ce34", "4fc4896da4c395e5", "fff721b9db6dc5a5"],
   "src/easel/startup.js": [
@@ -198,6 +205,7 @@
     "5e7113ed924910e6",
     "60233c000df48b46",
     "623bc84c4cc41f14",
+    "67fdd039efbd320c",
     "7131a2c3e9de2d24",
     "713b84cd40097d27",
     "7b7acaee57dc352c",

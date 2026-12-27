@@ -24,6 +24,8 @@ import particlesSource from '../projects/template/src/easel/particles.js?raw';
 import spritesSource from '../projects/template/src/easel/sprites.js?raw';
 import staticObjectsSource from '../projects/template/src/easel/static-objects.js?raw';
 import worldUiSource from '../projects/template/src/easel/world-ui.js?raw';
+import postProcessingSource from '../projects/template/src/easel/post-processing.js?raw';
+import postProcessingSettingsSource from '../projects/template/src/easel/post-processing-settings.js?raw';
 import packageRuntimeSource from '../projects/template/src/easel/package-runtime.js?raw';
 import physicsSource from '../projects/template/src/easel/physics.js?raw';
 import physicsSettingsSource from '../projects/template/src/easel/physics-settings.js?raw';
@@ -68,6 +70,8 @@ const MODULES: Record<string, string> = {
   sprites: spritesSource,
   'static-objects': staticObjectsSource,
   'world-ui': worldUiSource,
+  'post-processing': postProcessingSource,
+  'post-processing-settings': postProcessingSettingsSource,
   'package-runtime': packageRuntimeSource,
   physics: physicsSource,
   'physics-settings': physicsSettingsSource,
@@ -183,12 +187,12 @@ export class PlayServer {
   }
 
   /**
-   * Tells all games that a material has changed.
+   * Tells all games that a material or post-processing profile has changed.
    * @param path Relative to the `public` folder.
    */
-  async updateMaterial(path: string): Promise<void> {
+  async updateAsset(path: string): Promise<void> {
     const server = await this.server?.catch(() => null);
-    server?.ws.send('easel:material', { path });
+    server?.ws.send('easel:asset', { path });
   }
 
   /** Call with every change of what packages show in the games. */

@@ -1,13 +1,15 @@
 /**
  * The types of the files that the Easel editor writes: `*.scene.json`, `*.prefab.json`,
- * `*.material.json`, `*.animgraph.json`, `*.sprite.json` and `texture-settings.json`. They let a code editor
- * complete and check what `load-scene.js` and your own code do with them.
+ * `*.material.json`, `*.postprocessing.json`, `*.animgraph.json`, `*.sprite.json` and
+ * `texture-settings.json`. They let a code editor complete and check what `load-scene.js` and your
+ * own code do with them.
  * See docs/scene-format.md and docs/assets.md of Easel for what every field means.
  */
 
 import type { Entity, Vec3 } from 'playcanvas';
 import type { LightSettings, SceneSettings } from './lighting.js';
 import type { ParticleSettings } from './particles.js';
+import type { PostProcessingChange } from './post-processing-settings.js';
 import type { SpriteSettings } from './sprites.js';
 import type { UiSettings } from './world-ui.js';
 import type {
@@ -153,6 +155,8 @@ export interface EaselCamera {
   rect?: [number, number, number, number];
   priority?: number;
   frustumCulling?: boolean;
+  /** Path of a `.postprocessing.json` file. */
+  postProcessing?: string | null;
 }
 
 /**
@@ -304,6 +308,12 @@ export interface EaselMaterial {
   offset?: [number, number];
   /** The fields of the images that use the second set of texture coordinates. */
   secondUv?: string[];
+}
+
+/** What is in a `.postprocessing.json` file. An effect that is not there is off. */
+export interface EaselPostProcessing extends PostProcessingChange {
+  format: 'easel-post-processing';
+  version: 1;
 }
 
 /** What is in a `.animgraph.json` file. */

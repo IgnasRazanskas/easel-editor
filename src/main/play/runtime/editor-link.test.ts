@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { Application, NullGraphicsDevice, type AppBase, type StandardMaterial } from 'playcanvas';
+import {
+  Application,
+  Asset,
+  Entity,
+  NullGraphicsDevice,
+  type AppBase,
+  type StandardMaterial,
+} from 'playcanvas';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 interface Game {
@@ -213,13 +220,39 @@ it('changes materials that the game uses in place', async () => {
   const material = asset.resource as StandardMaterial;
   await connect().start(game);
   files['/Red.material.json'] = { color: [0, 0, 1], metalness: 1 };
-  send('easel:material', { path: 'Red.material.json' });
-  send('easel:material', { path: 'Unused.material.json' });
+  send('easel:asset', { path: 'Red.material.json' });
+  send('easel:asset', { path: 'Unused.material.json' });
   await expect.poll(() => material.diffuse.b).toBe(1);
   expect(asset.resource).toBe(material);
   expect(material.diffuse.r).toBe(0);
   expect(material.metalness).toBe(1);
   expect(app.assets.find('Unused.material.json')).toBeNull();
+});
+
+it('shows a changed profile on the cameras that have it, without what scripts changed', async () => {
+  const profile = (intensity: number): object => ({ bloom: { enabled: true, intensity } });
+  const asset = new Asset('Night.postprocessing.json', 'json', {
+    url: '/Night.postprocessing.json',
+  });
+  asset.resource = profile(0.2);
+  asset.loaded = true;
+  app.assets.add(asset);
+  const [camera, other] = [0, 1].map(() => {
+    const entity = new Entity();
+    entity.addComponent('camera');
+    app.root.addChild(entity);
+    return entity.camera!;
+  });
+  camera!.postProcessing.use(asset.resource as object);
+  camera!.postProcessing.set({ bloom: { size: 3 }, vignette: { enabled: true } });
+  expect(camera!.postProcessing.settings.bloom).toMatchObject({ intensity: 0.2, size: 3 });
+  await connect().start(game);
+  files['/Night.postprocessing.json'] = profile(0.9);
+  send('easel:asset', { path: 'Night.postprocessing.json' });
+  await expect.poll(() => camera!.postProcessing.settings.bloom.intensity).toBe(0.9);
+  expect(camera!.postProcessing.settings.bloom.size).toBe(7);
+  expect(camera!.postProcessing.settings.vignette.enabled).toBe(false);
+  expect(other!.postProcessing.profile).toBeNull();
 });
 
 it('follows packages, and says once the game need not wait for them anymore', async () => {

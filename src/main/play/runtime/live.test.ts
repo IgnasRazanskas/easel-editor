@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   Application,
+  Asset,
   createScript,
   Entity,
   NullGraphicsDevice,
@@ -95,6 +96,32 @@ it('changes what was edited and leaves the rest as the game made it', async () =
   expect(a.getLocalEulerAngles().y).toBeCloseTo(90);
   expect(a.light).toMatchObject({ intensity: 3, range: 7 });
   expect(b.getLocalPosition().x).toBe(9);
+});
+
+it('gives cameras the effects of their profile, and follows a change of it', async () => {
+  for (const [name, effect] of Object.entries({ A: 'bloom', B: 'vignette' })) {
+    const path = `${name}.postprocessing.json`;
+    const asset = new Asset(path, 'json', { url: `/${path}` });
+    asset.resource = { [effect]: { enabled: true } };
+    asset.loaded = true;
+    app.assets.add(asset);
+  }
+  const camera = (postProcessing: string | null): EaselObject =>
+    object('a', { type: 'camera', postProcessing });
+  const shown = (): string[] =>
+    Object.entries(find('a').camera!.postProcessing.settings).flatMap(([name, { enabled }]) =>
+      enabled ? [name] : [],
+    );
+  await start(scene([camera('A.postprocessing.json')]));
+  expect(shown()).toEqual(['bloom']);
+  await live.update(scene([camera('B.postprocessing.json')]));
+  expect(shown()).toEqual(['vignette']);
+  await live.update(scene([camera(null)]));
+  expect(shown()).toEqual([]);
+  await live.update(
+    scene([camera(null), object('b', { type: 'camera', postProcessing: 'A.postprocessing.json' })]),
+  );
+  expect(find('b').camera!.postProcessing.settings.bloom.enabled).toBe(true);
 });
 
 it('adds, moves, switches and removes components and objects', async () => {
