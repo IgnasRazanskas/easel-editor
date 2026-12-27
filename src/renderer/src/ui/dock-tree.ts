@@ -11,6 +11,7 @@ export const PANEL_IDS = [
   'versionControl',
   'claude',
   'console',
+  'game',
 ] as const;
 export type EaselPanelId = (typeof PANEL_IDS)[number];
 

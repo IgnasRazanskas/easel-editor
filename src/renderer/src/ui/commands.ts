@@ -60,9 +60,10 @@ function selectAll(ctx: CommandContext): void {
   }
 }
 
-/** Panels with text and files, where Copy and the like cannot be meant for the selected objects. */
+/** Panels with text and files, or with the game, where Copy and the like cannot be meant for the selected objects. */
 function isAboutText(area: FocusArea | null): boolean {
-  if (area === 'versionControl' || area === 'claude' || area === 'console') return true;
+  const areas: (FocusArea | null)[] = ['versionControl', 'claude', 'console', 'game'];
+  if (areas.includes(area)) return true;
   // The consoles of packages.
   return Boolean(document.activeElement?.closest('.output-view'));
 }

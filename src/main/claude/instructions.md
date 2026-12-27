@@ -221,6 +221,9 @@ With their next message, you have its docs and tools.
   add times to logs.
 - If a game is slow, ask the user to press the tilde key in the Play window, click the frame rate and tell
   you the numbers, before you change anything. Page `projects` says what each one means and what lowers it.
+- **Play in Editor** (`Ctrl+Shift+P`) runs the game in the **Game** tab, with **Pause** and **Step** for single frames.
+  Suggest it to look at something frame by frame. The user starts and stops it; your `play` opens a Play window, and
+  `read_console` reads both. That game does not follow edits: after a change, the user has to start it again.
 - A Play window with two games has a divider the user drags, or right-clicks to make the two even.
   Easel remembers it as `playSplit` in `.easel/user.json`; do not edit that.
 

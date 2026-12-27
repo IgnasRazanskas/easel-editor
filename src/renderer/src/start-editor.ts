@@ -19,12 +19,16 @@ import { DocumentController } from './ui/document-controller';
 import { hideDragImages, ignoreStrayFiles } from './ui/drag-types';
 import { editorActions } from './ui/editor-actions';
 import type { EditorLoading } from './ui/editor-loading';
+import { EditorPlay } from './ui/editor-play';
+import { editorPlayButtons } from './ui/editor-play-buttons';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
 import { h } from './ui/dom';
 import { FormerParts } from './extensions/former-parts';
 import { startExtensions } from './extensions/start-extensions';
 import { openSceneSettings } from './ui/scene-settings';
+import { GamePanel } from './ui/game-panel';
+import './ui/game-panel.css';
 import { openGameSettings } from './ui/game-settings';
 import './ui/game-settings.css';
 import { InspectorSections } from './extensions/inspector-sections';
@@ -33,7 +37,7 @@ import { createLayout } from './ui/layout';
 import { showNotification } from './ui/notifications';
 import { PhoneTest } from './ui/phone-test';
 import './ui/phone-test.css';
-import { PlayController } from './ui/play-controller';
+import { PlayController, sceneToPlay } from './ui/play-controller';
 import { showObjectRadialMenu } from './ui/object-actions';
 import { acceptPackageLinks } from './ui/package-drop';
 import { PackageManager } from './ui/package-manager';
@@ -66,7 +70,9 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   const layout = createLayout(root);
   const bridge = window.easel;
   const notify = (message: string): void => showNotification(message);
-  const documents = new DocumentController(editor, bridge, notify);
+  // Before it asks about unsaved changes.
+  const stopGame = (): void => editorPlay.stop();
+  const documents = new DocumentController(editor, bridge, notify, stopGame);
   const settings = new UserSettingsStore((changed) => bridge?.saveUserSettings(changed));
   const packages =
     bridge &&
@@ -138,6 +144,32 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     await settled();
     return { scene, path };
   };
+  const gamePanel = new GamePanel(() => bridge?.editorPlay.restart());
+  layout.gameView.replaceChildren(gamePanel.note);
+  root.append(gamePanel.frame);
+  const editorPlay = new EditorPlay({
+    bridge: bridge?.editorPlay,
+    panel: gamePanel,
+    readScene: () => sceneToPlay(editor, notify, settled),
+    open: (start) => extensions.play.open(start),
+    showPanel: () => {
+      // The messages of the game before are about something that may be solved by now.
+      log.clearGame();
+      const { area } = focus;
+      const goBack = layout.showForNow('game');
+      return () => {
+        goBack();
+        if (area && focus.area === 'game') focus.moveTo(area);
+      };
+    },
+    notify,
+  });
+  editorPlay.events.on('changed', () => {
+    root.classList.toggle('is-playing', editorPlay.state !== 'stopped');
+  });
+  layout.onClose('game', stopGame);
+  // For what opens a scene without asking, such as an older version of the project.
+  editor.events.on('scene-replaced', stopGame);
   const toolbar = new Toolbar(
     editor,
     play,
@@ -147,6 +179,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       game.pauseWhileEditing = pausePlayWhileEditing;
       settings.update({ pausePlayWhileEditing });
     },
+    editorPlayButtons(editorPlay),
   );
   settings.events.on('loaded', ({ playInstances, pausePlayWhileEditing }) => {
     toolbar.playInstances = playInstances;
@@ -356,6 +389,9 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     if (command.kind === 'find-action') return void findAction();
     if (command.kind === 'packages') return packages?.open();
     if (command.kind === 'package-command') return extensions.runCommand(command.id);
+    if (command.kind === 'play-in-editor') return editorPlay.toggle();
+    // It can open something to type in, also when the user chose it with the mouse during a game.
+    gamePanel.returnKeys();
     if (command.kind === 'version-control') return layout.show('versionControl');
     if (command.kind === 'console') return layout.show('console');
     if (command.kind === 'claude') {

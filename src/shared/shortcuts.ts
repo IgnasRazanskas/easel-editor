@@ -37,7 +37,8 @@ const TAKEN = new Set(
     'W, E, R, F, X, N, V, Delete, F2, F11, Shift+S',
     'Ctrl+A, Ctrl+C, Ctrl+D, Ctrl+M, Ctrl+N, Ctrl+O, Ctrl+P, Ctrl+Q, Ctrl+R, Ctrl+S, Ctrl+T',
     'Ctrl+V, Ctrl+W, Ctrl+X, Ctrl+Y, Ctrl+Z, Ctrl+0, Ctrl+Shift+B, Ctrl+Shift+C, Ctrl+Shift+G',
-    'Ctrl+Shift+I, Ctrl+Shift+L, Ctrl+Shift+N, Ctrl+Shift+R, Ctrl+Shift+S, Ctrl+Shift+Z, Alt+F4',
+    'Ctrl+Shift+I, Ctrl+Shift+L, Ctrl+Shift+N, Ctrl+Shift+P, Ctrl+Shift+R, Ctrl+Shift+S',
+    'Ctrl+Shift+Z, Alt+F4',
   ]
     .flatMap((line) => line.split(', '))
     .map((text) => acceleratorOf(parseShortcut(text))),

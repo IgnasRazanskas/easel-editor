@@ -166,6 +166,12 @@ export function buildMenu(
           accelerator: 'CmdOrCtrl+P',
           click: send({ kind: 'play' }),
         },
+        {
+          id: 'edit.play-in-editor',
+          label: 'Play in Editor',
+          accelerator: 'CmdOrCtrl+Shift+P',
+          click: send({ kind: 'play-in-editor' }),
+        },
       ],
     },
     {

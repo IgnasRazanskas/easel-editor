@@ -127,7 +127,7 @@ export class EditorTools {
 
   private async describe(windows: readonly PlayWindow[]): Promise<string> {
     const players = windows.flatMap((window) => window.players);
-    if (players.length === 0) return 'No Play window is open.';
+    if (players.length === 0) return 'No game is running.';
     const texts = await Promise.all(players.map(describeGame));
     if (texts.length === 1) return texts[0]!;
     return texts.map((text, i) => `Game ${i + 1}: ${text}`).join('\n\n');

@@ -39,13 +39,17 @@ export class Toolbar {
   private readonly packageButtons = h('div', { class: 'package-tools' });
   private readonly packageGroups = new Map<string, HTMLElement>();
 
-  /** @param playControls Buttons to show next to Play. */
+  /**
+   * @param playControls Buttons to show next to Play.
+   * @param playInEditor Those of Play in Editor, right beside it.
+   */
   constructor(
     editor: Editor,
     onPlay: () => void,
     onInstancesChange: (instances: PlayInstances) => void = () => undefined,
     playControls: readonly HTMLElement[] = [],
     onPauseChange: (pauseWhileEditing: boolean) => void = () => undefined,
+    playInEditor: HTMLElement | null = null,
   ) {
     const group = h('div', {
       class: 'tool-group',
@@ -99,6 +103,7 @@ export class Toolbar {
         this.instances.button,
         this.instances.menu,
       ),
+      playInEditor,
       this.packageButtons,
       ...playControls,
     );

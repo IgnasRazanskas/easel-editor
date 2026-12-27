@@ -74,6 +74,36 @@ it('tells when a panel comes to the front or is opened again', () => {
   expect(shown).toHaveBeenCalledTimes(2);
 });
 
+it('opens the Game for as long as it plays, and then goes back to what it covered', () => {
+  let goBack = layout.showForNow('game');
+  expect(areas()).toEqual(['Hierarchy', 'Scene+Game', 'Project', 'Inspector']);
+  expect(inFront()).toContain('game');
+  goBack();
+  expect(inFront()).toContain('scene');
+
+  goBack = layout.showForNow('game');
+  layout.show('scene');
+  goBack();
+  expect(inFront()).toContain('scene');
+  layout.show('game');
+  layout.showForNow('game')();
+  expect(inFront()).toContain('game'); // it was there before
+});
+
+it('tells when a tab is closed, but not when it is moved', () => {
+  const closed = vi.fn();
+  layout.onClose('game', closed);
+  layout.show('game');
+  layout.reset();
+  expect(closed).toHaveBeenCalledTimes(1);
+  layout.show('game');
+  layout.show('scene');
+  layout.show('console');
+  expect(closed).toHaveBeenCalledTimes(1);
+  layout.close('game');
+  expect(closed).toHaveBeenCalledTimes(2);
+});
+
 it('opens AI Code beside the Inspector, so the scene stays in sight', () => {
   layout.show('claude');
   expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector+AI Code']);

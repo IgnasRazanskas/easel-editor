@@ -882,6 +882,10 @@ Each has its own page, input and console.
 Every click opens another window. The windows follow what you change in the scene, see
 [Editing while the game runs](#editing-while-the-game-runs), and close with the project.
 
+[**Play in Editor**](editor.md#play-in-editor) runs one game in the **Game** tab of the editor instead. That
+game is served in the same way, so all below is true for it too, except that it keeps the scene that it
+started with, and that its Static objects are not merged.
+
 Easel gives each player the lowest free number in the project, starting at **1**. Closing player
 1 while player 2 runs frees 1 for the next launch. Each number has its own browser profile for
 all scenes of that project. Persistent cookies, local storage, IndexedDB and console filters
@@ -993,7 +997,8 @@ What you change in the scene appears in its open Play windows at once, without a
 without saving: moving, rotating or scaling with the gizmos, values in the Inspector, new,
 duplicated, deleted, renamed and reordered objects, components, tags, Undo and Redo, the Scene
 Settings with baked light, and objects that change because a prefab was saved. While something is
-dragged, the windows get about 20 updates a second.
+dragged, the windows get about 20 updates a second. The game of
+[Play in Editor](editor.md#play-in-editor) does not follow changes and has a **Pause** button of its own.
 
 **Pause while editing**, in the menu of the arrow next to Play, is on by default. The first edit
 then holds all Play windows of the scene, so nothing falls while you move and add platforms. They

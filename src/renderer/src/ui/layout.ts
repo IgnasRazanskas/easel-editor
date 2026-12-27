@@ -1,4 +1,4 @@
-import { Dock, PANEL_SHOWN, type DockPanel } from './dock';
+import { Dock, PANEL_CLOSED, PANEL_SHOWN, type DockPanel } from './dock';
 import {
   defaultTree,
   parseTree,
@@ -30,10 +30,14 @@ export interface Layout {
   claudeView: HTMLElement;
   /** Hosts the problems and the messages of games, like {@link animGraphView}. */
   consoleView: HTMLElement;
+  /** Hosts what the Game panel shows while no game runs in it. */
+  gameView: HTMLElement;
   /** Along the bottom of the window, below the panels. */
   statusBar: HTMLElement;
   /** Calls back each time a panel is opened, or comes to the front. */
   onShow(panel: EaselPanelId, listener: () => void): void;
+  /** Calls back each time the tab of a panel is closed. */
+  onClose(panel: EaselPanelId, listener: () => void): void;
   /** All panels, also closed ones and those of packages. */
   panels(): { id: PanelId; title: string }[];
   /** The element of a panel of Easel, which stays the same wherever it is moved. */
@@ -47,6 +51,8 @@ export interface Layout {
   mount(panels: LayoutPanels): void;
   /** Makes sure a panel can be seen, also if it is behind another one. */
   show(panel: PanelId): void;
+  /** Like {@link show}. Returns what goes back to the panel that was in front of it, if any. */
+  showForNow(panel: PanelId): () => void;
   isActive(panel: PanelId): boolean;
   close(panel: PanelId): void;
   /** The panel that fills the window, if one does. */
@@ -92,6 +98,7 @@ export function createLayout(root: HTMLElement): Layout {
   const versionControlView = h('div', { class: 'panel-body' });
   const claudeView = h('div', { class: 'panel-body' });
   const consoleView = h('div', { class: 'panel-body' });
+  const gameView = h('div', { class: 'panel-body game-view' });
   const statusBar = h('div', { class: 'status-bar' });
 
   const panel = (id: PanelId, title: string, ...content: HTMLElement[]): DockPanel => ({
@@ -112,6 +119,7 @@ export function createLayout(root: HTMLElement): Layout {
     // Its id is from when it only had Claude. Saved arrangements have it.
     claude: panel('claude', 'AI Code', claudeView),
     console: panel('console', 'Console', consoleView),
+    game: panel('game', 'Game', gameView),
   };
   const dock = new Dock(panels, loadTree() ?? defaultTree(), saveTree);
 
@@ -126,8 +134,10 @@ export function createLayout(root: HTMLElement): Layout {
     versionControlView,
     claudeView,
     consoleView,
+    gameView,
     statusBar,
     onShow: (id, listener) => panels[id].element.addEventListener(PANEL_SHOWN, listener),
+    onClose: (id, listener) => panels[id].element.addEventListener(PANEL_CLOSED, listener),
     panels: () => dock.list(),
     panelElement: (id) => panels[id].element,
     addPackagePanel(id, { title, beside, opens, onShow }) {
@@ -155,6 +165,7 @@ export function createLayout(root: HTMLElement): Layout {
       projectBody.replaceChildren(contents.project);
     },
     show: (id) => dock.open(id),
+    showForNow: (id) => dock.openForNow(id),
     isActive: (id) => dock.isActive(id),
     close: (id) => dock.close(id),
     get fullscreen() {

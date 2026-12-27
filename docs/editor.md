@@ -75,7 +75,7 @@ until then; **File ▸ All Projects…**, **Open Project…** and **New Project�
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ File  Edit  GameObject  View                                         │
-│ [Move][Rotate][Scale] [Global ▾] [Snap|▾]   [▶|▾]            [Build] │
+│ [Move][Rotate][Scale] [Global ▾] [Snap|▾]   [▶|▾] [▣|❚❚|▶❙]  [Build] │
 ├───────────────┬──────────────────────────────────────┬───────────────┤
 │ Hierarchy  [+]│ Scene   [▦|●|◐|◉|▾] [Grid] [Gizmos|▾]  │ Inspector │
 │  Camera       │                                      │               │
@@ -98,8 +98,8 @@ The line at the very bottom shows [errors and warnings](#status-line-and-console
 The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the
 [gizmo space](#gizmo-space) button (**Global**, **Local**, **Normal**, **View** or **Parent**,
 `X`), the **Snap** button with its mode, base and steps
-([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`), the [instance count](#play), and
-the phone and QR code buttons to [test on a phone](#test-on-a-phone).
+([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`), the [instance count](#play), the
+buttons of [Play in Editor](#play-in-editor) (`Ctrl+Shift+P`), and the phone and QR code buttons to [test on a phone](#test-on-a-phone).
 
 Use [**Game Settings**](game-settings.md) for startup and render layers and
 [**Scene Settings**](scene-format.md#scene-settings) for gravity, lighting, fog, the skybox
@@ -127,8 +127,8 @@ those two, and the Inspector on the right at full height. Drag the borders to re
 Right-click a tab or the empty part of its bar and choose **Add Tab** ▸ **Hierarchy**, **Scene**,
 **Inspector**, **Project**, [**Animation Graph**](#animation-graph-panel),
 [**Version Control**](version-control.md), [**AI Code**](claude-code.md),
-[**Console**](#status-line-and-console) or a [panel of a package](editor-packages.md#panels).
-The panel opens at
+[**Console**](#status-line-and-console), [**Game**](#play-in-editor) or a
+[panel of a package](editor-packages.md#panels). The panel opens at
 the end of that bar and becomes active. Each panel has one tab, so panels that are already open,
 on this bar or any other, are greyed out; drag a tab to move an open panel. Near the window's right edge, the submenu opens to the left.
 
@@ -155,7 +155,7 @@ drag, a text field and a chat that is working in AI Code take `Esc` first.
 Easel remembers the arrangement, including closed panels and active tabs, across all projects
 in local storage under `easel.layout`. No project files change. **View ▸ Reset Layout** restores
 the four default panels in their original positions and closes the Animation Graph, Version
-Control, AI Code and Console tabs.
+Control, AI Code, Console and Game tabs. Closing the Game tab, also in this way, stops the game in it.
 
 A panel of a package opens by itself the first time. After that it is where the user left it, also
 if that is closed, in every project that links the package. `easel.layout.packages` in local storage
@@ -184,8 +184,8 @@ The Console lists one row for each problem and message, with its origin at the e
   of the package, or the place in a script that they name. They go away when its code changes, or when
   it is removed or turned off. Also what is wrong now in a [console of a package](editor-packages.md#consoles),
   such as an error in a rule of a multiplayer game.
-- **Game 1**, **Game 2**: what the games in Play windows print, with the time. The number is that of
-  the player. A message repeated in a row by the same calls is one row with a count. The last 1000
+- **Game 1**, **Game 2**: what the games in Play windows and in [Play in Editor](#play-in-editor) print,
+  with the time. The number is that of the player. A message repeated in a row by the same calls is one row with a count. The last 1000
   rows are kept.
 
 A place in a file is shown as `path:line`, such as `src/scripts/fly.mjs:3`, without the column. A
@@ -219,7 +219,7 @@ How to use it:
   Rows without a known place do nothing.
 - The buttons on the right show or hide errors, warnings and logs, and have their numbers.
   **Search** finds rows with all of the words in their text, file or origin.
-- **Clear** removes what games printed, and so does pressing **Play**. Problems cannot be cleared:
+- **Clear** removes what games printed, and so does pressing **Play** or **Play in Editor**. Problems cannot be cleared:
   they go away by themselves once they are solved.
 
 Everything updates by itself: the code when a file is saved, the scene as it is edited. Problems do
@@ -1476,7 +1476,7 @@ and dragging clips into the graph are unsupported.
 | Menu       | Items                                                                                                                                                                                                                                                                                                   |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, [Add Multiplayer Server…](packages.md#multiplayer), Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`)                                          |
-| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window                                                                                                                                                                                    |
+| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window, Play in Editor                                                                                                                                                                    |
 | GameObject | Create Empty, 3D Object ▸ the seven meshes, Transform ▸ the [Transform actions](#transform-actions)                                                                                                                                                                                                     |
 | View       | [Find Action…](#finding-actions) (`Ctrl+T`), Reload, Toggle Developer Tools, Actual Size, Zoom In, Zoom Out, Toggle Full Screen, [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout |
 
@@ -1539,6 +1539,7 @@ project, or closing the window with unsaved changes asks whether to discard them
 | Deselect                     | `Esc`; during a box selection it restores the old one                 |
 | New / Open / Save / Save As  | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S`                       |
 | Play in a new window         | `Ctrl+P`                                                              |
+| Start / stop Play in Editor  | `Ctrl+Shift+P` (`Cmd+Shift+P` on macOS), also in the game             |
 | Build Game                   | `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS)                               |
 | Version Control panel        | `Ctrl+Shift+G` (`Cmd+Shift+G` on macOS)                               |
 | AI Code panel                | `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS)                               |
@@ -1663,9 +1664,53 @@ Click either game before pressing `F12` to inspect just that instance, or right-
 and choose **Inspect**. For player profiles, keys and consoles see
 [Play in the editor](projects.md#play-in-the-editor).
 
+### Play in Editor
+
+**Play in Editor** runs one game in the **Game** tab of the editor window instead of in a window of its
+own. Its three joined buttons are right of Play:
+
+- The **framed triangle** starts the game with the open scene, unsaved changes included, and brings the
+  Game tab to the front. While the game runs, the button is orange, and a click on it stops the game. So
+  does `Ctrl+Shift+P` (`Cmd+Shift+P` on macOS) or **Edit ▸ Play in Editor**, which start it too.
+- **Pause** holds the game and is orange meanwhile. Click it again to go on. The game is still drawn, and
+  [what stops](projects.md#editing-while-the-game-runs) is the same as in a Play window that waits.
+- **Step** runs a single frame of 1/60 second of a game that is paused. If it is not, it pauses it.
+
+There is one such game at most. It can run next to Play windows, which stay as they are, and counts as a
+player like theirs: it gets the [lowest free number](projects.md#play-in-the-editor) and the saved data
+of that player.
+
+**Orange means that a game runs in the editor.** The Game tab is orange, also while another tab is in front
+of it, and so is the border around the game. After Stop, the tab that the Game tab covered comes back.
+
+- **Changes.** The game has the scene as it was when it started, and does not follow what you change. The
+  Scene view, Hierarchy and Inspector show the scene, not the running game: what you change there is a normal
+  edit, with Undo and Save, and the next start has it. Use [**Play**](#play) to see edits in a running game.
+- **Scripts.** Saving a script starts the game over, with the scene as it was at the first start. A paused
+  game stays paused.
+- **Keys.** The game has the keys from the start and after a click in it, and all of them then, also
+  `Ctrl+S`. Only `Ctrl+Shift+P` still stops it, and the
+  [keys of a Play window](projects.md#play-in-the-editor), `F5`, `F11`, `F12` and the tilde key, work too.
+  After a click anywhere else, the editor has the keys. `Esc` frees a locked mouse.
+- **Size.** The game is as large as its tab. Drag the tab to another place at any time; the game goes on.
+  `Shift`+`Space` with the mouse over the game, after a click outside of it, fills the window with it below the
+  toolbar. For the other panels again, click an empty part of the toolbar and press `Esc`. A game that asks
+  for the full screen gets it, as in a Play window, and `Esc` leaves it.
+- **Behind another tab**, and while another window covers Easel, the game goes on at full speed.
+- **Problems.** The game has a process of its own. One that does not respond can be stopped like any other.
+  After a crash, the tab says **The game crashed.** with a **Restart** button.
+- Closing the Game tab, or opening another scene, prefab or project, stops the game first. Easel then asks
+  about unsaved changes as usual.
+- [Static objects](scene-format.md#static-objects) are not merged, so big scenes can run slower than in Play
+  windows and the finished game.
+
+Without a game, the Game tab says how to start one. It is closed at first, opens with the first
+start beside the Scene, and stays where you put it. Not possible: two players in the tab, a fixed size or
+aspect ratio, and seeing or changing the objects of the running game in the Hierarchy, Inspector or Scene view.
+
 ### Test on a phone
 
-Right of Play are two joined buttons, a phone and a QR code:
+Right of the buttons of Play in Editor are two joined buttons, a phone and a QR code:
 
 - The **phone** starts a server with the open scene, unsaved changes included, and opens the
   **Test on Phone** window. The button is blue while the server is on. Click it again to stop the

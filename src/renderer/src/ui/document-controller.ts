@@ -16,10 +16,12 @@ import { reasonOf } from './reason-of';
 export class DocumentController implements PrefabMode {
   private projectName: string | null = null;
 
+  /** @param beforeOpening Called when another scene or prefab opens, before anything is asked. */
   constructor(
     private readonly editor: Editor,
     private readonly bridge: EaselBridge | undefined,
     private readonly notify: (message: string) => void,
+    private readonly beforeOpening: () => void = () => undefined,
   ) {
     editor.events.on('document-changed', () => this.syncDocumentState());
     editor.events.on('prefab-mode-changed', () => this.syncDocumentState());
@@ -29,12 +31,14 @@ export class DocumentController implements PrefabMode {
   }
 
   async newScene(): Promise<void> {
+    this.beforeOpening();
     if (!(await this.leavePrefabMode()) || !(await this.confirmDiscard())) return;
     this.editor.newScene();
   }
 
   async openScene(): Promise<void> {
     const bridge = this.requireBridge();
+    if (bridge) this.beforeOpening();
     if (!bridge || !(await this.leavePrefabMode()) || !(await this.confirmDiscard())) return;
     const file = await bridge.openScene();
     if (file) this.openFile(file);
@@ -46,6 +50,7 @@ export class DocumentController implements PrefabMode {
    */
   async openSceneFile(path: string): Promise<void> {
     const bridge = this.requireBridge();
+    if (bridge) this.beforeOpening();
     if (!bridge || !(await this.leavePrefabMode()) || !(await this.confirmDiscard())) return;
     try {
       this.openFile(await bridge.openSceneFile(path));
@@ -116,6 +121,7 @@ export class DocumentController implements PrefabMode {
   async openPrefab(prefab: Prefab, instance: GameObject | null = null): Promise<void> {
     // It is open already, maybe with changes that would be lost.
     if (this.editor.focus?.prefab === prefab.id) return;
+    this.beforeOpening();
     if (!(await this.confirmLeavePrefab())) return;
     try {
       this.editor.openPrefab(prefab, instance);

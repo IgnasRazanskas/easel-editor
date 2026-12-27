@@ -799,7 +799,8 @@ For errors in the code of the package itself, throw: Easel [shows them](#errors)
 
 ## Play
 
-`easel.play` takes part when the user presses [**Play**](editor.md#play):
+`easel.play` takes part when the user presses [**Play**](editor.md#play) or
+[**Play in Editor**](editor.md#play-in-editor):
 
 ```js
 easel.play.before(async ({ signal, message }) => {
@@ -817,6 +818,8 @@ easel.play.onStop(() => easel.notify('Good game!'));
 | `onStop(listener)`  | Calls back when the last Play window is closed                                                |
 | `isPlaying`         | Whether a Play window is open                                                                 |
 
+- The game of Play in Editor counts as a Play window in all of this. It opens with its button and closes
+  when it stops.
 - The window opens at once, and says **Waiting for Tree Baker…** with the title of the package, or what
   `message` gives it: **Tree Baker: Baking trees…** The **Play** button is busy meanwhile.
 - Several packages get ready one after the other.

@@ -32,6 +32,28 @@ function start(choice: PrefabChangesChoice = 'cancel') {
   return { editor, lamp, prefab, bridge, documents, notify, edited, change };
 }
 
+it('stops the game before it asks about changes, also if the user then stays', async () => {
+  const { editor, prefab, bridge } = start();
+  const calls: string[] = [];
+  bridge.confirmDiscard.mockImplementation(() => {
+    calls.push('ask');
+    return Promise.resolve(false);
+  });
+  const documents = new DocumentController(
+    editor,
+    bridge as unknown as EaselBridge,
+    () => undefined,
+    () => calls.push('stop'),
+  );
+  editor.createEmpty();
+  await documents.newScene();
+  await documents.openSceneFile('public/Other.scene.json');
+  expect(calls).toEqual(['stop', 'ask', 'stop', 'ask']);
+  await documents.openPrefab(prefab);
+  await documents.openPrefab(prefab); // it is open already
+  expect(calls).toHaveLength(5);
+});
+
 describe('saving in prefab mode', () => {
   it('saves only the prefab, and leaves the scene to be saved on its own', async () => {
     const { editor, lamp, prefab, bridge, documents, edited, change } = start();

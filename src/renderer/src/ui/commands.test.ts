@@ -79,7 +79,7 @@ function press(code: string, init: KeyboardEventInit = {}, target: EventTarget =
   return handleShortcut(ctx, event);
 }
 
-it.each<FocusArea>(['versionControl', 'claude', 'console', 'package:trees/log'])(
+it.each<FocusArea>(['versionControl', 'claude', 'console', 'game', 'package:trees/log'])(
   'leaves the selection alone in %s',
   (panel) => {
     // Packages can have panels for objects too, but not their consoles.

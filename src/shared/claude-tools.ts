@@ -395,7 +395,8 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   {
     name: 'read_console',
     title: 'Read the console',
-    description: 'What the games in the open Play windows have printed so far.',
+    description:
+      'What the games in the open Play windows and in the Game tab of the editor have printed so far.',
     inputSchema: input(),
     inMain: true,
   },

@@ -28,6 +28,10 @@ const markup = {
   soundOff: `<svg ${attrs}><path d="M2 6h2.5L8 3v10L4.5 10H2z"/><path d="M10.5 6l4 4M14.5 6l-4 4"/></svg>`,
   repeat: `<svg ${attrs}><path d="M3 6.5V5a1.5 1.5 0 0 1 1.5-1.5h7M11 1.8 13 3.5 11 5.2M13 9.5V11a1.5 1.5 0 0 1-1.5 1.5h-7M5 14.2 3 12.5 5 10.8"/></svg>`,
   stop: `<svg ${attrs}><path d="M3.5 3.5h9v9h-9z" fill="currentColor"/></svg>`,
+  /** Runs one frame. */
+  step: `<svg ${attrs}><path d="M3.5 3.2v9.6L10 8z" fill="currentColor"/><path d="M12.3 3.2v9.6" stroke-width="1.8"/></svg>`,
+  /** A game inside of the window. {@link play} opens one of its own. */
+  playInEditor: `<svg ${attrs}><rect x="1.8" y="2.3" width="12.4" height="11.4" rx="1.2"/><path d="M6.3 5.2v5.6L11 8z" fill="currentColor"/></svg>`,
   pause: `<svg ${attrs}><path d="M4 3h2.5v10H4zM9.5 3H12v10H9.5z" fill="currentColor"/></svg>`,
   audioListener: `<svg ${attrs}><path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2"/><rect x="2" y="9.5" width="3" height="4.5" rx="1"/><rect x="11" y="9.5" width="3" height="4.5" rx="1"/></svg>`,
   lock: `<svg ${attrs}><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`,

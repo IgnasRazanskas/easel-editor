@@ -28,6 +28,8 @@ export interface DockPanel {
 
 /** The event that the element of a panel gets when it was closed or behind another, and is not now. */
 export const PANEL_SHOWN = 'panel-shown';
+/** The event that the element of a panel gets when its tab was closed. */
+export const PANEL_CLOSED = 'panel-closed';
 
 /** An area cannot be made smaller than this by dragging. The style sheet has the same limits. */
 const MIN_SIZE_PX = { x: 120, y: 80 };
@@ -108,9 +110,11 @@ export class Dock {
   /** Arranges all panels anew. */
   arrange(tree: DockNode): void {
     this.setFullscreen(null);
+    const closed = [...this.panels].filter(([id]) => this.hasPlaceFor(id) && !groupWith(tree, id));
     this.tree = tree;
     this.render();
     this.onChange(tree);
+    for (const [, { element }] of closed) element.dispatchEvent(new Event(PANEL_CLOSED));
   }
 
   /**
@@ -119,22 +123,36 @@ export class Dock {
    * sight.
    */
   open(panel: PanelId): void {
-    const known = this.panels.get(panel);
-    if (!known) return;
+    if (!this.panels.has(panel)) return;
     if (this._fullscreen && this._fullscreen !== panel) this.setFullscreen(null);
     const group = groupWith(this.tree, panel);
     if (!group) {
-      const neighbour = known.beside ?? OPENS_BESIDE[panel];
-      // Where the neighbour would open, if that is closed too.
-      const near = [neighbour, neighbour && OPENS_BESIDE[neighbour], 'scene'] as const;
-      const [beside] = near.flatMap((id) => (id && groupWith(this.tree, id)) || []);
-      this.addTab(beside ?? this.shownGroups()[0]!, panel);
+      this.addTab(this.groupBeside(panel), panel);
       return;
     }
     if (group.active === panel) return;
     group.active = panel;
     this.showActive(group);
     this.onChange(this.tree);
+  }
+
+  /** Where a closed panel opens. */
+  private groupBeside(panel: PanelId): DockGroup {
+    const neighbour = this.panels.get(panel)?.beside ?? OPENS_BESIDE[panel];
+    // Where the neighbour would open, if that is closed too.
+    const near = [neighbour, neighbour && OPENS_BESIDE[neighbour], 'scene'] as const;
+    const [beside] = near.flatMap((id) => (id && groupWith(this.tree, id)) || []);
+    return beside ?? this.shownGroups()[0]!;
+  }
+
+  /** Like {@link open}. Returns what brings back the panel that was in front there, if it still can. */
+  openForNow(panel: PanelId): () => void {
+    const covered = this.activeOf(groupWith(this.tree, panel) ?? this.groupBeside(panel));
+    this.open(panel);
+    return () => {
+      const isBeside = covered && groupWith(this.tree, panel)?.tabs.includes(covered);
+      if (isBeside && this.isActive(panel)) this.open(covered);
+    };
   }
 
   private move(panel: PanelId, target: DockTarget): void {

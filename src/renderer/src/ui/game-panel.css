@@ -1,0 +1,87 @@
+/* What belongs to the running game, so it does not look like something that is selected. */
+:root {
+  --playing: #f58220;
+  --on-playing: #1c1004;
+}
+
+/*
+ * The game lies on top of its panel instead of in it, see ui/game-panel.ts. It is below the menus and the
+ * preview of a dragged tab.
+ */
+.game-view {
+  anchor-name: --game-view;
+}
+.game-frame {
+  position: fixed;
+  position-anchor: --game-view;
+  /* Otherwise it is gone while the panel is hidden, which the rule for the pixel below prevents. */
+  position-visibility: always;
+  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+  z-index: 1;
+  border: 2px solid var(--playing);
+  background: #000;
+  visibility: visible;
+}
+/*
+ * While something else is in front, one pixel of the game stays, too faint to see. Chromium runs a page
+ * that draws, but is not drawn itself, only once a second.
+ */
+.editor-layout:not(:has(.panel.active[data-panel='game'])) > .game-frame,
+.editor-layout:has(.panel.fullscreen:not([data-panel='game'])) > .game-frame {
+  clip-path: inset(2px calc(100% - 3px) calc(100% - 3px) 2px);
+  opacity: 0.01;
+  pointer-events: none;
+}
+.game-frame webview {
+  width: 100%;
+  height: 100%;
+}
+.game-frame.lets-pass {
+  pointer-events: none;
+}
+
+/* The toolbar stays above a game that fills the window: only there can one leave it with the mouse. */
+.panel.fullscreen[data-panel='game'] {
+  top: 32px;
+}
+.editor-layout:has(.panel.fullscreen[data-panel='game']) .toolbar {
+  visibility: visible;
+}
+.editor-layout:has(.panel.fullscreen) > .game-frame {
+  z-index: 21;
+}
+
+.game-crash {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--bg-panel);
+}
+.game-crash p {
+  margin: 0;
+}
+
+/* Also while another tab is in front of it. */
+.is-playing .panel-tab[data-panel='game'] {
+  border-bottom-color: transparent;
+  background: var(--playing);
+  color: var(--on-playing);
+}
+.tool-button.playing,
+.tool-button.playing:hover {
+  background: var(--playing);
+  color: var(--on-playing);
+}
+/* As high as Play beside it. */
+.editor-play .tool-button {
+  height: 20px;
+}
+.editor-play .tool-button:disabled {
+  color: var(--text-dim);
+  opacity: 0.5;
+  cursor: default;
+}
