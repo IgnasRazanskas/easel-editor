@@ -27,6 +27,8 @@ export function createWindow(page: Page, options: BrowserWindowConstructorOption
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // For the Game panel. What it can show is decided in `play/game-view.ts`.
+      webviewTag: page === 'editor',
     },
   });
   win.once('ready-to-show', () => win.show());

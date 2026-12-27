@@ -15,7 +15,12 @@ import {
   type BuildResult,
   type BuildStepChoice,
 } from '../shared/build';
-import { IpcChannel, type PlayInstances, type PrefabChangesChoice } from '../shared/ipc';
+import {
+  IpcChannel,
+  type EditorGame,
+  type PlayInstances,
+  type PrefabChangesChoice,
+} from '../shared/ipc';
 import { GAME_SETTINGS_PATH, gameSettings, scriptPaths } from '../shared/game-settings';
 import { packageTitle } from '../shared/packages';
 import { NOTHING_IN_PLAY, type PackagesInPlay } from '../shared/package-play';
@@ -34,6 +39,7 @@ import { ClaudeService } from './claude/claude-service';
 import { EditorTools } from './claude/editor-tools';
 import { playedGame, type PlayedGame } from './claude/game-messages';
 import claudeInstructions from './claude/instructions.md?raw';
+import { GameView } from './play/game-view';
 import { createGameWindow, type GameWindow } from './play/game-window';
 import { PhoneServer } from './play/phone-server';
 import { PlayServer, type Game, type ServedGame } from './play/play-server';
@@ -70,6 +76,8 @@ export class EditorWindow {
     BaseWindow,
     { players: ServedGame[]; document: string; pages: PlayedGame[] }
   >();
+  /** The game of Play in Editor. */
+  readonly gameView: GameView;
   /** Waits for more changes before the project is read again. */
   private reloading: NodeJS.Timeout | undefined;
   /** Stops the build that is running, if one is. */
@@ -99,7 +107,7 @@ export class EditorWindow {
       onMessages: (messages) => send(IpcChannel.GameMessages, messages),
       openFile: async ({ path, line, column }) => {
         // Only for a click: a script could ask for it too, but not while the user is elsewhere.
-        if (this.isInGame()) await openFile(path, { line, column });
+        if (this.isInGame() || this.gameView.isFocused) await openFile(path, { line, column });
       },
       onSkip: () => send(IpcChannel.PlaySkipped, undefined),
     });
@@ -108,6 +116,11 @@ export class EditorWindow {
     const size = { width: 1440, height: 900, minWidth: 900, minHeight: 600 };
     const win = createWindow('editor', size);
     this.window = win;
+    this.gameView = new GameView(win, {
+      toggle: () => send(IpcChannel.MenuCommand, { kind: 'play-in-editor' }),
+      onChange: () => this.tellPlayWindows(),
+      onStopped: () => send(IpcChannel.PlayInEditorStopped, undefined),
+    });
 
     this.codeCheck = new CodeCheck(
       path,
@@ -123,12 +136,14 @@ export class EditorWindow {
     this.claudeTools = new EditorTools({
       send: (call) => send(IpcChannel.ClaudeTool, call),
       reloadProject: () => this.reloadProject(),
-      playWindows: () =>
-        [...this.games].map(([game, { pages }]) => ({
+      playWindows: () => [
+        ...[...this.games].map(([game, { pages }]) => ({
           key: game,
           players: pages,
           close: () => game.destroy(),
         })),
+        ...(this.gameView.window ? [this.gameView.window] : []),
+      ],
       packagePages: () => packagePages(session.packages),
       packageTools: () => this.packageTools,
     });
@@ -176,6 +191,7 @@ export class EditorWindow {
       this.claudeTools.reset();
       this.claude.dispose();
       this.codeCheck.dispose();
+      this.gameView.end();
       for (const game of [...this.games.keys()]) game.destroy();
       this.playServer.close().catch(console.error);
       this.stopPhoneTest().catch(console.error);
@@ -190,6 +206,7 @@ export class EditorWindow {
     // It does not know what Claude asked it either, which would wait forever. Nobody waits for the
     // programs either that packages ran to their end. Those that go on by themselves do so.
     const forget = (): void => {
+      this.gameView.end();
       this.claudeTools.reset();
       this.programs.drop(isRun).catch(console.error);
       this.showInPlay(NOTHING_IN_PLAY);
@@ -230,16 +247,12 @@ export class EditorWindow {
       throw error;
     }
     const { win } = game;
-    const tellWindows = (): void => {
-      if (this.window.isDestroyed()) return;
-      this.window.webContents.send(IpcChannel.PlayWindowsChanged, this.playWindows);
-    };
     this.games.set(win, { players, document, pages: game.pages.map(playedGame) });
-    tellWindows();
+    this.tellPlayWindows();
     win.on('closed', () => {
       this.games.delete(win);
       remove();
-      tellWindows();
+      this.tellPlayWindows();
     });
     // Whoever turns to a game wants to play. All go on, as they can be players of one match.
     win.on('focus', () => {
@@ -263,9 +276,25 @@ export class EditorWindow {
     return games.length > 0;
   }
 
-  /** How many windows play a game. */
+  /**
+   * Starts the game of Play in Editor, instead of the one that runs. It keeps this scene until it stops.
+   * @returns Null if it was stopped in the meantime.
+   */
+  playInEditor(scene: string, path: string | null): Promise<EditorGame | null> {
+    return this.gameView.start(async () => {
+      const game = await this.snapshot(scene, path);
+      return this.playServer.add({ ...game, inEditor: true });
+    });
+  }
+
+  /** How many windows play a game, with the one of Play in Editor. */
   get playWindows(): number {
-    return this.games.size;
+    return this.games.size + (this.gameView.window ? 1 : 0);
+  }
+
+  private tellPlayWindows(): void {
+    if (this.window.isDestroyed()) return;
+    this.window.webContents.send(IpcChannel.PlayWindowsChanged, this.playWindows);
   }
 
   /** Shows something of packages in the games, or has them wait. */

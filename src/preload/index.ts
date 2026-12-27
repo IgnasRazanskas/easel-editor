@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'ele
 import {
   IpcChannel,
   type EaselBridge,
+  type EditorGame,
   type MenuAction,
   type OpenedFile,
   type OpenProject,
@@ -204,6 +205,15 @@ const bridge: EaselBridge = {
     countWindows: () => ipcRenderer.invoke(IpcChannel.CountPlayWindows) as Promise<number>,
     onWindows: (listener) => subscribe(IpcChannel.PlayWindowsChanged, listener),
     onSkip: (listener) => subscribe(IpcChannel.PlaySkipped, listener),
+  },
+  editorPlay: {
+    start: (scene, path) =>
+      ipcRenderer.invoke(IpcChannel.PlayInEditor, scene, path) as Promise<EditorGame | null>,
+    stop: () => ipcRenderer.send(IpcChannel.StopPlayInEditor),
+    setPaused: (isPaused) => ipcRenderer.send(IpcChannel.PausePlayInEditor, isPaused),
+    step: () => ipcRenderer.send(IpcChannel.StepPlayInEditor),
+    restart: () => ipcRenderer.send(IpcChannel.RestartPlayInEditor),
+    onStopped: (listener) => subscribe(IpcChannel.PlayInEditorStopped, listener),
   },
   getProject: () => ipcRenderer.invoke(IpcChannel.GetProject) as Promise<OpenProject | null>,
   onProjectChanged: (listener) => subscribe(IpcChannel.ProjectChanged, listener),

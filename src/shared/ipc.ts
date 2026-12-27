@@ -87,6 +87,8 @@ export type MenuCommand =
   | { kind: 'object-action'; action: ObjectAction }
   | { kind: 'toggle-space' }
   | { kind: 'play' }
+  /** Starts the game in the Game panel, or stops it. */
+  | { kind: 'play-in-editor' }
   | { kind: 'build' }
   | { kind: 'packages' }
   /** One of the commands of {@link EaselBridge.setPackageCommands}. */
@@ -255,13 +257,40 @@ export interface ProjectFilesBridge {
 
 /** Lets packages take part in Play. */
 export interface PackagePlayBridge {
-  /** Shows something of packages in all Play windows, also those that open later. */
+  /**
+   * Shows something of packages in all Play windows, also those that open later. The game of Play in
+   * Editor counts as one here.
+   */
   show(state: PackagesInPlay): void;
   /** How many Play windows there are. */
   countWindows(): Promise<number>;
   onWindows(listener: (count: number) => void): () => void;
   /** Called when the user starts a game that waits for packages. */
   onSkip(listener: () => void): () => void;
+}
+
+/** What a `<webview>` in the Game panel has to show. No other address works in one. */
+export interface EditorGame {
+  url: string;
+  partition: string;
+}
+
+/** The game of Play in Editor, of which there is one at most. */
+export interface EditorPlayBridge {
+  /**
+   * @param path The file of the scene, or null if it was never saved.
+   * @returns Null if the game was stopped in the meantime.
+   */
+  start(scene: string, path: string | null): Promise<EditorGame | null>;
+  /** Call when the panel does not show the game anymore. */
+  stop(): void;
+  setPaused(isPaused: boolean): void;
+  /** Runs one frame of the game while it is paused. */
+  step(): void;
+  /** Starts the game over, also when it crashed. */
+  restart(): void;
+  /** Called when something else stopped the game, such as opening another project. */
+  onStopped(listener: () => void): () => void;
 }
 
 /** Steps of packages in a build. Those that change or read files reject once the step is over. */
@@ -385,6 +414,7 @@ export interface EaselBridge {
   readonly programs: ProgramsBridge;
   readonly projectFiles: ProjectFilesBridge;
   readonly packagePlay: PackagePlayBridge;
+  readonly editorPlay: EditorPlayBridge;
   readonly buildSteps: BuildStepsBridge;
   readonly projects: ProjectsBridge;
   readonly settings: SettingsBridge;
@@ -577,6 +607,12 @@ export const IpcChannel = {
   ReadSceneViewControls: 'easel:read-scene-view-controls',
   Play: 'easel:play',
   UpdatePlay: 'easel:update-play',
+  PlayInEditor: 'easel:play-in-editor',
+  StopPlayInEditor: 'easel:stop-play-in-editor',
+  PausePlayInEditor: 'easel:pause-play-in-editor',
+  StepPlayInEditor: 'easel:step-play-in-editor',
+  RestartPlayInEditor: 'easel:restart-play-in-editor',
+  PlayInEditorStopped: 'easel:play-in-editor-stopped',
   ReadBuild: 'easel:read-build',
   ChooseBuildDestination: 'easel:choose-build-destination',
   RunBuild: 'easel:run-build',

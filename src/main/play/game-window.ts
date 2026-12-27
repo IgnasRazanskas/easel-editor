@@ -23,7 +23,7 @@ const dividerPage = `<!doctype html><style>
 </style>`;
 
 /** Game code comes from the project. Never give it the editor's preload or access to Node. */
-function preferences(player: ServedGame): WebPreferences {
+export function gamePreferences(player: ServedGame): WebPreferences {
   return {
     partition: player.partition,
     contextIsolation: true,
@@ -59,7 +59,7 @@ export function createGameWindow(
   };
   if (players.length === 1) {
     const player = players[0]!;
-    const win = new BrowserWindow({ ...options, webPreferences: preferences(player) });
+    const win = new BrowserWindow({ ...options, webPreferences: gamePreferences(player) });
     win.removeMenu();
     loadPlayer(win, win.webContents, player.url);
     return { win, pages: [win.webContents] };
@@ -70,7 +70,7 @@ export function createGameWindow(
   win.removeMenu();
   try {
     const views = players.map((player) => {
-      const view = addView(win, preferences(player));
+      const view = addView(win, gamePreferences(player));
       const { webContents } = view;
       webContents.on('input-event', (_event, input) => {
         if (input.type === 'mouseDown' || input.type === 'touchStart') webContents.focus();
@@ -170,6 +170,14 @@ function nextTo(previous: BaseWindow): { x: number; y: number } {
 }
 
 function loadPlayer(win: BaseWindow, contents: WebContents, url: string): void {
+  setUpPlayer(win, contents);
+  contents.loadURL(url).catch((error: unknown) => {
+    if (!contents.isDestroyed()) console.error('Could not load the game:', error);
+  });
+}
+
+/** Gives the page of a game the keys and the menu that it has in every window. */
+export function setUpPlayer(win: BaseWindow, contents: WebContents): void {
   openLinksInBrowser(contents);
   contents.on('before-input-event', (event, input) => {
     if (runShortcut(win, contents, input)) event.preventDefault();
@@ -189,9 +197,6 @@ function loadPlayer(win: BaseWindow, contents: WebContents, url: string): void {
   contents.on('devtools-closed', () => markDevTools(contents, false));
   contents.on('dom-ready', () => markDevTools(contents, contents.isDevToolsOpened()));
   contents.on('will-prevent-unload', (event) => event.preventDefault());
-  contents.loadURL(url).catch((error: unknown) => {
-    if (!contents.isDestroyed()) console.error('Could not load the game:', error);
-  });
 }
 
 /** Tells the page whether the developer tools are open so it can hide its console. */

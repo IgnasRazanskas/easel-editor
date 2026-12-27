@@ -16,6 +16,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import {
   IpcChannel,
   SCENE_FILE_EXTENSION,
+  type EditorGame,
   type MenuAction,
   type OpenedFile,
   type OpenProject,
@@ -194,7 +195,9 @@ function findRegistered(path: string): ProjectInfo {
 }
 
 async function canLeaveScene(): Promise<boolean> {
-  return !editor || editor.canDiscard();
+  if (!editor) return true;
+  editor.gameView.window?.close();
+  return editor.canDiscard();
 }
 
 async function leaveProject(): Promise<void> {
@@ -669,6 +672,24 @@ function registerEditorIpc(): void {
       return senderOf(event)?.updatePlay(scene, document, pause) ?? false;
     },
   );
+
+  ipcMain.handle(
+    IpcChannel.PlayInEditor,
+    (event, scene: unknown, path: unknown): Promise<EditorGame | null> => {
+      if (typeof scene !== 'string' || (typeof path !== 'string' && path !== null)) {
+        throw new TypeError(
+          'editorPlay.start expects the contents of a scene and its path or null',
+        );
+      }
+      return requireSender(event).playInEditor(scene, path);
+    },
+  );
+  ipcMain.on(IpcChannel.StopPlayInEditor, (event) => senderOf(event)?.gameView.end());
+  ipcMain.on(IpcChannel.PausePlayInEditor, (event, isPaused: unknown) =>
+    senderOf(event)?.gameView.setPaused(isPaused === true),
+  );
+  ipcMain.on(IpcChannel.StepPlayInEditor, (event) => senderOf(event)?.gameView.step());
+  ipcMain.on(IpcChannel.RestartPlayInEditor, (event) => senderOf(event)?.gameView.restart());
 
   /** What was built last, which is all the editor can ask to see. */
   let built: {
