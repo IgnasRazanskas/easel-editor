@@ -91,6 +91,7 @@
   "src/easel/load-scene.js": [
     "12af9bf58573c40e",
     "12fd8c7204bb1021",
+    "14091361225b1a85",
     "1ae1b20e9ea96ccc",
     "1bc0f3f69d7222d7",
     "287849da3aa242ea",
@@ -135,7 +136,8 @@
     "893e82bd137aff86",
     "d77c2c0ab1abf37e",
     "eb1381bcfc0a9bb5",
-    "ee88ceac7c7f555d"
+    "ee88ceac7c7f555d",
+    "f9f8ce63b38f93d0"
   ],
   "src/easel/particles.d.ts": ["afcbae3677b6250e"],
   "src/easel/particles.js": ["36b21a031cf85562"],
@@ -193,7 +195,7 @@
     "cc3dfe95325d3716",
     "d4661447290d32ee"
   ],
-  "src/easel/static-objects.js": ["9916abf5053a3425", "ad23de57cb209b2a"],
+  "src/easel/static-objects.js": ["9916abf5053a3425", "ad23de57cb209b2a", "cf4f9529ede3a481"],
   "src/easel/types.d.ts": [
     "0b04963ec5c35c30",
     "0e5bd28de65be722",

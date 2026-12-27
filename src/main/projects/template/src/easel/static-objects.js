@@ -35,8 +35,12 @@ const states = new WeakMap();
 const groups = new WeakMap();
 /** Groups without entities, by their layers, to use again. @type {WeakMap<AppBase, Map<string, number[]>>} */
 const emptyGroups = new WeakMap();
-/** Apps that draw each static object by itself. @type {WeakSet<AppBase>} */
-const unmerged = new WeakSet();
+/**
+ * Apps that draw each static object by itself. Shared with the other copies of this file, as the scripts
+ * of a project can use one of their own.
+ * @type {WeakSet<AppBase>}
+ */
+const unmerged = (globalThis[Symbol.for('easel.unmerged')] ??= new WeakSet());
 
 /**
  * Has an app draw each static object by itself from now on, for the editor, where the user moves them

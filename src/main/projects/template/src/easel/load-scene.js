@@ -246,6 +246,7 @@ export async function createEntities(
 
   await Promise.all(cookies);
   root.enabled = false;
+  app.fire('entities:prepare', root, settings); // for the editor, which waits until they are complete
   parent.addChild(root);
   // Build prefab bodies at their final world poses before reparenting starts their scripts.
   if (position) root.children[0].setLocalPosition(position);
@@ -354,7 +355,8 @@ export async function loadFiles(app, objects, lightmap) {
   return new Map([...files, ...clips]);
 }
 
-function layerIds(app, component) {
+/** The ids of the layers of a component. Those that are not in the Game Settings are left out. */
+export function layerIds(app, component) {
   const names = new Set(component.layers ?? ['World']);
   return [...names].flatMap((name) => app.scene.layers.getLayerByName(name)?.id ?? []);
 }

@@ -281,6 +281,7 @@ export async function addPackageComponents(app, objects, entities) {
  * @param {NewEntities} added
  */
 export function reportEntities(app, added) {
+  app.fire('entities:add', added); // the editor wants to know too
   const runtime = runtimeOf(app);
   const entries = [];
   for (const item of runtime.packages.values()) {
