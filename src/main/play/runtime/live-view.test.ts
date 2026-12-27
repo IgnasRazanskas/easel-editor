@@ -244,7 +244,7 @@ it('reads components as in a file, with what the game changed in them', async ()
 });
 
 it('names the files of meshes and materials, and tells which ones a script made', async () => {
-  const load = (path: string, resource: object): Asset => {
+  const load = (path: string, resource: StandardMaterial): Asset => {
     const asset = new Asset(path, 'material', { url: `/${path}` });
     asset.resource = resource;
     asset.loaded = true;

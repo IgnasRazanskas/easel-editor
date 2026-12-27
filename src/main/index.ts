@@ -47,6 +47,7 @@ import {
 import { isTaskChange } from '../shared/claude-tasks';
 import type { PackageChangeResult } from '../shared/packages';
 import { isCodePlace, type CodePlace } from '../shared/problems';
+import { isLiveRequest } from '../shared/live-game';
 import { asRecord } from '../shared/records';
 import type { SettingsState } from '../shared/settings';
 import {
@@ -690,6 +691,10 @@ function registerEditorIpc(): void {
   );
   ipcMain.on(IpcChannel.StepPlayInEditor, (event) => senderOf(event)?.gameView.step());
   ipcMain.on(IpcChannel.RestartPlayInEditor, (event) => senderOf(event)?.gameView.restart());
+  ipcMain.on(IpcChannel.AskLiveGame, (event, session: unknown, request: unknown) => {
+    if (typeof session !== 'string' || !isLiveRequest(request)) return;
+    senderOf(event)?.gameView.ask(session, request);
+  });
 
   /** What was built last, which is all the editor can ask to see. */
   let built: {

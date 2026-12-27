@@ -208,6 +208,57 @@ it('starts the game of Play in Editor paused again if it was', async () => {
   expect(await read(await entryOf(await add()))).not.toContain('inEditor');
 });
 
+it('asks the page of Play in Editor what is in the game, and passes on what it tells', async () => {
+  server = new PlayServer(join(root, 'game'), join(root, 'cache'), false, {
+    onSkip: vi.fn(),
+    onMessages: vi.fn(),
+    openFile: vi.fn(),
+  });
+  const onLive = vi.fn();
+  const game = await server.add({ project: 'Game', scene, scripts: [], inEditor: true, onLive });
+  const [, id] = /\/play\/([^/]+)$/.exec(game.url)!;
+  for (const name of ['live-view', 'read-objects']) {
+    await read(`/@id/virtual:easel/${name}`, game.url);
+  }
+  const [, token] = /wsToken = "([^"]+)"/.exec(await read('/@vite/client', game.url))!;
+  const asked: object[] = [];
+  const connect = async (): Promise<WebSocket> => {
+    const socket = new WebSocket(`ws://${new URL(game.url).host}/?token=${token}`, 'vite-hmr');
+    await new Promise((resolve) => socket.addEventListener('open', resolve));
+    return socket;
+  };
+  const other = await connect();
+  const page = await connect();
+  for (const socket of [other, page]) {
+    socket.addEventListener('message', ({ data }) => {
+      const { event, data: request } = JSON.parse(data as string) as {
+        event?: string;
+        data: object;
+      };
+      if (event === 'easel:live') asked.push({ isPage: socket === page, ...request });
+    });
+  }
+  const tell = (data: object): void =>
+    page.send(JSON.stringify({ type: 'custom', event: 'easel:live', data }));
+
+  game.ask('s', { watch: [] }); // nobody is there yet
+  tell({ id: 'unknown', session: 's' });
+  tell({ id });
+  tell({ id, session: 's' });
+  await expect.poll(() => onLive.mock.calls).toEqual([[{ session: 's' }]]);
+  game.ask('s', { watch: ['a'] });
+  await expect.poll(() => asked).toEqual([{ isPage: true, id, session: 's', watch: ['a'] }]);
+  const object = { id: 'a', name: 'A', parent: null, components: [] };
+  tell({ id, session: 's', reply: { name: 'Main', objects: [object, { id: 5 }], removed: 'x' } });
+  await expect.poll(() => onLive.mock.calls.length).toBe(2);
+  expect(onLive).toHaveBeenLastCalledWith({
+    session: 's',
+    reply: { name: 'Main', objects: [object], orders: [], removed: [], cost: 0 },
+  });
+  other.close();
+  page.close();
+});
+
 it('passes on what games print, with the lines of the files', async () => {
   const lines = ['interface Removed {', '  a: number;', '}', 'export const f = () => {'];
   write('src/f.ts', [...lines, `  throw new Error('marker');`, '};'].join('\n'));

@@ -31,7 +31,7 @@ interface Runtime {
       setPaused: (isPaused: boolean) => void;
       step: () => void;
       onChange?: () => void;
-      view?: { answer: (request: object) => Promise<object> };
+      view?: { answer: (request: { watch: string[] }) => Promise<object> };
     }) => void;
   };
   followPackages: (

@@ -1,5 +1,6 @@
 import type { BrowserWindow, Input, WebContents, WebPreferences } from 'electron';
 import type { EditorGame } from '../../shared/ipc';
+import type { LiveRequest } from '../../shared/live-game';
 import type { PlayWindow } from '../claude/editor-tools';
 import { playedGame } from '../claude/game-messages';
 import { gamePreferences, setUpPlayer } from './game-window';
@@ -109,6 +110,11 @@ export class GameView {
 
   step(): void {
     this.running?.game.step();
+  }
+
+  /** Asks the game what is in it, for the Hierarchy and the Inspector. */
+  ask(session: string, request: LiveRequest): void {
+    this.running?.game.ask(session, request);
   }
 
   /** Starts the game over, also when it crashed. */

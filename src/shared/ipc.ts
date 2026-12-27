@@ -29,6 +29,7 @@ import type {
 import type { TaskChange, TaskList } from './claude-tasks';
 import type { ObjectAction } from './object-actions';
 import type { ScriptBundle, ScriptBundleOptions } from './script-bundle';
+import type { LiveMessage, LiveRequest } from './live-game';
 import type { PackagesInPlay } from './package-play';
 import type { PackageTool } from './package-tools';
 import type {
@@ -289,6 +290,13 @@ export interface EditorPlayBridge {
   step(): void;
   /** Starts the game over, also when it crashed. */
   restart(): void;
+  /**
+   * Asks the game what is in it. It answers each request once, but one that hangs or starts over does not.
+   * @param session What the game called itself when it started.
+   */
+  ask(session: string, request: LiveRequest): void;
+  /** Called when the game has started, also when it started over, and with its answers. */
+  onLive(listener: (message: LiveMessage) => void): () => void;
   /** Called when something else stopped the game, such as opening another project. */
   onStopped(listener: () => void): () => void;
 }
@@ -612,6 +620,8 @@ export const IpcChannel = {
   PausePlayInEditor: 'easel:pause-play-in-editor',
   StepPlayInEditor: 'easel:step-play-in-editor',
   RestartPlayInEditor: 'easel:restart-play-in-editor',
+  AskLiveGame: 'easel:ask-live-game',
+  LiveGameTold: 'easel:live-game-told',
   PlayInEditorStopped: 'easel:play-in-editor-stopped',
   ReadBuild: 'easel:read-build',
   ChooseBuildDestination: 'easel:choose-build-destination',

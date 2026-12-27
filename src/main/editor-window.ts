@@ -283,7 +283,14 @@ export class EditorWindow {
   playInEditor(scene: string, path: string | null): Promise<EditorGame | null> {
     return this.gameView.start(async () => {
       const game = await this.snapshot(scene, path);
-      return this.playServer.add({ ...game, inEditor: true });
+      return this.playServer.add({
+        ...game,
+        inEditor: true,
+        onLive: (message) => {
+          if (this.window.isDestroyed()) return;
+          this.window.webContents.send(IpcChannel.LiveGameTold, message);
+        },
+      });
     });
   }
 

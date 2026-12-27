@@ -213,6 +213,8 @@ const bridge: EaselBridge = {
     setPaused: (isPaused) => ipcRenderer.send(IpcChannel.PausePlayInEditor, isPaused),
     step: () => ipcRenderer.send(IpcChannel.StepPlayInEditor),
     restart: () => ipcRenderer.send(IpcChannel.RestartPlayInEditor),
+    ask: (session, request) => ipcRenderer.send(IpcChannel.AskLiveGame, session, request),
+    onLive: (listener) => subscribe(IpcChannel.LiveGameTold, listener),
     onStopped: (listener) => subscribe(IpcChannel.PlayInEditorStopped, listener),
   },
   getProject: () => ipcRenderer.invoke(IpcChannel.GetProject) as Promise<OpenProject | null>,

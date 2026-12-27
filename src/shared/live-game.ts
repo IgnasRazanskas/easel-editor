@@ -1,3 +1,5 @@
+import { isRecord } from './records';
+
 /**
  * What the editor and the game of Play in Editor tell each other, so the Hierarchy and the Inspector
  * can show the running game. The editor asks, and gets what is different from the last time.
@@ -21,6 +23,8 @@ export interface LiveOrder {
 
 /** What is different in a component. */
 export interface ComponentEdit {
+  /** The component is a new one, so what is not in `set` has its default. */
+  isNew?: true;
   /** The new values. In a transform, null stands for each number that stays as it is. */
   set?: Record<string, unknown>;
   /** The fields that have their default again. */
@@ -82,4 +86,43 @@ export interface LiveMessage {
   /** Another one after each start. Requests have to name it. */
   session: string;
   reply?: LiveReply;
+}
+
+/**
+ * Reads what a page says to be a {@link LiveMessage}. Scripts of the game can send anything, so only
+ * what has the right form is kept.
+ */
+export function readLiveMessage(value: unknown): LiveMessage | null {
+  if (!isRecord(value) || typeof value['session'] !== 'string') return null;
+  const { session, reply } = value;
+  if (reply === undefined) return { session };
+  if (!isRecord(reply)) return null;
+  const { name, objects, orders, removed, cost } = reply;
+  return {
+    session,
+    reply: {
+      name: typeof name === 'string' ? name : '',
+      objects: list(objects).filter(isLiveObject),
+      orders: list(orders).flatMap((order) => {
+        if (!isRecord(order) || !isIdOrNull(order['parent'])) return [];
+        return [{ parent: order['parent'], children: list(order['children']).filter(isId) }];
+      }),
+      removed: list(removed).filter(isId),
+      cost: typeof cost === 'number' && cost >= 0 ? cost : 0,
+    },
+  };
+}
+
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const isId = (value: unknown): value is string => typeof value === 'string' && value !== '';
+const isIdOrNull = (value: unknown): value is string | null => value === null || isId(value);
+
+function isLiveObject(value: unknown): value is LiveObject {
+  if (!isRecord(value) || !isId(value['id']) || typeof value['name'] !== 'string') return false;
+  return isIdOrNull(value['parent']) && list(value['components']).every(isRecord);
+}
+
+/** The editor makes these itself, so this only tells them from something else entirely. */
+export function isLiveRequest(value: unknown): value is LiveRequest {
+  return isRecord(value) && Array.isArray(value['watch']);
 }

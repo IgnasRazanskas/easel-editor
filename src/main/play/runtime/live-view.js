@@ -412,8 +412,8 @@ function changeObject(object, { name, enabled, tags, static: isStatic, component
 }
 
 /** @param {import('../../../shared/live-game').ComponentEdit} edit */
-function changeComponent(component, { set = {}, unset = [], attributes }) {
-  const changed = { ...component };
+function changeComponent(component, { isNew = false, set = {}, unset = [], attributes }) {
+  const changed = isNew ? { type: component.type } : { ...component };
   for (const key of unset) delete changed[key];
   for (const [key, value] of Object.entries(set)) {
     // Null stands for the numbers that stay as they are in the game.

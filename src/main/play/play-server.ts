@@ -4,6 +4,7 @@ import { mkdir, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type * as Vite from 'vite';
 import { NOTHING_IN_PLAY, type PackagesInPlay } from '../../shared/package-play';
+import { readLiveMessage, type LiveMessage, type LiveRequest } from '../../shared/live-game';
 import { isCodePlace, type CodePosition, type GameMessage } from '../../shared/problems';
 import { asRecord } from '../../shared/records';
 import { gameScripts } from '../projects/template/vite.config.js';
@@ -99,12 +100,16 @@ export interface Game {
   scripts: readonly string[];
   /** Whether it is the game of Play in Editor, which does not follow what is edited. */
   inEditor?: boolean;
+  /** Called when that game has started, and with its answers to {@link ServedGame.ask}. */
+  onLive?: (message: LiveMessage) => void;
 }
 
 interface RunningGame extends Game {
   player: number;
   /** Whether it waits, like the first player while its scene is edited. */
   paused: boolean;
+  /** The page that said last that the game has started. */
+  page?: Vite.WebSocketClient;
 }
 
 export interface ServedGame {
@@ -115,6 +120,11 @@ export interface ServedGame {
   update: (changes: { scene?: string; paused?: boolean }) => void;
   /** Runs one frame of the game of Play in Editor if it is paused. */
   step: () => void;
+  /**
+   * Asks the game of Play in Editor what is in it.
+   * @param session What the game called itself when it started.
+   */
+  ask: (session: string, request: LiveRequest) => void;
   /** Call this when nobody plays the game anymore. */
   remove: () => void;
 }
@@ -176,7 +186,7 @@ export class PlayServer {
     const busy = new Set([...this.games.values()].map((game) => game.player));
     let player = 1;
     while (busy.has(player)) player++;
-    const served = { ...game, player, paused: false };
+    const served: RunningGame = { ...game, player, paused: false };
     this.games.set(id, served);
     return {
       url: new URL(PAGE_PATH + id, origin).href,
@@ -191,6 +201,8 @@ export class PlayServer {
         server.ws.send('easel:play', { id, paused });
       },
       step: () => server.ws.send('easel:step', { id }),
+      // Only to its page, as this can be a lot.
+      ask: (session, request) => served.page?.send('easel:live', { ...request, id, session }),
       remove: () => this.games.delete(id),
     };
   }
@@ -304,6 +316,13 @@ export class PlayServer {
       previous = previous
         .then(async () => onMessages(await readMessages(server, root, player, data)))
         .catch(console.error);
+    });
+    server.ws.on('easel:live', (data: unknown, page: Vite.WebSocketClient) => {
+      const game = gameOf(data);
+      const message = readLiveMessage(data);
+      if (!game?.onLive || !message) return;
+      game.page = page;
+      game.onLive(message);
     });
     server.ws.on('easel:skip', (data: unknown) => {
       if (gameOf(data)) onSkip();

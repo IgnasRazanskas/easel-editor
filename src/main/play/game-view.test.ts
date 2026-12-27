@@ -26,6 +26,7 @@ const game = {
   partition: 'persist:play-a-1',
   update: vi.fn(),
   step: vi.fn(),
+  ask: vi.fn(),
   remove: vi.fn(),
 };
 const click = { type: 'mouseDown' };

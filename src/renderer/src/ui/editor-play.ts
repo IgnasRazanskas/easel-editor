@@ -6,7 +6,7 @@ import { reasonOf } from './reason-of';
 
 export interface EditorPlayOptions {
   /** Undefined outside of the desktop app. */
-  bridge: EditorPlayBridge | undefined;
+  bridge: Omit<EditorPlayBridge, 'ask' | 'onLive'> | undefined;
   panel: Pick<GamePanel, 'showStarting' | 'show' | 'clear'>;
   /** What to play: the open scene as it is now, saved or not. */
   readScene: () => Promise<SceneToPlay>;
