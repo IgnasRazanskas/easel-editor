@@ -3,6 +3,7 @@
  * Both sides import these types, so a change here is type-checked end to end.
  */
 
+import type { DeleteQuestion, OpenScene } from './asset-uses';
 import type {
   BuildDestinations,
   BuildOptions,
@@ -525,8 +526,13 @@ export interface EaselBridge {
   splitModel(path: string): Promise<ImportResult>;
   /** Moves or renames files and folders. */
   moveFiles(moves: FileMove[]): Promise<FileChange>;
-  /** Asks the user, then moves files and folders to the trash. Resolves to null when cancelled. */
-  deleteFiles(paths: string[]): Promise<FileChange | null>;
+  /**
+   * Finds out what to ask the user before files and folders are deleted, such as what uses them.
+   * @param open The open scene, which may not be saved.
+   */
+  askBeforeDelete(paths: string[], open?: OpenScene): Promise<DeleteQuestion>;
+  /** Moves files and folders to the trash, without asking. */
+  deleteFiles(paths: string[]): Promise<FileChange>;
   /**
    * Shows a file or folder of the project, given relative to it, selected in the system's file
    * manager. If it is not on disk, the closest folder above it that is.
@@ -656,6 +662,7 @@ export const IpcChannel = {
   CopyFiles: 'easel:copy-files',
   SplitModel: 'easel:split-model',
   MoveFiles: 'easel:move-files',
+  AskBeforeDelete: 'easel:ask-before-delete',
   DeleteFiles: 'easel:delete-files',
   ShowInExplorer: 'easel:show-in-explorer',
   OpenInCodeEditor: 'easel:open-in-code-editor',

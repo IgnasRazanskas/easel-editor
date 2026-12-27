@@ -44,6 +44,7 @@ import {
   readChatOptions,
   type ProjectHistory,
 } from '../shared/claude';
+import type { OpenScene } from '../shared/asset-uses';
 import { isTaskChange } from '../shared/claude-tasks';
 import type { PackageChangeResult } from '../shared/packages';
 import { isCodePlace, type CodePlace } from '../shared/problems';
@@ -629,17 +630,19 @@ function registerEditorIpc(): void {
     return change;
   });
 
-  ipcMain.handle(
-    IpcChannel.DeleteFiles,
-    async (event, paths: unknown): Promise<FileChange | null> => {
-      if (!isTextList(paths)) {
-        throw new TypeError('deleteFiles expects a list of paths');
-      }
-      const sender = requireSender(event);
-      if (paths.length === 0 || !(await sender.confirmDelete(paths))) return null;
-      return sender.session.delete(paths, (path) => shell.trashItem(path));
-    },
-  );
+  ipcMain.handle(IpcChannel.AskBeforeDelete, (event, paths: unknown, open: unknown) => {
+    if (!isTextList(paths) || (open !== undefined && !isOpenScene(open))) {
+      throw new TypeError('askBeforeDelete expects a list of paths and the open scene');
+    }
+    return requireSender(event).deleteQuestion(paths, open);
+  });
+
+  ipcMain.handle(IpcChannel.DeleteFiles, (event, paths: unknown): Promise<FileChange> => {
+    if (!isTextList(paths)) {
+      throw new TypeError('deleteFiles expects a list of paths');
+    }
+    return requireSender(event).session.delete(paths, (path) => shell.trashItem(path));
+  });
 
   ipcMain.handle(IpcChannel.ShowInExplorer, (event, path: unknown) => {
     if (typeof path !== 'string') throw new TypeError('showInExplorer expects a path');
@@ -967,6 +970,11 @@ function isAssetFile(value: unknown): value is AssetFile {
   const { path, contents } = asRecord(value);
   const isContents = typeof contents === 'string' || contents instanceof Uint8Array;
   return typeof path === 'string' && isContents;
+}
+
+function isOpenScene(value: unknown): value is OpenScene {
+  const { path, contents } = (value ?? {}) as Partial<OpenScene>;
+  return (path === null || typeof path === 'string') && typeof contents === 'string';
 }
 
 function isFileMove(value: unknown): value is FileMove {

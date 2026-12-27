@@ -10,6 +10,7 @@ import {
   type ProjectsBridge,
   type SettingsBridge,
 } from '../shared/ipc';
+import type { DeleteQuestion } from '../shared/asset-uses';
 import type { BuildResult, BuildState } from '../shared/build';
 import type {
   Chat,
@@ -251,8 +252,9 @@ const bridge: EaselBridge = {
     ipcRenderer.invoke(IpcChannel.CopyFiles, paths, folder) as Promise<CopyResult>,
   splitModel: (path) => ipcRenderer.invoke(IpcChannel.SplitModel, path) as Promise<ImportResult>,
   moveFiles: (moves) => ipcRenderer.invoke(IpcChannel.MoveFiles, moves) as Promise<FileChange>,
-  deleteFiles: (paths) =>
-    ipcRenderer.invoke(IpcChannel.DeleteFiles, paths) as Promise<FileChange | null>,
+  askBeforeDelete: (paths, open) =>
+    ipcRenderer.invoke(IpcChannel.AskBeforeDelete, paths, open) as Promise<DeleteQuestion>,
+  deleteFiles: (paths) => ipcRenderer.invoke(IpcChannel.DeleteFiles, paths) as Promise<FileChange>,
   showInExplorer: (path) => ipcRenderer.invoke(IpcChannel.ShowInExplorer, path) as Promise<void>,
   openInCodeEditor: (path, place) =>
     ipcRenderer.invoke(IpcChannel.OpenInCodeEditor, path, place) as Promise<void>,

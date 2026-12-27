@@ -1278,8 +1278,9 @@ folder, as tiles or a list.
   in Explorer** on a file or folder; **Open** (folders, scenes, animation graphs and prefabs), **Add
   to Scene** (meshes, sprites and prefabs, **Add to Prefab** in prefab mode, which puts it inside the open
   prefab), **Add to Selected Objects** or **Create Variant**, depending on the file. On the prefab
-  that is open in prefab mode, **Open** and **Add to Prefab** are greyed out. Deleted files go to
-  the Recycle Bin or Trash.
+  that is open in prefab mode, **Open** and **Add to Prefab** are greyed out.
+- [**Delete**](#deleting-files) asks first and says what uses the files. Deleted files go to the
+  Recycle Bin or Trash.
 - **Copy** (`Ctrl+C`) remembers the selected files and folders within the open project. Open the
   destination folder and use `Ctrl+V`, or choose **Paste** from the right-click menu on a folder
   or on empty space in the open folder. In search results, right-click a folder to paste into it.
@@ -1342,6 +1343,34 @@ On Windows, a folder cannot be renamed or moved while another program, such as t
 one of the files in it open. Easel tries again for about a second, then copies the folder to its new
 name and removes the old one. If something of the old folder cannot be removed because a program is
 using it, a message says so and the rest of the old folder has to be deleted by hand.
+
+### Deleting files
+
+`Delete` in the Project panel, or **Delete** in its right-click menu, opens a question in the editor:
+how many files go to the Recycle Bin or Trash, that Undo does not bring them back, **Cancel** and
+**Move to Recycle Bin** (**Move to Trash**; focused, so `Enter` deletes). `Esc` cancels.
+
+It also lists the files that use what is about to be deleted, or says **Nothing in the project uses
+it.** (**them** for several items). The list is grouped under **Scenes**, **Prefabs**, **Materials**,
+**Animation graphs**, **Sprites**, **Scripts and code**, **Game settings** and **Other files**, each
+with its count, and scrolls when it is long. When several files are deleted, each entry says which of
+them it uses. A file that is deleted along with them is not listed. Deleting is still possible while
+something uses a file, and nothing is changed in the files that did.
+
+What counts as a use:
+
+- A scene, prefab, material, animation graph, sprite, post-processing profile or
+  `public/game-settings.json` that names a file's path, such as `"textures/wood.png"` or a sprite
+  piece `"ui/Icons.sprite.json#coin"`. The open scene counts as it is on screen, saved or not.
+- For a prefab: its instances and variants, which name the id of its root.
+- For a script: the objects with its component (`script:name`), and code that imports the file.
+- Code, markup, styles, shaders and data files in `src/`, `public/`, `server/` and `index.html` that
+  have the path in quotes or `url(…)`: from the root of the game (`'textures/wood.png'`,
+  `'/textures/wood.png'`) or relative to the file (`'./enemy'`).
+
+Not found: a path that code puts together while the game runs (`` `levels/${n}.png` ``), a script
+used by its name in other code, the files of linked packages, and code or data files over 1 MB.
+`public/asset-tags.json`, `texture-settings.json`, `anim-events.json` and lightmaps do not count.
 
 ## Prefabs
 

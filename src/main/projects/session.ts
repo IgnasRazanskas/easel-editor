@@ -15,7 +15,9 @@ import {
   pruneAssetTags,
   type AssetTags,
 } from '../../shared/asset-tags';
+import type { AssetUser, OpenScene } from '../../shared/asset-uses';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
+import { findAssetUses } from './asset-uses';
 import { isMeshPath } from '../../shared/models/model-files';
 import { MATERIAL_FILE_EXTENSION } from '../../shared/materials';
 import { POST_PROCESSING_FILE_EXTENSION } from '../../shared/post-processing';
@@ -333,6 +335,24 @@ export class ProjectSession {
     const isIn = (file: string): boolean =>
       paths.some((path) => file === path || file.startsWith(`${path}/`));
     return assetFiles(await this.contents()).filter(isIn).length;
+  }
+
+  /**
+   * The files that use what deleting these files and folders would take away. Null if the project
+   * could not be searched.
+   * @param open The open scene, which may not be saved.
+   */
+  async findAssetUses(paths: readonly string[], open?: OpenScene): Promise<AssetUser[] | null> {
+    try {
+      const contents = await this.contents();
+      const deleted = assetFiles(contents).filter((file) =>
+        paths.some((path) => file === path || file.startsWith(`${path}/`)),
+      );
+      return await findAssetUses(this.project.path, deleted, contents.scripts, open);
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
   }
 
   /** Where the assets are, as an absolute path. */

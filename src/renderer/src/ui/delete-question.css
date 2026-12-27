@@ -1,0 +1,41 @@
+.game-settings.delete-question {
+  width: min(520px, 94vw);
+}
+.delete-question p {
+  margin: 12px 16px;
+  line-height: 1.5;
+}
+.delete-question footer {
+  justify-content: flex-end;
+}
+/* Scrolls, so that a long list does not fill the screen. */
+.delete-users {
+  max-height: min(260px, 40vh);
+  overflow: auto;
+  margin: 0 16px 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-input);
+  overflow-wrap: anywhere;
+}
+.delete-question .delete-users h3 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.delete-question .delete-users h3:first-child {
+  margin-top: 0;
+}
+.delete-users ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.delete-users li {
+  padding: 2px 0;
+}
+.delete-users small {
+  display: block;
+  color: var(--text-dim);
+}

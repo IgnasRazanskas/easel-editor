@@ -7,7 +7,8 @@ import {
   type BaseWindow,
   type BrowserWindow,
 } from 'electron';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
+import type { DeleteQuestion, OpenScene } from '../shared/asset-uses';
 import {
   appSystem,
   type BuildOptions,
@@ -550,21 +551,13 @@ export class EditorWindow {
     return choices[response] ?? 'cancel';
   }
 
-  /** Asks whether to delete files and folders of the project. */
-  async confirmDelete(paths: readonly string[]): Promise<boolean> {
-    const trash = process.platform === 'win32' ? 'Recycle Bin' : 'Trash';
-    const count = await this.session.countFiles(paths);
-    const what = paths.length === 1 ? `"${basename(paths[0]!)}"` : `these ${paths.length} items`;
-    const files = count === 1 ? '1 file' : `${count} files`;
-    const { response } = await dialog.showMessageBox(this.window, {
-      type: 'warning',
-      buttons: [`Move to ${trash}`, 'Cancel'],
-      defaultId: 0,
-      cancelId: 1,
-      message: `Delete ${what}?`,
-      detail: `This moves ${files} to the ${trash}. Undo in the editor does not bring them back.`,
-    });
-    return response === 0;
+  /** What the editor asks with before it deletes files and folders of the project. */
+  async deleteQuestion(paths: readonly string[], open?: OpenScene): Promise<DeleteQuestion> {
+    return {
+      fileCount: await this.session.countFiles(paths),
+      trash: process.platform === 'win32' ? 'Recycle Bin' : 'Trash',
+      users: await this.session.findAssetUses(paths, open),
+    };
   }
 
   /**

@@ -1,4 +1,5 @@
 import { animGraphToJson, EMPTY_ANIM_GRAPH } from '../../../shared/anim-graph';
+import type { OpenScene } from '../../../shared/asset-uses';
 import type { DroppedFile, EaselBridge, OpenedFile } from '../../../shared/ipc';
 import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared/asset-tags';
 import { materialToJson } from '../../../shared/materials';
@@ -26,6 +27,7 @@ import { sceneNameFromPath, type Editor } from '../core/editor';
 import { Scene } from '../core/scene';
 import { sceneToJSON } from '../core/serialization';
 import { AssetFiles } from './asset-files';
+import { askToDelete } from './delete-question';
 import type { DocumentController } from './document-controller';
 import { PrefabFiles } from './prefab-files';
 import { reasonOf } from './reason-of';
@@ -93,6 +95,7 @@ export class ProjectController implements FileActions {
   /** What packages want to write, and has not been sent yet. */
   private unwritten: UnwrittenAsset[] = [];
   private isWriting = false;
+  private isAskingToDelete = false;
 
   constructor(
     private readonly editor: Editor,
@@ -103,6 +106,7 @@ export class ProjectController implements FileActions {
     private readonly updatePackages?: (links: LocalPackage[]) => void,
     /** Gets everything that is wrong with the files of the project each time they are read. */
     private readonly showProblems?: (problems: readonly string[]) => void,
+    private readonly confirmDelete = askToDelete,
   ) {
     this.prefabFiles = new PrefabFiles(editor, bridge, notify);
     this.assetFiles = new AssetFiles(editor.library, bridge, notify);
@@ -177,8 +181,19 @@ export class ProjectController implements FileActions {
     return this.change(() => this.bridge.moveFiles(moves));
   }
 
-  delete(paths: string[]): Promise<boolean> {
-    return this.change(() => this.bridge.deleteFiles(paths));
+  async delete(paths: string[]): Promise<boolean> {
+    // Searching takes a moment, in which Delete can be pressed again.
+    if (this.isAskingToDelete || paths.length === 0) return false;
+    this.isAskingToDelete = true;
+    try {
+      return await this.change(async () => {
+        const question = await this.bridge.askBeforeDelete(paths, this.openSceneNow());
+        const isAgreed = await this.confirmDelete(paths, question);
+        return isAgreed ? this.bridge.deleteFiles(paths) : null;
+      });
+    } finally {
+      this.isAskingToDelete = false;
+    }
   }
 
   async setAssetTags(tags: AssetTags): Promise<boolean> {
@@ -349,6 +364,15 @@ export class ProjectController implements FileActions {
       }
     }
     return change.problem;
+  }
+
+  /** The open scene as it is now, which may not be saved. */
+  private openSceneNow(): OpenScene {
+    const file = this.openSceneIn(this.editor.library.files.map(({ path }) => path));
+    return {
+      path: file === undefined ? null : toProjectPath(file),
+      contents: this.editor.serialize(),
+    };
   }
 
   /** The file of the open scene, if it is one of these. */

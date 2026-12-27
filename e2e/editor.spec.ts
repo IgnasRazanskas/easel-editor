@@ -2479,6 +2479,9 @@ test('creates, renames, moves and deletes files and folders in the Project panel
   await expect(details).toContainText('1 file');
 
   await page.keyboard.press('Delete');
+  const question = page.getByRole('dialog', { name: 'Delete "textures"?' });
+  await expect(question).toContainText('Nothing in the project uses it.');
+  await question.getByRole('button', { name: /^Move to (Recycle Bin|Trash)$/ }).click();
   await expect(folders).toHaveText(['Assets', 'scripts', 'Built-in']);
   expect(onDisk('textures')).toBe(false);
 

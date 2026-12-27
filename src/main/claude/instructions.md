@@ -326,5 +326,6 @@ With their next message, you have its docs and tools.
   when a project is updated.
 - `.easel/`, `easel-packages.mjs`, `tsconfig.json` and generated types belong to the editor.
 - Do not delete, move or rename assets with the shell: in the Project panel, Easel updates every scene
-  and prefab that uses them, and the shell does not. Ask the user to do it there.
+  and prefab that uses them, and the shell does not. Ask the user to do it there. Before deleting,
+  Easel lists what uses the files.
 - Do not start `npm run dev` to test; use `play`. Do not install packages without asking.

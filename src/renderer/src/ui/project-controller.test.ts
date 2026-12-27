@@ -71,6 +71,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     copyFiles: unused,
     splitModel: unused,
     moveFiles: unused,
+    askBeforeDelete: () => Promise.resolve({ fileCount: 1, trash: 'Trash', users: [] }),
     deleteFiles: unused,
     showInExplorer: unused,
     openInCodeEditor: unused,
@@ -94,7 +95,17 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
   };
   const documents = new DocumentController(editor, bridge, notify);
   const settings = new UserSettingsStore((next) => bridge.saveUserSettings(next));
-  const controller = new ProjectController(editor, documents, bridge, notify, settings);
+  const confirmDelete = vi.fn(() => Promise.resolve(true));
+  const controller = new ProjectController(
+    editor,
+    documents,
+    bridge,
+    notify,
+    settings,
+    undefined,
+    undefined,
+    confirmDelete,
+  );
   const loaded = controller.load();
   return {
     editor,
@@ -102,6 +113,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     loaded,
     controller,
     settings,
+    confirmDelete,
     change: (next: ProjectContents) => sendChange(next),
   };
 }
@@ -439,14 +451,13 @@ describe('changing files with the ProjectController', () => {
 
   it('tells why something was not done, and nothing when it was cancelled', async () => {
     const problem = 'There already is a levels.';
-    const { loaded, controller, notify } = openProject(
+    const { loaded, controller, notify, confirmDelete } = openProject(
       {},
-      {
-        createFolder: () => Promise.resolve({ contents: contents([]), moved: [], problem }),
-        deleteFiles: () => Promise.resolve(null),
-      },
+      { createFolder: () => Promise.resolve({ contents: contents([]), moved: [], problem }) },
     );
     await loaded;
+    confirmDelete.mockResolvedValueOnce(false);
+    // Deleting would reject, so this also shows that nothing was deleted.
     expect(await controller.delete(['levels'])).toBe(false);
     expect(notify).not.toHaveBeenCalled();
     expect(await controller.createFolder('levels')).toBe(false);

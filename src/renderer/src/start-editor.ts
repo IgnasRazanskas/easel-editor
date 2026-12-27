@@ -34,6 +34,7 @@ import { GamePanel } from './ui/game-panel';
 import './ui/game-panel.css';
 import { openGameSettings } from './ui/game-settings';
 import './ui/game-settings.css';
+import './ui/delete-question.css';
 import { InspectorSections } from './extensions/inspector-sections';
 import { InspectorPanel } from './ui/inspector-panel';
 import { createLayout } from './ui/layout';
