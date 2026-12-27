@@ -161,12 +161,20 @@ export function findOverrides(root: GameObject, prefab: Prefab): Override[] {
       if (!members.has(child)) overrides.push({ kind: 'object-added', object: child });
     }
   }
-  for (const { id, parent, name } of prefab.objects) {
-    // Only the top of what was removed; the rest goes along with it.
-    if (objects.has(id) || parent === null || !objects.has(parent)) continue;
+  for (const { id, name } of removedObjects(objects, prefab)) {
     overrides.push({ kind: 'object-removed', object: id, name });
   }
   return overrides;
+}
+
+/** The objects of a prefab that an instance lacks. Only the top of each; the rest goes along. */
+function removedObjects(
+  objects: ReadonlyMap<string, GameObject>,
+  prefab: Prefab,
+): readonly GameObjectData[] {
+  return prefab.objects.filter(
+    ({ id, parent }) => !objects.has(id) && parent !== null && objects.has(parent),
+  );
 }
 
 /**
@@ -317,17 +325,36 @@ export function describeLinks(
         if (links.has(object)) links.set(object, link);
       continue;
     }
-    for (const object of instanceObjects(root).values()) {
-      const link = links.get(object);
-      if (link) link.overrides = [];
-    }
-    for (const override of findOverrides(root, prefab)) {
-      if (override.kind === 'object-added') continue; // it is there and has no link to the prefab
-      if (override.kind === 'object-removed') (rootLink.removed ??= []).push(override.object);
-      else links.get(override.object)?.overrides?.push(overrideKey(override));
+    const objects = instanceObjects(root);
+    const toInstance = toInstanceIds(objects);
+    for (const object of objects.values()) {
+      if (links.has(object)) links.set(object, describeLink(object, prefab, objects, toInstance));
     }
   }
   return links;
+}
+
+/**
+ * The link to save for one object of an instance.
+ * @param objects All objects of the instance, see {@link instanceObjects}.
+ * @param toInstance See {@link toInstanceIds}.
+ */
+export function describeLink(
+  object: GameObject,
+  prefab: Prefab,
+  objects: ReadonlyMap<string, GameObject>,
+  toInstance: (text: string) => string,
+): PrefabLinkData {
+  const id = object.prefabLink!.object;
+  const data = prefab.find(id);
+  const overrides = data ? compareObject(object, data, toInstance).map(overrideKey) : [];
+  const removed = isInstanceRoot(object) ? removedObjects(objects, prefab) : [];
+  return {
+    id: prefab.id,
+    object: id,
+    overrides,
+    ...(removed.length > 0 ? { removed: removed.map((missing) => missing.id) } : {}),
+  };
 }
 
 /** What to leave alone when an instance is brought up to date with its prefab. */
