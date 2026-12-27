@@ -2,6 +2,8 @@
 :root {
   --playing: #f58220;
   --on-playing: #1c1004;
+  /* Darker, as it goes around whole panels. Not transparent, or it would glow over a bright scene. */
+  --playing-border: color-mix(in srgb, var(--playing) 40%, var(--bg-panel));
 }
 
 /*
@@ -15,7 +17,7 @@
   visibility: visible;
 }
 .is-playing .game-view {
-  border: 2px solid var(--playing);
+  border: 2px solid var(--playing-border);
 }
 /*
  * While something else is in front, one pixel of the game stays, too faint to see. Chromium runs a page
@@ -55,7 +57,7 @@
   position: absolute;
   inset: 0;
   z-index: 5;
-  border: 2px solid var(--playing);
+  border: 2px solid var(--playing-border);
   content: '';
   pointer-events: none;
 }

@@ -1723,7 +1723,7 @@ fixed size or aspect ratio.
 
 #### Objects of the running game
 
-While a game runs with Play in Editor, the Scene view, the Hierarchy and the Inspector have an orange border and
+While a game runs with Play in Editor, the Scene view, the Hierarchy and the Inspector have a dark orange border and
 show that game: all its objects, also those that scripts added, and what they are now. The top row of the
 Hierarchy is the name of the scene with **(playing)**. Values follow the game up to 10 times a second, less often
 if the game or the editor has much to do. The Scene view shows every frame.
