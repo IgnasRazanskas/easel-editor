@@ -29,7 +29,7 @@ const DRAW_MODES: { mode: DrawMode; label: string; title: string; icon: IconName
   {
     mode: 'rendered',
     label: 'Rendered',
-    title: 'Rendered: draw meshes with their materials and shadows',
+    title: 'Rendered: draw meshes with their materials, shadows and post-processing',
     icon: 'renderedMode',
   },
 ];
@@ -103,7 +103,7 @@ export class SceneViewOptions {
         'label',
         {
           title:
-            'Show the effects of the selected camera, or else of the first one that has any, in Material Preview and Rendered mode',
+            'Show the effects of the selected camera, or else of the first one that has any, in Rendered mode',
         },
         this.postProcessingInput,
         'Post-Processing',

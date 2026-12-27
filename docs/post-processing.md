@@ -19,12 +19,13 @@ A profile is saved as soon as it is changed, without `Ctrl+S`; `Ctrl+Z` undoes a
 too. Open Play windows show the change at once.
 
 The Scene view shows the profile of the selected camera, or without a selected camera that of the first
-one in the scene that is enabled and has any. It does so in the draw modes **Material Preview** and
-**Rendered**, and never shows depth of field, which depends on where the camera of the game is. The grid
-gets the effects; gizmos, icons and outlines do not. To see the scene without effects, turn off
-**Post-Processing** in the menu of the arrow (**▾**) next to the
-[draw modes](editor.md#draw-modes). That is a choice for the view only, not for the game. The
-[camera preview](editor.md#camera-preview) always shows all effects of its camera.
+one in the scene that is enabled and has any. It does so only in the [draw mode](editor.md#draw-modes)
+**Rendered**, so switch to that to see changes of a profile there; the default, **Material Preview**,
+shows none. It never shows depth of field, which depends on where the camera of the game is. The grid
+gets the effects; gizmos, icons and outlines do not. To see **Rendered** without effects, turn off
+**Post-Processing** in the menu of the arrow (**▾**) next to the draw modes. That is a choice for the
+view only, not for the game. The [camera preview](editor.md#camera-preview) shows all effects of its
+camera in every draw mode.
 
 ## The file
 

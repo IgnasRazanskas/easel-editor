@@ -338,8 +338,8 @@ are:
 ```
 
 `drawMode` accepts `"wireframe"`, `"solid"`, `"material"` (Material Preview) or `"rendered"`; see
-[Draw modes](editor.md#draw-modes). `shadows` only matters in `"rendered"`, and
-`postProcessing` in `"material"` and `"rendered"`. Older files with
+[Draw modes](editor.md#draw-modes). `shadows` and `postProcessing` only matter in
+`"rendered"`. Older files with
 `"shaded"` read as `"rendered"` if `shadows` is `true` and as `"material"` otherwise. The other
 fields are booleans. Missing or invalid
 values use their defaults. Set `grid` to `false` to hide the ground grid and its colored axis

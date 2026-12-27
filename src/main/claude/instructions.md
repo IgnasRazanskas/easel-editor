@@ -234,7 +234,8 @@ With their next message, you have its docs and tools.
   `post-processing`). Do not add `CameraFrame` or shaders for these yourself. Scripts change them with
   `entity.camera.postProcessing.set(…)`. Only turn on what the look needs: depth of field and ambient
   occlusion cost much more than the rest. For bloom, make a material brighter than white with
-  `emissiveIntensity`.
+  `emissiveIntensity`. The Scene view shows the effects only in the **Rendered** draw mode, so tell the
+  user to switch to it or to press Play.
 - **Models**: `.glb` files dropped on the Project panel are split into meshes, materials, clips and a
   prefab. You cannot import them; ask the user to drop the file, then use the prefab.
 - **Animation**: an `anim` component plays clips or an animation graph with states, transitions and

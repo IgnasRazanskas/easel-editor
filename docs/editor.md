@@ -651,12 +651,12 @@ Four icon buttons, joined as one element with an arrow (**▾**) at its end, set
 draws meshes, as in Blender. Only one is on (blue); hover a button to see its name. They have no
 text. The default is **Material Preview**.
 
-| Button           | Draws                                                                       |
-| ---------------- | --------------------------------------------------------------------------- |
-| Wireframe        | Only the edges of meshes. Clicking a face still selects the object.         |
-| Solid            | Lit surfaces in the engine's plain grey material, without shadows.          |
-| Material Preview | Lit surfaces with their [materials and images](assets.md), without shadows. |
-| Rendered         | Like Material Preview, with shadows from lights that cast them.             |
+| Button           | Draws                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| Wireframe        | Only the edges of meshes. Clicking a face still selects the object.                                       |
+| Solid            | Lit surfaces in the engine's plain grey material, without shadows.                                        |
+| Material Preview | Lit surfaces with their [materials and images](assets.md), without shadows.                               |
+| Rendered         | Like Material Preview, with shadows from lights that cast them and [post-processing](post-processing.md). |
 
 The arrow opens a menu with two checkboxes, both on by default:
 
@@ -664,8 +664,7 @@ The arrow opens a menu with two checkboxes, both on by default:
   choice is kept while you use them. Lights and meshes need **Cast Shadows** / **Receive Shadows** in
   their components for shadows to appear.
 - **Post-Processing** shows the [effects](post-processing.md#in-the-editor) of the selected camera, or
-  else of the first one in the scene that has any, in **Material Preview** and **Rendered**. The other
-  modes never show them.
+  else of the first one in the scene that has any, in **Rendered**. The other modes never show them.
 
 The mode and the checkboxes are remembered in
 [`.easel/user.json`](projects.md#scene-view-settings).

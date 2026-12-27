@@ -3,7 +3,8 @@
  * - `wireframe`: only the edges of meshes.
  * - `solid`: lit surfaces in the engine's plain grey material, without shadows.
  * - `material`: lit surfaces with their materials, without shadows.
- * - `rendered`: lit surfaces with their materials and, with {@link ViewOptions.shadows}, shadows.
+ * - `rendered`: lit surfaces with their materials and, with {@link ViewOptions.shadows} and
+ *   {@link ViewOptions.postProcessing}, shadows and the effects of a camera.
  */
 export type DrawMode = 'wireframe' | 'solid' | 'material' | 'rendered';
 
@@ -27,7 +28,7 @@ export interface ViewOptions extends Record<GizmoKind, boolean> {
   drawMode: DrawMode;
   /** Meshes cast shadows on each other. Only in the `rendered` draw mode. */
   shadows: boolean;
-  /** The effects of a camera of the scene. Only in the `material` and `rendered` draw modes. */
+  /** The effects of a camera of the scene. Only in the `rendered` draw mode. */
   postProcessing: boolean;
   grid: boolean;
   /** Master switch. Each kind keeps its own setting while this is off. */

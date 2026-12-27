@@ -438,7 +438,7 @@ export class Viewport {
   private updateEffects(): void {
     this.isEffectsOld = false;
     const { postProcessing, drawMode } = this.viewOptions;
-    const isShown = postProcessing && (drawMode === 'material' || drawMode === 'rendered');
+    const isShown = postProcessing && drawMode === 'rendered';
     const profile = isShown ? shownProfile(this.editor) : null;
     // What is in focus depends on where the camera is, so here everything stays sharp.
     const effects = profile && { ...profile, depthOfField: undefined };
