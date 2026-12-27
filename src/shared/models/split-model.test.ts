@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { parseMaterial } from '../materials';
 import { accessorBytes, parseGlb, readModel, type Gltf, type Model } from './gltf';
-import { splitModel, type SplitModel } from './split-model';
+import { splitModel, type PreviousSplit, type SplitModel } from './split-model';
 import { PNG, robotGlb, TestBuffer } from './test-model';
 
 const noFiles = (path: string): Promise<Uint8Array> => Promise.reject(new Error(`no ${path}`));
 
+let ids = 0;
+const createId = (): string => `id-${++ids}`;
+
 async function split(glb: Uint8Array, name = 'Robot'): Promise<SplitModel> {
-  let ids = 0;
-  const createId = (): string => `id-${++ids}`;
   const model = await readModel(glb, noFiles);
   return splitModel(model, { name, folder: `models/${name}`, createId });
 }
@@ -192,6 +193,65 @@ describe('splitting a model', () => {
     for (const bone of nodes.slice(1)) {
       expect(objects.filter((o) => o.name === bone.name).length).toBe(1);
     }
+  });
+
+  describe('that was split before', () => {
+    const crate = async (nodes: Gltf['nodes'], previous?: PreviousSplit): Promise<SplitModel> => {
+      const data = new TestBuffer();
+      const POSITION = data.floats('VEC3', [0, 0, 0, 1, 0, 0, 0, 1, 0]);
+      const model = await readModel(
+        data.glb({ nodes, meshes: [{ name: 'Box', primitives: [{ attributes: { POSITION } }] }] }),
+        noFiles,
+      );
+      return splitModel(model, { name: 'Crate', folder: '', createId, previous });
+    };
+    const box = { name: 'Box', mesh: 0 };
+    const treeOf = (result: SplitModel): string[] => {
+      const objects = objectsOf(result);
+      return objects.map((o) => [objects.find((p) => p.id === o.parent)?.name, o.name].join('/'));
+    };
+
+    it('keeps the object at the top of the prefab', async () => {
+      const { rootNode } = await crate([box]);
+      expect(rootNode).toBe('Box');
+      const slots = new Map<string, string[]>();
+      const lid = { name: 'Lid', mesh: 0, translation: [0, 1, 0] };
+      expect(treeOf(await crate([lid, box], { rootNode, slots }))).toEqual(['/Crate', 'Crate/Lid']);
+      expect(treeOf(await crate([lid, box]))).toEqual(['/Crate', 'Crate/Lid', 'Crate/Box']);
+      expect(treeOf(await crate([box], { rootNode: null, slots }))).toEqual([
+        '/Crate',
+        'Crate/Box',
+      ]);
+      // The lid would be scaled with it.
+      const large = { ...box, scale: [2, 2, 2] };
+      expect(treeOf(await crate([large, lid], { rootNode, slots }))).toEqual([
+        '/Crate',
+        'Crate/Box',
+        'Crate/Lid',
+      ]);
+    });
+
+    it('keeps the slots of a mesh in their order, with new ones last', async () => {
+      const model = await readModel(
+        robotGlb((json) => {
+          const [body] = json.meshes ?? [];
+          const [metal, glass] = body?.primitives ?? [];
+          json.materials?.push({ name: 'Rubber' });
+          if (body && metal && glass) body.primitives = [{ ...metal, material: 2 }, glass, metal];
+        }),
+        noFiles,
+      );
+      const slots = new Map([['Body.mesh.glb', ['Metal', 'Glass']]]);
+      const options = { name: 'Robot', folder: 'r', createId };
+      const result = splitModel(model, { ...options, previous: { rootNode: null, slots } });
+      const names = ['Metal', 'Glass', 'Rubber'];
+      expect(result.files.find((f) => f.key === 'Body.mesh.glb')?.slots).toEqual(names);
+      expect(glbOf(result, 'r/Body.mesh.glb').json.materials?.map((m) => m.name)).toEqual(names);
+      const body = objectsOf(result).find((o) => o.name === 'Body');
+      expect(body?.components[1]?.['materials']).toEqual(
+        names.map((name) => `r/${name}.material.json`),
+      );
+    });
   });
 
   it('refuses what it cannot read, and says why', async () => {

@@ -20,6 +20,21 @@ export interface ModelFile {
   /** Below `public`. */
   path: string;
   contents: Uint8Array | string;
+  /**
+   * The name that the file gets in an empty folder. It comes from the name of the part in the model,
+   * so it tells which part it is when the model is split again.
+   */
+  key: string;
+  /** For a mesh, the names of the materials of its slots, in the order of the file. */
+  slots?: string[];
+}
+
+/** What a model was split into before, to keep what objects and files refer to. */
+export interface PreviousSplit {
+  /** See {@link SplitModel.rootNode}. */
+  rootNode: string | null;
+  /** The slots of the meshes, by the key of their file. */
+  slots: ReadonlyMap<string, readonly string[]>;
 }
 
 export interface SplitModel {
@@ -28,6 +43,8 @@ export interface SplitModel {
   textures: TextureSettingsByPath;
   /** The prefab with the objects of the model. Null if it has nothing that can be seen. */
   prefab: string | null;
+  /** The name of the node that is the root of the prefab. Null if there is an object around all. */
+  rootNode: string | null;
   /** What of the model could not be kept, for the user. */
   warnings: string[];
 }
@@ -39,6 +56,8 @@ export interface SplitOptions {
   folder: string;
   /** Makes the id of an object. */
   createId: () => string;
+  /** Set if the model was split before. */
+  previous?: PreviousSplit;
 }
 
 /** What a model may ask for. Anything else that it cannot do without is refused. */
@@ -58,6 +77,12 @@ const IMAGE_EXTENSIONS: ReadonlyMap<string, string> = new Map([
   ['image/webp', 'webp'],
   ['image/avif', 'avif'],
 ]);
+
+interface WrittenMesh {
+  path: string;
+  /** For each slot, which primitive of the mesh in the model it is. */
+  order: number[];
+}
 
 /** A node of the model, as the object it becomes. */
 interface ModelObject {
@@ -87,7 +112,8 @@ class ModelSplitter {
   private textures: TextureSettingsByPath = {};
   private readonly objects = new Map<number, ModelObject>();
   private readonly imagePaths = new Map<number, string | null>();
-  private readonly meshPaths = new Map<string, string>();
+  private readonly meshes = new Map<string, WrittenMesh>();
+  private rootNode: string | null = null;
 
   constructor(
     private readonly model: Model,
@@ -119,6 +145,7 @@ class ModelSplitter {
       files: this.files,
       textures: this.textures,
       prefab,
+      rootNode: this.rootNode,
       warnings: [...this.warnings],
     };
   }
@@ -146,17 +173,52 @@ class ModelSplitter {
 
     const root = this.createObject(null, null);
     for (const node of top) this.addNode(node, root);
+    if (this.options.previous) return this.keepRoot(root, this.options.previous.rootNode);
     this.nameObjects(root);
 
     // A model that is one object does not need another one around it. But the position of a prefab
     // is where it was placed, so it cannot be one that the model or a clip gives it.
     const [only] = root.children;
     if (root.children.length === 1 && only && this.canBeRoot(only)) {
+      this.rootNode = this.nodeNameOf(only);
       only.parent = null;
       only.name = this.options.name;
       return only;
     }
     return root;
+  }
+
+  /**
+   * Keeps the object at the top that the prefab had before, as scripts and changes of placed objects
+   * are on it. So a model that was a single object gets new ones inside of that, if it can.
+   * @param rootNode See {@link SplitModel.rootNode}.
+   */
+  private keepRoot(root: ModelObject, rootNode: string | null): ModelObject {
+    const { children } = root;
+    const isAlone = children.length === 1;
+    const named = children.find((object) => this.nodeNameOf(object) === rootNode);
+    const main = rootNode === null ? undefined : (named ?? (isAlone ? children[0] : undefined));
+    // What is inside of an object is scaled with it, and the others were not.
+    const isScaled = main?.transform.scale.some((n) => n !== 1) ?? false;
+    if (!main || !this.canBeRoot(main) || (isScaled && !isAlone)) {
+      this.nameObjects(root);
+      return root;
+    }
+    this.rootNode = this.nodeNameOf(main);
+    main.parent = null;
+    main.name = this.options.name;
+    for (const object of children) {
+      if (object === main) continue;
+      object.parent = main;
+      main.children.push(object);
+    }
+    this.nameObjects(main);
+    return main;
+  }
+
+  /** The name of the node of an object in the model, before it is made unique. */
+  private nodeNameOf({ node }: ModelObject): string {
+    return this.nodeName(node === null ? undefined : this.json.nodes?.[node]);
   }
 
   private createObject(node: number | null, parent: ModelObject | null): ModelObject {
@@ -223,13 +285,15 @@ class ModelSplitter {
     const node = object.node === null ? undefined : this.json.nodes?.[object.node];
     const mesh = node?.mesh === undefined ? undefined : this.json.meshes?.[node.mesh];
     if (!node || node.mesh === undefined || !mesh || mesh.primitives.length === 0) return null;
-    const slots = mesh.primitives.map(({ material }) =>
-      material === undefined ? null : (materials[material] ?? null),
-    );
+    const { path, order } = this.writeMesh(node.mesh, node.skin, object);
+    const slots = order.map((primitive) => {
+      const material = mesh.primitives[primitive]?.material;
+      return material === undefined ? null : (materials[material] ?? null);
+    });
     const rootBone = node.skin === undefined ? null : this.rootBone(node.skin);
     return {
       type: 'mesh-renderer',
-      mesh: this.writeMesh(node.mesh, node.skin, object),
+      mesh: path,
       ...(slots.some((slot) => slot !== null) ? { materials: slots } : {}),
       ...(rootBone ? { rootBone: rootBone.id } : {}),
     };
@@ -252,18 +316,25 @@ class ModelSplitter {
   }
 
   /** Saves a mesh with its bones, once for each skin it is used with. */
-  private writeMesh(index: number, skin: number | undefined, object: ModelObject): string {
-    const key = `${index}:${skin ?? ''}`;
-    const known = this.meshPaths.get(key);
+  private writeMesh(index: number, skin: number | undefined, object: ModelObject): WrittenMesh {
+    const id = `${index}:${skin ?? ''}`;
+    const known = this.meshes.get(id);
     if (known !== undefined) return known;
     const mesh = this.json.meshes?.[index];
     if (!mesh) throw new ModelError('It is damaged: a mesh is missing.');
 
+    const name = mesh.name?.trim() || object.name;
+    const key = this.uniqueFile(name, MESH_FILE_EXTENSION);
+    const order = slotOrder(
+      mesh.primitives.map(({ material }) => this.materialName(material)),
+      this.options.previous?.slots.get(key) ?? [],
+    );
     const writer = new GlbWriter(this.model);
     const vertexData = (attributes: Record<string, number>): Record<string, number> =>
       mapValues(attributes, (accessor) => writer.accessor(accessor, 'vertices'));
     const slots: { name: string }[] = [];
-    const primitives = mesh.primitives.map(({ attributes, indices, mode, material, targets }) => {
+    const sorted = order.flatMap((primitive) => mesh.primitives[primitive] ?? []);
+    const primitives = sorted.map(({ attributes, indices, mode, material, targets }) => {
       slots.push({ name: this.materialName(material) });
       return {
         attributes: vertexData(attributes),
@@ -273,11 +344,9 @@ class ModelSplitter {
         material: slots.length - 1,
       };
     });
-    const name = mesh.name?.trim() || object.name;
     const targetNames = mesh.extras?.targetNames;
     const path = this.addFile(
-      name,
-      MESH_FILE_EXTENSION,
+      key,
       writer.build({
         scene: 0,
         scenes: [{ nodes: [0] }],
@@ -292,9 +361,11 @@ class ModelSplitter {
         ],
         materials: slots,
       }),
+      slots.map((slot) => slot.name),
     );
-    this.meshPaths.set(key, path);
-    return path;
+    const written = { path, order };
+    this.meshes.set(id, written);
+    return written;
   }
 
   /** The nodes of a mesh file: the mesh, and its bones with the names their objects have. */
@@ -343,7 +414,7 @@ class ModelSplitter {
       for (const item of lost) {
         this.warnings.add(`The material ${name} has ${item}, which is not supported.`);
       }
-      return this.addFile(name, MATERIAL_FILE_EXTENSION, materialToJson(material));
+      return this.addFile(this.uniqueFile(name, MATERIAL_FILE_EXTENSION), materialToJson(material));
     });
   }
 
@@ -390,7 +461,7 @@ class ModelSplitter {
       return null;
     }
     // The data of a buffer can change or be very large, so do not keep all of it for an image.
-    return this.addFile(name, extension, contents.slice());
+    return this.addFile(this.uniqueFile(name, extension), contents.slice());
   }
 
   // --- Clips -----------------------------------------------------------------------------
@@ -446,8 +517,7 @@ class ModelSplitter {
     const name = animation.name?.split('|').pop()?.trim() || `Clip ${index + 1}`;
     return [
       this.addFile(
-        name,
-        ANIM_FILE_EXTENSION,
+        this.uniqueFile(name, ANIM_FILE_EXTENSION),
         writer.build({
           scene: 0,
           scenes: [{ nodes: top }],
@@ -475,13 +545,13 @@ class ModelSplitter {
     visit(root);
     const data = { format: 'easel-prefab', version: 1, objects };
     return this.addFile(
-      this.options.name,
-      PREFAB_FILE_EXTENSION,
+      this.uniqueFile(this.options.name, PREFAB_FILE_EXTENSION),
       `${JSON.stringify(data, null, 2)}\n`,
     );
   }
 
-  private addFile(name: string, extension: string, contents: Uint8Array | string): string {
+  /** The name for a new file, which no other file of the model has. */
+  private uniqueFile(name: string, extension: string): string {
     const base = toFileName(name);
     let unique = base;
     for (let i = 1; this.fileNames.has(`${unique}.${extension}`.toLowerCase()); i++) {
@@ -489,10 +559,30 @@ class ModelSplitter {
     }
     const file = `${unique}.${extension}`;
     this.fileNames.add(file.toLowerCase());
-    const path = this.options.folder ? `${this.options.folder}/${file}` : file;
-    this.files.push({ path, contents });
+    return file;
+  }
+
+  /** @returns The path of the file. */
+  private addFile(key: string, contents: Uint8Array | string, slots?: string[]): string {
+    const path = this.options.folder ? `${this.options.folder}/${key}` : key;
+    this.files.push({ path, contents, key, ...(slots ? { slots } : {}) });
     return path;
   }
+}
+
+/**
+ * The order in which the primitives of a mesh are written, given the names of their materials. Placed
+ * objects choose materials by the number of the slot, so those that were there before keep theirs, and
+ * new ones take the place of ones that are gone or come last.
+ */
+function slotOrder(names: readonly string[], previous: readonly string[]): number[] {
+  const rest = [...names.keys()];
+  const kept = previous.map((name) => {
+    const place = rest.findIndex((primitive) => names[primitive] === name);
+    return place < 0 ? undefined : rest.splice(place, 1)[0];
+  });
+  const filled = kept.map((primitive) => primitive ?? rest.shift());
+  return [...filled, ...rest].filter((primitive) => primitive !== undefined);
 }
 
 /** The clip that a model starts with: the one for standing still, if there is one. */
