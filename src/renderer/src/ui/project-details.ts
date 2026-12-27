@@ -382,10 +382,11 @@ function aboutMesh({ slots, bones, bounds }: MeshInfo): Row[] {
   return list;
 }
 
-function aboutAnimGraph({ states, parameters }: Readonly<AnimGraph>): Row[] {
+function aboutAnimGraph({ states, layers, parameters }: Readonly<AnimGraph>): Row[] {
   const list = (names: readonly string[]): string => names.join(', ') || 'None';
   return [
     ['States', list(states.map((state) => state.name))],
+    ...(layers.length > 0 ? [['Layers', list(layers.map((layer) => layer.name))] as Row] : []),
     ['Parameters', list(Object.keys(parameters))],
   ];
 }

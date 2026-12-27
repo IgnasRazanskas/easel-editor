@@ -2,16 +2,20 @@ import {
   EMPTY_ANIM_GRAPH,
   type AnimGraph,
   type AnimParameterType,
+  type AnimStates,
 } from '../../../shared/anim-graph';
 import type { MenuCommand } from '../../../shared/ipc';
 import {
+  addLayer,
   addParameter,
   addState,
   addTransition,
+  changeStates,
   moveNode,
   nodeName,
   removeState,
   removeTransition,
+  statesOf,
   type GraphNode,
 } from '../core/anim-graph-edits';
 import type { Editor } from '../core/editor';
@@ -23,6 +27,7 @@ import {
   selectionPanel,
   type GraphEditing,
 } from './anim-graph-fields';
+import { layersKey, layersPanel } from './anim-graph-layers';
 import { shortPath } from './asset-field';
 import { closeContextMenu, isMenuOpen, showContextMenu, type MenuEntry } from './context-menu';
 import { h, isTyping } from './dom';
@@ -45,15 +50,19 @@ export class AnimGraphEditor implements GraphEditing {
   private readonly title = h('div', { class: 'graph-title' });
   private readonly canvas = new AnimGraphCanvas({
     select: (target) => this.select(target),
-    move: (node, position) => this.edit('Move State', (graph) => moveNode(graph, node, position)),
+    move: (node, position) =>
+      this.editStates('Move State', (states) => moveNode(states, node, position)),
     connect: (from, to) => this.connect(from, to),
     rename: () => this.renameSelected(),
     showMenu: (target, e, at) => showContextMenu(e.clientX, e.clientY, this.menu(target, at)),
   });
+  private readonly layers = new Side('Layers');
   private readonly parameters = new Side('Parameters');
   private readonly details = new Side('Selection');
   private readonly element: HTMLElement;
-  private path: string | null = null;
+  path: string | null = null;
+  /** The one whose states are shown: 0 for the first, and then those of `layers` in the graph. */
+  layer = 0;
   private selection: GraphSelection = null;
   /** How many states and transitions there were when they were last shown. */
   private counts = { states: 0, transitions: 0 };
@@ -83,9 +92,10 @@ export class AnimGraphEditor implements GraphEditing {
     );
     close.addEventListener('click', () => this.close());
     const body = h('div', { class: 'graph-body' });
+    const left = h('div', { class: 'graph-column' }, this.layers.element, this.parameters.element);
     body.append(
-      this.parameters.element,
-      sideResizer(body, this.parameters.element, 'Parameters', 1, '--graph-parameters-width'),
+      left,
+      sideResizer(body, left, 'Parameters', 1, '--graph-parameters-width'),
       this.canvas.element,
       sideResizer(body, this.details.element, 'Selection', -1, '--graph-selection-width'),
       this.details.element,
@@ -123,6 +133,10 @@ export class AnimGraphEditor implements GraphEditing {
     return this.editor.library.animGraphs.get(this.path) ?? EMPTY_ANIM_GRAPH;
   }
 
+  get states(): Readonly<AnimStates> {
+    return statesOf(this.graph, this.layer);
+  }
+
   open(path: string): void {
     if (!this.editor.library.animGraphs.get(path)) {
       const hint = 'Right-click it to open it in the code editor.';
@@ -132,8 +146,8 @@ export class AnimGraphEditor implements GraphEditing {
     finishEditing(this.element);
     closeContextMenu();
     this.path = path;
+    this.layer = 0;
     this.selection = null;
-    this.title.textContent = shortPath(path);
     this.layout.animGraphView.replaceChildren(this.element);
     this.layout.show('animGraph');
     this.update();
@@ -153,6 +167,24 @@ export class AnimGraphEditor implements GraphEditing {
     history.transact(label, () => library.animGraphs.change(path, change(this.graph), history));
   }
 
+  editStates(label: string, change: <T extends Readonly<AnimStates>>(states: T) => T): void {
+    this.edit(label, (graph) => changeStates(graph, this.layer, change));
+  }
+
+  showLayer(layer: number): void {
+    finishEditing(this.details.element);
+    const isOther = layer !== this.layer;
+    this.layer = layer;
+    this.select(null);
+    if (isOther) this.canvas.frame();
+  }
+
+  addLayer(): void {
+    this.edit('Add Layer', addLayer);
+    this.showLayer(this.graph.layers.length);
+    this.details.focus('Name');
+  }
+
   select(selection: GraphSelection): void {
     this.selection = selection;
     this.update();
@@ -164,7 +196,7 @@ export class AnimGraphEditor implements GraphEditing {
   }
 
   connectEntries(node: GraphNode): MenuEntry[] {
-    const entries = this.graph.states.flatMap(({ name }, index): MenuEntry[] =>
+    const entries = this.states.states.flatMap(({ name }, index): MenuEntry[] =>
       index === node ? [] : [{ label: name, action: () => this.connect(node, index) }],
     );
     const none = { label: 'No other state yet', disabled: true, action: () => undefined };
@@ -206,7 +238,12 @@ export class AnimGraphEditor implements GraphEditing {
       return;
     }
     const { graph } = this;
-    const counts = { states: graph.states.length, transitions: graph.transitions.length };
+    if (this.layer > graph.layers.length) {
+      this.layer = 0; // the one that was shown is gone, such as after an undo
+      this.selection = null;
+    }
+    const { states } = this;
+    const counts = { states: states.states.length, transitions: states.transitions.length };
     const kind = this.selection?.kind === 'node' ? 'states' : 'transitions';
     // The selected one may be gone, or have another index.
     if (counts[kind] !== this.counts[kind]) this.selection = null;
@@ -214,7 +251,10 @@ export class AnimGraphEditor implements GraphEditing {
 
     const clips = new Set(library.pathsOfType('animation'));
     const { selection } = this;
-    this.canvas.show(graph, selection, (clip) => !clips.has(clip));
+    const layer = graph.layers[this.layer - 1];
+    this.title.textContent = shortPath(path) + (layer ? ` ▸ ${layer.name}` : '');
+    this.canvas.show(states, selection, (clip) => !clips.has(clip));
+    this.layers.show(layersKey(graph), () => layersPanel(this));
     this.parameters.show(parametersKey(graph), () => parametersPanel(this));
     this.details.show(selectionKey(this, selection), () => selectionPanel(this, selection));
   }
@@ -222,20 +262,20 @@ export class AnimGraphEditor implements GraphEditing {
   // --- Commands --------------------------------------------------------------------------
 
   private addState([x, y]: Point, clip: string | null = null): void {
-    const taken = new Set(this.graph.states.map((state) => String(state.position)));
+    const taken = new Set(this.states.states.map((state) => String(state.position)));
     let position: Point = [Math.round(x / 10) * 10, Math.round(y / 10) * 10];
     while (taken.has(String(position))) position = [position[0] + 20, position[1] + 20];
     const name = clip === null ? undefined : nameOf(shortPath(clip));
-    this.edit('Add State', (graph) => addState(graph, { name, clip, position }));
-    this.select({ kind: 'node', node: this.graph.states.length - 1 });
+    this.editStates('Add State', (states) => addState(states, { name, clip, position }));
+    this.select({ kind: 'node', node: this.states.states.length - 1 });
     if (clip === null) this.renameSelected();
   }
 
   private connect(from: GraphNode, to: number): void {
-    this.edit('Add Transition', (graph) =>
-      addTransition(graph, nodeName(graph, from), nodeName(graph, to)),
+    this.editStates('Add Transition', (states) =>
+      addTransition(states, nodeName(states, from), nodeName(states, to)),
     );
-    this.select({ kind: 'transition', index: this.graph.transitions.length - 1 });
+    this.select({ kind: 'transition', index: this.states.transitions.length - 1 });
   }
 
   /** Lets the user type another name for the selected state. */
@@ -246,10 +286,10 @@ export class AnimGraphEditor implements GraphEditing {
   private deleteSelected(): void {
     const { selection } = this;
     if (selection?.kind === 'transition') {
-      this.edit('Delete Transition', (graph) => removeTransition(graph, selection.index));
+      this.editStates('Delete Transition', (states) => removeTransition(states, selection.index));
     } else if (selection && selection.node !== 'any') {
       const { node } = selection;
-      this.edit('Delete State', (graph) => removeState(graph, node));
+      this.editStates('Delete State', (states) => removeState(states, node));
     }
   }
 
@@ -260,14 +300,14 @@ export class AnimGraphEditor implements GraphEditing {
       const { node } = target;
       const connect = { label: 'Make Transition', submenu: this.connectEntries(node) };
       if (node === 'any') return [connect];
-      const name = nodeName(this.graph, node);
-      const start = (graph: Readonly<AnimGraph>): AnimGraph => ({ ...graph, start: name });
+      const name = nodeName(this.states, node);
       return [
         connect,
         {
           label: 'Start With This State',
-          disabled: this.graph.start === name,
-          action: () => this.edit('Set Start State', start),
+          disabled: this.states.start === name,
+          action: () =>
+            this.editStates('Set Start State', (states) => ({ ...states, start: name })),
         },
         { separator: true },
         { label: 'Rename', shortcut: 'F2', action: () => this.renameSelected() },

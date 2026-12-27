@@ -475,8 +475,8 @@ Scripts set its parameters:
 A transition with neither conditions nor an exit time is taken at once.
 
 In the editor, **New Animation Graph** in the right-click menu of the Project panel makes one without
-states, and double-clicking it opens the [Animation Graph tab](editor.md#animation-graph-panel). To
-use it, choose it as the **Graph** of the [Anim](scene-format.md#anim) component of a model.
+states, and double-clicking it opens the [Animation Graph tab](editor.md#animation-graph-panel), which
+also edits blend trees and layers. To use it, choose it as the **Graph** of the [Anim](scene-format.md#anim) component of a model.
 
 A script on the object with the Anim component, or with a reference to it, sets the parameters:
 

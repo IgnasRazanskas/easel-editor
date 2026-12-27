@@ -6,19 +6,28 @@ import {
   type AnimGraph,
 } from '../../../shared/anim-graph';
 import {
+  addBlendClip,
+  addLayer,
   addParameter,
   addState,
   addTransition,
+  blendState,
+  changeLayer,
   changeParameter,
   changeState,
+  changeStates,
   changeTransition,
   moveNode,
   newCondition,
+  raiseLayer,
   raiseTransition,
+  removeLayer,
   removeParameter,
   removeState,
   removeTransition,
+  statesOf,
   transitionsFrom,
+  unblendState,
 } from './anim-graph-edits';
 
 /** Idle ⇄ Walk while `moving`, and Jump from every state. */
@@ -105,5 +114,51 @@ describe('edits of animation graphs', () => {
 
     expect(removeParameter(robot(), 'moving').parameters).toEqual({});
     expect(conditions(removeParameter(robot(), 'moving'))).toEqual([]);
+  });
+
+  it('blend the clips of a state, by a parameter that is followed', () => {
+    let graph = changeParameter(robot(), 'moving', { name: 'speed', type: 'number' });
+    graph = blendState(changeState(graph, 1, { clip: 'Walk.anim.glb' }), 1, 'speed');
+    graph = addBlendClip(addBlendClip(graph, 1), 1);
+    const [walk, ...others] = [
+      { clip: 'Walk.anim.glb', x: 0, y: 0, speed: 1 },
+      { clip: null, x: 1, y: 0, speed: 1 },
+      { clip: null, x: 2, y: 0, speed: 1 },
+    ];
+    expect(graph.states[1]).toMatchObject({
+      clip: null,
+      blend: { x: 'speed', y: null, clips: [walk, ...others] },
+    });
+    expect(parseAnimGraph(animGraphToJson(graph))).toEqual(graph);
+
+    const axisOf = ({ states }: AnimGraph): unknown => states[1]?.blend?.x;
+    expect(axisOf(changeParameter(graph, 'speed', { name: 'pace', type: 'integer' }))).toBe('pace');
+    expect(axisOf(changeParameter(graph, 'speed', { type: 'boolean' }))).toBeNull();
+    expect(axisOf(removeParameter(graph, 'speed'))).toBeNull();
+
+    const single = unblendState(graph, 1).states[1];
+    expect(single).toEqual({ ...robot().states[1], clip: 'Walk.anim.glb' });
+  });
+
+  it('change layers without the states of the others', () => {
+    let graph = addLayer(addLayer(robot()));
+    expect(graph.layers.map(({ name }) => name)).toEqual(['New Layer', 'New Layer (1)']);
+    graph = changeLayer(graph, 2, { name: 'Arms', mask: ['Spine'] });
+    graph = changeStates(graph, 2, (states) => addState(states, { name: 'Wave' }));
+    graph = changeStates(graph, 2, (states) => addTransition(states, 'Nothing', 'Wave'));
+    const conditions = [newCondition('moving', 'boolean')];
+    graph = changeStates(graph, 2, (states) => changeTransition(states, 0, { conditions }));
+    expect(statesOf(graph, 0).states).toEqual(robot().states);
+    expect(statesOf(graph, 2).states.map(({ name }) => name)).toEqual(['Nothing', 'Wave']);
+    expect(parseAnimGraph(animGraphToJson(graph))).toEqual(graph);
+
+    // Parameters belong to all layers.
+    const renamed = changeParameter(graph, 'moving', { name: 'isMoving' });
+    expect(renamed.layers[1]?.transitions[0]?.conditions[0]?.parameter).toBe('isMoving');
+
+    const raised = raiseLayer(graph, 1);
+    expect(raised.layers.map(({ name }) => name)).toEqual(['Arms', 'New Layer']);
+    expect(raiseLayer(raised, 2)).toBe(raised);
+    expect(removeLayer(raised, 1).layers.map(({ name }) => name)).toEqual(['New Layer']);
   });
 });

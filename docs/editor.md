@@ -1428,7 +1428,7 @@ session. A restored tab prompts you to open a graph, as does a tab whose file wa
 deleted. Moving the tab changes no project files. Each edit to the
 [graph file](assets.md#animation-graphs) saves immediately and `Ctrl+Z` undoes it.
 
-In the middle are the states as boxes, each with its name and clip. The one the graph starts with is
+In the middle are the states of the chosen layer as boxes, each with its name and clip. The one the graph starts with is
 orange, the turquoise **Any State** stands for all states, and a clip that the project does not have
 is called **Missing** in red. An arrow is a transition.
 
@@ -1443,8 +1443,8 @@ is called **Missing** in red. An arrow is a transition.
 - Moving the view: drag the empty space, or anything with the middle mouse button. The mouse wheel
   zooms, from 25% to 200%. **Show All** (`F`) shows the whole graph.
 
-**Parameters** stays to the left of the graph and **Selection** stays to the right, even in a
-narrow dock. Drag the divider next to either panel to change its width. **Parameters** starts at
+**Layers** and **Parameters** stay to the left of the graph and **Selection** stays to the right, even
+in a narrow dock. Drag the divider next to either panel to change its width. **Parameters** starts at
 28% of the dock width, up to 280 pixels, and **Selection** starts at 30%, up to 320 pixels. Each
 panel is limited to 40% of the dock width, with a minimum of 96 pixels or 25% of the dock width,
 whichever is smaller. Scroll within a panel when its fields do not fit. The widths last for the
@@ -1453,21 +1453,40 @@ editor session and are kept in memory.
 Scripts set **Parameters**. Each has a name, a type (Boolean, Number, Integer or Trigger) and
 the value it starts with. **Add Parameter** asks for the type, then the name. Conditions follow
 when a parameter is renamed. When its type changes, they become `== true`, or `> 0` for numbers,
-and removing it removes them.
+and removing it removes them. Blend trees follow a new name too, and have **None** in its place when it
+is removed or is not a number any more.
+
+**Layers** lists **Base**, whose states a graph always has, and the [layers](assets.md#layers) that play
+on top of it, each with what it moves, such as `Arms Spine, additive, 50%`. Click one to see its states in
+the middle and its fields on the right. The title then says which one it is, such as `Robot ▸ Arms`.
+**Add Layer** makes one, with a state **Nothing** that lets the layers before it through, and asks for its
+name.
 
 **Selection** shows the fields for the selected item.
 
-- A state: **Name**, **Clip**, **Speed**, **Loop**, **Start With This State**, and its
+- Nothing, in a layer other than Base: the **Name** of the layer; its **Weight**, from 0 to 1;
+  **Blending**, which is **Override** or **Additive**; and **Only Move**, the objects that it moves with
+  everything in them. **Add Object** lists the objects of the models that use the graph, or that play one
+  of its clips, in prefabs and the open scene. Names can also be typed, and one that no model has is red.
+  **Move Up** and **Move Down** change which layers it plays on top of, and **Remove Layer** removes it
+  with its states.
+- A state: **Name**, **Plays**, **Clip**, **Speed**, **Loop**, **Start With This State**, and its
   **Transitions** in the order in which they are considered, each with when it is taken, such as
   `→ Walk if moving == true`. Clicking one selects it, the arrow next to it moves it up, and **Add
   Transition** makes one.
+- A state with **Blend Tree** chosen for **Plays**, instead of **One Clip**, plays a
+  [mix of clips](assets.md#blend-trees). It has **X Parameter** and **Y Parameter** (Number and Integer
+  parameters, or **None**) and **Clips**, each with a file, the **X** and **Y** at which only that clip
+  plays, and a **Speed**. **Y** is only there with a **Y Parameter**. **Add Clip** adds one with an X that
+  is 1 more than the largest. The clip of the state becomes the first of the mix, and the first one is
+  kept when **One Clip** is chosen again. The box of the state says `Blend of 3 clips`.
 - **Any State**: just its transitions, which are considered after those of the state that plays.
 - A transition: **Duration** of the blend in seconds; **Wait for Clip**, which shows **Exit Time** (1
   is the end of the clip, 0.5 its middle); and **Conditions**, each with a parameter, a comparison and
   a value, or just a trigger. All of them have to be met. **Add Condition** needs a parameter first.
 
-A name that another state or parameter has, or that a state [cannot have](assets.md#animation-graphs),
-is refused with a message.
+A name that another state of the layer, another layer or another parameter has, or that a state
+[cannot have](assets.md#animation-graphs), is refused with a message.
 
 | Action in this panel    | Keys                                  |
 | ----------------------- | ------------------------------------- |

@@ -32,7 +32,7 @@ you make is yours to edit, version and host as you like.
 - **Scripts as components**: write PlayCanvas scripts in JavaScript or TypeScript, and set their
   attributes in the Inspector.
 - **Models, materials and animation**: drop in a `.glb` file and use its meshes, materials and clips.
-  Connect clips in a visual animation graph.
+  Connect clips in a visual animation graph, with blend trees and layers.
 - **Everything else in a game**: lights, particles, sound, physics, UI and post-processing.
 - **Instant Play**: run the game in one or more windows, or on your phone with a QR code. Changes to
   the scene show up while it runs.

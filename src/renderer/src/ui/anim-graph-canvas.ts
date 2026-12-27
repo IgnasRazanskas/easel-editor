@@ -1,4 +1,10 @@
-import { ANY_STATE, EMPTY_ANIM_GRAPH, type AnimGraph } from '../../../shared/anim-graph';
+import {
+  ANY_STATE,
+  clipsOf,
+  EMPTY_ANIM_STATES,
+  type AnimState,
+  type AnimStates,
+} from '../../../shared/anim-graph';
 import { moveNode, type GraphNode } from '../core/anim-graph-edits';
 import { shortPath } from './asset-field';
 import { h } from './dom';
@@ -46,7 +52,7 @@ export class AnimGraphCanvas {
   private readonly world = h('div', { class: 'graph-world' });
   /** The one for all states, and after it those of the states. */
   private readonly nodes: HTMLElement[] = [];
-  private graph: Readonly<AnimGraph> = EMPTY_ANIM_GRAPH;
+  private graph: Readonly<AnimStates> = EMPTY_ANIM_STATES;
   private selection: GraphSelection = null;
   private isMissing: (clip: string) => boolean = () => false;
   /** Offset from the canvas centre, so resizing the dock keeps the same point in view. */
@@ -78,7 +84,7 @@ export class AnimGraphCanvas {
 
   /** @param isMissing Tells whether the project does not have a clip. */
   show(
-    graph: Readonly<AnimGraph>,
+    graph: Readonly<AnimStates>,
     selection: GraphSelection,
     isMissing: (clip: string) => boolean,
   ): void {
@@ -235,31 +241,31 @@ export class AnimGraphCanvas {
     }
   }
 
-  private drawNode(element: HTMLElement, graph: Readonly<AnimGraph>, node: GraphNode): void {
+  private drawNode(element: HTMLElement, graph: Readonly<AnimStates>, node: GraphNode): void {
     const state = node === 'any' ? null : graph.states[node]!;
     const { selection } = this;
     const isSelected = selection?.kind === 'node' && selection.node === node;
     const isStart = state !== null && graph.start === state.name;
-    const isMissing = state?.clip ? this.isMissing(state.clip) : false;
+    const missing = state ? clipsOf([state]).find((clip) => this.isMissing(clip)) : undefined;
     const [x, y] = positionOf(graph, node);
     element.style.left = `${x}px`;
     element.style.top = `${y}px`;
     element.classList.toggle('selected', isSelected);
     element.classList.toggle('start', isStart);
-    element.classList.toggle('missing', isMissing);
+    element.classList.toggle('missing', missing !== undefined);
     element.classList.toggle('target', this.connecting?.target === node);
     element.setAttribute('aria-pressed', String(isSelected));
     const name = state?.name ?? 'Any State';
     element.setAttribute('aria-label', isStart ? `${name}, start` : name);
 
-    const clip = state?.clip ? nameOf(shortPath(state.clip)) : 'No clip';
     const [title, detail] = element.children;
     title!.textContent = name;
-    detail!.textContent = state ? (isMissing ? `Missing: ${clip}` : clip) : '';
+    if (missing !== undefined) detail!.textContent = `Missing: ${nameOf(shortPath(missing))}`;
+    else detail!.textContent = state ? whatItPlays(state) : '';
     element.title = isStart ? 'The graph starts with this state' : '';
   }
 
-  private drawLines(graph: Readonly<AnimGraph>): void {
+  private drawLines(graph: Readonly<AnimStates>): void {
     const { selection, connecting } = this;
     const lines = graph.transitions.map((_, index) => {
       const isSelected = selection?.kind === 'transition' && selection.index === index;
@@ -279,10 +285,15 @@ export class AnimGraphCanvas {
   }
 }
 
+function whatItPlays({ clip, blend }: Readonly<AnimState>): string {
+  if (blend) return `Blend of ${blend.clips.length} ${blend.clips.length === 1 ? 'clip' : 'clips'}`;
+  return clip === null ? 'No clip' : nameOf(shortPath(clip));
+}
+
 // --- Where things are --------------------------------------------------------------------------
 
 /** The state that is drawn at a point, or null if there is none. */
-export function stateAt(graph: Readonly<AnimGraph>, [x, y]: Point): number | null {
+export function stateAt(graph: Readonly<AnimStates>, [x, y]: Point): number | null {
   const [width, height] = NODE_SIZE;
   const index = graph.states.findLastIndex(({ position }) => {
     const [left, top] = position;
@@ -295,7 +306,7 @@ export function stateAt(graph: Readonly<AnimGraph>, [x, y]: Point): number | nul
  * The ends of the line of a transition, which goes from the middle of one box to that of another.
  * Transitions that join the same two states are next to each other.
  */
-export function lineOf(graph: Readonly<AnimGraph>, index: number): [from: Point, to: Point] {
+export function lineOf(graph: Readonly<AnimStates>, index: number): [from: Point, to: Point] {
   const { from, to } = graph.transitions[index]!;
   const [x1, y1] = middleOf(graph, nodeNamed(graph, from));
   const [x2, y2] = middleOf(graph, nodeNamed(graph, to));
@@ -312,15 +323,15 @@ export function lineOf(graph: Readonly<AnimGraph>, index: number): [from: Point,
   ];
 }
 
-function nodeNamed(graph: Readonly<AnimGraph>, name: string): GraphNode {
+function nodeNamed(graph: Readonly<AnimStates>, name: string): GraphNode {
   return name === ANY_STATE ? 'any' : graph.states.findIndex((state) => state.name === name);
 }
 
-function positionOf(graph: Readonly<AnimGraph>, node: GraphNode): Point {
+function positionOf(graph: Readonly<AnimStates>, node: GraphNode): Point {
   return node === 'any' ? graph.anyPosition : (graph.states[node]?.position ?? [0, 0]);
 }
 
-function middleOf(graph: Readonly<AnimGraph>, node: GraphNode): Point {
+function middleOf(graph: Readonly<AnimStates>, node: GraphNode): Point {
   const [x, y] = positionOf(graph, node);
   return [x + NODE_SIZE[0] / 2, y + NODE_SIZE[1] / 2];
 }

@@ -2094,9 +2094,22 @@ body[data-component-drag='none'] * {
   touch-action: none;
 }
 
+.graph-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 .graph-side {
   min-width: 0;
   overflow: auto;
+}
+/* The layers, which leave room for the parameters. */
+.graph-column > .graph-side:first-child {
+  flex: none;
+  max-height: 50%;
+}
+.graph-column > .graph-side:last-child {
+  flex: 1;
 }
 .graph-heading {
   padding: 5px 8px;
@@ -2128,7 +2141,34 @@ body[data-component-drag='none'] * {
   grid-column: 2 / 4;
   color: var(--text-dim);
 }
-.graph-link {
+.graph-mask {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.graph-mask .missing {
+  color: var(--missing);
+}
+.graph-blend-clip {
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin-bottom: 6px;
+}
+.graph-blend-clip > .icon-button {
+  justify-self: end;
+}
+.graph-value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-dim);
+}
+.graph-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.graph-link,
+.graph-layer {
   display: flex;
   gap: 6px;
   height: 22px;
@@ -2141,8 +2181,12 @@ body[data-component-drag='none'] * {
   white-space: nowrap;
   cursor: pointer;
 }
-.graph-link:hover {
+.graph-link:hover,
+.graph-layer:hover {
   background: var(--bg-hover);
+}
+.graph-layer[aria-pressed='true'] {
+  background: var(--bg-selected);
 }
 .graph-link-detail {
   overflow: hidden;

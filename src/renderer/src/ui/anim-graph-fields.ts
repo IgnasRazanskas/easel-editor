@@ -9,23 +9,43 @@ import {
   type AnimParameter,
   type AnimParameterType,
   type AnimState,
+  type AnimStates,
   type AnimTransition,
+  type BlendClip,
+  type BlendTree,
 } from '../../../shared/anim-graph';
 import {
+  addBlendClip,
+  blendState,
+  changeBlend,
   changeParameter,
   changeState,
   changeTransition,
   newCondition,
   nodeName,
+  numberParameters,
   raiseTransition,
   removeParameter,
   transitionsFrom,
+  unblendState,
   type GraphNode,
 } from '../core/anim-graph-edits';
 import type { Editor } from '../core/editor';
 import type { GraphSelection } from './anim-graph-canvas';
+import { layerPanel } from './anim-graph-layers';
+import {
+  button,
+  fixed,
+  GRAPH,
+  iconButton,
+  nameInput,
+  note,
+  panel,
+  row,
+  showMenuBelow,
+} from './anim-graph-parts';
 import { assetField } from './asset-field';
-import { showContextMenu, type MenuEntry } from './context-menu';
+import type { MenuEntry } from './context-menu';
 import { h } from './dom';
 import {
   checkbox,
@@ -35,21 +55,32 @@ import {
   groupField,
   numberField,
   numberInput,
+  selectField,
   visibleIf,
   type Field,
   type Input,
 } from './fields';
-import { icon, type IconName } from './icons';
-import { showNotification } from './notifications';
 
 /** The window of a graph, as its fields see it. */
 export interface GraphEditing {
   readonly editor: Editor;
+  /** Where the file of the graph is, or null if none is open. */
+  readonly path: string | null;
   /** The graph as it is now. */
   readonly graph: Readonly<AnimGraph>;
+  /** The layer whose states are shown: 0 for the first one, which the graph itself is. */
+  readonly layer: number;
+  /** The states and transitions of that layer. */
+  readonly states: Readonly<AnimStates>;
   /** Changes the graph, as one undo step. */
   edit(label: string, change: (graph: Readonly<AnimGraph>) => AnimGraph): void;
+  /** Changes the {@link states}, as one undo step. */
+  editStates(label: string, change: <T extends Readonly<AnimStates>>(states: T) => T): void;
   select(selection: GraphSelection): void;
+  /** Shows the states of another layer, and its fields. */
+  showLayer(layer: number): void;
+  /** Adds a layer, and lets the user type its name. */
+  addLayer(): void;
   /** Adds a parameter, and lets the user type its name. */
   addParameter(type: AnimParameterType): void;
   /** The states that a transition from a node can go to, as a menu that makes one. */
@@ -87,8 +118,10 @@ const NO_TRANSITION: Readonly<AnimTransition> = {
   conditions: [],
 };
 
-/** Fields edit a list of things. Here it is always the graph. */
-const GRAPH = [null];
+/** A clip that stands still would have no length to mix. */
+const MIN_BLEND_SPEED = 0.01;
+const NO_BLEND: Readonly<BlendTree> = { x: null, y: null, clips: [] };
+const NO_BLEND_CLIP: Readonly<BlendClip> = { clip: null, x: 0, y: 0, speed: 1 };
 
 // --- Parameters --------------------------------------------------------------------------------
 
@@ -107,11 +140,8 @@ export function parametersPanel(editing: GraphEditing): Field {
     });
     showMenuBelow(add, entries);
   });
-  const hint = h('div', {
-    class: 'graph-note',
-    text: 'Values that scripts set, and that transitions have conditions on.',
-  });
-  return panel(() => 'Parameters', [...rows, fixed(add), fixed(hint)]);
+  const hint = 'Values that scripts set, for the conditions of transitions and for blend trees.';
+  return panel(() => 'Parameters', [...rows, fixed(add), note(hint)]);
 }
 
 function parameterRow(editing: GraphEditing, index: number): Field {
@@ -159,49 +189,54 @@ function parameterRow(editing: GraphEditing, index: number): Field {
 // --- What is selected --------------------------------------------------------------------------
 
 /** Tells when {@link selectionPanel} has to be made again, rather than refreshed. */
-export function selectionKey({ editor, graph }: GraphEditing, selection: GraphSelection): string {
+export function selectionKey(
+  { editor, graph, layer, states }: GraphEditing,
+  selection: GraphSelection,
+): string {
   if (selection?.kind === 'node') {
-    const { length } = transitionsFrom(graph, nodeName(graph, selection.node));
-    return JSON.stringify([selection, length, editor.library.pathsOfType('animation')]);
+    const { length } = transitionsFrom(states, nodeName(states, selection.node));
+    const { blend } = states.states[selection.node === 'any' ? -1 : selection.node] ?? NO_STATE;
+    const mix = blend && [blend.clips.length, blend.y !== null, numberParameters(graph)];
+    const clips = editor.library.pathsOfType('animation');
+    return JSON.stringify([layer, selection, length, mix, clips]);
   }
-  const { conditions } = graph.transitions[selection?.index ?? -1] ?? NO_TRANSITION;
+  if (!selection) return JSON.stringify([layer, graph.layers[layer - 1]?.mask.length]);
+  const { conditions } = states.transitions[selection.index] ?? NO_TRANSITION;
   const parameters = Object.entries(graph.parameters).map(([name, { type }]) => [name, type]);
-  return JSON.stringify([selection, conditions.map((c) => c.parameter), parameters]);
+  return JSON.stringify([layer, selection, conditions.map((c) => c.parameter), parameters]);
 }
 
-/** The fields of the selected state or transition. */
+/** The fields of the selected state or transition, or else of the layer. */
 export function selectionPanel(editing: GraphEditing, selection: GraphSelection): Field {
   if (selection?.kind === 'transition') return transitionPanel(editing, selection.index);
   if (selection?.node === 'any') return anyPanel(editing);
   if (selection) return statePanel(editing, selection.node);
+  if (editing.layer > 0) return layerPanel(editing);
   const hints = [
     'Right-click the empty space to add a state, and choose the clip that it plays.',
     'Drag the dot of a state to another one to make a transition, then give it conditions.',
     'Drag the empty space to move the view, and scroll to zoom.',
   ];
-  return panel(
-    () => 'Nothing selected',
-    hints.map((text) => fixed(h('div', { class: 'graph-note', text }))),
-  );
+  return panel(() => 'Nothing selected', hints.map(note));
 }
 
 function statePanel(editing: GraphEditing, index: number): Field {
   const { editor } = editing;
-  const state = (): Readonly<AnimState> => editing.graph.states[index] ?? NO_STATE;
+  const state = (): Readonly<AnimState> => editing.states.states[index] ?? NO_STATE;
   const change = (values: Partial<AnimState>): void =>
-    editing.edit('Edit State', (graph) => changeState(graph, index, values));
+    editing.editStates('Edit State', (states) => changeState(states, index, values));
   const name = nameInput(
     'Name',
     () => state().name,
     (typed) => {
-      const names = editing.graph.states.map((other) => other.name);
+      const names = editing.states.states.map((other) => other.name);
       return stateNameProblem(typed, names);
     },
     (typed) => change({ name: typed }),
   );
-  const isStart = (): boolean => editing.graph.start === state().name;
+  const isStart = (): boolean => editing.states.start === state().name;
   const start = button('Start With This State', () =>
-    editing.edit('Set Start State', (graph) => ({ ...graph, start: state().name })),
+    editing.editStates('Set Start State', (states) => ({ ...states, start: state().name })),
   );
   const refreshStart = (): void => {
     start.disabled = isStart();
@@ -210,14 +245,34 @@ function statePanel(editing: GraphEditing, index: number): Field {
     () => 'State',
     [
       { element: fieldRow('Name', name.input), refresh: name.refresh },
-      assetField(
-        'Clip',
-        { paths: editor.library.pathsOfType('animation') },
-        editor,
+      selectField(
+        'Plays',
+        [
+          { value: 'clip', label: 'One Clip' },
+          { value: 'blend', label: 'Blend Tree' },
+        ],
         GRAPH,
-        () => state().clip,
-        (_, clip) => change({ clip }),
+        () => (state().blend ? 'blend' : 'clip'),
+        (_, plays) =>
+          editing.editStates('Edit State', (states) =>
+            plays === 'blend'
+              ? blendState(states, index, numberParameters(editing.graph)[0] ?? null)
+              : unblendState(states, index),
+          ),
+        editor.history,
       ),
+      ...(state().blend
+        ? blendFields(editing, index)
+        : [
+            assetField(
+              'Clip',
+              { paths: editor.library.pathsOfType('animation') },
+              editor,
+              GRAPH,
+              () => state().clip,
+              (_, clip) => change({ clip }),
+            ),
+          ]),
       numberField(
         'Speed',
         GRAPH,
@@ -239,17 +294,90 @@ function statePanel(editing: GraphEditing, index: number): Field {
   );
 }
 
-function anyPanel(editing: GraphEditing): Field {
-  const note = h('div', {
-    class: 'graph-note',
-    text: 'Its transitions can be taken in every state, after those of the state itself.',
+/** What a state blends its clips by, and the clips with the values at which only they play. */
+function blendFields(editing: GraphEditing, index: number): Field[] {
+  const { history, library } = editing.editor;
+  const blend = (): Readonly<BlendTree> => editing.states.states[index]?.blend ?? NO_BLEND;
+  const change = (compute: (blend: BlendTree) => Partial<BlendTree>): void =>
+    editing.editStates('Edit Blend Tree', (states) => changeBlend(states, index, compute));
+  const names = numberParameters(editing.graph);
+  const axis = (label: string, key: 'x' | 'y'): Field =>
+    selectField(
+      label,
+      ['', ...names].map((value) => ({ value, label: value || 'None' })),
+      GRAPH,
+      () => blend()[key] ?? '',
+      (_, name) => change(() => ({ [key]: name || null })),
+      history,
+    );
+
+  const paths = library.pathsOfType('animation');
+  const hasY = blend().y !== null;
+  const clips = blend().clips.map((_, i): Field => {
+    const label = `Clip ${i + 1}`;
+    const clip = (): Readonly<BlendClip> => blend().clips[i] ?? NO_BLEND_CLIP;
+    const set = (values: Partial<BlendClip>): void =>
+      change((before) => ({ clips: before.clips.with(i, { ...clip(), ...values }) }));
+    const file = assetField(
+      label,
+      { paths },
+      editing.editor,
+      GRAPH,
+      () => clip().clip,
+      (_, path) => set({ clip: path }),
+    );
+    const number = (text: string, key: 'x' | 'y' | 'speed', min?: number): Input<HTMLElement> => {
+      const { input, refresh } = numberInput(
+        `${label} ${text}`,
+        GRAPH,
+        () => clip()[key],
+        (_, value) => set({ [key]: value }),
+        history,
+        { min },
+      );
+      return { input: h('label', { class: 'graph-value' }, text, input), refresh };
+    };
+    const numbers = row(
+      'graph-blend-clip',
+      [
+        number('X', 'x'),
+        ...(hasY ? [number('Y', 'y')] : []),
+        number('Speed', 'speed', MIN_BLEND_SPEED),
+      ],
+      iconButton('minus', `Remove ${label}`, () =>
+        change((before) => ({ clips: before.clips.filter((__, j) => j !== i) })),
+      ),
+    );
+    return {
+      element: h('div', {}, file.element, numbers.element),
+      refresh: () => {
+        file.refresh();
+        numbers.refresh();
+      },
+    };
   });
-  return panel(() => 'Any State', [fixed(note), transitionsField(editing, 'any')]);
+  const add = button('Add Clip', () =>
+    editing.editStates('Add Clip', (states) => addBlendClip(states, index)),
+  );
+  const hint =
+    names.length === 0
+      ? 'Add a Number parameter first, on the left. It decides how much of each clip plays.'
+      : 'X and Y are the values of the parameters at which only that clip plays.';
+  return [
+    axis('X Parameter', 'x'),
+    axis('Y Parameter', 'y'),
+    groupField('Clips', [...clips, fixed(add), note(hint)]),
+  ];
+}
+
+function anyPanel(editing: GraphEditing): Field {
+  const hint = 'Its transitions can be taken in every state, after those of the state itself.';
+  return panel(() => 'Any State', [note(hint), transitionsField(editing, 'any')]);
 }
 
 /** The transitions from a node, in the order in which they are considered. */
 function transitionsField(editing: GraphEditing, node: GraphNode): Field {
-  const indices = (): number[] => transitionsFrom(editing.graph, nodeName(editing.graph, node));
+  const indices = (): number[] => transitionsFrom(editing.states, nodeName(editing.states, node));
   const rows = indices().map((_, rank): Field => {
     const index = (): number => indices()[rank] ?? -1;
     const name = h('span');
@@ -257,12 +385,12 @@ function transitionsField(editing: GraphEditing, node: GraphNode): Field {
     const link = h('button', { class: 'graph-link', attrs: { type: 'button' } }, name, detail);
     link.addEventListener('click', () => editing.select({ kind: 'transition', index: index() }));
     const raise = iconButton('caretUp', `Move Transition ${rank + 1} Up`, () =>
-      editing.edit('Reorder Transitions', (graph) => raiseTransition(graph, index())),
+      editing.editStates('Reorder Transitions', (states) => raiseTransition(states, index())),
     );
     raise.title = 'Consider it before the one above';
     raise.disabled = rank === 0;
     const refresh = (): void => {
-      const transition = editing.graph.transitions[index()] ?? NO_TRANSITION;
+      const transition = editing.states.transitions[index()] ?? NO_TRANSITION;
       name.textContent = `→ ${transition.to}`;
       detail.textContent = whenTaken(editing.graph, transition);
     };
@@ -275,9 +403,9 @@ function transitionsField(editing: GraphEditing, node: GraphNode): Field {
 function transitionPanel(editing: GraphEditing, index: number): Field {
   const { history } = editing.editor;
   const transition = (): Readonly<AnimTransition> =>
-    editing.graph.transitions[index] ?? NO_TRANSITION;
+    editing.states.transitions[index] ?? NO_TRANSITION;
   const change = (values: Partial<AnimTransition>): void =>
-    editing.edit('Edit Transition', (graph) => changeTransition(graph, index, values));
+    editing.editStates('Edit Transition', (states) => changeTransition(states, index, values));
 
   const duration = numberField(
     'Duration',
@@ -318,15 +446,15 @@ function transitionPanel(editing: GraphEditing, index: number): Field {
   });
   add.disabled = Object.keys(editing.graph.parameters).length === 0;
   add.title = add.disabled ? 'Add a parameter first, on the left' : '';
-  const note = h('div', { class: 'graph-note' });
-  const refreshNote = (): void => {
+  const hint = h('div', { class: 'graph-note' });
+  const refreshHint = (): void => {
     const { conditions, exitTime: time } = transition();
     if (time && conditions.length > 0) {
-      note.textContent = 'The conditions are only looked at when the clip gets to the exit time.';
+      hint.textContent = 'The conditions are only looked at when the clip gets to the exit time.';
     } else {
-      note.textContent = 'Without a condition, and without waiting, it is taken at once.';
+      hint.textContent = 'Without a condition, and without waiting, it is taken at once.';
     }
-    note.hidden = conditions.length > 0 ? !time : Boolean(time);
+    hint.hidden = conditions.length > 0 ? !time : Boolean(time);
   };
   return panel(
     () => `${transition().from} → ${transition().to}`,
@@ -338,7 +466,7 @@ function transitionPanel(editing: GraphEditing, index: number): Field {
         ...transition().conditions.map((_, i) => conditionRow(editing, index, i)),
         fixed(add),
       ]),
-      { element: note, refresh: refreshNote },
+      { element: hint, refresh: refreshHint },
     ],
   );
 }
@@ -347,12 +475,14 @@ function conditionRow(editing: GraphEditing, transition: number, index: number):
   const { history } = editing.editor;
   const label = (what: string): string => `Condition ${index + 1} ${what}`;
   const all = (): readonly AnimCondition[] =>
-    editing.graph.transitions[transition]?.conditions ?? [];
+    editing.states.transitions[transition]?.conditions ?? [];
   const condition = (): AnimCondition => all()[index] ?? newCondition('', 'boolean');
   const typeOf = (name: string): AnimParameterType =>
     (editing.graph.parameters[name] ?? NO_PARAMETER).type;
   const set = (conditions: AnimCondition[]): void =>
-    editing.edit('Edit Conditions', (graph) => changeTransition(graph, transition, { conditions }));
+    editing.editStates('Edit Conditions', (states) =>
+      changeTransition(states, transition, { conditions }),
+    );
   const change = (values: Partial<AnimCondition>): void =>
     set(all().with(index, { ...condition(), ...values }));
 
@@ -412,88 +542,4 @@ export function whenTaken(
     ...(terms.length > 0 ? [`if ${terms.join(' and ')}`] : []),
   ];
   return parts.join(' ') || 'at once';
-}
-
-// --- Parts of the panels -----------------------------------------------------------------------
-
-/**
- * A text box for a name. The name changes once the box loses the focus, because what is there while
- * typing may not be possible. If it is not possible in the end, the user is told why.
- */
-function nameInput(
-  label: string,
-  get: () => string,
-  problemOf: (name: string) => string | null,
-  set: (name: string) => void,
-): Input {
-  const input = h('input', {
-    class: 'text-input',
-    attrs: { type: 'text', spellcheck: 'false', 'aria-label': label },
-  });
-  const refresh = (): void => {
-    if (document.activeElement !== input) input.value = get();
-  };
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') input.value = get();
-    if (e.key === 'Escape' || e.key === 'Enter') input.blur();
-  });
-  input.addEventListener('blur', () => {
-    const name = input.value.trim();
-    if (name !== get()) {
-      const problem = problemOf(name);
-      if (problem === null) set(name);
-      else showNotification(problem);
-    }
-    input.value = get();
-  });
-  refresh();
-  return { input, refresh };
-}
-
-/** A heading above some fields. */
-function panel(heading: () => string, fields: readonly Field[]): Field {
-  const title = h('div', { class: 'graph-heading' });
-  const body = h('div', { class: 'graph-fields' }, ...fields.map((field) => field.element));
-  const refresh = (): void => {
-    title.textContent = heading();
-    for (const field of fields) field.refresh();
-  };
-  refresh();
-  return { element: h('div', {}, title, body), refresh };
-}
-
-/** Inputs next to each other, and a button to remove what they edit. */
-function row(
-  className: string,
-  parts: readonly Input<HTMLElement>[],
-  remove: HTMLButtonElement,
-): Field {
-  const refresh = (): void => {
-    for (const part of parts) part.refresh();
-  };
-  const inputs = parts.map((part) => part.input);
-  return { element: h('div', { class: `graph-row ${className}` }, ...inputs, remove), refresh };
-}
-
-/** Something without a value, so there is nothing to refresh. */
-function fixed(element: HTMLElement): Field {
-  return { element, refresh: () => undefined };
-}
-
-function button(text: string, action: () => void): HTMLButtonElement {
-  const element = h('button', { class: 'list-add', text, attrs: { type: 'button' } });
-  element.addEventListener('click', action);
-  return element;
-}
-
-function iconButton(name: IconName, label: string, action: () => void): HTMLButtonElement {
-  const attrs = { type: 'button', 'aria-label': label };
-  const element = h('button', { class: 'icon-button', title: label, attrs }, icon(name));
-  element.addEventListener('click', action);
-  return element;
-}
-
-function showMenuBelow(element: HTMLElement, entries: MenuEntry[]): void {
-  const { left, bottom } = element.getBoundingClientRect();
-  showContextMenu(left, bottom, entries);
 }

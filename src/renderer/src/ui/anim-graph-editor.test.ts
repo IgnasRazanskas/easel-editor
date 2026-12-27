@@ -9,6 +9,8 @@ import {
 import type { ProjectFile } from '../../../shared/project';
 import { addTransition } from '../core/anim-graph-edits';
 import { Editor } from '../core/editor';
+import { Prefab } from '../core/prefabs/prefab';
+import type { GameObjectData } from '../core/serialization';
 import { lineOf, stateAt } from './anim-graph-canvas';
 import { AnimGraphEditor } from './anim-graph-editor';
 import { chooseInMenu } from './reference-field.test-helpers';
@@ -374,6 +376,110 @@ describe('transitions in the graph panel', () => {
     const same = addTransition(one, 'Idle', 'Walk');
     expect([0, 1].map((index) => lineOf(same, index)[0][1])).toEqual([13, 27]);
     expect([stateAt(robot, [10, 10]), stateAt(robot, [170, 10])]).toEqual([0, null]);
+  });
+});
+
+describe('blend trees in the graph panel', () => {
+  it('are edited in place of the clip of a state', () => {
+    click('Add Parameter');
+    click('Number (with decimals)');
+    type('Parameter 1 Name', 'speed');
+    press(node('Idle'));
+    choose('Plays', 'blend');
+    expect(field('X Parameter').value).toBe('speed');
+    click('Add Clip');
+    chooseInMenu('Clip 2', 'Walk');
+    type('Clip 2 X', '1.5');
+    type('Clip 2 Speed', '0');
+    expect(graph().states[0]?.blend).toEqual({
+      x: 'speed',
+      y: null,
+      clips: [
+        { clip: IDLE, x: 0, y: 0, speed: 1 },
+        { clip: WALK, x: 1.5, y: 0, speed: 0.01 },
+      ],
+    });
+    expect(node('Idle').textContent).toBe('IdleBlend of 2 clips');
+
+    expect(document.querySelector('[aria-label="Clip 1 Y"]')).toBeNull();
+    choose('Y Parameter', 'speed');
+    type('Clip 1 Y', '-1');
+    field('Remove Clip 2').click();
+    expect(graph().states[0]?.blend).toMatchObject({ y: 'speed', clips: [{ clip: IDLE, y: -1 }] });
+    choose('Plays', 'clip');
+    expect(graph().states[0]).toEqual(robot.states[0]);
+  });
+});
+
+describe('layers in the graph panel', () => {
+  const layers = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.graph-layer')];
+
+  /** The prefab of a model whose Anim component plays one of the clips. */
+  function addModel(): void {
+    const object = (id: string, name: string, parent: string | null, ...components: object[]) => ({
+      ...{ id, name, parent, components },
+    });
+    const objects = [
+      object('a', 'Robot', null, { type: 'anim', clip: IDLE }),
+      object('b', 'Hip', 'a'),
+      object('c', 'Spine', 'b'),
+      object('d', 'Hand', 'c'),
+      object('e', 'Hand', 'b'),
+    ];
+    editor.library.prefabs.add(new Prefab('Robot.prefab.json', objects as GameObjectData[]));
+  }
+
+  it('show states of their own, and what they move', () => {
+    addModel();
+    click('Add Layer');
+    expect(document.activeElement).toBe(field('Name'));
+    type('Name', 'Arms');
+    expect(nodeNames()).toEqual(['Any State', 'Nothing']);
+    expect(document.querySelector('.graph-title')?.textContent).toBe('Robot ▸ Arms');
+
+    const add = (name: string): void => {
+      click('Add Object');
+      const search = document.querySelector<HTMLInputElement>('.add-search')!;
+      search.value = name;
+      search.dispatchEvent(new Event('input'));
+      document.querySelector<HTMLElement>('.add-item')!.click();
+    };
+    add('Spine');
+    add('Hand');
+    choose('Blending', 'additive');
+    type('Weight', '0.5');
+    const [arms] = graph().layers;
+    // There are two hands, so one of them needs its path.
+    expect(arms).toMatchObject({ name: 'Arms', mode: 'additive', weight: 0.5 });
+    expect(arms?.mask).toEqual(['Spine', expect.stringMatching(/^Hip\/(Spine\/)?Hand$/)]);
+    type('Object 2', 'Head');
+    expect(field('Object 2').classList).toContain('missing');
+    expect(field('Object 1').classList).not.toContain('missing');
+    expect(layers().map((e) => e.textContent)).toEqual(['Base', 'ArmsSpine, Head, additive, 50%']);
+
+    click('Add State');
+    type('Name', 'Shoot');
+    expect(graph().layers[0]?.states.map(({ name }) => name)).toEqual(['Nothing', 'Shoot']);
+    expect(graph().states).toEqual(robot.states);
+    layers()[0]!.click();
+    expect(nodeNames()).toEqual(['Any State', 'Idle', 'Walk']);
+  });
+
+  it('can change their order, and go', () => {
+    click('Add Layer');
+    click('Add Layer');
+    click('Move Up');
+    expect(layers().map((e) => e.textContent)).toEqual(['Base', 'New Layer (1)', 'New Layer']);
+    expect(layers()[1]?.getAttribute('aria-pressed')).toBe('true');
+    expect(field('Name').value).toBe('New Layer (1)');
+    click('Remove Layer');
+    click('Remove Layer');
+    expect(graph()).toEqual(robot);
+    expect(nodeNames()).toEqual(['Any State', 'Idle', 'Walk']);
+    editor.undo();
+    layers()[1]!.click();
+    editor.redo(); // the layer that is shown goes
+    expect(nodeNames()).toEqual(['Any State', 'Idle', 'Walk']);
   });
 });
 
