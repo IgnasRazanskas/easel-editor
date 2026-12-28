@@ -734,7 +734,8 @@ the master switch is off.
 - **Camera Frustums** shows the outline of a selected camera's view.
 - **Colliders** draws the [physics shapes](physics.md) of selected objects over the scene, green
   for solid objects and amber for triggers. It includes the default capsule of a Character
-  Controller. Objects that are not selected show no outline, even if their parent is selected.
+  Controller. The colliders of all objects inside a selected object, however deep, show too, but
+  fainter. Other objects show no outline.
 - **Particle Shapes** shows the [emitter shape](#particle-shape) of selected particle systems and
   its handles.
 - **View Gizmo** shows the orientation cube and projection control in the top right.

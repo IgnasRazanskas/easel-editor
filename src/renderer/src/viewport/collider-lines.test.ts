@@ -3,6 +3,7 @@ import { Application, Entity, Mesh, NullGraphicsDevice } from 'playcanvas';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { CharacterControllerComponent, ColliderComponent } from '../core/components/physics';
 import { Editor } from '../core/editor';
+import type { GameObject } from '../core/game-object';
 import { createColliderLines } from './collider-lines';
 import { SceneSync } from './scene-sync';
 
@@ -83,17 +84,44 @@ it('respects disabled and hidden objects and only draws one shape for a characte
   const sync = new SceneSync(app.root, {}, () => hidden);
   sync.setScene(editor.scene);
   editor.addComponent(object, new CharacterControllerComponent());
-  expect([...sync.colliders()]).toHaveLength(1);
+  expect([...sync.colliders([object])]).toHaveLength(1);
   const collider = new ColliderComponent();
   editor.addComponent(object, collider);
-  expect([...sync.colliders()].map(([, c]) => c)).toEqual([collider]);
+  expect([...sync.colliders([object])].map(([, c]) => c)).toEqual([collider]);
   hidden = true;
-  expect([...sync.colliders()]).toEqual([]);
+  expect([...sync.colliders([object])]).toEqual([]);
   hidden = false;
   parent.setEnabled(false);
-  expect([...sync.colliders()]).toEqual([]);
+  expect([...sync.colliders([object])]).toEqual([]);
   parent.setEnabled(true);
   collider.setProperty('enabled', false);
-  expect([...sync.colliders()]).toEqual([]);
+  expect([...sync.colliders([object])]).toEqual([]);
+  sync.dispose();
+});
+
+it('finds colliders at any depth inside the selection, once each and the selected ones last', () => {
+  const editor = new Editor();
+  const root = editor.createEmpty();
+  const child = editor.createEmpty({ parent: root });
+  const grandchild = editor.createEmpty({ parent: child });
+  const other = editor.createEmpty();
+  const sync = new SceneSync(app.root, {}, () => false);
+  sync.setScene(editor.scene);
+  for (const object of [root, child, grandchild, other]) {
+    editor.addComponent(object, new ColliderComponent());
+  }
+  const found = (...selection: GameObject[]) =>
+    [...sync.colliders(selection)].map(([entity, , own]) => [sync.objectFor(entity), own]);
+  expect(found()).toEqual([]);
+  expect(found(root)).toEqual([
+    [child, false],
+    [grandchild, false],
+    [root, true],
+  ]);
+  expect(found(root, child)).toEqual([
+    [grandchild, false],
+    [root, true],
+    [child, true],
+  ]);
   sync.dispose();
 });

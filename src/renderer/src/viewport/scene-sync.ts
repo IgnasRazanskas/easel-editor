@@ -395,12 +395,25 @@ export class SceneSync {
     }
   }
 
-  /** An undefined collider denotes the character's implicit capsule. */
-  *colliders(): Generator<[Entity, ColliderComponent | undefined]> {
-    for (const [object, entity] of this.entities) {
+  /**
+   * The colliders of the selected objects and of everything inside them, however deep, and whether
+   * their object is selected itself. Those come last, to be drawn over the others.
+   * An undefined collider denotes the character's implicit capsule.
+   */
+  *colliders(
+    selection: readonly GameObject[],
+  ): Generator<[Entity, ColliderComponent | undefined, boolean]> {
+    const selected = new Set(selection);
+    const inside = new Set<GameObject>();
+    for (const root of selected) {
+      for (const object of root.walk()) if (!selected.has(object)) inside.add(object);
+    }
+    for (const object of [...inside, ...selected]) {
       const collider = object.getComponent(ColliderComponent);
       if (!(collider ?? object.getComponent(CharacterControllerComponent))?.enabled) continue;
-      if (object.enabledInHierarchy && !this.isHidden(object)) yield [entity, collider];
+      const entity = this.entityFor(object);
+      if (!entity || !object.enabledInHierarchy || this.isHidden(object)) continue;
+      yield [entity, collider, selected.has(object)];
     }
   }
 
