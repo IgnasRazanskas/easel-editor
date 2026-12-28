@@ -1,5 +1,6 @@
 import type { VersionControlBridge } from '../../../shared/ipc';
 import { hasObjects, parseSavedScene } from '../../../shared/scene-versions/saved-scene';
+import { isImagePath } from '../../../shared/texture-settings';
 import {
   HISTORY_PAGE,
   type Author,
@@ -13,6 +14,7 @@ import { timeAgo } from '../launcher/time-ago';
 import { h } from './dom';
 import { icon } from './icons';
 import { loadingNote } from './loading-note';
+import { easelFile, hiddenExtension, isAudioPath } from './project-entries';
 import { reasonOf } from './reason-of';
 import { button, field } from './settings-dialog';
 import { comparisonView, conflictView, type Resolution, type SideNames } from './version-details';
@@ -585,8 +587,17 @@ export class VersionControlPanel {
     row.title = path;
     row.dataset['key'] = fileKey({ path, commit });
     const label = isNew ? 'new' : status;
+    const name = parts.pop()!;
+    // The icon says most of what the extension does.
+    const extension = hiddenExtension(name) || (/.\.[^.]+$/.exec(name)?.[0].slice(1) ?? '');
     row.append(
-      h('span', { class: 'version-name', text: parts.pop()! }),
+      fileIcon(path),
+      h(
+        'span',
+        { class: 'version-name' },
+        name.slice(0, name.length - extension.length),
+        extension !== '' && h('span', { class: 'dim', text: extension }),
+      ),
       h('span', { class: 'version-folder dim', text: parts.join('/') }),
       h('span', { class: `version-kind ${status}`, text: label }),
     );
@@ -642,10 +653,16 @@ export class VersionControlPanel {
         title: new Date(commit.date).toLocaleString(),
       });
       row.append(
+        icon('caret'),
         h('strong', { text: commit.subject || 'No message' }),
         h('span', { class: 'dim' }, `${commit.author}, `, time, ` · ${commit.hash.slice(0, 7)}`),
       );
-      return h('li', {}, row, isOpen && this.commitView(commit, this.openCommit!.files));
+      return h(
+        'li',
+        { class: isOpen ? 'version-open' : '' },
+        row,
+        isOpen && this.commitView(commit, this.openCommit!.files),
+      );
     });
     const more = button('Show More', () => void this.showMoreCommits());
     more.dataset['key'] = 'more';
@@ -654,10 +671,12 @@ export class VersionControlPanel {
 
   private commitView({ body, hash }: Commit, files: readonly ChangedFile[]): HTMLElement {
     const rows = files.map((file) => h('li', {}, this.fileButton(file, hash)));
+    const count = files.length === 1 ? '1 file' : `${files.length} files`;
     return h(
       'div',
       { class: 'version-commit-files' },
-      body !== '' && h('p', { text: body }),
+      body !== '' && h('p', { class: 'version-message', text: body }),
+      files.length > 0 && h('p', { class: 'version-count dim', text: count }),
       files.length > 0
         ? h('ul', {}, ...rows)
         : h('p', { class: 'dim', text: 'It changed no files of this project.' }),
@@ -777,4 +796,17 @@ export class VersionControlPanel {
 
 function fileKey({ path, commit }: Selection): string {
   return `${commit ?? 'changes'} ${path}`;
+}
+
+/** The icon that the Project panel has for a file, also for one that is not there anymore. */
+function fileIcon(path: string): SVGSVGElement {
+  const own = easelFile(path)?.icon;
+  if (own) {
+    const picture = icon(own);
+    if (own === 'prefab') picture.classList.add('prefab');
+    return picture;
+  }
+  if (/\.(?:[cm]?[jt]s|rs)$/.test(path)) return icon('script');
+  if (isImagePath(path)) return icon('image');
+  return icon(isAudioPath(path) ? 'sound' : 'file');
 }

@@ -217,9 +217,10 @@ work, starting with **Push failed.** or **Pull failed.**, for example:
 ## History
 
 **History** lists the commits of the open branch, the latest first, 50 at a time with **Show More**.
-Each has its title, author, time and the first 7 characters of its hash. Click one to see the rest of
-its message and its files, and click a file to compare it with the version before. For a merge, that is
-the branch it was merged into.
+Each has its title, author, time and the first 7 characters of its hash. Click one to open
+it: below the title are the rest of its message, the number of files and a box with the files, each with
+the icon of its type, its folder and `changed`, `added` or `deleted`. Click a file to compare it with the
+version before. For a merge, that is the branch it was merged into.
 
 ## Files
 

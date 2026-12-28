@@ -191,6 +191,18 @@
 .versions button.version-file[aria-current='true']:hover {
   background: var(--bg-selected);
 }
+.versions button.version-file {
+  align-items: center;
+}
+.version-file > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--text-dim);
+}
+.version-file > svg.prefab {
+  color: var(--prefab);
+}
 .version-name {
   flex: 0 1 auto;
   overflow: hidden;
@@ -209,6 +221,10 @@
 .version-kind.added {
   color: #7cc36a;
 }
+/* Most files are changed ones, so only the others stand out in a list. */
+.version-file .version-kind.changed {
+  color: var(--text-dim);
+}
 .version-kind:is(.removed, .deleted, .conflict) {
   color: var(--missing);
 }
@@ -217,22 +233,59 @@
 }
 
 .versions button.version-commit {
+  display: grid;
   flex: 1 1 100%;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 8px;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: 2px 6px;
+  padding: 7px 8px;
   overflow-wrap: anywhere;
+}
+.version-commit > svg {
+  width: 12px;
+  height: 12px;
+  margin-top: 2px;
+  color: var(--text-dim);
+}
+.version-commit[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+.version-commit > .dim {
+  grid-column: 2;
+}
+/* The open commit is one block with its message and files. */
+.versions-list .version-open {
+  border-block: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+  background: var(--bg-header);
+}
+.versions .version-open > button.version-commit {
+  padding-left: 6px;
 }
 .version-commit-files {
   flex: 1 1 100%;
   min-width: 0;
-  padding: 0 0 6px 10px;
-  border-bottom: 1px solid var(--border);
+  padding: 2px 8px 10px 24px;
 }
-.version-commit-files > p {
-  padding: 2px 8px;
+.version-message {
+  color: color-mix(in srgb, var(--text) 75%, var(--text-dim));
   white-space: pre-line;
   user-select: text;
+}
+.versions .version-message + .dim {
+  margin-top: 10px;
+}
+.version-commit-files > .version-count {
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+.version-commit-files > ul {
+  overflow: hidden;
+  border: 1px solid var(--border-input);
+  border-radius: 5px;
+  background: var(--bg-input);
+}
+.version-commit-files li + li {
+  border-top: 1px solid var(--border-input);
 }
 
 .versions-commit {
