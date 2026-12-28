@@ -226,6 +226,15 @@ export interface ProjectsBridge {
   remove: (path: string) => Promise<void>;
   /** Moves the folder of a project to the Recycle Bin or Trash, and takes it off the list. */
   delete: (path: string) => Promise<void>;
+  /**
+   * Asks for the folder to move a project into. Resolves to the path that the project would get, or
+   * null if it was cancelled or cannot go there. Nothing is moved yet.
+   */
+  chooseMove: (path: string) => Promise<string | null>;
+  /** Moves the folder of a project to the path from {@link chooseMove}. */
+  move: (path: string, to: string) => Promise<void>;
+  /** Asks where the folder of a project is now, if it is not where the list says. */
+  locate: (path: string) => Promise<void>;
   /** Opens the project's folder in the system's file manager. */
   showFolder: (path: string) => Promise<void>;
 }
@@ -627,6 +636,9 @@ export const IpcChannel = {
   OpenProject: 'easel:open-project',
   RemoveProject: 'easel:remove-project',
   DeleteProject: 'easel:delete-project',
+  ChooseProjectMove: 'easel:choose-project-move',
+  MoveProject: 'easel:move-project',
+  LocateProject: 'easel:locate-project',
   ShowProjectFolder: 'easel:show-project-folder',
   ReadChangelog: 'easel:read-changelog',
   CheckForUpdates: 'easel:check-for-updates',

@@ -1,10 +1,12 @@
 import type { ProjectsBridge } from '../../../shared/ipc';
 import type { RecentProject } from '../../../shared/project';
+import { showContextMenu, type MenuEntry } from '../ui/context-menu';
 import { h } from '../ui/dom';
 import { icon, type IconName } from '../ui/icons';
 import { ChangelogPanel } from './changelog';
 import { askToDeleteProject } from './delete-project';
 import './launcher.css';
+import { askToMoveProject } from './move-project';
 import { sideBar, type LauncherPage } from './side-bar';
 import { timeAgo } from './time-ago';
 
@@ -146,25 +148,51 @@ export class Launcher {
         : 'The newest Easel that this project was used with';
     }
 
-    const showFolder = iconButton('folder', showFolderLabel(), name);
-    showFolder.disabled = missing;
-    showFolder.addEventListener('click', () => void this.projects.showFolder(path));
-
-    const deleteFiles = iconButton('trash', 'Delete project and its files', name);
-    deleteFiles.classList.add('danger');
-    deleteFiles.disabled = missing;
-    deleteFiles.addEventListener('click', () => {
-      void askToDeleteProject(project, () => this.projects.delete(path)).then(() => this.refresh());
-    });
-
-    const remove = iconButton('close', 'Remove from list (keeps the files)', name);
-    remove.addEventListener('click', () => {
-      void this.projects.remove(path).then(() => this.refresh());
+    const more = iconButton('more', 'More actions', name);
+    more.setAttribute('aria-haspopup', 'menu');
+    more.addEventListener('click', () => {
+      const { left, bottom } = more.getBoundingClientRect();
+      showContextMenu(left, bottom + 2, this.menu(project));
     });
 
     const rowClass = missing ? 'project-row missing' : 'project-row';
-    const buttons = h('span', { class: 'project-buttons' }, showFolder, deleteFiles, remove);
-    return h('li', { class: rowClass }, open, time, version, buttons);
+    const row = h('li', { class: rowClass }, open, time, version, more);
+    row.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      showContextMenu(event.clientX, event.clientY, this.menu(project));
+    });
+    return row;
+  }
+
+  /** What can be done with a project besides opening it. */
+  private menu(project: RecentProject): MenuEntry[] {
+    const { path, missing, isOpen: disabled = false } = project;
+    const run = (action: () => Promise<void>) => (): void =>
+      void action().finally(() => this.refresh());
+    const remove = { label: 'Remove from list', action: run(() => this.projects.remove(path)) };
+    if (missing) {
+      return [{ label: 'Find folder…', action: run(() => this.projects.locate(path)) }, remove];
+    }
+    const move = async (): Promise<void> => {
+      const to = await this.projects.chooseMove(path);
+      if (to !== null) await askToMoveProject(project, to, () => this.projects.move(path, to));
+    };
+    const deleteFiles = (): Promise<void> =>
+      askToDeleteProject(project, () => this.projects.delete(path));
+    const note: MenuEntry = {
+      label: 'Open in another Easel window',
+      action: () => undefined,
+      disabled: true,
+      isNote: true,
+    };
+    return [
+      ...(disabled ? [note, { separator: true } as const] : []),
+      { label: showFolderLabel(), action: () => void this.projects.showFolder(path) },
+      { label: 'Move project…', action: run(move), disabled },
+      remove,
+      { separator: true },
+      { label: 'Delete project…', action: run(deleteFiles), disabled },
+    ];
   }
 }
 

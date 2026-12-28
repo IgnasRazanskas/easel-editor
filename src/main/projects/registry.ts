@@ -1,7 +1,8 @@
 import { access } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import type { ProjectInfo, RecentProject } from '../../shared/project';
 import { readJson, writeJson } from './json-file';
+import { resolveInside } from './paths';
 
 export interface RegisteredProject extends ProjectInfo {
   lastOpened: number;
@@ -51,6 +52,19 @@ export class ProjectRegistry {
   /** Forgets a project. Its files are not touched. */
   remove(path: string): void {
     this.save(this.without(path));
+  }
+
+  /** Notes that a project is in another folder now. It keeps its place in the list and its last scene. */
+  relocate(from: string, { path, name }: ProjectInfo): void {
+    const project = this.find(from);
+    if (!project) return;
+    const { lastOpened, lastScene } = project;
+    const inside = lastScene === undefined ? null : resolveInside(resolve(from), lastScene);
+    const scene = inside === null ? lastScene : join(path, relative(resolve(from), inside));
+    this.save([
+      ...this.without(from).filter((p) => !isSamePath(p.path, path)),
+      { path, name, lastOpened, ...(scene === undefined ? {} : { lastScene: scene }) },
+    ]);
   }
 
   setLastScene(path: string, lastScene: string): void {

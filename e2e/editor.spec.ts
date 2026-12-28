@@ -338,7 +338,8 @@ test('lists opened projects in the launcher and reopens their last scene', async
   await expect(hierarchyRows()).toHaveText(['Cube']);
 
   await switchWindow(() => clickMenu('file.projects'));
-  await page.getByRole('button', { name: 'Remove from list' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Remove from list' }).click();
   await expect(page.locator('.project-row')).toHaveCount(0);
   expect(existsSync(join(temp, 'Test Game', 'package.json'))).toBe(true);
 });

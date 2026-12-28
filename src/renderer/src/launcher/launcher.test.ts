@@ -41,13 +41,27 @@ beforeEach(() => {
       list = list.filter((p) => p.path !== path);
       return Promise.resolve();
     }),
+    chooseMove: vi.fn(() => Promise.resolve('D:\\work\\rocket')),
+    move: vi.fn((path: string, to: string) => {
+      list = list.map((p) => (p.path === path ? { ...p, path: to } : p));
+      return Promise.resolve();
+    }),
+    locate: vi.fn(() => Promise.resolve()),
     showFolder: vi.fn(() => Promise.resolve()),
   };
   launcher = new Launcher(projects);
 });
 
 const rows = () => [...launcher.element.querySelectorAll<HTMLElement>('.project-row')];
-const buttonsOf = (row: HTMLElement | undefined) => [...(row?.querySelectorAll('button') ?? [])];
+const items = () => [...document.querySelectorAll<HTMLElement>('.menu-item')];
+const openMenu = (row: HTMLElement | undefined): void =>
+  row?.querySelector<HTMLElement>('.icon-button')?.click();
+const pick = (row: HTMLElement | undefined, label: string): void => {
+  openMenu(row);
+  items()
+    .find((item) => item.textContent === label)!
+    .click();
+};
 
 it('lists the projects with when they were opened', async () => {
   await launcher.refresh();
@@ -59,25 +73,54 @@ it('lists the projects with when they were opened', async () => {
 
 it('opens a project, shows its folder and takes it off the list', async () => {
   await launcher.refresh();
-  const [open, showFolder, , remove] = buttonsOf(rows()[0]);
-  open?.click();
+  rows()[0]?.querySelector<HTMLElement>('.project-open')?.click();
   expect(projects.open).toHaveBeenCalledWith('F:\\games\\rocket');
-  showFolder?.click();
+  pick(rows()[0], 'Show folder');
   expect(projects.showFolder).toHaveBeenCalledWith('F:\\games\\rocket');
-  remove?.click();
+  pick(rows()[0], 'Remove from list');
   await vi.waitFor(() => expect(rows()).toHaveLength(1));
   expect(projects.remove).toHaveBeenCalledWith('F:\\games\\rocket');
 });
 
-it('only offers to remove a project whose folder is gone', async () => {
+it('only offers to find or remove a project whose folder is gone', async () => {
   await launcher.refresh();
-  expect(buttonsOf(rows()[1]).map((b) => b.disabled)).toEqual([true, true, true, false]);
+  openMenu(rows()[1]);
+  expect(items().map((item) => item.textContent)).toEqual(['Find folder…', 'Remove from list']);
+  items()[0]?.click();
+  expect(projects.locate).toHaveBeenCalledWith('F:\\games\\old');
+});
+
+it('moves a project after showing where it goes', async () => {
+  await launcher.refresh();
+  const dialog = () => document.querySelector('dialog');
+  pick(rows()[0], 'Move project…');
+  await vi.waitFor(() => expect(dialog()?.textContent).toContain('D:\\work\\rocket'));
+  expect(projects.move).not.toHaveBeenCalled();
+  dialog()!.querySelector<HTMLButtonElement>('[type="submit"]')!.click();
+  expect(projects.move).toHaveBeenCalledExactlyOnceWith('F:\\games\\rocket', 'D:\\work\\rocket');
+  await vi.waitFor(() => expect(rows()[0]?.textContent).toContain('D:\\work\\rocket'));
+  expect(dialog()).toBeNull();
+});
+
+it('neither moves nor deletes a project that another Easel has open', async () => {
+  list = list.map((project) => ({ ...project, isOpen: true }));
+  await launcher.refresh();
+  openMenu(rows()[0]);
+  const disabled = items().filter((item) => item.classList.contains('disabled'));
+  expect(disabled.map((item) => item.textContent)).toEqual([
+    'Open in another Easel window',
+    'Move project…',
+    'Delete project…',
+  ]);
+  for (const item of disabled) item.click();
+  expect(projects.chooseMove).not.toHaveBeenCalled();
+  expect(document.querySelector('dialog')).toBeNull();
 });
 
 it('deletes a project only after its name is typed', async () => {
   await launcher.refresh();
   const dialog = () => document.querySelector('dialog');
-  const ask = (): void => buttonsOf(rows()[0])[2]?.click();
+  const ask = (): void => pick(rows()[0], 'Delete project…');
   const agree = () => dialog()!.querySelector<HTMLButtonElement>('[type="submit"]')!;
   const type = (text: string): void => {
     const input = dialog()!.querySelector('input')!;

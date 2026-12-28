@@ -810,6 +810,23 @@ describe('ProjectRegistry', () => {
     expect(registry.list()).toEqual([]);
   });
 
+  it('keeps the place and the last scene of a project that moves', () => {
+    const registry = new ProjectRegistry(join(root, 'projects.json'));
+    const [from, to] = [join(root, 'a'), join(root, 'other', 'a')];
+    registry.add({ path: from, name: 'A' }, 100);
+    registry.setLastScene(from, join(from, 'public', 'main.scene.json'));
+    registry.add({ path: join(root, 'b'), name: 'B' }, 200);
+    registry.relocate(from, { path: to, name: 'A' });
+    expect(registry.list().map((p) => p.name)).toEqual(['B', 'A']);
+    expect(registry.find(from)).toBeUndefined();
+    expect(registry.find(to)).toEqual({
+      path: to,
+      name: 'A',
+      lastOpened: 100,
+      lastScene: join(to, 'public', 'main.scene.json'),
+    });
+  });
+
   it('starts over when the file is damaged', () => {
     const registry = new ProjectRegistry(write('projects.json', '{ "projects": [1, { "path"'));
     expect(registry.list()).toEqual([]);

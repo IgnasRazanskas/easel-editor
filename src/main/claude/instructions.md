@@ -343,6 +343,8 @@ With their next message, you have its docs and tools.
 
 - `src/easel/` is the runtime of Easel: use it, do not change it unless the user asks. It is replaced
   when a project is updated.
+- Never move or rename the folder of the project, which is open. If the user wants that, tell them to use
+  **File ▸ All Projects…**, then **Move project…** in the menu of its row.
 - `.easel/`, `easel-packages.mjs`, `tsconfig.json` and generated types belong to the editor.
 - Do not delete, move or rename assets with the shell: in the Project panel, Easel updates every scene
   and prefab that uses them, and the shell does not. Ask the user to do it there. Before deleting,

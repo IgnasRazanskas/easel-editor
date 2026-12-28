@@ -36,9 +36,9 @@ seven colors picked from the folder's path.
 ┌ Easel ────────┬──────────────────────────────────────────────────────────────
 │ Projects    2 │ Projects      [Search projects] [Open Project…] [+ New Project]
 │ What's New  1 │ Name                          Last opened     Version
-│ Settings…     │ ▦ Rocket                      3 hours ago     Easel 0.1.0  ▭ 🗑 ✕
+│ Settings…     │ ▦ Rocket                      3 hours ago     Easel 0.1.0  ⋮
 │               │   F:\Games\rocket
-│ Easel 0.2.0   │ ⚠ Old Game                    Folder not found             ✕
+│ Easel 0.2.0   │ ⚠ Old Game                    Folder not found             ⋮
 │ You have 0.1.0│   F:\Games\old
 │ [ Download ]  │
 ```
@@ -51,15 +51,44 @@ With no projects, the middle of the page says **No projects yet**.
 - **Settings…**, in the side bar, opens the [Settings window](#settings) with only the
   preferences for all projects, since no project is open.
 - Clicking a project opens it with the scene it was left with, or else the `startScene` of
-  `.easel/project.json`. The buttons at the right of its row show its folder in Explorer, delete the project
-  (trash can), or take it off the list without touching its files (**X**).
-- **Delete project and its files**, the trash can, asks first: type the name of the project as the
+  `.easel/project.json`. The button with three dots at the right of its row, or a right-click on the row,
+  opens a menu with **Show in Explorer** (**Show in Finder** or **Show folder** elsewhere), **Move
+  project…**, **Remove from list**, which does not touch its files, and **Delete project…**. For a project
+  whose folder is gone, it has only **Find folder…** and **Remove from list**.
+- **Move project…** asks for the folder to move the project into, shows the old and the new path, and moves
+  it with **Move Project**. See [moving a project](#moving-a-project).
+- **Find folder…** is for a project that was moved or renamed without Easel: choose the folder where it is
+  now, and it keeps its place in the list and the scene it was left with. Easel asks if the project there
+  has another name, and refuses a folder that is in the list already.
+- **Delete project…** asks first: type the name of the project as the
   list shows it, with the same capitals, and click **Delete Project** or press `Enter`. That moves
   the whole folder of the project, also files that Easel did not make, to the Recycle Bin or Trash,
   and takes the project off the list. To get it back, restore the folder from there and use
   **Open Project…**. If the folder cannot be moved, for example because a program uses its files,
-  Easel says so and the project stays on the list. A project whose folder is gone can only be taken
-  off the list.
+  Easel says so and the project stays on the list.
+- If another Easel on the computer has a project open, its menu says **Open in another Easel window**, and
+  **Move project…** and **Delete project…** are gray until it is closed there.
+
+### Moving a project
+
+A project can only be moved from the list of projects, so not while it is open. The folder keeps its name:
+`F:\Games\rocket` moved into `D:\Work` becomes `D:\Work\rocket`. It cannot be renamed there, go into itself,
+or replace something with that name.
+
+- On the same drive, the move is done at once. To another drive, Easel copies all files, checks that none is
+  missing or changed, and only then moves the old folder to the Recycle Bin or Trash. That can take minutes,
+  and Easel cannot be closed until it is done. If the old folder cannot be moved there, Easel says so, and
+  it has to be deleted by hand.
+- If something goes wrong before that, the project is still at its old place. On Windows, a program that
+  uses a file of the project, such as a code editor or a terminal, prevents the move. So can Easel itself if
+  it played or built a project with its own `node_modules/vite`, until Easel is restarted.
+- All that is in the folder comes along, such as Git, builds, chats, tasks, the AI history and unsaved
+  changes. Linked packages, also those of **Use My Folder…**, go on working.
+- Not kept are what Claude remembers of [earlier chats](claude-code.md#where-chats-are-saved), which can
+  still be read, and what games saved in the browser storage of Play on this computer, as both belong to
+  the path of the folder.
+- Paths to files outside of the project that are relative, such as `"file:../library"` in `package.json`,
+  are not changed. If a tool in `node_modules/` does not work after a move, run `npm install` again.
 
 **File ▸ All Projects…** in the editor goes back to this list. This window has no menu bar on Windows
 and Linux: the [menus](#menus) are only in the editor window.

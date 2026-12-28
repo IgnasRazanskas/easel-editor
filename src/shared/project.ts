@@ -19,6 +19,8 @@ export interface RecentProject extends ProjectInfo {
   lastOpened: number;
   /** True if the folder was moved or deleted. */
   missing: boolean;
+  /** True if another Easel has it open, so its folder has to stay. */
+  isOpen?: boolean;
   /** The app icon of its game settings as a `data:` address, if it has one. */
   icon?: string;
   /** What its Scene view showed last, as a `data:` address, if it was open since Easel keeps that. */

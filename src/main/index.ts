@@ -81,6 +81,7 @@ import { createProject, STARTER_SCENE } from './projects/create-project';
 import { packageCatalog } from './projects/package-catalog';
 import { developmentVersion, isNewerEasel, questionAboutNewer } from './projects/easel-version';
 import type { Question } from './projects/package-question';
+import { moveOwnFolders, moveProject, moveTarget } from './projects/move-project';
 import { isProjectOpen, markOpen } from './projects/open-marks';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
@@ -122,6 +123,9 @@ const settingsWindow = new SettingsWindowHolder();
 let launcher: BrowserWindow | null = null;
 let editor: EditorWindow | null = null;
 let isSwitchingProject = false;
+/** Where the user chose to move a project. */
+let chosenMove: { from: string; to: string } | null = null;
+let isMovingProject = false;
 
 const sceneFilters = [
   { name: 'Easel Scene', extensions: [SCENE_FILE_EXTENSION, 'json'] },
@@ -138,6 +142,9 @@ function showLauncher(): void {
   editor = null;
   showMenu(); // without the commands of packages
   settingsWindow.close(); // it shows the settings of the project that was open
+  next.on('close', (event) => {
+    if (isMovingProject) event.preventDefault(); // or half a copy would stay on the other drive
+  });
   next.on('closed', () => {
     if (launcher !== next) return;
     launcher = null;
@@ -247,6 +254,96 @@ async function checkNotOpen({ path, name }: ProjectInfo): Promise<void> {
   throw new Error(`${name} is open in another Easel window. Close it there first.`);
 }
 
+/** Asks for the folder to move a project into. Resolves to where the project would be then. */
+async function chooseMove(path: string): Promise<string | null> {
+  const project = findRegistered(path);
+  await checkNotOpen(project);
+  const folder = await askToOpen(currentWindow(), {
+    title: `Move ${project.name} Into`,
+    buttonLabel: 'Choose Folder',
+    defaultPath: dirname(resolve(project.path)),
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (!folder) return null;
+  const to = await moveTarget(project.path, folder);
+  chosenMove = { from: project.path, to };
+  return to;
+}
+
+/** Moves a project to the path that the user chose, and changes the list. */
+async function moveChosenProject(path: string, to: unknown): Promise<void> {
+  const project = findRegistered(path);
+  const chosen = chosenMove;
+  chosenMove = null;
+  if (chosen?.from !== project.path || chosen.to !== to) throw new Error('Choose a folder first.');
+  let leftover: unknown;
+  isMovingProject = true;
+  try {
+    leftover = await moveProject(project.path, chosen.to, {
+      trash: (folder) => shell.trashItem(resolve(folder)),
+      check: () => checkNotOpen(project),
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `It is still in ${project.path}. Close the programs that use its files, such as a code editor ` +
+        'or a terminal, and try again. If it was played or built since Easel started, restart Easel ' +
+        `first.\n\n${reason}`,
+      { cause: error },
+    );
+  } finally {
+    isMovingProject = false;
+  }
+  followProject(project.path, { path: chosen.to, name: project.name });
+  if (leftover === null) return;
+  await showError(
+    currentWindow(),
+    `${project.name} was moved, but its old folder is still there.`,
+    new Error(`Delete ${project.path} yourself. The project is in ${chosen.to} now.`),
+  );
+}
+
+/** Asks where a project is that was moved without Easel, and changes the list. */
+async function locateProject(path: string): Promise<void> {
+  const project = findRegistered(path);
+  const folder = await askToOpen(currentWindow(), {
+    title: `Find the Folder of ${project.name}`,
+    buttonLabel: 'Choose Folder',
+    defaultPath: projectsFolder(),
+    properties: ['openDirectory'],
+  });
+  if (!folder) return;
+  const found = await readProjectInfo(folder);
+  if (registry.find(found.path)) throw new Error(`${found.path} is already in the list.`);
+  if (found.name !== project.name && !(await isSameProject(project, found))) return;
+  followProject(project.path, found);
+}
+
+async function isSameProject(project: ProjectInfo, found: ProjectInfo): Promise<boolean> {
+  const options = {
+    type: 'question' as const,
+    message: `Is this ${project.name}?`,
+    detail: `The project in ${found.path} is named ${found.name}.`,
+    ...{ buttons: ['Use This Folder', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true },
+  };
+  const parent = currentWindow();
+  const { response } = await (parent
+    ? dialog.showMessageBox(parent, options)
+    : dialog.showMessageBox(options));
+  return response === 0;
+}
+
+/** Changes what Easel remembers about a project by its folder. */
+function followProject(from: string, project: ProjectInfo): void {
+  registry.relocate(from, project);
+  try {
+    moveOwnFolders(from, project.path);
+  } catch (error) {
+    // A damaged list of folders is reported where packages are used.
+    console.error('Could not keep the package folders of the project', error);
+  }
+}
+
 /** The launcher can only name projects on the list, so it cannot open or delete just any path. */
 function findRegistered(path: string): ProjectInfo {
   const project = registry.find(path);
@@ -344,7 +441,9 @@ function registerLauncherIpc(): void {
     if (typeof path !== 'string') throw new TypeError('Expected the path of a project');
     return switchProject(() => command(path), problem);
   };
-  ipcMain.handle(IpcChannel.ListProjects, async () => (await registry.recent()).map(withDetails));
+  ipcMain.handle(IpcChannel.ListProjects, async () =>
+    Promise.all((await registry.recent()).map(withDetails)),
+  );
   ipcMain.handle(IpcChannel.NewProject, () => switchProject(chooseNewProject));
   ipcMain.handle(IpcChannel.ChooseProject, () => switchProject(chooseProject));
   ipcMain.handle(IpcChannel.OpenProject, (_event, path: unknown) =>
@@ -358,6 +457,20 @@ function registerLauncherIpc(): void {
   });
   ipcMain.handle(IpcChannel.DeleteProject, (_event, path: unknown) =>
     withPath(path, deleteProject, 'Could not delete the project.'),
+  );
+  ipcMain.handle(IpcChannel.ChooseProjectMove, async (_event, path: unknown) => {
+    let to: string | null = null;
+    const choose = async (from: string): Promise<void> => {
+      to = await chooseMove(from);
+    };
+    await withPath(path, choose, 'Could not move the project.');
+    return to;
+  });
+  ipcMain.handle(IpcChannel.MoveProject, (_event, path: unknown, to: unknown) =>
+    withPath(path, (from) => moveChosenProject(from, to), 'Could not move the project.'),
+  );
+  ipcMain.handle(IpcChannel.LocateProject, (_event, path: unknown) =>
+    withPath(path, locateProject, 'Could not use this folder.'),
   );
   ipcMain.handle(IpcChannel.ReadChangelog, () => updates.read());
   ipcMain.handle(IpcChannel.CheckForUpdates, () => updates.check());
@@ -1070,7 +1183,7 @@ function showMenu(packageCommands: readonly PackageCommand[] = []): void {
 }
 
 /** A project of the launcher's list with its Easel, picture and app icon, if it has them. */
-function withDetails(project: RecentProject): RecentProject {
+async function withDetails(project: RecentProject): Promise<RecentProject> {
   if (project.missing) return project;
   const file = appIconFile(project.path);
   const icon = file === null ? undefined : tileIcon(nativeImage.createFromPath(file));
@@ -1078,6 +1191,7 @@ function withDetails(project: RecentProject): RecentProject {
   const easel = new ProjectSettings(project.path).readEasel();
   return {
     ...project,
+    ...((await isProjectOpen(project.path)) ? { isOpen: true } : {}),
     ...(picture === undefined ? {} : { picture }),
     ...(icon === undefined ? {} : { icon }),
     ...(easel
