@@ -207,7 +207,8 @@ adding it.
 Physics is Rapier through the components `collider`, `rigidbody`, `joint` and `character-controller`,
 not PlayCanvas's own Ammo components: there is no `collision` component and no `entity.rigidbody`.
 Scripts use `entity.physics`. A collider alone is an obstacle that stays where it is. Move characters
-with `character-controller`, and never set the position of a dynamic body each frame. Read the page
+with `character-controller`, and never set the position of a dynamic body each frame. To carry or hit one at a
+certain place, so that it turns as well, use `applyImpulse(impulse, point)`. Read the page
 `physics` for events, triggers, groups and queries. Gravity is in the scene settings.
 Physics takes 60 steps a second, or 30 if `tickRate` in `public/game-settings.json` is 30. Only change that if the
 user asks for it or for less work on servers and slow computers. Never write 1/60 into code: `physics:step`

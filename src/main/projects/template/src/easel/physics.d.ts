@@ -19,7 +19,11 @@ export interface PhysicsBody {
   get velocity(): Vec3;
   set velocity(velocity: RAPIER.Vector);
   applyForce(force: RAPIER.Vector): void;
-  applyImpulse(impulse: RAPIER.Vector): void;
+  /**
+   * Pushes it once, in newton seconds.
+   * @param point Where in the world. Beside its center of mass, this turns it too. Default: the center.
+   */
+  applyImpulse(impulse: RAPIER.Vector, point?: RAPIER.Vector): void;
   /** True while physics does not move the entity, and the body follows it instead. */
   readonly remote: boolean;
   /** Puts the body where its entity is now, at rest. */

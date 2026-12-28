@@ -84,6 +84,12 @@ it('simulates in world space, interpolates position and rotation and removes pre
   expect(body.isEnabled()).toBe(true);
   entity.physics!.velocity = { x: 0, y: 3, z: 0 };
   expect(body.linvel()).toMatchObject({ x: 0, y: 3, z: 0 });
+  body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  entity.physics!.applyImpulse({ x: 0, y: 0, z: 0.1 }, body.translation());
+  expect(body.angvel().x).toBeCloseTo(0);
+  const { x, y, z } = body.translation();
+  entity.physics!.applyImpulse({ x: 0, y: 0, z: 0.1 }, { x, y: y + 1, z });
+  expect(body.angvel().x).toBeGreaterThan(0.01);
   entity.destroy();
   expect(app.physics.world.bodies.len()).toBe(0);
   expect(app.physics.world.colliders.len()).toBe(0);

@@ -238,8 +238,9 @@ class PhysicsBody {
     this.body.addForce(force, true);
   }
 
-  applyImpulse(impulse) {
-    this.body.applyImpulse(impulse, true);
+  applyImpulse(impulse, point) {
+    if (point) this.body.applyImpulseAtPoint(impulse, point, true);
+    else this.body.applyImpulse(impulse, true);
   }
 
   /** Puts the body where its entity is now, at rest. */

@@ -222,12 +222,17 @@ An entity with a body or collider has `entity.physics` by script initialization.
 `body` and `collider` are the Rapier objects (`collider` can be null). Apply an impulse
 once in N·s or add a persistent force in newtons until `body.resetForces(true)`.
 `velocity` is a copy of how fast a dynamic body moves, in metres per second. Set it as a whole.
+`applyImpulse` takes the point of the world where it pushes as an optional second argument, such as the place
+that a hand holds or a bullet hits. Without it, the push is at the center of mass and does not turn the body.
 
 ```js
 const player = this.entity.physics;
 player.applyImpulse({ x: 0, y: 4, z: 0 });
 player.applyForce({ x: 2, y: 0, z: 0 });
 player.velocity = { x: 0, y: 4, z: 0 };
+// Beside the center of mass, so the body turns too: at its right side, half a metre from the middle.
+const side = this.entity.getPosition().add(this.entity.right.mulScalar(0.5));
+player.applyImpulse({ x: 0, y: 4, z: 0 }, side);
 const enter = this.entity.on('triggerstart', (other) => console.log(other.name));
 this.on('destroy', () => enter.off());
 ```
