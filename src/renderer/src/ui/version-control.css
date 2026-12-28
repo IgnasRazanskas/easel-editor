@@ -103,14 +103,17 @@
   position: relative;
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(200px, 38%) minmax(0, 1fr);
+  grid-template-columns: clamp(200px, var(--list-columns, 38%), 100% - 203px) 3px minmax(0, 1fr);
   min-height: 0;
 }
 .versions-side {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  border-right: 1px solid var(--border);
+}
+.versions-splitter {
+  touch-action: none;
 }
 .versions-tabs {
   display: flex;
@@ -410,12 +413,11 @@
 /* Beside other panels there is no room for the details next to the list. */
 @container (max-width: 520px) {
   .versions-body {
-    grid-template-rows: minmax(220px, 1fr) minmax(140px, 1fr);
+    grid-template-rows: clamp(180px, var(--list-rows, 50%), 100% - 143px) 3px minmax(140px, 1fr);
     grid-template-columns: minmax(0, 1fr);
     overflow: auto;
   }
-  .versions-side {
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
+  .versions-splitter {
+    cursor: row-resize;
   }
 }

@@ -29,7 +29,12 @@ the closed panel [on that bar](editor.md#arranging-the-panels). It is closed at 
 └────────────────────────────┴─────────────────────────────────────────┘
 ```
 
-In a narrow panel, the details of a file are below the list. While the panel can be seen, it looks
+In a narrow panel, the details of a file are below the list. Drag the bar between the two to resize
+them. Easel remembers the share of the list rather than its pixels, so both grow with the panel: one
+share for beside each other and one for below each other, for all projects, in local storage under
+`easel.versions.split`. **Reset Layout** does not change them.
+
+While the panel can be seen, it looks
 for changes when it is opened, when Easel gets the focus back, when files of the project change and
 after everything done in it. The round arrow at the top does it by hand.
 

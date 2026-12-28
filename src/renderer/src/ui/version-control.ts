@@ -18,6 +18,7 @@ import { easelFile, hiddenExtension, isAudioPath } from './project-entries';
 import { reasonOf } from './reason-of';
 import { button, field } from './settings-dialog';
 import { comparisonView, conflictView, type Resolution, type SideNames } from './version-details';
+import { versionSplitter } from './version-split';
 
 /** What the panel needs of the rest of the editor. */
 export interface VersionControlContext {
@@ -98,12 +99,14 @@ export class VersionControlPanel {
     this.commitButton,
   );
   private readonly details = h('div', { class: 'versions-details' });
-  private readonly body = h(
+  private readonly side = h(
     'div',
-    { class: 'versions-body' },
-    h('div', { class: 'versions-side' }, this.tabs, this.list, this.commitForm),
-    this.details,
+    { class: 'versions-side' },
+    this.tabs,
+    this.list,
+    this.commitForm,
   );
+  private readonly body = h('div', { class: 'versions-body' }, this.side, this.details);
   private readonly status = h('p', { attrs: { role: 'status' } });
   private readonly alert = h('p', { class: 'missing', attrs: { role: 'alert' } });
 
@@ -112,6 +115,7 @@ export class VersionControlPanel {
     private readonly context: VersionControlContext,
   ) {
     this.commitButton.classList.add('primary');
+    this.side.after(versionSplitter(this.body, this.side));
     this.message.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();

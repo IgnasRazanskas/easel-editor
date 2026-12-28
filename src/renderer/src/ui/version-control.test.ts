@@ -386,6 +386,33 @@ it('shows the history, and what a commit changed', async () => {
   expect(all('.version-file')).toHaveLength(0);
 });
 
+it.each([
+  { axis: 'columns', bar: [3, 400], to: { clientX: 150 } },
+  { axis: 'rows', bar: [400, 3], to: { clientY: 150 } },
+])('remembers the share of the list in $axis when the bar is dragged', ({ axis, bar, to }) => {
+  localStorage.clear();
+  const property = `--list-${axis}`;
+  const body = find('.versions-body');
+  const splitter = find('.versions-splitter');
+  const size = (width: number, height: number) => () => new DOMRect(0, 0, width, height);
+  vi.spyOn(body, 'clientWidth', 'get').mockReturnValue(1000);
+  vi.spyOn(body, 'clientHeight', 'get').mockReturnValue(1000);
+  splitter.getBoundingClientRect = size(bar[0]!, bar[1]!);
+  const side = find('.versions-side');
+  side.getBoundingClientRect = size(400, 400);
+  splitter.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100 }));
+  document.dispatchEvent(new PointerEvent('pointermove', { clientX: 100, clientY: 100, ...to }));
+  expect(body.style.getPropertyValue(property)).toBe('45%');
+  side.getBoundingClientRect = size(450, 450);
+  document.dispatchEvent(new PointerEvent('pointerup'));
+  expect(JSON.parse(localStorage.getItem('easel.versions.split')!)).toEqual({ [axis]: 0.45 });
+
+  const next = new VersionControlPanel(bridge, context).element;
+  const nextBody = next.querySelector<HTMLElement>('.versions-body')!;
+  expect(nextBody.style.getPropertyValue(property)).toBe('45%');
+  localStorage.clear();
+});
+
 it('does not read anything while it cannot be seen', async () => {
   isShown = false;
   await panel.refresh();
