@@ -96,9 +96,6 @@ const CAMERA_SPEED_DISPLAY_MS = 500;
 const FRUSTUM_COLOR = new Color(0.8, 0.82, 0.88);
 const COLLIDER_COLOR = new Color(0.25, 1, 0.47);
 const TRIGGER_COLOR = new Color(1, 0.68, 0.16);
-/** Colliders inside a selected object are fainter than its own. */
-const INNER_COLLIDER_COLOR = new Color(0.25, 1, 0.47, 0.4);
-const INNER_TRIGGER_COLOR = new Color(1, 0.68, 0.16, 0.4);
 /** The shape that particles are emitted from. */
 const EMITTER_COLOR = new Color(0.45, 0.85, 1);
 /** The edge that a move snaps to. */
@@ -989,9 +986,12 @@ export class Viewport {
     }
   }
 
-  /** Outlines the colliders of the selected objects, and fainter those inside them. */
+  /** Outlines the colliders of the selected objects, and those inside them as visible as chosen. */
   private drawColliders(): void {
-    for (const [entity, collider, isSelected] of this.sync.colliders(this.editor.selection)) {
+    const { selection } = this.editor;
+    const opacity = this.viewOptions.childColliderOpacity;
+    const childColor = new Color();
+    for (const [entity, collider, isSelected] of this.sync.colliders(selection, opacity > 0)) {
       if (this.colliderLines === undefined) {
         // Only load the WebAssembly module if there is actually a shape to draw.
         this.colliderLines = null;
@@ -1003,11 +1003,11 @@ export class Viewport {
       }
       if (!this.colliderLines) return;
       const points = this.colliderLines(entity, collider);
-      const [own, inner] = collider?.getProperty('trigger')
-        ? [TRIGGER_COLOR, INNER_TRIGGER_COLOR]
-        : [COLLIDER_COLOR, INNER_COLLIDER_COLOR];
-      const color = isSelected ? own : inner;
-      if (points.length) this.app.drawLineArrays(points, color, false, this.gizmoLayer);
+      if (!points.length) continue;
+      const color = collider?.getProperty('trigger') ? TRIGGER_COLOR : COLLIDER_COLOR;
+      childColor.set(color.r, color.g, color.b, opacity);
+      const shown = isSelected ? color : childColor;
+      this.app.drawLineArrays(points, shown, false, this.gizmoLayer);
     }
   }
 

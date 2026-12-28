@@ -516,6 +516,18 @@ svg {
 .gizmo-options input {
   margin-left: auto;
 }
+/* Belongs to the gizmo above it, and starts where the name of that one does. */
+.gizmo-options .gizmo-suboption {
+  padding-left: 26px;
+}
+.gizmo-suboption .slider {
+  width: 80px;
+}
+.gizmo-suboption output {
+  width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 /* A gizmo that is turned off has a faded icon. */
 .gizmo-options label:has(input:not(:checked)) svg {
   opacity: 0.4;

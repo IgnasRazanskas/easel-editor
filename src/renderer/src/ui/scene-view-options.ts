@@ -66,6 +66,8 @@ export class SceneViewOptions {
   private readonly gridButton: HTMLButtonElement;
   private readonly gizmosButton: HTMLButtonElement;
   private readonly gizmoInputs: { input: HTMLInputElement; kind: GizmoKind }[];
+  private readonly childOpacityInput: HTMLInputElement;
+  private readonly childOpacityValue = h('output');
 
   constructor(private readonly onChange: (options: ViewOptions) => void) {
     const modes = h('div', {
@@ -126,10 +128,38 @@ export class SceneViewOptions {
       class: 'view-popover gizmo-options',
       attrs: { popover: 'auto', role: 'group', 'aria-label': 'Gizmo options' },
     });
+    this.childOpacityInput = h('input', {
+      class: 'slider',
+      attrs: {
+        type: 'range',
+        min: '0',
+        max: '1',
+        step: '0.05',
+        'aria-label': 'Child Collider Opacity',
+      },
+    });
+    this.childOpacityInput.addEventListener('input', () =>
+      this.change({ childColliderOpacity: Number(this.childOpacityInput.value) }),
+    );
     this.gizmoInputs = GIZMO_KINDS.map(({ kind, label, icon: name }) => {
       const input = h('input', { attrs: { type: 'checkbox' } });
       input.addEventListener('change', () => this.change({ [kind]: input.checked }));
       gizmoOptions.append(h('label', {}, icon(name), label, input));
+      if (kind === 'colliders') {
+        gizmoOptions.append(
+          h(
+            'label',
+            {
+              class: 'gizmo-suboption',
+              title:
+                'How visible the colliders inside selected objects are. At 0% they are not drawn.',
+            },
+            'Child Collider Opacity',
+            this.childOpacityInput,
+            this.childOpacityValue,
+          ),
+        );
+      }
       return { input, kind };
     });
     const gizmos = h(
@@ -210,5 +240,9 @@ export class SceneViewOptions {
     this.gizmosButton.setAttribute('aria-pressed', String(gizmos));
     this.gizmosButton.title = gizmos ? 'Hide all gizmos' : 'Show enabled gizmos';
     for (const { input, kind } of this.gizmoInputs) input.checked = this.options[kind];
+    const { childColliderOpacity, colliders } = this.options;
+    this.childOpacityInput.value = String(childColliderOpacity);
+    this.childOpacityInput.disabled = !colliders;
+    this.childOpacityValue.textContent = `${Math.round(childColliderOpacity * 100)}%`;
   }
 }

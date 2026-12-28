@@ -33,6 +33,11 @@ export interface ViewOptions extends Record<GizmoKind, boolean> {
   grid: boolean;
   /** Master switch. Each kind keeps its own setting while this is off. */
   gizmos: boolean;
+  /**
+   * How visible the colliders inside selected objects are, from 0 to 1, with `colliders` on. They
+   * are not looked for at 0.
+   */
+  childColliderOpacity: number;
 }
 
 export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = {
@@ -50,6 +55,7 @@ export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = {
   audioListenerIcons: true,
   cameraFrustums: true,
   colliders: true,
+  childColliderOpacity: 0.4,
   particleShapes: true,
   viewGizmo: true,
 };

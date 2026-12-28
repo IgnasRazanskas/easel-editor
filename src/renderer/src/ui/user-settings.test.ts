@@ -41,6 +41,7 @@ describe('parseUserSettings', () => {
         audioListenerIcons: false,
         cameraFrustums: true,
         colliders: false,
+        childColliderOpacity: 0,
         particleShapes: false,
         viewGizmo: true,
       },
@@ -150,6 +151,12 @@ describe('parseUserSettings', () => {
     expect(mode({ drawMode: 'unknown' })).toBe('material');
   });
 
+  it('keeps the opacity of child colliders between 0 and 1', () => {
+    const opacity = (childColliderOpacity: unknown): number =>
+      parseUserSettings({ sceneView: { childColliderOpacity } }).sceneView.childColliderOpacity;
+    expect([-1, 0.25, 7, '1', null].map(opacity)).toEqual([0, 0.25, 1, 0.4, 0.4]);
+  });
+
   it('keeps the grid and gizmos visible for older Scene view settings', () => {
     const { sceneView } = parseUserSettings({
       sceneView: { drawMode: 'wireframe', shadows: true },
@@ -169,6 +176,7 @@ describe('parseUserSettings', () => {
       audioListenerIcons: true,
       cameraFrustums: true,
       colliders: true,
+      childColliderOpacity: 0.4,
       particleShapes: true,
       viewGizmo: true,
     });

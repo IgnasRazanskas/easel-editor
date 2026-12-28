@@ -176,6 +176,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     audioListenerIcons,
     cameraFrustums,
     colliders,
+    childColliderOpacity,
     particleShapes,
     viewGizmo,
   } = asRecord(sceneView);
@@ -201,6 +202,10 @@ export function parseUserSettings(value: unknown): UserSettings {
       audioListenerIcons: booleanOr(audioListenerIcons, defaults.sceneView.audioListenerIcons),
       cameraFrustums: booleanOr(cameraFrustums, defaults.sceneView.cameraFrustums),
       colliders: booleanOr(colliders, defaults.sceneView.colliders),
+      childColliderOpacity:
+        typeof childColliderOpacity === 'number'
+          ? Math.min(1, Math.max(0, childColliderOpacity))
+          : defaults.sceneView.childColliderOpacity,
       particleShapes: booleanOr(particleShapes, defaults.sceneView.particleShapes),
       viewGizmo: booleanOr(viewGizmo, defaults.sceneView.viewGizmo),
     },

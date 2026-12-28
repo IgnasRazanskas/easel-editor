@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Application, Entity, Mesh, NullGraphicsDevice } from 'playcanvas';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CharacterControllerComponent, ColliderComponent } from '../core/components/physics';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
@@ -84,18 +84,18 @@ it('respects disabled and hidden objects and only draws one shape for a characte
   const sync = new SceneSync(app.root, {}, () => hidden);
   sync.setScene(editor.scene);
   editor.addComponent(object, new CharacterControllerComponent());
-  expect([...sync.colliders([object])]).toHaveLength(1);
+  expect([...sync.colliders([object], true)]).toHaveLength(1);
   const collider = new ColliderComponent();
   editor.addComponent(object, collider);
-  expect([...sync.colliders([object])].map(([, c]) => c)).toEqual([collider]);
+  expect([...sync.colliders([object], true)].map(([, c]) => c)).toEqual([collider]);
   hidden = true;
-  expect([...sync.colliders([object])]).toEqual([]);
+  expect([...sync.colliders([object], true)]).toEqual([]);
   hidden = false;
   parent.setEnabled(false);
-  expect([...sync.colliders([object])]).toEqual([]);
+  expect([...sync.colliders([object], true)]).toEqual([]);
   parent.setEnabled(true);
   collider.setProperty('enabled', false);
-  expect([...sync.colliders([object])]).toEqual([]);
+  expect([...sync.colliders([object], true)]).toEqual([]);
   sync.dispose();
 });
 
@@ -111,7 +111,7 @@ it('finds colliders at any depth inside the selection, once each and the selecte
     editor.addComponent(object, new ColliderComponent());
   }
   const found = (...selection: GameObject[]) =>
-    [...sync.colliders(selection)].map(([entity, , own]) => [sync.objectFor(entity), own]);
+    [...sync.colliders(selection, true)].map(([entity, , own]) => [sync.objectFor(entity), own]);
   expect(found()).toEqual([]);
   expect(found(root)).toEqual([
     [child, false],
@@ -123,5 +123,9 @@ it('finds colliders at any depth inside the selection, once each and the selecte
     [root, true],
     [child, true],
   ]);
+  const walk = vi.spyOn(root, 'walk');
+  const own = [...sync.colliders([root], false)].map(([entity]) => sync.objectFor(entity));
+  expect(own).toEqual([root]);
+  expect(walk).not.toHaveBeenCalled();
   sync.dispose();
 });

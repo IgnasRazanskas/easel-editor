@@ -355,6 +355,7 @@ are:
     "audioListenerIcons": true,
     "cameraFrustums": true,
     "colliders": true,
+    "childColliderOpacity": 0.4,
     "particleShapes": true,
     "viewGizmo": true
   }
@@ -364,7 +365,9 @@ are:
 `drawMode` accepts `"wireframe"`, `"solid"`, `"material"` (Material Preview) or `"rendered"`; see
 [Draw modes](editor.md#draw-modes). `shadows` and `postProcessing` only matter in
 `"rendered"`. Older files with
-`"shaded"` read as `"rendered"` if `shadows` is `true` and as `"material"` otherwise. The other
+`"shaded"` read as `"rendered"` if `shadows` is `true` and as `"material"` otherwise.
+`childColliderOpacity` is a number from 0 to 1 for the [colliders](physics.md#collider) inside selected
+objects, which are not drawn at 0. The other
 fields are booleans. Missing or invalid
 values use their defaults. Set `grid` to `false` to hide the ground grid and its colored axis
 lines. Set `gizmos` to `false` to hide all eleven kinds of gizmos and keep their individual

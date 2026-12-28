@@ -16,9 +16,10 @@ The Scene view outlines the enabled colliders of selected, visible objects in gr
 parent also outlines the colliders of all objects inside it, however deep, in the same colors
 but fainter. Moving, rotating, scaling or editing
 the object updates the outline without running the simulation. Toggle
-**Gizmos ▸ Colliders** to hide these lines.
-The choice is `sceneView.colliders` in [`.easel/user.json`](projects.md#scene-view-settings)
-and starts on.
+**Gizmos ▸ Colliders** to hide these lines, or drag **Child Collider Opacity** below it to change
+only those inside the selected objects: 40% by default, and not drawn at all at 0%.
+The choices are `sceneView.colliders`, which starts on, and `sceneView.childColliderOpacity` in
+[`.easel/user.json`](projects.md#scene-view-settings).
 
 In the `components` of an object in a scene or prefab, a `collider` gives it a solid
 shape. A collider alone makes a stationary obstacle. For example, put this floor at

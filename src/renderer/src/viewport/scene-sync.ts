@@ -396,16 +396,17 @@ export class SceneSync {
   }
 
   /**
-   * The colliders of the selected objects and of everything inside them, however deep, and whether
-   * their object is selected itself. Those come last, to be drawn over the others.
-   * An undefined collider denotes the character's implicit capsule.
+   * The colliders of the selected objects and, with `withChildren`, of everything inside them,
+   * however deep, and whether their object is selected itself. Those come last, to be drawn over the
+   * others. An undefined collider denotes the character's implicit capsule.
    */
   *colliders(
     selection: readonly GameObject[],
+    withChildren: boolean,
   ): Generator<[Entity, ColliderComponent | undefined, boolean]> {
     const selected = new Set(selection);
     const inside = new Set<GameObject>();
-    for (const root of selected) {
+    for (const root of withChildren ? selected : []) {
       for (const object of root.walk()) if (!selected.has(object)) inside.add(object);
     }
     for (const object of [...inside, ...selected]) {

@@ -147,6 +147,22 @@ it('turns the icons of each kind of component off on their own', () => {
   }
 });
 
+it('sets how visible child colliders are, while colliders are shown', () => {
+  const slider = element.querySelector<HTMLInputElement>('[aria-label="Child Collider Opacity"]')!;
+  const shown = (): string => slider.closest('label')!.querySelector('output')!.textContent;
+  expect([slider.value, shown()]).toEqual(['0.4', '40%']);
+  slider.value = '0';
+  slider.dispatchEvent(new Event('input'));
+  expect(changes).toEqual([{ ...DEFAULT_VIEW_OPTIONS, childColliderOpacity: 0 }]);
+  expect(shown()).toBe('0%');
+
+  checkbox('Colliders').click();
+  expect(slider.disabled).toBe(true);
+  checkbox('Colliders').click();
+  expect(slider.disabled).toBe(false);
+  expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, childColliderOpacity: 0 });
+});
+
 it('keeps individual gizmo choices when the master switch is toggled', () => {
   const master = button('Gizmos');
   const icon = [...element.querySelectorAll('label')]

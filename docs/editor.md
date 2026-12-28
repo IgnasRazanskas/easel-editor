@@ -735,7 +735,9 @@ the master switch is off.
 - **Colliders** draws the [physics shapes](physics.md) of selected objects over the scene, green
   for solid objects and amber for triggers. It includes the default capsule of a Character
   Controller. The colliders of all objects inside a selected object, however deep, show too, but
-  fainter. Other objects show no outline.
+  fainter. Other objects show no outline. The **Child Collider Opacity** slider below the checkbox
+  sets how visible those inside are, from 0% to 100% in steps of 5%, and starts at 40%. At 0% they
+  are not drawn, and only the selected objects show their own. It is grey while **Colliders** is off.
 - **Particle Shapes** shows the [emitter shape](#particle-shape) of selected particle systems and
   its handles.
 - **View Gizmo** shows the orientation cube and projection control in the top right.
