@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ProjectsBridge } from '../../../shared/ipc';
 import type { RecentProject } from '../../../shared/project';
 import { Launcher } from './launcher';
+import { sideBar, type LauncherPage } from './side-bar';
 
 const DAY = 24 * 60 * 60_000;
 
@@ -52,7 +53,7 @@ it('lists the projects with when they were opened', async () => {
   await launcher.refresh();
   expect(rows().map((row) => row.textContent)).toEqual([
     'RocketF:\\games\\rocket5 days ago',
-    'Old GameF:\\games\\oldFolder not found~2 months ago',
+    'Old GameF:\\games\\oldFolder not found',
   ]);
 });
 
@@ -125,6 +126,48 @@ it('shows the Easel of a project, and marks one that is newer', async () => {
   const versions = rows().map((row) => row.querySelector('.project-easel'));
   expect(versions.map((version) => version?.textContent)).toEqual(['Easel 0.1.0', 'Easel 0.3.0']);
   expect(versions.map((version) => version?.classList.contains('newer'))).toEqual([false, true]);
+});
+
+it('finds projects by their name', async () => {
+  await launcher.refresh();
+  const input = launcher.element.querySelector('input')!;
+  const search = (text: string): (string | undefined)[] => {
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    const shown = rows().filter((row) => !row.hidden);
+    return shown.map((row) => row.querySelector('.project-name')?.textContent);
+  };
+  const noMatch = launcher.element.querySelector<HTMLElement>('.project-no-match')!;
+  expect(noMatch.hidden).toBe(true);
+  expect(search('OLD')).toEqual(['Old Game']);
+  // A list that is read again stays searched.
+  list = [...list, { path: 'F:\\games\\gold', name: 'Gold', lastOpened: 0, missing: false }];
+  await launcher.refresh();
+  expect(rows().map((row) => row.hidden)).toEqual([true, false, false]);
+  expect(search('chess')).toEqual([]);
+  expect(noMatch.hidden).toBe(false);
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(rows().every((row) => !row.hidden)).toBe(true);
+});
+
+it('switches between pages', () => {
+  const page = (title: string): LauncherPage => ({
+    title,
+    icon: 'folder',
+    element: document.createElement('main'),
+    badge: document.createElement('span'),
+  });
+  const pages = [page('Projects'), page("What's New")];
+  const openSettings = vi.fn();
+  const [first, second, settings] = sideBar(pages, openSettings).querySelectorAll('button');
+  expect(pages.map(({ element }) => element.hidden)).toEqual([false, true]);
+  second?.click();
+  expect(pages.map(({ element }) => element.hidden)).toEqual([true, false]);
+  expect(second?.getAttribute('aria-current')).toBe('page');
+  expect(first?.hasAttribute('aria-current')).toBe(false);
+  settings?.click();
+  expect(openSettings).toHaveBeenCalledOnce();
+  expect(pages[1]?.element.hidden).toBe(false);
 });
 
 it('explains how to add projects when there are none', async () => {

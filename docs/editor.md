@@ -10,28 +10,47 @@ rounded square.
 
 ## The list of projects
 
-Its header shows the Easel logo, a white easel on a blue rounded square, the title **Projects**
-with the number of projects, and the buttons **Settings…**, **Open Project…** and the blue **New
-Project**. Below are the projects opened before, the last one at the top, each a card with its name,
-folder, the newest [version of Easel](projects.md#settings-in-easel) that it was used with, such as
-**Easel 0.1.0**, and when it was opened. A version that is newer than the Easel that is running is red, and
-Easel asks before it opens that project. A project that was not opened since Easel notes its version shows
-none. The square at the left of a card shows the
-[app icon](game-settings.md#app-icon) of the game. A project without one has the first letter of its
-name there, in one of seven colors picked from the folder's path; the color cannot be chosen. A
-project whose folder is gone is marked **Folder not found**, with a warning sign instead of the letter. With no projects,
-the middle of the window says **No projects yet**. In a wide window the header's contents and the
-cards stay in a centered column.
+A side bar on the left has the Easel logo, a white easel on a blue rounded square, and three buttons:
+**Projects** with the number of projects, [**What's New**](#whats-new-and-updates), and **Settings…**. The
+page of the button that is blue fills the rest of the window, and the window always opens on **Projects**.
 
+The header of that page has the title **Projects**, the field **Search projects**, and the buttons **Open
+Project…** and the blue **New Project**. Below is a table of the projects opened before, the last one at the
+top, with these columns, which cannot be sorted another way:
+
+- **Name**: a tile, the name and the folder.
+- **Last opened**, such as **3 hours ago**. A project whose folder is gone is marked **Folder not found**
+  there, with a warning sign instead of the tile.
+- **Version**: the newest [version of Easel](projects.md#settings-in-easel) that it was used with, such as
+  **Easel 0.1.0**. A version that is newer than the Easel that is running is red, and Easel asks before it
+  opens that project. A project that was not opened since Easel notes its version shows none.
+
+The tile shows the [app icon](game-settings.md#app-icon) of the game, or else the first letter of its name,
+in one of seven colors picked from the folder's path; the color cannot be chosen.
+
+```
+┌ Easel ────────┬──────────────────────────────────────────────────────────────
+│ Projects    2 │ Projects      [Search projects] [Open Project…] [+ New Project]
+│ What's New  1 │ Name                          Last opened     Version
+│ Settings…     │ ▦ Rocket                      3 hours ago     Easel 0.1.0  ▭ 🗑 ✕
+│               │   F:\Games\rocket
+│ Easel 0.2.0   │ ⚠ Old Game                    Folder not found             ✕
+│ You have 0.1.0│   F:\Games\old
+│ [ Download ]  │
+```
+
+With no projects, the middle of the page says **No projects yet**.
+
+- **Search projects** shows only the projects with the text in their name, in any case. `Escape` clears it.
 - **New Project** makes a project in a new or empty folder ([what is in it](projects.md#a-new-project)).
 - **Open Project…** opens the folder of an existing Vite + PlayCanvas app.
-- **Settings…**, left of **Open Project…**, opens the [Settings window](#settings) with only the
+- **Settings…**, in the side bar, opens the [Settings window](#settings) with only the
   preferences for all projects, since no project is open.
 - Clicking a project opens it with the scene it was left with, or else the `startScene` of
-  `.easel/project.json`. The buttons on its card show its folder in Explorer, delete the project
+  `.easel/project.json`. The buttons at the right of its row show its folder in Explorer, delete the project
   (trash can), or take it off the list without touching its files (**X**).
 - **Delete project and its files**, the trash can, asks first: type the name of the project as the
-  card shows it, with the same capitals, and click **Delete Project** or press `Enter`. That moves
+  list shows it, with the same capitals, and click **Delete Project** or press `Enter`. That moves
   the whole folder of the project, also files that Easel did not make, to the Recycle Bin or Trash,
   and takes the project off the list. To get it back, restore the folder from there and use
   **Open Project…**. If the folder cannot be moved, for example because a program uses its files,
@@ -41,32 +60,19 @@ cards stay in a centered column.
 **File ▸ All Projects…** in the editor goes back to this list. This window has no menu bar on Windows
 and Linux: the [menus](#menus) are only in the editor window.
 
-### Changelog and updates
+### What's new and updates
 
-The left side of this window, titled **Changelog**, lists the released versions of Easel, the newest
+**What's New** in the side bar lists the released versions of Easel, the newest
 first, each with its date and its features and fixes. Those are numbered, and end with a link to
 their commit on GitHub. Click a version to open or close it. The version that is running is marked
-**Installed**.
+**Installed**. The header says whether Easel is up to date.
 
-```
-┌ ‹ Changelog (1)        ⟳ ┬────────────────────────
-│ You have Easel 0.1.0.    │  Projects  3
-│ ┌──────────────────────┐ │
-│ │ Easel 0.2.0 is       │ │  ┌────────────────────
-│ │ available [Download] │ │  │ R  Rocket
-│ └──────────────────────┘ │  └────────────────────
-│ ⌄ 0.2.0 New  Dec 24 2026 │
-│ › 0.1.0 Installed …      │
-```
-
-- When there is a newer version, a blue bubble next to the title has the number of newer versions,
-  these are marked **New**, and **Download** opens the page with the installers in the browser. Easel
+- When there is a newer version, a blue bubble on **What's New** has the number of newer versions, and
+  these are marked **New**. The bottom of the side bar has the newest one, on every page, and **Download**
+  there opens the page with the installers in the browser. Easel
   does not install an update itself: close it and run the new installer.
-- Click the title to collapse the changelog to a strip at the edge of the window, and again to get it
-  back. Easel remembers that for the next time (in its local storage, not in a file). The strip still
-  shows the bubble.
 - Easel looks for new versions when this window opens, when the window gets the focus an hour or more
-  after that, and with the round arrow (**Check for updates**). It reads the list of releases of
+  after that, and with **Check for Updates** on that page. It reads the list of releases of
   `https://github.com/IgnasRazanskas/easel-editor` over the internet, so an installed Easel needs no
   Git, account or copy of the source for it. Only while that repository is private, Easel reads its
   tags with the Git of the user instead, which must be installed and signed in to an account with

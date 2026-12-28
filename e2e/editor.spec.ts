@@ -331,7 +331,7 @@ test('lists opened projects in the launcher and reopens their last scene', async
   expect(existsSync(join(temp, 'Test Game', 'package.json'))).toBe(true);
 });
 
-test('shows a bubble for a new version of Easel, also after the changelog is collapsed', async () => {
+test('says in the list of projects that there is a new version of Easel', async () => {
   const repository = join(temp, 'easel');
   const inRepository = (...args: string[]): void => {
     const user = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
@@ -344,19 +344,12 @@ test('shows a bubble for a new version of Easel, also after the changelog is col
   inRepository('tag', '--annotate', '-m', 'Easel 999.0.0', '-m', '1. **ui:** add tabs', 'v999.0.0');
 
   await switchWindow(() => clickMenu('file.projects'));
-  const changelog = page.getByRole('complementary', { name: 'Changelog' });
-  await expect(changelog).toContainText('Easel 999.0.0 is available');
-  await expect(changelog.getByRole('listitem')).toHaveText('ui: add tabs');
-  await expect(changelog.locator('.changelog-bubble')).toHaveText('1');
-  await changelog.getByRole('button', { name: 'Hide changelog' }).click();
-  await expect(changelog.getByRole('listitem')).toBeHidden();
-
-  await app.close();
-  await launch();
-  await expect(page.locator('.changelog-bubble')).toBeVisible();
-  await expect(page.locator('.changelog.collapsed')).toBeVisible();
-  await page.getByRole('button', { name: 'Show changelog (1 new version)' }).click();
-  await expect(page.locator('.changelog.collapsed')).toHaveCount(0);
+  await expect(page.locator('.changelog-update')).toContainText('Easel 999.0.0');
+  await expect(page.locator('.changelog-bubble')).toHaveText('1');
+  await expect(page.locator('.project-row')).toBeVisible();
+  await page.getByRole('button', { name: "What's New" }).click();
+  await expect(page.locator('.project-row')).toBeHidden();
+  await expect(page.locator('.changelog').getByRole('listitem')).toHaveText('ui: add tabs');
 });
 
 test('has a menu bar in the editor, and not in the list of projects', async () => {

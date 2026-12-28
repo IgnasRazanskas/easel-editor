@@ -1,67 +1,30 @@
-.changelog {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  width: 280px;
-  height: 100%;
-  border-right: 1px solid var(--border-input);
-  background: var(--bg-panel);
-  font-size: 12px;
+.changelog-status {
+  flex: 1;
+  margin: 0;
+  color: var(--text-dim);
+  line-height: 1.45;
 }
-.changelog.collapsed {
-  width: 36px;
+.changelog-status.problem {
+  color: var(--missing);
 }
-.changelog.collapsed :is(.changelog-content, .changelog-check) {
-  display: none;
+.changelog-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px 20px;
+  overflow-y: auto;
+}
+.changelog-list > * {
+  max-width: 640px;
+}
+.changelog-list > :first-child {
+  border-top: 0;
 }
 
-.changelog-header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  padding: 8px;
-}
-.changelog-toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  height: 28px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-}
-.changelog-toggle:hover {
-  background: var(--bg-hover);
-}
-/* It points to where the panel goes. */
-.changelog-toggle svg {
-  color: var(--text-dim);
-  transform: rotate(180deg);
-}
-.changelog-title {
-  font-size: 13px;
-  font-weight: 600;
-}
-.changelog-check {
-  width: 28px;
-  height: 28px;
-  justify-content: center;
-  border-radius: 6px;
-  color: var(--text-dim);
-}
-.changelog-check:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
 .changelog-bubble {
   min-width: 18px;
   height: 18px;
-  padding: 0 5px;
+  padding: 0 6px;
+  margin-left: auto;
   border-radius: 9px;
   background: var(--accent);
   color: #fff;
@@ -71,69 +34,31 @@
   text-align: center;
 }
 
-.changelog.collapsed .changelog-header {
-  flex: 1;
-  align-items: stretch;
-  padding: 0;
-}
-.changelog.collapsed .changelog-toggle {
-  flex-direction: column;
-  height: 100%;
-  padding: 15px 0;
-  border-radius: 0;
-}
-.changelog.collapsed .changelog-toggle svg {
-  transform: none;
-}
-.changelog.collapsed .changelog-title {
-  order: 1;
-  color: var(--text-dim);
-  font-size: 12px;
-  writing-mode: vertical-rl;
-}
-
-.changelog-content {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-  padding: 0 14px 14px;
-  overflow-y: auto;
-}
-.changelog-status {
-  margin: 0;
-  color: var(--text-dim);
-  line-height: 1.45;
-}
-.changelog-status.problem {
-  color: var(--missing);
-}
 .changelog-update {
-  display: flex;
+  display: grid;
   flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 8px 8px 10px;
-  border: 1px solid rgb(59 130 246 / 45%);
+  gap: 4px;
+  padding: 14px;
   border-radius: 8px;
-  background: rgb(59 130 246 / 12%);
+  background: var(--bg-panel);
+}
+.changelog-update span {
+  color: var(--text-dim);
 }
 .changelog-download {
-  flex: none;
-  padding: 5px 10px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-input);
   border-radius: 6px;
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
+  background: var(--bg-button);
+  color: inherit;
+  text-align: center;
   text-decoration: none;
 }
 .changelog-download:hover {
-  background: #5a96f7;
+  background: var(--bg-button-hover);
 }
-
-.changelog :is(button, a):focus-visible {
+.changelog-download:focus-visible {
   outline: 1px solid var(--accent);
-  outline-offset: -1px;
+  outline-offset: 1px;
 }

@@ -6,56 +6,49 @@ import { reasonOf } from '../ui/reason-of';
 import { releaseNotes } from '../ui/release-notes';
 import './changelog.css';
 
-/** In the local storage: `true` while the user has the changelog collapsed. */
-const COLLAPSED_KEY = 'easel.changelog.collapsed';
-
 /** How long after a check the window looks again when it gets the focus. */
 const CHECK_INTERVAL = 60 * 60_000;
 
 /**
- * The left side of the first window: what is new in each version of Easel, and whether there is one
- * to update to. The user can collapse it to a strip, which still shows the bubble for an update.
+ * What is new in each version of Easel, and whether there is one to update to: a page of the first
+ * window, and what its side bar shows of it on every page.
  */
 export class ChangelogPanel {
+  /** The page. */
   readonly element: HTMLElement;
-  private readonly bubble = h('span', { class: 'changelog-bubble' });
-  private readonly toggle = h(
+  /** How many versions are newer, for the button that opens the page. */
+  readonly bubble = h('span', { class: 'changelog-bubble' });
+  /** Offers the newest version, if it is not this one. */
+  readonly update = h('div', { class: 'changelog-update' });
+  private readonly checkButton = h(
     'button',
-    { class: 'changelog-toggle', attrs: { type: 'button' } },
-    icon('caret'),
-    h('span', { class: 'changelog-title', text: 'Changelog' }),
-    this.bubble,
+    { class: 'launcher-button', attrs: { type: 'button' } },
+    icon('rotate'),
+    'Check for Updates',
   );
-  private readonly checkButton = h('button', {
-    class: 'icon-button changelog-check',
-    title: 'Check for updates',
-    attrs: { type: 'button', 'aria-label': 'Check for updates' },
-  });
   private readonly status = h('p', { class: 'changelog-status', attrs: { role: 'status' } });
-  private readonly update = h('div', { class: 'changelog-update' });
   private readonly list = h('div', { class: 'changelog-list' });
-  private isCollapsed = readCollapsed();
   private isChecking = false;
   private lastCheck = -Infinity;
   private changelog: Changelog | null = null;
   private shown = '';
 
   constructor(private readonly updates: UpdatesBridge) {
-    this.checkButton.append(icon('rotate'));
     this.checkButton.addEventListener('click', () => void this.check());
-    this.toggle.addEventListener('click', () => {
-      this.isCollapsed = !this.isCollapsed;
-      saveCollapsed(this.isCollapsed);
-      this.showToggle();
-    });
     this.element = h(
-      'aside',
-      { class: 'changelog', attrs: { 'aria-label': 'Changelog' } },
-      h('header', { class: 'changelog-header' }, this.toggle, this.checkButton),
-      h('div', { class: 'changelog-content' }, this.status, this.update, this.list),
+      'main',
+      { class: 'launcher-page changelog' },
+      h(
+        'header',
+        { class: 'launcher-header' },
+        h('h1', { text: "What's New" }),
+        this.status,
+        this.checkButton,
+      ),
+      this.list,
     );
     this.update.hidden = true;
-    this.showToggle();
+    this.bubble.hidden = true;
   }
 
   /** Shows what is known, and looks for new versions if that was a while ago. */
@@ -116,10 +109,14 @@ export class ChangelogPanel {
     if (newest) {
       const attrs = { href: downloads, target: '_blank', rel: 'noreferrer' };
       this.update.replaceChildren(
-        h('strong', { text: `Easel ${newest.version} is available` }),
+        h('strong', { text: `Easel ${newest.version}` }),
+        h('span', { text: `You have ${current}` }),
         h('a', { class: 'changelog-download', text: 'Download', title: downloads, attrs }),
       );
     }
+    this.bubble.textContent = String(newer.length);
+    this.bubble.title = newer.length === 1 ? '1 new version' : `${newer.length} new versions`;
+    this.bubble.hidden = newer.length === 0;
     this.list.replaceChildren(
       ...releases.map((release, i) =>
         releaseNotes(release, {
@@ -129,36 +126,5 @@ export class ChangelogPanel {
         }),
       ),
     );
-    this.showToggle();
-  }
-
-  /** The bubble says how many versions are newer, and the button what a click does. */
-  private showToggle(): void {
-    this.element.classList.toggle('collapsed', this.isCollapsed);
-    const count = this.changelog ? newerReleases(this.changelog).length : 0;
-    this.bubble.textContent = String(count);
-    this.bubble.hidden = count === 0;
-    const action = this.isCollapsed ? 'Show changelog' : 'Hide changelog';
-    const news = count === 1 ? '1 new version' : `${count} new versions`;
-    const label = count > 0 ? `${action} (${news})` : action;
-    this.toggle.title = label;
-    this.toggle.setAttribute('aria-label', label);
-    this.toggle.setAttribute('aria-expanded', String(!this.isCollapsed));
-  }
-}
-
-function readCollapsed(): boolean {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-function saveCollapsed(isCollapsed: boolean): void {
-  try {
-    localStorage.setItem(COLLAPSED_KEY, String(isCollapsed));
-  } catch (error) {
-    console.error('The state of the changelog could not be saved', error);
   }
 }

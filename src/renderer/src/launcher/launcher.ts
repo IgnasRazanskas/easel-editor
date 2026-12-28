@@ -1,21 +1,47 @@
 import type { ProjectsBridge } from '../../../shared/ipc';
 import type { RecentProject } from '../../../shared/project';
 import { h } from '../ui/dom';
-import logo from '../assets/logo.png';
 import { icon, type IconName } from '../ui/icons';
 import { ChangelogPanel } from './changelog';
 import { askToDeleteProject } from './delete-project';
 import './launcher.css';
+import { sideBar, type LauncherPage } from './side-bar';
 import { timeAgo } from './time-ago';
 
 /** Blue, violet, pink, orange, yellow, green and teal. */
 const TILE_HUES = [217, 262, 330, 22, 45, 135, 180];
 
-/** What the first window shows: every project added to the editor, most recently opened first. */
+/** The page of the first window with every project added to the editor, most recently opened first. */
 export class Launcher {
   readonly element: HTMLElement;
+  /** How many projects there are, for the button that opens the page. */
+  readonly count = h('span', { class: 'launcher-count' });
   private readonly list = h('ul', { class: 'project-list', attrs: { 'aria-label': 'Projects' } });
-  private readonly count = h('span', { class: 'launcher-count' });
+  private readonly columns = h(
+    'div',
+    { class: 'project-columns', attrs: { 'aria-hidden': 'true' } },
+    ...['Name', 'Last opened', 'Version'].map((text) => h('span', { text })),
+  );
+  private readonly searchInput = h('input', {
+    attrs: {
+      type: 'text',
+      placeholder: 'Search projects',
+      'aria-label': 'Search projects',
+      autocomplete: 'off',
+      spellcheck: 'false',
+    },
+  });
+  private readonly search = h(
+    'label',
+    { class: 'launcher-search' },
+    icon('search'),
+    this.searchInput,
+  );
+  private readonly noMatch = h('p', {
+    class: 'project-no-match',
+    text: 'No project has this name.',
+    attrs: { role: 'status' },
+  });
   private readonly emptyText = h(
     'div',
     { class: 'launcher-empty' },
@@ -23,31 +49,33 @@ export class Launcher {
     h('h2', { text: 'No projects yet' }),
     h('p', { text: 'Create a new one, or open a Vite + PlayCanvas project you already have.' }),
   );
+  private rows: { element: HTMLElement; name: string }[] = [];
   private times: { element: HTMLElement; lastOpened: number }[] = [];
   private shown = '';
 
-  /** @param openSettings Opens the Settings window. Without it, there is no Settings button. */
-  constructor(
-    private readonly projects: ProjectsBridge,
-    openSettings?: () => void,
-  ) {
+  constructor(private readonly projects: ProjectsBridge) {
     const create = button('New Project', 'plus', () => void projects.create());
     create.classList.add('primary');
-    const settings = openSettings && button('Settings…', 'sliders', openSettings);
-    settings?.classList.add('quiet');
+    this.searchInput.addEventListener('input', () => this.filter());
+    this.searchInput.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      this.searchInput.value = '';
+      this.filter();
+    });
     this.element = h(
       'main',
-      { class: 'launcher' },
+      { class: 'launcher-page launcher' },
       h(
         'header',
         { class: 'launcher-header' },
-        h('img', { class: 'launcher-logo', attrs: { src: logo, alt: 'Easel' } }),
-        h('div', { class: 'launcher-title' }, h('h1', { text: 'Projects' }), this.count),
-        settings,
+        h('h1', { text: 'Projects' }),
+        this.search,
         button('Open Project…', 'folder', () => void projects.choose()),
         create,
       ),
+      this.columns,
       this.list,
+      this.noMatch,
       this.emptyText,
     );
   }
@@ -64,20 +92,36 @@ export class Launcher {
 
   private render(projects: readonly RecentProject[]): void {
     this.times = [];
-    this.list.replaceChildren(...projects.map((project) => this.row(project)));
-    this.list.hidden = projects.length === 0;
-    this.emptyText.hidden = projects.length > 0;
+    this.rows = projects.map((project) => ({ element: this.row(project), name: project.name }));
+    this.list.replaceChildren(...this.rows.map(({ element }) => element));
+    const isEmpty = projects.length === 0;
+    for (const element of [this.search, this.columns, this.list, this.count]) {
+      element.hidden = isEmpty;
+    }
+    this.emptyText.hidden = !isEmpty;
     this.count.textContent = String(projects.length);
-    this.count.hidden = projects.length === 0;
+    if (isEmpty) this.searchInput.value = '';
+    this.filter();
+  }
+
+  /** Shows only the projects with the searched text in their name. */
+  private filter(): void {
+    const text = this.searchInput.value.trim().toLowerCase();
+    for (const { element, name } of this.rows) {
+      element.hidden = !name.toLowerCase().includes(text);
+    }
+    this.noMatch.hidden =
+      this.rows.length === 0 || this.rows.some(({ element }) => !element.hidden);
   }
 
   private row(project: RecentProject): HTMLElement {
     const { path, name, lastOpened, missing, icon: image, easel } = project;
     const time = h('span', {
-      class: 'project-time',
+      class: missing ? 'project-missing' : 'project-time',
       title: `Last opened ${new Date(lastOpened).toLocaleString()}`,
     });
-    this.times.push({ element: time, lastOpened });
+    if (missing) time.textContent = 'Folder not found';
+    else this.times.push({ element: time, lastOpened });
 
     const open = h(
       'button',
@@ -88,21 +132,19 @@ export class Launcher {
         { class: 'project-info' },
         h('span', { class: 'project-name', text: name }),
         h('span', { class: 'project-path', text: path }),
-        missing ? h('span', { class: 'project-missing', text: 'Folder not found' }) : null,
       ),
     );
     open.disabled = missing;
     open.addEventListener('click', () => void this.projects.open(path));
 
-    const version =
-      easel &&
-      h('span', {
-        class: easel.isNewer ? 'project-easel newer' : 'project-easel',
-        title: easel.isNewer
-          ? 'Last used with a newer Easel than this one'
-          : 'The newest Easel that this project was used with',
-        text: `Easel ${easel.version}`,
-      });
+    const version = h('span', { class: 'project-easel' });
+    if (easel) {
+      version.textContent = `Easel ${easel.version}`;
+      version.classList.toggle('newer', easel.isNewer);
+      version.title = easel.isNewer
+        ? 'Last used with a newer Easel than this one'
+        : 'The newest Easel that this project was used with';
+    }
 
     const showFolder = iconButton('folder', showFolderLabel(), name);
     showFolder.disabled = missing;
@@ -121,7 +163,8 @@ export class Launcher {
     });
 
     const rowClass = missing ? 'project-row missing' : 'project-row';
-    return h('li', { class: rowClass }, open, version, time, showFolder, deleteFiles, remove);
+    const buttons = h('span', { class: 'project-buttons' }, showFolder, deleteFiles, remove);
+    return h('li', { class: rowClass }, open, time, version, buttons);
   }
 }
 
@@ -133,10 +176,25 @@ export function startLauncher(root: HTMLElement): void {
     return;
   }
   const settings = window.easel?.settings;
-  const launcher = new Launcher(projects, settings && (() => void settings.open()));
+  const launcher = new Launcher(projects);
   const updates = window.easel?.updates;
   const changelog = updates && new ChangelogPanel(updates);
-  root.append(h('div', { class: 'launcher-window' }, changelog?.element, launcher.element));
+  const pages: LauncherPage[] = [
+    { title: 'Projects', icon: 'gameObject', element: launcher.element, badge: launcher.count },
+  ];
+  if (changelog) {
+    const { element, bubble: badge } = changelog;
+    pages.push({ title: "What's New", icon: 'star', element, badge });
+  }
+  const openSettings = settings && ((): void => void settings.open());
+  root.append(
+    h(
+      'div',
+      { class: 'launcher-window' },
+      sideBar(pages, openSettings, changelog?.update),
+      ...pages.map(({ element }) => element),
+    ),
+  );
   const refresh = (): void => {
     void launcher.refresh();
     void changelog?.refresh();
@@ -146,9 +204,9 @@ export function startLauncher(root: HTMLElement): void {
 }
 
 /**
- * The square beside a project: its app icon, or else its initial, in a colour that stays the same
- * for its folder, so it is found again at a glance. The letter is drawn by the style sheet, as it
- * is only decoration.
+ * What is beside a project: its app icon, or else its initial, in a colour that stays the same for its
+ * folder, so it is found again at a glance. The letter is drawn by the style sheet, as it is only
+ * decoration.
  */
 function tile(name: string, path: string, missing: boolean, image?: string): HTMLElement {
   const element = h('span', { class: 'project-tile', attrs: { 'aria-hidden': 'true' } });

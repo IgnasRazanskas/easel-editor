@@ -13,7 +13,6 @@ let changelog: Changelog;
 let check: () => Promise<Changelog>;
 
 beforeEach(() => {
-  localStorage.clear();
   changelog = {
     current: '0.1.0',
     releases: [release('0.3.0'), release('0.2.0'), release('0.1.0')],
@@ -31,10 +30,10 @@ const details = (panel: ChangelogPanel) => [...panel.element.querySelectorAll('d
 it('shows what is new and where to get it when there is an update', async () => {
   const panel = makePanel();
   await panel.refresh();
-  expect(find(panel, '.changelog-bubble').hidden).toBe(false);
-  expect(find(panel, '.changelog-bubble').textContent).toBe('2');
-  expect(find(panel, '.changelog-update').textContent).toBe('Easel 0.3.0 is availableDownload');
-  expect(find(panel, '.changelog-download').getAttribute('href')).toBe(changelog.downloads);
+  expect(panel.bubble.hidden).toBe(false);
+  expect(panel.bubble.textContent).toBe('2');
+  expect(panel.update.textContent).toBe('Easel 0.3.0You have 0.1.0Download');
+  expect(panel.update.querySelector('a')?.getAttribute('href')).toBe(changelog.downloads);
   expect(details(panel).map((d) => d.open)).toEqual([true, true, false]);
   expect(find(panel, '.release-notes li').textContent).toBe('ui: fix 0.3.0 (1234567)');
 });
@@ -43,25 +42,10 @@ it('has no bubble when Easel is up to date', async () => {
   changelog.current = '0.3.0';
   const panel = makePanel();
   await panel.refresh();
-  expect(find(panel, '.changelog-bubble').hidden).toBe(true);
-  expect(find(panel, '.changelog-update').hidden).toBe(true);
+  expect(panel.bubble.hidden).toBe(true);
+  expect(panel.update.hidden).toBe(true);
   expect(find(panel, '.changelog-status').textContent).toBe('Easel 0.3.0 is up to date.');
   expect(details(panel).map((d) => d.open)).toEqual([true, false, false]);
-});
-
-it('remembers that the user collapsed it, and still shows the bubble', async () => {
-  const toggle = find(makePanel(), '.changelog-toggle');
-  expect(toggle.getAttribute('aria-expanded')).toBe('true');
-  toggle.click();
-  expect(toggle.getAttribute('aria-expanded')).toBe('false');
-
-  const next = makePanel();
-  await next.refresh();
-  expect(next.element.classList.contains('collapsed')).toBe(true);
-  expect(find(next, '.changelog-bubble').hidden).toBe(false);
-  expect(find(next, '.changelog-toggle').title).toBe('Show changelog (2 new versions)');
-  find(next, '.changelog-toggle').click();
-  expect(makePanel().element.classList.contains('collapsed')).toBe(false);
 });
 
 it('checks again with the button, and not each time the window gets the focus', async () => {
@@ -70,7 +54,7 @@ it('checks again with the button, and not each time the window gets the focus', 
   await panel.refresh();
   expect(check).toHaveBeenCalledOnce();
   const [first] = details(panel);
-  find(panel, '.changelog-check').click();
+  find(panel, '.launcher-button').click();
   await vi.waitFor(() => expect(find(panel, '.changelog-status').textContent).toMatch(/^You have/));
   expect(check).toHaveBeenCalledTimes(2);
   // The same releases stay as they are, with what the user opened.
