@@ -115,6 +115,9 @@ export class ClaudePanel {
 
   private readonly headerIcon = h('span', { class: 'claude-agent-slot' });
   private readonly title = h('h2');
+  /** Instead of the title while something else than the chat is shown. */
+  private readonly backName = h('span');
+  private readonly backButton = button('', () => this.goToChat());
   private readonly listButton = button('Chats', () => {
     this.showView(this.view === 'chats' ? 'chat' : 'chats');
   });
@@ -195,6 +198,8 @@ export class ClaudePanel {
     this.stopButton.title = 'Stop (Esc)';
     this.stopButton.prepend(icon('stop'));
     this.sendButton.prepend(icon('send'));
+    this.backButton.classList.add('claude-back');
+    this.backButton.append(icon('back'), this.backName);
     this.listButton.prepend(icon('chat'));
     this.listButton.title = 'Chats of this project';
     this.newButton.title = 'Start a new chat';
@@ -213,6 +218,7 @@ export class ClaudePanel {
         { class: 'claude-header' },
         this.headerIcon,
         this.title,
+        this.backButton,
         this.listButton,
         this.tasksButton,
         this.historyButton,
@@ -248,10 +254,15 @@ export class ClaudePanel {
       this.updateComposer();
     });
     this.element.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || e.isComposing || !this.isWorking || this.view !== 'chat') return;
+      if (e.key !== 'Escape' || e.isComposing) return;
+      const isBack = this.view !== 'chat';
+      if (!isBack && !this.isWorking) return;
       e.preventDefault();
       e.stopPropagation();
-      void this.stop();
+      // Holding the key to go back must not also stop the AI.
+      if (e.repeat) return;
+      if (isBack) this.goToChat();
+      else void this.stop();
     });
     this.log.addEventListener('scroll', () => {
       const { scrollHeight, scrollTop, clientHeight } = this.log;
@@ -637,6 +648,12 @@ export class ClaudePanel {
     }
   }
 
+  /** Back to the chat that was open, which stays open behind the other views. */
+  private goToChat(): void {
+    this.showView('chat');
+    this.focus();
+  }
+
   private renderHistory(): void {
     this.history.render();
     this.keepAtEnd();
@@ -703,15 +720,16 @@ export class ClaudePanel {
   /** What changes while Claude works. */
   private renderChat(): void {
     const { chat, view } = this;
-    const titles = {
-      chat: chat?.title || 'New chat',
-      chats: 'Chats',
-      tasks: 'Tasks',
-      history: 'History',
-    };
-    this.title.textContent = titles[view];
-    this.title.title = this.title.textContent;
-    showIn(this.headerIcon, view === 'chat' ? agentMark(this.options.agent) : icon('sparkle'));
+    const name = chat?.title || 'New chat';
+    this.title.textContent = name;
+    this.title.title = name;
+    this.title.hidden = view !== 'chat';
+    this.backName.textContent = name;
+    this.backButton.title = `Back to “${name}” (Esc)`;
+    this.backButton.setAttribute('aria-label', `Back to “${name}”`);
+    this.backButton.hidden = view === 'chat';
+    showIn(this.headerIcon, agentMark(this.options.agent));
+    this.headerIcon.hidden = view !== 'chat';
     this.start.hidden = chat !== null;
     this.renderRequests();
     this.asked.hidden = view !== 'chat' || this.requests.size === 0;

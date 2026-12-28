@@ -205,6 +205,33 @@ it('stops with Escape, but only while Claude works', async () => {
   expect(bridge.stop).toHaveBeenCalledOnce();
 });
 
+it('goes back to the open chat from the other views', async () => {
+  const back = () => find('.claude-back');
+  const press = (options: KeyboardEventInit = {}) =>
+    find('.claude-header').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...options }),
+    );
+  expect(back().hidden).toBe(true);
+  await click('History');
+  expect(back().textContent).toBe('New chat');
+  back().click();
+  await write('Make a door');
+  for (const view of ['Chats', 'Tasks', 'History']) {
+    await click(view);
+    expect(find('h2').hidden).toBe(true);
+    expect(back().textContent).toBe('Make a door');
+    back().click();
+    expect(back().hidden).toBe(true);
+    expect(find('h2').textContent).toBe('Make a door');
+  }
+  await click('History');
+  press();
+  expect(back().hidden).toBe(true);
+  // The key is still down.
+  press({ repeat: true });
+  expect(bridge.stop).not.toHaveBeenCalled();
+});
+
 it('gives the text back when it could not be sent', async () => {
   bridge.send.mockRejectedValueOnce(new Error("Error invoking remote method 'x': Error: No."));
   await write('Make a door');

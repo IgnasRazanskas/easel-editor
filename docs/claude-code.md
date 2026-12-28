@@ -64,6 +64,10 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
 - At the top are the icon of the AI that the open chat is with, its title, **Chats**,
   [**Tasks**](#tasks), [**History**](#history) and **New Chat**. In a panel that is at most 480 pixels
   wide, all but the last show only their icons.
+- While **Chats**, **Tasks** or **History** is shown, an arrow with the title of the open chat, such as
+  **← Make a door**, is in the place of the icon and the title. It goes back to that chat, as `Esc` in
+  the panel and a second click on the highlighted button do. For a chat without a message it says
+  **← New chat**, and what was written there is kept.
 - A new chat says that the AI changes the open scene, makes prefabs, writes scripts and UI and plays
   the game, and lists the latest chats.
 - `Enter` sends the message and `Shift+Enter` starts a new line. The line above the message shows the
@@ -84,7 +88,7 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
   the AI thought. The tooltip has the exact numbers. They come from the program and are kept with the
   chat. With Claude, those of subagents are not in them. Answers from before Easel showed this, those
   that the program did not get to finish and commands that need no AI have no such line.
-- **Stop** (`Esc` in the panel) ends what the AI is doing. What it did until then stays.
+- **Stop** (`Esc` in the panel while the chat is shown) ends what the AI is doing. What it did until then stays.
 - With Claude, a message that starts with `/`, such as `/compact`, is a command of Claude Code. Those
   that need a terminal, such as `/login`, do not work here. With ChatGPT, `/compact` is the only
   command; every other message is sent as text.
@@ -202,7 +206,7 @@ groups, finds out what has to be made first, and does one task after the other w
 messages.
 
 ```
-┌ Tasks ───────── [Chats] [Tasks] [History] [+ New Chat] ┐
+┌ [← Make a door] [Chats] [Tasks] [History] [+ New Chat] ┐
 │ [What should be made? Paste a list to add …   ] [+ Add] │
 │ ☺[Claude ▾] ⛨[Ask before edits ▾]    [☑ Plan] [▶ Start] │
 │ 1 of 3 done                                             │
@@ -281,7 +285,7 @@ done with it, so you can go back, and forward again. It does not need Git.
   If it was changed since the last message, **Now, with changes since the last message** is on top.
 
 ```
-┌ History ─────── [Chats] [Tasks] [History] [+ New Chat] ┐
+┌ [← Make a door] [Chats] [Tasks] [History] [+ New Chat] ┐
 │ Keep the last [10 messages ▾]  1.8 MB used             │
 │                                       [🗑 Clear History] │
 │ ● ✺ Make it red                               just now │

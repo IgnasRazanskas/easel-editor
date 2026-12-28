@@ -198,7 +198,8 @@ Drag a panel by its tab to move it. The highlight shows where it goes.
 drop into it. `Shift`+`Space` with the mouse over a panel fills the window with it; pressing it
 again or `Esc` brings the others back. `Shift` has to be down before `Space`; `Space` alone never does this.
 `Esc` does this before it deselects or closes the Animation Graph. An open menu, popup or dialog, a
-drag, a text field and a chat that is working in AI Code take `Esc` first.
+drag, a text field, a chat that is working in AI Code, and its Chats, Tasks and History take `Esc`
+first.
 
 Easel remembers the arrangement, including closed panels and active tabs, across all projects
 in local storage under `easel.layout`. No project files change. **View ▸ Reset Layout** restores
