@@ -433,7 +433,7 @@ export class Viewport {
       if (this.showsGizmo('colliders')) this.drawColliders();
       if (this.viewOptions.gizmos) this.drawScreenBounds();
       if (this.showsGizmo('particleShapes')) this.drawEmitterShapes();
-      this.parentDots.show(this.dottedParents());
+      this.parentDots.show(this.dottedParents(), this.viewOptions.parentDotOpacity);
       this.vertexSnap.update();
       this.moveSnap.update();
       this.rectGizmo.update();
@@ -1289,9 +1289,9 @@ export class Viewport {
     return active && top.includes(active) ? [...top.filter((o) => o !== active), active] : top;
   }
 
-  /** The parents that get a dot: those of the objects with a gizmo, while gizmos show. */
+  /** The parents that get a dot, if any do now. */
   private dottedParents(): Iterable<GameObject> {
-    const shows = this.showsGizmo('transformGizmos') && this.editor.packageTool === null;
+    const shows = this.showsGizmo('parentDots') && this.editor.packageTool === null;
     return shows ? parentsOf(this.editor.selection) : [];
   }
 

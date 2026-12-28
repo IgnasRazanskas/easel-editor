@@ -181,6 +181,8 @@ export function parseUserSettings(value: unknown): UserSettings {
     grid,
     gizmos,
     transformGizmos,
+    parentDots,
+    parentDotOpacity,
     objectIcons,
     cameraIcons,
     lightIcons,
@@ -207,6 +209,8 @@ export function parseUserSettings(value: unknown): UserSettings {
       grid: booleanOr(grid, defaults.sceneView.grid),
       gizmos: booleanOr(gizmos, defaults.sceneView.gizmos),
       transformGizmos: booleanOr(transformGizmos, defaults.sceneView.transformGizmos),
+      parentDots: booleanOr(parentDots, defaults.sceneView.parentDots),
+      parentDotOpacity: opacityOr(parentDotOpacity, defaults.sceneView.parentDotOpacity),
       objectIcons: booleanOr(objectIcons, defaults.sceneView.objectIcons),
       cameraIcons: booleanOr(cameraIcons, defaults.sceneView.cameraIcons),
       lightIcons: booleanOr(lightIcons, defaults.sceneView.lightIcons),
@@ -215,10 +219,10 @@ export function parseUserSettings(value: unknown): UserSettings {
       audioListenerIcons: booleanOr(audioListenerIcons, defaults.sceneView.audioListenerIcons),
       cameraFrustums: booleanOr(cameraFrustums, defaults.sceneView.cameraFrustums),
       colliders: booleanOr(colliders, defaults.sceneView.colliders),
-      childColliderOpacity:
-        typeof childColliderOpacity === 'number'
-          ? Math.min(1, Math.max(0, childColliderOpacity))
-          : defaults.sceneView.childColliderOpacity,
+      childColliderOpacity: opacityOr(
+        childColliderOpacity,
+        defaults.sceneView.childColliderOpacity,
+      ),
       particleShapes: booleanOr(particleShapes, defaults.sceneView.particleShapes),
       viewGizmo: booleanOr(viewGizmo, defaults.sceneView.viewGizmo),
     },
@@ -287,6 +291,11 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function oneOf<T>(values: readonly T[], value: unknown, fallback: T): T {
   return values.find((v) => v === value) ?? fallback;
+}
+
+/** A number kept between 0 and 1, or the fallback for anything else. */
+function opacityOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' ? Math.min(1, Math.max(0, value)) : fallback;
 }
 
 function booleanOr(value: unknown, fallback: boolean): boolean {

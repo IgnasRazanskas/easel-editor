@@ -18,7 +18,13 @@ export type IconKind =
   | 'audioListenerIcons';
 
 export type GizmoKind =
-  'transformGizmos' | IconKind | 'cameraFrustums' | 'colliders' | 'particleShapes' | 'viewGizmo';
+  | 'transformGizmos'
+  | 'parentDots'
+  | IconKind
+  | 'cameraFrustums'
+  | 'colliders'
+  | 'particleShapes'
+  | 'viewGizmo';
 
 /**
  * How the scene view shows the scene. Only the view: it is remembered for the user, but not part of
@@ -33,6 +39,8 @@ export interface ViewOptions extends Record<GizmoKind, boolean> {
   grid: boolean;
   /** Master switch. Each kind keeps its own setting while this is off. */
   gizmos: boolean;
+  /** How visible the dots on the parents of selected objects are, from 0 to 1. */
+  parentDotOpacity: number;
   /**
    * How visible the colliders inside selected objects are, from 0 to 1, with `colliders` on. They
    * are not looked for at 0.
@@ -47,6 +55,8 @@ export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = {
   grid: true,
   gizmos: true,
   transformGizmos: true,
+  parentDots: true,
+  parentDotOpacity: 1,
   objectIcons: true,
   cameraIcons: true,
   lightIcons: true,

@@ -36,6 +36,7 @@ const DRAW_MODES: { mode: DrawMode; label: string; title: string; icon: IconName
 
 const GIZMO_KINDS: { kind: GizmoKind; label: string; icon: IconName }[] = [
   { kind: 'transformGizmos', label: 'Transform Handles', icon: 'move' },
+  { kind: 'parentDots', label: 'Parent Dots', icon: 'target' },
   { kind: 'objectIcons', label: 'Object Icons and Labels', icon: 'flag' },
   { kind: 'cameraIcons', label: 'Camera Icons', icon: 'camera' },
   { kind: 'lightIcons', label: 'Light Icons', icon: 'light' },
@@ -46,6 +47,27 @@ const GIZMO_KINDS: { kind: GizmoKind; label: string; icon: IconName }[] = [
   { kind: 'colliders', label: 'Colliders', icon: 'shield' },
   { kind: 'particleShapes', label: 'Particle Shapes', icon: 'sparkle' },
   { kind: 'viewGizmo', label: 'View Gizmo', icon: 'gameObject' },
+];
+
+/** The sliders below the checkbox of their kind. */
+const OPACITIES: {
+  kind: GizmoKind;
+  option: 'parentDotOpacity' | 'childColliderOpacity';
+  label: string;
+  title: string;
+}[] = [
+  {
+    kind: 'parentDots',
+    option: 'parentDotOpacity',
+    label: 'Parent Dot Opacity',
+    title: 'How visible the dots on the parents of selected objects are',
+  },
+  {
+    kind: 'colliders',
+    option: 'childColliderOpacity',
+    label: 'Child Collider Opacity',
+    title: 'How visible the colliders inside selected objects are. At 0% they are not drawn.',
+  },
 ];
 
 const LOCKED = 'Locked while the game plays. Stop the game to change it.';
@@ -66,8 +88,10 @@ export class SceneViewOptions {
   private readonly gridButton: HTMLButtonElement;
   private readonly gizmosButton: HTMLButtonElement;
   private readonly gizmoInputs: { input: HTMLInputElement; kind: GizmoKind }[];
-  private readonly childOpacityInput: HTMLInputElement;
-  private readonly childOpacityValue = h('output');
+  private readonly opacities: ((typeof OPACITIES)[number] & {
+    input: HTMLInputElement;
+    output: HTMLOutputElement;
+  })[];
 
   constructor(private readonly onChange: (options: ViewOptions) => void) {
     const modes = h('div', {
@@ -128,36 +152,23 @@ export class SceneViewOptions {
       class: 'view-popover gizmo-options',
       attrs: { popover: 'auto', role: 'group', 'aria-label': 'Gizmo options' },
     });
-    this.childOpacityInput = h('input', {
-      class: 'slider',
-      attrs: {
-        type: 'range',
-        min: '0',
-        max: '1',
-        step: '0.05',
-        'aria-label': 'Child Collider Opacity',
-      },
+    this.opacities = OPACITIES.map((opacity) => {
+      const input = h('input', {
+        class: 'slider',
+        attrs: { type: 'range', min: '0', max: '1', step: '0.05', 'aria-label': opacity.label },
+      });
+      input.addEventListener('input', () => this.change({ [opacity.option]: Number(input.value) }));
+      return { ...opacity, input, output: h('output') };
     });
-    this.childOpacityInput.addEventListener('input', () =>
-      this.change({ childColliderOpacity: Number(this.childOpacityInput.value) }),
-    );
     this.gizmoInputs = GIZMO_KINDS.map(({ kind, label, icon: name }) => {
       const input = h('input', { attrs: { type: 'checkbox' } });
       input.addEventListener('change', () => this.change({ [kind]: input.checked }));
       gizmoOptions.append(h('label', {}, icon(name), label, input));
-      if (kind === 'colliders') {
+      const opacity = this.opacities.find((o) => o.kind === kind);
+      if (opacity) {
+        const { title, input: slider, output } = opacity;
         gizmoOptions.append(
-          h(
-            'label',
-            {
-              class: 'gizmo-suboption',
-              title:
-                'How visible the colliders inside selected objects are. At 0% they are not drawn.',
-            },
-            'Child Collider Opacity',
-            this.childOpacityInput,
-            this.childOpacityValue,
-          ),
+          h('label', { class: 'gizmo-suboption', title }, opacity.label, slider, output),
         );
       }
       return { input, kind };
@@ -240,9 +251,10 @@ export class SceneViewOptions {
     this.gizmosButton.setAttribute('aria-pressed', String(gizmos));
     this.gizmosButton.title = gizmos ? 'Hide all gizmos' : 'Show enabled gizmos';
     for (const { input, kind } of this.gizmoInputs) input.checked = this.options[kind];
-    const { childColliderOpacity, colliders } = this.options;
-    this.childOpacityInput.value = String(childColliderOpacity);
-    this.childOpacityInput.disabled = !colliders;
-    this.childOpacityValue.textContent = `${Math.round(childColliderOpacity * 100)}%`;
+    for (const { kind, option, input, output } of this.opacities) {
+      input.value = String(this.options[option]);
+      input.disabled = !this.options[kind];
+      output.textContent = `${Math.round(this.options[option] * 100)}%`;
+    }
   }
 }

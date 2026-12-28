@@ -513,8 +513,7 @@ graphics card and the processor to the game.
   pivot), over everything in the scene and with every tool. It is the direct parent only. Several
   selected objects with the same parent share one dot, and an object inside another selected object
   adds none. The dot cannot be clicked or dragged. It shows only in the Scene view, never in the
-  game, hides with **Transform Handles** in the [Gizmos menu](#gizmo-visibility), and has no field
-  in the project files.
+  game. **Parent Dots** in the [Gizmos menu](#gizmo-visibility) hides it or makes it fainter.
 - With exactly one object selected that has a UI [Element](world-ui.md#element), the **Move** and
   **Scale** tools show the [rect gizmo](world-ui.md#rect-gizmo) instead of arrows and handles: the
   Element's rectangle with a square on each corner and edge. **Rotate** keeps its rings.
@@ -747,7 +746,7 @@ their materials and shadows. Choose **Rendered** before the start to see post-pr
 
 The **Gizmos** button has no text: it shows an eye with a cursor arrow, like Blender's gizmo
 switch, and its tooltip says **Hide all gizmos** or **Show enabled gizmos**. Click it to hide all
-eleven kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
+twelve kinds of gizmos at once. Click it again to show the kinds you enabled. The button is blue
 while on. The arrow (**▾**) joined to it opens a menu below the arrow, with a checkbox for each
 kind. Each row has a small icon of the kind and its name, and the checkbox on the right of the row,
 after the name. The icon is faded while the checkbox is off. You can change its checkboxes while
@@ -755,10 +754,12 @@ the master switch is off.
 
 - **Transform Handles** shows the Move, Rotate and Scale handles on selected objects, and the
   [rect gizmo](world-ui.md#rect-gizmo) of a UI Element and the squares of a
-  [Screen](world-ui.md#screen-bounds), and the white dot on the parent of a selected object. Hidden
-  handles cannot be dragged. You can still edit
+  [Screen](world-ui.md#screen-bounds). Hidden handles cannot be dragged. You can still edit
   transforms in the Inspector or use vertex snapping. The outlines of Screens have no checkbox of
   their own: only the master switch hides them.
+- **Parent Dots** shows the white dot on the parent of a selected object. The **Parent Dot Opacity**
+  slider below the checkbox sets how visible it is, from 0% to 100% in steps of 5%, and starts at
+  100%. It is grey while **Parent Dots** is off.
 - **Object Icons and Labels** shows the [icons and labels](#scene-icons-and-labels) that objects were
   given.
 - **Camera Icons**, **Light Icons**, **Particle System Icons**, **Sound Icons** and **Audio
@@ -776,7 +777,7 @@ the master switch is off.
   its handles.
 - **View Gizmo** shows the orientation cube and projection control in the top right.
 
-All eleven kinds and the master switch start on. The **Grid** button controls the grid separately.
+All twelve kinds and the master switch start on. The **Grid** button controls the grid separately.
 Vertex snapping markers still appear while using that tool. Choices apply across scenes in the
 open project and are remembered in [`.easel/user.json`](projects.md#scene-view-settings).
 

@@ -163,6 +163,19 @@ it('sets how visible child colliders are, while colliders are shown', () => {
   expect(changes.at(-1)).toEqual({ ...DEFAULT_VIEW_OPTIONS, childColliderOpacity: 0 });
 });
 
+it('sets how visible parent dots are, while they are shown', () => {
+  const slider = element.querySelector<HTMLInputElement>('[aria-label="Parent Dot Opacity"]')!;
+  expect(slider.value).toBe('1');
+  slider.value = '0.5';
+  slider.dispatchEvent(new Event('input'));
+  expect(changes).toEqual([{ ...DEFAULT_VIEW_OPTIONS, parentDotOpacity: 0.5 }]);
+  expect(slider.closest('label')!.querySelector('output')!.textContent).toBe('50%');
+
+  checkbox('Parent Dots').click();
+  expect(slider.disabled).toBe(true);
+  expect(changes.at(-1)).toMatchObject({ parentDots: false, parentDotOpacity: 0.5 });
+});
+
 it('keeps individual gizmo choices when the master switch is toggled', () => {
   const master = button('Gizmos');
   const icon = [...element.querySelectorAll('label')]

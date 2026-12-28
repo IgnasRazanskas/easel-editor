@@ -30,8 +30,12 @@ export class ParentDots {
     container.appendChild(this.layer);
   }
 
-  /** Places the dots where the parents are seen now. Call before each frame is drawn. */
-  show(parents: Iterable<GameObject>): void {
+  /**
+   * Places the dots where the parents are seen now. Call before each frame is drawn.
+   * @param opacity How visible the dots are, from 0 to 1.
+   */
+  show(parents: Iterable<GameObject>, opacity: number): void {
+    this.layer.style.opacity = String(opacity);
     let count = 0;
     for (const parent of parents) {
       const position = this.sync.entityFor(parent)?.getPosition();

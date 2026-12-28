@@ -33,6 +33,8 @@ describe('parseUserSettings', () => {
         grid: false,
         gizmos: false,
         transformGizmos: false,
+        parentDots: false,
+        parentDotOpacity: 0.5,
         objectIcons: false,
         cameraIcons: false,
         lightIcons: false,
@@ -171,6 +173,12 @@ describe('parseUserSettings', () => {
     expect([-1, 0.25, 7, '1', null].map(opacity)).toEqual([0, 0.25, 1, 0.4, 0.4]);
   });
 
+  it('keeps the opacity of parent dots between 0 and 1', () => {
+    const opacity = (parentDotOpacity: unknown): number =>
+      parseUserSettings({ sceneView: { parentDotOpacity } }).sceneView.parentDotOpacity;
+    expect([-1, 0.25, 7, '0', null].map(opacity)).toEqual([0, 0.25, 1, 1, 1]);
+  });
+
   it('keeps the grid and gizmos visible for older Scene view settings', () => {
     const { sceneView } = parseUserSettings({
       sceneView: { drawMode: 'wireframe', shadows: true },
@@ -182,6 +190,8 @@ describe('parseUserSettings', () => {
       grid: true,
       gizmos: true,
       transformGizmos: true,
+      parentDots: true,
+      parentDotOpacity: 1,
       objectIcons: true,
       cameraIcons: true,
       lightIcons: true,
