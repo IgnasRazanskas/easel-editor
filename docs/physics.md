@@ -1,7 +1,7 @@
 # Physics
 
-Each game has its own Rapier 3D world. Set **Scene Settings ▸ Physics ▸ Gravity X, Y, Z**
-on the toolbar and click **Apply**. The scene file holds the acceleration in metres per
+Each game has its own Rapier 3D world. Set **Gravity X, Y, Z** in
+**File ▸ Scene Settings… ▸ Physics** and click **Apply**. The scene file holds the acceleration in metres per
 second squared, for example `"settings": { "gravity": [0, -9.81, 0] }` (the default).
 Loading another scene changes gravity for the whole world. Prefabs share that world.
 

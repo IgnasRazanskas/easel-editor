@@ -1,16 +1,7 @@
 import type { PlayInstances } from '../../../shared/ipc';
-import type { Editor, ToolMode } from '../core/editor';
 import { h } from './dom';
-import { icon, type IconName } from './icons';
+import { icon } from './icons';
 import { PlayMenu } from './play-menu';
-import { SnapControls } from './snap-controls';
-import { SpaceMenu } from './space-menu';
-
-const TOOLS: { mode: ToolMode; label: string; key: string; icon: IconName }[] = [
-  { mode: 'translate', label: 'Move', key: 'W', icon: 'move' },
-  { mode: 'rotate', label: 'Rotate', key: 'E', icon: 'rotate' },
-  { mode: 'scale', label: 'Scale', key: 'R', icon: 'scale' },
-];
 
 /** How a button or an option of Play that a package adds looks now. */
 export interface ToolbarButtonState {
@@ -30,7 +21,7 @@ export interface ToolbarButton {
   remove(): void;
 }
 
-/** The strip above the panels: transform tools, the gizmo space, snapping and Play. */
+/** The strip above the panels, with Play and what packages add beside it. */
 export class Toolbar {
   readonly element: HTMLElement;
   private readonly playButton: HTMLButtonElement;
@@ -44,47 +35,12 @@ export class Toolbar {
    * @param playInEditor Those of Play in Editor, right beside it.
    */
   constructor(
-    editor: Editor,
     onPlay: () => void,
     onInstancesChange: (instances: PlayInstances) => void = () => undefined,
     playControls: readonly HTMLElement[] = [],
     onPauseChange: (pauseWhileEditing: boolean) => void = () => undefined,
     playInEditor: HTMLElement | null = null,
   ) {
-    const group = h('div', {
-      class: 'tool-group',
-      attrs: { role: 'radiogroup', 'aria-label': 'Tools' },
-    });
-    const buttons = TOOLS.map((tool) => {
-      const button = h('button', {
-        class: 'tool-button',
-        title: `${tool.label} (${tool.key})`,
-        attrs: {
-          type: 'button',
-          role: 'radio',
-          'aria-label': tool.label,
-          'aria-keyshortcuts': tool.key,
-        },
-      });
-      button.appendChild(icon(tool.icon));
-      button.addEventListener('click', () => editor.setTool(tool.mode));
-      group.appendChild(button);
-      return { button, mode: tool.mode };
-    });
-
-    const update = (): void => {
-      for (const { button, mode } of buttons) {
-        const active = mode === editor.tool && editor.packageTool === null;
-        button.classList.toggle('active', active);
-        button.setAttribute('aria-checked', String(active));
-      }
-    };
-    editor.events.on('tool-changed', update);
-    editor.events.on('package-tool-changed', update);
-    update();
-
-    const space = new SpaceMenu(editor);
-
     this.playButton = h('button', {
       class: 'split-main play-button',
       title: 'Play in a new window (Ctrl+P). Click again for more players.',
@@ -108,9 +64,7 @@ export class Toolbar {
       ...playControls,
     );
 
-    const snap = new SnapControls(editor);
-
-    this.element = h('div', { class: 'toolbar' }, group, space.element, snap.element, play);
+    this.element = h('div', { class: 'toolbar' }, play);
   }
 
   get playInstances(): PlayInstances {

@@ -13,6 +13,7 @@ import { ClaudePanel } from './ui/claude-panel';
 import './ui/claude-panel.css';
 import { runClaudeTool } from './ui/claude-tools';
 import { handleShortcut, runCommand, type CommandContext } from './ui/commands';
+import { compactWhenNarrow } from './ui/compact-bar';
 import { ConsoleLog, packageEntry, type ConsoleEntry } from './ui/console-log';
 import { ConsolePanel, StatusLine } from './ui/console-panel';
 import './ui/console-panel.css';
@@ -55,6 +56,7 @@ import { rememberView } from './ui/remember-view';
 import { watchSceneProblems } from './ui/scene-problems';
 import { SceneViewOptions } from './ui/scene-view-options';
 import { Toolbar } from './ui/toolbar';
+import { transformTools } from './ui/transform-tools';
 import { UserSettingsStore } from './ui/user-settings';
 import { VersionControlPanel } from './ui/version-control';
 import './ui/version-control.css';
@@ -190,7 +192,6 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   // For what opens a scene without asking, such as an older version of the project.
   editor.events.on('scene-replaced', stopGame);
   const toolbar = new Toolbar(
-    editor,
     play,
     (playInstances) => settings.update({ playInstances }),
     [new PhoneTest(bridge, readScene, notify).element],
@@ -325,7 +326,12 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     };
     lockViewOptions = (isLocked) => viewOptions.lock(isLocked);
     settings.events.on('loaded', ({ sceneView }) => viewOptions.change(sceneView));
-    layout.sceneToolbar.append(new PrefabModeBar(editor, documents).element, viewOptions.element);
+    layout.sceneToolbar.append(
+      new PrefabModeBar(editor, documents).element,
+      transformTools(editor),
+      viewOptions.element,
+    );
+    compactWhenNarrow(layout.sceneToolbar, layout.sceneToolbar.parentElement!);
   } catch (error) {
     console.error(error);
     layout.sceneView.append(`The scene view could not start: ${String(error)}`);

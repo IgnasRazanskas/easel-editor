@@ -113,10 +113,11 @@ pulls. It belongs to Easel: finished games do not have it, and show their own
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ File  Edit  GameObject  View                                         │
-│ [Move][Rotate][Scale] [Global ▾] [Snap|▾]   [▶|▾] [▣|❚❚|▶❙]  [Build] │
+│                         [▶|▾] [▣|❚❚|▶❙]                              │
 ├───────────────┬──────────────────────────────────────┬───────────────┤
-│ Hierarchy  [+]│ Scene   [▦|●|◐|◉|▾] [Grid] [Gizmos|▾]  │ Inspector │
-│  Camera       │                                      │               │
+│ Hierarchy  [+]│ Scene                                │ Inspector     │
+│  Camera       │ [✥|⟳|⤢] [Global ▾] [Snap|▾]           │               │
+│               │ [▦|●|◐|◉|▾] [Grid] [Gizmos|▾]        │               │
 │  Ground       │        3D view of the scene          │  Name         │
 │  Cube         │                                      │  Transform    │
 │               │                                      │  Mesh Renderer│
@@ -133,10 +134,7 @@ pulls. It belongs to Easel: finished games do not have it, and show their own
 
 The line at the very bottom shows [errors and warnings](#status-line-and-console).
 
-The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the
-[gizmo space](#gizmo-space) button (**Global**, **Local**, **Normal**, **View** or **Parent**,
-`X`), the **Snap** button with its mode, base and steps
-([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`), the [instance count](#play), the
+The toolbar has, in the middle, **Play** (`Ctrl+P`), the [instance count](#play), the
 buttons of [Play in Editor](#play-in-editor) (`Ctrl+Shift+P`), and the phone and QR code buttons to [test on a phone](#test-on-a-phone).
 
 The settings of the game and **Build Game…** are not in the toolbar but in the [**File** menu](#menus).
@@ -576,9 +574,14 @@ graphics card and the processor to the game.
 - Drag a material from **Project** over a mesh to preview it on the part under the pointer.
   Move away to restore the previous material or release to set that
   [Mesh Renderer slot](scene-format.md#mesh-renderer) in one undo step.
-- Above the view: the draw modes with their menu arrow, **Grid**, and **Gizmos** with its arrow.
+- Above the view, from the left: the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), the
+  [gizmo space](#gizmo-space) button (**Global**, **Local**, **Normal**, **View** or **Parent**, `X`)
+  and the **Snap** button with its mode, base and steps ([Snapping](#snapping)). While the
+  panel is too narrow for all buttons in one row, the gizmo space shows only its icon, and **Snap** only that
+  of its mode, without the magnet and the text. If that does not fit either, they go on in a second row.
+- Right of them: the draw modes with their menu arrow, **Grid**, and **Gizmos** with its arrow.
   These change only the Scene view. See [Draw modes](#draw-modes).
-- **Grid** toggles the ground grid and its colored axis lines. The button starts on and is blue
+- **Grid** toggles the ground grid and its colored axis lines. The button, an icon of a grid on the ground, starts on and is blue
   while the grid is visible. It works in every draw mode, independently of **Gizmos** and
   [snapping](#snapping). Easel remembers the choice across scenes in the project in
   [`.easel/user.json`](projects.md#scene-view-settings).
@@ -908,7 +911,7 @@ and moving or hiding the gizmo.
 
 ### Gizmo space
 
-The gizmo space button in the toolbar, next to the tools, shows the space's icon and name and an
+The gizmo space button above the Scene view, next to the tools, shows the space's icon and name and an
 arrow (**▾**). Clicking it opens a menu of the five spaces, like Blender's transform orientations;
 the current one is highlighted, and clicking one chooses it. `Up`, `Down`, `Home` and `End` move
 through the menu and `Esc` closes it. The space says which way the arrows of the **Move** gizmo
@@ -936,7 +939,7 @@ another is chosen), as does **Edit ▸ Toggle Global Space**. The space is kept 
 
 ### Snapping
 
-The **Snap** button (a magnet) in the toolbar makes gizmo drags snap; it is blue while it is on.
+The **Snap** button (a magnet) above the Scene view makes gizmo drags snap; it is blue while it is on.
 Holding `Ctrl` while dragging a gizmo snaps that drag while the button is off, in the same way as
 the button would; letting go of `Ctrl` stops snapping from the next mouse move on.
 
@@ -1846,7 +1849,7 @@ settings are saved in `.easel/project.json`, shared with everyone on the project
 If a change cannot be saved, the window says why in red at the bottom.
 
 What `.easel/user.json` holds (tools, snapping, Scene view options, the Project panel and how each
-scene was left) is not in Settings: those are changed where they are used, in the toolbar, the
+scene was left) is not in Settings: those are changed where they are used, in the
 Scene view and the panels.
 
 ## Notifications

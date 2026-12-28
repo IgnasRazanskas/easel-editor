@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { Editor } from '../core/editor';
 import { Toolbar } from './toolbar';
 
 it('shows the remembered instance count and reports when another is chosen', () => {
   const changed = vi.fn();
-  const toolbar = new Toolbar(new Editor(), () => undefined, changed);
+  const toolbar = new Toolbar(() => undefined, changed);
   const arrow = toolbar.element.querySelector<HTMLButtonElement>('.play-menu-button')!;
   const items = [
     ...toolbar.element.querySelectorAll<HTMLButtonElement>('.play-option[role="menuitemradio"]'),
@@ -25,7 +24,7 @@ it('shows the remembered instance count and reports when another is chosen', () 
 
 it('switches the pause while editing in the menu of Play', () => {
   const changed = vi.fn();
-  const toolbar = new Toolbar(new Editor(), () => undefined, undefined, [], changed);
+  const toolbar = new Toolbar(() => undefined, undefined, [], changed);
   const item = toolbar.element.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]')!;
   expect(item.textContent).toBe('Pause while editing');
   expect(item.getAttribute('aria-checked')).toBe('true');

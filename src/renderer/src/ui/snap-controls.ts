@@ -120,7 +120,7 @@ const AMOUNTS: readonly {
 ];
 
 /**
- * The toolbar's **Snap** toggle, and the arrow next to it that opens what gizmo drags snap to: the
+ * The **Snap** toggle above the scene view, and the arrow next to it that opens what gizmo drags snap to: the
  * mode, the base and the numbers of that mode. Holding `Ctrl` snaps a drag while the toggle is off
  * (see the viewport).
  */
@@ -252,7 +252,10 @@ export class SnapControls {
     const mode = MODES.find(({ value }) => value === snap.mode)!;
     this.toggle.classList.toggle('active', snap.enabled);
     this.toggle.setAttribute('aria-pressed', String(snap.enabled));
-    this.toggle.replaceChildren(icon('magnet'), 'Snap', icon(mode.icon));
+    this.toggle.replaceChildren(
+      h('span', { class: 'bar-label' }, icon('magnet'), 'Snap'),
+      icon(mode.icon),
+    );
     this.toggle.title = describe(snap, mode);
 
     for (const input of this.modes) input.checked = input.value === snap.mode;

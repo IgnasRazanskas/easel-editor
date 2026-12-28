@@ -73,7 +73,7 @@ describe('the easel API', () => {
     const sections = new InspectorSections();
     inspector = new InspectorPanel(editor, undefined, undefined, sections).element;
     commands = new PackageCommands((next) => (shown = next));
-    toolbar = new Toolbar(editor, () => undefined);
+    toolbar = new Toolbar(() => undefined);
     const tools = new SceneTools(layout.sceneView, editor, (next) => (tool = next));
     scope = new PackageScope('maps', report);
     code = { version: 'a', allowed: true };

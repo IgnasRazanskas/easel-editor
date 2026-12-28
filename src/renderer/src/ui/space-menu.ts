@@ -44,7 +44,7 @@ export const SPACE_CHOICES: SpaceChoice[] = [
 ];
 
 /**
- * The toolbar's gizmo space: a button that shows the space and opens a menu of all of them.
+ * The gizmo space above the scene view: a button that shows the space and opens a menu of all of them.
  * `X` switches between Global and the other space chosen last (see {@link Editor.toggleSpace}).
  */
 export class SpaceMenu {
@@ -130,12 +130,12 @@ export class SpaceMenu {
     const current = SPACE_CHOICES.find(({ space }) => space === this.editor.space)!;
     this.button.replaceChildren(
       icon(current.icon),
-      current.label,
+      h('span', { class: 'bar-label', text: current.label }),
       h('span', { class: 'space-caret' }, icon('caretDown')),
     );
     const otherSpace = this.editor.space === 'world' ? this.editor.otherSpace : 'world';
     const other = SPACE_CHOICES.find(({ space }) => space === otherSpace)!.label;
-    this.button.title = `${current.title}. Click to choose a space, or press X for ${other}.`;
+    this.button.title = `${current.label}: ${current.title}. Click to choose a space, or press X for ${other}.`;
     for (const { item, space } of this.items) {
       const checked = space === this.editor.space;
       item.classList.toggle('active', checked);

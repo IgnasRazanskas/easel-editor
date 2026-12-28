@@ -109,11 +109,11 @@ export class SceneViewOptions {
     );
     modes.appendChild(this.popoverArrow(modeOptions, 'Draw mode options'));
 
-    this.gridButton = h('button', {
-      class: 'view-option',
-      text: 'Grid',
-      attrs: { type: 'button' },
-    });
+    this.gridButton = h(
+      'button',
+      { class: 'view-option grid-button', attrs: { type: 'button', 'aria-label': 'Grid' } },
+      icon('groundGrid'),
+    );
     this.gridButton.addEventListener('click', () => this.change({ grid: !this.options.grid }));
 
     this.gizmosButton = h(

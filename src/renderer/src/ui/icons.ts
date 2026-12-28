@@ -53,6 +53,8 @@ const markup = {
   snapEdgeCenter: `<svg ${attrs}><path d="M4 3h9.5v10H4" stroke-opacity=".55"/><path d="M4 2.5v11"/><circle cx="4" cy="8" r="2" fill="currentColor"/></svg>`,
   snapEdgePerpendicular: `<svg ${attrs}><path d="M2 13h12" stroke-width="2"/><path d="M8 13V2.5M8 9.5h3.5V13"/></svg>`,
   snapFaceCenter: `<svg ${attrs}><rect x="2.8" y="2.8" width="10.4" height="10.4"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>`,
+  /** The ground grid of the scene view. {@link snapGrid} is for snapping. */
+  groundGrid: `<svg ${attrs}><path d="M4.8 4h6.4l3.3 8.5h-13z"/><path d="M3.4 7.6h9.2M6.9 4 5.8 12.5M9.1 4l1.1 8.5"/></svg>`,
   caretDown: `<svg ${attrs}><path d="M4 6l4 4 4-4"/></svg>`,
   caretUp: `<svg ${attrs}><path d="M4 10l4-4 4 4"/></svg>`,
   play: `<svg ${attrs}><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>`,
