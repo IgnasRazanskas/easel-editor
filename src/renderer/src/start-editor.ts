@@ -463,10 +463,6 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       if (layout.fullscreen && layout.fullscreen !== 'game') gamePanel.returnKeys();
       return;
     }
-    if (command.kind === 'game-space-released') {
-      // As if it was released here, which is what ends a quick look.
-      return void window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
-    }
     // It can open something to type in, also when the user chose it with the mouse during a game.
     gamePanel.returnKeys();
     if (command.kind === 'version-control') return layout.show('versionControl');

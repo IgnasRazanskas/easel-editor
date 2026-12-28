@@ -58,8 +58,8 @@ export interface Layout {
   /** The panel that fills the window, if one does. */
   readonly fullscreen: PanelId | null;
   /**
-   * Called when Space is pressed for it: fills the window with the panel under the mouse, or shows
-   * all panels again. If Space is held, the panels also come back when it is released.
+   * Called when `Shift`+`Space` is pressed: fills the window with the panel under the mouse, or shows
+   * all panels again.
    * @param game Given when the keys are in the running game, where the editor cannot follow the
    *   mouse: where it is. Away from all panels, the Game panel fills the window then.
    * @returns False if the mouse is not over a panel, so nothing changed.
@@ -84,9 +84,6 @@ export const LAYOUT_KEY = 'easel.layout';
 
 /** The panels of packages that were there before, so that those the user closed stay closed. */
 const KNOWN_PANELS_KEY = 'easel.layout.packages';
-
-/** Space is held, rather than pressed, if it is down for this long. */
-const HOLD_MS = 500;
 
 /** The toolbar, below it the panels, which the user can arrange, and the status bar. */
 export function createLayout(root: HTMLElement): Layout {
@@ -181,9 +178,6 @@ export function createLayout(root: HTMLElement): Layout {
       const panel = game ? (panelAt(game) ?? 'game') : panelUnderMouse();
       if (!panel) return false;
       dock.setFullscreen(panel);
-      onHoldReleased(() => {
-        if (dock.fullscreen === panel) dock.setFullscreen(null);
-      });
       return true;
     },
     reset: () => dock.arrange(defaultTree()),
@@ -204,17 +198,6 @@ function trackMouse(): () => PanelId | null {
 /** The panel at a point of the window, or null outside of them. */
 function panelAt({ x, y }: { x: number; y: number }): PanelId | null {
   return areaOf(document.elementFromPoint(x, y));
-}
-
-/** Calls back when Space, which was pressed just now, is released after holding it for a while. */
-function onHoldReleased(callback: () => void): void {
-  const pressed = performance.now();
-  const release = (e: KeyboardEvent): void => {
-    if (e.code !== 'Space') return;
-    window.removeEventListener('keyup', release, true);
-    if (performance.now() - pressed >= HOLD_MS) callback();
-  };
-  window.addEventListener('keyup', release, true);
 }
 
 function loadTree(): DockNode | null {

@@ -133,7 +133,6 @@ export class EditorWindow {
       toggle: () => send(IpcChannel.MenuCommand, { kind: 'play-in-editor' }),
       fillWindow: () =>
         send(IpcChannel.MenuCommand, { kind: 'game-fill-window', pointer: this.pointer() }),
-      releaseSpace: () => send(IpcChannel.MenuCommand, { kind: 'game-space-released' }),
       onChange: () => this.tellPlayWindows(),
       onStopped: () => send(IpcChannel.PlayInEditorStopped, undefined),
     });

@@ -23,7 +23,6 @@ let view: InstanceType<typeof GameView>;
 const host = {
   toggle: vi.fn(),
   fillWindow: vi.fn(),
-  releaseSpace: vi.fn(),
   onChange: vi.fn(),
   onStopped: vi.fn(),
 };
@@ -136,15 +135,16 @@ it('gives Shift+Space to the editor, not to the game', async () => {
     return event.preventDefault.mock.calls.length > 0;
   };
   expect(isTaken({ shift: false })).toBe(false);
-  expect(isTaken({ type: 'keyUp' })).toBe(false); // a jump of the game
-  expect(host.releaseSpace).not.toHaveBeenCalled();
+  // Shift comes too late for a jump that is held.
+  expect(isTaken({ isAutoRepeat: true })).toBe(false);
+  expect(host.fillWindow).not.toHaveBeenCalled();
   expect(isTaken({})).toBe(true);
-  expect(isTaken({ isAutoRepeat: true })).toBe(true);
+  // Letting go of Shift first makes no jump of it.
+  expect(isTaken({ isAutoRepeat: true, shift: false })).toBe(true);
+  // Space alone is the game's again, even if the release was missed.
+  expect(isTaken({ shift: false })).toBe(false);
+  expect(isTaken({ type: 'keyUp', shift: false })).toBe(false);
   expect(host.fillWindow).toHaveBeenCalledOnce();
-  // Shift can be let go first.
-  isTaken({ type: 'keyUp', shift: false });
-  isTaken({ type: 'keyUp', shift: false });
-  expect(host.releaseSpace).toHaveBeenCalledOnce();
 });
 
 it('takes no other chord with Space for that', () => {

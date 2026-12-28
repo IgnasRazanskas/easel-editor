@@ -29,7 +29,6 @@ export class GameView {
   /**
    * @param host.toggle The user pressed the shortcut of Play in Editor in the game.
    * @param host.fillWindow The user pressed `Shift`+`Space` in the game.
-   * @param host.releaseSpace The Space of those keys was released, which ends a quick look.
    * @param host.onChange Called when a game starts or stops.
    * @param host.onStopped Called when it was not the editor UI that stopped the game.
    */
@@ -38,7 +37,6 @@ export class GameView {
     private readonly host: {
       toggle(): void;
       fillWindow(): void;
-      releaseSpace(): void;
       onChange(): void;
       onStopped(): void;
     },
@@ -153,15 +151,13 @@ export class GameView {
       if (isPlayShortcut(input, process.platform)) {
         event.preventDefault();
         this.host.toggle();
-      } else if (isFillShortcut(input)) {
+      } else if (input.type === 'keyDown' && input.code === 'Space') {
+        // Only the press counts: a Space that is held stays with whoever got it, whatever Shift does then.
+        if (!input.isAutoRepeat) isSpaceTaken = isFillShortcut(input);
+        if (!isSpaceTaken) return;
         // The editor comes first, also for a game that runs with Shift and jumps with Space.
         event.preventDefault();
-        if (input.isAutoRepeat) return;
-        isSpaceTaken = true;
-        this.host.fillWindow();
-      } else if (isSpaceTaken && input.type === 'keyUp' && input.code === 'Space') {
-        isSpaceTaken = false;
-        this.host.releaseSpace();
+        if (!input.isAutoRepeat) this.host.fillWindow();
       }
     });
     guest.on('input-event', (_event, input) => {

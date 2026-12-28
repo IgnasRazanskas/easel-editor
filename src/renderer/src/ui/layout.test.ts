@@ -227,34 +227,17 @@ describe('fullscreen', () => {
     window.dispatchEvent(new MouseEvent('pointermove', { clientX: 5, clientY: 5 }));
   }
 
-  function releaseSpaceAfter(ms: number): void {
-    vi.advanceTimersByTime(ms);
-    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
-  }
-
-  beforeEach(() => void vi.useFakeTimers({ toFake: ['performance'] }));
-  afterEach(() => void vi.useRealTimers());
-
   it('fills the window with the panel under the mouse until it is toggled again', () => {
     hover('.scene-view');
     expect(layout.toggleFullscreen()).toBe(true);
     expect(filling()).toBe('scene');
     expect(layout.fullscreen).toBe('scene');
-    releaseSpaceAfter(100);
-    expect(filling()).toBe('scene');
 
     hover('body');
     expect(layout.toggleFullscreen()).toBe(true);
     expect(filling()).toBeNull();
     expect(layout.toggleFullscreen()).toBe(false);
     expect(areas()).toEqual(['Hierarchy', 'Scene', 'Project', 'Inspector']);
-  });
-
-  it('ends when Space is released after holding it', () => {
-    hover('.scene-view');
-    layout.toggleFullscreen();
-    releaseSpaceAfter(800);
-    expect(filling()).toBeNull();
   });
 
   it('finds the panel by the point that the running game tells', () => {
@@ -269,8 +252,6 @@ describe('fullscreen', () => {
     // Away from all panels, it is the game's own panel.
     layout.toggleFullscreen({ x: 2, y: 2 });
     expect(filling()).toBe('game');
-    releaseSpaceAfter(800);
-    expect(filling()).toBeNull();
   });
 
   it('brings the panel of a tab to the front', () => {

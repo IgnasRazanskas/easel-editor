@@ -184,7 +184,7 @@ Drag a panel by its tab to move it. The highlight shows where it goes.
 
 `Esc` during the drag cancels it. Holding a panel over the tab of a hidden one shows that one, to
 drop into it. `Shift`+`Space` with the mouse over a panel fills the window with it; pressing it
-again or `Esc` brings the others back, and holding it gives a quick look until it is let go.
+again or `Esc` brings the others back. `Shift` has to be down before `Space`; `Space` alone never does this.
 `Esc` does this before it deselects or closes the Animation Graph. An open menu, popup or dialog, a
 drag, a text field and a chat that is working in AI Code take `Esc` first.
 
@@ -1855,8 +1855,9 @@ tab that the Game tab covered comes back.
   After a click anywhere else, the editor has the keys. `Esc` frees a locked mouse.
 - **Size.** The game is as large as its tab. Drag the tab to another place at any time; the game goes on.
   `Shift`+`Space` with the mouse over the game fills the window with it below the toolbar, also while the game
-  has the keys, and the game keeps them. The same keys bring the other panels back, and holding them gives a
-  quick look. Pressed in the game with the mouse over another panel, they fill the window with that one, and
+  has the keys, and the game keeps them. The same keys bring the other panels back; `Space` without `Shift`
+  held before it always goes to the game. Pressed in the game with the mouse over another panel, `Shift`+`Space`
+  fills the window with that one, and
   the editor has the keys then; with the mouse over no panel, such as over the toolbar, the game fills it.
   `Esc` goes to the game while it has the keys, so it does not end this; after a click on an empty part of the
   toolbar it does. A game that asks for the full screen gets it, as in a Play window, and `Esc` leaves it.
