@@ -21,6 +21,7 @@ interface Runtime {
     url: string;
     listen: (event: string, listener: (data: object) => void) => void;
   }) => { start: (game: Game) => Promise<void> };
+  reportMouseLock: (link: { id: string; send: (event: string, data: object) => void }) => void;
   EditorControls: new (options: {
     id: string;
     paused: boolean;
@@ -251,6 +252,21 @@ it('pauses and steps the game of Play in Editor, also when asked to while it loa
   expect(setPaused).toHaveBeenLastCalledWith(false);
   listeners.get('easel:step')!({ id: 'a' });
   expect(step).toHaveBeenCalledTimes(1);
+});
+
+it('tells the editor when the game of Play in Editor locks the mouse and lets go of it', () => {
+  const send = vi.fn();
+  const change = (element: Element | null): void => {
+    Object.defineProperty(document, 'pointerLockElement', { value: element, configurable: true });
+    document.dispatchEvent(new Event('pointerlockchange'));
+  };
+  runtime!.reportMouseLock({ id: 'a', send });
+  change(document.body);
+  change(null);
+  Reflect.deleteProperty(document, 'pointerLockElement');
+  expect(send.mock.calls).toEqual(
+    [false, true, false].map((isLocked) => ['easel:mouse-lock', { id: 'a', isLocked }]),
+  );
 });
 
 it('tells the editor when the game of Play in Editor is there, and answers what it asks', async () => {

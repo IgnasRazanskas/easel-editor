@@ -147,6 +147,25 @@ it('gives Shift+Space to the editor, not to the game', async () => {
   expect(host.fillWindow).toHaveBeenCalledOnce();
 });
 
+it('leaves Shift+Space to a game that has locked the mouse', async () => {
+  await play();
+  const press = (): boolean => {
+    const event = { preventDefault: vi.fn() };
+    const input = { type: 'keyDown', code: 'Space', key: ' ', shift: true };
+    guest.emit('before-input-event', event, { ...input, control: false, meta: false, alt: false });
+    return event.preventDefault.mock.calls.length > 0;
+  };
+  view.isMouseLocked = true;
+  expect(press()).toBe(false);
+  expect(host.fillWindow).not.toHaveBeenCalled();
+  view.isMouseLocked = false; // after Esc
+  expect(press()).toBe(true);
+  expect(host.fillWindow).toHaveBeenCalledOnce();
+  view.isMouseLocked = true;
+  await play();
+  expect(press()).toBe(true); // another game, which has not locked it
+});
+
 it('takes no other chord with Space for that', () => {
   const keys = { type: 'keyDown', code: 'Space', shift: true, control: false, meta: false };
   const isShortcut = (changes: object): boolean =>

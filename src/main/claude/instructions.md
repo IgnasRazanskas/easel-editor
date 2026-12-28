@@ -235,7 +235,8 @@ With their next message, you have its docs and tools.
   `read_console` reads both. That game does not follow edits: after a change, the user has to start it again. The
   Scene view, Hierarchy and Inspector then show its live objects, and what the user changes there is not saved. Your tools always
   read and change the scene, never the running game; ask the user what they see there. `Shift`+`Space` fills
-  the editor window with a panel there too and never reaches the game, so do not use it for game controls.
+  the editor window with a panel there too. It reaches the game only while that has locked the mouse, so do not
+  use it for controls of a game that does not.
   While no game runs, the **Game** tab shows a still picture of what the scene's cameras see; ask the user to
   look there to check framing. It runs no scripts.
 - A Play window with two games has a divider the user drags, or right-clicks to make the two even.

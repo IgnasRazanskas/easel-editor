@@ -217,7 +217,15 @@ it('asks the page of Play in Editor what is in the game, and passes on what it t
     openFile: vi.fn(),
   });
   const onLive = vi.fn();
-  const game = await server.add({ project: 'Game', scene, scripts: [], inEditor: true, onLive });
+  const onMouseLock = vi.fn();
+  const game = await server.add({
+    project: 'Game',
+    scene,
+    scripts: [],
+    inEditor: true,
+    onLive,
+    onMouseLock,
+  });
   const [, id] = /\/play\/([^/]+)$/.exec(game.url)!;
   for (const name of ['live-view', 'read-objects', 'scene-view']) {
     await read(`/@id/virtual:easel/${name}`, game.url);
@@ -242,8 +250,13 @@ it('asks the page of Play in Editor what is in the game, and passes on what it t
       }
     });
   }
-  const tell = (data: object): void =>
-    page.send(JSON.stringify({ type: 'custom', event: 'easel:live', data }));
+  const tell = (data: object, event = 'easel:live'): void =>
+    page.send(JSON.stringify({ type: 'custom', event, data }));
+
+  tell({ id: 'unknown', isLocked: true }, 'easel:mouse-lock');
+  tell({ id, isLocked: true }, 'easel:mouse-lock');
+  tell({ id }, 'easel:mouse-lock');
+  await expect.poll(() => onMouseLock.mock.calls).toEqual([[true], [false]]);
 
   game.ask('s', { watch: [] }); // nobody is there yet
   tell({ id: 'unknown', session: 's' });

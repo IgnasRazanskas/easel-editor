@@ -326,6 +326,7 @@ export class EditorWindow {
           if (this.window.isDestroyed()) return;
           this.window.webContents.send(IpcChannel.LiveGameTold, message);
         },
+        onMouseLock: (isLocked) => (this.gameView.isMouseLocked = isLocked),
       });
     });
   }

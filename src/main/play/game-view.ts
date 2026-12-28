@@ -25,6 +25,8 @@ export class GameView {
   private round = 0;
   /** Whether the user clicked in the game last, instead of in the editor. */
   private isUsed = false;
+  /** Whether the game has locked the mouse, as it tells. All keys with Space are for the game then. */
+  isMouseLocked = false;
 
   /**
    * @param host.toggle The user pressed the shortcut of Play in Editor in the game.
@@ -97,6 +99,7 @@ export class GameView {
       },
     };
     this.running = running;
+    this.isMouseLocked = false;
     // Without this, the game would nearly stand still while the window is covered, unlike in Play windows.
     this.win.webContents.setBackgroundThrottling(false);
     this.host.onChange();
@@ -153,9 +156,8 @@ export class GameView {
         this.host.toggle();
       } else if (input.type === 'keyDown' && input.code === 'Space') {
         // Only the press counts: a Space that is held stays with whoever got it, whatever Shift does then.
-        if (!input.isAutoRepeat) isSpaceTaken = isFillShortcut(input);
+        if (!input.isAutoRepeat) isSpaceTaken = isFillShortcut(input) && !this.isMouseLocked;
         if (!isSpaceTaken) return;
-        // The editor comes first, also for a game that runs with Shift and jumps with Space.
         event.preventDefault();
         if (!input.isAutoRepeat) this.host.fillWindow();
       }

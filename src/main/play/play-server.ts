@@ -112,6 +112,8 @@ export interface Game {
   inEditor?: boolean;
   /** Called when that game has started, and with its answers to {@link ServedGame.ask}. */
   onLive?: (message: LiveMessage) => void;
+  /** Called when that game loads, and when it locks the mouse or lets go of it. */
+  onMouseLock?: (isLocked: boolean) => void;
 }
 
 interface RunningGame extends Game {
@@ -336,6 +338,9 @@ export class PlayServer {
       if (!game?.onLive || !message) return;
       game.page = page;
       game.onLive(message);
+    });
+    server.ws.on('easel:mouse-lock', (data: unknown) => {
+      gameOf(data)?.onMouseLock?.(asRecord(data)['isLocked'] === true);
     });
     server.ws.on('easel:skip', (data: unknown) => {
       if (gameOf(data)) onSkip();
