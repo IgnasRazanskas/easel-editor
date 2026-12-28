@@ -33,6 +33,7 @@ const game = {
   step: vi.fn(),
   ask: vi.fn(),
   look: vi.fn(),
+  isMouseLocked: () => false,
   remove: vi.fn(),
 };
 const click = { type: 'mouseDown' };

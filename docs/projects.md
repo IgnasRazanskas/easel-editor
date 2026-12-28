@@ -957,7 +957,9 @@ A play window is not the game's own page:
 Click a game to focus it. `F5` starts just that game over. `F12` or `Ctrl+Shift+I`
 (`Cmd+Option+I` on macOS) toggles its developer tools. The same shortcuts with `J` or `C`
 also work. Right-click a game and choose **Inspect** to inspect the element under the pointer.
-`F11` toggles full screen for the whole window.
+`F11` toggles full screen for the whole window. `Ctrl+R` (`Cmd+R` on macOS) puts the window back to its
+[first size and place](editor.md#play), unless the game has locked the mouse. So a game that does not lock
+it cannot use `Ctrl` with `R` in a Play window.
 
 The **Console** along the bottom of each game counts what the game printed: grey logs, blue
 info, yellow warnings, red errors. Clicking it shows the messages. Each kind can be shown or

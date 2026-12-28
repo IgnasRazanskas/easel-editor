@@ -83,8 +83,8 @@ export class EditorLink {
 }
 
 /**
- * Tells the editor whether the game of Play in Editor has locked the mouse, now and with every change.
- * While it has, `Shift`+`Space` is for the game.
+ * Tells the editor whether the game has locked the mouse, now and with every change. While it has,
+ * `Shift`+`Space` and `Ctrl`+`R` are for the game.
  * @param {{ id: string, send: (event: string, data: object) => void }} link
  */
 export function reportMouseLock({ id, send }) {

@@ -63,7 +63,7 @@ export async function play(game) {
     sendMessages(game.console, game.editor);
     game.console.linkFiles(createFileLinks(game.editor));
   }
-  if (game.editor && game.inEditor) reportMouseLock(game.editor);
+  if (game.editor) reportMouseLock(game.editor);
   document.title = `${game.scene.name} - ${game.project}`;
   const canvas = document.getElementById('game');
   const message = document.getElementById('message');

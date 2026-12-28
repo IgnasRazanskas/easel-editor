@@ -4,16 +4,19 @@ import {
   Menu,
   WebContentsView,
   type Input,
+  type Rectangle,
   type WebContents,
   type WebPreferences,
 } from 'electron';
 import type { ProjectSettings } from '../projects/settings';
 import { APP_ICON, openLinksInBrowser } from '../window';
+import { placerOf, WindowPlacer } from '../window-place';
 import type { ServedGame } from './play-server';
 import { gameShortcut } from './shortcuts';
 
 /** How far a window is from the one opened before it, so it does not hide it. */
 const CASCADE_OFFSET = 32;
+const DEFAULT_SIZE = { width: 1280, height: 720, useContentSize: true };
 const DIVIDER_WIDTH = 6;
 const CENTER_SNAP_DISTANCE = 12;
 
@@ -43,16 +46,17 @@ export interface GameWindow {
 /** Where the split of a window with two players is remembered. */
 export type SplitSettings = Pick<ProjectSettings, 'readPlaySplit' | 'savePlaySplit'>;
 
+/** @param placesFile Where the place of the window is remembered. */
 export function createGameWindow(
   players: readonly ServedGame[],
   previous: BaseWindow | undefined,
   settings: SplitSettings,
+  placesFile: string,
 ): GameWindow {
+  const beside = previous && !previous.isMinimized() ? nextTo(previous) : undefined;
+  const placer = new WindowPlacer(placesFile, 'play', DEFAULT_SIZE, beside);
   const options = {
-    width: 1280,
-    height: 720,
-    useContentSize: true,
-    ...(previous && !previous.isMinimized() ? nextTo(previous) : {}),
+    ...placer.options,
     title: 'Easel',
     icon: APP_ICON,
     backgroundColor: '#000000',
@@ -61,13 +65,15 @@ export function createGameWindow(
     const player = players[0]!;
     const win = new BrowserWindow({ ...options, webPreferences: gamePreferences(player) });
     win.removeMenu();
-    loadPlayer(win, win.webContents, player.url);
+    placer.attach(win);
+    loadPlayer(win, win.webContents, player);
     return { win, pages: [win.webContents] };
   }
 
   // Each player owns a complete browser page, with its own focus, storage and developer tools.
   const win = new BaseWindow(options);
   win.removeMenu();
+  placer.attach(win);
   try {
     const views = players.map((player) => {
       const view = addView(win, gamePreferences(player));
@@ -75,7 +81,7 @@ export function createGameWindow(
       webContents.on('input-event', (_event, input) => {
         if (input.type === 'mouseDown' || input.type === 'touchStart') webContents.focus();
       });
-      loadPlayer(win, webContents, player.url);
+      loadPlayer(win, webContents, player);
       return view;
     });
     splitPlayers(win, views[0]!, views[1]!, settings);
@@ -164,24 +170,33 @@ function splitPlayers(
   });
 }
 
-function nextTo(previous: BaseWindow): { x: number; y: number } {
-  const { x, y } = previous.getBounds();
-  return { x: x + CASCADE_OFFSET, y: y + CASCADE_OFFSET };
+function nextTo(previous: BaseWindow): Rectangle {
+  const isFilling = previous.isMaximized() || previous.isFullScreen();
+  const bounds = isFilling ? previous.getNormalBounds() : previous.getBounds();
+  return { ...bounds, x: bounds.x + CASCADE_OFFSET, y: bounds.y + CASCADE_OFFSET };
 }
 
-function loadPlayer(win: BaseWindow, contents: WebContents, url: string): void {
-  setUpPlayer(win, contents);
-  contents.loadURL(url).catch((error: unknown) => {
+function loadPlayer(win: BaseWindow, contents: WebContents, player: ServedGame): void {
+  setUpPlayer(win, contents, player);
+  contents.loadURL(player.url).catch((error: unknown) => {
     if (!contents.isDestroyed()) console.error('Could not load the game:', error);
   });
 }
 
-/** Gives the page of a game the keys and the menu that it has in every window. */
-export function setUpPlayer(win: BaseWindow, contents: WebContents): void {
+/**
+ * Gives the page of a game the keys and the menu that it has in every window.
+ * @param player The game if the window is its own, which can be put back then.
+ */
+export function setUpPlayer(win: BaseWindow, contents: WebContents, player?: ServedGame): void {
   openLinksInBrowser(contents);
   contents.on('before-input-event', (event, input) => {
-    if (runShortcut(win, contents, input)) event.preventDefault();
+    if (runShortcut(win, contents, input, player)) event.preventDefault();
   });
+  const setFullScreen = (isFullScreen: boolean) => () =>
+    placerOf(win)?.setGameFullScreen(isFullScreen);
+  contents.on('enter-html-full-screen', setFullScreen(true));
+  contents.on('leave-html-full-screen', setFullScreen(false));
+  contents.on('destroyed', setFullScreen(false));
   contents.on('context-menu', (_event, { x, y }) => {
     Menu.buildFromTemplate([
       {
@@ -210,7 +225,12 @@ function markDevTools(contents: WebContents, isOpen: boolean): void {
   contents.executeJavaScript(script).catch(() => undefined); // the page may be loading
 }
 
-function runShortcut(win: BaseWindow, contents: WebContents, input: Input): boolean {
+function runShortcut(
+  win: BaseWindow,
+  contents: WebContents,
+  input: Input,
+  player: ServedGame | undefined,
+): boolean {
   switch (gameShortcut(input, process.platform)) {
     case 'reload':
       contents.reload();
@@ -220,6 +240,11 @@ function runShortcut(win: BaseWindow, contents: WebContents, input: Input): bool
       return true;
     case 'devTools':
       contents.toggleDevTools();
+      return true;
+    case 'resetWindow':
+      // Whoever crouches with Ctrl and reloads with R in a shooter does not want this.
+      if (!player || player.isMouseLocked()) return false;
+      placerOf(win)?.reset();
       return true;
     default:
       return false;

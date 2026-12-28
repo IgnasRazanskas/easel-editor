@@ -120,6 +120,7 @@ interface RunningGame extends Game {
   player: number;
   /** Whether it waits, like the first player while its scene is edited. */
   paused: boolean;
+  isMouseLocked: boolean;
   /** The page that said last that the game has started. */
   page?: Vite.WebSocketClient;
 }
@@ -139,6 +140,8 @@ export interface ServedGame {
   ask: (session: string, request: LiveRequest) => void;
   /** Tells that game how to draw its picture in the Scene view, and asks about it. */
   look: (session: string, request: LivePictureRequest) => void;
+  /** Whether the game has the mouse for itself, so keys with Ctrl or Shift are for it too. */
+  isMouseLocked: () => boolean;
   /** Call this when nobody plays the game anymore. */
   remove: () => void;
 }
@@ -200,7 +203,7 @@ export class PlayServer {
     const busy = new Set([...this.games.values()].map((game) => game.player));
     let player = 1;
     while (busy.has(player)) player++;
-    const served: RunningGame = { ...game, player, paused: false };
+    const served: RunningGame = { ...game, player, paused: false, isMouseLocked: false };
     this.games.set(id, served);
     return {
       url: new URL(PAGE_PATH + id, origin).href,
@@ -218,6 +221,7 @@ export class PlayServer {
       // Only to its page, as this can be a lot.
       ask: (session, request) => served.page?.send('easel:live', { ...request, id, session }),
       look: (session, request) => served.page?.send('easel:look', { ...request, id, session }),
+      isMouseLocked: () => served.isMouseLocked,
       remove: () => this.games.delete(id),
     };
   }
@@ -340,7 +344,10 @@ export class PlayServer {
       game.onLive(message);
     });
     server.ws.on('easel:mouse-lock', (data: unknown) => {
-      gameOf(data)?.onMouseLock?.(asRecord(data)['isLocked'] === true);
+      const game = gameOf(data);
+      if (!game) return;
+      game.isMouseLocked = asRecord(data)['isLocked'] === true;
+      game.onMouseLock?.(game.isMouseLocked);
     });
     server.ws.on('easel:skip', (data: unknown) => {
       if (gameOf(data)) onSkip();

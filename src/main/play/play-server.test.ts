@@ -255,6 +255,7 @@ it('asks the page of Play in Editor what is in the game, and passes on what it t
 
   tell({ id: 'unknown', isLocked: true }, 'easel:mouse-lock');
   tell({ id, isLocked: true }, 'easel:mouse-lock');
+  await expect.poll(() => game.isMouseLocked()).toBe(true);
   tell({ id }, 'easel:mouse-lock');
   await expect.poll(() => onMouseLock.mock.calls).toEqual([[true], [false]]);
 

@@ -3,6 +3,7 @@ import { BUILTIN_MESHES } from '../shared/builtin-assets';
 import { IpcChannel, type MenuAction, type MenuCommand, type PackageCommand } from '../shared/ipc';
 import { OBJECT_ACTION_GROUPS, OBJECT_ACTION_LABELS } from '../shared/object-actions';
 import { acceleratorOf, parseShortcut } from '../shared/shortcuts';
+import { placerOf } from './window-place';
 
 /** The item that opens the list of all actions, which does not list itself. */
 const FIND_ACTION = 'view.find-action';
@@ -212,7 +213,18 @@ export function buildMenu(
           click: send({ kind: 'find-action' }),
         },
         { type: 'separator' },
-        { role: 'reload' },
+        {
+          id: 'view.reload',
+          label: 'Reload',
+          accelerator: 'CmdOrCtrl+R',
+          click: (_item, focused) => {
+            const win = focused ?? actions.getWindow();
+            if (!win) return;
+            // Also a way out if the window is somewhere it cannot be used.
+            placerOf(win)?.reset();
+            if ('webContents' in win) win.webContents.reload();
+          },
+        },
         { role: 'toggleDevTools' },
         { type: 'separator' },
         { role: 'resetZoom' },

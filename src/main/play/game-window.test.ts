@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGameWindow } from './game-window';
 
-const { views } = vi.hoisted(() => ({ views: [] as FakeView[] }));
+const { views, resetWindow } = vi.hoisted(() => ({
+  views: [] as FakeView[],
+  resetWindow: vi.fn(),
+}));
 
 interface FakeView {
   bounds: { x: number; y: number; width: number; height: number };
@@ -39,17 +42,23 @@ vi.mock('electron', async () => {
   }
   return { BaseWindow, BrowserWindow: BaseWindow, Menu: {}, WebContentsView };
 });
+vi.mock('../window-place', () => ({
+  WindowPlacer: class {
+    options = {};
+    attach(): void {}
+  },
+  placerOf: () => ({ reset: resetWindow }),
+}));
 vi.mock('../window', () => ({ APP_ICON: '', openLinksInBrowser: () => undefined }));
 
 const savePlaySplit = vi.fn();
+let isMouseLocked = false;
 
 /** Opens a window with two players, whose split was left at 30%. */
 function open(): { left: FakeView; divider: FakeView; mouse: (...event: Mouse) => void } {
-  const player = { partition: 'p', url: 'http://localhost/' };
-  createGameWindow([player, player] as never, undefined, {
-    readPlaySplit: () => 0.3,
-    savePlaySplit,
-  });
+  const player = { partition: 'p', url: 'http://localhost/', isMouseLocked: () => isMouseLocked };
+  const settings = { readPlaySplit: () => 0.3, savePlaySplit };
+  createGameWindow([player, player] as never, undefined, settings, 'windows.json');
   const [left, , divider] = views as [FakeView, FakeView, FakeView];
   const mouse = (type: string, button: string, x: number): void =>
     divider.webContents.emit('before-mouse-event', {}, { type, button, x });
@@ -88,4 +97,19 @@ describe('the divider of a Play window', () => {
     expect(left.bounds.width).toBe(500);
     expect(savePlaySplit).toHaveBeenLastCalledWith(0.5);
   });
+});
+
+it('puts the window back with Ctrl+R, unless the game has locked the mouse', () => {
+  const { left } = open();
+  const input = { type: 'keyDown', key: 'r', code: 'KeyR', control: true };
+  const press = (): boolean => {
+    const event = { preventDefault: vi.fn() };
+    left.webContents.emit('before-input-event', event, input);
+    return event.preventDefault.mock.calls.length > 0;
+  };
+  expect(press()).toBe(true);
+  expect(resetWindow).toHaveBeenCalledOnce();
+  isMouseLocked = true;
+  expect(press()).toBe(false);
+  expect(resetWindow).toHaveBeenCalledOnce();
 });

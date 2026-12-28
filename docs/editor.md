@@ -77,6 +77,18 @@ The editor window does not show the version of Easel or whether there is an upda
 
 ## The editor window
 
+The window opens where it was closed last: on the same monitor, in the same size, and maximized or in full
+screen if it was. This is remembered for the user and the computer, for all projects, under `editor` in
+`windows.json` next to [`preferences.json`](projects.md#code-editor), and not in the project. If its title
+bar would not be on any screen, for example because the second monitor is off now, the window opens in the
+middle of a screen that is there, and it gets smaller if it does not fit. A minimized window is remembered
+as it was before.
+
+`Ctrl+R` (`Cmd+R` on macOS), or **View ▸ Reload**, starts the editor over and puts the window back: not
+maximized or in full screen, 1440 × 900 or what fits, in the middle of the main monitor. [Play
+windows](#play) remember their place too. The list of projects and the Settings window always open in the
+middle, in the same size.
+
 While a project opens, a white easel covers the window, and a brush paints its canvas over and over. The
 text below it is **Reading the project…**, then **Loading the scene…** until the meshes, splats and images of the scene
 are there, which it waits for at most 10 seconds. Clicks, shortcuts and most menu commands do nothing
@@ -1597,12 +1609,12 @@ and dragging clips into the graph are unsupported.
 
 ## Menus
 
-| Menu       | Items                                                                                                                                                                                                                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`)                                                                                              |
-| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window, Play in Editor                                                                                                                                                                    |
-| GameObject | Create Empty, 3D Object ▸ the seven meshes, Transform ▸ the [Transform actions](#transform-actions)                                                                                                                                                                                                     |
-| View       | [Find Action…](#finding-actions) (`Ctrl+T`), Reload, Toggle Developer Tools, Actual Size, Zoom In, Zoom Out, Toggle Full Screen, [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout |
+| Menu       | Items                                                                                                                                                                                                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`)                                                                                                         |
+| Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window, Play in Editor                                                                                                                                                                               |
+| GameObject | Create Empty, 3D Object ▸ the seven meshes, Transform ▸ the [Transform actions](#transform-actions)                                                                                                                                                                                                                |
+| View       | [Find Action…](#finding-actions) (`Ctrl+T`), Reload (`Ctrl+R`), Toggle Developer Tools, Actual Size, Zoom In, Zoom Out, Toggle Full Screen, [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout |
 
 If linked packages [add commands](editor-packages.md#commands), there is a fifth menu, **Packages**,
 with a menu for each of these packages. Some of their commands can be in the **File** menu, below
@@ -1701,6 +1713,7 @@ without `scripts`, also for a prefab. Easel writes and deletes them, so do not e
 | Console panel                | `Ctrl+Shift+C` (`Cmd+Shift+C` on macOS)                                           |
 | Fill the window with a panel | `Shift+Space`, also in the game unless it locked the mouse; again or `Esc` to end |
 | Settings                     | `Ctrl+,` (`Cmd+,` on macOS)                                                       |
+| Reload, and reset the window | `Ctrl+R` (`Cmd+R` on macOS); in a Play window it only resets the window           |
 
 Packages can add shortcuts for their tools and commands, but not replace any of these.
 
@@ -1807,6 +1820,14 @@ The split is remembered for you and the project, as `playSplit` in
 [`.easel/user.json`](projects.md#settings-in-easel): the share of the left game, from `0.1` to `0.9`,
 default `0.5`. The next window with two instances starts with the split you set last. Windows that
 are open already keep their own.
+
+A Play window opens where the last one was left, also in size, maximized or in full screen, as the
+[editor window](#the-editor-window) does. This is under `play` in `windows.json`, the same for all projects
+and for one or two instances. While another Play window is open, the new one opens a little below and to the
+right of it in the same size. The full screen that a game asks for itself (`requestFullscreen`) is not
+remembered. `Ctrl+R` (`Cmd+R` on macOS) in a Play window puts it in the middle of the main monitor with a
+picture of 1280 × 720, and the game goes on; `F5` starts the game over. While the game has locked the mouse,
+`Ctrl+R` goes to the game; press `Esc` first to free the mouse.
 
 The choice affects future launches. The count is remembered for you and the project, as
 `playInstances` (`1` or `2`, default `1`) in [`.easel/user.json`](projects.md#settings-in-easel),

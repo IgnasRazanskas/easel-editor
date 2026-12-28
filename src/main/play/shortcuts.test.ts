@@ -38,6 +38,13 @@ describe('gameShortcut', () => {
     expect(gameShortcut(press('I', CTRL_SHIFT), 'darwin')).toBeNull();
   });
 
+  it('puts the window back with Ctrl+R', () => {
+    expect(gameShortcut(press('r', { control: true }), 'win32')).toBe('resetWindow');
+    expect(gameShortcut(press('r', { meta: true }), 'darwin')).toBe('resetWindow');
+    expect(gameShortcut(press('r'), 'win32')).toBeNull();
+    expect(gameShortcut(press('R', CTRL_SHIFT), 'win32')).toBeNull();
+  });
+
   it('leaves other keys to the game', () => {
     expect(gameShortcut(press('I', { control: true }), 'win32')).toBeNull();
     expect(gameShortcut(press('I', { shift: true }), 'win32')).toBeNull();

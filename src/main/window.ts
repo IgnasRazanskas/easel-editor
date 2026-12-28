@@ -6,6 +6,7 @@ import {
   type WebContents,
 } from 'electron';
 import { join } from 'node:path';
+import type { WindowPlacer } from './window-place';
 import icon from '../../resources/icon.png?asset';
 
 /** The icon of every window, in the taskbar and the corner of the title bar. */
@@ -14,14 +15,22 @@ export const APP_ICON = icon;
 /** What a window shows. The page reads this from the address, see `renderer/src/main.ts`. */
 export type Page = 'editor' | 'launcher' | 'settings';
 
-/** Creates a window that appears once its page is ready to be shown. */
-export function createWindow(page: Page, options: BrowserWindowConstructorOptions): BrowserWindow {
+/**
+ * Creates a window that appears once its page is ready to be shown.
+ * @param placer Remembers where the window is.
+ */
+export function createWindow(
+  page: Page,
+  options: BrowserWindowConstructorOptions,
+  placer?: WindowPlacer,
+): BrowserWindow {
   const win = new BrowserWindow({
     show: false,
     backgroundColor: '#1e1e1e',
     title: 'Easel',
     icon: APP_ICON,
     ...options,
+    ...placer?.options,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -31,7 +40,10 @@ export function createWindow(page: Page, options: BrowserWindowConstructorOption
       webviewTag: page === 'editor',
     },
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    placer?.attach(win); // maximizing it would show it before
+    win.show();
+  });
 
   openLinksInBrowser(win.webContents);
 

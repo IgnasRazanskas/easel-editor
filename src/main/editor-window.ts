@@ -60,6 +60,7 @@ import type { ProjectSession } from './projects/session';
 import { PackagePrograms } from './programs/package-programs';
 import { ProgramDownloads } from './programs/program-downloads';
 import { createWindow } from './window';
+import { WindowPlacer } from './window-place';
 
 /** The editor, with the project that is open in it. */
 export class EditorWindow {
@@ -104,6 +105,8 @@ export class EditorWindow {
   readonly claudeTools: EditorTools;
   /** What packages add to that, as the editor UI told. */
   private addedTools: PackageTool[] = [];
+  /** Where the windows were, for all projects. */
+  private readonly placesFile = join(app.getPath('userData'), 'windows.json');
 
   /** @param openFile Shows a place in a file of the project in the user's code editor. */
   constructor(
@@ -126,8 +129,8 @@ export class EditorWindow {
     this.phoneServer = new PhoneServer(path, playCache);
     this.recovery = new RecoveryFiles(path);
 
-    const size = { width: 1440, height: 900, minWidth: 900, minHeight: 600 };
-    const win = createWindow('editor', size);
+    const placer = new WindowPlacer(this.placesFile, 'editor', { width: 1440, height: 900 });
+    const win = createWindow('editor', { minWidth: 900, minHeight: 600 }, placer);
     this.window = win;
     this.gameView = new GameView(win, {
       toggle: () => send(IpcChannel.MenuCommand, { kind: 'play-in-editor' }),
@@ -277,7 +280,8 @@ export class EditorWindow {
     }
     let game: GameWindow;
     try {
-      game = createGameWindow(players, [...this.games.keys()].at(-1), this.session.settings);
+      const previous = [...this.games.keys()].at(-1);
+      game = createGameWindow(players, previous, this.session.settings, this.placesFile);
     } catch (error) {
       remove();
       throw error;

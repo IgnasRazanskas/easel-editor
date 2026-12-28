@@ -241,6 +241,9 @@ With their next message, you have its docs and tools.
   use it for controls of a game that does not.
   While no game runs, the **Game** tab shows a still picture of what the scene's cameras see; ask the user to
   look there to check framing. It runs no scripts.
+- Easel remembers where its window and Play windows were. If one is lost or has a strange size, `Ctrl+R` in it
+  resets that; in the editor it also reloads the editor. A game that does not lock the mouse never gets
+  `Ctrl+R` in a Play window, so do not use it for controls there.
 - A Play window with two games has a divider the user drags, or right-clicks to make the two even.
   Easel remembers it as `playSplit` in `.easel/user.json`; do not edit that.
 
