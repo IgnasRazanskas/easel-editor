@@ -50,6 +50,7 @@ import './ui/package-manager.css';
 import './ui/asset-picker.css';
 import { PrefabModeBar } from './ui/prefab-mode';
 import { ProjectController } from './ui/project-controller';
+import { keepProjectPicture } from './ui/project-picture';
 import { ProjectPanel } from './ui/project-panel';
 import { rememberView } from './ui/remember-view';
 import { watchSceneProblems } from './ui/scene-problems';
@@ -564,6 +565,9 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       await Promise.race([viewport?.settled(), timeout]);
     } finally {
       loading.close();
+    }
+    if (viewport && bridge) {
+      keepProjectPicture(editor, viewport, (picture) => bridge.savePicture(picture));
     }
   };
   void showScene();

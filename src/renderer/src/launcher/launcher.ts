@@ -115,7 +115,7 @@ export class Launcher {
   }
 
   private row(project: RecentProject): HTMLElement {
-    const { path, name, lastOpened, missing, icon: image, easel } = project;
+    const { path, name, lastOpened, missing, easel } = project;
     const time = h('span', {
       class: missing ? 'project-missing' : 'project-time',
       title: `Last opened ${new Date(lastOpened).toLocaleString()}`,
@@ -126,7 +126,7 @@ export class Launcher {
     const open = h(
       'button',
       { class: 'project-open', title: path, attrs: { type: 'button' } },
-      tile(name, path, missing, image),
+      tile(project),
       h(
         'span',
         { class: 'project-info' },
@@ -204,19 +204,20 @@ export function startLauncher(root: HTMLElement): void {
 }
 
 /**
- * What is beside a project: its app icon, or else its initial, in a colour that stays the same for its
- * folder, so it is found again at a glance. The letter is drawn by the style sheet, as it is only
- * decoration.
+ * What is beside a project: a picture of its scene, or else its app icon, or else its initial, in a
+ * colour that stays the same for its folder, so it is found again at a glance. The letter is drawn by
+ * the style sheet, as it is only decoration.
  */
-function tile(name: string, path: string, missing: boolean, image?: string): HTMLElement {
+function tile({ name, path, missing, icon: image, picture }: RecentProject): HTMLElement {
   const element = h('span', { class: 'project-tile', attrs: { 'aria-hidden': 'true' } });
   if (missing) {
     element.appendChild(icon('warning'));
     return element;
   }
-  if (image !== undefined) {
-    element.classList.add('has-icon');
-    element.appendChild(h('img', { attrs: { src: image, alt: '' } }));
+  const src = picture ?? image;
+  if (src !== undefined) {
+    element.classList.add(picture === undefined ? 'has-icon' : 'has-picture');
+    element.appendChild(h('img', { attrs: { src, alt: '' } }));
     return element;
   }
   element.dataset['initial'] = ([...name.trim()][0] ?? '?').toUpperCase();

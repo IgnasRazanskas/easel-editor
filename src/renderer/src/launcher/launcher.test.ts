@@ -116,6 +116,14 @@ it('shows the app icon of a game in place of its initial', async () => {
   expect(gone?.querySelector('.project-tile img')).toBeNull();
 });
 
+it('shows the picture of a project rather than its app icon', async () => {
+  const picture = 'data:image/jpeg;base64,/9j/';
+  list = list.map((project) => ({ ...project, icon: 'data:image/png;base64,AA==', picture }));
+  await launcher.refresh();
+  const images = rows().map((row) => row.querySelector('.project-tile img')?.getAttribute('src'));
+  expect(images).toEqual([picture, undefined]);
+});
+
 it('shows the Easel of a project, and marks one that is newer', async () => {
   const [rocket, old] = list as [RecentProject, RecentProject];
   list = [

@@ -40,6 +40,8 @@ import { ComponentIcons, ICON_KINDS, iconAt, iconsIn, type ScreenIcon } from './
 import { CameraPreview, type PreviewedCamera } from './camera-preview';
 import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
+import type { Size } from './camera-preview-size';
+import { CameraShot } from './camera-shot';
 import { DrawPace } from './draw-pace';
 import { DrawnMeshes } from './drawn-meshes';
 import { EditorCamera } from './editor-camera';
@@ -532,6 +534,38 @@ export class Viewport {
   /** Resolves once the meshes, splats and images of what is shown are loaded, or could not be. */
   settled(): Promise<void> {
     return this.assets.settled();
+  }
+
+  /**
+   * Draws the scene from where the scene view looks at it, without the grid, gizmos and icons, and
+   * with what the user hid. Null in prefab mode, which shows only the prefab.
+   */
+  async takePicture(size: Size): Promise<ImageData | null> {
+    const { editor } = this;
+    if (editor.focus) return null;
+    const profile = shownProfile(editor);
+    const shot = new CameraShot(
+      { app: this.app, asGame: (layers, render) => this.asGame(layers, render) },
+      'Project Picture',
+    );
+    try {
+      return await shot.take(
+        {
+          name: 'Scene view',
+          camera: this.editorCamera.camera,
+          aspect: size.width / size.height,
+          layers: editor.library.game.layers.map(({ name }) => name),
+          // As in the view, everything is sharp.
+          profile: profile && {
+            ...profile,
+            depthOfField: { ...profile.depthOfField, enabled: false },
+          },
+        },
+        size,
+      );
+    } finally {
+      shot.dispose();
+    }
   }
 
   /** What the scene view looks at, and from where. A scene that is opened starts with the default. */

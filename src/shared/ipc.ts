@@ -571,6 +571,8 @@ export interface EaselBridge {
    * user: it is kept in the project, but out of version control.
    */
   saveUserSettings(settings: object): void;
+  /** Keeps a picture of the project for the list of projects. @param picture A small JPEG. */
+  savePicture(picture: Uint8Array): Promise<void>;
   /** The controls of the Scene view the user chose in the Settings window, for all projects. */
   readSceneViewControls(): Promise<SceneViewControls>;
   /**
@@ -691,6 +693,7 @@ export const IpcChannel = {
   CodeChecked: 'easel:code-checked',
   GameMessages: 'easel:game-messages',
   SaveUserSettings: 'easel:save-user-settings',
+  SavePicture: 'easel:save-picture',
   ReadSceneViewControls: 'easel:read-scene-view-controls',
   Play: 'easel:play',
   UpdatePlay: 'easel:update-play',

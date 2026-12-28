@@ -261,6 +261,7 @@ const bridge: EaselBridge = {
   openInCodeEditor: (path, place) =>
     ipcRenderer.invoke(IpcChannel.OpenInCodeEditor, path, place) as Promise<void>,
   saveUserSettings: (settings) => ipcRenderer.send(IpcChannel.SaveUserSettings, settings),
+  savePicture: (picture) => ipcRenderer.invoke(IpcChannel.SavePicture, picture) as Promise<void>,
   readSceneViewControls: () =>
     ipcRenderer.invoke(IpcChannel.ReadSceneViewControls) as Promise<SceneViewControls>,
   play: (scene, instances, document, path) =>

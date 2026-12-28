@@ -18,15 +18,19 @@ The header of that page has the title **Projects**, the field **Search projects*
 Project…** and the blue **New Project**. Below is a table of the projects opened before, the last one at the
 top, with these columns, which cannot be sorted another way:
 
-- **Name**: a tile, the name and the folder.
+- **Name**: a picture, the name and the folder.
 - **Last opened**, such as **3 hours ago**. A project whose folder is gone is marked **Folder not found**
-  there, with a warning sign instead of the tile.
+  there, with a warning sign instead of the picture.
 - **Version**: the newest [version of Easel](projects.md#settings-in-easel) that it was used with, such as
   **Easel 0.1.0**. A version that is newer than the Easel that is running is red, and Easel asks before it
   opens that project. A project that was not opened since Easel notes its version shows none.
 
-The tile shows the [app icon](game-settings.md#app-icon) of the game, or else the first letter of its name,
-in one of seven colors picked from the folder's path; the color cannot be chosen.
+The picture shows the scene as the Scene view showed it, without the grid, gizmos and icons. Easel makes it
+when a project has opened and after each save of the scene, but not in prefab mode, and keeps it in
+`.easel/picture/scene.jpg` (240 × 150, not in version control). It cannot be chosen. A project without one,
+such as one that was not opened since Easel makes them, has the
+[app icon](game-settings.md#app-icon) of the game there, or else the first letter of its name, in one of
+seven colors picked from the folder's path.
 
 ```
 ┌ Easel ────────┬──────────────────────────────────────────────────────────────

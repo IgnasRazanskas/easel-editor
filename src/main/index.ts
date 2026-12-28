@@ -84,6 +84,7 @@ import { developmentVersion, isNewerEasel, questionAboutNewer } from './projects
 import type { Question } from './projects/package-question';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
+import { isPicture, readPicture, writePicture } from './projects/project-picture';
 import { isRecoveryKind, isRecoveryPart } from './projects/recovery';
 import { appIconFile, tileIcon } from './projects/app-icon';
 import { ProjectRegistry } from './projects/registry';
@@ -726,6 +727,12 @@ function registerEditorIpc(): void {
     senderOf(event)?.session.settings.saveUser(settings);
   });
 
+  ipcMain.handle(IpcChannel.SavePicture, (event, picture: unknown) => {
+    if (!isPicture(picture)) throw new TypeError('savePicture expects a small JPEG');
+    const sender = senderOf(event);
+    if (sender) writePicture(sender.session.project.path, picture);
+  });
+
   ipcMain.handle(IpcChannel.ReadSceneViewControls, () => readSceneViewControls(preferencesFile));
 
   ipcMain.handle(
@@ -1065,14 +1072,16 @@ function showMenu(packageCommands: readonly PackageCommand[] = []): void {
   }
 }
 
-/** A project of the launcher's list with its Easel and the app icon of its game, if it has them. */
+/** A project of the launcher's list with its Easel, picture and app icon, if it has them. */
 function withDetails(project: RecentProject): RecentProject {
   if (project.missing) return project;
   const file = appIconFile(project.path);
   const icon = file === null ? undefined : tileIcon(nativeImage.createFromPath(file));
+  const picture = readPicture(project.path);
   const easel = new ProjectSettings(project.path).readEasel();
   return {
     ...project,
+    ...(picture === undefined ? {} : { picture }),
     ...(icon === undefined ? {} : { icon }),
     ...(easel
       ? { easel: { version: easel.version, isNewer: isNewerEasel(easel, runningVersion()) } }
