@@ -269,7 +269,8 @@ windows [pause while editing](#editing-while-the-game-runs) (`pausePlayWhileEdit
 the [sidebar for packages](editor.md#sidebar-and-tools-of-packages) (`sceneSidebar`:
 `{ "open": false, "tab": "", "width": 260, "sections": {} }`, where `tab` is the title of the tab used last, `width` is `160` to `600` and `sections` says
 whether a section that the user folded or unfolded is open, such as `"map-prototyper/blocks": false`), the AI,
-model, effort and permissions of [new chats in AI Code](claude-code.md#model-effort-and-permissions) (`newChat`), what
+model, effort and permissions of [new chats in AI Code](claude-code.md#model-effort-and-permissions) (`newChat`), the message there that was not
+[sent yet](claude-code.md#the-panel) (`chatDraft`: a text, default `""`), what
 [packages remember](editor-packages.md#remembering-values) (`packages`: an object of values for each
 package, by its name), where
 [Build Game](editor.md#build-game) builds to (`buildDestinations`:

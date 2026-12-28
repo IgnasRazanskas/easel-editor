@@ -53,6 +53,8 @@ export interface ClaudeContext {
   notify(message: string): void;
   /** Remembers what new chats of the project begin with. */
   saveNewChat(options: NewChatOptions): void;
+  /** Remembers a message that was not sent yet, or that there is none. */
+  saveDraft(text: string): void;
 }
 
 const INSTALLATIONS: Readonly<Record<AgentId, { page: string; signIn: string }>> = {
@@ -241,7 +243,10 @@ export class ClaudePanel {
       e.preventDefault();
       void this.send();
     });
-    this.input.addEventListener('input', () => this.updateComposer());
+    this.input.addEventListener('input', () => {
+      this.context.saveDraft(this.input.value);
+      this.updateComposer();
+    });
     this.element.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.isComposing || !this.isWorking || this.view !== 'chat') return;
       e.preventDefault();
@@ -283,6 +288,13 @@ export class ClaudePanel {
     this.lastChosen = options;
     this.render();
     void this.readModels(this.options.agent);
+  }
+
+  /** Call when the project is opened, with the message that was not sent the last time. */
+  setDraft(text: string): void {
+    if (this.input.value !== '') return; // the user has begun with another one
+    this.input.value = text;
+    this.updateComposer();
   }
 
   /** Moves the keyboard to the message. */
@@ -415,6 +427,8 @@ export class ClaudePanel {
       if (this.input.value === '') this.input.value = text;
     } finally {
       this.isSending = false;
+      // Only now, so that it is still there if Easel closes before it was sent.
+      this.context.saveDraft(this.input.value);
       this.updateComposer();
     }
   }

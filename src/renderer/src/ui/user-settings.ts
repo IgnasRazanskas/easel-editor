@@ -64,6 +64,8 @@ export interface UserSettings {
   sceneSidebar: SidebarView;
   /** What new chats in the AI Code panel begin with. */
   newChat: NewChatOptions;
+  /** What is written in the AI Code panel and was not sent yet. */
+  chatDraft: string;
   /** What packages that extend the editor remember, by the name of the package and their keys. */
   packages: Record<string, Record<string, unknown>>;
 }
@@ -83,6 +85,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   buildStepDestinations: {},
   sceneSidebar: DEFAULT_SIDEBAR,
   newChat: DEFAULT_NEW_CHAT_OPTIONS,
+  chatDraft: '',
   packages: {},
 };
 
@@ -166,6 +169,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     buildStepDestinations,
     sceneSidebar,
     newChat,
+    chatDraft,
     packages,
   } = asRecord(value);
   const { folder, zip, windows } = asRecord(buildDestinations);
@@ -269,6 +273,7 @@ export function parseUserSettings(value: unknown): UserSettings {
       ),
     },
     newChat: readNewChatOptions(newChat),
+    chatDraft: typeof chatDraft === 'string' ? chatDraft : defaults.chatDraft,
     // Only the packages know what they are.
     packages: Object.fromEntries(
       Object.entries(asRecord(packages)).map(([name, values]) => [name, asRecord(values)]),

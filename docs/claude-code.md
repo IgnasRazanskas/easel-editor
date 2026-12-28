@@ -68,6 +68,9 @@ of a tab opens the closed panel [on that bar](editor.md#arranging-the-panels). I
   the game, and lists the latest chats.
 - `Enter` sends the message and `Shift+Enter` starts a new line. The line above the message shows the
   scene or prefab that is open and what is selected, which the AI is told with it.
+- A message that was not sent yet stays there after Easel is closed or reloaded, until it is sent or deleted.
+  There is one for the panel, whichever chat is open. It is remembered for each user and project, as the text
+  `chatDraft` in [`.easel/user.json`](projects.md#settings-in-easel), which is not in version control.
 - Replies appear while they are written, as formatted text. Web links open in the browser, and links
   to files of the project in the [code editor](projects.md#code-editor).
 - Each thing the AI does is a card with an icon for the tool, such as a pencil for a change of a

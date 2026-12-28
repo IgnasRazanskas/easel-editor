@@ -50,6 +50,8 @@ let history: ProjectHistory;
 let isShown: boolean;
 /** What the project remembers for new chats. */
 let newChat: NewChatOptions;
+/** The message that it remembers. */
+let draft: string;
 let update: (update: ChatUpdate) => void;
 let tasks: TaskList;
 let updateTasks: (list: TaskList) => void;
@@ -91,11 +93,13 @@ const context = {
   replaceFiles: <T>(action: () => Promise<T>) => beforeReplacing().then(action),
   notify: vi.fn(),
   saveNewChat: (options: NewChatOptions) => void (newChat = options),
+  saveDraft: (text: string) => void (draft = text),
 };
 
 beforeEach(async () => {
   vi.clearAllMocks();
   newChat = DEFAULT_NEW_CHAT_OPTIONS;
+  draft = '';
   stored = chat();
   tasks = structuredClone(EMPTY_TASK_LIST);
   const agents = {
@@ -112,6 +116,7 @@ async function openPanel(): Promise<void> {
   panel = new ClaudePanel(bridge, context);
   document.body.replaceChildren(panel.element);
   panel.setNewChat(newChat);
+  panel.setDraft(draft);
   await panel.refresh();
 }
 
@@ -352,6 +357,23 @@ it('does not allow everything in new chats after Allow All in This Chat', async 
   expect(newChat).toMatchObject({ edits: 'ask', claude: { model: 'sonnet' } });
   await click('New Chat');
   expect(find<HTMLSelectElement>('[aria-label="Permissions"]').value).toBe('ask');
+});
+
+it('keeps a message that was not sent, until it is', async () => {
+  const input = () => find<HTMLTextAreaElement>('.claude-composer textarea');
+  input().value = 'Make a door\nthat opens';
+  input().dispatchEvent(new Event('input'));
+  await openPanel();
+  expect(input().value).toBe('Make a door\nthat opens');
+  expect(buttonOf('Send').disabled).toBe(false);
+
+  bridge.send.mockRejectedValueOnce(new Error('No connection'));
+  await write(input().value);
+  expect(draft).toBe('Make a door\nthat opens');
+  await write(input().value);
+  expect(draft).toBe('');
+  await openPanel();
+  expect(input().value).toBe('');
 });
 
 it('starts a chat with ChatGPT, which has its own models', async () => {

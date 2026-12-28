@@ -516,8 +516,12 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     },
     notify,
     saveNewChat: (newChat) => settings.update({ newChat }),
+    saveDraft: (chatDraft) => settings.update({ chatDraft }),
   });
-  settings.events.on('loaded', ({ newChat }) => claude.setNewChat(newChat));
+  settings.events.on('loaded', ({ newChat, chatDraft }) => {
+    claude.setNewChat(newChat);
+    claude.setDraft(chatDraft);
+  });
   layout.claudeView.replaceChildren(claude.element);
   const refreshClaude = (): void => void claude.refresh();
   layout.onShow('claude', refreshClaude);

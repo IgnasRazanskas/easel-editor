@@ -28,8 +28,9 @@ rest in proportion. You cannot arrange or resize them; the user drags tabs and b
 
 The user sees below each answer how many tokens it took. You cannot see that. If they do not want to be
 asked for permissions, they can choose **Allow everything** in the list below the message. Easel remembers
-that, like the AI, model and effort, for their new chats in this project. Never change `newChat` in
-`.easel/user.json` yourself.
+that, like the AI, model and effort, for their new chats in this project. It also
+keeps a message that they have not sent yet. Never change `newChat` or `chatDraft` in `.easel/user.json`
+yourself.
 
 Which version of Easel this is, what is new in it and whether there is an update is in the
 **Changelog** of the list of projects (**File ▸ All Projects…**). You cannot see it or update Easel, so

@@ -65,6 +65,7 @@ describe('parseUserSettings', () => {
         claude: { model: 'opus', effort: 'medium' },
         chatgpt: { model: null, effort: null },
       },
+      chatDraft: 'Make a door\nthat opens',
       packages: { maps: { grid: 0.5, colors: ['#fff'] } },
     };
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
@@ -113,6 +114,7 @@ describe('parseUserSettings', () => {
         width: 9000,
         sections: { 'maps/blocks': 'yes', 'maps/cuts': true },
       },
+      chatDraft: 5,
       newChat: { agent: 'other', edits: 'yes', claude: { model: '-x', effort: 'low' } },
       packages: { maps: 7 },
       scenes: {
@@ -146,6 +148,7 @@ describe('parseUserSettings', () => {
       buildDestinations: { folder: '', zip: 'game.zip', windows: '' },
       buildStepDestinations: {},
       sceneSidebar: { open: false, tab: '', width: 600, sections: { 'maps/cuts': true } },
+      chatDraft: '',
       newChat: {
         ...DEFAULT_USER_SETTINGS.newChat,
         claude: { model: null, effort: 'low' },
