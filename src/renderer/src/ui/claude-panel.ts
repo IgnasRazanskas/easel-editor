@@ -2,10 +2,9 @@ import {
   AGENT_EFFORTS,
   AGENT_NAMES,
   AGENTS,
-  DEFAULT_CHAT_OPTIONS,
+  DEFAULT_NEW_CHAT_OPTIONS,
   EFFORT_NAMES,
   PROGRAM_NAMES,
-  readChatOptions,
   type AgentId,
   type Chat,
   type ChatItem,
@@ -19,12 +18,12 @@ import {
   type ClaudeModel,
   type ClaudeState,
   type HistoryPoint,
+  type NewChatOptions,
   type PermissionAnswer,
   type ProjectHistory,
 } from '../../../shared/claude';
 import type { TaskList } from '../../../shared/claude-tasks';
 import type { ClaudeBridge } from '../../../shared/ipc';
-import { asRecord } from '../../../shared/records';
 import { timeAgo } from '../launcher/time-ago';
 import { agentMark, agentOptions, chosenAgent } from './agent-mark';
 import { HistoryView } from './claude-history';
@@ -52,13 +51,10 @@ export interface ClaudeContext {
    */
   replaceFiles<T>(action: () => Promise<T>): Promise<T>;
   notify(message: string): void;
+  /** Remembers what new chats of the project begin with. */
+  saveNewChat(options: NewChatOptions): void;
 }
 
-/**
- * Where it is remembered who new chats are with, and the model and effort for each. They are the
- * same for all projects.
- */
-export const OPTIONS_KEY = 'easel.claude';
 const INSTALLATIONS: Readonly<Record<AgentId, { page: string; signIn: string }>> = {
   claude: { page: 'https://code.claude.com/docs/en/setup', signIn: 'claude' },
   chatgpt: { page: 'https://developers.openai.com/codex/cli', signIn: 'codex login' },
@@ -73,8 +69,6 @@ const STATE_TEXTS: Record<ChatState, string> = {
   running: 'is working…',
   waiting: 'waits for your answer.',
 };
-/** The model and effort that were chosen last for one of them. */
-type Choice = Pick<ChatOptions, 'model' | 'effort'>;
 
 /** What a new chat says that it can do. */
 const ABILITIES: readonly [IconName, string][] = [
@@ -96,8 +90,8 @@ export class ClaudePanel {
   private readonly chats = new Map<string, ChatSummary>();
   /** The open chat. Null for a new one that has no messages yet. */
   private chat: Chat | null = null;
-  private readonly choices: Record<AgentId, Choice>;
-  private newOptions: ChatOptions;
+  /** What was chosen last, in any chat. */
+  private lastChosen: NewChatOptions = DEFAULT_NEW_CHAT_OPTIONS;
   /** Those whose program is asked for its models, or was. */
   private readonly askedForModels = new Set<AgentId>();
   private view: 'chat' | 'chats' | 'tasks' | 'history' = 'chat';
@@ -165,7 +159,7 @@ export class ClaudePanel {
     attrs: { 'aria-label': 'Effort' },
   });
   private readonly edits = h('select', {
-    title: 'What the AI has to ask you for in this chat',
+    title: 'What the AI has to ask you for in this chat, and in new ones',
     attrs: { 'aria-label': 'Permissions' },
   });
   private readonly sendButton = h('button', {
@@ -196,9 +190,6 @@ export class ClaudePanel {
     private readonly bridge: ClaudeBridge | undefined,
     private readonly context: ClaudeContext,
   ) {
-    const { agent, choices } = loadChoices();
-    this.choices = choices;
-    this.newOptions = { ...DEFAULT_CHAT_OPTIONS, agent, ...choices[agent] };
     this.stopButton.title = 'Stop (Esc)';
     this.stopButton.prepend(icon('stop'));
     this.sendButton.prepend(icon('send'));
@@ -287,6 +278,13 @@ export class ClaudePanel {
     return this.read(this.bridge);
   }
 
+  /** Call when the project is opened, with what was saved for it. */
+  setNewChat(options: NewChatOptions): void {
+    this.lastChosen = options;
+    this.render();
+    void this.readModels(this.options.agent);
+  }
+
   /** Moves the keyboard to the message. */
   focus(): void {
     if (this.view === 'tasks') this.tasks.focus();
@@ -308,12 +306,6 @@ export class ClaudePanel {
         );
         if (isSame) return; // everything else arrives as an update
         this.state = state;
-        // Whoever has only one of the programs does not have to choose it.
-        const { agent } = this.newOptions;
-        const other = AGENTS.find((id) => this.hasProgram(id));
-        if (!this.hasProgram(agent) && other) {
-          this.newOptions = { ...this.newOptions, agent: other, ...this.choices[other] };
-        }
         this.tasks.show(state.tasks);
         this.chats.clear();
         for (const chat of state.chats) this.chats.set(chat.id, chat);
@@ -367,6 +359,16 @@ export class ClaudePanel {
 
   private get options(): ChatOptions {
     return this.chat?.options ?? this.newOptions;
+  }
+
+  /** What a new chat begins with. */
+  private get newOptions(): ChatOptions {
+    const { agent: chosen, edits } = this.lastChosen;
+    // Whoever has only one of the programs does not have to choose it.
+    const agent = this.hasProgram(chosen)
+      ? chosen
+      : (AGENTS.find((id) => this.hasProgram(id)) ?? chosen);
+    return { agent, ...this.lastChosen[agent], edits };
   }
 
   private get isWorking(): boolean {
@@ -436,8 +438,7 @@ export class ClaudePanel {
 
   /** Only for a new chat: no other program has what was said in one. */
   private changeAgent(agent: AgentId): void {
-    this.newOptions = { ...this.newOptions, agent, ...this.choices[agent] };
-    saveChoices(agent, this.choices);
+    this.remember({ agent });
     this.render();
     this.askedForModels.delete(agent); // again if it failed, such as when nobody was signed in
     void this.readModels(agent);
@@ -447,16 +448,24 @@ export class ClaudePanel {
     const options = { ...this.options, ...change };
     const { efforts } = this.findModel(options.model) ?? {};
     if (options.effort && efforts && !efforts.includes(options.effort)) options.effort = null;
-    // Not that it can edit without asking: that is a choice for each chat.
-    this.newOptions = this.chat ? { ...options, edits: this.newOptions.edits } : options;
-    this.choices[options.agent] = { model: options.model, effort: options.effort };
-    saveChoices(options.agent, this.choices);
+    const { agent, model, effort } = options;
+    this.remember({
+      agent,
+      [agent]: { model, effort },
+      // Not those of an open chat, which can come from Allow All in This Chat.
+      ...(change.edits ? { edits: change.edits } : {}),
+    });
     const { chat } = this;
     if (chat) {
       chat.options = options;
       await this.attempt((bridge) => bridge.configure(chat.id, options));
     }
     this.renderOptions();
+  }
+
+  private remember(change: Partial<NewChatOptions>): void {
+    this.lastChosen = { ...this.lastChosen, ...change };
+    this.context.saveNewChat(this.lastChosen);
   }
 
   private async openChat(id: string): Promise<void> {
@@ -499,7 +508,6 @@ export class ClaudePanel {
   }
 
   private newChat(): void {
-    this.newOptions = { ...this.newOptions, edits: DEFAULT_CHAT_OPTIONS.edits };
     this.view = 'chat';
     this.show(null);
     this.focus();
@@ -889,28 +897,4 @@ function showIn(slot: HTMLElement, mark: Element): void {
 
 function summaryOf({ id, title, updated, options, state }: Chat): ChatSummary {
   return { id, title, updated, options, state };
-}
-
-function loadChoices(): { agent: AgentId; choices: Record<AgentId, Choice> } {
-  let saved: Record<string, unknown> = {};
-  try {
-    saved = asRecord(JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? 'null'));
-  } catch {
-    // not readable: start with the default
-  }
-  const read = (value: unknown): Choice => {
-    const { model, effort } = readChatOptions(value);
-    return { model, effort };
-  };
-  // From before there was ChatGPT, it has only the model and effort of Claude.
-  const choices = { claude: read(saved['claude'] ?? saved), chatgpt: read(saved['chatgpt']) };
-  return { agent: readChatOptions(saved).agent, choices };
-}
-
-function saveChoices(agent: AgentId, choices: Record<AgentId, Choice>): void {
-  try {
-    localStorage.setItem(OPTIONS_KEY, JSON.stringify({ agent, ...choices }));
-  } catch (error) {
-    console.error('The model of new chats could not be saved', error);
-  }
 }

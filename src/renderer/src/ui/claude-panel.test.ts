@@ -2,6 +2,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import {
   DEFAULT_CHAT_OPTIONS,
+  DEFAULT_NEW_CHAT_OPTIONS,
   KNOWN_MODELS,
   type AgentId,
   type Chat,
@@ -15,6 +16,7 @@ import {
   type PermissionAnswer,
   type PermissionRequest,
   type HistoryPoint,
+  type NewChatOptions,
   type ProjectHistory,
 } from '../../../shared/claude';
 import {
@@ -24,7 +26,7 @@ import {
   type TaskList,
 } from '../../../shared/claude-tasks';
 import type { ClaudeBridge } from '../../../shared/ipc';
-import { ClaudePanel, OPTIONS_KEY } from './claude-panel';
+import { ClaudePanel } from './claude-panel';
 
 const chat = (changes: Partial<Chat> = {}): Chat => ({
   id: 'one',
@@ -46,6 +48,8 @@ let state: ClaudeState;
 let stored: Chat;
 let history: ProjectHistory;
 let isShown: boolean;
+/** What the project remembers for new chats. */
+let newChat: NewChatOptions;
 let update: (update: ChatUpdate) => void;
 let tasks: TaskList;
 let updateTasks: (list: TaskList) => void;
@@ -86,11 +90,12 @@ const context = {
   openInCodeEditor: vi.fn(() => Promise.resolve()),
   replaceFiles: <T>(action: () => Promise<T>) => beforeReplacing().then(action),
   notify: vi.fn(),
+  saveNewChat: (options: NewChatOptions) => void (newChat = options),
 };
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  localStorage.clear();
+  newChat = DEFAULT_NEW_CHAT_OPTIONS;
   stored = chat();
   tasks = structuredClone(EMPTY_TASK_LIST);
   const agents = {
@@ -106,6 +111,7 @@ beforeEach(async () => {
 async function openPanel(): Promise<void> {
   panel = new ClaudePanel(bridge, context);
   document.body.replaceChildren(panel.element);
+  panel.setNewChat(newChat);
   await panel.refresh();
 }
 
@@ -320,26 +326,36 @@ it('lists, continues and deletes the chats of the project', async () => {
   expect(titles()).toEqual(['Old one']);
   await click('New Chat');
   expect(find('h2').textContent).toBe('New chat');
-  expect(find<HTMLSelectElement>('[aria-label="Permissions"]').value).toBe('ask');
+  expect(find<HTMLSelectElement>('[aria-label="Permissions"]').value).toBe('accept');
 });
 
-it('remembers the model for new chats, but not that it can edit without asking', async () => {
+it('remembers the model, effort and permissions for new chats', async () => {
   await choose('Model', 'sonnet');
-  await choose('Permissions', 'accept');
-  expect(JSON.parse(localStorage.getItem(OPTIONS_KEY)!)).toEqual({
+  await choose('Effort', 'medium');
+  await choose('Permissions', 'all');
+  expect(newChat).toEqual({
     agent: 'claude',
-    claude: { model: 'sonnet', effort: null },
+    edits: 'all',
+    claude: { model: 'sonnet', effort: 'medium' },
     chatgpt: { model: null, effort: null },
   });
   await openPanel();
   await write('Go');
-  const options = { agent: 'claude', model: 'sonnet', effort: null, edits: 'ask' };
+  const options = { agent: 'claude', model: 'sonnet', effort: 'medium', edits: 'all' };
   expect(bridge.send).toHaveBeenCalledWith(null, expect.anything(), options);
 });
 
+it('does not allow everything in new chats after Allow All in This Chat', async () => {
+  await write('Go');
+  say([], { options: { ...DEFAULT_CHAT_OPTIONS, edits: 'all' } });
+  await choose('Model', 'sonnet');
+  expect(newChat).toMatchObject({ edits: 'ask', claude: { model: 'sonnet' } });
+  await click('New Chat');
+  expect(find<HTMLSelectElement>('[aria-label="Permissions"]').value).toBe('ask');
+});
+
 it('starts a chat with ChatGPT, which has its own models', async () => {
-  // As it was saved before there was a choice.
-  localStorage.setItem(OPTIONS_KEY, JSON.stringify({ model: 'opus', effort: 'high' }));
+  newChat = { ...DEFAULT_NEW_CHAT_OPTIONS, claude: { model: 'opus', effort: 'high' } };
   await openPanel();
   const valueOf = (label: string) => find<HTMLSelectElement>(`[aria-label="${label}"]`).value;
   expect([valueOf('AI'), valueOf('Model'), valueOf('Effort')]).toEqual(['claude', 'opus', 'high']);

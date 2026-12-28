@@ -64,6 +64,22 @@ export const DEFAULT_CHAT_OPTIONS: Readonly<ChatOptions> = {
   edits: 'ask',
 };
 
+/** The model and effort that were chosen last for Claude or ChatGPT. */
+export type ModelChoice = Pick<ChatOptions, 'model' | 'effort'>;
+
+/** What new chats of a project begin with: what the user chose last. */
+export interface NewChatOptions extends Record<AgentId, ModelChoice> {
+  agent: AgentId;
+  edits: ChatPermission;
+}
+
+export const DEFAULT_NEW_CHAT_OPTIONS: Readonly<NewChatOptions> = {
+  agent: 'claude',
+  edits: 'ask',
+  claude: { model: null, effort: null },
+  chatgpt: { model: null, effort: null },
+};
+
 export interface ClaudeModel {
   /** What the program calls it. Null is the default model of the user. */
   value: string | null;
@@ -323,4 +339,15 @@ export function readChatOptions(value: unknown): ChatOptions {
     effort: isEffort(effort) ? effort : null,
     edits: CHAT_PERMISSIONS.find((permission) => permission === edits) ?? 'ask',
   };
+}
+
+/** The same for what new chats begin with. */
+export function readNewChatOptions(value: unknown): NewChatOptions {
+  const saved = isRecord(value) ? value : {};
+  const { agent, edits } = readChatOptions(saved);
+  const read = (choice: unknown): ModelChoice => {
+    const { model, effort } = readChatOptions(choice);
+    return { model, effort };
+  };
+  return { agent, edits, claude: read(saved.claude), chatgpt: read(saved.chatgpt) };
 }

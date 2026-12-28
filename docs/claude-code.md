@@ -119,16 +119,28 @@ The default model and effort are those of the user's settings of Claude Code or 
 ChatGPT are asked from Codex when ChatGPT is chosen, which needs the user to be signed in; the panel
 says so if they are not.
 
-New chats begin with the AI chosen last, with the model and effort chosen last for that AI, and always
-with **Ask before edits**. This is saved in local storage under `easel.claude`, for all projects:
+New chats begin with what was chosen last in these lists, also after a restart of Easel: the AI, the model
+and effort for that AI, and the permissions, which are the same for both. So after **Allow everything**,
+new chats do not ask either, until something else is chosen. A change in an older chat counts for new ones
+too, but other chats that exist keep their own choices.
+
+This is remembered for each user and project, as `newChat` in
+[`.easel/user.json`](projects.md#settings-in-easel), which is not in version control. Others who work on
+the project have their own choices, and a project where nothing was chosen begins with the defaults:
 
 ```json
 {
-  "agent": "chatgpt",
-  "claude": { "model": "opus", "effort": "high" },
-  "chatgpt": { "model": null, "effort": null }
+  "newChat": {
+    "agent": "claude",
+    "edits": "all",
+    "claude": { "model": "opus", "effort": "medium" },
+    "chatgpt": { "model": null, "effort": null }
+  }
 }
 ```
+
+The values are those of `options` in the [file of a chat](#where-chats-are-saved). What is missing or not
+valid gets its default: `"claude"`, `"ask"` and `null`.
 
 ### Permissions and questions
 
@@ -142,7 +154,8 @@ edits**, changes a file. The request shows the command or the change.
 - **Allow All in This Chat** allows this and everything after it in the chat: commands, web pages and
   changes of files, also outside of the project, which **History** cannot take back. It is saved with the
   chat, so it also counts after a restart of Easel. It is the same as **Allow everything** in the list of
-  permissions below the message, where the user can take it back. Other chats and new ones still ask.
+  permissions below the message, where the user can take it back. But other chats and new ones still ask:
+  only a choice in the list is [remembered for new chats](#model-effort-and-permissions).
 - **Deny** does not. What is written in the field above the buttons tells the AI what to do instead.
 
 With everything allowed, the AI still asks its questions, still cannot edit files of scenes, and what the

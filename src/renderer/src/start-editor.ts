@@ -515,7 +515,9 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       return controller!.replaceFiles(action);
     },
     notify,
+    saveNewChat: (newChat) => settings.update({ newChat }),
   });
+  settings.events.on('loaded', ({ newChat }) => claude.setNewChat(newChat));
   layout.claudeView.replaceChildren(claude.element);
   const refreshClaude = (): void => void claude.refresh();
   layout.onShow('claude', refreshClaude);

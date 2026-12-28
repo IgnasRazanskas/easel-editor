@@ -1,5 +1,10 @@
 import type { BuildDestinations } from '../../../shared/build';
 import {
+  DEFAULT_NEW_CHAT_OPTIONS,
+  readNewChatOptions,
+  type NewChatOptions,
+} from '../../../shared/claude';
+import {
   movedPath,
   toAssetPath,
   toProjectPath,
@@ -57,6 +62,8 @@ export interface UserSettings {
   buildStepDestinations: Record<string, string>;
   /** The sidebar of the Scene view, with the sections of packages. */
   sceneSidebar: SidebarView;
+  /** What new chats in the AI Code panel begin with. */
+  newChat: NewChatOptions;
   /** What packages that extend the editor remember, by the name of the package and their keys. */
   packages: Record<string, Record<string, unknown>>;
 }
@@ -75,6 +82,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   buildDestinations: { folder: '', zip: '', windows: '' },
   buildStepDestinations: {},
   sceneSidebar: DEFAULT_SIDEBAR,
+  newChat: DEFAULT_NEW_CHAT_OPTIONS,
   packages: {},
 };
 
@@ -157,6 +165,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     buildDestinations,
     buildStepDestinations,
     sceneSidebar,
+    newChat,
     packages,
   } = asRecord(value);
   const { folder, zip, windows } = asRecord(buildDestinations);
@@ -259,6 +268,7 @@ export function parseUserSettings(value: unknown): UserSettings {
         ),
       ),
     },
+    newChat: readNewChatOptions(newChat),
     // Only the packages know what they are.
     packages: Object.fromEntries(
       Object.entries(asRecord(packages)).map(([name, values]) => [name, asRecord(values)]),

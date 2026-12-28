@@ -59,6 +59,12 @@ describe('parseUserSettings', () => {
       buildDestinations: { folder: 'site', zip: '', windows: 'app' },
       buildStepDestinations: { 'trees/list': 'D:/trees' },
       sceneSidebar: { open: false, tab: 'Maps', width: 320, sections: { 'maps/blocks': false } },
+      newChat: {
+        agent: 'chatgpt',
+        edits: 'all',
+        claude: { model: 'opus', effort: 'medium' },
+        chatgpt: { model: null, effort: null },
+      },
       packages: { maps: { grid: 0.5, colors: ['#fff'] } },
     };
     expect(parseUserSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
@@ -107,6 +113,7 @@ describe('parseUserSettings', () => {
         width: 9000,
         sections: { 'maps/blocks': 'yes', 'maps/cuts': true },
       },
+      newChat: { agent: 'other', edits: 'yes', claude: { model: '-x', effort: 'low' } },
       packages: { maps: 7 },
       scenes: {
         broken: { camera: { ...camera, pivot: [1, 2] } },
@@ -139,6 +146,10 @@ describe('parseUserSettings', () => {
       buildDestinations: { folder: '', zip: 'game.zip', windows: '' },
       buildStepDestinations: {},
       sceneSidebar: { open: false, tab: '', width: 600, sections: { 'maps/cuts': true } },
+      newChat: {
+        ...DEFAULT_USER_SETTINGS.newChat,
+        claude: { model: null, effort: 'low' },
+      },
       packages: { maps: {} },
     });
   });
