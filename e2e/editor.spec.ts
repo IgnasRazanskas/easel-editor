@@ -1033,7 +1033,7 @@ test('previews Rapier colliders and drops a cube in Play, Vite dev and a build',
   await inspector().getByLabel('Position Y').fill('3');
   await add('Collider');
   await add('Rigidbody');
-  await page.getByRole('button', { name: 'Scene Settings' }).click();
+  await clickMenu('file.scene-settings');
   const settings = page.getByRole('dialog', { name: 'Scene Settings' });
   await settings.getByRole('button', { name: 'Physics', exact: true }).click();
   await settings.getByLabel('Gravity Y').fill('-6.25');
@@ -1157,8 +1157,7 @@ test('runs a built project with the same settings, helpers and imported engine a
 });
 
 test('saves game settings and uses them in Play', async () => {
-  const settings = page.getByRole('button', { name: 'Game Settings' });
-  await settings.click();
+  await clickMenu('file.game-settings');
   const dialog = page.getByRole('dialog', { name: 'Game Settings' });
   await dialog.getByLabel('Resolution').selectOption('fixed');
   await dialog.getByLabel('Width').fill('640');
@@ -1170,7 +1169,7 @@ test('saves game settings and uses them in Play', async () => {
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(dialog).toHaveCount(0);
-  await settings.click();
+  await clickMenu('file.game-settings');
   await expect(dialog.getByLabel('Width')).toHaveValue('640');
   await expect(dialog.getByLabel('Height')).toHaveValue('720');
   await dialog.getByRole('button', { name: 'Close' }).click();
@@ -1398,7 +1397,7 @@ test('displays and picks PLY and SOG splats and applies scene quality settings i
   const cameraZ = page.getByRole('textbox', { name: 'Position Z' });
   await cameraZ.fill('5');
   await cameraZ.press('Enter');
-  await page.getByRole('button', { name: 'Scene Settings' }).click();
+  await clickMenu('file.scene-settings');
   const settings = page.getByRole('dialog', { name: 'Scene Settings' });
   await settings.getByRole('button', { name: 'GSplat', exact: true }).click();
   await settings.getByLabel('Splat Sorting').selectOption('cpu');
@@ -1479,7 +1478,7 @@ test('builds a skybox from scene settings and draws a spot light in Play', async
   await inspector().getByLabel('Type', { exact: true }).selectOption('spot');
   await inspector().getByLabel('Outer Cone').fill('26');
   await chooseFile('Cookie', 'face.png');
-  await page.getByText('Scene Settings', { exact: true }).click();
+  await clickMenu('file.scene-settings');
   const dialog = page.getByRole('dialog', { name: 'Scene Settings' });
   await dialog.getByLabel('Exposure').fill('1.5');
   await dialog.getByRole('button', { name: 'Save 1 change' }).click();
@@ -1518,7 +1517,7 @@ test('bakes static lighting and occlusion once and restores the texture in Play'
   await inspector().getByLabel('Bake', { exact: true }).check();
   await page.locator('.hierarchy .panel-toolbar .icon-button').click();
   await page.locator('.menu-item', { hasText: 'Camera' }).click();
-  await page.getByText('Scene Settings', { exact: true }).click();
+  await clickMenu('file.scene-settings');
   const dialog = page.getByRole('dialog', { name: 'Scene Settings' });
   await dialog.getByRole('button', { name: 'Baking' }).click();
   await dialog.getByLabel('AO Samples').fill('4');
@@ -1562,7 +1561,7 @@ test('bakes static lighting and occlusion once and restores the texture in Play'
     )
     .toEqual([part.size, false, 0]);
   await game.close();
-  await page.getByText('Scene Settings', { exact: true }).click();
+  await clickMenu('file.scene-settings');
   await dialog.getByRole('button', { name: 'Baking' }).click();
   await dialog.getByText('Clear Lightmaps').click();
   await dialog.getByRole('button', { name: 'Save 1 change' }).click();
@@ -1590,7 +1589,7 @@ test('loads plain code in order with mapped imports from source and public modul
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
   await expect
     .poll(async () => {
-      await page.getByRole('button', { name: 'Game Settings' }).click();
+      await clickMenu('file.game-settings');
       await page.getByRole('button', { name: 'Scripts', exact: true }).click();
       const text = await page.getByLabel('Import map').inputValue();
       await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -1611,14 +1610,14 @@ test('groups scripts and drags them into the load order', async () => {
   // The new files are listed once the folder has been read again.
   await expect
     .poll(async () => {
-      await page.getByRole('button', { name: 'Game Settings' }).click();
+      await clickMenu('file.game-settings');
       await dialog.getByRole('button', { name: 'Scripts', exact: true }).click();
       const count = await dialog.locator('.script-row', { hasText: 'public/scripts/' }).count();
       await dialog.getByRole('button', { name: 'Close' }).click();
       return count;
     })
     .toBe(2);
-  await page.getByRole('button', { name: 'Game Settings' }).click();
+  await clickMenu('file.game-settings');
   await dialog.getByRole('button', { name: 'Scripts', exact: true }).click();
   const second = dialog.locator('.script-row', { hasText: 'public/scripts/second.js' });
   const first = dialog.locator('.script-row', { hasText: 'public/scripts/first.js' });
@@ -1642,7 +1641,7 @@ test('groups scripts and drags them into the load order', async () => {
     'public/scripts/second.js',
   ]);
 
-  await page.getByRole('button', { name: 'Game Settings' }).click();
+  await clickMenu('file.game-settings');
   await dialog.getByRole('button', { name: 'Scripts', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Boot' })).toHaveAttribute(
     'aria-expanded',
@@ -1662,7 +1661,7 @@ test('preloads an unused asset before helper code and shows progress until the s
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.emit('focus'));
   await page.locator('.project-folders .tree-row', { hasText: 'Assets' }).click();
   await expect(page.locator('.asset-tile', { hasText: 'data.json' })).toBeVisible();
-  await page.getByRole('button', { name: 'Game Settings' }).click();
+  await clickMenu('file.game-settings');
   const dialog = page.getByRole('dialog');
   await dialog.getByText('Loading', { exact: true }).first().click();
   await dialog.getByLabel('Title').fill('Preparing');
@@ -1680,7 +1679,7 @@ test('preloads an unused asset before helper code and shows progress until the s
 });
 
 test('creates a render layer and assigns it to a mesh in Play', async () => {
-  await page.getByRole('button', { name: 'Game Settings' }).click();
+  await clickMenu('file.game-settings');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Render Layers' }).click();
   await dialog.getByLabel('Layer name').fill('Effects');
@@ -1702,7 +1701,7 @@ test('creates a render layer and assigns it to a mesh in Play', async () => {
 });
 
 test('combines two cubes in one batch on the first frame', async () => {
-  await page.getByRole('button', { name: 'Game Settings' }).click();
+  await clickMenu('file.game-settings');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Batch Groups' }).click();
   await dialog.getByLabel('Batch group name').fill('Blocks');

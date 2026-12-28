@@ -71,6 +71,16 @@ export function buildMenu(
         ...packageItems(packageCommands, 'file', runCommand, isMac),
         { type: 'separator' },
         {
+          id: 'file.game-settings',
+          label: 'Game Settings…',
+          click: send({ kind: 'game-settings' }),
+        },
+        {
+          id: 'file.scene-settings',
+          label: 'Scene Settings…',
+          click: send({ kind: 'scene-settings' }),
+        },
+        {
           id: 'file.build',
           label: 'Build Game…',
           accelerator: 'CmdOrCtrl+Shift+B',

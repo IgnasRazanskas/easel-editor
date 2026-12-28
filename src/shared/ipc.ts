@@ -97,6 +97,8 @@ export type MenuCommand =
    * @property pointer Where the mouse is in the page of the editor.
    */
   | { kind: 'game-fill-window'; pointer: { x: number; y: number } }
+  | { kind: 'game-settings' }
+  | { kind: 'scene-settings' }
   | { kind: 'build' }
   | { kind: 'packages' }
   /** One of the commands of {@link EaselBridge.setPackageCommands}. */

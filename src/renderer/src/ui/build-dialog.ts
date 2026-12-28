@@ -57,7 +57,6 @@ export interface BuildContext {
  * their own. Each build has a version, and is kept in the history.
  */
 export class BuildDialog {
-  readonly button: HTMLButtonElement;
   private dialog: HTMLDialogElement | null = null;
   private isBuilding = false;
 
@@ -65,15 +64,7 @@ export class BuildDialog {
     private readonly bridge: BuildBridge,
     private readonly context: BuildContext,
     private readonly notify: (message: string) => void,
-  ) {
-    this.button = h('button', {
-      class: 'space-button',
-      text: 'Build',
-      title: 'Make a finished web build or desktop app of the game (Ctrl+Shift+B)',
-      attrs: { type: 'button' },
-    });
-    this.button.addEventListener('click', () => void this.open());
-  }
+  ) {}
 
   async open(): Promise<void> {
     if (this.dialog) {

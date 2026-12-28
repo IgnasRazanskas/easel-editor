@@ -1,6 +1,6 @@
 # Game settings
 
-Use **Game Settings** at the right of the editor toolbar. It writes
+Use **File ▸ Game Settings…** in the editor. It writes
 `public/game-settings.json` for the whole project.
 The file is versioned with the game and hidden in Assets. Launch Play again to use changes.
 New projects also read it from `src/easel/startup.js` in the browser. Easel leaves existing

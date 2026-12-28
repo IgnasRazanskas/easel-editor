@@ -26,7 +26,6 @@ import { EditorPlay } from './ui/editor-play';
 import { editorPlayButtons } from './ui/editor-play-buttons';
 import { FocusTracker, type FocusArea } from './ui/focus-area';
 import { HierarchyPanel } from './ui/hierarchy-panel';
-import { h } from './ui/dom';
 import { startExtensions } from './extensions/start-extensions';
 import { openSceneSettings } from './ui/scene-settings';
 import { GamePanel } from './ui/game-panel';
@@ -205,33 +204,19 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     toolbar.playInstances = playInstances;
     toolbar.pauseWhileEditing = game.pauseWhileEditing = pausePlayWhileEditing;
   });
-  if (bridge) {
-    const button = h('button', {
-      class: 'space-button game-settings-button',
-      text: 'Game Settings',
+  const showSceneSettings = (): void => {
+    if (!bridge) return;
+    openSceneSettings(editor, async (settings) => {
+      if (!viewport) throw new Error('Baking needs a working Scene view.');
+      const file = await viewport.bake(settings);
+      const path = 'lightmaps/' + crypto.randomUUID() + '.lightmap.json';
+      await bridge.writeProjectFile({
+        path: 'public/' + path,
+        contents: JSON.stringify(file) + '\n',
+      });
+      return path;
     });
-    button.addEventListener('click', () => openGameSettings(editor, bridge));
-    const sceneButton = h('button', { class: 'space-button', text: 'Scene Settings' });
-    sceneButton.addEventListener('click', () =>
-      openSceneSettings(editor, async (settings) => {
-        if (!viewport) throw new Error('Baking needs a working Scene view.');
-        const file = await viewport.bake(settings);
-        const path = 'lightmaps/' + crypto.randomUUID() + '.lightmap.json';
-        await bridge.writeProjectFile({
-          path: 'public/' + path,
-          contents: JSON.stringify(file) + '\n',
-        });
-        return path;
-      }),
-    );
-    // A prefab has no scene settings of its own.
-    const updateSceneButton = (): void => {
-      sceneButton.disabled = editor.focus !== null;
-      sceneButton.title = editor.focus ? 'Leave prefab mode to change the scene settings' : '';
-    };
-    editor.events.on('prefab-mode-changed', updateSceneButton);
-    toolbar.element.append(button, sceneButton);
-  }
+  };
   const builds =
     bridge &&
     new BuildDialog(
@@ -248,16 +233,6 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       },
       notify,
     );
-  if (builds) {
-    // A save in prefab mode leaves the scene as it is, so a build would miss its changes.
-    const { title } = builds.button;
-    const updateBuildButton = (): void => {
-      builds.button.disabled = editor.focus !== null;
-      builds.button.title = editor.focus ? 'Leave prefab mode to build the game' : title;
-    };
-    editor.events.on('prefab-mode-changed', updateBuildButton);
-    toolbar.element.append(builds.button);
-  }
   const showStarting = (isStarting: boolean): void => {
     // The messages of the game before are about something that may be solved by now.
     if (isStarting) log.clearGame();
@@ -474,7 +449,14 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       layout.show('claude');
       return claude.focus();
     }
+    if (command.kind === 'game-settings') return openGameSettings(editor, bridge);
+    if (command.kind === 'scene-settings') {
+      // A prefab has no scene settings of its own.
+      if (editor.focus) return notify('Leave prefab mode to change the scene settings.');
+      return showSceneSettings();
+    }
     if (command.kind === 'build') {
+      // A save in prefab mode leaves the scene as it is, so a build would miss its changes.
       if (editor.focus) return notify('Leave prefab mode to build the game.');
       return void builds?.open();
     }

@@ -139,10 +139,11 @@ The toolbar has the **Move**, **Rotate** and **Scale** tools (`W`, `E`, `R`), th
 ([Snapping](#snapping)) and, in the middle, **Play** (`Ctrl+P`), the [instance count](#play), the
 buttons of [Play in Editor](#play-in-editor) (`Ctrl+Shift+P`), and the phone and QR code buttons to [test on a phone](#test-on-a-phone).
 
-Use [**Game Settings**](game-settings.md) for startup and render layers and
-[**Scene Settings**](scene-format.md#scene-settings) for gravity, lighting, fog, the skybox
-and [baking lightmaps](scene-format.md#baking-static-lighting). **Build**, the last button on the
-right, [makes a finished web build](#build-game) of the game.
+The settings of the game and **Build Game…** are not in the toolbar but in the [**File** menu](#menus).
+Use [**File ▸ Game Settings…**](game-settings.md) for startup and render layers and
+[**File ▸ Scene Settings…**](scene-format.md#scene-settings) for gravity, lighting, fog, the skybox
+and [baking lightmaps](scene-format.md#baking-static-lighting). **File ▸ Build Game…**
+(`Ctrl+Shift+B`) [makes a finished web build](#build-game) of the game.
 
 Dragging a Hierarchy row, a Project file or folder, or any other row in the editor draws no faded
 copy of it under the pointer. Only the pointer moves; where it would drop is highlighted, or
@@ -1543,7 +1544,8 @@ What prefab mode shows and does:
 Not possible in prefab mode:
 
 - **File ▸ Save As…** (`Ctrl+Shift+S`) only shows "Leave prefab mode to save the scene under
-  another name." **Scene Settings** is greyed out: a prefab has no scene settings.
+  another name." **File ▸ Scene Settings…** only shows
+  "Leave prefab mode to change the scene settings.", as a prefab has none.
 - **Apply** of an override of an instance inside the prefab, and **Replace** of another prefab,
   say "Changes cannot be applied to another prefab in prefab mode. Open that prefab to change it."
   Making the open root into a new prefab or variant says "_Name_ is the prefab that is open. Select
@@ -1657,7 +1659,7 @@ and dragging clips into the graph are unsupported.
 
 | Menu       | Items                                                                                                                                                                                                                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`)                                                                                                         |
+| File       | New Scene (`Ctrl+N`), Open Scene… (`Ctrl+O`), Save (`Ctrl+S`), Save As… (`Ctrl+Shift+S`), New Project…, Open Project…, All Projects…, Package Manager…, [Game Settings…](game-settings.md), [Scene Settings…](scene-format.md#scene-settings), Build Game… (`Ctrl+Shift+B`), Settings… (`Ctrl+,`)                  |
 | Edit       | Undo, Redo, Cut, Copy, Paste, Select All, Duplicate, Delete, Toggle Global Space, Frame Selected, Play in New Window, Play in Editor                                                                                                                                                                               |
 | GameObject | Create Empty, 3D Object ▸ the seven meshes, Transform ▸ the [Transform actions](#transform-actions)                                                                                                                                                                                                                |
 | View       | [Find Action…](#finding-actions) (`Ctrl+T`), Reload (`Ctrl+R`), Toggle Developer Tools, Actual Size, Zoom In, Zoom Out, Toggle Full Screen, [Version Control](version-control.md) (`Ctrl+Shift+G`), [AI Code](claude-code.md) (`Ctrl+Shift+L`), [Console](#status-line-and-console) (`Ctrl+Shift+C`), Reset Layout |
@@ -2048,9 +2050,9 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
 
 ## Build Game
 
-**Build** at the right end of the toolbar, or **File ▸ Build Game…** (`Ctrl+Shift+B`), opens the
-**Build Game** window, which makes a finished game: a web build, or a desktop app. Both are unavailable in
-[prefab mode](#prefab-mode).
+**File ▸ Build Game…** (`Ctrl+Shift+B`) opens the
+**Build Game** window, which makes a finished game: a web build, or a desktop app. In
+[prefab mode](#prefab-mode) it only shows "Leave prefab mode to build the game."
 
 ```
 ┌ Build Game ────────────────────────────────────────────────── X ┐

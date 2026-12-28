@@ -72,7 +72,7 @@ files with `src/easel/load-scene.js` ([Projects](projects.md#the-game)).
 
 ## Scene settings
 
-Open **Scene Settings** on the toolbar. Its tabs (**Lighting**, **Physics**, **Skybox**,
+Open **File ▸ Scene Settings…**. Its tabs (**Lighting**, **Physics**, **Skybox**,
 **Baking**, **Clustered Lighting** and **GSplat**) are each saved on their own, as in
 [Game Settings](game-settings.md#saving):
 
