@@ -200,6 +200,7 @@ animation graphs that use it, in its tags, texture settings and animation events
 | `.easel/builds/`             | [Every build](#stored-builds) that was made on one computer              | No                 |
 | `.easel/recovery/`           | One user's [unsaved changes](editor.md#recovering-unsaved-changes)       | No                 |
 | `.easel/picture/`            | The picture in the [list of projects](editor.md#the-list-of-projects)    | No                 |
+| `.easel/open/`               | A file for each Easel that has the project open, removed when it closes  | No                 |
 | `.easel/.gitignore`          | `/user.json` and `*.tmp`; added the first time Easel writes in `.easel/` | Yes                |
 
 `project.json` has these settings:

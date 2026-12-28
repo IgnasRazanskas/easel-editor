@@ -81,6 +81,7 @@ import { createProject, STARTER_SCENE } from './projects/create-project';
 import { packageCatalog } from './projects/package-catalog';
 import { developmentVersion, isNewerEasel, questionAboutNewer } from './projects/easel-version';
 import type { Question } from './projects/package-question';
+import { isProjectOpen, markOpen } from './projects/open-marks';
 import { resolveInside } from './projects/paths';
 import { readProjectInfo } from './projects/project-info';
 import { isPicture, readPicture, writePicture } from './projects/project-picture';
@@ -178,6 +179,7 @@ async function openProject(project: ProjectInfo): Promise<void> {
   registry.add(project);
   const session = new ProjectSession(project);
   session.settings.noteEasel(runningVersion());
+  const unmark = await markOpen(project.path);
   const next = new EditorWindow(session, (path, place) => showInCodeEditor(session, path, place));
   const previous = [launcher, editor?.window];
   editor = next;
@@ -185,6 +187,7 @@ async function openProject(project: ProjectInfo): Promise<void> {
   showMenu(); // the packages of this project add their commands once it is loaded
   settingsWindow.close(); // it shows the settings of the project that was open, if any
   next.window.on('closed', () => {
+    unmark();
     if (editor !== next) return;
     editor = null;
     settingsWindow.close(); // or it would keep the app running
@@ -223,6 +226,7 @@ async function showProjectFolder(path: string): Promise<void> {
 /** Moves the folder of a project to the Recycle Bin or Trash, and takes it off the list. */
 async function deleteProject(path: string): Promise<void> {
   const project = findRegistered(path);
+  await checkNotOpen(project);
   try {
     await shell.trashItem(resolve(project.path));
   } catch (error) {
@@ -235,6 +239,12 @@ async function deleteProject(path: string): Promise<void> {
     );
   }
   registry.remove(project.path);
+}
+
+/** Throws if another Easel has the project open, which would lose its files. */
+async function checkNotOpen({ path, name }: ProjectInfo): Promise<void> {
+  if (!(await isProjectOpen(path))) return;
+  throw new Error(`${name} is open in another Easel window. Close it there first.`);
 }
 
 /** The launcher can only name projects on the list, so it cannot open or delete just any path. */
