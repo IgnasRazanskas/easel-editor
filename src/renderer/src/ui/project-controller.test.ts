@@ -8,7 +8,10 @@ import { ScriptComponent } from '../core/components/script';
 import { Editor } from '../core/editor';
 import { DocumentController } from './document-controller';
 import { ProjectController } from './project-controller';
+import { askToSaveChanges } from './save-question';
 import { UserSettingsStore } from './user-settings';
+
+vi.mock('./save-question', () => ({ askToSaveChanges: vi.fn() }));
 
 const script = (name: string) => ({ name, path: `src/${name}.mjs`, attributes: [] });
 
@@ -86,8 +89,6 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     stopPhoneTest: unused,
     setDocumentState: () => undefined,
     setAltMenuSuppressed: () => undefined,
-    confirmDiscard: unused,
-    confirmPrefabChanges: unused,
     setPackageCommands: () => undefined,
     setPackageTools: () => undefined,
     readMenu: () => Promise.resolve([]),
@@ -175,12 +176,12 @@ describe('opening scenes in the ProjectController', () => {
 
   it('asks before it discards changes, and keeps the scene if they are kept', async () => {
     const openSceneFile = vi.fn(() => Promise.resolve({ path, contents: sceneFile('Pad') }));
-    const confirmDiscard = vi.fn(() => Promise.resolve(false));
-    const { loaded, controller, editor } = openProject({}, { openSceneFile, confirmDiscard });
+    const { loaded, controller, editor } = openProject({}, { openSceneFile });
     await loaded;
     editor.createEmpty();
+    vi.mocked(askToSaveChanges).mockResolvedValue('cancel');
     await controller.openScene('public/levels/Pad.scene.json');
-    expect(confirmDiscard).toHaveBeenCalled();
+    expect(askToSaveChanges).toHaveBeenCalled();
     expect(openSceneFile).not.toHaveBeenCalled();
     expect(editor.scene.roots.map((o) => o.name)).toEqual(['GameObject']);
   });

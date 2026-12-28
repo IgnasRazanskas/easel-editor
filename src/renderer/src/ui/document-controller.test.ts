@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
-import type { EaselBridge, PrefabChangesChoice } from '../../../shared/ipc';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EaselBridge } from '../../../shared/ipc';
 import { Editor } from '../core/editor';
 import { DocumentController } from './document-controller';
+import { askToSaveChanges, type SaveChoice } from './save-question';
+
+vi.mock('./save-question', () => ({ askToSaveChanges: vi.fn() }));
+const ask = vi.mocked(askToSaveChanges);
+beforeEach(() => ask.mockReset());
 
 const SCENE_PATH = 'C:/games/rocket/public/Level.scene.json';
 
-/** A saved scene with an instance of the prefab `Lamp`, and the answer to "save the prefab?". */
-function start(choice: PrefabChangesChoice = 'cancel') {
+/** A saved scene with an instance of the prefab `Lamp`, and the answer to "save the changes?". */
+function start(choice: SaveChoice = 'cancel') {
+  ask.mockResolvedValue(choice);
   const editor = new Editor();
   const lamp = editor.createEmpty();
   editor.rename(lamp, 'Lamp');
@@ -19,8 +25,7 @@ function start(choice: PrefabChangesChoice = 'cancel') {
     writeProjectFile: vi.fn(() => Promise.resolve()),
     setUnsavedAssets: vi.fn(() => Promise.resolve()),
     setDocumentState: vi.fn(),
-    confirmDiscard: vi.fn(() => Promise.resolve(true)),
-    confirmPrefabChanges: vi.fn(() => Promise.resolve(choice)),
+    saveSceneAs: vi.fn(() => Promise.resolve<string | null>(null)),
   };
   const notify = vi.fn();
   const documents = new DocumentController(editor, bridge as unknown as EaselBridge, notify);
@@ -37,9 +42,9 @@ function start(choice: PrefabChangesChoice = 'cancel') {
 it('stops the game before it asks about changes, also if the user then stays', async () => {
   const { editor, prefab, bridge } = start();
   const calls: string[] = [];
-  bridge.confirmDiscard.mockImplementation(() => {
+  ask.mockImplementation(() => {
     calls.push('ask');
-    return Promise.resolve(false);
+    return Promise.resolve('cancel');
   });
   const documents = new DocumentController(
     editor,
@@ -56,6 +61,38 @@ it('stops the game before it asks about changes, also if the user then stays', a
   expect(calls).toHaveLength(5);
 });
 
+describe('leaving a scene with changes', () => {
+  it('saves it to its file, or drops the changes', async () => {
+    const saving = start('save');
+    saving.editor.createEmpty();
+    const contents = saving.editor.serialize();
+    await saving.documents.newScene();
+    expect(ask).toHaveBeenCalledWith('Level', 'scene');
+    expect(saving.bridge.saveScene).toHaveBeenCalledWith(SCENE_PATH, contents);
+    expect(saving.editor.document.path).toBeNull();
+
+    const discarding = start('discard');
+    discarding.editor.createEmpty();
+    await discarding.documents.newScene();
+    expect(discarding.bridge.saveScene).not.toHaveBeenCalled();
+    expect(discarding.editor.document.path).toBeNull();
+  });
+
+  it('stays if saving fails, or if a new scene gets no file', async () => {
+    const { editor, bridge, documents } = start('save');
+    bridge.saveScene.mockRejectedValueOnce(new Error('The disk is full.'));
+    editor.createEmpty();
+    await documents.newScene();
+    expect(editor.document).toMatchObject({ path: SCENE_PATH, dirty: true });
+
+    await documents.newScene();
+    editor.createEmpty();
+    await documents.newScene();
+    expect(bridge.saveSceneAs).toHaveBeenCalledOnce();
+    expect(editor.document).toMatchObject({ path: null, dirty: true });
+  });
+});
+
 describe('assets that were changed', () => {
   it('are saved with the scene, and count as unsaved until then', async () => {
     const { editor, bridge, documents } = start();
@@ -68,7 +105,7 @@ describe('assets that were changed', () => {
       dirty: true,
     });
     await documents.newScene();
-    expect(bridge.confirmDiscard).not.toHaveBeenCalled(); // they stay as they are
+    expect(ask).not.toHaveBeenCalled(); // they stay as they are
     expect(editor.library.unsaved.size).toBe(1);
     expect(await documents.save()).toBe(true); // does not ask for a name for the new scene
     expect(bridge.writeProjectFile).toHaveBeenCalledTimes(1);
@@ -118,19 +155,19 @@ describe('saving in prefab mode', () => {
 
 describe('leaving prefab mode', () => {
   it('leaves at once without changes', async () => {
-    const { editor, prefab, bridge, documents } = start();
+    const { editor, prefab, documents } = start();
     editor.openPrefab(prefab);
     expect(await documents.closePrefab()).toBe(true);
     expect(editor.focus).toBeNull();
-    expect(bridge.confirmPrefabChanges).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
   });
 
   it('stays when asking about the changes is cancelled', async () => {
-    const { editor, prefab, bridge, documents, edited, change } = start('cancel');
+    const { editor, prefab, documents, edited, change } = start('cancel');
     editor.openPrefab(prefab);
     change();
     expect(await documents.closePrefab()).toBe(false);
-    expect(bridge.confirmPrefabChanges).toHaveBeenCalledWith('Lamp');
+    expect(ask).toHaveBeenCalledWith('Lamp', 'prefab');
     expect(editor.focus?.dirty).toBe(true);
     expect(edited).not.toHaveBeenCalled();
   });
@@ -152,14 +189,14 @@ describe('leaving prefab mode', () => {
   });
 
   it('asks before opening another prefab or a new scene', async () => {
-    const { editor, lamp, prefab, bridge, documents, change } = start('cancel');
+    const { editor, lamp, prefab, documents, change } = start('cancel');
     const other = editor.prefabs.create(editor.createEmpty(), 'prefabs');
     editor.openPrefab(prefab, lamp);
     change();
 
     await documents.openPrefab(other);
     await documents.newScene();
-    expect(bridge.confirmPrefabChanges).toHaveBeenCalledTimes(2);
+    expect(ask).toHaveBeenCalledTimes(2);
     expect(editor.focus?.prefab).toBe(prefab.id);
     expect(editor.documentScene.roots.map((o) => o.name)).toEqual(['Lamp', 'GameObject']);
   });

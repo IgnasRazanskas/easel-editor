@@ -72,6 +72,16 @@ async function answerDialogs(path: string): Promise<void> {
   }, path);
 }
 
+/** Drops the changes of a scene that another one replaces, and saves those of a prefab. */
+async function answerSaveQuestions(): Promise<void> {
+  const question = page.getByRole('dialog', { name: /^Save changes to / });
+  await page.addLocatorHandler(question, async () => {
+    const isPrefab = (await question.textContent())?.includes('The prefab has') ?? false;
+    const answer = isPrefab ? 'Save' : "Don't Save";
+    await question.getByRole('button', { name: answer, exact: true }).click();
+  });
+}
+
 /** Does something that replaces the window, and continues with the new one. */
 async function switchWindow(action: () => Promise<void>): Promise<void> {
   const opened = app.waitForEvent('window');
@@ -80,6 +90,7 @@ async function switchWindow(action: () => Promise<void>): Promise<void> {
     if (!page.isClosed()) throw error;
   });
   page = await opened;
+  await answerSaveQuestions();
   // An editor cannot be used until its project is open.
   await page.locator('.viewport-canvas, .launcher').first().waitFor({ state: 'attached' });
   await expect(page.locator('.editor-loading')).toHaveCount(0);
@@ -100,6 +111,7 @@ async function launch(): Promise<void> {
     dialog.showMessageBox = () => Promise.resolve({ response: 0, checkboxChecked: false });
   });
   page = await app.firstWindow();
+  await answerSaveQuestions();
 }
 
 test.beforeEach(async () => {

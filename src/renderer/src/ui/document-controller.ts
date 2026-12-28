@@ -1,10 +1,4 @@
-import type {
-  EaselBridge,
-  OpenedFile,
-  PrefabChangesChoice,
-  RecoveredDocument,
-  RecoveryKind,
-} from '../../../shared/ipc';
+import type { EaselBridge, OpenedFile, RecoveredDocument, RecoveryKind } from '../../../shared/ipc';
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { isProjectFile } from '../../../shared/project';
@@ -13,6 +7,7 @@ import { SceneFormatError } from '../core/serialization';
 import { AssetFiles } from './asset-files';
 import { prefabName, prefabTitle, type PrefabMode } from './prefab-mode';
 import { reasonOf } from './reason-of';
+import { askToSaveChanges } from './save-question';
 
 /**
  * New / Open / Save for scenes, using the Electron bridge for file dialogs. Keeps the window
@@ -53,14 +48,14 @@ export class DocumentController implements PrefabMode {
 
   async newScene(): Promise<void> {
     this.beforeOpening();
-    if (!(await this.leavePrefabMode()) || !(await this.confirmDiscard())) return;
+    if (!(await this.leavePrefabMode()) || !(await this.confirmLeaveScene())) return;
     this.editor.newScene();
   }
 
   async openScene(): Promise<void> {
     const bridge = this.requireBridge();
     if (bridge) this.beforeOpening();
-    if (!bridge || !(await this.leavePrefabMode()) || !(await this.confirmDiscard())) return;
+    if (!bridge || !(await this.leavePrefabMode()) || !(await this.confirmLeaveScene())) return;
     const file = await bridge.openScene();
     if (file) this.openFile(file);
   }
@@ -72,7 +67,7 @@ export class DocumentController implements PrefabMode {
   async openSceneFile(path: string): Promise<void> {
     const bridge = this.requireBridge();
     if (bridge) this.beforeOpening();
-    if (!bridge || !(await this.leavePrefabMode()) || !(await this.confirmDiscard())) return;
+    if (!bridge || !(await this.leavePrefabMode()) || !(await this.confirmLeaveScene())) return;
     try {
       this.openFile(await bridge.openSceneFile(path));
     } catch (error) {
@@ -241,14 +236,9 @@ export class DocumentController implements PrefabMode {
   private async confirmLeavePrefab(): Promise<boolean> {
     const { focus } = this.editor;
     if (!focus?.dirty) return true;
-    const choice = await this.askAboutPrefab(prefabName(this.editor));
+    const choice = await askToSaveChanges(prefabName(this.editor), 'prefab');
     if (choice === 'cancel') return false;
     return choice === 'discard' || this.savePrefab();
-  }
-
-  private askAboutPrefab(name: string): Promise<PrefabChangesChoice> {
-    if (this.bridge) return this.bridge.confirmPrefabChanges(name);
-    return Promise.resolve(window.confirm(`Save the changes to ${name}?`) ? 'save' : 'discard');
   }
 
   // --- Internals -------------------------------------------------------------------------
@@ -268,10 +258,13 @@ export class DocumentController implements PrefabMode {
     }
   }
 
-  private async confirmDiscard(): Promise<boolean> {
-    if (!this.editor.document.dirty) return true;
-    if (this.bridge) return this.bridge.confirmDiscard();
-    return window.confirm('Discard unsaved changes?');
+  /** Asks what to do with the unsaved changes of the scene. False if the user stays. */
+  private async confirmLeaveScene(): Promise<boolean> {
+    const { path, name, dirty } = this.editor.document;
+    if (!dirty) return true;
+    const choice = await askToSaveChanges(name, 'scene');
+    if (choice === 'cancel') return false;
+    return choice === 'discard' || (path === null ? this.saveAs() : this.writeScene(path));
   }
 
   private requireBridge(): EaselBridge | undefined {

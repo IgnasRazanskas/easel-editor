@@ -136,9 +136,6 @@ export interface OpenedFile {
   contents: string;
 }
 
-/** What to do with the unsaved changes of a prefab when leaving prefab mode. */
-export type PrefabChangesChoice = 'save' | 'discard' | 'cancel';
-
 /** Changes of materials and other assets that the user did not save yet. */
 export interface UnsavedAssets {
   /** What their files will have, with paths below `public`. */
@@ -609,13 +606,6 @@ export interface EaselBridge {
    * it mid-navigation does not turn W/A/S/D into menu shortcuts.
    */
   setAltMenuSuppressed(suppressed: boolean): void;
-  /** Asks the user whether to discard the unsaved changes of the open scene. */
-  confirmDiscard(): Promise<boolean>;
-  /**
-   * Asks the user whether to save the changes of the prefab open in prefab mode before leaving it,
-   * to discard them, or to stay.
-   */
-  confirmPrefabChanges(name: string): Promise<PrefabChangesChoice>;
   /** Shows the commands of packages in the native menu, instead of those from before. */
   setPackageCommands(commands: PackageCommand[]): void;
   /** Tells which tools packages have for the AI of the AI Code panel, each time there are others. */
@@ -749,8 +739,6 @@ export const IpcChannel = {
   StopPhoneTest: 'easel:stop-phone-test',
   SetUnsavedAssets: 'easel:set-unsaved-assets',
   SetDocumentState: 'easel:set-document-state',
-  ConfirmDiscard: 'easel:confirm-discard',
-  ConfirmPrefabChanges: 'easel:confirm-prefab-changes',
   SetAltMenuSuppressed: 'easel:set-alt-menu-suppressed',
   SetPackageCommands: 'easel:set-package-commands',
   ReadMenu: 'easel:read-menu',

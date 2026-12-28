@@ -1530,8 +1530,8 @@ What prefab mode shows and does:
   instance has the grey scene around it again. A prefab that was deleted meanwhile is skipped.
   **New Scene** and opening a scene leave all of them at once.
 - Go back by clicking the back arrow in the Hierarchy or in the bar. If the prefab has unsaved
-  changes, a dialog says "_Name_ has unsaved changes." with **Save**, **Discard Changes** and
-  **Cancel** (**Cancel** stays in the prefab). The same dialog comes first when another prefab is
+  changes, a dialog asks "Save changes to _Name_?" with **Save**, **Don't Save** and
+  **Cancel** (**Cancel**, the **X** and `Esc` stay in the prefab). The same dialog comes first when another prefab is
   opened, and for **New Scene**, **Open Scene…** and opening a scene from the Project panel; those
   then ask about the scene's own unsaved changes as usual. Opening the prefab that is open already
   does nothing.
@@ -1698,9 +1698,11 @@ buttons of panels that are closed or behind another tab, or number and text fiel
 AI in [AI Code](claude-code.md) are only answered in its panel. The list of projects has no such
 search.
 
-A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
-project, or closing the window with unsaved changes asks whether to discard them. For another project and
-closing, this includes [changed files](#saving-files) such as materials, and the question names them.
+A new scene is empty and named **Untitled** until it is saved. **New Scene** and opening another scene
+with unsaved changes ask "Save changes to _scene_?": **Save** saves the scene first (a new one asks for a file),
+**Don't Save** drops the changes, and **Cancel**, the **X** or `Esc` keeps the scene open, as does a save
+that fails or gets no file. Opening another project or closing the window with unsaved changes asks
+whether to discard them, in a message of the system without a button to save. This includes [changed files](#saving-files) such as materials, and the question names them.
 
 ### Recovering unsaved changes
 

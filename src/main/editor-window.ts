@@ -21,7 +21,6 @@ import {
   IpcChannel,
   type EditorGame,
   type PlayInstances,
-  type PrefabChangesChoice,
   type RecoveredDocument,
   type UnsavedAssets,
 } from '../shared/ipc';
@@ -595,11 +594,6 @@ export class EditorWindow {
     return this.askToDiscard('There are unsaved changes.', this.aboutUnsaved('Discard them?'));
   }
 
-  /** Asks whether to discard the changes of the open scene, for another scene. */
-  canDiscardScene(): Promise<boolean> {
-    return this.askToDiscard('The open scene has unsaved changes.', 'Discard them?');
-  }
-
   private async askToDiscard(message: string, detail: string): Promise<boolean> {
     const { response } = await dialog.showMessageBox(this.window, {
       type: 'warning',
@@ -610,20 +604,6 @@ export class EditorWindow {
       detail,
     });
     return response === 0;
-  }
-
-  /** Asks what to do with the unsaved changes of the prefab open in prefab mode. */
-  async askAboutPrefabChanges(name: string): Promise<PrefabChangesChoice> {
-    const choices = ['save', 'discard', 'cancel'] as const;
-    const { response } = await dialog.showMessageBox(this.window, {
-      type: 'warning',
-      buttons: ['Save', 'Discard Changes', 'Cancel'],
-      defaultId: 0,
-      cancelId: 2,
-      message: `${name} has unsaved changes.`,
-      detail: 'Save them to the prefab before leaving it?',
-    });
-    return choices[response] ?? 'cancel';
   }
 
   /** What the editor asks with before it deletes files and folders of the project. */

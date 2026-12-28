@@ -21,7 +21,6 @@ import {
   type OpenedFile,
   type OpenProject,
   type PackageCommand,
-  type PrefabChangesChoice,
 } from '../shared/ipc';
 import {
   isProjectFile,
@@ -894,18 +893,6 @@ function registerEditorIpc(): void {
     const sender = senderOf(event);
     if (sender) sender.altMenuSuppressed = suppressed === true;
   });
-
-  ipcMain.handle(IpcChannel.ConfirmDiscard, async (event): Promise<boolean> => {
-    return (await senderOf(event)?.canDiscardScene()) ?? true;
-  });
-
-  ipcMain.handle(
-    IpcChannel.ConfirmPrefabChanges,
-    async (event, name: unknown): Promise<PrefabChangesChoice> => {
-      if (typeof name !== 'string') throw new TypeError('confirmPrefabChanges expects a name');
-      return (await senderOf(event)?.askAboutPrefabChanges(name)) ?? 'cancel';
-    },
-  );
 }
 
 function registerVersionControlIpc(): void {
