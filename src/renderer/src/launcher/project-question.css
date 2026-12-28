@@ -1,35 +1,47 @@
-.game-settings.delete-project {
+.game-settings.project-question {
   width: min(460px, 94vw);
   font-size: 13px;
 }
 /* The form of other dialogs has a fixed height and a column for tabs. */
-.game-settings.delete-project form {
+.game-settings.project-question form {
   display: block;
   height: auto;
 }
-.delete-project-text {
+.project-question-text {
   padding: 2px 22px 8px;
   line-height: 1.5;
 }
-.delete-project-text p {
+.project-question-text p {
   margin: 0 0 12px;
   color: var(--text-dim);
 }
-.delete-project-text .delete-project-path {
+.project-question-text .project-question-path {
   color: var(--text);
   overflow-wrap: anywhere;
   user-select: text;
 }
-.delete-project-text label {
+.project-question-text label {
   display: flex;
   flex-direction: column;
   gap: 6px;
   overflow-wrap: anywhere;
 }
-.delete-project-text input {
+.project-question-text input {
   height: 32px;
   padding: 0 8px;
   border: 1px solid var(--border-input);
   border-radius: 5px;
   background: var(--bg-input);
+}
+.project-question-progress:not([hidden]) {
+  --loader-bg: var(--bg-panel);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  text-align: center;
+}
+.project-question-progress .easel-loader {
+  --size: 96px;
 }
