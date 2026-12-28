@@ -38,6 +38,11 @@ export interface Layout {
   onShow(panel: EaselPanelId, listener: () => void): void;
   /** Calls back each time the tab of a panel is closed. */
   onClose(panel: EaselPanelId, listener: () => void): void;
+  /**
+   * Calls back each time before the user closes the tab of a panel. The answer is whether it can
+   * close, which is true if there is nothing to ask.
+   */
+  askBeforeClose(panel: EaselPanelId, ask: () => true | Promise<boolean>): void;
   /** All panels, also closed ones and those of packages. */
   panels(): { id: PanelId; title: string }[];
   /** The element of a panel of Easel, which stays the same wherever it is moved. */
@@ -54,6 +59,7 @@ export interface Layout {
   /** Like {@link show}. Returns what goes back to the panel that was in front of it, if any. */
   showForNow(panel: PanelId): () => void;
   isActive(panel: PanelId): boolean;
+  /** Closes the tab of a panel, after asking if there is something to ask. */
   close(panel: PanelId): void;
   /** The panel that fills the window, if one does. */
   readonly fullscreen: PanelId | null;
@@ -166,7 +172,8 @@ export function createLayout(root: HTMLElement): Layout {
     show: (id) => dock.open(id),
     showForNow: (id) => dock.openForNow(id),
     isActive: (id) => dock.isActive(id),
-    close: (id) => dock.close(id),
+    askBeforeClose: (id, ask) => dock.askBeforeClose(id, ask),
+    close: (id) => void dock.requestClose(id),
     get fullscreen() {
       return dock.fullscreen;
     },

@@ -58,6 +58,10 @@ export class Dock {
   private readonly elements = new Map<DockNode, HTMLElement>();
   /** The panels there are, in the order of the Add Tab menu. Those of packages come and go. */
   private readonly panels: Map<PanelId, DockPanel>;
+  /** What to ask before the tabs of panels close. */
+  private readonly questions = new Map<PanelId, () => true | Promise<boolean>>();
+  /** The panels for which such a question is open. */
+  private readonly asking = new Set<PanelId>();
 
   /** @param onChange The user arranged things differently. */
   constructor(
@@ -209,6 +213,24 @@ export class Dock {
     return this.shownGroups().length === 1 && this.tabsOf(group).length === 1;
   }
 
+  /** Asks before the tab of a panel closes. The answer is whether it can. */
+  askBeforeClose(panel: PanelId, ask: () => true | Promise<boolean>): void {
+    this.questions.set(panel, ask);
+  }
+
+  /** Closes the tab of a panel, unless the user wants to keep it. */
+  async requestClose(panel: PanelId): Promise<void> {
+    if (this.asking.has(panel)) return;
+    const answer = this.questions.get(panel)?.() ?? true;
+    if (answer === true) return this.close(panel);
+    this.asking.add(panel);
+    try {
+      if (await answer) this.close(panel);
+    } finally {
+      this.asking.delete(panel);
+    }
+  }
+
   close(panel: PanelId): void {
     const group = groupWith(this.tree, panel);
     if (!group || !this.panels.has(panel) || this.isLast(group)) return;
@@ -229,7 +251,7 @@ export class Dock {
       entries.push({
         label: 'Close Tab',
         disabled: this.isLast(group),
-        action: () => this.close(panel),
+        action: () => void this.requestClose(panel),
       });
     }
     entries.push({
