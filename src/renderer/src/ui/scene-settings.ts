@@ -113,43 +113,58 @@ export function openSceneSettings(
     };
 
   savedTabsDialog('Scene Settings', {
-    Lighting: tab(
-      [
-        'ambientLight',
-        'exposure',
-        'toneMapping',
-        'gamma',
-        'fog',
-        'fogColor',
-        'fogStart',
-        'fogEnd',
-        'fogDensity',
-      ],
-      lightingFields,
-    ),
-    Physics: tab(['gravity'], physicsFields),
-    Skybox: tab(['skybox', 'skyboxIntensity', 'skyboxRotation'], (draft, _saved, setting) =>
-      skyboxFields(draft, setting, editor.library.pathsOfType('texture')),
-    ),
-    Baking: tab(
-      ['lightmap', 'lightmapSizeMultiplier', 'lightmapMaxResolution', 'ambientBakeNumSamples'],
-      bakingFields,
-    ),
-    'Clustered Lighting': tab(
-      [
-        'cells',
-        'maxLights',
-        'maxLightsPerCell',
-        'shadowAtlasResolution',
-        'cookieAtlasResolution',
-        'shadowType',
-      ],
-      clusteredFields,
-    ),
-    GSplat: tab(
-      ['gsplatRenderer', 'gsplatMinPixelSize', 'gsplatMinContribution', 'gsplatAlphaClipForward'],
-      gsplatFields,
-    ),
+    Lighting: {
+      icon: 'light',
+      build: tab(
+        [
+          'ambientLight',
+          'exposure',
+          'toneMapping',
+          'gamma',
+          'fog',
+          'fogColor',
+          'fogStart',
+          'fogEnd',
+          'fogDensity',
+        ],
+        lightingFields,
+      ),
+    },
+    Physics: { icon: 'gravity', build: tab(['gravity'], physicsFields) },
+    Skybox: {
+      icon: 'globalSpace',
+      build: tab(['skybox', 'skyboxIntensity', 'skyboxRotation'], (draft, _saved, setting) =>
+        skyboxFields(draft, setting, editor.library.pathsOfType('texture')),
+      ),
+    },
+    Baking: {
+      icon: 'sparkle',
+      build: tab(
+        ['lightmap', 'lightmapSizeMultiplier', 'lightmapMaxResolution', 'ambientBakeNumSamples'],
+        bakingFields,
+      ),
+    },
+    'Clustered Lighting': {
+      icon: 'snapGrid',
+      build: tab(
+        [
+          'cells',
+          'maxLights',
+          'maxLightsPerCell',
+          'shadowAtlasResolution',
+          'cookieAtlasResolution',
+          'shadowType',
+        ],
+        clusteredFields,
+      ),
+    },
+    GSplat: {
+      icon: 'particles',
+      build: tab(
+        ['gsplatRenderer', 'gsplatMinPixelSize', 'gsplatMinContribution', 'gsplatAlphaClipForward'],
+        gsplatFields,
+      ),
+    },
   });
 }
 

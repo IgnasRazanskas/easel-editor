@@ -80,6 +80,7 @@ export function editSprite(editor: Editor, path: string): void {
       issue.textContent = reasonOf(error);
     }
   });
+  apply.className = 'primary';
   apply.disabled = true;
   /** Closes, unless there are changes that the user neither saves nor discards. */
   const leave = async (): Promise<void> => {

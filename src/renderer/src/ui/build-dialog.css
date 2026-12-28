@@ -13,10 +13,6 @@
   line-height: 1.5;
   color: var(--text-dim);
 }
-.build-dialog .settings-confirm p {
-  margin: 16px;
-  color: var(--text);
-}
 
 /* Not over the history, which can be read meanwhile. */
 .build-dialog:not([aria-busy='true']) .build-working,
@@ -37,12 +33,12 @@
 }
 .game-settings .build-page > h3 {
   margin: 0;
-  padding: 18px 22px 0;
+  padding: 20px 56px 0 26px;
 }
 .build-page section {
   display: grid;
   gap: 10px;
-  padding: 16px 22px;
+  padding: 16px 56px 16px 26px;
 }
 .build-page section + section {
   border-top: 1px solid var(--border-input);
@@ -219,7 +215,7 @@
   flex: none;
   gap: 8px;
   max-height: 50%;
-  padding: 0 22px;
+  padding: 0 26px;
   overflow: auto;
 }
 .build-outcome:has(> .build-issue:not([hidden]), > .build-results:not(:empty)) {
@@ -293,7 +289,7 @@
 .build-history {
   flex: 1;
   min-height: 0;
-  padding: 18px 22px;
+  padding: 20px 56px 20px 26px;
   overflow: auto;
 }
 .build-history[inert] {

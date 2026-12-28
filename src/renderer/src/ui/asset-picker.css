@@ -4,10 +4,12 @@
 .asset-picker[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  height: min(520px, 88vh);
+  height: min(550px, 88vh);
 }
+/* Looks like the Project panel of the editor, so nothing of the dialogs applies to it. */
 .asset-picker-body {
   min-height: 0;
+  border-top: 1px solid var(--border-input);
 }
 .asset-picker footer span {
   margin-right: auto;

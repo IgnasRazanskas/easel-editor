@@ -1,5 +1,5 @@
 import { h } from './dom';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
 import { reasonOf } from './reason-of';
 
 /** The parts that all settings dialogs have. Nothing is shown until it is opened. */
@@ -28,13 +28,21 @@ function frame(name: string, close: () => void) {
 function addPage(
   { nav, pages }: { nav: HTMLElement; pages: HTMLElement },
   name: string,
+  iconName: IconName,
   fields: HTMLElement[],
   select: () => void,
 ): HTMLElement {
   const section = h('section', {}, h('h3', { text: name }), ...fields);
-  nav.append(button(name, select));
+  nav.append(tabButton(name, iconName, select));
   pages.append(section);
   return section;
+}
+
+/** A button in the side bar of a dialog, which shows a page. */
+export function tabButton(name: string, iconName: IconName, select: () => void): HTMLButtonElement {
+  const control = button(name, select);
+  control.prepend(icon(iconName));
+  return control;
 }
 
 function showPage({ nav, pages }: { nav: HTMLElement; pages: HTMLElement }, index: number): void {
@@ -56,23 +64,29 @@ export interface SettingsTab {
   isOutdated(): boolean;
 }
 
+/** How a tab is listed, and what builds it. */
+export interface SettingsPage {
+  icon: IconName;
+  build: () => SettingsTab;
+}
+
 const changeCount = (count: number): string => (count === 1 ? '1 change' : `${count} changes`);
 
 /**
  * A dialog where each tab is saved on its own. Leaving a tab or closing the dialog with unsaved
  * changes asks what to do with them.
- * @param tabs Build the tabs from what is saved, at first and again to discard changes.
+ * @param tabs Their `build` makes the tabs from what is saved, at first and again to discard changes.
  */
-export function savedTabsDialog(name: string, tabs: Record<string, () => SettingsTab>): void {
+export function savedTabsDialog(name: string, tabs: Record<string, SettingsPage>): void {
   const parts = frame(name, () => void leave(close));
   const { dialog, form, issue, save } = parts;
   // Only the tab that is shown gets validated, when it is saved.
   form.noValidate = true;
   let current = 0;
 
-  const pages = Object.entries(tabs).map(([label, build], i) => {
+  const pages = Object.entries(tabs).map(([label, { icon: iconName, build }], i) => {
     const view = build();
-    const section = addPage(parts, label, view.fields, () => {
+    const section = addPage(parts, label, iconName, view.fields, () => {
       if (i !== current) void leave(() => show(i));
     });
     return { label, build, view, section };

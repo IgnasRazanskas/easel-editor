@@ -8,14 +8,15 @@
   height: auto;
 }
 .delete-project-text {
-  padding: 16px;
+  padding: 2px 22px 8px;
   line-height: 1.5;
 }
 .delete-project-text p {
   margin: 0 0 12px;
-}
-.delete-project-path {
   color: var(--text-dim);
+}
+.delete-project-text .delete-project-path {
+  color: var(--text);
   overflow-wrap: anywhere;
   user-select: text;
 }
@@ -26,18 +27,9 @@
   overflow-wrap: anywhere;
 }
 .delete-project-text input {
-  padding: 6px 8px;
+  height: 32px;
+  padding: 0 8px;
   border: 1px solid var(--border-input);
-  border-radius: 4px;
+  border-radius: 5px;
   background: var(--bg-input);
-}
-.delete-project footer {
-  justify-content: flex-end;
-}
-.game-settings.delete-project button.danger {
-  background: #b3403a;
-  color: #fff;
-}
-.game-settings.delete-project button.danger:hover:enabled {
-  background: #c94f48;
 }

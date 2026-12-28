@@ -307,15 +307,14 @@
 }
 /* Both classes, as the other one has a width too, and can come later in a build. */
 .game-settings.package-question {
-  width: min(420px, 90vw);
+  width: min(460px, 90vw);
 }
 .package-question p {
-  margin: 16px;
+  margin: 0;
+  padding: 2px 22px 12px;
+  color: var(--text-dim);
   line-height: 1.5;
   white-space: pre-line;
-}
-.package-question footer {
-  justify-content: flex-end;
 }
 .package-note {
   margin: 4px 0;

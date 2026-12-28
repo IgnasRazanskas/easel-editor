@@ -155,7 +155,7 @@ outside of it, and on `Esc`.
 
 The windows that open over the editor, such as **Game Settings**, **Scene Settings**, **Build Game**,
 **Package Manager** and **Sprite Editor**, have their name at the top and an **X** in the top right
-corner that closes them, as `Esc` does. Tabs, where a window has them, are in a list on the left. In a
+corner that closes them, as `Esc` does. Tabs, where a window has them, are in a side bar on the left, each with an icon. In a
 window that asks something, the **X** is the same as the answer that changes nothing, such as **Cancel**
 or **Keep editing**. [Finding actions](#finding-actions) has no **X**: press `Esc` or click outside.
 
@@ -1438,7 +1438,7 @@ using it, a message says so and the rest of the old folder has to be deleted by 
 
 `Delete` in the Project panel, or **Delete** in its right-click menu, opens a question in the editor:
 how many files go to the Recycle Bin or Trash, that Undo does not bring them back, **Cancel** and
-**Move to Recycle Bin** (**Move to Trash**; focused, so `Enter` deletes). `Esc` cancels.
+a red **Move to Recycle Bin** (**Move to Trash**; focused, so `Enter` deletes). `Esc` cancels.
 
 It also lists the files that use what is about to be deleted, or says **Nothing in the project uses
 it.** (**them** for several items). The list is grouped under **Scenes**, **Prefabs**, **Materials**,

@@ -36,7 +36,7 @@ export function askToDelete(
   const files = fileCount === 1 ? '1 file' : `${fileCount} files`;
   return new Promise((resolve) => {
     const agree = button(`Move to ${trash}`, () => dialog.close('yes'));
-    agree.className = 'primary';
+    agree.className = 'danger';
     // The first of its classes also keeps shortcuts of the editor from running behind it.
     const dialog = h(
       'dialog',

@@ -17,7 +17,7 @@ import { icon } from './icons';
 import { loadingNote } from './loading-note';
 import { formatSize } from './project-details';
 import { reasonOf } from './reason-of';
-import { askToConfirm, button, closeButton, field } from './settings-dialog';
+import { askToConfirm, button, closeButton, field, tabButton } from './settings-dialog';
 
 /** What can be made of a game. */
 const FORMATS: Record<BuildFormat, { title: string; note: string }> = {
@@ -475,7 +475,10 @@ export class BuildDialog {
     };
 
     const buildStatus = h('div', { class: 'build-status' }, status, unsaved);
-    const tabs = [button('New Build', () => showTab(0)), button('History', () => showTab(1))];
+    const tabs = [
+      tabButton('New Build', 'gameObject', () => showTab(0)),
+      tabButton('History', 'history', () => showTab(1)),
+    ];
     const showTab = (index: number): void => {
       tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === index)));
       const isHistory = index === 1;

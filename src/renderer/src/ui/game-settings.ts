@@ -67,29 +67,41 @@ export function openGameSettings(
     };
 
   savedTabsDialog('Game Settings', {
-    'Display & Input': tab(
-      [
-        'width',
-        'height',
-        'resolution',
-        'fillMode',
-        'antialias',
-        'maxPixelRatio',
-        'graphics',
-        'input',
-      ],
-      displayFields,
-    ),
-    Physics: tab(['tickRate'], physicsFields),
-    Scripts: tab(['scriptOrder', 'scriptGroups', 'importMap'], (draft, saved) =>
-      scriptFields(draft, saved, library.startupScripts, openGroups),
-    ),
-    Loading: tab(['preload', 'loadingScreen'], (draft, saved) =>
-      loadingFields(draft, saved, editor),
-    ),
-    'Render Layers': tab(['layers'], layerFields),
-    'Batch Groups': tab(['batchGroups'], batchFields),
-    'App Icon': tab(['icon'], (draft, saved) => iconFields(draft, saved, editor)),
+    'Display & Input': {
+      icon: 'display',
+      build: tab(
+        [
+          'width',
+          'height',
+          'resolution',
+          'fillMode',
+          'antialias',
+          'maxPixelRatio',
+          'graphics',
+          'input',
+        ],
+        displayFields,
+      ),
+    },
+    Physics: { icon: 'gravity', build: tab(['tickRate'], physicsFields) },
+    Scripts: {
+      icon: 'script',
+      build: tab(['scriptOrder', 'scriptGroups', 'importMap'], (draft, saved) =>
+        scriptFields(draft, saved, library.startupScripts, openGroups),
+      ),
+    },
+    Loading: {
+      icon: 'history',
+      build: tab(['preload', 'loadingScreen'], (draft, saved) =>
+        loadingFields(draft, saved, editor),
+      ),
+    },
+    'Render Layers': { icon: 'layers', build: tab(['layers'], layerFields) },
+    'Batch Groups': { icon: 'gameObject', build: tab(['batchGroups'], batchFields) },
+    'App Icon': {
+      icon: 'image',
+      build: tab(['icon'], (draft, saved) => iconFields(draft, saved, editor)),
+    },
   });
 }
 
