@@ -55,12 +55,13 @@ export function openGameSettings(
         isOutdated: () => keys.some((key) => !isSame(library.game[key], saved[key])),
         save: async () => {
           const part = Object.fromEntries(keys.map((key) => [key, draft[key]]));
-          const game: GameSettings = { ...library.game, ...part };
+          // Not with changes from the Inspector that are not saved.
+          const game: GameSettings = { ...library.savedGame, ...part };
           await bridge.writeProjectFile({
             path: GAME_SETTINGS_PATH,
             contents: JSON.stringify(game, null, 2) + '\n',
           });
-          library.setGame(game);
+          library.setGame(game, keys.includes('preload'));
         },
       };
     };

@@ -70,9 +70,10 @@ are left out. A renamed or moved file is a deleted and a new one.
 2. Describe the changes in the text field. The first line is the title of the commit.
 3. Click **Commit … Files**, or press `Ctrl+Enter` in the text field.
 
-Only the checked files are committed, also if another program staged others. If the open scene, or
-the prefab open in prefab mode, has unsaved changes, the button starts with **Save and**: it saves
-first and commits that file along with the checked ones, unless it was listed and unchecked. If the
+Only the checked files are committed, also if another program staged others. If the open scene, the
+prefab open in prefab mode or [another file](editor.md#saving-files), such as a material, has unsaved
+changes, the button starts with **Save and**: it saves all of them first and commits those files along
+with the checked ones, unless they were listed and unchecked. If the
 scene has unsaved changes while a prefab is open, leave prefab mode first.
 
 If Git does not know who the user is, the panel has fields for **Name** and **Email**. Both are saved
@@ -91,7 +92,8 @@ and not with Git, so the panel always asks first. **Cancel** has the focus in th
 A **changed** or **deleted** file comes back as it was, also if another program staged it. A **new**
 or **added** file is deleted from disk; folders that become empty stay. A moved file is a deleted and
 a new one, so discard both to move it back. Like switching branches, discarding refuses to start in
-prefab mode or while the open scene has unsaved changes, and Easel reads the project again afterwards.
+prefab mode or while the open scene or another file has unsaved changes, and Easel reads the project
+again afterwards.
 Files cannot be discarded during a merge; use **Abort Merge…** there.
 
 ## Comparing
@@ -128,7 +130,7 @@ Changes that were not committed come along to the other branch. If switching wou
 them, nothing happens and the panel says which files to commit first.
 
 Switching and merging replace files of the project, so they refuse to start in prefab mode, or while
-the open scene has unsaved changes. Afterwards Easel reads the whole project again and shows the open
+the open scene or [another file](editor.md#saving-files) has unsaved changes. Afterwards Easel reads the whole project again and shows the open
 scene as it is in the new version, without its undo history. If the new version does not have that
 scene, its objects stay open as an unsaved scene.
 
@@ -204,7 +206,7 @@ server has, as of the last time Git heard from it. **Pull** hears from it anew, 
 that are not committed come along unless they are in the way. If both have new commits, commit your
 changes first. Conflicts are settled as [those of a merge](#conflicts), then **Finish Merge**; push
 afterwards. Like switching branches, pulling refuses to start in prefab mode or while the open scene
-has unsaved changes. Pushing only sends what is committed.
+or another file has unsaved changes. Pushing only sends what is committed.
 
 Easel uses the sign-ins that Git remembers and never asks for a password or passphrase. If the server
 needs one, run `git push` in a terminal once. The panel says at its bottom why a push or pull did not

@@ -21,7 +21,7 @@ const WRAP_LABELS: Record<TextureWrap, string> = {
 
 const COLOR_LABELS = { auto: 'Automatic', true: 'Yes', false: 'No' };
 
-/** Inspector fields for how images are turned into textures. They are saved by themselves. */
+/** Inspector fields for how images are turned into textures. They are saved with Save. */
 export function textureFields(editor: Editor, paths: readonly string[]): Field[] {
   const { library, history } = editor;
   const get = (path: string): TextureSettings => textureSettingsOf(library.textureSettings, path);

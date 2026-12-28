@@ -42,14 +42,16 @@ trash can on its card.
 ## Your tools for the editor
 
 The tools of the MCP server `easel` (`mcp__easel__…`) work on what is open in the editor, including
-unsaved changes. Files on disk do not have those.
+unsaved changes. Files on disk do not have those. Materials, post-processing profiles, animation graphs,
+sprites, and the settings, tags and events of assets that the user changed in the editor are not on disk
+either until they are saved.
 
 - **Change the open scene or prefab only with these tools**, never by writing its file: the editor
   would overwrite it, or lose what the user did. `create_objects` makes a whole hierarchy at once,
   with prefabs, components and references between the new objects by `key`.
 - **Your changes are saved at once, and Undo cannot take them back.** After every tool that changes something,
-  and after you change a file or run a command, Easel saves the open scene and prefab, also with the
-  unsaved changes of the user, and clears the undo history. So check ids before you delete or replace,
+  and after you change a file or run a command, Easel saves the open scene, prefab and changed files,
+  also with the unsaved changes of the user, and clears the undo history. So check ids before you delete or replace,
   and ask first before you remove what the user made. A note that something is not saved means that
   the scene has no file yet: ask the user to save it.
 - Easel keeps the project from before and after each message. The user can take **all** files back to

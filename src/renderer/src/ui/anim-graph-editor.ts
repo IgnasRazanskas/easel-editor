@@ -39,6 +39,7 @@ import { showNotification } from './notifications';
 import { startPointerDrag } from './pointer-drag';
 import { nameOf } from './project-entries';
 import { finishEditing } from './script-fields';
+import { askToSave } from './settings-dialog';
 
 type Point = [number, number];
 
@@ -71,6 +72,9 @@ export class AnimGraphEditor implements GraphEditing {
     readonly editor: Editor,
     private readonly layout: Layout,
     private readonly focus: FocusTracker,
+    /** Saves the changes of these files. Resolves to whether that worked. */
+    private readonly save: (paths: readonly string[]) => Promise<boolean> = () =>
+      Promise.resolve(true),
   ) {
     const add = h('button', { class: 'list-add', text: 'Add State', attrs: { type: 'button' } });
     add.addEventListener('click', () => {
@@ -111,6 +115,8 @@ export class AnimGraphEditor implements GraphEditing {
     const { library } = editor;
     library.events.on('graph-requested', (path) => this.open(path));
     library.animGraphs.events.on('changed', () => this.update());
+    library.events.on('unsaved-changed', () => this.showTitle());
+    layout.askBeforeClose('animGraph', () => this.canClose());
     library.events.on('changed', () => this.update()); // the clips may be other ones
   }
 
@@ -158,6 +164,29 @@ export class AnimGraphEditor implements GraphEditing {
   private close(): void {
     finishEditing(this.element);
     this.layout.close('animGraph');
+  }
+
+  /** Asks what to do with changes of the graph that are not saved. */
+  private canClose(): true | Promise<boolean> {
+    const { path } = this;
+    return path === null || !this.editor.library.unsaved.has(path) || this.askAbout(path);
+  }
+
+  private async askAbout(path: string): Promise<boolean> {
+    const { editor } = this;
+    const question = `Save the changes to ${path}?`;
+    const answer = await askToSave(document.body, question, 'Save changes');
+    if (answer === 'discard') editor.library.revert([path], editor.history);
+    return answer === 'save' ? this.save([path]) : answer === 'discard';
+  }
+
+  /** The file, with `*` if it has changes that are not saved, and the layer that is shown. */
+  private showTitle(): void {
+    const { path } = this;
+    if (path === null) return;
+    const layer = this.graph.layers[this.layer - 1];
+    const mark = this.editor.library.unsaved.has(path) ? '*' : '';
+    this.title.textContent = shortPath(path) + mark + (layer ? ` ▸ ${layer.name}` : '');
   }
 
   edit(label: string, change: (graph: Readonly<AnimGraph>) => AnimGraph): void {
@@ -251,8 +280,7 @@ export class AnimGraphEditor implements GraphEditing {
 
     const clips = new Set(library.pathsOfType('animation'));
     const { selection } = this;
-    const layer = graph.layers[this.layer - 1];
-    this.title.textContent = shortPath(path) + (layer ? ` ▸ ${layer.name}` : '');
+    this.showTitle();
     this.canvas.show(states, selection, (clip) => !clips.has(clip));
     this.layers.show(layersKey(graph), () => layersPanel(this));
     this.parameters.show(parametersKey(graph), () => parametersPanel(this));

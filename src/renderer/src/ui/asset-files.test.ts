@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import type { UnsavedAssets } from '../../../shared/ipc';
 import { materialToJson } from '../../../shared/materials';
 import type { ProjectFile } from '../../../shared/project';
 import { textureSettingsToJson } from '../../../shared/texture-settings';
@@ -6,71 +7,68 @@ import { Editor } from '../core/editor';
 import { AssetFiles } from './asset-files';
 
 const path = 'Wood.material.json';
-const contents = {
-  scripts: [],
-  assets: [],
-  folders: [],
-  prefabs: [],
-  files: [],
-  problems: [],
-  documents: [{ path, contents: materialToJson({}) }],
-};
 
-function start(writeProjectFile: (file: ProjectFile) => Promise<void>) {
+function start(write: (file: ProjectFile) => Promise<void> = () => Promise.resolve()) {
   const { library, history } = new Editor();
   const notify = vi.fn();
-  library.setContents(contents);
-  const files = new AssetFiles(library, { writeProjectFile }, notify);
+  library.setContents({
+    scripts: [],
+    assets: [],
+    documents: [{ path, contents: materialToJson({}) }],
+  });
+  const writeProjectFile = vi.fn(write);
+  const setUnsavedAssets = vi.fn((_: UnsavedAssets) => Promise.resolve());
+  const files = new AssetFiles(library, { writeProjectFile, setUnsavedAssets }, notify);
   const setGloss = (gloss: number): void => library.materials.change(path, { gloss }, history);
-  return { library, history, notify, files, setGloss };
+  return { library, history, notify, files, setGloss, writeProjectFile, setUnsavedAssets };
 }
 
-describe('AssetFiles', () => {
-  it('writes the first and the last of several changes', async () => {
-    const write = vi.fn(() => Promise.resolve());
-    const { files, setGloss } = start(write);
-    for (const gloss of [0.1, 0.2, 0.3]) setGloss(gloss);
-    await Promise.resolve();
-    setGloss(0.4);
-    await files.settled();
-    const glosses = write.mock.calls.map(([file]: unknown[]) => {
-      return (JSON.parse((file as ProjectFile).contents) as { gloss: number }).gloss;
-    });
-    expect(glosses.at(-1)).toBe(0.4);
-    expect(glosses.length).toBeLessThan(4);
-  });
+const wood = (gloss: number) => ({ path, contents: materialToJson({ gloss }) });
 
-  it('keeps what is not written yet when the project is read again', async () => {
-    let finish: () => void = () => undefined;
-    const { library, history, files, setGloss } = start(
-      () => new Promise((resolve) => (finish = resolve)),
-    );
-    setGloss(0.4);
-    expect(files.withUnsaved(contents).documents).toEqual([
-      { path, contents: materialToJson({ gloss: 0.4 }) },
-    ]);
-    finish();
-    await files.settled();
-    expect(files.withUnsaved(contents)).toBe(contents);
+it('writes nothing until it is saved, and tells what is not saved', async () => {
+  const { library, history, files, setGloss, writeProjectFile, setUnsavedAssets } = start();
+  for (const gloss of [0.1, 0.2, 0.3]) setGloss(gloss);
+  history.flush();
+  await files.settled();
+  expect(writeProjectFile).not.toHaveBeenCalled();
+  expect(setUnsavedAssets.mock.calls).toEqual([[{ files: [wood(0.3)], assets: [path] }]]);
 
-    library.changeTextureSettings(['a.png'], { mipmaps: false }, history);
-    expect(files.withUnsaved(contents).textureSettings).toEqual({ 'a.png': { mipmaps: false } });
-    const events = [{ time: 0.5, name: 'step' }];
-    library.changeAnimEvents('Walk.anim.glb', events, history);
-    expect(files.withUnsaved(contents).animEvents).toEqual({ 'Walk.anim.glb': events });
-    history.undo();
-    expect(library.animEvents).toEqual({});
-  });
+  expect(await files.save()).toBe(true);
+  expect(writeProjectFile.mock.calls).toEqual([[{ ...wood(0.3), path: `public/${path}` }]]);
+  await files.settled();
+  expect(setUnsavedAssets).toHaveBeenLastCalledWith({ files: [], assets: [] });
+  expect(library.unsaved.size).toBe(0);
+  history.undo();
+  expect([...library.unsaved]).toEqual([path]); // the file has the change
+});
 
-  it('writes the settings of images, and tells when that does not work', async () => {
-    const write = vi.fn(() => Promise.reject(new Error('disk full')));
-    const { library, history, notify, files } = start(write);
-    library.changeTextureSettings(['a.png'], { mipmaps: false }, history);
-    await files.settled();
-    expect(write).toHaveBeenCalledWith({
-      path: 'public/texture-settings.json',
-      contents: textureSettingsToJson({ 'a.png': { mipmaps: false } }),
-    });
-    expect(notify).toHaveBeenCalledWith('Could not save texture-settings.json: disk full');
+it('keeps what is changed while it saves', async () => {
+  let finish: () => void = () => undefined;
+  const { library, files, setGloss } = start(() => new Promise((resolve) => (finish = resolve)));
+  setGloss(0.3);
+  const saving = files.save();
+  await vi.waitFor(() => expect(files['bridge'].writeProjectFile).toHaveBeenCalled());
+  setGloss(0.4);
+  finish();
+  expect(await saving).toBe(true);
+  expect(library.unsavedFiles()).toMatchObject([wood(0.4)]);
+});
+
+it('saves only some of the assets, also when their settings are in one file', async () => {
+  const { library, history, files, writeProjectFile } = start();
+  library.changeTextureSettings(['a.png', 'b.png'], { mipmaps: false }, history);
+  await files.save(['a.png']);
+  expect(writeProjectFile).toHaveBeenCalledWith({
+    path: 'public/texture-settings.json',
+    contents: textureSettingsToJson({ 'a.png': { mipmaps: false } }),
   });
+  expect([...library.unsaved]).toEqual(['b.png']);
+});
+
+it('tells when a file cannot be saved, which stays unsaved', async () => {
+  const { library, notify, files, setGloss } = start(() => Promise.reject(new Error('disk full')));
+  setGloss(0.3);
+  expect(await files.save()).toBe(false);
+  expect(notify).toHaveBeenCalledWith(`Could not save ${path}: disk full`);
+  expect([...library.unsaved]).toEqual([path]);
 });

@@ -36,9 +36,9 @@ const FORMATS: Record<BuildFormat, { title: string; note: string }> = {
 };
 
 export interface BuildContext {
-  /** True if the open scene has changes that are not in its file, which the build reads. */
+  /** True if the open scene or an asset has changes that are not in its file, which the build reads. */
   isDirty(): boolean;
-  /** Saves the open scene. False if the user cancelled or it failed. */
+  /** Saves the open scene and assets. False if the user cancelled or it failed. */
   save(): Promise<boolean>;
   /** Resolves once the files that the editor changed are written. */
   settled(): Promise<void>;
@@ -188,7 +188,7 @@ export class BuildDialog {
       return new StepSection(step, state.steps[step.key], destination, choose, () => refresh());
     });
     const unsaved = h('p', {
-      text: 'The open scene has unsaved changes. Building saves it first.',
+      text: 'There are unsaved changes. Building saves them first.',
     });
     const issueText = h('p', { attrs: { role: 'alert' } });
     const issue = h('div', { class: 'build-issue' }, icon('warning'), issueText);

@@ -236,7 +236,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     new BuildDialog(
       bridge.build,
       {
-        isDirty: () => editor.document.dirty,
+        isDirty: () => documents.hasUnsaved,
         save: () => documents.save(),
         settled,
         destinations: () => settings.current.buildDestinations,
@@ -422,7 +422,9 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   if (packages) acceptPackageLinks(window, (url) => packages.offer(url), notify);
   ignoreStrayFiles(window);
   hideDragImages(window);
-  const graphEditor = new AnimGraphEditor(editor, layout, focus);
+  const graphEditor = new AnimGraphEditor(editor, layout, focus, (paths) =>
+    documents.saveAssets(paths),
+  );
   const finder = new ActionFinder();
   let isFinderOpening = false;
   const findAction = async (): Promise<void> => {
@@ -479,7 +481,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   });
   const versions = new VersionControlPanel(bridge?.versions, {
     isShown: () => layout.isActive('versionControl'),
-    isDirty: () => editor.document.dirty || (editor.focus?.dirty ?? false),
+    isDirty: () => documents.hasUnsaved,
     save: () => documents.save(),
     settled,
     replaceFiles: (action) => controller!.replaceFiles(action),
@@ -497,6 +499,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
   ] as const) {
     editor.events.on(event, () => versions.updateDirty());
   }
+  editor.library.events.on('unsaved-changed', () => versions.updateDirty());
   refreshVersions();
 
   const claude = new ClaudePanel(bridge?.claude, {

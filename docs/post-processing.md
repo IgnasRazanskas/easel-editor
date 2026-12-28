@@ -15,8 +15,9 @@ can share one, and a camera without a profile is drawn as always and costs nothi
 3. Select a camera and drag the profile onto the field **Post-Processing** of its Camera component, or
    click the field to choose one. **None** takes it away.
 
-A profile is saved as soon as it is changed, without `Ctrl+S`; `Ctrl+Z` undoes a change in the file
-too. Open Play windows show the change at once.
+Open Play windows show a change at once, so you can try things out. The file changes when you
+[save it](editor.md#saving-files) with `Ctrl+S` or **Save** in the Inspector; **Revert** goes back to
+what is saved.
 
 The Scene view shows the profile of the selected camera, or without a selected camera that of the first
 one in the scene that is enabled and has any. It does so only in the [draw mode](editor.md#draw-modes)

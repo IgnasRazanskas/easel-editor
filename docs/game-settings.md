@@ -157,7 +157,7 @@ not change how the game loads. `scriptOrder` alone is the load order.
 ## Loading
 
 Select one or more recognized assets in Project and check **Preload** in the Inspector.
-This saves immediately. Or use **Game Settings ▸ Loading**, filter the assets, check files
+`Ctrl+S` then [saves it](editor.md#saving-files). Or use **Game Settings ▸ Loading**, filter the assets, check files
 and save the tab. Scenes, code, folders and built-in meshes have no checkbox.
 
 ```json

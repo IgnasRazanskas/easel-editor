@@ -49,7 +49,7 @@ const MAP_LABELS: Record<MaterialMap, string> = {
 };
 
 /**
- * Inspector fields of material files. They are saved by themselves, and everything that uses them
+ * Inspector fields of material files. They are saved with Save, and everything that uses them
  * changes at once. Fields that make no difference to the selected materials are hidden.
  */
 export function materialFields(editor: Editor, paths: readonly string[]): Field[] {

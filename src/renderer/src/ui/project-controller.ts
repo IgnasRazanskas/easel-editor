@@ -1,7 +1,7 @@
 import { animGraphToJson, EMPTY_ANIM_GRAPH } from '../../../shared/anim-graph';
 import type { OpenScene } from '../../../shared/asset-uses';
 import type { DroppedFile, EaselBridge, OpenedFile } from '../../../shared/ipc';
-import { assetTagsToJson, pruneAssetTags, type AssetTags } from '../../../shared/asset-tags';
+
 import { materialToJson } from '../../../shared/materials';
 import { postProcessingToJson } from '../../../shared/post-processing';
 import { spriteToJson, type SpriteData } from '../../../shared/sprites';
@@ -12,7 +12,6 @@ import type {
 } from '../../../shared/packages';
 import type { CodePlace } from '../../../shared/problems';
 import {
-  ASSET_TAGS_PATH,
   movedFiles,
   toProjectPath,
   type AssetFile,
@@ -26,7 +25,7 @@ import {
 import { sceneNameFromPath, type Editor } from '../core/editor';
 import { Scene } from '../core/scene';
 import { sceneToJSON } from '../core/serialization';
-import { AssetFiles } from './asset-files';
+
 import { askToDelete } from './delete-question';
 import type { DocumentController } from './document-controller';
 import { PrefabFiles } from './prefab-files';
@@ -73,8 +72,8 @@ export interface FileActions {
   openInCodeEditor(path: string | null): Promise<void>;
   /** Opens a scene file, given relative to the project, after asking about unsaved changes. */
   openScene(path: string): Promise<void>;
-  /** Saves the tags of all assets, by path relative to `public`. */
-  setAssetTags(tags: AssetTags): Promise<boolean>;
+  /** Saves the changes of these assets, also those of their tags and settings. */
+  saveAssets(paths: readonly string[]): Promise<boolean>;
 }
 
 interface UnwrittenAsset {
@@ -91,7 +90,7 @@ export class ProjectController implements FileActions {
   scriptTemplates: FileActions['scriptTemplates'] = [];
   private problems: readonly string[] = [];
   private readonly prefabFiles: PrefabFiles;
-  private readonly assetFiles: AssetFiles;
+
   /** What packages want to write, and has not been sent yet. */
   private unwritten: UnwrittenAsset[] = [];
   private isWriting = false;
@@ -109,12 +108,11 @@ export class ProjectController implements FileActions {
     private readonly confirmDelete = askToDelete,
   ) {
     this.prefabFiles = new PrefabFiles(editor, bridge, notify);
-    this.assetFiles = new AssetFiles(editor.library, bridge, notify);
   }
 
-  /** Resolves once the files that save themselves, such as prefabs and materials, are written. */
+  /** Resolves once prefabs and what is being saved are written, and games get what is not saved. */
   async settled(): Promise<void> {
-    await Promise.all([this.prefabFiles.settled(), this.assetFiles.settled()]);
+    await Promise.all([this.prefabFiles.settled(), this.documents.assets?.settled()]);
   }
 
   /** @returns Whether the project is open. If not, the user was told why. */
@@ -196,22 +194,8 @@ export class ProjectController implements FileActions {
     }
   }
 
-  async setAssetTags(tags: AssetTags): Promise<boolean> {
-    const { library } = this.editor;
-    // Only the tags of files that are there, so that the file does not collect old ones.
-    const existing = new Set(library.files.map((file) => file.path));
-    const kept = pruneAssetTags(tags, (path) => existing.has(path));
-    try {
-      await this.bridge.writeProjectFile({
-        path: ASSET_TAGS_PATH,
-        contents: assetTagsToJson(kept),
-      });
-      library.setAssetTags(kept);
-      return true;
-    } catch (error) {
-      this.notify(`Could not save the tags: ${String(error)}`);
-      return false;
-    }
+  saveAssets(paths: readonly string[]): Promise<boolean> {
+    return this.documents.saveAssets(paths);
   }
 
   /**
@@ -267,6 +251,11 @@ export class ProjectController implements FileActions {
     if (editor.focus) throw new Error('Leave prefab mode first.');
     if (editor.document.dirty) {
       throw new Error('The open scene has unsaved changes. Save it first, or open it again.');
+    }
+    const [asset, ...others] = editor.library.unsaved;
+    if (asset !== undefined) {
+      const more = others.length > 0 ? ` and ${others.length} more` : '';
+      throw new Error(`${asset}${more} has unsaved changes. Save or revert them first.`);
     }
     await this.settled();
     const { path } = editor.document;
@@ -399,7 +388,7 @@ export class ProjectController implements FileActions {
   }
 
   private show(contents: ProjectContents): void {
-    const invalid = this.editor.library.setContents(this.assetFiles.withUnsaved(contents));
+    const invalid = this.editor.library.setContents(contents);
     const prefabs = this.prefabFiles.withUnsaved(contents.prefabs);
     const all = [...contents.problems, ...invalid, ...this.editor.prefabs.load(prefabs)];
     const { packages = [] } = contents;

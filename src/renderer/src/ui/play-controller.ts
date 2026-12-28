@@ -14,8 +14,8 @@ export interface SceneToPlay {
 }
 
 /**
- * The open scene as it is now, saved or not, once the files that a game loads are written. Tells about
- * empty `@required` attributes of scripts. The game is played all the same.
+ * The open scene as it is now, saved or not, once a game would get the files that it loads as they are
+ * now too. Tells about empty `@required` attributes of scripts. The game is played all the same.
  */
 export async function sceneToPlay(
   editor: Editor,
@@ -54,7 +54,7 @@ export class PlayController {
 
   /**
    * @param onStartingChange Called when the first game starts loading and the last is done.
-   * @param settled Waits until the materials and other files that the game loads are written.
+   * @param settled Waits until the game would get materials and other files as they are now.
    * @param open Opens the window with a function. Packages take part in that.
    */
   constructor(
@@ -66,7 +66,7 @@ export class PlayController {
     private readonly open = (openWindow: () => Promise<void>): Promise<void> => openWindow(),
   ) {
     editor.events.on('scene-replaced', () => this.watch());
-    // The main process shows these files in the games when it writes them.
+    // The main process shows these files in the games, saved or not.
     for (const { events } of [editor.library.materials, editor.library.postProcessing]) {
       events.on('edited', () => {
         if (!this.isPlaying || !this.pausesGames) return;

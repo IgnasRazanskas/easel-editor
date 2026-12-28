@@ -1188,17 +1188,42 @@ animation graph, its states and parameters; for a prefab, its objects and compon
 its attributes, each with its type, then `required` if the attribute is [marked `@required`](scripts.md#required-attributes),
 then its default value if it has one (`Entity, required` or `Number, required, 5`). A [material](assets.md#materials) also has fields for how it looks, a
 [post-processing profile](post-processing.md) its effects, and an image its
-[texture settings](assets.md#texture-settings); all are saved as soon as they are
-changed, and can be undone with `Ctrl+Z`. With several files of one of these kinds selected, a field
+[texture settings](assets.md#texture-settings). With several files of one of these kinds selected, a field
 changes all of them. An animation clip has a [timeline for its events](#events-of-a-clip). Files and prefabs (not scenes, scripts or folders) also have **Tags**, edited
-like those of objects and saved at once in `public/asset-tags.json`
+like those of objects and kept in `public/asset-tags.json`
 ([asset tags](projects.md#asset-tags)); with several selected, adding a tag adds it to all of them. A
-tag is how a script finds assets, with `app.assets.findByTag('ui')`.
+tag is how a script finds assets, with `app.assets.findByTag('ui')`. All of these can be undone with
+`Ctrl+Z`, and are only written when you save.
+
+### Saving files
+
+What you change of an asset stays in the editor until you save it, like changes of the scene. This
+counts for materials, post-processing profiles, [animation graphs](#animation-graph-panel), sprites,
+texture settings, events of clips, **Tags** and **Preload**. The Scene view shows the changes, and games
+that you start with Play or on a phone have them too, so you can try something without keeping it.
+
+- `Ctrl+S` or **File ▸ Save** saves all changed files, and the scene, or the prefab in
+  [prefab mode](#prefab-mode). If the scene is new and still empty, it only saves the files.
+- With files selected, the Inspector says **Saved** or **Unsaved changes** below their name. **Save**
+  there saves only the selected files. **Revert** takes them back to what is saved, tags and
+  settings included, and `Ctrl+Z` undoes that.
+- A file with unsaved changes has a `*` after its name in the Project panel, and the project has one in
+  the window title: `Main - My Game* - Easel`.
+- Closing the window or opening another project asks first, and names the files. Opening another scene
+  keeps the changes and does not ask about them, but clears the undo history; **Revert** still works.
+- If another program changes the file of a material, profile, or the tags or settings of assets
+  meanwhile, your unsaved values stay and the rest is taken from the file. Of an animation graph or
+  sprite, your whole version stays. Saving replaces the file.
+- [AI Code](claude-code.md#saving-and-undo) saves everything when it changes something.
+
+These are written right away, as they are actions and not values to try out: creating, importing,
+moving, renaming and deleting files, creating a prefab, applying overrides to one, and files that
+[packages](editor-packages.md) write. [Game Settings](game-settings.md) has a **Save** button of its own.
 
 ### Asset previews
 
 With one material, image, sprite, sound, prefab or animation clip selected in the Project panel, the Inspector shows
-a preview of it above the **Type** row, below the name and **Tags**:
+a preview of it above the **Type** row, below the name, **Save** and **Tags**:
 
 | Selected                                                          | Preview                                        |
 | ----------------------------------------------------------------- | ---------------------------------------------- |
@@ -1252,7 +1277,7 @@ Select one `.anim.glb` file in the Project panel, and the Inspector shows them u
   `Enter` or leave the field to apply it. The minus button removes the event. A frame outside of the clip,
   and a name that events [cannot have](assets.md#events-in-clips), is refused with a message.
 
-Changes are saved at once in `public/anim-events.json`, and `Ctrl+Z` undoes them. While a game runs with
+[Saving](#saving-files) writes the changes to `public/anim-events.json`, and `Ctrl+Z` undoes them. While a game runs with
 Play in Editor, events cannot be changed, and a running game keeps those it started with. Events of
 several clips cannot be edited together.
 
@@ -1416,7 +1441,7 @@ What counts as a use:
 
 - A scene, prefab, material, animation graph, sprite, post-processing profile or
   `public/game-settings.json` that names a file's path, such as `"textures/wood.png"`. The open
-  scene counts as it is on screen, saved or not.
+  scene and [changed files](#saving-files) count as they are on screen, saved or not.
 - For a prefab: its instances and variants, which name the id of its root.
 - For a script: the objects with its component (`script:name`), and code that imports the file.
 - Code, markup, styles, shaders and data files in `src/`, `public/`, `server/` and `index.html` that
@@ -1475,7 +1500,8 @@ What prefab mode shows and does:
   inside the root, and the root cannot be deleted, duplicated, moved under something or renamed (it
   is named after the file). Its position is written as `[0, 0, 0]` and its **Enabled** is not
   written: those belong to each instance. Rotation and scale of the root are saved.
-- **Save** in the bar, **File ▸ Save** or `Ctrl+S` saves only the prefab, to its `*.prefab.json`;
+- **Save** in the bar, **File ▸ Save** or `Ctrl+S` saves the prefab, to its `*.prefab.json`, and
+  [changed files](#saving-files) such as materials;
   the scene is not saved. Instances in the open scene are brought up to date at once, keeping their
   overrides, and the scene then counts as changed (`*`), because its file has copies of the prefab.
   Other scenes and prefabs with instances are updated on disk, as for any prefab change.
@@ -1500,7 +1526,7 @@ What prefab mode shows and does:
   then ask about the scene's own unsaved changes as usual. Opening the prefab that is open already
   does nothing.
 - The window title is `Prefab* - Scene - Project - Easel`. Closing the window, or opening another
-  project, with unsaved changes in the prefab or the scene asks "There are unsaved changes." with
+  project, with unsaved changes in the prefab, the scene or a file asks "There are unsaved changes." with
   **Discard Changes** and **Cancel**.
 - **Play** plays the open scene with the prefab as it was last saved.
 
@@ -1536,8 +1562,12 @@ Close the tab with **×**, `Esc` while the panel has focus, or **Close Tab** on 
 menu. **Add Tab ▸ Animation Graph** brings back the last graph during this session. Easel saves
 the tab position as `animGraph` in `easel.layout`. The file choice lasts only for this project
 session. A restored tab prompts you to open a graph, as does a tab whose file was moved or
-deleted. Moving the tab changes no project files. Each edit to the
-[graph file](assets.md#animation-graphs) saves immediately and `Ctrl+Z` undoes it.
+deleted. Moving the tab changes no project files.
+
+Edits stay in the editor until you [save](#saving-files) with `Ctrl+S`, and `Ctrl+Z` undoes them. The
+name of the [graph file](assets.md#animation-graphs) at the top has a `*` until then. Closing the tab with
+unsaved edits asks **Save the changes to _path_?**: **Save changes** saves the graph, **Discard** goes
+back to what is saved, and **Keep editing** or Esc leaves the tab open.
 
 In the middle are the states of the chosen layer as boxes, each with its name and clip. The one the graph starts with is
 orange, the turquoise **Any State** stands for all states, and a clip that the project does not have
@@ -1659,38 +1689,44 @@ AI in [AI Code](claude-code.md) are only answered in its panel. The list of proj
 search.
 
 A new scene is empty and named **Untitled** until it is saved. Opening another scene, another
-project, or closing the window with unsaved changes asks whether to discard them.
+project, or closing the window with unsaved changes asks whether to discard them. For another project and
+closing, this includes [changed files](#saving-files) such as materials, and the question names them.
 
 ### Recovering unsaved changes
 
-While the open scene, or the prefab open in [prefab mode](#prefab-mode), has unsaved changes, Easel
+While the open scene, the prefab open in [prefab mode](#prefab-mode) or [another file](#saving-files),
+such as a material, has unsaved changes, Easel
 keeps a copy of it by itself, in case Easel or the computer crashes. Only **Save** changes the
-`*.scene.json` or `*.prefab.json` file.
+files of the project.
 
 - If there is a copy when the project opens, or after **View ▸ Reload**, a dialog says "Easel closed
-  before all changes were saved." It names the scene and the prefab, says when the copy was made, and
-  whether the file was changed after that.
+  before all changes were saved." It names the scene, the prefab and the other files, says when the copy
+  was made, and whether the file of the scene or prefab was changed after that.
 - **Restore**, or closing the dialog, shows them as they were, with `*` in the window title. The scene
   can be saved from there, or opened again to go back to its file. The prefab opens in prefab mode, with
-  the grey scene around it if it had one. A scene that was never saved is restored too.
+  the grey scene around it if it had one. A scene that was never saved is restored too. Other files are
+  unsaved again, with `*` in the Project panel.
 - **Discard Changes** deletes the copies and opens the scene from its file.
 - A copy is written about 5 seconds after a change, and not during a drag, so the last seconds before a
   crash can be missing. Scenes above a few megabytes wait longer: a second more for each million
-  characters. The work is done in short pieces while the editor is idle.
+  characters. The work is done in short pieces while the editor is idle. Materials and other files wait
+  about 1 second.
 - Saving, undoing everything, or choosing **Discard Changes** in another dialog deletes the copy.
 - If the editor does not respond, closing its window says so and offers **Close** and **Cancel**.
   **Close** keeps the copy for the next time.
 - If the project cannot be written to, a notification says that changes are not kept.
 
 The undo history is not restored, nor are changes made to a game in
-[Play in Editor](#play-in-editor). Materials and other files that save themselves need no copy. If the
-prefab was deleted meanwhile, its changes cannot be restored, and a notification says so. There is no
+[Play in Editor](#play-in-editor). If the prefab or a changed
+file was deleted meanwhile, its changes cannot be restored, and a notification says so. There is no
 setting for this, and there are no older copies to choose from.
 
-The copies are `.easel/recovery/scene.recovery` and `prefab.recovery`, next to a `.gitignore` that keeps
+The copies are `.easel/recovery/scene.recovery`, `prefab.recovery` and `assets.recovery`, next to a
+`.gitignore` that keeps
 them out of version control. The first line of each is JSON about it: `version` (`1`), `name`, `path`,
 `prefab` and `instance` (ids, or `null`). The rest is in the [format of a scene](scene-format.md),
-without `scripts`, also for a prefab. Easel writes and deletes them, so do not edit them.
+without `scripts`, also for a prefab. In `assets.recovery` it is a list of files, each with its `path`
+below `public/` and its `contents`. Easel writes and deletes them, so do not edit them.
 
 ## Shortcuts
 
@@ -1728,12 +1764,12 @@ Cut is available in the Hierarchy and Scene view, where these commands act on ob
 [Animation Graph panel](#animation-graph-panel) has its own shortcuts, and in
 [Version Control](version-control.md#opening-the-panel) and [AI Code](claude-code.md#the-panel)
 they never act on objects. Undo and Redo
-cover scene edits, component values, materials, post-processing profiles, animation graphs and the
-[events of clips](#events-of-a-clip). Opening another scene clears
+cover scene edits, component values, materials, post-processing profiles, animation graphs, sprites, the
+[events of clips](#events-of-a-clip), and the tags, texture settings and **Preload** of assets. Opening another scene clears
 that history, and so does a change made by
 [AI Code](claude-code.md#saving-and-undo), which also saves. In
 [prefab mode](#prefab-mode), Undo and Redo use the prefab's own history and
-`Ctrl+S` saves only the prefab.
+`Ctrl+S` saves the prefab and [changed files](#saving-files), not the scene.
 
 ## Settings
 
@@ -1957,7 +1993,7 @@ if the game or the editor has much to do. The Scene view shows every frame.
   on the object of the scene after Stop. Copied objects can be pasted into the scene too.
 - **Materials and post-processing profiles** selected in the Project panel change only in the game, and their
   files stay as they are. Tags, **Preload** and image settings cannot be changed until you stop the game.
-- **Save** saves the open scene as usual, without the changes made in the game, and says **Changes made while
+- **Save** saves the open scene and [changed files](#saving-files) as usual, without the changes made in the game, and says **Changes made while
   playing are not saved.**
 - **Project panel.** Creating, renaming, moving and deleting files is real, as always. A double-click on a mesh,
   **Add to Game** and dragging a file into the Hierarchy add to the game. Dropping an object of the game on the
@@ -2061,8 +2097,8 @@ close Easel. It never starts by itself. There is no shortcut or menu command for
   (**Replace and Build**). **Build Without** builds a game that is drawn slower or without the effects, and
   **Cancel** does nothing. Easel does not ask if the project uses a part of Easel that is a
   [package](packages.md) now and does not have that package.
-- **Build** reads the saved files. With unsaved changes in the open scene the button reads **Save
-  and Build**, and saves first.
+- **Build** reads the saved files. With unsaved changes in the open scene or
+  [another file](#saving-files) the button reads **Save and Build**, and saves all of them first.
 
 Building takes a few seconds, or longer with steps of packages. The window says
 what it does meanwhile, a line moves along the top of the

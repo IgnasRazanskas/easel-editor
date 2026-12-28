@@ -1,12 +1,30 @@
-import { setAnimEvents, type AnimEvent, type AnimEventsByPath } from '../../../shared/anim-events';
+import {
+  ANIM_EVENTS_FILE,
+  animEventsToJson,
+  parseAnimEvents,
+  setAnimEvents,
+  type AnimEvent,
+  type AnimEventsByPath,
+} from '../../../shared/anim-events';
 import {
   animGraphToJson,
   isAnimGraphPath,
   parseAnimGraph,
   type AnimGraph,
 } from '../../../shared/anim-graph';
-import { gameSettings, scriptPaths, type GameSettings } from '../../../shared/game-settings';
-import type { AssetTags } from '../../../shared/asset-tags';
+import {
+  GAME_SETTINGS_FILE,
+  gameSettings,
+  scriptPaths,
+  type GameSettings,
+} from '../../../shared/game-settings';
+import {
+  ASSET_TAGS_FILE,
+  assetTagsToJson,
+  parseAssetTags,
+  updateAssetTags,
+  type AssetTags,
+} from '../../../shared/asset-tags';
 import { usableComponentTypes } from '../../../shared/component-types';
 import {
   frameRef,
@@ -42,6 +60,9 @@ import {
 } from '../../../shared/project';
 import type { JsonValue, ScriptAttribute, ScriptInfo } from '../../../shared/scripts';
 import {
+  parseTextureSettings,
+  TEXTURE_SETTINGS_FILE,
+  textureSettingsToJson,
   updateTextureSettings,
   type TextureSettings,
   type TextureSettingsByPath,
@@ -54,7 +75,7 @@ import type { History } from './history';
 import { prefabToJSON, type Prefab } from './prefabs/prefab';
 import { PrefabLibrary } from './prefabs/prefab-library';
 import type { Scene } from './scene';
-import { valuesEqual } from './values';
+import { AssetRecords, type UnsavedChanges, type UnsavedFile } from './unsaved';
 
 /** How PlayCanvas describes an attribute, so it can convert the stored value. */
 export interface AttributeSchema {
@@ -70,17 +91,17 @@ export interface ScriptSchema {
 }
 
 export interface ProjectLibraryEvents {
-  'game-settings-edited': void;
-  /** The files of the project changed, or their tags. */
+  /** The files of the project changed, or their tags, or which of them are loaded at the start. */
   changed: void;
   /** The settings of images changed, in the editor or on disk. */
   'texture-settings-changed': void;
-  /** The settings of images changed in the editor, so their file has to be written. */
-  'texture-settings-edited': void;
+
   /** The events of animation clips changed, in the editor or on disk. */
   'anim-events-changed': void;
-  /** The events of animation clips changed in the editor, so their file has to be written. */
-  'anim-events-edited': void;
+  /** There are other changes that are not saved, or fewer. The assets with some can be the same. */
+  'unsaved-edited': void;
+  /** Other assets than before have changes that are not saved. */
+  'unsaved-changed': void;
   /** The user asked to see a file in the Project panel. The payload is its path. */
   'reveal-requested': string;
   /** The user asked for the window that edits an animation graph. The payload is its path. */
@@ -105,12 +126,21 @@ export class ProjectLibrary {
     parse: parseSprite,
     toJson: spriteToJson,
     readOnlyReason: this.readOnlyReason,
+    // The names of frames can look like paths.
+    mapPaths: (data, follow) => ({
+      ...data,
+      texture: follow(data.texture),
+      frames: data.frames.map((frame) =>
+        frame.source === undefined ? frame : { ...frame, source: follow(frame.source) },
+      ),
+    }),
   });
   readonly materials = new DocumentStore<MaterialData>({
     isPath: isMaterialPath,
     parse: parseMaterial,
     toJson: materialToJson,
     readOnlyReason: this.readOnlyReason,
+    joins: true,
   });
   /** The profiles with the effects of cameras. */
   readonly postProcessing = new DocumentStore<PostProcessingSettings>({
@@ -118,6 +148,7 @@ export class ProjectLibrary {
     parse: parsePostProcessing,
     toJson: postProcessingToJson,
     readOnlyReason: this.readOnlyReason,
+    joins: true,
   });
   readonly animGraphs = new DocumentStore<AnimGraph>({
     isPath: isAnimGraphPath,
@@ -125,6 +156,111 @@ export class ProjectLibrary {
     toJson: animGraphToJson,
     readOnlyReason: this.readOnlyReason,
   });
+  private readonly textures = new AssetRecords<Partial<TextureSettings>>(TEXTURE_SETTINGS_FILE, {
+    parse: parseTextureSettings,
+    toJson: textureSettingsToJson,
+  });
+  private readonly clipEvents = new AssetRecords<AnimEvent[]>(ANIM_EVENTS_FILE, {
+    parse: parseAnimEvents,
+    toJson: animEventsToJson,
+  });
+  private readonly tags = new AssetRecords<string[]>(ASSET_TAGS_FILE, {
+    parse: parseAssetTags,
+    toJson: assetTagsToJson,
+  });
+  /** The assets that are loaded at the start, which are a part of the Game Settings. */
+  private readonly preload = new AssetRecords<true>(GAME_SETTINGS_FILE, {
+    parse: (text) => preloadRecord(gameSettings(JSON.parse(text))),
+    toJson: (preload) =>
+      JSON.stringify({ ...this._game, preload: Object.keys(preload) }, null, 2) + '\n',
+  });
+
+  /** Everything that is changed here, and written when the user saves. */
+  private readonly changes: readonly UnsavedChanges[] = [
+    this.materials,
+    this.postProcessing,
+    this.animGraphs,
+    this.sprites,
+    this.textures,
+    this.clipEvents,
+    this.tags,
+    this.preload,
+  ];
+  private _unsaved: ReadonlySet<string> = new Set();
+
+  constructor() {
+    const onEdited = (): void => {
+      this.updateUnsaved();
+      this.events.emit('unsaved-edited', undefined);
+    };
+    for (const store of [this.materials, this.postProcessing, this.animGraphs, this.sprites]) {
+      store.events.on('edited', onEdited);
+    }
+    for (const records of [this.textures, this.clipEvents, this.tags, this.preload]) {
+      records.events.on('edited', onEdited);
+    }
+    this.textures.events.on('changed', () =>
+      this.events.emit('texture-settings-changed', undefined),
+    );
+    this.clipEvents.events.on('changed', () => this.events.emit('anim-events-changed', undefined));
+    for (const records of [this.tags, this.preload]) {
+      records.events.on('edited', () => this.events.emit('changed', undefined));
+    }
+  }
+
+  // --- Changes that are not saved ----------------------------------------------------------
+
+  /** The assets with changes that are not saved, also to their tags and settings, by their paths. */
+  get unsaved(): ReadonlySet<string> {
+    return this._unsaved;
+  }
+
+  /**
+   * What to write to save the changes. Call {@link saved} for each file that was written.
+   * @param only The assets to save. All by default.
+   */
+  unsavedFiles(only?: ReadonlySet<string>): UnsavedFile[] {
+    return this.changes.flatMap((changes) => changes.unsavedFiles(only));
+  }
+
+  /** Call it once this file was written. */
+  saved(file: UnsavedFile): void {
+    file.markSaved();
+    this.updateUnsaved();
+    this.events.emit('unsaved-edited', undefined);
+  }
+
+  /** Takes back the changes of these assets that are not saved, as one undo step. */
+  revert(paths: readonly string[], history: History): void {
+    const only = new Set(paths);
+    history.transact('Revert Changes', () => {
+      for (const changes of this.changes) changes.revert(only, history);
+    });
+  }
+
+  /**
+   * Takes over changes from before Easel closed unexpectedly. They are not saved by this.
+   * @param files What {@link unsavedFiles} had then.
+   * @returns The files that this did not work for.
+   */
+  restoreUnsaved(files: readonly ProjectFile[]): string[] {
+    const isRestored = (file: ProjectFile): boolean => {
+      try {
+        return this.changes.some((changes) => changes.restore(file));
+      } catch {
+        return false; // damaged
+      }
+    };
+    return files.filter((file) => !isRestored(file)).map(({ path }) => path);
+  }
+
+  private updateUnsaved(): void {
+    const next = new Set(this.changes.flatMap(({ unsaved }) => unsaved));
+    const isSame = next.size === this._unsaved.size && [...next].every((p) => this._unsaved.has(p));
+    if (isSame) return;
+    this._unsaved = next;
+    this.events.emit('unsaved-changed', undefined);
+  }
 
   /**
    * The same library for a game that runs in the editor. Its materials and profiles can be changed for that
@@ -147,9 +283,15 @@ export class ProjectLibrary {
     return this.schemasOf(this._scripts.map(({ name }) => ({ type: scriptType(name) })));
   }
 
+  /** As in the file. What is loaded at the start can differ from it, see `preload`. */
   private _game = gameSettings();
 
   get game(): GameSettings {
+    return { ...this._game, preload: Object.keys(this.preload.value) };
+  }
+
+  /** The settings that the file has. */
+  get savedGame(): GameSettings {
     return this._game;
   }
 
@@ -160,19 +302,25 @@ export class ProjectLibrary {
     );
   }
 
-  setGame(settings: GameSettings): void {
+  /**
+   * Takes over settings that were just written to their file.
+   * @param withPreload Whether the user saved what is loaded at the start too. Otherwise changes to
+   *   that are still not saved.
+   */
+  setGame(settings: GameSettings, withPreload = false): void {
     this._game = settings;
+    const preload = preloadRecord(settings);
+    if (withPreload) this.preload.replace(preload);
+    else this.preload.load(preload);
+    this.updateUnsaved();
+    this.events.emit('unsaved-edited', undefined);
     this.events.emit('changed', undefined);
   }
 
-  setPreload(paths: string[], enabled: boolean): void {
-    const marked = new Set(this.game.preload);
-    for (const path of paths) {
-      if (enabled) marked.add(path);
-      else marked.delete(path);
-    }
-    this.setGame({ ...this.game, preload: [...marked] });
-    this.events.emit('game-settings-edited', undefined);
+  /** Chooses whether assets are loaded at the start, as part of the current undo step. */
+  setPreload(paths: readonly string[], enabled: boolean, history: History): void {
+    const next = enabled ? Object.fromEntries(paths.map((path) => [path, true as const])) : {};
+    this.preload.change(paths, next, history);
   }
 
   private _scripts: readonly ScriptInfo[] = [];
@@ -181,29 +329,32 @@ export class ProjectLibrary {
   private _meshes: readonly MeshInfo[] = [];
   private _packages: readonly LocalPackage[] = [];
   private filesByPath: ReadonlyMap<string, FileInfo> = new Map();
-  private _assetTags: Readonly<AssetTags> = {};
-  private _textureSettings: Readonly<TextureSettingsByPath> = {};
-  private _animEvents: Readonly<AnimEventsByPath> = {};
 
   /** The tags of assets by their path, for the assets that have any. */
   get assetTags(): Readonly<AssetTags> {
-    return this._assetTags;
+    return this.tags.value;
   }
 
   /** The tags of one asset, or of a prefab, given by its path. */
   tagsOf(path: string): readonly string[] {
-    return this._assetTags[path] ?? [];
+    return this.tags.value[path] ?? [];
   }
 
-  /** Takes over tags that were just saved, before the folder is read again. */
-  setAssetTags(tags: Readonly<AssetTags>): void {
-    this._assetTags = tags;
-    this.events.emit('changed', undefined);
+  /**
+   * Changes the tags of assets, as part of the current undo step.
+   * @param change Gets the tags of an asset and returns its new ones.
+   */
+  changeAssetTags(
+    paths: readonly string[],
+    change: (tags: readonly string[]) => readonly string[],
+    history: History,
+  ): void {
+    this.tags.change(paths, updateAssetTags(this.tags.value, paths, change), history);
   }
 
   /** What differs from the default settings of images, by their path. */
   get textureSettings(): Readonly<TextureSettingsByPath> {
-    return this._textureSettings;
+    return this.textures.value;
   }
 
   /** Changes the settings of images, as part of the current undo step. */
@@ -212,59 +363,17 @@ export class ProjectLibrary {
     change: Partial<TextureSettings>,
     history: History,
   ): void {
-    const before = this._textureSettings;
-    const after = updateTextureSettings(before, paths, change);
-    if (valuesEqual(before, after)) return;
-    // Only these images, so that undoing it leaves alone what else happened since.
-    const restore = (from: Readonly<TextureSettingsByPath>): void => {
-      const next = { ...this._textureSettings };
-      for (const path of paths) {
-        const settings = from[path];
-        if (settings) next[path] = settings;
-        else delete next[path];
-      }
-      this.setTextureSettings(next);
-      this.events.emit('texture-settings-edited', undefined);
-    };
-    restore(after);
-    history.recordExternal(
-      () => restore(before),
-      () => restore(after),
-    );
-  }
-
-  private setTextureSettings(settings: Readonly<TextureSettingsByPath>): void {
-    if (valuesEqual(settings, this._textureSettings)) return;
-    this._textureSettings = settings;
-    this.events.emit('texture-settings-changed', undefined);
+    this.textures.change(paths, updateTextureSettings(this.textures.value, paths, change), history);
   }
 
   /** What happens in animation clips, by their path. */
   get animEvents(): Readonly<AnimEventsByPath> {
-    return this._animEvents;
+    return this.clipEvents.value;
   }
 
   /** Replaces the events of a clip, as part of the current undo step. */
   changeAnimEvents(path: string, events: readonly AnimEvent[], history: History): void {
-    const before = this._animEvents[path] ?? [];
-    const after = setAnimEvents({}, path, events)[path] ?? [];
-    if (valuesEqual(before, after)) return;
-    // Only this clip, so that undoing it leaves alone what else happened since.
-    const restore = (list: readonly AnimEvent[]): void => {
-      this.setAnimEvents(setAnimEvents(this._animEvents, path, list));
-      this.events.emit('anim-events-edited', undefined);
-    };
-    restore(after);
-    history.recordExternal(
-      () => restore(before),
-      () => restore(after),
-    );
-  }
-
-  private setAnimEvents(events: Readonly<AnimEventsByPath>): void {
-    if (valuesEqual(events, this._animEvents)) return;
-    this._animEvents = events;
-    this.events.emit('anim-events-changed', undefined);
+    this.clipEvents.change([path], setAnimEvents({}, path, events), history);
   }
 
   /**
@@ -351,9 +460,9 @@ export class ProjectLibrary {
   }
 
   /**
-   * Takes over what was found in the project's folder. Returns what is wrong with its materials,
-   * animation graphs and other documents. Prefabs are loaded separately, because the open scene has to follow changes
-   * to them.
+   * Takes over what was found in the project's folder. Changes that are not saved stay. Returns what
+   * is wrong with its materials, animation graphs and other documents. Prefabs are loaded separately,
+   * because the open scene has to follow changes to them.
    */
   setContents({
     gameSettings: game = gameSettings(),
@@ -372,20 +481,30 @@ export class ProjectLibrary {
     this._scripts = scripts;
     this._assets = assets;
     this._folders = folders;
-    this._assetTags = assetTags;
     this._meshes = meshes;
     this._packages = packages;
     setPackageTypes(usableComponentTypes(packages));
+    const before = this.filesByPath;
     this.filesByPath = new Map(files.map((file) => [file.path, file]));
-    this.setTextureSettings(textureSettings);
-    this.setAnimEvents(animEvents);
+    const isGone = (path: string): boolean => {
+      const file = toProjectPath(path);
+      return before.has(file) && !this.filesByPath.has(file);
+    };
+    this.preload.load(preloadRecord(game), isGone);
+    this.tags.load(assetTags, isGone);
+    this.textures.load(textureSettings, isGone);
+    this.clipEvents.load(animEvents, isGone);
     const problems = [
       ...this.materials.load(documents),
       ...this.postProcessing.load(documents),
       ...this.animGraphs.load(documents),
       ...this.sprites.load(documents),
     ];
+    const hadUnsaved = this._unsaved.size > 0;
+    this.updateUnsaved();
     this.events.emit('changed', undefined);
+    // They can be about other contents of the files now.
+    if (hadUnsaved) this.events.emit('unsaved-edited', undefined);
     return problems;
   }
 
@@ -395,6 +514,9 @@ export class ProjectLibrary {
     this.postProcessing.move(moved);
     this.animGraphs.move(moved);
     this.sprites.move(moved);
+    for (const records of [this.textures, this.clipEvents, this.tags, this.preload]) {
+      records.move(moved);
+    }
   }
 
   findScript(name: string): ScriptInfo | undefined {
@@ -437,6 +559,11 @@ export class ProjectLibrary {
     }
     return schemas;
   }
+}
+
+/** The assets that are loaded at the start, like what is kept for each asset. */
+function preloadRecord({ preload }: GameSettings): Record<string, true> {
+  return Object.fromEntries(preload.map((path) => [path, true as const]));
 }
 
 function toSchema(attribute: ScriptAttribute): AttributeSchema {

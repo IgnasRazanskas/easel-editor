@@ -1,7 +1,7 @@
 import { isAnimGraphPath, type AnimGraph } from '../../../shared/anim-graph';
 import { isSpritePath } from '../../../shared/sprites';
 import { SCENE_FILE_EXTENSION } from '../../../shared/ipc';
-import { updateAssetTags } from '../../../shared/asset-tags';
+
 import { isMaterialPath } from '../../../shared/materials';
 import { isPostProcessingPath } from '../../../shared/post-processing';
 import type { MeshInfo } from '../../../shared/models/mesh-info';
@@ -81,7 +81,7 @@ export function entryIcon(entry: ProjectEntry): SVGSVGElement {
 
 export interface ProjectDetails {
   elements: HTMLElement[];
-  /** The fields among them, which have to be refreshed when a material or image setting changes. */
+  /** What among them has to be refreshed when a material or setting changes, or is saved. */
   fields: readonly Field[];
 }
 
@@ -99,14 +99,17 @@ export function projectDetails(
   editor: Editor,
   open: ProjectFolder,
   selected: readonly ProjectEntry[],
-  files?: Pick<FileActions, 'setAssetTags'>,
+  files?: Pick<FileActions, 'saveAssets'>,
   preview?: HTMLElement,
   clip?: OpenClip,
 ): ProjectDetails {
   const { library, isGame } = editor;
   const [first] = selected;
   if (!first) return { elements: folderDetails(library, open), fields: [] };
-  const tags = isGame ? [] : tagsRow(library, selected, files);
+  const tags = isGame || !files ? [] : tagsRow(editor, selected);
+  const savable = selected.flatMap((entry) => taggablePath(entry) ?? []);
+  const canSave = files && !isGame && savable.length === selected.length;
+  const saving = canSave ? [saveBar(editor, savable, files)] : [];
   const [heading, ...rest] =
     selected.length > 1
       ? severalDetails(library, selected)
@@ -114,7 +117,13 @@ export function projectDetails(
   const fields = files ? editableFields(editor, selected, clip) : [];
   const metadata =
     selected.length === 1 && first.kind === 'file' ? metadataRows(library, first.path) : [];
-  const elements = [...(heading ? [heading] : []), ...tags, ...(preview ? [preview] : []), ...rest];
+  const elements = [
+    ...(heading ? [heading] : []),
+    ...saving.map(({ element }) => element),
+    ...tags,
+    ...(preview ? [preview] : []),
+    ...rest,
+  ];
   if (files && isGame) {
     const hasSettings = selected.every((entry) => taggablePath(entry) !== null);
     if (fields.length > 0) elements.push(note(GAME_NOTE));
@@ -134,7 +143,9 @@ export function projectDetails(
       const marked = paths.filter((path) => library.game.preload.includes(path)).length;
       input.checked = marked === paths.length;
       input.indeterminate = marked > 0 && !input.checked;
-      input.addEventListener('change', () => library.setPreload(paths, input.checked));
+      input.addEventListener('change', () =>
+        library.setPreload(paths, input.checked, editor.history),
+      );
       elements.push(fieldRow('Preload', input));
     }
   }
@@ -143,7 +154,39 @@ export function projectDetails(
     elements.push(h('div', { class: 'details-fields', attrs }, ...fields.map((f) => f.element)));
   }
   if (metadata.length > 0) elements.push(rows(metadata));
-  return { elements, fields };
+  return { elements, fields: [...saving, ...fields] };
+}
+
+/**
+ * Saves the changes of the selected files, or takes them back. It is there without changes too, so
+ * that the fields below stay in their place when the first one is made.
+ */
+function saveBar(
+  { library, history }: Editor,
+  paths: readonly string[],
+  files: Pick<FileActions, 'saveAssets'>,
+): Field {
+  const status = h('span', { class: 'save-status' });
+  const action = (text: string, title: string, run: () => void): HTMLButtonElement => {
+    const button = h('button', { text, title, attrs: { type: 'button' } });
+    button.addEventListener('click', run);
+    return button;
+  };
+  const revert = action('Revert', 'Go back to what is saved', () => library.revert(paths, history));
+  const save = action(
+    'Save',
+    'Save only what is selected. Ctrl+S saves all files and the scene.',
+    () => void files.saveAssets(paths),
+  );
+  const refresh = (): void => {
+    const isUnsaved = paths.some((path) => library.unsaved.has(path));
+    status.textContent = isUnsaved ? 'Unsaved changes' : 'Saved';
+    status.classList.toggle('unsaved', isUnsaved);
+    revert.disabled = save.disabled = !isUnsaved;
+  };
+  refresh();
+  const attrs = { role: 'group', 'aria-label': 'Changes' };
+  return { element: h('div', { class: 'save-bar', attrs }, status, revert, save), refresh };
 }
 
 /**
@@ -180,17 +223,12 @@ function taggablePath(entry: ProjectEntry): string | null {
  * The tags of the selected files, which can be changed. With several selected, it shows the tags
  * they all have, and what is added goes to all of them. Nothing if one of them cannot have tags.
  */
-function tagsRow(
-  library: ProjectLibrary,
-  selected: readonly ProjectEntry[],
-  files: Pick<FileActions, 'setAssetTags'> | undefined,
-): HTMLElement[] {
+function tagsRow({ library, history }: Editor, selected: readonly ProjectEntry[]): HTMLElement[] {
   const paths = selected.map(taggablePath);
-  if (!files || paths.length === 0 || paths.some((path) => path === null)) return [];
+  if (paths.length === 0 || paths.some((path) => path === null)) return [];
   const targets = paths.filter((path) => path !== null);
-  const change = (edit: (tags: readonly string[]) => readonly string[]): void => {
-    void files.setAssetTags(updateAssetTags(library.assetTags, targets, edit));
-  };
+  const change = (edit: (tags: readonly string[]) => readonly string[]): void =>
+    library.changeAssetTags(targets, edit, history);
   const field = tagEditor({
     label: 'Tags',
     tags: () => commonTags(targets.map((path) => library.tagsOf(path))),

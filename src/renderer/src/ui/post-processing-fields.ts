@@ -29,7 +29,7 @@ const EFFECT_LABELS: Record<EffectName, string> = {
 const MAX_SLIDER = 20;
 
 /**
- * Inspector fields of post-processing profiles. They are saved by themselves, and all cameras with
+ * Inspector fields of post-processing profiles. They are saved with Save, and all cameras with
  * the profile change at once. An effect shows its settings while it is on.
  */
 export function postProcessingFields(editor: Editor, paths: readonly string[]): Field[] {

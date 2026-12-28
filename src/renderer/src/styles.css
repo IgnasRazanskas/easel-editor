@@ -1893,6 +1893,42 @@ body[data-component-drag='none'] * {
   white-space: nowrap;
 }
 
+/* A file with changes that are not saved, like the name of the open scene. */
+.asset-tile.unsaved .asset-name::after {
+  content: '*';
+}
+
+/* Saves the files that are selected in the Project panel, or takes their changes back. */
+.save-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.save-status {
+  flex: 1;
+  color: var(--text-dim);
+}
+.save-status.unsaved {
+  color: var(--text);
+}
+.save-bar button {
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 3px;
+  background: var(--bg-button);
+  cursor: pointer;
+}
+.save-bar button:hover:not(:disabled) {
+  background: var(--bg-button-hover);
+}
+.save-bar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Describes what is selected in the Project panel, inside the Inspector. */
 .details-title {
   overflow: hidden;

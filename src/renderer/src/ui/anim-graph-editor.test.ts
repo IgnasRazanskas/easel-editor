@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   animGraphToJson,
   EMPTY_ANIM_GRAPH,
@@ -40,6 +40,7 @@ const robot: AnimGraph = {
 let editor: Editor;
 let graphEditor: AnimGraphEditor;
 let layout: Layout;
+const save = vi.fn((_: readonly string[]) => Promise.resolve(true));
 
 /** Reads the project again with these animation graphs in it. */
 function load(...documents: ProjectFile[]): void {
@@ -55,7 +56,8 @@ beforeEach(() => {
   layout = createLayout(root);
   editor = new Editor();
   load({ path: PATH, contents: animGraphToJson(robot) });
-  graphEditor = new AnimGraphEditor(editor, layout, new FocusTracker(root));
+  save.mockClear();
+  graphEditor = new AnimGraphEditor(editor, layout, new FocusTracker(root), save);
   graphEditor.open(PATH);
 });
 
@@ -140,6 +142,35 @@ describe('the Animation Graph panel', () => {
     expect(isShown()).toBe(true);
     expect(layout.isActive('animGraph')).toBe(true);
     expect(tabs()).toEqual(['Scene', 'Animation Graph']);
+  });
+
+  it('asks before it closes with changes that are not saved', async () => {
+    const nothing = (): void => undefined; // jsdom has neither
+    Object.assign(HTMLDialogElement.prototype, { showModal: nothing, close: nothing });
+    const before = graph();
+    const change = (): void =>
+      graphEditor.edit('Clear', (value) => ({ ...value, states: [], start: null }));
+    const title = (): string | null => document.querySelector('.graph-title')!.textContent;
+    const answer = async (text: string): Promise<void> => {
+      key('Escape');
+      key('Escape'); // asks only once
+      expect(document.querySelectorAll('.settings-confirm')).toHaveLength(1);
+      click(text, '.settings-confirm button');
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    change();
+    expect(title()).toBe('Robot*');
+    await answer('Keep editing');
+    expect(isShown()).toBe(true);
+    await answer('Save changes');
+    expect(save).toHaveBeenCalledWith([PATH]);
+    expect(isShown()).toBe(false);
+    graphEditor.open(PATH);
+    await answer('Discard');
+    expect(isShown()).toBe(false);
+    expect(graph()).toEqual(before);
+    graphEditor.open(PATH);
+    expect(title()).toBe('Robot');
   });
 
   it('leaves Escape to the editor while a panel fills the window', () => {
@@ -435,7 +466,7 @@ describe('layers in the graph panel', () => {
     expect(document.activeElement).toBe(field('Name'));
     type('Name', 'Arms');
     expect(nodeNames()).toEqual(['Any State', 'Nothing']);
-    expect(document.querySelector('.graph-title')?.textContent).toBe('Robot ▸ Arms');
+    expect(document.querySelector('.graph-title')?.textContent).toBe('Robot* ▸ Arms');
 
     const add = (name: string): void => {
       click('Add Object');

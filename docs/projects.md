@@ -133,8 +133,8 @@ asset, and the Project panel does not list it. The same is true for `public/anim
 
 Files below `public/`, prefabs included, can have tags: text labels that scripts find them by with
 `app.assets.findByTag('ui')`. Scenes and files in the scripts folder cannot have tags. They are
-set in the Inspector after selecting the files in the Project panel, and are saved at once, without
-`Ctrl+S`, in `public/asset-tags.json`:
+set in the Inspector after selecting the files in the Project panel, and [saving](editor.md#saving-files)
+writes them to `public/asset-tags.json`:
 
 ```json
 {
@@ -165,9 +165,9 @@ project and animation, until the files in `src/easel/` are replaced by those in
 
 ## What Easel writes
 
-Easel only writes the scenes you save, prefabs, scenes that contain a prefab that was changed,
-materials and animation graphs, `public/asset-tags.json`, `public/texture-settings.json`,
-`public/anim-events.json`,
+Easel only writes the scenes you save, prefabs, scenes that contain a prefab that was changed, the
+[files you save](editor.md#saving-files) (materials, post-processing profiles, animation graphs, sprites,
+`public/asset-tags.json`, `public/texture-settings.json` and `public/anim-events.json`),
 [`public/game-settings.json`](game-settings.md), what you
 change in the Project panel (new and imported files and folders, moves, renames, deletes), and
 `.easel/`. For code editors it also writes `tsconfig.json` and, before `npm install`,
@@ -1082,11 +1082,12 @@ Only what was edited changes. The rest stays as the game made it:
   scene, no longer follows the editor until `F5`.
 
 Changes to materials (`*.material.json`) and post-processing profiles (`*.postprocessing.json`) made in
-the Inspector appear at once too, on everything that uses the file. A changed profile replaces what
+the Inspector appear at once too, saved or not, on everything that uses the file. A changed profile replaces what
 scripts changed with `camera.postProcessing.set`.
 
 These need a new Play or `F5`: Game Settings, texture settings, sprites, animation graphs, asset tags
-and files that were replaced on disk. Script files that were added after the window opened need a
+and files that were replaced on disk. [Unsaved changes](editor.md#saving-files) of them are in the
+game then too. Script files that were added after the window opened need a
 new Play. Changes in prefab mode appear when the prefab is saved. Windows follow the scene they were
 opened for until you open or create another scene in the editor, even if you come back to it; then
 press Play again. Games [on a phone](#testing-on-a-phone) do not follow the editor. Changes made in

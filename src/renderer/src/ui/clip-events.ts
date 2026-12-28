@@ -14,7 +14,7 @@ const CLICK_TOLERANCE = 3;
 
 /**
  * Inspector fields for the events of an animation clip: a timeline to choose a frame and to move events
- * on, and a list with the frame and the name of each. They are saved by themselves.
+ * on, and a list with the frame and the name of each. They are saved with Save, like the scene.
  */
 export function clipEventFields(editor: Editor, path: string, clip: OpenClip): Field[] {
   const { library, history } = editor;

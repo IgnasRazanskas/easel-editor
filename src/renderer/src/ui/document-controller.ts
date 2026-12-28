@@ -7,8 +7,10 @@ import type {
 } from '../../../shared/ipc';
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
+import { isProjectFile } from '../../../shared/project';
 import type { Prefab } from '../core/prefabs/prefab';
 import { SceneFormatError } from '../core/serialization';
+import { AssetFiles } from './asset-files';
 import { prefabName, prefabTitle, type PrefabMode } from './prefab-mode';
 import { reasonOf } from './reason-of';
 
@@ -16,10 +18,15 @@ import { reasonOf } from './reason-of';
  * New / Open / Save for scenes, using the Electron bridge for file dialogs. Keeps the window
  * title and the "unsaved changes" flag in the main process up to date.
  *
- * In prefab mode, Save saves the open prefab, and the scene stays as it is. Leaving prefab mode,
- * also to open another scene, first asks what to do with the prefab's unsaved changes.
+ * Save also saves materials and other assets that were changed. They belong to no scene, so opening
+ * another one leaves their changes as they are, and does not ask about them.
+ *
+ * In prefab mode, Save saves the open prefab instead of the scene, which stays as it is. Leaving
+ * prefab mode, also to open another scene, first asks what to do with the prefab's unsaved changes.
  */
 export class DocumentController implements PrefabMode {
+  /** Saves materials and other assets. Null without the desktop app. */
+  readonly assets: AssetFiles | null;
   private projectName: string | null = null;
 
   /** @param beforeOpening Called when another scene or prefab opens, before anything is asked. */
@@ -29,11 +36,19 @@ export class DocumentController implements PrefabMode {
     private readonly notify: (message: string) => void,
     private readonly beforeOpening: () => void = () => undefined,
   ) {
+    this.assets = bridge ? new AssetFiles(editor.library, bridge, notify) : null;
+    editor.library.events.on('unsaved-changed', () => this.syncDocumentState());
     editor.events.on('document-changed', () => this.syncDocumentState());
     editor.events.on('prefab-mode-changed', () => this.syncDocumentState());
     editor.events.on('prefab-focus-changed', () => this.syncDocumentState());
     editor.library.prefabs.events.on('changed', () => this.syncDocumentState());
     this.syncDocumentState();
+  }
+
+  /** Whether the scene, the open prefab or an asset has changes that are not saved. */
+  get hasUnsaved(): boolean {
+    const { document, focus, library } = this.editor;
+    return document.dirty || (focus?.dirty ?? false) || library.unsaved.size > 0;
   }
 
   async newScene(): Promise<void> {
@@ -75,10 +90,11 @@ export class DocumentController implements PrefabMode {
     recovered: readonly RecoveredDocument[] = [],
   ): void {
     this.projectName = name;
+    const copyOf = (kind: RecoveryKind): RecoveredDocument | undefined =>
+      recovered.find((copy) => copy.kind === kind);
+    this.restoreAssets(copyOf('assets'));
     const { path, dirty } = this.editor.document;
     if (path === null && !dirty && !this.editor.focus) {
-      const copyOf = (kind: RecoveryKind): RecoveredDocument | undefined =>
-        recovered.find((copy) => copy.kind === kind);
       if (!this.restore(copyOf('scene')) && scene) this.openFile(scene);
       this.restore(copyOf('prefab')); // in the scene that it was opened from
     }
@@ -105,6 +121,19 @@ export class DocumentController implements PrefabMode {
     }
   }
 
+  private restoreAssets(copy: RecoveredDocument | undefined): void {
+    if (!copy) return;
+    let failed: string[];
+    try {
+      const files: unknown = JSON.parse(copy.contents);
+      if (!Array.isArray(files) || !files.every(isProjectFile)) throw new Error('not a list');
+      failed = this.editor.library.restoreUnsaved(files);
+    } catch {
+      failed = [copy.name]; // damaged
+    }
+    if (failed.length > 0) this.notify(`Could not restore the changes to ${failed.join(', ')}.`);
+  }
+
   /** Shows a scene file, without asking about unsaved changes. */
   openFile(file: OpenedFile): void {
     try {
@@ -116,20 +145,34 @@ export class DocumentController implements PrefabMode {
   }
 
   /**
-   * Saves to the current file, or asks where to save if the scene is new. In prefab mode, it saves
-   * the open prefab instead.
+   * Saves changed assets, and the scene to its current file, or asks where to save if it is new. In
+   * prefab mode, it saves the open prefab instead of the scene.
    */
   async save(): Promise<boolean> {
-    if (this.editor.focus) return this.savePrefab();
-    const path = this.editor.document.path;
-    return path ? this.writeScene(path) : this.saveAs();
+    const hadAssets = this.editor.library.unsaved.size > 0;
+    const areSaved = await this.saveAssets();
+    if (this.editor.focus) return this.savePrefab() && areSaved;
+    const { path, dirty } = this.editor.document;
+    // Nobody started on the new scene, so only the assets were meant.
+    if (path === null && !dirty && hadAssets) return areSaved;
+    return (await (path === null ? this.saveAs() : this.writeScene(path))) && areSaved;
   }
 
   /**
-   * Saves what has unsaved changes, of the open prefab and the scene, without asking anything: a
-   * new scene has no file, so it stays unsaved. Resolves to true if nothing is left unsaved.
+   * Saves changes of materials and other assets, without the scene.
+   * @param paths Only of these assets. All by default.
+   */
+  async saveAssets(paths?: readonly string[]): Promise<boolean> {
+    return this.assets?.save(paths) ?? true;
+  }
+
+  /**
+   * Saves what has unsaved changes, of assets, the open prefab and the scene, without asking
+   * anything: a new scene has no file, so it stays unsaved. Resolves to true if nothing is left
+   * unsaved.
    */
   async saveAll(): Promise<boolean> {
+    if (!(await this.saveAssets())) return false;
     if (this.editor.focus?.dirty && !this.savePrefab()) return false;
     const { path, dirty } = this.editor.document;
     if (!dirty) return true;
@@ -237,16 +280,17 @@ export class DocumentController implements PrefabMode {
   }
 
   /**
-   * In prefab mode, the title starts with the prefab, and the window has unsaved changes if the
-   * prefab or the scene has.
+   * In prefab mode, the title starts with the prefab. Each part of it that has unsaved changes gets
+   * a `*`, which are those of assets for the project.
    */
   private syncDocumentState(): void {
     const doc = this.editor.document;
     const scene = `${doc.name}${doc.dirty ? '*' : ''}`;
     const prefab = prefabTitle(this.editor);
-    const title = [prefab, scene, this.projectName, 'Easel'].filter(Boolean).join(' - ');
+    const mark = this.editor.library.unsaved.size > 0 ? '*' : '';
+    const project = this.projectName && this.projectName + mark;
+    const title = [prefab, scene, project, 'Easel'].filter(Boolean).join(' - ');
     document.title = title;
-    const dirty = doc.dirty || (this.editor.focus?.dirty ?? false);
-    this.bridge?.setDocumentState({ title, dirty });
+    this.bridge?.setDocumentState({ title, dirty: this.hasUnsaved });
   }
 }

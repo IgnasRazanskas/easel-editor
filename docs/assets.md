@@ -212,7 +212,8 @@ selection, a gold pivot and green dashed slice guides.
   and **Pivot Y**. Set **Left**, **Bottom**, **Right**, **Top** for the slice borders.
 - Use **Earlier**, **Later** or **Remove** to edit the sequence. Reordering also changes
   which frame a saved numeric index selects. Keep at least one frame.
-- **Apply** validates the frames and saves the JSON in one undo step. The **X** or Esc
+- **Apply** validates the frames and changes the sprite in one undo step. `Ctrl+S` then
+  [saves its file](editor.md#saving-files). The **X** or Esc
   closes the editor. If the draft has changes, it first asks **Save the changes to
   _path_?**: **Save changes** does the same as **Apply** (the editor stays open and says why
   if the draft is not valid), **Discard** drops the draft, and **Keep editing** or Esc goes
@@ -362,8 +363,8 @@ shows its fields in the Inspector, and with several materials selected a field c
 A map is chosen from a list of the project's images, or dragged there from the Project panel. Its
 **Channel** field is shown once it has an image. Choosing a first metalness map while the metalness is 0
 also sets that to 1, and a first emissive map while the emissive color is black makes that white, because
-the maps would not be seen otherwise. Materials are saved as soon as they are changed, without
-`Ctrl+S`; `Ctrl+Z` undoes a change in the file too. The Scene view shows it at once.
+the maps would not be seen otherwise. The Scene view shows a change at once, and the file changes when
+you [save it](editor.md#saving-files) with `Ctrl+S` or **Save** in the Inspector.
 
 The [scene settings](scene-format.md#scene-settings) hold the skybox and baked lightmaps.
 Material files do not take individual lightmaps or cube maps. Custom shaders, clear coat,
@@ -406,7 +407,8 @@ images that differ from the defaults:
 
 In the editor, selecting one or more images in the Project panel shows these under **Texture
 Settings** in the Inspector: **Holds Colors (sRGB)** (Automatic, Yes or No), **Filter**, **Wrap U**,
-**Wrap V**, **Mipmaps** and **Anisotropy**. They are saved at once and can be undone, like materials.
+**Wrap V**, **Mipmaps** and **Anisotropy**. They are [saved](editor.md#saving-files) and undone like
+materials.
 
 A setting that is not valid is ignored. Moving or renaming an image in the Project panel moves its
 settings along, and deleting it takes them away. The settings count for every image that the game loads

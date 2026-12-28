@@ -12,6 +12,7 @@ const GLASS = 'Glass.material.json';
 
 let editor: Editor;
 let inspector: HTMLElement;
+const saveAssets = vi.fn(() => Promise.resolve(true));
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn(); // jsdom has no layout
@@ -27,7 +28,7 @@ beforeEach(() => {
       { path: 'Broken.material.json', contents: '{}' },
     ],
   });
-  const panel = new ProjectPanel(editor, {} as FileActions);
+  const panel = new ProjectPanel(editor, { saveAssets } as Partial<FileActions> as FileActions);
   inspector = new InspectorPanel(editor, panel).element;
   document.body.replaceChildren(panel.element, inspector);
   document.querySelector<HTMLElement>('.project-folders .tree-row')!.click();
@@ -81,7 +82,29 @@ describe('a material in the Inspector', () => {
     editor.undo();
     expect(metal().metalness).toBe(0);
     expect(field('Metalness').value).toBe('0');
-    expect(editor.document.dirty).toBe(false); // materials save themselves
+    expect(editor.document.dirty).toBe(false); // it is no part of the scene
+  });
+
+  it('is saved or taken back with the buttons above it', () => {
+    const button = (text: string): HTMLButtonElement =>
+      [...inspector.querySelectorAll<HTMLButtonElement>('.save-bar button')].find(
+        (b) => b.textContent === text,
+      )!;
+    const marked = (): (string | null)[] =>
+      [...document.querySelectorAll('.asset-tile.unsaved')].map((tile) => tile.textContent);
+    select('Metal');
+    expect([button('Save').disabled, marked()]).toEqual([true, []]);
+    field('Metalness').focus();
+    type('Metalness', '0.2');
+    expect(document.activeElement).toBe(field('Metalness')); // it was not made again
+    expect([button('Save').disabled, marked()]).toEqual([false, ['Metal']]);
+    button('Save').click();
+    expect(saveAssets).toHaveBeenCalledWith([METAL]);
+    field('Metalness').blur();
+    button('Revert').click();
+    expect(metal().metalness).toBe(0);
+    expect(field('Metalness').value).toBe('0');
+    expect([button('Revert').disabled, marked()]).toEqual([true, []]);
   });
 
   it('makes a new map visible in the same step', () => {

@@ -464,7 +464,7 @@ Paths are relative to `public/`, like those in scenes.
 
 | Call                                 | Does                                                                                                             |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `await assets.read(path)`            | The bytes of a file. `readText` gives text                                                                       |
+| `await assets.read(path)`            | The bytes of a file as it was last saved. `readText` gives text                                                  |
 | `assets.list()`                      | All files as `{ path, size }`, also those of linked packages in `__packages/<name>/assets/`                      |
 | `await assets.write(path, contents)` | Writes text or bytes, and makes folders. **It replaces the file that is there, and undo does not bring it back** |
 | `await assets.writeMesh(path, mesh)` | Writes a mesh for `mesh-renderer`. The path ends with `.mesh.glb`                                                |

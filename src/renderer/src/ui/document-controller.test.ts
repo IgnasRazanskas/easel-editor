@@ -16,6 +16,8 @@ function start(choice: PrefabChangesChoice = 'cancel') {
   editor.markSaved(SCENE_PATH);
   const bridge = {
     saveScene: vi.fn(() => Promise.resolve()),
+    writeProjectFile: vi.fn(() => Promise.resolve()),
+    setUnsavedAssets: vi.fn(() => Promise.resolve()),
     setDocumentState: vi.fn(),
     confirmDiscard: vi.fn(() => Promise.resolve(true)),
     confirmPrefabChanges: vi.fn(() => Promise.resolve(choice)),
@@ -52,6 +54,38 @@ it('stops the game before it asks about changes, also if the user then stays', a
   await documents.openPrefab(prefab);
   await documents.openPrefab(prefab); // it is open already
   expect(calls).toHaveLength(5);
+});
+
+describe('assets that were changed', () => {
+  it('are saved with the scene, and count as unsaved until then', async () => {
+    const { editor, bridge, documents } = start();
+    editor.library.setPreload(['a.png'], true, editor.history);
+    expect(document.title).toBe('Level - Easel');
+    documents.openProject('Rocket', null);
+    expect(document.title).toBe('Level - Rocket* - Easel');
+    expect(bridge.setDocumentState).toHaveBeenLastCalledWith({
+      title: document.title,
+      dirty: true,
+    });
+    await documents.newScene();
+    expect(bridge.confirmDiscard).not.toHaveBeenCalled(); // they stay as they are
+    expect(editor.library.unsaved.size).toBe(1);
+    expect(await documents.save()).toBe(true); // does not ask for a name for the new scene
+    expect(bridge.writeProjectFile).toHaveBeenCalledTimes(1);
+    expect(document.title).toBe('Untitled - Rocket - Easel');
+  });
+
+  it('are shown again after Easel closed unexpectedly', () => {
+    const { editor, documents, notify } = start();
+    const copy = { kind: 'assets' as const, path: null, prefab: null, instance: null };
+    const files = [{ path: 'game-settings.json', contents: '{ "preload": ["a.png"] }' }];
+    documents.openProject('Rocket', null, [
+      { ...copy, name: 'a.png', contents: JSON.stringify(files) },
+    ]);
+    expect([...editor.library.unsaved]).toEqual(['a.png']);
+    documents.openProject('Rocket', null, [{ ...copy, name: 'b.png', contents: 'damaged' }]);
+    expect(notify).toHaveBeenCalledWith('Could not restore the changes to b.png.');
+  });
 });
 
 describe('saving in prefab mode', () => {

@@ -63,6 +63,7 @@ function openProject(open: Partial<OpenProject>, changes: Partial<EaselBridge> =
     saveSceneAs: unused,
     readScenesWithPrefabs: () => Promise.resolve([]),
     writeProjectFile: unused,
+    setUnsavedAssets: () => Promise.resolve(),
     createFolder: unused,
     createScript: unused,
     createFile: unused,
@@ -258,6 +259,9 @@ describe('replacing files with the ProjectController', () => {
     editor.createEmpty();
     const action = vi.fn();
     await expect(controller.replaceFiles(action)).rejects.toThrow('unsaved changes');
+    editor.undo();
+    editor.library.setPreload(['a.png'], true, editor.history);
+    await expect(controller.replaceFiles(action)).rejects.toThrow('a.png has unsaved changes');
     expect(action).not.toHaveBeenCalled();
   });
 });

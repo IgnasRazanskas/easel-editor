@@ -364,8 +364,9 @@ undone. While the AI works, the editor saves and then clears the undo and redo h
 - after each change of a file and each command of the AI that succeeded. A command counts even if it
   only reads, such as `git status`.
 
-Looking, selecting, opening and playing do neither. Saving writes the open scene and, in
-[prefab mode](editor.md#prefab-mode), the open prefab, **including unsaved changes of the user**. The
+Looking, selecting, opening and playing do neither. Saving writes the open scene, in
+[prefab mode](editor.md#prefab-mode) the open prefab, and [other files](editor.md#saving-files) such as
+materials that were changed in the editor, **including unsaved changes of the user**. The
 history that is cleared includes the user's own steps, that of the scene and that of the open prefab.
 
 A new scene that has no file yet is not saved, and Easel does not ask where to save it: the history is

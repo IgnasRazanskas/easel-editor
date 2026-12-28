@@ -307,6 +307,7 @@ export class ProjectPanel {
     this.unsubscribe.push(
       library.events.on('changed', () => this.render()),
       library.prefabs.events.on('changed', () => this.render()),
+      library.events.on('unsaved-changed', () => this.markUnsaved()),
     );
     if (picker) {
       // A window of its own does not touch the Inspector, the files or the panel behind it.
@@ -750,8 +751,15 @@ export class ProjectPanel {
     );
     tile.classList.toggle('prefab', entry.kind === 'prefab');
     tile.classList.toggle('built-in', entry.kind === 'mesh');
+    tile.classList.toggle('unsaved', this.editor.library.unsaved.has(entry.key));
     tile.draggable = isDraggable;
     return tile;
+  }
+
+  /** Marks the files with changes that are not saved. */
+  private markUnsaved(): void {
+    const { unsaved } = this.editor.library;
+    for (const [key, tile] of this.tiles.drawn) tile.classList.toggle('unsaved', unsaved.has(key));
   }
 
   private isDraggable(entry: ProjectEntry): boolean {

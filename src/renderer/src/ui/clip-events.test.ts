@@ -103,7 +103,7 @@ it('adds, renames, moves and removes events, which can be undone', async () => {
   expect(markers().map((marker) => marker.title)).toEqual(['start, frame 3', 'footstep, frame 8']);
   for (let i = 0; i < 5; i++) editor.undo();
   expect(events()).toEqual([]);
-  expect(editor.document.dirty).toBe(false); // the file is saved at once
+  expect(editor.document.dirty).toBe(false); // it is no part of the scene
 });
 
 it('moves an event by dragging its marker, in one step', async () => {
