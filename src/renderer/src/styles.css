@@ -2964,6 +2964,25 @@ body[data-component-drag='none'] * {
   color: var(--accent);
 }
 
+/* Where the parents of the selected objects are; see viewport/parent-dots.ts. */
+.parent-dots {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.parent-dot {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
+}
+
 /* Squares on vertices while V is held; see viewport/vertex-snap-tool.ts. */
 .vertex-markers {
   position: absolute;

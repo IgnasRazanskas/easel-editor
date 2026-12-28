@@ -53,6 +53,7 @@ import { rectFromCorners, toDevicePixels, type Rect } from './marquee';
 import { MoveSnap } from './move-snap';
 import { PackageView } from './package-view';
 import { pickWorldPoint } from './picker-depth';
+import { ParentDots, parentsOf } from './parent-dots';
 import { ParticleControls } from './particle-controls';
 import { placementAround } from './prefab-context';
 import { listenForRightClick } from './right-click';
@@ -176,6 +177,8 @@ export class Viewport {
   private readonly componentIcons: ComponentIcons<GameObject>;
   /** Hold `V` to move objects by their vertices onto those of others. */
   private readonly vertexSnap: VertexSnapTool;
+  /** Where the parents of the selected objects are. */
+  private readonly parentDots: ParentDots;
   /** Snaps drags of the Move gizmo to the grid and to other meshes. */
   private readonly moveSnap: MoveSnap;
   /** The rectangle of a single selected UI Element or Screen, for the Move and Scale tools. */
@@ -323,6 +326,7 @@ export class Viewport {
     const meshes = new DrawnMeshes(this.sync);
     const view = new ViewProjection(cameraComponent);
     this.view = view;
+    this.parentDots = new ParentDots(container, this.sync, view);
     this.moveSnap = new MoveSnap({
       sync: this.sync,
       meshes,
@@ -429,6 +433,7 @@ export class Viewport {
       if (this.showsGizmo('colliders')) this.drawColliders();
       if (this.viewOptions.gizmos) this.drawScreenBounds();
       if (this.showsGizmo('particleShapes')) this.drawEmitterShapes();
+      this.parentDots.show(this.dottedParents());
       this.vertexSnap.update();
       this.moveSnap.update();
       this.rectGizmo.update();
@@ -670,6 +675,7 @@ export class Viewport {
     this.gameStill?.dispose();
     this.app.destroy();
     this.componentIcons.dispose();
+    this.parentDots.dispose();
     this.vertexSnap.dispose();
     this.moveSnap.dispose();
     this.rectGizmo.dispose();
@@ -1281,6 +1287,12 @@ export class Viewport {
     const top = this.editor.topLevelSelection();
     // The gizmo takes its local orientation from the last node, which should be the active one.
     return active && top.includes(active) ? [...top.filter((o) => o !== active), active] : top;
+  }
+
+  /** The parents that get a dot: those of the objects with a gizmo, while gizmos show. */
+  private dottedParents(): Iterable<GameObject> {
+    const shows = this.showsGizmo('transformGizmos') && this.editor.packageTool === null;
+    return shows ? parentsOf(this.editor.selection) : [];
   }
 
   private updateGizmo(): void {

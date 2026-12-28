@@ -509,6 +509,12 @@ graphics card and the processor to the game.
   [gizmo space](#gizmo-space) says which way the move arrows and rotate rings point. Gizmo handles
   only react to the left and middle buttons: the right button never grabs a handle, so holding it
   over a handle still looks around and flies.
+- While a selected object has a parent, a small **white dot** marks the parent's position (its
+  pivot), over everything in the scene and with every tool. It is the direct parent only. Several
+  selected objects with the same parent share one dot, and an object inside another selected object
+  adds none. The dot cannot be clicked or dragged. It shows only in the Scene view, never in the
+  game, hides with **Transform Handles** in the [Gizmos menu](#gizmo-visibility), and has no field
+  in the project files.
 - With exactly one object selected that has a UI [Element](world-ui.md#element), the **Move** and
   **Scale** tools show the [rect gizmo](world-ui.md#rect-gizmo) instead of arrows and handles: the
   Element's rectangle with a square on each corner and edge. **Rotate** keeps its rings.
@@ -749,7 +755,8 @@ the master switch is off.
 
 - **Transform Handles** shows the Move, Rotate and Scale handles on selected objects, and the
   [rect gizmo](world-ui.md#rect-gizmo) of a UI Element and the squares of a
-  [Screen](world-ui.md#screen-bounds). Hidden handles cannot be dragged. You can still edit
+  [Screen](world-ui.md#screen-bounds), and the white dot on the parent of a selected object. Hidden
+  handles cannot be dragged. You can still edit
   transforms in the Inspector or use vertex snapping. The outlines of Screens have no checkbox of
   their own: only the master switch hides them.
 - **Object Icons and Labels** shows the [icons and labels](#scene-icons-and-labels) that objects were
