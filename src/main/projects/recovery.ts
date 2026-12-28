@@ -1,6 +1,6 @@
 import { renameSync, rmSync } from 'node:fs';
 import { open, readFile, stat, type FileHandle } from 'node:fs/promises';
-import { join, relative, resolve, sep } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import type { RecoveredDocument, RecoveryInfo, RecoveryKind, RecoveryPart } from '../../shared/ipc';
 import { asRecord } from '../../shared/records';
 import { createPrivateFolder, privateFolder } from '../claude/private-folder';
@@ -8,7 +8,9 @@ import { resolveInside } from './paths';
 
 /** The folder in `.easel` that has the copies. */
 const RECOVERY_FOLDER = 'recovery';
-const KINDS: readonly RecoveryKind[] = ['scene', 'prefab'];
+const KINDS: readonly RecoveryKind[] = ['scene', 'prefab', 'assets'];
+/** How many names of files a question has at most. */
+const MAX_NAMES = 5;
 
 /** A copy of unsaved changes that is there when a project opens. */
 export interface FoundCopy extends RecoveredDocument {
@@ -20,8 +22,8 @@ export interface FoundCopy extends RecoveredDocument {
 
 /**
  * Copies of the unsaved changes in the editor, in `.easel/recovery/`. Each is a file with a line of
- * JSON about it, followed by the objects in the format of a scene. A new copy is written next to the
- * old one and then takes its place, so there is always a complete one.
+ * JSON about it, followed by the objects in the format of a scene, or by the files of assets. A new
+ * copy is written next to the old one and then takes its place, so there is always a complete one.
  */
 export class RecoveryFiles {
   private readonly folder: string;
@@ -163,10 +165,19 @@ export class RecoveryFiles {
   }
 }
 
+/** The names of assets for a question to the user, given their paths. */
+export function nameAssets(paths: readonly string[]): string {
+  const names = paths.slice(0, MAX_NAMES).map((path) => basename(path));
+  const rest = paths.length - names.length;
+  if (rest > 0) names.push(`${rest} more`);
+  const last = names.pop() ?? '';
+  return names.length > 0 ? `${names.join(', ')} and ${last}` : last;
+}
+
 /** What to ask the user about the copies that were found. */
 export function describeCopies(copies: readonly FoundCopy[]): { message: string; detail: string } {
   const label = ({ kind, name }: FoundCopy): string =>
-    kind === 'prefab' ? `the prefab ${name}` : `the scene ${name}`;
+    kind === 'assets' ? name : `the ${kind} ${name}`;
   const time = new Date(Math.max(...copies.map((copy) => copy.time))).toLocaleString();
   const newer = copies.filter((copy) => copy.isFileNewer).map(label);
   const were = newer.length > 1 ? 'were' : 'was';

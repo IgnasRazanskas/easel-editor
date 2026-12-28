@@ -175,12 +175,15 @@ export class PlayServer {
    * @param isPublic Whether other devices on the network can play. The game that was added last is
    *   then also at `/`, an address that stays the same.
    * @param editor Without it, the consoles of the games do not know the files of the project.
+   * @param readUnsaved Gives what games get instead of a file below `public`, which the user changed
+   *   in the editor and did not save.
    */
   constructor(
     private readonly project: string,
     private readonly cacheFolder: string,
     private readonly isPublic = false,
     private readonly editor?: PlayConsole,
+    private readonly readUnsaved: (path: string) => string | undefined = () => undefined,
   ) {
     const path = resolve(project);
     const key = process.platform === 'win32' ? path.toLowerCase() : path;
@@ -383,6 +386,12 @@ export class PlayServer {
       configureServer: (server) => {
         server.middlewares.use((req, res, next) => {
           const path = req.url?.split('?')[0] ?? '';
+          const unsaved = this.readUnsaved(assetPath(path));
+          if (unsaved !== undefined) {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store');
+            return res.end(unsaved);
+          }
           const isLatest = this.isPublic && path === '/';
           if (!isLatest && !path.startsWith(PAGE_PATH)) return next();
           const suffix = [STATE_PATH, PACKAGES_PATH, GAME_PATH].find((end) => path.endsWith(end));
@@ -471,6 +480,15 @@ play({
   scripts: [...packageScripts, ${entries.join(', ')}],
 });
 `;
+}
+
+/** The path below `public` that the path of an address stands for. */
+function assetPath(url: string): string {
+  try {
+    return decodeURIComponent(url).slice(1);
+  } catch {
+    return '';
+  }
 }
 
 function publicUrl(path: string): string {

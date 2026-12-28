@@ -3,6 +3,7 @@ import { ASSET_TAGS_FILE, type AssetTags } from './asset-tags';
 import type { GameSettings } from './game-settings';
 import type { MeshInfo } from './models/mesh-info';
 import type { LocalPackage } from './packages';
+import { asRecord } from './records';
 import type { ScriptInfo } from './scripts';
 import { TEXTURE_SETTINGS_FILE, type TextureSettingsByPath } from './texture-settings';
 
@@ -36,6 +37,11 @@ export interface ProjectAsset {
 export interface ProjectFile {
   path: string;
   contents: string;
+}
+
+export function isProjectFile(value: unknown): value is ProjectFile {
+  const { path, contents } = asRecord(value);
+  return typeof path === 'string' && typeof contents === 'string';
 }
 
 /** What the editor shows about a file without reading it. */

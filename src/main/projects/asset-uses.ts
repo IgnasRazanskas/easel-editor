@@ -9,7 +9,7 @@ import {
   type OpenScene,
 } from '../../shared/asset-uses';
 import { GAME_SETTINGS_PATH } from '../../shared/game-settings';
-import { PREFAB_FILE_EXTENSION, toProjectPath } from '../../shared/project';
+import { PREFAB_FILE_EXTENSION, toAssetPath, toProjectPath } from '../../shared/project';
 import { asRecord, isRecord } from '../../shared/records';
 import type { ScriptInfo } from '../../shared/scripts';
 import { TEXTURE_SETTINGS_FILE } from '../../shared/texture-settings';
@@ -65,12 +65,14 @@ interface Targets {
  * @param assets The files to delete, as paths like those of assets.
  * @param scripts Those of the project, whose names components have.
  * @param open The open scene, which is searched instead of its file.
+ * @param unsaved What other files are searched for instead, by their path below `public`.
  */
 export async function findAssetUses(
   root: string,
   assets: readonly string[],
   scripts: readonly ScriptInfo[],
   open?: OpenScene,
+  unsaved: ReadonlyMap<string, string> = new Map(),
 ): Promise<AssetUser[]> {
   const targets = await findTargets(root, assets, scripts);
   const users: AssetUser[] = [];
@@ -86,7 +88,7 @@ export async function findAssetUses(
     const full = join(root, path);
     try {
       if (!document && (await stat(full)).size > MAX_TEXT_BYTES) continue;
-      const text = await readFile(full, 'utf8');
+      const text = unsaved.get(toAssetPath(path) ?? '') ?? (await readFile(full, 'utf8'));
       if (document) add(path, document[1], usesOfDocument(text, targets));
       else if (path === GAME_SETTINGS_PATH) {
         add(path, 'game settings', usesOfSettings(text, targets));

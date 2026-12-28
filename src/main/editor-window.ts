@@ -23,12 +23,13 @@ import {
   type PlayInstances,
   type PrefabChangesChoice,
   type RecoveredDocument,
+  type UnsavedAssets,
 } from '../shared/ipc';
 import { GAME_SETTINGS_PATH, gameSettings, scriptPaths } from '../shared/game-settings';
 import { packageTitle } from '../shared/packages';
 import { NOTHING_IN_PLAY, type PackagesInPlay } from '../shared/package-play';
 import type { PackageTool } from '../shared/package-tools';
-import type { CodePlace } from '../shared/problems';
+import type { CodePlace, CodePosition, GameMessage } from '../shared/problems';
 import { isRun } from '../shared/programs';
 import { isMaterialPath } from '../shared/materials';
 import { isPostProcessingPath } from '../shared/post-processing';
@@ -54,7 +55,7 @@ import { packageInstructions, packagePages } from './projects/package-ai';
 import { belowPublic } from './projects/paths';
 import { packageCan, requirePackage } from './projects/package-permission';
 import { updateGameFiles } from './projects/game-files';
-import { describeCopies, RecoveryFiles } from './projects/recovery';
+import { describeCopies, nameAssets, RecoveryFiles } from './projects/recovery';
 import { checkSceneNeeds, questionAboutNeeds } from './projects/scene-needs';
 import type { ProjectSession } from './projects/session';
 import { PackagePrograms } from './programs/package-programs';
@@ -62,12 +63,22 @@ import { ProgramDownloads } from './programs/program-downloads';
 import { createWindow } from './window';
 import { WindowPlacer } from './window-place';
 
+/** How long changes of assets wait, in milliseconds, before a copy of them is written. */
+const RECOVERY_WAIT = 1000;
+
+const NOTHING_UNSAVED: UnsavedAssets = { files: [], assets: [] };
+
 /** The editor, with the project that is open in it. */
 export class EditorWindow {
   readonly window: BrowserWindow;
   /** While true, a bare Alt press does not reach the menu bar. */
   altMenuSuppressed = false;
   private documentDirty = false;
+  private unsavedAssets = NOTHING_UNSAVED;
+  /** The contents of their files, by the path below `public`. */
+  private unsavedFiles: ReadonlyMap<string, string> = new Map();
+  /** Waits for more changes before a copy of them is written. */
+  private keeping: NodeJS.Timeout | undefined;
   /** Whether the editor got the contents of the project, and listens for changes. */
   isProjectShown = false;
   /** Copies of the unsaved changes, for when Easel closes unexpectedly. */
@@ -118,15 +129,17 @@ export class EditorWindow {
     const send = (channel: string, message: unknown): void => {
       if (!this.window.isDestroyed()) this.window.webContents.send(channel, message);
     };
-    this.playServer = new PlayServer(path, playCache, false, {
-      onMessages: (messages) => send(IpcChannel.GameMessages, messages),
-      openFile: async ({ path, line, column }) => {
+    const readUnsaved = (path: string): string | undefined => this.unsavedFiles.get(path);
+    const playConsole = {
+      onMessages: (messages: GameMessage[]) => send(IpcChannel.GameMessages, messages),
+      openFile: async ({ path, line, column }: CodePosition) => {
         // Only for a click: a script could ask for it too, but not while the user is elsewhere.
         if (this.isInGame() || this.gameView.isFocused) await openFile(path, { line, column });
       },
       onSkip: () => send(IpcChannel.PlaySkipped, undefined),
-    });
-    this.phoneServer = new PhoneServer(path, playCache);
+    };
+    this.playServer = new PlayServer(path, playCache, false, playConsole, readUnsaved);
+    this.phoneServer = new PhoneServer(path, playCache, undefined, readUnsaved);
     this.recovery = new RecoveryFiles(path);
 
     const placer = new WindowPlacer(this.placesFile, 'editor', { width: 1440, height: 900 });
@@ -204,9 +217,9 @@ export class EditorWindow {
             }
           : {
               buttons: ['Discard Changes', 'Cancel'],
-              // The scene, or the prefab open in prefab mode.
+              // The scene, the prefab open in prefab mode, or assets.
               message: 'There are unsaved changes.',
-              detail: 'Close the editor and discard them?',
+              detail: this.aboutUnsaved('Close the editor and discard them?'),
             }),
       });
       if (choice !== 0) event.preventDefault();
@@ -223,6 +236,7 @@ export class EditorWindow {
     });
 
     win.on('closed', () => {
+      clearTimeout(this.keeping);
       // The user saved the changes or chose to discard them, unless something went wrong.
       this.recovery.close(this.isRecoveryOpen || this.isFailing);
       session.settings.flush();
@@ -245,6 +259,9 @@ export class EditorWindow {
     // programs either that packages ran to their end. Those that go on by themselves do so.
     const forget = (): void => {
       this.isProjectShown = false;
+      if (this.keeping) this.keepUnsavedAssets(); // it offers them when it is back
+      this.unsavedAssets = NOTHING_UNSAVED;
+      this.unsavedFiles = new Map();
       this.gameView.end();
       this.claudeTools.reset();
       this.programs.drop(isRun).catch(console.error);
@@ -372,7 +389,40 @@ export class EditorWindow {
     return [...this.games.keys()].some((win) => win.isFocused());
   }
 
-  /** Call after the editor wrote a file of the project, for the games that use it. */
+  /** Takes over what the user changed of assets and did not save, for games and after a crash. */
+  setUnsavedAssets(unsaved: UnsavedAssets): void {
+    const before = this.unsavedFiles;
+    const files = new Map(unsaved.files.map(({ path, contents }) => [path, contents]));
+    this.unsavedAssets = unsaved;
+    this.unsavedFiles = files;
+    for (const path of new Set([...before.keys(), ...files.keys()])) {
+      if (before.get(path) !== files.get(path)) this.updatePlayFile(PUBLIC_FOLDER + path);
+    }
+    if (files.size > 0) {
+      this.keeping ??= setTimeout(() => this.keepUnsavedAssets(), RECOVERY_WAIT);
+      return;
+    }
+    clearTimeout(this.keeping);
+    this.keeping = undefined;
+    this.recovery.clear('assets').catch(console.error);
+  }
+
+  private keepUnsavedAssets(): void {
+    clearTimeout(this.keeping);
+    this.keeping = undefined;
+    const { files, assets } = this.unsavedAssets;
+    const info = { name: nameAssets(assets), path: null, prefab: null, instance: null };
+    const part = { kind: 'assets' as const, info, text: JSON.stringify(files), isLast: true };
+    this.recovery.write(part).catch(console.error);
+  }
+
+  /** A question about all unsaved changes, with the names of the assets that have some. */
+  private aboutUnsaved(question: string): string {
+    const { assets } = this.unsavedAssets;
+    return assets.length > 0 ? `Changed files: ${nameAssets(assets)}.\n\n${question}` : question;
+  }
+
+  /** Call after a file of the project changed in the editor, for the games that use it. */
   updatePlayFile(path: string): void {
     if (this.games.size === 0 || !path.startsWith(PUBLIC_FOLDER)) return;
     if (!isMaterialPath(path) && !isPostProcessingPath(path)) return;
@@ -538,17 +588,26 @@ export class EditorWindow {
     return copies;
   }
 
-  /** Asks whether to discard unsaved changes. Resolves to true right away if there are none. */
+  /** Asks whether to discard all unsaved changes. Resolves to true right away if there are none. */
   async canDiscard(): Promise<boolean> {
     if (!this.documentDirty) return true;
+    // Opening another project in prefab mode can also drop the prefab's changes.
+    return this.askToDiscard('There are unsaved changes.', this.aboutUnsaved('Discard them?'));
+  }
+
+  /** Asks whether to discard the changes of the open scene, for another scene. */
+  canDiscardScene(): Promise<boolean> {
+    return this.askToDiscard('The open scene has unsaved changes.', 'Discard them?');
+  }
+
+  private async askToDiscard(message: string, detail: string): Promise<boolean> {
     const { response } = await dialog.showMessageBox(this.window, {
       type: 'warning',
       buttons: ['Discard Changes', 'Cancel'],
       defaultId: 1,
       cancelId: 1,
-      // Opening another project in prefab mode can also drop the prefab's changes.
-      message: 'There are unsaved changes.',
-      detail: 'Discard them?',
+      message,
+      detail,
     });
     return response === 0;
   }
@@ -572,7 +631,7 @@ export class EditorWindow {
     return {
       fileCount: await this.session.countFiles(paths),
       trash: process.platform === 'win32' ? 'Recycle Bin' : 'Trash',
-      users: await this.session.findAssetUses(paths, open),
+      users: await this.session.findAssetUses(paths, open, this.unsavedFiles),
     };
   }
 

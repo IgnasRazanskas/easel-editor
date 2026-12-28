@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { RecoveryInfo } from '../../shared/ipc';
-import { describeCopies, isRecoveryPart, RecoveryFiles } from './recovery';
+import { describeCopies, isRecoveryPart, nameAssets, RecoveryFiles } from './recovery';
 
 let root: string;
 let level: string;
@@ -99,6 +99,16 @@ it('tells when a file was changed after the copy', async () => {
   const { detail } = describeCopies(await files.read(null));
   expect(detail).toContain('unsaved changes to the scene Level and the prefab Lamp from');
   expect(detail).toContain('The file of the scene Level was changed after that');
+});
+
+it('names the assets that were not saved', async () => {
+  const name = nameAssets(['ui/a.png', 'b.png', 'c.png', 'd.png', 'e.png', 'f.png', 'g.png']);
+  expect(name).toBe('a.png, b.png, c.png, d.png, e.png and 2 more');
+  const info = { ...scene(null), name: nameAssets(['old/Wood.material.json']) };
+  await files.write({ kind: 'assets', info, text: '[]', isLast: true });
+  const copies = await files.read(null);
+  expect(copies).toMatchObject([{ kind: 'assets', contents: '[]' }]);
+  expect(describeCopies(copies).detail).toContain('unsaved changes to Wood.material.json from');
 });
 
 it('checks what the editor sends', () => {

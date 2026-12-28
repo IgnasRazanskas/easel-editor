@@ -341,14 +341,19 @@ export class ProjectSession {
    * The files that use what deleting these files and folders would take away. Null if the project
    * could not be searched.
    * @param open The open scene, which may not be saved.
+   * @param unsaved The contents of other files that are not saved, by the path below `public`.
    */
-  async findAssetUses(paths: readonly string[], open?: OpenScene): Promise<AssetUser[] | null> {
+  async findAssetUses(
+    paths: readonly string[],
+    open?: OpenScene,
+    unsaved?: ReadonlyMap<string, string>,
+  ): Promise<AssetUser[] | null> {
     try {
       const contents = await this.contents();
       const deleted = assetFiles(contents).filter((file) =>
         paths.some((path) => file === path || file.startsWith(`${path}/`)),
       );
-      return await findAssetUses(this.project.path, deleted, contents.scripts, open);
+      return await findAssetUses(this.project.path, deleted, contents.scripts, open, unsaved);
     } catch (error) {
       console.error(error);
       return null;

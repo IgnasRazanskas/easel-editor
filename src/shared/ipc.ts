@@ -139,16 +139,27 @@ export interface OpenedFile {
 /** What to do with the unsaved changes of a prefab when leaving prefab mode. */
 export type PrefabChangesChoice = 'save' | 'discard' | 'cancel';
 
-/** What a copy of unsaved changes is of: the open scene, or the prefab open in prefab mode. */
-export type RecoveryKind = 'scene' | 'prefab';
+/** Changes of materials and other assets that the user did not save yet. */
+export interface UnsavedAssets {
+  /** What their files will have, with paths below `public`. */
+  files: ProjectFile[];
+  /** The assets that were changed. Several can have their tags or settings in the same file. */
+  assets: string[];
+}
+
+/**
+ * What a copy of unsaved changes is of: the open scene, the prefab open in prefab mode, or all
+ * materials and other assets.
+ */
+export type RecoveryKind = 'scene' | 'prefab' | 'assets';
 
 /** Where unsaved changes were made. */
 export interface RecoveryInfo {
-  /** The name of the scene or prefab, for the user. */
+  /** The name of the scene or prefab, or those of the assets, for the user. */
   name: string;
   /** Its file: that of a prefab relative to the project. Null for a scene that was never saved. */
   path: string | null;
-  /** The id of the prefab. Null for a scene. */
+  /** The id of the prefab. Null for anything else. */
   prefab: string | null;
   /** The id of the instance in the scene that the prefab was opened from, if any. */
   instance: string | null;
@@ -167,7 +178,7 @@ export interface RecoveryPart {
 /** Changes that were not saved before Easel closed. */
 export interface RecoveredDocument extends RecoveryInfo {
   kind: RecoveryKind;
-  /** In the format of a scene file, also for a prefab. */
+  /** In the format of a scene file, also for a prefab. For assets, a list of files as JSON. */
   contents: string;
 }
 
@@ -504,6 +515,11 @@ export interface EaselBridge {
    * assets or the settings of images. Its path is relative to the project.
    */
   writeProjectFile(file: ProjectFile): Promise<void>;
+  /**
+   * Tells what is not saved of materials and other assets, instead of what was told before. Games
+   * get it, and it is kept in case Easel closes unexpectedly.
+   */
+  setUnsavedAssets(unsaved: UnsavedAssets): Promise<void>;
   /** Creates a folder. Its path, like the others here, is relative to the `public` folder. */
   createFolder(path: string): Promise<FileChange>;
   /**
@@ -591,7 +607,7 @@ export interface EaselBridge {
    * it mid-navigation does not turn W/A/S/D into menu shortcuts.
    */
   setAltMenuSuppressed(suppressed: boolean): void;
-  /** Asks the user whether to discard unsaved changes. */
+  /** Asks the user whether to discard the unsaved changes of the open scene. */
   confirmDiscard(): Promise<boolean>;
   /**
    * Asks the user whether to save the changes of the prefab open in prefab mode before leaving it,
@@ -728,6 +744,7 @@ export const IpcChannel = {
   ClaudeToolResult: 'easel:claude-tool-result',
   StartPhoneTest: 'easel:start-phone-test',
   StopPhoneTest: 'easel:stop-phone-test',
+  SetUnsavedAssets: 'easel:set-unsaved-assets',
   SetDocumentState: 'easel:set-document-state',
   ConfirmDiscard: 'easel:confirm-discard',
   ConfirmPrefabChanges: 'easel:confirm-prefab-changes',

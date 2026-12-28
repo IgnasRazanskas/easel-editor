@@ -236,6 +236,8 @@ const bridge: EaselBridge = {
     ipcRenderer.invoke(IpcChannel.ReadScenesWithPrefabs) as Promise<ProjectFile[]>,
   writeProjectFile: (file) =>
     ipcRenderer.invoke(IpcChannel.WriteProjectFile, file) as Promise<void>,
+  setUnsavedAssets: (unsaved) =>
+    ipcRenderer.invoke(IpcChannel.SetUnsavedAssets, unsaved) as Promise<void>,
   createFolder: (path) => ipcRenderer.invoke(IpcChannel.CreateFolder, path) as Promise<FileChange>,
   createScript: (path, from) =>
     ipcRenderer.invoke(IpcChannel.CreateScript, path, from) as Promise<FileChange>,

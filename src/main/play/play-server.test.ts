@@ -45,6 +45,20 @@ async function read(url: string, base?: string): Promise<string> {
   return response.text();
 }
 
+it('gives games what is not saved, instead of the file', async () => {
+  const path = 'old wood/Wood.material.json';
+  write(`public/${path}`, 'saved');
+  const unsaved = new Map([[path, 'not saved']]);
+  await server.close();
+  server = new PlayServer(join(root, 'game'), join(root, 'cache'), false, undefined, (file) =>
+    unsaved.get(file),
+  );
+  const { url } = await add();
+  expect(await read(`/${encodeURI(path)}?v=1`, url)).toBe('not saved');
+  unsaved.clear();
+  expect(await read(`/${encodeURI(path)}`, url)).toBe('saved');
+});
+
 /** The address of the module that starts the game. */
 async function entryOf(game: ServedGame): Promise<string> {
   const [, entry] = /src="([^"]*\/game\/[^"]*)"/.exec(await read(game.url)) ?? [];

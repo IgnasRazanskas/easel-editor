@@ -24,6 +24,7 @@ import {
   type PrefabChangesChoice,
 } from '../shared/ipc';
 import {
+  isProjectFile,
   movedPath,
   type AssetFile,
   type AssetsWritten,
@@ -591,6 +592,14 @@ function registerEditorIpc(): void {
     sender.updatePlayFile(path);
   });
 
+  ipcMain.handle(IpcChannel.SetUnsavedAssets, (event, unsaved: unknown): void => {
+    const { files, assets } = asRecord(unsaved);
+    if (!Array.isArray(files) || !files.every(isProjectFile) || !isTextList(assets)) {
+      throw new TypeError('setUnsavedAssets expects files with a path and contents, and assets');
+    }
+    requireSender(event).setUnsavedAssets({ files, assets });
+  });
+
   ipcMain.handle(IpcChannel.CreateFolder, (event, path: unknown): Promise<FileChange> => {
     if (typeof path !== 'string') throw new TypeError('createFolder expects a path');
     return requireSender(event).session.createFolder(path);
@@ -880,7 +889,7 @@ function registerEditorIpc(): void {
   });
 
   ipcMain.handle(IpcChannel.ConfirmDiscard, async (event): Promise<boolean> => {
-    return (await senderOf(event)?.canDiscard()) ?? true;
+    return (await senderOf(event)?.canDiscardScene()) ?? true;
   });
 
   ipcMain.handle(

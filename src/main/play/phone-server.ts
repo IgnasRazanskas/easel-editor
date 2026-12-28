@@ -15,13 +15,17 @@ export class PhoneServer {
   /** The last thing that was asked for. Starting and stopping happen one after the other. */
   private last: Promise<unknown> = Promise.resolve();
 
-  /** @param addresses Finds the IPv4 addresses of this computer, the most likely one first. */
+  /**
+   * @param addresses Finds the IPv4 addresses of this computer, the most likely one first.
+   * @param readUnsaved Like that of {@link PlayServer}.
+   */
   constructor(
     project: string,
     cacheFolder: string,
     private readonly addresses = (): string[] => networkAddresses(networkInterfaces()),
+    readUnsaved?: (path: string) => string | undefined,
   ) {
-    this.server = new PlayServer(project, cacheFolder, true);
+    this.server = new PlayServer(project, cacheFolder, true, undefined, readUnsaved);
   }
 
   /**
