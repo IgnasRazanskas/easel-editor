@@ -1146,6 +1146,12 @@ body[data-component-drag='none'] * {
   white-space: nowrap;
 }
 
+/* The name of a number, which is dragged to the sides to change it. */
+.number-name {
+  cursor: ew-resize;
+  touch-action: none;
+}
+
 /* `@header` and `@space` of script attributes. */
 .attribute-heading.spaced {
   padding-top: 22px;
@@ -1282,9 +1288,6 @@ body[data-component-drag='none'] * {
 }
 .color .number-input {
   width: 48px;
-}
-.color .axis-label {
-  cursor: default;
 }
 .color > .color-swatch {
   flex: 1;

@@ -29,6 +29,12 @@ export interface Input<E extends HTMLElement = HTMLInputElement> {
   readonly refresh: () => void;
 }
 
+/** The text box of a number, which can also be changed by dragging its name. */
+export interface NumberInput extends Input {
+  /** Makes dragging `name` to the sides change the number. */
+  readonly dragBy: (name: HTMLElement) => void;
+}
+
 /** Limits for a number. With both limits, `slider` adds a slider next to the input. */
 export interface NumberRange {
   min?: number;
@@ -41,6 +47,8 @@ export interface NumberRange {
 export const MIXED = '—';
 
 const SCRUB_SPEED = 0.05; // units per pixel; Shift for 10x slower
+const SCRUB_WIDTH = 300; // pixels from one limit of a number to the other, at least
+const STEP_WIDTH = 20; // pixels per step, at most
 
 const AXES = ['X', 'Y', 'Z', 'W'];
 
@@ -48,6 +56,13 @@ const AXES = ['X', 'Y', 'Z', 'W'];
 export function fieldRow(label: string, content: HTMLElement): HTMLElement {
   const name = h('label', { class: 'field-label', text: label });
   return h('div', { class: 'field-row' }, name, content);
+}
+
+/** {@link fieldRow} for a number, which dragging the label changes. */
+export function numberRow(label: string, number: NumberInput): HTMLElement {
+  const row = fieldRow(label, number.input);
+  number.dragBy(row.querySelector<HTMLElement>('.field-label')!);
+  return row;
 }
 
 /** Fields that belong together, below a label that folds them. */
@@ -168,7 +183,10 @@ export function vectorField<T>(
   return { element: fieldRow(label, h('div', { class: 'vector' }, ...elements)), refresh };
 }
 
-/** A single number input editing the same property on every target. Values are clamped. */
+/**
+ * A single number input editing the same property on every target. Values are clamped. Without a
+ * slider, dragging the label changes the number, each target by the same amount.
+ */
 export function numberField<T>(
   label: string,
   targets: readonly T[],
@@ -180,7 +198,7 @@ export function numberField<T>(
   const number = numberInput(label, targets, get, set, history, range);
   const { min, max, step } = range;
   if (!range.slider || min === undefined || max === undefined) {
-    return { element: fieldRow(label, number.input), refresh: number.refresh };
+    return { element: numberRow(label, number), refresh: number.refresh };
   }
 
   const slider = h('input', {
@@ -218,8 +236,8 @@ export function numberInput<T>(
   get: (target: T) => number,
   set: (target: T, value: number) => void,
   history: EditSteps,
-  { min = -Infinity, max = Infinity }: NumberRange = {},
-): Input {
+  { min = -Infinity, max = Infinity, step }: NumberRange = {},
+): NumberInput {
   const input = h('input', {
     class: 'number-input',
     attrs: { type: 'text', inputmode: 'decimal', spellcheck: 'false', 'aria-label': label },
@@ -246,7 +264,57 @@ export function numberInput<T>(
     input.placeholder = value === undefined ? MIXED : '';
   };
   refresh();
-  return { input, refresh };
+
+  const dragBy = (name: HTMLElement): void => {
+    name.classList.add('number-name');
+    name.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      // Ends what was typed before, here or in another field, as an undo step of its own.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      // Counted here, as the model may round or limit what it is given.
+      const dragged = targets.map((target) => {
+        const start = get(target);
+        return { target, exact: start, value: start };
+      });
+      const fullSpeed = scrubSpeed(sharedValue(targets, get) ?? 0, { min, max, step });
+      startPointerDrag(name, e, {
+        lockPointer: true,
+        startAfter: { distance: 2, time: 300 },
+        move: (dx, _dy, ev) => {
+          if (dx === 0) return;
+          const speed = fullSpeed * (ev.shiftKey ? 0.1 : 1);
+          for (const drag of dragged) {
+            drag.exact = Math.min(max, Math.max(min, drag.exact + dx * speed));
+            const value = Math.min(max, Math.max(min, toStep(drag.exact, min, step)));
+            if (value === drag.value) continue;
+            drag.value = value;
+            edit.start();
+            set(drag.target, value);
+          }
+        },
+        end: edit.stop,
+      });
+    });
+  };
+  return { input, refresh, dragBy };
+}
+
+/** How much a number changes per pixel: more for large ones, less between close limits. */
+function scrubSpeed(
+  value: number,
+  { min = -Infinity, max = Infinity, step = 0 }: NumberRange,
+): number {
+  const speed = SCRUB_SPEED * Math.max(1, Math.sqrt(Math.abs(value)));
+  const limited = Math.max(Math.min(speed, (max - min) / SCRUB_WIDTH), step / STEP_WIDTH);
+  return Number(limited.toPrecision(1)); // so that the numbers on the way are short
+}
+
+/** The step closest to a value, counted from the lower limit as sliders do. */
+function toStep(value: number, min: number, step = 0): number {
+  const base = Number.isFinite(min) ? min : 0;
+  const stepped = step > 0 ? base + Math.round((value - base) / step) * step : value;
+  return Number(stepped.toFixed(6)); // without float noise
 }
 
 /** A text box editing the same property on every target. */
@@ -503,7 +571,11 @@ export function colorInput<T>(
         { min: 0, max: 1 },
       )
     : null;
-  if (alpha) content.append(h('span', { class: 'axis-label', text: 'A' }), alpha.input);
+  if (alpha) {
+    const letter = h('span', { class: 'axis-label', text: 'A' });
+    alpha.dragBy(letter);
+    content.append(letter, alpha.input);
+  }
 
   const refresh = (): void => {
     const color = sharedValue(targets, (t) => toHexColor(get(t)));

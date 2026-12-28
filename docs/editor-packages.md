@@ -1039,21 +1039,21 @@ const height = easel.ui.number('Height', {
 element.append(height.element);
 ```
 
-| Call                              | Makes                                                                                                |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `number(label, options)`          | A number, dragged by its label. `min`, `max`, `step`, and `slider` with both limits                  |
-| `text(label, options)`            | A line of text, with `placeholder`                                                                   |
-| `checkbox(label, options)`        | A checkbox                                                                                           |
-| `select(label, options)`          | A list to choose from: `items: [{ value: 'a', label: 'A' }]`                                         |
-| `color(label, options)`           | A color as `[r, g, b]` from 0 to 1, or `[r, g, b, a]`                                                |
-| `vector(label, options)`          | Two to four numbers in a row                                                                         |
-| `button(label, onClick, options)` | A button, with `icon`, `tip` and `primary`                                                           |
-| `buttons(...elements)`            | Buttons next to each other                                                                           |
-| `row(label, element)`             | A label with an element of your own                                                                  |
-| `group(title, ...elements)`       | Elements below a title that folds them                                                               |
-| `note(text)`                      | Dimmed text                                                                                          |
-| `icon(icon)`                      | An icon as an SVG element                                                                            |
-| `menu(x, y, items)`               | Opens a menu at a point of the window. Items have `label`, `run`, `disabled`, `separator` or `items` |
+| Call                              | Makes                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `number(label, options)`          | A number, dragged by its label if it has no slider. `min`, `max`, `step`, and `slider` with both limits |
+| `text(label, options)`            | A line of text, with `placeholder`                                                                      |
+| `checkbox(label, options)`        | A checkbox                                                                                              |
+| `select(label, options)`          | A list to choose from: `items: [{ value: 'a', label: 'A' }]`                                            |
+| `color(label, options)`           | A color as `[r, g, b]` from 0 to 1, or `[r, g, b, a]`                                                   |
+| `vector(label, options)`          | Two to four numbers in a row                                                                            |
+| `button(label, onClick, options)` | A button, with `icon`, `tip` and `primary`                                                              |
+| `buttons(...elements)`            | Buttons next to each other                                                                              |
+| `row(label, element)`             | A label with an element of your own                                                                     |
+| `group(title, ...elements)`       | Elements below a title that folds them                                                                  |
+| `note(text)`                      | Dimmed text                                                                                             |
+| `icon(icon)`                      | An icon as an SVG element                                                                               |
+| `menu(x, y, items)`               | Opens a menu at a point of the window. Items have `label`, `run`, `disabled`, `separator` or `items`    |
 
 The options of the first six have `value`, `tip` and `onChange(value)`, which is called while the user
 types or drags. The result has `element`, `value` (setting it does not call `onChange`) and

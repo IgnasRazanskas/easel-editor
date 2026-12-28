@@ -9,6 +9,7 @@ import {
   fieldRow,
   MIXED,
   numberInput,
+  numberRow,
   toHexColor,
   type Field,
   type NumberRange,
@@ -165,8 +166,8 @@ export function curveField<T>(
     text: 'Remove',
     attrs: { type: 'button', 'aria-label': 'Remove ' + label + ' ' + name },
   });
-  const timeRow = fieldRow('Time', time.input);
-  const valueRow = 'element' in value ? value.element : fieldRow('Value', value.input);
+  const timeRow = numberRow('Time', time);
+  const valueRow = 'element' in value ? value.element : numberRow('Value', value);
   const range = h('span');
   const caption = h('span');
   popup.append(

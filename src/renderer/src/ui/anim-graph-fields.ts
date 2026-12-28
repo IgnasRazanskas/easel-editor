@@ -327,7 +327,7 @@ function blendFields(editing: GraphEditing, index: number): Field[] {
       (_, path) => set({ clip: path }),
     );
     const number = (text: string, key: 'x' | 'y' | 'speed', min?: number): Input<HTMLElement> => {
-      const { input, refresh } = numberInput(
+      const { input, refresh, dragBy } = numberInput(
         `${label} ${text}`,
         GRAPH,
         () => clip()[key],
@@ -335,7 +335,9 @@ function blendFields(editing: GraphEditing, index: number): Field[] {
         history,
         { min },
       );
-      return { input: h('label', { class: 'graph-value' }, text, input), refresh };
+      const name = h('span', { text });
+      dragBy(name);
+      return { input: h('div', { class: 'graph-value' }, name, input), refresh };
     };
     const numbers = row(
       'graph-blend-clip',

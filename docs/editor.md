@@ -1117,7 +1117,12 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   frames of sprites with more than one, each after its sprite and with a picture. The tooltip says
   which sprite a frame is from, and **Search** finds frames by their names. Choosing one sets the
   sprite and its frame together ([Using single pieces](assets.md#using-single-pieces-of-an-atlas)).
-- Numbers can be typed, or changed by dragging their label (`Shift` is finer).
+- Numbers can be typed, or changed by dragging their name to the sides, right for more: the name of
+  the property, or the letter of an axis (**X**, **Y**, **Z**, **W**) or of the alpha of a color
+  (**A**). The mouse pointer is a two-way arrow there. `Shift` makes it 10 times slower, also in the
+  middle of a drag. Numbers stop at their limits, and whole numbers and those with a `step` move in
+  steps. With several objects selected each changes by the same amount. One drag is one undo step.
+  The name of a number with a slider cannot be dragged: use the slider.
 - Click a color swatch to open the dark color picker below it. In a short window it can open above
   or beside the swatch. The picker has a large color square, a hue slider below it, the **R**,
   **G** and **B** number boxes in one row, and **Hex** in the next. It has no preset colors. Set the
