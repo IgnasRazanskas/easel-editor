@@ -60,6 +60,7 @@ import { transformTools } from './ui/transform-tools';
 import { UserSettingsStore } from './ui/user-settings';
 import { VersionControlPanel } from './ui/version-control';
 import './ui/version-control.css';
+import { UiSizeControl } from './ui/ui-size-control';
 import { UiViewButton } from './ui/ui-view-button';
 import { Viewport } from './viewport/viewport';
 
@@ -325,7 +326,11 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       added.setViewOptions(settings.current.sceneView);
       void readControls([added]);
     };
-    const uiView = new UiViewButton(editor, (isShown) => viewOptions.showForUi(isShown));
+    const uiSize = new UiSizeControl(editor);
+    const uiView = new UiViewButton(editor, (isShown) => {
+      viewOptions.showForUi(isShown);
+      uiSize.show(isShown);
+    });
     lockViewOptions = (isLocked) => {
       viewOptions.lock(isLocked);
       uiView.lock(isLocked);
@@ -335,6 +340,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
       new PrefabModeBar(editor, documents).element,
       transformTools(editor),
       uiView.element,
+      uiSize.element,
       viewOptions.element,
     );
     compactWhenNarrow(layout.sceneToolbar, layout.sceneToolbar.parentElement!);

@@ -34,6 +34,7 @@ import {
 } from './snapping';
 import type { UiPlace } from './ui-anchors';
 import { coversWindow, isInOverlay, isOverlayScreen, screenOf } from './ui-screens';
+import type { UiSize } from './ui-size';
 import { buildUiTemplate, UI_TEMPLATES, type UiNode, type UiTemplate } from './ui-templates';
 import { valuesEqual } from './values';
 import { worldPointToLocal } from './world-transform';
@@ -168,6 +169,8 @@ export interface EditorEvents {
   'package-tool-changed': string | null;
   'space-changed': TransformSpace;
   'ui-view-changed': boolean;
+  /** The UI view shows Overlay Screens for a window of another size. */
+  'ui-size-changed': UiSize | null;
   /** Snapping was switched on or off, or how it works changed. */
   'snap-changed': Readonly<SnapSettings>;
   'document-changed': DocumentState;
@@ -219,6 +222,7 @@ export class Editor {
   private _otherSpace: Exclude<TransformSpace, 'world'> = 'local';
   private _snap: Readonly<SnapSettings> = DEFAULT_SNAP;
   private _uiView = false;
+  private _uiSize: UiSize | null = null;
   private _path: string | null = null;
   /** Ids of the objects the user hid in the scene view. This is not part of the scene. */
   private hiddenIds = new Set<string>();
@@ -279,6 +283,13 @@ export class Editor {
    */
   get uiView(): boolean {
     return this._uiView;
+  }
+  /**
+   * The window that the UI view shows Overlay Screens for. Null for one of the Resolution of each Screen.
+   * It is not a part of the scene.
+   */
+  get uiSize(): Readonly<UiSize> | null {
+    return this._uiSize;
   }
   /** Whether gizmo drags snap, and what they snap to. */
   get snap(): Readonly<SnapSettings> {
@@ -772,6 +783,12 @@ export class Editor {
     if (value) this.setPackageTool(null);
     this._uiView = value;
     this.events.emit('ui-view-changed', value);
+  }
+
+  setUiSize(size: UiSize | null): void {
+    if (valuesEqual(size, this._uiSize)) return;
+    this._uiSize = size;
+    this.events.emit('ui-size-changed', size);
   }
 
   /**

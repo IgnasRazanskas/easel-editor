@@ -503,8 +503,8 @@ Easel opens the UI view by itself for what is only there:
 In the UI view:
 
 - All Overlay Screens lie on top of each other as in the game, in the order of their **Priority**, and equally
-  high, wherever they stand in the scene. A grey outline shows where the window ends if it has the shape
-  of the **Resolution**. Meshes, lights, icons, the grid, Screens in the world and what
+  high, wherever they stand in the scene. A grey outline shows where the window ends: one of the size of the
+  **Resolution**, or of the [preview size](#preview-size-of-the-ui). Meshes, lights, icons, the grid, Screens in the world and what
   [packages](#sidebar-and-tools-of-packages) add to the Scene view are not there.
 - The camera cannot be turned. Drag with the right or middle mouse button, or `Alt` + left drag, to move
   the view, turn the wheel to zoom to the mouse, and press `F` to see all of the selected UI. The 3D camera
@@ -512,8 +512,8 @@ In the UI view:
 - [Clicks and box select](#clicking-ui), the [rect gizmo](world-ui.md#rect-gizmo) and undo work as in the
   scene. The **Rotate** tool has one ring, as UI stays flat. With several Elements selected, moves
   [snap](#snapping) by the **Move** step in units of the UI, whatever the snap mode is.
-- An Overlay Screen has no handles, as its Transform means nothing in the game. Change its **Resolution** in
-  the Inspector.
+- An Overlay Screen cannot be moved, as its Transform means nothing in the game. Its squares only change the
+  [preview size](#preview-size-of-the-ui). Change its **Resolution** in the Inspector.
 - **UI** in the menus of a right-click creates in an Overlay Screen: that of the object clicked, or else the
   one on top. The first one is made if there is none. **Screen**, which stands in the world, is left out.
 - Drop a [prefab](#prefabs) from the Project panel to add it where the mouse is, if its root has an **Element**.
@@ -529,6 +529,33 @@ In the UI view:
   shows the UI then.
 - Easel remembers whether it is on in [`.easel/user.json`](projects.md#settings-in-easel). Nothing in the
   scene changes with it.
+
+### Preview size of the UI
+
+In the [UI view](#ui-view), the Overlay Screens can be shown for windows of other shapes and sizes, to see
+whether the [anchors](world-ui.md#overlay) keep everything in its place on a phone, a tablet or a wide
+monitor. It is only for looking and editing in the Scene view: nothing in the scene changes, not the
+**Resolution** of a Screen either, there is nothing to undo, and the game and the Game tab do not know of it.
+
+- The button beside **UI**, which is only there in the UI view, says **Preview**, or the size that is shown,
+  such as **1080 × 2400**, and is blue then. It opens the choices:
+  - **Resolution of the Screen** (default) shows each Screen in its own **Resolution**.
+  - **Aspect ratio**: 16:9, 16:10, 4:3, 3:2, 21:9, 19.5:9, 20:9 and 1:1, with a shorter side of 1080 pixels.
+  - **Resolution**: HD (1280 × 720), Full HD (1920 × 1080), QHD (2560 × 1440), 4K (3840 × 2160), Steam Deck
+    (1280 × 800), Android phone (2400 × 1080), iPhone 16 (2556 × 1179) and iPad Air (2360 × 1640).
+  - **Size**: any width and height from 50 to 10000 pixels. The round arrow swaps them, for a phone that is
+    held upright. What is chosen after that is upright too.
+- A choice moves the camera so that the whole window is seen.
+- Or select an Overlay Screen and drag one of its white squares, with the **Move** or **Scale** tool. The
+  middle of the window stays where it is.
+- The UI is as large in the window as in the game, by the **Scale Blend** of each Screen. So sizes of the same
+  aspect ratio look the same, such as Full HD and 4K.
+- Elements can be edited meanwhile, and that changes the scene as usual. Values that belong to the size of the
+  window, such as the **Width** of an Element that is no longer stretched, are those of the shown size.
+- In [prefab mode](#prefab-mode), it works for prefabs that are an Overlay Screen. Others, such as a button, are
+  shown in a Screen of the usual size.
+- It is one size for all scenes, remembered in [`.easel/user.json`](projects.md#settings-in-easel)
+  (`uiSize`). The notch and the round corners of a phone are not shown.
 
 ### Sidebar and tools of packages
 

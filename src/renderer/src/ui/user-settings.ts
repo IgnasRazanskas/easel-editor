@@ -15,6 +15,7 @@ import type { PlayInstances } from '../../../shared/ipc';
 import { TRANSFORM_SPACES, type ToolMode, type TransformSpace } from '../core/editor';
 import { Emitter } from '../core/events';
 import { DEFAULT_SNAP, parseSnapSettings, type SnapSettings } from '../core/snapping';
+import { parseUiSize, type UiSize } from '../core/ui-size';
 import { valuesEqual } from '../core/values';
 import { clampSidebarWidth, DEFAULT_SIDEBAR, type SidebarView } from './scene-sidebar';
 import { clampSpeed, parseOrbit, type OrbitState } from '../viewport/camera-math';
@@ -52,6 +53,8 @@ export interface UserSettings {
   orthographic: boolean;
   /** Whether the scene view shows only the UI that covers the window. */
   uiView: boolean;
+  /** The window it shows that for. Null for the Resolution of each Screen. */
+  uiSize: UiSize | null;
   /** How many games each Play window starts. */
   playInstances: PlayInstances;
   /** Whether open Play windows wait while the scene is edited. */
@@ -81,6 +84,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   cameraSpeed: 1,
   orthographic: false,
   uiView: false,
+  uiSize: null,
   playInstances: 1,
   pausePlayWhileEditing: true,
   scenes: {},
@@ -166,6 +170,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     cameraSpeed,
     orthographic,
     uiView,
+    uiSize,
     playInstances,
     pausePlayWhileEditing,
     scenes,
@@ -245,6 +250,7 @@ export function parseUserSettings(value: unknown): UserSettings {
         : defaults.cameraSpeed,
     orthographic: booleanOr(orthographic, defaults.orthographic),
     uiView: booleanOr(uiView, defaults.uiView),
+    uiSize: parseUiSize(uiSize),
     playInstances: oneOf([1, 2] as const, playInstances, defaults.playInstances),
     pausePlayWhileEditing: booleanOr(pausePlayWhileEditing, defaults.pausePlayWhileEditing),
     scenes: Object.fromEntries(

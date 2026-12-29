@@ -73,6 +73,7 @@ describe('rememberView', () => {
     first.editor.setTool('scale');
     first.editor.setSpace('local');
     first.editor.setUiView(true);
+    first.editor.setUiSize({ width: 1080, height: 2400 });
     const slider = document.querySelector<HTMLInputElement>('.project-zoom')!;
     slider.value = '0';
     slider.dispatchEvent(new Event('input'));
@@ -81,6 +82,7 @@ describe('rememberView', () => {
 
     const { editor, project } = start();
     expect([editor.tool, editor.space, editor.uiView]).toEqual(['scale', 'local', true]);
+    expect(editor.uiSize).toEqual({ width: 1080, height: 2400 });
     expect(project.view).toEqual({
       zoom: 'list',
       openFolder: 'folder:levels',

@@ -50,7 +50,7 @@ export function rememberView(
   };
 
   settings.events.on('loaded', (loaded) => {
-    const { tool, space, snap, uiView, projectPanel, cameraSpeed, orthographic } = loaded;
+    const { tool, space, snap, uiView, uiSize, projectPanel, cameraSpeed, orthographic } = loaded;
     if (camera) {
       camera.cameraSpeed = cameraSpeed;
       camera.cameraOrthographic = orthographic;
@@ -58,6 +58,7 @@ export function rememberView(
     editor.setTool(tool);
     editor.setSpace(space);
     editor.setSnap(snap);
+    editor.setUiSize(uiSize);
     editor.setUiView(uiView);
     project.view = projectPanel;
     scene = settings.sceneKey(editor.document.path);
@@ -68,6 +69,7 @@ export function rememberView(
   editor.events.on('space-changed', (space) => settings.update({ space }));
   editor.events.on('snap-changed', (snap) => settings.update({ snap: { ...snap } }));
   editor.events.on('ui-view-changed', (uiView) => settings.update({ uiView }));
+  editor.events.on('ui-size-changed', (uiSize) => settings.update({ uiSize }));
   project.events.on('view-changed', () => settings.update({ projectPanel: project.view }));
   camera?.events.on('camera-moved', () => {
     // Switching the projection is a move too. It is kept in prefab mode as well.

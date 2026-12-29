@@ -58,7 +58,8 @@ import type { GameObject } from '../core/game-object';
 import type { Vec3 as Vec3Tuple } from '../core/math';
 import type { Scene, SceneChange } from '../core/scene';
 import type { UiPlace } from '../core/ui-anchors';
-import { isInOverlay, isOverlayScreen } from '../core/ui-screens';
+import { isInOverlay } from '../core/ui-screens';
+import { overlayScale } from '../core/ui-size';
 import { decompose } from '../core/world-transform';
 import type { EmitterShape } from './emitter-shape';
 import { marksOf, type IconMark } from './camera-icons';
@@ -117,6 +118,8 @@ export class SceneSync {
   /** The Screens that {@link stackOverlays} moved from where they stand in the scene. */
   private stacked: ReadonlySet<GameObject> = new Set();
   /** The loaded textures of effects, which a still picture needs at once. */
+  /** The window that {@link stackOverlays} arranges overlays for. Null for the Resolution of each. */
+  overlaySize: Readonly<Size> | null = null;
   private readonly particleTextures = new Map<string, Texture>();
   private readonly disposers: (() => void)[] = [];
 
@@ -286,7 +289,7 @@ export class SceneSync {
 
   /**
    * Puts the Screens that cover the window on top of each other, as in the game: in the middle of the
-   * world, from the front and all equally high. Call it again before each frame that shows them, as they
+   * world, from the front and all equally high, for a window of {@link overlaySize}. Call it again before each frame that shows them, as they
    * can change.
    * @param isOn False puts them back where they stand in the scene.
    */
@@ -294,20 +297,39 @@ export class SceneSync {
     if (!isOn && this.stacked.size === 0) return;
     const before = this.stacked;
     const stacked = new Set<GameObject>();
+    const { overlaySize } = this;
+    /** How high a window with the size of STACKED_HEIGHT is, so that others are larger or smaller. */
+    let usualHeight: number | null = null;
     for (const [object, entity] of isOn ? this.entities : []) {
-      if (!entity.screen || !isOverlayScreen(object)) continue;
+      const data = object.getComponentByType('screen')?.allProperties() as
+        UiSettings['screen'] | undefined;
+      if (!entity.screen || data?.space !== 'overlay') continue;
       stacked.add(object);
-      placeInWorld(entity, STACKED_HEIGHT / entity.screen.resolution.y);
+      const { resolution, scaleBlend } = data;
+      if (overlaySize) {
+        usualHeight ??= resolution[1];
+        const scale = overlayScale(overlaySize, resolution, scaleBlend);
+        setResolution(entity.screen, overlaySize.width / scale, overlaySize.height / scale);
+        placeInWorld(entity, (STACKED_HEIGHT / usualHeight) * scale);
+      } else {
+        setResolution(entity.screen, ...resolution);
+        placeInWorld(entity, STACKED_HEIGHT / resolution[1]);
+      }
     }
     this.stacked = stacked;
     for (const object of before) {
       const entity = this.entities.get(object);
-      if (entity && !stacked.has(object)) applyTransform(entity, object.transform);
+      if (!entity || stacked.has(object)) continue;
+      applyTransform(entity, object.transform);
+      const resolution = object.getComponentByType('screen')?.getProperty('resolution');
+      if (entity.screen && resolution)
+        setResolution(entity.screen, ...(resolution as [number, number]));
     }
   }
 
   private coverWindow({ width, height }: Size, draw: () => void): void {
     const overlays = [...this.overlays()];
+    const before = overlays.map(([{ resolution }]) => resolution.clone());
     try {
       for (const [screen, { resolution, scaleBlend }] of overlays) {
         screen.screenSpace = true;
@@ -320,11 +342,11 @@ export class SceneSync {
       if (overlays[0]) this.settleLayouts(overlays[0][0].system.app);
       draw();
     } finally {
-      for (const [screen, { resolution }] of overlays) {
+      overlays.forEach(([screen], i) => {
         screen.screenSpace = false;
         screen.scaleMode = SCALEMODE_NONE;
-        screen.resolution = new Vec2(...resolution);
-      }
+        screen.resolution = before[i]!;
+      });
       if (overlays[0]) this.settleLayouts(overlays[0][0].system.app);
     }
   }
@@ -910,7 +932,9 @@ export class SceneSync {
     }
     // Changed in place: a new Screen would rebuild all Elements below it, on each move of a drag.
     entity.screen.enabled = source.enabled;
-    entity.screen.resolution = new Vec2(...(data['resolution'] as [number, number]));
+    // While it is shown for a window of another size, that is set before the next frame.
+    if (!this.overlaySize || !this.stacked.has(object))
+      entity.screen.resolution = new Vec2(...(data['resolution'] as [number, number]));
     entity.screen.priority = data['priority'] as number;
   }
 
@@ -1139,6 +1163,12 @@ function resizeEmitterShape(entity: Entity, source: ParticleSystemComponent): vo
   if (!system) return;
   system.emitterRadius = source.getProperty('emitterRadius');
   system.emitterExtents = new Vec3(...(source.getProperty('emitterExtents') as Vec3Tuple));
+}
+
+/** Sets the size of a Screen, which has all that is in it arranged again, so only if it is another. */
+function setResolution(screen: ScreenComponent, width: number, height: number): void {
+  const { x, y } = screen.resolution;
+  if (x !== width || y !== height) screen.resolution = new Vec2(width, height);
 }
 
 /** The Layout Group that places an entity, if there is one. */

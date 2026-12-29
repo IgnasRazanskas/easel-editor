@@ -8,6 +8,8 @@ import {
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import type { Vec3 } from '../core/math';
+import { isOverlayScreen } from '../core/ui-screens';
+import { dragUiSize, type UiSize } from '../core/ui-size';
 import { AnchorTool } from './anchor-tool';
 import {
   dragRect,
@@ -55,6 +57,8 @@ interface Drag {
   object: GameObject;
   entity: Entity;
   state: RectState;
+  /** For a Screen that covers the window: the one it is shown for, which is dragged instead of it. */
+  window: UiSize | null;
   /** Turns world points into the entity's own units, as it was at the start. */
   toLocal: Mat4;
   /** The plane of the rectangle at the start. */
@@ -76,7 +80,8 @@ interface Drag {
  *
  * Dragging inside an Element moves it. On a stretched axis the margins change instead of the size
  * and position. Its anchor has {@link AnchorTool arrows of its own}. A Screen only has the squares, which change its resolution: it moves with the usual
- * gizmo, and what is inside its bounds stays free to click.
+ * gizmo, and what is inside its bounds stays free to click. Those of a Screen that covers the window
+ * change only the size of the window that the UI view shows, and nothing in the scene.
  */
 export class RectGizmoTool {
   private readonly layer: HTMLElement;
@@ -218,6 +223,7 @@ export class RectGizmoTool {
       object: this.target,
       entity,
       state,
+      window: this.isScreen ? this.windowOf(this.target) : null,
       toLocal,
       origin,
       normal,
@@ -229,6 +235,15 @@ export class RectGizmoTool {
     };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     if (handle.x !== 0 || handle.y !== 0) this.start();
+  }
+
+  private windowOf(screen: GameObject): UiSize | null {
+    if (!isOverlayScreen(screen)) return null;
+    const { uiSize } = this.host.editor;
+    if (uiSize) return uiSize;
+    const resolution = screen.getComponentByType('screen')!.getProperty('resolution');
+    const [width, height] = resolution as [number, number];
+    return { width, height };
   }
 
   /** The rectangle as it is when a drag starts, or null if the object no longer has one. */
@@ -287,6 +302,7 @@ export class RectGizmoTool {
     const drag = this.drag;
     if (!drag || drag.started) return;
     drag.started = true;
+    if (drag.window) return; // Nothing to undo.
     const isMove = drag.handle.x === 0 && drag.handle.y === 0;
     // A whole drag is one undo step.
     this.host.editor.history.begin(isMove ? 'Move' : 'Resize');
@@ -295,7 +311,7 @@ export class RectGizmoTool {
   private endDrag(): void {
     const drag = this.drag;
     this.drag = null;
-    if (drag?.started) this.host.editor.history.end();
+    if (drag?.started && !drag.window) this.host.editor.history.end();
   }
 
   /** Resizes or moves the rectangle for the pointer at (x, y), from where the drag started. */
@@ -305,6 +321,12 @@ export class RectGizmoTool {
     const hit = this.hitPlane(x, y, drag.origin, drag.normal);
     if (!hit) return;
     const local = drag.toLocal.transformPoint(hit, new PcVec3()).sub(drag.from);
+    if (drag.window) {
+      const pixels = drag.window.width / drag.state.width; // of one unit
+      const delta = [local.x * pixels, local.y * pixels] as const;
+      this.host.editor.setUiSize(dragUiSize(drag.window, drag.handle, delta));
+      return;
+    }
     const edit = this.isScreen
       ? this.editScreen(drag, [local.x, local.y])
       : this.editElement(drag, [local.x, local.y]);

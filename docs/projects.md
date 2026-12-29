@@ -269,7 +269,9 @@ or scale tool (`tool`: `translate`, `rotate`, `scale`), the [gizmo space](editor
 Project panel, the Scene view camera's [fly speed](editor.md#scene-view) (`cameraSpeed`: `0.1` to
 `10`), whether that camera is [orthographic](editor.md#view-gizmo) (`orthographic`: `true` for
 Iso, `false` for Persp, default `false`), whether the Scene view is the [UI view](editor.md#ui-view)
-(`uiView`: `true` or `false`, default `false`), the Play [instance count](editor.md#play) (`playInstances`: `1` or `2`), whether Play
+(`uiView`: `true` or `false`, default `false`) and its [preview size](editor.md#preview-size-of-the-ui)
+(`uiSize`: `{ "width": 1080, "height": 2400 }` from `50` to `10000`, or `null`, the default, for the
+**Resolution** of each Screen), the Play [instance count](editor.md#play) (`playInstances`: `1` or `2`), whether Play
 windows [pause while editing](#editing-while-the-game-runs) (`pausePlayWhileEditing`: `true` or
 `false`, default `true`), the
 [split of a Play window](editor.md#play) with two games (`playSplit`: `0.1` to `0.9`, default `0.5`),

@@ -169,7 +169,8 @@ This is a HUD with a score at the top left and a jump button at the bottom right
 
 The **UI** button above the Scene view shows all overlays flat, on top of each other and without the 3D scene.
 Edit them in this [UI view](editor.md#ui-view), with the same [handles](#rect-gizmo) as a sign: the 3D view does
-not show them. A Screen that is changed from **World** to **Overlay** goes away there. The
+not show them. The button beside it shows them for [other aspect ratios and
+resolutions](editor.md#preview-size-of-the-ui), such as a phone, without changing the Screen. A Screen that is changed from **World** to **Overlay** goes away there. The
 [Game tab](editor.md#the-game-tab-without-a-game) shows it over the picture of the cameras as in the game,
 with the size of that panel. While a game runs in the editor, only the Game tab shows overlays. The preview of a selected camera and the picture of the project never have
 them.
@@ -250,7 +251,8 @@ script on another object.
 ### Screen bounds
 
 A Screen draws nothing itself, so the Scene view outlines its rectangle while it is in use. This is about
-Screens in the world; the [UI view](editor.md#ui-view) always outlines overlays, without squares. The
+Screens in the world. The [UI view](editor.md#ui-view) always outlines overlays, and the squares of a selected
+one only change the [size it is previewed in](editor.md#preview-size-of-the-ui), not its **Resolution**. The
 rectangle is **Resolution** in the object's local units, centred on its position, turned and sized
 by its Transform and those of its parents.
 

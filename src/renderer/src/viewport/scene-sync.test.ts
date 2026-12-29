@@ -57,6 +57,41 @@ it('stacks the overlays in the middle of the world, equally high, and puts them 
   expect(hud.transform.position).toEqual([1, 2, 3]);
 });
 
+it('shows overlays for a window of another size as the game does, without changing them', () => {
+  const hud = editor.createUi('overlay-screen'); // 1280 by 720
+  const corner = editor.createUi('image', { parent: hud });
+  corner.getComponentByType('element')!.setProperties({ anchor: [1, 1, 1, 1], width: 100 });
+  const resolution = () => {
+    const { x, y } = sync.entityFor(hud)!.screen!.resolution;
+    return [x, y].map((n) => Math.round(n * 10) / 10);
+  };
+  const saved = JSON.stringify(hud.getComponentByType('screen')!.allProperties());
+
+  // Only as large as the height says, so there is less room to the sides.
+  hud.getComponentByType('screen')!.setProperty('scaleBlend', 1);
+  sync.overlaySize = { width: 720, height: 1440 };
+  sync.stackOverlays(true);
+  expect(resolution()).toEqual([360, 720]);
+  expect(place(corner)).toEqual([3.6, 7.2, 0]);
+  // A change of the Screen does not bring its own size back.
+  hud.getComponentByType('screen')!.setProperty('scaleBlend', 0);
+  sync.stackOverlays(true);
+  expect(resolution()).toEqual([1280, 2560]);
+  expect(place(corner)).toEqual([3.6, 7.2, 0]);
+
+  // The picture of the game has the size of its own window, and leaves the view as it was.
+  let inGame: number[] = [];
+  const draw = () => (inGame = resolution());
+  sync.drawAsGame(new Set(), draw, { width: 640, height: 360 });
+  expect(inGame).toEqual([640, 360]);
+  expect(resolution()).toEqual([1280, 2560]);
+
+  sync.stackOverlays(false);
+  expect(resolution()).toEqual([1280, 720]);
+  hud.getComponentByType('screen')!.setProperty('scaleBlend', 0.5);
+  expect(JSON.stringify(hud.getComponentByType('screen')!.allProperties())).toBe(saved);
+});
+
 it('fades UI around a prefab', () => {
   sync.uiOpacity = 0.5;
   const image = editor.createUi('image');

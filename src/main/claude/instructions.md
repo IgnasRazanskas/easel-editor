@@ -215,7 +215,9 @@ controls. Keep Vue for text input, settings and long text. Create the overlay sc
 everything into it, as other templates alone make a screen in the world. Anchor each element to its corner
 or edge, and leave Z at 0: what is lower in the hierarchy is drawn on top. If you change the anchor of an element
 that should stay in place, change its position or margin with it; the user can do both at once with `Ctrl`+click
-on an **Anchor Preset** or with the arrows around the anchor in the Scene view. Vue is always above it, so turn the
+on an **Anchor Preset** or with the arrows around the anchor in the Scene view. To check a layout on phones or wide
+monitors, tell the user to choose a size with the **Preview** button beside **UI**; never change the `resolution` of
+the screen for that. Vue is always above it, so turn the
 overlay off while a Vue menu is open. It is drawn with few draw calls by itself: leave masks without an image
 unless they need a shape other than round corners, and suggest an atlas if it has more than eight images.
 

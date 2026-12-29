@@ -500,6 +500,7 @@ export class Viewport {
     this.listen();
     // Particle effects play only while their object is selected, and never around a prefab.
     this.sync.setLiveParticles(new Set(editor.selection));
+    this.sync.overlaySize = editor.uiSize;
     this.contextSync.setLiveParticles(new Set());
     this.sync.setScene(editor.scene);
     this.watchScene(editor.scene);
@@ -803,6 +804,10 @@ export class Viewport {
       editor.events.on('package-tool-changed', () => this.updateGizmo()),
       editor.events.on('space-changed', () => this.applySpace()),
       editor.events.on('ui-view-changed', () => this.showUiView()),
+      editor.events.on('ui-size-changed', (size) => {
+        this.pickToken++; // A pick under way is about what was shown.
+        this.sync.overlaySize = size;
+      }),
       editor.events.on('snap-changed', () => this.applySnap()),
       editor.events.on('frame-requested', (objects) => this.frame(objects)),
       editor.events.on('restart-particles', (objects) => this.sync.restartParticles(objects)),
@@ -1588,7 +1593,9 @@ export class Viewport {
     const { selection, tool } = this.editor;
     const [object] = selection;
     if (selection.length !== 1 || !object || tool === 'rotate') return null;
-    if (!this.isMovable(object)) return null;
+    // The squares of a Screen that covers the window only change what the UI view shows it for.
+    const isPreviewed = this.editor.uiView && this.editor.shownOverlays().includes(object);
+    if (!this.isMovable(object) && !isPreviewed) return null;
     const entity = this.sync.entityFor(object);
     if (object.hasComponent('element') && entity?.element) return object;
     return object.hasComponent('screen') && entity?.screen ? object : null;

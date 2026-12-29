@@ -440,6 +440,7 @@ svg {
   cursor: pointer;
 }
 .grid-button,
+.ui-size-button,
 .ui-view-button {
   display: flex;
   align-items: center;
@@ -3423,6 +3424,61 @@ body[data-component-drag='none'] * {
 }
 .snap-amount-unit {
   color: var(--text-dim);
+}
+
+/* The window that the UI view shows Overlay Screens for; see ui/ui-size-control.ts. */
+.ui-size-control {
+  anchor-name: --ui-size;
+}
+.ui-size-popover {
+  position-anchor: --ui-size;
+}
+.ui-size-hint {
+  margin: 0;
+  color: var(--text-dim);
+}
+.ui-size-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.ui-size-option:hover {
+  background: var(--bg-hover);
+}
+.ui-size-option[aria-pressed='true'] {
+  background: var(--bg-active);
+  color: #fff;
+}
+.ui-size-aspects {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.ui-size-aspects .ui-size-option {
+  justify-content: center;
+  padding: 3px 0;
+}
+.ui-size-aspects .ui-size-option:not(:hover, [aria-pressed='true']) {
+  background: var(--bg-button);
+}
+.ui-size-option:not([aria-pressed='true']) .ui-size-pixels {
+  color: var(--text-dim);
+}
+.ui-size-custom {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+.ui-size-custom .number-input {
+  width: 100%;
 }
 
 /* In the middle of the window, like in Unity. */
