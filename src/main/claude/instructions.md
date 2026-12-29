@@ -213,8 +213,13 @@ Vue, if the project has no `src/ui/`, or where its other UI is already made so. 
 controls. Keep Vue for text input, settings and long text. Create the overlay screen first and put
 everything into it, as other templates alone make a screen in the world. Anchor each element to its corner
 or edge. Vue is always above it, so turn the overlay off while a Vue menu is open. It is drawn with few draw
-calls by itself: leave masks without an image unless they need a shape, and suggest an atlas if it has more
-than eight images.
+calls by itself: leave masks without an image unless they need a shape other than round corners, and suggest an
+atlas if it has more than eight images.
+
+Make panels, buttons, bars and frames of Elements without an image: `cornerRadius` (four numbers, 999 for a pill
+or a circle), `borderWidth` with `borderColor`, and `gradient` (`vertical` or `horizontal`) from `color` to
+`gradientColor`, which texts can have too. They are sharp at any size and cost no draw call. Do not make images
+or extra Elements for these. A mask with a `cornerRadius` cuts its content round.
 
 Texts of Elements are sharp at any size, so use one font for all sizes. Give text over the game an outline or
 a shadow (`outlineThickness` about 0.3, or `shadowOffset` such as `[0.4, -0.4]`) instead of a second text

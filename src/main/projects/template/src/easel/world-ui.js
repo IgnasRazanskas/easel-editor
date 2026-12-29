@@ -19,6 +19,7 @@ import {
 import { cameraSettings } from './lighting.js';
 import { frameIndex } from './sprites.js';
 import { batchUi } from './ui-batches.js';
+import { extendElements, setShape, shapeDefaults } from './ui-shapes.js';
 
 export const uiDefaults = {
   screen: {
@@ -40,6 +41,7 @@ export const uiDefaults = {
     image: null,
     spriteFrame: 0,
     mask: false,
+    ...shapeDefaults,
     text: 'Text',
     key: '',
     font: null,
@@ -245,7 +247,11 @@ export function elementOptions(data) {
     ...(anchor[0] !== anchor[2] ? { left, right } : {}),
     ...(anchor[1] !== anchor[3] ? { bottom, top } : {}),
   };
-  if (kind === 'image') options.mask = settings.mask;
+  const { cornerRadius, borderWidth, borderColor, gradient, gradientColor } = settings;
+  if (kind === 'image') {
+    Object.assign(options, { mask: settings.mask, cornerRadius, borderWidth, borderColor });
+  }
+  if (kind !== 'group') Object.assign(options, { gradient, gradientColor });
   if (kind === 'text') {
     const { text, key, fontSize, lineHeight, alignment, wrapLines } = settings;
     const { letterSpacing, autoSize, minFontSize, maxLines } = settings;
@@ -276,8 +282,11 @@ export function elementOptions(data) {
 }
 
 export function addElement(entity, data) {
-  entity.addComponent('element', elementOptions(data));
+  extendElements();
+  const options = elementOptions(data);
+  entity.addComponent('element', options);
   const { element } = entity;
+  setShape(element, options);
   // It can get into another Screen later, as with a prefab that a script adds to one.
   element.on('set:screen', () => chooseLayer(element));
   element.on('screen:set:screenspace', () => chooseLayer(element));

@@ -129,6 +129,8 @@ class DistanceFont extends EventHandler {
   lineSpacing = 1;
   /** How much higher letters are. */
   rise = 0;
+  /** What {@link reach} has found out. @type {number[] | null} */
+  extent = null;
 
   constructor(app, url, family) {
     super();
@@ -184,6 +186,7 @@ class DistanceFont extends EventHandler {
     this.textures.length = this.pages.length = this.data.info.maps.length = 0;
     for (const letter of Object.keys(this.letters)) delete this.letters[letter];
     this.drawn.clear();
+    this.extent = null;
     this.addPage();
     // Texts look at the height of the letters that are there before they look for theirs.
     this.letters[' '] = this.draw(' ');
@@ -205,6 +208,18 @@ class DistanceFont extends EventHandler {
     const row = (left) =>
       new Proxy({}, { get: (row, right) => (row[right] ??= between(left, +right)) });
     return new Proxy({}, { get: (rows, left) => (rows[left] ??= row(+left)) });
+  }
+
+  /** How far capitals go above the line that texts arrange letters on, and letters such as "g" below it. */
+  reach() {
+    if (!this.extent) {
+      const brush = getBrush();
+      brush.font = `${SIZE * DETAIL}px ${this.families}`;
+      const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } =
+        brush.measureText('Hg');
+      this.extent = [up, -down].map((y) => this.line.baseline + (y / (SIZE * DETAIL)) * UNIT);
+    }
+    return this.extent.map((y) => y + this.rise);
   }
 
   /** Listens to it. A text does that when it gets the font, before it arranges its letters. */

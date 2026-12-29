@@ -101,4 +101,14 @@ it('offers newer files of Easel to a game whose files would ignore something of 
       expect.stringContaining('text with an outline'),
     ]);
   }
+  const plain = { type: 'element', cornerRadius: [0, 0, 0, 0], borderColor: [1, 0, 0, 1] };
+  write(MAIN, objects({ components: [plain] }));
+  expect(await checkSceneNeeds(game, [MAIN])).toBeNull();
+  const shapes = [{ cornerRadius: [0, 4, 0, 0] }, { borderWidth: 1 }, { gradient: 'vertical' }];
+  for (const shape of shapes) {
+    write(MAIN, objects({ components: [{ ...plain, ...shape }] }));
+    expect((await checkSceneNeeds(game, [MAIN]))?.without).toEqual([
+      expect.stringContaining('round corners'),
+    ]);
+  }
 });

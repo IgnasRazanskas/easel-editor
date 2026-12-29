@@ -48,6 +48,44 @@ it('shows the limits of Auto Size only with it, and Max Lines only where there c
   expect(hidden()).toEqual([true, true, true, true]);
 });
 
+it('has corners and a border for images, and a gradient also for texts', () => {
+  const names = ['Corner Radius', 'Each Corner', 'Border Width', 'Border Color'];
+  names.push('Gradient', 'Gradient Color');
+  const shown = () => names.filter((name) => !field(name).hidden);
+  const plain = ['Corner Radius', 'Each Corner', 'Border Width', 'Gradient'];
+  expect(shown()).toEqual(plain);
+  element().setProperties({ borderWidth: 2, gradient: 'vertical' });
+  expect(shown()).toEqual(names);
+  // A mask only cuts.
+  element().setProperty('mask', true);
+  expect(shown()).toEqual(['Corner Radius', 'Each Corner']);
+  element().setProperties({ mask: false, kind: 'text' });
+  expect(shown()).toEqual(['Gradient', 'Gradient Color']);
+  element().setProperty('kind', 'group');
+  expect(shown()).toEqual([]);
+});
+
+it('sets all corners with one number, or each', () => {
+  const [all, ...each] = ['Corner Radius', 'Each Corner'].flatMap((name) => [
+    ...field(name).querySelectorAll('input'),
+  ]);
+  const type = (input: HTMLInputElement, value: string) => {
+    input.focus();
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    input.blur();
+  };
+  type(all!, '8');
+  expect(element().getProperty('cornerRadius')).toEqual([8, 8, 8, 8]);
+  type(each[2]!, '-3');
+  expect(element().getProperty('cornerRadius')).toEqual([8, 8, 0, 8]);
+  expect([all!.value, all!.placeholder]).toEqual(['', '—']);
+  expect(each[2]!.getAttribute('aria-label')).toBe('Each Corner Bottom Right');
+  editor.history.undo();
+  editor.history.undo();
+  expect(element().getProperty('cornerRadius')).toEqual([0, 0, 0, 0]);
+});
+
 describe('anchor presets', () => {
   it('puts the Element in a corner of its parent', () => {
     preset('Top Left').click();

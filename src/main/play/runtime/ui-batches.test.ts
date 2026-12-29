@@ -264,3 +264,60 @@ it('has the engine draw masks with an image, and what is in them together', () =
   round.element!.enabled = false;
   expect(draw()).toEqual([1, 1, startInner, 1, endInner, 1]);
 });
+
+it('draws round corners, borders and gradients in the same draw call as all others', () => {
+  image('Before', -50);
+  const round = image('Round', 0, {
+    cornerRadius: [4, 4, 4, 4],
+    borderWidth: 2,
+    borderColor: [1, 0, 0, 1],
+  });
+  round.element!.texture = texture();
+  image('Gradient', 50, { gradient: 'horizontal', gradientColor: [0, 0, 0, 0] });
+  const label = image('Label', 50, {
+    kind: 'text',
+    text: 'AB',
+    fontSize: 10,
+    gradient: 'vertical',
+  });
+  label.element!.font = { ...font('msdf'), reach: () => [32, 0] } as never;
+  const [count, ...others] = draw();
+  expect(others).toEqual([]);
+  const all = Array.from({ length: count as number }, (_, i) => rectangle(i));
+
+  // Its image is behind the border, which has none.
+  const isBorder = ({ color }: (typeof all)[number]) => color.slice(0, 3).join() === '1,0,0';
+  const border = all.findIndex(isBorder);
+  expect(all.slice(1, border).every(({ slot }) => slot === 0)).toBe(true);
+  expect(all.slice(border, -3).every((part) => isBorder(part) && part.slot === -1)).toBe(true);
+  expect(all.at(-3)).toMatchObject({ x: [40, 60], y: [-10, 10], slot: -1, color: [1, 1, 1, 1] });
+  // The first corner of a letter is at its bottom.
+  expect(all.at(-1)!.color).toEqual([0, 0, 0, 1]);
+
+  const send = vi.spyOn(buffer(), 'unlock');
+  expect(draw()).toEqual([count]);
+  expect(send).not.toHaveBeenCalled();
+  round.translateLocal(1, 0, 0);
+  expect(draw()).toEqual([count]);
+  expect(send).toHaveBeenCalledOnce();
+  expect(rectangle(border - 1).x[1]).toBeCloseTo(all[border - 1]!.x[1]! + 1);
+
+  round.element!.cornerRadius = 0;
+  round.element!.borderWidth = 0;
+  expect(draw()).toEqual([1 + 1 + 1 + 2]);
+  expect(rectangle(1)).toMatchObject({ x: [-9, 11], u: [0, 1], v: [0, 1], slot: 0 });
+});
+
+it('cuts what is in a mask with round corners, without draw calls for the mask', () => {
+  const mask = image('Mask', 0, { mask: true, cornerRadius: [10, 0, 0, 0] });
+  const inside = image('Inside', 5, { width: 10 }, mask);
+  image('Outside', -9, { width: 2, height: 2, pivot: [0.5, 0], anchor: [0.5, 1, 0.5, 1] }, mask);
+  expect(draw()).toEqual([1]);
+  expect(rectangle(0)).toMatchObject({ x: [0, 10], y: [-10, 10] });
+  inside.setLocalPosition(-5, 0, 0);
+  expect((draw()[0] as number) > 1).toBe(true);
+  // An image that the mask has makes the engine draw it, with the same corners.
+  mask.element!.texture = texture();
+  expect(draw()).toEqual(['ImageElement: Mask', 2, 'Unmask: Mask']);
+  expect(batches()[0]!.mesh.primitive[0]!.count).toBeGreaterThan(6);
+});

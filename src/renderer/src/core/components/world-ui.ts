@@ -17,6 +17,7 @@ export const uiChoices: Record<string, string[]> = {
   widthFitting: fitting,
   heightFitting: fitting,
   scrollMode: ['clamp', 'bounce', 'infinite'],
+  gradient: ['none', 'vertical', 'horizontal'],
 };
 
 interface Range {
@@ -36,6 +37,10 @@ export const uiRanges: Record<string, Range> = {
   color: { min: 0, max: 1 },
   width: { min: 0 },
   height: { min: 0 },
+  cornerRadius: { min: 0 },
+  borderWidth: { min: 0 },
+  borderColor: { min: 0, max: 1 },
+  gradientColor: { min: 0, max: 1 },
   fontSize: { min: 1 },
   lineHeight: { min: 1 },
   letterSpacing: { min: -0.5, max: 2, step: 0.01 },

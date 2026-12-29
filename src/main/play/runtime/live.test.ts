@@ -335,6 +335,13 @@ it('puts UI elements where a new game would have them, and keeps their listeners
   await live.update(scene(image));
   expect(find('label').element!.type).toBe('image');
 
+  const round = { cornerRadius: [5, 5, 5, 5], borderWidth: 1, borderColor: [1, 1, 1, 1] };
+  await live.update(scene(ui({ kind: 'image', ...round }, { gradient: 'vertical' }, {}, 300)));
+  expect(find('panel').element).toMatchObject({ cornerRadius: [5, 5, 5, 5], borderWidth: 1 });
+  expect(find('label').element!.gradient).toBe('vertical');
+  await live.update(scene(ui({ kind: 'image', color: [1, 1, 1, 0.5] }, {}, {}, 300)));
+  expect(find('panel').element).toMatchObject({ cornerRadius: [0, 0, 0, 0], borderWidth: 0 });
+
   const small = { autoSize: true, minFontSize: 10, maxLines: 2, wrapLines: true, fontSize: 60 };
   await live.update(scene(ui({}, { text: 'Hi', ...small }, {}, 300)));
   const fitted = { autoFitWidth: true, autoFitHeight: true, minFontSize: 10, maxFontSize: 60 };

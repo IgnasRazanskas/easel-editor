@@ -7,6 +7,7 @@ import {
 import { objectField } from './object-field';
 import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
+import type { ProjectLibrary } from '../core/project-library';
 import { assetField } from './asset-field';
 import { h } from './dom';
 import {
@@ -19,6 +20,7 @@ import {
   vectorField,
   visibleIf,
   type Field,
+  type VectorPart,
 } from './fields';
 import { frameField } from './frame-field';
 
@@ -41,7 +43,44 @@ const TEXT_FIELDS = new Set([
   'shadowOffset',
 ]);
 
-function applicable(component: WorldUiComponent, key: string): boolean {
+/** Round corners, borders and gradients. */
+const SHAPE_FIELDS = new Set([
+  'cornerRadius',
+  'borderWidth',
+  'borderColor',
+  'gradient',
+  'gradientColor',
+]);
+
+const GRADIENTS: Record<string, string> = {
+  none: 'None',
+  vertical: 'Top to Bottom',
+  horizontal: 'Left to Right',
+};
+
+const CORNERS: readonly VectorPart[] = [
+  { mark: '◜', name: 'Top Left' },
+  { mark: '◝', name: 'Top Right' },
+  { mark: '◞', name: 'Bottom Right' },
+  { mark: '◟', name: 'Bottom Left' },
+];
+
+function hasShapeField(component: WorldUiComponent, key: string, library: ProjectLibrary): boolean {
+  const kind = component.getProperty('kind');
+  if (kind === 'group' || (kind === 'text' && !key.startsWith('gradient'))) return false;
+  if (kind === 'image') {
+    // The corners of a 9-patch are in its image, and a mask only cuts.
+    const image = component.getProperty('image');
+    const sprite = typeof image === 'string' ? library.sprites.get(image) : undefined;
+    if ((sprite?.mode ?? 'simple') !== 'simple') return false;
+    if (component.getProperty('mask') === true && key !== 'cornerRadius') return false;
+  }
+  if (key === 'borderColor') return Number(component.getProperty('borderWidth')) > 0;
+  if (key === 'gradientColor') return component.getProperty('gradient') !== 'none';
+  return true;
+}
+
+function applicable(component: WorldUiComponent, key: string, library: ProjectLibrary): boolean {
   if (key === 'bounceAmount') return component.getProperty('scrollMode') === 'bounce';
   if (key === 'mouseWheelSensitivity') return !!component.getProperty('useMouseWheel');
   if (key === 'scaleBlend') return component.getProperty('space') === 'overlay';
@@ -55,6 +94,7 @@ function applicable(component: WorldUiComponent, key: string): boolean {
       component.getProperty('autoSize') === true && component.getProperty('wrapLines') === true
     );
   }
+  if (SHAPE_FIELDS.has(key)) return hasShapeField(component, key, library);
   if (key === 'image' || key === 'mask') return kind === 'image';
   if (key === 'spriteFrame') {
     const image = component.getProperty('image');
@@ -143,6 +183,36 @@ function anchorPresetField(editor: Editor, targets: readonly WorldUiComponent[])
   return { element: fieldRow('Anchor Preset', grid), refresh };
 }
 
+/** One number for all corners of an image, and one for each of them. */
+function cornerFields(editor: Editor, targets: readonly WorldUiComponent[]): Field[] {
+  const { history } = editor;
+  const radii = (c: WorldUiComponent) => c.getProperty('cornerRadius') as number[];
+  const corners = targets.flatMap((component) => CORNERS.map((_, i) => ({ component, i })));
+  const all = numberField(
+    'Corner Radius',
+    corners,
+    ({ component, i }) => radii(component)[i]!,
+    ({ component, i }, radius) =>
+      component.setProperty('cornerRadius', radii(component).with(i, radius)),
+    history,
+    uiRanges['cornerRadius'],
+  );
+  const each = vectorField(
+    'Each Corner',
+    CORNERS.length,
+    targets,
+    radii,
+    (c, value) =>
+      c.setProperty(
+        'cornerRadius',
+        value.map((radius) => Math.max(0, radius)),
+      ),
+    history,
+    CORNERS,
+  );
+  return [all, each];
+}
+
 export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent[]): Field[] {
   const { history, library } = editor;
   const fieldFor = (key: string): Field => {
@@ -191,7 +261,10 @@ export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent
     if (choices)
       return selectField(
         label,
-        choices.map((value) => ({ value, label: labelFromName(value) })),
+        choices.map((value) => ({
+          value,
+          label: (key === 'gradient' && GRADIENTS[value]) || labelFromName(value),
+        })),
         targets,
         (c) => get(c) as string,
         set,
@@ -225,10 +298,10 @@ export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent
   return targets[0]!.propertyNames
     .filter((key) => key !== 'enabled')
     .flatMap((property) => {
-      const field = visibleIf(() => targets.some((c) => applicable(c, property)), {
-        ...fieldFor(property),
-        property,
-      });
-      return property === 'anchor' ? [anchorPresetField(editor, targets), field] : [field];
+      const isShown = () => targets.some((c) => applicable(c, property, library));
+      const fields =
+        property === 'cornerRadius' ? cornerFields(editor, targets) : [fieldFor(property)];
+      const shown = fields.map((field) => visibleIf(isShown, { ...field, property }));
+      return property === 'anchor' ? [anchorPresetField(editor, targets), ...shown] : shown;
     });
 }

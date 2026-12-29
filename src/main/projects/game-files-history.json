@@ -52,7 +52,7 @@
     "e896e1f89e5177a5",
     "e9f3201e763024a3"
   ],
-  "src/easel/fonts.js": ["1dbfd9aee540dc05", "94024de722b457e4"],
+  "src/easel/fonts.js": ["1dbfd9aee540dc05", "7a4f47651c221074", "94024de722b457e4"],
   "src/easel/game-settings.d.ts": [
     "1e880f0c17c6fa62",
     "1ecbe6e02b855ce7",
@@ -204,6 +204,7 @@
     "33f051346ada710d",
     "35b50d5b2cef25fa",
     "42e0b64c954e474d",
+    "46aeb026c758e9ff",
     "46d6a0ed69dce6c5",
     "46dd8c52508202b6",
     "55acc96ffdc2c84a",
@@ -249,18 +250,21 @@
     "dba8bbaeeb97a6dd",
     "de2d8b9da93530f9"
   ],
-  "src/easel/ui-batches.js": ["9a72cb21b278710e", "f0dd00c18389416f"],
+  "src/easel/ui-batches.js": ["5f87b03b49f08d36", "9a72cb21b278710e", "f0dd00c18389416f"],
+  "src/easel/ui-shapes.js": ["dd1697840065130d"],
   "src/easel/world-ui.d.ts": [
     "24025c705dc130ee",
     "280b591247bd8149",
     "4535922cb869bcca",
     "763b1a2c929bce78",
+    "883f69670029e66a",
     "b390d95e2e910a3b",
     "e56c1103bfe86c6d"
   ],
   "src/easel/world-ui.js": [
     "0327e4b8f53eee0a",
     "059065554726b4c5",
+    "25f6cf5d51bab2b2",
     "89f00ffe0ea8b0a3",
     "9553fc295f3d008c",
     "a85c45d1555cab8d",

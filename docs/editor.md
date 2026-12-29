@@ -460,7 +460,8 @@ A click also selects the object of a [UI Element](world-ui.md#element) that show
 you click:
 
 - An **image** Element anywhere in its rectangle, with or without an **Image**, also where the
-  picture itself is see-through. One whose **Color** has an opacity of 0 cannot be clicked.
+  picture itself is see-through. One whose **Color** has an opacity of 0 cannot be clicked, unless it has
+  a [border or gradient](world-ui.md#round-corners-border-and-gradient) to be seen.
 - A **text** Element on the block of its text (as wide as its longest line and as high as its lines,
   placed by **Alignment**), not on the empty rest of its rectangle. So a click on the word of a
   Button's label selects the `Label`, and a click beside the word selects the `Button`. Text without

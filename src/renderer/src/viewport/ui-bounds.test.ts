@@ -199,6 +199,17 @@ describe('pickElement', () => {
     expect(pickAt(0, 0)).toBe(panel);
   });
 
+  it('hits a transparent Element with a border or a gradient that is not', () => {
+    const frame = element(screen(), { color: [1, 1, 1, 0] });
+    const pickWith = (properties: Record<string, unknown>) => {
+      frame.getComponentByType('element')!.setProperties(properties);
+      return pickAt(0, 0);
+    };
+    expect(pickWith({ borderWidth: 2 })).toBe(frame);
+    expect(pickWith({ borderColor: [0, 0, 0, 0] })).toBeNull();
+    expect(pickWith({ gradient: 'vertical' })).toBe(frame);
+  });
+
   it('leaves out what a mask cuts off', () => {
     const mask = element(screen(), { width: 100, height: 100, mask: true });
     const content = element(mask, { width: 100, height: 300 });

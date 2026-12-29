@@ -212,11 +212,16 @@ These start another draw call:
   more images, put them into [one atlas](assets.md#sprites-and-texture-atlases), which counts as one.
 - **A seventeenth look of texts.** One draw call has up to 16 different settings of
   [outline and shadow](#outline-and-shadow). The color and the size of texts do not count.
-- **A mask with an image**, such as a round one: one draw call each for its start, its content and its end.
-  A mask without an image, as in the **Scroll View** template, costs nothing, and what is outside of it is
-  not drawn at all. With opacity below 1, it hides all of its content and is as slow as one with an image.
+- **A mask with an image**, such as a star: one draw call each for its start, its content and its end.
+  A mask without an image, as in the **Scroll View** template, costs nothing, also with a
+  [Corner Radius](#round-corners-border-and-gradient), and what is outside of it is not drawn at all. With
+  opacity below 1, it hides all of its content and is as slow as one with an image.
 - **A sprite with the mode 9-tiled**, a `material` that a script gives to an Element, and text with
   `enableMarkup`. The engine draws each of them by itself, at its place between the others.
+
+[Round corners, borders and gradients](#round-corners-border-and-gradient) start none, need no image, and cost
+nothing for Elements that do not have them. A round Element has about 35 small rectangles instead of one, and
+with a border about 100, which no game notices until hundreds of them move at once.
 
 **Draw calls** in the [frame rate of Play](projects.md#play-in-the-editor) shows the result. Large
 transparent images cost time on phones even in one draw call, because each of their pixels is drawn again
@@ -382,6 +387,75 @@ outside of its rectangle, and with one, what is where the image is not fully opa
 { "type": "element", "image": "ui/Atlas.sprite.json", "spriteFrame": "coin", "width": 32 }
 ```
 
+### Round corners, border and gradient
+
+Panels, buttons, bars and frames need no picture: an image Element can have round corners, a border and a
+gradient of two colors, which are sharp at any size. A text can have the gradient. They look the same in the
+world and over the window.
+
+| Field          | JSON            | Default        | Meaning                                                                                                                                                  |
+| -------------- | --------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Corner Radius  | `cornerRadius`  | `[0, 0, 0, 0]` | Images only. The radius of the top left, top right, bottom right and bottom left corner, in the units of the Element, at least 0. Always four in a file. |
+| Border Width   | `borderWidth`   | `0`            | Images only. It goes inward from the edge, so the Element does not get larger. 0 is no border.                                                           |
+| Border Color   | `borderColor`   | `[0, 0, 0, 1]` | Red, green, blue and opacity from 0 to 1. Only shown with a border.                                                                                      |
+| Gradient       | `gradient`      | `"none"`       | `"none"`, `"vertical"` (**Top to Bottom**) or `"horizontal"` (**Left to Right**), from **Color** to **Gradient Color**.                                  |
+| Gradient Color | `gradientColor` | `[0, 0, 0, 1]` | The color at the bottom or the right, with its opacity. Only shown with a gradient.                                                                      |
+
+In the Inspector, **Corner Radius** sets all four corners to one number, and shows "—" if they differ.
+**Each Corner** below it has the four numbers. Corners that need more room than there is get smaller together,
+so a radius of 999 always makes a pill, and a circle if the Element is a square.
+
+A button with a pill shape, for example:
+
+```json
+{
+  "type": "element",
+  "width": 200,
+  "height": 56,
+  "color": [1, 0.85, 0.3, 1],
+  "gradient": "vertical",
+  "gradientColor": [0.95, 0.45, 0.1, 1],
+  "cornerRadius": [999, 999, 999, 999],
+  "borderWidth": 3,
+  "borderColor": [1, 1, 1, 1]
+}
+```
+
+- **Only a frame**: a border on an Element whose **Color** has an opacity of 0. **Glass**: a low opacity, such
+  as 0.2, with a brighter border. **Fade out**: the same color with an opacity of 0 as the gradient color.
+- An **Image** gets the round corners too, for example a portrait in a circle, and is multiplied with the
+  gradient like with **Color**. The border is on top of it.
+- On a **Mask**, only **Corner Radius** counts: what is in it is cut off along the round corners, without an
+  image and without draw calls. The other fields are hidden. For a border around it, put an image Element with
+  the border on top.
+- A sprite with the mode **9-sliced** or **9-tiled** ignores all of these fields, and so does an Element with a
+  `material` from a script. The fields are hidden for such a sprite.
+- For a **text**, **Top to Bottom** gives each line the whole gradient, from the top of its capitals to the
+  bottom of letters such as "g". **Left to Right** goes over the whole text. The outline and the shadow keep
+  their own colors.
+- **Color** and its opacity still work as before: a [Button](#button) that tints the Element, or a script that
+  sets `element.opacity`, darkens and fades the border and the gradient with it.
+- Clicks and touches count in the whole rectangle, also just outside of a round corner.
+- In the world, the edges are as smooth as those of meshes, so keep `antialias` on in the
+  [Game Settings](game-settings.md).
+
+Scripts change them on the Element. For all corners, one number is enough:
+
+```js
+import { Color } from 'playcanvas';
+
+const { element } = this.entity;
+element.cornerRadius = 12; // or [12, 12, 0, 0]
+element.borderWidth = 2;
+element.borderColor = new Color(1, 1, 1, 0.8); // to change it, set it again
+element.gradient = 'horizontal';
+element.gradientColor = new Color(0, 0.4, 1);
+```
+
+Not possible: more than two colors, other directions or round gradients, a soft shadow or glow of a panel, and
+different borders on each side. Use an image for those. A game made with an older Easel ignores these fields
+until its files in `src/easel/` are [updated](packages.md#what-a-package-needs), which **Build Game** offers.
+
 ### Text
 
 Choose a [TrueType font](assets.md#fonts) in **Font** (`font`, path below `public/`,
@@ -469,8 +543,8 @@ element.shadowOffset = new Vec2(0.4, -0.4);
 element.opacity = 0.5; // the text with its outline and shadow
 ```
 
-A soft shadow, a glow, a gradient or bold and italic words within a text are not possible yet. For bold
-texts, use another `.ttf` or the **Weight** of the [font settings](assets.md#font-settings), and another
+A text can have a [gradient](#round-corners-border-and-gradient) too. A soft shadow, a glow, or bold, italic and
+differently colored words within a text are not possible yet. For bold texts, use another `.ttf` or the **Weight** of the [font settings](assets.md#font-settings), and another
 `.ttf` for italic. A game made with an older Easel ignores these fields, Auto Size, Letter Spacing and font
 settings, and draws large text blurred, until its files in `src/easel/` are
 [updated](packages.md#what-a-package-needs), which **Build Game** offers if a text has one of them.

@@ -5,6 +5,7 @@ import { configureBatches } from './load-scene.js';
 import { reportLoading } from './loading.js';
 import { startPackages } from './package-runtime.js';
 import { initPhysics } from './physics.js';
+import { extendElements } from './ui-shapes.js';
 
 export { readGameSettings } from './game-settings.js';
 
@@ -31,6 +32,7 @@ export async function createApplication(canvas, settings) {
     elementInput,
   });
   graphicsDevice.maxPixelRatio = maxPixelRatio;
+  extendElements(); // also those that scripts add
   // KEEP_ASPECT measures the drawing buffer. Seed it before sizing the canvas in CSS.
   app.setCanvasResolution(pc.RESOLUTION_FIXED, width, height);
   const modes = {

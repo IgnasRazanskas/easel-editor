@@ -200,6 +200,7 @@ it('reads components as in a file, with what the game changed in them', async ()
     anchor: [0, 0.5, 1, 0.5],
     margin: [10, 0, 10, 0],
     height: 20,
+    ...{ cornerRadius: [4, 4, 0, 0], borderWidth: 1, borderColor: [1, 0, 0, 0.5] },
   };
   const sound = { type: 'sound', slots: { shot: { audio: 'shot.mp3', volume: 0.5 } } };
   const body = [{ type: 'collider' }, { type: 'rigidbody', gravityScale: 0.5 }];
@@ -241,6 +242,8 @@ it('reads components as in a file, with what the game changed in them', async ()
   find('fitted').element!.maxFontSize = 60;
   find('text').button!.fadeDuration = 100;
   find('wide').element!.left = 25;
+  find('wide').element!.cornerRadius = 6;
+  find('wide').element!.gradient = 'vertical';
   find('group').layoutgroup!.spacing.set(3, 4);
   find('sound').sound!.slot('shot')!.volume = 1;
   find('mesh').render!.castShadows = true;
@@ -261,7 +264,12 @@ it('reads components as in a file, with what the game changed in them', async ()
   });
   expect(component(now, 'fitted', 'element')).toEqual({ ...fitted, fontSize: 60 });
   expect(component(now, 'text', 'button')).toMatchObject({ fadeDuration: 100 });
-  expect(component(now, 'wide', 'element')).toEqual({ ...wide, margin: [25, 0, 10, 0] });
+  expect(component(now, 'wide', 'element')).toEqual({
+    ...wide,
+    margin: [25, 0, 10, 0],
+    cornerRadius: [6, 6, 6, 6],
+    gradient: 'vertical',
+  });
   expect(component(now, 'group', 'layout-group')).toMatchObject({ spacing: [3, 4] });
   expect(component(now, 'sound', 'sound')).toMatchObject({
     slots: { shot: { audio: 'shot.mp3', volume: 1 } },

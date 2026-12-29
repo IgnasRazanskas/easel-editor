@@ -19,6 +19,14 @@ import {
   VertexBuffer,
   VertexFormat,
 } from 'playcanvas';
+import {
+  cutShape,
+  letterGradient,
+  maskEdge,
+  mixColors,
+  SHAPE_CORNER,
+  shapeOf,
+} from './ui-shapes.js';
 
 /**
  * Draws the UI that covers the window with as few draw calls as it can. By itself, the engine draws
@@ -28,7 +36,7 @@ import {
  *
  * Masks that are plain rectangles need no draw calls either: what is in them is cut to size here. What
  * the list cannot have, such as a tiled image or one with a material of its own, is drawn by the engine
- * at its place between the others.
+ * at its place between the others. Round corners, borders and gradients are only more corners in the list.
  *
  * @typedef {import('playcanvas').AppBase} AppBase
  * @typedef {import('playcanvas').CameraComponent} CameraComponent
@@ -46,6 +54,11 @@ const CORNER = 3 + 2 + 4;
 const QUAD = 4 * CORNER;
 /** Of an image in a draw call. Those without one have this instead. */
 const PLAIN = -1;
+/** The numbers of a corner while it is cut to size: its place in both, and its color if each has its own. */
+const POINT = 4;
+const COLORED_POINT = SHAPE_CORNER;
+/** How far beyond the edge of a mask something can be without being cut: a hundredth of a pixel. */
+const TOLERANCE = 1e-5;
 /** How many styles the texts of one draw call can have, and the numbers of each, in groups of four. */
 const STYLES = 16;
 const STYLE = 16;
@@ -95,14 +108,16 @@ vec4 textColor(vec2 uvWidth) {
   float sharpness = max(0.5 * dot(look.zw, 1.0 / uvWidth), 2.5);
   float inside = clamp(sharpness * place + 0.5, 0.0, 1.0);
   float outline = clamp(sharpness * (place + look.x) + 0.5, 0.0, 1.0);
+  // A gradient goes on around the letters, where only their outline is.
+  vec4 plain = clamp(vColor, 0.0, 1.0);
   vec4 color = outline > inside ? outline * vec4(outlineColor.rgb * outlineColor.a, outlineColor.a) : vec4(0.0);
-  color = mix(color, vec4(vColor.rgb, 1.0), inside);
+  color = mix(color, vec4(plain.rgb, 1.0), inside);
   if (offset != vec2(0.0)) {
     float shadow = clamp(sharpness * (distanceAt(image, vUv - offset) - look.y + look.x) + 0.5, 0.0, 1.0);
     vec4 behind = shadow > outline ? shadow * vec4(shadowColor.rgb * shadowColor.a, shadowColor.a) : color;
     color = mix(behind, color, outline);
   } 
-  return vec4(color.rgb / max(color.a, 0.0001), color.a * vColor.a);
+  return vec4(color.rgb / max(color.a, 0.0001), color.a * plain.a);
 }
 void main(void) {
   vec2 uvWidth = max(fwidth(vUv), vec2(1e-6));
@@ -176,7 +191,9 @@ fn textColor(uv: vec2f, slot: f32, plain: vec4f, dx: vec2f, dy: vec2f) -> vec4f 
   if (input.vImage < ${IMAGES}.0 - 0.5) {
     color = input.vColor * imageColor(input.vUv, input.vImage, dx, dy);
   } else {
-    color = textColor(input.vUv, input.vImage, input.vColor, dx, dy);
+    // A gradient goes on around the letters, where only their outline is.
+    let plain = clamp(input.vColor, vec4f(0.0), vec4f(1.0));
+    color = textColor(input.vUv, input.vImage, plain, dx, dy);
   }
   output.color = vec4f(gammaCorrectOutput(color.rgb) * color.a, color.a);
   return output;
@@ -250,20 +267,21 @@ class Part {
   /** Where it is in the list, in rectangles, and the number of its image and style there. */
   start = 0;
   slot = PLAIN;
+  /** From which of its rectangles on they have no image: those of its border. */
+  borderFrom = Infinity;
+  /** What `cutShape` made for it, which stays while it only moves or turns, and what that was made of. */
+  outline = null;
 
   constructor(mesh) {
     this.mesh = mesh;
   }
 
+  /** @param {ArrayLike<number> | null} color - Null if each corner of the polygon has its own. */
   add(polygon, count, color) {
     // As triangles around its first corner, two in each rectangle.
     for (let i = 1; i < count - 1; i += 2) {
       const at = this.quads++ * QUAD;
-      if (at + QUAD > this.corners.length) {
-        const larger = new Float32Array(this.corners.length * 2);
-        larger.set(this.corners);
-        this.corners = larger;
-      }
+      this.makeRoom(this.quads);
       this.addCorner(at, polygon, 0, color);
       this.addCorner(at + CORNER, polygon, i, color);
       this.addCorner(at + 2 * CORNER, polygon, i + 1, color);
@@ -271,47 +289,78 @@ class Part {
     }
   }
 
+  makeRoom(quads) {
+    if (quads * QUAD <= this.corners.length) return;
+    const larger = new Float32Array(Math.max(quads * QUAD, this.corners.length * 2));
+    larger.set(this.corners);
+    this.corners = larger;
+  }
+
+  /** Adds the rectangles of its outline at its place in the window. */
+  addOutline({ data }) {
+    const { list, borderFrom } = this.outline;
+    this.quads = list.length / (4 * SHAPE_CORNER);
+    this.borderFrom = borderFrom;
+    this.makeRoom(this.quads);
+    const { corners } = this;
+    for (let from = 0, at = 0; from < list.length; from += SHAPE_CORNER, at += CORNER) {
+      const [x, y] = [list[from], list[from + 1]];
+      corners[at] = data[0] * x + data[4] * y + data[12];
+      corners[at + 1] = data[1] * x + data[5] * y + data[13];
+      corners[at + 3] = list[from + 2];
+      corners[at + 4] = list[from + 3];
+      corners[at + 5] = list[from + 4];
+      corners[at + 6] = list[from + 5];
+      corners[at + 7] = list[from + 6];
+      corners[at + 8] = list[from + 7];
+    }
+  }
+
   addCorner(at, polygon, i, color) {
     const { corners } = this;
-    corners[at] = polygon[i * 4];
-    corners[at + 1] = polygon[i * 4 + 1];
+    const from = i * (color ? POINT : COLORED_POINT);
+    corners[at] = polygon[from];
+    corners[at + 1] = polygon[from + 1];
     corners[at + 2] = PLAIN;
-    corners[at + 3] = polygon[i * 4 + 2];
-    corners[at + 4] = polygon[i * 4 + 3];
-    corners[at + 5] = color[0];
-    corners[at + 6] = color[1];
-    corners[at + 7] = color[2];
-    corners[at + 8] = color[3];
+    corners[at + 3] = polygon[from + 2];
+    corners[at + 4] = polygon[from + 3];
+    for (let k = 0; k < 4; k++) corners[at + 5 + k] = color ? color[k] : polygon[from + POINT + k];
   }
 }
 
-/** The rectangle of a mask, as the line on each of its sides: what is inside has a positive distance. */
+/**
+ * The rectangle of a mask, which can have round corners, as the line on each of its sides: what is inside
+ * has a positive distance.
+ */
 class Cut {
   /** The frame in which the mask was last there, as a plain rectangle. */
   frame = -1;
   version = 0;
   isEmpty = true;
-  corners = new Float64Array(8);
-  sides = new Float64Array(12);
+  /** What it was made of. @type {number[]} */
+  state = [];
+  /** Three numbers each: what to multiply x and y with, and what to add. @type {number[]} */
+  sides = [];
 
-  /** @returns Whether it has changed. */
+  /** @param {number[]} corners - The x and y of each. */
   set(corners) {
-    if (corners.every((value, i) => value === this.corners[i])) return false;
-    this.corners.set(corners);
+    const { length } = corners;
     let area = 0;
-    for (let i = 0; i < 8; i += 2) {
-      const next = (i + 2) % 8;
+    for (let i = 0; i < length; i += 2) {
+      const next = (i + 2) % length;
       area += corners[i] * corners[next + 1] - corners[next] * corners[i + 1];
     }
     const turn = Math.sign(area);
-    for (let i = 0; i < 4; i++) {
-      const [x, y] = [corners[i * 2], corners[i * 2 + 1]];
-      const next = ((i + 1) % 4) * 2;
+    this.sides.length = 0;
+    for (let i = 0; i < length; i += 2) {
+      const [x, y] = [corners[i], corners[i + 1]];
+      const next = (i + 2) % length;
       const [dx, dy] = [corners[next] - x, corners[next + 1] - y];
-      this.sides.set([-dy * turn, dx * turn, (dy * x - dx * y) * turn], i * 3);
+      const scale = turn / Math.hypot(dx, dy);
+      if (!Number.isFinite(scale)) continue; // two corners at the same place
+      this.sides.push(-dy * scale, dx * scale, (dy * x - dx * y) * scale);
     }
     this.isEmpty = turn === 0;
-    return true;
   }
 }
 
@@ -348,8 +397,12 @@ class UiBatches {
   capacity = 0;
   node = new GraphNode('Overlay UI');
   state = [];
+  /** What is being cut to size, and how many numbers each of its corners has. */
   polygon = [];
   spare = [];
+  point = POINT;
+  /** The sides of masks that go through what is being made, as in {@link Cut}. */
+  sides = [];
 
   constructor(app, elements, drawn) {
     this.app = app;
@@ -447,10 +500,13 @@ class UiBatches {
   findMasks() {
     const { drawnMasks, order } = this;
     drawnMasks.clear();
+    const roundMasks = [];
     for (const { mesh } of order) {
       const element = elementOf(mesh);
-      if (!element?.mask || this.setCut(mesh, element.entity)) continue;
-      drawnMasks.add(outermostMask(element.entity));
+      if (!element?.mask) continue;
+      const shape = roundShapeOf(element);
+      if (shape) roundMasks.push(element);
+      if (!this.setCut(mesh, element, shape)) drawnMasks.add(outermostMask(element.entity));
     }
     // What is in a mask that is off is not to be seen, which the engine takes care of.
     for (const { mesh } of order) {
@@ -458,11 +514,13 @@ class UiBatches {
         if (this.cuts.get(mask)?.frame !== this.frame) drawnMasks.add(outermostMask(mask));
       }
     }
+    for (const { easelShape, entity } of roundMasks) {
+      easelShape.look.drawMask(drawnMasks.has(outermostMask(entity)));
+    }
   }
 
   /** @returns Whether the mask is a plain rectangle, all of which lets through what is in it. */
-  setCut(mesh, entity) {
-    const { mesh: rectangle } = mesh;
+  setCut(mesh, { entity, _image: image }, shape) {
     const isPlain =
       this.kinds.get(mesh.material) === 'image' &&
       !dataOf(mesh, 'texture_opacityMap') &&
@@ -473,19 +531,36 @@ class UiBatches {
     if (!cut) this.cuts.set(entity, (cut = new Cut()));
     if (cut.frame === this.frame) return true; // The mesh that ends the mask.
     cut.frame = this.frame;
-    const { data, size, place } = readCorners(rectangle);
     const transform = mesh.node.getWorldTransform().data;
-    const corners = [];
-    for (const i of [2, 0, 1, 3]) {
-      const x = data[i * size + place];
-      const y = data[i * size + place + 1];
-      corners.push(
-        transform[0] * x + transform[4] * y + transform[12],
-        transform[1] * x + transform[5] * y + transform[13],
-      );
+    const rectangle = image._defaultMesh;
+    const { vertexBuffer } = rectangle;
+    const state = [vertexBuffer.id, writesOf(vertexBuffer).value];
+    for (const i of [0, 1, 4, 5, 12, 13]) state.push(transform[i]);
+    if (shape) {
+      const { width, height } = this.app.graphicsDevice;
+      state.push(shape.version, width, height);
     }
-    if (cut.set(corners)) cut.version = ++this.versions;
+    if (isEqual(state, cut.state)) return true;
+    const corners = shape
+      ? maskEdge(shape, rectangle, this.pixelSize(transform))
+      : cornersOf(rectangle);
+    for (let i = 0; i < corners.length; i += 2) {
+      const [x, y] = [corners[i], corners[i + 1]];
+      corners[i] = transform[0] * x + transform[4] * y + transform[12];
+      corners[i + 1] = transform[1] * x + transform[5] * y + transform[13];
+    }
+    cut.set(corners);
+    cut.state = state;
+    cut.version = ++this.versions;
     return true;
+  }
+
+  /** How large a pixel of the window is in the units of an Element. */
+  pixelSize(transform) {
+    const { width, height } = this.app.graphicsDevice;
+    const x = Math.hypot(transform[0] * width, transform[1] * height) / 2;
+    const y = Math.hypot(transform[4] * width, transform[5] * height) / 2;
+    return 1 / Math.max(1e-6, Math.sqrt(x * y));
   }
 
   /** @returns Whether a part has changed since the last frame. If so, its corners are new. */
@@ -509,6 +584,7 @@ class UiBatches {
         (kind === 'sliced' && !dataOf(mesh, 'outerScale')) ||
         (hasDistances ? !image : (dataOf(mesh, 'texture_opacityMap') ?? null) !== image));
     const stencil = isCut || isAlone ? null : (mesh.stencilFront ?? null);
+    const shape = element && kind !== 'sliced' ? shapeOf(element) : null;
 
     state.length = 0;
     let style = null;
@@ -524,6 +600,10 @@ class UiBatches {
         const { vertexBuffer, primitive } = mesh.mesh;
         state.push(vertexBuffer.id, writesOf(vertexBuffer).value);
         state.push(primitive[0].base, primitive[0].count);
+      }
+      if (shape) {
+        const { width, height } = this.app.graphicsDevice;
+        state.push(shape.version, width, height);
       }
       for (let next = isCut ? mask : null; next; next = next.element.maskedBy) {
         state.push(this.cuts.get(next).version);
@@ -545,12 +625,91 @@ class UiBatches {
     if (isSame) return false;
     Object.assign(part, { kind, image, style, stencil, isAlone, isLeftOut, quads: 0 });
     part.state = state.slice();
+    part.borderFrom = Infinity;
     // What is seen from behind or is fully transparent is not there.
-    if (state[0] === 1 && color[3] > 0) this.makeCorners(part, color, isCut ? mask : null);
+    if (state[0] !== 1 || !(shape || color[3] > 0)) return true;
+    const pixel =
+      shape && kind === 'image' ? this.pixelSize(mesh.node.getWorldTransform().data) : 0;
+    if (!this.findSides(part, isCut ? mask : null, pixel / 2)) return true;
+    if (shape) this.makeShape(part, shape, color, pixel);
+    else this.makeCorners(part, color);
     return true;
   }
 
-  makeCorners(part, color, mask) {
+  /**
+   * Finds the sides of masks that go through a part.
+   * @param {number} margin - How far it can go beyond its rectangle.
+   * @returns Whether there is any of it to be seen: in the window, and in all of its masks.
+   */
+  findSides({ mesh, kind }, mask, margin) {
+    const { data } = mesh.node.getWorldTransform();
+    const { center, halfExtents } = mesh.mesh.aabb;
+    let [x, y] = [center.x, center.y];
+    let [halfX, halfY] = [halfExtents.x + margin, halfExtents.y + margin];
+    if (kind === 'sliced') {
+      [x, y] = [0, 0];
+      [halfX, halfY] = dataOf(mesh, 'outerScale').map((size) => size / 2);
+    }
+    // Its middle in the window, and how far it goes from there along each of its own directions.
+    const middleX = data[0] * x + data[4] * y + data[12];
+    const middleY = data[1] * x + data[5] * y + data[13];
+    const [rightX, rightY] = [data[0] * halfX, data[1] * halfX];
+    const [upX, upY] = [data[4] * halfY, data[5] * halfY];
+    if (Math.abs(middleX) - Math.abs(rightX) - Math.abs(upX) >= 1) return false;
+    if (Math.abs(middleY) - Math.abs(rightY) - Math.abs(upY) >= 1) return false;
+    this.sides.length = 0;
+    for (let next = mask; next; next = next.element.maskedBy) {
+      const { isEmpty, sides } = this.cuts.get(next);
+      if (isEmpty) return false;
+      for (let i = 0; i < sides.length; i += 3) {
+        const [a, b] = [sides[i], sides[i + 1]];
+        const distance = a * middleX + b * middleY + sides[i + 2];
+        const reach = Math.abs(a * rightX + b * rightY) + Math.abs(a * upX + b * upY);
+        if (distance + reach <= TOLERANCE) return false;
+        if (distance - reach < -TOLERANCE) this.sides.push(a, b, sides[i + 2]);
+      }
+    }
+    return true;
+  }
+
+  /** Makes the corners of an image or a text with round corners, a border or a gradient. */
+  makeShape(part, shape, color, pixel) {
+    const { mesh, kind } = part;
+    this.point = COLORED_POINT;
+    if (kind === 'image') this.makeOutline(part, shape, color, pixel);
+    else {
+      const { start, end } = shape.colors(color);
+      const along = letterGradient(elementOf(mesh), mesh) ?? (() => 0);
+      this.makeCorners(part, color, (letter, x, y) => mixColors(start, end, along(letter, x, y)));
+    }
+    this.point = POINT;
+  }
+
+  makeOutline(part, shape, color, pixel) {
+    const { mesh } = part;
+    const { vertexBuffer } = mesh.mesh;
+    const from = [shape.version, vertexBuffer.id, writesOf(vertexBuffer).value, ...color];
+    // While it turns, the size of a pixel is not always exactly the same.
+    const isSame =
+      part.outline &&
+      Math.abs(part.outline.pixel / pixel - 1) < 0.01 &&
+      isEqual(part.outline.from, from);
+    if (!isSame) part.outline = { from, pixel, ...cutShape(shape, mesh.mesh, color, pixel) };
+    if (this.sides.length === 0) return part.addOutline(mesh.node.getWorldTransform());
+    const { list, borderFrom } = part.outline;
+    for (let at = 0, quad = 0; at < list.length; quad++) {
+      if (quad === borderFrom) part.borderFrom = part.quads;
+      this.polygon.length = 0;
+      for (let corner = 0; corner < 4; corner++, at += SHAPE_CORNER) {
+        this.addPoint(mesh, list[at], list[at + 1], list[at + 2], list[at + 3]);
+        this.polygon.push(list[at + 4], list[at + 5], list[at + 6], list[at + 7]);
+      }
+      this.addQuad(part, null);
+    }
+  }
+
+  /** @param {(letter: number, x: number, y: number) => number[]} [colorAt] - For a text with a gradient. */
+  makeCorners(part, color, colorAt) {
     const { mesh } = part;
     if (part.kind === 'sliced') {
       const inner = dataOf(mesh, 'innerOffset');
@@ -568,7 +727,7 @@ class UiBatches {
           this.addPoint(mesh, x[i + 1], y[j], u[i + 1], v[j]);
           this.addPoint(mesh, x[i + 1], y[j + 1], u[i + 1], v[j + 1]);
           this.addPoint(mesh, x[i], y[j + 1], u[i], v[j + 1]);
-          this.addQuad(part, color, mask);
+          this.addQuad(part, color);
         }
       }
       return;
@@ -585,8 +744,9 @@ class UiBatches {
         const at = (quad * 4 + corner) * size;
         const [x, y] = [data[at + place], data[at + place + 1]];
         this.addPoint(mesh, x, y, data[at + uv], data[at + uv + 1]);
+        if (colorAt) this.polygon.push(...colorAt(quad, x, y));
       }
-      this.addQuad(part, color, mask);
+      this.addQuad(part, colorAt ? null : color);
     }
   }
 
@@ -602,10 +762,10 @@ class UiBatches {
   }
 
   /** Adds the polygon to a part, without what is outside of the window or of its masks. */
-  addQuad(part, color, mask) {
-    const { polygon } = this;
+  addQuad(part, color) {
+    const { polygon, sides } = this;
     let [left, right, bottom, top] = [Infinity, -Infinity, Infinity, -Infinity];
-    for (let i = 0; i < polygon.length; i += 4) {
+    for (let i = 0; i < polygon.length; i += this.point) {
       left = Math.min(left, polygon[i]);
       right = Math.max(right, polygon[i]);
       bottom = Math.min(bottom, polygon[i + 1]);
@@ -613,33 +773,29 @@ class UiBatches {
     }
     if (!(right > -1 && left < 1 && top > -1 && bottom < 1)) return;
     if (left === right || bottom === top) return; // a space
-    for (let next = mask; next; next = next.element.maskedBy) {
-      const cut = this.cuts.get(next);
-      if (cut.isEmpty) return;
-      for (let side = 0; side < 12; side += 3) {
-        this.cutOff(cut.sides[side], cut.sides[side + 1], cut.sides[side + 2]);
-        if (this.polygon.length === 0) return;
-      }
+    for (let side = 0; side < sides.length; side += 3) {
+      this.cutOff(sides[side], sides[side + 1], sides[side + 2]);
+      if (this.polygon.length === 0) return;
     }
-    part.add(this.polygon, this.polygon.length / 4, color);
+    part.add(this.polygon, this.polygon.length / this.point, color);
   }
 
   /** Leaves of the polygon what is on one side of a line. */
   cutOff(a, b, c) {
-    const { polygon, spare } = this;
+    const { polygon, spare, point } = this;
     const count = polygon.length;
     const distance = (i) => a * polygon[i] + b * polygon[i + 1] + c;
     let isWhole = true;
-    for (let i = 0; i < count; i += 4) isWhole &&= distance(i) >= 0;
+    for (let i = 0; i < count; i += point) isWhole &&= distance(i) >= 0;
     if (isWhole) return;
     spare.length = 0;
-    for (let i = 0; i < count; i += 4) {
-      const next = (i + 4) % count;
+    for (let i = 0; i < count; i += point) {
+      const next = (i + point) % count;
       const [here, there] = [distance(i), distance(next)];
-      if (here >= 0) spare.push(polygon[i], polygon[i + 1], polygon[i + 2], polygon[i + 3]);
+      if (here >= 0) for (let k = 0; k < point; k++) spare.push(polygon[i + k]);
       if (here < 0 === there < 0) continue;
       const part = here / (here - there);
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < point; k++) {
         spare.push(polygon[i + k] + (polygon[next + k] - polygon[i + k]) * part);
       }
     }
@@ -710,7 +866,9 @@ class UiBatches {
       if (part.isAlone || part.quads === 0) continue;
       const { corners, start, slot } = part;
       const length = part.quads * QUAD;
-      for (let at = 2; at < length; at += CORNER) corners[at] = slot;
+      const border = Math.min(length, part.borderFrom * QUAD);
+      for (let at = 2; at < border; at += CORNER) corners[at] = slot;
+      for (let at = border + 2; at < length; at += CORNER) corners[at] = PLAIN;
       this.list.set(corners.subarray(0, length), start * QUAD);
       from = Math.min(from, start * QUAD);
       to = Math.max(to, start * QUAD + length);
@@ -761,6 +919,18 @@ class UiBatches {
       mesh.mesh.indexBuffer[0] = this.indexBuffer;
     }
   }
+}
+
+/** The round corners of a mask, which are all that a mask can have. */
+function roundShapeOf(element) {
+  const shape = shapeOf(element);
+  return shape?.isRound ? shape : null;
+}
+
+/** The x and y of the corners of an image, one after another around it. */
+function cornersOf(mesh) {
+  const { data, size, place } = readCorners(mesh);
+  return [2, 0, 1, 3].flatMap((i) => [data[i * size + place], data[i * size + place + 1]]);
 }
 
 /** The place of something in a list, to which it is added if it is not there yet. */

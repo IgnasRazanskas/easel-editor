@@ -117,7 +117,8 @@ object it works as described here, in every version of Easel.
   [commands](editor-packages.md#commands), for settings in the menu beside Play. What needs 8 are
   [blend trees](assets.md#blend-trees) and [layers](assets.md#layers) of animation graphs, and
   [events in clips](assets.md#events-in-clips). What needs 9 is [overlay UI](world-ui.md#overlay),
-  and the [outline, shadow, Auto Size and Letter Spacing](world-ui.md#text) of texts and
+  the [outline, shadow, Auto Size and Letter Spacing](world-ui.md#text) of texts,
+  [round corners, borders and gradients](world-ui.md#round-corners-border-and-gradient) and
   [font settings](assets.md#font-settings).
 - `dependencies` are the [other packages that it needs](#packages-that-need-others), by the names that
   code imports them by. Leave it out if there are none.

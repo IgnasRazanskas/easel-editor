@@ -3,7 +3,7 @@
  * meshes: a click is tested against these rectangles instead, which needs no rendering.
  */
 
-import { Vec3 as PcVec3, type Entity, type Ray } from 'playcanvas';
+import { Vec3 as PcVec3, type ElementComponent, type Entity, type Ray } from 'playcanvas';
 import type { GameObject } from '../core/game-object';
 
 /** A rectangle in the world: bottom left, bottom right, top right, top left. */
@@ -78,6 +78,15 @@ export function screensOf(selection: readonly GameObject[]): Map<GameObject, boo
   return screens;
 }
 
+/** Whether there is something to see of an Element, which can also be only its border. */
+function isSeen(element: ElementComponent): boolean {
+  if (element.type === 'group') return false;
+  if (element.opacity > 0) return true;
+  if (element.mask) return false;
+  const { borderWidth, borderColor, gradient, gradientColor } = element;
+  return (borderWidth > 0 && borderColor.a > 0) || (gradient !== 'none' && gradientColor.a > 0);
+}
+
 /**
  * The part of an Element that shows something and so can be clicked: the rectangle of an image, or
  * the block of its text, placed in the rectangle by the alignment. Null for a group, which draws
@@ -85,7 +94,7 @@ export function screensOf(selection: readonly GameObject[]): Map<GameObject, boo
  */
 export function graphicCorners(entity: Entity): Corners | null {
   const element = entity.element;
-  if (!element || element.type === 'group' || !(element.opacity > 0)) return null;
+  if (!element || !isSeen(element)) return null;
   if (element.type !== 'text') return elementCorners(entity);
   const { textWidth, textHeight, calculatedWidth, calculatedHeight, pivot, alignment } = element;
   if (!(textWidth > 0 && textHeight > 0)) return null;

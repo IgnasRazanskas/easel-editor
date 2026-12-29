@@ -78,7 +78,23 @@ const FEATURES: readonly Feature[] = [
       'This game has text with an outline, a shadow, Auto Size, Letter Spacing or font settings, but its ' +
       'files of Easel are too old for that. The text would look different than in Play.',
   },
+  {
+    api: 9,
+    isUsedBy: ({ components }) =>
+      Array.isArray(components) && components.some((c) => isRecord(c) && hasShape(c)),
+    without:
+      'This game has UI with round corners, borders or gradients, but its files of Easel are too old to ' +
+      'show them.',
+  },
 ];
+
+function hasShape({ type, kind, ...element }: Record<string, unknown>): boolean {
+  if (type !== 'element' || kind === 'group') return false;
+  if ((element['gradient'] ?? 'none') !== 'none') return true;
+  const radii = element['cornerRadius'];
+  const isRound = Array.isArray(radii) && radii.some((radius) => radius > 0);
+  return kind !== 'text' && (isRound || Boolean(element['borderWidth']));
+}
 
 function isStyledText(
   { type, kind, font, shadowOffset, ...text }: Record<string, unknown>,

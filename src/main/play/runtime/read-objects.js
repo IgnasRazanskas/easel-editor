@@ -235,7 +235,14 @@ const ELEMENT = {
   color: ['color', (color, { opacity }) => (color ? [...rgb(color), tidy(opacity)] : undefined)],
   useInput: ['useInput'],
 };
-const IMAGE = { mask: ['mask'] };
+const GRADIENT = { gradient: ['gradient'], gradientColor: ['gradientColor', rgba] };
+const IMAGE = {
+  mask: ['mask'],
+  cornerRadius: ['cornerRadius'],
+  borderWidth: ['borderWidth'],
+  borderColor: ['borderColor', rgba],
+  ...GRADIENT,
+};
 const TEXT = {
   text: ['text', (text, { key }) => (key ? undefined : text)],
   key: ['key', (key) => key || ''],
@@ -252,6 +259,7 @@ const TEXT = {
   outlineThickness: ['outlineThickness'],
   shadowColor: ['shadowColor', rgba],
   shadowOffset: ['shadowOffset'],
+  ...GRADIENT,
 };
 
 const SCREEN = { resolution: ['resolution'], priority: ['priority'] };

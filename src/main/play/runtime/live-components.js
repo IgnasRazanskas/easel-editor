@@ -14,6 +14,7 @@ import {
   isPackageType,
   updatePackageComponent,
 } from '../../projects/template/src/easel/package-runtime.js';
+import { setShape } from '../../projects/template/src/easel/ui-shapes.js';
 import {
   addControls,
   addElement,
@@ -226,6 +227,8 @@ const UPDATES = {
       return { ...rest, color: new Color(...color) };
     };
     assignChanges(element, options(from), options(to));
+    // The other colors follow what the game does to this one, but not what the user does.
+    if (!same(from.color, to.color)) setShape(element, options(to));
     if (isRebound) bindElementAsset(element, to, files.get(elementFile(to)));
     return true;
   },
