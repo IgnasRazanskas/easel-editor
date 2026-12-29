@@ -280,7 +280,8 @@ describe('the loader of games, with an imported model', () => {
     const eye = (root.findByName('Eye') as Entity).camera!;
     const overlay = cameras.at(-1)!;
     expect(cameras).toEqual([eye, overlay]);
-    expect(bar.layers).toEqual(overlay.layers);
+    const [layer] = overlay.layers; // the other one has what is drawn together
+    expect(bar.layers).toEqual([layer]);
     expect(eye.layers).not.toContain(bar.layers[0]);
     expect(app.root.findByName(overlay.entity.name)).toBeNull();
     app.fire('prerender');
@@ -295,7 +296,7 @@ describe('the loader of games, with an imported model', () => {
     });
     expect(item.element!.layers).toEqual([LAYERID_UI]);
     item.reparent(root.findByName('Hud')!);
-    expect(item.element!.layers).toEqual(overlay.layers);
+    expect(item.element!.layers).toEqual([layer]);
   });
 
   it('displays a sprite frame and plays the native animation in scenes and prefabs', async () => {
