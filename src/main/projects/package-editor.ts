@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import editorTypes from '../../renderer/src/extensions/editor-api.ts?raw';
 import { EDITOR_MODULES } from '../../shared/editor-modules';
@@ -143,10 +143,13 @@ interface BuildError {
 function problemOf(error: unknown, folder: string): string {
   const { errors = [] } = error as { errors?: BuildError[] };
   const { message, loc } = errors[0] ?? (error as Error & BuildError);
+  // Some messages have paths from the folder that Easel runs in, such as `../../maps/editor/a.js`.
   const shorten = (text: string): string =>
     [folder, realpathSync(folder)]
-      .map((path) => path.replaceAll('\\', '/') + '/')
-      .reduce((rest, path) => rest.replaceAll(path, ''), text.replaceAll('\\', '/'));
+      .flatMap((path) => [path, relative(process.cwd(), path)])
+      .filter((path) => path !== '')
+      .map((path) => new RegExp(`(?<![\\w./-])${escapeRegExp(path.replaceAll('\\', '/'))}/`, 'g'))
+      .reduce((rest, path) => rest.replace(path, ''), text.replaceAll('\\', '/'));
   const text = shorten(stripVTControlCharacters(message));
   const [, module, importer] = /failed to resolve import "([^"]+)" from "([^"]+)"/.exec(text) ?? [];
   if (module !== undefined) {
@@ -155,6 +158,10 @@ function problemOf(error: unknown, folder: string): string {
   const [line = ''] = text.trim().split('\n');
   const place = loc ? `${shorten(loc.file ?? '')}:${loc.line}: ` : '';
   return place + line.replace(/^\[\w+\]:? /, '');
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** Lets the code use the same PlayCanvas as the editor: objects of another copy do not mix. */
