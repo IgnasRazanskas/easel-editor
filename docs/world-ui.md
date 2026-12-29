@@ -544,9 +544,10 @@ of the text, fades both with it.
 For a glow around the letters, set a **Shadow Softness** with a **Shadow Offset** of `[0, 0]` and a bright
 **Shadow Color**. The outline makes it wider.
 
-A thick outline together with a far offset leaves less room to fade, so the shadow is less soft then. A shadow
-can also fall on the letter before it, most of all a soft one to the left: move it to the right, or make it
-less soft.
+A soft shadow is behind all letters of its text. A sharp one, and an outline, can cover a part of the letter
+before it, most of all if they are thick or go to the left. Then a little softness, or more **Letter Spacing**,
+helps. A soft shadow costs no draw call either, but its text is drawn twice, and the letters of its font take
+almost twice the [room in their texture](assets.md#font-settings). A font without any soft shadow has none of that.
 
 Scripts change them on the Element:
 

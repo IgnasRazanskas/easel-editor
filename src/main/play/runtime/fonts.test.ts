@@ -116,8 +116,9 @@ it('draws a letter once, when a text needs it or bit by bit, as distances from i
   const at = (x: number): number => pixels[(MARGIN + LETTER / 2) * PAGE + x]!;
   expect(at(MARGIN + LETTER / 2)).toBe(255); // as far inside as it counts
   expect(at(MARGIN + 4) - at(MARGIN + 3)).toBeCloseTo(255 / 32, -1);
-  expect(at(MARGIN)).toBeGreaterThan(127);
-  expect(at(MARGIN - 1)).toBeLessThan(128);
+  const edge = 127.5 + 24;
+  expect(at(MARGIN)).toBeGreaterThan(edge);
+  expect(at(MARGIN - 1)).toBeLessThan(edge);
   expect(at(0)).toBeGreaterThan(0); // room for the largest outline and shadow
 
   // A script writes something new. No other text has asked for these letters.
@@ -164,7 +165,9 @@ it('arranges letters as the settings of the font say, also when they change', as
   lines.element!.lineHeight = 30;
   change({ verticalOffset: 0.5, weight: 1 });
   await vi.waitFor(() => expect(topOf(lines)).toBeCloseTo(top + 16));
-  expect(meshes(lines)[0]!.getParameter('font_sdfIntensity')).toMatchObject({ data: 0.12 });
+  expect(meshes(lines)[0]!.getParameter('font_sdfIntensity')).toMatchObject({
+    data: expect.closeTo(0.12 - (2 * 24) / 255) as number,
+  });
   expect(drawn).toEqual(['A', 'V']); // the pictures are the same
 });
 
@@ -243,4 +246,54 @@ it('draws a soft shadow in the world with a material of its own, which plain tex
   expect(look(label).isSoft).toBe(true);
   label.element!.shadowSoftness = 0;
   expect(look(label)).toEqual(look(plain));
+});
+
+type Font = { data: { chars: Record<string, { width: number }> } };
+
+it('has more room around letters for a soft shadow, and draws all shadows before the first letter', async () => {
+  const label = await addText('ABA');
+  const size = () => (label.element!.font as Font).data.chars['A']!.width;
+  const drawnLetters = () => {
+    const { mesh } = meshes(label)[0]!;
+    const { base, count } = mesh.primitive[0]!;
+    const indices = new Uint16Array(mesh.indexBuffer[0]!.lock() as ArrayBuffer).slice(
+      base,
+      base + count,
+    );
+    const { elements, size } = mesh.vertexBuffer.getFormat() as unknown as {
+      elements: { name: string; offset: number }[];
+      size: number;
+    };
+    const uv = elements.find(({ name }) => name === 'TEXCOORD0')!.offset;
+    const data = new Float32Array(mesh.vertexBuffer.lock() as ArrayBuffer);
+    return [...indices]
+      .filter((_, i) => i % 6 === 0)
+      .map((corner) => ({
+        x: data[(corner * size) / 4]!,
+        isShadow: data[(corner * size + uv) / 4]! >= 2,
+      }));
+  };
+  frame();
+  expect(size()).toBe(LETTER + 2 * MARGIN);
+  const plain = drawnLetters();
+  expect(plain.map(({ isShadow }) => isShadow)).toEqual([false, false, false]);
+
+  label.element!.shadowSoftness = 1;
+  frame();
+  expect(size()).toBe(LETTER + 2 * 25);
+  const soft = drawnLetters();
+  expect(soft.map(({ isShadow }) => isShadow)).toEqual([true, true, true, false, false, false]);
+  expect(soft.slice(0, 3).map(({ x }) => x)).toEqual(soft.slice(3).map(({ x }) => x));
+  // The letters are where they were. Only what is around them is larger.
+  expect(plain[1]!.x - plain[0]!.x).toBeCloseTo(soft[1]!.x - soft[0]!.x);
+
+  // A text that appears letter by letter.
+  label.element!.rangeStart = 1;
+  label.element!.rangeEnd = 2;
+  expect(drawnLetters()).toEqual([soft[1], soft[4]]);
+  label.element!.shadowSoftness = 0;
+  expect(drawnLetters()).toEqual([soft[4]]);
+  label.element!.shadowSoftness = 1;
+  label.element!.rangeEnd = 3;
+  expect(drawnLetters()).toEqual([soft[1], soft[2], soft[4], soft[5]]);
 });

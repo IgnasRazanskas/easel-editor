@@ -19,12 +19,17 @@ import {
 
 /** How large letters are in the texture, in pixels, as the size of the font. */
 const SIZE = 64;
-/** How many pixels the numbers in the texture reach: half inside of the outline, half outside. */
+/** How many pixels the numbers in the texture reach, and which part of them is outside of the outline:
+ * more than inside, for a soft shadow of the thickest outline. */
 const RANGE = 32;
-/** The room around a letter, for the largest weight, outline and shadow. */
-const MARGIN = 14;
+const EDGE = 0.5 + 24 / 255;
 /** How many pixels a shadow with a softness of 1 fades over, on each side of its edge. */
 const SOFTEST = 10;
+/** The room around a letter, for the largest weight, outline and shadow, and if a text with the font has a
+ * soft shadow, also for that. Without one, letters take less room and are drawn faster. */
+const [MARGIN, SOFT_MARGIN] = [14, 25];
+/** What the image coordinates of a letter are moved by where only its soft shadow is drawn. */
+export const SHADOW_PASS = 2;
 /** Pixels on each side of a texture. The offset of a shadow is a part of that. */
 const PAGE = 1024;
 /** What is larger, such as a whole word that is one sign, is drawn smaller. */
@@ -117,14 +122,14 @@ function fadeWithText(device) {
 
 const softShadow = (start, local) => `
 ${start} {
-  ${local} room = ${(MARGIN - 1) / RANGE} - max(abs(shift.x), abs(shift.y)) - grown;
+  ${local} room = ${(SOFT_MARGIN - 1) / RANGE - EDGE} - max(abs(shift.x), abs(shift.y)) - grown;
   ${local} reach = max(min(softness * ${SOFTEST / RANGE}, room), 0.5 / sharpness);
   return smoothstep(-reach, reach, place);
 }`;
 /**
  * How much of a soft shadow there is in a pixel, for the shaders of texts. All lengths are parts of the
- * range of the distances: how far the shadow is moved, how much larger than the letters it is, and how far
- * in it the pixel is. It ends before the room around a letter does.
+ * range of the distances: how far the shadow is moved, how thick the outline is without the distance at the
+ * edge of the letters, and how far in it the pixel is. It ends before the room around a letter does.
  */
 export const softShadowGLSL = softShadow(
   'float softShadow(float softness, vec2 shift, float grown, float sharpness, float place)',
@@ -135,7 +140,10 @@ export const softShadowWGSL = softShadow(
   'let',
 );
 
-/** Lets materials with SOFT_SHADOW have a `shadow_softness`. All others stay as they are. */
+/**
+ * Lets materials with SOFT_SHADOW have a `shadow_softness`. All others stay as they are. The mesh has every
+ * letter twice: first the shadows of all, moved by SHADOW_PASS, so that none falls on another letter.
+ */
 function withSoftShadow(code, language) {
   if (code.includes('SOFT_SHADOW')) return code;
   const isGLSL = language === SHADERLANGUAGE_GLSL;
@@ -158,20 +166,36 @@ function withSoftShadow(code, language) {
       ];
   const hard = 'tcolor = mix(scolor, tcolor, outline);';
   const grown = `${thickness} - edge`;
-  const soft = `softShadow(${softness}, ${offset} / unitRange, 0.5 + ${grown}, screenPxRange, sigDistShdw + ${grown})`;
+  const soft = `softShadow(${softness}, ${offset} / unitRange, ${grown}, screenPxRange, sigDistShdw + ${grown})`;
   const shade = `${isGLSL ? 'vec4' : 'vec4f'}(${color}.rgb * ${color}.a, ${color}.a)`;
-  return code
-    .replace(
-      start,
-      `#ifdef SOFT_SHADOW
+  const pair = isGLSL ? 'vec2' : 'vec2f';
+  const [head, body] = code.split(start);
+  const opening = body.indexOf('{') + 1;
+  const place = `
+#ifdef SOFT_SHADOW
+  ${isGLSL ? 'bool' : 'let'} isShadow = vUv0.x > ${SHADOW_PASS - 0.5};
+  ${isGLSL ? 'vec2' : 'let'} letterUv = vUv0 - ${isGLSL ? `(isShadow ? ${pair}(${SHADOW_PASS}.0, 0.0) : ${pair}(0.0))` : `select(${pair}(0.0), ${pair}(${SHADOW_PASS}.0, 0.0), isShadow)`};
+#else
+  ${isGLSL ? 'vec2' : 'let'} letterUv = vUv0;
+#endif`;
+  const functions = `#ifdef SOFT_SHADOW
 ${uniform}${isGLSL ? softShadowGLSL : softShadowWGSL}
 #endif
-${start}`,
-    )
+`;
+  return [
+    head,
+    functions,
+    start,
+    body.slice(0, opening),
+    place,
+    body.slice(opening).replaceAll('vUv0', 'letterUv'),
+  ]
+    .join('')
     .replace(
       hard,
       `#ifdef SOFT_SHADOW
-  tcolor += (1.0 - outline) * ${soft} * color.a * ${shade};
+  // Behind letters that are see-through, there is none.
+  if (isShadow) { tcolor = (1.0 - outline * (1.0 - color.a)) * ${soft} * color.a * ${shade}; }
 #else
   ${hard}
 #endif`,
@@ -196,6 +220,9 @@ class DistanceFont extends EventHandler {
   /** The names of the fonts to look for letters in, as in CSS, and the files of all but the first. */
   families = '';
   fallbacks = [];
+  /** The room around its letters, and whether a text needs more. */
+  margin = MARGIN;
+  needsRoom = false;
   /** What texts multiply their line height with. */
   lineSpacing = 1;
   /** How much higher letters are. */
@@ -238,8 +265,9 @@ class DistanceFont extends EventHandler {
     this.fallbacks = urls;
     this.lineSpacing = lineSpacing;
     this.rise = verticalOffset * UNIT;
-    // What the shader adds to the numbers in the texture, half of which are on each side of the outline.
-    this.intensity = this.data.intensity = (2 * weight * (weight > 0 ? BOLD : THIN) * SIZE) / RANGE;
+    // Tells the shader which number is at the edge of the letters: 0 stands for the one in the middle.
+    const bolder = (weight * (weight > 0 ? BOLD : THIN) * SIZE) / RANGE;
+    this.intensity = this.data.intensity = 1 - 2 * (EDGE - bolder);
     if (this.families !== families.join()) {
       this.families = families.join();
       this.start();
@@ -317,12 +345,29 @@ class DistanceFont extends EventHandler {
     const found = this.drawn.get(letter) ?? this.draw(letter, false);
     if (found) this.letters[letter] = found;
     else this.waiting.add(letter);
-    if (!unfinished.has(this)) this.app.once('prerender', this.finish, this);
-    unfinished.add(this);
+    this.finishLater();
     return found;
   }
 
+  /** Makes its letters again with room for a soft shadow, before the next frame. */
+  makeRoom() {
+    if (this.margin === SOFT_MARGIN || this.needsRoom) return;
+    this.needsRoom = true;
+    this.finishLater();
+  }
+
+  finishLater() {
+    if (!unfinished.has(this)) this.app.once('prerender', this.finish, this);
+    unfinished.add(this);
+  }
+
   finish() {
+    if (this.needsRoom && this.textures) {
+      this.needsRoom = false;
+      this.margin = SOFT_MARGIN;
+      this.start();
+      this.fire('render');
+    }
     unfinished.delete(this);
     this.app.off('prerender', this.finish, this);
     if (!this.textures) return;
@@ -356,7 +401,7 @@ class DistanceFont extends EventHandler {
 
   /** @returns What the engine knows about a letter, or undefined if there is no room for it. */
   draw(letter, canAddPage) {
-    const picture = drawLetter(letter, this.families);
+    const picture = drawLetter(letter, this.families, this.margin);
     const { size, scale, left, below, width } = picture;
     let map = this.pages.length - 1;
     let place = size === 0 ? { x: 0, y: 0 } : findRoom(this.pages[map], size);
@@ -474,7 +519,7 @@ function measureLine(family) {
 let brush;
 function getBrush() {
   if (brush) return brush;
-  const side = (LARGEST + 2 * MARGIN) * DETAIL;
+  const side = (LARGEST + 2 * SOFT_MARGIN) * DETAIL;
   const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side });
   brush = canvas.getContext('2d', { willReadFrequently: true });
   brush.fillStyle = '#fff';
@@ -503,7 +548,7 @@ function measureKerning(pair, families) {
  *   for the engine, where the letter starts in it, how far it goes below the baseline, and how far the
  *   next one is.
  */
-function drawLetter(letter, families) {
+function drawLetter(letter, families, margin) {
   const brush = getBrush();
   const measure = (fontSize) => {
     brush.font = `${fontSize * DETAIL}px ${families}`;
@@ -523,16 +568,17 @@ function drawLetter(letter, families) {
   const { left, up, width, ink } = box;
   const scale = fontSize / UNIT;
   if (Math.min(...ink) <= 0) return { size: 0, scale, left: 0, below: 0, width };
-  const size = Math.max(...ink) + 2 * MARGIN;
+  const size = Math.max(...ink) + 2 * margin;
   const side = size * DETAIL;
   brush.clearRect(0, 0, side, side);
-  brush.fillText(letter, (left + MARGIN) * DETAIL, (up + MARGIN) * DETAIL);
+  brush.fillText(letter, (left + margin) * DETAIL, (up + margin) * DETAIL);
   return {
     size,
     scale,
-    left: left + MARGIN,
-    below: size - up - MARGIN,
+    left: left + margin,
+    below: size - up - margin,
     width,
+    margin,
     image: brush.getImageData(0, 0, side, side),
   };
 }
@@ -548,7 +594,7 @@ const INSIDE = OUTSIDE.map((_, i) => OUTSIDE[255 - i]);
 let room = { count: 0 };
 
 /** Writes how far each pixel of a letter is from its outline into the texture, brighter inside. */
-function measureDistances({ size, image }, pixels, { x, y }, format) {
+function measureDistances({ size, image, margin }, pixels, { x, y }, format) {
   const { data } = image;
   const side = size * DETAIL;
   const count = side * side;
@@ -569,14 +615,14 @@ function measureDistances({ size, image }, pixels, { x, y }, format) {
     inside[i] = INSIDE[covered];
   }
   // The letter has empty pixels around it, so that inside of it there is nothing to do for them.
-  const margin = (MARGIN - 1) * DETAIL;
-  for (let column = margin; column < side - margin; column++) {
+  const empty = (margin - 1) * DETAIL;
+  for (let column = empty; column < side - empty; column++) {
     scan(outside, values, column, side, side);
     scan(inside, values, column, side, side);
   }
   for (let row = 0; row < side; row++) {
     spread(outside, values, bounds, nearest, row * side, side);
-    if (row < margin || row >= side - margin) continue;
+    if (row < empty || row >= side - empty) continue;
     spread(inside, values, bounds, nearest, row * side, side);
   }
   const channels = format === PIXELFORMAT_L8 ? 1 : 4;
@@ -589,7 +635,7 @@ function measureDistances({ size, image }, pixels, { x, y }, format) {
           distance += Math.sqrt(inside[at + j]) - Math.sqrt(outside[at + j]);
         }
       }
-      const value = 0.5 + distance / DETAIL ** 3 / RANGE;
+      const value = EDGE + distance / DETAIL ** 3 / RANGE;
       const to = ((y + row) * PAGE + x + column) * channels;
       const shade = Math.round(Math.min(1, Math.max(0, value)) * 255);
       for (let i = 0; i < channels; i++) pixels[to + i] = shade;

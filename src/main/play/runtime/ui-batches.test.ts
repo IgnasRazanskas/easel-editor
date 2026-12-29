@@ -230,9 +230,18 @@ it('draws texts with outlines and shadows of their own with one draw call', () =
 
   shadow.element!.shadowSoftness = 0.5;
   shadow.element!.shadowOffset = new Vec2(0, 0);
-  expect(draw()).toEqual([4 * 2 + 1]);
+  // Its shadows and then its letters. Where the image is read tells which is which.
+  expect(draw()).toEqual([5 * 2 + 1]);
+  expect([6, 7, 8, 9].map((quad) => rectangle(quad).u[0]! >= 2)).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ]);
   expect(styles()[2]).toEqual([0, ...range, 0, 0, 0.5, 0, ...none, 0, 0, 1, 1]);
 
+  shadow.element!.shadowSoftness = 0;
+  shadow.element!.shadowOffset = new Vec2(1, 0.5);
   alike.element!.outlineThickness = 1;
   expect(draw()).toEqual([4 * 2 + 1]);
   expect(slots()).toEqual([8, 16, 24, 32, -1]);

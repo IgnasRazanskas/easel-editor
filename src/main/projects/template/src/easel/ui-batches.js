@@ -19,7 +19,7 @@ import {
   VertexBuffer,
   VertexFormat,
 } from 'playcanvas';
-import { softShadowGLSL, softShadowWGSL } from './fonts.js';
+import { SHADOW_PASS, softShadowGLSL, softShadowWGSL } from './fonts.js';
 import {
   cutShape,
   letterGradient,
@@ -62,6 +62,8 @@ const TOLERANCE = 1e-5;
 /** How many styles the texts of one draw call can have, and the numbers of each, in groups of four. */
 const STYLES = 16;
 const STYLE = 16;
+/** Where in those the softness of the shadow is. Above 0, each letter is there twice, first as a shadow. */
+const SOFTNESS = 6;
 
 const eachImage = (line) => Array.from({ length: IMAGES }, (_, i) => line(i)).join('\n');
 
@@ -98,6 +100,8 @@ float distanceAt(float image, vec2 uv) {
 }
 ${softShadowGLSL}
 vec4 textColor(vec2 uvWidth) {
+  bool isShadow = vUv.x > ${SHADOW_PASS - 0.5};
+  vec2 uv = isShadow ? vUv - vec2(${SHADOW_PASS}.0, 0.0) : vUv;
   float number = floor((vImage + 0.5) / ${IMAGES}.0);
   float image = vImage - number * ${IMAGES}.0;
   int style = (int(number) - 1) * ${STYLE / 4};
@@ -106,20 +110,22 @@ vec4 textColor(vec2 uvWidth) {
   float softness = ui_styles[style + 1].z;
   vec4 outlineColor = ui_styles[style + 2];
   vec4 shadowColor = ui_styles[style + 3];
-  float place = distanceAt(image, vUv) - look.y;
+  float place = distanceAt(image, uv) - look.y;
   float sharpness = max(0.5 * dot(look.zw, 1.0 / uvWidth), 2.5);
   float inside = clamp(sharpness * place + 0.5, 0.0, 1.0);
   float outline = clamp(sharpness * (place + look.x) + 0.5, 0.0, 1.0);
   // A gradient goes on around the letters, where only their outline is.
   vec4 plain = clamp(vColor, 0.0, 1.0);
+  if (isShadow) {
+    float grown = look.x - look.y;
+    float shadow = softShadow(softness, offset / look.zw, grown, sharpness, distanceAt(image, uv - offset) + grown);
+    // Behind letters that are see-through, there is none.
+    return vec4(shadowColor.rgb, shadow * (1.0 - outline * (1.0 - plain.a)) * shadowColor.a * plain.a);
+  }
   vec4 color = outline > inside ? outline * vec4(outlineColor.rgb * outlineColor.a, outlineColor.a) : vec4(0.0);
   color = mix(color, vec4(plain.rgb, 1.0), inside);
-  if (softness > 0.0) {
-    float grown = look.x - look.y;
-    float shadow = softShadow(softness, offset / look.zw, 0.5 + grown, sharpness, distanceAt(image, vUv - offset) + grown);
-    color += (1.0 - outline) * shadow * vec4(shadowColor.rgb * shadowColor.a, shadowColor.a);
-  } else if (offset != vec2(0.0)) {
-    float shadow = clamp(sharpness * (distanceAt(image, vUv - offset) - look.y + look.x) + 0.5, 0.0, 1.0);
+  if (softness == 0.0 && offset != vec2(0.0)) {
+    float shadow = clamp(sharpness * (distanceAt(image, uv - offset) - look.y + look.x) + 0.5, 0.0, 1.0);
     vec4 behind = shadow > outline ? shadow * vec4(shadowColor.rgb * shadowColor.a, shadowColor.a) : color;
     color = mix(behind, color, outline);
   } 
@@ -168,7 +174,9 @@ fn distanceAt(uv: vec2f, image: f32, dx: vec2f, dy: vec2f) -> f32 {
   return max(min(color.r, color.g), min(max(color.r, color.g), color.b));
 }
 ${softShadowWGSL}
-fn textColor(uv: vec2f, slot: f32, plain: vec4f, dx: vec2f, dy: vec2f) -> vec4f {
+fn textColor(place_in: vec2f, slot: f32, plain: vec4f, dx: vec2f, dy: vec2f) -> vec4f {
+  let isShadow = place_in.x > ${SHADOW_PASS - 0.5};
+  let uv = select(place_in, place_in - vec2f(${SHADOW_PASS}.0, 0.0), isShadow);
   let number = floor((slot + 0.5) / ${IMAGES}.0);
   let image = slot - number * ${IMAGES}.0;
   let style = (i32(number) - 1) * ${STYLE / 4};
@@ -182,13 +190,14 @@ fn textColor(uv: vec2f, slot: f32, plain: vec4f, dx: vec2f, dy: vec2f) -> vec4f 
   let sharpness = max(0.5 * dot(look.zw, 1.0 / uvWidth), 2.5);
   let inside = clamp(sharpness * place + 0.5, 0.0, 1.0);
   let outline = clamp(sharpness * (place + look.x) + 0.5, 0.0, 1.0);
+  if (isShadow) {
+    let grown = look.x - look.y;
+    let shadow = softShadow(softness, offset / look.zw, grown, sharpness, distanceAt(uv - offset, image, dx, dy) + grown);
+    return vec4f(shadowColor.rgb, shadow * (1.0 - outline * (1.0 - plain.a)) * shadowColor.a * plain.a);
+  }
   var color = select(vec4f(0.0), outline * vec4f(outlineColor.rgb * outlineColor.a, outlineColor.a), outline > inside);
   color = mix(color, vec4f(plain.rgb, 1.0), inside);
-  if (softness > 0.0) {
-    let grown = look.x - look.y;
-    let shadow = softShadow(softness, offset / look.zw, 0.5 + grown, sharpness, distanceAt(uv - offset, image, dx, dy) + grown);
-    color += (1.0 - outline) * shadow * vec4f(shadowColor.rgb * shadowColor.a, shadowColor.a);
-  } else if (any(offset != vec2f(0.0))) {
+  if (softness == 0.0 && any(offset != vec2f(0.0))) {
     let shadow = clamp(sharpness * (distanceAt(uv - offset, image, dx, dy) - look.y + look.x) + 0.5, 0.0, 1.0);
     let behind = select(color, shadow * vec4f(shadowColor.rgb * shadowColor.a, shadowColor.a), shadow > outline);
     color = mix(behind, color, outline);
@@ -751,15 +760,18 @@ class UiBatches {
     const { base, count } = mesh.mesh.primitive[0];
     const first = isText ? base / 6 : 0;
     const last = isText ? (base + count) / 6 : 1;
-    for (let quad = first; quad < last; quad++) {
-      this.polygon.length = 0;
-      for (const corner of isText ? [0, 1, 2, 3] : [2, 0, 1, 3]) {
-        const at = (quad * 4 + corner) * size;
-        const [x, y] = [data[at + place], data[at + place + 1]];
-        this.addPoint(mesh, x, y, data[at + uv], data[at + uv + 1]);
-        if (colorAt) this.polygon.push(...colorAt(quad, x, y));
+    // All shadows come before the first letter, so that none falls on a letter.
+    for (const pass of part.style?.[SOFTNESS] > 0 ? [SHADOW_PASS, 0] : [0]) {
+      for (let quad = first; quad < last; quad++) {
+        this.polygon.length = 0;
+        for (const corner of isText ? [0, 1, 2, 3] : [2, 0, 1, 3]) {
+          const at = (quad * 4 + corner) * size;
+          const [x, y] = [data[at + place], data[at + place + 1]];
+          this.addPoint(mesh, x, y, data[at + uv] + pass, data[at + uv + 1]);
+          if (colorAt) this.polygon.push(...colorAt(quad, x, y));
+        }
+        this.addQuad(part, colorAt ? null : color);
       }
-      this.addQuad(part, colorAt ? null : color);
     }
   }
 

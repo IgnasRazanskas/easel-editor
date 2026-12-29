@@ -1,8 +1,12 @@
 import {
   BLEND_PREMULTIPLIED,
+  BUFFER_DYNAMIC,
   Color,
   ElementComponent,
   ElementComponentSystem,
+  IndexBuffer,
+  INDEXFORMAT_UINT16,
+  INDEXFORMAT_UINT32,
   Mesh,
   PIXELFORMAT_RGBA8,
   PRIMITIVE_TRIANGLES,
@@ -18,6 +22,7 @@ import {
   VertexBuffer,
   VertexFormat,
 } from 'playcanvas';
+import { SHADOW_PASS } from './fonts.js';
 
 /**
  * Round corners, borders, gradients and soft shadows of Elements, which the engine does not have. The
@@ -601,17 +606,30 @@ const WHITE = new Float32Array([1, 1, 1, 1]);
 class TextLook {
   /** Whether the letters have the colors of a gradient. */
   isColored = false;
+  /** Whether each letter is in the mesh once more behind all of them, for its soft shadow. */
+  isDouble = false;
+  /** What is in the index buffers with room for that, by the mesh. */
+  orders = new WeakMap();
 
   constructor(element, shape) {
     this.element = element;
     this.shape = shape;
     const text = (this.text = element._text);
     const { _updateMeshes: updateMeshes, _updateMaterial: updateMaterial } = text;
-    this.arrange = () => updateMeshes.call(text);
+    const { _updateRenderRange: updateRange } = text;
+    this.arrange = () => {
+      updateMeshes.call(text);
+      this.isDouble = this.softness > 0;
+      if (this.isDouble) this.addShadows();
+    };
     text._updateMeshes = () => {
-      if (this.hasGradient()) this.makeRoom();
+      this.makeRoom();
       this.arrange();
-      this.update();
+      this.show();
+    };
+    text._updateRenderRange = () => {
+      updateRange.call(text);
+      this.order();
     };
     text._updateMaterial = (isScreenSpace) => {
       updateMaterial.call(text, isScreenSpace);
@@ -624,29 +642,95 @@ class TextLook {
     return shape.isUsed && shape.values.gradient !== 'none' && !element._isScreenSpace();
   }
 
+  /** That of the shadow in the world. An overlay has its own shader for it. */
+  get softness() {
+    return this.element._isScreenSpace() ? 0 : this.shape.values.shadowSoftness;
+  }
+
   /** @returns {import('playcanvas').MeshInstance[]} */
   get meshes() {
     return this.text._meshInfo.map(({ meshInstance }) => meshInstance).filter(Boolean);
   }
 
+  /** Makes the meshes large enough for soft shadows, and for the colors of a gradient. */
   makeRoom() {
     const { graphicsDevice } = this.element.system.app;
-    const format = letterFormat(graphicsDevice);
+    const [hasGradient, isSoft] = [this.hasGradient(), this.softness > 0];
     let isNew = false;
-    for (const { mesh } of this.meshes) {
+    for (const { count, meshInstance } of this.text._meshInfo) {
+      if (!meshInstance) continue;
+      const { mesh } = meshInstance;
       const { vertexBuffer } = mesh;
-      if (vertexBuffer.getFormat() === format) continue;
-      mesh.vertexBuffer = new VertexBuffer(graphicsDevice, format, vertexBuffer.numVertices);
+      const format = hasGradient ? letterFormat(graphicsDevice) : vertexBuffer.getFormat();
+      const corners = isSoft ? count * 4 * 2 : vertexBuffer.numVertices;
+      if (vertexBuffer.getFormat() === format && vertexBuffer.numVertices === corners) continue;
+      mesh.vertexBuffer = new VertexBuffer(graphicsDevice, format, corners);
       vertexBuffer.destroy();
       isNew = true;
+      if (!isSoft || this.orders.has(mesh)) continue;
+      const size = corners > 65535 ? INDEXFORMAT_UINT32 : INDEXFORMAT_UINT16;
+      mesh.indexBuffer[0].destroy();
+      mesh.indexBuffer[0] = new IndexBuffer(
+        graphicsDevice,
+        size,
+        (corners / 4) * 6,
+        BUFFER_DYNAMIC,
+      );
+      this.orders.set(mesh, '');
     }
     return isNew;
   }
 
+  /** Copies all letters behind the last one, for their shadows. */
+  addShadows() {
+    for (const { mesh } of this.meshes) {
+      const { vertexBuffer } = mesh;
+      const { elements, size } = vertexBuffer.getFormat();
+      const uv = elements.find(({ name }) => name === SEMANTIC_TEXCOORD0).offset / 4;
+      const data = new Float32Array(vertexBuffer.lock());
+      const half = data.length / 2;
+      // As whole numbers, as four small ones of a color together may not be a number.
+      new Uint32Array(data.buffer).copyWithin(half, 0, half);
+      for (let at = half + uv; at < data.length; at += size / 4) data[at] += SHADOW_PASS;
+      vertexBuffer.unlock();
+    }
+  }
+
+  /** Has the shadows of the letters to be seen drawn first, then these letters. */
+  order() {
+    for (const { count: letters, meshInstance } of this.text._meshInfo) {
+      const mesh = meshInstance?.mesh;
+      if (!mesh || !this.orders.has(mesh)) continue;
+      const [range] = mesh.primitive;
+      const [first, count] = this.isDouble ? [range.base / 6, range.count / 6] : [0, letters];
+      const order = `${this.isDouble} ${first} ${count}`;
+      if (this.isDouble) Object.assign(range, { base: 0, count: count * 2 * 6 });
+      if (this.orders.get(mesh) === order) continue;
+      this.orders.set(mesh, order);
+      const [buffer] = mesh.indexBuffer;
+      const List = buffer.format === INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array;
+      const list = new List(buffer.lock());
+      let at = 0;
+      for (const start of this.isDouble ? [letters + first, first] : [0]) {
+        for (let i = start; i < start + count; i++) {
+          for (const corner of [0, 1, 3, 2, 3, 1]) list[at++] = i * 4 + corner;
+        }
+      }
+      buffer.unlock();
+    }
+  }
+
+  /** Shows it after a change of the Element. */
   update() {
-    const { element, shape, text } = this;
-    if (!text._font || !text._material) return;
-    const softness = element._isScreenSpace() ? 0 : shape.values.shadowSoftness;
+    if (this.show()) this.text._updateRenderRange();
+  }
+
+  /** @returns Whether it had to arrange the letters again. */
+  show() {
+    const { shape, text } = this;
+    if (!text._font || !text._material) return false;
+    if (shape.values.shadowSoftness > 0) text._font.makeRoom?.();
+    const { softness } = this;
     const base = softness > 0 ? softMaterial(text._material) : text._material;
     const hasGradient = this.hasGradient();
     const material = hasGradient ? fadingMaterial(base) : base;
@@ -654,26 +738,28 @@ class TextLook {
       if (mesh.material !== material) mesh.material = material;
       if (softness > 0) mesh.setParameter('shadow_softness', softness);
     }
-    if (hasGradient) this.showGradient();
-    else if (this.isColored) {
-      this.isColored = false;
+    const isNew = this.makeRoom();
+    if (this.isColored && !hasGradient) {
       for (const mesh of this.meshes) mesh.setParameter('mesh_color', text._colorUniform);
-      this.arrange();
     }
+    const isOutdated = isNew || this.isDouble !== softness > 0 || (this.isColored && !hasGradient);
+    if (isOutdated) this.arrange();
+    this.isColored = hasGradient;
+    if (hasGradient) this.showGradient();
+    return isOutdated;
   }
 
   showGradient() {
     const { element, shape, text } = this;
-    this.isColored = true;
-    if (this.makeRoom()) this.arrange();
     const { start, end } = shape.colors(text._colorUniform);
     for (const mesh of this.meshes) {
       const along = letterGradient(element, mesh);
       if (!along) continue;
       const { vertexBuffer } = mesh.mesh;
       const data = new Float32Array(vertexBuffer.lock());
+      const letters = vertexBuffer.numVertices / 4 / (this.isDouble ? 2 : 1);
       for (let at = 0, i = 0; at < data.length; at += LETTER_CORNER, i++) {
-        const part = along(Math.floor(i / 4), data[at], data[at + 1]);
+        const part = along(Math.floor(i / 4) % letters, data[at], data[at + 1]);
         data.set(mixColors(start, end, part), at + LETTER_COLOR);
       }
       vertexBuffer.unlock();
@@ -685,5 +771,6 @@ class TextLook {
   destroy() {
     delete this.text._updateMeshes;
     delete this.text._updateMaterial;
+    delete this.text._updateRenderRange;
   }
 }

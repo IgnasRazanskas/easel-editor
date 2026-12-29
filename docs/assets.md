@@ -149,7 +149,8 @@ const font = await projectAssets(app).load('fonts/Title.ttf');
 font.resource.updateTextures('你好，世界');
 ```
 
-A font has a texture of 1024 × 1024 pixels, with room for about 200 letters, and gets another one when it
+A font has a texture of 1024 × 1024 pixels, with room for about 200 letters (about 120 if a text with it has a
+[soft shadow](world-ui.md#outline-and-shadow)), and gets another one when it
 is full. Color emoji are drawn in one color, as only their outline is kept: use an image for them. Only
 `.ttf` files are fonts for Elements.
 
