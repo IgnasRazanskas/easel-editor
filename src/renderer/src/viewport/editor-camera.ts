@@ -6,7 +6,7 @@ import {
 } from 'playcanvas';
 import type { Vec3 } from '../core/math';
 import { startPointerDrag } from '../ui/pointer-drag';
-import { CLICK_MS, CLICK_TOLERANCE_PX } from './right-click';
+import { CLICK_MS, CLICK_TOLERANCE_PX, FLY_KEYS } from './right-click';
 import {
   alignTo,
   cameraPosition,
@@ -36,7 +36,6 @@ const PAN_PIXELS_PER_FLY_SECOND = 1000;
 const SHIFT_SPEED_MULTIPLIER = 3;
 const SCROLL_STEP_FACTOR = 1.15;
 const KEYBOARD_ZOOM_STEPS_PER_SECOND = 8;
-const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
 // In Iso, the camera stands back at least this many view half-heights from the pivot.
 const ORTHO_DEPTH_HEIGHTS = 2;
 // Flatter than this the ground is edge on and not drawn, so it needs no room.

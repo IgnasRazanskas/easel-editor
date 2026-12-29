@@ -2,12 +2,17 @@
 export const CLICK_TOLERANCE_PX = 4;
 /** How long the button may be down for a right click. Holding it longer is for flying the camera. */
 export const CLICK_MS = 400;
+/** These fly the camera while the right button is down, however short that is. */
+export const FLY_KEYS: ReadonlySet<string> = new Set([
+  ...['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE'],
+]);
 /** How long after letting go of the button the browser may take to ask for a context menu. */
 const MENU_REQUEST_MS = 300;
 
 /**
  * Tells when the right mouse button is pressed and soon released on an element without moving the
- * mouse. Holding it, or moving, flies the camera instead, which is not a click.
+ * mouse. Holding it, moving, or pressing one of the {@link FLY_KEYS} flies the camera instead, which
+ * is not a click.
  *
  * It goes by the button only. The browser asks for a context menu at another time on each system,
  * and not at all while the pointer is locked. Its request is stopped, because it would close the
@@ -22,7 +27,7 @@ export function listenForRightClick(
   const abort = new AbortController();
   const capture = { signal: abort.signal, capture: true };
   let press: { pointerId: number; x: number; y: number; time: number } | null = null;
-  let isDrag = false;
+  let isFlight = false;
   /** Until when a context menu request belongs to the last press. */
   let ignoreUntil = 0;
 
@@ -40,7 +45,7 @@ export function listenForRightClick(
     (e) => {
       if (e.button !== 2) return;
       press = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, time: performance.now() };
-      isDrag = false;
+      isFlight = false;
     },
     { signal: abort.signal },
   );
@@ -49,7 +54,15 @@ export function listenForRightClick(
     'pointermove',
     (e) => {
       if (!press || e.pointerId !== press.pointerId) return;
-      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_TOLERANCE_PX) isDrag = true;
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_TOLERANCE_PX)
+        isFlight = true;
+    },
+    capture,
+  );
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (press && FLY_KEYS.has(e.code)) isFlight = true;
     },
     capture,
   );
@@ -61,7 +74,7 @@ export function listenForRightClick(
       const now = performance.now();
       press = null;
       ignoreUntil = now + MENU_REQUEST_MS;
-      if (!isDrag && now - time < CLICK_MS) onClick(x, y);
+      if (!isFlight && now - time < CLICK_MS) onClick(x, y);
     },
     capture,
   );

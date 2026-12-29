@@ -62,6 +62,19 @@ it('ignores a drag, also one that comes back, and holding the button', () => {
   expect(clicks).toEqual([]);
 });
 
+it('ignores a short flight with the keys, but not other keys', () => {
+  const press = (code: string) =>
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+  pointer('pointerdown', 30);
+  press('KeyD');
+  pointer('pointerup', 30);
+  expect(clicks).toEqual([]);
+  pointer('pointerdown', 30);
+  press('ShiftLeft');
+  pointer('pointerup', 30);
+  expect(clicks).toHaveLength(1);
+});
+
 it('ignores the other buttons', () => {
   pointer('pointerdown', 30, 0);
   pointer('pointerup', 30, 0);

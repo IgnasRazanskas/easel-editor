@@ -555,7 +555,7 @@ graphics card and the processor to the game.
   inside the active one. With nothing selected it is the menu of empty space: the create entries,
   **Paste**, **Expand All** and **Collapse All**. The click does not change the selection. Moving
   the mouse with the button down, or holding it longer, is for flying the camera: it hides the mouse
-  pointer and opens no menu.
+  pointer and opens no menu. Pressing one of the flying keys meanwhile opens no menu either.
 - **Duplicate Linked**, in that menu, first saves each selected top-level object that is not a prefab instance
   as a new prefab, `public/prefabs/<Name>.prefab.json` (`<Name> 1`, `<Name> 2`, … if the name is
   taken), turning the object into an instance of it, and then duplicates it, so the copy is an
