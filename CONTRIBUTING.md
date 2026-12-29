@@ -79,8 +79,9 @@ npm run build
 npm run test:e2e     # end-to-end tests against the built app
 ```
 
-CI runs the same steps on every push and pull request, and the end-to-end tests on Linux and Windows. A
-pull request can be merged only when the **CI passed** check is green.
+CI runs the same steps on every push and pull request, on Linux. A pull request can be merged only when
+the **CI passed** check is green. The computers of GitHub with Windows are too slow for the end-to-end
+tests, so run those on a PC with Windows before a release.
 
 `npm run format` fixes formatting.
 
