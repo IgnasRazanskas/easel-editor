@@ -322,7 +322,17 @@ It also sets **Margin** to `[0, 0, 0, 0]` and the Transform's position X and Y t
 the Element sits flush against the chosen corner or edge. **Width** and **Height** are not changed;
 a stretched axis ignores its size. Change the position or margin afterwards to add an inset. The
 buttons whose anchor matches the current one are outlined. With several Elements selected, a click
-applies to all of them. There is no preset field in files; write the values yourself:
+applies to all of them.
+
+**`Ctrl`+click** a button (`Cmd` on a Mac) to move only the anchor and leave the Element where it is on
+the screen. The Transform's position or, on a stretched axis, **Margin** changes to make up for it.
+**Pivot** stays, and an axis that is no longer stretched gets the **Width** or **Height** it has at that
+moment. That is one undo step, named **Move Anchor**. It suits an Element that is already in its place and
+only needs the right anchor, such as a button at the bottom right that is still anchored to the middle. The
+[arrows in the Scene view](#anchor-arrows) do the same. In a Layout Group, and outside of a Screen, only
+**Anchor** changes.
+
+There is no preset field in files; write the values yourself:
 
 ```json
 [

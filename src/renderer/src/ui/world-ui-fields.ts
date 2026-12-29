@@ -8,6 +8,7 @@ import { objectField } from './object-field';
 import type { Editor } from '../core/editor';
 import { labelFromName } from '../core/naming';
 import type { ProjectLibrary } from '../core/project-library';
+import { moveAnchor, type AnchoredElement, type Quad } from '../core/ui-anchors';
 import { assetField } from './asset-field';
 import { h } from './dom';
 import {
@@ -134,6 +135,8 @@ const ROWS: readonly AnchorSpan[] = [
   ['Stretch', 0, 1, 0.5],
 ];
 
+const KEEP_HINT = 'Ctrl+click: move only the anchor, and leave the Element where it is';
+
 function presetName(column: AnchorSpan, row: AnchorSpan): string {
   if (column[0] === 'Stretch' && row[0] === 'Stretch') return 'Stretch All';
   if (column[0] === 'Stretch') return `${row[0]}, Stretch Width`;
@@ -154,24 +157,52 @@ function presetIcon([, left, right]: AnchorSpan, [, bottom, top]: AnchorSpan): H
   return h('span', { class: 'anchor-preset-icon' }, mark);
 }
 
+/** Gives an Element another anchor, and leaves it where it is. */
+function changeAnchor(editor: Editor, target: WorldUiComponent, anchor: Quad): void {
+  const object = target.gameObject;
+  const place = object && editor.placeOfUi(object);
+  if (!place) return target.setProperty('anchor', [...anchor]);
+  const element = {
+    anchor: target.getProperty('anchor') as Quad,
+    pivot: target.getProperty('pivot') as AnchoredElement['pivot'],
+    margin: target.getProperty('margin') as Quad,
+    position: object.transform.position,
+  };
+  const { properties, position } = moveAnchor(element, place, anchor);
+  target.setProperties(properties);
+  object.transform.setPosition(position);
+}
+
 /**
  * Buttons that put an Element in a corner, on an edge or in the middle of its parent, or stretch
  * it over the parent. They set the anchor and pivot, clear the margin and move it to the anchor.
+ * With `Ctrl` only the anchor goes there, and the Element stays where it is.
  */
 function anchorPresetField(editor: Editor, targets: readonly WorldUiComponent[]): Field {
   const buttons = ROWS.flatMap((row) =>
     COLUMNS.map((column) => {
       const name = presetName(column, row);
-      const anchor = [column[1], row[1], column[2], row[2]];
+      const anchor = [column[1], row[1], column[2], row[2]] as const;
+      const title = `${name}\n${KEEP_HINT}`;
       const button = h(
         'button',
-        { class: 'anchor-preset', attrs: { type: 'button', title: name, 'aria-label': name } },
+        { class: 'anchor-preset', attrs: { type: 'button', title, 'aria-label': name } },
         presetIcon(column, row),
       );
-      button.addEventListener('click', () => {
+      button.addEventListener('click', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          editor.history.transact('Move Anchor', () => {
+            for (const target of targets) changeAnchor(editor, target, anchor);
+          });
+          return;
+        }
         editor.history.transact('Anchor Preset', () => {
           for (const target of targets) {
-            target.setProperties({ anchor, pivot: [column[3], row[3]], margin: [0, 0, 0, 0] });
+            target.setProperties({
+              anchor: [...anchor],
+              pivot: [column[3], row[3]],
+              margin: [0, 0, 0, 0],
+            });
             const transform = target.gameObject?.transform;
             if (transform) transform.setPosition([0, 0, transform.position[2]]);
           }

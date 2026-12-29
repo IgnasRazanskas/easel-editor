@@ -32,6 +32,7 @@ import {
   SNAP_AMOUNTS,
   type SnapSettings,
 } from './snapping';
+import type { UiPlace } from './ui-anchors';
 import { coversWindow, isInOverlay, isOverlayScreen, screenOf } from './ui-screens';
 import { buildUiTemplate, UI_TEMPLATES, type UiNode, type UiTemplate } from './ui-templates';
 import { valuesEqual } from './values';
@@ -197,6 +198,11 @@ export class Editor {
   readonly isGame: boolean;
   /** Creating prefabs and editing their instances. */
   readonly prefabs = new PrefabActions(this);
+  /**
+   * How large a UI Element and what it is in are now, which the scene view sets and tells. Null for one
+   * that its anchor does not place, and without a view.
+   */
+  placeOfUi: (object: GameObject) => UiPlace | null = () => null;
 
   /** The history of the open scene, also while a prefab is open in prefab mode. */
   private readonly sceneHistory: History;

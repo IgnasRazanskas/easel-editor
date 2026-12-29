@@ -139,6 +139,24 @@ describe('anchor presets', () => {
     expect(preset('Top, Stretch Width').getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('moves only the anchor with Ctrl, and leaves the Element where it is', () => {
+    element().setProperties({ width: 100, height: 40 });
+    editor.placeOfUi = () => ({ size: [100, 40], around: [320, 180] });
+    const press = (name: string) =>
+      preset(name).dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
+    press('Top Left');
+    expect(element().getProperty('anchor')).toEqual([0, 1, 0, 1]);
+    expect(element().getProperty('pivot')).toEqual([0.5, 0.5]);
+    // It was 30 to the right of the middle and 20 below it.
+    expect(object.transform.position).toEqual([190, -110, 2]);
+    press('Stretch All');
+    expect(element().getProperty('margin')).toEqual([140, 50, 80, 90]);
+    expect(object.transform.position).toEqual([0, 0, 2]);
+    editor.history.undo();
+    expect(element().getProperty('anchor')).toEqual([0, 1, 0, 1]);
+    expect(object.transform.position).toEqual([190, -110, 2]);
+  });
+
   it('is one undo step', () => {
     const before = element().getProperty('anchor');
     preset('Bottom Right').click();

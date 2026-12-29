@@ -391,6 +391,7 @@ export class Viewport {
       writeBack: (objects) => this.writeBack(objects),
       snapFree: (from, to) => this.snapFree(from, to),
     });
+    editor.placeOfUi = (object) => this.sync.placeOf(object);
     this.rectGizmo = new RectGizmoTool({
       editor,
       sync: this.sync,
@@ -731,6 +732,7 @@ export class Viewport {
     this.parentDots.dispose();
     this.vertexSnap.dispose();
     this.moveSnap.dispose();
+    this.editor.placeOfUi = () => null;
     this.rectGizmo.dispose();
     this.emitterGizmo.dispose();
     this.particleControls.dispose();
