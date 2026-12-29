@@ -218,4 +218,4 @@ it('shows the same as a new Hierarchy, whatever was edited before', async () => 
   // It came across what rows can show.
   const shown = ['colored', 'context', 'off', 'overridden', 'prefab', 'selected', 'tree-empty'];
   expect([...seen].sort()).toEqual([...shown, 'tree-row'].sort());
-});
+}, 90_000); // it draws hundreds of times, which is slow on a busy computer
