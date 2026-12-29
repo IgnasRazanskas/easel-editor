@@ -103,13 +103,18 @@ export class PackageView {
     return entity;
   }
 
-  /** Call just before a frame is drawn. */
-  update(): void {
+  /**
+   * Call just before a frame is drawn.
+   * @param isShown False while the view does not show the scene, which all of this is about.
+   */
+  update(isShown = true): void {
     this.frameMeshes = null;
     this.usedLabels = 0;
     const draw = this.draw;
-    this._tool?.draw(draw);
-    for (const drawing of this.drawings) drawing(draw);
+    if (isShown) {
+      this._tool?.draw(draw);
+      for (const drawing of this.drawings) drawing(draw);
+    }
     const labels = this.labels.children;
     for (let i = labels.length - 1; i >= this.usedLabels; i--) labels[i]!.remove();
   }

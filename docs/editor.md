@@ -483,6 +483,40 @@ differences:
   the box touches anything else. So a box can select the buttons on a panel. If nothing else is there,
   the one on top is selected, as by a click.
 
+### UI view
+
+The **UI** button in the toolbar of the Scene view shows only the UI that covers the window, which is what
+is in [Overlay Screens](world-ui.md#overlay), flat and without the 3D scene. Click it again for the scene.
+The button is blue while it is on.
+
+- All Overlay Screens lie on top of each other as in the game, in the order of their **Priority**, and equally
+  high, wherever they stand in the scene. A grey outline shows where the window ends if it has the shape
+  of the **Resolution**. Meshes, lights, icons, the grid, Screens in the world and what
+  [packages](#sidebar-and-tools-of-packages) add to the Scene view are not there.
+- The camera cannot be turned. Drag with the right or middle mouse button, or `Alt` + left drag, to move
+  the view, turn the wheel to zoom to the mouse, and press `F` to see all of the selected UI. The 3D camera
+  stays where it is meanwhile.
+- [Clicks and box select](#clicking-ui), the [rect gizmo](world-ui.md#rect-gizmo) and undo work as in the
+  scene. The **Rotate** tool has one ring, as UI stays flat. With several Elements selected, moves
+  [snap](#snapping) by the **Move** step in units of the UI, whatever the snap mode is.
+- An Overlay Screen has no handles there, as its Transform means nothing in the game. Change its
+  **Resolution** in the Inspector.
+- **UI** in the menus of a right-click creates in an Overlay Screen: that of the object clicked, or else the
+  one on top. The first one is made if there is none. **Screen**, which stands in the world, is left out.
+- Drop a [prefab](#prefabs) from the Project panel to add it where the mouse is, if its root has an **Element**.
+  It goes into the Overlay Screen on top. One that is an Overlay Screen itself is added too. Nothing
+  else can be dropped there.
+- In [prefab mode](#prefab-mode), it shows the UI of the prefab, also if its Screen is only where the prefab is
+  used, such as for a button. If the prefab was opened from an instance, the rest of that Overlay Screen is
+  around it.
+- If it is empty, a text says why: there is no Overlay Screen yet, all of them are off or hidden, or the
+  open prefab has no such UI.
+- The draw modes and the **Grid** button are not shown while it is on. Starting a tool of a package leaves
+  the UI view. While a game runs with [Play in Editor](#play-in-editor), the button is grey: the Game tab
+  shows the UI then.
+- Easel remembers whether it is on in [`.easel/user.json`](projects.md#settings-in-easel). Nothing in the
+  scene changes with it.
+
 ### Sidebar and tools of packages
 
 [Packages](packages.md) can add to the Scene view. Without such a package, none of this is there.

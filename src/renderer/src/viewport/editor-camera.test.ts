@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { Application, Entity, NullGraphicsDevice, Vec3 } from 'playcanvas';
+import {
+  Application,
+  Entity,
+  NullGraphicsDevice,
+  PROJECTION_ORTHOGRAPHIC,
+  PROJECTION_PERSPECTIVE,
+  Vec3,
+} from 'playcanvas';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { look, orbit, pan, unitsPerPixel } from './camera-math';
 import { EditorCamera } from './editor-camera';
@@ -197,3 +204,28 @@ it.each([false, true])(
     expect(screenX(otherMeshEdge)).toBeCloseTo(isoX);
   },
 );
+
+it('moves a flat view along with the mouse, and leaves the 3D view as it was', () => {
+  const before = camera.view;
+  const flat = { pivot: [0, 0, 0] as [number, number, number], yaw: 0, pitch: 0, distance: 10 };
+  camera.showFlat(flat);
+  const pixel = unitsPerPixel(10, height, 45);
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }));
+  document.dispatchEvent(new PointerEvent('pointermove', { clientX: 30, clientY: 10 }));
+  document.dispatchEvent(new PointerEvent('pointerup', { button: 2 }));
+  expect(camera.flatView).toEqual(pan(flat, 30, 10, pixel));
+
+  canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+  expect(camera.flatView!.distance).toBeCloseTo(10 / 1.15);
+  expect(camera.speed).toBe(1);
+  expect(camera.view).toEqual(before);
+  expect(entity.camera!.projection).toBe(PROJECTION_ORTHOGRAPHIC);
+
+  // What shows another 3D view meanwhile, such as another scene, is there afterwards.
+  const next = { ...before, distance: 40 };
+  camera.show(next);
+  expect(camera.flatView!.distance).toBeCloseTo(10 / 1.15);
+  camera.showFlat(null);
+  expect([camera.view, camera.flatView]).toEqual([next, null]);
+  expect(entity.camera!.projection).toBe(PROJECTION_PERSPECTIVE);
+});

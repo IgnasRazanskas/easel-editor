@@ -44,6 +44,10 @@
 .scene-tools[hidden] {
   display: none;
 }
+/* They are about the scene, which the UI view does not show. */
+.scene-view.ui-view > :is(.scene-tools, .scene-overlay) {
+  display: none;
+}
 .scene-tool {
   display: flex;
   align-items: center;

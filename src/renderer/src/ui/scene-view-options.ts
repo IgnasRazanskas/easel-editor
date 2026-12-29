@@ -80,6 +80,7 @@ export class SceneViewOptions {
   readonly element: HTMLElement;
   private options: ViewOptions = { ...DEFAULT_VIEW_OPTIONS };
   private isLocked = false;
+  private readonly modes: HTMLElement;
   private readonly modeButtons: HTMLButtonElement[];
   private readonly shadowsInput: HTMLInputElement;
   private readonly shadowsLabel: HTMLLabelElement;
@@ -98,6 +99,7 @@ export class SceneViewOptions {
       class: 'split-button',
       attrs: { role: 'radiogroup', 'aria-label': 'Draw mode' },
     });
+    this.modes = modes;
     this.modeButtons = DRAW_MODES.map(({ mode, label, icon: name }) => {
       const button = h(
         'button',
@@ -212,6 +214,12 @@ export class SceneViewOptions {
     this.options = { ...this.options, ...changes };
     this.update();
     this.onChange({ ...this.options });
+  }
+
+  /** Leaves out what is only about the scene while the view shows the UI by itself. */
+  showForUi(isUi: boolean): void {
+    this.modes.hidden = isUi;
+    this.gridButton.hidden = isUi;
   }
 
   /** Locks what does nothing while a running game draws what the scene view shows. */

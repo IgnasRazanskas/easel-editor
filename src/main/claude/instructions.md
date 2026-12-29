@@ -208,7 +208,7 @@ Signs, labels and menus that are attached to objects in the 3D world are made wi
 adding it.
 
 UI over the window can also be made of objects, with `create_ui` and the template `overlay-screen`, which the
-user can then edit in the Scene view. Use it if the user asks for UI in the editor, on the canvas or without
+user can then edit in the Scene view, best with its **UI** button, which shows only that UI, flat. Use it if the user asks for UI in the editor, on the canvas or without
 Vue, if the project has no `src/ui/`, or where its other UI is already made so. It suits HUDs and touch
 controls. Keep Vue for text input, settings and long text. Create the overlay screen first and put
 everything into it, as other templates alone make a screen in the world. Anchor each element to its corner

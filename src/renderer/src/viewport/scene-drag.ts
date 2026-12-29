@@ -88,7 +88,12 @@ export class SceneDrag {
   }
 
   get isPrefab(): boolean {
-    return this.drag?.type === PREFAB_DRAG_TYPE;
+    return this.prefab !== null;
+  }
+
+  /** The prefab that is dragged. */
+  get prefab(): Prefab | null {
+    return this.drag?.type === PREFAB_DRAG_TYPE ? this.drag.prefab : null;
   }
 
   show(data: DataTransfer, target: DragTarget): boolean {

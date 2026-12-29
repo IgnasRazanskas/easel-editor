@@ -50,6 +50,8 @@ export interface UserSettings {
   cameraSpeed: number;
   /** Whether the scene view camera is orthographic (Iso) rather than in perspective. */
   orthographic: boolean;
+  /** Whether the scene view shows only the UI that covers the window. */
+  uiView: boolean;
   /** How many games each Play window starts. */
   playInstances: PlayInstances;
   /** Whether open Play windows wait while the scene is edited. */
@@ -78,6 +80,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   projectPanel: DEFAULT_PANEL_VIEW,
   cameraSpeed: 1,
   orthographic: false,
+  uiView: false,
   playInstances: 1,
   pausePlayWhileEditing: true,
   scenes: {},
@@ -162,6 +165,7 @@ export function parseUserSettings(value: unknown): UserSettings {
     projectPanel,
     cameraSpeed,
     orthographic,
+    uiView,
     playInstances,
     pausePlayWhileEditing,
     scenes,
@@ -240,6 +244,7 @@ export function parseUserSettings(value: unknown): UserSettings {
         ? clampSpeed(cameraSpeed)
         : defaults.cameraSpeed,
     orthographic: booleanOr(orthographic, defaults.orthographic),
+    uiView: booleanOr(uiView, defaults.uiView),
     playInstances: oneOf([1, 2] as const, playInstances, defaults.playInstances),
     pausePlayWhileEditing: booleanOr(pausePlayWhileEditing, defaults.pausePlayWhileEditing),
     scenes: Object.fromEntries(

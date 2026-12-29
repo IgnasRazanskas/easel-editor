@@ -118,4 +118,17 @@ describe('OrientedRotateGizmo', () => {
     expectSameRotation(child.getRotation(), new Quat().mul2(turn, before));
     gizmo.destroy();
   });
+
+  it('has only the ring around Z for what is flat', () => {
+    const gizmo = new OrientedRotateGizmo(camera.camera!, Gizmo.createLayer(app));
+    // By itself: `enabled` is also about the gizmo, which is off while nothing is attached.
+    const isOn = (entity: Entity): boolean => (entity as unknown as { _enabled: boolean })._enabled;
+    const shown = (): string[] =>
+      Object.entries(gizmo._shapes).flatMap(([axis, { entity }]) => (isOn(entity) ? axis : []));
+    gizmo.setFlat(true);
+    expect(shown()).toEqual(['z']);
+    gizmo.setFlat(false);
+    expect(shown()).toHaveLength(5);
+    gizmo.destroy();
+  });
 });

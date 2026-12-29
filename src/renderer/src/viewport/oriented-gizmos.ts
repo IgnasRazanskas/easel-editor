@@ -154,6 +154,12 @@ export class OrientedRotateGizmo extends RotateGizmo {
     this.coordSpace = space === 'local' ? 'local' : 'world';
   }
 
+  /** Leaves only the ring around Z, for what is flat and stays so. */
+  setFlat(isFlat: boolean): void {
+    const { x, y, xyz, f } = this._shapes;
+    for (const { entity } of [x, y, xyz, f]) entity.enabled = !isFlat;
+  }
+
   protected override _updateRotation(): void {
     if (!isOwnSpace(this.space)) return super._updateRotation();
     if (updateOwnRotation(this, this.space)) this._renderUpdate = true;

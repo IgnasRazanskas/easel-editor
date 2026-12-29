@@ -163,6 +163,42 @@ export function zoom(s: OrbitState, factor: number): OrbitState {
   return { ...s, distance: clampDistance(s.distance * factor) };
 }
 
+/**
+ * Zooms like {@link zoom}, but keeps what is at a point of the view where it is.
+ * @param x CSS pixels to the right of the middle of the view.
+ * @param y CSS pixels below the middle.
+ * @param unitsPerPixel How much one of them covers before.
+ */
+export function zoomAt(
+  s: OrbitState,
+  factor: number,
+  x: number,
+  y: number,
+  unitsPerPixel: number,
+): OrbitState {
+  const next = zoom(s, factor);
+  return pan(next, -x, -y, unitsPerPixel * (1 - next.distance / s.distance));
+}
+
+/** How much larger than what it is for a flat view is, so that there is some room around that. */
+const FLAT_ROOM = 1.15;
+
+/**
+ * Looks straight at a flat rectangle, from the front, so that all of it is in a view of this shape.
+ * @param aspect The width of the view divided by its height.
+ */
+export function facing(
+  center: Readonly<Vec3>,
+  width: number,
+  height: number,
+  aspect: number,
+  fov: number,
+): OrbitState {
+  const halfHeight = (Math.max(height, width / aspect) / 2) * FLAT_ROOM;
+  const distance = clampDistance(halfHeight / Math.tan((fov * DEG) / 2));
+  return { pivot: [...center], yaw: 0, pitch: 0, distance };
+}
+
 /** Moves camera and pivot together, in camera-relative directions (right drag + WASDQE). */
 export function fly(
   s: OrbitState,

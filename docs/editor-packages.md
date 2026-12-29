@@ -202,7 +202,8 @@ The result of `addTool` has `isActive`, `activate()`, `deactivate()` and `remove
 
 ### Drawing
 
-`easel.sceneView.addDrawing((draw) => …)` draws with every frame, also without a tool. Nothing that
+`easel.sceneView.addDrawing((draw) => …)` draws with every frame, also without a tool, except in the
+[UI view](editor.md#ui-view), which shows nothing of packages. Nothing that
 is drawn stays for the next frame. All points are in the world, and lines are in front of the scene.
 While the user is in another window, the view draws only
 [about 4 frames per second](editor.md#while-you-use-another-window), so what a package moves by itself

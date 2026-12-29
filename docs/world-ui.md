@@ -163,8 +163,10 @@ This is a HUD with a score at the top left and a jump button at the bottom right
 - **Show and hide it** with `entity.enabled` of the Screen or of an object in it, from a script on another
   object: scripts of an object that is off do not run.
 
-In the Scene view an overlay stands in the world, at its **Resolution**, like a sign, to be edited with the
-same [handles](#rect-gizmo). Move and scale it to where it is out of the way. The
+The **UI** button above the Scene view shows all overlays flat, on top of each other and without the 3D scene.
+This [UI view](editor.md#ui-view) is the best place to make them. In the normal Scene view an overlay stands in
+the world, at its **Resolution**, like a sign, and can be edited with the same [handles](#rect-gizmo). Move and
+scale it to where it is out of the way. The
 [Game tab](editor.md#the-game-tab-without-a-game) shows it over the picture of the cameras as in the game,
 with the size of that panel. While a game runs in the editor, the Scene view does not show overlays, only
 the rectangles of selected ones. The preview of a selected camera and the picture of the project never have

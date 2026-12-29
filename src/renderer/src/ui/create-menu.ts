@@ -64,11 +64,14 @@ export function createMenuEntries(editor: Editor, parent: GameObject | null): Me
     {
       label: 'UI',
       icon: () => icon('ui'),
-      submenu: UI_TEMPLATES.map(({ template, label }) => ({
-        label,
-        icon: () => icon('ui'),
-        action: () => editor.createUi(template, { parent }),
-      })),
+      // The UI view does not show a Screen that stands in the world.
+      submenu: UI_TEMPLATES.filter(({ template }) => !editor.uiView || template !== 'screen').map(
+        ({ template, label }) => ({
+          label,
+          icon: () => icon('ui'),
+          action: () => editor.createUi(template, { parent, inOverlay: editor.uiView }),
+        }),
+      ),
     },
   ];
 }

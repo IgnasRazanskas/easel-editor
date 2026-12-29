@@ -68,10 +68,11 @@ describe('rememberView', () => {
     expect(saved).toBeUndefined();
   });
 
-  it('brings back the tool, the gizmo space and the Project panel', () => {
+  it('brings back the tool, the gizmo space, the UI view and the Project panel', () => {
     const first = start();
     first.editor.setTool('scale');
     first.editor.setSpace('local');
+    first.editor.setUiView(true);
     const slider = document.querySelector<HTMLInputElement>('.project-zoom')!;
     slider.value = '0';
     slider.dispatchEvent(new Event('input'));
@@ -79,7 +80,7 @@ describe('rememberView', () => {
     click('[data-key="folder:levels"]');
 
     const { editor, project } = start();
-    expect([editor.tool, editor.space]).toEqual(['scale', 'local']);
+    expect([editor.tool, editor.space, editor.uiView]).toEqual(['scale', 'local', true]);
     expect(project.view).toEqual({
       zoom: 'list',
       openFolder: 'folder:levels',

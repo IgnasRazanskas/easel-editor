@@ -20,12 +20,13 @@ import {
   pan,
   unitsPerPixel,
   zoom,
+  zoomAt,
   type OrbitState,
   type ViewAngle,
   wrapDegrees,
 } from './camera-math';
 
-type DragMode = 'orbit' | 'look' | 'pan';
+type DragMode = 'orbit' | 'look' | 'pan' | 'slide';
 type Direction = Pick<OrbitState, 'yaw' | 'pitch'>;
 
 const ROTATE_SPEED = 0.3; // degrees per pixel
@@ -42,12 +43,17 @@ const ORTHO_DEPTH_HEIGHTS = 2;
 const EDGE_ON_SINE = 0.01;
 // Limits how far the camera stands back at grazing angles.
 const MIN_GROUND_SINE = 0.05;
+// A flat view stands back at least this far, so that nothing in it that is tilted or in front is cut off.
+const FLAT_EYE_DISTANCE = 100;
 
 /**
  * Unity-style scene-view navigation:
  * - Right drag: look around, or orbit after framing. Use W/A/S/D/Q/E to fly (Shift for faster).
  * - Middle drag: pan at the keyboard movement speed (Shift for faster). Alt + left drag: orbit.
  * - Wheel: adjust keyboard movement speed, or zoom after framing.
+ *
+ * In a flat view (see {@link showFlat}), each of these drags moves what is seen along with the mouse, and
+ * the wheel zooms to it.
  */
 export class EditorCamera {
   /** How far a move of the mouse turns the camera, as a multiple of the normal rate. */
@@ -61,6 +67,8 @@ export class EditorCamera {
   private _orthographic = false;
   /** Iso zoom changes the view size while holding the camera back from the pivot. */
   private orthographicDistance = this.state.distance;
+  /** The 3D view while a flat one is shown instead. */
+  private behind: OrbitState | null = null;
   /** A turn to a fixed angle that is under way. */
   private turn: { from: Direction; to: Direction; time: number } | null = null;
   private readonly abort = new AbortController();
@@ -108,13 +116,19 @@ export class EditorCamera {
     return this.state.distance;
   }
 
+  /** The point that the camera orbits in 3D. */
   get pivot(): Vec3 {
-    return [...this.state.pivot];
+    return [...this.view.pivot];
   }
 
-  /** What the camera looks at, and from where. */
+  /** What the camera looks at in 3D, and from where, also while a flat view is shown. */
   get view(): OrbitState {
-    return this.state;
+    return this.behind ?? this.state;
+  }
+
+  /** The flat view that is shown, see {@link showFlat}. */
+  get flatView(): OrbitState | null {
+    return this.behind && this.state;
   }
 
   /** How fast the keys fly, as a multiple of the normal rate. The wheel changes it. */
@@ -126,7 +140,26 @@ export class EditorCamera {
     this.speedMultiplier = clampSpeed(multiplier);
   }
 
+  /**
+   * Looks at something flat from the front, without perspective. It cannot be turned then, only moved and
+   * zoomed. The 3D view waits meanwhile: what shows or moves that one has no effect until it is back.
+   * @param view Null goes back to 3D.
+   */
+  showFlat(view: OrbitState | null): void {
+    this.turn = null;
+    if (view) this.behind ??= this.state;
+    this.state = view ?? this.view;
+    if (!view) this.behind = null;
+    this.apply();
+  }
+
+  /** Shows a 3D view, or keeps it for when the flat one is gone. */
   show(view: OrbitState): void {
+    if (this.behind) {
+      this.behind = view;
+      this.orthographicDistance = view.distance;
+      return;
+    }
     this.turn = null;
     this.orbitFramedSelection = false;
     this.state = view;
@@ -147,15 +180,19 @@ export class EditorCamera {
 
   /** Puts the camera at `position`, looking along `forward`. It is a move by the user. */
   lookFrom(position: Vec3, forward: Vec3, up: Vec3): void {
-    this.turn = null;
-    this.orbitFramedSelection = false;
-    this.orthographicDistance = this.state.distance;
-    this.move(lookingFrom(this.state, position, forward, up));
+    const view = lookingFrom(this.view, position, forward, up);
+    this.show(view);
+    this.onMove();
   }
 
   /** Whether the view is orthographic: no perspective, so parallel lines stay parallel. */
   get orthographic(): boolean {
     return this._orthographic;
+  }
+
+  /** Whether what is shown now has no perspective. */
+  private get isFlattened(): boolean {
+    return this._orthographic || this.behind !== null;
   }
 
   /**
@@ -164,7 +201,7 @@ export class EditorCamera {
    */
   showOrthographic(value: boolean): void {
     this._orthographic = value;
-    this.orthographicDistance = this.state.distance;
+    this.orthographicDistance = this.view.distance;
     this.apply();
   }
 
@@ -183,7 +220,7 @@ export class EditorCamera {
   }
 
   private get renderDistance(): number {
-    return this.orthographic ? this.orthographicDistance : this.state.distance;
+    return this.orthographic ? this.orthographicDistance : this.view.distance;
   }
 
   /** Half of the height an orthographic view shows: as much as perspective does at the pivot. */
@@ -198,8 +235,9 @@ export class EditorCamera {
    * ground, or the top of the screen below it when looking up.
    */
   get eyeDistance(): number {
-    if (!this.orthographic) return this.state.distance;
     const halfHeight = this.orthoHeight;
+    if (this.behind) return Math.max(FLAT_EYE_DISTANCE, ORTHO_DEPTH_HEIGHTS * halfHeight);
+    if (!this.orthographic) return this.state.distance;
     const distance = Math.max(this.orthographicDistance, ORTHO_DEPTH_HEIGHTS * halfHeight);
     const pitch = (this.state.pitch * Math.PI) / 180;
     const sine = Math.abs(Math.sin(pitch));
@@ -212,7 +250,7 @@ export class EditorCamera {
 
   /** Where the camera is as far as the user can tell: in Iso, without the room made for clipping. */
   get position(): Vec3 {
-    return cameraPosition(this.state, this.renderDistance);
+    return cameraPosition(this.view, this.renderDistance);
   }
 
   /** Turns, over a moment, to look along a fixed angle from the same pivot and distance. */
@@ -243,12 +281,16 @@ export class EditorCamera {
     return FLY_SPEED * Math.max(1, this.state.distance / 10);
   }
 
+  /** Units that one pixel of the view covers at the pivot. */
+  private get pixelSize(): number {
+    return unitsPerPixel(this.state.distance, this.element.clientHeight, this.camera.fov);
+  }
+
   /** Units the view slides for each pixel of a middle drag. */
   private get panRate(): number {
-    const { distance } = this.state;
     // Close to the pivot the fly speed is large for what is in view, so follow the cursor there.
-    const follow = unitsPerPixel(distance, this.element.clientHeight, this.camera.fov);
-    return Math.min(this.flySpeed / PAN_PIXELS_PER_FLY_SECOND, follow) * this.speedMultiplier;
+    const rate = Math.min(this.flySpeed / PAN_PIXELS_PER_FLY_SECOND, this.pixelSize);
+    return rate * this.speedMultiplier;
   }
 
   /** Call once per frame. */
@@ -279,7 +321,8 @@ export class EditorCamera {
   private onPointerDown(e: PointerEvent): void {
     if (this.drag) return;
     let mode: DragMode | null = null;
-    if (e.button === 2) mode = 'look';
+    if (this.behind) mode = e.button > 0 || e.altKey ? 'slide' : null;
+    else if (e.button === 2) mode = 'look';
     else if (e.button === 1) mode = 'pan';
     else if (e.button === 0 && e.altKey) mode = 'orbit';
     if (!mode) return;
@@ -292,7 +335,7 @@ export class EditorCamera {
       // Looking around and panning hide the cursor and keep it in place, like Unity.
       lockPointer: mode === 'look' || mode === 'pan',
       // A right click opens a menu instead.
-      startAfter: mode === 'look' ? { distance: CLICK_TOLERANCE_PX, time: CLICK_MS } : undefined,
+      startAfter: e.button === 2 ? { distance: CLICK_TOLERANCE_PX, time: CLICK_MS } : undefined,
       move: (dx, dy, event) => this.onDrag(mode, dx, dy, event.shiftKey),
       end: () => {
         this.drag = null;
@@ -322,6 +365,9 @@ export class EditorCamera {
         this.move(pan(this.state, dx, dy, this.panRate * boost));
         break;
       }
+      case 'slide':
+        this.move(pan(this.state, dx, dy, this.pixelSize));
+        break;
     }
   }
 
@@ -329,7 +375,11 @@ export class EditorCamera {
     e.preventDefault();
     const steps = e.deltaY / (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 3 : 100);
     const factor = Math.pow(SCROLL_STEP_FACTOR, steps);
-    if (this.orbitFramedSelection) {
+    if (this.behind) {
+      const { left, top, width, height } = this.element.getBoundingClientRect();
+      const [x, y] = [e.clientX - left - width / 2, e.clientY - top - height / 2];
+      this.move(zoomAt(this.state, factor, x, y, this.pixelSize));
+    } else if (this.orbitFramedSelection) {
       this.move(zoom(this.state, factor));
     } else if (steps !== 0) {
       this.speed = this.speedMultiplier / factor;
@@ -388,7 +438,7 @@ export class EditorCamera {
     this.entity.setEulerAngles(this.state.pitch, this.state.yaw, 0);
     // Keep the near plane useful when zoomed far in or out.
     const camera = this.camera;
-    camera.projection = this._orthographic ? PROJECTION_ORTHOGRAPHIC : PROJECTION_PERSPECTIVE;
+    camera.projection = this.isFlattened ? PROJECTION_ORTHOGRAPHIC : PROJECTION_PERSPECTIVE;
     // Shows as much as a perspective view does at the pivot, so switching keeps the scale.
     camera.orthoHeight = this.orthoHeight;
     camera.nearClip = Math.max(0.01, distance / 1000);

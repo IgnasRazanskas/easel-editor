@@ -55,6 +55,7 @@ describe('parseUserSettings', () => {
       },
       cameraSpeed: 2.5,
       orthographic: true,
+      uiView: true,
       playInstances: 2,
       pausePlayWhileEditing: false,
       scenes: { 'public/Pad.scene.json': { camera, collapsed: ['tower'], hidden: ['lamp'] } },
@@ -137,6 +138,7 @@ describe('parseUserSettings', () => {
       },
       cameraSpeed: 10,
       orthographic: false,
+      uiView: false,
       playInstances: 1,
       pausePlayWhileEditing: true,
       scenes: {

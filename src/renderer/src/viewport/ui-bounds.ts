@@ -5,6 +5,7 @@
 
 import { Vec3 as PcVec3, type ElementComponent, type Entity, type Ray } from 'playcanvas';
 import type { GameObject } from '../core/game-object';
+import { screenOf } from '../core/ui-screens';
 import type { Rect } from './marquee';
 import type { ViewProjection } from './view-projection';
 
@@ -53,18 +54,6 @@ export function framedCorners(entities: ReadonlySet<Entity>): PcVec3[] {
     ...(screenCorners(entity) ?? []),
     ...((!isMasked(entity) && elementCorners(entity)) || []),
   ]);
-}
-
-/** The object with the Screen that an object is in, which can be itself. Of nested ones, the nearest. */
-function screenOf(object: GameObject): GameObject | null {
-  let node: GameObject | null = object;
-  while (node && !node.hasComponent('screen')) node = node.parent;
-  return node;
-}
-
-/** Whether an object is part of UI that covers the window in the game. */
-export function isInOverlay(object: GameObject): boolean {
-  return screenOf(object)?.getComponentByType('screen')?.getProperty('space') === 'overlay';
 }
 
 /**

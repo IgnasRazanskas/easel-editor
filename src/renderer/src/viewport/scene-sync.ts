@@ -3,8 +3,10 @@ import {
   BoundingBox,
   Color,
   Entity,
+  Mat4,
   PROJECTION_ORTHOGRAPHIC,
   PROJECTION_PERSPECTIVE,
+  Quat,
   RENDERSTYLE_SOLID,
   RENDERSTYLE_WIREFRAME,
   SCALEMODE_BLEND,
@@ -53,11 +55,12 @@ import { TransformComponent } from '../core/components/transform';
 import type { GameObject } from '../core/game-object';
 import type { Vec3 as Vec3Tuple } from '../core/math';
 import type { Scene, SceneChange } from '../core/scene';
+import { isInOverlay, isOverlayScreen } from '../core/ui-screens';
+import { decompose } from '../core/world-transform';
 import type { EmitterShape } from './emitter-shape';
 import { marksOf, type IconMark } from './camera-icons';
 import type { Size } from './camera-preview-size';
 import { bonesOf, type SceneAssets } from './scene-assets';
-import { isInOverlay } from './ui-bounds';
 import type { IconKind } from './view-options';
 
 export interface MaterialSlot {
@@ -106,6 +109,8 @@ export class SceneSync {
   private gameLayers: ReadonlySet<string> | null = null;
   /** The size of the window whose overlay UI is being drawn, or null for all other pictures. */
   private gameWindow: Size | null = null;
+  /** The Screens that {@link stackOverlays} moved from where they stand in the scene. */
+  private stacked: ReadonlySet<GameObject> = new Set();
   /** The loaded textures of effects, which a still picture needs at once. */
   private readonly particleTextures = new Map<string, Texture>();
   private readonly disposers: (() => void)[] = [];
@@ -249,6 +254,28 @@ export class SceneSync {
       const data = object.getComponentByType('screen')?.allProperties() as
         Partial<UiSettings['screen']> | undefined;
       if (data?.space === 'overlay') yield [screen, data as UiSettings['screen']];
+    }
+  }
+
+  /**
+   * Puts the Screens that cover the window on top of each other, as in the game: in the middle of the
+   * world, from the front and all equally high. Call it again before each frame that shows them, as they
+   * can change.
+   * @param isOn False puts them back where they stand in the scene.
+   */
+  stackOverlays(isOn: boolean): void {
+    if (!isOn && this.stacked.size === 0) return;
+    const before = this.stacked;
+    const stacked = new Set<GameObject>();
+    for (const [object, entity] of isOn ? this.entities : []) {
+      if (!entity.screen || !isOverlayScreen(object)) continue;
+      stacked.add(object);
+      placeInWorld(entity, STACKED_HEIGHT / entity.screen.resolution.y);
+    }
+    this.stacked = stacked;
+    for (const object of before) {
+      const entity = this.entities.get(object);
+      if (entity && !stacked.has(object)) applyTransform(entity, object.transform);
     }
   }
 
@@ -1002,6 +1029,29 @@ export class SceneSync {
     for (const [render] of skinned) render.rootBone = null;
     for (const [render, root] of skinned) render.rootBone = root;
   }
+}
+
+/** How high {@link SceneSync.stackOverlays} makes every Screen, which is as high as a new overlay is. */
+const STACKED_HEIGHT = 7.2;
+
+/** Puts an entity in the middle of the world, not turned and with this scale, whatever its parent has. */
+function placeInWorld(entity: Entity, scale: number): void {
+  const parent = entity.parent?.getWorldTransform() ?? Mat4.IDENTITY;
+  const world = new Mat4().setTRS(Vec3.ZERO, Quat.IDENTITY, new Vec3(scale, scale, scale));
+  const {
+    position,
+    rotation,
+    scale: size,
+  } = decompose(new Mat4().copy(parent).invert().mul(world));
+  // Setting them has all that is in the Screen arranged again, so only if that is needed.
+  const isThere =
+    entity.getLocalPosition().equalsApprox(new Vec3(...position)) &&
+    entity.getLocalEulerAngles().equalsApprox(new Vec3(...rotation)) &&
+    entity.getLocalScale().equalsApprox(new Vec3(...size));
+  if (isThere) return;
+  entity.setLocalPosition(...position);
+  entity.setLocalEulerAngles(...rotation);
+  entity.setLocalScale(...size);
 }
 
 function applyTransform(entity: Entity, t: TransformComponent): void {

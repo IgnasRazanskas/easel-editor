@@ -439,9 +439,11 @@ svg {
   background: var(--bg-button);
   cursor: pointer;
 }
-.grid-button {
+.grid-button,
+.ui-view-button {
   display: flex;
   align-items: center;
+  gap: 4px;
   padding: 0 6px;
 }
 .view-option:hover:not(:disabled) {
@@ -616,6 +618,21 @@ svg {
   background: rgb(0 0 0 / 80%);
   color: #fff;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* Why the UI view is empty. Clicks go through it, to the menu that it speaks of. */
+.ui-view-message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  width: min(320px, 80%);
+  margin: 0;
+  color: var(--text-dim);
+  line-height: 1.5;
+  text-align: center;
   pointer-events: none;
 }
 

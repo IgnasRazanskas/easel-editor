@@ -5,6 +5,7 @@ import {
   alignTo,
   cameraPosition,
   defaultOrbit,
+  facing,
   forward,
   frame,
   intersectGround,
@@ -12,10 +13,12 @@ import {
   orbit,
   pan,
   right,
+  unitsPerPixel,
   up,
   VIEW_ANGLES,
   wrapDegrees,
   zoom,
+  zoomAt,
 } from './camera-math';
 
 function expectClose(actual: Readonly<Vec3>, expected: Readonly<Vec3>): void {
@@ -71,6 +74,28 @@ describe('camera math', () => {
   it('clamps zoom', () => {
     expect(zoom(defaultOrbit(), 0).distance).toBeGreaterThan(0);
     expect(zoom(defaultOrbit(), 1e9).distance).toBeLessThanOrEqual(5000);
+  });
+
+  it('keeps what is at the mouse where it is while zooming', () => {
+    const s = { pivot: [1, 2, 0] as Vec3, yaw: 0, pitch: 0, distance: 10 };
+    const [x, y] = [120, -40];
+    const at = (state: typeof s): Vec3 => {
+      const size = unitsPerPixel(state.distance, 500, 60);
+      return [state.pivot[0] + x * size, state.pivot[1] - y * size, 0];
+    };
+    const zoomed = zoomAt(s, 0.5, x, y, unitsPerPixel(10, 500, 60));
+    expect(zoomed.distance).toBe(5);
+    expectClose(at(zoomed), at(s));
+  });
+
+  it('faces a rectangle so that all of it is in view', () => {
+    const seen = (aspect: number): [number, number] => {
+      const { distance } = facing([0, 0, 0], 16, 9, aspect, 90);
+      const height = 2 * distance * Math.tan(Math.PI / 4);
+      return [height * aspect, height];
+    };
+    expect(seen(2)[1]).toBeCloseTo(9 * 1.15);
+    expect(seen(1)[0]).toBeCloseTo(16 * 1.15);
   });
 
   it('frames a sphere at its centre', () => {

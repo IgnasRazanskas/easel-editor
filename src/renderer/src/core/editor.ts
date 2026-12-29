@@ -13,7 +13,6 @@ import { ParticleSystemComponent } from './components/particle-system';
 import { getComponentDefinition } from './components/registry';
 import { AudioListenerComponent, SoundComponent } from './components/sound';
 import { TransformComponent } from './components/transform';
-import { WorldUiComponent } from './components/world-ui';
 import { Emitter } from './events';
 import { GameObject } from './game-object';
 import { History } from './history';
@@ -33,6 +32,7 @@ import {
   SNAP_AMOUNTS,
   type SnapSettings,
 } from './snapping';
+import { isInOverlay, isOverlayScreen, screenOf } from './ui-screens';
 import { buildUiTemplate, UI_TEMPLATES, type UiNode, type UiTemplate } from './ui-templates';
 import { valuesEqual } from './values';
 import { worldPointToLocal } from './world-transform';
@@ -164,6 +164,7 @@ export interface EditorEvents {
   /** The tool of a package was started, which replaces the others, or stopped. */
   'package-tool-changed': string | null;
   'space-changed': TransformSpace;
+  'ui-view-changed': boolean;
   /** Snapping was switched on or off, or how it works changed. */
   'snap-changed': Readonly<SnapSettings>;
   'document-changed': DocumentState;
@@ -209,6 +210,7 @@ export class Editor {
   private _space: TransformSpace = 'world';
   private _otherSpace: Exclude<TransformSpace, 'world'> = 'local';
   private _snap: Readonly<SnapSettings> = DEFAULT_SNAP;
+  private _uiView = false;
   private _path: string | null = null;
   /** Ids of the objects the user hid in the scene view. This is not part of the scene. */
   private hiddenIds = new Set<string>();
@@ -262,6 +264,13 @@ export class Editor {
   }
   get space(): TransformSpace {
     return this._space;
+  }
+  /**
+   * Whether the scene view shows the UI that covers the window in the game, flat and by itself, instead
+   * of the scene.
+   */
+  get uiView(): boolean {
+    return this._uiView;
   }
   /** Whether gizmo drags snap, and what they snap to. */
   get snap(): Readonly<SnapSettings> {
@@ -542,6 +551,32 @@ export class Editor {
     return parent ?? this.focusState?.root ?? null;
   }
 
+  // --- The UI view -----------------------------------------------------------------------
+
+  /** Whether the UI view shows an object: Elements of overlays, and those of an open prefab without a Screen. */
+  isInUiView(object: GameObject): boolean {
+    if (!object.hasComponent('element')) return false;
+    return isInOverlay(object) || (this.focusState !== null && screenOf(object) === null);
+  }
+
+  /** The Screens that cover the window and are neither turned off nor hidden in the scene view. */
+  shownOverlays(): GameObject[] {
+    return [...this._scene.objects()].filter(
+      (object) =>
+        isOverlayScreen(object) && object.enabledInHierarchy && !this.isHiddenInView(object),
+    );
+  }
+
+  /** Where UI goes that is added to the UI view: the overlay on top of the others, or the open prefab. */
+  uiParent(): GameObject | null {
+    const priorityOf = (screen: GameObject): number =>
+      Number(screen.getComponentByType('screen')?.getProperty('priority'));
+    const [first, ...others] = this.shownOverlays();
+    if (first) return others.reduce((a, b) => (priorityOf(b) >= priorityOf(a) ? b : a), first);
+    const root = this.focusState?.root;
+    return root && this.isInUiView(root) ? root : null;
+  }
+
   // --- Visibility in the scene view ------------------------------------------------------
 
   /**
@@ -685,6 +720,8 @@ export class Editor {
 
   setPackageTool(id: string | null): void {
     if (id === this._packageTool) return;
+    // It works on the scene, which has to be seen for that.
+    if (id !== null) this.setUiView(false);
     this._packageTool = id;
     this.events.emit('package-tool-changed', id);
   }
@@ -701,6 +738,14 @@ export class Editor {
     this._space = space;
     if (space !== 'world') this._otherSpace = space;
     this.events.emit('space-changed', space);
+  }
+
+  /** Shows the UI that covers the window by itself in the scene view, or the scene again. */
+  setUiView(value: boolean): void {
+    if (value === this._uiView) return;
+    if (value) this.setPackageTool(null);
+    this._uiView = value;
+    this.events.emit('ui-view-changed', value);
   }
 
   /**
@@ -809,23 +854,26 @@ export class Editor {
    * Creates a ready-made UI object, such as a Button with its label. Everything but a Screen has to be
    * inside of one, so a Screen in the world is made around it when the parent is not in one already.
    * Text uses the first font of the project, if there is one.
+   * @param options.inOverlay Put it where the UI view shows it instead when the parent is not in a
+   *   Screen: into the overlay on top of the others, or a new one.
    */
-  createUi(template: UiTemplate, options: CreateOptions = {}): GameObject {
+  createUi(
+    template: UiTemplate,
+    options: CreateOptions & { inOverlay?: boolean } = {},
+  ): GameObject {
     const label = UI_TEMPLATES.find((t) => t.template === template)?.label ?? template;
     return this.history.transact(`Create ${label}`, () => {
+      const { inOverlay = false } = options;
       let parent = this.parentFor(options.parent ?? null);
-      const isInScreen = (object: GameObject | null): boolean => {
-        for (let node = object; node; node = node.parent) {
-          if (node.components.some((c) => c instanceof WorldUiComponent && c.type === 'screen')) {
-            return true;
-          }
-        }
-        return false;
-      };
+      // The Element of an open prefab has its Screen where the prefab is used.
+      const isInUi = (object: GameObject | null): boolean =>
+        object !== null && (screenOf(object) !== null || this.isInUiView(object));
       let outer: GameObject | null = null;
       const isScreen = template === 'screen' || template === 'overlay-screen';
-      if (!isScreen && !isInScreen(parent)) {
-        outer = this.addNew(buildUiTemplate('screen', null).object, parent, undefined, false);
+      if (!isScreen && !isInUi(parent) && inOverlay) parent = this.uiParent() ?? parent;
+      if (!isScreen && !isInUi(parent)) {
+        const screen = buildUiTemplate(inOverlay ? 'overlay-screen' : 'screen', null).object;
+        outer = this.addNew(screen, parent, undefined, false);
         parent = outer;
       }
       const font = this.library.files
