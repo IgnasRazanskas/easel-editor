@@ -505,7 +505,8 @@ In the UI view:
 - All Overlay Screens lie on top of each other as in the game, in the order of their **Priority**, and equally
   high, wherever they stand in the scene. A grey outline shows where the window ends: one of the size of the
   **Resolution**, or of the [preview size](#preview-size-of-the-ui). Meshes, lights, icons, the grid, Screens in the world and what
-  [packages](#sidebar-and-tools-of-packages) add to the Scene view are not there.
+  [packages](#sidebar-and-tools-of-packages) add to the Scene view are not there, except for sections of the
+  sidebar that are [for UI](editor-packages.md#sidebar).
 - The camera cannot be turned. Drag with the right or middle mouse button, or `Alt` + left drag, to move
   the view, turn the wheel to zoom to the mouse, and press `F` to see all of the selected UI. The 3D camera
   stays where it is meanwhile.
@@ -568,7 +569,10 @@ monitor. It is only for looking and editing in the Scene view: nothing in the sc
   view, it scrolls. The view gizmo, camera preview and playback box move to the left of it. Click the
   title of a section to fold it, and drag the left edge of the box to make it 160 to 600 pixels wide.
   It starts closed and 260 pixels wide, and Easel remembers it for you and the project in
-  [`.easel/user.json`](projects.md#settings-in-easel).
+  [`.easel/user.json`](projects.md#settings-in-easel). Sections are about the scene, about UI or both, as their
+  package says. Those about the scene, such as all of Map Prototyper, are not there in the [UI view](#ui-view),
+  and those about UI are only there. A tab without any sections for the view is hidden, and if none is left, so
+  is the sidebar. It is as you left it when you go back.
 - The **tools** are a strip of buttons at the left of the view. Click one, or press its shortcut, to
   start it. While it is active, the left mouse button belongs to it: a click selects nothing, the
   gizmos are hidden, and a line at the bottom says how to use it. Looking around, flying, orbiting,

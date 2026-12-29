@@ -64,7 +64,7 @@ export function startExtensions(options: ExtensionsOptions): Extensions {
   // The classes of the engine have to be the same ones that the Scene view uses.
   Object.assign(globalThis, { [EDITOR_MODULES.global]: { playcanvas } });
 
-  const sidebar = new SceneSidebar(layout.sceneView, (sceneSidebar) =>
+  const sidebar = new SceneSidebar(layout.sceneView, editor, (sceneSidebar) =>
     settings.update({ sceneSidebar }),
   );
   settings.events.on('loaded', ({ sceneSidebar }) => sidebar.restore(sceneSidebar));

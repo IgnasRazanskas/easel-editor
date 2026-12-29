@@ -85,7 +85,7 @@ describe('the easel API', () => {
       editor,
       layout,
       viewport: null,
-      sidebar: new SceneSidebar(layout.sceneView, () => undefined),
+      sidebar: new SceneSidebar(layout.sceneView, editor, () => undefined),
       tools,
       commands,
       runCommand: (id) => void commands.run(id),
@@ -416,6 +416,16 @@ describe('the easel API', () => {
         .addSection({ id: 'cuts', title: 'Cuts', tab: 'Cut', mount: () => undefined })
         .remove();
       expect(tabs()).toEqual([easel.package.title]);
+      // It is about the scene, unless it says that it is for UI.
+      const sidebar = document.querySelector<HTMLElement>('.scene-sidebar')!;
+      editor.setUiView(true);
+      expect(sidebar.hidden).toBe(true);
+      const themes = easel.sceneView.addSection({
+        ...{ id: 'themes', title: 'Themes', view: 'ui' },
+        mount: () => undefined,
+      });
+      expect(sidebar.hidden).toBe(false);
+      themes.remove();
       section.remove();
       expect(document.querySelector('.scene-sidebar .component')).toBeNull();
     });

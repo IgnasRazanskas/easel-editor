@@ -1,31 +1,36 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Editor } from '../core/editor';
 import { h } from './dom';
 import { DEFAULT_SIDEBAR, SceneSidebar, type SidebarView } from './scene-sidebar';
 
 describe('SceneSidebar', () => {
+  let editor: Editor;
   let view: HTMLElement;
   let onChange: ReturnType<typeof vi.fn<(view: SidebarView) => void>>;
   let sidebar: SceneSidebar;
   const find = (selector: string): HTMLElement => document.querySelector<HTMLElement>(selector)!;
   const tabs = (): HTMLElement[] => [
-    ...document.querySelectorAll<HTMLElement>('.scene-sidebar-tab'),
+    ...document.querySelectorAll<HTMLElement>('.scene-sidebar-tab:not([hidden])'),
   ];
   const shown = (): string[] =>
     find('.scene-sidebar-panel').hidden
       ? []
       : [
-          ...document.querySelectorAll('.scene-sidebar-sections > :not([hidden]) .component-title'),
+          ...document.querySelectorAll(
+            '.scene-sidebar-sections > :not([hidden]) > :not([hidden]) .component-title',
+          ),
         ].map((title) => title.textContent);
   const covered = (): string => view.style.getPropertyValue('--scene-sidebar');
-  const blocks = { title: 'Blocks', tab: 'Maps', opens: true };
-  const trees = { title: 'Trees', tab: 'Forest', opens: true };
+  const blocks = { title: 'Blocks', tab: 'Maps', view: 'scene', opens: true } as const;
+  const trees = { title: 'Trees', tab: 'Forest', view: 'scene', opens: true } as const;
 
   beforeEach(() => {
     view = h('div', { class: 'scene-view' });
     document.body.replaceChildren(h('div', {}, view));
     onChange = vi.fn();
-    sidebar = new SceneSidebar(view, onChange);
+    editor = new Editor();
+    sidebar = new SceneSidebar(view, editor, onChange);
     Element.prototype.scrollIntoView = vi.fn();
   });
 
@@ -77,7 +82,7 @@ describe('SceneSidebar', () => {
   it('remembers which sections are folded, also for those that are added later', () => {
     sidebar.restore({ open: true, tab: 'Maps', width: 300, sections: { 'maps/blocks': false } });
     const first = sidebar.addSection('maps/blocks', blocks);
-    const cuts = sidebar.addSection('maps/cuts', { title: 'Cuts', tab: 'Maps', opens: false });
+    const cuts = sidebar.addSection('maps/cuts', { ...blocks, title: 'Cuts', opens: false });
     const isFolded = ({ body }: { body: HTMLElement }): boolean =>
       body.parentElement!.classList.contains('collapsed');
     expect([isFolded(first), isFolded(cuts)]).toEqual([true, true]);
@@ -89,6 +94,31 @@ describe('SceneSidebar', () => {
       width: 300,
       sections: { 'maps/blocks': false, 'maps/cuts': true },
     });
+  });
+
+  it('has only the sections for what the view shows, the scene or UI', () => {
+    const block = sidebar.addSection('maps/blocks', blocks);
+    block.show();
+    editor.setUiView(true);
+    expect(find('.scene-sidebar').hidden).toBe(true);
+    expect(covered()).toBe('0px');
+    expect(sidebar.toggle()).toBe(false);
+    editor.setUiView(false);
+    expect(shown()).toEqual(['Blocks']);
+
+    sidebar.addSection('maps/notes', { ...blocks, title: 'Notes', view: 'both' });
+    const themes = sidebar.addSection('ui/themes', { ...trees, title: 'Themes', view: 'ui' });
+    expect(tabs().map((tab) => tab.textContent)).toEqual(['Maps']);
+    expect(shown()).toEqual(['Blocks', 'Notes']);
+    editor.setUiView(true);
+    expect(tabs().map((tab) => tab.textContent)).toEqual(['Forest', 'Maps']);
+    expect(shown()).toEqual(['Notes']);
+
+    // One that is to be seen brings its view.
+    block.show();
+    expect([editor.uiView, shown()]).toEqual([false, ['Blocks', 'Notes']]);
+    themes.show();
+    expect([editor.uiView, shown()]).toEqual([true, ['Themes']]);
   });
 
   it('gets wider and narrower by its edge, within limits', () => {

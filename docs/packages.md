@@ -118,8 +118,8 @@ object it works as described here, in every version of Easel.
   [blend trees](assets.md#blend-trees) and [layers](assets.md#layers) of animation graphs, and
   [events in clips](assets.md#events-in-clips). What needs 9 is [overlay UI](world-ui.md#overlay),
   the [outline, shadow, Auto Size and Letter Spacing](world-ui.md#text) of texts,
-  [round corners, borders and gradients](world-ui.md#round-corners-border-and-gradient) and
-  [font settings](assets.md#font-settings).
+  [round corners, borders and gradients](world-ui.md#round-corners-border-and-gradient),
+  [font settings](assets.md#font-settings) and `view` of [sidebar sections](editor-packages.md#sidebar).
 - `dependencies` are the [other packages that it needs](#packages-that-need-others), by the names that
   code imports them by. Leave it out if there are none.
 - `uses` lists what its [editor code](editor-packages.md) does outside of the window: `programs`, `files`

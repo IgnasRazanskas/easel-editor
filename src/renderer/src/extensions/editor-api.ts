@@ -223,13 +223,19 @@ export interface SectionOptions {
    * of other packages. The title of the package by default.
    */
   tab?: string;
+  /**
+   * When it is there: while the Scene view shows the scene, which is the default, while it shows only
+   * the UI that covers the window, or always. A tab without a section for the view is not there either.
+   * An Easel before `apiVersion` 9 has no UI view and ignores this.
+   */
+  view?: 'scene' | 'ui' | 'both';
   mount(element: HTMLElement): void | Cleanup;
   /** Whether it is unfolded the first time. True by default. */
   open?: boolean;
 }
 
 export interface Section extends Added {
-  /** Opens the tab of this section and unfolds it. */
+  /** Opens the tab of this section and unfolds it. Switches to the view that it is for. */
   show(): void;
 }
 

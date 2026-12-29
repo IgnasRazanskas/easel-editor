@@ -136,8 +136,19 @@ in a box that floats over the view and is as high as they are. All sections of a
 tab, unless they name another with `tab: 'Rooms'`. Use one or two words for it. Sections with the
 same `tab` are together, also those of different packages.
 
+`view` says when a section is there. Set it for tools that are for UI:
+
+| `view`    | The section is there                                                                             |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| `'scene'` | While the Scene view shows the scene. The default                                                |
+| `'ui'`    | Only in the [UI view](editor.md#ui-view), which shows the UI that covers the window and no scene |
+| `'both'`  | Always                                                                                           |
+
+A tab is only there while one of its sections is. `view` needs `easel.apiVersion` 9: older versions of
+Easel have no UI view, and show every section.
+
 A click on its title folds a section. `open: false` folds it until the user opens it. The result has
-`show()`, which opens the tab and unfolds the section, and `remove()`.
+`show()`, which opens the tab, unfolds the section and switches to the view that it is for, and `remove()`.
 
 ### Tools
 
@@ -203,7 +214,8 @@ The result of `addTool` has `isActive`, `activate()`, `deactivate()` and `remove
 ### Drawing
 
 `easel.sceneView.addDrawing((draw) => …)` draws with every frame, also without a tool, except in the
-[UI view](editor.md#ui-view), which shows nothing of packages. Nothing that
+[UI view](editor.md#ui-view), which shows nothing of packages but their
+[sidebar sections for UI](#sidebar). Nothing that
 is drawn stays for the next frame. All points are in the world, and lines are in front of the scene.
 While the user is in another window, the view draws only
 [about 4 frames per second](editor.md#while-you-use-another-window), so what a package moves by itself

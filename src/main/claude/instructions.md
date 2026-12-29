@@ -334,7 +334,8 @@ With their next message, you have its docs and tools.
   command in the editor itself, write it in `editor/index.js` of a package, never in the scripts of the
   game. The user makes the package with **New Package…** and **Add Editor Code** in the Package Manager,
   which also allows it to run. Read the page first: use only what it lists, and what it makes in scenes
-  must work without the package. The user has to allow what `easel.uses` in its `package.json` lists:
+  must work without the package. A sidebar section for UI has `view: 'ui'`, as others are not in the UI view.
+  The user has to allow what `easel.uses` in its `package.json` lists:
   `"programs"` to run them, `"files"` for files of the project outside of `public/`, `"build"` and `"ai"`.
   Copy template files with `easel.files.install`, which keeps what the user changed. Show what programs
   print in a console of `easel.consoles`, not in notifications. What has to be ready before a game starts

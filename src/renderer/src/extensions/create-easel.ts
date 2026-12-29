@@ -385,6 +385,7 @@ export function createEasel(
           const place = parts.sidebar.addSection(id, {
             title: section.title,
             tab: section.tab || title,
+            view: section.view ?? 'scene',
             opens: section.open ?? true,
           });
           show = () => place.show();
