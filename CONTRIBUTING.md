@@ -79,9 +79,8 @@ npm run build
 npm run test:e2e     # end-to-end tests against the built app
 ```
 
-CI runs the same steps on every push and pull request. The end-to-end tests run on Linux and Windows,
-for pull requests, releases and when CI is started by hand (**Actions ▸ CI ▸ Run workflow**). A pull
-request can be merged only when the **CI passed** check is green.
+CI runs the same steps on every push and pull request, and the end-to-end tests on Linux and Windows. A
+pull request can be merged only when the **CI passed** check is green.
 
 `npm run format` fixes formatting.
 
@@ -147,9 +146,6 @@ and adds the installers to the releases with the changelog. Until then users see
 Easel reads that list of releases to tell users about an update. While the repository is private, only
 people with access can download the installers or see updates: Easel then reads the `v` tags with their
 Git.
-
-The jobs for Windows and Linux run on our own computers (**Settings ▸ Actions ▸ Runners** on GitHub) and
-wait until these are on. Only macOS is built by GitHub, which uses minutes of the account.
 
 If a check or build fails for a reason outside the code, choose **Re-run failed jobs** on the page of
 the action. Otherwise commit a fix and run `npm run release` again: the version was not released, so its

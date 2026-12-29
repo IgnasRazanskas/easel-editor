@@ -1,5 +1,5 @@
-# Runs on our own computers, which are registered as self-hosted runners of this private repository.
-# Do not use them in a public repository: a pull request from a fork could run its code on them.
+# Runs on the computers of GitHub, which are free for a public repository. Do not add self-hosted
+# runners to one: a pull request from a fork could run its code on them.
 name: CI
 
 on:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   check:
     name: Typecheck, lint, unit tests, build
-    runs-on: [self-hosted, Linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -37,15 +37,12 @@ jobs:
 
   e2e:
     name: End-to-end (${{ matrix.os }})
-    # Not on every push, as the tests open windows on a computer that is in use.
-    # A release is a push too, of a tag.
-    if: github.event_name != 'push' || github.ref_type == 'tag'
-    runs-on: [self-hosted, '${{ matrix.os }}']
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        os: [Linux, Windows]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -76,9 +73,9 @@ jobs:
     name: CI passed
     if: always()
     needs: [check, e2e]
-    runs-on: [self-hosted, Linux]
+    runs-on: ubuntu-latest
     steps:
       - name: Fail if any job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.check.result == 'skipped' || ((github.event_name != 'push' || github.ref_type == 'tag') && needs.e2e.result == 'skipped')
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
         run: exit 1
       - run: echo "All checks passed."

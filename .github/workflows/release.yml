@@ -2,7 +2,6 @@
 # the tag that starts it, such as candidate/v0.2.0. Easel shows users the versions that have a tag
 # such as v0.2.0, so that one is only made at the end, when everything passed.
 # Started by hand, it only builds: the installers are then below the run.
-# Windows and Linux are built on our own computers, and macOS by GitHub, as we have no Mac.
 name: Release
 
 on:
@@ -29,18 +28,12 @@ jobs:
     needs: ci
     # CI is skipped when this is started by hand.
     if: ${{ !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows
-            runner: [self-hosted, Windows]
-          - os: macos
-            runner: macos-latest
-          - os: linux
-            runner: [self-hosted, Linux]
+        os: [windows-latest, macos-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -64,7 +57,7 @@ jobs:
     name: Publish
     if: github.ref_type == 'tag'
     needs: [ci, build]
-    runs-on: [self-hosted, Linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
