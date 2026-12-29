@@ -197,6 +197,30 @@ A game made with an older Easel has files in `src/easel/` that do not know `spac
 the world. Play shows it right anyway. **Build Game** offers to
 [update the files](packages.md#what-a-package-needs), which `npm run dev` and `npm run build` need too.
 
+### Speed of an overlay
+
+An overlay draws its images, 9-patches and texts together, by itself and without a setting: usually the
+whole HUD with one draw call. Colors, sizes, turned Elements and the order in which they cover each other
+make no difference to that. While nothing changes, nothing is calculated again, and a health bar that
+changes only sends its own corners to the graphics card. World UI is not drawn together: each of its images
+and texts is a draw call.
+
+These start another draw call:
+
+- **A ninth texture.** One draw call has up to eight. Each image file, each atlas and each font is one, and
+  Elements without an image need none. If a UI has more images, put them into
+  [one atlas](assets.md#sprites-and-texture-atlases), which counts as one.
+- **A mask with an image**, such as a round one: one draw call each for its start, its content and its end.
+  A mask without an image, as in the **Scroll View** template, costs nothing, and what is outside of it is
+  not drawn at all. With opacity below 1, it hides all of its content and is as slow as one with an image.
+- **A sprite with the mode 9-tiled**, a `material` that a script gives to an Element, and text with
+  `enableMarkup`. The engine draws each of them by itself, at its place between the others.
+
+**Draw calls** in the [frame rate of Play](projects.md#play-in-the-editor) shows the result. Large
+transparent images cost time on phones even in one draw call, because each of their pixels is drawn again
+over what is behind them. Turn off a menu that is not to be seen with `enabled` instead of putting an image
+over it.
+
 ### Overlay and Vue
 
 The [Vue interface](ui.md) is part of the page and always above the canvas, so above every overlay. Where it
@@ -345,7 +369,8 @@ An image that is packed in an atlas is
 [taken from there](assets.md#using-single-pieces-of-an-atlas) when it is chosen in the editor.
 Oversized indices use the last frame, and a name that the sprite does not have the first one. A
 sliced sprite uses its atlas borders when stretched. **Mask** (`mask`, default `false`) uses the
-image to clip descendant Elements.
+image to clip descendant Elements. The mask itself is not drawn. Without an image it cuts off what is
+outside of its rectangle, and with one, what is where the image is not fully opaque.
 
 ```json
 { "type": "element", "image": "ui/buttons.sprite.json", "spriteFrame": 1, "width": 220 }

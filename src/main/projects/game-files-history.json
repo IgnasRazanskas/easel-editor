@@ -240,6 +240,7 @@
     "dba8bbaeeb97a6dd",
     "de2d8b9da93530f9"
   ],
+  "src/easel/ui-batches.js": ["f0dd00c18389416f"],
   "src/easel/world-ui.d.ts": [
     "280b591247bd8149",
     "4535922cb869bcca",
@@ -252,6 +253,7 @@
     "9553fc295f3d008c",
     "a85c45d1555cab8d",
     "c978093f077829d1",
-    "d28ecfb8f2da1c03"
+    "d28ecfb8f2da1c03",
+    "dd1cc87699a0ffc8"
   ]
 }

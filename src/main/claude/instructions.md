@@ -212,7 +212,9 @@ user can then edit in the Scene view. Use it if the user asks for UI in the edit
 Vue, if the project has no `src/ui/`, or where its other UI is already made so. It suits HUDs and touch
 controls. Keep Vue for text input, settings and long text. Create the overlay screen first and put
 everything into it, as other templates alone make a screen in the world. Anchor each element to its corner
-or edge. Vue is always above it, so turn the overlay off while a Vue menu is open.
+or edge. Vue is always above it, so turn the overlay off while a Vue menu is open. It is drawn with few draw
+calls by itself: leave masks without an image unless they need a shape, and suggest an atlas if it has more
+than eight images.
 
 ### Physics
 

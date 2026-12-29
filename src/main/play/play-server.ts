@@ -26,6 +26,7 @@ import loadSceneSource from '../projects/template/src/easel/load-scene.js?raw';
 import particlesSource from '../projects/template/src/easel/particles.js?raw';
 import spritesSource from '../projects/template/src/easel/sprites.js?raw';
 import staticObjectsSource from '../projects/template/src/easel/static-objects.js?raw';
+import uiBatchesSource from '../projects/template/src/easel/ui-batches.js?raw';
 import worldUiSource from '../projects/template/src/easel/world-ui.js?raw';
 import postProcessingSource from '../projects/template/src/easel/post-processing.js?raw';
 import postProcessingSettingsSource from '../projects/template/src/easel/post-processing-settings.js?raw';
@@ -84,6 +85,7 @@ const MODULES: Record<string, string> = {
   particles: particlesSource,
   sprites: spritesSource,
   'static-objects': staticObjectsSource,
+  'ui-batches': uiBatchesSource,
   'world-ui': worldUiSource,
   'post-processing': postProcessingSource,
   'post-processing-settings': postProcessingSettingsSource,

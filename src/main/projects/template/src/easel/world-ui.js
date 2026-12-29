@@ -18,6 +18,7 @@ import {
 } from 'playcanvas';
 import { cameraSettings } from './lighting.js';
 import { frameIndex } from './sprites.js';
+import { batchUi } from './ui-batches.js';
 
 export const uiDefaults = {
   screen: {
@@ -176,18 +177,24 @@ const overlays = new WeakMap();
  * The layer of the UI that covers the window, and the camera that draws only that. It comes after all
  * others and fills the window, so the UI is there once with a split screen, and without the effects of
  * a camera. Nothing in the game finds it by looking through the entities.
+ *
+ * The Elements are in a layer that is off. The camera has it for the clicks on them, and draws them
+ * together from another one. To draw that layer itself, turn it on and the camera off.
  */
 export function overlayUi(app) {
   const known = overlays.get(app);
   if (known) return known;
-  const layer = new Layer({ name: 'Overlay UI', transparentSortMode: SORTMODE_MANUAL });
+  const sorted = { transparentSortMode: SORTMODE_MANUAL };
+  const layer = new Layer({ name: 'Overlay UI', enabled: false, ...sorted });
+  const drawn = new Layer({ name: 'Overlay UI Batches', ...sorted });
   app.scene.layers.push(layer);
+  app.scene.layers.push(drawn);
   // Like the root of an app, but apart from the one of the game.
   const root = new Entity('Overlay UI', app);
   root._enabledInHierarchy = true;
   const eye = new Entity('Overlay UI Camera', app);
   eye.addComponent('camera', {
-    layers: [layer.id],
+    layers: [layer.id, drawn.id],
     priority: Number.MAX_SAFE_INTEGER,
     clearColor: Color.BLACK,
     clearColorBuffer: false,
@@ -195,6 +202,7 @@ export function overlayUi(app) {
   });
   root.addChild(eye);
   const { camera } = eye;
+  batchUi(app, camera, layer, drawn);
   app.on('prerender', () => {
     // A menu can be all that there is. Then nothing else removes the picture before.
     const isAlone = !app.systems.camera.cameras.some((c) => c !== camera && !c.renderTarget);
