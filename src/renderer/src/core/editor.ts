@@ -32,7 +32,7 @@ import {
   SNAP_AMOUNTS,
   type SnapSettings,
 } from './snapping';
-import { isInOverlay, isOverlayScreen, screenOf } from './ui-screens';
+import { coversWindow, isInOverlay, isOverlayScreen, screenOf } from './ui-screens';
 import { buildUiTemplate, UI_TEMPLATES, type UiNode, type UiTemplate } from './ui-templates';
 import { valuesEqual } from './values';
 import { worldPointToLocal } from './world-transform';
@@ -129,6 +129,8 @@ interface FocusState {
   unsubscribe: () => void;
   /** The way here: the prefabs that were open before this one, the latest last. */
   trail: readonly PrefabStep[];
+  /** Whether opening it switched to the UI view, which goes away with it. */
+  openedUiView: boolean;
   parked: ParkedScene;
 }
 
@@ -442,7 +444,8 @@ export class Editor {
     trail: readonly PrefabStep[],
     objects = instantiate(prefab.objects),
   ): void {
-    const parked: ParkedScene = this.focusState?.parked ?? {
+    const open = this.focusState;
+    const parked: ParkedScene = open?.parked ?? {
       scene: this._scene,
       selection: this._selection,
       hiddenIds: this.hiddenIds,
@@ -467,6 +470,7 @@ export class Editor {
       lastDirty: false,
       unsubscribe: () => undefined,
       trail,
+      openedUiView: open?.openedUiView ?? false,
       parked,
     };
     this.focusState = focus;
@@ -478,6 +482,13 @@ export class Editor {
     focus.unsubscribe = this.watchScene(scene);
     this.events.emit('prefab-mode-changed', this.focus);
     this.setSelection([root]);
+    // Another prefab, and not the open one after its file changed.
+    if (open?.prefab !== prefab.id) {
+      const isUi = coversWindow(root) || (fromScene !== null && coversWindow(fromScene));
+      const before = this._uiView && !focus.openedUiView;
+      focus.openedUiView = isUi && !before;
+      this.setUiView(isUi || before);
+    }
   }
 
   /**
@@ -509,6 +520,7 @@ export class Editor {
     this.hiddenIds = hiddenIds;
     this.events.emit('prefab-mode-changed', null);
     this.events.emit('selection-changed', this._selection);
+    if (focus.openedUiView) this.setUiView(false);
   }
 
   /** Where in the trail going back leads, skipping prefabs that were deleted; -1 for the scene. */
@@ -575,6 +587,14 @@ export class Editor {
     if (first) return others.reduce((a, b) => (priorityOf(b) >= priorityOf(a) ? b : a), first);
     const root = this.focusState?.root;
     return root && this.isInUiView(root) ? root : null;
+  }
+
+  /**
+   * Switches to the UI view if the user is to see these objects and they are only there. A running game has
+   * none.
+   */
+  showInView(objects: readonly GameObject[]): void {
+    if (!this.isGame && objects.length > 0 && objects.every(coversWindow)) this.setUiView(true);
   }
 
   // --- Visibility in the scene view ------------------------------------------------------
@@ -784,7 +804,14 @@ export class Editor {
   }
 
   frameSelected(): void {
-    if (this._selection.length > 0) this.events.emit('frame-requested', this._selection);
+    this.frame(this._selection);
+  }
+
+  /** Has the scene view show these objects as large as they fit, in the UI view if they are only there. */
+  frame(objects: readonly GameObject[]): void {
+    if (objects.length === 0) return;
+    this.showInView(objects);
+    this.events.emit('frame-requested', objects);
   }
 
   // --- Creating and editing objects (each call is one undo step) -------------------------

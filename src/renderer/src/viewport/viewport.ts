@@ -35,7 +35,7 @@ import type { Editor, PrefabFocus, ToolMode } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import { Emitter } from '../core/events';
 import { Scene } from '../core/scene';
-import { isInOverlay, isOverlayScreen, screenOf } from '../core/ui-screens';
+import { coversWindow, isInOverlay, isOverlayScreen, screenOf } from '../core/ui-screens';
 import { tryPrefab } from '../ui/prefab-menus';
 import type { Vec3 } from '../core/math';
 import type { Prefab } from '../core/prefabs/prefab';
@@ -136,8 +136,9 @@ const NEW_OVERLAY_SIZE = { width: 12.8, height: 7.2 };
  * With {@link ViewportOptions.picture}, the running game draws the scene and the grid, and this only lies
  * over it with everything to work with: gizmos, icons and lines. It is see-through and has no meshes.
  *
- * While {@link Editor.uiView} is on, it shows only the UI that covers the window in the game, on top of each
- * other as there, with a camera that cannot be turned.
+ * The UI that covers the window in the game is not in the world, so it is left out. While
+ * {@link Editor.uiView} is on, only that is shown, on top of each other as in the game, with a camera that
+ * cannot be turned.
  */
 export class Viewport {
   readonly canvas: HTMLCanvasElement;
@@ -306,7 +307,8 @@ export class Viewport {
     });
     this.assets = new SceneAssets(app, editor.library);
     const isHidden = (object: GameObject): boolean =>
-      editor.isHiddenInView(object) || (editor.uiView && !editor.isInUiView(object));
+      editor.isHiddenInView(object) ||
+      (editor.uiView ? !editor.isInUiView(object) : coversWindow(object));
     // The game has the files that it needs. Loading them here too would be for nothing.
     const drawn: [SceneAssets | undefined, boolean] = picture
       ? [undefined, false]
@@ -318,7 +320,7 @@ export class Viewport {
     this.contextSync.uiOpacity = AROUND_OPACITY;
     this.previewRoot = new Entity('Placement Preview');
     app.root.addChild(this.previewRoot);
-    this.previewSync = new SceneSync(this.previewRoot, this, undefined, ...drawn);
+    this.previewSync = new SceneSync(this.previewRoot, this, coversWindow, ...drawn);
     this.sceneDrag = new SceneDrag(editor, this.sync, this.previewSync);
     this.dropMarker.className = 'drop-marker';
     this.picker = new Picker(app, 1, 1);
@@ -922,7 +924,13 @@ export class Viewport {
       if (!isMove) this.isEffectsOld = true;
       // What is in a Screen comes and goes with whether that covers the window.
       const isScreen = 'component' in change && change.component.type === 'screen';
-      if (isScreen && this.editor.uiView) this.sync.refreshVisibility();
+      if (isScreen) this.sync.refreshVisibility();
+      // So do its handles, but those of a Screen stay while they change its size.
+      const isSwitched =
+        isScreen &&
+        change.kind === 'component-changed' &&
+        change.changes.some(({ property }) => property === 'space');
+      if (isSwitched || change.kind === 'object-moved') this.updateGizmo();
       // UI added to or removed from the selected object changes which gizmo it has.
       if (change.kind === 'component-added' || change.kind === 'component-removed') {
         const { type } = change.component;
@@ -957,7 +965,7 @@ export class Viewport {
     this.container.classList.toggle('prefab-mode', focus !== null);
     if (focus) {
       this.sceneView ??= this.editorCamera.view;
-      if (this.framedPrefab === null) this.uiCamera = this.editorCamera.flatView;
+      if (this.framedPrefab === null) this.uiCamera = this.editorCamera.flatView ?? this.uiCamera;
       if (focus.prefab !== this.framedPrefab) {
         if (editor.uiView) this.showUi();
         else this.frame([focus.root]);
@@ -1016,13 +1024,13 @@ export class Viewport {
 
   /**
    * In the scene around the open prefab, its instance is left out: the prefab is drawn there. The UI view
-   * shows only the rest of the overlay that the instance is in.
+   * shows only the rest of the overlay that the instance is in, and the scene view no overlay.
    */
   private isHiddenAround(object: GameObject): boolean {
     const { editor } = this;
     const instance = editor.focus?.instance;
     if (editor.isHiddenInView(object) || instance?.contains(object)) return true;
-    if (!editor.uiView) return false;
+    if (!editor.uiView) return coversWindow(object);
     const isAround = isInOverlay(object) && !!instance && screenOf(object) === screenOf(instance);
     return !isAround || !object.hasComponent('element');
   }
@@ -1077,10 +1085,19 @@ export class Viewport {
     return facing([x, y, 0], width, height, aspect, this.editorCamera.camera.fov);
   }
 
-  /** Whether the view shows something of an object itself, or its bounds. The scene view does of all. */
+  /** Whether the view is about an object. The scene view is about all but the UI that covers the window. */
   private isInView(object: GameObject): boolean {
     const { editor } = this;
-    return !editor.uiView || editor.isInUiView(object) || isOverlayScreen(object);
+    if (!editor.uiView) return !coversWindow(object);
+    return editor.isInUiView(object) || isOverlayScreen(object);
+  }
+
+  /**
+   * Whether the handles of the view can move an object. A Screen that covers the window is not where its
+   * Transform says, so only what is in it can be moved.
+   */
+  private isMovable(object: GameObject): boolean {
+    return this.isInView(object) && !isOverlayScreen(object);
   }
 
   /** Says why the UI view is empty, and what to do about it. */
@@ -1274,7 +1291,7 @@ export class Viewport {
       ? [...editor.shownOverlays()]
           .map((object) => [object, screens.get(object) ?? false] as const)
           .sort(([, a], [, b]) => Number(a) - Number(b))
-      : screens;
+      : [...screens].filter(([object]) => this.isInView(object));
     for (const [object, isSelected] of shown) {
       const entity = this.sync.entityFor(object);
       const corners = entity && screenCorners(entity);
@@ -1531,16 +1548,11 @@ export class Viewport {
 
   // --- Gizmos ----------------------------------------------------------------------------
 
-  /**
-   * Objects the gizmo moves: the selection minus children of selected objects, active last. In the UI view
-   * a Screen is not where its Transform says, so only what is in it can be moved.
-   */
+  /** Objects the gizmo moves: the selection minus children of selected objects, active last. */
   private gizmoTargets(): GameObject[] {
     const { editor } = this;
     const active = editor.activeObject;
-    const top = editor
-      .topLevelSelection()
-      .filter((object) => !editor.uiView || editor.isInUiView(object));
+    const top = editor.topLevelSelection().filter((object) => this.isMovable(object));
     // The gizmo takes its local orientation from the last node, which should be the active one.
     return active && top.includes(active) ? [...top.filter((o) => o !== active), active] : top;
   }
@@ -1573,7 +1585,7 @@ export class Viewport {
     const { selection, tool } = this.editor;
     const [object] = selection;
     if (selection.length !== 1 || !object || tool === 'rotate') return null;
-    if (this.editor.uiView && !this.editor.isInUiView(object)) return null;
+    if (!this.isMovable(object)) return null;
     const entity = this.sync.entityFor(object);
     if (object.hasComponent('element') && entity?.element) return object;
     return object.hasComponent('screen') && entity?.screen ? object : null;
@@ -1687,7 +1699,7 @@ export class Viewport {
       else bounds.copy(box);
       hasBounds = true;
     };
-    const nodes = objects.flatMap((o) => [...o.walk()]);
+    const nodes = objects.flatMap((o) => [...o.walk()]).filter((node) => this.isInView(node));
     const entities = new Set(nodes.flatMap((node) => this.sync.entityFor(node) ?? []));
     for (const corner of framedCorners(entities)) include(new BoundingBox(corner, new PcVec3()));
     for (const entity of entities) {

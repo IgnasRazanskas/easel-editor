@@ -62,3 +62,55 @@ it('leaves the UI view for a tool of a package, and such a tool for the UI view'
   expect(editor.packageTool).toBeNull();
   expect(shown).toEqual([true, false, true]);
 });
+
+it('opens the UI view to show what is only there, but not in a running game', () => {
+  const button = editor.createUi('button', { parent: overlay('Hud', 0) });
+  const cube = editor.createEmpty();
+  const framed: (readonly GameObject[])[] = [];
+  editor.events.on('frame-requested', (objects) =>
+    framed.push([editor.uiView, ...objects] as never),
+  );
+  editor.setSelection([button, cube]);
+  editor.frameSelected();
+  expect(editor.uiView).toBe(false);
+  editor.setSelection([button]);
+  editor.frameSelected();
+  expect(framed).toEqual([
+    [false, button, cube],
+    [true, button],
+  ]);
+
+  const game = new Editor(undefined, { isGame: true });
+  game.frame([game.createUi('overlay-screen')]);
+  expect(game.uiView).toBe(false);
+});
+
+it('opens the UI view with a prefab that is only there, and goes back to the scene as it was', () => {
+  const hud = overlay('Hud', 0);
+  const button = editor.createUi('button', { parent: hud });
+  const buttonPrefab = editor.prefabs.create(button, 'prefabs');
+  const hudPrefab = editor.prefabs.create(hud, 'prefabs');
+  const lamp = editor.prefabs.create(editor.createEmpty(), 'prefabs');
+
+  editor.openPrefab(lamp);
+  expect(editor.uiView).toBe(false);
+  editor.openPrefab(hudPrefab);
+  expect(editor.uiView).toBe(true);
+  editor.closePrefab();
+  expect([editor.focus?.prefab, editor.uiView]).toEqual([lamp.id, false]);
+  editor.closePrefab();
+
+  // From the scene, a button is in the overlay there. On its own, it can be for either.
+  editor.openPrefab(buttonPrefab, button);
+  expect(editor.uiView).toBe(true);
+  editor.closePrefab();
+  expect(editor.uiView).toBe(false);
+  editor.openPrefab(buttonPrefab);
+  expect(editor.uiView).toBe(false);
+  editor.closePrefab();
+
+  editor.setUiView(true);
+  editor.openPrefab(hudPrefab);
+  editor.closePrefab();
+  expect(editor.uiView).toBe(true);
+});

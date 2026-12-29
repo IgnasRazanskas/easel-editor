@@ -732,7 +732,9 @@ export class HierarchyPanel {
       const prefab = droppedPrefab(this.editor, e.dataTransfer);
       if (prefab) {
         // In prefab mode, a prefab cannot go inside itself.
-        tryPrefab(() => this.editor.prefabs.instantiate(prefab, { parent: target }));
+        tryPrefab(() =>
+          this.editor.showInView([this.editor.prefabs.instantiate(prefab, { parent: target })]),
+        );
         return;
       }
       const dragged = this.dragged;

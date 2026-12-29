@@ -428,7 +428,7 @@ export function createEasel(
       toScreen: (point) => viewport?.packages.toScreen(point) ?? null,
       frame: (ids) => {
         const objects = ids.map((id) => requireObject(editor, id));
-        if (objects.length > 0) editor.events.emit('frame-requested', objects);
+        editor.frame(objects);
       },
       get element() {
         if (element) return element;

@@ -222,7 +222,8 @@ numbers.
 ### More of the view
 
 - `sceneView.hit(x, y, options)`, like that of a pointer, and `sceneView.toScreen(point)`
-- `sceneView.frame(ids)` moves the camera to objects.
+- `sceneView.frame(ids)` moves the camera to objects. It opens the [UI view](editor.md#ui-view) if they are
+  all UI that covers the window.
 - `sceneView.element` lies over the view for HTML of your own. Only elements in it take the mouse, and
   a click on one does not select what is behind it.
 - `sceneView.overlay` is a PlayCanvas entity for previews and help lines of your own. What is in it

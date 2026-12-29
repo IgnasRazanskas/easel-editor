@@ -17,3 +17,11 @@ export function isInOverlay(object: GameObject): boolean {
   const screen = screenOf(object);
   return screen !== null && isOverlayScreen(screen);
 }
+
+/**
+ * Whether the game draws an object over the window instead of in the world: a Screen that covers it, or an
+ * Element in one. Only the UI view shows those. A mesh in such a Screen is in the world as any other.
+ */
+export function coversWindow(object: GameObject): boolean {
+  return isOverlayScreen(object) || (object.hasComponent('element') && isInOverlay(object));
+}

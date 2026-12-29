@@ -69,7 +69,10 @@ export function createMenuEntries(editor: Editor, parent: GameObject | null): Me
         ({ template, label }) => ({
           label,
           icon: () => icon('ui'),
-          action: () => editor.createUi(template, { parent, inOverlay: editor.uiView }),
+          action: () => {
+            const object = editor.createUi(template, { parent, inOverlay: editor.uiView });
+            editor.showInView([object]);
+          },
         }),
       ),
     },

@@ -197,7 +197,9 @@ export class SceneDrag {
       const prefab = droppedPrefab(this.editor, data);
       if (prefab?.id !== drag.prefab.id) return false;
       // In prefab mode, a prefab cannot go inside itself.
-      tryPrefab(() => this.editor.prefabs.instantiate(prefab, { worldPosition: point }));
+      tryPrefab(() =>
+        this.editor.showInView([this.editor.prefabs.instantiate(prefab, { worldPosition: point })]),
+      );
     } else {
       if (data.getData(ASSET_DRAG_TYPE) !== drag.mesh) return false;
       this.editor.createMesh(drag.mesh, { worldPosition: point });

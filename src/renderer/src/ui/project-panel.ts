@@ -1237,7 +1237,8 @@ export class ProjectPanel {
             label: add,
             // A prefab cannot be put inside itself.
             disabled: isOpen,
-            action: () => tryPrefab(() => target.prefabs.instantiate(entry.prefab)),
+            action: () =>
+              tryPrefab(() => target.showInView([target.prefabs.instantiate(entry.prefab)])),
           },
           { label: 'Create Variant', action: createVariant },
         ];

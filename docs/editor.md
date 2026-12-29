@@ -468,6 +468,7 @@ you click:
   a **Font** draws nothing and cannot be clicked.
 - A **group** Element draws nothing and cannot be clicked, and neither can a Screen. Select them in
   the Hierarchy.
+- UI in an [Overlay Screen](world-ui.md#overlay) is only in the [UI view](#ui-view).
 - Where Elements overlap, the one drawn on top is selected (higher Screen **Priority**, then lower
   in the Hierarchy). The part of an Element that a **Mask** cuts off cannot be clicked.
 - A mesh in front of the UI takes the click; UI in front of a mesh, or lying on it, takes it from
@@ -487,7 +488,18 @@ differences:
 
 The **UI** button in the toolbar of the Scene view shows only the UI that covers the window, which is what
 is in [Overlay Screens](world-ui.md#overlay), flat and without the 3D scene. Click it again for the scene.
-The button is blue while it is on.
+The button is blue while it is on. The 3D view never shows that UI, nor handles for it, as it has no place in
+the world.
+
+Easel opens the UI view by itself for what is only there:
+
+- when you double-click an Overlay Screen or an Element in one in the Hierarchy, or press `F` with only such
+  objects selected. One click only selects it, and its values are in the Inspector;
+- when you create UI in an Overlay Screen with the **UI** menu, or add a prefab that is one;
+- when you open a prefab that is an Overlay Screen, or a UI prefab from its instance in one. The 3D view
+  is back when you leave the prefab.
+
+In the UI view:
 
 - All Overlay Screens lie on top of each other as in the game, in the order of their **Priority**, and equally
   high, wherever they stand in the scene. A grey outline shows where the window ends if it has the shape
@@ -499,8 +511,8 @@ The button is blue while it is on.
 - [Clicks and box select](#clicking-ui), the [rect gizmo](world-ui.md#rect-gizmo) and undo work as in the
   scene. The **Rotate** tool has one ring, as UI stays flat. With several Elements selected, moves
   [snap](#snapping) by the **Move** step in units of the UI, whatever the snap mode is.
-- An Overlay Screen has no handles there, as its Transform means nothing in the game. Change its
-  **Resolution** in the Inspector.
+- An Overlay Screen has no handles, as its Transform means nothing in the game. Change its **Resolution** in
+  the Inspector.
 - **UI** in the menus of a right-click creates in an Overlay Screen: that of the object clicked, or else the
   one on top. The first one is made if there is none. **Screen**, which stands in the world, is left out.
 - Drop a [prefab](#prefabs) from the Project panel to add it where the mouse is, if its root has an **Element**.

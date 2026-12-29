@@ -62,7 +62,7 @@ They are written to the `objects` of the scene like any others (see the example 
 | Entry          | Creates                                                                                                                                                                                                                                       |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Screen         | `Screen`: a Screen component of 320 by 180 and a Transform scale of `[0.01, 0.01, 0.01]` (3.2 by 1.8 world units)                                                                                                                             |
-| Overlay Screen | `Overlay Screen`: a Screen component with **Space** `overlay` and a **Resolution** of 1280 by 720, for UI that [covers the window](#overlay). Its Transform scale of `[0.01, 0.01, 0.01]` is only for the Scene view                          |
+| Overlay Screen | `Overlay Screen`: a Screen component with **Space** `overlay` and a **Resolution** of 1280 by 720, for UI that [covers the window](#overlay). Its Transform scale of `[0.01, 0.01, 0.01]` only counts if **Space** is changed to **World**    |
 | Panel          | `Panel`: an image Element of 200 by 120, color `[0.12, 0.15, 0.2, 1]`                                                                                                                                                                         |
 | Image          | `Image`: an image Element of 100 by 100, white, with no image yet                                                                                                                                                                             |
 | Text           | `Text`: a text Element of 160 by 32 showing `Text`                                                                                                                                                                                            |
@@ -155,8 +155,8 @@ This is a HUD with a score at the top left and a jump button at the bottom right
   with a [split screen](scene-format.md#camera), needs no camera, and gets no
   [post-processing](post-processing.md) and no tone mapping. All overlays are above all world UI, also
   above one with a higher **Priority**.
-- **The Transform of the Screen has no meaning in the game**, nor that of its parents. It only says where
-  the overlay is in the Scene view.
+- **The Transform of the Screen has no meaning in the game**, nor that of its parents. Only what is
+  not UI, such as a mesh in the Screen, is in the world and follows it.
 - **Input** is as for [Elements](#element) in the world. An overlay gets a click before the world UI behind
   it, and a click on empty space goes to the game. Nothing in it can be clicked while a script
   [locks the mouse](ui.md#looking-around-with-a-locked-mouse), so unlock it for a menu.
@@ -164,12 +164,10 @@ This is a HUD with a score at the top left and a jump button at the bottom right
   object: scripts of an object that is off do not run.
 
 The **UI** button above the Scene view shows all overlays flat, on top of each other and without the 3D scene.
-This [UI view](editor.md#ui-view) is the best place to make them. In the normal Scene view an overlay stands in
-the world, at its **Resolution**, like a sign, and can be edited with the same [handles](#rect-gizmo). Move and
-scale it to where it is out of the way. The
+Edit them in this [UI view](editor.md#ui-view), with the same [handles](#rect-gizmo) as a sign: the 3D view does
+not show them. A Screen that is changed from **World** to **Overlay** goes away there. The
 [Game tab](editor.md#the-game-tab-without-a-game) shows it over the picture of the cameras as in the game,
-with the size of that panel. While a game runs in the editor, the Scene view does not show overlays, only
-the rectangles of selected ones. The preview of a selected camera and the picture of the project never have
+with the size of that panel. While a game runs in the editor, only the Game tab shows overlays. The preview of a selected camera and the picture of the project never have
 them.
 
 To change what an overlay shows, a script on one of its objects sets the Element:
@@ -247,7 +245,8 @@ script on another object.
 
 ### Screen bounds
 
-A Screen draws nothing itself, so the Scene view outlines its rectangle while it is in use. The
+A Screen draws nothing itself, so the Scene view outlines its rectangle while it is in use. This is about
+Screens in the world; the [UI view](editor.md#ui-view) always outlines overlays, without squares. The
 rectangle is **Resolution** in the object's local units, centred on its position, turned and sized
 by its Transform and those of its parents.
 
