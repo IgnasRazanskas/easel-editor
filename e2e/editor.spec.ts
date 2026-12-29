@@ -177,7 +177,17 @@ async function chooseSpace(label: string): Promise<void> {
 }
 
 async function canvasCenter(): Promise<{ x: number; y: number }> {
-  const box = await page.locator('.viewport-canvas').boundingBox();
+  const canvas = page.locator('.viewport-canvas');
+  // It gets the new size of its panel a moment later.
+  await expect
+    .poll(() =>
+      canvas.evaluate((view) => {
+        const { clientWidth, clientHeight } = view.parentElement!;
+        return view.clientWidth === clientWidth && view.clientHeight === clientHeight;
+      }),
+    )
+    .toBe(true);
+  const box = await canvas.boundingBox();
   if (!box) throw new Error('Scene view is not visible');
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
@@ -3554,13 +3564,8 @@ test('docks panels as tabs and next to each other, and remembers that', async ()
   const center = await canvasCenter();
   await page.mouse.click(center.x - 150, center.y - 150);
   await expect(hierarchyRows().first()).not.toHaveClass(/selected/);
-  // The view can still be drawing in its old size.
-  await expect
-    .poll(async () => {
-      await page.mouse.click(center.x, center.y);
-      return hierarchyRows().first().getAttribute('class');
-    })
-    .toMatch(/selected/);
+  await page.mouse.click(center.x, center.y);
+  await expect(hierarchyRows().first()).toHaveClass(/selected/);
 
   // F2 needs the Hierarchy, so it comes to the front.
   await panelTab('Inspector').click();
