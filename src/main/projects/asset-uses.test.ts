@@ -66,7 +66,10 @@ describe('findAssetUses', () => {
       'public/Main.scene.json',
       scene([{ type: 'script:fly' }], { prefab: { id: 'root' } }),
     );
-    await write('public/Hud.scene.json', scene([{ type: 'sprite', asset: 'Icons.sprite.json', frame: 'a' }]));
+    await write(
+      'public/Hud.scene.json',
+      scene([{ type: 'sprite', asset: 'Icons.sprite.json', frame: 'a' }]),
+    );
     await write('src/scripts/boss.mjs', "import { Fly } from './fly';");
     const scripts = [{ name: 'fly', path: 'src/scripts/fly.mjs', attributes: [] }];
 
