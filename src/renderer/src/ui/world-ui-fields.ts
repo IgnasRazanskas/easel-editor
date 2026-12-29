@@ -22,14 +22,28 @@ import {
 } from './fields';
 import { frameField } from './frame-field';
 
+/** What only a text has. */
+const TEXT_FIELDS = new Set([
+  'font',
+  'fontSize',
+  'lineHeight',
+  'alignment',
+  'text',
+  'key',
+  'wrapLines',
+  'outlineColor',
+  'outlineThickness',
+  'shadowColor',
+  'shadowOffset',
+]);
+
 function applicable(component: WorldUiComponent, key: string): boolean {
   if (key === 'bounceAmount') return component.getProperty('scrollMode') === 'bounce';
   if (key === 'mouseWheelSensitivity') return !!component.getProperty('useMouseWheel');
   if (key === 'scaleBlend') return component.getProperty('space') === 'overlay';
   if (component.type !== 'element') return true;
   const kind = component.getProperty('kind');
-  if (['font', 'fontSize', 'lineHeight', 'alignment', 'text', 'key', 'wrapLines'].includes(key))
-    return kind === 'text';
+  if (TEXT_FIELDS.has(key)) return kind === 'text';
   if (key === 'image' || key === 'mask') return kind === 'image';
   if (key === 'spriteFrame') {
     const image = component.getProperty('image');
@@ -185,8 +199,7 @@ export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent
       );
     if (Array.isArray(initial)) {
       const values = (c: WorldUiComponent) => get(c) as number[];
-      if (key === 'color' || key.endsWith('Tint'))
-        return colorField(label, targets, values, set, history);
+      if (/(color|tint)$/i.test(key)) return colorField(label, targets, values, set, history);
       return vectorField(
         label,
         initial.length,

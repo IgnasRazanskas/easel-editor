@@ -288,7 +288,11 @@ it('puts UI elements where a new game would have them, and keeps their listeners
   const before = ui({ width: 50 }, { text: 'Hi' }, {}, 300);
   const after = ui(
     { anchor: [0, 0.5, 1, 0.5], pivot: [0, 1], margin: [10, 0, 20, 0], height: 60 },
-    { text: 'Bye', color: [1, 0, 0, 0.5], fontSize: 40, anchor: [0, 0, 1, 1], alignment: [1, 0] },
+    {
+      ...{ text: 'Bye', color: [1, 0, 0, 0.5], fontSize: 40, anchor: [0, 0, 1, 1] },
+      ...{ alignment: [1, 0], outlineColor: [0, 0, 1, 0.5], outlineThickness: 1 },
+      shadowOffset: [0.5, -1],
+    },
     { spacing: [7, 0], padding: [2, 2, 2, 2] },
     400,
   );
@@ -305,6 +309,8 @@ it('puts UI elements where a new game would have them, and keeps their listeners
   expect(element.useInput).toBe(true);
   expect(find('label').element).toMatchObject({ text: 'Bye', fontSize: 40, opacity: 0.5 });
   expect(find('label').element!.color.g).toBe(0);
+  expect(find('label').element!.outlineColor).toMatchObject({ r: 0, b: 1, a: 0.5 });
+  expect(find('label').element!.shadowOffset).toMatchObject({ x: 0.5, y: -1 });
 
   const other = createApp();
   await loader!.addScene(other, scene(after));

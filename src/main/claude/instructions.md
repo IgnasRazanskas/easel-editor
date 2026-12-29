@@ -216,6 +216,10 @@ or edge. Vue is always above it, so turn the overlay off while a Vue menu is ope
 calls by itself: leave masks without an image unless they need a shape, and suggest an atlas if it has more
 than eight images.
 
+Texts of Elements are sharp at any size, so use one font for all sizes. Give text over the game an outline or
+a shadow (`outlineThickness` about 0.3, or `shadowOffset` such as `[0.4, -0.4]`) instead of a second text
+behind it.
+
 ### Physics
 
 Physics is Rapier through the components `collider`, `rigidbody`, `joint` and `character-controller`,

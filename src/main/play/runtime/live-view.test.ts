@@ -8,6 +8,7 @@ import {
   NullGraphicsDevice,
   Script,
   StandardMaterial,
+  Vec2,
   Vec3,
   type AppBase,
 } from 'playcanvas';
@@ -183,7 +184,13 @@ it('shows prefabs that are added and scenes that take the place of others, once 
 it('reads components as in a file, with what the game changed in them', async () => {
   const light = { type: 'light', lightType: 'spot', outerConeAngle: 30, falloff: 'inverseSquared' };
   const camera = { type: 'camera', clearColor: [0, 0, 0, 1], layers: ['World', 'Missing'] };
-  const text = { type: 'element', kind: 'text', text: 'Hi', color: [1, 1, 1, 0.5] };
+  const text = {
+    type: 'element',
+    kind: 'text',
+    text: 'Hi',
+    color: [1, 1, 1, 0.5],
+    outlineThickness: 0.5,
+  };
   const wide = {
     type: 'element',
     anchor: [0, 0.5, 1, 0.5],
@@ -224,6 +231,8 @@ it('reads components as in a file, with what the game changed in them', async ()
   find('camera').camera!.enabled = false;
   find('text').element!.text = 'Bye';
   find('text').element!.opacity = 1;
+  find('text').element!.outlineColor = new Color(1, 0, 0, 0.5);
+  find('text').element!.shadowOffset = new Vec2(0, -1);
   find('text').button!.fadeDuration = 100;
   find('wide').element!.left = 25;
   find('group').layoutgroup!.spacing.set(3, 4);
@@ -237,7 +246,13 @@ it('reads components as in a file, with what the game changed in them', async ()
     color: [0, 1, 0],
   });
   expect(component(now, 'camera', 'camera')).toEqual({ ...camera, fov: 30, enabled: false });
-  expect(component(now, 'text', 'element')).toMatchObject({ text: 'Bye', color: [1, 1, 1, 1] });
+  expect(component(now, 'text', 'element')).toEqual({
+    ...text,
+    text: 'Bye',
+    color: [1, 1, 1, 1],
+    outlineColor: [1, 0, 0, 0.5],
+    shadowOffset: [0, -1],
+  });
   expect(component(now, 'text', 'button')).toMatchObject({ fadeDuration: 100 });
   expect(component(now, 'wide', 'element')).toEqual({ ...wide, margin: [25, 0, 10, 0] });
   expect(component(now, 'group', 'layout-group')).toMatchObject({ spacing: [3, 4] });

@@ -47,6 +47,10 @@ export const uiDefaults = {
     lineHeight: 28,
     alignment: [0.5, 0.5],
     wrapLines: true,
+    outlineColor: [0, 0, 0, 1],
+    outlineThickness: 0,
+    shadowColor: [0, 0, 0, 1],
+    shadowOffset: [0, 0],
     useInput: false,
   },
   button: {
@@ -240,6 +244,7 @@ export function elementOptions(data) {
   if (kind === 'image') options.mask = settings.mask;
   if (kind === 'text') {
     const { text, key, fontSize, lineHeight, alignment, wrapLines } = settings;
+    const { outlineColor, outlineThickness, shadowColor, shadowOffset } = settings;
     Object.assign(options, {
       ...(key ? { key } : { text }),
       autoWidth: false,
@@ -248,6 +253,10 @@ export function elementOptions(data) {
       lineHeight,
       alignment,
       wrapLines,
+      outlineColor,
+      outlineThickness,
+      shadowColor,
+      shadowOffset,
     });
   }
   return options;

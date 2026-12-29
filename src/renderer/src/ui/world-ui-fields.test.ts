@@ -22,6 +22,17 @@ const element = () => object.getComponentByType('element') as WorldUiComponent;
 const preset = (name: string) =>
   inspector.querySelector<HTMLButtonElement>(`.anchor-preset[aria-label="${name}"]`)!;
 
+it('has an outline and a shadow only for texts', () => {
+  const field = (name: string) =>
+    [...inspector.querySelectorAll('.field-label')].find(({ textContent }) => textContent === name)!
+      .parentElement!;
+  const names = ['Outline Color', 'Outline Thickness', 'Shadow Color', 'Shadow Offset'];
+  expect(names.map((name) => field(name).hidden)).toEqual([true, true, true, true]);
+  element().setProperty('kind', 'text');
+  expect(names.map((name) => field(name).hidden)).toEqual([false, false, false, false]);
+  expect(field('Outline Color').querySelector('[aria-haspopup="dialog"]')).not.toBeNull();
+});
+
 describe('anchor presets', () => {
   it('puts the Element in a corner of its parent', () => {
     preset('Top Left').click();

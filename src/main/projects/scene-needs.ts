@@ -69,7 +69,25 @@ const FEATURES: readonly Feature[] = [
       'This game has UI that covers the window, but its files of Easel are too old to show it there. ' +
       'It would stand in the scene like a sign.',
   },
+  {
+    api: 9,
+    isUsedBy: ({ components }) =>
+      Array.isArray(components) && components.some((c) => isRecord(c) && isStyledText(c)),
+    without:
+      'This game has text with an outline or a shadow, but its files of Easel are too old to draw ' +
+      'them. The text would be plain.',
+  },
 ];
+
+function isStyledText({
+  type,
+  kind,
+  outlineThickness,
+  shadowOffset,
+}: Record<string, unknown>): boolean {
+  const hasShadow = Array.isArray(shadowOffset) && shadowOffset.some((offset) => offset !== 0);
+  return type === 'element' && kind === 'text' && (Boolean(outlineThickness) || hasShadow);
+}
 
 /** Whether an animation graph plays several clips at once. */
 function isMixed(graph: unknown): boolean {

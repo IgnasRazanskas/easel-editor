@@ -90,4 +90,13 @@ it('offers newer files of Easel to a game whose files would ignore something of 
   expect((await checkSceneNeeds(game, [MAIN]))?.without).toEqual([
     expect.stringContaining('UI that covers the window'),
   ]);
+  const text = { type: 'element', kind: 'text', outlineColor: [1, 0, 0, 1], shadowOffset: [0, 0] };
+  write(MAIN, objects({ components: [text] }));
+  expect(await checkSceneNeeds(game, [MAIN])).toBeNull();
+  for (const style of [{ outlineThickness: 0.2 }, { shadowOffset: [0, -0.5] }]) {
+    write(MAIN, objects({ components: [{ ...text, ...style }] }));
+    expect((await checkSceneNeeds(game, [MAIN]))?.without).toEqual([
+      expect.stringContaining('outline or a shadow'),
+    ]);
+  }
 });

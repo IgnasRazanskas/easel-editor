@@ -86,13 +86,17 @@ function rectangle(index: number) {
 }
 
 /** Every letter is as wide as the font is high. */
-function font(): object {
+function font(type = 'bitmap'): object {
   const letter = { x: 0, y: 0, width: 32, height: 32, xadvance: 32, xoffset: 0, yoffset: 0 };
+  const space = { ...letter, width: 0, height: 0 };
   const chars = Object.fromEntries(
-    ['A', 'B', ' '].map((name) => [name, { ...letter, scale: 1, range: 1, map: 0 }]),
+    Object.entries({ A: letter, B: letter, ' ': space }).map(([name, size]) => [
+      name,
+      { ...size, scale: 1, range: 16, map: 0 },
+    ]),
   );
   const data = { info: { maps: [{ width: 64, height: 64 }] }, chars };
-  return { type: 'bitmap', intensity: 0, data, textures: [texture()], on: vi.fn(), off: vi.fn() };
+  return { type, intensity: 0, data, textures: [texture()], on: vi.fn(), off: vi.fn() };
 }
 
 it('draws images, 9-patches and texts with one draw call, and sends only what changes', () => {
@@ -185,6 +189,50 @@ it('cuts off what is outside of plain masks, without draw calls for them', () =>
   const inTip = image('In tip', 0, {}, tip);
   inTip.setLocalEulerAngles(0, 0, -45);
   expect(draw()).toEqual([3]);
+});
+
+it('draws texts with outlines and shadows of their own with one draw call', () => {
+  const letters = font('msdf');
+  const text = (name: string, data: object = {}): Entity => {
+    const entity = image(name, 0, { kind: 'text', text: 'A B', fontSize: 10, ...data });
+    entity.element!.font = letters as never;
+    return entity;
+  };
+  const red = text('Red', { outlineThickness: 0.5, outlineColor: [1, 0, 0, 0.8] });
+  text('Plain', { outlineColor: [0, 1, 0, 1], shadowColor: [0, 1, 0, 1] });
+  const alike = text('Alike', { outlineThickness: 0.5, outlineColor: [1, 0, 0, 0.8] });
+  text('Shadow', { shadowOffset: [1, 0.5], shadowColor: [0, 0, 1, 1] });
+  image('Panel', 0);
+  // The space is not there. Behind the numbers of the images come those of the first style, and so on.
+  const slots = () => [0, 2, 4, 6, 8].map((quad) => rectangle(quad).slot);
+  expect(draw()).toEqual([4 * 2 + 1]);
+  expect(slots()).toEqual([8, 16, 8, 24, -1]);
+  const styles = () => {
+    const { data } = batches()[0]!.getParameter('ui_styles[0]') as { data: Float32Array };
+    const all = Array.from(data);
+    return [0, 1, 2].map((i) =>
+      all.slice(i * 16, (i + 1) * 16).map((n) => Math.round(n * 1e4) / 1e4 + 0),
+    );
+  };
+  // Thickness, edge and range, the offset of the shadow, and the colors of what there is.
+  const range = [0.5, 2, 2]; // 16 of the 8 pixels of the texture
+  const none = [0, 0, 0, 0];
+  expect(styles()).toEqual([
+    [0.1, ...range, ...none, 1, 0, 0, 0.8, ...none],
+    [0, ...range, ...none, ...none, ...none],
+    [0, ...range, 0.005, -0.0025, 0, 0, ...none, 0, 0, 1, 1],
+  ]);
+
+  alike.element!.outlineThickness = 1;
+  expect(draw()).toEqual([4 * 2 + 1]);
+  expect(slots()).toEqual([8, 16, 24, 32, -1]);
+  expect(styles()[2]![0]).toBe(0.2);
+
+  // More than one draw call has room for.
+  for (let i = 0; i < 14; i++) text(`More ${i}`, { outlineThickness: (i + 1) / 100 });
+  expect(draw()).toEqual([4 * 2 + 1 + 12 * 2, 2 * 2]);
+  red.element!.opacity = 0;
+  expect(draw()).toEqual([3 * 2 + 1 + 13 * 2, 1 * 2]);
 });
 
 it('has the engine draw masks with an image, and what is in them together', () => {

@@ -35,6 +35,12 @@ export interface UiSettings {
     lineHeight: number;
     alignment: Pair;
     wrapLines: boolean;
+    outlineColor: Quad;
+    /** 1 is a tenth of the font size. */
+    outlineThickness: number;
+    shadowColor: Quad;
+    /** To the right and up. 1 is 8% of the font size. */
+    shadowOffset: Pair;
     useInput: boolean;
   };
   button: {

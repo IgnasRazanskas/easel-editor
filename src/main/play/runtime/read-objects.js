@@ -228,6 +228,7 @@ const CAMERA = {
   frustumCulling: ['frustumCulling'],
 };
 
+const rgba = (color) => [...rgb(color), tidy(color.a ?? color[3])];
 const ELEMENT = {
   anchor: ['anchor'],
   pivot: ['pivot'],
@@ -242,6 +243,10 @@ const TEXT = {
   lineHeight: ['lineHeight'],
   alignment: ['alignment'],
   wrapLines: ['wrapLines'],
+  outlineColor: ['outlineColor', rgba],
+  outlineThickness: ['outlineThickness'],
+  shadowColor: ['shadowColor', rgba],
+  shadowOffset: ['shadowOffset'],
 };
 
 const SCREEN = { resolution: ['resolution'], priority: ['priority'] };

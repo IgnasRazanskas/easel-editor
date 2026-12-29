@@ -207,9 +207,11 @@ and texts is a draw call.
 
 These start another draw call:
 
-- **A ninth texture.** One draw call has up to eight. Each image file, each atlas and each font is one, and
-  Elements without an image need none. If a UI has more images, put them into
-  [one atlas](assets.md#sprites-and-texture-atlases), which counts as one.
+- **A ninth texture.** One draw call has up to eight. Each image file, each atlas and each font is one, or
+  more for a font with over about 200 letters in use, and Elements without an image need none. If a UI has
+  more images, put them into [one atlas](assets.md#sprites-and-texture-atlases), which counts as one.
+- **A seventeenth look of texts.** One draw call has up to 16 different settings of
+  [outline and shadow](#outline-and-shadow). The color and the size of texts do not count.
 - **A mask with an image**, such as a round one: one draw call each for its start, its content and its end.
   A mask without an image, as in the **Scroll View** template, costs nothing, and what is outside of it is
   not drawn at all. With opacity below 1, it hides all of its content and is as slow as one with an image.
@@ -391,6 +393,50 @@ and browser builds follow `app.i18n.locale`. Missing translations use the key af
 **Font Size** (`fontSize`, 24) and **Line Height** (`lineHeight`, 28) have a minimum
 of 1. **Wrap Lines** (`wrapLines`) defaults to true. **Alignment** (`alignment`) is
 horizontal and vertical from 0 to 1, default `[0.5, 0.5]` for centered text.
+
+#### Outline and shadow
+
+Both keep text readable over a bright or busy game, and cost no draw call and next to no time. They work the
+same in the world and over the window.
+
+| Field               | JSON               | Default        | Meaning                                                                                    |
+| ------------------- | ------------------ | -------------- | ------------------------------------------------------------------------------------------ |
+| Outline Color       | `outlineColor`     | `[0, 0, 0, 1]` | Red, green, blue and opacity from 0 to 1.                                                  |
+| Outline Thickness   | `outlineThickness` | `0`            | From 0 for none to 1, which is a tenth of the font size. It goes outward from the letters. |
+| Shadow Color        | `shadowColor`      | `[0, 0, 0, 1]` | Like the outline.                                                                          |
+| Shadow Offset (X Y) | `shadowOffset`     | `[0, 0]`       | To the right and up, from -1 to 1, which is 8% of the font size. `[0, 0]` is no shadow.    |
+
+```json
+{
+  "type": "element",
+  "kind": "text",
+  "font": "fonts/Label.ttf",
+  "text": "Level 3",
+  "fontSize": 48,
+  "lineHeight": 52,
+  "outlineThickness": 0.3,
+  "shadowOffset": [0.4, -0.4],
+  "shadowColor": [0, 0, 0, 0.6]
+}
+```
+
+The shadow has a hard edge and the thickness of the outline. `color[3]`, the opacity of the text, fades both
+with it. Scripts change them on the Element:
+
+```js
+import { Color, Vec2 } from 'playcanvas';
+
+const { element } = this.entity;
+element.outlineColor = new Color(0.8, 0, 0, 1);
+element.outlineThickness = 0.5;
+element.shadowOffset = new Vec2(0.4, -0.4);
+element.opacity = 0.5; // the text with its outline and shadow
+```
+
+A soft shadow, a glow, a gradient, bold or italic are not possible yet. Use another `.ttf` for bold and
+italic. A game made with an older Easel ignores these fields and draws large text blurred until its files in
+`src/easel/` are [updated](packages.md#what-a-package-needs), which **Build Game** offers if a text has one
+of them.
 
 ## Button
 
