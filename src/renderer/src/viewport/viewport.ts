@@ -395,6 +395,7 @@ export class Viewport {
       editor,
       sync: this.sync,
       camera: cameraComponent,
+      view,
       canvas: this.canvas,
       container,
       source: this,

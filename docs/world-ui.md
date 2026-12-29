@@ -367,9 +367,47 @@ default Element 40 units to the right gives:
 ]
 ```
 
-The rect gizmo does not keep the aspect ratio, resize from the middle or change the anchors or
-the pivot; edit those in the Inspector, or use an [anchor preset](#anchor-presets). Children of a
+The rect gizmo does not keep the aspect ratio, resize from the middle or change the pivot; edit that in
+the Inspector, or use an [anchor preset](#anchor-presets). Children of a
 Layout Group can be resized, but the layout places them again.
+
+### Anchor arrows
+
+With the rect gizmo, four small white arrows point at the **Anchor** of the selected Element, one for each
+of its corners. They are all around one point if the Element is not stretched, and at the ends of a line
+or at the corners of a rectangle if it is. Dragging them moves the anchor and leaves the Element where it is:
+the Transform's position, **Margin**, **Width** and **Height** change as with `Ctrl`+click on an
+[anchor preset](#anchor-presets).
+
+- Drag the **dot** where arrows meet to move those together. Without stretching, that is the whole anchor.
+- Drag one **arrow** to move only its corner of the anchor. That pulls the anchor apart, so the Element
+  stretches with its parent from then on. Drag it back to the others to join them again.
+- The anchor stays inside of the parent Element or Screen, whose outline is dashed during a drag. It jumps
+  to the edges and the middle of the parent and of the Element itself, to the other arrows, and otherwise
+  goes in steps of 0.001. While [snapping](editor.md#snapping) is on, or `Ctrl` is held, it goes in steps of
+  0.05 instead.
+- Each drag is one undo step, named **Move Anchor**.
+
+An Element in a Layout Group has no arrows, as its anchor does nothing. A white square of the rect gizmo is
+above a dot in the same place, so use `Ctrl`+click on a preset if the anchor is exactly at a corner of the
+Element.
+
+For example, this Element has its middle 40 units from the right and the bottom of a Screen of 1280 by 720.
+Moving its anchor from the middle to the bottom right changes only these fields:
+
+```json
+[
+  { "type": "transform", "position": [600, -320, 0] },
+  { "type": "element", "width": 60, "height": 60 }
+]
+```
+
+```json
+[
+  { "type": "transform", "position": [-40, 40, 0] },
+  { "type": "element", "width": 60, "height": 60, "anchor": [1, 0, 1, 0] }
+]
+```
 
 ### Image
 

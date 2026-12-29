@@ -602,7 +602,8 @@ graphics card and the processor to the game.
   game. **Parent Dots** in the [Gizmos menu](#gizmo-visibility) hides it or makes it fainter.
 - With exactly one object selected that has a UI [Element](world-ui.md#element), the **Move** and
   **Scale** tools show the [rect gizmo](world-ui.md#rect-gizmo) instead of arrows and handles: the
-  Element's rectangle with a square on each corner and edge. **Rotate** keeps its rings.
+  Element's rectangle with a square on each corner and edge, and four
+  [arrows](world-ui.md#anchor-arrows) that move its anchor. **Rotate** keeps its rings.
 - A selected UI [Screen](world-ui.md#screen-bounds) is outlined in blue, with squares that change
   its **Resolution** next to the usual **Move** or **Scale** gizmo. With an object inside a Screen
   selected, that Screen is outlined in grey.
@@ -839,7 +840,7 @@ after the name. The icon is faded while the checkbox is off. You can change its 
 the master switch is off.
 
 - **Transform Handles** shows the Move, Rotate and Scale handles on selected objects, and the
-  [rect gizmo](world-ui.md#rect-gizmo) of a UI Element and the squares of a
+  [rect gizmo](world-ui.md#rect-gizmo) of a UI Element with the arrows of its anchor, and the squares of a
   [Screen](world-ui.md#screen-bounds). Hidden handles cannot be dragged. You can still edit
   transforms in the Inspector or use vertex snapping. The outlines of Screens have no checkbox of
   their own: only the master switch hides them.

@@ -2954,6 +2954,30 @@ body[data-component-drag='none'] * {
   pointer-events: none;
 }
 
+/* The anchor of the Element; see viewport/anchor-tool.ts. */
+.anchor-gizmo > :is(path, circle) {
+  fill: #fff;
+  stroke: rgb(0 0 0 / 65%);
+  stroke-width: 1px;
+  pointer-events: all;
+  cursor: move;
+  touch-action: none;
+}
+.anchor-gizmo > :is(path, circle):hover,
+.anchor-gizmo.dragging > :is(path, circle) {
+  fill: rgb(251 191 36);
+}
+.anchor-gizmo-around {
+  display: none;
+  fill: none;
+  stroke: rgb(251 191 36);
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+.anchor-gizmo.dragging > .anchor-gizmo-around {
+  display: inline;
+}
+
 /* The handles on the shape of a selected particle system; see viewport/emitter-shape-tool.ts. */
 .emitter-gizmo {
   position: absolute;

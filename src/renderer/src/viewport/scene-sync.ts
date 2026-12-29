@@ -17,6 +17,7 @@ import {
   type AppBase,
   type ElementComponent,
   type GraphNode,
+  type LayoutGroupComponent,
   type Material,
   type Mesh,
   type MeshInstance,
@@ -56,6 +57,7 @@ import { TransformComponent } from '../core/components/transform';
 import type { GameObject } from '../core/game-object';
 import type { Vec3 as Vec3Tuple } from '../core/math';
 import type { Scene, SceneChange } from '../core/scene';
+import type { UiPlace } from '../core/ui-anchors';
 import { isInOverlay, isOverlayScreen } from '../core/ui-screens';
 import { decompose } from '../core/world-transform';
 import type { EmitterShape } from './emitter-shape';
@@ -253,6 +255,18 @@ export class SceneSync {
     const parent = object.parent && this.entities.get(object.parent)?.element;
     if (!parent) return { width: screen.resolution.x, height: screen.resolution.y };
     return { width: parent.calculatedWidth, height: parent.calculatedHeight };
+  }
+
+  /**
+   * How large an Element and what it is in are now. Null for one that is not in a Screen, and for one in
+   * a Layout Group, which places it whatever its anchor is.
+   */
+  placeOf(object: GameObject): UiPlace | null {
+    const entity = this.entities.get(object);
+    const around = this.sizeAround(object);
+    if (!entity?.element || !around || layoutAround(entity)) return null;
+    const { calculatedWidth, calculatedHeight } = entity.element;
+    return { size: [calculatedWidth, calculatedHeight], around: [around.width, around.height] };
   }
 
   /** Whether the game shows UI that covers the window. */
@@ -673,8 +687,8 @@ export class SceneSync {
         } else if (change.component instanceof WorldUiComponent) {
           if (change.component.type === 'screen') this.applyScreen(change.object, entity);
           if (change.component.type === 'element') {
-            // The rect gizmo already resized the entity's Element; rebuilding it would reload
-            // its image on every move of the pointer.
+            // The rect gizmo and the arrows of the anchor place the entity themselves. Rebuilding
+            // its Element would reload its image on every move of the pointer.
             if (change.kind === 'component-changed' && change.source === this.ignoreSource)
               resizeElement(entity, change.component.allProperties());
             else this.applyElement(change.object, entity);
@@ -697,7 +711,7 @@ export class SceneSync {
     if (!entity.element || !source) return;
     // That also moved it on axes where its margins or a Layout Group place it.
     applyMargins(entity.element, source.allProperties());
-    const layout = entity.parent instanceof Entity ? entity.parent.layoutgroup : undefined;
+    const layout = layoutAround(entity);
     if (layout) entity.element.system.app.systems.layoutgroup!.scheduleReflow(layout);
   }
 
@@ -1127,11 +1141,21 @@ function resizeEmitterShape(entity: Entity, source: ParticleSystemComponent): vo
   system.emitterExtents = new Vec3(...(source.getProperty('emitterExtents') as Vec3Tuple));
 }
 
-/** Sets the size of an existing Element: its margins on stretched axes, else its width and height. */
+/** The Layout Group that places an entity, if there is one. */
+function layoutAround({ parent }: Entity): LayoutGroupComponent | undefined {
+  return parent instanceof Entity ? parent.layoutgroup : undefined;
+}
+
+/**
+ * Sets the anchor and size of an existing Element. The size is its margins on stretched axes, else its
+ * width and height.
+ */
 function resizeElement(entity: Entity, data: Record<string, unknown>): void {
   const element = entity.element;
   if (!element) return;
-  const anchor = data['anchor'] as number[];
+  const anchor = data['anchor'] as [number, number, number, number];
+  const next = new Vec4(...anchor);
+  if (!next.equals(element.anchor)) element.anchor = next;
   if (anchor[0] === anchor[2]) element.width = data['width'] as number;
   if (anchor[1] === anchor[3]) element.height = data['height'] as number;
   applyMargins(element, data);

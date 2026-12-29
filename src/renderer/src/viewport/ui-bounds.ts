@@ -36,6 +36,14 @@ export function screenCorners(entity: Entity): Corners | null {
   return cornersIn(entity, -width / 2, -height / 2, width, height);
 }
 
+/** The rectangle that the anchor of an entity's Element counts from. Null for one that is in no Screen. */
+export function cornersAround(entity: Entity): Corners | null {
+  const screen = entity.element?.screen;
+  if (!screen) return null;
+  const parent = entity.parent as Entity | null;
+  return parent?.element ? elementCorners(parent) : screenCorners(screen);
+}
+
 /**
  * The corners of the UI that framing these entities takes into the view: their Screens and their
  * Elements. What is inside of a mask that is framed too adds nothing, as the mask cuts it off.
@@ -94,24 +102,41 @@ export function graphicCorners(entity: Entity): Corners | null {
   return cornersIn(entity, x, y, textWidth, textHeight);
 }
 
-/** How far along a ray it goes through a rectangle, or null if it misses it. */
-export function hitCorners(ray: Ray, [origin, right, , top]: Corners): number | null {
+/** Where a ray meets the plane of a rectangle, and how far along it. Null if it runs along the plane. */
+export function hitPlane(
+  ray: Ray,
+  [origin, right, , top]: Corners,
+): { point: PcVec3; distance: number } | null {
   const a = new PcVec3().sub2(right, origin);
   const b = new PcVec3().sub2(top, origin);
   const normal = new PcVec3().cross(a, b);
   const facing = ray.direction.dot(normal);
   if (Math.abs(facing) < 1e-12) return null; // Seen edge on, or without any area.
   const distance = new PcVec3().sub2(origin, ray.origin).dot(normal) / facing;
-  if (distance < 0) return null;
-  const point = ray.direction.clone().mulScalar(distance).add(ray.origin).sub(origin);
-  // Where the point is along the two edges, which a sheared rectangle does not have square.
+  return { point: ray.direction.clone().mulScalar(distance).add(ray.origin), distance };
+}
+
+/** Where a point of its plane is in a rectangle: 0 to 1 from the left and from the bottom. */
+export function shareIn([origin, right, , top]: Corners, at: PcVec3): [u: number, v: number] {
+  const a = new PcVec3().sub2(right, origin);
+  const b = new PcVec3().sub2(top, origin);
+  const point = new PcVec3().sub2(at, origin);
+  // Along the two edges, which a sheared rectangle does not have square.
   const aa = a.dot(a);
   const ab = a.dot(b);
   const bb = b.dot(b);
   const det = aa * bb - ab * ab;
   const u = (bb * point.dot(a) - ab * point.dot(b)) / det;
   const v = (aa * point.dot(b) - ab * point.dot(a)) / det;
-  return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? distance : null;
+  return [u, v];
+}
+
+/** How far along a ray it goes through a rectangle, or null if it misses it. */
+export function hitCorners(ray: Ray, corners: Corners): number | null {
+  const hit = hitPlane(ray, corners);
+  if (!hit || hit.distance < 0) return null;
+  const [u, v] = shareIn(corners, hit.point);
+  return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? hit.distance : null;
 }
 
 /** The rectangles of the masks that cut an Element off. */

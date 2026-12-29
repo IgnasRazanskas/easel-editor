@@ -8,6 +8,7 @@ import {
 import type { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
 import type { Vec3 } from '../core/math';
+import { AnchorTool } from './anchor-tool';
 import {
   dragRect,
   isStretched,
@@ -20,12 +21,14 @@ import {
 } from './rect-gizmo';
 import type { SceneSync } from './scene-sync';
 import { elementCorners, screenCorners } from './ui-bounds';
+import type { ViewProjection } from './view-projection';
 
 /** What the rect gizmo needs of the scene view. */
 export interface RectGizmoHost {
   readonly editor: Editor;
   readonly sync: SceneSync;
   readonly camera: CameraComponent;
+  readonly view: ViewProjection;
   readonly canvas: HTMLCanvasElement;
   /** Where the gizmo is drawn, over the canvas. */
   readonly container: HTMLElement;
@@ -72,7 +75,7 @@ interface Drag {
  * and edge. Dragging a square resizes it, keeping the opposite side in place.
  *
  * Dragging inside an Element moves it. On a stretched axis the margins change instead of the size
- * and position. A Screen only has the squares, which change its resolution: it moves with the usual
+ * and position. Its anchor has {@link AnchorTool arrows of its own}. A Screen only has the squares, which change its resolution: it moves with the usual
  * gizmo, and what is inside its bounds stays free to click.
  */
 export class RectGizmoTool {
@@ -80,6 +83,7 @@ export class RectGizmoTool {
   private readonly outline: SVGPolygonElement;
   private readonly pivot: HTMLElement;
   private readonly handles: HTMLElement[];
+  private readonly anchor: AnchorTool;
   private readonly abort = new AbortController();
   private target: GameObject | null = null;
   /** The target is a Screen rather than an Element. */
@@ -95,6 +99,7 @@ export class RectGizmoTool {
     this.outline = document.createElementNS(SVG, 'polygon');
     this.outline.classList.add('rect-gizmo-outline');
     svg.appendChild(this.outline);
+    this.anchor = new AnchorTool(host, svg);
     this.pivot = document.createElement('div');
     this.pivot.className = 'rect-gizmo-pivot';
     this.handles = RECT_HANDLES.map(() => {
@@ -136,6 +141,7 @@ export class RectGizmoTool {
     this.target = object;
     this.isScreen = isScreen;
     this.layer.classList.toggle('screen', isScreen);
+    this.anchor.attach(isScreen ? null : object);
     if (!object) this.layer.hidden = true;
   }
 
@@ -170,6 +176,7 @@ export class RectGizmoTool {
       square.style.transform = `translate(${point.x}px, ${point.y}px)`;
       square.style.cursor = resizeCursor(point.x - middle.x, point.y - middle.y);
     });
+    this.anchor.update(entity);
     const element = entity.element;
     if (!element) return;
     const pivot = at(element.pivot.x, element.pivot.y);
@@ -178,6 +185,7 @@ export class RectGizmoTool {
 
   dispose(): void {
     this.endDrag();
+    this.anchor.dispose();
     this.abort.abort();
     this.layer.remove();
   }
