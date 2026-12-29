@@ -27,10 +27,14 @@ const TEXT_FIELDS = new Set([
   'font',
   'fontSize',
   'lineHeight',
+  'letterSpacing',
   'alignment',
   'text',
   'key',
   'wrapLines',
+  'autoSize',
+  'minFontSize',
+  'maxLines',
   'outlineColor',
   'outlineThickness',
   'shadowColor',
@@ -43,7 +47,14 @@ function applicable(component: WorldUiComponent, key: string): boolean {
   if (key === 'scaleBlend') return component.getProperty('space') === 'overlay';
   if (component.type !== 'element') return true;
   const kind = component.getProperty('kind');
-  if (TEXT_FIELDS.has(key)) return kind === 'text';
+  if (TEXT_FIELDS.has(key) && kind !== 'text') return false;
+  if (key === 'minFontSize') return component.getProperty('autoSize') === true;
+  // Without Auto Size, the rest of the text would go on beyond the Element.
+  if (key === 'maxLines') {
+    return (
+      component.getProperty('autoSize') === true && component.getProperty('wrapLines') === true
+    );
+  }
   if (key === 'image' || key === 'mask') return kind === 'image';
   if (key === 'spriteFrame') {
     const image = component.getProperty('image');

@@ -291,7 +291,7 @@ it('puts UI elements where a new game would have them, and keeps their listeners
     {
       ...{ text: 'Bye', color: [1, 0, 0, 0.5], fontSize: 40, anchor: [0, 0, 1, 1] },
       ...{ alignment: [1, 0], outlineColor: [0, 0, 1, 0.5], outlineThickness: 1 },
-      shadowOffset: [0.5, -1],
+      ...{ shadowOffset: [0.5, -1], letterSpacing: 0.1 },
     },
     { spacing: [7, 0], padding: [2, 2, 2, 2] },
     400,
@@ -311,6 +311,7 @@ it('puts UI elements where a new game would have them, and keeps their listeners
   expect(find('label').element!.color.g).toBe(0);
   expect(find('label').element!.outlineColor).toMatchObject({ r: 0, b: 1, a: 0.5 });
   expect(find('label').element!.shadowOffset).toMatchObject({ x: 0.5, y: -1 });
+  expect(find('label').element!.letterSpacing).toBe(0.1);
 
   const other = createApp();
   await loader!.addScene(other, scene(after));
@@ -333,6 +334,14 @@ it('puts UI elements where a new game would have them, and keeps their listeners
   );
   await live.update(scene(image));
   expect(find('label').element!.type).toBe('image');
+
+  const small = { autoSize: true, minFontSize: 10, maxLines: 2, wrapLines: true, fontSize: 60 };
+  await live.update(scene(ui({}, { text: 'Hi', ...small }, {}, 300)));
+  const fitted = { autoFitWidth: true, autoFitHeight: true, minFontSize: 10, maxFontSize: 60 };
+  expect(find('label').element).toMatchObject({ ...fitted, maxLines: 2 });
+  await live.update(scene(ui({}, { text: 'Hi', fontSize: 30 }, {}, 300)));
+  const plain = { autoFitWidth: false, autoFitHeight: false, fontSize: 30, maxLines: -1 };
+  expect(find('label').element).toMatchObject(plain);
 });
 
 it('moves UI between the world and the window as a new game would have it', async () => {

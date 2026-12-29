@@ -239,10 +239,15 @@ const IMAGE = { mask: ['mask'] };
 const TEXT = {
   text: ['text', (text, { key }) => (key ? undefined : text)],
   key: ['key', (key) => key || ''],
-  fontSize: ['fontSize'],
+  // With Auto Size, the other one is what fits now.
+  fontSize: ['fontSize', (size, text) => (text.autoFitHeight ? text.maxFontSize : size)],
   lineHeight: ['lineHeight'],
+  letterSpacing: ['letterSpacing'],
   alignment: ['alignment'],
   wrapLines: ['wrapLines'],
+  autoSize: ['autoFitHeight'],
+  minFontSize: ['minFontSize'],
+  maxLines: ['maxLines', (lines) => Math.max(lines, 0)],
   outlineColor: ['outlineColor', rgba],
   outlineThickness: ['outlineThickness'],
   shadowColor: ['shadowColor', rgba],

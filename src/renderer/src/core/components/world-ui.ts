@@ -19,7 +19,14 @@ export const uiChoices: Record<string, string[]> = {
   scrollMode: ['clamp', 'bounce', 'infinite'],
 };
 
-export const uiRanges: Record<string, { min?: number; max?: number; integer?: boolean }> = {
+interface Range {
+  min?: number;
+  max?: number;
+  step?: number;
+  integer?: boolean;
+}
+
+export const uiRanges: Record<string, Range> = {
   priority: { min: 0, max: 127, integer: true },
   resolution: { min: 1, integer: true },
   scaleBlend: { min: 0, max: 1 },
@@ -31,6 +38,9 @@ export const uiRanges: Record<string, { min?: number; max?: number; integer?: bo
   height: { min: 0 },
   fontSize: { min: 1 },
   lineHeight: { min: 1 },
+  letterSpacing: { min: -0.5, max: 2, step: 0.01 },
+  minFontSize: { min: 1 },
+  maxLines: { min: 0, integer: true },
   outlineColor: { min: 0, max: 1 },
   outlineThickness: { min: 0, max: 1 },
   shadowColor: { min: 0, max: 1 },

@@ -33,8 +33,15 @@ export interface UiSettings {
     font: string | null;
     fontSize: number;
     lineHeight: number;
+    /** What is added between letters, as a part of the font size. */
+    letterSpacing: number;
     alignment: Pair;
     wrapLines: boolean;
+    /** Whether the text gets smaller until it fits, down to `minFontSize`. */
+    autoSize: boolean;
+    minFontSize: number;
+    /** With `autoSize`: how many lines it can have, 0 for as many as fit. */
+    maxLines: number;
     outlineColor: Quad;
     /** 1 is a tenth of the font size. */
     outlineThickness: number;

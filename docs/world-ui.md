@@ -392,7 +392,43 @@ and browser builds follow `app.i18n.locale`. Missing translations use the key af
 
 **Font Size** (`fontSize`, 24) and **Line Height** (`lineHeight`, 28) have a minimum
 of 1. **Wrap Lines** (`wrapLines`) defaults to true. **Alignment** (`alignment`) is
-horizontal and vertical from 0 to 1, default `[0.5, 0.5]` for centered text.
+horizontal and vertical from 0 to 1, default `[0.5, 0.5]` for centered text. **Letter Spacing**
+(`letterSpacing`, 0, from -0.5 to 2) is added between letters: 0.1 is a tenth of the font size. What all texts
+with a font share, such as its weight, line spacing and kerning, is in the
+[font settings](assets.md#font-settings).
+
+#### Auto Size
+
+**Auto Size** (`autoSize`, false) makes a text smaller until it fits into its Element, for translations,
+player names and phones. **Font Size** is then the size with enough room, and the largest one.
+
+- **Min Font Size** (`minFontSize`, 8, at least 1): it does not get smaller than that, and goes on beyond the
+  Element if it still does not fit. Only there with Auto Size.
+- **Max Lines** (`maxLines`, 0): the most lines that it can have, which makes it smaller instead of using
+  another line. 0 is as many as fit. Only there with Auto Size and Wrap Lines. Without Auto Size there is no
+  limit.
+
+The line height shrinks along with the letters. The Element needs a size: its **Width** and **Height**, or
+anchors that stretch it.
+
+```json
+{
+  "type": "element",
+  "kind": "text",
+  "font": "fonts/Label.ttf",
+  "key": "menu.play",
+  "width": 180,
+  "height": 50,
+  "fontSize": 36,
+  "autoSize": true,
+  "minFontSize": 14,
+  "wrapLines": false
+}
+```
+
+In a script, `element.maxFontSize` is the largest size, and `element.fontSize` the one that fits now. A text is
+arranged several times to find it, whenever it changes. That is little for a label or a score, but do not use
+it for a long text that changes in every frame.
 
 #### Outline and shadow
 
@@ -433,10 +469,11 @@ element.shadowOffset = new Vec2(0.4, -0.4);
 element.opacity = 0.5; // the text with its outline and shadow
 ```
 
-A soft shadow, a glow, a gradient, bold or italic are not possible yet. Use another `.ttf` for bold and
-italic. A game made with an older Easel ignores these fields and draws large text blurred until its files in
-`src/easel/` are [updated](packages.md#what-a-package-needs), which **Build Game** offers if a text has one
-of them.
+A soft shadow, a glow, a gradient or bold and italic words within a text are not possible yet. For bold
+texts, use another `.ttf` or the **Weight** of the [font settings](assets.md#font-settings), and another
+`.ttf` for italic. A game made with an older Easel ignores these fields, Auto Size, Letter Spacing and font
+settings, and draws large text blurred, until its files in `src/easel/` are
+[updated](packages.md#what-a-package-needs), which **Build Game** offers if a text has one of them.
 
 ## Button
 

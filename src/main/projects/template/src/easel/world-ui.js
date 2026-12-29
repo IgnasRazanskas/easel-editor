@@ -45,8 +45,12 @@ export const uiDefaults = {
     font: null,
     fontSize: 24,
     lineHeight: 28,
+    letterSpacing: 0,
     alignment: [0.5, 0.5],
     wrapLines: true,
+    autoSize: false,
+    minFontSize: 8,
+    maxLines: 0,
     outlineColor: [0, 0, 0, 1],
     outlineThickness: 0,
     shadowColor: [0, 0, 0, 1],
@@ -244,6 +248,7 @@ export function elementOptions(data) {
   if (kind === 'image') options.mask = settings.mask;
   if (kind === 'text') {
     const { text, key, fontSize, lineHeight, alignment, wrapLines } = settings;
+    const { letterSpacing, autoSize, minFontSize, maxLines } = settings;
     const { outlineColor, outlineThickness, shadowColor, shadowOffset } = settings;
     Object.assign(options, {
       ...(key ? { key } : { text }),
@@ -251,8 +256,16 @@ export function elementOptions(data) {
       autoHeight: false,
       fontSize,
       lineHeight,
+      letterSpacing,
       alignment,
       wrapLines,
+      // It is the size of the letters if they have room. The engine finds the one that fits.
+      maxFontSize: fontSize,
+      minFontSize: Math.min(minFontSize, fontSize),
+      autoFitWidth: autoSize,
+      autoFitHeight: autoSize,
+      // Without room for more lines, the last one would go on beyond the Element.
+      maxLines: autoSize && maxLines > 0 ? maxLines : -1,
       outlineColor,
       outlineThickness,
       shadowColor,

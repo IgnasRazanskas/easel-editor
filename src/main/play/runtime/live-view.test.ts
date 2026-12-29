@@ -191,6 +191,10 @@ it('reads components as in a file, with what the game changed in them', async ()
     color: [1, 1, 1, 0.5],
     outlineThickness: 0.5,
   };
+  const fitted = {
+    ...{ type: 'element', kind: 'text', text: 'Hi', fontSize: 80 },
+    ...{ letterSpacing: 0.1, autoSize: true, minFontSize: 12, maxLines: 2 },
+  };
   const wide = {
     type: 'element',
     anchor: [0, 0.5, 1, 0.5],
@@ -204,6 +208,7 @@ it('reads components as in a file, with what the game changed in them', async ()
     object('camera', { type: 'transform', rotation: [0, 270, 0] }, camera),
     object('screen', { type: 'screen' }),
     child('screen', 'text', text, { type: 'button', hoverTint: [1, 0, 0, 1] }),
+    child('screen', 'fitted', fitted),
     child('screen', 'wide', wide),
     child('screen', 'group', { type: 'element', kind: 'group' }, { type: 'layout-group' }),
     object('sound', sound),
@@ -233,6 +238,7 @@ it('reads components as in a file, with what the game changed in them', async ()
   find('text').element!.opacity = 1;
   find('text').element!.outlineColor = new Color(1, 0, 0, 0.5);
   find('text').element!.shadowOffset = new Vec2(0, -1);
+  find('fitted').element!.maxFontSize = 60;
   find('text').button!.fadeDuration = 100;
   find('wide').element!.left = 25;
   find('group').layoutgroup!.spacing.set(3, 4);
@@ -253,6 +259,7 @@ it('reads components as in a file, with what the game changed in them', async ()
     outlineColor: [1, 0, 0, 0.5],
     shadowOffset: [0, -1],
   });
+  expect(component(now, 'fitted', 'element')).toEqual({ ...fitted, fontSize: 60 });
   expect(component(now, 'text', 'button')).toMatchObject({ fadeDuration: 100 });
   expect(component(now, 'wide', 'element')).toEqual({ ...wide, margin: [25, 0, 10, 0] });
   expect(component(now, 'group', 'layout-group')).toMatchObject({ spacing: [3, 4] });
