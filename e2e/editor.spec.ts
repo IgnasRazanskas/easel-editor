@@ -32,6 +32,8 @@ let temp: string;
 
 function launchArgs(): string[] {
   if (!process.env['CI']) return ['.'];
+  // From a virtual display on Linux, only EGL reaches a graphics card. See scripts/release-tests.mjs.
+  if (process.env['EASEL_E2E_GPU']) return ['--no-sandbox', '--use-angle=gl-egl', '.'];
   // The computers of GitHub have no graphics card, so WebGL is drawn in software.
   const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
   // Those with Linux cannot use Chromium's sandbox.

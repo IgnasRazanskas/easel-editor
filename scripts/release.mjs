@@ -1,10 +1,10 @@
 /*
  * Releases Easel: `npm run release`.
  *
- * It names the version, writes the changelog from the commits since the last release into a tag, and
- * pushes that as a candidate, such as candidate/v0.2.0. It starts .github/workflows/release.yml, which
- * runs CI and builds the editor. Only if all of that passes, it makes the tag v0.2.0 and adds the
- * editor to the releases on GitHub, where Easel itself reads the changelogs, see src/main/updates.ts.
+ * It tests Easel on our own computers, see release-tests.mjs. Then it names the version, writes the
+ * changelog from the commits since the last release into a tag, and pushes that as a candidate, such
+ * as candidate/v0.2.0. It starts .github/workflows/release.yml, which runs CI and builds the editor.
+ * Only if all of that passes, it makes the tag v0.2.0 and adds the editor to the releases on GitHub, where Easel itself reads the changelogs, see src/main/updates.ts.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,12 +12,15 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { changesOf, nextVersion, releaseNotes, websiteOf } from './release-notes.mjs';
+import { runReleaseTests } from './release-tests.mjs';
 
 const BRANCH = 'master';
-const USAGE = `Usage: npm run release -- [major | minor | patch | <version>] [--dry-run]
+const USAGE = `Usage: npm run release -- [major | minor | patch | <version>] [options]
 
 Without a version, features make it a minor release, and only fixes a patch.
---dry-run only shows the changelog. The working folder can have changes then.`;
+--dry-run     Only shows the changelog. The working folder can have changes then.
+--skip-linux  Tests only on this computer.
+--skip-tests  Tests only on GitHub.`;
 
 const root = join(import.meta.dirname, '..');
 
@@ -39,6 +42,15 @@ function checkReady() {
   git(['fetch', '--quiet', '--no-tags', 'origin', BRANCH]);
   if (git(['rev-list', '--count', 'HEAD..FETCH_HEAD']) !== '0') {
     throw new Error(`origin/${BRANCH} has commits that are not here. Pull them first.`);
+  }
+}
+
+/** The computer with Linux to test on. It is only in the settings of this copy of the repository. */
+function linuxComputer() {
+  try {
+    return git(['config', '--get', 'easel.linux']);
+  } catch {
+    return null;
   }
 }
 
@@ -86,7 +98,12 @@ async function confirm(question) {
 async function release() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { 'dry-run': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
+    options: {
+      'dry-run': { type: 'boolean' },
+      'skip-linux': { type: 'boolean' },
+      'skip-tests': { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
   });
   if (values.help || positionals.length > 1) return console.log(USAGE);
   const [wanted] = positionals;
@@ -108,6 +125,18 @@ async function release() {
   console.log(`\nEasel ${version}${last ? `, after ${last}` : ''}\n\n${notes}\n`);
   if (values['dry-run']) return;
 
+  if (!values['skip-tests']) {
+    const linux = values['skip-linux'] ? null : linuxComputer();
+    console.log(
+      `Testing here${linux ? ' and on Linux' : ''} first. Easel opens windows: leave them.\n`,
+    );
+    const tested = git(['rev-parse', 'HEAD']);
+    await runReleaseTests(linux);
+    console.log(`\nAll tests passed. Easel ${version} is ready.\n`);
+    checkReady(); // It took a while.
+    if (git(['rev-parse', 'HEAD']) !== tested)
+      throw new Error('There are new commits. Start again.');
+  }
   if (!(await confirm(`Push ${BRANCH}, and release ${tag} if CI passes?`))) {
     return console.log('Nothing was changed.');
   }

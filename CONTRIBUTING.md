@@ -81,7 +81,7 @@ npm run test:e2e     # end-to-end tests against the built app
 
 CI runs the same steps on every push and pull request, on Linux. A pull request can be merged only when
 the **CI passed** check is green. The computers of GitHub with Windows are too slow for the end-to-end
-tests, so run those on a PC with Windows before a release.
+tests, so [`npm run release`](#releasing) runs those on a PC with Windows.
 
 `npm run format` fixes formatting.
 
@@ -133,10 +133,22 @@ npm run release -- 1.0.0         # or major, minor, patch
 npm run release -- --dry-run     # only shows the changelog
 ```
 
-It shows the version and its changelog, and asks before it changes anything. With new features it is a
-minor version (`0.1.0` to `0.2.0`), with only fixes a patch (`0.1.0` to `0.1.1`). The changelog has
-the `feat` and `fix` commits since the last release. The first release has the version in
-`package.json` and no list.
+It shows the version and its changelog, tests Easel on your own computers, and asks before it changes
+anything. With new features it is a minor version (`0.1.0` to `0.2.0`), with only fixes a patch
+(`0.1.0` to `0.1.1`). The changelog has the `feat` and `fix` commits since the last release. The first
+release has the version in `package.json` and no list.
+
+Run it on Windows, as GitHub tests only on Linux. It runs `npm test` and the end-to-end tests, which open
+windows that you should not click in. The end-to-end tests also run on a computer with Linux and a
+graphics card, if you say once where it is:
+
+```sh
+git config easel.linux me@laptop
+```
+
+It needs Node, `xvfb-run` and a login with an SSH key. The tests run in a new folder in the home of that
+user, which is deleted afterwards. A slow laptop can take half an hour: `--skip-linux` leaves it out,
+and `--skip-tests` leaves out all tests but those on GitHub.
 
 After a yes, it commits the version, puts the changelog in the message of a tag, and pushes `master` and
 the tag as a candidate, such as `candidate/v0.2.0`. That starts the
