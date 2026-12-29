@@ -50,7 +50,13 @@ const SCRUB_SPEED = 0.05; // units per pixel; Shift for 10x slower
 const SCRUB_WIDTH = 300; // pixels from one limit of a number to the other, at least
 const STEP_WIDTH = 20; // pixels per step, at most
 
-const AXES = ['X', 'Y', 'Z', 'W'];
+/** One of the numbers of a {@link vectorField}: what stands in front of it, and its name if longer. */
+export interface VectorPart {
+  mark: string;
+  name?: string;
+}
+
+const AXES: readonly VectorPart[] = ['X', 'Y', 'Z', 'W'].map((mark) => ({ mark }));
 
 /** A row with a label on the left and an input on the right. */
 export function fieldRow(label: string, content: HTMLElement): HTMLElement {
@@ -146,20 +152,23 @@ export function vectorField<T>(
   get: (target: T) => readonly number[],
   set: (target: T, value: number[]) => void,
   history: History,
+  parts = AXES,
 ): Field {
-  const inputs = AXES.slice(0, size).map((axis, i) => {
+  const inputs = parts.slice(0, size).map(({ mark, name = mark }, i) => {
     const setAxis = (compute: (current: number) => number): void => {
       for (const target of targets) set(target, get(target).with(i, compute(get(target)[i] ?? 0)));
     };
     const { input, refresh } = numberInput(
-      `${label} ${axis}`,
+      `${label} ${name}`,
       targets,
       (t) => get(t)[i] ?? 0,
       (t, value) => set(t, get(t).with(i, value)),
       history,
     );
 
-    const axisLabel = h('span', { class: `axis-label axis-${axis.toLowerCase()}`, text: axis });
+    const color = parts === AXES ? ` axis-${mark.toLowerCase()}` : '';
+    const axisLabel = h('span', { class: 'axis-label' + color, text: mark });
+    if (name !== mark) axisLabel.title = name;
     axisLabel.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
