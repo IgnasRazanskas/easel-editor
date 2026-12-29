@@ -43,6 +43,8 @@ const UNSEEN = /^[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u;
 /** The fonts of the browser by the address of their file, and how many fonts here have each. */
 const faces = new Map();
 let nextId = 0;
+/** Those that have found letters for texts and did not send them to the graphics card yet. */
+const unfinished = new Set();
 /** The frame in which a font last made a letter that no text needs yet. */
 let lastFrame = -1;
 
@@ -60,6 +62,11 @@ export async function loadFont(app, url, settings, urlOf) {
   const font = new DistanceFont(app, url, family);
   await font.change(settings, urlOf);
   return font;
+}
+
+/** Sends all letters that texts wait for now. That happens by itself before the app draws a frame. */
+export function finishFonts() {
+  for (const font of unfinished) font.finish();
 }
 
 /** Has the browser load a font, unless it has it. @returns The name that it has there. */
@@ -119,7 +126,6 @@ class DistanceFont extends EventHandler {
   /** Letters that are only in the pixels yet, and those that there was no room for. */
   drawn = new Map();
   waiting = new Set();
-  isPlanned = false;
   /** Letters to make one by one. */
   rest = [];
   /** The names of the fonts to look for letters in, as in CSS, and the files of all but the first. */
@@ -246,13 +252,14 @@ class DistanceFont extends EventHandler {
     const found = this.drawn.get(letter) ?? this.draw(letter, false);
     if (found) this.letters[letter] = found;
     else this.waiting.add(letter);
-    if (!this.isPlanned) this.app.once('prerender', this.finish, this);
-    this.isPlanned = true;
+    if (!unfinished.has(this)) this.app.once('prerender', this.finish, this);
+    unfinished.add(this);
     return found;
   }
 
   finish() {
-    this.isPlanned = false;
+    unfinished.delete(this);
+    this.app.off('prerender', this.finish, this);
     if (!this.textures) return;
     const letters = [...this.waiting].join('');
     this.waiting.clear();

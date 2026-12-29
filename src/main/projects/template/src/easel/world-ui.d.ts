@@ -112,6 +112,7 @@ export function addControls(
 ): void;
 export function addScreen(entity: Entity, data: object): void;
 export function overlayUi(app: AppBase): { layer: Layer; camera: CameraComponent };
+export function settleUi(app: AppBase): void;
 export function isOverlayCamera(camera: CameraComponent): boolean;
 export function addElement(entity: Entity, data: object): ElementComponent;
 export function elementFile(data: object): string | null | undefined;

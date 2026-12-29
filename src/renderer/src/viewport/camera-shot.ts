@@ -15,7 +15,7 @@ import {
 } from 'playcanvas';
 import { cameraSettings } from '../../../main/projects/template/src/easel/lighting.js';
 import type { ManualPostProcessing } from '../../../main/projects/template/src/easel/post-processing.js';
-import { overlayUi } from '../../../main/projects/template/src/easel/world-ui.js';
+import { overlayUi, settleUi } from '../../../main/projects/template/src/easel/world-ui.js';
 import type { PostProcessingSettings } from '../../../shared/post-processing';
 import { flipRows, type Size } from './camera-preview-size';
 
@@ -140,7 +140,7 @@ export class CameraShot {
     const { app } = this.host;
     Object.assign(this.entity.camera!, {
       ...cameraSettings(app),
-      layers: [overlayUi(app).layer.id],
+      layers: overlayUi(app).camera.layers,
       clearColor: new Color(0, 0, 0, 0),
       clearColorBuffer: true,
       clearDepthBuffer: true,
@@ -165,6 +165,7 @@ export class CameraShot {
       this.effects.prepare();
       try {
         // Not app.render(), whose events would draw the editor's lines and icons once more.
+        settleUi(app);
         device.frameStart();
         app.root.syncHierarchy();
         app.batcher?.updateAll();

@@ -1,5 +1,6 @@
 import {
   Color,
+  ElementComponent,
   Entity,
   FITTING_BOTH,
   FITTING_NONE,
@@ -16,6 +17,7 @@ import {
   SCROLL_MODE_INFINITE,
   SORTMODE_MANUAL,
 } from 'playcanvas';
+import { finishFonts } from './fonts.js';
 import { cameraSettings } from './lighting.js';
 import { frameIndex } from './sprites.js';
 import { batchUi } from './ui-batches.js';
@@ -189,7 +191,7 @@ const overlays = new WeakMap();
  * a camera. Nothing in the game finds it by looking through the entities.
  *
  * The Elements are in a layer that is off. The camera has it for the clicks on them, and draws them
- * together from another one. To draw that layer itself, turn it on and the camera off.
+ * together from another one. A camera with the same layers draws the same, for a picture of the UI.
  */
 export function overlayUi(app) {
   const known = overlays.get(app);
@@ -212,7 +214,7 @@ export function overlayUi(app) {
   });
   root.addChild(eye);
   const { camera } = eye;
-  batchUi(app, camera, layer, drawn);
+  batchUi(app, layer, drawn);
   app.on('prerender', () => {
     // A menu can be all that there is. Then nothing else removes the picture before.
     const isAlone = !app.systems.camera.cameras.some((c) => c !== camera && !c.renderTarget);
@@ -222,6 +224,21 @@ export function overlayUi(app) {
   const overlay = { layer, camera };
   overlays.set(app, overlay);
   return overlay;
+}
+
+/**
+ * Finishes what Elements leave for right before the app draws its next frame: new letters, which of them is
+ * above which, and which are in a mask. For a picture that is drawn apart from that.
+ */
+export function settleUi(app) {
+  finishFonts();
+  const { element, screen } = app.systems;
+  const { processDrawOrderSyncQueue: syncDrawOrder } = screen;
+  const { _onPrerender: syncMasks } = ElementComponent.prototype;
+  app.off('prerender', syncDrawOrder);
+  app.off('prerender', syncMasks);
+  syncDrawOrder.call(screen);
+  if (element._prerender) syncMasks.call({ system: element });
 }
 
 /** Whether a camera is the one of {@link overlayUi}. */

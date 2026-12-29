@@ -15,7 +15,12 @@ import {
   Vec4,
 } from 'playcanvas';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { addElement, addScreen, overlayUi } from '../../projects/template/src/easel/world-ui.js';
+import {
+  addElement,
+  addScreen,
+  overlayUi,
+  settleUi,
+} from '../../projects/template/src/easel/world-ui.js';
 
 /** The numbers of a corner: x, y, image, u, v, red, green, blue, opacity. Rectangles have four. */
 const CORNER = 9;
@@ -320,4 +325,38 @@ it('cuts what is in a mask with round corners, without draw calls for the mask',
   mask.element!.texture = texture();
   expect(draw()).toEqual(['ImageElement: Mask', 2, 'Unmask: Mask']);
   expect(batches()[0]!.mesh.primitive[0]!.count).toBeGreaterThan(6);
+});
+
+it('draws the same for a picture that is taken between two frames, in its size', () => {
+  const eye = add(null, 'Picture', (entity) =>
+    entity.addComponent('camera', { layers: overlayUi(app).camera.layers }),
+  );
+  const take = () => {
+    settleUi(app);
+    app.root.syncHierarchy();
+    app.scene.fire('precull', eye.camera);
+  };
+  const mask = image('Mask', 0, { mask: true });
+  image('In mask', 0, { width: 60 }, mask);
+  const panel = image('Panel', 60, { color: [1, 0, 0, 1], cornerRadius: [5, 5, 5, 5] });
+  const label = image('Label', 0, { width: 4, height: 4 }, panel);
+  take();
+  expect(rectangle(0)).toMatchObject({ x: [-10, 10] });
+  const count = batches()[0]!.mesh.primitive[0]!.count / 6;
+  expect(rectangle(count - 1)).toMatchObject({ x: [58, 62], color: [1, 1, 1, 1] });
+
+  // As when it changes in the editor: there is another one, which is still above its panel.
+  label.removeComponent('element');
+  addElement(label, { width: 6, height: 4 });
+  take();
+  expect(rectangle(count - 1)).toMatchObject({ x: [57, 63] });
+  // While the app draws no frame of its own, what waits for one does not get more with each picture.
+  const { _callbacks: waiting } = app as unknown as { _callbacks: Map<string, unknown[]> };
+  const before = waiting.get('prerender')!.length;
+  for (const mode of [true, false, true]) {
+    mask.element!.mask = mode;
+    label.reparent(mode ? mask : panel);
+    take();
+  }
+  expect(waiting.get('prerender')).toHaveLength(before);
 });

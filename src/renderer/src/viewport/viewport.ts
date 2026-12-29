@@ -400,9 +400,7 @@ export class Viewport {
       asGame: (layers, render) => this.asGame(layers, render),
     });
     // Only pictures of the game show it there. In the view it stands in the world.
-    const { camera: overlayCamera, layer: overlayLayer } = overlayUi(app);
-    overlayCamera.enabled = false;
-    overlayLayer.enabled = true;
+    overlayUi(app).camera.enabled = false;
     this.gameStill = options.gameView
       ? new GameStill(options.gameView, {
           app,

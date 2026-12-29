@@ -39,7 +39,6 @@ import {
  * at its place between the others. Round corners, borders and gradients are only more corners in the list.
  *
  * @typedef {import('playcanvas').AppBase} AppBase
- * @typedef {import('playcanvas').CameraComponent} CameraComponent
  * @typedef {import('playcanvas').Entity} Entity
  * @typedef {import('playcanvas').Layer} Layer
  */
@@ -365,17 +364,17 @@ class Cut {
 }
 
 /**
- * Has a camera draw the Elements of a layer together.
+ * Has the cameras of a layer draw the Elements of another one together.
  * @param {AppBase} app
- * @param {CameraComponent} camera - It draws only them.
  * @param {Layer} elements - Where the Elements are. It is not drawn itself.
- * @param {Layer} drawn - What the camera draws. Without anything else in it, and sorted by draw order.
+ * @param {Layer} drawn - What the cameras draw. Without anything else in it, and sorted by draw order.
  */
-export function batchUi(app, camera, elements, drawn) {
+export function batchUi(app, elements, drawn) {
   const batches = new UiBatches(app, elements, drawn);
   // Now all of them are where they belong, and the engine has not looked at what is in the layer yet.
-  app.scene.on('precull', (seen) => {
-    if (seen === camera) batches.update();
+  app.scene.on('precull', (camera) => {
+    if (!camera.layers.includes(drawn.id)) return;
+    batches.update(camera.renderTarget ?? app.graphicsDevice);
   });
 }
 
@@ -395,6 +394,9 @@ class UiBatches {
   batches = [];
   shown = [];
   capacity = 0;
+  /** That of the window, in pixels. */
+  width = 0;
+  height = 0;
   node = new GraphNode('Overlay UI');
   state = [];
   /** What is being cut to size, and how many numbers each of its corners has. */
@@ -454,7 +456,9 @@ class UiBatches {
     this.makeRoom(64);
   }
 
-  update() {
+  /** @param {{ width: number, height: number }} size - What it is drawn on. */
+  update({ width, height }) {
+    Object.assign(this, { width, height });
     this.frame++;
     let isSame = this.collect();
     this.findMasks();
@@ -536,10 +540,7 @@ class UiBatches {
     const { vertexBuffer } = rectangle;
     const state = [vertexBuffer.id, writesOf(vertexBuffer).value];
     for (const i of [0, 1, 4, 5, 12, 13]) state.push(transform[i]);
-    if (shape) {
-      const { width, height } = this.app.graphicsDevice;
-      state.push(shape.version, width, height);
-    }
+    if (shape) state.push(shape.version, this.width, this.height);
     if (isEqual(state, cut.state)) return true;
     const corners = shape
       ? maskEdge(shape, rectangle, this.pixelSize(transform))
@@ -557,7 +558,7 @@ class UiBatches {
 
   /** How large a pixel of the window is in the units of an Element. */
   pixelSize(transform) {
-    const { width, height } = this.app.graphicsDevice;
+    const { width, height } = this;
     const x = Math.hypot(transform[0] * width, transform[1] * height) / 2;
     const y = Math.hypot(transform[4] * width, transform[5] * height) / 2;
     return 1 / Math.max(1e-6, Math.sqrt(x * y));
@@ -601,10 +602,7 @@ class UiBatches {
         state.push(vertexBuffer.id, writesOf(vertexBuffer).value);
         state.push(primitive[0].base, primitive[0].count);
       }
-      if (shape) {
-        const { width, height } = this.app.graphicsDevice;
-        state.push(shape.version, width, height);
-      }
+      if (shape) state.push(shape.version, this.width, this.height);
       for (let next = isCut ? mask : null; next; next = next.element.maskedBy) {
         state.push(this.cuts.get(next).version);
       }
