@@ -8,8 +8,14 @@ import {
   type AssetUserKind,
   type OpenScene,
 } from '../../shared/asset-uses';
+import { parseFontSettings } from '../../shared/font-settings';
 import { GAME_SETTINGS_PATH } from '../../shared/game-settings';
-import { PREFAB_FILE_EXTENSION, toAssetPath, toProjectPath } from '../../shared/project';
+import {
+  FONT_SETTINGS_PATH,
+  PREFAB_FILE_EXTENSION,
+  toAssetPath,
+  toProjectPath,
+} from '../../shared/project';
 import { asRecord, isRecord } from '../../shared/records';
 import type { ScriptInfo } from '../../shared/scripts';
 import { TEXTURE_SETTINGS_FILE } from '../../shared/texture-settings';
@@ -92,7 +98,8 @@ export async function findAssetUses(
       if (document) add(path, document[1], usesOfDocument(text, targets));
       else if (path === GAME_SETTINGS_PATH) {
         add(path, 'game settings', usesOfSettings(text, targets));
-      } else add(path, CODE.test(path) ? 'script' : 'other', usesOfText(path, text, targets));
+      } else if (path === FONT_SETTINGS_PATH) add(path, 'other', usesOfFonts(text, targets));
+      else add(path, CODE.test(path) ? 'script' : 'other', usesOfText(path, text, targets));
     } catch {
       // Deleted or locked since it was listed.
     }
@@ -173,6 +180,13 @@ function usesOfSettings(text: string, targets: Targets): Set<string> {
   delete settings['scriptGroups'];
   mapReferences(settings, follower(targets, uses));
   return uses;
+}
+
+/** Fonts use those that they fall back to. The settings of a font are no use of it. */
+function usesOfFonts(text: string, { assets }: Targets): Set<string> {
+  const others = Object.entries(parseFontSettings(text)).filter(([font]) => !assets.has(font));
+  const fallbacks = others.flatMap(([, settings]) => settings.fallbacks ?? []);
+  return new Set(fallbacks.filter((path) => assets.has(path)));
 }
 
 /** Looks for paths in quotes or `url(…)`: from the root of the game, or relative to the file. */

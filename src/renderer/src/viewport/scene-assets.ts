@@ -74,10 +74,14 @@ export class SceneAssets {
     this.assets = new EditorAssets(app, {
       urlOf: (path) => assetUrl(path, library.modifiedAt(path) ?? 0),
       textureSettings: library.textureSettings,
+      fontSettings: library.fontSettings,
     });
     this.disposers = [
       library.events.on('changed', () => this.reloadChanged()),
       library.events.on('texture-settings-changed', () => this.applyTextureSettings()),
+      library.events.on('font-settings-changed', () =>
+        this.assets.changeFontSettings(library.fontSettings),
+      ),
       library.materials.events.on('changed', (paths) => this.updateMaterials(paths)),
       library.sprites.events.on('changed', (paths) => {
         for (const path of paths) this.refreshSprite(path);

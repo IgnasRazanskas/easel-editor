@@ -21,14 +21,17 @@ import {
 const SIZE = 64;
 /** How many pixels the numbers in the texture reach: half inside of the outline, half outside. */
 const RANGE = 32;
-/** The room around a letter, for the largest outline and shadow. */
-const MARGIN = 12;
+/** The room around a letter, for the largest weight, outline and shadow. */
+const MARGIN = 14;
 /** Pixels on each side of a texture. The offset of a shadow is a part of that. */
 const PAGE = 1024;
 /** What is larger, such as a whole word that is one sign, is drawn smaller. */
 const LARGEST = 200;
 /** Letters are measured in pictures that are this many times larger. */
 const DETAIL = 2;
+/** How much thicker letters are on each side with the largest weight, as a part of the font size, and how
+ * much thinner with the smallest: with more, the thin lines of many fonts would have gaps. */
+const [BOLD, THIN] = [0.03, 0.02];
 /** The engine has the sizes of letters for a font of this size. */
 const UNIT = 32;
 /** Fonts of before had their lines measured at this size, and texts must stay where they were. */
@@ -37,6 +40,8 @@ const ASCII = Array.from({ length: 95 }, (_, i) => String.fromCharCode(i + 32));
 /** What has no picture, such as line breaks and signs that only control the text. */
 const UNSEEN = /^[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u;
 
+/** The fonts of the browser by the address of their file, and how many fonts here have each. */
+const faces = new Map();
 let nextId = 0;
 /** The frame in which a font last made a letter that no text needs yet. */
 let lastFrame = -1;
@@ -46,15 +51,48 @@ let lastFrame = -1;
  * bit while the game runs.
  * @param {import('playcanvas').AppBase} app
  * @param {string} url
+ * @param {object} [settings] - What `font-settings.json` has for it.
+ * @param {(path: string) => string} [urlOf] - The URL of a file below `public`, for its fallbacks.
  */
-export async function loadFont(app, url) {
+export async function loadFont(app, url, settings, urlOf) {
+  const family = await takeFace(url);
+  fadeWithText(app.graphicsDevice);
+  const font = new DistanceFont(app, url, family);
+  await font.change(settings, urlOf);
+  return font;
+}
+
+/** Has the browser load a font, unless it has it. @returns The name that it has there. */
+async function takeFace(url) {
+  let face = faces.get(url);
+  if (!face) faces.set(url, (face = { users: 0, loaded: loadFace(url) }));
+  face.users++;
+  try {
+    return (await face.loaded).family;
+  } catch (error) {
+    releaseFace(url);
+    throw error;
+  }
+}
+
+async function loadFace(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`status ${response.status}`);
   const family = 'EaselFont' + ++nextId;
-  const face = await new FontFace(family, await response.arrayBuffer()).load();
+  const face = new FontFace(family, await response.arrayBuffer());
+  await face.load();
   document.fonts.add(face);
-  fadeWithText(app.graphicsDevice);
-  return new DistanceFont(app, face);
+  return { family, face };
+}
+
+function releaseFace(url) {
+  const known = faces.get(url);
+  if (--known.users > 0) return;
+  faces.delete(url);
+  known.loaded.then(
+    ({ face }) => document.fonts.delete(face),
+    () => undefined, // it never was there
+  );
 }
 
 /** By itself, the engine leaves the outline and the shadow of a text where they are when it fades. */
@@ -83,22 +121,96 @@ class DistanceFont extends EventHandler {
   waiting = new Set();
   isPlanned = false;
   /** Letters to make one by one. */
-  rest = [...ASCII];
+  rest = [];
+  /** The names of the fonts to look for letters in, as in CSS, and the files of all but the first. */
+  families = '';
+  fallbacks = [];
+  /** What texts multiply their line height with. */
+  lineSpacing = 1;
+  /** How much higher letters are. */
+  rise = 0;
 
-  constructor(app, face) {
+  constructor(app, url, family) {
     super();
     this.app = app;
-    this.face = face;
-    this.line = measureLine(face.family);
+    this.url = url;
+    this.family = family;
+    this.line = measureLine(family);
     // A text looks up all of its letters before it uses any, so this is when to add them.
     const chars = new Proxy(this.letters, {
       get: (letters, letter) => letters[letter] ?? this.find(letter),
     });
-    this.data = { version: 3, intensity: 0, info: { face: face.family, maps: [] }, chars };
+    this.data = { version: 3, intensity: 0, info: { face: family, maps: [] }, chars };
+  }
+
+  /** Gives it other settings, which the texts that have it follow. */
+  async change(settings = {}, urlOf = (path) => path) {
+    const { letterSpacing = 0, lineSpacing = 1, verticalOffset = 0, weight = 0 } = settings;
+    const { kerning = true, fallbacks = [] } = settings;
+    this.settings = settings;
+    const urls = [];
+    const families = [this.family];
+    for (const path of fallbacks) {
+      try {
+        const url = urlOf(path);
+        families.push(await takeFace(url));
+        urls.push(url);
+      } catch (error) {
+        console.error(`Could not load ${path}: ${error.message}`);
+      }
+    }
+    // It can have other settings by now, or be gone.
+    if (this.settings !== settings || !this.textures) return urls.forEach(releaseFace);
+    this.fallbacks.forEach(releaseFace);
+    this.fallbacks = urls;
+    this.lineSpacing = lineSpacing;
+    this.rise = verticalOffset * UNIT;
+    // What the shader adds to the numbers in the texture, half of which are on each side of the outline.
+    this.intensity = this.data.intensity = (2 * weight * (weight > 0 ? BOLD : THIN) * SIZE) / RANGE;
+    if (this.families !== families.join()) {
+      this.families = families.join();
+      this.start();
+    }
+    for (const letter of [...Object.values(this.letters), ...this.drawn.values()]) {
+      letter.yoffset = letter.floor - this.rise;
+    }
+    this.data.kerning = kerning || letterSpacing ? this.gaps(kerning, letterSpacing) : undefined;
+    this.fire('render');
+  }
+
+  /** Makes all letters again. */
+  start() {
+    for (const texture of this.textures) texture.destroy();
+    this.textures.length = this.pages.length = this.data.info.maps.length = 0;
+    for (const letter of Object.keys(this.letters)) delete this.letters[letter];
+    this.drawn.clear();
     this.addPage();
     // Texts look at the height of the letters that are there before they look for theirs.
     this.letters[' '] = this.draw(' ');
-    app.on('frameend', this.drawNext, this);
+    this.rest = [...ASCII];
+    this.app.off('frameend', this.drawNext, this);
+    this.app.on('frameend', this.drawNext, this);
+  }
+
+  /** What to add between two letters, which the engine looks up by the numbers of both. */
+  gaps(kerning, letterSpacing) {
+    const between = (left, right) => {
+      const letter = String.fromCodePoint(right);
+      // A sign that goes over the letter before stays there.
+      const space = this.letters[letter]?.xadvance === 0 ? 0 : letterSpacing * UNIT;
+      return (
+        space + (kerning ? measureKerning(String.fromCodePoint(left) + letter, this.families) : 0)
+      );
+    };
+    const row = (left) =>
+      new Proxy({}, { get: (row, right) => (row[right] ??= between(left, +right)) });
+    return new Proxy({}, { get: (rows, left) => (rows[left] ??= row(+left)) });
+  }
+
+  /** Listens to it. A text does that when it gets the font, before it arranges its letters. */
+  on(name, callback, listener) {
+    if (name === 'render') spaceLines(listener);
+    return super.on(name, callback, listener);
   }
 
   /** Adds the letters of a text. Texts do that themselves, but all at once takes less time. */
@@ -157,7 +269,7 @@ class DistanceFont extends EventHandler {
 
   /** @returns What the engine knows about a letter, or undefined if there is no room for it. */
   draw(letter, canAddPage) {
-    const picture = drawLetter(letter, this.face.family);
+    const picture = drawLetter(letter, this.families);
     const { size, scale, left, below, width } = picture;
     let map = this.pages.length - 1;
     let place = size === 0 ? { x: 0, y: 0 } : findRoom(this.pages[map], size);
@@ -170,6 +282,7 @@ class DistanceFont extends EventHandler {
       measureDistances(picture, this.pages[map].pixels, place, this.textures[map].format);
     }
     const { baseline, height } = this.line;
+    const floor = below / scale - baseline;
     return {
       id: string.getCodePoint(letter),
       letter,
@@ -178,7 +291,8 @@ class DistanceFont extends EventHandler {
       height: size,
       xadvance: width / scale,
       xoffset: left / scale,
-      yoffset: below / scale - baseline,
+      floor,
+      yoffset: floor - this.rise,
       scale,
       range: RANGE / scale,
       map,
@@ -193,7 +307,7 @@ class DistanceFont extends EventHandler {
     const format = graphicsDevice.isWebGPU ? PIXELFORMAT_RGBA8 : PIXELFORMAT_L8;
     const pixels = new Uint8Array(PAGE * PAGE * (format === PIXELFORMAT_L8 ? 1 : 4));
     const texture = new Texture(graphicsDevice, {
-      name: `font-${this.face.family}-${this.pages.length}`,
+      name: `font-${this.family}-${this.pages.length}`,
       width: PAGE,
       height: PAGE,
       format,
@@ -212,10 +326,23 @@ class DistanceFont extends EventHandler {
 
   destroy() {
     this.app.off('frameend', this.drawNext, this);
-    document.fonts.delete(this.face);
+    [this.url, ...this.fallbacks].forEach(releaseFace);
     for (const texture of this.textures ?? []) texture.destroy();
     this.textures = null;
   }
+}
+
+/** Has a text multiply its line height with that of its font, for which the engine has no setting. */
+function spaceLines(text) {
+  const field = Object.getOwnPropertyDescriptor(text ?? {}, '_scaledLineHeight');
+  if (!field || field.get) return;
+  let { value } = field;
+  Object.defineProperty(text, '_scaledLineHeight', {
+    get: () => value * (text._font?.lineSpacing ?? 1),
+    set: (height) => {
+      value = height;
+    },
+  });
 }
 
 /** Finds a place for a square in a texture, in rows of about the same height. */
@@ -258,6 +385,29 @@ function measureLine(family) {
 
 /** @type {CanvasRenderingContext2D} */
 let brush;
+function getBrush() {
+  if (brush) return brush;
+  const side = (LARGEST + 2 * MARGIN) * DETAIL;
+  const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side });
+  brush = canvas.getContext('2d', { willReadFrequently: true });
+  brush.fillStyle = '#fff';
+  return brush;
+}
+
+/**
+ * How much closer two letters are than the sum of their widths, for the engine: below 0 for "AV". The
+ * browser finds it in the font. Where it cannot be asked, there is none.
+ */
+function measureKerning(pair, families) {
+  const brush = getBrush();
+  brush.font = `${SIZE * DETAIL}px ${families}`;
+  // The difference, as the width of two letters that the font draws as one sign has nothing to do with it.
+  const [close, plain] = ['normal', 'none'].map((kerning) => {
+    brush.fontKerning = kerning;
+    return brush.measureText(pair).width;
+  });
+  return ((close - plain) / (SIZE * DETAIL)) * UNIT;
+}
 
 /**
  * Draws a letter, larger than it will be in the texture.
@@ -266,15 +416,10 @@ let brush;
  *   for the engine, where the letter starts in it, how far it goes below the baseline, and how far the
  *   next one is.
  */
-function drawLetter(letter, family) {
-  if (!brush) {
-    const side = (LARGEST + 2 * MARGIN) * DETAIL;
-    const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side });
-    brush = canvas.getContext('2d', { willReadFrequently: true });
-    brush.fillStyle = '#fff';
-  }
+function drawLetter(letter, families) {
+  const brush = getBrush();
   const measure = (fontSize) => {
-    brush.font = `${fontSize * DETAIL}px ${family}`;
+    brush.font = `${fontSize * DETAIL}px ${families}`;
     const box = brush.measureText(letter);
     const sides = ['Left', 'Right', 'Ascent', 'Descent'];
     const [left, right, up, down] = sides.map((side) =>

@@ -153,6 +153,17 @@ it('keeps what the settings of the game load, and assets with tags', async () =>
   ]);
 });
 
+it('brings the fonts that a used one falls back to', async () => {
+  addScene([{ type: 'element', kind: 'text', font: 'Title.ttf' }]);
+  const fonts = {
+    'Title.ttf': { fallbacks: ['Chinese.ttf'] },
+    'Unused.ttf': { fallbacks: ['Thai.ttf'] },
+  };
+  add({ 'font-settings.json': { fonts } });
+  addEmpty('Title.ttf', 'Chinese.ttf', 'Unused.ttf', 'Thai.ttf');
+  expect(await used()).toEqual(['Chinese.ttf', 'Title.ttf', 'font-settings.json']);
+});
+
 it('finds the assets that code names or puts together', async () => {
   addScene([]);
   add({ 'levels/3.json': { music: 'music/cave.ogg', tiles: ['tiles/rock'] } });

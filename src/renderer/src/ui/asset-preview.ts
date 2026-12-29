@@ -1,5 +1,6 @@
 import { assetUrl } from '../../../shared/asset-url';
 import { isSpritePath, type SpriteData } from '../../../shared/sprites';
+import { isFontPath } from '../../../shared/font-settings';
 import { isImagePath } from '../../../shared/texture-settings';
 import { isClipPath } from '../../../shared/models/model-files';
 import { prefabFor } from '../core/animated-objects';
@@ -103,6 +104,7 @@ export class AssetPreview {
     const update = (): void => this.shown?.model?.update();
     library.materials.events.on('changed', update);
     library.events.on('texture-settings-changed', update);
+    library.events.on('font-settings-changed', update);
   }
 
   private wanted(library: ProjectLibrary, entry: ProjectEntry): Wanted | undefined {
@@ -125,8 +127,9 @@ export class AssetPreview {
         create: () => ({ element: atlas(assetUrl(sprite.texture, version), sprite) }),
       };
     }
-    // Materials, and the textures that browsers cannot show.
-    if (library.materials.get(path) || (isImagePath(path) && !PHOTO.test(path))) {
+    // Materials, fonts, and the textures that browsers cannot show.
+    const isDrawn = isFontPath(path) || (isImagePath(path) && !PHOTO.test(path));
+    if (library.materials.get(path) || isDrawn) {
       return this.model(library, key, name, () => ({ path }));
     }
     if (isClipPath(path) && prefabFor(library, path)) {

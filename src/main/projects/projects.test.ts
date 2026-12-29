@@ -603,6 +603,25 @@ describe('changing files of a ProjectSession', () => {
     expect((await project.delete(['b.png'], trash)).contents.textureSettings).toBeUndefined();
   });
 
+  it('copies, moves and forgets the settings of fonts, also as fallbacks', async () => {
+    for (const name of ['A', 'B', 'C']) write(`public/${name}.ttf`);
+    const fonts = { 'A.ttf': { fallbacks: ['B.ttf', 'C.ttf'] }, 'B.ttf': { weight: 1 } };
+    const file = write('public/font-settings.json', JSON.stringify({ fonts }));
+    const project = session();
+    const { contents: moved } = await project.move([{ from: 'B.ttf', to: 'more/B.ttf' }]);
+    expect(moved.fontSettings).toEqual({
+      'A.ttf': { fallbacks: ['more/B.ttf', 'C.ttf'] },
+      'more/B.ttf': { weight: 1 },
+    });
+    expect(moved.files.map(({ path }) => path)).not.toContain('public/font-settings.json');
+    const copied = await project.copy(['more/B.ttf'], null);
+    expect(copied.contents.fontSettings?.[copied.added[0]!]).toEqual({ weight: 1 });
+    const trash = (path: string): Promise<void> => rm(path);
+    const { contents } = await project.delete(['more/B.ttf', copied.added[0]!], trash);
+    expect(contents.fontSettings).toEqual({ 'A.ttf': { fallbacks: ['C.ttf'] } });
+    expect(readFileSync(file, 'utf8')).not.toContain('B.ttf');
+  });
+
   it('moves and renames files and folders', async () => {
     write('public/a.png');
     write('public/enemies/b.png');

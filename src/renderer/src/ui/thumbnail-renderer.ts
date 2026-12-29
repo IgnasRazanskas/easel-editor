@@ -16,11 +16,17 @@ import {
   applyMaterial,
   ProjectAssets,
 } from '../../../main/projects/template/src/easel/load-assets.js';
+import {
+  addElement,
+  addScreen,
+  bindElementAsset,
+} from '../../../main/projects/template/src/easel/world-ui.js';
 import { assetPathOf } from '../../../shared/asset-url';
 import { findBuiltinMesh } from '../../../shared/builtin-assets';
 import { isMaterialPath } from '../../../shared/materials';
 import { parseGlb, type Gltf } from '../../../shared/models/gltf';
 import { isMeshPath, isModelPath } from '../../../shared/models/model-files';
+import { isFontPath } from '../../../shared/font-settings';
 import { isImagePath } from '../../../shared/texture-settings';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { instantiate, type GameObjectData } from '../core/serialization';
@@ -78,6 +84,15 @@ export interface PreviewClip {
   /** The id of the object that has the Anim component. */
   object: string;
 }
+
+/** What a font is shown with: large letters, and a text of several lines. They get smaller to fit. */
+const FONT_SAMPLE = [
+  { text: 'AaBbGg', height: 190, y: 150, fontSize: 150, lineHeight: 150, wrapLines: false },
+  {
+    text: 'The quick brown fox jumps over the lazy dog. AVATAR To 0123456789',
+    ...{ height: 280, y: -100, fontSize: 52, lineHeight: 62 },
+  },
+];
 
 /** One offscreen app for each user, which shows one thing at a time. Construct before the viewport
  * so the latter stays PlayCanvas' default app. No update loop, project scripts, scene lights or
@@ -148,6 +163,7 @@ export class ThumbnailRenderer {
   ): Promise<PreviewModel | null> {
     this.source = source;
     this.assets.textureSettings = source.library.textureSettings;
+    this.assets.fontSettings = source.library.fontSettings;
     const root = new Entity('Preview', this.app);
     this.app.root.addChild(root);
     let model: PreviewModel | null = null;
@@ -166,6 +182,9 @@ export class ThumbnailRenderer {
         await this.model(root, path);
       } else if (isImagePath(path)) {
         model = await this.texture(root, path);
+        return model;
+      } else if (isFontPath(path)) {
+        model = await this.font(root, path);
         return model;
       } else await this.mesh(root, path, []);
       model = this.frame(root, isMaterialPath(path));
@@ -316,6 +335,26 @@ export class ThumbnailRenderer {
         const direction = view && turnable ? directionOf(view) : new Vec3(0, 0, 1);
         return this.render(Vec3.ZERO, 0.5, 1, direction);
       },
+      close: () => this.release(root),
+    };
+  }
+
+  /** A text, drawn like in games. */
+  private async font(root: Entity, path: string): Promise<PreviewModel> {
+    const font = await this.assets.load(path);
+    const size = 512;
+    addScreen(root, { resolution: [size, size] });
+    root.setLocalScale(1 / size, 1 / size, 1);
+    for (const { y, ...sample } of FONT_SAMPLE) {
+      const text = new Entity('Text', this.app);
+      root.addChild(text);
+      text.setLocalPosition(0, y, 0);
+      const data = { kind: 'text', width: size - 30, autoSize: true, ...sample };
+      bindElementAsset(addElement(text, data), data, font);
+    }
+    return {
+      turnable: false,
+      draw: () => this.render(Vec3.ZERO, 0.5, 1, new Vec3(0, 0, 1)),
       close: () => this.release(root),
     };
   }

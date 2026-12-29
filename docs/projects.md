@@ -126,7 +126,8 @@ attributes accept them:
 Anything else is `binary`. The first four are files of Easel ([Assets](assets.md)).
 [Post-processing profiles](post-processing.md) (`.postprocessing.json`) are `json`.
 `public/texture-settings.json`, with the [settings of images](assets.md#texture-settings), is not an
-asset, and the Project panel does not list it. The same is true for `public/anim-events.json`, with the
+asset, and the Project panel does not list it. The same is true for `public/font-settings.json`, with the
+[settings of fonts](assets.md#font-settings), and `public/anim-events.json`, with the
 [events in animation clips](assets.md#events-in-clips).
 
 ## Asset tags
@@ -167,7 +168,8 @@ project and animation, until the files in `src/easel/` are replaced by those in
 
 Easel only writes the scenes you save, prefabs, scenes that contain a prefab that was changed, the
 [files you save](editor.md#saving-files) (materials, post-processing profiles, animation graphs, sprites,
-`public/asset-tags.json`, `public/texture-settings.json` and `public/anim-events.json`),
+`public/asset-tags.json`, `public/texture-settings.json`, `public/font-settings.json` and
+`public/anim-events.json`),
 [`public/game-settings.json`](game-settings.md), what you
 change in the Project panel (new and imported files and folders, moves, renames, deletes), and
 `.easel/`. For code editors it also writes `tsconfig.json` and, before `npm install`,
@@ -181,7 +183,8 @@ first unless that was allowed.
 Easel runs code of the project (its scripts and Vite config) only for Play,
 [phones](#testing-on-a-phone) and builds. When an asset is
 moved or renamed in the Project panel, Easel updates its path in all scenes, prefabs, materials and
-animation graphs that use it, in its tags, texture settings and animation events, but not in code.
+animation graphs that use it, in its tags, texture settings, font settings and animation events, but not in
+code.
 
 ## Settings in `.easel/`
 
@@ -873,7 +876,8 @@ names it, or a file that is in the build for that reason:
   their `needs` returns whether they are on or off.
 
 These are always in the build: files with [tags](#asset-tags), all `.js`, `.mjs`, `.cjs` and `.wasm`
-files, `game-settings.json`, `asset-tags.json`, `texture-settings.json`, `anim-events.json`, and what
+files, `game-settings.json`, `asset-tags.json`, `texture-settings.json`, `font-settings.json`,
+`anim-events.json`, and what
 hosts and browsers ask for at the top of `public/`: `*.html`, `favicon.*`, `apple-touch-icon*.png`, `robots.txt`, `ads.txt`,
 `sitemap*.xml`, `CNAME`, `_headers`, `_redirects`, `.nojekyll`, `.htaccess`, `.well-known/` and the like.
 
@@ -1090,7 +1094,7 @@ Changes to materials (`*.material.json`) and post-processing profiles (`*.postpr
 the Inspector appear at once too, saved or not, on everything that uses the file. A changed profile replaces what
 scripts changed with `camera.postProcessing.set`.
 
-These need a new Play or `F5`: Game Settings, texture settings, sprites, animation graphs, asset tags
+These need a new Play or `F5`: Game Settings, texture settings, font settings, sprites, animation graphs, asset tags
 and files that were replaced on disk. [Unsaved changes](editor.md#saving-files) of them are in the
 game then too. Script files that were added after the window opened need a
 new Play. Changes in prefab mode appear when the prefab is saved. Windows follow the scene they were

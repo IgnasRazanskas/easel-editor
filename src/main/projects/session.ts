@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import {
   animEventsToJson,
   moveAnimEvents,
@@ -25,6 +26,7 @@ import { GAME_SETTINGS_PATH } from '../../shared/game-settings';
 import {
   ANIM_EVENTS_PATH,
   ASSET_TAGS_PATH,
+  FONT_SETTINGS_PATH,
   isInPackages,
   movedFiles,
   PREFAB_FILE_EXTENSION,
@@ -43,6 +45,13 @@ import {
   type ProjectFile,
   type ProjectInfo,
 } from '../../shared/project';
+import {
+  fontSettingsToJson,
+  moveFontSettings,
+  pruneFontSettings,
+  type FontSettingsByPath,
+} from '../../shared/font-settings';
+import { pruneKeys } from '../../shared/records';
 import {
   moveTextureSettings,
   pruneTextureSettings,
@@ -83,6 +92,7 @@ const WRITABLE = [
 const WRITABLE_SETTINGS = [
   ASSET_TAGS_PATH,
   TEXTURE_SETTINGS_PATH,
+  FONT_SETTINGS_PATH,
   ANIM_EVENTS_PATH,
   GAME_SETTINGS_PATH,
 ];
@@ -286,6 +296,7 @@ export class ProjectSession {
       } finally {
         const copies = movedFiles(files, copied);
         const { assetTags = {}, textureSettings = {}, animEvents = {} } = before;
+        const { fontSettings = {} } = before;
         if (Object.keys(assetTags).some((path) => copies.has(path))) {
           await this.writeAssetTags({ ...assetTags, ...moveAssetTags(assetTags, copies) });
         }
@@ -294,6 +305,10 @@ export class ProjectSession {
             ...textureSettings,
             ...moveTextureSettings(textureSettings, copies),
           });
+        }
+        const fonts = pruneKeys(fontSettings, (path) => copies.has(path));
+        if (Object.keys(fonts).length > 0) {
+          await this.writeFontSettings({ ...fontSettings, ...moveFontSettings(fonts, copies) });
         }
         if (Object.keys(animEvents).some((path) => copies.has(path))) {
           await this.writeAnimEvents({ ...animEvents, ...moveAnimEvents(animEvents, copies) });
@@ -409,6 +424,9 @@ export class ProjectSession {
     if (Object.keys(textures).some(isMoved)) {
       await this.writeTextureSettings(moveTextureSettings(textures, files));
     }
+    const fonts = await this.scanner.readFontSettings();
+    const movedFonts = moveFontSettings(fonts, files);
+    if (!isDeepStrictEqual(movedFonts, fonts)) await this.writeFontSettings(movedFonts);
     const events = await this.scanner.readAnimEvents();
     if (Object.keys(events).some(isMoved)) {
       await this.writeAnimEvents(moveAnimEvents(events, files));
@@ -465,6 +483,10 @@ export class ProjectSession {
     return this.writeSettings(TEXTURE_SETTINGS_PATH, textureSettingsToJson(settings));
   }
 
+  private writeFontSettings(settings: FontSettingsByPath): Promise<void> {
+    return this.writeSettings(FONT_SETTINGS_PATH, fontSettingsToJson(settings));
+  }
+
   private writeAnimEvents(events: AnimEventsByPath): Promise<void> {
     return this.writeSettings(ANIM_EVENTS_PATH, animEventsToJson(events));
   }
@@ -478,15 +500,18 @@ export class ProjectSession {
   /** Assets that were deleted take their tags, settings and events with them. */
   private async forgetDeleted(contents: ProjectContents): Promise<ProjectContents> {
     const { assetTags = {}, textureSettings = {}, animEvents = {} } = contents;
+    const { fontSettings = {} } = contents;
     const existing = new Set(assetFiles(contents));
     const exists = (path: string): boolean => existing.has(path) || isInPackages(path);
     const tags = pruneAssetTags(assetTags, exists);
     const settings = pruneTextureSettings(textureSettings, exists);
+    const fonts = pruneFontSettings(fontSettings, exists);
     const events = pruneAnimEvents(animEvents, exists);
     const count = (record: object): number => Object.keys(record).length;
     try {
       if (count(tags) !== count(assetTags)) await this.writeAssetTags(tags);
       if (count(settings) !== count(textureSettings)) await this.writeTextureSettings(settings);
+      if (!isDeepStrictEqual(fonts, fontSettings)) await this.writeFontSettings(fonts);
       if (count(events) !== count(animEvents)) await this.writeAnimEvents(events);
     } catch {
       return contents; // those of files that are gone are harmless
@@ -495,10 +520,12 @@ export class ProjectSession {
       ...contents,
       assetTags: tags,
       textureSettings: settings,
+      fontSettings: fonts,
       animEvents: events,
     };
     if (count(tags) === 0) delete next.assetTags;
     if (count(settings) === 0) delete next.textureSettings;
+    if (count(fonts) === 0) delete next.fontSettings;
     if (count(events) === 0) delete next.animEvents;
     return next;
   }

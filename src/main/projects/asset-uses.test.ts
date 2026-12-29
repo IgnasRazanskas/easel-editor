@@ -60,6 +60,14 @@ describe('findAssetUses', () => {
     ]);
   });
 
+  it('finds fonts that others fall back to, but not the settings of a font', async () => {
+    const fonts = { 'Title.ttf': { fallbacks: ['Thai.ttf'] }, 'Thai.ttf': { weight: 1 } };
+    await write('public/font-settings.json', { fonts });
+    expect(await pathsOf(['Thai.ttf'])).toEqual(['public/font-settings.json']);
+    expect(await pathsOf(['Title.ttf'])).toEqual([]);
+    expect(await pathsOf(['Title.ttf', 'Thai.ttf'])).toEqual([]); // both are deleted
+  });
+
   it('finds instances of prefabs, sprites and components of scripts', async () => {
     await write('public/Enemy.prefab.json', { objects: [{ id: 'root', parent: null }] });
     await write(

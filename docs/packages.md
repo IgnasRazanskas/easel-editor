@@ -116,7 +116,9 @@ object it works as described here, in every version of Easel.
   [cameras](scene-format.md#camera) and [in scripts](post-processing.md#in-scripts). What needs 7 is `menu: 'play'` of
   [commands](editor-packages.md#commands), for settings in the menu beside Play. What needs 8 are
   [blend trees](assets.md#blend-trees) and [layers](assets.md#layers) of animation graphs, and
-  [events in clips](assets.md#events-in-clips). What needs 9 is [overlay UI](world-ui.md#overlay).
+  [events in clips](assets.md#events-in-clips). What needs 9 is [overlay UI](world-ui.md#overlay),
+  and the [outline, shadow, Auto Size and Letter Spacing](world-ui.md#text) of texts and
+  [font settings](assets.md#font-settings).
 - `dependencies` are the [other packages that it needs](#packages-that-need-others), by the names that
   code imports them by. Leave it out if there are none.
 - `uses` lists what its [editor code](editor-packages.md) does outside of the window: `programs`, `files`

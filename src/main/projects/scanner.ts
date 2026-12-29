@@ -21,6 +21,7 @@ import { parseAnimEvents, type AnimEventsByPath } from '../../shared/anim-events
 import {
   ANIM_EVENTS_PATH,
   ASSET_TAGS_PATH,
+  FONT_SETTINGS_PATH,
   isPackageAsset,
   PREFAB_FILE_EXTENSION,
   PUBLIC_FOLDER,
@@ -31,6 +32,7 @@ import {
   type ProjectContents,
   type ProjectFile,
 } from '../../shared/project';
+import { parseFontSettings, type FontSettingsByPath } from '../../shared/font-settings';
 import { parseTextureSettings, type TextureSettingsByPath } from '../../shared/texture-settings';
 import {
   collectScripts,
@@ -58,6 +60,7 @@ const MAX_SCRIPT_BYTES = 1_000_000;
 const SETTINGS_PATHS: ReadonlySet<string> = new Set([
   ASSET_TAGS_PATH,
   TEXTURE_SETTINGS_PATH,
+  FONT_SETTINGS_PATH,
   ANIM_EVENTS_PATH,
   GAME_SETTINGS_PATH,
 ]);
@@ -137,6 +140,7 @@ export class ProjectScanner {
     );
     const assetTags = await this.readAssetTags(files);
     const textureSettings = await this.readTextureSettings(files);
+    const fontSettings = await this.readFontSettings(files);
     const animEvents = await this.readAnimEvents(files);
     const settings = await this.readSettings(GAME_SETTINGS_PATH, files);
     let game;
@@ -159,6 +163,7 @@ export class ProjectScanner {
       files: await this.describeFiles(shown),
       ...(Object.keys(assetTags).length > 0 ? { assetTags } : {}),
       ...(Object.keys(textureSettings).length > 0 ? { textureSettings } : {}),
+      ...(Object.keys(fontSettings).length > 0 ? { fontSettings } : {}),
       ...(Object.keys(animEvents).length > 0 ? { animEvents } : {}),
       ...(documents.length > 0 ? { documents: documents.map(withAssetPath) } : {}),
       ...(meshes.length > 0 ? { meshes } : {}),
@@ -197,6 +202,12 @@ export class ProjectScanner {
   async readTextureSettings(files?: readonly string[]): Promise<TextureSettingsByPath> {
     const contents = await this.readSettings(TEXTURE_SETTINGS_PATH, files);
     return contents === null ? {} : parseTextureSettings(contents);
+  }
+
+  /** The settings of fonts, in `public/font-settings.json`. Nothing if there is none. */
+  async readFontSettings(files?: readonly string[]): Promise<FontSettingsByPath> {
+    const contents = await this.readSettings(FONT_SETTINGS_PATH, files);
+    return contents === null ? {} : parseFontSettings(contents);
   }
 
   /** The events of clips, in `public/anim-events.json`. Nothing if there is none. */

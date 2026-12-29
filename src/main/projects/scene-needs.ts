@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ANIM_EVENTS_FILE } from '../../shared/anim-events';
+import { FONT_SETTINGS_FILE } from '../../shared/font-settings';
 import { PREFAB_FILE_EXTENSION, PUBLIC_FOLDER } from '../../shared/project';
 import { asRecord, isRecord } from '../../shared/records';
 import { clipsInGraph } from '../build/used-files';
@@ -71,22 +72,23 @@ const FEATURES: readonly Feature[] = [
   },
   {
     api: 9,
-    isUsedBy: ({ components }) =>
-      Array.isArray(components) && components.some((c) => isRecord(c) && isStyledText(c)),
+    isUsedBy: ({ components }, read) =>
+      Array.isArray(components) && components.some((c) => isRecord(c) && isStyledText(c, read)),
     without:
-      'This game has text with an outline or a shadow, but its files of Easel are too old to draw ' +
-      'them. The text would be plain.',
+      'This game has text with an outline, a shadow, Auto Size, Letter Spacing or font settings, but its ' +
+      'files of Easel are too old for that. The text would look different than in Play.',
   },
 ];
 
-function isStyledText({
-  type,
-  kind,
-  outlineThickness,
-  shadowOffset,
-}: Record<string, unknown>): boolean {
+function isStyledText(
+  { type, kind, font, shadowOffset, ...text }: Record<string, unknown>,
+  read: (path: unknown) => unknown,
+): boolean {
+  if (type !== 'element' || kind !== 'text') return false;
   const hasShadow = Array.isArray(shadowOffset) && shadowOffset.some((offset) => offset !== 0);
-  return type === 'element' && kind === 'text' && (Boolean(outlineThickness) || hasShadow);
+  if (hasShadow || text['outlineThickness'] || text['letterSpacing'] || text['autoSize'])
+    return true;
+  return String(font) in asRecord(asRecord(read(FONT_SETTINGS_FILE))['fonts']);
 }
 
 /** Whether an animation graph plays several clips at once. */

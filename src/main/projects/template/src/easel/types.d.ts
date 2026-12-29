@@ -1,8 +1,8 @@
 /**
  * The types of the files that the Easel editor writes: `*.scene.json`, `*.prefab.json`,
  * `*.material.json`, `*.postprocessing.json`, `*.animgraph.json`, `*.sprite.json`,
- * `anim-events.json` and `texture-settings.json`. They let a code editor complete and check what
- * `load-scene.js` and your own code do with them.
+ * `anim-events.json`, `font-settings.json` and `texture-settings.json`. They let a code editor complete
+ * and check what `load-scene.js` and your own code do with them.
  * See docs/scene-format.md and docs/assets.md of Easel for what every field means.
  */
 
@@ -393,6 +393,24 @@ export interface EaselAnimEvent {
   /** The names of the layer and the state that play it. */
   layer: string;
   state: string;
+}
+
+/** What is in `font-settings.json`. */
+export interface EaselFontSettings {
+  format: 'easel-font-settings';
+  version: 1;
+  /** By the path of the `.ttf` file. */
+  fonts: Record<
+    string,
+    {
+      letterSpacing?: number;
+      lineSpacing?: number;
+      verticalOffset?: number;
+      weight?: number;
+      kerning?: boolean;
+      fallbacks?: string[];
+    }
+  >;
 }
 
 /** What is in `texture-settings.json`. */

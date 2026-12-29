@@ -61,6 +61,11 @@ export class AssetRecords<T> implements UnsavedChanges {
     private readonly format: {
       parse(text: string): Record<string, T>;
       toJson(value: Readonly<Record<string, T>>): string;
+      /** For what names other assets. Without it, only the paths of the assets themselves change. */
+      move?(
+        value: Readonly<Record<string, T>>,
+        moved: ReadonlyMap<string, string>,
+      ): Record<string, T>;
     },
   ) {}
 
@@ -118,9 +123,11 @@ export class AssetRecords<T> implements UnsavedChanges {
 
   /** Follows assets that were moved, by their old path. Call it before loading the file again. */
   move(moved: ReadonlyMap<string, string>): void {
+    const move = (record: Readonly<Record<string, T>>): Record<string, T> =>
+      this.format.move?.(record, moved) ?? moveKeys(record, moved);
     const isSaved = this._value === this.saved;
-    this.saved = moveKeys(this.saved, moved);
-    this._value = isSaved ? this.saved : moveKeys(this._value, moved);
+    this.saved = move(this.saved);
+    this._value = isSaved ? this.saved : move(this._value);
   }
 
   unsavedFiles(only?: ReadonlySet<string>): UnsavedFile[] {

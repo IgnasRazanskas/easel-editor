@@ -5,6 +5,7 @@ import type { MeshInfo } from './models/mesh-info';
 import type { LocalPackage } from './packages';
 import { asRecord } from './records';
 import type { ScriptInfo } from './scripts';
+import { FONT_SETTINGS_FILE, type FontSettingsByPath } from './font-settings';
 import { TEXTURE_SETTINGS_FILE, type TextureSettingsByPath } from './texture-settings';
 
 /** A project is the folder of a Vite + PlayCanvas app: the one with `package.json` in it. */
@@ -81,6 +82,9 @@ export const ASSET_TAGS_PATH = PUBLIC_FOLDER + ASSET_TAGS_FILE;
 /** The file with the settings of images, like {@link ASSET_TAGS_PATH}. */
 export const TEXTURE_SETTINGS_PATH = PUBLIC_FOLDER + TEXTURE_SETTINGS_FILE;
 
+/** The file with the settings of fonts, like {@link ASSET_TAGS_PATH}. */
+export const FONT_SETTINGS_PATH = PUBLIC_FOLDER + FONT_SETTINGS_FILE;
+
 /** The file with the events of animation clips, like {@link ASSET_TAGS_PATH}. */
 export const ANIM_EVENTS_PATH = PUBLIC_FOLDER + ANIM_EVENTS_FILE;
 
@@ -129,6 +133,8 @@ export interface ProjectContents {
   documents?: ProjectFile[];
   /** Settings of images, from `public/texture-settings.json`. Left out when all have the defaults. */
   textureSettings?: TextureSettingsByPath;
+  /** Settings of fonts, from `public/font-settings.json`. Left out when all have the defaults. */
+  fontSettings?: FontSettingsByPath;
   /** Events in clips, from `public/anim-events.json`. Left out when no clip has any. */
   animEvents?: AnimEventsByPath;
   /** The meshes of the project. Left out if there are none. */

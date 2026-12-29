@@ -17,10 +17,14 @@ const saveAssets = vi.fn(() => Promise.resolve(true));
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn(); // jsdom has no layout
   editor = new Editor();
-  const names = [METAL, GLASS, 'Broken.material.json', 'sky.png', 'wood.png'];
+  const fonts = ['Label.ttf', 'Thai.ttf', 'Title.ttf'];
+  const names = [METAL, GLASS, 'Broken.material.json', 'sky.png', 'wood.png', ...fonts];
   editor.library.setContents({
     scripts: [],
-    assets: ['sky.png', 'wood.png'].map((path) => ({ path, type: 'texture' })),
+    assets: [
+      ...['sky.png', 'wood.png'].map((path) => ({ path, type: 'texture' })),
+      ...fonts.map((path) => ({ path, type: 'font' })),
+    ],
     files: names.map((name) => ({ path: `public/${name}`, size: 1, modified: 5 })),
     documents: [
       { path: METAL, contents: materialToJson({ color: [1, 0, 0] }) },
@@ -199,5 +203,41 @@ describe('an image in the Inspector', () => {
     expect(editor.library.textureSettings).toEqual(expected);
     select('sky.png', 'Metal');
     expect(inspector.querySelector('.details-fields')).toBeNull();
+  });
+});
+
+describe('a font in the Inspector', () => {
+  const shown = (i: number): boolean =>
+    referenceOf(`Fallback Font ${i}`).closest('[hidden]') === null;
+
+  it('has settings, which can be undone and are saved with the others', () => {
+    select('Title.ttf');
+    type('Letter Spacing', '0.05');
+    type('Line Spacing', '99');
+    field('Kerning').click();
+    const settings = { letterSpacing: 0.05, lineSpacing: 5, kerning: false };
+    expect(editor.library.fontSettings).toEqual({ 'Title.ttf': settings });
+    const [file] = editor.library.unsavedFiles();
+    expect(file).toMatchObject({ path: 'font-settings.json' });
+    for (let i = 0; i < 3; i++) editor.undo();
+    expect(editor.library.fontSettings).toEqual({});
+    expect(field('Letter Spacing').value).toBe('0');
+  });
+
+  it('falls back to other fonts, one after the other', () => {
+    select('Title.ttf');
+    expect([1, 2].map(shown)).toEqual([true, false]);
+    chooseInMenu('Fallback Font 1', 'Thai.ttf');
+    expect([1, 2, 3].map(shown)).toEqual([true, true, false]);
+    chooseInMenu('Fallback Font 2', 'Label.ttf');
+    const chosen = (): object => editor.library.fontSettings['Title.ttf'] ?? {};
+    expect(chosen()).toEqual({ fallbacks: ['Thai.ttf', 'Label.ttf'] });
+    chooseInMenu('Fallback Font 1', 'None');
+    expect(chosen()).toEqual({ fallbacks: ['Label.ttf'] });
+    editor.undo();
+    editor.undo();
+    expect([2, 3].map(shown)).toEqual([true, false]);
+    editor.library.followFiles(new Map([['Thai.ttf', 'more/Thai.ttf']]));
+    expect(chosen()).toEqual({ fallbacks: ['more/Thai.ttf'] }); // also what is not saved
   });
 });

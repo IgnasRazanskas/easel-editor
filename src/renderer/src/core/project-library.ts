@@ -13,6 +13,15 @@ import {
   type AnimGraph,
 } from '../../../shared/anim-graph';
 import {
+  FONT_SETTINGS_FILE,
+  fontSettingsToJson,
+  moveFontSettings,
+  parseFontSettings,
+  updateFontSettings,
+  type FontSettings,
+  type FontSettingsByPath,
+} from '../../../shared/font-settings';
+import {
   GAME_SETTINGS_FILE,
   gameSettings,
   scriptPaths,
@@ -95,7 +104,8 @@ export interface ProjectLibraryEvents {
   changed: void;
   /** The settings of images changed, in the editor or on disk. */
   'texture-settings-changed': void;
-
+  /** The settings of fonts changed, in the editor or on disk. */
+  'font-settings-changed': void;
   /** The events of animation clips changed, in the editor or on disk. */
   'anim-events-changed': void;
   /** There are other changes that are not saved, or fewer. The assets with some can be the same. */
@@ -160,6 +170,11 @@ export class ProjectLibrary {
     parse: parseTextureSettings,
     toJson: textureSettingsToJson,
   });
+  private readonly fonts = new AssetRecords<Partial<FontSettings>>(FONT_SETTINGS_FILE, {
+    parse: parseFontSettings,
+    toJson: fontSettingsToJson,
+    move: moveFontSettings,
+  });
   private readonly clipEvents = new AssetRecords<AnimEvent[]>(ANIM_EVENTS_FILE, {
     parse: parseAnimEvents,
     toJson: animEventsToJson,
@@ -182,6 +197,7 @@ export class ProjectLibrary {
     this.animGraphs,
     this.sprites,
     this.textures,
+    this.fonts,
     this.clipEvents,
     this.tags,
     this.preload,
@@ -196,12 +212,13 @@ export class ProjectLibrary {
     for (const store of [this.materials, this.postProcessing, this.animGraphs, this.sprites]) {
       store.events.on('edited', onEdited);
     }
-    for (const records of [this.textures, this.clipEvents, this.tags, this.preload]) {
+    for (const records of [this.textures, this.fonts, this.clipEvents, this.tags, this.preload]) {
       records.events.on('edited', onEdited);
     }
     this.textures.events.on('changed', () =>
       this.events.emit('texture-settings-changed', undefined),
     );
+    this.fonts.events.on('changed', () => this.events.emit('font-settings-changed', undefined));
     this.clipEvents.events.on('changed', () => this.events.emit('anim-events-changed', undefined));
     for (const records of [this.tags, this.preload]) {
       records.events.on('edited', () => this.events.emit('changed', undefined));
@@ -366,6 +383,20 @@ export class ProjectLibrary {
     this.textures.change(paths, updateTextureSettings(this.textures.value, paths, change), history);
   }
 
+  /** What differs from the default settings of fonts, by their path. */
+  get fontSettings(): Readonly<FontSettingsByPath> {
+    return this.fonts.value;
+  }
+
+  /** Changes the settings of fonts, as part of the current undo step. */
+  changeFontSettings(
+    paths: readonly string[],
+    change: Partial<FontSettings>,
+    history: History,
+  ): void {
+    this.fonts.change(paths, updateFontSettings(this.fonts.value, paths, change), history);
+  }
+
   /** What happens in animation clips, by their path. */
   get animEvents(): Readonly<AnimEventsByPath> {
     return this.clipEvents.value;
@@ -473,6 +504,7 @@ export class ProjectLibrary {
     assetTags = {},
     documents = [],
     textureSettings = {},
+    fontSettings = {},
     animEvents = {},
     meshes = [],
     packages = [],
@@ -493,6 +525,7 @@ export class ProjectLibrary {
     this.preload.load(preloadRecord(game), isGone);
     this.tags.load(assetTags, isGone);
     this.textures.load(textureSettings, isGone);
+    this.fonts.load(fontSettings, isGone);
     this.clipEvents.load(animEvents, isGone);
     const problems = [
       ...this.materials.load(documents),
@@ -514,7 +547,7 @@ export class ProjectLibrary {
     this.postProcessing.move(moved);
     this.animGraphs.move(moved);
     this.sprites.move(moved);
-    for (const records of [this.textures, this.clipEvents, this.tags, this.preload]) {
+    for (const records of [this.textures, this.fonts, this.clipEvents, this.tags, this.preload]) {
       records.move(moved);
     }
   }

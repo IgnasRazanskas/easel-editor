@@ -1,4 +1,5 @@
 import { assetUrl } from '../../../shared/asset-url';
+import { isFontPath } from '../../../shared/font-settings';
 import { isImagePath } from '../../../shared/texture-settings';
 import type { ProjectLibrary } from '../core/project-library';
 
@@ -17,6 +18,7 @@ export class ThumbnailSource {
   url = (path: string): string => {
     const version = this.track(() => this.library.fileVersion(path));
     if (isImagePath(path)) this.track(() => JSON.stringify(this.library.textureSettings[path]));
+    if (isFontPath(path)) this.track(() => JSON.stringify(this.library.fontSettings[path]));
     if (!version) throw new Error('Missing asset ' + path);
     return assetUrl(path, version);
   };

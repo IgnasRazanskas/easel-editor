@@ -6,17 +6,25 @@ export function createSprite(app: AppBase, data: SpriteData, texture: Texture): 
 /** Settings of images by their path below `public`, as in `texture-settings.json`. */
 type TextureSettingsByPath = Readonly<Record<string, object>>;
 
+/** Settings of fonts by their path below `public`, as in `font-settings.json`. */
+type FontSettingsByPath = Readonly<Record<string, object>>;
+
 export interface ProjectAssetsOptions {
   /** The URL of a file below `public`. */
   urlOf?: (path: string) => string;
   /** Without them, they come from `texture-settings.json`. */
   textureSettings?: TextureSettingsByPath;
+  /** Without them, they come from `font-settings.json`. */
+  fontSettings?: FontSettingsByPath;
 }
 
 /** Finds and loads the files in `public` by their path, as assets of the engine. */
 export class ProjectAssets {
   constructor(app: AppBase, options?: ProjectAssetsOptions);
   textureSettings: TextureSettingsByPath;
+  fontSettings?: FontSettingsByPath | Promise<FontSettingsByPath | undefined>;
+  /** Gives fonts other settings, also those that are loaded. */
+  changeFontSettings(settings: FontSettingsByPath): void;
   /** Reads the tags of files and the settings of images, once. */
   prepare(): Promise<void>;
   /** The asset of a file, which may not be loaded yet. */

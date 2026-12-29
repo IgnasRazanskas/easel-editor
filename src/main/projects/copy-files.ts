@@ -15,6 +15,7 @@ import { GAME_SETTINGS_PATH } from '../../shared/game-settings';
 import {
   ANIM_EVENTS_PATH,
   ASSET_TAGS_PATH,
+  FONT_SETTINGS_PATH,
   isInScripts,
   PREFAB_FILE_EXTENSION,
   PUBLIC_FOLDER,
@@ -46,6 +47,7 @@ export async function copyFiles(
   const settings = [
     ASSET_TAGS_PATH,
     TEXTURE_SETTINGS_PATH,
+    FONT_SETTINGS_PATH,
     ANIM_EVENTS_PATH,
     GAME_SETTINGS_PATH,
   ].map((path) => resolve(root, path.slice(PUBLIC_FOLDER.length)));

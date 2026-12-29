@@ -126,6 +126,7 @@ export class InspectorPanel {
     editor.library.postProcessing.events.on('changed', refreshFiles);
     editor.library.sprites.events.on('changed', () => this.queue('render'));
     editor.library.events.on('texture-settings-changed', refreshFiles);
+    editor.library.events.on('font-settings-changed', refreshFiles);
     editor.library.events.on('anim-events-changed', refreshFiles);
     editor.library.events.on('unsaved-changed', refreshFiles);
     editor.events.on('scene-replaced', (scene) => this.watch(scene));

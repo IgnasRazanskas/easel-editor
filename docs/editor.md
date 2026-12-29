@@ -1238,8 +1238,8 @@ date; for a mesh, also its dimensions, the names of its material slots and the n
 animation graph, its states and parameters; for a prefab, its objects and components; for a script,
 its attributes, each with its type, then `required` if the attribute is [marked `@required`](scripts.md#required-attributes),
 then its default value if it has one (`Entity, required` or `Number, required, 5`). A [material](assets.md#materials) also has fields for how it looks, a
-[post-processing profile](post-processing.md) its effects, and an image its
-[texture settings](assets.md#texture-settings). With several files of one of these kinds selected, a field
+[post-processing profile](post-processing.md) its effects, an image its
+[texture settings](assets.md#texture-settings), and a `.ttf` font its [font settings](assets.md#font-settings). With several files of one of these kinds selected, a field
 changes all of them. An animation clip has a [timeline for its events](#events-of-a-clip). Files and prefabs (not scenes, scripts or folders) also have **Tags**, edited
 like those of objects and kept in `public/asset-tags.json`
 ([asset tags](projects.md#asset-tags)); with several selected, adding a tag adds it to all of them. A
@@ -1250,7 +1250,7 @@ tag is how a script finds assets, with `app.assets.findByTag('ui')`. All of thes
 
 What you change of an asset stays in the editor until you save it, like changes of the scene. This
 counts for materials, post-processing profiles, [animation graphs](#animation-graph-panel), sprites,
-texture settings, events of clips, **Tags** and **Preload**. The Scene view shows the changes, and games
+texture settings, font settings, events of clips, **Tags** and **Preload**. The Scene view shows the changes, and games
 that you start with Play or on a phone have them too, so you can try something without keeping it.
 
 - `Ctrl+S` or **File ▸ Save** saves all changed files, and the scene, or the prefab in
@@ -1306,9 +1306,11 @@ a preview of it above the **Type** row, below the name, **Save** and **Tags**:
   component that plays it, by itself or in its graph. If there is none, it is a prefab with an Anim
   component in the folder of the clip, where Easel puts the prefab of an imported model. Without that, the
   clip has no preview. The slider below it chooses the frame ([Events of a clip](#events-of-a-clip)).
-- A preview follows changes to the material, the prefab, the texture settings and the files it uses.
+- A `.ttf` font is shown with large letters and a text of several lines, drawn as in the game with its
+  [settings](assets.md#font-settings).
+- A preview follows changes to the material, the prefab, the texture and font settings and the files it uses.
 - Not possible: zooming or panning a preview, or playing an animation clip in it. Meshes (`.mesh.glb` and
-  built-in), models (`.glb`, `.gltf`), scenes, animation graphs, fonts and folders have no preview here,
+  built-in), models (`.glb`, `.gltf`), scenes, animation graphs, other fonts and folders have no preview here,
   and neither does a selection of several.
 
 ### Events of a clip
@@ -1417,9 +1419,9 @@ folder, as tiles or a list.
   or on empty space in the open folder. In search results, right-click a folder to paste into it.
   **Duplicate** (`Ctrl+D`) writes a copy beside each selected entry. You can also find these
   commands in **Edit**. Use `Cmd` for these shortcuts on macOS.
-- Copies keep the contents of folders and any asset tags, texture settings or animation events in
-  `public/asset-tags.json`, `public/texture-settings.json` and `public/anim-events.json`, with
-  entries for the new paths.
+- Copies keep the contents of folders and any asset tags, texture settings, font settings or animation
+  events in `public/asset-tags.json`, `public/texture-settings.json`, `public/font-settings.json` and
+  `public/anim-events.json`, with entries for the new paths.
   Names that are already taken get a number before the full extension, for example
   `public/models/Robot 1.mesh.glb`. A copy of `public/prefabs/Robot.prefab.json` gets its own
   prefab ID in `objects[0].id`, with child `parent` fields and component references to that
@@ -1502,6 +1504,7 @@ What counts as a use:
 Not found: a path that code puts together while the game runs (`` `levels/${n}.png` ``), a script
 used by its name in other code, the files of linked packages, and code or data files over 1 MB.
 `public/asset-tags.json`, `texture-settings.json`, `anim-events.json` and lightmaps do not count.
+`public/font-settings.json` counts for the fonts that others [fall back to](assets.md#font-settings).
 
 ## Prefabs
 
@@ -1819,7 +1822,7 @@ Cut is available in the Hierarchy and Scene view, where these commands act on ob
 [Version Control](version-control.md#opening-the-panel) and [AI Code](claude-code.md#the-panel)
 they never act on objects. Undo and Redo
 cover scene edits, component values, materials, post-processing profiles, animation graphs, sprites, the
-[events of clips](#events-of-a-clip), and the tags, texture settings and **Preload** of assets. Opening another scene clears
+[events of clips](#events-of-a-clip), and the tags, texture settings, font settings and **Preload** of assets. Opening another scene clears
 that history, and so does a change made by
 [AI Code](claude-code.md#saving-and-undo), which also saves. In
 [prefab mode](#prefab-mode), Undo and Redo use the prefab's own history and

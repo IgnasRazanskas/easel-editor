@@ -15,6 +15,7 @@ import {
 } from '../../../shared/project';
 import { commonTags } from '../../../shared/tags';
 import type { ScriptAttribute, ScriptInfo } from '../../../shared/scripts';
+import { isFontPath } from '../../../shared/font-settings';
 import { isImagePath } from '../../../shared/texture-settings';
 import { getComponentDefinition } from '../core/components/registry';
 import { scriptNameFromType } from '../core/components/script';
@@ -26,6 +27,7 @@ import type { ProjectLibrary } from '../core/project-library';
 import { clipEventFields } from './clip-events';
 import { h } from './dom';
 import { fieldRow, type Field } from './fields';
+import { fontFields } from './font-fields';
 import { icon, meshIcon } from './icons';
 import { materialFields } from './material-fields';
 import type { OpenClip } from './open-clip';
@@ -52,6 +54,7 @@ const ASSET_TYPE_NAMES: Readonly<Record<string, string>> = {
   container: 'Model',
   audio: 'Audio',
   css: 'Stylesheet',
+  font: 'Font',
   html: 'HTML',
   json: 'JSON',
   text: 'Text',
@@ -209,6 +212,7 @@ function editableFields(
   if (clip && path && others.length === 0 && isClipPath(path)) {
     return clipEventFields(editor, path, clip);
   }
+  if (paths.every(isFontPath)) return fontFields(editor, paths);
   return paths.every(isImagePath) ? textureFields(editor, paths) : [];
 }
 

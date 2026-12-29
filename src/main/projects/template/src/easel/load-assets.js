@@ -115,14 +115,23 @@ export class ProjectAssets {
    * @param {(path: string) => string} [options.urlOf] - The URL of a file below `public`.
    * @param {Record<string, object>} [options.textureSettings] - Settings of images by their path.
    *   Without them, they come from `texture-settings.json`.
+   * @param {Record<string, object>} [options.fontSettings] - Settings of fonts by their path. Without
+   *   them, they come from `font-settings.json`.
    */
-  constructor(app, { urlOf = publicUrl, textureSettings } = {}) {
+  constructor(app, { urlOf = publicUrl, textureSettings, fontSettings } = {}) {
     this.app = app;
     this.urlOf = urlOf;
     this.textureSettings = textureSettings ?? {};
     this.prepared = textureSettings ? Promise.resolve() : null;
+    this.fontSettings = fontSettings;
     this.dataImages = new Set();
-    this.extendHandler('font', (url) => loadFont(app, url));
+    this.extendHandler('font', async (url, asset) => {
+      this.fontSettings ??= fetchOptional(this.urlOf('font-settings.json')).then(
+        ({ fonts }) => fonts,
+      );
+      const settings = (await this.fontSettings)?.[asset?.name];
+      return loadFont(app, url, settings, this.urlOf);
+    });
     this.extendHandler('sprite', async (url) => {
       const [file] = await Promise.all([fetchJson(url), this.prepare()]);
       const data = readSprite(file);
@@ -250,6 +259,14 @@ export class ProjectAssets {
     asset.resource.srgb = srgb;
     // The shaders that use it read it as what it was before.
     for (const material of this.materials()) material.clearVariants();
+  }
+
+  /** Gives fonts other settings, also those that are loaded. */
+  changeFontSettings(settings) {
+    this.fontSettings = settings;
+    for (const { type, name, resource } of this.app.assets.list()) {
+      if (type === 'font') resource?.change?.(settings[name], this.urlOf);
+    }
   }
 
   /** The materials that were loaded. */

@@ -17,25 +17,31 @@ import {
 } from '../../projects/template/src/easel/world-ui.js';
 
 /** The sizes that `fonts.js` uses: of a page, of the empty room around a letter, and of a letter here. */
-const [PAGE, MARGIN, LETTER] = [1024, 12, 40];
+const [PAGE, MARGIN, LETTER] = [1024, 14, 40];
 
 let app: AppBase;
 /** The letters that the browser drew. */
 let drawn: string[];
+/** The files that the browser loaded, and what it draws letters with. */
+let loaded: string[];
+const brush = { font: '', fontKerning: 'auto' };
+const forget = vi.fn();
 
 beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => undefined); // the engine's version
   const canvas = document.createElement('canvas');
   app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
-  drawn = [];
+  [drawn, loaded] = [[], []];
+  forget.mockClear();
   // This has no fonts. Every letter is a square on the baseline, and a space is nothing.
   const isSpace = (letter: string): boolean => letter === ' ';
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+  Object.assign(brush, {
     clearRect: () => undefined,
     measureText: (letter: string) => {
       const size = isSpace(letter) ? 0 : LETTER * 2;
+      const closer = letter === 'AV' && brush.fontKerning === 'normal' ? 8 : 0;
       return {
-        width: LETTER * 2,
+        width: LETTER * 2 * letter.length - closer,
         actualBoundingBoxLeft: 0,
         actualBoundingBoxRight: size,
         actualBoundingBoxAscent: size,
@@ -51,37 +57,47 @@ beforeEach(() => {
       }
       return { data };
     },
-  } as unknown as null);
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(brush as unknown as null);
   vi.stubGlobal(
     'FontFace',
     class {
       load = () => Promise.resolve(this);
     },
   );
-  Object.assign(document, { fonts: { add: vi.fn(), delete: vi.fn() } });
-  vi.stubGlobal('fetch', () => Promise.resolve(new Response(new ArrayBuffer(8))));
+  Object.assign(document, { fonts: { add: vi.fn(), delete: forget } });
+  vi.stubGlobal('fetch', (url: string) => {
+    loaded.push(url);
+    const status = url.includes('Missing') ? 404 : 200;
+    return Promise.resolve(new Response(new ArrayBuffer(8), { status }));
+  });
 });
 
-afterEach(() => {
+afterEach(async () => {
   app.destroy();
+  await Promise.resolve(); // the browser forgets the fonts
   Reflect.deleteProperty(document, 'fonts');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-async function addText(text: string): Promise<Entity> {
-  const font = await projectAssets(app).load('fonts/Label.ttf');
+async function addText(text: string, more: object = {}): Promise<Entity> {
+  const assets = projectAssets(app);
+  assets.fontSettings ??= {};
+  const font = await assets.load('fonts/Label.ttf');
   const [screen, label] = [new Entity('Screen', app), new Entity('Label', app)];
   app.root.addChild(screen);
   addScreen(screen, {});
   screen.addChild(label);
-  const data = { kind: 'text', text, font: 'fonts/Label.ttf' };
+  const data = { kind: 'text', text, font: 'fonts/Label.ttf', ...more };
   bindElementAsset(addElement(label, data), data, font);
   return label;
 }
 /** The types of the engine leave out the meshes of a text, one for each texture. */
 type Text = { _text: { _model: { meshInstances: (MeshInstance & { mesh: Mesh })[] } } };
 const meshes = (entity: Entity) => (entity.element as unknown as Text)._text._model.meshInstances;
+/** How far a text reaches, in the units of its Element. */
+const topOf = (entity: Entity): number => meshes(entity)[0]!.mesh.aabb.getMax().y;
 const frame = (count = 1): void => {
   for (let i = 0; i < count; i++) {
     app.update(1 / 60);
@@ -119,9 +135,82 @@ it('makes another texture when one is full, also while the game runs', async () 
   label.element!.text = letters;
   frame();
   const counts = meshes(label).map(({ mesh }) => mesh.primitive[0]!.count / 6);
-  expect(counts).toEqual([255, 45]); // 16 by 16 fit, and the first texture has the A
+  expect(counts).toEqual([224, 76]); // 15 by 15 fit, and the first texture has the A
   const textures = meshes(label).map(
     (mesh) => (mesh.getParameter('texture_msdfMap') as { data: Texture }).data,
   );
   expect(textures[0]).not.toBe(textures[1]);
+});
+
+it('arranges letters as the settings of the font say, also when they change', async () => {
+  const change = (settings: object): void => {
+    projectAssets(app).changeFontSettings({ 'fonts/Label.ttf': settings });
+  };
+  const pair = await addText('AV', { fontSize: 32 });
+  const width = (): number => pair.element!.textWidth;
+  expect(width()).toBe(2 * 20 - 2); // the font has these two closer together
+  change({ kerning: false });
+  await vi.waitFor(() => expect(width()).toBe(2 * 20));
+  change({ letterSpacing: 0.25 });
+  await vi.waitFor(() => expect(width()).toBe(2 * 20 - 2 + 8));
+
+  const lines = await addText('A\nV', { fontSize: 32, lineHeight: 30 });
+  const height = lines.element!.textHeight;
+  const top = topOf(lines);
+  change({ lineSpacing: 1.5 });
+  await vi.waitFor(() => expect(lines.element!.textHeight).toBeCloseTo(height + 15));
+  lines.element!.lineHeight = 40;
+  expect(lines.element!.textHeight).toBeCloseTo(height + 30);
+  lines.element!.lineHeight = 30;
+  change({ verticalOffset: 0.5, weight: 1 });
+  await vi.waitFor(() => expect(topOf(lines)).toBeCloseTo(top + 16));
+  expect(meshes(lines)[0]!.getParameter('font_sdfIntensity')).toMatchObject({ data: 0.12 });
+  expect(drawn).toEqual(['A', 'V']); // the pictures are the same
+});
+
+it('takes letters that the font does not have from others', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined); // of the missing file
+  const fallbacks = ['fonts/Missing.ttf', 'fonts/Chinese.ttf'];
+  const files = projectAssets(app);
+  files.fontSettings = { 'fonts/Label.ttf': { fallbacks } };
+  const label = await addText('日');
+  expect(loaded.map((url) => url.slice(url.indexOf('fonts/')))).toEqual([
+    'fonts/Label.ttf',
+    ...fallbacks,
+  ]);
+  const families = /(EaselFont\d+),(EaselFont\d+)$/.exec(brush.font)!;
+  expect(families[1]).not.toBe(families[2]);
+
+  drawn = [];
+  files.changeFontSettings({ 'fonts/Label.ttf': { fallbacks: ['fonts/Chinese.ttf'] } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect([loaded.length, drawn]).toEqual([3, []]); // it has them already
+  files.changeFontSettings({});
+  await vi.waitFor(() => expect(drawn).toEqual(['日']));
+  expect(brush.font).not.toContain(',');
+  expect(forget).toHaveBeenCalledOnce();
+  expect(meshes(label)[0]!.mesh.primitive[0]!.count).toBe(6);
+});
+
+it('makes a text smaller until it fits', async () => {
+  const auto = { fontSize: 32, autoSize: true, width: 60, height: 40, wrapLines: false };
+  // Each letter is as wide as five eighths of the font size.
+  const label = await addText('AAA', auto);
+  expect(label.element!.fontSize).toBe(32);
+  label.element!.text = 'AAAAAA';
+  expect(label.element!.fontSize).toBe(16);
+  label.element!.text = 'A'.repeat(60);
+  expect(label.element!.fontSize).toBe(8); // the smallest, if nothing else is set
+  label.element!.text = 'A';
+  label.element!.maxFontSize = 20;
+  expect(label.element!.fontSize).toBe(20);
+
+  const small = await addText('AAAAAA', { ...auto, minFontSize: 50 });
+  expect(small.element!.fontSize).toBe(32); // Font Size is still the largest
+  const lines = { ...auto, wrapLines: true, minFontSize: 1, lineHeight: 32 };
+  const wrapped = await addText('AA AA AA', { ...lines, height: 200 });
+  const single = await addText('AA AA AA', { ...lines, height: 200, maxLines: 1 });
+  expect(wrapped.element!.lines).toHaveLength(3);
+  expect(single.element!.lines).toHaveLength(1);
+  expect(single.element!.fontSize).toBeLessThan(32);
 });

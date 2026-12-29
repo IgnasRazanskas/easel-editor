@@ -7,7 +7,8 @@ These files are below `public/`, in any folder. Scenes and other files name them
 - `Name.material.json`: how a surface looks ([Materials](#materials))
 - `Name.postprocessing.json`: the effects on the picture of a camera ([Post-processing](post-processing.md))
 - `Name.sprite.json` marks frames in one texture ([Sprites and texture atlases](#sprites-and-texture-atlases))
-- `.ttf` files generate [font assets](#fonts) for PlayCanvas text.
+- `.ttf` files are the [fonts](#fonts) of text Elements. Their spacing, weight and fallbacks are in
+  `public/font-settings.json` ([Font settings](#font-settings))
 - `.png`, `.jpg`, `.webp`, `.avif` and other images: the textures of materials. How they are drawn is
   in `public/texture-settings.json` ([Texture settings](#texture-settings))
 - `Name.anim.glb`: one animation clip, played by an [Anim](scene-format.md#anim) component. What scripts
@@ -125,8 +126,8 @@ Assign one in the **Splat** field of a [GSplat](scene-format.md#gsplat) componen
 Import a TrueType file into the Project panel or put it under `public/`, for example
 `public/fonts/Title.ttf`. Select it in a **font** asset field or add `fonts/Title.ttf`
 to **Game Settings** preloads. Easel makes a PlayCanvas `font` asset from it when the game loads it, once
-for all texts with that font. Keep the TTF in the project. There is nothing to convert or to set, and no
-other file.
+for all texts with that font. Keep the TTF in the project. There is nothing to convert and no other file.
+What all texts with it have in common is in the [font settings](#font-settings).
 
 Text stays sharp at every size, also when it is large, close to the camera or turned: the font keeps how far
 each point is from the outline of the letter instead of a picture of it (a distance field, as in Unity's
@@ -135,8 +136,9 @@ TextMeshPro). So one font does for all sizes, and texts can have an
 is several hundred pixels high.
 
 Letters are made while the game runs, the first time that a text needs them, also those that a script or
-a translation brings. Nothing has to be listed before. The font has to have them, or the browser takes them
-from another font of the device, which can look different on each. Those of ASCII, which are the English
+a translation brings. Nothing has to be listed before. Those that the font does not have come from its
+[fallback fonts](#font-settings), and without them from a font of the device, which can look different on
+each. Those of ASCII, which are the English
 letters, numbers and common signs, are also made ahead, one in each frame. A letter takes about a
 millisecond on a computer and more on a phone, so make a text with hundreds of new ones, as in Chinese, while
 the game loads:
@@ -150,6 +152,48 @@ font.resource.updateTextures('你好，世界');
 A font has a texture of 1024 × 1024 pixels, with room for about 200 letters, and gets another one when it
 is full. Color emoji are drawn in one color, as only their outline is kept: use an image for them. Only
 `.ttf` files are fonts for Elements.
+
+### Font settings
+
+They count for every text with the font, in the world and over the window, and cost no draw call. They are in
+`public/font-settings.json`, for the fonts that differ from the defaults:
+
+```json
+{
+  "format": "easel-font-settings",
+  "version": 1,
+  "fonts": {
+    "fonts/Title.ttf": { "letterSpacing": 0.05, "weight": 0.3, "fallbacks": ["fonts/Chinese.ttf"] },
+    "fonts/Pixel.ttf": { "verticalOffset": -0.08, "kerning": false }
+  }
+}
+```
+
+| Field           | JSON             | Default | Meaning                                                                                                               |
+| --------------- | ---------------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| Letter Spacing  | `letterSpacing`  | `0`     | Added between letters, from -0.5 to 2. 0.1 is a tenth of the font size.                                               |
+| Line Spacing    | `lineSpacing`    | `1`     | From 0.1 to 5. The **Line Height** of every text is multiplied with it.                                               |
+| Vertical Offset | `verticalOffset` | `0`     | Moves the letters up, from -1 to 1 as a part of the font size, for a font that is not in the middle of buttons.       |
+| Weight          | `weight`         | `0`     | From -1 for thin to 1 for bold. The letters stay as far apart, so bold text often needs a little Letter Spacing.      |
+| Kerning         | `kerning`        | `true`  | Pairs such as "AV" are closer together, as the font says. Many fonts have nothing about it, and then it does nothing. |
+| Fallback Font   | `fallbacks`      | `[]`    | Paths of other `.ttf` files, for the letters that this font does not have. The first one that has a letter counts.    |
+
+A text can have a [Letter Spacing](world-ui.md#text) of its own, which is added to that of the font. Its size,
+color, outline and shadow are its own too.
+
+Fallback fonts are for languages, for example a Latin font with one for Chinese. They load together with the
+font, so only choose what the game needs. [Builds](projects.md#building-the-game) bring them along. A letter
+keeps the size that its own font gives it. The fallbacks of a fallback do not count, and neither do its other
+settings.
+
+In the editor, selecting one or more `.ttf` files in the Project panel shows these under **Font Settings** in
+the Inspector, and a [preview](editor.md#asset-previews) of one font. There is always one more **Fallback Font** field
+than fonts that are chosen, up to 8. Texts in the Scene view change at once. They are
+[saved](editor.md#saving-files) and undone like materials. A game that runs needs `F5` or a new Play.
+
+A setting that is not valid is ignored. Moving or renaming a font in the Project panel moves its settings
+along, also where it is a fallback, and deleting it takes them away. The size of the texture, the room around
+letters and lists of letters cannot be set, because Easel makes the letters by itself. There is no italic.
 
 ## Sprites and texture atlases
 

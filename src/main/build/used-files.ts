@@ -4,6 +4,7 @@ import { join, posix } from 'node:path';
 import { ANIM_EVENTS_FILE } from '../../shared/anim-events';
 import { isAnimGraphPath } from '../../shared/anim-graph';
 import { ASSET_TAGS_FILE, parseAssetTags } from '../../shared/asset-tags';
+import { FONT_SETTINGS_FILE, parseFontSettings } from '../../shared/font-settings';
 import { GAME_SETTINGS_FILE, gameSettings } from '../../shared/game-settings';
 import { SCENE_FILE_EXTENSION } from '../../shared/ipc';
 import { isMaterialPath, MATERIAL_MAPS } from '../../shared/materials';
@@ -31,6 +32,7 @@ const SETTINGS_FILES = [
   GAME_SETTINGS_FILE,
   ASSET_TAGS_FILE,
   TEXTURE_SETTINGS_FILE,
+  FONT_SETTINGS_FILE,
   ANIM_EVENTS_FILE,
 ];
 
@@ -78,8 +80,12 @@ export async function findUsedAssets(game: BuiltGame): Promise<Set<string>> {
   follow(game.needed);
   for (const code of game.code) follow(textsInCode(code));
   for (const path of game.others) follow(await textsInFile(game.folder, path), posix.dirname(path));
+  const fonts = game.assets.includes(FONT_SETTINGS_FILE)
+    ? parseFontSettings(await readFile(join(game.folder, FONT_SETTINGS_FILE), 'utf8'))
+    : {};
   for (let path = waiting.pop(); path !== undefined; path = waiting.pop()) {
     follow(await textsInFile(game.folder, path), posix.dirname(path));
+    follow(fonts[path]?.fallbacks ?? []);
   }
   return used;
 }
@@ -104,7 +110,8 @@ async function textsInFile(folder: string, path: string): Promise<string[]> {
 function textsInDocument(path: string, text: string): string[] {
   const data: unknown = JSON.parse(text);
   const file = asRecord(data);
-  if (path === TEXTURE_SETTINGS_FILE || path === ANIM_EVENTS_FILE) return [];
+  // A font brings the others that it falls back to, once something uses it.
+  if ([TEXTURE_SETTINGS_FILE, FONT_SETTINGS_FILE, ANIM_EVENTS_FILE].includes(path)) return [];
   if (path.endsWith('.lightmap.json')) return [];
   // Tags are only there for scripts to find assets by, which no text in them tells.
   if (path === ASSET_TAGS_FILE) return Object.keys(parseAssetTags(text));
