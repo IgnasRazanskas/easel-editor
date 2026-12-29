@@ -31,10 +31,12 @@ let page: Page;
 let temp: string;
 
 function launchArgs(): string[] {
-  if (!process.env['CI'] || process.platform !== 'linux') return ['.'];
-  // The runner on Linux cannot use Chromium's sandbox, and reaches its GPU from a virtual display only
-  // with EGL. In software, WebGL is too slow for these tests.
-  return ['--no-sandbox', '--use-angle=gl-egl', '.'];
+  if (!process.env['CI']) return ['.'];
+  // The computers of GitHub have no graphics card, so WebGL is drawn in software.
+  const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  // Those with Linux cannot use Chromium's sandbox.
+  if (process.platform === 'linux') args.push('--no-sandbox');
+  return [...args, '.'];
 }
 
 const spinScript = (attribute: string): string => `
