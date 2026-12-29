@@ -37,7 +37,7 @@ function write(path: string, contents: string): void {
 describe('the Easel of a project', () => {
   const file = '.easel/project.json';
 
-  it('is noted next to the other settings, and only gets newer', () => {
+  it('is noted next to the other settings, and is the last one that opened it', () => {
     write(file, '{ "startScene": "public/A.scene.json", "later": 1 }');
     expect(settings.readEasel()).toBeNull();
     settings.noteEasel('0.2.0');
@@ -46,10 +46,15 @@ describe('the Easel of a project', () => {
       startScene: 'public/A.scene.json',
       later: 1,
     });
+    // An older one too, or it would ask about the newer one each time.
     settings.noteEasel('0.1.0');
-    expect(settings.readEasel()?.version).toBe('0.2.0');
-    settings.noteEasel('0.10.0');
-    expect(settings.readEasel()?.version).toBe('0.10.0');
+    expect(settings.readEasel()?.version).toBe('0.1.0');
+  });
+
+  it('keeps the number of a newer format', () => {
+    write(file, `{ "easel": { "version": "0.3.0", "format": ${PROJECT_FORMAT + 1} } }`);
+    settings.noteEasel('0.1.0');
+    expect(settings.readEasel()?.format).toBe(PROJECT_FORMAT + 1);
   });
 
   it('is not written over a file that someone has to repair', () => {

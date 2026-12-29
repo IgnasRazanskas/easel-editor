@@ -145,7 +145,7 @@ export class Launcher {
       version.classList.toggle('newer', easel.isNewer);
       version.title = easel.isNewer
         ? 'Last used with a newer Easel than this one'
-        : 'The newest Easel that this project was used with';
+        : 'The Easel that this project was last used with';
     }
 
     const more = iconButton('more', 'More actions', name);

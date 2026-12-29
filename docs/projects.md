@@ -226,21 +226,22 @@ code.
 }
 ```
 
-`easel` is the newest Easel that had the project open. `version` is its version, and `format` the number
+`easel` is the Easel that had the project open last. `version` is its version, and `format` the number
 of how it writes the files of projects, which only goes up when an older Easel could not read them. Easel
-writes both when it opens a project, never lowers them, and compares them with its own the next time:
+compares both with its own before it opens a project, and then writes its own there:
 
 - A project of the same or an older Easel, or without `easel`, opens without a question. Nothing in it
   has to be converted yet. Its files in `src/easel/` stay as they are, until
   [a build](editor.md#build-game) or a [package](packages.md#what-a-package-needs) needs newer ones.
 - For a newer `version`, Easel asks first: **Download Easel** opens the page with the installers, and
-  **Open Anyway** opens the project. An older Easel may not open scenes with components that it does not
-  know, and loses fields that it does not know when it saves a scene or prefab.
+  **Open Anyway** opens the project and lowers `version` to that of the running Easel, so it does not ask
+  again until a newer Easel has opened the project. An older Easel may not open scenes with components
+  that it does not know, and loses fields that it does not know when it saves a scene or prefab.
 - A newer `format` cannot be opened, only **Download Easel** and **Cancel** are there.
 
 There is no way to turn a project back into one of an older Easel. Use a copy or a commit from before.
 An Easel that runs from its source notes a version that ends in `-dev`: `0.1.0-dev` before 0.1.0 is
-released, and `0.1.1-dev` after that. Do not edit `easel`. If `project.json` is not valid JSON, for
+released, and `0.1.1-dev` after that. For the question, `0.1.0-dev` and `0.1.0` are the same. Do not edit `easel`. If `project.json` is not valid JSON, for
 example because of a conflict in Git, Easel opens the project and does not note its version.
 
 `build` holds the last choices of [Build Game](editor.md#build-game), written each time it builds:

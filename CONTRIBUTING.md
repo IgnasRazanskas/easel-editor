@@ -65,7 +65,7 @@ is all it takes for saving, the Inspector refresh and undo to work. Register it 
 `core/components/registry.ts`, mirror it in `viewport/scene-sync.ts`, and add its fields in
 `ui/inspector-panel.ts`.
 
-Each project notes the newest Easel that had it open, and an older one warns before it opens the
+Each project notes the Easel that had it open last, and an older one warns once before it opens the
 project. That covers new components and fields. Only when a change makes an older Easel misread or break
 the files of a project, raise `PROJECT_FORMAT` in `src/main/projects/easel-version.ts`, so that it refuses
 to open them, and bring projects of the lower number up to date in the same change. Every Easel has to

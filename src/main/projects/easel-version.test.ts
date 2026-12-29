@@ -16,7 +16,9 @@ it('places an Easel from source between the releases', () => {
   const isNewer = (version: string, running: string) =>
     isNewerEasel({ version, format: PROJECT_FORMAT }, running);
   expect(isNewer('0.1.0-dev', '0.1.0')).toBe(false);
+  expect(isNewer('0.1.0', '0.1.0-dev')).toBe(false);
   expect(isNewer('0.1.1-dev', '0.1.0')).toBe(true);
+  expect(isNewer('0.1.1', '0.1.0-dev')).toBe(true);
   expect(isNewer('0.1.1-dev', '0.2.0')).toBe(false);
 });
 

@@ -10,7 +10,7 @@ import type { Question } from './package-question';
  */
 export const PROJECT_FORMAT = 1;
 
-/** Which Easel a project is of: the newest one that had it open. */
+/** Which Easel a project is of: the one that had it open last. */
 export interface ProjectEasel {
   version: string;
   /** The {@link PROJECT_FORMAT} of that Easel. */
@@ -29,9 +29,12 @@ export function developmentVersion(current: string, releases: readonly Release[]
   return `${major}.${minor}.${Number(patch) + 1}-dev`;
 }
 
-/** Whether a project was open in a newer Easel than this one. */
+/**
+ * Whether a project was last open in a newer Easel than this one. One that runs from its source is
+ * not older than the installer that was made of it, which has the same number.
+ */
 export function isNewerEasel({ version, format }: ProjectEasel, running: string): boolean {
-  return format > PROJECT_FORMAT || compareVersions(version, running) > 0;
+  return format > PROJECT_FORMAT || compareVersions(version, running.replace(/-dev$/, '')) > 0;
 }
 
 export type NewerProjectAnswer = 'download' | 'open' | 'cancel';
@@ -57,7 +60,8 @@ export function questionAboutNewer(
     detail:
       `${versions} This version may not open some of its scenes, and what it does not know is ` +
       'lost when you save them.\n\nInstall the newer one, or make a copy of the project before ' +
-      'you open it here.',
+      `you open it here. If you open it, it becomes a project of Easel ${running}, and you are not ` +
+      'asked again.',
     buttons: ['Download Easel', 'Open Anyway', 'Cancel'],
     answers: ['download', 'open', 'cancel'],
   };

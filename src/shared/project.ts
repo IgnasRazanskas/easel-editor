@@ -26,7 +26,7 @@ export interface RecentProject extends ProjectInfo {
   icon?: string;
   /** What its Scene view showed last, as a `data:` address, if it was open since Easel keeps that. */
   picture?: string;
-  /** The newest Easel that had it open, if it notes one, and whether that is newer than this one. */
+  /** The Easel that had it open last, if it notes one, and whether that is newer than this one. */
   easel?: { version: string; isNewer: boolean };
 }
 

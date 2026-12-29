@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isVersion, type BuildFormat, type SavedStep } from '../../shared/build';
 import { movedPath, toAssetPath, toProjectPath, type FileMove } from '../../shared/project';
-import { compareVersions } from '../../shared/packages';
 import { asRecord, isRecord } from '../../shared/records';
 import { parseProjectEasel, PROJECT_FORMAT, type ProjectEasel } from './easel-version';
 import { readJson, writeJson } from './json-file';
@@ -64,14 +63,14 @@ export class ProjectSettings {
     return typeof startScene === 'string' ? { startScene } : {};
   }
 
-  /** The newest Easel that had the project open. Null if none noted it. */
+  /** The Easel that had the project open last. Null if none noted it. */
   readEasel(): ProjectEasel | null {
     return parseProjectEasel(asRecord(this.readSharedFile().easel));
   }
 
   /**
-   * Notes that this version of Easel has the project open. A newer one that is there stays, as the
-   * project can still have what only that one knows.
+   * Notes that this version of Easel has the project open, also in place of a newer one: the user
+   * was asked about that before the project opened, and should not be asked every time.
    */
   noteEasel(version: string): void {
     const file = join(this.root, PROJECT_SETTINGS_FILE);
@@ -79,9 +78,9 @@ export class ProjectSettings {
     if (existsSync(file) && !isRecord(readJson(file))) return;
     const { easel, ...others } = this.readSharedFile();
     const saved = this.readEasel();
-    const isOlder = saved !== null && compareVersions(saved.version, version) > 0;
+    // The format never goes down, as it tells whether the files can be read at all.
     const next: ProjectEasel = {
-      version: isOlder ? saved.version : version,
+      version,
       format: Math.max(saved?.format ?? 1, PROJECT_FORMAT),
     };
     if (saved?.version === next.version && saved.format === next.format) return;

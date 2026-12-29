@@ -21,9 +21,10 @@ top, with these columns, which cannot be sorted another way:
 - **Name**: a picture, the name and the folder.
 - **Last opened**, such as **3 hours ago**. A project whose folder is gone is marked **Folder not found**
   there, with a warning sign instead of the picture.
-- **Version**: the newest [version of Easel](projects.md#settings-in-easel) that it was used with, such as
+- **Version**: the [version of Easel](projects.md#settings-in-easel) that it was last used with, such as
   **Easel 0.1.0**. A version that is newer than the Easel that is running is red, and Easel asks before it
-  opens that project. A project that was not opened since Easel notes its version shows none.
+  opens that project. Once it is open, its version is that of the running Easel. A project that was not
+  opened since Easel notes its version shows none.
 
 The picture shows the scene as the Scene view showed it, without the grid, gizmos and icons. Easel makes it
 when a project has opened and after each save of the scene, but not in prefab mode, and keeps it in
