@@ -362,7 +362,8 @@ describe('changing files of a ProjectSession', () => {
     ['../src/scripts/door.mjs', /only for code/],
     ['scripts/door.json', /for code/],
     ['../package.json', /not in the assets/],
-    ['C:/Windows/a.txt', /not in the assets/],
+    // Only Windows has drives. Elsewhere the name is the problem.
+    ['C:/Windows/a.txt', /not in the assets|cannot contain/],
     ['__packages/maps/a.json', /package folder/],
     ['.hidden/a.json', /hidden/],
     ['maps/a?.json', /cannot contain/],

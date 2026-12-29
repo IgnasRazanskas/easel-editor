@@ -207,7 +207,9 @@ it('writes only below the project, also if the versions come from someone else',
     '../evil.txt',
     '.git/hooks/pre-commit',
     'src/../../evil.txt',
-    'C:/evil.txt',
+    '/evil.txt',
+    // Elsewhere it is a file in a folder of the project that is named `C:`.
+    ...(process.platform === 'win32' ? ['C:/evil.txt'] : []),
   ]) {
     const data = version.toString().replaceAll('src/door.mjs', path);
     const hash = createHash('sha256').update(data).digest('hex');

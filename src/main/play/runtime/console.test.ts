@@ -116,9 +116,14 @@ it('tells listeners what is printed and where', () => {
 
 it('keeps a row for each caller of what prints the same message', () => {
   const { target, game } = install();
-  const print = () => target.log('hit');
-  const first = () => print();
-  const second = () => print();
+  // From an address, like the scripts of a game. The path of this file is not one on every system.
+  const code = `(target) => {
+    const print = () => target.log('hit');
+    return [() => print(), () => print()];
+  }
+  //# sourceURL=http://127.0.0.1:5280/src/hit.js`;
+  const callers = globalThis.eval(code) as (log: typeof target) => [() => void, () => void];
+  const [first, second] = callers(target);
   for (let i = 0; i < 2; i++) first();
   second();
   expect(game.entries.map(({ text, count }) => [text, count])).toEqual([
