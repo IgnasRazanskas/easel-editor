@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
-import { mkdir, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzip, gzip } from 'node:zlib';
 import { asRecord } from '../../shared/records';
+import { move } from '../build/move';
 import { readJson, writeJson } from '../projects/json-file';
 import { MODELS_FOLDER } from '../projects/model-records';
 import { resolveInside } from '../projects/paths';
@@ -236,7 +237,7 @@ export class SnapshotStore {
     // A crash must not leave half of it behind.
     const temporary = join(this.contentsFolder, `${randomUUID()}.tmp`);
     await writeFile(temporary, isText ? await pack(data) : data);
-    await rename(temporary, join(this.contentsFolder, name));
+    await move(temporary, join(this.contentsFolder, name));
     contents.set(hash, name);
     return hash;
   }
