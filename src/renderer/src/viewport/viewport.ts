@@ -61,7 +61,7 @@ import { PackageView } from './package-view';
 import { pickWorldPoint } from './picker-depth';
 import { ParentDots, parentsOf } from './parent-dots';
 import { ParticleControls } from './particle-controls';
-import { placementAround } from './prefab-context';
+import { placementAround, type UiPlaces } from './prefab-context';
 import { listenForRightClick } from './right-click';
 import { OrientedRotateGizmo, OrientedTranslateGizmo } from './oriented-gizmos';
 import { RectGizmoTool } from './rect-gizmo-tool';
@@ -124,7 +124,8 @@ const SCREEN_AROUND_COLOR = new Color(0.5, 0.5, 0.53);
 /** What is behind the scene, and behind the UI in the UI view. */
 const SCENE_BACKGROUND = new Color(0.19, 0.19, 0.2);
 const UI_BACKGROUND = new Color(0.12, 0.12, 0.13);
-/** What the UI view shows at first if there is no UI yet: where a new overlay would be. */
+/** What a new overlay is like: its size in units of its UI, and in the world. */
+const NEW_SCREEN_SIZE = { width: 1280, height: 720 };
 const NEW_OVERLAY_SIZE = { width: 12.8, height: 7.2 };
 
 /**
@@ -162,6 +163,8 @@ export class Viewport {
   private readonly sceneLayers: readonly number[];
   /** Why the UI view is empty. */
   private readonly uiMessage = document.createElement('p');
+  /** Whether the scene around the open prefab is not where it has to be yet. Its UI is arranged by then. */
+  private isAroundOld = false;
   /** The id of the prefab that the camera framed when it was opened. */
   private framedPrefab: string | null = null;
   private readonly previewRoot: Entity;
@@ -312,6 +315,7 @@ export class Viewport {
     const isHiddenAround = (object: GameObject): boolean => this.isHiddenAround(object);
     this.contextSync = new SceneSync(this.contextRoot, this, isHiddenAround, ...drawn);
     this.contextSync.setMaterialOverride(createGreyedOutMaterial());
+    this.contextSync.uiOpacity = AROUND_OPACITY;
     this.previewRoot = new Entity('Placement Preview');
     app.root.addChild(this.previewRoot);
     this.previewSync = new SceneSync(this.previewRoot, this, undefined, ...drawn);
@@ -463,6 +467,7 @@ export class Viewport {
     app.on('prerender', () => {
       if (this.isEffectsOld) this.updateEffects();
       if (editor.uiView) this.sync.stackOverlays(true);
+      if (this.isAroundOld) this.placeSceneAround();
       this.showUiMessage();
       this.selectionOutlines.update(camera, editor.selection);
       const icons = this.projectIcons();
@@ -941,15 +946,12 @@ export class Viewport {
     const { editor } = this;
     this.endDrag();
     this.detachGizmos();
-    this.sync.setScene(editor.scene);
     const instance = focus?.instance ?? null;
     this.contextSync.setScene(instance ? editor.documentScene : this.noScene, false);
-    if (focus && instance) {
-      const { position, rotation, scale } = placementAround(instance, focus.root);
-      this.contextRoot.setLocalPosition(...position);
-      this.contextRoot.setLocalEulerAngles(...rotation);
-      this.contextRoot.setLocalScale(...scale);
-    }
+    // UI in a prefab can have its Screen where the prefab is used. Its anchors need one here as well.
+    const around = instance && this.contextSync.sizeAround(instance);
+    this.sync.setScene(editor.scene, true, focus && (around ?? NEW_SCREEN_SIZE));
+    this.isAroundOld = instance !== null;
     this.watchScene(editor.scene);
     this.showSceneAround();
     this.container.classList.toggle('prefab-mode', focus !== null);
@@ -967,6 +969,33 @@ export class Viewport {
     }
     this.framedPrefab = focus?.prefab ?? null;
     this.updateGizmo();
+  }
+
+  /** Moves the scene around the open prefab so that the prefab is where its instance is. */
+  private placeSceneAround(): void {
+    this.isAroundOld = false;
+    const { focus } = this.editor;
+    const instance = focus?.instance;
+    if (!focus || !instance) return;
+    const { contextRoot } = this;
+    const place = (position: Vec3, rotation: Vec3, scale: Vec3): void => {
+      contextRoot.setLocalPosition(...position);
+      contextRoot.setLocalEulerAngles(...rotation);
+      contextRoot.setLocalScale(...scale);
+    };
+    place([0, 0, 0], [0, 0, 0], [1, 1, 1]);
+    const ui = this.uiPlaces(instance, focus.root);
+    const { position, rotation, scale } = placementAround(instance, focus.root, ui);
+    place(position, rotation, scale);
+  }
+
+  private uiPlaces(instance: GameObject, root: GameObject): UiPlaces | undefined {
+    const from = this.contextSync.entityFor(instance);
+    const to = this.sync.entityFor(root)?.getPosition();
+    if (!from?.element?.screen || !from.parent || !to) return undefined;
+    const parent = from.parent.getWorldTransform().clone();
+    const { x, y, z } = parent.clone().invert().transformPoint(from.getPosition());
+    return { parent, instance: [x, y, z], root: [to.x, to.y, to.z] };
   }
 
   /** Shows or hides the scene around the open prefab. A prefab on its own gets a light. */
@@ -1825,12 +1854,14 @@ export class Viewport {
   }
 }
 
+const AROUND_OPACITY = 0.3;
+
 /** How the scene looks around an open prefab: grey and see-through, so the prefab stands out. */
 function createGreyedOutMaterial(): StandardMaterial {
   const material = new StandardMaterial();
   material.name = 'Scene Around Prefab';
   material.diffuse = new Color(0.5, 0.52, 0.56);
-  material.opacity = 0.3;
+  material.opacity = AROUND_OPACITY;
   material.blendType = BLEND_NORMAL;
   material.depthWrite = false;
   material.update();

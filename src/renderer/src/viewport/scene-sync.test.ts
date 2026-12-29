@@ -56,3 +56,30 @@ it('stacks the overlays in the middle of the world, equally high, and puts them 
   expect(place(hud)).toEqual(hudPlace);
   expect(hud.transform.position).toEqual([1, 2, 3]);
 });
+
+it('fades UI around a prefab', () => {
+  sync.uiOpacity = 0.5;
+  const image = editor.createUi('image');
+  image.getComponentByType('element')!.setProperties({ color: [1, 1, 1, 0.8] });
+  const { element } = sync.entityFor(image)!;
+  expect(element!.opacity).toBeCloseTo(0.4);
+});
+
+it('arranges UI without a Screen in one of the given size', () => {
+  const hud = editor.createUi('overlay-screen');
+  const button = editor.createUi('button', { parent: hud });
+  expect(sync.sizeAround(button)).toEqual({ width: 1280, height: 720 });
+  const { width, height } = button.getComponentByType('element')!.allProperties();
+  expect(sync.sizeAround(button.children[0]!)).toEqual({ width, height });
+  expect(sync.sizeAround(hud)).toBeNull();
+
+  button.getComponentByType('element')!.setProperties({ anchor: [1, 0, 1, 0] });
+  button.transform.setPosition([-100, 50, 0]);
+  editor.openPrefab(editor.prefabs.create(button, 'prefabs'));
+  const { root } = editor.focus!;
+  root.transform.setPosition([-100, 50, 0]);
+  sync.setScene(editor.scene, false, { width: 400, height: 200 });
+  expect(place(root)).toEqual([100, -50, 0]);
+  // The label fills the button, so it is in the middle of it.
+  expect(place(root.children[0]!)).toEqual([100, -50, 0]);
+});

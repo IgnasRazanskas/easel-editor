@@ -508,7 +508,7 @@ The button is blue while it is on.
   else can be dropped there.
 - In [prefab mode](#prefab-mode), it shows the UI of the prefab, also if its Screen is only where the prefab is
   used, such as for a button. If the prefab was opened from an instance, the rest of that Overlay Screen is
-  around it.
+  faint around it.
 - If it is empty, a text says why: there is no Overlay Screen yet, all of them are off or hidden, or the
   open prefab has no such UI.
 - The draw modes and the **Grid** button are not shown while it is on. Starting a tool of a package leaves
@@ -1581,8 +1581,12 @@ Prefab mode edits one prefab on its own, as if it were the only thing in the sce
   fog and sky of a new scene;
 - by clicking the blue **›** at the end of an instance's row in the Hierarchy, or **Prefab ▸ Open
   Prefab** in its right-click menu. The prefab is drawn where that instance is, and the rest of the
-  scene around it, see-through and grey. That scene cannot be clicked or selected; its lights and
-  sky still light the prefab, and the instance itself is not drawn.
+  scene around it, see-through and grey, its UI only see-through. That scene cannot be clicked or selected;
+  its lights and sky still light the prefab, and the instance itself is not drawn.
+
+A UI prefab whose root is an [Element](world-ui.md#element), such as a button, needs no Screen of its own.
+It is shown as large as it is in the Screen or the Element that the instance is in, or in one of 1280 by 720
+if it was opened from the Project panel. Its anchors count from there.
 
 What prefab mode shows and does:
 

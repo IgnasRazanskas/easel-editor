@@ -51,4 +51,16 @@ describe('the scene around a prefab', () => {
     // The prefab's root faces along x, so what is in front of the instance is drawn there.
     expect(drawnAt(placement, [2, 1, 1])).toEqual([1, 0, 0]);
   });
+
+  it('goes by where UI is drawn, with its anchors', () => {
+    const scene = new Scene();
+    const instance = scene.add(new GameObject('Jump'), scene.add(new GameObject('Hud')));
+    const placement = placementAround(instance, new GameObject('Jump'), {
+      parent: new Mat4().setTRS(new Vec3(1, 0, 0), new Quat(), new Vec3(0.01, 0.01, 0.01)),
+      instance: [600, -300, 0],
+      root: [640, -360, 0],
+    });
+    expect(drawnAt(placement, [7, -3, 0])).toEqual([640, -360, 0]);
+    expect(drawnAt(placement, [7, -2, 0])).toEqual([640, -260, 0]);
+  });
 });

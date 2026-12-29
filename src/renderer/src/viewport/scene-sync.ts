@@ -94,6 +94,8 @@ export class SceneSync {
   private plainMaterials = false;
   /** Draws every mesh with this, whatever its own materials are. */
   private materialOverride: Material | null = null;
+  /** Fades all UI that is built from here on, as {@link setMaterialOverride} does with meshes. */
+  uiOpacity = 1;
   private maps: LightmapFile | null = null;
   private lightmapRequest = 0;
   private materialPreview: (MaterialSlot & { path: string }) | null = null;
@@ -242,6 +244,16 @@ export class SceneSync {
     }
   }
 
+  /** The size of what a piece of UI is in, which its anchors count from. Null for what is not in a Screen. */
+  sizeAround(object: GameObject): Size | null {
+    const element = this.entities.get(object)?.element;
+    const screen = element?.screen?.screen;
+    if (!screen) return null;
+    const parent = object.parent && this.entities.get(object.parent)?.element;
+    if (!parent) return { width: screen.resolution.x, height: screen.resolution.y };
+    return { width: parent.calculatedWidth, height: parent.calculatedHeight };
+  }
+
   /** Whether the game shows UI that covers the window. */
   hasOverlays(): boolean {
     return !this.overlays().next().done;
@@ -356,7 +368,12 @@ export class SceneSync {
     return own !== undefined && !own.some((name) => layers.has(name));
   }
 
-  setScene(scene: Scene, loadBaked = true): void {
+  /**
+   * Builds another scene.
+   * @param around The size of a Screen that all of it is in, for a scene that is only a part of some UI:
+   *   the anchors of Elements count from it. Null for none.
+   */
+  setScene(scene: Scene, loadBaked = true, around: Size | null = null): void {
     this.maps = null;
     this.lightmapRequest++;
     this.materialPreview = null;
@@ -364,6 +381,11 @@ export class SceneSync {
     for (const child of [...this.root.children]) (child as Entity).destroy();
     this.entities.clear();
     this.objects.clear();
+    if (this.root.screen) this.root.removeComponent('screen');
+    if (around) {
+      const resolution = [around.width, around.height];
+      addScreen(this.root, { space: 'world', resolution });
+    }
 
     this.scene = scene;
     for (const object of scene.roots) this.build(object, this.root);
@@ -878,6 +900,7 @@ export class SceneSync {
       ...data,
       enabled: source.enabled && !this.isHidden(object),
     });
+    if (this.uiOpacity < 1 && element.opacity !== null) element.opacity *= this.uiOpacity;
     const path = elementFile(data);
     if (!path || !this.assets) return;
     void this.assets
