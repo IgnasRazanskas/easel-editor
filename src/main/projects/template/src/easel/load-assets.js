@@ -8,7 +8,6 @@ import {
   BLEND_NORMAL,
   CULLFACE_BACK,
   CULLFACE_NONE,
-  CanvasFont,
   SPECOCC_AO,
   Sprite,
   SPRITE_RENDERMODE_SIMPLE,
@@ -19,6 +18,7 @@ import {
   Vec2,
   Vec4,
 } from 'playcanvas';
+import { loadFont } from './fonts.js';
 import { readSprite } from './sprites.js';
 
 /**
@@ -122,7 +122,7 @@ export class ProjectAssets {
     this.textureSettings = textureSettings ?? {};
     this.prepared = textureSettings ? Promise.resolve() : null;
     this.dataImages = new Set();
-    this.extendHandler('font', (url) => createFont(app, url));
+    this.extendHandler('font', (url) => loadFont(app, url));
     this.extendHandler('sprite', async (url) => {
       const [file] = await Promise.all([fetchJson(url), this.prepare()]);
       const data = readSprite(file);
@@ -314,37 +314,6 @@ export class ProjectAssets {
 
 function isAnimEvent(event) {
   return typeof event?.name === 'string' && typeof event.time === 'number';
-}
-
-let nextFontId = 0;
-
-/** Keep the face available for new glyphs until the registry unloads the generated asset. */
-async function createFont(app, url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`status ${response.status}`);
-  const family = 'EaselFont' + ++nextFontId;
-  const face = await new FontFace(family, await response.arrayBuffer()).load();
-  class ProjectFont extends CanvasFont {
-    destroy() {
-      document.fonts.delete(face);
-      super.destroy();
-    }
-  }
-  const font = new ProjectFont(app, {
-    fontName: family,
-    fontSize: 48,
-    padding: 2,
-    width: 1024,
-    height: 1024,
-  });
-  document.fonts.add(face);
-  try {
-    font.createTextures(Array.from({ length: 95 }, (_, i) => String.fromCharCode(i + 32)).join(''));
-    return font;
-  } catch (error) {
-    font.destroy();
-    throw error;
-  }
 }
 
 /** The texture belongs to the project and can serve several sprites and image Elements. */

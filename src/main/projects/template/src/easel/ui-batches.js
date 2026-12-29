@@ -38,11 +38,17 @@ import {
 
 /** How many images one draw call can have. Every phone has at least twice as many. */
 const IMAGES = 8;
-/** What a corner has: its place in the window, the number of its image, its place there, and its color. */
+/**
+ * What a corner has: its place in the window, the number of its image, its place there, and its color.
+ * A text also has a style, which comes on top of the number: that of the first one adds IMAGES to it.
+ */
 const CORNER = 3 + 2 + 4;
 const QUAD = 4 * CORNER;
 /** Of an image in a draw call. Those without one have this instead. */
 const PLAIN = -1;
+/** How many styles the texts of one draw call can have, and the numbers of each, in groups of four. */
+const STYLES = 16;
+const STYLE = 16;
 
 const eachImage = (line) => Array.from({ length: IMAGES }, (_, i) => line(i)).join('\n');
 
@@ -67,13 +73,40 @@ varying vec2 vUv;
 varying vec4 vColor;
 varying float vImage;
 ${eachImage((i) => `uniform sampler2D ui_image${i};`)}
-vec4 imageColor() {
-  if (vImage < -0.5) return vec4(1.0);
-  ${eachImage((i) => `if (vImage < ${i}.5) return texture2D(ui_image${i}, vUv);`)}
+uniform vec4 ui_styles[${(STYLES * STYLE) / 4}];
+vec4 imageColor(float image, vec2 uv) {
+  if (image < -0.5) return vec4(1.0);
+  ${eachImage((i) => `if (image < ${i}.5) return texture2D(ui_image${i}, uv);`)}
   return vec4(1.0);
 }
+float distanceAt(float image, vec2 uv) {
+  vec3 color = imageColor(image, uv).rgb;
+  return max(min(color.r, color.g), min(max(color.r, color.g), color.b));
+}
+vec4 textColor(vec2 uvWidth) {
+  float number = floor((vImage + 0.5) / ${IMAGES}.0);
+  float image = vImage - number * ${IMAGES}.0;
+  int style = (int(number) - 1) * ${STYLE / 4};
+  vec4 look = ui_styles[style];
+  vec2 offset = ui_styles[style + 1].xy;
+  vec4 outlineColor = ui_styles[style + 2];
+  vec4 shadowColor = ui_styles[style + 3];
+  float place = distanceAt(image, vUv) - look.y;
+  float sharpness = max(0.5 * dot(look.zw, 1.0 / uvWidth), 2.5);
+  float inside = clamp(sharpness * place + 0.5, 0.0, 1.0);
+  float outline = clamp(sharpness * (place + look.x) + 0.5, 0.0, 1.0);
+  vec4 color = outline > inside ? outline * vec4(outlineColor.rgb * outlineColor.a, outlineColor.a) : vec4(0.0);
+  color = mix(color, vec4(vColor.rgb, 1.0), inside);
+  if (offset != vec2(0.0)) {
+    float shadow = clamp(sharpness * (distanceAt(image, vUv - offset) - look.y + look.x) + 0.5, 0.0, 1.0);
+    vec4 behind = shadow > outline ? shadow * vec4(shadowColor.rgb * shadowColor.a, shadowColor.a) : color;
+    color = mix(behind, color, outline);
+  } 
+  return vec4(color.rgb / max(color.a, 0.0001), color.a * vColor.a);
+}
 void main(void) {
-  vec4 color = vColor * imageColor();
+  vec2 uvWidth = max(fwidth(vUv), vec2(1e-6));
+  vec4 color = vImage < ${IMAGES}.0 - 0.5 ? vColor * imageColor(vImage, vUv) : textColor(uvWidth);
   gl_FragColor = vec4(gammaCorrectOutput(color.rgb) * color.a, color.a);
 }`;
 
@@ -100,6 +133,7 @@ varying vUv: vec2f;
 varying vColor: vec4f;
 varying vImage: f32;
 ${eachImage((i) => `var ui_image${i}: texture_2d<f32>;\nvar ui_image${i}_sampler: sampler;`)}
+uniform ui_styles: array<vec4f, ${(STYLES * STYLE) / 4}>;
 fn imageColor(uv: vec2f, image: f32, dx: vec2f, dy: vec2f) -> vec4f {
   if (image < -0.5) { return vec4f(1.0); }
   ${eachImage(
@@ -108,9 +142,42 @@ fn imageColor(uv: vec2f, image: f32, dx: vec2f, dy: vec2f) -> vec4f {
   )}
   return vec4f(1.0);
 }
+fn distanceAt(uv: vec2f, image: f32, dx: vec2f, dy: vec2f) -> f32 {
+  let color = imageColor(uv, image, dx, dy);
+  return max(min(color.r, color.g), min(max(color.r, color.g), color.b));
+}
+fn textColor(uv: vec2f, slot: f32, plain: vec4f, dx: vec2f, dy: vec2f) -> vec4f {
+  let number = floor((slot + 0.5) / ${IMAGES}.0);
+  let image = slot - number * ${IMAGES}.0;
+  let style = (i32(number) - 1) * ${STYLE / 4};
+  let look = uniform.ui_styles[style];
+  let offset = uniform.ui_styles[style + 1].xy;
+  let outlineColor = uniform.ui_styles[style + 2];
+  let shadowColor = uniform.ui_styles[style + 3];
+  let place = distanceAt(uv, image, dx, dy) - look.y;
+  let uvWidth = max(abs(dx) + abs(dy), vec2f(1e-6));
+  let sharpness = max(0.5 * dot(look.zw, 1.0 / uvWidth), 2.5);
+  let inside = clamp(sharpness * place + 0.5, 0.0, 1.0);
+  let outline = clamp(sharpness * (place + look.x) + 0.5, 0.0, 1.0);
+  var color = select(vec4f(0.0), outline * vec4f(outlineColor.rgb * outlineColor.a, outlineColor.a), outline > inside);
+  color = mix(color, vec4f(plain.rgb, 1.0), inside);
+  if (any(offset != vec2f(0.0))) {
+    let shadow = clamp(sharpness * (distanceAt(uv - offset, image, dx, dy) - look.y + look.x) + 0.5, 0.0, 1.0);
+    let behind = select(color, shadow * vec4f(shadowColor.rgb * shadowColor.a, shadowColor.a), shadow > outline);
+    color = mix(behind, color, outline);
+  }
+  return vec4f(color.rgb / max(color.a, 0.0001), color.a * plain.a);
+}
 @fragment fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   var output: FragmentOutput;
-  let color = input.vColor * imageColor(input.vUv, input.vImage, dpdx(input.vUv), dpdy(input.vUv));
+  let dx = dpdx(input.vUv);
+  let dy = dpdy(input.vUv);
+  var color: vec4f;
+  if (input.vImage < ${IMAGES}.0 - 0.5) {
+    color = input.vColor * imageColor(input.vUv, input.vImage, dx, dy);
+  } else {
+    color = textColor(input.vUv, input.vImage, input.vColor, dx, dy);
+  }
   output.color = vec4f(gammaCorrectOutput(color.rgb) * color.a, color.a);
   return output;
 }`;
@@ -145,6 +212,24 @@ function readCorners({ vertexBuffer }) {
   };
 }
 
+/**
+ * What the shader needs to draw a text from the distances in its font: how thick the outline is, the
+ * distance at the edge of the letters and how fast it changes, where the shadow is, and their colors.
+ */
+function addStyle(numbers, mesh, { width, height }) {
+  const number = (name) => mesh.getParameter(name).data;
+  const [thickness, range] = [number('outline_thickness'), number('font_pxrange')];
+  numbers.push(thickness, 0.5 - 0.5 * number('font_sdfIntensity'), range / width, range / height);
+  const offset = number('shadow_offset');
+  numbers.push(offset[0], offset[1], 0, 0);
+  // Colors that do not show must not make texts different.
+  numbers.push(...(thickness > 0 ? number('outline_color') : NO_COLOR));
+  numbers.push(...(offset[0] !== 0 || offset[1] !== 0 ? number('shadow_color') : NO_COLOR));
+}
+const NO_COLOR = [0, 0, 0, 0];
+
+const isEqual = (a, b) => a?.length === b?.length && (a ?? []).every((value, i) => value === b[i]);
+
 /** One mesh of an Element: its image, its text in one texture of the font, or the end of its mask. */
 class Part {
   drawOrder = 0;
@@ -155,12 +240,14 @@ class Part {
   image = null;
   /** @type {import('playcanvas').StencilParameters | null} */
   stencil = null;
+  /** How to draw a text from the distances in its font. @type {number[] | null} */
+  style = null;
   /** What it looked like when its corners were made. */
   state = [];
   /** Its rectangles, cut to size, as they are in the list. */
   corners = new Float32Array(QUAD);
   quads = 0;
-  /** Where it is in the list, in rectangles, and the number of its image there. */
+  /** Where it is in the list, in rectangles, and the number of its image and style there. */
   start = 0;
   slot = PLAIN;
 
@@ -276,6 +363,7 @@ class UiBatches {
       [element.getImageElementMaterial(true, true, false, false), 'image'],
       [element.getImageElementMaterial(true, false, true, false), 'sliced'],
       [element.getTextElementMaterial(true, false, false), 'text'],
+      [element.getTextElementMaterial(true, true, false), 'distances'],
     ]);
     this.format = new VertexFormat(device, [
       { semantic: SEMANTIC_POSITION, components: 3, type: TYPE_FLOAT32 },
@@ -319,11 +407,12 @@ class UiBatches {
     this.findMasks();
     const changed = [];
     for (const part of this.order) {
-      const { image, stencil, quads, isAlone, isLeftOut } = part;
+      const { image, style, stencil, quads, isAlone, isLeftOut } = part;
       if (!this.refresh(part)) continue;
       changed.push(part);
       isSame &&=
         part.image === image &&
+        part.style === style &&
         part.stencil === stencil &&
         part.quads === quads &&
         part.isAlone === isAlone &&
@@ -405,8 +494,9 @@ class UiBatches {
     const { mesh } = part;
     const element = elementOf(mesh);
     const color = dataOf(mesh, 'mesh_color');
-    const image = dataOf(mesh, 'texture_emissiveMap') ?? null;
     const kind = this.kinds.get(mesh.material);
+    const hasDistances = kind === 'distances';
+    const image = dataOf(mesh, hasDistances ? 'texture_msdfMap' : 'texture_emissiveMap') ?? null;
     const mask = element?.mask ? element.entity : (element?.maskedBy ?? null);
     const isCut = mask !== null && !this.drawnMasks.has(outermostMask(mask));
     const isLeftOut = isCut && element.mask;
@@ -417,10 +507,11 @@ class UiBatches {
         !color ||
         Boolean(element.mask) ||
         (kind === 'sliced' && !dataOf(mesh, 'outerScale')) ||
-        (dataOf(mesh, 'texture_opacityMap') ?? null) !== image);
+        (hasDistances ? !image : (dataOf(mesh, 'texture_opacityMap') ?? null) !== image));
     const stencil = isCut || isAlone ? null : (mesh.stencilFront ?? null);
 
     state.length = 0;
+    let style = null;
     if (!isLeftOut && !isAlone) {
       const transform = mesh.node.getWorldTransform().data;
       state.push(isFacing(mesh) ? 1 : 0, color[0], color[1], color[2], color[3]);
@@ -437,6 +528,12 @@ class UiBatches {
       for (let next = isCut ? mask : null; next; next = next.element.maskedBy) {
         state.push(this.cuts.get(next).version);
       }
+      if (hasDistances) {
+        const start = state.length;
+        addStyle(state, mesh, image);
+        style = state.slice(start);
+        if (isEqual(style, part.style)) style = part.style;
+      }
     }
     const isSame =
       part.kind === kind &&
@@ -444,10 +541,9 @@ class UiBatches {
       part.stencil === stencil &&
       part.isAlone === isAlone &&
       part.isLeftOut === isLeftOut &&
-      part.state.length === state.length &&
-      state.every((value, i) => value === part.state[i]);
+      isEqual(part.state, state);
     if (isSame) return false;
-    Object.assign(part, { kind, image, stencil, isAlone, isLeftOut, quads: 0 });
+    Object.assign(part, { kind, image, style, stencil, isAlone, isLeftOut, quads: 0 });
     part.state = state.slice();
     // What is seen from behind or is fully transparent is not there.
     if (state[0] === 1 && color[3] > 0) this.makeCorners(part, color, isCut ? mask : null);
@@ -478,7 +574,7 @@ class UiBatches {
       return;
     }
     const { data, size, place, uv } = readCorners(mesh.mesh);
-    const isText = part.kind === 'text';
+    const isText = part.kind !== 'image';
     // Texts have a rectangle of 4 corners and 6 indices for each letter. An image is a strip.
     const { base, count } = mesh.mesh.primitive[0];
     const first = isText ? base / 6 : 0;
@@ -516,6 +612,7 @@ class UiBatches {
       top = Math.max(top, polygon[i + 1]);
     }
     if (!(right > -1 && left < 1 && top > -1 && bottom < 1)) return;
+    if (left === right || bottom === top) return; // a space
     for (let next = mask; next; next = next.element.maskedBy) {
       const cut = this.cuts.get(next);
       if (cut.isEmpty) return;
@@ -562,31 +659,34 @@ class UiBatches {
         continue;
       }
       if (part.quads === 0) continue;
-      const { image, stencil } = part;
-      let slot = image ? (batch?.images.indexOf(image) ?? -1) : PLAIN;
-      const needsMore = image !== null && slot < 0;
+      const { image, style, stencil } = part;
       if (
         !batch ||
         batch.stencil?.ref !== stencil?.ref ||
-        (needsMore && batch.images.length === IMAGES)
+        (image && !batch.images.includes(image) && batch.images.length === IMAGES) ||
+        (style && !hasStyle(batch, style) && batch.styles.length === STYLES)
       ) {
-        batch = this.batches[count] ??= { mesh: this.createBatch(), images: [] };
+        batch = this.batches[count] ??= { mesh: this.createBatch(), images: [], styles: [] };
         count++;
-        batch.images.length = 0;
+        batch.images.length = batch.styles.length = 0;
         Object.assign(batch, { stencil, start: quads, quads: 0 });
         batch.mesh.drawOrder = part.drawOrder;
         batch.mesh.stencilFront = batch.mesh.stencilBack = stencil;
         draws.push(batch.mesh);
       }
-      if (needsMore) slot = batch.images.push(image) - 1;
       part.start = quads;
-      part.slot = slot;
+      part.slot = image ? placeIn(batch.images, (other) => other === image, image) : PLAIN;
+      if (style) {
+        const place = placeIn(batch.styles, (other) => isEqual(other, style), style);
+        part.slot += (place + 1) * IMAGES;
+      }
       quads += part.quads;
       batch.quads += part.quads;
     }
     if (quads > this.capacity) this.makeRoom(quads);
-    for (const { mesh, images, start, quads: length } of this.batches.slice(0, count)) {
+    for (const { mesh, images, styles, start, quads: length } of this.batches.slice(0, count)) {
       Object.assign(mesh.mesh.primitive[0], { base: start * 6, count: length * 6 });
+      styles.forEach((style, i) => dataOf(mesh, 'ui_styles[0]').set(style, i * STYLE));
       for (let i = 0; i < IMAGES; i++) mesh.setParameter(`ui_image${i}`, images[i] ?? this.nothing);
     }
     // Later ones must not keep an image that nothing shows any more.
@@ -626,6 +726,7 @@ class UiBatches {
     Object.assign(mesh.primitive[0], { type: PRIMITIVE_TRIANGLES, indexed: true });
     const instance = new MeshInstance(mesh, material, node);
     instance.name = 'Overlay UI';
+    instance.setParameter('ui_styles[0]', new Float32Array(STYLES * STYLE));
     instance.cull = false;
     instance.pick = false;
     return instance;
@@ -661,6 +762,14 @@ class UiBatches {
     }
   }
 }
+
+/** The place of something in a list, to which it is added if it is not there yet. */
+function placeIn(list, isIt, item) {
+  const place = list.findIndex(isIt);
+  return place < 0 ? list.push(item) - 1 : place;
+}
+
+const hasStyle = ({ styles }, style) => styles.some((other) => isEqual(other, style));
 
 /** The Element that a mesh is of, which hangs below its entity. Scripts can add other meshes. */
 function elementOf(mesh) {

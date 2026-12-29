@@ -1,0 +1,414 @@
+import {
+  ADDRESS_CLAMP_TO_EDGE,
+  EventHandler,
+  FILTER_LINEAR,
+  PIXELFORMAT_L8,
+  PIXELFORMAT_RGBA8,
+  ShaderChunks,
+  SHADERLANGUAGE_GLSL,
+  SHADERLANGUAGE_WGSL,
+  string,
+  Texture,
+} from 'playcanvas';
+
+/**
+ * Makes fonts of the engine from TrueType files. The browser draws each letter once, and what is kept of
+ * it is how far every point is from its outline. The graphics card finds the outline again at any size, so
+ * text stays sharp, and can have an outline and a shadow (distance fields, like in Unity's TextMeshPro).
+ */
+
+/** How large letters are in the texture, in pixels, as the size of the font. */
+const SIZE = 64;
+/** How many pixels the numbers in the texture reach: half inside of the outline, half outside. */
+const RANGE = 32;
+/** The room around a letter, for the largest outline and shadow. */
+const MARGIN = 12;
+/** Pixels on each side of a texture. The offset of a shadow is a part of that. */
+const PAGE = 1024;
+/** What is larger, such as a whole word that is one sign, is drawn smaller. */
+const LARGEST = 200;
+/** Letters are measured in pictures that are this many times larger. */
+const DETAIL = 2;
+/** The engine has the sizes of letters for a font of this size. */
+const UNIT = 32;
+/** Fonts of before had their lines measured at this size, and texts must stay where they were. */
+const LINE_SIZE = 48;
+const ASCII = Array.from({ length: 95 }, (_, i) => String.fromCharCode(i + 32));
+/** What has no picture, such as line breaks and signs that only control the text. */
+const UNSEEN = /^[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u;
+
+let nextId = 0;
+/** The frame in which a font last made a letter that no text needs yet. */
+let lastFrame = -1;
+
+/**
+ * Loads a font. Its letters are made when a text needs them, and those of ASCII also before that, bit by
+ * bit while the game runs.
+ * @param {import('playcanvas').AppBase} app
+ * @param {string} url
+ */
+export async function loadFont(app, url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`status ${response.status}`);
+  const family = 'EaselFont' + ++nextId;
+  const face = await new FontFace(family, await response.arrayBuffer()).load();
+  document.fonts.add(face);
+  fadeWithText(app.graphicsDevice);
+  return new DistanceFont(app, face);
+}
+
+/** By itself, the engine leaves the outline and the shadow of a text where they are when it fades. */
+function fadeWithText(device) {
+  for (const language of [SHADERLANGUAGE_GLSL, SHADERLANGUAGE_WGSL]) {
+    const chunks = ShaderChunks.get(device, language);
+    const code = chunks
+      .get('msdfPS')
+      ?.replace(/\b(outline|shadow) \* vec4/g, '$1 * color.a * vec4');
+    if (code) chunks.set('msdfPS', code);
+  }
+}
+
+/** What the text Elements of the engine need of a font. */
+class DistanceFont extends EventHandler {
+  type = 'msdf';
+  intensity = 0;
+  /** @type {Texture[]} */
+  textures = [];
+  /** The pixels of each texture, and where there is room in them. */
+  pages = [];
+  /** Letters that texts can use: they are on the graphics card, or will be when the next frame is drawn. */
+  letters = {};
+  /** Letters that are only in the pixels yet, and those that there was no room for. */
+  drawn = new Map();
+  waiting = new Set();
+  isPlanned = false;
+  /** Letters to make one by one. */
+  rest = [...ASCII];
+
+  constructor(app, face) {
+    super();
+    this.app = app;
+    this.face = face;
+    this.line = measureLine(face.family);
+    // A text looks up all of its letters before it uses any, so this is when to add them.
+    const chars = new Proxy(this.letters, {
+      get: (letters, letter) => letters[letter] ?? this.find(letter),
+    });
+    this.data = { version: 3, intensity: 0, info: { face: face.family, maps: [] }, chars };
+    this.addPage();
+    // Texts look at the height of the letters that are there before they look for theirs.
+    this.letters[' '] = this.draw(' ');
+    app.on('frameend', this.drawNext, this);
+  }
+
+  /** Adds the letters of a text. Texts do that themselves, but all at once takes less time. */
+  updateTextures(text) {
+    const pages = this.pages.length;
+    for (const letter of string.getSymbols(text.normalize('NFC'))) {
+      if (this.letters[letter] || UNSEEN.test(letter)) continue;
+      if (!this.drawn.has(letter)) this.drawn.set(letter, this.draw(letter, true));
+    }
+    this.send();
+    // Texts only know the textures of when they got the font.
+    if (this.pages.length > pages) this.fire('render');
+  }
+
+  /** Adds a letter for the text that is being laid out. If it needs another texture, it comes later. */
+  find(letter) {
+    if (typeof letter !== 'string' || UNSEEN.test(letter) || !this.textures) return undefined;
+    const found = this.drawn.get(letter) ?? this.draw(letter, false);
+    if (found) this.letters[letter] = found;
+    else this.waiting.add(letter);
+    if (!this.isPlanned) this.app.once('prerender', this.finish, this);
+    this.isPlanned = true;
+    return found;
+  }
+
+  finish() {
+    this.isPlanned = false;
+    if (!this.textures) return;
+    const letters = [...this.waiting].join('');
+    this.waiting.clear();
+    if (letters) this.updateTextures(letters);
+    else this.send();
+  }
+
+  /** Makes a letter that no text needs yet, so that the first one that does has less to wait for. */
+  drawNext() {
+    // One in each frame, also with several fonts.
+    if (this.app.frame === lastFrame) return;
+    lastFrame = this.app.frame;
+    const letter = this.rest.pop();
+    if (!this.letters[letter] && !this.drawn.has(letter)) {
+      const drawn = this.draw(letter, false);
+      if (drawn) this.drawn.set(letter, drawn);
+    }
+    if (this.rest.length > 0) return;
+    this.app.off('frameend', this.drawNext, this);
+    this.send();
+  }
+
+  /** Sends the last texture to the graphics card. New letters are only in that one. */
+  send() {
+    if (this.textures.length > 0) this.textures.at(-1).upload();
+    for (const [letter, drawn] of this.drawn) this.letters[letter] = drawn;
+    this.drawn.clear();
+  }
+
+  /** @returns What the engine knows about a letter, or undefined if there is no room for it. */
+  draw(letter, canAddPage) {
+    const picture = drawLetter(letter, this.face.family);
+    const { size, scale, left, below, width } = picture;
+    let map = this.pages.length - 1;
+    let place = size === 0 ? { x: 0, y: 0 } : findRoom(this.pages[map], size);
+    if (!place) {
+      if (!canAddPage) return undefined;
+      map = this.addPage();
+      place = findRoom(this.pages[map], size);
+    }
+    if (size > 0) {
+      measureDistances(picture, this.pages[map].pixels, place, this.textures[map].format);
+    }
+    const { baseline, height } = this.line;
+    return {
+      id: string.getCodePoint(letter),
+      letter,
+      ...place,
+      width: size,
+      height: size,
+      xadvance: width / scale,
+      xoffset: left / scale,
+      yoffset: below / scale - baseline,
+      scale,
+      range: RANGE / scale,
+      map,
+      bounds: [0, 0, size / scale, height],
+    };
+  }
+
+  addPage() {
+    this.send();
+    const { graphicsDevice } = this.app;
+    // Only one number for each pixel, where that can be drawn as if it was in all colors.
+    const format = graphicsDevice.isWebGPU ? PIXELFORMAT_RGBA8 : PIXELFORMAT_L8;
+    const pixels = new Uint8Array(PAGE * PAGE * (format === PIXELFORMAT_L8 ? 1 : 4));
+    const texture = new Texture(graphicsDevice, {
+      name: `font-${this.face.family}-${this.pages.length}`,
+      width: PAGE,
+      height: PAGE,
+      format,
+      // What is far away gets the distance itself, which a smaller copy would only blur.
+      mipmaps: false,
+      minFilter: FILTER_LINEAR,
+      magFilter: FILTER_LINEAR,
+      addressU: ADDRESS_CLAMP_TO_EDGE,
+      addressV: ADDRESS_CLAMP_TO_EDGE,
+      levels: [pixels],
+    });
+    this.textures.push(texture);
+    this.data.info.maps.push({ width: PAGE, height: PAGE });
+    return this.pages.push({ pixels, rows: [], bottom: 0 }) - 1;
+  }
+
+  destroy() {
+    this.app.off('frameend', this.drawNext, this);
+    document.fonts.delete(this.face);
+    for (const texture of this.textures ?? []) texture.destroy();
+    this.textures = null;
+  }
+}
+
+/** Finds a place for a square in a texture, in rows of about the same height. */
+function findRoom(page, size) {
+  const fits = (row, height) => row.height >= size && row.height <= height && row.x + size <= PAGE;
+  let row = page.rows.find((r) => fits(r, size + 8));
+  if (!row && page.bottom + size <= PAGE) {
+    row = { x: 0, y: page.bottom, height: size };
+    page.rows.push(row);
+    page.bottom += size;
+  }
+  row ??= page.rows.find((r) => fits(r, Infinity));
+  if (!row) return null;
+  const place = { x: row.x, y: row.y };
+  row.x += size;
+  return place;
+}
+
+/** How high a line of text is, and its baseline above the bottom of that, as the page has it. */
+function measureLine(family) {
+  const line = document.createElement('div');
+  const letter = document.createElement('span');
+  const mark = document.createElement('div');
+  letter.textContent = 'x';
+  Object.assign(mark.style, { display: 'inline-block', width: '1px', height: '0px' });
+  line.append(letter, mark);
+  line.style.font = `${LINE_SIZE}px ${family}`;
+  document.body.append(line);
+  mark.style.verticalAlign = 'baseline';
+  const ascent = mark.offsetTop - letter.offsetTop;
+  mark.style.verticalAlign = 'bottom';
+  const height = mark.offsetTop - letter.offsetTop;
+  line.remove();
+  const scale = LINE_SIZE / UNIT;
+  return {
+    baseline: (height - ascent + 2) / scale,
+    height: (Math.max(LINE_SIZE, height) + 4) / scale,
+  };
+}
+
+/** @type {CanvasRenderingContext2D} */
+let brush;
+
+/**
+ * Draws a letter, larger than it will be in the texture.
+ * @returns {{ size: number, scale: number, left: number, below: number, width: number, image: ImageData }}
+ *   The pixels in the texture on each side, 0 if there is nothing to see. Then in these pixels: its size
+ *   for the engine, where the letter starts in it, how far it goes below the baseline, and how far the
+ *   next one is.
+ */
+function drawLetter(letter, family) {
+  if (!brush) {
+    const side = (LARGEST + 2 * MARGIN) * DETAIL;
+    const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side });
+    brush = canvas.getContext('2d', { willReadFrequently: true });
+    brush.fillStyle = '#fff';
+  }
+  const measure = (fontSize) => {
+    brush.font = `${fontSize * DETAIL}px ${family}`;
+    const box = brush.measureText(letter);
+    const sides = ['Left', 'Right', 'Ascent', 'Descent'];
+    const [left, right, up, down] = sides.map((side) =>
+      Math.ceil(box[`actualBoundingBox${side}`] / DETAIL),
+    );
+    return { left, right, up, down, width: box.width / DETAIL, ink: [left + right, up + down] };
+  };
+  let fontSize = SIZE;
+  let box = measure(fontSize);
+  if (Math.max(...box.ink) > LARGEST) {
+    fontSize *= (LARGEST - 2) / Math.max(...box.ink);
+    box = measure(fontSize);
+  }
+  const { left, up, width, ink } = box;
+  const scale = fontSize / UNIT;
+  if (Math.min(...ink) <= 0) return { size: 0, scale, left: 0, below: 0, width };
+  const size = Math.max(...ink) + 2 * MARGIN;
+  const side = size * DETAIL;
+  brush.clearRect(0, 0, side, side);
+  brush.fillText(letter, (left + MARGIN) * DETAIL, (up + MARGIN) * DETAIL);
+  return {
+    size,
+    scale,
+    left: left + MARGIN,
+    below: size - up - MARGIN,
+    width,
+    image: brush.getImageData(0, 0, side, side),
+  };
+}
+
+/** Its square is still a number that the lists below can have. */
+const FAR = 1e15;
+/** For how much of a pixel is covered: the squares of how far it is from the outline, if it is on it. */
+const OUTSIDE = Float32Array.from({ length: 256 }, (_, i) =>
+  i === 0 ? FAR * FAR : Math.max(0, 0.5 - i / 255) ** 2,
+);
+const INSIDE = OUTSIDE.map((_, i) => OUTSIDE[255 - i]);
+/** What to calculate with, large enough for the largest letter so far. */
+let room = { count: 0 };
+
+/** Writes how far each pixel of a letter is from its outline into the texture, brighter inside. */
+function measureDistances({ size, image }, pixels, { x, y }, format) {
+  const { data } = image;
+  const side = size * DETAIL;
+  const count = side * side;
+  if (count > room.count) {
+    room = {
+      count,
+      outside: new Float32Array(count),
+      inside: new Float32Array(count),
+      values: new Float32Array(side),
+      bounds: new Float32Array(side + 1),
+      nearest: new Uint16Array(side),
+    };
+  }
+  const { outside, inside, values, bounds, nearest } = room;
+  for (let i = 0; i < count; i++) {
+    const covered = data[i * 4 + 3];
+    outside[i] = OUTSIDE[covered];
+    inside[i] = INSIDE[covered];
+  }
+  // The letter has empty pixels around it, so that inside of it there is nothing to do for them.
+  const margin = (MARGIN - 1) * DETAIL;
+  for (let column = margin; column < side - margin; column++) {
+    scan(outside, values, column, side, side);
+    scan(inside, values, column, side, side);
+  }
+  for (let row = 0; row < side; row++) {
+    spread(outside, values, bounds, nearest, row * side, side);
+    if (row < margin || row >= side - margin) continue;
+    spread(inside, values, bounds, nearest, row * side, side);
+  }
+  const channels = format === PIXELFORMAT_L8 ? 1 : 4;
+  for (let row = 0; row < size; row++) {
+    for (let column = 0; column < size; column++) {
+      let distance = 0;
+      for (let i = 0; i < DETAIL; i++) {
+        const at = (row * DETAIL + i) * side + column * DETAIL;
+        for (let j = 0; j < DETAIL; j++) {
+          distance += Math.sqrt(inside[at + j]) - Math.sqrt(outside[at + j]);
+        }
+      }
+      const value = 0.5 + distance / DETAIL ** 3 / RANGE;
+      const to = ((y + row) * PAGE + x + column) * channels;
+      const shade = Math.round(Math.min(1, Math.max(0, value)) * 255);
+      for (let i = 0; i < channels; i++) pixels[to + i] = shade;
+    }
+  }
+}
+
+/** Finds the square of the distance to the nearest pixel of the outline or behind it, in one column. */
+function scan(grid, values, start, step, length) {
+  let distance = FAR;
+  let offset = 0;
+  for (let i = 0, at = start; i < length; i++, at += step) {
+    const value = grid[at];
+    values[i] = value;
+    distance++;
+    if (value < 1) [distance, offset] = [0, value];
+    else grid[at] = distance * distance + offset;
+  }
+  distance = FAR;
+  for (let i = length - 1, at = start + i * step; i >= 0; i--, at -= step) {
+    distance++;
+    if (values[i] < 1) [distance, offset] = [0, values[i]];
+    else grid[at] = Math.min(grid[at], distance * distance + offset);
+  }
+}
+
+/**
+ * Finds the same in two directions, along a row, from what {@link scan} found (Felzenszwalb and
+ * Huttenlocher, Distance Transforms of Sampled Functions).
+ */
+function spread(grid, values, bounds, nearest, start, length) {
+  nearest[0] = 0;
+  bounds[0] = -FAR;
+  bounds[1] = FAR;
+  values[0] = grid[start];
+  for (let q = 1, k = 0; q < length; q++) {
+    const value = grid[start + q];
+    values[q] = value;
+    let crossing;
+    do {
+      const r = nearest[k];
+      crossing = ((value - values[r]) / (q - r) + q + r) / 2;
+    } while (crossing <= bounds[k] && --k > -1);
+    k++;
+    nearest[k] = q;
+    bounds[k] = crossing;
+    bounds[k + 1] = FAR;
+  }
+  for (let q = 0, k = 0; q < length; q++) {
+    while (bounds[k + 1] < q) k++;
+    const r = nearest[k];
+    grid[start + q] = values[r] + (q - r) * (q - r);
+  }
+}

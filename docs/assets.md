@@ -124,22 +124,32 @@ Assign one in the **Splat** field of a [GSplat](scene-format.md#gsplat) componen
 
 Import a TrueType file into the Project panel or put it under `public/`, for example
 `public/fonts/Title.ttf`. Select it in a **font** asset field or add `fonts/Title.ttf`
-to **Game Settings** preloads. On first load, Easel generates a PlayCanvas `font` asset
-whose resource is a `CanvasFont`. Each application shares one resource per file.
-Keep the TTF in the project. Its glyph atlas is generated in memory and needs no sidecar.
+to **Game Settings** preloads. Easel makes a PlayCanvas `font` asset from it when the game loads it, once
+for all texts with that font. Keep the TTF in the project. There is nothing to convert or to set, and no
+other file.
 
-The bitmap uses a 48 px face, 2 px padding and 1024 × 1024 texture pages. It starts with
-printable ASCII, including space. [Text Elements](world-ui.md#element) add characters from
-their label and translations automatically. In scripts, add new characters before displaying them.
-Use a face that covers the languages you need.
+Text stays sharp at every size, also when it is large, close to the camera or turned: the font keeps how far
+each point is from the outline of the letter instead of a picture of it (a distance field, as in Unity's
+TextMeshPro). So one font does for all sizes, and texts can have an
+[outline and a shadow](world-ui.md#outline-and-shadow). Very sharp corners get slightly round when a letter
+is several hundred pixels high.
+
+Letters are made while the game runs, the first time that a text needs them, also those that a script or
+a translation brings. Nothing has to be listed before. The font has to have them, or the browser takes them
+from another font of the device, which can look different on each. Those of ASCII, which are the English
+letters, numbers and common signs, are also made ahead, one in each frame. A letter takes about a
+millisecond on a computer and more on a phone, so make a text with hundreds of new ones, as in Chinese, while
+the game loads:
 
 ```js
 import { projectAssets } from './easel/load-assets.js';
 const font = await projectAssets(app).load('fonts/Title.ttf');
-font.resource.updateTextures('¡Hola!');
-entity.element.fontAsset = font.id;
-entity.element.text = '¡Hola!';
+font.resource.updateTextures('你好，世界');
 ```
+
+A font has a texture of 1024 × 1024 pixels, with room for about 200 letters, and gets another one when it
+is full. Color emoji are drawn in one color, as only their outline is kept: use an image for them. Only
+`.ttf` files are fonts for Elements.
 
 ## Sprites and texture atlases
 
