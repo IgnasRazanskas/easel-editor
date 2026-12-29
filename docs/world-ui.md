@@ -393,13 +393,18 @@ Panels, buttons, bars and frames need no picture: an image Element can have roun
 gradient of two colors, which are sharp at any size. A text can have the gradient. They look the same in the
 world and over the window.
 
-| Field          | JSON            | Default        | Meaning                                                                                                                                                  |
-| -------------- | --------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Corner Radius  | `cornerRadius`  | `[0, 0, 0, 0]` | Images only. The radius of the top left, top right, bottom right and bottom left corner, in the units of the Element, at least 0. Always four in a file. |
-| Border Width   | `borderWidth`   | `0`            | Images only. It goes inward from the edge, so the Element does not get larger. 0 is no border.                                                           |
-| Border Color   | `borderColor`   | `[0, 0, 0, 1]` | Red, green, blue and opacity from 0 to 1. Only shown with a border.                                                                                      |
-| Gradient       | `gradient`      | `"none"`       | `"none"`, `"vertical"` (**Top to Bottom**) or `"horizontal"` (**Left to Right**), from **Color** to **Gradient Color**.                                  |
-| Gradient Color | `gradientColor` | `[0, 0, 0, 1]` | The color at the bottom or the right, with its opacity. Only shown with a gradient.                                                                      |
+| Field         | JSON            | Default        | Meaning                                                                                                                                                  |
+| ------------- | --------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Corner Radius | `cornerRadius`  | `[0, 0, 0, 0]` | Images only. The radius of the top left, top right, bottom right and bottom left corner, in the units of the Element, at least 0. Always four in a file. |
+| Border Width  | `borderWidth`   | `0`            | Images only. It goes inward from the edge, so the Element does not get larger. 0 is no border.                                                           |
+| Border Color  | `borderColor`   | `[0, 0, 0, 1]` | Red, green, blue and opacity from 0 to 1. Only shown with a border.                                                                                      |
+| Gradient      | `gradient`      | `"none"`       | `"none"`, `"vertical"` (**Top to Bottom**) or `"horizontal"` (**Left to Right**), from `color` to `gradientColor`.                                       |
+| Colors        | `gradientColor` | `[0, 0, 0, 1]` | The color at the bottom or the right, with its opacity. **Colors** is for it and for `color`, see below.                                                 |
+
+**Gradient** is right below **Color** in the Inspector. With a gradient, **Colors** takes the place of
+**Color**. Its swatch shows the whole gradient, and the picker that it opens is for both colors: choose
+**Top** or **Bottom** (**Left** or **Right**) in it, or click that end of the gradient, then pick the color
+and its opacity. `color` is the one at the top or the left.
 
 In the Inspector, **Corner Radius** sets all four corners to one number, and shows "—" if they differ.
 **Each Corner** below it has the four numbers. Corners that need more room than there is get smaller together,

@@ -14,8 +14,10 @@ import {
   checkboxField,
   colorField,
   fieldRow,
+  gradientField,
   numberField,
   selectField,
+  sharedValue,
   textField,
   vectorField,
   visibleIf,
@@ -52,6 +54,13 @@ const SHAPE_FIELDS = new Set([
   'gradientColor',
 ]);
 
+/** Whether both of its colors are to be seen. */
+function hasGradient(component: WorldUiComponent, library: ProjectLibrary): boolean {
+  return (
+    component.getProperty('gradient') !== 'none' && hasShapeField(component, 'gradient', library)
+  );
+}
+
 const GRADIENTS: Record<string, string> = {
   none: 'None',
   vertical: 'Top to Bottom',
@@ -76,7 +85,6 @@ function hasShapeField(component: WorldUiComponent, key: string, library: Projec
     if (component.getProperty('mask') === true && key !== 'cornerRadius') return false;
   }
   if (key === 'borderColor') return Number(component.getProperty('borderWidth')) > 0;
-  if (key === 'gradientColor') return component.getProperty('gradient') !== 'none';
   return true;
 }
 
@@ -100,7 +108,8 @@ function applicable(component: WorldUiComponent, key: string, library: ProjectLi
     const image = component.getProperty('image');
     return kind === 'image' && typeof image === 'string' && image.endsWith('.sprite.json');
   }
-  if (key === 'color') return kind !== 'group';
+  // With a gradient there is a field for both of its colors instead.
+  if (key === 'color') return kind !== 'group' && !hasGradient(component, library);
   const [left, bottom, right, top] = component.getProperty('anchor') as number[];
   if (key === 'margin') return left !== right || bottom !== top;
   if (key === 'width') return left === right;
@@ -213,6 +222,29 @@ function cornerFields(editor: Editor, targets: readonly WorldUiComponent[]): Fie
   return [all, each];
 }
 
+/** Both colors of a gradient, with a name that says where they are. */
+function gradientColors(editor: Editor, targets: readonly WorldUiComponent[]): Field {
+  const keys = ['color', 'gradientColor'] as const;
+  const colorsOf = (c: WorldUiComponent) =>
+    keys.map((key) => c.getProperty(key) as number[]) as [number[], number[]];
+  const names = (): [string, string] => {
+    const shown = targets.filter((c) => hasGradient(c, editor.library));
+    const direction = sharedValue(shown, (c) => c.getProperty('gradient'));
+    if (direction === undefined) return ['Start', 'End'];
+    return direction === 'horizontal' ? ['Left', 'Right'] : ['Top', 'Bottom'];
+  };
+  const field = gradientField(
+    'Colors',
+    names,
+    targets,
+    colorsOf,
+    (c, i, value) => c.setProperty(keys[i]!, value),
+    editor.history,
+  );
+  const isShown = () => targets.some((c) => hasGradient(c, editor.library));
+  return visibleIf(isShown, { ...field, property: keys });
+}
+
 export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent[]): Field[] {
   const { history, library } = editor;
   const fieldFor = (key: string): Field => {
@@ -295,9 +327,14 @@ export function worldUiFields(editor: Editor, targets: readonly WorldUiComponent
     }
     return textField(label, targets, (c) => get(c) as string, set, history);
   };
-  return targets[0]!.propertyNames
-    .filter((key) => key !== 'enabled')
+  // The gradient belongs to the color, and has a field for both colors.
+  const names = targets[0]!.propertyNames.filter(
+    (key) => key !== 'enabled' && !key.startsWith('gradient'),
+  );
+  return names
+    .flatMap((key) => (key === 'color' ? [key, 'gradientColor', 'gradient'] : [key]))
     .flatMap((property) => {
+      if (property === 'gradientColor') return [gradientColors(editor, targets)];
       const isShown = () => targets.some((c) => applicable(c, property, library));
       const fields =
         property === 'cornerRadius' ? cornerFields(editor, targets) : [fieldFor(property)];

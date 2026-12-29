@@ -9,8 +9,8 @@ export interface Field {
   readonly before?: HTMLElement;
   /** Re-reads the values from the model. Fields being edited keep what the user typed. */
   readonly refresh: () => void;
-  /** The property of the component it edits, such as `fov`. Used to show prefab overrides. */
-  readonly property?: string;
+  /** What it edits of the component, such as `fov`. Used to show prefab overrides. */
+  readonly property?: string | readonly string[];
 }
 
 /** Where an edit becomes one undo step. {@link NO_STEPS} is for what is saved as a whole later. */
@@ -418,10 +418,178 @@ export function colorInput<T>(
   set: (target: T, value: number[]) => void,
   history: EditSteps,
 ): Input<HTMLElement> {
+  const refresh = (): void => {
+    const color = sharedValue(targets, (t) => toHexColor(get(t)));
+    const opacity = sharedValue(targets, (t) => get(t)[3] ?? 1) ?? 1;
+    swatch.style.setProperty('--swatch', color ? cssColor(color, opacity) : 'transparent');
+    showMixed(swatch, color === undefined);
+    picker.refresh();
+    alpha?.refresh();
+  };
+  const picker = colorPicker(label, targets, get, set, history, () => refresh());
+  const { swatch, content } = pickerSwatch(label, picker.popup);
+  const alpha = hasAlpha(targets, get)
+    ? alphaInput(`${label} Alpha`, targets, get, set, history)
+    : null;
+  if (alpha) {
+    const letter = h('span', { class: 'axis-label', text: 'A' });
+    alpha.dragBy(letter);
+    content.append(letter, alpha.input);
+  }
+  refresh();
+  return { input: content, refresh };
+}
+
+/** The two colors of a gradient. */
+export type GradientColors = readonly [readonly number[], readonly number[]];
+
+/**
+ * A swatch with a gradient, for [r, g, b, a] values from 0 to 1. The picker that it opens is for both of
+ * its colors, one at a time.
+ * @param names What to call the two colors, such as Top and Bottom.
+ * @param set Changes one of them.
+ */
+export function gradientField<T>(
+  label: string,
+  names: () => readonly [string, string],
+  targets: readonly T[],
+  get: (target: T) => GradientColors,
+  set: (target: T, index: number, value: number[]) => void,
+  history: History,
+): Field {
+  let index = 0;
+  const choose = (chosen: number): void => {
+    index = chosen;
+    // Hex keeps what is typed while it has the focus, which is of the other color.
+    stops[chosen]!.button.focus();
+    refresh();
+  };
+  const bar = h('div', { class: 'color-gradient' });
+  bar.addEventListener('click', ({ clientX }) => {
+    const { left, width } = bar.getBoundingClientRect();
+    choose(clientX < left + width / 2 ? 0 : 1);
+  });
+  const stops = [0, 1].map((i) => {
+    const name = h('span');
+    const button = h(
+      'button',
+      { class: 'color-stop', attrs: { type: 'button' } },
+      h('span', { class: 'color-stop-swatch' }),
+      name,
+    );
+    button.addEventListener('click', () => choose(i));
+    return { button, name };
+  });
+  const picker = colorPicker(
+    label,
+    targets,
+    (t) => get(t)[index]!,
+    (t, value) => set(t, index, value),
+    history,
+    () => refresh(),
+    bar,
+    h('div', { class: 'color-stops' }, ...stops.map(({ button }) => button)),
+  );
+  const { swatch, content } = pickerSwatch(label, picker.popup);
+  const refresh = (): void => {
+    const shared = sharedValue(targets, (t) => JSON.stringify(get(t)));
+    const colors = targets[0] ? get(targets[0]) : null;
+    const gradient = colors ? cssGradient(colors) : 'none';
+    swatch.style.setProperty('--swatch-image', shared === undefined ? 'none' : gradient);
+    showMixed(swatch, shared === undefined);
+    bar.style.setProperty('--swatch-image', gradient);
+    stops.forEach(({ button, name }, i) => {
+      name.textContent = names()[i]!;
+      button.setAttribute('aria-pressed', String(i === index));
+      const [r = 0, g = 0, b = 0, a = 1] = colors?.[i] ?? [];
+      button.style.setProperty('--swatch', cssColor(toHexColor([r, g, b]), a));
+    });
+    picker.refresh();
+  };
+  refresh();
+  return { element: fieldRow(label, content), refresh };
+}
+
+/** How many colors a gradient of CSS gets, as it does not mix them like the game does. */
+const GRADIENT_STEPS = 16;
+
+/** A gradient as the game draws it, which mixes colors as the light that they are. */
+function cssGradient([from, to]: GradientColors): string {
+  const steps = Array.from({ length: GRADIENT_STEPS + 1 }, (_, step) => {
+    const part = step / GRADIENT_STEPS;
+    const mix = (a: number, b: number): number => a + (b - a) * part;
+    const rgb = [0, 1, 2].map((i) => mix(from[i]! ** 2.2, to[i]! ** 2.2) ** (1 / 2.2));
+    return cssColor(toHexColor(rgb), mix(from[3] ?? 1, to[3] ?? 1));
+  });
+  return `linear-gradient(to right, ${steps.join(', ')})`;
+}
+
+/** A color for CSS. */
+function cssColor(hex: string, opacity: number): string {
+  if (opacity >= 1) return hex;
+  const alpha = Math.round(Math.max(0, opacity) * 255);
+  return hex + alpha.toString(16).padStart(2, '0');
+}
+
+function showMixed(swatch: HTMLElement, isMixed: boolean): void {
+  swatch.classList.toggle('mixed', isMixed);
+  swatch.textContent = isMixed ? MIXED : '';
+}
+
+function hasAlpha<T>(targets: readonly T[], get: (target: T) => readonly number[]): boolean {
+  return targets.every((t) => get(t).length === 4);
+}
+
+function alphaInput<T>(
+  label: string,
+  targets: readonly T[],
+  get: (target: T) => readonly number[],
+  set: (target: T, value: number[]) => void,
+  history: EditSteps,
+): NumberInput {
+  return numberInput(
+    label,
+    targets,
+    (t) => get(t)[3] ?? 1,
+    (t, value) => set(t, get(t).with(3, value)),
+    history,
+    { min: 0, max: 1 },
+  );
+}
+
+/** A button that opens a color picker, and what both of them are in. */
+function pickerSwatch(
+  label: string,
+  popup: HTMLElement,
+): { swatch: HTMLButtonElement; content: HTMLElement } {
   const swatch = h('button', {
     class: 'color-swatch',
     attrs: { type: 'button', 'aria-label': label, 'aria-haspopup': 'dialog' },
   });
+  swatch.popoverTargetElement = popup;
+  const content = h('div', { class: 'color' }, swatch, popup);
+  popup.addEventListener('focusout', (event) => {
+    if (event.relatedTarget instanceof Node && !content.contains(event.relatedTarget)) {
+      popup.hidePopover();
+    }
+  });
+  return { swatch, content };
+}
+
+/**
+ * The pop-up to pick a color in. It has an opacity too if the color has one.
+ * @param changed Called after it has changed the color. It has to call `refresh`.
+ * @param header What to show above it.
+ */
+function colorPicker<T>(
+  label: string,
+  targets: readonly T[],
+  get: (target: T) => readonly number[],
+  set: (target: T, value: number[]) => void,
+  history: EditSteps,
+  changed: () => void,
+  ...header: HTMLElement[]
+): { popup: HTMLElement; refresh: () => void } {
   const hex = h('input', {
     class: 'text-input',
     attrs: { type: 'text', 'aria-label': 'Hex', spellcheck: 'false', autofocus: '' },
@@ -430,7 +598,7 @@ export function colorInput<T>(
   const apply = (value: string): void => {
     const rgb = parseHexColor(value);
     for (const target of targets) set(target, [...rgb, ...get(target).slice(3)]);
-    refresh();
+    changed();
   };
   const marker = h('span', { class: 'color-plane-marker', attrs: { 'aria-hidden': 'true' } });
   const plane = h(
@@ -501,8 +669,21 @@ export function colorInput<T>(
     hue = Number(hueSlider.value);
     applyVisualColor();
   });
+  const withAlpha = hasAlpha(targets, get);
+  const opacitySlider = h('input', {
+    class: 'color-hue color-opacity',
+    attrs: { type: 'range', min: '0', max: '1', step: '0.01', 'aria-label': 'Opacity' },
+  });
+  opacitySlider.addEventListener('input', () => {
+    edit.start();
+    // Read once: the first change shows that the targets differ now, which moves the slider.
+    const opacity = Number(opacitySlider.value);
+    for (const target of targets) set(target, get(target).with(3, opacity));
+    changed();
+  });
   for (const event of ['change', 'pointerup', 'pointercancel', 'blur']) {
     hueSlider.addEventListener(event, edit.stop);
+    opacitySlider.addEventListener(event, edit.stop);
   }
   const channels = ['Red', 'Green', 'Blue'].map((name, index) => {
     const channel = numberInput(
@@ -511,14 +692,21 @@ export function colorInput<T>(
       (t) => Math.round((get(t)[index] ?? 0) * 255),
       (t, value) => {
         set(t, get(t).with(index, Number((Math.round(value) / 255).toFixed(3))));
-        refresh();
+        changed();
       },
       history,
       { min: 0, max: 255 },
     );
-    const letter = h('span', { text: name[0]!, attrs: { 'aria-hidden': 'true' } });
-    return { ...channel, row: h('label', { class: 'color-picker-row' }, letter, channel.input) };
+    return { ...channel, row: channelRow(name[0]!, channel.input) };
   });
+  if (withAlpha) {
+    const change = (t: T, value: number[]): void => {
+      set(t, value);
+      changed();
+    };
+    const alpha = alphaInput(`${label} Opacity`, targets, get, change, history);
+    channels.push({ ...alpha, row: channelRow('A', alpha.input) });
+  }
   hex.addEventListener('focus', () => hex.select());
   hex.addEventListener('input', () => {
     const value = hex.value.trim();
@@ -528,7 +716,7 @@ export function colorInput<T>(
   });
   hex.addEventListener('blur', () => {
     edit.stop();
-    refresh();
+    changed();
   });
   hex.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') popup.hidePopover();
@@ -539,8 +727,10 @@ export function colorInput<T>(
       class: 'color-picker',
       attrs: { popover: 'auto', role: 'dialog', 'aria-label': `${label} color picker` },
     },
+    ...header,
     plane,
     hueSlider,
+    withAlpha ? opacitySlider : null,
     h('div', { class: 'color-rgb' }, ...channels.map(({ row }) => row)),
     h('label', { class: 'color-picker-row' }, 'Hex', hex),
   );
@@ -558,39 +748,13 @@ export function colorInput<T>(
       { capture: true },
     );
   }
-  swatch.popoverTargetElement = popup;
-  const content = h('div', { class: 'color' }, swatch, popup);
-  popup.addEventListener('focusout', (event) => {
-    if (event.relatedTarget instanceof Node && !content.contains(event.relatedTarget)) {
-      popup.hidePopover();
-    }
-  });
   popup.addEventListener('beforetoggle', (event) => {
     if (event.newState === 'closed') edit.stop();
   });
 
-  const hasAlpha = targets.every((t) => get(t).length === 4);
-  const alpha = hasAlpha
-    ? numberInput(
-        `${label} Alpha`,
-        targets,
-        (t) => get(t)[3] ?? 1,
-        (t, value) => set(t, get(t).with(3, value)),
-        history,
-        { min: 0, max: 1 },
-      )
-    : null;
-  if (alpha) {
-    const letter = h('span', { class: 'axis-label', text: 'A' });
-    alpha.dragBy(letter);
-    content.append(letter, alpha.input);
-  }
-
   const refresh = (): void => {
     const color = sharedValue(targets, (t) => toHexColor(get(t)));
     const preview = color ?? toHexColor(targets.length ? get(targets[0]!) : [0, 0, 0]);
-    swatch.style.setProperty('--swatch', color ?? 'transparent');
-    swatch.textContent = color === undefined ? MIXED : '';
     if (document.activeElement !== hex) hex.value = color ?? '';
     hex.placeholder = color ?? MIXED;
     const rgb = parseHexColor(preview);
@@ -613,11 +777,17 @@ export function colorInput<T>(
     marker.style.left = `${saturation * 100}%`;
     marker.style.top = `${(1 - value) * 100}%`;
     marker.style.background = preview;
+    opacitySlider.value = String(sharedValue(targets, (t) => get(t)[3]) ?? 1);
+    opacitySlider.style.setProperty('--opaque', preview);
     for (const channel of channels) channel.refresh();
-    alpha?.refresh();
   };
-  refresh();
-  return { input: content, refresh };
+  return { popup, refresh };
+}
+
+/** A number of a color in the picker, with its letter. */
+function channelRow(letter: string, input: HTMLElement): HTMLElement {
+  const mark = h('span', { text: letter, attrs: { 'aria-hidden': 'true' } });
+  return h('label', { class: 'color-picker-row' }, mark, input);
 }
 
 function clampColorChannel(value: number): number {

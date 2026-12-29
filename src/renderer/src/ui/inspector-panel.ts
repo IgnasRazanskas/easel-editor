@@ -517,7 +517,9 @@ export class InspectorPanel {
     for (const field of this.fieldsFor(components)) {
       this.fields.push(field);
       body.append(...elementsOf(field));
-      if (field.property) this.markOverrides(field.element, propertyKey(type, field.property));
+      const properties = [field.property ?? []].flat();
+      if (properties.length > 0)
+        this.markOverrides(field.element, ...properties.map((name) => propertyKey(type, name)));
     }
 
     this.watchPlaceholders(components);

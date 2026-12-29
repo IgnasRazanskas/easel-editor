@@ -1177,7 +1177,9 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   The name of a number with a slider cannot be dragged: use the slider.
 - Click a color swatch to open the dark color picker below it. In a short window it can open above
   or beside the swatch. The picker has a large color square, a hue slider below it, the **R**,
-  **G** and **B** number boxes in one row, and **Hex** in the next. It has no preset colors. Set the
+  **G** and **B** number boxes in one row, and **Hex** in the next. A color with an opacity (alpha) also
+  has an opacity slider below the hue, from see-through on the left to opaque on the right, and an
+  **A** box beside **B**, and its swatch shows a checkerboard through it. It has no preset colors. Set the
   hue with the slider (0 to 360 degrees), then click or drag in the color square. Saturation
   increases to the right and brightness increases toward the top. With the square focused, use Left
   and Right for saturation or Up and Down for brightness. You can also type whole numbers from 0 to
@@ -1186,8 +1188,10 @@ name, and a **⋮** button for the component menu) and its fields ([components](
   press `Enter` or `Esc` to close it. This lets you start navigating the Scene view with the same
   mouse press. With several selected values, the swatch shows a dash when the colors differ, and so
   does each of **R**, **G**, **B** and **Hex** that differs; typing in **R**, **G** or **B** changes
-  only that channel on each of them. The separate
-  **A** field edits alpha from 0 to 1 where available. Colors are stored as arrays of numbers from 0
+  only that channel on each of them. The
+  **A** field beside the swatch edits the alpha from 0 to 1 too, without opening the picker. The
+  [gradient of an Element](world-ui.md#round-corners-border-and-gradient) has one swatch and one picker
+  for both of its colors. Colors are stored as arrays of numbers from 0
   to 1, for example
   `"color": [1, 0.502, 0]` in a [material](assets.md#materials) or
   `"clearColor": [1, 0.502, 0, 1]` on a [camera](scene-format.md#camera).

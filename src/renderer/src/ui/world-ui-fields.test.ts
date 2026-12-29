@@ -49,20 +49,52 @@ it('shows the limits of Auto Size only with it, and Max Lines only where there c
 });
 
 it('has corners and a border for images, and a gradient also for texts', () => {
-  const names = ['Corner Radius', 'Each Corner', 'Border Width', 'Border Color'];
-  names.push('Gradient', 'Gradient Color');
+  const names = ['Color', 'Colors', 'Gradient'];
+  names.push('Corner Radius', 'Each Corner', 'Border Width', 'Border Color');
   const shown = () => names.filter((name) => !field(name).hidden);
-  const plain = ['Corner Radius', 'Each Corner', 'Border Width', 'Gradient'];
-  expect(shown()).toEqual(plain);
+  expect(shown()).toEqual(['Color', 'Gradient', 'Corner Radius', 'Each Corner', 'Border Width']);
   element().setProperties({ borderWidth: 2, gradient: 'vertical' });
-  expect(shown()).toEqual(names);
+  expect(shown()).toEqual(names.slice(1));
   // A mask only cuts.
   element().setProperty('mask', true);
-  expect(shown()).toEqual(['Corner Radius', 'Each Corner']);
+  expect(shown()).toEqual(['Color', 'Corner Radius', 'Each Corner']);
   element().setProperties({ mask: false, kind: 'text' });
-  expect(shown()).toEqual(['Gradient', 'Gradient Color']);
+  expect(shown()).toEqual(['Colors', 'Gradient']);
   element().setProperty('kind', 'group');
   expect(shown()).toEqual([]);
+});
+
+it('has one picker for both colors of a gradient, each with its opacity', () => {
+  element().setProperties({
+    color: [1, 0, 0, 1],
+    gradient: 'vertical',
+    gradientColor: [0, 0, 1, 0.5],
+  });
+  const picker = field('Colors').querySelector('[role="dialog"]')!;
+  const input = (name: string) =>
+    picker.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;
+  const [first, second] = picker.querySelectorAll<HTMLButtonElement>('.color-stop');
+  expect([first!.textContent, second!.textContent]).toEqual(['Top', 'Bottom']);
+  expect([input('Hex').value, input('Opacity').value]).toEqual(['#ff0000', '1']);
+
+  input('Hex').focus();
+  second!.click();
+  expect(second!.getAttribute('aria-pressed')).toBe('true');
+  expect([input('Hex').value, input('Opacity').value]).toEqual(['#0000ff', '0.5']);
+
+  for (const value of ['0.4', '0.2']) {
+    input('Opacity').value = value;
+    input('Opacity').dispatchEvent(new Event('input'));
+  }
+  input('Opacity').dispatchEvent(new Event('change'));
+  expect(element().getProperty('color')).toEqual([1, 0, 0, 1]);
+  expect(element().getProperty('gradientColor')).toEqual([0, 0, 1, 0.2]);
+  expect(input('Colors Opacity').value).toBe('0.2');
+  editor.history.undo();
+  expect(element().getProperty('gradientColor')).toEqual([0, 0, 1, 0.5]);
+
+  element().setProperty('gradient', 'horizontal');
+  expect([first!.textContent, second!.textContent]).toEqual(['Left', 'Right']);
 });
 
 it('sets all corners with one number, or each', () => {
