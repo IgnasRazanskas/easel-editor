@@ -25,6 +25,19 @@ describe('UI templates', () => {
     expect(editor.activeObject).toBe(panel);
   });
 
+  it('creates a Screen that covers the window, which others go into', () => {
+    const editor = new Editor();
+    const screen = editor.createUi('overlay-screen');
+    const component = screen.getComponentByType('screen')!;
+    expect(component.toJSON()).toEqual({
+      type: 'screen',
+      space: 'overlay',
+      resolution: [1280, 720],
+    });
+    const button = editor.createUi('button', { parent: screen });
+    expect(button.parent).toBe(screen);
+  });
+
   it('uses the Screen the parent is inside of, however deep', () => {
     const editor = new Editor();
     const screen = editor.createUi('screen');

@@ -806,8 +806,8 @@ export class Editor {
   }
 
   /**
-   * Creates a ready-made world UI object, such as a Button with its label. Everything but a Screen
-   * has to be inside of one, so a Screen is made around it when the parent is not in one already.
+   * Creates a ready-made UI object, such as a Button with its label. Everything but a Screen has to be
+   * inside of one, so a Screen in the world is made around it when the parent is not in one already.
    * Text uses the first font of the project, if there is one.
    */
   createUi(template: UiTemplate, options: CreateOptions = {}): GameObject {
@@ -823,7 +823,8 @@ export class Editor {
         return false;
       };
       let outer: GameObject | null = null;
-      if (template !== 'screen' && !isInScreen(parent)) {
+      const isScreen = template === 'screen' || template === 'overlay-screen';
+      if (!isScreen && !isInScreen(parent)) {
         outer = this.addNew(buildUiTemplate('screen', null).object, parent, undefined, false);
         parent = outer;
       }

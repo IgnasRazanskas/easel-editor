@@ -3,12 +3,21 @@ import { WorldUiComponent } from './components/world-ui';
 import { createId, GameObject } from './game-object';
 import type { Vec3 } from './math';
 
-/** The ready-made world UI objects that the Hierarchy can create. */
+/** The ready-made UI objects that the Hierarchy can create. */
 export type UiTemplate =
-  'screen' | 'panel' | 'image' | 'text' | 'button' | 'group' | 'layout-group' | 'scroll-view';
+  | 'screen'
+  | 'overlay-screen'
+  | 'panel'
+  | 'image'
+  | 'text'
+  | 'button'
+  | 'group'
+  | 'layout-group'
+  | 'scroll-view';
 
 export const UI_TEMPLATES: readonly { template: UiTemplate; label: string }[] = [
   { template: 'screen', label: 'Screen' },
+  { template: 'overlay-screen', label: 'Overlay Screen' },
   { template: 'panel', label: 'Panel' },
   { template: 'image', label: 'Image' },
   { template: 'text', label: 'Text' },
@@ -26,6 +35,9 @@ export interface UiNode {
 
 /** A Screen is 320 by 180 local units: at this scale it covers 3.2 by 1.8 world units. */
 const SCREEN_SCALE: Vec3 = [0.01, 0.01, 0.01];
+
+/** What an overlay is made for. At this size a button is as large as it is in most games. */
+const OVERLAY_RESOLUTION = [1280, 720];
 
 /** Fills the parent, whatever its size. */
 const STRETCH = { anchor: [0, 0, 1, 1], margin: [0, 0, 0, 0] };
@@ -53,14 +65,21 @@ function make(
 }
 
 /**
- * Builds the objects of a template. Only a Screen can be at the top of the world UI: the others
- * are made to go inside of one.
+ * Builds the objects of a template. Only a Screen can be at the top of the UI: the others are made to
+ * go inside of one.
  * @param font Path of the font that text uses. Null leaves it empty, so the text is not drawn.
  */
 export function buildUiTemplate(template: UiTemplate, font: string | null): UiNode {
   switch (template) {
     case 'screen': {
       const screen = make('Screen', [ui('screen')]);
+      screen.object.transform.setScale(SCREEN_SCALE);
+      return screen;
+    }
+    case 'overlay-screen': {
+      const settings = { space: 'overlay', resolution: OVERLAY_RESOLUTION };
+      const screen = make('Overlay Screen', [ui('screen', settings)]);
+      // Only for the Scene view, where it stands in the world to be edited.
       screen.object.transform.setScale(SCREEN_SCALE);
       return screen;
     }

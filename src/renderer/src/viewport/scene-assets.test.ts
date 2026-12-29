@@ -3,6 +3,7 @@ import {
   Application,
   Asset,
   Entity,
+  LAYERID_UI,
   NullGraphicsDevice,
   MeshInstance,
   MASK_AFFECT_DYNAMIC,
@@ -24,6 +25,7 @@ import { LightComponent } from '../core/components/light';
 import { MeshRendererComponent } from '../core/components/mesh-renderer';
 import { ParticleSystemComponent } from '../core/components/particle-system';
 import { SpriteComponent } from '../core/components/sprite';
+import { overlayUi } from '../../../main/projects/template/src/easel/world-ui.js';
 import { WorldUiComponent } from '../core/components/world-ui';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
@@ -332,6 +334,49 @@ it('shows the scene as the game does for a picture, and puts the view back', () 
   expect(drawn(['Other'])).toEqual([false, RENDERSTYLE_SOLID, false, false]);
   expect([render.enabled, render.renderStyle]).toEqual([false, RENDERSTYLE_WIREFRAME]);
   expect(system(effect)).toBeUndefined();
+});
+
+it('has UI cover the window only in its own picture, and stand in the world before and after', () => {
+  const overlay = editor.createUi('overlay-screen');
+  const bar = editor.createUi('image', { parent: overlay });
+  bar
+    .getComponentByType('element')!
+    .setProperties({ anchor: [0, 0, 1, 0], margin: [10, 0, 30, 0] });
+  const row = editor.createUi('layout-group', { parent: overlay });
+  editor.createUi('image', { parent: row });
+  const sign = editor.createUi('image', { parent: editor.createUi('screen') });
+  app.systems.fire('postUpdate');
+  const look = (object: typeof bar) => {
+    const { element } = sync.entityFor(object)!;
+    app.root.syncHierarchy();
+    const { enabled, layers, calculatedWidth: width, margin } = element!;
+    const place = sync.entityFor(object)!.getPosition().toArray();
+    return { enabled, layers, width, margin: margin.toArray(), place };
+  };
+  const all = [bar, row, row.children[0]!, sign];
+  const before = all.map(look);
+  expect(before[0]).toMatchObject({ enabled: true, layers: [LAYERID_UI], width: 1240 });
+  expect(sync.hasOverlays()).toBe(true);
+
+  const { layer } = overlayUi(app);
+  sync.drawAsGame(new Set(['World']), () => {
+    expect(look(bar).enabled).toBe(false);
+    expect(look(sign)).toEqual(before[3]);
+  });
+  const draw = vi.fn(() => {
+    // Twice as wide as it was made for: half of that makes it larger, the rest gives it more room.
+    const scale = Math.SQRT2;
+    expect(sync.entityFor(overlay)!.screen!.scale).toBeCloseTo(scale);
+    expect(look(bar)).toMatchObject({ enabled: true, layers: [layer.id] });
+    expect(look(bar).width).toBeCloseTo(2560 / scale - 40);
+    expect(look(sign)).toEqual(before[3]);
+  });
+  sync.drawAsGame(new Set(), draw, { width: 2560, height: 720 });
+  expect(draw).toHaveBeenCalledOnce();
+  expect(all.map(look)).toEqual(before);
+
+  overlay.setEnabled(false);
+  expect(sync.hasOverlays()).toBe(false);
 });
 
 it('ignores a late particle texture when its component has been replaced', async () => {

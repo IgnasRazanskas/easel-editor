@@ -217,16 +217,17 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
   },
   {
     name: 'create_ui',
-    title: 'Create world UI',
+    title: 'Create canvas UI',
     changes: true,
     description:
-      'Adds a ready-made PlayCanvas UI object (UI in the 3D world) with what it needs. Menus and HUDs belong in src/ui/ instead.',
+      'Adds a ready-made PlayCanvas UI object with what it needs. A screen stands in the 3D world like a sign; an overlay-screen covers the window, for a HUD, touch controls or a menu. The Vue interface in src/ui/ is the other way to make those.',
     inputSchema: input(
       {
         template: {
           type: 'string',
           enum: [
             'screen',
+            'overlay-screen',
             'panel',
             'image',
             'text',
@@ -236,7 +237,9 @@ export const CLAUDE_TOOLS: readonly ClaudeTool[] = [
             'scroll-view',
           ],
         },
-        parent: text('Id of the object to put it in. A screen is made around it if needed.'),
+        parent: text(
+          'Id of the object to put it in. Without a screen around it, one in the 3D world is made.',
+        ),
       },
       'template',
     ),
