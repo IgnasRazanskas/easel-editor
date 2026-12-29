@@ -41,6 +41,8 @@ export interface NumberRange {
   max?: number;
   step?: number;
   slider?: boolean;
+  /** What the left and the right end of the slider mean, written below it. */
+  ends?: readonly [string, string];
 }
 
 /** Placeholder for a value that differs between the selected objects. */
@@ -249,6 +251,10 @@ export function numberField<T>(
   };
   refresh();
   const content = h('div', { class: 'number-with-slider' }, slider, number.input);
+  if (range.ends) {
+    const names = range.ends.map((text) => h('span', { text }));
+    content.append(h('div', { class: 'slider-ends' }, ...names));
+  }
   return { element: fieldRow(label, content), refresh };
 }
 

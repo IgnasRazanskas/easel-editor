@@ -1347,6 +1347,14 @@ body[data-component-drag='none'] * {
   margin: 0;
   accent-color: var(--accent);
 }
+/* What the two ends of a slider mean, below it. */
+.slider-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -6px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
 
 .color {
   display: flex;

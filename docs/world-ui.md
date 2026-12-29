@@ -148,7 +148,8 @@ This is a HUD with a score at the top left and a jump button at the bottom right
   everything is measured from the middle.
 - **Size.** In a window of the size of **Resolution**, one local unit is one pixel of the canvas. In others, the UI
   grows and shrinks with the window. **Scale Blend** says with what: `0` only with its width, `1` only
-  with its height, and `0.5` with both evenly. In a window of 2560 by 1440, everything of a 1280 by 720
+  with its height, and `0.5` with both evenly. In the Inspector it is a slider in steps of 0.01, from **Width**
+  on the left to **Height** on the right, with the number beside it. In a window of 2560 by 1440, everything of a 1280 by 720
   Screen is twice as large. Use `1` for a HUD of a game in landscape and `0` for one in portrait, so
   that nothing is cut off on that axis.
 - **It covers the whole window** and is drawn once, after all cameras. It is not in the part of one camera

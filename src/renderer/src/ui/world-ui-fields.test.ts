@@ -49,6 +49,21 @@ it('shows the limits of Auto Size only with it, and Max Lines only where there c
   expect(hidden()).toEqual([true, true, true, true]);
 });
 
+it('has a slider from Width to Height for the Scale Blend of an overlay', () => {
+  const hud = editor.createUi('overlay-screen');
+  const row = field('Scale Blend');
+  expect(
+    [...row.querySelectorAll('.slider-ends > *')].map(({ textContent }) => textContent),
+  ).toEqual(['Width', 'Height']);
+  const slider = row.querySelector<HTMLInputElement>('input[type="range"]')!;
+  expect([slider.min, slider.value, slider.max]).toEqual(['0', '0.5', '1']);
+  slider.value = '1';
+  slider.dispatchEvent(new Event('input'));
+  expect(hud.getComponentByType('screen')!.getProperty('scaleBlend')).toBe(1);
+  hud.getComponentByType('screen')!.setProperty('space', 'world');
+  expect(row.hidden).toBe(true);
+});
+
 it('has corners and a border for images, and a gradient also for texts', () => {
   const names = ['Color', 'Colors', 'Gradient'];
   names.push('Corner Radius', 'Each Corner', 'Border Width', 'Border Color');

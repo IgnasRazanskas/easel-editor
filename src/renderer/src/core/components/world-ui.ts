@@ -25,12 +25,15 @@ interface Range {
   max?: number;
   step?: number;
   integer?: boolean;
+  slider?: boolean;
+  /** What the left and the right end of the slider mean. */
+  ends?: readonly [string, string];
 }
 
 export const uiRanges: Record<string, Range> = {
   priority: { min: 0, max: 127, integer: true },
   resolution: { min: 1, integer: true },
-  scaleBlend: { min: 0, max: 1 },
+  scaleBlend: { min: 0, max: 1, step: 0.01, slider: true, ends: ['Width', 'Height'] },
   anchor: { min: 0, max: 1 },
   pivot: { min: 0, max: 1 },
   alignment: { min: 0, max: 1 },
