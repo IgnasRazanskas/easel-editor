@@ -88,7 +88,7 @@ async function switchWindow(action: () => Promise<void>): Promise<void> {
   page = await opened;
   await answerSaveQuestions();
   // An editor cannot be used until its project is open.
-  await page.locator('.viewport-canvas, .launcher').first().waitFor({ state: 'attached' });
+  await page.locator('.toolbar, .launcher').first().waitFor({ state: 'attached' });
   await expect(page.locator('.editor-loading')).toHaveCount(0);
 }
 
@@ -2101,6 +2101,7 @@ test('packs selected images and marks the correct pixels in a sprite', async () 
   await editor.getByText('Later').click();
   await editor.getByText('Apply').click();
   await expect(editor).toHaveCount(0);
+  await clickMenu('file.save');
   const sprite = join(temp, 'Test Game', 'public', 'run2.sprite.json');
   const read = (): unknown => JSON.parse(readFileSync(sprite, 'utf8'));
   await expect.poll(read).toMatchObject({
@@ -2111,6 +2112,7 @@ test('packs selected images and marks the correct pixels in a sprite', async () 
     ],
   });
   await page.keyboard.press('Control+Z');
+  await clickMenu('file.save');
   await expect.poll(read).toMatchObject({ mode: 'simple', frames: [{ rect: [0, 0, 8, 8] }] });
 });
 
@@ -2966,6 +2968,8 @@ test('dismisses the material color picker on any outside mouse press and allows 
   await page.mouse.down({ button: 'right' });
   await expect(picker).toBeHidden();
   await page.mouse.up({ button: 'right' });
+  await expect(page.locator('.menu-layer')).toBeVisible(); // a click without moving opens the menu
+  await page.keyboard.press('Escape');
 
   await swatch.click();
   await expect(picker.getByRole('textbox', { name: 'Hex' })).toBeFocused();
@@ -3450,6 +3454,7 @@ test('moves the Animation Graph tab and resizes its side panels in a narrow dock
   await expect(panel('Scene')).toBeVisible();
   const graphPanel = panel('Animation Graph');
   const parameters = graphPanel.getByRole('region', { name: 'Parameters' });
+  const layers = graphPanel.getByRole('region', { name: 'Layers' });
   const canvas = graphPanel.locator('.graph-canvas');
   const selection = graphPanel.getByRole('region', { name: 'Selection' });
   expect((await graphPanel.boundingBox())!.width).toBeLessThan(460);
@@ -3460,7 +3465,9 @@ test('moves the Animation Graph tab and resizes its side panels in a narrow dock
   ]);
   expect(leftBefore!.x).toBeLessThan(centerBefore!.x);
   expect(centerBefore!.x).toBeLessThan(rightBefore!.x);
-  expect(leftBefore!.y).toBe(centerBefore!.y);
+  // The layers are above the parameters.
+  expect((await layers.boundingBox())!.y).toBe(centerBefore!.y);
+  expect(leftBefore!.y).toBeGreaterThan(centerBefore!.y);
   expect(rightBefore!.y).toBe(centerBefore!.y);
 
   for (const [name, dx] of [
@@ -3576,7 +3583,7 @@ test('resizes areas, and keeps panels scrolled when they are moved', async () =>
   await hierarchyRows().first().click(); // else Ctrl+D is for the files
   for (let i = 0; i < 40; i++) await page.keyboard.press('Control+D');
   const tree = page.locator('.hierarchy .tree-scroll');
-  await tree.evaluate((element) => (element.scrollTop = 100));
+  await tree.evaluate((element) => (element.scrollTop = 50));
 
   const before = (await panel('Hierarchy').boundingBox())!;
   const scene = (await panel('Scene').boundingBox())!;
@@ -3589,7 +3596,7 @@ test('resizes areas, and keeps panels scrolled when they are moved', async () =>
   await dragTab('Hierarchy', panel('Inspector'), 0.5, 0.5);
   await panelTab('Inspector').click();
   await panelTab('Hierarchy').click();
-  expect(await tree.evaluate((element) => element.scrollTop)).toBe(100);
+  expect(await tree.evaluate((element) => element.scrollTop)).toBe(50);
 });
 
 test('opens a tab while something is dragged over it', async () => {
@@ -3639,7 +3646,7 @@ test('fills the window with the panel under the mouse on Shift+Space', async () 
   await expect(hierarchyRows()).toHaveCount(0);
   await expect(page.locator('.asset-tile', { hasText: 'spin.mjs' })).toBeVisible();
 
-  // Held, it lasts until the keys are released.
+  // Holding the keys is the same as pressing them.
   await page.locator('.asset-tile').first().hover();
   await page.keyboard.down('Shift');
   await page.keyboard.down('Space');
@@ -3648,6 +3655,8 @@ test('fills the window with the panel under the mouse on Shift+Space', async () 
   await page.waitForTimeout(600);
   await page.keyboard.up('Space');
   await page.keyboard.up('Shift');
+  await expect(panel('Scene')).toBeHidden();
+  await page.keyboard.press('Escape');
   await expect(panel('Scene')).toBeVisible();
 
   // A space in a name is only that.
