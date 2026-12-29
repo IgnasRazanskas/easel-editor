@@ -472,7 +472,16 @@ you click:
   in the Hierarchy). The part of an Element that a **Mask** cuts off cannot be clicked.
 - A mesh in front of the UI takes the click; UI in front of a mesh, or lying on it, takes it from
   the mesh.
-- Disabled and hidden Elements cannot be clicked. Box select does not take UI Elements.
+- Disabled and hidden Elements cannot be clicked.
+
+Box select takes every image and text Element that the box touches where it can be clicked, with these
+differences:
+
+- Of an Element and what is inside of it, only the outer one is selected, as the rest moves along. So
+  a box over a Button selects the `Button` without its `Label`.
+- An Element that goes around the whole box, such as the panel that the box is drawn on, is left out if
+  the box touches anything else. So a box can select the buttons on a panel. If nothing else is there,
+  the one on top is selected, as by a click.
 
 ### Sidebar and tools of packages
 

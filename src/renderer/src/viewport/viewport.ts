@@ -66,7 +66,16 @@ import { SceneSync } from './scene-sync';
 import { SelectionOutlines } from './selection-outlines';
 import { shownProfile } from './shown-profile';
 import { snapToGrid, snapToSteps } from './snap-math';
-import { framedCorners, pickElement, screenCorners, screensOf } from './ui-bounds';
+import {
+  elementsIn,
+  framedCorners,
+  hitCorners,
+  pickElement,
+  screenCorners,
+  screensOf,
+  selectedBy,
+  type TouchedElement,
+} from './ui-bounds';
 import { VertexSnapTool } from './vertex-snap-tool';
 import { ViewGizmo } from './view-gizmo';
 import { DEFAULT_VIEW_OPTIONS, type GizmoKind, type ViewOptions } from './view-options';
@@ -1188,9 +1197,9 @@ export class Viewport {
   }
 
   /**
-   * Selects the GameObjects whose meshes are visible in a rectangle (a click is a 0×0 one), and
-   * those whose component icons it touches. A click on an icon takes it over the meshes behind,
-   * and a click on a UI Element takes it unless a mesh is in front of it.
+   * Selects the GameObjects whose meshes or UI Elements are visible in a rectangle (a click is a 0×0
+   * one), and those whose component icons it touches. A click on an icon takes it over the meshes
+   * behind, and a click on a UI Element takes it unless a mesh is in front of it.
    * @param additive Add them to the selection (Ctrl/Shift + drag).
    * @param toggle Ctrl+click: add or remove the clicked object, keeping the rest selected.
    * @param keepOnMiss Leave the selection as it is if nothing is found.
@@ -1214,9 +1223,13 @@ export class Viewport {
         ? this.objectsOf(await picture.pick(rect))
         : await this.pickMeshes(rect);
       if (token !== this.pickToken) return; // a newer pick won
-      const looksForUi = isClick && !picture; // which the game finds with everything else
-      const element = looksForUi ? this.elementAt(rect.x, rect.y, meshes.length > 0) : null;
+      const overMesh = meshes.length > 0;
+      const isAlone = !overMesh && found.size === 0;
+      const looksForUi = !picture; // which the game finds with everything else
+      const element = looksForUi && isClick ? this.elementAt(rect.x, rect.y, overMesh) : null;
+      const boxed = looksForUi && !isClick ? this.elementsIn(rect, overMesh) : [];
       for (const object of element ? [element] : meshes) found.add(object);
+      for (const object of selectedBy(boxed, isAlone)) found.add(object);
     }
     // Keep hierarchy order so the result does not depend on draw order.
     const objects = [...this.editor.scene.objects()].filter((o) => found.has(o));
@@ -1244,13 +1257,40 @@ export class Viewport {
     this.prepareSurfacePicker();
     // The other picker was not prepared, so a drag has to prepare the one it reads.
     this.dragPickReady = false;
+    return this.isCovered(x, y, hit.distance) ? null : hit.object;
+  }
+
+  /**
+   * The UI Elements that a rectangle of the view touches, without those that meshes hide there.
+   * @param overMesh Meshes were picked there too, whose depth has to be compared.
+   */
+  private elementsIn(rect: Rect, overMesh: boolean): TouchedElement[] {
+    const touched = elementsIn(rect, this.sync.elements(), this.view);
+    if (!overMesh || touched.length === 0) return touched;
+    this.prepareSurfacePicker();
+    this.dragPickReady = false;
+    return touched.filter(({ corners, area }) => {
+      const sum = area.reduce((a, b) => ({ x: a.x + b.x, y: a.y + b.y }));
+      const middle = { x: sum.x / area.length, y: sum.y / area.length };
+      // A few points of it are enough to tell, half way to its corners so none is on an edge.
+      const halfWay = area.map(({ x, y }) => ({ x: (x + middle.x) / 2, y: (y + middle.y) / 2 }));
+      return [middle, ...halfWay].some(({ x, y }) => {
+        const distance = hitCorners(this.view.ray(x, y), corners);
+        return distance !== null && !this.isCovered(x, y, distance);
+      });
+    });
+  }
+
+  /** Whether a mesh is nearer than this at a point of the view. Prepare the surface picker before. */
+  private isCovered(x: number, y: number, distance: number): boolean {
     const ratio = this.app.graphicsDevice.maxPixelRatio;
     const camera = this.editorCamera.camera;
     const point = pickWorldPoint(this.surfacePicker, camera, x * ratio, y * ratio);
-    if (!point) return hit.object;
+    if (!point) return false;
+    const ray = this.view.ray(x, y);
     const depth = new PcVec3(...point).sub(ray.origin).dot(ray.direction);
     // UI that lies on a surface, such as a sign on a wall, is on top of it.
-    return depth < hit.distance * (1 - SURFACE_TOLERANCE) ? null : hit.object;
+    return depth < distance * (1 - SURFACE_TOLERANCE);
   }
 
   private preparePicker(picker = this.picker): void {

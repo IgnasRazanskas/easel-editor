@@ -11,14 +11,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WorldUiComponent } from '../core/components/world-ui';
 import { Editor } from '../core/editor';
 import type { GameObject } from '../core/game-object';
+import type { Vec3 } from '../core/math';
 import { SceneSync } from './scene-sync';
 import {
   elementCorners,
+  elementsIn,
   framedCorners,
   graphicCorners,
   pickElement,
   screenCorners,
   screensOf,
+  selectedBy,
   type Corners,
 } from './ui-bounds';
 
@@ -226,6 +229,49 @@ describe('pickElement', () => {
   it('gives how far along the ray the Element is', () => {
     element(screen());
     expect(pickElement(rayAt(0, 0), sync.elements())?.distance).toBeCloseTo(10);
+  });
+});
+
+describe('a box over Elements', () => {
+  /** Looks straight at the screen from 10 units away: 100 pixels for a unit, from its middle. */
+  const flat = {
+    near: 0.1,
+    project: ([x, y, z]: Readonly<Vec3>) => ({ x: x * 100, y: -y * 100, depth: 10 - z }),
+  };
+  const box = (x: number, y: number, width: number, height: number, isAlone = true) => {
+    app.fire('prerender');
+    const touched = elementsIn({ x, y, width, height }, sync.elements(), flat);
+    return selectedBy(touched, isAlone);
+  };
+
+  it('takes an Element that it touches, without what is inside of that', () => {
+    const panel = element(screen(), { width: 200, height: 120 });
+    element(panel, { width: 40, height: 40 });
+    expect(box(-150, -80, 100, 100)).toEqual([panel]);
+    expect(box(-150, -80, 40, 200)).toEqual([]);
+    expect(box(-150, 0, 100, 0)).toEqual([panel]);
+  });
+
+  it('takes what is on a panel, and the panel only if nothing else is there', () => {
+    const panel = element(screen(), { width: 200, height: 120 });
+    const left = element(panel, { width: 40, height: 40 });
+    left.transform.setPosition([-60, 0, 0]);
+    const right = element(panel, { width: 40, height: 40 });
+    right.transform.setPosition([60, 0, 0]);
+    expect(box(-90, -30, 180, 60)).toEqual([left, right]);
+    expect(box(-90, -30, 60, 60)).toEqual([left]);
+    expect(box(-20, -20, 40, 40)).toEqual([panel]);
+    expect(box(-20, -20, 40, 40, false)).toEqual([]);
+  });
+
+  it('leaves out what a mask cuts off, and what is behind the camera', () => {
+    const mask = element(screen(), { width: 100, height: 100, mask: true });
+    const content = element(mask, { width: 40, height: 300 });
+    expect(box(-10, 80, 60, 60)).toEqual([]);
+    expect(box(-30, -40, 60, 60)).toEqual([content]);
+    const behind = element(screen(), { width: 40, height: 40 });
+    behind.transform.setPosition([110, 0, 2000]);
+    expect(box(80, -40, 80, 80)).toEqual([]);
   });
 });
 
