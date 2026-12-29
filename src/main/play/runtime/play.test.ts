@@ -112,6 +112,20 @@ it('registers the scripts and starts the scene', async () => {
   expect((window as unknown as { pc: { app: AppBase } }).pc.app).toBe(app);
 });
 
+it('keeps asking WebGL while it loads, as splats wait for an answer of it', async () => {
+  const getError = vi.fn();
+  Object.assign(app.graphicsDevice, { gl: { getError } });
+  const load = async () => {
+    await vi.waitFor(() => expect(getError).toHaveBeenCalled());
+    return {};
+  };
+  await start(sceneWith(camera), [{ path: 'src/splats.ts', load }]);
+  expect(message.textContent).toBe('');
+  getError.mockClear();
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(getError).not.toHaveBeenCalled();
+});
+
 it('initializes one Rapier world before scripts, steps it at 60 Hz and uses the latest scene gravity', async () => {
   let atLoad: Physics | undefined;
   const load = () => {

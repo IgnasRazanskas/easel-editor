@@ -104,6 +104,9 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
   const order = new Set([...settings.scriptOrder, ...[...local.keys()].sort()]);
   const total = settings.preload.length + order.size + 1;
   const loading = reportLoading(app, settings.loadingScreen, total);
+  // Splats read from the graphics card while they load. Without a real one, WebGL can keep the answer
+  // until it is asked for something at once, and nothing is drawn yet. Only a flush is not enough.
+  const asking = setInterval(() => app.graphicsDevice?.gl?.getError(), 100);
   try {
     const assets = projectAssets(app);
     // Before physics, so what packages move is there before the bodies that follow it.
@@ -126,6 +129,8 @@ export async function start(app, settings = gameSettings(), scripts, loadScene, 
   } catch (error) {
     loading.end(error);
     throw error;
+  } finally {
+    clearInterval(asking);
   }
 }
 
