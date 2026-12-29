@@ -7,8 +7,8 @@ import type { RectGizmoHost } from './rect-gizmo-tool';
 import { cornersAround, hitPlane, shareIn, type Corners } from './ui-bounds';
 
 const SVG = 'http://www.w3.org/2000/svg';
-/** An arrow that points to the left, at the place of the anchor. The dot goes in front of its tip. */
-const ARROW = 'M6 0 L20 -6.5 L20 6.5 Z';
+/** An arrow that points to the left. Its tip is exactly at the anchor, below the dot if there is one. */
+const ARROW = 'M0 0 L17 -7 L17 7 Z';
 /** How close a dragged anchor has to be to an edge or a middle to jump there. */
 const REACH_PX = 7;
 
