@@ -50,6 +50,7 @@ export const uiRanges: Record<string, Range> = {
   outlineThickness: { min: 0, max: 1 },
   shadowColor: { min: 0, max: 1 },
   shadowOffset: { min: -1, max: 1 },
+  shadowSoftness: { min: 0, max: 1 },
   hoverTint: { min: 0, max: 1 },
   pressedTint: { min: 0, max: 1 },
   inactiveTint: { min: 0, max: 1 },

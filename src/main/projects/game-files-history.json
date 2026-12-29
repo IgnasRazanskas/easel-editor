@@ -55,6 +55,7 @@
   "src/easel/fonts.js": [
     "1dbfd9aee540dc05",
     "7a4f47651c221074",
+    "7ffae2242403ce33",
     "94024de722b457e4",
     "fff9168df02132c9"
   ],
@@ -259,14 +260,16 @@
     "5f87b03b49f08d36",
     "9a72cb21b278710e",
     "de6182ed7a79ca2e",
-    "f0dd00c18389416f"
+    "f0dd00c18389416f",
+    "fcdaa6507bec04f0"
   ],
-  "src/easel/ui-shapes.js": ["dd1697840065130d"],
+  "src/easel/ui-shapes.js": ["c02cc79a7d119f40", "dd1697840065130d"],
   "src/easel/world-ui.d.ts": [
     "24025c705dc130ee",
     "280b591247bd8149",
     "4535922cb869bcca",
     "763b1a2c929bce78",
+    "77b340a4e361edfc",
     "883f69670029e66a",
     "aed8a94090fd0af8",
     "b390d95e2e910a3b",
@@ -276,6 +279,7 @@
     "0327e4b8f53eee0a",
     "059065554726b4c5",
     "25f6cf5d51bab2b2",
+    "3572d15027a33988",
     "37da5b4df2821028",
     "89f00ffe0ea8b0a3",
     "9553fc295f3d008c",

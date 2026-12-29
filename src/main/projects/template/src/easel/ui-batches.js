@@ -19,6 +19,7 @@ import {
   VertexBuffer,
   VertexFormat,
 } from 'playcanvas';
+import { softShadowGLSL, softShadowWGSL } from './fonts.js';
 import {
   cutShape,
   letterGradient,
@@ -95,12 +96,14 @@ float distanceAt(float image, vec2 uv) {
   vec3 color = imageColor(image, uv).rgb;
   return max(min(color.r, color.g), min(max(color.r, color.g), color.b));
 }
+${softShadowGLSL}
 vec4 textColor(vec2 uvWidth) {
   float number = floor((vImage + 0.5) / ${IMAGES}.0);
   float image = vImage - number * ${IMAGES}.0;
   int style = (int(number) - 1) * ${STYLE / 4};
   vec4 look = ui_styles[style];
   vec2 offset = ui_styles[style + 1].xy;
+  float softness = ui_styles[style + 1].z;
   vec4 outlineColor = ui_styles[style + 2];
   vec4 shadowColor = ui_styles[style + 3];
   float place = distanceAt(image, vUv) - look.y;
@@ -111,7 +114,11 @@ vec4 textColor(vec2 uvWidth) {
   vec4 plain = clamp(vColor, 0.0, 1.0);
   vec4 color = outline > inside ? outline * vec4(outlineColor.rgb * outlineColor.a, outlineColor.a) : vec4(0.0);
   color = mix(color, vec4(plain.rgb, 1.0), inside);
-  if (offset != vec2(0.0)) {
+  if (softness > 0.0) {
+    float grown = look.x - look.y;
+    float shadow = softShadow(softness, offset / look.zw, 0.5 + grown, sharpness, distanceAt(image, vUv - offset) + grown);
+    color += (1.0 - outline) * shadow * vec4(shadowColor.rgb * shadowColor.a, shadowColor.a);
+  } else if (offset != vec2(0.0)) {
     float shadow = clamp(sharpness * (distanceAt(image, vUv - offset) - look.y + look.x) + 0.5, 0.0, 1.0);
     vec4 behind = shadow > outline ? shadow * vec4(shadowColor.rgb * shadowColor.a, shadowColor.a) : color;
     color = mix(behind, color, outline);
@@ -160,12 +167,14 @@ fn distanceAt(uv: vec2f, image: f32, dx: vec2f, dy: vec2f) -> f32 {
   let color = imageColor(uv, image, dx, dy);
   return max(min(color.r, color.g), min(max(color.r, color.g), color.b));
 }
+${softShadowWGSL}
 fn textColor(uv: vec2f, slot: f32, plain: vec4f, dx: vec2f, dy: vec2f) -> vec4f {
   let number = floor((slot + 0.5) / ${IMAGES}.0);
   let image = slot - number * ${IMAGES}.0;
   let style = (i32(number) - 1) * ${STYLE / 4};
   let look = uniform.ui_styles[style];
   let offset = uniform.ui_styles[style + 1].xy;
+  let softness = uniform.ui_styles[style + 1].z;
   let outlineColor = uniform.ui_styles[style + 2];
   let shadowColor = uniform.ui_styles[style + 3];
   let place = distanceAt(uv, image, dx, dy) - look.y;
@@ -175,7 +184,11 @@ fn textColor(uv: vec2f, slot: f32, plain: vec4f, dx: vec2f, dy: vec2f) -> vec4f 
   let outline = clamp(sharpness * (place + look.x) + 0.5, 0.0, 1.0);
   var color = select(vec4f(0.0), outline * vec4f(outlineColor.rgb * outlineColor.a, outlineColor.a), outline > inside);
   color = mix(color, vec4f(plain.rgb, 1.0), inside);
-  if (any(offset != vec2f(0.0))) {
+  if (softness > 0.0) {
+    let grown = look.x - look.y;
+    let shadow = softShadow(softness, offset / look.zw, 0.5 + grown, sharpness, distanceAt(uv - offset, image, dx, dy) + grown);
+    color += (1.0 - outline) * shadow * vec4f(shadowColor.rgb * shadowColor.a, shadowColor.a);
+  } else if (any(offset != vec2f(0.0))) {
     let shadow = clamp(sharpness * (distanceAt(uv - offset, image, dx, dy) - look.y + look.x) + 0.5, 0.0, 1.0);
     let behind = select(color, shadow * vec4f(shadowColor.rgb * shadowColor.a, shadowColor.a), shadow > outline);
     color = mix(behind, color, outline);
@@ -230,17 +243,19 @@ function readCorners({ vertexBuffer }) {
 
 /**
  * What the shader needs to draw a text from the distances in its font: how thick the outline is, the
- * distance at the edge of the letters and how fast it changes, where the shadow is, and their colors.
+ * distance at the edge of the letters and how fast it changes, where the shadow is and how soft, and their
+ * colors.
  */
-function addStyle(numbers, mesh, { width, height }) {
+function addStyle(numbers, mesh, { width, height }, softness) {
   const number = (name) => mesh.getParameter(name).data;
   const [thickness, range] = [number('outline_thickness'), number('font_pxrange')];
   numbers.push(thickness, 0.5 - 0.5 * number('font_sdfIntensity'), range / width, range / height);
   const offset = number('shadow_offset');
-  numbers.push(offset[0], offset[1], 0, 0);
+  numbers.push(offset[0], offset[1], softness, 0);
   // Colors that do not show must not make texts different.
   numbers.push(...(thickness > 0 ? number('outline_color') : NO_COLOR));
-  numbers.push(...(offset[0] !== 0 || offset[1] !== 0 ? number('shadow_color') : NO_COLOR));
+  const hasShadow = offset[0] !== 0 || offset[1] !== 0 || softness > 0;
+  numbers.push(...(hasShadow ? number('shadow_color') : NO_COLOR));
 }
 const NO_COLOR = [0, 0, 0, 0];
 
@@ -608,7 +623,7 @@ class UiBatches {
       }
       if (hasDistances) {
         const start = state.length;
-        addStyle(state, mesh, image);
+        addStyle(state, mesh, image, element.shadowSoftness ?? 0);
         style = state.slice(start);
         if (isEqual(style, part.style)) style = part.style;
       }

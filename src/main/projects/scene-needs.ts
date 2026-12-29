@@ -102,8 +102,8 @@ function isStyledText(
 ): boolean {
   if (type !== 'element' || kind !== 'text') return false;
   const hasShadow = Array.isArray(shadowOffset) && shadowOffset.some((offset) => offset !== 0);
-  if (hasShadow || text['outlineThickness'] || text['letterSpacing'] || text['autoSize'])
-    return true;
+  const others = ['shadowSoftness', 'outlineThickness', 'letterSpacing', 'autoSize'];
+  if (hasShadow || others.some((key) => text[key])) return true;
   return String(font) in asRecord(asRecord(read(FONT_SETTINGS_FILE))['fonts']);
 }
 

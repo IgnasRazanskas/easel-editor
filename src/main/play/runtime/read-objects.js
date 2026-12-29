@@ -259,6 +259,7 @@ const TEXT = {
   outlineThickness: ['outlineThickness'],
   shadowColor: ['shadowColor', rgba],
   shadowOffset: ['shadowOffset'],
+  shadowSoftness: ['shadowSoftness'],
   ...GRADIENT,
 };
 

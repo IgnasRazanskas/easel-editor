@@ -515,12 +515,13 @@ it for a long text that changes in every frame.
 Both keep text readable over a bright or busy game, and cost no draw call and next to no time. They work the
 same in the world and over the window.
 
-| Field               | JSON               | Default        | Meaning                                                                                    |
-| ------------------- | ------------------ | -------------- | ------------------------------------------------------------------------------------------ |
-| Outline Color       | `outlineColor`     | `[0, 0, 0, 1]` | Red, green, blue and opacity from 0 to 1.                                                  |
-| Outline Thickness   | `outlineThickness` | `0`            | From 0 for none to 1, which is a tenth of the font size. It goes outward from the letters. |
-| Shadow Color        | `shadowColor`      | `[0, 0, 0, 1]` | Like the outline.                                                                          |
-| Shadow Offset (X Y) | `shadowOffset`     | `[0, 0]`       | To the right and up, from -1 to 1, which is 8% of the font size. `[0, 0]` is no shadow.    |
+| Field               | JSON               | Default        | Meaning                                                                                               |
+| ------------------- | ------------------ | -------------- | ----------------------------------------------------------------------------------------------------- |
+| Outline Color       | `outlineColor`     | `[0, 0, 0, 1]` | Red, green, blue and opacity from 0 to 1.                                                             |
+| Outline Thickness   | `outlineThickness` | `0`            | From 0 for none to 1, which is a tenth of the font size. It goes outward from the letters.            |
+| Shadow Color        | `shadowColor`      | `[0, 0, 0, 1]` | Like the outline.                                                                                     |
+| Shadow Offset (X Y) | `shadowOffset`     | `[0, 0]`       | To the right and up, from -1 to 1, which is 8% of the font size. `[0, 0]` is none, unless it is soft. |
+| Shadow Softness     | `shadowSoftness`   | `0`            | From 0 for a sharp edge to 1, which fades over 16% of the font size on both sides of the edge.        |
 
 ```json
 {
@@ -532,12 +533,22 @@ same in the world and over the window.
   "lineHeight": 52,
   "outlineThickness": 0.3,
   "shadowOffset": [0.4, -0.4],
+  "shadowSoftness": 0.5,
   "shadowColor": [0, 0, 0, 0.6]
 }
 ```
 
-The shadow has a hard edge and the thickness of the outline. `color[3]`, the opacity of the text, fades both
-with it. Scripts change them on the Element:
+The shadow is as thick as the outline. Its strength is its opacity, `shadowColor[3]`. `color[3]`, the opacity
+of the text, fades both with it.
+
+For a glow around the letters, set a **Shadow Softness** with a **Shadow Offset** of `[0, 0]` and a bright
+**Shadow Color**. The outline makes it wider.
+
+A thick outline together with a far offset leaves less room to fade, so the shadow is less soft then. A shadow
+can also fall on the letter before it, most of all a soft one to the left: move it to the right, or make it
+less soft.
+
+Scripts change them on the Element:
 
 ```js
 import { Color, Vec2 } from 'playcanvas';
@@ -546,12 +557,13 @@ const { element } = this.entity;
 element.outlineColor = new Color(0.8, 0, 0, 1);
 element.outlineThickness = 0.5;
 element.shadowOffset = new Vec2(0.4, -0.4);
+element.shadowSoftness = 0.5;
 element.opacity = 0.5; // the text with its outline and shadow
 ```
 
-A text can have a [gradient](#round-corners-border-and-gradient) too. A soft shadow, a glow, or bold, italic and
-differently colored words within a text are not possible yet. For bold texts, use another `.ttf` or the **Weight** of the [font settings](assets.md#font-settings), and another
-`.ttf` for italic. A game made with an older Easel ignores these fields, Auto Size, Letter Spacing and font
+A text can have a [gradient](#round-corners-border-and-gradient) too. Bold, italic and differently
+colored words within a text are not possible yet. For bold texts, use another `.ttf` or the **Weight** of the
+[font settings](assets.md#font-settings), and another `.ttf` for italic. A game made with an older Easel ignores these fields, Auto Size, Letter Spacing and font
 settings, and draws large text blurred, until its files in `src/easel/` are
 [updated](packages.md#what-a-package-needs), which **Build Game** offers if a text has one of them.
 

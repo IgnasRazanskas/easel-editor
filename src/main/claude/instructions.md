@@ -223,8 +223,8 @@ or a circle), `borderWidth` with `borderColor`, and `gradient` (`vertical` or `h
 or extra Elements for these. A mask with a `cornerRadius` cuts its content round.
 
 Texts of Elements are sharp at any size, so use one font for all sizes. Give text over the game an outline or
-a shadow (`outlineThickness` about 0.3, or `shadowOffset` such as `[0.4, -0.4]`) instead of a second text
-behind it. Set `autoSize` with a `minFontSize` on texts that are translated, show player names or are in
+a shadow (`outlineThickness` about 0.3, or `shadowOffset` such as `[0.4, -0.4]`, with
+`shadowSoftness` for a soft one or a glow) instead of a second text behind it. Set `autoSize` with a `minFontSize` on texts that are translated, show player names or are in
 small boxes, so they fit. If all texts with a font need other spacing, height or weight, or letters from
 another font, change the font in `public/font-settings.json` (`read_docs` page `assets`) instead of each text.
 

@@ -64,6 +64,8 @@ export interface UiSettings {
     shadowColor: Quad;
     /** To the right and up. 1 is 8% of the font size. */
     shadowOffset: Pair;
+    /** Of a text, from 0 for a sharp edge to 1. Without an offset, it is a glow around the letters. */
+    shadowSoftness: number;
     useInput: boolean;
   };
   button: {
@@ -138,5 +140,10 @@ declare module 'playcanvas' {
     gradient: 'none' | 'vertical' | 'horizontal';
     get gradientColor(): Color;
     set gradientColor(value: ColorValue);
+    /**
+     * Of the shadow of a text, from 0 for a sharp edge to 1. Without a `shadowOffset`, it is a glow around
+     * the letters.
+     */
+    shadowSoftness: number;
   }
 }

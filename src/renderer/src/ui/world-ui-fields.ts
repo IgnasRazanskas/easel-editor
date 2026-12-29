@@ -43,6 +43,7 @@ const TEXT_FIELDS = new Set([
   'outlineThickness',
   'shadowColor',
   'shadowOffset',
+  'shadowSoftness',
 ]);
 
 /** Round corners, borders and gradients. */

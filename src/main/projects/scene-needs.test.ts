@@ -95,7 +95,12 @@ it('offers newer files of Easel to a game whose files would ignore something of 
   expect(await checkSceneNeeds(game, [MAIN])).toBeNull();
   write('public/font-settings.json', { fonts: { 'Title.ttf': { weight: 1 } } });
   const styles = [{ outlineThickness: 0.2 }, { shadowOffset: [0, -0.5] }, { autoSize: true }];
-  for (const style of [...styles, { letterSpacing: 0.1 }, { font: 'Title.ttf' }]) {
+  for (const style of [
+    ...styles,
+    { letterSpacing: 0.1 },
+    { shadowSoftness: 0.5 },
+    { font: 'Title.ttf' },
+  ]) {
     write(MAIN, objects({ components: [{ ...text, ...style }] }));
     expect((await checkSceneNeeds(game, [MAIN]))?.without).toEqual([
       expect.stringContaining('text with an outline'),

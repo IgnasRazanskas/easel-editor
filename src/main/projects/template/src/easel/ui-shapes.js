@@ -20,7 +20,8 @@ import {
 } from 'playcanvas';
 
 /**
- * Round corners, borders and gradients of Elements, which the engine does not have. They are made of
+ * Round corners, borders, gradients and soft shadows of Elements, which the engine does not have. The
+ * shadows are drawn from the distances in the font of a text (`fonts.js`). The others are made of
  * more corners with colors of their own, so no pixel costs more than before and one draw call can have
  * any number of different ones. In an overlay, `ui-batches.js` puts them into its list. In the world, an
  * Element gets a mesh of its own here.
@@ -38,7 +39,9 @@ export const shapeDefaults = {
   gradient: 'none',
   gradientColor: [0, 0, 0, 1],
 };
-const KEYS = Object.keys(shapeDefaults);
+/** With what only a text has. */
+const allDefaults = { ...shapeDefaults, shadowSoftness: 0 };
+const KEYS = Object.keys(allDefaults);
 
 /** As scripts can give them, to how they are kept. */
 const toList = (color) => ('r' in color ? [color.r, color.g, color.b, color.a] : [...color]);
@@ -49,6 +52,7 @@ const read = {
   borderColor: toList,
   gradient: (gradient) => gradient,
   gradientColor: toList,
+  shadowSoftness: (softness) => Math.min(1, Math.max(0, softness)),
 };
 /** How scripts get them. */
 const tell = {
@@ -63,13 +67,13 @@ function toLinear([red, green, blue, opacity]) {
   return [r, g, b, opacity];
 }
 
-/** The corners, border and gradient of one Element. */
+/** The corners, border, gradient and soft shadow of one Element. */
 class Shape {
-  values = { ...shapeDefaults };
+  values = { ...allDefaults };
   /** Goes up with each change. */
   version = 0;
   isRound = false;
-  /** Whether there is anything to see of it. */
+  /** Whether it has corners, a border or a gradient. */
   isUsed = false;
 
   constructor(element) {
@@ -116,21 +120,21 @@ class Shape {
   }
 }
 
-/** The shape of an Element, if there is anything to see of one. */
+/** The shape of an Element, if it has corners, a border or a gradient. */
 export function shapeOf(element) {
   const shape = element.easelShape;
   return shape?.isUsed ? shape : null;
 }
 
 /**
- * Gives an Element corners, a border and a gradient.
+ * Gives an Element corners, a border, a gradient and a soft shadow.
  * @param {ElementComponent} element
- * @param {object} data - Some of what is in {@link shapeDefaults}. The others stay as they are.
+ * @param {object} data - Some of what is in {@link allDefaults}. The others stay as they are.
  */
 export function setShape(element, data) {
   if (!element.easelShape) {
     const isPlain = (key) =>
-      !(key in data) || String(read[key](data[key])) === String(shapeDefaults[key]);
+      !(key in data) || String(read[key](data[key])) === String(allDefaults[key]);
     if (KEYS.every(isPlain)) return;
     element.easelShape = new Shape(element);
   }
@@ -149,7 +153,7 @@ export function extendElements() {
     Object.defineProperty(prototype, key, {
       configurable: true,
       get() {
-        const value = (this.easelShape?.values ?? shapeDefaults)[key];
+        const value = (this.easelShape?.values ?? allDefaults)[key];
         return tell[key]?.(value) ?? value;
       },
       set(value) {
@@ -557,6 +561,19 @@ function fadingMaterial(material) {
   return fading;
 }
 
+/** Those of texts with a soft shadow, by the ones they are made from. */
+const softMaterials = new WeakMap();
+function softMaterial(material) {
+  let soft = softMaterials.get(material);
+  if (soft) return soft;
+  soft = material.clone();
+  soft.name = 'UI text with a soft shadow';
+  soft.setDefine('SOFT_SHADOW', true);
+  soft.update();
+  softMaterials.set(material, soft);
+  return soft;
+}
+
 /** By the graphics device: like the corners of a text of the engine, but with colors beyond 0 and 1. */
 const formats = new WeakMap();
 function letterFormat(device) {
@@ -580,9 +597,10 @@ const LETTER_COLOR = 6;
 
 const WHITE = new Float32Array([1, 1, 1, 1]);
 
-/** Shows the gradient of a text that the engine draws, which is one in the world. */
+/** Shows the gradient and the soft shadow of a text that the engine draws, which is one in the world. */
 class TextLook {
-  isShown = false;
+  /** Whether the letters have the colors of a gradient. */
+  isColored = false;
 
   constructor(element, shape) {
     this.element = element;
@@ -591,7 +609,7 @@ class TextLook {
     const { _updateMeshes: updateMeshes, _updateMaterial: updateMaterial } = text;
     this.arrange = () => updateMeshes.call(text);
     text._updateMeshes = () => {
-      if (this.isWanted()) this.makeRoom();
+      if (this.hasGradient()) this.makeRoom();
       this.arrange();
       this.update();
     };
@@ -601,7 +619,7 @@ class TextLook {
     };
   }
 
-  isWanted() {
+  hasGradient() {
     const { element, shape } = this;
     return shape.isUsed && shape.values.gradient !== 'none' && !element._isScreenSpace();
   }
@@ -628,17 +646,25 @@ class TextLook {
   update() {
     const { element, shape, text } = this;
     if (!text._font || !text._material) return;
-    if (!this.isWanted()) {
-      if (!this.isShown) return;
-      this.isShown = false;
-      for (const mesh of this.meshes) {
-        mesh.material = text._material;
-        mesh.setParameter('mesh_color', text._colorUniform);
-      }
-      this.arrange();
-      return;
+    const softness = element._isScreenSpace() ? 0 : shape.values.shadowSoftness;
+    const base = softness > 0 ? softMaterial(text._material) : text._material;
+    const hasGradient = this.hasGradient();
+    const material = hasGradient ? fadingMaterial(base) : base;
+    for (const mesh of this.meshes) {
+      if (mesh.material !== material) mesh.material = material;
+      if (softness > 0) mesh.setParameter('shadow_softness', softness);
     }
-    this.isShown = true;
+    if (hasGradient) this.showGradient();
+    else if (this.isColored) {
+      this.isColored = false;
+      for (const mesh of this.meshes) mesh.setParameter('mesh_color', text._colorUniform);
+      this.arrange();
+    }
+  }
+
+  showGradient() {
+    const { element, shape, text } = this;
+    this.isColored = true;
     if (this.makeRoom()) this.arrange();
     const { start, end } = shape.colors(text._colorUniform);
     for (const mesh of this.meshes) {
@@ -653,7 +679,6 @@ class TextLook {
       vertexBuffer.unlock();
       // All of the color is in the letters now.
       mesh.setParameter('mesh_color', WHITE);
-      mesh.material = fadingMaterial(text._material);
     }
   }
 

@@ -214,3 +214,33 @@ it('makes a text smaller until it fits', async () => {
   expect(single.element!.lines).toHaveLength(1);
   expect(single.element!.fontSize).toBeLessThan(32);
 });
+
+it('draws a soft shadow in the world with a material of its own, which plain texts do without', async () => {
+  const label = await addText('AB', { shadowSoftness: 0.5 });
+  const plain = await addText('AB', { shadowOffset: [1, 0] });
+  const look = (entity: Entity) => {
+    const mesh = meshes(entity)[0]!;
+    const softness = mesh.getParameter('shadow_softness') as { data: number } | undefined;
+    const material = mesh.material!;
+    const isSoft = material.getDefine('SOFT_SHADOW') === true;
+    return { isSoft, softness: isSoft ? softness?.data : 0, name: material.name };
+  };
+  const { name } = look(plain);
+  expect(look(plain)).toEqual({ isSoft: false, softness: 0, name });
+  expect(look(label)).toMatchObject({ isSoft: true, softness: 0.5 });
+  expect(label.element!.shadowSoftness).toBe(0.5);
+
+  // Also with new letters, a gradient, and in a clone.
+  label.element!.text = 'ABBA';
+  label.element!.gradient = 'vertical';
+  expect(look(label)).toMatchObject({ isSoft: true, softness: 0.5 });
+  const clone = label.clone();
+  label.parent!.addChild(clone);
+  label.element!.shadowSoftness = 2;
+  expect(look(label).softness).toBe(1);
+  expect(look(clone)).toMatchObject({ isSoft: true, softness: 0.5 });
+  label.element!.gradient = 'none';
+  expect(look(label).isSoft).toBe(true);
+  label.element!.shadowSoftness = 0;
+  expect(look(label)).toEqual(look(plain));
+});

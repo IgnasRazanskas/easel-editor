@@ -23,6 +23,8 @@ const SIZE = 64;
 const RANGE = 32;
 /** The room around a letter, for the largest weight, outline and shadow. */
 const MARGIN = 14;
+/** How many pixels a shadow with a softness of 1 fades over, on each side of its edge. */
+const SOFTEST = 10;
 /** Pixels on each side of a texture. The offset of a shadow is a part of that. */
 const PAGE = 1024;
 /** What is larger, such as a whole word that is one sign, is drawn smaller. */
@@ -109,8 +111,71 @@ function fadeWithText(device) {
     const code = chunks
       .get('msdfPS')
       ?.replace(/\b(outline|shadow) \* vec4/g, '$1 * color.a * vec4');
-    if (code) chunks.set('msdfPS', code);
+    if (code) chunks.set('msdfPS', withSoftShadow(code, language));
   }
+}
+
+const softShadow = (start, local) => `
+${start} {
+  ${local} room = ${(MARGIN - 1) / RANGE} - max(abs(shift.x), abs(shift.y)) - grown;
+  ${local} reach = max(min(softness * ${SOFTEST / RANGE}, room), 0.5 / sharpness);
+  return smoothstep(-reach, reach, place);
+}`;
+/**
+ * How much of a soft shadow there is in a pixel, for the shaders of texts. All lengths are parts of the
+ * range of the distances: how far the shadow is moved, how much larger than the letters it is, and how far
+ * in it the pixel is. It ends before the room around a letter does.
+ */
+export const softShadowGLSL = softShadow(
+  'float softShadow(float softness, vec2 shift, float grown, float sharpness, float place)',
+  'float',
+);
+export const softShadowWGSL = softShadow(
+  'fn softShadow(softness: f32, shift: vec2f, grown: f32, sharpness: f32, place: f32) -> f32',
+  'let',
+);
+
+/** Lets materials with SOFT_SHADOW have a `shadow_softness`. All others stay as they are. */
+function withSoftShadow(code, language) {
+  if (code.includes('SOFT_SHADOW')) return code;
+  const isGLSL = language === SHADERLANGUAGE_GLSL;
+  const [start, uniform, softness, thickness, offset, color] = isGLSL
+    ? [
+        'vec4 applyMsdf(',
+        'uniform float shadow_softness;',
+        'shadow_softness',
+        'outline_thickness',
+        'shadow_offset',
+        'shadow_color',
+      ]
+    : [
+        'fn applyMsdf(',
+        'uniform shadow_softness: f32;',
+        'uniform.shadow_softness',
+        'outline_thicknessValue',
+        'shadow_offsetValue',
+        'shadow_colorValue',
+      ];
+  const hard = 'tcolor = mix(scolor, tcolor, outline);';
+  const grown = `${thickness} - edge`;
+  const soft = `softShadow(${softness}, ${offset} / unitRange, 0.5 + ${grown}, screenPxRange, sigDistShdw + ${grown})`;
+  const shade = `${isGLSL ? 'vec4' : 'vec4f'}(${color}.rgb * ${color}.a, ${color}.a)`;
+  return code
+    .replace(
+      start,
+      `#ifdef SOFT_SHADOW
+${uniform}${isGLSL ? softShadowGLSL : softShadowWGSL}
+#endif
+${start}`,
+    )
+    .replace(
+      hard,
+      `#ifdef SOFT_SHADOW
+  tcolor += (1.0 - outline) * ${soft} * color.a * ${shade};
+#else
+  ${hard}
+#endif`,
+    );
 }
 
 /** What the text Elements of the engine need of a font. */

@@ -59,6 +59,7 @@ export const uiDefaults = {
     outlineThickness: 0,
     shadowColor: [0, 0, 0, 1],
     shadowOffset: [0, 0],
+    shadowSoftness: 0,
     useInput: false,
   },
   button: {
@@ -272,7 +273,7 @@ export function elementOptions(data) {
   if (kind === 'text') {
     const { text, key, fontSize, lineHeight, alignment, wrapLines } = settings;
     const { letterSpacing, autoSize, minFontSize, maxLines } = settings;
-    const { outlineColor, outlineThickness, shadowColor, shadowOffset } = settings;
+    const { outlineColor, outlineThickness, shadowColor, shadowOffset, shadowSoftness } = settings;
     Object.assign(options, {
       ...(key ? { key } : { text }),
       autoWidth: false,
@@ -293,6 +294,7 @@ export function elementOptions(data) {
       outlineThickness,
       shadowColor,
       shadowOffset,
+      shadowSoftness,
     });
   }
   return options;

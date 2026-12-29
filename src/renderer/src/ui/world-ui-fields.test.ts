@@ -28,9 +28,10 @@ const field = (name: string) =>
 
 it('has an outline and a shadow only for texts', () => {
   const names = ['Outline Color', 'Outline Thickness', 'Shadow Color', 'Shadow Offset'];
-  expect(names.map((name) => field(name).hidden)).toEqual([true, true, true, true]);
+  names.push('Shadow Softness');
+  expect(names.filter((name) => !field(name).hidden)).toEqual([]);
   element().setProperty('kind', 'text');
-  expect(names.map((name) => field(name).hidden)).toEqual([false, false, false, false]);
+  expect(names.filter((name) => !field(name).hidden)).toEqual(names);
   expect(field('Outline Color').querySelector('[aria-haspopup="dialog"]')).not.toBeNull();
 });
 

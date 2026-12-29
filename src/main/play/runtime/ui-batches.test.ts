@@ -206,7 +206,7 @@ it('draws texts with outlines and shadows of their own with one draw call', () =
   const red = text('Red', { outlineThickness: 0.5, outlineColor: [1, 0, 0, 0.8] });
   text('Plain', { outlineColor: [0, 1, 0, 1], shadowColor: [0, 1, 0, 1] });
   const alike = text('Alike', { outlineThickness: 0.5, outlineColor: [1, 0, 0, 0.8] });
-  text('Shadow', { shadowOffset: [1, 0.5], shadowColor: [0, 0, 1, 1] });
+  const shadow = text('Shadow', { shadowOffset: [1, 0.5], shadowColor: [0, 0, 1, 1] });
   image('Panel', 0);
   // The space is not there. Behind the numbers of the images come those of the first style, and so on.
   const slots = () => [0, 2, 4, 6, 8].map((quad) => rectangle(quad).slot);
@@ -227,6 +227,11 @@ it('draws texts with outlines and shadows of their own with one draw call', () =
     [0, ...range, ...none, ...none, ...none],
     [0, ...range, 0.005, -0.0025, 0, 0, ...none, 0, 0, 1, 1],
   ]);
+
+  shadow.element!.shadowSoftness = 0.5;
+  shadow.element!.shadowOffset = new Vec2(0, 0);
+  expect(draw()).toEqual([4 * 2 + 1]);
+  expect(styles()[2]).toEqual([0, ...range, 0, 0, 0.5, 0, ...none, 0, 0, 1, 1]);
 
   alike.element!.outlineThickness = 1;
   expect(draw()).toEqual([4 * 2 + 1]);

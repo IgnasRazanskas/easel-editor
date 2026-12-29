@@ -291,7 +291,7 @@ it('puts UI elements where a new game would have them, and keeps their listeners
     {
       ...{ text: 'Bye', color: [1, 0, 0, 0.5], fontSize: 40, anchor: [0, 0, 1, 1] },
       ...{ alignment: [1, 0], outlineColor: [0, 0, 1, 0.5], outlineThickness: 1 },
-      ...{ shadowOffset: [0.5, -1], letterSpacing: 0.1 },
+      ...{ shadowOffset: [0.5, -1], shadowSoftness: 0.4, letterSpacing: 0.1 },
     },
     { spacing: [7, 0], padding: [2, 2, 2, 2] },
     400,
@@ -311,6 +311,7 @@ it('puts UI elements where a new game would have them, and keeps their listeners
   expect(find('label').element!.color.g).toBe(0);
   expect(find('label').element!.outlineColor).toMatchObject({ r: 0, b: 1, a: 0.5 });
   expect(find('label').element!.shadowOffset).toMatchObject({ x: 0.5, y: -1 });
+  expect(find('label').element!.shadowSoftness).toBe(0.4);
   expect(find('label').element!.letterSpacing).toBe(0.1);
 
   const other = createApp();
