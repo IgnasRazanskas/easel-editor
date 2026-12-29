@@ -374,3 +374,9 @@ it('draws the same for a picture that is taken between two frames, in its size',
   }
   expect(waiting.get('prerender')).toHaveLength(before);
 });
+
+it('leaves the engine alone while it looks for what casts a shadow, which is without a camera', () => {
+  image('Panel', 0);
+  expect(draw()).toEqual([1]);
+  expect(() => app.scene.fire('precull', null)).not.toThrow();
+});

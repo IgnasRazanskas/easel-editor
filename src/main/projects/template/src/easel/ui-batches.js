@@ -397,7 +397,8 @@ export function batchUi(app, elements, drawn) {
   const batches = new UiBatches(app, elements, drawn);
   // Now all of them are where they belong, and the engine has not looked at what is in the layer yet.
   app.scene.on('precull', (camera) => {
-    if (!camera.layers.includes(drawn.id)) return;
+    // There is no camera while the engine looks for what casts a shadow.
+    if (!camera?.layers.includes(drawn.id)) return;
     batches.update(camera.renderTarget ?? app.graphicsDevice);
   });
 }
