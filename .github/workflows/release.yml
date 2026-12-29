@@ -47,6 +47,7 @@ jobs:
           name: easel-${{ matrix.os }}
           path: |
             dist/*.exe
+            dist/*.zip
             dist/*.dmg
             dist/*.AppImage
           if-no-files-found: error

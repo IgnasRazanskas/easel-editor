@@ -51,7 +51,8 @@ you make is yours to edit, version and host as you like.
 ## Getting started
 
 1. Download the installer for Windows, macOS (Apple chips) or Linux from the
-   [releases page](https://github.com/IgnasRazanskas/easel-editor/releases).
+   [releases page](https://github.com/IgnasRazanskas/easel-editor/releases). To use Easel on Windows
+   without installing it, take the `windows-portable.zip`, extract all of it and start `Easel.exe`.
 2. Start Easel and choose **New Project**. It comes with a small scene and a sample script.
 3. Press **Play**.
 

@@ -16,7 +16,7 @@ npm run dev
 | `npm run dev`      | Starts the editor with hot reload                                            |
 | `npm run build`    | Builds into `out/`                                                           |
 | `npm start`        | Runs the built app                                                           |
-| `npm run package`  | Builds, and makes an installer for your system in `dist/`                    |
+| `npm run package`  | Builds, and makes the files of a release for your system in `dist/`          |
 | `npm test`         | Unit tests (Vitest)                                                          |
 | `npm run test:e2e` | Launches the built app and drives it (Playwright); run `npm run build` first |
 | `npm run check`    | Typecheck, lint, format check and unit tests, as CI does                     |

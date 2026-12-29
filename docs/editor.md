@@ -105,6 +105,10 @@ their commit on GitHub. Click a version to open or close it. The version that is
   these are marked **New**. The bottom of the side bar has the newest one, on every page, and **Download**
   there opens the page with the installers in the browser. Easel
   does not install an update itself: close it and run the new installer.
+- For Windows, that page also has `Easel-<version>-windows-portable.zip`, which needs no installation:
+  extract all of it to a folder and start `Easel.exe` there. To update, extract the new one to a new
+  folder and delete the old folder. Settings and the list of projects are in `%APPDATA%\easel-editor` of the
+  user, not in that folder, so they stay, and an installed Easel uses the same ones.
 - Easel looks for new versions when this window opens, when the window gets the focus an hour or more
   after that, and with **Check for Updates** on that page. It reads the list of releases of
   `https://github.com/IgnasRazanskas/easel-editor` over the internet, so an installed Easel needs no

@@ -18,8 +18,13 @@ asar: false
 # These programs come ready-made for each system.
 npmRebuild: false
 
+# The zip runs without installing. The "portable" target would unpack all of Easel at every start.
 win:
-  target: { target: nsis, arch: x64 }
+  target:
+    - { target: nsis, arch: x64 }
+    - { target: zip, arch: x64 }
+  artifactName: Easel-${version}-windows-portable.${ext}
+nsis:
   artifactName: Easel-${version}-windows-setup.${ext}
 mac:
   target: { target: dmg, arch: arm64 }
