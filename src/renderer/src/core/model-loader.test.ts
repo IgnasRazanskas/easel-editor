@@ -6,11 +6,13 @@ import {
   BLEND_NORMAL,
   FILTER_LINEAR_MIPMAP_LINEAR,
   FILTER_NEAREST,
+  LAYERID_UI,
   NullGraphicsDevice,
   SPRITE_RENDERMODE_SLICED,
   type Sprite,
   type AnimTrack,
   type AppBase,
+  type CameraComponent,
   type Entity,
   type StandardMaterial,
 } from 'playcanvas';
@@ -247,6 +249,53 @@ describe('the loader of games, with an imported model', () => {
       expect(bar.opacity).toBe(0.4);
       expect(bar.calculatedWidth).toBe(180);
     }
+  });
+
+  it('covers the window with UI that a camera of its own draws last', async () => {
+    const element = { type: 'element', anchor: [0, 0, 1, 0], margin: [10, 0, 10, 0] };
+    const hud = {
+      objects: [
+        {
+          id: 'hud',
+          name: 'Hud',
+          components: [{ type: 'screen', space: 'overlay', resolution: [600, 300], scaleBlend: 0 }],
+        },
+        { id: 'bar', name: 'Bar', parent: 'hud', components: [element] },
+        { id: 'eye', name: 'Eye', components: [{ type: 'camera', priority: 7 }] },
+      ],
+    };
+    const { width, height } = Object.assign(app.graphicsDevice.canvas, {
+      width: 1200,
+      height: 900,
+    });
+    app.graphicsDevice.fire('resizecanvas', width, height);
+    const root = await addScene(app, hud);
+    const screen = (root.findByName('Hud') as Entity).screen!;
+    const bar = (root.findByName('Bar') as Entity).element!;
+    expect(screen.screenSpace).toBe(true);
+    expect(screen.resolution.toArray()).toEqual([1200, 900]);
+    expect([screen.scale, bar.calculatedWidth]).toEqual([2, 580]);
+
+    const { cameras } = app.systems.camera as unknown as { cameras: CameraComponent[] };
+    const eye = (root.findByName('Eye') as Entity).camera!;
+    const overlay = cameras.at(-1)!;
+    expect(cameras).toEqual([eye, overlay]);
+    expect(bar.layers).toEqual(overlay.layers);
+    expect(eye.layers).not.toContain(bar.layers[0]);
+    expect(app.root.findByName(overlay.entity.name)).toBeNull();
+    app.fire('prerender');
+    expect(overlay.clearColorBuffer).toBe(false);
+    eye.enabled = false;
+    app.fire('prerender');
+    expect(overlay.clearColorBuffer).toBe(true); // nothing else draws
+
+    // A script puts more into it.
+    const item = await addPrefab(app, {
+      objects: [{ id: 'item', name: 'Item', components: [{ type: 'element' }] }],
+    });
+    expect(item.element!.layers).toEqual([LAYERID_UI]);
+    item.reparent(root.findByName('Hud')!);
+    expect(item.element!.layers).toEqual(overlay.layers);
   });
 
   it('displays a sprite frame and plays the native animation in scenes and prefabs', async () => {

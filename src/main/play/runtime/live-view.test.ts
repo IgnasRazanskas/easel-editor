@@ -248,6 +248,19 @@ it('reads components as in a file, with what the game changed in them', async ()
   expect(component(now, 'ears', 'audio-listener')).toMatchObject({ enabled: true });
 });
 
+it('tells what a script changed of UI that covers the window', async () => {
+  const hud = { type: 'screen', space: 'overlay', resolution: [1280, 720] };
+  await start([object('hud', hud), object('sign', { type: 'screen' })]);
+  const same = await view.answer({ watch: ['hud', 'sign'] });
+  expect(component(same, 'hud', 'screen')).toEqual(hud); // not the size of the window
+  find('hud').screen!.scaleBlend = 1;
+  find('hud').screen!.screenSpace = false;
+  find('sign').screen!.screenSpace = true;
+  const now = await view.answer({ watch: ['hud', 'sign'] });
+  expect(component(now, 'hud', 'screen')).toMatchObject({ space: 'world' });
+  expect(component(now, 'sign', 'screen')).toMatchObject({ space: 'overlay' });
+});
+
 it('names the files of meshes and materials, and tells which ones a script made', async () => {
   const load = (path: string, resource: StandardMaterial): Asset => {
     const asset = new Asset(path, 'material', { url: `/${path}` });

@@ -1,18 +1,32 @@
 import {
+  Color,
+  Entity,
   FITTING_BOTH,
   FITTING_NONE,
   FITTING_SHRINK,
   FITTING_STRETCH,
+  Layer,
+  LAYERID_UI,
   ORIENTATION_HORIZONTAL,
   ORIENTATION_VERTICAL,
+  SCALEMODE_BLEND,
+  SCALEMODE_NONE,
   SCROLL_MODE_BOUNCE,
   SCROLL_MODE_CLAMP,
   SCROLL_MODE_INFINITE,
+  SORTMODE_MANUAL,
 } from 'playcanvas';
+import { cameraSettings } from './lighting.js';
 import { frameIndex } from './sprites.js';
 
 export const uiDefaults = {
-  screen: { enabled: true, resolution: [320, 180], priority: 0 },
+  screen: {
+    enabled: true,
+    space: 'world',
+    resolution: [320, 180],
+    scaleBlend: 0.5,
+    priority: 0,
+  },
   element: {
     enabled: true,
     kind: 'image',
@@ -135,9 +149,66 @@ export function addControls(entity, components, entities) {
   }
 }
 
+/**
+ * What the engine calls the settings of a Screen, in the order in which one that is there already has to
+ * get them. An overlay has the size of the window, and its `resolution` is the one that it is made for.
+ */
+export function screenOptions(data) {
+  const { enabled, space, resolution, scaleBlend, priority } = { ...uiDefaults.screen, ...data };
+  const isOverlay = space === 'overlay';
+  return {
+    enabled,
+    priority,
+    cull: isOverlay,
+    screenSpace: isOverlay,
+    scaleMode: isOverlay ? SCALEMODE_BLEND : SCALEMODE_NONE,
+    ...(isOverlay ? { scaleBlend, referenceResolution: resolution } : { resolution }),
+  };
+}
+
 export function addScreen(entity, data) {
-  const { enabled, resolution, priority } = { ...uiDefaults.screen, ...data };
-  entity.addComponent('screen', { enabled, resolution, priority, screenSpace: false });
+  entity.addComponent('screen', screenOptions(data));
+}
+
+const overlays = new WeakMap();
+
+/**
+ * The layer of the UI that covers the window, and the camera that draws only that. It comes after all
+ * others and fills the window, so the UI is there once with a split screen, and without the effects of
+ * a camera. Nothing in the game finds it by looking through the entities.
+ */
+export function overlayUi(app) {
+  const known = overlays.get(app);
+  if (known) return known;
+  const layer = new Layer({ name: 'Overlay UI', transparentSortMode: SORTMODE_MANUAL });
+  app.scene.layers.push(layer);
+  // Like the root of an app, but apart from the one of the game.
+  const root = new Entity('Overlay UI', app);
+  root._enabledInHierarchy = true;
+  const eye = new Entity('Overlay UI Camera', app);
+  eye.addComponent('camera', {
+    layers: [layer.id],
+    priority: Number.MAX_SAFE_INTEGER,
+    clearColor: Color.BLACK,
+    clearColorBuffer: false,
+    clearDepthBuffer: false,
+  });
+  root.addChild(eye);
+  const { camera } = eye;
+  app.on('prerender', () => {
+    // A menu can be all that there is. Then nothing else removes the picture before.
+    const isAlone = !app.systems.camera.cameras.some((c) => c !== camera && !c.renderTarget);
+    if (camera.clearColorBuffer !== isAlone) camera.clearColorBuffer = isAlone;
+    camera.gammaCorrection = cameraSettings(app).gammaCorrection;
+  });
+  const overlay = { layer, camera };
+  overlays.set(app, overlay);
+  return overlay;
+}
+
+/** Whether a camera is the one of {@link overlayUi}. */
+export function isOverlayCamera(camera) {
+  return overlays.get(camera.system.app)?.camera === camera;
 }
 
 /** A split anchor stretches just that axis. Preserve the Transform on the fixed axes. */
@@ -176,8 +247,19 @@ export function elementOptions(data) {
 
 export function addElement(entity, data) {
   entity.addComponent('element', elementOptions(data));
-  if (entity.element.system.app.elementInput) routeInput(entity.element);
-  return entity.element;
+  const { element } = entity;
+  // It can get into another Screen later, as with a prefab that a script adds to one.
+  element.on('set:screen', () => chooseLayer(element));
+  element.on('screen:set:screenspace', () => chooseLayer(element));
+  chooseLayer(element);
+  if (element.system.app.elementInput) routeInput(element);
+  return element;
+}
+
+function chooseLayer(element) {
+  const isOverlay = element.screen?.screen.screenSpace === true;
+  const id = isOverlay ? overlayUi(element.system.app).layer.id : LAYERID_UI;
+  if (element.layers[0] !== id) element.layers = [id];
 }
 
 /** Keep native bubbling to Button and Scroll View, but skip the raw gameplay devices. */

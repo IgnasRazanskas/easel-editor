@@ -32,6 +32,7 @@ import {
   buttonOptions,
   elementOptions,
   layoutGroupOptions,
+  screenOptions,
   scrollViewOptions,
   uiDefaults,
 } from '../../projects/template/src/easel/world-ui.js';
@@ -243,6 +244,14 @@ const TEXT = {
   wrapLines: ['wrapLines'],
 };
 
+const SCREEN = { resolution: ['resolution'], priority: ['priority'] };
+const OVERLAY = {
+  // The other one is that of the window.
+  resolution: ['referenceResolution'],
+  scaleBlend: ['scaleBlend'],
+  priority: ['priority'],
+};
+
 const LAYOUT = {
   orientation: [
     'orientation',
@@ -365,13 +374,12 @@ const READERS = {
     return isChanged ? { slots } : {};
   },
   screen: (_reading, screen, source, isNew) => {
-    const expected = { ...uiDefaults.screen, ...source };
-    return changesOf(
-      screen,
-      expected,
-      { resolution: ['resolution'], priority: ['priority'] },
-      isNew,
-    );
+    const space = screen.screenSpace ? 'overlay' : 'world';
+    const fields = screen.screenSpace ? OVERLAY : SCREEN;
+    return {
+      ...changesOf(screen, screenOptions({ ...source, space }), fields, isNew),
+      ...(space === (source.space ?? uiDefaults.screen.space) ? {} : { space }),
+    };
   },
   element: ({ app }, element, source, isNew) => {
     const kind = isNew ? element.type : (source.kind ?? uiDefaults.element.kind);

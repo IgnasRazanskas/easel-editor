@@ -1,6 +1,8 @@
 # Game UI
 
-For signs and menus attached to objects, see [PlayCanvas world UI](world-ui.md).
+For signs and menus attached to objects, see [PlayCanvas world UI](world-ui.md). A HUD, touch controls or a
+menu can also be made of objects in the editor, as an [overlay](world-ui.md#overlay), instead of Vue or
+[beside it](world-ui.md#overlay-and-vue).
 
 **File ▸ New Project** includes a Vue 3 app above the game canvas. It first shows a
 [loading screen](#loading-screen) while the game loads. Press **Play** to see

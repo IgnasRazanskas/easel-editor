@@ -7,9 +7,12 @@ import {
   PROJECTION_PERSPECTIVE,
   RENDERSTYLE_SOLID,
   RENDERSTYLE_WIREFRAME,
+  SCALEMODE_BLEND,
+  SCALEMODE_NONE,
   Vec2,
   Vec3,
   Vec4,
+  type AppBase,
   type GraphNode,
   type Material,
   type Mesh,
@@ -17,6 +20,7 @@ import {
   type ParticleSystemComponent as PcParticleSystem,
   type RenderComponent,
   type RenderComponentSystem,
+  type ScreenComponent,
   type Texture,
 } from 'playcanvas';
 import {
@@ -37,6 +41,7 @@ import {
   addElement,
   elementFile,
   bindElementAsset,
+  type UiSettings,
 } from '../../../main/projects/template/src/easel/world-ui.js';
 import { findBuiltinMesh, type BuiltinPrimitive } from '../../../shared/builtin-assets';
 import { CameraComponent } from '../core/components/camera';
@@ -50,7 +55,9 @@ import type { Vec3 as Vec3Tuple } from '../core/math';
 import type { Scene, SceneChange } from '../core/scene';
 import type { EmitterShape } from './emitter-shape';
 import { marksOf, type IconMark } from './camera-icons';
+import type { Size } from './camera-preview-size';
 import { bonesOf, type SceneAssets } from './scene-assets';
+import { isInOverlay } from './ui-bounds';
 import type { IconKind } from './view-options';
 
 export interface MaterialSlot {
@@ -97,6 +104,8 @@ export class SceneSync {
   private particleLoop: boolean | null = null;
   /** The layers of the camera whose picture is being drawn, or null for the scene view. */
   private gameLayers: ReadonlySet<string> | null = null;
+  /** The size of the window whose overlay UI is being drawn, or null for all other pictures. */
+  private gameWindow: Size | null = null;
   /** The loaded textures of effects, which a still picture needs at once. */
   private readonly particleTextures = new Map<string, Texture>();
   private readonly disposers: (() => void)[] = [];
@@ -176,8 +185,11 @@ export class SceneSync {
     ): boolean => !!component?.enabled && !this.isLeftOut(object, component);
     for (const [object, entity] of this.entities) {
       if (entity.render) entity.render.enabled = this.isDrawn(object);
-      if (entity.element)
-        entity.element.enabled = isOn(object, object.getComponentByType('element'));
+      if (entity.element) {
+        // No camera of the game draws what covers the window.
+        const isCovering = this.gameLayers && !this.gameWindow && isInOverlay(object);
+        entity.element.enabled = isOn(object, object.getComponentByType('element')) && !isCovering;
+      }
       if (entity.sprite) entity.sprite.enabled = isOn(object, object.getComponent(SpriteComponent));
       if (entity.particlesystem) {
         const source = object.getComponent(ParticleSystemComponent);
@@ -194,11 +206,14 @@ export class SceneSync {
    * Calls `draw` with the objects as the game shows them to a camera of these layers: with their
    * materials and shadows, also those hidden in the scene view, and with the effects that start by
    * themselves as they are a moment after the start.
+   * @param window If given, the overlay UI covers a window of this size, as `overlayUi` draws it.
+   *   Otherwise it is not there.
    */
-  drawAsGame(layers: ReadonlySet<string>, draw: () => void): void {
+  drawAsGame(layers: ReadonlySet<string>, draw: () => void, window: Size | null = null): void {
     const { renderStyle, shadows, plainMaterials, materialOverride } = this;
     const stills: Entity[] = [];
     this.gameLayers = layers;
+    this.gameWindow = window;
     this.setWireframe(false);
     this.setShadows(true);
     this.setPlainMaterials(false);
@@ -208,16 +223,65 @@ export class SceneSync {
       for (const [object, entity] of this.entities) {
         if (!entity.particlesystem && this.addStillParticles(object, entity)) stills.push(entity);
       }
-      draw();
+      if (window) this.coverWindow(window, draw);
+      else draw();
     } finally {
       for (const entity of stills) entity.removeComponent('particlesystem');
       this.gameLayers = null;
+      this.gameWindow = null;
       this.setWireframe(renderStyle === RENDERSTYLE_WIREFRAME);
       this.setShadows(shadows);
       this.setPlainMaterials(plainMaterials);
       this.setMaterialOverride(materialOverride);
       this.refreshVisibility();
     }
+  }
+
+  /** Whether the game shows UI that covers the window. */
+  hasOverlays(): boolean {
+    return !this.overlays().next().done;
+  }
+
+  /** The Screens that cover the window in the game. In the scene view they stand in the world. */
+  private *overlays(): Generator<[ScreenComponent, UiSettings['screen']]> {
+    for (const [object, { screen }] of this.entities) {
+      if (!screen || !object.enabledInHierarchy) continue;
+      const data = object.getComponentByType('screen')?.allProperties() as
+        Partial<UiSettings['screen']> | undefined;
+      if (data?.space === 'overlay') yield [screen, data as UiSettings['screen']];
+    }
+  }
+
+  private coverWindow({ width, height }: Size, draw: () => void): void {
+    const overlays = [...this.overlays()];
+    try {
+      for (const [screen, { resolution, scaleBlend }] of overlays) {
+        screen.screenSpace = true;
+        screen.scaleMode = SCALEMODE_BLEND;
+        screen.scaleBlend = scaleBlend;
+        // The engine takes the size of the canvas. The last setter applies the one that is here.
+        screen.resolution.set(width, height);
+        screen.referenceResolution = new Vec2(...resolution);
+      }
+      if (overlays[0]) this.settleLayouts(overlays[0][0].system.app);
+      draw();
+    } finally {
+      for (const [screen, { resolution }] of overlays) {
+        screen.screenSpace = false;
+        screen.scaleMode = SCALEMODE_NONE;
+        screen.resolution = new Vec2(...resolution);
+      }
+      if (overlays[0]) this.settleLayouts(overlays[0][0].system.app);
+    }
+  }
+
+  /** Arranges the children of Layout Groups now, which the engine otherwise does with the next frame. */
+  private settleLayouts(app: AppBase): void {
+    this.root.syncHierarchy();
+    const { layoutgroup } = app.systems as unknown as {
+      layoutgroup?: { _onPostUpdate(): void };
+    };
+    layoutgroup?._onPostUpdate();
   }
 
   /** Gives an entity the particles of one moment, for a picture. Returns whether it did. */
@@ -765,7 +829,8 @@ export class SceneSync {
     }
     const data = source.allProperties();
     if (!entity.screen) {
-      addScreen(entity, data);
+      // Also one that covers the window in the game stands in the world here, where it can be edited.
+      addScreen(entity, { ...data, space: 'world' });
       return;
     }
     // Changed in place: a new Screen would rebuild all Elements below it, on each move of a drag.

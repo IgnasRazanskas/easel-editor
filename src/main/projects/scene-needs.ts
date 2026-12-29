@@ -60,6 +60,15 @@ const FEATURES: readonly Feature[] = [
       'This game has animation clips with events, but its files of Easel are too old to tell ' +
       'scripts about them. What the scripts do then, such as playing a sound, would not happen.',
   },
+  {
+    api: 9,
+    isUsedBy: ({ components }) =>
+      Array.isArray(components) &&
+      components.some((c) => isRecord(c) && c['type'] === 'screen' && c['space'] === 'overlay'),
+    without:
+      'This game has UI that covers the window, but its files of Easel are too old to show it there. ' +
+      'It would stand in the scene like a sign.',
+  },
 ];
 
 /** Whether an animation graph plays several clips at once. */

@@ -23,6 +23,7 @@ import {
   elementFile,
   elementOptions,
   layoutGroupOptions,
+  screenOptions,
   scrollViewOptions,
   uiDefaults,
 } from '../../projects/template/src/easel/world-ui.js';
@@ -207,7 +208,7 @@ const UPDATES = {
     return true;
   },
   screen: (_context, { screen }, from, to) => {
-    const options = ({ type: _type, ...data }) => vectors({ ...uiDefaults.screen, ...data });
+    const options = (data) => vectors(without(screenOptions(data), 'enabled'));
     assignChanges(screen, options(from), options(to));
     return true;
   },

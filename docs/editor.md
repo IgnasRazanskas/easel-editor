@@ -351,8 +351,8 @@ objects added to an instance and objects that something was removed from.
   component of that `lightType`), **Particle System** (a flame that plays in the Scene view while selected),
   **Audio** ▸ Sound, Audio Listener (an object with a Sound or
   Audio Listener component), and **3D Object** ▸ Cube, Sphere, Capsule, Cylinder, Cone, Plane,
-  Torus, and **UI** ▸ Screen, Panel, Image, Text, Button, Group, Layout Group, Scroll View
-  ([templates](world-ui.md#ui-templates) of world UI). Each entry has a small icon before its
+  Torus, and **UI** ▸ Screen, Overlay Screen, Panel, Image, Text, Button, Group, Layout Group, Scroll View
+  ([templates](world-ui.md#ui-templates) of UI in the world or over the window). Each entry has a small icon before its
   name, the one its object gets in the tree (the meshes show their shape; **3D Object** a mesh;
   **UI** and its entries the UI window). Right-clicking an object makes the new one its
   child. The other entries of the right-click menu have no icons, except the colors in **Color**.
@@ -2000,7 +2000,8 @@ shows it when it starts, unsaved changes included. Nothing has to be selected.
 
 - **Cameras.** All enabled [Camera](scene-format.md#camera) components on enabled objects draw, the lowest
   `priority` first, each in its `rect`. One with `clearColorBuffer` off is put over the pictures before it, so
-  split screens, minimaps and overlay cameras look as they are set up.
+  split screens, minimaps and overlay cameras look as they are set up. [Overlay UI](world-ui.md#overlay) is
+  over all of them, and is shown on black if there is no camera.
 - **Shape.** As **Fill mode** says: `fill-window` fills the tab, `keep-aspect` fits the `width` and `height`
   inside it between black bars, and `none` is `width` by `height` pixels, made smaller if the tab is. With
   **Resolution** `fixed` it is drawn with that many pixels and stretched. Its longest side is never drawn with

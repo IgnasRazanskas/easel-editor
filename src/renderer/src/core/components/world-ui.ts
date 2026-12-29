@@ -11,6 +11,7 @@ export const uiReferences = new Set(['imageEntity', 'viewport', 'content']);
 const fitting = ['none', 'stretch', 'shrink', 'both'];
 
 export const uiChoices: Record<string, string[]> = {
+  space: ['world', 'overlay'],
   kind: ['image', 'text', 'group'],
   orientation: ['horizontal', 'vertical'],
   widthFitting: fitting,
@@ -21,6 +22,7 @@ export const uiChoices: Record<string, string[]> = {
 export const uiRanges: Record<string, { min?: number; max?: number; integer?: boolean }> = {
   priority: { min: 0, max: 127, integer: true },
   resolution: { min: 1, integer: true },
+  scaleBlend: { min: 0, max: 1 },
   anchor: { min: 0, max: 1 },
   pivot: { min: 0, max: 1 },
   alignment: { min: 0, max: 1 },

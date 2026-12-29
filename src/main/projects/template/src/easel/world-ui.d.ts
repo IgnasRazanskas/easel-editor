@@ -1,11 +1,20 @@
-import type { Asset, ElementComponent, Entity } from 'playcanvas';
+import type { AppBase, Asset, CameraComponent, ElementComponent, Entity, Layer } from 'playcanvas';
 
 type Pair = [number, number];
 type Quad = [number, number, number, number];
 type Fitting = 'none' | 'stretch' | 'shrink' | 'both';
 
 export interface UiSettings {
-  screen: { enabled: boolean; resolution: Pair; priority: number };
+  screen: {
+    enabled: boolean;
+    /** In the scene, or over the whole window. */
+    space: 'world' | 'overlay';
+    /** Its size. An overlay has the size of the window, and this is the one that it is made for. */
+    resolution: Pair;
+    /** Whether an overlay grows with the width of the window (0), its height (1) or both. */
+    scaleBlend: number;
+    priority: number;
+  };
   element: {
     enabled: boolean;
     kind: 'group' | 'image' | 'text';
@@ -73,6 +82,8 @@ export function addControls(
   entities: Map<string, Entity>,
 ): void;
 export function addScreen(entity: Entity, data: object): void;
+export function overlayUi(app: AppBase): { layer: Layer; camera: CameraComponent };
+export function isOverlayCamera(camera: CameraComponent): boolean;
 export function addElement(entity: Entity, data: object): ElementComponent;
 export function elementFile(data: object): string | null | undefined;
 export function bindElementAsset(

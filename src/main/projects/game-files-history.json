@@ -31,6 +31,7 @@
     "8f44bd1091c773b7",
     "a7529017f495232c",
     "b577570652004581",
+    "c9f6459ca49b61b4",
     "cdaba2dc699527ed",
     "d94e44ba89fe515c",
     "dc475b047e23ac83",
@@ -48,6 +49,7 @@
     "bb5af1cb71850084",
     "e01b7a534107c788",
     "e7185c8164beae03",
+    "e896e1f89e5177a5",
     "e9f3201e763024a3"
   ],
   "src/easel/game-settings.d.ts": [
@@ -238,10 +240,16 @@
     "dba8bbaeeb97a6dd",
     "de2d8b9da93530f9"
   ],
-  "src/easel/world-ui.d.ts": ["280b591247bd8149", "4535922cb869bcca", "b390d95e2e910a3b"],
+  "src/easel/world-ui.d.ts": [
+    "280b591247bd8149",
+    "4535922cb869bcca",
+    "763b1a2c929bce78",
+    "b390d95e2e910a3b"
+  ],
   "src/easel/world-ui.js": [
     "0327e4b8f53eee0a",
     "059065554726b4c5",
+    "9553fc295f3d008c",
     "a85c45d1555cab8d",
     "c978093f077829d1",
     "d28ecfb8f2da1c03"

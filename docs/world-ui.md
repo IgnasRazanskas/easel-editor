@@ -1,8 +1,14 @@
-# World UI
+# World UI and overlay UI
 
-Use native PlayCanvas UI for a health bar on an enemy, a sign or a menu in the 3D scene.
-The camera sees it from the front (local +Z), at the size and angle set by the Transform.
-For a browser overlay, see [Vue UI](ui.md).
+Native PlayCanvas UI is made of objects in the scene, with a **Screen** at the top. Its **Space** says
+where it is:
+
+- **World** (default): in the 3D scene, for a health bar on an enemy, a sign or a menu on a wall.
+  The camera sees it from the front (local +Z), at the size and angle set by the Transform.
+- **Overlay**: over the whole window, for a HUD, touch controls or a menu. See [Overlay](#overlay).
+
+The [Vue interface](ui.md) is the other way to make what covers the window. A game can use either or
+[both](#overlay-and-vue).
 
 Select an object in the Hierarchy and use **Inspector ▸ Add Component ▸ UI ▸ Screen**.
 Create children and use **Add Component ▸ UI ▸ Element** on each. Edit these components
@@ -53,20 +59,21 @@ ready-made objects, so a menu does not have to be built component by component. 
 object creates the template as its child; each template is one undo step and is selected after.
 They are written to the `objects` of the scene like any others (see the example above).
 
-| Entry        | Creates                                                                                                                                                                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Screen       | `Screen`: a Screen component of 320 by 180 and a Transform scale of `[0.01, 0.01, 0.01]` (3.2 by 1.8 world units)                                                                                                                             |
-| Panel        | `Panel`: an image Element of 200 by 120, color `[0.12, 0.15, 0.2, 1]`                                                                                                                                                                         |
-| Image        | `Image`: an image Element of 100 by 100, white, with no image yet                                                                                                                                                                             |
-| Text         | `Text`: a text Element of 160 by 32 showing `Text`                                                                                                                                                                                            |
-| Button       | `Button`: an image Element of 160 by 48, color `[0.25, 0.45, 0.85, 1]`, with a Button component, and a child `Label`, a text Element stretched over it, showing `Button`                                                                      |
-| Group        | `Group`: an invisible group Element of 200 by 200                                                                                                                                                                                             |
-| Layout Group | `Layout Group`: a group Element of 200 by 200 with a Layout Group component, `spacing` `[8, 8]`                                                                                                                                               |
-| Scroll View  | `Scroll View`: an image Element of 200 by 150 with **Mask** on and a Scroll View component whose **Content** is its child `Content`, a group Element of 200 by 300 anchored at the top left with a vertical Layout Group (`spacing` `[0, 8]`) |
+| Entry          | Creates                                                                                                                                                                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Screen         | `Screen`: a Screen component of 320 by 180 and a Transform scale of `[0.01, 0.01, 0.01]` (3.2 by 1.8 world units)                                                                                                                             |
+| Overlay Screen | `Overlay Screen`: a Screen component with **Space** `overlay` and a **Resolution** of 1280 by 720, for UI that [covers the window](#overlay). Its Transform scale of `[0.01, 0.01, 0.01]` is only for the Scene view                          |
+| Panel          | `Panel`: an image Element of 200 by 120, color `[0.12, 0.15, 0.2, 1]`                                                                                                                                                                         |
+| Image          | `Image`: an image Element of 100 by 100, white, with no image yet                                                                                                                                                                             |
+| Text           | `Text`: a text Element of 160 by 32 showing `Text`                                                                                                                                                                                            |
+| Button         | `Button`: an image Element of 160 by 48, color `[0.25, 0.45, 0.85, 1]`, with a Button component, and a child `Label`, a text Element stretched over it, showing `Button`                                                                      |
+| Group          | `Group`: an invisible group Element of 200 by 200                                                                                                                                                                                             |
+| Layout Group   | `Layout Group`: a group Element of 200 by 200 with a Layout Group component, `spacing` `[8, 8]`                                                                                                                                               |
+| Scroll View    | `Scroll View`: an image Element of 200 by 150 with **Mask** on and a Scroll View component whose **Content** is its child `Content`, a group Element of 200 by 300 anchored at the top left with a vertical Layout Group (`spacing` `[0, 8]`) |
 
-Everything but a Screen has to be inside of one. When the parent (or an object it is inside of)
-is not a Screen, the editor creates a `Screen` there first and puts the template in it, in the same
-undo step. A template made inside a Screen or inside any of its Elements is not wrapped. Text and
+Everything but the two Screens has to be inside of one. When the parent (or an object it is inside of)
+is not a Screen, the editor creates a `Screen` in the world there first and puts the template in it, in
+the same undo step. For a HUD, create the **Overlay Screen** first and right-click it. A template made inside a Screen or inside any of its Elements is not wrapped. Text and
 labels use the first TrueType font of the project (by path), or no font if there is none, in which
 case nothing is drawn until **Font** is set in the Inspector. The sizes, colors and spacing above
 are only starting values; edit them in the Inspector.
@@ -78,6 +85,132 @@ Screen. **Resolution** holds positive integers for width and height in local uni
 **Priority** is an integer from 0 to 127. Higher values draw later. Use Transform scale
 to size the interface and rotate the parent to face the camera. It does not automatically
 follow the camera. Put Elements below the Screen on separate objects.
+
+| Field        | Default      | Meaning                                                                                        | Values                   |
+| ------------ | ------------ | ---------------------------------------------------------------------------------------------- | ------------------------ |
+| `space`      | `"world"`    | Whether it is in the 3D scene or covers the window                                             | `"world"`, `"overlay"`   |
+| `resolution` | `[320, 180]` | Its size in local units. For an overlay, the size of the window that it is made for            | integers of at least 1   |
+| `scaleBlend` | `0.5`        | Only for an overlay: whether it grows with the width of the window (0), its height (1) or both | 0 to 1                   |
+| `priority`   | `0`          | Higher values draw later, over lower ones of the same space                                    | an integer from 0 to 127 |
+
+### Overlay
+
+Set **Space** to **Overlay**, or create **UI ▸ Overlay Screen**, for UI that covers the window. All
+Elements, Buttons, Layout Groups, Scroll Views, anchors and translations work as in the world, and a
+prefab such as a button can be put into both kinds of Screen.
+
+This is a HUD with a score at the top left and a jump button at the bottom right:
+
+```json
+[
+  {
+    "id": "hud",
+    "name": "Hud",
+    "parent": null,
+    "components": [
+      { "type": "transform", "scale": [0.01, 0.01, 0.01] },
+      { "type": "screen", "space": "overlay", "resolution": [1280, 720] }
+    ]
+  },
+  {
+    "id": "score",
+    "name": "Score",
+    "parent": "hud",
+    "components": [
+      { "type": "transform", "position": [32, -24, 0] },
+      {
+        "type": "element",
+        "kind": "text",
+        "font": "fonts/Label.ttf",
+        "text": "Score 0",
+        "width": 300,
+        "anchor": [0, 1, 0, 1],
+        "pivot": [0, 1],
+        "alignment": [0, 1]
+      }
+    ]
+  },
+  {
+    "id": "jump",
+    "name": "Jump",
+    "parent": "hud",
+    "components": [
+      { "type": "transform", "position": [-40, 40, 0] },
+      { "type": "element", "width": 160, "height": 160, "anchor": [1, 0, 1, 0], "pivot": [1, 0] },
+      { "type": "button" }
+    ]
+  }
+]
+```
+
+- **Anchor every Element** to the corner, edge or middle where it belongs. Windows have other shapes
+  than the **Resolution**, and only the anchors keep an Element in its place then. Without them,
+  everything is measured from the middle.
+- **Size.** In a window of the size of **Resolution**, one local unit is one pixel of the canvas. In others, the UI
+  grows and shrinks with the window. **Scale Blend** says with what: `0` only with its width, `1` only
+  with its height, and `0.5` with both evenly. In a window of 2560 by 1440, everything of a 1280 by 720
+  Screen is twice as large. Use `1` for a HUD of a game in landscape and `0` for one in portrait, so
+  that nothing is cut off on that axis.
+- **It covers the whole window** and is drawn once, after all cameras. It is not in the part of one camera
+  with a [split screen](scene-format.md#camera), needs no camera, and gets no
+  [post-processing](post-processing.md) and no tone mapping. All overlays are above all world UI, also
+  above one with a higher **Priority**.
+- **The Transform of the Screen has no meaning in the game**, nor that of its parents. It only says where
+  the overlay is in the Scene view.
+- **Input** is as for [Elements](#element) in the world. An overlay gets a click before the world UI behind
+  it, and a click on empty space goes to the game. Nothing in it can be clicked while a script
+  [locks the mouse](ui.md#looking-around-with-a-locked-mouse), so unlock it for a menu.
+- **Show and hide it** with `entity.enabled` of the Screen or of an object in it, from a script on another
+  object: scripts of an object that is off do not run.
+
+In the Scene view an overlay stands in the world, at its **Resolution**, like a sign, to be edited with the
+same [handles](#rect-gizmo). Move and scale it to where it is out of the way. The
+[Game tab](editor.md#the-game-tab-without-a-game) shows it over the picture of the cameras as in the game,
+with the size of that panel. While a game runs in the editor, the Scene view does not show overlays, only
+the rectangles of selected ones. The preview of a selected camera and the picture of the project never have
+them.
+
+To change what an overlay shows, a script on one of its objects sets the Element:
+
+```js
+import { Script } from 'playcanvas';
+
+export class ScoreText extends Script {
+  static scriptName = 'scoreText';
+
+  initialize() {
+    this.app.on('score', this.show, this);
+    this.once('destroy', () => this.app.off('score', this.show, this));
+  }
+
+  show(score) {
+    this.entity.element.text = `Score ${score}`;
+  }
+}
+```
+
+There is no joystick, text field, or way to go through buttons with the keyboard or a gamepad. An overlay
+does not keep clear of the notch of a phone, so leave room at the edges. It is not shown only on phones by
+itself: check `pc.platform.touch` in a script (`import { platform } from 'playcanvas'`).
+
+A game made with an older Easel has files in `src/easel/` that do not know `space`, and would show the UI in
+the world. Play shows it right anyway. **Build Game** offers to
+[update the files](packages.md#what-a-package-needs), which `npm run dev` and `npm run build` need too.
+
+### Overlay and Vue
+
+The [Vue interface](ui.md) is part of the page and always above the canvas, so above every overlay. Where it
+has nothing, or only text without `data-ui`, clicks and touches go through to the overlay. A game can have
+its HUD in Vue and its touch controls in an overlay. Do not put a Vue button over them, and turn the overlay
+off while a Vue menu is open, for example with `hud.enabled = game.playing` in the `update` of a
+script on another object.
+
+|                    | Overlay                                                     | Vue                                                       |
+| ------------------ | ----------------------------------------------------------- | --------------------------------------------------------- |
+| Made with          | Objects in the editor, and prefabs                          | Files in `src/ui/`, with HTML and CSS                     |
+| Good for           | HUDs, touch controls, simple menus                          | Forms, settings, long or styled text, CSS animations      |
+| Changed by scripts | Directly, such as `entity.element.text`                     | Through the state in [`game.js`](ui.md#state-and-actions) |
+| Sharpness          | That of the canvas, see [Max Pixel Ratio](game-settings.md) | That of the display                                       |
 
 ### Screen bounds
 

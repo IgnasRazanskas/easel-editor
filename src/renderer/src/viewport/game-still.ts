@@ -14,7 +14,25 @@ import {
 export interface GameStillHost extends CameraShotHost {
   /** The cameras that the game shows, in the order they draw. Or why there is no picture. */
   cameras(): PreviewedCamera[] | string;
+  /** Whether there is UI that covers the window. */
+  hasOverlays(): boolean;
   settings(): GameSettings;
+}
+
+/** From the top left. */
+interface Place {
+  x: number;
+  y: number;
+}
+
+const WHOLE: Place = { x: 0, y: 0 };
+
+/** What one camera adds to the picture. */
+interface Part {
+  image: ImageData;
+  area: Place;
+  /** It has see-through parts. */
+  isOverlay: boolean;
 }
 
 /**
@@ -53,7 +71,7 @@ export class GameStill {
     this.canvas,
     this.message,
   );
-  /** One for each camera, so that all are drawn in the same frame. */
+  /** One for each camera, and one for the overlay UI, so that all are drawn in the same frame. */
   private shots: CameraShot[] = [];
   private readonly schedule = new RedrawSchedule();
   /** The cameras and the size of the picture that is shown or on its way. */
@@ -81,6 +99,7 @@ export class GameStill {
     if (!this.element.checkVisibility({ visibilityProperty: true })) return this.invalidate();
     const cameras = this.host.cameras();
     if (typeof cameras === 'string') return this.say(cameras);
+    const hasOverlays = this.host.hasOverlays();
     this.message.hidden = true;
     const { clientWidth, clientHeight } = this.element;
     const size = gamePictureSize(
@@ -98,7 +117,7 @@ export class GameStill {
       this.shown = { cameras: cameras.map(({ camera }) => camera), size: pixels };
       this.invalidate();
     }
-    if (this.schedule.isDue(now, this.isReading)) void this.draw(cameras, this.shown!);
+    if (this.schedule.isDue(now, this.isReading)) void this.draw(cameras, hasOverlays, this.shown!);
   }
 
   dispose(): void {
@@ -125,18 +144,20 @@ export class GameStill {
     );
   }
 
-  /** Draws every camera and puts their pictures on top of each other. */
+  /** Draws every camera, and the UI over them, and puts their pictures on top of each other. */
   private async draw(
     cameras: readonly PreviewedCamera[],
+    hasOverlays: boolean,
     shown: NonNullable<GameStill['shown']>,
   ): Promise<void> {
     this.isReading = true;
     try {
-      while (this.shots.length < cameras.length) {
+      const count = cameras.length + (hasOverlays ? 1 : 0);
+      while (this.shots.length < count) {
         this.shots.push(new CameraShot(this.host, 'Game Picture'));
       }
-      for (const unused of this.shots.splice(cameras.length)) unused.dispose();
-      const parts = cameras.map((previewed, i) => {
+      for (const unused of this.shots.splice(count)) unused.dispose();
+      const parts = cameras.map((previewed, i): Promise<Part> => {
         const { camera } = previewed;
         const area = areaInPicture(camera.rect, shown.size);
         const isOverlay = !camera.clearColorBuffer;
@@ -146,6 +167,10 @@ export class GameStill {
           isOverlay,
         }));
       });
+      if (hasOverlays) {
+        const ui = this.shots[cameras.length]!.takeOverlays(shown.size);
+        parts.push(ui.then((image) => ({ image, area: WHOLE, isOverlay: true })));
+      }
       const taken = await Promise.all(parts);
       // Other cameras or another size may be shown by now.
       if (this.shown !== shown || this.isDisposed) return;
@@ -157,10 +182,7 @@ export class GameStill {
     }
   }
 
-  private compose(
-    parts: readonly { image: ImageData; area: { x: number; y: number }; isOverlay: boolean }[],
-    { width, height }: Size,
-  ): void {
+  private compose(parts: readonly Part[], { width, height }: Size): void {
     // Also clears what was there.
     this.canvas.width = width;
     this.canvas.height = height;

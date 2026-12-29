@@ -53,6 +53,18 @@ export function framedCorners(entities: ReadonlySet<Entity>): PcVec3[] {
   ]);
 }
 
+/** The object with the Screen that an object is in, which can be itself. Of nested ones, the nearest. */
+function screenOf(object: GameObject): GameObject | null {
+  let node: GameObject | null = object;
+  while (node && !node.hasComponent('screen')) node = node.parent;
+  return node;
+}
+
+/** Whether an object is part of UI that covers the window in the game. */
+export function isInOverlay(object: GameObject): boolean {
+  return screenOf(object)?.getComponentByType('screen')?.getProperty('space') === 'overlay';
+}
+
 /**
  * The Screens whose bounds are shown for a selection: true for one that is selected, false for one
  * that is only around selected objects. Of nested Screens, the nearest counts.
@@ -60,9 +72,8 @@ export function framedCorners(entities: ReadonlySet<Entity>): PcVec3[] {
 export function screensOf(selection: readonly GameObject[]): Map<GameObject, boolean> {
   const screens = new Map<GameObject, boolean>();
   for (const object of selection) {
-    let node: GameObject | null = object;
-    while (node && !node.hasComponent('screen')) node = node.parent;
-    if (node) screens.set(node, node === object || screens.get(node) === true);
+    const screen = screenOf(object);
+    if (screen) screens.set(screen, screen === object || screens.get(screen) === true);
   }
   return screens;
 }

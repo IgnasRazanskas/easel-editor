@@ -169,8 +169,8 @@ with `app.postProcessing.enabled`.
   `"clearColorBuffer": false`, which draws over another one, shows none, and the game prints a warning.
   Give the profile to the camera below it. A camera with its own part of the window (`rect`) can have
   effects, also with several side by side; each has a vignette of its own.
-- [World UI](world-ui.md) is part of the picture and gets the effects. The [Vue interface](ui.md) is
-  above it and stays sharp.
+- [World UI](world-ui.md) is part of the picture and gets the effects. [Overlay UI](world-ui.md#overlay) and
+  the [Vue interface](ui.md) are above it and stay as they are.
 - [**Tone Mapping** and **Exposure**](scene-format.md#scene-settings) of the scene still apply. Without
   effects, tone mapping leaves the background color of a camera as it is, but with them the color changes
   a little unless it is `linear`. **Gamma** is always `srgb` with effects.

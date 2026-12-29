@@ -329,6 +329,48 @@ it('puts UI elements where a new game would have them, and keeps their listeners
   expect(find('label').element!.type).toBe('image');
 });
 
+it('moves UI between the world and the window as a new game would have it', async () => {
+  const world = { type: 'screen', resolution: [300, 200] };
+  const overlay = { type: 'screen', space: 'overlay', resolution: [100, 50], scaleBlend: 1 };
+  const ui = (screen: object): TestScene =>
+    scene([
+      object('screen', screen),
+      child('screen', 'bar', { type: 'element', anchor: [0, 0, 1, 0], margin: [5, 0, 5, 0] }),
+      child('bar', 'icon', at(2, 3), { type: 'element', width: 10, height: 10 }),
+    ]);
+  const look = (game: AppBase): object => {
+    game.fire('prerender');
+    game.root.syncHierarchy();
+    const [screen, ...elements] = ['screen', 'bar', 'icon'].map((id) =>
+      game.getEntityFromIndex(id),
+    );
+    const { screenSpace, scale, cull, resolution } = screen!.screen!;
+    return {
+      screen: { screenSpace, scale, cull, resolution: resolution.toArray() },
+      elements: elements.map((entity) => ({
+        size: [entity.element!.calculatedWidth, entity.element!.calculatedHeight],
+        layer: game.scene.layers.getLayerById(entity.element!.layers[0]!)!.name,
+        place: entity.getPosition().toArray(),
+      })),
+    };
+  };
+  await start(ui(world));
+  const { screen } = find('screen');
+  for (const [next, layer] of [
+    [overlay, 'Overlay UI'],
+    [{ ...overlay, resolution: [80, 60], scaleBlend: 0.5 }, 'Overlay UI'],
+    [world, 'UI'],
+  ] as const) {
+    await live.update(ui(next));
+    const other = createApp();
+    await loader!.addScene(other, ui(next));
+    expect(look(app)).toEqual(look(other));
+    expect(look(app)).toMatchObject({ elements: [{ layer }, { layer }] });
+    other.destroy();
+  }
+  expect(find('screen').screen).toBe(screen);
+});
+
 it('moves platforms and bodies, and only rebuilds what has another shape', async () => {
   const box = { type: 'collider' };
   const falling = { type: 'rigidbody' };

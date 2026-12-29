@@ -25,6 +25,7 @@ import { frameField } from './frame-field';
 function applicable(component: WorldUiComponent, key: string): boolean {
   if (key === 'bounceAmount') return component.getProperty('scrollMode') === 'bounce';
   if (key === 'mouseWheelSensitivity') return !!component.getProperty('useMouseWheel');
+  if (key === 'scaleBlend') return component.getProperty('space') === 'overlay';
   if (component.type !== 'element') return true;
   const kind = component.getProperty('kind');
   if (['font', 'fontSize', 'lineHeight', 'alignment', 'text', 'key', 'wrapLines'].includes(key))

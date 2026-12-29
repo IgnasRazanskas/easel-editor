@@ -40,6 +40,7 @@ import { ComponentIcons, ICON_KINDS, iconAt, iconsIn, type ScreenIcon } from './
 import { CameraPreview, type PreviewedCamera } from './camera-preview';
 import type { ColliderLines } from './collider-lines';
 import { intersectGround, type OrbitState } from './camera-math';
+import { overlayUi } from '../../../main/projects/template/src/easel/world-ui.js';
 import type { Size } from './camera-preview-size';
 import { CameraShot } from './camera-shot';
 import { DrawPace } from './draw-pace';
@@ -398,11 +399,14 @@ export class Viewport {
       container,
       asGame: (layers, render) => this.asGame(layers, render),
     });
+    // Only pictures of the game show it there. In the view it stands in the world.
+    overlayUi(app).camera.enabled = false;
     this.gameStill = options.gameView
       ? new GameStill(options.gameView, {
           app,
-          asGame: (layers, render) => this.asGame(layers, render),
+          asGame: (layers, render, window) => this.asGame(layers, render, window),
           cameras: () => this.gameCameras(),
+          hasOverlays: () => this.sync.hasOverlays(),
           settings: () => editor.library.game,
         })
       : null;
@@ -996,7 +1000,8 @@ export class Viewport {
     // The entities of the scene are not there then, only those of the prefab.
     if (this.editor.focus) return 'Leave prefab mode to see what the cameras show.';
     const objects = gameCameraObjects(this.editor.scene);
-    if (typeof objects === 'string') return objects;
+    // A menu that covers the window needs no camera.
+    if (typeof objects === 'string') return this.sync.hasOverlays() ? [] : objects;
     return objects.flatMap((object) => this.pictureOf(object) ?? []);
   }
 
@@ -1013,13 +1018,14 @@ export class Viewport {
   /**
    * Calls `render` while only what the game has is in the scene, shown as the game shows it to a
    * camera of these layers, and the editor camera does not draw.
+   * @param window If given, the overlay UI covers a window of this size. Else it is not there.
    */
-  private asGame(layers: ReadonlySet<string>, render: () => void): void {
+  private asGame(layers: ReadonlySet<string>, render: () => void, window?: Size): void {
     const editorCamera = this.editorCamera.camera;
     editorCamera.enabled = false;
     this.previewRoot.enabled = false;
     try {
-      this.sync.drawAsGame(layers, () => this.contextSync.drawAsGame(layers, render));
+      this.sync.drawAsGame(layers, () => this.contextSync.drawAsGame(layers, render), window);
     } finally {
       this.previewRoot.enabled = true;
       editorCamera.enabled = true;

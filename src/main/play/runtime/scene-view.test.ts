@@ -2,12 +2,14 @@
 import {
   Application,
   Entity,
+  LAYERID_UI,
   NullGraphicsDevice,
   type AppBase,
   type CameraComponent,
 } from 'playcanvas';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LiveLook, LivePictureReport, LivePictureRequest } from '../../../shared/live-picture';
+import { overlayUi } from '../../projects/template/src/easel/world-ui.js';
 
 interface SceneView {
   take(request: LivePictureRequest): void;
@@ -41,6 +43,8 @@ let reports: LivePictureReport[];
 let pictures: { scene: HTMLCanvasElement; showsGame: boolean };
 /** The names of the cameras that were on in each picture. */
 let drawn: string[][];
+/** The layers of the first of them. */
+let layers: (readonly number[])[];
 let known: Set<string>;
 let isBroken: boolean;
 
@@ -51,6 +55,7 @@ const names = (): string[] => cameras().map(({ entity }) => entity.name);
 /** Like one frame of the game. */
 function draw(): void {
   drawn = [];
+  layers = [];
   app.fire('prerender');
   app.renderComposition(app.scene.layers);
 }
@@ -71,6 +76,7 @@ beforeEach(() => {
   app.renderComposition = () => {
     if (isBroken) throw new Error('broken');
     drawn.push(names());
+    layers.push(cameras()[0]?.layers ?? []);
   };
   known = new Set();
   for (const name of ['First', 'Second']) add(name).addComponent('camera');
@@ -101,6 +107,16 @@ it('draws a picture of its own, and the game as before', () => {
   pictures.scene.hidden = true;
   draw();
   expect(drawn).toEqual([['First', 'Second']]);
+});
+
+it('leaves out UI that covers the window', () => {
+  const { layer, camera } = overlayUi(app);
+  view.take({ look });
+  draw();
+  expect(drawn[0]).toEqual(['Scene View Camera']);
+  expect(layers[0]).toContain(LAYERID_UI);
+  expect(layers[0]).not.toContain(layer.id);
+  expect(cameras().at(-1)).toBe(camera);
 });
 
 it('leaves the cameras of the game on when drawing fails', () => {

@@ -30,6 +30,7 @@ import {
 import { cameraSettings } from '../../projects/template/src/easel/lighting.js';
 // It gives cameras their `postProcessing`.
 import '../../projects/template/src/easel/post-processing.js';
+import { isOverlayCamera } from '../../projects/template/src/easel/world-ui.js';
 
 /**
  * @typedef {import('playcanvas').AppBase} Application
@@ -259,7 +260,9 @@ class Studio {
     const { position, rotation, fov, near, far, orthoHeight } = look.camera;
     eye.setPosition(...position);
     eye.setRotation(...rotation);
-    const seen = cameras.filter(({ renderTarget }) => !renderTarget).flatMap((c) => c.layers);
+    // UI that covers the window has no place in the world.
+    const inWorld = cameras.filter((c) => !c.renderTarget && !isOverlayCamera(c));
+    const seen = inWorld.flatMap((c) => c.layers);
     const layers = [...new Set([...LAYERS, ...seen, gridLayer.id, overlay.id])];
     if (layers.join() !== camera.layers.join()) camera.layers = layers;
     Object.assign(camera, {
@@ -416,7 +419,7 @@ function boundsOf(entities) {
     const { render, model, sprite, element, gsplat } = entity;
     for (const mesh of render?.meshInstances ?? model?.meshInstances ?? []) boxes.push(mesh.aabb);
     if (sprite?.aabb) boxes.push(sprite.aabb);
-    if (element?.aabb) boxes.push(element.aabb);
+    if (element?.aabb && !element.screen?.screen.screenSpace) boxes.push(element.aabb);
     if (gsplat?.customAabb) {
       const box = new BoundingBox();
       box.setFromTransformedAabb(gsplat.customAabb, entity.getWorldTransform());

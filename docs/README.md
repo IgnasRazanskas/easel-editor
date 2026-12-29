@@ -17,7 +17,7 @@ reads its scripts.
 | [Extending the editor](editor-packages.md) | Panels, tools, sidebar sections and commands that packages add to Easel        |
 | [Game settings](game-settings.md)          | Display, input, scripts, loading, render layers, batch groups and app icon     |
 | [Game UI](ui.md)                           | Vue loading screen, menus, HUDs, game state, actions, input and translations   |
-| [World UI](world-ui.md)                    | PlayCanvas screens, elements, buttons, layout and scrolling in 3D              |
+| [World and overlay UI](world-ui.md)        | PlayCanvas screens, elements, buttons and layout, in 3D or over the window     |
 | [Scenes and prefabs](scene-format.md)      | The JSON of `*.scene.json` and `*.prefab.json`, every component and its fields |
 | [Assets](assets.md)                        | Meshes, materials, textures, sprites, animation clips and animation graphs     |
 | [Post-processing](post-processing.md)      | Bloom, vignette, film grain, color, depth of field and ambient occlusion       |

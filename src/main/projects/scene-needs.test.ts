@@ -82,4 +82,12 @@ it('offers newer files of Easel to a game whose files would ignore something of 
   expect((await checkSceneNeeds(game, [MAIN]))?.without).toEqual([
     expect.stringContaining('clips with events'),
   ]);
+
+  writeFileSync(join(game, 'src/easel/api.json'), '{ "api": 8 }\n');
+  write(MAIN, objects({ components: [{ type: 'screen' }] }));
+  expect(await checkSceneNeeds(game, [MAIN])).toBeNull();
+  write(MAIN, objects({ components: [{ type: 'screen', space: 'overlay' }] }));
+  expect((await checkSceneNeeds(game, [MAIN]))?.without).toEqual([
+    expect.stringContaining('UI that covers the window'),
+  ]);
 });

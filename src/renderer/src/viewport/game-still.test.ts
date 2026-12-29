@@ -12,10 +12,12 @@ const take = vi.hoisted(() =>
     Promise.resolve({ ...size }),
   ),
 );
+const takeOverlays = vi.hoisted(() => vi.fn((size: object) => Promise.resolve({ ...size })));
 vi.mock('./camera-shot', async (original) => ({
   ...(await original<typeof CameraShots>()),
   CameraShot: class {
     take = take;
+    takeOverlays = takeOverlays;
     dispose = vi.fn();
   },
 }));
@@ -23,12 +25,14 @@ vi.mock('./camera-shot', async (original) => ({
 const context = { putImageData: vi.fn(), drawImage: vi.fn() };
 let cameras: PreviewedCamera[] | string;
 let isVisible: boolean;
+let hasOverlays: boolean;
 let parent: HTMLElement;
 let still: GameStill;
 
 beforeEach(() => {
   vi.clearAllMocks();
   isVisible = true;
+  hasOverlays = false;
   Element.prototype.checkVisibility = () => isVisible; // jsdom has none
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(400);
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(300);
@@ -39,6 +43,7 @@ beforeEach(() => {
     app: {} as never,
     asGame: () => undefined,
     cameras: () => cameras,
+    hasOverlays: () => hasOverlays,
     settings: () => gameSettings(undefined),
   });
 });
@@ -98,6 +103,19 @@ it('puts a camera that does not clear the color over the one before it', async (
   expect(context.putImageData).toHaveBeenNthCalledWith(1, expect.anything(), 0, 0);
   expect(context.drawImage).toHaveBeenCalledWith(expect.anything(), 200, 0);
   expect(parent.querySelector('p')!.hidden).toBe(true);
+});
+
+it('puts the UI that covers the window over all cameras', async () => {
+  cameras = [camera({ rect: { x: 0, y: 0, z: 0.5, w: 1 } as never })];
+  still.update(0);
+  await vi.waitFor(() => expect(context.putImageData).toHaveBeenCalledOnce());
+  expect(takeOverlays).not.toHaveBeenCalled();
+  hasOverlays = true;
+  still.invalidate();
+  still.update(100);
+  await vi.waitFor(() => expect(context.drawImage).toHaveBeenCalledOnce());
+  expect(takeOverlays).toHaveBeenCalledExactlyOnceWith({ width: 400, height: 300 });
+  expect(context.drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0);
 });
 
 it('draws only after a change, and only while it can be seen', async () => {

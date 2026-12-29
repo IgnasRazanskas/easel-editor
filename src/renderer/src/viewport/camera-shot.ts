@@ -15,6 +15,7 @@ import {
 } from 'playcanvas';
 import { cameraSettings } from '../../../main/projects/template/src/easel/lighting.js';
 import type { ManualPostProcessing } from '../../../main/projects/template/src/easel/post-processing.js';
+import { overlayUi } from '../../../main/projects/template/src/easel/world-ui.js';
 import type { PostProcessingSettings } from '../../../shared/post-processing';
 import { flipRows, type Size } from './camera-preview-size';
 
@@ -33,8 +34,11 @@ export interface PreviewedCamera {
 
 export interface CameraShotHost {
   readonly app: Application;
-  /** Calls `render` while the scene looks as the game shows it to a camera of these layers. */
-  asGame(layers: ReadonlySet<string>, render: () => void): void;
+  /**
+   * Calls `render` while the scene looks as the game shows it to a camera of these layers.
+   * @param window If given, the overlay UI covers a window of this size. Else it is not there.
+   */
+  asGame(layers: ReadonlySet<string>, render: () => void, window?: Size): void;
 }
 
 /** The least time between two pictures, so a drag does not draw the scene twice a frame. */
@@ -95,9 +99,8 @@ export class CameraShot {
    *   in the game, to put the picture over that of the cameras before it.
    * @returns The pixels, the top row first, once the graphics card gave them.
    */
-  async take(previewed: PreviewedCamera, size: Size, isOverlay = false): Promise<ImageData> {
+  take(previewed: PreviewedCamera, size: Size, isOverlay = false): Promise<ImageData> {
     const { app } = this.host;
-    const { texture, renderTarget } = this.targetOf(size);
     const source = previewed.camera;
     const camera = this.entity.camera!;
     this.entity.setPosition(source.entity.getPosition());
@@ -123,13 +126,40 @@ export class CameraShot {
       clearColorBuffer: true,
       clearDepthBuffer: true,
       frustumCulling: source.frustumCulling,
-      rect: new Vec4(0, 0, 1, 1),
-      renderTarget,
     });
     // A camera that draws over another one has no effects in the game either.
     const profile = source.clearColorBuffer ? previewed.profile : null;
     if (profile !== this.effects.profile) this.effects.use(profile);
-    this.host.asGame(new Set(previewed.layers), () => {
+    return this.draw(size, !isOverlay, (render) =>
+      this.host.asGame(new Set(previewed.layers), render),
+    );
+  }
+
+  /** Draws the UI that covers a window of this size, with nothing behind it. */
+  takeOverlays(size: Size): Promise<ImageData> {
+    const { app } = this.host;
+    Object.assign(this.entity.camera!, {
+      ...cameraSettings(app),
+      layers: [overlayUi(app).layer.id],
+      clearColor: new Color(0, 0, 0, 0),
+      clearColorBuffer: true,
+      clearDepthBuffer: true,
+    });
+    if (this.effects.profile) this.effects.use(null);
+    return this.draw(size, false, (render) => this.host.asGame(new Set(), render, size));
+  }
+
+  /** @param show Calls what it gets while the scene looks as it should in the picture. */
+  private async draw(
+    size: Size,
+    isOpaque: boolean,
+    show: (render: () => void) => void,
+  ): Promise<ImageData> {
+    const { app } = this.host;
+    const camera = this.entity.camera!;
+    const { texture, renderTarget } = this.targetOf(size);
+    Object.assign(camera, { rect: new Vec4(0, 0, 1, 1), renderTarget });
+    show(() => {
       const device = app.graphicsDevice;
       camera.enabled = true;
       this.effects.prepare();
@@ -147,7 +177,7 @@ export class CameraShot {
     });
     // Not through the render target that drew it: that one is multisampled and cannot be read.
     const data = await texture.read(0, 0, size.width, size.height, { immediate: true });
-    const pixels = flipRows(data as Uint8Array, size.width, size.height, !isOverlay);
+    const pixels = flipRows(data as Uint8Array, size.width, size.height, isOpaque);
     return new ImageData(pixels, size.width, size.height);
   }
 
@@ -167,7 +197,12 @@ export class CameraShot {
       format: PIXELFORMAT_RGBA8,
       mipmaps: false,
     });
-    const renderTarget = new RenderTarget({ colorBuffer: texture, depth: true, samples: 4 });
+    const renderTarget = new RenderTarget({
+      colorBuffer: texture,
+      depth: true,
+      stencil: true, // for masks of UI
+      samples: 4,
+    });
     this.target = { texture, renderTarget, size };
     return this.target;
   }
