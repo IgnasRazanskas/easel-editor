@@ -1244,6 +1244,12 @@ body[data-component-drag='none'] * {
   flex: 1;
   width: 100%;
 }
+.vector-axis:has(input:disabled) {
+  opacity: 0.4;
+}
+.vector-axis:has(input:disabled) .axis-label {
+  cursor: default;
+}
 
 .axis-label {
   width: 12px;

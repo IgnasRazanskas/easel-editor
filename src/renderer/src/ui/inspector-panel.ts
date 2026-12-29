@@ -32,6 +32,7 @@ import type { GameObject } from '../core/game-object';
 import { labelFromName } from '../core/naming';
 import { instanceRoot, overrideKey, propertyKey } from '../core/prefabs/overrides';
 import type { Scene } from '../core/scene';
+import { coversWindow } from '../core/ui-screens';
 import type { InspectorSections } from '../extensions/inspector-sections';
 import { scriptFolders, showAddComponentMenu, type AddItem } from './add-component-menu';
 import { assetField } from './asset-field';
@@ -66,6 +67,10 @@ import { showSceneIconPicker } from './scene-icon-picker';
 import { finishEditing, packageFields, scriptFields } from './script-fields';
 import { soundFields } from './sound-fields';
 import { tagEditor } from './tag-editor';
+
+/** Why Z of UI that covers the window cannot be edited. */
+const FLAT_UI =
+  'UI that covers the window is flat, so Z does nothing. What is lower in the Hierarchy is drawn on top.';
 
 /** An element that shows if the selected objects override something of their prefab. */
 interface OverrideMark {
@@ -811,6 +816,8 @@ export class InspectorPanel {
     }
     const transforms = components.filter((c) => c instanceof TransformComponent);
     if (transforms.length === components.length && transforms.length > 0) {
+      const isFlat = (): boolean =>
+        transforms.every(({ gameObject }) => gameObject !== null && coversWindow(gameObject));
       const fields = [
         vec3Field(
           'Position',
@@ -818,6 +825,7 @@ export class InspectorPanel {
           (t) => t.position,
           (t, v) => t.setPosition(v),
           history,
+          (axis) => (axis === 2 && isFlat() ? FLAT_UI : null),
         ),
         vec3Field(
           'Rotation',

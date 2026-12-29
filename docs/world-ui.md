@@ -157,6 +157,9 @@ This is a HUD with a score at the top left and a jump button at the bottom right
   above one with a higher **Priority**.
 - **The Transform of the Screen has no meaning in the game**, nor that of its parents. Only what is
   not UI, such as a mesh in the Screen, is in the world and follows it.
+- **It is flat**, so the Z of the `position` of what is in it does nothing: leave it at 0. What is lower in the
+  Hierarchy is drawn on top, and all of a Screen with a higher **Priority** is above one with a lower. The
+  Inspector greys out Z for the Screen and its Elements.
 - **Input** is as for [Elements](#element) in the world. An overlay gets a click before the world UI behind
   it, and a click on empty space goes to the game. Nothing in it can be clicked while a script
   [locks the mouse](ui.md#looking-around-with-a-locked-mouse), so unlock it for a menu.

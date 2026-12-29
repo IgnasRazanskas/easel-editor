@@ -133,8 +133,10 @@ export function vec3Field<T>(
   get: (target: T) => Readonly<Vec3>,
   set: (target: T, value: Vec3) => void,
   history: History,
+  whyOff?: (axis: number) => string | null,
 ): Field {
-  return vectorField(label, 3, targets, get, (t, value) => set(t, value as Vec3), history);
+  const setAll = (target: T, value: number[]): void => set(target, value as Vec3);
+  return vectorField(label, 3, targets, get, setAll, history, AXES, whyOff);
 }
 
 /**
@@ -144,6 +146,8 @@ export function vec3Field<T>(
  * and held in place while dragging). Each edit, however many steps it takes, is one undo step.
  * Axes that differ between targets show "—"; typing a value sets it on all of them, scrubbing
  * moves each by the same amount.
+ *
+ * @param whyOff Why an axis cannot be edited now, for its tooltip. Null if it can.
  */
 export function vectorField<T>(
   label: string,
@@ -153,24 +157,26 @@ export function vectorField<T>(
   set: (target: T, value: number[]) => void,
   history: History,
   parts = AXES,
+  whyOff: (axis: number) => string | null = () => null,
 ): Field {
   const inputs = parts.slice(0, size).map(({ mark, name = mark }, i) => {
     const setAxis = (compute: (current: number) => number): void => {
       for (const target of targets) set(target, get(target).with(i, compute(get(target)[i] ?? 0)));
     };
-    const { input, refresh } = numberInput(
+    const number = numberInput(
       `${label} ${name}`,
       targets,
       (t) => get(t)[i] ?? 0,
       (t, value) => set(t, get(t).with(i, value)),
       history,
     );
+    const { input } = number;
 
     const color = parts === AXES ? ` axis-${mark.toLowerCase()}` : '';
     const axisLabel = h('span', { class: 'axis-label' + color, text: mark });
     if (name !== mark) axisLabel.title = name;
     axisLabel.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || input.disabled) return;
       e.preventDefault();
       history.begin(`Edit ${label}`);
       startPointerDrag(axisLabel, e, {
@@ -182,7 +188,15 @@ export function vectorField<T>(
         end: () => history.end(),
       });
     });
-    return { element: h('div', { class: 'vector-axis' }, axisLabel, input), refresh };
+    const element = h('div', { class: 'vector-axis' }, axisLabel, input);
+    const refresh = (): void => {
+      const reason = whyOff(i);
+      input.disabled = reason !== null;
+      element.title = reason ?? '';
+      number.refresh();
+    };
+    refresh();
+    return { element, refresh };
   });
 
   const elements = inputs.map((input) => input.element);

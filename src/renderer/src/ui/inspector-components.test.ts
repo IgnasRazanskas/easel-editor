@@ -528,3 +528,23 @@ describe('enabling', () => {
     expect([object.enabled, other.enabled]).toEqual([true, true]);
   });
 });
+
+it('greys out Z of UI that covers the window, and not of what else is in it', () => {
+  const axis = (name: string): HTMLInputElement =>
+    section('Transform').querySelector(`[aria-label="Position ${name}"]`)!;
+  const hud = editor.createUi('overlay-screen');
+  const image = editor.createUi('image', { parent: hud });
+  const mesh = editor.createEmpty({ parent: hud });
+  editor.select(image);
+  expect([axis('X').disabled, axis('Z').disabled]).toEqual([false, true]);
+  expect(axis('Z').parentElement!.title).toContain('Hierarchy');
+  editor.select(hud);
+  expect(axis('Z').disabled).toBe(true);
+  editor.select(mesh);
+  expect(axis('Z').disabled).toBe(false);
+
+  hud.getComponentByType('screen')!.setProperties({ space: 'world' });
+  editor.select(image);
+  expect(axis('Z').disabled).toBe(false);
+  expect(axis('Z').parentElement!.title).toBe('');
+});
