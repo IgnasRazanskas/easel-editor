@@ -15,6 +15,7 @@ import {
   Vec3,
   Vec4,
   type AppBase,
+  type ElementComponent,
   type GraphNode,
   type Material,
   type Mesh,
@@ -629,7 +630,7 @@ export class SceneSync {
         const parent = change.newParent ? this.entities.get(change.newParent) : this.root;
         if (!entity || !parent) break;
         entity.reparent(parent, this.scene?.siblingIndex(change.object) ?? -1);
-        applyTransform(entity, change.object.transform);
+        this.applyPlace(change.object, entity);
         if (entity.element && change.oldParent?.hasComponent('layout-group'))
           this.applyElement(change.object, entity);
         if (change.oldParent !== change.newParent) this.refreshVisibility();
@@ -653,7 +654,7 @@ export class SceneSync {
         if (!entity) break;
         if (change.component instanceof TransformComponent) {
           if (change.kind === 'component-changed' && change.source === this.ignoreSource) break;
-          applyTransform(entity, change.component);
+          this.applyPlace(change.object, entity);
         } else if (change.component instanceof MeshRendererComponent) {
           this.applyMesh(
             change.object,
@@ -687,6 +688,17 @@ export class SceneSync {
         break;
       }
     }
+  }
+
+  /** Puts an entity that is already there where its object is now. */
+  private applyPlace(object: GameObject, entity: Entity): void {
+    applyTransform(entity, object.transform);
+    const source = object.getComponentByType('element');
+    if (!entity.element || !source) return;
+    // That also moved it on axes where its margins or a Layout Group place it.
+    applyMargins(entity.element, source.allProperties());
+    const layout = entity.parent instanceof Entity ? entity.parent.layoutgroup : undefined;
+    if (layout) entity.element.system.app.systems.layoutgroup!.scheduleReflow(layout);
   }
 
   private build(object: GameObject, parent: Entity, index?: number): void {
@@ -1120,18 +1132,22 @@ function resizeElement(entity: Entity, data: Record<string, unknown>): void {
   const element = entity.element;
   if (!element) return;
   const anchor = data['anchor'] as number[];
+  if (anchor[0] === anchor[2]) element.width = data['width'] as number;
+  if (anchor[1] === anchor[3]) element.height = data['height'] as number;
+  applyMargins(element, data);
+}
+
+/** Puts the edges of an Element where its margins say, on the axes that its anchors stretch. */
+function applyMargins(element: ElementComponent, data: Record<string, unknown>): void {
+  const anchor = data['anchor'] as number[];
   const [left, bottom, right, top] = data['margin'] as number[];
   if (anchor[0] !== anchor[2]) {
     element.left = left!;
     element.right = right!;
-  } else {
-    element.width = data['width'] as number;
   }
   if (anchor[1] !== anchor[3]) {
     element.bottom = bottom!;
     element.top = top!;
-  } else {
-    element.height = data['height'] as number;
   }
 }
 

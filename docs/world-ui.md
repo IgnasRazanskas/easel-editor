@@ -286,8 +286,8 @@ default. The following fields control all three kinds.
   Values range from 0 to 1 from bottom left. The Transform's position offsets the pivot
   from the anchor. Different anchors along an axis stretch that axis, replacing its size
   and offset with **Margin** (`margin`, default `[0, 0, 0, 0]`, same edge order in local
-  units). For example `"anchor": [0, 0, 1, 1], "margin": [4, 4, 4, 4]` fills the parent
-  with a four-unit inset.
+  units). The Transform's position does nothing on that axis. For example
+  `"anchor": [0, 0, 1, 1], "margin": [4, 4, 4, 4]` fills the parent with a four-unit inset.
 - **Use Input** (`useInput`, default `false`) enables Element input in Play. Enable
   **Element input** and the relevant devices in [Game Settings](game-settings.md).
   [Vue controls](ui.md#input) above the canvas consume their own clicks. On the canvas,

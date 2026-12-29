@@ -83,3 +83,45 @@ it('arranges UI without a Screen in one of the given size', () => {
   // The label fills the button, so it is in the middle of it.
   expect(place(root.children[0]!)).toEqual([100, -50, 0]);
 });
+
+it('keeps stretched UI at its margins when its Transform changes', () => {
+  const hud = editor.createUi('overlay-screen');
+  const panel = editor.createUi('image', { parent: hud });
+  panel.getComponentByType('element')!.setProperties({
+    anchor: [0, 0, 1, 0],
+    margin: [10, 0, 30, 0],
+    height: 40,
+  });
+  const element = () => sync.entityFor(panel)!.element!;
+  const local = () => sync.entityFor(panel)!.getLocalPosition();
+  const width = element().calculatedWidth;
+  const { x } = local();
+  expect(width).toBeCloseTo(1280 - 40);
+
+  editor.history.transact('Move', () => panel.transform.setPosition([0, 7, 5]));
+  expect([local().x, local().y, local().z]).toEqual([x, 7, 5]);
+  expect(element().calculatedWidth).toBeCloseTo(width);
+  expect([element().left, element().right]).toEqual([10, 30]);
+  editor.history.undo();
+  expect(local().x).toBeCloseTo(x);
+
+  // Also in a parent of another size.
+  const box = editor.createUi('image', { parent: hud });
+  box.getComponentByType('element')!.setProperties({ width: 200 });
+  editor.scene.move(panel, box);
+  expect(element().calculatedWidth).toBeCloseTo(200 - 40);
+  expect([element().left, element().right]).toEqual([10, 30]);
+});
+
+it('lets a Layout Group place its children again when their Transform changes', () => {
+  const hud = editor.createUi('overlay-screen');
+  const row = editor.createUi('layout-group', { parent: hud });
+  editor.createUi('image', { parent: row });
+  const second = editor.createUi('image', { parent: row });
+  const arrange = () => app.systems.fire('postUpdate', 0);
+  const { x } = (arrange(), sync.entityFor(second)!.getLocalPosition());
+  expect(x).toBeGreaterThan(0);
+  second.transform.setPosition([0, 0, 5]);
+  arrange();
+  expect(sync.entityFor(second)!.getLocalPosition().x).toBeCloseTo(x);
+});
