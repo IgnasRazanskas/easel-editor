@@ -2105,7 +2105,13 @@ test('packs selected images and marks the correct pixels in a sprite', async () 
   await expect(editor).toHaveCount(0);
   await clickMenu('file.save');
   const sprite = join(temp, 'Test Game', 'public', 'run2.sprite.json');
-  const read = (): unknown => JSON.parse(readFileSync(sprite, 'utf8'));
+  const read = (): unknown => {
+    try {
+      return JSON.parse(readFileSync(sprite, 'utf8'));
+    } catch {
+      return null; // It is being written.
+    }
+  };
   await expect.poll(read).toMatchObject({
     mode: 'sliced',
     frames: [
@@ -3546,8 +3552,13 @@ test('docks panels as tabs and next to each other, and remembers that', async ()
   const center = await canvasCenter();
   await page.mouse.click(center.x - 150, center.y - 150);
   await expect(hierarchyRows().first()).not.toHaveClass(/selected/);
-  await page.mouse.click(center.x, center.y);
-  await expect(hierarchyRows().first()).toHaveClass(/selected/);
+  // The view can still be drawing in its old size.
+  await expect
+    .poll(async () => {
+      await page.mouse.click(center.x, center.y);
+      return hierarchyRows().first().getAttribute('class');
+    })
+    .toMatch(/selected/);
 
   // F2 needs the Hierarchy, so it comes to the front.
   await panelTab('Inspector').click();
