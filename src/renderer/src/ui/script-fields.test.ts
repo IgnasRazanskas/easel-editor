@@ -197,7 +197,7 @@ describe('script attributes in the Inspector', () => {
     expect(document.body.textContent).toContain('cannot be used as Data.');
   });
 
-  it('marks required attributes until they are set', () => {
+  it('marks required attributes until they are set', async () => {
     addMover(
       attribute('target', 'entity', null, { required: true }),
       attribute('skins', 'asset', [], { array: true, required: true }),
@@ -223,6 +223,7 @@ describe('script attributes in the Inspector', () => {
     expect(isMarked('Target')).toBe(false);
     expect(missingRequired(editor)).toEqual([]);
     editor.delete([goal]);
+    await Promise.resolve(); // the Inspector follows removed objects after an edit
     expect(isMarked('Target')).toBe(true);
   });
 
@@ -239,7 +240,7 @@ describe('script attributes in the Inspector', () => {
     expect(missingRequired(editor)).toEqual(['GameObject ▸ Mover ▸ Ammo']);
   });
 
-  it('picks objects of the scene for entity attributes', () => {
+  it('picks objects of the scene for entity attributes', async () => {
     const script = addMover(attribute('target', 'entity', null));
     const goal = editor.createEmpty({ select: false });
     editor.rename(goal, 'Goal');
@@ -250,6 +251,7 @@ describe('script attributes in the Inspector', () => {
     editor.rename(goal, 'Finish');
     expect(find('Target: Finish')).toBeTruthy();
     editor.delete([goal]);
+    await Promise.resolve();
     expect(find('Target: Missing')).toBeTruthy();
   });
 
