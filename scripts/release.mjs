@@ -2,8 +2,9 @@
  * Releases Easel: `npm run release`.
  *
  * It names the version, writes the changelog from the commits since the last release into a tag, and
- * pushes that. The tag starts .github/workflows/release.yml, which builds the editor and adds it to
- * the releases on GitHub, where Easel itself reads the changelogs, see src/main/updates.ts.
+ * pushes that as a candidate, such as candidate/v0.2.0. It starts .github/workflows/release.yml, which
+ * runs CI and builds the editor. Only if all of that passes, it makes the tag v0.2.0 and adds the
+ * editor to the releases on GitHub, where Easel itself reads the changelogs, see src/main/updates.ts.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -33,7 +34,9 @@ function checkReady() {
   if (git(['status', '--porcelain', '--untracked-files=no'])) {
     throw new Error('Commit or stash your changes first.');
   }
-  git(['fetch', '--quiet', '--tags', 'origin', BRANCH]);
+  // Without the candidates: Git fails if one that it has was replaced.
+  git(['fetch', '--quiet', '--no-tags', 'origin', 'refs/tags/v*:refs/tags/v*']);
+  git(['fetch', '--quiet', '--no-tags', 'origin', BRANCH]);
   if (git(['rev-list', '--count', 'HEAD..FETCH_HEAD']) !== '0') {
     throw new Error(`origin/${BRANCH} has commits that are not here. Pull them first.`);
   }
@@ -105,7 +108,7 @@ async function release() {
   console.log(`\nEasel ${version}${last ? `, after ${last}` : ''}\n\n${notes}\n`);
   if (values['dry-run']) return;
 
-  if (!(await confirm(`Push ${BRANCH} and ${tag}, and release it?`))) {
+  if (!(await confirm(`Push ${BRANCH}, and release ${tag} if CI passes?`))) {
     return console.log('Nothing was changed.');
   }
   if (version !== current) {
@@ -117,13 +120,17 @@ async function release() {
     ['tag', '--annotate', '--cleanup=verbatim', '--file=-', tag],
     `Easel ${version}\n\n${notes}\n`,
   );
-  const push = ['push', '--atomic', 'origin', BRANCH, tag];
   try {
-    git(push);
+    // The plus replaces a candidate that failed.
+    const candidate = `+refs/tags/${tag}:refs/tags/candidate/${tag}`;
+    git(['push', '--atomic', 'origin', BRANCH, candidate]);
   } catch {
-    throw new Error(`${tag} is made but not pushed. To try again: git ${push.join(' ')}`);
+    throw new Error(`${tag} could not be pushed. Run this again to retry.`);
+  } finally {
+    // It is not released yet. The tag comes back from GitHub once it is.
+    git(['tag', '--delete', tag]);
   }
-  console.log(`Pushed ${tag}. GitHub builds it now, which takes a while.`);
+  console.log(`Pushed ${tag} as a candidate. It is released once CI and all builds pass.`);
   if (website) console.log(`Progress: ${website}/actions\nReleases: ${website}/releases`);
 }
 

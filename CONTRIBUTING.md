@@ -80,8 +80,8 @@ npm run test:e2e     # end-to-end tests against the built app
 ```
 
 CI runs the same steps on every push and pull request. The end-to-end tests run on Linux and Windows,
-for pull requests and when CI is started by hand (**Actions ▸ CI ▸ Run workflow**). A pull request can
-be merged only when the **CI passed** check is green.
+for pull requests, releases and when CI is started by hand (**Actions ▸ CI ▸ Run workflow**). A pull
+request can be merged only when the **CI passed** check is green.
 
 `npm run format` fixes formatting.
 
@@ -138,16 +138,20 @@ minor version (`0.1.0` to `0.2.0`), with only fixes a patch (`0.1.0` to `0.1.1`)
 the `feat` and `fix` commits since the last release. The first release has the version in
 `package.json` and no list.
 
-After a yes, it commits the version, puts the changelog in the message of a tag such as `v0.2.0`, and
-pushes `master` and the tag. The tag starts the [Release](.github/workflows/release.yml) action, which
-builds the installers for Windows, macOS and Linux and adds them to the releases with the changelog.
+After a yes, it commits the version, puts the changelog in the message of a tag, and pushes `master` and
+the tag as a candidate, such as `candidate/v0.2.0`. That starts the
+[Release](.github/workflows/release.yml) action, which runs all of CI with the end-to-end tests, and then
+builds the installers for Windows, macOS and Linux. Only if everything passes, it makes the tag `v0.2.0`
+and adds the installers to the releases with the changelog. Until then users see nothing of it.
+
 Easel reads that list of releases to tell users about an update. While the repository is private, only
-people with access can download the installers or see updates: Easel then reads the tags with their
-Git, which can be a few minutes before the installers are there.
+people with access can download the installers or see updates: Easel then reads the `v` tags with their
+Git.
 
 The jobs for Windows and Linux run on our own computers (**Settings ▸ Actions ▸ Runners** on GitHub) and
 wait until these are on. Only macOS is built by GitHub, which uses minutes of the account.
 
-If a build fails for a reason outside the code, choose **Re-run failed jobs** on the page of the
-action. Otherwise fix it and release again. To try the installers without a release, start the action
+If a check or build fails for a reason outside the code, choose **Re-run failed jobs** on the page of
+the action. Otherwise commit a fix and run `npm run release` again: the version was not released, so its
+number is used again, unless the changes since the last release now ask for another. To try the installers without a release, start the action
 by hand on GitHub (**Actions ▸ Release ▸ Run workflow**), or run `npm run package` for your own system.
