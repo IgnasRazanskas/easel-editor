@@ -67,6 +67,9 @@ export interface SettingsState {
   };
   /** Also a preference of the user, for all projects. */
   sceneView: SceneViewControls;
+  /** Null lets Easel restore each window independently. Keep the ID even while unplugged. */
+  monitorId: number | null;
+  monitors: { id: number; label: string; width: number; height: number; primary: boolean }[];
   /** Settings of the project that is open, from `.easel/project.json`. Null in the launcher. */
   project: ProjectSettingsState | null;
 }
@@ -84,6 +87,7 @@ export interface ProjectSettingsState {
 
 /** What the Settings window can change. Each one is saved right away. */
 export type SettingsChange =
+  | { kind: 'monitor'; value: number | null }
   | { kind: 'code-editor'; value: string }
   | { kind: 'look-sensitivity'; value: number }
   | { kind: 'draw-less-in-background'; value: boolean }

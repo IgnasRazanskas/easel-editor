@@ -1,3 +1,5 @@
+import { app } from 'electron';
+import { join } from 'node:path';
 import { parseLookSensitivity, type SceneViewControls } from '../shared/settings';
 import { readJson, writeJson } from './projects/json-file';
 
@@ -6,12 +8,23 @@ import { readJson, writeJson } from './projects/json-file';
  * `projects.json`. The Settings window writes it; the user may also edit it.
  */
 export interface Preferences {
+  /** Which display to open new windows on. Omitted for automatic placement. */
+  monitorId?: number;
   /** A name of a known code editor, or the command or path of a program. */
   codeEditor?: string;
   /** How fast the mouse turns the Scene view camera, see {@link SceneViewControls}. */
   lookSensitivity?: number;
   /** `false` draws every frame of the Scene view, see {@link SceneViewControls}. */
   drawLessInBackground?: boolean;
+}
+
+export function getPreferencesFile(): string {
+  return join(app.getPath('userData'), 'preferences.json');
+}
+
+export function readMonitorId(file: string): number | null {
+  const { monitorId } = readPreferences(file);
+  return typeof monitorId === 'number' && Number.isSafeInteger(monitorId) ? monitorId : null;
 }
 
 /** What is in the file, whatever it is, as an object. Empty if it is missing or damaged. */

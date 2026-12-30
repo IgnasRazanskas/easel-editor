@@ -1,5 +1,6 @@
 import type { BrowserWindow, WebContents } from 'electron';
 import { createWindow } from './window';
+import { initialBounds } from './window-place';
 
 /** The one Settings window of the app, above the window it was opened from. */
 export class SettingsWindowHolder {
@@ -22,8 +23,7 @@ export class SettingsWindowHolder {
       return;
     }
     const win = createWindow('settings', {
-      width: 640,
-      height: 480,
+      ...initialBounds({ width: 640, height: 480 }),
       minWidth: 520,
       minHeight: 320,
       title: 'Settings',

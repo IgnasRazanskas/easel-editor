@@ -6,7 +6,7 @@ import {
   type WebContents,
 } from 'electron';
 import { join } from 'node:path';
-import type { WindowPlacer } from './window-place';
+import { initialBounds, type WindowPlacer } from './window-place';
 import icon from '../../resources/icon.png?asset';
 
 /** The icon of every window, in the taskbar and the corner of the title bar. */
@@ -67,7 +67,11 @@ export function openLinksInBrowser(contents: WebContents): void {
 
 /** The window the app starts with: the list of projects. */
 export function createLauncherWindow(): BrowserWindow {
-  const win = createWindow('launcher', { width: 1040, height: 600, minWidth: 840, minHeight: 360 });
+  const win = createWindow('launcher', {
+    ...initialBounds({ width: 1040, height: 600 }),
+    minWidth: 840,
+    minHeight: 360,
+  });
   win.removeMenu(); // its commands are for scenes
   return win;
 }

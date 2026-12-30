@@ -121,17 +121,17 @@ The editor window does not show the version of Easel or whether there is an upda
 
 ## The editor window
 
-The window opens where it was closed last: on the same monitor, in the same size, and maximized or in full
-screen if it was. This is remembered for the user and the computer, for all projects, under `editor` in
+By default the window opens on the same monitor and at the same size as when it closed. It also
+remembers whether it was maximized or in full screen. Easel saves this for all projects under `editor` in
 `windows.json` next to [`preferences.json`](projects.md#code-editor), and not in the project. If its title
 bar would not be on any screen, for example because the second monitor is off now, the window opens in the
 middle of a screen that is there, and it gets smaller if it does not fit. A minimized window is remembered
 as it was before.
 
-`Ctrl+R` (`Cmd+R` on macOS), or **View ▸ Reload**, starts the editor over and puts the window back: not
-maximized or in full screen, 1440 × 900 or what fits, in the middle of the main monitor. [Play
-windows](#play) remember their place too. The list of projects and the Settings window always open in the
-middle, in the same size.
+`Ctrl+R` (`Cmd+R` on macOS), or **View ▸ Reload**, reloads the editor, leaves maximized or full screen
+mode and centers the window at 1440 × 900 or what fits. It uses the monitor chosen in
+[Settings ▸ Display](#settings) or the primary monitor with **Automatic**. [Play windows](#play)
+remember their place too. The list of projects and the Settings window have no saved position.
 
 While a project opens, a white easel covers the window, and a brush paints its canvas over and over. The
 text below it is **Reading the project…**, then **Loading the scene…** until the meshes, splats and images of the scene
@@ -1945,8 +1945,8 @@ a tab focused use the up and down arrow keys, `Home` and `End`. The window opens
 ┌ Settings ─────────────────────────────────────────────────────┐
 │ Code Editor │ Code Editor                                     │
 │ Scene View  │ Opens scripts and other code files of every     │
-│ Project     │ project. Saved for you only.                    │
-│             │ Editor  [Visual Studio Code                  ▾] │
+│ Display     │ project. Saved for you only.                    │
+│ Project     │ Editor  [Visual Studio Code                  ▾] │
 │             │         ✓ Starts code: C:\…\bin\code.cmd        │
 └───────────────────────────────────────────────────────────────┘
 ```
@@ -1977,6 +1977,23 @@ a tab focused use the up and down arrow keys, `Home` and `End`. The window opens
   about 4 times per second [while another window is used](#while-you-use-another-window). Turned
   off, it draws every frame as long as it can be seen. The editor uses a change as soon as its window
   has the focus again.
+
+The **Display** tab controls where windows open for all projects on this computer.
+
+- **Monitor** lists **Automatic** (the default) and the connected displays in desktop order,
+  left to right, then top to bottom. Each shows its list number, name if available and resolution.
+  The primary monitor is marked **(primary)**. The list refreshes when Settings regains focus.
+- **Automatic** lets the system place the project list and Settings. The editor and Play each
+  remember their own positions. Pick a monitor to open all four kinds of window there. The project
+  list and Settings open centered. The editor and Play keep their saved positions if they fit.
+  Otherwise they open centered and shrink to fit. They keep their maximized or full screen state.
+- The change applies to new windows. Moving a window does not change the choice. **Play in Editor**
+  stays inside the editor. The choice has no effect on a built game.
+- If **Saved monitor (disconnected)** appears, new windows use the primary monitor until the saved
+  display returns. Easel saves its numeric display ID as `monitorId` in
+  [`preferences.json`](projects.md#code-editor), for example `{ "monitorId": 4321 }`. This ID is
+  independent of the list number. If the system assigns a new ID, choose the monitor again.
+  **Automatic** removes the field.
 
 **Project** tab, only there when a project is open. Its heading is **Project: _name_**, and its
 settings are saved in `.easel/project.json`, shared with everyone on the project (see
@@ -2021,13 +2038,14 @@ The split is remembered for you and the project, as `playSplit` in
 default `0.5`. The next window with two instances starts with the split you set last. Windows that
 are open already keep their own.
 
-A Play window opens where the last one was left, also in size, maximized or in full screen, as the
-[editor window](#the-editor-window) does. This is under `play` in `windows.json`, the same for all projects
+By default Play remembers its position, size and maximized or full screen state like the
+[editor window](#the-editor-window). This is under `play` in `windows.json`, the same for all projects
 and for one or two instances. While another Play window is open, the new one opens a little below and to the
-right of it in the same size. The full screen that a game asks for itself (`requestFullscreen`) is not
-remembered. `Ctrl+R` (`Cmd+R` on macOS) in a Play window puts it in the middle of the main monitor with a
-picture of 1280 × 720, and the game goes on; `F5` starts the game over. While the game has locked the mouse,
-`Ctrl+R` goes to the game; press `Esc` first to free the mouse.
+right of it in the same size if that fits on the chosen monitor. The full screen that a game asks for
+itself (`requestFullscreen`) is not remembered. `Ctrl+R` (`Cmd+R` on macOS) in a Play window centers it
+on the monitor chosen in [Settings ▸ Display](#settings) or the primary monitor with **Automatic**.
+The game keeps running at 1280 × 720 or what fits. `F5` starts it over. While the game has locked the
+mouse, `Ctrl+R` goes to the game. Press `Esc` first to free the mouse.
 
 The choice affects future launches. The count is remembered for you and the project, as
 `playInstances` (`1` or `2`, default `1`) in [`.easel/user.json`](projects.md#settings-in-easel),

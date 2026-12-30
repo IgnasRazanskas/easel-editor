@@ -490,6 +490,56 @@ test('chooses the code editor and the start scene in the Settings window', async
     .toMatchObject({ startScene: 'public/levels/Lobby.scene.json' });
 });
 
+test('opens the project list, Settings, editor and Play on the chosen monitor after restart', async () => {
+  const { id, oldPlace } = await app.evaluate(({ screen }) => {
+    const primary = screen.getPrimaryDisplay();
+    const { x, y } = primary.workArea;
+    return {
+      id: screen.getAllDisplays().find((display) => display.id !== primary.id)?.id ?? primary.id,
+      oldPlace: { x, y, width: 920, height: 640 },
+    };
+  });
+  const monitors = () =>
+    app.evaluate(({ BrowserWindow, screen }) =>
+      BrowserWindow.getAllWindows().map((win) => screen.getDisplayMatching(win.getBounds()).id),
+    );
+  const opened = app.waitForEvent('window');
+  await clickMenu('file.settings');
+  const settings = await opened;
+  await settings.getByRole('tab', { name: 'Display' }).click();
+  await settings.getByLabel('Monitor', { exact: true }).selectOption(String(id));
+  await expect
+    .poll(() => {
+      const file = join(temp, 'user-data', 'preferences.json');
+      return (
+        existsSync(file) &&
+        (JSON.parse(readFileSync(file, 'utf8')) as { monitorId: number }).monitorId
+      );
+    })
+    .toBe(id);
+  await settings.close();
+  await app.close();
+
+  // Both windows were last used on the primary display.
+  writeFileSync(
+    join(temp, 'user-data', 'windows.json'),
+    JSON.stringify({ editor: oldPlace, play: oldPlace }),
+  );
+  await launch();
+  await expect.poll(monitors).toEqual([id]);
+  const reopened = app.waitForEvent('window');
+  await page.getByRole('button', { name: 'Settings…' }).click();
+  const fromLauncher = await reopened;
+  await fromLauncher.getByRole('tab', { name: 'Display' }).click();
+  await expect(fromLauncher.getByLabel('Monitor', { exact: true })).toHaveValue(String(id));
+  await expect.poll(monitors).toEqual([id, id]);
+  await fromLauncher.close();
+  await switchWindow(() => page.locator('.project-row .project-open').click());
+  await expect.poll(monitors).toEqual([id]);
+  await playSingle();
+  await expect.poll(monitors).toEqual([id, id]);
+});
+
 test('creates a project with a starter scene', async () => {
   const folder = join(temp, 'New Game');
   await answerDialogs(folder);

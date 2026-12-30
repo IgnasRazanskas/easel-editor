@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectContents } from '../shared/project';
 import {
   applySettingsChange,
@@ -11,6 +11,28 @@ import {
 } from './app-settings';
 import { savePreferences } from './preferences';
 import { ProjectSettings } from './projects/settings';
+
+vi.mock('electron', () => ({
+  screen: {
+    getPrimaryDisplay: () => ({ id: 0 }),
+    getAllDisplays: () => [
+      {
+        id: 0,
+        label: 'Desk',
+        bounds: { x: 0, y: 0 },
+        size: { width: 1280, height: 720 },
+        scaleFactor: 1.5,
+      },
+      {
+        id: 42,
+        label: '',
+        bounds: { x: -1600, y: 0 },
+        size: { width: 1600, height: 900 },
+        scaleFactor: 1,
+      },
+    ],
+  },
+}));
 
 let folder: string;
 let preferences: string;
@@ -39,6 +61,15 @@ const readFile = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'
 const projectFile = (): string => join(project, '.easel', 'project.json');
 
 describe('readSettings', () => {
+  it('lists monitors in desktop order with their pixel sizes and defaults to automatic', async () => {
+    const state = await readSettings(preferences, null);
+    expect(state.monitorId).toBeNull();
+    expect(state.monitors).toEqual([
+      { id: 42, label: '', width: 1600, height: 900, primary: false },
+      { id: 0, label: 'Desk', width: 1920, height: 1080, primary: true },
+    ]);
+  });
+
   it('has Visual Studio Code and the default start scene when nothing was chosen', async () => {
     const state = await readSettings(preferences, open);
     expect(state.codeEditor).toMatchObject({ value: '', command: 'code' });
@@ -64,6 +95,16 @@ describe('readSettings', () => {
 });
 
 describe('applySettingsChange', () => {
+  it('shares the monitor across projects and removes it for automatic placement', async () => {
+    savePreferences(preferences, { codeEditor: 'zed' });
+    applySettingsChange(preferences, null, { kind: 'monitor', value: 0 });
+    expect((await readSettings(preferences, open)).monitorId).toBe(0);
+    applySettingsChange(preferences, open, { kind: 'monitor', value: null });
+    expect(readFile(preferences)).toEqual({ codeEditor: 'zed' });
+    writeFileSync(preferences, JSON.stringify({ monitorId: '0' }));
+    expect((await readSettings(preferences, null)).monitorId).toBeNull();
+  });
+
   it('saves the code editor and keeps the rest of the preferences', () => {
     mkdirSync(join(folder, 'user-data'));
     writeFileSync(preferences, JSON.stringify({ fromNewerEasel: 1 }));
@@ -125,6 +166,10 @@ describe('applySettingsChange', () => {
 });
 
 it('isSettingsChange accepts only the changes the window can make', () => {
+  expect(isSettingsChange({ kind: 'monitor', value: 0 })).toBe(true);
+  expect(isSettingsChange({ kind: 'monitor', value: null })).toBe(true);
+  expect(isSettingsChange({ kind: 'monitor', value: '1' })).toBe(false);
+  expect(isSettingsChange({ kind: 'monitor', value: 0.5 })).toBe(false);
   expect(isSettingsChange({ kind: 'code-editor', value: 'zed' })).toBe(true);
   expect(isSettingsChange({ kind: 'start-scene', path: null })).toBe(true);
   expect(isSettingsChange({ kind: 'start-scene', path: 'public/A.scene.json' })).toBe(true);

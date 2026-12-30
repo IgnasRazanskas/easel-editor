@@ -1,3 +1,4 @@
+import { screen } from 'electron';
 import { relative, sep } from 'node:path';
 import { SCENE_FILE_EXTENSION } from '../shared/ipc';
 import {
@@ -14,7 +15,12 @@ import {
   type SettingsState,
 } from '../shared/settings';
 import { codeEditorCommand, findProgram } from './code-editor';
-import { readCodeEditor, readSceneViewControls, savePreferences } from './preferences';
+import {
+  readCodeEditor,
+  readMonitorId,
+  readSceneViewControls,
+  savePreferences,
+} from './preferences';
 import { STARTER_SCENE } from './projects/create-project';
 import { resolveInside } from './projects/paths';
 import type { ProjectSettings } from './projects/settings';
@@ -33,9 +39,21 @@ export async function readSettings(
 ): Promise<SettingsState> {
   const value = readCodeEditor(preferencesFile);
   const command = codeEditorCommand({ codeEditor: value });
+  const primary = screen.getPrimaryDisplay().id;
   return {
     codeEditor: { value, command, found: findProgram(command) },
     sceneView: readSceneViewControls(preferencesFile),
+    monitorId: readMonitorId(preferencesFile),
+    monitors: screen
+      .getAllDisplays()
+      .sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
+      .map(({ id, label, size, scaleFactor }) => ({
+        id,
+        label,
+        width: Math.round(size.width * scaleFactor),
+        height: Math.round(size.height * scaleFactor),
+        primary: id === primary,
+      })),
     project: open && (await readProjectSettings(open)),
   };
 }
@@ -69,6 +87,9 @@ export function applySettingsChange(
   change: SettingsChange,
 ): void {
   switch (change.kind) {
+    case 'monitor':
+      savePreferences(preferencesFile, { monitorId: change.value ?? undefined });
+      return;
     case 'code-editor': {
       const value = change.value.trim();
       // Empty text is the default, which needs nothing in the file.
@@ -105,6 +126,9 @@ export function applySettingsChange(
 /** True if a message from the renderer is a change the Settings window can make. */
 export function isSettingsChange(value: unknown): value is SettingsChange {
   const change = (value ?? {}) as Partial<Record<string, unknown>>;
+  if (change['kind'] === 'monitor') {
+    return change['value'] === null || Number.isSafeInteger(change['value']);
+  }
   if (change['kind'] === 'code-editor') return typeof change['value'] === 'string';
   if (change['kind'] === 'look-sensitivity') return Number.isFinite(change['value']);
   if (change['kind'] === 'draw-less-in-background') return typeof change['value'] === 'boolean';

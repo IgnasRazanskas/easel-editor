@@ -1,4 +1,5 @@
 import { screen, type BaseWindow, type Rectangle } from 'electron';
+import { getPreferencesFile, readMonitorId } from './preferences';
 import { readJson, writeJson } from './projects/json-file';
 import { asRecord } from '../shared/records';
 
@@ -25,6 +26,44 @@ const GRIP = { width: 100, height: 16 };
 const BORDERS = 16;
 /** Moves and resizes come many times a second. */
 const SAVE_DELAY_MS = 300;
+
+/** Look up the display again for each window, as monitors can move or be unplugged. */
+function preferredArea(): Rectangle | null {
+  const id = readMonitorId(getPreferencesFile());
+  if (id === null) return null;
+  const monitor = screen.getAllDisplays().find((display) => display.id === id);
+  return (monitor ?? screen.getPrimaryDisplay()).workArea;
+}
+
+/** For a window with no saved position. Keep useContentSize for the first Play window. */
+export function initialBounds(
+  size: DefaultSize,
+  area = preferredArea(),
+): DefaultSize & Partial<Rectangle> {
+  return area ? { ...size, ...centerIn(size, area) } : size;
+}
+
+function restoreBounds(bounds: Rectangle, area: Rectangle | null): Rectangle {
+  if (area) {
+    // A reachable title bar alone can leave most of the window on the wrong monitor.
+    const visible = overlap(bounds, area);
+    if (
+      visible.width > 0 &&
+      visible.height > 0 &&
+      bounds.width - visible.width <= BORDERS &&
+      bounds.height - visible.height <= BORDERS
+    ) {
+      return bounds;
+    }
+    return centerIn(bounds, area);
+  }
+  const main = screen.getPrimaryDisplay();
+  const others = screen.getAllDisplays().filter(({ id }) => id !== main.id);
+  return fitOnScreen(
+    bounds,
+    [main, ...others].map(({ workArea }) => workArea),
+  );
+}
 
 /**
  * Puts a window back on a screen if it cannot be reached anymore, such as after its monitor was
@@ -98,6 +137,7 @@ export function placerOf(win: BaseWindow): WindowPlacer | null {
  * user and the computer, not of a project, as every computer has other screens.
  */
 export class WindowPlacer {
+  private readonly area = preferredArea();
   private win: BaseWindow | null = null;
   private place: WindowPlace | null;
   private timer: NodeJS.Timeout | undefined;
@@ -110,18 +150,15 @@ export class WindowPlacer {
     private readonly size: DefaultSize,
     beside?: Rectangle,
   ) {
-    const main = screen.getPrimaryDisplay();
-    const others = screen.getAllDisplays().filter(({ id }) => id !== main.id);
-    const areas = [main, ...others].map(({ workArea }) => workArea);
     const saved = parsePlace(asRecord(readJson(file))[name]);
     // One that fills the screen would hide the window that it is next to.
     const place = beside ? { ...beside, isMaximized: false, isFullScreen: false } : saved;
-    this.place = place && { ...place, ...fitOnScreen(place, areas) };
+    this.place = place && { ...place, ...restoreBounds(place, this.area) };
   }
 
   /** What to create the window with. */
   get options(): DefaultSize & Partial<Rectangle> {
-    if (!this.place) return this.size;
+    if (!this.place) return initialBounds(this.size, this.area);
     const { x, y, width, height } = this.place;
     return { x, y, width, height };
   }
@@ -137,6 +174,9 @@ export class WindowPlacer {
       win.setBounds({ x, y, width, height });
       if (place.isMaximized) win.maximize();
       if (place.isFullScreen) win.setFullScreen(true);
+    } else if (this.area) {
+      // Include the frame now that we know its size on this display.
+      win.setBounds(centerIn(win.getBounds(), this.area));
     }
     // Only what the user changes is saved, not a place that the window got here.
     this.place = this.read();
@@ -158,7 +198,7 @@ export class WindowPlacer {
     this.saveSoon();
   }
 
-  /** Forgets the place, and puts the window in the middle of the main screen in its first size. */
+  /** Forgets the place and centers the window at its original size. */
   reset(): void {
     const { win } = this;
     if (!win || win.isDestroyed()) return;
@@ -172,7 +212,7 @@ export class WindowPlacer {
   private putInMiddle(win: BaseWindow): void {
     if (win.isDestroyed()) return;
     if (win.isMaximized()) win.unmaximize();
-    const { workArea } = screen.getPrimaryDisplay();
+    const workArea = preferredArea() ?? screen.getPrimaryDisplay().workArea;
     // First to that screen, whose scale the size is for.
     win.setPosition(workArea.x, workArea.y);
     const { width, height, useContentSize } = this.size;

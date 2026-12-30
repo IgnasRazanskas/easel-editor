@@ -76,7 +76,7 @@ import { EditorWindow } from './editor-window';
 import { buildMenu, menuActions, runMenuAction, type MenuActions } from './menu';
 import { changePackage, isPackageChange, type FolderAction } from './package-actions';
 import { registerPackageHooks } from './package-hooks';
-import { readSceneViewControls } from './preferences';
+import { getPreferencesFile, readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
 import { packageCatalog } from './projects/package-catalog';
 import { developmentVersion, isNewerEasel, questionAboutNewer } from './projects/easel-version';
@@ -107,7 +107,7 @@ registerAssetScheme();
 const registry = new ProjectRegistry(join(app.getPath('userData'), 'projects.json'));
 
 /** The user's own choices for Easel, such as `codeEditor`. The Settings window writes it. */
-const preferencesFile = join(app.getPath('userData'), 'preferences.json');
+const preferencesFile = getPreferencesFile();
 
 const updates = new Updates(
   join(app.getPath('userData'), 'releases.json'),

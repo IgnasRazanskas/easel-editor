@@ -73,6 +73,15 @@ export class SettingsPage {
     },
   });
 
+  private readonly monitorSelect = h('select', {
+    class: 'select-input settings-input',
+    attrs: { id: 'settings-monitor', 'aria-describedby': 'settings-monitor-hint' },
+  });
+  private readonly monitorHint = h('p', {
+    class: 'settings-hint',
+    attrs: { id: 'settings-monitor-hint' },
+  });
+
   private readonly projectTitle = h('h2', { class: 'settings-heading' });
   private readonly projectPath = h('p', { class: 'settings-hint' });
   private readonly startSceneSelect = h('select', {
@@ -110,6 +119,11 @@ export class SettingsPage {
 
     this.backgroundInput.addEventListener('change', () => {
       void this.save({ kind: 'draw-less-in-background', value: this.backgroundInput.checked });
+    });
+
+    this.monitorSelect.addEventListener('change', () => {
+      const value = this.monitorSelect.value;
+      void this.save({ kind: 'monitor', value: value === '' ? null : Number(value) });
     });
 
     this.startSceneSelect.addEventListener('change', () => {
@@ -156,6 +170,17 @@ export class SettingsPage {
         attrs: { id: 'settings-draw-less-in-background-hint' },
       }),
     );
+    const displayTab = createTab(
+      'display',
+      'Display',
+      h('h2', { class: 'settings-heading', text: 'Display' }),
+      h('p', {
+        class: 'settings-hint',
+        text: 'Choose where the project list, editor, Settings and Play windows open for all projects. Open windows stay where they are.',
+      }),
+      row('Monitor', 'settings-monitor', this.monitorSelect),
+      this.monitorHint,
+    );
     this.projectTab = createTab(
       'project',
       'Project',
@@ -169,7 +194,7 @@ export class SettingsPage {
           'the scene they had open last.',
       }),
     );
-    this.tabs = [codeEditorTab, sceneViewTab, this.projectTab];
+    this.tabs = [codeEditorTab, sceneViewTab, displayTab, this.projectTab];
     this.selected = codeEditorTab;
     for (const tab of this.tabs) tab.button.addEventListener('click', () => this.select(tab));
 
@@ -265,6 +290,7 @@ export class SettingsPage {
     this.lookInput.value = String(state.sceneView.lookSensitivity);
     this.showLookValue();
     this.backgroundInput.checked = state.sceneView.drawLessInBackground;
+    this.renderMonitor(state);
     this.renderProject(state.project);
   }
 
@@ -312,6 +338,34 @@ export class SettingsPage {
         `"${command}" was not found on the PATH. Install the editor with its command-line ` +
         'command, or choose its program with Other program….';
     }
+  }
+
+  private renderMonitor({ monitorId, monitors }: SettingsState): void {
+    const options = [h('option', { text: 'Automatic', attrs: { value: '' } })];
+    for (const [index, { id, label, width, height, primary }] of monitors.entries()) {
+      const name = `${index + 1}. ${label || 'Monitor'}${primary ? ' (primary)' : ''}`;
+      options.push(
+        h('option', {
+          text: `${name} · ${width} × ${height}`,
+          attrs: { value: String(id) },
+        }),
+      );
+    }
+    if (monitorId !== null && !monitors.some(({ id }) => id === monitorId)) {
+      options.push(
+        h('option', {
+          text: 'Saved monitor (disconnected)',
+          attrs: { value: String(monitorId) },
+        }),
+      );
+      this.monitorHint.textContent =
+        'Easel will use the primary monitor until the saved monitor reconnects.';
+    } else {
+      this.monitorHint.textContent =
+        'Monitors are listed from left to right, then top to bottom. Automatic remembers the editor and Play positions separately.';
+    }
+    this.monitorSelect.replaceChildren(...options);
+    this.monitorSelect.value = monitorId === null ? '' : String(monitorId);
   }
 
   private renderProject(project: SettingsState['project']): void {

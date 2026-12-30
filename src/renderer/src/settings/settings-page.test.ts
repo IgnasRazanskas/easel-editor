@@ -12,6 +12,11 @@ beforeEach(async () => {
   state = {
     codeEditor: { value: '', command: 'code', found: 'C:\\VS Code\\bin\\code.cmd' },
     sceneView: { lookSensitivity: 1, drawLessInBackground: true },
+    monitorId: null,
+    monitors: [
+      { id: 27, label: '', width: 1440, height: 900, primary: false },
+      { id: 0, label: 'Desk', width: 1920, height: 1080, primary: true },
+    ],
     project: {
       name: 'Rocket',
       path: 'F:\\games\\rocket',
@@ -30,6 +35,8 @@ beforeEach(async () => {
       state = { ...state, sceneView: { ...state.sceneView, lookSensitivity: made.value } };
     } else if (made.kind === 'draw-less-in-background') {
       state = { ...state, sceneView: { ...state.sceneView, drawLessInBackground: made.value } };
+    } else if (made.kind === 'monitor') {
+      state = { ...state, monitorId: made.value };
     } else if (state.project) {
       state = { ...state, project: { ...state.project, startScene: made.path } };
     }
@@ -181,6 +188,30 @@ it('turns drawing less in the background off and on, which is on at first', asyn
     expect(change).toHaveBeenLastCalledWith({ kind: 'draw-less-in-background', value });
     expect(checkbox.checked).toBe(value);
   }
+});
+
+it('chooses a monitor in the launcher, keeps it while unplugged and allows automatic placement', async () => {
+  state = { ...state, project: null };
+  await page.refresh();
+  tab('display').click();
+  expect(shownPanels()).toEqual(['display']);
+  const monitor = select('settings-monitor');
+  expect([...monitor.options].map((option) => option.text)).toEqual([
+    'Automatic',
+    '1. Monitor · 1440 × 900',
+    '2. Desk (primary) · 1920 × 1080',
+  ]);
+  expect(monitor.value).toBe('');
+  choose(monitor, '0');
+  await flush();
+  expect(change).toHaveBeenLastCalledWith({ kind: 'monitor', value: 0 });
+  state = { ...state, monitors: state.monitors.slice(0, 1) };
+  await page.refresh();
+  expect(monitor.selectedOptions[0]?.text).toBe('Saved monitor (disconnected)');
+  choose(monitor, '');
+  await flush();
+  expect(change).toHaveBeenLastCalledWith({ kind: 'monitor', value: null });
+  expect(monitor.options).toHaveLength(2);
 });
 
 it('has no project tab in the launcher, where none is open', async () => {
