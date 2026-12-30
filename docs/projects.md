@@ -319,6 +319,20 @@ game gets a new PlayCanvas with each Easel that has one. New projects name the e
 `package.json`, such as `"playcanvas": "2.24.4"`, without `^`. Keep it exact, and do not install
 another version.
 
+If another version is installed when a project opens, Easel asks first:
+
+- **Update**, or **Use** and the version if the installed one is newer, runs
+  `npm install --save-exact playcanvas@<version of Easel>` in the project, which changes `package.json`,
+  the lock file and `node_modules/`. With the lock file of pnpm, Yarn or Bun it uses that instead. The
+  project opens when it is done. If it fails, Easel says why and shows the command, and the project
+  opens anyway.
+- **Not Now** opens the project as it is, and Easel asks again next time. With **Do not ask again for
+  PlayCanvas …** it asks only when Easel comes with another version. That is `skippedEngine` in
+  `.easel/user.json`, such as `"2.24.4"`.
+
+Easel does not ask if `package.json` has a folder, address or fork in place of a version, such as
+`"file:../engine"`, and does not look at the version there while PlayCanvas is not installed.
+
 ### Snap settings
 
 The `snap` object in `.easel/user.json` holds how [snapping](editor.md#snapping) is set, for every

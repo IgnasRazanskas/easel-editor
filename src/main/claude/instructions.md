@@ -387,3 +387,5 @@ With their next message, you have its docs and tools.
   and prefab that uses them, and the shell does not. Ask the user to do it there. Before deleting,
   Easel lists what uses the files.
 - Do not start `npm run dev` to test; use `play`. Do not install packages without asking.
+- Leave the version of `playcanvas` in `package.json` as it is: Easel comes with one exact version, and
+  offers to install it when a project with another one opens.

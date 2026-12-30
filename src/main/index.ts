@@ -80,6 +80,12 @@ import { getPreferencesFile, readSceneViewControls } from './preferences';
 import { createProject, STARTER_SCENE } from './projects/create-project';
 import { packageCatalog } from './projects/package-catalog';
 import { developmentVersion, isNewerEasel, questionAboutNewer } from './projects/easel-version';
+import {
+  ENGINE_VERSION,
+  installEngine,
+  otherEngine,
+  questionAboutEngine,
+} from './projects/engine-version';
 import type { Question } from './projects/package-question';
 import { moveOwnFolders, moveProject, moveTarget } from './projects/move-project';
 import { isProjectOpen, markOpen } from './projects/open-marks';
@@ -179,10 +185,44 @@ async function mayOpen({ path, name }: ProjectInfo): Promise<boolean> {
   return answer === 'open';
 }
 
+/**
+ * Offers to install the PlayCanvas of Easel in a project that has another one. Before the editor
+ * opens, so that no game uses the files. The project opens in any case.
+ */
+async function offerEngine({ path, name }: ProjectInfo): Promise<void> {
+  const installed = otherEngine(path);
+  const settings = new ProjectSettings(path);
+  if (installed === null || settings.readSkippedEngine() === ENGINE_VERSION) return;
+  const options = {
+    type: 'question' as const,
+    ...questionAboutEngine(name, installed),
+    ...{ defaultId: 0, cancelId: 1, noLink: true },
+    checkboxLabel: `Do not ask again for PlayCanvas ${ENGINE_VERSION}`,
+  };
+  const parent = currentWindow();
+  const { response, checkboxChecked } = await (parent
+    ? dialog.showMessageBox(parent, options)
+    : dialog.showMessageBox(options));
+  if (response !== 0) {
+    if (checkboxChecked) settings.skipEngine(ENGINE_VERSION);
+    settings.flush();
+    return;
+  }
+  parent?.setProgressBar(2); // moves without an end, as nobody knows how long it takes
+  try {
+    await installEngine(path);
+  } catch (error) {
+    await showError(currentWindow(), 'Could not change the PlayCanvas of the project', error);
+  } finally {
+    if (parent && !parent.isDestroyed()) parent.setProgressBar(-1);
+  }
+}
+
 /** Opens a project in the editor, instead of the launcher or the project that is open now. */
 async function openProject(project: ProjectInfo): Promise<void> {
   // Loaded when needed: reading scripts takes the TypeScript compiler, which is slow to start.
   const { ProjectSession } = await import('./projects/session');
+  await offerEngine(project);
   registry.add(project);
   const session = new ProjectSession(project);
   session.settings.noteEasel(runningVersion());

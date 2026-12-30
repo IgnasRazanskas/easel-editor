@@ -112,6 +112,13 @@ describe('settings of the user', () => {
     expect(new ProjectSettings(root).readPlaySplit()).toBe(0.3);
   });
 
+  it('keep which engine the user does not want to be asked about', () => {
+    settings.skipEngine('2.25.0');
+    settings.saveUser({ tool: 'scale' });
+    settings.flush();
+    expect(new ProjectSettings(root).readSkippedEngine()).toBe('2.25.0');
+  });
+
   it('give a Play window a usable split whatever the file has', () => {
     for (const [saved, split] of [
       [2, 0.9],

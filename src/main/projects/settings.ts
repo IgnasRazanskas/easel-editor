@@ -165,8 +165,8 @@ export class ProjectSettings {
   }
 
   /**
-   * What was saved by {@link saveUser}, and the `playSplit` of {@link savePlaySplit}. The editor
-   * knows what it means, and checks it.
+   * What was saved by {@link saveUser}, the `playSplit` of {@link savePlaySplit} and the
+   * `skippedEngine` of {@link skipEngine}. The editor knows what it means, and checks it.
    */
   readUser(): unknown {
     return this.unsaved ?? readJson(join(this.root, USER_SETTINGS_FILE));
@@ -174,9 +174,24 @@ export class ProjectSettings {
 
   /** Writes the settings of the user soon, or when {@link flush} is called. */
   saveUser(settings: object): void {
-    // The editor does not know the split, which Play windows save here, so it must not be lost.
-    const { playSplit } = this.readUserRecord();
-    this.queueUser(playSplit === undefined ? settings : { ...settings, playSplit });
+    // The editor does not know these, which others save here, so they must not be lost.
+    const { playSplit, skippedEngine } = this.readUserRecord();
+    this.queueUser({
+      ...settings,
+      ...(playSplit === undefined ? {} : { playSplit }),
+      ...(skippedEngine === undefined ? {} : { skippedEngine }),
+    });
+  }
+
+  /** The PlayCanvas of Easel that the user does not want to be asked about again. */
+  readSkippedEngine(): string | null {
+    const { skippedEngine } = this.readUserRecord();
+    return typeof skippedEngine === 'string' ? skippedEngine : null;
+  }
+
+  /** Remembers not to ask about this version of PlayCanvas again. */
+  skipEngine(version: string): void {
+    this.queueUser({ ...this.readUserRecord(), skippedEngine: version });
   }
 
   /** The share of a Play window with two games that the left one gets, `0.1` to `0.9`. */
