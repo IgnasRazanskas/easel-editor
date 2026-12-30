@@ -310,6 +310,15 @@ afresh.
 How the panels are arranged is the same for all projects and is kept by the editor itself, not in
 the project.
 
+### The version of PlayCanvas
+
+Each Easel comes with one exact version of PlayCanvas, and there is no way to choose another one for
+the editor. The Scene view always uses it. Play and builds use the `playcanvas` that is installed in
+`node_modules/` of the project or a folder above it, or else that of Easel, so without `npm install` a
+game gets a new PlayCanvas with each Easel that has one. New projects name the exact version in
+`package.json`, such as `"playcanvas": "2.24.4"`, without `^`. Keep it exact, and do not install
+another version.
+
 ### Snap settings
 
 The `snap` object in `.easel/user.json` holds how [snapping](editor.md#snapping) is set, for every

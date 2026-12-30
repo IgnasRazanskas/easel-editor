@@ -71,6 +71,10 @@ the files of a project, raise `PROJECT_FORMAT` in `src/main/projects/easel-versi
 to open them, and bring projects of the lower number up to date in the same change. Every Easel has to
 open the projects of all releases before it.
 
+Each Easel is made for one exact version of PlayCanvas, which new projects get too. To update it, run
+`npm install --save-exact playcanvas@<version>`, try the Scene view, Play and a build, and name the
+version in the release notes.
+
 ## Before you open a pull request
 
 ```sh
