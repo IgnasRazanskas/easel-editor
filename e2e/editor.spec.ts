@@ -3752,7 +3752,7 @@ test('commits, switches branches and merges a scene by object', async () => {
     expect(page.locator('.versions-footer')).toContainText(text);
   const click = (name: string | RegExp) =>
     page.getByRole('button', { name, exact: typeof name === 'string' }).click();
-  const message = page.getByLabel('Commit message');
+  const message = page.getByLabel('Commit message', { exact: true });
 
   writeScene(0, 0);
   await answerDialogs(join(temp, 'Test Game', scene));
