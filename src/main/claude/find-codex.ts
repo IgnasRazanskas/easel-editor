@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { posix, win32 } from 'node:path';
+import { asRecord } from '../../shared/records';
+import { findProgram } from '../code-editor';
 import { environmentWithout, findInstalled, type AgentProgram, type Computer } from './find-claude';
 
 /** Finds Codex, the program for ChatGPT, if the user installed it. Null if it is not there. */
@@ -8,7 +11,7 @@ export function findCodex(computer: Computer): AgentProgram | null {
   const paths = isWindows ? win32 : posix;
   const local = env['LOCALAPPDATA'] ?? paths.join(home, 'AppData', 'Local');
   const installer = isWindows ? [paths.join(local, 'Programs', 'OpenAI', 'Codex', 'bin')] : [];
-  return findInstalled(
+  const installed = findInstalled(
     {
       name: 'codex',
       folders: [...installer, paths.join(home, '.local', 'bin')],
@@ -16,6 +19,38 @@ export function findCodex(computer: Computer): AgentProgram | null {
     },
     computer,
   );
+  return installed ?? fromVSCode(computer);
+}
+
+/** VS Code can leave old versions on disk after an update. Use only the one it has registered. */
+function fromVSCode({ home, platform, env }: Computer): AgentProgram | null {
+  const system = platform === 'win32' ? 'windows' : platform === 'darwin' ? 'macos' : platform;
+  const arch = process.arch === 'arm64' ? 'aarch64' : process.arch === 'x64' ? 'x86_64' : null;
+  if (!arch) return null;
+  const paths = platform === 'win32' ? win32 : posix;
+  const extensions = paths.join(home, '.vscode', 'extensions');
+  let entries: unknown;
+  try {
+    entries = JSON.parse(readFileSync(paths.join(extensions, 'extensions.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(entries)) return null;
+  for (const entry of entries) {
+    const { identifier, relativeLocation } = asRecord(entry);
+    if (asRecord(identifier).id !== 'openai.chatgpt') continue;
+    if (
+      typeof relativeLocation !== 'string' ||
+      !/^openai\.chatgpt-\d[\w.-]*$/.test(relativeLocation)
+    ) {
+      continue;
+    }
+    const bin = paths.join(extensions, relativeLocation, 'bin', `${system}-${arch}`);
+    const file = paths.join(bin, platform === 'win32' ? 'codex.exe' : 'codex');
+    const command = findProgram(file, env, platform);
+    if (command) return { command, args: [], needsShell: false };
+  }
+  return null;
 }
 
 /** Would use an API key, make the program think it runs inside of another one, or change a build. */

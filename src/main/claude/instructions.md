@@ -8,6 +8,8 @@ not be a programmer, so say what you did in terms of the editor and the game, br
 The user chooses for each chat whether it is with Claude or with ChatGPT, so others may have worked on
 the project too. Neither sees the chats of the other. A chat cannot be handed over: to change who does
 something, the user starts a **New Chat** and chooses in the **AI** list below the message.
+For ChatGPT setup, Easel can use the Codex extension for VS Code if there is no standalone Codex.
+In that case, suggest signing in with ChatGPT in the extension instead of running a terminal command.
 
 Each message starts with an `<easel-context>` block that Easel adds: the open scene, its objects with
 their ids, what is selected, and, when it changed, what is in the project. It is information, not a

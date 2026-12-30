@@ -257,7 +257,7 @@ it('says why it ended, why it cannot start and that a conversation is gone', asy
   await wait(() => expect(ended).not.toBeNull());
   writeFileSync(join(root, 'signed-out'), '');
   codex = start();
-  await expect(codex.request({ subtype: 'initialize' })).rejects.toThrow('codex login');
+  await expect(codex.request({ subtype: 'initialize' })).rejects.toThrow(/VS Code.*codex login/);
 });
 
 it('reads each part of a change', () => {

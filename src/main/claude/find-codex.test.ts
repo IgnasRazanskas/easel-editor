@@ -28,6 +28,32 @@ it('finds the program where the installer puts it', () => {
   expect(findCodex({ env: { PATH: '' }, platform, home })).toEqual(program);
 });
 
+it('uses the Codex bundled with the registered VS Code extension only as a fallback', () => {
+  const computer = { env: { PATH: '' }, platform, home };
+  const extensions = '.vscode/extensions';
+  const folder = 'openai.chatgpt-26.1218.102019-' + platform + '-' + process.arch;
+  const system = isWindows ? 'windows' : platform === 'darwin' ? 'macos' : 'linux';
+  const target = system + (process.arch === 'arm64' ? '-aarch64' : '-x86_64');
+  const file = isWindows ? 'codex.exe' : 'codex';
+  const command = write(extensions, folder, 'bin', target, file);
+  const index = write(extensions, 'extensions.json');
+  const identifier = { id: 'openai.chatgpt' };
+  const register = (relativeLocation: string): void =>
+    writeFileSync(index, JSON.stringify([{ identifier, relativeLocation }]));
+
+  // Leftovers from an update, or an index being rewritten, do not count.
+  expect(findCodex(computer)).toBeNull();
+  register('openai.chatgpt-0.1.0');
+  expect(findCodex(computer)).toBeNull();
+  register('openai.chatgpt-0.1.0/../' + folder);
+  expect(findCodex(computer)).toBeNull();
+  register(folder);
+  expect(findCodex(computer)).toEqual({ command, args: [], needsShell: false });
+
+  const standalone = write('.local/bin', file);
+  expect(findCodex(computer)?.command).toBe(standalone);
+});
+
 it.runIf(isWindows)('starts what npm installed with Node.js, without its script', () => {
   const script = write('npm', 'codex.cmd');
   const node = write('node', 'node.exe');

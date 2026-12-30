@@ -18,11 +18,15 @@ docs, "the AI" is whichever of them a chat is with.
 
 ## Getting it ready
 
-1. Install Claude Code or Codex, and sign in once in a terminal with the command in the table.
+1. Install Claude Code or Codex and sign in once with the command in the table. For ChatGPT, the
+   Codex extension for VS Code also works. Sign in with ChatGPT in the extension.
 2. Open the panel with **View ▸ AI Code** (`Ctrl+Shift+L`, `Cmd+Shift+L` on macOS).
 
 Easel looks for `claude` and `codex` on the `PATH` and in the folders where their installers put them,
-such as `~/.local/bin`. If neither is there, the panel says so, with links to the installation pages
+such as `~/.local/bin`. If it cannot find a standalone Codex, it checks the `openai.chatgpt` entry in
+`~/.vscode/extensions/extensions.json`. It uses the copy for this computer in that extension, for
+example `bin/windows-x86_64/codex.exe` on 64-bit Intel or AMD Windows.
+If neither program is there, the panel says so, with links to the installation pages
 and **Look Again**. It also looks again when the editor window gets the focus, for as long as one of
 them is missing.
 

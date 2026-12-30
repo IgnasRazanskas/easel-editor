@@ -33,7 +33,7 @@ type Waiting = { resolve: (result: Message) => void; reject: (error: Error) => v
 
 const STOPPED = 'Codex has stopped.';
 const NOT_SIGNED_IN =
-  'Codex is not signed in. Run "codex login" in a terminal, sign in with ChatGPT, and send your message again.';
+  'Codex is not signed in. Sign in with ChatGPT in the Codex extension for VS Code or run "codex login" in a terminal, then send your message again.';
 /** Where the program finds the token for the tools of Easel. */
 const TOKEN_VARIABLE = 'EASEL_TOOLS_TOKEN';
 /** The tool that plays a scene waits for the game, and a server may have to be built for it. */
