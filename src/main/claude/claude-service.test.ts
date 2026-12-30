@@ -41,6 +41,9 @@ const used = (id, content, is_error = false) =>
 async function run(content) {
   const text = typeof content === 'string' ? content : content.at(-1).text;
   if (args.includes('--no-session-persistence')) {
+    if (args[args.indexOf('--model') + 1] === 'haiku' && args[args.indexOf('--tools') + 1] === '') {
+      return result('"' + text + '"\nExtra explanation');
+    }
     if (args[args.indexOf('--tools') + 1] !== '' || !text.includes('2. hello')) process.exit(1);
     const group = { id: 'A', title: 'Both', tasks: [2, 1], after: [], model: 'big', effort: 'low' };
     return result(JSON.stringify({ groups: [group] }));
@@ -587,6 +590,28 @@ it('tells ChatGPT about other instructions of packages once, as it keeps the fir
   packageInstructions = '';
   expect(await tell(chatId)).toContain('no longer have instructions');
   expect(await tell(chatId)).not.toContain('no longer');
+});
+
+it('drafts a short commit subject outside chat with the chosen AI and reuses an identical request', async () => {
+  expect(await service.commitMessage('claude', 'Move the door')).toBe('Move the door');
+  for (let i = 0; i < 2; i++) {
+    expect(await service.commitMessage('chatgpt', 'Move the door')).toBe('Hi there!');
+  }
+  const file = join(root, '.program files', 'commit', 'codex-calls.jsonl');
+  const calls = readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as { method: string });
+  expect(calls.map((call) => call.method)).not.toContain('model/list');
+  expect(calls.find((call) => call.method === 'thread/start')).toMatchObject({
+    params: { ephemeral: true, sandbox: 'read-only', approvalPolicy: 'never' },
+  });
+  expect(calls.filter((call) => call.method === 'turn/start')).toMatchObject([
+    { params: { effort: 'low', input: [{ text: 'Move the door' }] } },
+  ]);
+  expect(service.read().chats).toEqual([]);
+  expect(updates).toEqual([]);
+  expect((await service.history()).entries).toEqual([]);
 });
 
 it('plans the task list, and does a group in one chat', async () => {

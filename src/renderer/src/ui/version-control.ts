@@ -1,3 +1,4 @@
+import { AGENT_NAMES, type AgentId } from '../../../shared/claude';
 import type { VersionControlBridge } from '../../../shared/ipc';
 import { hasObjects, parseSavedScene } from '../../../shared/scene-versions/saved-scene';
 import { isImagePath } from '../../../shared/texture-settings';
@@ -11,6 +12,7 @@ import {
   type VersionControlState,
 } from '../../../shared/version-control';
 import { timeAgo } from '../launcher/time-ago';
+import { agentOptions, chosenAgent } from './agent-mark';
 import { h } from './dom';
 import { icon } from './icons';
 import { loadingNote } from './loading-note';
@@ -22,6 +24,8 @@ import { versionSplitter } from './version-split';
 
 /** What the panel needs of the rest of the editor. */
 export interface VersionControlContext {
+  /** The AI currently selected in AI Code. */
+  agent(): AgentId;
   /** False while the panel is closed or behind another one, when there is no use in reading Git. */
   isShown(): boolean;
   /** True if the open scene or prefab has changes that are not in its file. */
@@ -72,6 +76,10 @@ export class VersionControlPanel {
 
   private refreshing: Promise<void> | null = null;
   private isStale = false;
+  private agents: AgentId[] | null = null;
+  private preferredAgent: AgentId | null = null;
+  private generating = false;
+  private draftChanged = false;
 
   private readonly header = h('div', { class: 'versions-header' });
   /** A question or form about what a button of the header does. */
@@ -92,10 +100,14 @@ export class VersionControlPanel {
     attrs: { rows: '3', placeholder: 'What did you change?', 'aria-label': 'Commit message' },
   });
   private readonly commitButton = button('Commit', () => void this.commit());
+  private readonly agent = h('select', { attrs: { 'aria-label': 'AI for commit messages' } });
+  private readonly generate = button('Generate', () => void this.generateMessage());
+  private readonly generation = h('div', { class: 'versions-generate' }, this.generate, this.agent);
   private readonly commitForm = h(
     'div',
     { class: 'versions-commit' },
     this.message,
+    this.generation,
     this.commitButton,
   );
   private readonly details = h('div', { class: 'versions-details' });
@@ -115,6 +127,14 @@ export class VersionControlPanel {
     private readonly context: VersionControlContext,
   ) {
     this.commitButton.classList.add('primary');
+    this.agent.addEventListener('change', () => {
+      this.preferredAgent = chosenAgent(this.agent);
+      this.updateGenerator();
+    });
+    this.message.addEventListener('input', () => {
+      this.draftChanged = true;
+      this.updateGenerator();
+    });
     this.side.after(versionSplitter(this.body, this.side));
     this.message.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
@@ -169,6 +189,16 @@ export class VersionControlPanel {
     this.state = state;
     if (state.kind === 'repository') {
       const { files, merge } = state;
+      if (!merge && files.length && !this.agents) {
+        const installed = await bridge.commitAgents().catch((): AgentId[] => []);
+        this.agents = installed;
+        this.agent.replaceChildren(...agentOptions((agent) => installed.includes(agent)));
+      }
+      if (this.agents?.length && !this.generating) {
+        const preferred = this.preferredAgent ?? this.context.agent();
+        this.agent.value = this.agents.includes(preferred) ? preferred : this.agents[0]!;
+        this.updateGenerator();
+      }
       for (const path of this.excluded) {
         if (!files.some((file) => file.path === path)) this.excluded.delete(path);
       }
@@ -244,6 +274,7 @@ export class VersionControlPanel {
 
   private setBusy(busy: boolean): void {
     this.busy = busy;
+    if (busy) this.draftChanged = true;
     if (!busy) this.waiting?.remove();
     this.element.inert = busy;
     this.element.setAttribute('aria-busy', String(busy));
@@ -257,6 +288,67 @@ export class VersionControlPanel {
   private author(): { author?: Author } {
     if (this.repository?.author) return {};
     return { author: { name: this.nameInput.value, email: this.emailInput.value } };
+  }
+
+  /** Generating a draft leaves the panel usable. Never replace edits or use a stale selection. */
+  private async generateMessage(): Promise<void> {
+    const state = this.repository;
+    if (!this.bridge || !state || state.merge || this.generate.disabled) return;
+    const paths = this.chosen(state);
+    if (!paths.length) return;
+    this.generating = true;
+    this.draftChanged = false;
+    this.updateGenerator();
+    this.alert.textContent = this.status.textContent = '';
+    const current = (): boolean => {
+      const now = this.repository;
+      return (
+        !this.draftChanged &&
+        !this.message.value.trim() &&
+        !!now &&
+        !now.merge &&
+        !now.blocked &&
+        state.commit === now.commit &&
+        state.branch === now.branch &&
+        JSON.stringify(paths) === JSON.stringify(this.chosen(now))
+      );
+    };
+    try {
+      await this.context.settled();
+      if (!current()) return;
+      const subject = await this.bridge.commitMessage(chosenAgent(this.agent), paths);
+      if (!current()) return;
+      this.message.value = subject;
+      if (
+        this.context.isShown() &&
+        this.tab === 'changes' &&
+        document.activeElement === document.body
+      ) {
+        this.message.focus();
+      }
+    } catch (error) {
+      if (current()) this.fail(error);
+    } finally {
+      this.generating = false;
+      this.updateGenerator();
+    }
+  }
+
+  private updateGenerator(): void {
+    const name = AGENT_NAMES[chosenAgent(this.agent)];
+    const hasText = this.message.value.trim() !== '';
+    this.agent.disabled = this.generating || !this.agents?.length;
+    this.generate.disabled = this.agent.disabled || hasText;
+    this.generate.title = !this.agents?.length
+      ? 'Install Claude Code or Codex to generate a commit message'
+      : hasText
+        ? 'Clear the message to generate a new one'
+        : `Generate a commit message with ${name} from checked file names and short excerpts on disk`;
+    const label = this.generating ? 'Generating…' : 'Generate';
+    if (!this.generate.firstElementChild || this.generate.textContent !== label) {
+      this.generate.setAttribute('aria-busy', String(this.generating));
+      this.generate.replaceChildren(icon(this.generating ? 'spinner' : 'sparkle'), label);
+    }
   }
 
   private async commit(): Promise<void> {
@@ -278,7 +370,10 @@ export class VersionControlPanel {
           : { action: 'commit', message, paths: files, ...this.author() },
       );
     });
-    if (isDone) this.message.value = '';
+    if (isDone) {
+      this.message.value = '';
+      this.updateGenerator();
+    }
   }
 
   /** Saves the open scene. Resolves to the files that had no changes before. */
@@ -384,6 +479,7 @@ export class VersionControlPanel {
     mergeButton.disabled = !canChange || branches.every(({ name }) => name === branch);
     abort.disabled = blocked !== null;
     const refresh = button('', () => {
+      this.agents = null;
       this.alert.textContent = this.status.textContent = '';
       void this.refresh();
     });
@@ -613,6 +709,8 @@ export class VersionControlPanel {
     if (!state) return;
     const isDirty = this.context.isDirty();
     const count = this.chosen(state).length;
+    this.generation.hidden = !!state.merge || count === 0;
+    this.updateGenerator();
     const hasConflicts = state.files.some(({ status }) => status === 'conflict');
     const what = state.merge
       ? 'Finish Merge'

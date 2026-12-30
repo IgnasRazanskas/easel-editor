@@ -357,7 +357,10 @@ With their next message, you have its docs and tools.
   below **New Script**, go in `easel.scriptTemplates`.
 - **Asset tags** in `public/asset-tags.json`, for `app.assets.findByTag`.
 - **Version control** (page `version-control`): the user commits, merges, pushes, pulls and discards
-  changes in the **Version Control** panel. Do not commit, switch branches, push, pull or discard
+  changes in the **Version Control** panel. Suggest **Generate** below the empty commit message
+  to draft a title from checked files on disk with Claude or ChatGPT. Assets and JSON are summarized
+  by type and name, so review the draft for details. Uncheck sensitive files first.
+  Do not commit, switch branches, push, pull or discard
   changes unless they ask.
 - **Build Game** makes the finished web build or a Windows app, a folder with an `.exe` that players
   start, and **Test on a phone** serves the game to phones; both

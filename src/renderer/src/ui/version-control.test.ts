@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { AgentId } from '../../../shared/claude';
 import type { VersionControlBridge } from '../../../shared/ipc';
 import type {
   ChangedFile,
@@ -66,6 +67,8 @@ let isShown: boolean;
 let panel: VersionControlPanel;
 let ran: VersionControlAction[];
 const bridge = {
+  commitAgents: vi.fn((): Promise<AgentId[]> => Promise.resolve(['claude', 'chatgpt'])),
+  commitMessage: vi.fn<VersionControlBridge['commitMessage']>(),
   read: vi.fn(() => Promise.resolve(structuredClone(state))),
   history: vi.fn((): Promise<Commit[]> => Promise.resolve([])),
   commitFiles: vi.fn((): Promise<ChangedFile[]> => Promise.resolve([])),
@@ -77,6 +80,7 @@ const bridge = {
   }),
 };
 const context = {
+  agent: (): AgentId => 'chatgpt',
   isShown: () => isShown,
   isDirty: () => isDirty,
   save: vi.fn(() => {
@@ -108,8 +112,80 @@ async function click(text: string, among = 'button'): Promise<void> {
   element.click();
   await settle();
 }
-const commitButton = () => find<HTMLButtonElement>('.versions-commit button');
+const commitButton = () => find<HTMLButtonElement>('.versions-commit .primary');
+const generate = () => find<HTMLButtonElement>('.versions-generate button');
 const message = () => find<HTMLTextAreaElement>('textarea');
+
+it('drafts a message for checked files with the chosen AI and leaves committing to the user', async () => {
+  await panel.refresh();
+  const agent = find<HTMLSelectElement>('.versions-generate select');
+  expect(agent.value).toBe('chatgpt');
+  expect(bridge.commitMessage).not.toHaveBeenCalled();
+  find(`[aria-label="Commit ${NOTES}"]`).click();
+  agent.value = 'claude';
+  agent.dispatchEvent(new Event('change'));
+  bridge.commitMessage.mockResolvedValueOnce('Move the door');
+  await click('Generate');
+  expect(bridge.commitMessage).toHaveBeenCalledExactlyOnceWith('claude', [LEVEL]);
+  expect(message().value).toBe('Move the door');
+  expect(generate().disabled).toBe(true);
+  expect(ran).toEqual([]);
+  expect(context.save).not.toHaveBeenCalled();
+  message().value += ' upstairs';
+  await click('Commit 1 File');
+  expect(ran).toEqual([{ action: 'commit', paths: [LEVEL], message: 'Move the door upstairs' }]);
+  expect(generate().disabled).toBe(false);
+  find(`[aria-label="Commit ${LEVEL}"]`).click();
+  expect(find('.versions-generate').hidden).toBe(true);
+});
+
+it('protects edits and ignores a draft for an old selection without blocking the panel', async () => {
+  await panel.refresh();
+  let reply!: (text: string) => void;
+  const pending = () =>
+    new Promise<string>((resolve) => {
+      reply = resolve;
+    });
+  bridge.commitMessage.mockReturnValueOnce(pending());
+  await click('Generate');
+  expect(generate().disabled).toBe(true);
+  expect(generate().textContent).toBe('Generating…');
+  expect(panel.element.inert).toBeFalsy();
+  find(`[aria-label="Commit ${NOTES}"]`).click();
+  reply('Old selection');
+  await settle();
+  expect(message().value).toBe('');
+  bridge.commitMessage.mockReturnValueOnce(pending());
+  await click('Generate');
+  message().value = 'My message';
+  message().dispatchEvent(new Event('input'));
+  reply('Too late');
+  await settle();
+  expect(message().value).toBe('My message');
+});
+
+it('keeps manual commits available without an installed AI', async () => {
+  bridge.commitAgents.mockResolvedValueOnce([]);
+  await panel.refresh();
+  expect(generate().disabled).toBe(true);
+  expect(generate().title).toContain('Install');
+  expect(commitButton().disabled).toBe(false);
+  expect(bridge.commitMessage).not.toHaveBeenCalled();
+});
+
+it('uses the installed AI, reports generation errors and keeps merge messages intact', async () => {
+  bridge.commitAgents.mockResolvedValueOnce(['claude']);
+  bridge.commitMessage.mockRejectedValueOnce(new Error('Sign in first.'));
+  await panel.refresh();
+  await click('Generate');
+  expect(bridge.commitMessage).toHaveBeenCalledExactlyOnceWith('claude', [LEVEL, NOTES]);
+  expect(find('[role=alert]').textContent).toBe('Sign in first.');
+  expect(generate().disabled).toBe(false);
+  state = repository({ merge: { branch: 'swamp', message: 'Merge swamp' } });
+  await panel.refresh();
+  expect(find('.versions-generate').hidden).toBe(true);
+  expect(message().value).toBe('Merge swamp');
+});
 
 it('commits the files that are chosen', async () => {
   await panel.refresh();

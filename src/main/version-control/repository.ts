@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { mergeScenes } from '../../shared/scene-versions/merge';
@@ -17,6 +17,7 @@ import {
 } from '../../shared/version-control';
 import { GitError, runGit } from '../projects/git';
 import { resolveInside } from '../projects/paths';
+import { MAX_SUMMARY, summarizeFiles } from './commit-summary';
 import {
   BRANCH_FORMAT,
   COMMIT_FORMAT,
@@ -44,6 +45,9 @@ const CONFIG = [
 
 /** Larger files are not compared. */
 const MAX_BYTES = 16_000_000;
+const STATUS = ['--porcelain=v2', '--branch', '-z', '--untracked-files=all', '--no-renames'];
+
+const MAX_SAMPLE_BYTES = 128 * 1024;
 
 /** For a project that does not have a `.gitignore`. */
 const IGNORED = 'node_modules/\ndist/\n';
@@ -159,6 +163,64 @@ export class Repository {
     return this.explained(() => this.readConflict(path));
   }
 
+  /** Describes only checked changes on disk, without touching the index or spawning Git per file. */
+  describeChanges(paths: string[]): Promise<string> {
+    return this.explained(async () => {
+      const location = await this.locate();
+      if (!location) throw new Error('This project is not in a repository.');
+      const status = await this.text(['status', ...STATUS, '--no-ahead-behind', '--', '.']);
+      const { files, commit } = parseStatus(status, location.prefix);
+      const checked = new Set(paths);
+      const selected = files.filter(({ path }) => checked.has(path));
+      if (
+        !selected.length ||
+        selected.length !== checked.size ||
+        selected.some((file) => file.status === 'conflict')
+      ) {
+        throw new Error('Check the changed files again before generating a message.');
+      }
+
+      const { summary, candidates } = summarizeFiles(selected);
+      const list = [summary];
+      const samples = await Promise.all(
+        candidates.map(async ({ path, status }) => {
+          const file = this.locateFile(path);
+          const info = await lstat(file);
+          if (!info.isFile() || info.size > MAX_SAMPLE_BYTES) return null;
+          if (status === 'changed') return { path, text: null };
+          const text = toText(await readFile(file));
+          return text ? { path, text: text.slice(0, 400) } : null;
+        }),
+      );
+      const changed = samples.flatMap((sample) => (sample?.text === null ? [sample.path] : []));
+      if (commit && changed.length) {
+        const args = [
+          '--no-optional-locks',
+          'diff',
+          '--relative',
+          '--no-ext-diff',
+          '--no-textconv',
+          '--no-renames',
+          '--unified=0',
+          commit,
+          '--',
+          ...changed,
+        ];
+        try {
+          const diff = await this.git(args, { maxBytes: MAX_SAMPLE_BYTES });
+          list.push(diff.toString('utf8').replace(/^(?:index |diff --git ).*\n/gm, ''));
+        } catch (error) {
+          if (!(error instanceof GitError && error.isTooLarge)) throw error;
+          // The file names and statuses still make a useful prompt.
+        }
+      }
+      for (const sample of samples) {
+        if (sample?.text) list.push(`New ${JSON.stringify(sample.path)}:\n${sample.text}`);
+      }
+      return list.join('\n').slice(0, MAX_SUMMARY);
+    });
+  }
+
   /** Does something the user asked for. Resolves to what to tell them. */
   run(action: VersionControlAction): Promise<string> {
     return this.explained(async () => {
@@ -197,7 +259,11 @@ export class Repository {
 
   private git(
     args: readonly string[],
-    { input, config = [] }: { input?: string; config?: string[] } = {},
+    {
+      input,
+      config = [],
+      maxBytes = MAX_BYTES,
+    }: { input?: string; config?: string[]; maxBytes?: number } = {},
   ): Promise<Buffer> {
     // Names of files are taken as they are, also with characters that mean something to Git. Only
     // `check-ignore` cannot do that.
@@ -205,7 +271,7 @@ export class Repository {
     return runGit(['-C', this.root, ...literal, ...args], {
       cwd: dirname(process.execPath),
       config: [...CONFIG, ...config],
-      maxBytes: MAX_BYTES,
+      maxBytes,
       ...(input === undefined ? {} : { input }),
     });
   }
@@ -263,12 +329,9 @@ export class Repository {
   }
 
   private async readState({ gitFolder, prefix }: Location): Promise<RepositoryState> {
-    const options = ['--porcelain=v2', '--branch', '-z', '--untracked-files=all', '--no-renames'];
-    // Also if the user turned it off for the command line.
-    options.push('--ahead-behind');
     const refs = ['--sort=-committerdate', 'refs/heads', 'refs/remotes'];
     const [status, branches, name, email] = await Promise.all([
-      this.text(['status', ...options, '--', '.']),
+      this.text(['status', ...STATUS, '--ahead-behind', '--', '.']),
       this.text(['for-each-ref', `--format=${BRANCH_FORMAT}`, ...refs]),
       this.config('user.name'),
       this.config('user.email'),

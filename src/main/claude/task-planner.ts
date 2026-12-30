@@ -227,9 +227,9 @@ export function askOnce(
         const text = typeof message.result === 'string' ? message.result : '';
         const errors = Array.isArray(message.errors) ? message.errors.map(String).join('\n') : '';
         if (message.is_error !== true && message.subtype === 'success') end(() => resolve(text));
-        else fail(errors || text || `${AGENT_NAMES[agent]} could not make a plan.`);
+        else fail(errors || text || `${AGENT_NAMES[agent]} could not answer.`);
       },
-      request: () => Promise.reject(new Error('This is not possible while planning.')),
+      request: () => Promise.reject(new Error('Tools are unavailable for this request.')),
       cancelled: () => undefined,
       ended: (errors) => fail(errors || `${PROGRAM_NAMES[agent]} stopped unexpectedly.`),
     });

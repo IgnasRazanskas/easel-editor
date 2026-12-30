@@ -12,6 +12,7 @@ import {
 import type { DeleteQuestion } from '../shared/asset-uses';
 import type { BuildResult, BuildState } from '../shared/build';
 import type {
+  AgentId,
   Chat,
   ClaudeModel,
   ClaudeState,
@@ -125,6 +126,9 @@ const bridge: EaselBridge = {
   },
   versions: {
     read: () => ipcRenderer.invoke(IpcChannel.ReadVersionControl) as Promise<VersionControlState>,
+    commitAgents: () => ipcRenderer.invoke(IpcChannel.CommitAgents) as Promise<AgentId[]>,
+    commitMessage: (agent, paths) =>
+      ipcRenderer.invoke(IpcChannel.CommitMessage, agent, paths) as Promise<string>,
     history: (skip) => ipcRenderer.invoke(IpcChannel.ReadHistory, skip) as Promise<Commit[]>,
     commitFiles: (hash) =>
       ipcRenderer.invoke(IpcChannel.ReadCommitFiles, hash) as Promise<ChangedFile[]>,

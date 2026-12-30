@@ -388,6 +388,11 @@ export class ClaudePanel {
     return this.chat?.options ?? this.newOptions;
   }
 
+  /** The initial choice when drafting a commit message. */
+  get selectedAgent(): AgentId {
+    return this.options.agent;
+  }
+
   /** What a new chat begins with. */
   private get newOptions(): ChatOptions {
     const { agent: chosen, edits } = this.lastChosen;

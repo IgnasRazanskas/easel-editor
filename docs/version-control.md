@@ -25,6 +25,7 @@ the closed panel [on that bar](editor.md#arranging-the-panels). It is closed at 
 │ ☐ notes.txt       new     ←│ Transform › Position  0, 0, 0 → 4, 0, 0 │
 │                            │ Tower / Lamp  Added                     │
 │ [What did you change?    ] │ ▸ Show as text                          │
+│ [✦ Generate] [Claude ▾]    │                                         │
 │ [      Commit 1 File     ] │                                         │
 └────────────────────────────┴─────────────────────────────────────────┘
 ```
@@ -67,7 +68,8 @@ ignores the project, the project counts as not being in a repository.
 are left out. A renamed or moved file is a deleted and a new one.
 
 1. Uncheck the files that should not be in the commit. New changes are checked at first.
-2. Describe the changes in the text field. The first line is the title of the commit.
+2. Describe the changes in the text field, or [generate a draft](#generating-a-commit-message).
+   The first line is the title of the commit.
 3. Click **Commit … Files**, or press `Ctrl+Enter` in the text field.
 
 Only the checked files are committed, also if another program staged others. If the open scene, the
@@ -79,6 +81,28 @@ scene has unsaved changes while a prefab is open, leave prefab mode first.
 If Git does not know who the user is, the panel has fields for **Name** and **Email**. Both are saved
 in the settings of this repository (`user.name` and `user.email` in `.git/config`) with the first
 commit or merge.
+
+### Generating a commit message
+
+With at least one file checked, choose **Claude** or **ChatGPT** below the empty message box and
+click **Generate**. The list starts with the AI selected in [AI Code](claude-code.md), or the only
+one installed. A choice here lasts for this window and leaves AI Code alone. Both panels use the
+same installed programs and sign-ins. Generating uses the chosen AI's plan.
+
+Review the suggested title, for example `Add oak textures to the forest`, and edit it before
+clicking **Commit**. Clear the field to generate again. If you type while waiting or change which
+files are checked, Easel leaves the field alone. During a merge Git supplies the message instead.
+
+Only **Generate** asks the AI. It sends a summary of the checked files on disk, capped at 4,000
+characters. Easel counts files by change and type, with up to three names from each of the three
+largest folders per group. For example, 300 added PNGs in `public/Forest/` count as 300 images.
+Images, models, JSON (including scenes and prefabs), `.meta` files and lockfiles contribute no
+file contents. Easel can include excerpts from up to eight small source or text files (at most
+128 KiB each), preferring code over notes. Unsaved edits are left out. Uncheck sensitive files first.
+
+The AI sees neither the chat history nor the editor's tools. Claude uses Haiku and ChatGPT uses the
+default Codex model at low effort. Easel waits up to 30 seconds and reuses the last suggestion for
+the same summary and AI while the project stays open. It creates no chat, commit or project file.
 
 ## Discarding changes
 

@@ -419,6 +419,9 @@ export interface BuildBridge {
 /** The project in Git. Paths are relative to the project. All reject with a message for the user. */
 export interface VersionControlBridge {
   read(): Promise<VersionControlState>;
+  /** Installed programs that can suggest a message, without starting them. */
+  commitAgents(): Promise<AgentId[]>;
+  commitMessage(agent: AgentId, paths: string[]): Promise<string>;
   /** Up to `HISTORY_PAGE` commits, the latest first. @param skip How many are known already. */
   history(skip: number): Promise<Commit[]>;
   /** The files that a commit changed. */
@@ -729,6 +732,8 @@ export const IpcChannel = {
   WriteBuildFile: 'easel:write-build-file',
   CopyBuildFile: 'easel:copy-build-file',
   ReadVersionControl: 'easel:read-version-control',
+  CommitAgents: 'easel:commit-agents',
+  CommitMessage: 'easel:commit-message',
   ReadHistory: 'easel:read-history',
   ReadCommitFiles: 'easel:read-commit-files',
   CompareFile: 'easel:compare-file',

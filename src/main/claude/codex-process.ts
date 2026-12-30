@@ -27,6 +27,8 @@ export interface CodexOptions extends Omit<ProcessOptions, 'args'> {
   instructions: string;
   /** For one answer without tools, which is not kept. */
   isPlanner?: boolean;
+  /** No model picker or planning step needs the list for a commit message. */
+  skipModels?: boolean;
 }
 
 type Waiting = { resolve: (result: Message) => void; reject: (error: Error) => void };
@@ -139,7 +141,7 @@ export class CodexProcess implements AgentProcess {
       refreshToken: false,
     });
     if (requiresOpenaiAuth === true && !account) throw new Error(NOT_SIGNED_IN);
-    const models = await this.readModels();
+    const models = this.options.skipModels ? [] : await this.readModels();
     await this.openThread();
     return models;
   }

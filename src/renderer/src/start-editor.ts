@@ -481,6 +481,7 @@ export function startEditor(root: HTMLElement, loading: EditorLoading): void {
     if (!graphEditor.runCommand(command)) runCommand(ctx, command);
   });
   const versions = new VersionControlPanel(bridge?.versions, {
+    agent: () => claude.selectedAgent,
     isShown: () => layout.isActive('versionControl'),
     isDirty: () => documents.hasUnsaved,
     save: () => documents.save(),

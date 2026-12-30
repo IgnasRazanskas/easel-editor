@@ -304,6 +304,27 @@
   font: inherit;
   resize: vertical;
 }
+.versions-generate {
+  display: flex;
+  gap: 6px;
+}
+.versions-generate select {
+  flex: 1;
+}
+.versions-generate button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.versions-generate svg {
+  width: 13px;
+  height: 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .versions-generate [aria-busy='true'] svg {
+    animation: claude-spin 0.9s linear infinite;
+  }
+}
 
 .versions-details {
   overflow: auto;

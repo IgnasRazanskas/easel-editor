@@ -1027,6 +1027,15 @@ function registerVersionControlIpc(): void {
   ipcMain.handle(IpcChannel.ReadVersionControl, (event): Promise<VersionControlState> => {
     return requireSender(event).session.repository.read();
   });
+  ipcMain.handle(IpcChannel.CommitAgents, (event) => requireSender(event).claude.installedAgents());
+  ipcMain.handle(IpcChannel.CommitMessage, async (event, agent: unknown, paths: unknown) => {
+    if (!isAgent(agent) || !Array.isArray(paths) || paths.length === 0) {
+      throw new TypeError('Expected an AI and checked files');
+    }
+    const { session, claude } = requireSender(event);
+    const changes = await session.repository.describeChanges(paths.map(requirePath));
+    return claude.commitMessage(agent, changes);
+  });
   ipcMain.handle(IpcChannel.ReadHistory, (event, skip: unknown): Promise<Commit[]> => {
     if (!Number.isSafeInteger(skip) || (skip as number) < 0) {
       throw new TypeError('history expects how many commits to skip');

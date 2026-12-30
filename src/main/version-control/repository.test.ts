@@ -130,6 +130,53 @@ it('makes a repository and commits the chosen files', async () => {
   expect(commit?.date).toBeGreaterThan(Date.now() - 60_000);
 });
 
+it('describes only checked changes on disk, including untracked files, without staging', async () => {
+  await run({ action: 'init' });
+  write({ 'src/[x].js': 'oldSpeed', 'src/x.js': 'unchanged', 'gone.txt': 'bye' });
+  await commitAll('Base');
+  write({ 'src/[x].js': 'stagedSpeed', 'src/x.js': 'unchecked' });
+  git('add', 'src');
+  write({ 'src/[x].js': 'newSpeed', 'gone.txt': null, 'notes.txt': 'new level' });
+  const before = git('diff', '--cached');
+  const changes = await repository.describeChanges(['src/[x].js', 'gone.txt', 'notes.txt']);
+  expect(changes).toContain('-oldSpeed');
+  expect(changes).toContain('+newSpeed');
+  expect(changes).toContain('deleted text "gone.txt"');
+  expect(changes).toContain('new level');
+  expect(changes).not.toContain('unchecked');
+  expect(changes).not.toContain('stagedSpeed');
+  expect(git('diff', '--cached')).toBe(before);
+  await expect(repository.describeChanges(['../outside', 'notes.txt'])).rejects.toThrow('Check');
+});
+
+it('bounds commit prompts before the first commit and skips binary, large and sensitive contents', async () => {
+  await run({ action: 'init' });
+  const files = {
+    'large.txt': 'large file'.repeat(20_000),
+    'binary.txt': 'binary data\0',
+    '.env.local': 'PASSWORD=password',
+    'credentials.json': 'private information',
+    'package-lock.json': 'lock data',
+    'world.scene.json': 'raw scene data',
+    'hero.png.meta': 'raw sidecar',
+    'hero.meta.json': 'raw sidecar',
+    'hero.gltf': 'raw model',
+    'hero.png': 'raw image',
+    'src/walk.mjs': 'function walk() {}',
+  };
+  write(files);
+  const summary = await repository.describeChanges(Object.keys(files));
+  expect(summary).toContain('function walk() {}');
+  expect(summary).not.toMatch(/large file|binary data|password|private information|lock data|raw /);
+  const many = Object.fromEntries(
+    Array.from({ length: 100 }, (_, i) => [`notes-${i}.txt`, 'a'.repeat(500)]),
+  );
+  write(many);
+  const total = await repository.describeChanges(Object.keys(many));
+  expect(total.length).toBeLessThanOrEqual(4000);
+  expect(total).toContain('100 selected files');
+});
+
 it('leaves what another program staged alone, and commits deleted files', async () => {
   await run({ action: 'init' });
   write({ 'a.txt': '1\n', 'b.txt': '1\n', 'c.txt': '1\n' });
